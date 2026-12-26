@@ -12,6 +12,8 @@ use App\Modules\Agreements\AgreementDocument;
 use App\Modules\Agreements\AgreementSteps;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Redis;
 
 class AgreementSignatureTest extends AgreementTestCase
 {
@@ -120,6 +122,40 @@ class AgreementSignatureTest extends AgreementTestCase
         $this->work();
         app(AgreementSteps::class)->advance($first['acordo_id']);
         $this->assertSame([1, 3, 1], [Agreement::admin()->where('matterId', $this->matter->id)->count(), AgreementInstallment::admin()->where('agreementId', $first['acordo_id'])->count(), $this->creations($odsign)]);
+    }
+
+    public function test_confirmacoes_ao_mesmo_tempo_em_dois_processos_fazem_um_acordo(): void
+    {
+        $this->ready();
+        $conversation = $this->identified();
+        $id = $this->preview(self::installments(3, 18000), $conversation)['previa_id'];
+        $this->travel(30)->seconds();
+        $start = microtime(true) + 0.5;
+        $file = (string) tempnam(sys_get_temp_dir(), 'acordo');
+        $confirm = function () use ($id, $conversation, $start): string {
+            // Cada processo com as suas conexões: a trava que conta é a do banco.
+            foreach (array_keys((array) config('database.connections')) as $name) {
+                DB::purge($name);
+            }
+            Redis::purge('default');
+            Redis::purge('cache');
+            usleep((int) max(0, ($start - microtime(true)) * 1_000_000));
+
+            return (string) $this->tool('fl_confirmar_acordo', ['previa_id' => $id], $this->next($conversation))->json('resultado.acordo_id');
+        };
+        $pid = pcntl_fork();
+        if ($pid === 0) {
+            file_put_contents($file, $confirm());
+            // Sai sem passar pelo encerramento do PHPUnit.
+            posix_kill((int) getmypid(), SIGKILL);
+        }
+        $mine = $confirm();
+        pcntl_waitpid($pid, $status);
+        $other = (string) file_get_contents($file);
+        unlink($file);
+        $this->assertNotSame('', $mine);
+        $this->assertSame($mine, $other);
+        $this->assertSame([1, 3], [Agreement::admin()->where('matterId', $this->matter->id)->count(), AgreementInstallment::admin()->where('agreementId', $mine)->count()]);
     }
 
     public function test_o_banco_nao_aceita_dois_acordos_ativos_no_mesmo_processo(): void

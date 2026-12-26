@@ -15,6 +15,7 @@ use App\Models\DocumentTemplate;
 use App\Models\FinancialAccount;
 use App\Models\Matter;
 use App\Models\MatterParty;
+use App\Models\OdsignEnvelope;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
@@ -22,6 +23,7 @@ use App\Modules\Agreements\AgreementDocument;
 use App\Modules\Agreements\AgreementRules;
 use App\Modules\Agreements\AgreementSettingsService;
 use App\Modules\Agreements\AgreementSteps;
+use App\Modules\Odsign\OdsignEnvelopesService;
 use Illuminate\Http\Client\Request as EngineRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -161,7 +163,7 @@ abstract class AgreementTestCase extends TestCase
      * O escritório pronto para fechar acordos: modelo Word, conta de boletos simulada, título da tarefa e ODSign em memória. As
      * tarefas em segundo plano ficam na fila até `work()`.
      */
-    protected function ready(): OdsignFake
+    protected function ready(?EfiFake $efi = null): OdsignFake
     {
         Queue::fake();
         $tenantId = $this->office['tenant']->id;
@@ -169,7 +171,9 @@ abstract class AgreementTestCase extends TestCase
         $odsign->install();
         $start = $this->office['client']->post('/odsign/oauth/start', ['mode' => 'connect'])->assertOk();
         $this->office['client']->get('/odsign/oauth/callback?'.http_build_query($odsign->authorize($start->json('authorizeUrl'))));
+        $efi?->install();
         Http::fake([
+            'download.efipay.com.br/*' => static fn () => Http::response('%PDF-1.7 boleto', 200, ['Content-Type' => 'application/pdf']),
             '*/v1/documents/docx/inspect' => static fn () => Http::response(['variables' => $names = [...AgreementDocument::REQUIRED_VARIABLES, 'WhatsApp'], 'custom' => $names]),
             '*/v1/documents/docx/fill' => function (EngineRequest $r) {
                 $this->filled[] = (array) data_get(json_decode($r->body(), true), 'values');
@@ -186,7 +190,9 @@ abstract class AgreementTestCase extends TestCase
             'customVariables' => array_map(static fn (string $n) => ['name' => $n, 'label' => str_replace('_', ' ', $n)], [...AgreementDocument::REQUIRED_VARIABLES, 'WhatsApp']),
         ]);
         $account = FinancialAccount::admin()->create(['tenantId' => $tenantId, 'name' => 'Conta de teste', 'kind' => 'BANK']);
-        $this->office['client']->post("/financial/accounts/{$account->id}/charge-provider/connect", ['provider' => 'ASAAS', 'environment' => 'SIMULATED'])->assertStatus(200);
+        $this->office['client']->post("/financial/accounts/{$account->id}/charge-provider/connect", $efi
+            ? ['provider' => 'EFI', 'environment' => 'SANDBOX', 'clientId' => EfiFake::CLIENT_ID, 'clientSecret' => EfiFake::CLIENT_SECRET]
+            : ['provider' => 'ASAAS', 'environment' => 'SIMULATED'])->assertStatus(200);
         $title = ActivityTitleItem::admin()->create(['tenantId' => $tenantId, 'type' => 'TASK', 'name' => 'Acordo (Confirmação de Recebimento)']);
         $this->settings->update(['templateId' => $template->id, 'accountId' => $account->id, 'titleItemId' => $title->id]);
 
@@ -239,6 +245,19 @@ abstract class AgreementTestCase extends TestCase
         $conversation = $this->next($conversation);
 
         return [Agreement::admin()->findOrFail($this->ok('fl_confirmar_acordo', ['previa_id' => $id], $conversation)['acordo_id']), $conversation];
+    }
+
+    /** A pessoa assina, e o ODSign avisa. */
+    protected function sign(OdsignFake $odsign, Agreement $a): void
+    {
+        $envelope = OdsignEnvelope::admin()->findOrFail($a->fresh()->envelopeId);
+        $odsign->complete($envelope->odsignId);
+        $this->signedEvent($envelope);
+    }
+
+    protected function signedEvent(OdsignEnvelope $envelope): void
+    {
+        Ctx::runAsTenant($envelope->tenantId, static fn () => app(OdsignEnvelopesService::class)->handleEvent('envelope.completed', $envelope->odsignId));
     }
 
     /** Data daqui a `$days` dias, no fuso das regras. */

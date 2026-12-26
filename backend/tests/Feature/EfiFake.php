@@ -43,6 +43,9 @@ final class EfiFake
 
     public bool $parcelsAsCharges = true;
 
+    /** A listagem ainda não mostra as cobranças novas, como logo depois de uma emissão. */
+    public bool $listingBehind = false;
+
     private int $nextId = 1000;
 
     public function __construct(public string $host = 'https://efi-fake.test') {}
@@ -293,6 +296,9 @@ final class EfiFake
 
     private function list(array $q): PromiseInterface
     {
+        if ($this->listingBehind) {
+            return $this->ok([]);
+        }
         $type = $q['charge_type'] ?? '';
         $method = ['billet' => 'banking_billet', 'card' => 'link', 'carnet' => 'carnet'][$type] ?? null;
         $rows = array_values(array_filter($this->charges, static function ($c) use ($method, $q) {

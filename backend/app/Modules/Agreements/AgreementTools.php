@@ -20,7 +20,7 @@ class AgreementTools
 {
     private const RESEND_MINUTES = 15;
 
-    public function __construct(private AgreementMatters $matters, private AgreementProposals $proposals, private OdsignEnvelopesService $envelopes) {}
+    public function __construct(private AgreementMatters $matters, private AgreementProposals $proposals, private AgreementTask $task, private OdsignEnvelopesService $envelopes) {}
 
     /**
      * Nome, título, descrição para o modelo e parâmetros (JSON Schema). `read_only` é o que continua valendo com a chave
@@ -56,6 +56,12 @@ class AgreementTools
             $tool('fl_reenviar_assinatura', 'Reenviar link da assinatura', 'Manda de novo o link da assinatura para o mesmo WhatsApp. No máximo uma vez a cada 15 minutos, e só enquanto não foi assinado.', false, [
                 'acordo_id' => $text('Id do acordo.'),
             ], ['acordo_id']),
+            $tool('fl_boletos', 'Ver boletos do acordo', 'Mostra as parcelas do acordo assinado e o id do PDF único com os boletos. Serve também para a segunda via. Só depois da assinatura.', true, [
+                'acordo_id' => $text('Id do acordo.'),
+            ], ['acordo_id']),
+            $tool('fl_registrar_informacao', 'Registrar informação', 'Anota no acordo algo que a pessoa disse, como que já pagou ou que vai atrasar, para a equipe ler. Não muda parcela, valor nem vencimento e não dá baixa.', false, [
+                'acordo_id' => $text('Id do acordo.'), 'texto' => $text('O que registrar, em uma ou duas frases.', 500),
+            ], ['acordo_id', 'texto']),
         ];
     }
 
@@ -89,6 +95,8 @@ class AgreementTools
             'fl_confirmar_acordo' => $this->proposals->confirm($settings, $conversation, $input['previa_id']),
             'fl_situacao_acordo' => AgreementView::detail($this->agreement($conversation, $input)),
             'fl_reenviar_assinatura' => $this->resend($this->agreement($conversation, $input)),
+            'fl_boletos' => $this->slips($this->agreement($conversation, $input)),
+            'fl_registrar_informacao' => $this->note($this->agreement($conversation, $input), $input['texto']),
         };
     }
 
@@ -115,6 +123,32 @@ class AgreementTools
 
         return $find()->where('conversationId', $conversation->id)->first() ?? $find()->where('contactId', $conversation->debtorId())->first()
             ?? throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'não há acordo feito pelo assistente com este id para a pessoa desta conversa.');
+    }
+
+    /** @return array<string, mixed> */
+    private function slips(Agreement $a): array
+    {
+        if (in_array($a->status, ['PREPARING', 'AWAITING_SIGNATURE'], true)) {
+            throw new AgreementRefusal(AgreementRefusal::UNSIGNED, 'os boletos só saem depois da assinatura do acordo.');
+        }
+        if (in_array($a->status, ['DECLINED', 'EXPIRED', 'CANCELED'], true)) {
+            throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'este acordo não tem boletos. Situação: '.AgreementView::STATUS[$a->status].'.');
+        }
+
+        return AgreementView::slipsDetail($a);
+    }
+
+    /** @return array<string, mixed> */
+    private function note(Agreement $a, string $text): array
+    {
+        if (in_array($a->status, ['DECLINED', 'EXPIRED', 'CANCELED'], true)) {
+            throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'este acordo não está mais em andamento. Situação: '.AgreementView::STATUS[$a->status].'.');
+        }
+        if (! $this->task->note($a, $text)) {
+            throw new AgreementRefusal(AgreementRefusal::TEAM, 'o limite de anotações de hoje neste acordo acabou.');
+        }
+
+        return ['feito' => true, 'acordo_id' => $a->id, 'registrado' => 'nas anotações do acordo, para a equipe ler'];
     }
 
     /** @return array<string, mixed> */

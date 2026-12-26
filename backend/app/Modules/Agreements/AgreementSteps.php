@@ -33,11 +33,11 @@ class AgreementSteps
     private const RETRY_MINUTES = [2, 5, 15, 30, 60, 180];
 
     /** Falhas seguidas até avisar a equipe. */
-    private const FAILURES_TO_WARN = 3;
+    public const FAILURES_TO_WARN = 3;
 
     private const LOCK_SECONDS = 1800;
 
-    public function __construct(private AgreementDocument $document, private OdsignEnvelopesService $envelopes, private AlertsService $alerts) {}
+    public function __construct(private AgreementDocument $document, private OdsignEnvelopesService $envelopes, private AgreementTask $task, private AgreementSlips $slips, private AgreementPayments $payments, private AlertsService $alerts) {}
 
     /** Situação final do envelope vista por qualquer caminho do ODSign: segue o acordo dele, se houver. */
     public static function envelopeClosed(OdsignEnvelope $e): void
@@ -53,7 +53,7 @@ class AgreementSteps
     {
         $now = Carbon::now();
         $ids = Agreement::admin()->where(static fn ($q) => $q->whereNull('retryAt')->orWhere('retryAt', '<=', $now))
-            ->whereIn('status', ['PREPARING', 'AWAITING_SIGNATURE'])->orderBy('id')->pluck('id');
+            ->whereIn('status', AgreementMatters::ACTIVE)->orderBy('id')->pluck('id');
         foreach ($ids as $id) {
             $this->advance($id);
         }
@@ -99,6 +99,42 @@ class AgreementSteps
         if ($a->status === 'AWAITING_SIGNATURE') {
             $step = 'signature';
             $this->followSignature($a);
+        }
+        if ($a->status === 'SIGNED') {
+            if ($settings->writesEnabled) {
+                $this->fulfill($a, $settings, $step);
+            }
+            $step = 'payments';
+            $this->payments->sync($a);
+        }
+    }
+
+    /** Depois da assinatura: guarda o PDF assinado, abre a tarefa, emite os boletos e junta tudo na tarefa. */
+    private function fulfill(Agreement $a, AgreementSettings $settings, string &$step): void
+    {
+        $step = 'signed-file';
+        if ($a->signedDocumentId === null) {
+            $id = $this->document->signed($a) ?? throw new AppError(503, 'AGREEMENT_SIGNED_FILE_PENDING', 'O PDF assinado ainda não chegou.');
+            $a->update(['signedDocumentId' => $id]);
+        }
+        $step = 'task';
+        if ($a->activityId === null) {
+            $this->task->create($a, $settings);
+            $this->warnTeam($a, 'Acordo assinado pelo WhatsApp', 'Falta protocolar o acordo no processo. O PDF assinado e as parcelas estão na tarefa de acordo.', "agreement-signed:{$a->id}");
+        }
+        if ($a->attachedAt === null) {
+            $this->task->attach($a, $a->signedDocumentId, 'signed', AgreementDocument::title($a).'-ODSign.pdf');
+            $a->update(['attachedAt' => Carbon::now()]);
+        }
+        $step = 'charges';
+        $this->slips->issue($a, $settings);
+        $step = 'slips';
+        if ($a->slipsDocumentId === null && $a->installments->contains('status', 'PENDING')) {
+            $a->update(['slipsDocumentId' => $this->slips->pdf($a, $settings)]);
+        }
+        if ($a->slipsDocumentId !== null && $a->slipsAttachedAt === null) {
+            $this->task->attach($a, $a->slipsDocumentId, 'slips', AgreementSlips::fileName($a));
+            $a->update(['slipsAttachedAt' => Carbon::now()]);
         }
     }
 
@@ -148,14 +184,16 @@ class AgreementSteps
     private function failed(Agreement $a, string $step, Throwable $e): void
     {
         $failures = $a->failedStep === $step ? $a->failures + 1 : 1;
-        $a->update(['failedStep' => $step, 'failures' => $failures, 'retryAt' => Carbon::now()->addMinutes(self::RETRY_MINUTES[min($failures, count(self::RETRY_MINUTES)) - 1])]);
+        $minutes = self::RETRY_MINUTES[min($failures, count(self::RETRY_MINUTES)) - 1];
+        $a->update(['failedStep' => $step, 'failures' => $failures, 'retryAt' => Carbon::now()->addMinutes($step === 'charges' ? max($minutes, AgreementSlips::UNCERTAIN_MINUTES + 1) : $minutes)]);
         // Só o código: a mensagem pode citar dado do cadastro.
         Log::warning("Acordo {$a->id} parou em $step: ".($e instanceof AppError ? $e->errorCode : $e::class.' em '.basename($e->getFile()).':'.$e->getLine()));
         if ($failures === self::FAILURES_TO_WARN) {
             $this->warnTeam($a, 'Acordo pelo WhatsApp parado', match ($step) {
                 'term' => 'O termo não pôde ser gerado pelo modelo do escritório.',
                 'envelope', 'signature' => 'O envio para assinatura não foi concluído.',
-                default => 'Uma etapa depois da assinatura não foi concluída.',
+                'charges', 'slips' => 'Os boletos do acordo assinado não foram concluídos.',
+                default => 'O registro do acordo assinado não foi concluído.',
             }.($e instanceof AppError && $e->status < 500 ? ' Motivo: '.$e->getMessage() : '').' O Orvya continua tentando.', "agreement-stuck:{$a->id}:$step");
         }
     }

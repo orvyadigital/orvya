@@ -37,9 +37,25 @@ final class AgreementView
             $signed => [
                 'assinado_em' => $a->signedAt?->timezone('America/Sao_Paulo')->format('d/m/Y H:i'),
                 'registro_na_equipe' => $a->activityId ? 'feito' : 'em preparo',
-                'boletos' => $a->slipsDocumentId ? 'prontos' : 'em preparo',
+                'boletos' => self::slips($a),
+                'arquivo_do_acordo' => $a->signedDocumentId,
             ],
             default => [],
+        };
+    }
+
+    /** Os boletos: um arquivo só, que também serve de segunda via. @return array<string, mixed> */
+    public static function slipsDetail(Agreement $a): array
+    {
+        return ['acordo_id' => $a->id, 'processo_id' => $a->matterId, 'boletos' => self::slips($a), 'arquivo_id' => $a->slipsDocumentId, 'parcelas' => self::summary($a)['parcelas']];
+    }
+
+    private static function slips(Agreement $a): string
+    {
+        return match (true) {
+            $a->slipsDocumentId !== null => 'prontos',
+            in_array($a->failedStep, ['charges', 'slips'], true) && $a->failures >= AgreementSteps::FAILURES_TO_WARN => 'atrasados, a equipe foi avisada',
+            default => 'em preparo',
         };
     }
 
