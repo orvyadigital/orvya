@@ -2,9 +2,14 @@
 
 namespace App\Modules\Agreements;
 
+use App\Core\Errors\AppError;
+use App\Core\Support\Phone;
+use App\Models\Agreement;
 use App\Models\AgreementSettings;
 use App\Models\Contact;
 use App\Models\Matter;
+use App\Modules\Odsign\OdsignEnvelopesService;
+use Illuminate\Support\Carbon;
 
 /**
  * As ferramentas de acordo que o assistente de WhatsApp chama. Rodam no contexto do escritório da chave (AgreementActor) e só
@@ -13,7 +18,9 @@ use App\Models\Matter;
  */
 class AgreementTools
 {
-    public function __construct(private AgreementMatters $matters) {}
+    private const RESEND_MINUTES = 15;
+
+    public function __construct(private AgreementMatters $matters, private AgreementProposals $proposals, private OdsignEnvelopesService $envelopes) {}
 
     /**
      * Nome, título, descrição para o modelo e parâmetros (JSON Schema). `read_only` é o que continua valendo com a chave
@@ -35,7 +42,33 @@ class AgreementTools
                 'nome_completo' => $text('Nome completo, como a pessoa escreveu.', 200),
                 'data_nascimento' => $text('Data de nascimento, AAAA-MM-DD.', 10),
             ], ['cpf']),
+            $tool('fl_preparar_acordo', 'Preparar acordo', 'Confere uma proposta de acordo e devolve a prévia, com total, parcelas e vencimentos. Não cria nem envia nada. Use as parcelas de uma opção pronta, com os vencimentos no mesmo dia de cada mês. Mostre a prévia inteira e pergunte se a pessoa confirma.', false, [
+                'processo_id' => $text('Id do processo, de fl_consultar_devedor.'),
+                'parcelas' => self::installmentsSchema(),
+                'liberar_bloqueado' => ['type' => 'boolean', 'description' => 'true só se a pessoa quer usar valor bloqueado no processo; nesse caso, a equipe assume.'],
+            ], ['processo_id', 'parcelas', 'liberar_bloqueado']),
+            $tool('fl_confirmar_acordo', 'Confirmar acordo', 'Gera o termo e manda o link da assinatura pelo WhatsApp. Use só depois que a pessoa responder, em outra mensagem, que confirma a prévia. Chamar de novo com a mesma prévia devolve o mesmo acordo.', false, [
+                'previa_id' => $text('Id da prévia, de fl_preparar_acordo.'),
+            ], ['previa_id']),
+            $tool('fl_situacao_acordo', 'Ver situação do acordo', 'Mostra se o acordo está em preparo, aguardando assinatura, assinado, recusado, expirado ou cancelado, e como estão as parcelas e os boletos. Informe acordo_id ou processo_id.', true, [
+                'acordo_id' => $text('Id do acordo.'), 'processo_id' => $text('Id do processo.'),
+            ], []),
+            $tool('fl_reenviar_assinatura', 'Reenviar link da assinatura', 'Manda de novo o link da assinatura para o mesmo WhatsApp. No máximo uma vez a cada 15 minutos, e só enquanto não foi assinado.', false, [
+                'acordo_id' => $text('Id do acordo.'),
+            ], ['acordo_id']),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function installmentsSchema(): array
+    {
+        return ['type' => 'array', 'description' => 'As parcelas, na ordem. À vista é uma parcela só.', 'maxItems' => AgreementRules::MAX_AUTHORIZED, 'items' => [
+            'type' => 'object', 'required' => ['vencimento', 'valor_centavos'], 'additionalProperties' => false,
+            'properties' => [
+                'vencimento' => ['type' => 'string', 'description' => 'Vencimento, AAAA-MM-DD.', 'maxLength' => 10],
+                'valor_centavos' => ['type' => 'integer', 'description' => 'Valor da parcela em centavos: R$ 180,00 é 18000.'],
+            ],
+        ]];
     }
 
     /** @return array<string, mixed>|null */
@@ -52,7 +85,64 @@ class AgreementTools
     {
         return match ($name) {
             'fl_consultar_devedor' => $this->consult($settings, $conversation->identify($input['cpf'], $input['nome_completo'] ?? '', $input['data_nascimento'] ?? '')),
+            'fl_preparar_acordo' => $this->proposals->preview($settings, $conversation, $input['processo_id'], self::installments($input['parcelas']), $input['liberar_bloqueado']),
+            'fl_confirmar_acordo' => $this->proposals->confirm($settings, $conversation, $input['previa_id']),
+            'fl_situacao_acordo' => AgreementView::detail($this->agreement($conversation, $input)),
+            'fl_reenviar_assinatura' => $this->resend($this->agreement($conversation, $input)),
         };
+    }
+
+    /** @param list<array<string, mixed>> $input @return list<array{dueDate: string, cents: int}> */
+    private static function installments(array $input): array
+    {
+        return array_map(static fn (array $p) => ['dueDate' => $p['vencimento'], 'cents' => $p['valor_centavos']], $input);
+    }
+
+    /**
+     * O acordo, se é da pessoa confirmada nesta conversa ou se foi confirmado nesta mesma conversa. Com o processo, o mais
+     * recente dele.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function agreement(AgreementConversation $conversation, array $input): Agreement
+    {
+        if (! isset($input['acordo_id']) && ! isset($input['processo_id'])) {
+            throw new AgreementRefusal(AgreementRefusal::UNAVAILABLE, 'informe acordo_id ou processo_id.');
+        }
+        $find = static fn () => Agreement::query()->with('installments')
+            ->when(isset($input['acordo_id']), static fn ($q) => $q->where('id', $input['acordo_id']))
+            ->when(isset($input['processo_id']), static fn ($q) => $q->where('matterId', $input['processo_id']))->orderByDesc('createdAt');
+
+        return $find()->where('conversationId', $conversation->id)->first() ?? $find()->where('contactId', $conversation->debtorId())->first()
+            ?? throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'não há acordo feito pelo assistente com este id para a pessoa desta conversa.');
+    }
+
+    /** @return array<string, mixed> */
+    private function resend(Agreement $a): array
+    {
+        if ($a->status === 'PREPARING') {
+            throw new AgreementRefusal(AgreementRefusal::UNSIGNED, 'o termo ainda está sendo preparado, e o link chega em instantes.');
+        }
+        if ($a->status !== 'AWAITING_SIGNATURE') {
+            throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'não há assinatura à espera neste acordo. Situação: '.AgreementView::STATUS[$a->status].'.');
+        }
+        $before = $a->lastResentAt;
+        $limit = Carbon::now()->subMinutes(self::RESEND_MINUTES);
+        // Reserva o reenvio antes de pedir: dois pedidos juntos mandam um link só.
+        $reserved = Agreement::query()->where('id', $a->id)->where(static fn ($q) => $q->whereNull('lastResentAt')->orWhere('lastResentAt', '<=', $limit))->update(['lastResentAt' => Carbon::now()]);
+        if ($reserved !== 1) {
+            throw new AgreementRefusal(AgreementRefusal::UNSIGNED, 'o link foi reenviado há menos de '.self::RESEND_MINUTES.' minutos. Peça para a pessoa conferir o WhatsApp e espere.');
+        }
+        try {
+            $this->envelopes->resend((string) $a->envelopeId);
+        } catch (AppError $e) {
+            if ($e->status < 500) {
+                Agreement::query()->where('id', $a->id)->update(['lastResentAt' => $before]);
+            }
+            throw $e;
+        }
+
+        return ['feito' => true, 'acordo_id' => $a->id, 'link_da_assinatura' => 'reenviado para o WhatsApp com final '.Phone::last4($a->phone)];
     }
 
     /** @return array<string, mixed> */

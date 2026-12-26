@@ -3,6 +3,7 @@
 namespace App\Modules\Agreements;
 
 use App\Core\Shared\Money;
+use App\Core\Support\Phone;
 use App\Models\Agreement;
 use App\Models\AgreementAuthorization;
 use App\Models\AgreementInstallment;
@@ -24,6 +25,22 @@ final class AgreementView
             'total' => AgreementRules::brl(Money::toCents($a->total)),
             'parcelas' => $a->installments->sortBy('number')->map(self::installment(...))->values()->all(),
         ];
+    }
+
+    /** O acordo com o andamento depois da confirmação. @return array<string, mixed> */
+    public static function detail(Agreement $a): array
+    {
+        $signed = in_array($a->status, ['SIGNED', 'SETTLED', 'BROKEN'], true);
+
+        return self::summary($a) + ['processo_id' => $a->matterId] + match (true) {
+            $a->status === 'AWAITING_SIGNATURE' => ['assinatura' => 'link enviado para o WhatsApp com final '.Phone::last4($a->phone)],
+            $signed => [
+                'assinado_em' => $a->signedAt?->timezone('America/Sao_Paulo')->format('d/m/Y H:i'),
+                'registro_na_equipe' => $a->activityId ? 'feito' : 'em preparo',
+                'boletos' => $a->slipsDocumentId ? 'prontos' : 'em preparo',
+            ],
+            default => [],
+        };
     }
 
     /** @return array{numero: int, vencimento: string, valor: string, valor_centavos: int, situacao: string} */

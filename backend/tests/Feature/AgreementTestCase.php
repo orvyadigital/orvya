@@ -2,22 +2,36 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
+use App\Core\Jobs\HandlerJob;
+use App\Core\Services\StorageService;
 use App\Core\Shared\Validators;
 use App\Models\Activity;
+use App\Models\ActivityTitleItem;
+use App\Models\Agreement;
 use App\Models\AgreementSettings;
 use App\Models\Contact;
+use App\Models\DocumentTemplate;
+use App\Models\FinancialAccount;
 use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Agreements\AgreementDocument;
+use App\Modules\Agreements\AgreementRules;
 use App\Modules\Agreements\AgreementSettingsService;
+use App\Modules\Agreements\AgreementSteps;
+use Illuminate\Http\Client\Request as EngineRequest;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use stdClass;
 use Tests\ApiClient;
 use Tests\TestCase;
+use ZipArchive;
 
 /** Base dos testes dos acordos pelo WhatsApp: um escritório fictício, um devedor e as chamadas como o atendimento as faz. */
 abstract class AgreementTestCase extends TestCase
@@ -36,6 +50,11 @@ abstract class AgreementTestCase extends TestCase
     protected Contact $debtor;
 
     protected Matter $matter;
+
+    private int $done = 0;
+
+    /** @var list<array<string, string>> valores com que o termo foi preenchido */
+    protected array $filled = [];
 
     protected function setUp(): void
     {
@@ -136,6 +155,90 @@ abstract class AgreementTestCase extends TestCase
         $this->ok('fl_consultar_devedor', ['cpf' => $this->cpf, 'nome_completo' => $this->debtor->name], $conversation);
 
         return $conversation;
+    }
+
+    /**
+     * O escritório pronto para fechar acordos: modelo Word, conta de boletos simulada, título da tarefa e ODSign em memória. As
+     * tarefas em segundo plano ficam na fila até `work()`.
+     */
+    protected function ready(): OdsignFake
+    {
+        Queue::fake();
+        $tenantId = $this->office['tenant']->id;
+        $odsign = new OdsignFake;
+        $odsign->install();
+        $start = $this->office['client']->post('/odsign/oauth/start', ['mode' => 'connect'])->assertOk();
+        $this->office['client']->get('/odsign/oauth/callback?'.http_build_query($odsign->authorize($start->json('authorizeUrl'))));
+        Http::fake([
+            '*/v1/documents/docx/inspect' => static fn () => Http::response(['variables' => $names = [...AgreementDocument::REQUIRED_VARIABLES, 'WhatsApp'], 'custom' => $names]),
+            '*/v1/documents/docx/fill' => function (EngineRequest $r) {
+                $this->filled[] = (array) data_get(json_decode($r->body(), true), 'values');
+
+                return Http::response(self::emptyDocx(), 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+            },
+            '*/v1/documents/docx/pdf' => static fn () => Http::response('%PDF-1.7 termo', 200, ['Content-Type' => 'application/pdf']),
+            '*/v1/pdf/boletos' => static fn (EngineRequest $q) => Http::response(['pdfBase64' => base64_encode('%PDF-1.7 '.count($q['items'])), 'failed' => []]),
+        ]);
+        $storageKey = app(StorageService::class)->key($tenantId, 'templates', 'acordo.docx');
+        app(StorageService::class)->put($storageKey, self::emptyDocx(), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        $template = DocumentTemplate::admin()->create([
+            'tenantId' => $tenantId, 'title' => 'Acordo', 'fileName' => 'Acordo', 'storageKey' => $storageKey,
+            'customVariables' => array_map(static fn (string $n) => ['name' => $n, 'label' => str_replace('_', ' ', $n)], [...AgreementDocument::REQUIRED_VARIABLES, 'WhatsApp']),
+        ]);
+        $account = FinancialAccount::admin()->create(['tenantId' => $tenantId, 'name' => 'Conta de teste', 'kind' => 'BANK']);
+        $this->office['client']->post("/financial/accounts/{$account->id}/charge-provider/connect", ['provider' => 'ASAAS', 'environment' => 'SIMULATED'])->assertStatus(200);
+        $title = ActivityTitleItem::admin()->create(['tenantId' => $tenantId, 'type' => 'TASK', 'name' => 'Acordo (Confirmação de Recebimento)']);
+        $this->settings->update(['templateId' => $template->id, 'accountId' => $account->id, 'titleItemId' => $title->id]);
+
+        return $odsign;
+    }
+
+    /** Word mínimo e válido, para a limpeza dos metadados. */
+    private static function emptyDocx(): string
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'docx');
+        $zip = new ZipArchive;
+        $zip->open($file, ZipArchive::OVERWRITE);
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>');
+        $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p/></w:body></w:document>');
+        $zip->close();
+        $bytes = (string) file_get_contents($file);
+        unlink($file);
+
+        return $bytes;
+    }
+
+    /** Roda as tarefas de acordo que estão na fila e ainda não rodaram. */
+    protected function work(): void
+    {
+        $jobs = Queue::pushed(HandlerJob::class, static fn (HandlerJob $job) => $job->jobName === AgreementSteps::JOB)->values();
+        foreach ($jobs->slice($this->done) as $job) {
+            Ctx::runAsTenant($job->data['__tenantId'], static fn () => app(AgreementSteps::class)->advance($job->data['id']));
+        }
+        $this->done = $jobs->count();
+    }
+
+    /** Parcelas iguais e mensais, no formato do corpo. @return list<array{vencimento: string, valor_centavos: int}> */
+    protected static function installments(int $count, int $cents, int $firstInDays = 20): array
+    {
+        return array_map(static fn (array $p) => ['vencimento' => $p['dueDate'], 'valor_centavos' => $p['cents']], AgreementRules::schedule(self::day($firstInDays), $count, $cents));
+    }
+
+    /** @return array<string, mixed> */
+    protected function preview(array $installments, array $conversation, ?Matter $matter = null): array
+    {
+        return $this->ok('fl_preparar_acordo', ['processo_id' => ($matter ?? $this->matter)->id, 'parcelas' => $installments, 'liberar_bloqueado' => false], $conversation);
+    }
+
+    /** Prévia, "sim" em outra mensagem e confirmação. @return array{0: Agreement, 1: array<string, string>} */
+    protected function agreed(int $count = 3, int $cents = 18000): array
+    {
+        $conversation = $this->identified();
+        $id = $this->preview(self::installments($count, $cents), $conversation)['previa_id'];
+        $this->travel(30)->seconds();
+        $conversation = $this->next($conversation);
+
+        return [Agreement::admin()->findOrFail($this->ok('fl_confirmar_acordo', ['previa_id' => $id], $conversation)['acordo_id']), $conversation];
     }
 
     /** Data daqui a `$days` dias, no fuso das regras. */

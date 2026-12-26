@@ -3,8 +3,14 @@
 namespace App\Modules\Agreements;
 
 use App\Core\Services\AuditService;
+use App\Core\Shared\DocumentVariables;
 use App\Core\Support\Crypto;
+use App\Models\ActivityTitleItem;
 use App\Models\AgreementSettings;
+use App\Models\DocumentTemplate;
+use App\Models\FinancialAccount;
+use App\Models\Membership;
+use App\Models\OdsignConnection;
 use Illuminate\Support\Carbon;
 
 /** Configuração dos acordos pelo WhatsApp: a chave das ferramentas, a chave geral e os limites do escritório. */
@@ -38,6 +44,34 @@ class AgreementSettingsService
         AgreementActor::ensure($settings);
 
         return $settings;
+    }
+
+    /**
+     * O que falta para concluir um acordo, em frases para a equipe. Vazio: pode ligar. Roda no contexto do escritório.
+     *
+     * @return list<string>
+     */
+    public static function pending(AgreementSettings $settings): array
+    {
+        $template = $settings->templateId ? DocumentTemplate::query()->find($settings->templateId) : null;
+        $variables = $template ? array_column(DocumentVariables::readCustomVariables($template->customVariables), 'name') : [];
+        $account = $settings->accountId ? FinancialAccount::query()->find($settings->accountId) : null;
+        $title = $settings->titleItemId && ActivityTitleItem::query()->where('id', $settings->titleItemId)->where('type', 'TASK')->exists();
+        $responsible = $settings->responsibleId && Membership::admin()->where('tenantId', $settings->tenantId)->where('userId', $settings->responsibleId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->exists();
+        $missing = array_diff(AgreementDocument::REQUIRED_VARIABLES, $variables);
+
+        return array_values(array_filter([
+            (string) $settings->inboxId === '' ? 'Informe a caixa de entrada do atendimento.' : null,
+            match (true) {
+                $template === null => 'Escolha o modelo do termo de acordo.',
+                $missing !== [] => 'O modelo do termo precisa destas variáveis próprias: '.implode(', ', $missing).'.',
+                default => null,
+            },
+            $account?->chargeProvider ? null : 'Escolha a conta que emite os boletos.',
+            $title ? null : 'Escolha o título da tarefa de acordo.',
+            $responsible ? null : 'Escolha o responsável pelos acordos.',
+            OdsignConnection::query()->where('status', 'ACTIVE')->exists() ? null : 'Conecte a conta de assinatura digital.',
+        ]));
     }
 
     /** Chave nova, mostrada só nesta resposta. A anterior para de valer na hora. */
