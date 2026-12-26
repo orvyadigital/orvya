@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
+import { useAdminTabItems } from '@/modules/admin/AdminTabs';
 import IntegrationsPage from './IntegrationsPage';
 
-const access = vi.hoisted(() => ({ financial: false, odsign: false, admin: true }));
+const access = vi.hoisted(() => ({ financial: false, odsign: false, admin: true, agreements: false }));
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
@@ -20,8 +21,8 @@ vi.mock('@/lib/auth', async (original) => ({
   useMe: () => ({
     user: { id: 'u1', name: 'Pessoa', platformRole: 'NONE' },
     tenant: { id: 't1', name: 'Escritório' },
-    membership: { profile: 'COLLABORATOR' },
-    features: { odsign: access.odsign },
+    membership: { profile: 'COLLABORATOR', isAdmin: access.admin },
+    features: { odsign: access.odsign, agreements: access.agreements },
   }),
 }));
 
@@ -70,6 +71,7 @@ afterEach(() => {
   access.financial = false;
   access.odsign = false;
   access.admin = true;
+  access.agreements = false;
 });
 
 /**
@@ -105,6 +107,28 @@ describe('integrações do escritório', () => {
     await waitFor(() =>
       expect(get.mock.calls.map(([path]) => path)).toContain('/financial/accounts/a1/charge-provider'),
     );
+  });
+
+  it('o menu da aba de Configurações traz os acordos só no escritório preparado', () => {
+    vi.spyOn(api, 'get').mockResolvedValue({} as never);
+    const Probe = () => {
+      const tab = useAdminTabItems().find((item) => item.key === 'integrations');
+      return <p>{tab?.sectionMenu?.filter((item) => !item.hidden).map((item) => item.to).join(' ')}</p>;
+    };
+    const show = () =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter>
+            <Probe />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    show();
+    expect(screen.queryByText(/integrations\/acordos/)).toBeNull();
+    cleanup();
+    access.agreements = true;
+    show();
+    expect(screen.getByText(/integrations\/acordos/)).toBeTruthy();
   });
 
   it('lista as integrações sem títulos de grupo e o endereço de cada item abre as configurações dele', async () => {
