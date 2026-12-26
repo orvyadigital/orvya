@@ -20,7 +20,7 @@ class AgreementTools
 {
     private const RESEND_MINUTES = 15;
 
-    public function __construct(private AgreementMatters $matters, private AgreementProposals $proposals, private AgreementTask $task, private OdsignEnvelopesService $envelopes) {}
+    public function __construct(private AgreementMatters $matters, private AgreementProposals $proposals, private AgreementTask $task, private AgreementAuthorizations $authorizations, private OdsignEnvelopesService $envelopes) {}
 
     /**
      * Nome, título, descrição para o modelo e parâmetros (JSON Schema). `read_only` é o que continua valendo com a chave
@@ -59,6 +59,11 @@ class AgreementTools
             $tool('fl_boletos', 'Ver boletos do acordo', 'Mostra as parcelas do acordo assinado e o id do PDF único com os boletos. Serve também para a segunda via. Só depois da assinatura.', true, [
                 'acordo_id' => $text('Id do acordo.'),
             ], ['acordo_id']),
+            $tool('fl_pedir_autorizacao', 'Pedir autorização', 'Pede à equipe um acordo fora das opções prontas. Só abre o pedido: não autoriza nada. Use quando a pessoa quer outra condição ou já descumpriu um acordo. O mesmo pedido não abre outro.', false, [
+                'processo_id' => $text('Id do processo, de fl_consultar_devedor.'),
+                'parcelas' => self::installmentsSchema(),
+                'motivo' => $text('O que a pessoa explicou, em uma ou duas frases.', 500),
+            ], ['processo_id', 'parcelas', 'motivo']),
             $tool('fl_registrar_informacao', 'Registrar informação', 'Anota no acordo algo que a pessoa disse, como que já pagou ou que vai atrasar, para a equipe ler. Não muda parcela, valor nem vencimento e não dá baixa.', false, [
                 'acordo_id' => $text('Id do acordo.'), 'texto' => $text('O que registrar, em uma ou duas frases.', 500),
             ], ['acordo_id', 'texto']),
@@ -96,6 +101,7 @@ class AgreementTools
             'fl_situacao_acordo' => AgreementView::detail($this->agreement($conversation, $input)),
             'fl_reenviar_assinatura' => $this->resend($this->agreement($conversation, $input)),
             'fl_boletos' => $this->slips($this->agreement($conversation, $input)),
+            'fl_pedir_autorizacao' => $this->authorizations->request($settings, $conversation, $input['processo_id'], self::installments($input['parcelas']), $input['motivo']),
             'fl_registrar_informacao' => $this->note($this->agreement($conversation, $input), $input['texto']),
         };
     }

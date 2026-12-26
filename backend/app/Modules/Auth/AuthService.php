@@ -33,6 +33,7 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
+use App\Modules\Agreements\AgreementSettingsService;
 use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Odsign\OdsignProvisioningService;
@@ -415,6 +416,10 @@ class AuthService
             $plan = $session?->kind === 'PORTAL' ? null : $this->limits->summaries([$office])[$office->id];
         }
         $features = FeatureAccess::forPlan((array) ($office?->subscription?->plan?->features ?? []));
+        // Acordos pelo WhatsApp: só no escritório preparado para eles.
+        if ($office && $session?->kind !== 'PORTAL' && AgreementSettingsService::forTenant($office->id)) {
+            $features['agreements'] = true;
+        }
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {

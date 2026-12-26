@@ -37,7 +37,7 @@ class AgreementSteps
 
     private const LOCK_SECONDS = 1800;
 
-    public function __construct(private AgreementDocument $document, private OdsignEnvelopesService $envelopes, private AgreementTask $task, private AgreementSlips $slips, private AgreementPayments $payments, private AlertsService $alerts) {}
+    public function __construct(private AgreementDocument $document, private OdsignEnvelopesService $envelopes, private AgreementTask $task, private AgreementSlips $slips, private AgreementPayments $payments, private AgreementEvents $events, private AlertsService $alerts) {}
 
     /** Situação final do envelope vista por qualquer caminho do ODSign: segue o acordo dele, se houver. */
     public static function envelopeClosed(OdsignEnvelope $e): void
@@ -79,7 +79,7 @@ class AgreementSteps
                         $a->update(['failedStep' => null, 'failures' => 0, 'retryAt' => null]);
                     }
                 } catch (Throwable $e) {
-                    $this->failed($a, $step, $e);
+                    $this->failed($a, $settings, $step, $e);
                 }
             });
         } finally {
@@ -92,20 +92,24 @@ class AgreementSteps
         // Com a chave geral desligada nada novo é criado: o que está no meio espera ela voltar.
         if ($a->status === 'PREPARING' && self::late($a)) {
             $step = 'envelope';
-            $a->update(($found = $this->document->find($a)) ? ['envelopeId' => $found, 'status' => 'AWAITING_SIGNATURE'] : ['status' => 'EXPIRED']);
+            $found = $this->document->find($a);
+            $a->update($found ? ['envelopeId' => $found, 'status' => 'AWAITING_SIGNATURE'] : ['status' => 'EXPIRED']);
+            if (! $found) {
+                $this->events->agreement($a, $settings, 'acordo_expirado');
+            }
         } elseif ($a->status === 'PREPARING' && $settings->writesEnabled) {
             $this->prepare($a, $settings, $step);
         }
         if ($a->status === 'AWAITING_SIGNATURE') {
             $step = 'signature';
-            $this->followSignature($a);
+            $this->followSignature($a, $settings);
         }
         if ($a->status === 'SIGNED') {
             if ($settings->writesEnabled) {
                 $this->fulfill($a, $settings, $step);
             }
             $step = 'payments';
-            $this->payments->sync($a);
+            $this->payments->sync($a, $settings);
         }
     }
 
@@ -131,6 +135,7 @@ class AgreementSteps
         $step = 'slips';
         if ($a->slipsDocumentId === null && $a->installments->contains('status', 'PENDING')) {
             $a->update(['slipsDocumentId' => $this->slips->pdf($a, $settings)]);
+            $this->events->agreement($a, $settings, 'boletos_prontos');
         }
         if ($a->slipsDocumentId !== null && $a->slipsAttachedAt === null) {
             $this->task->attach($a, $a->slipsDocumentId, 'slips', AgreementSlips::fileName($a));
@@ -152,28 +157,29 @@ class AgreementSteps
     }
 
     /** O estado do envelope manda. Sem assinatura até o primeiro vencimento, o termo perde o sentido e é anulado. */
-    private function followSignature(Agreement $a): void
+    private function followSignature(Agreement $a, AgreementSettings $settings): void
     {
         $envelope = OdsignEnvelope::query()->findOrFail($a->envelopeId);
         if (in_array($envelope->status, ['created', 'sent', 'delivered', 'correct'], true) && self::late($a)) {
             // Se a pessoa assinou agora há pouco, o ODSign recusa a anulação, e a próxima conferência traz a conclusão.
             $this->envelopes->void($envelope->id, 'O primeiro vencimento do acordo passou sem a assinatura.');
-            $this->close($a, 'EXPIRED');
+            $a->update(['status' => 'EXPIRED']);
+            $this->events->agreement($a, $settings, 'acordo_expirado');
 
             return;
         }
-        match ($envelope->status) {
-            'completed' => $a->update(['status' => 'SIGNED', 'signedAt' => $envelope->completedAt ?? Carbon::now()]),
-            'declined' => $this->close($a, 'DECLINED'),
-            'expired' => $this->close($a, 'EXPIRED'),
-            'voided' => $this->close($a, 'CANCELED'),
-            default => null,
+        [$status, $event] = match ($envelope->status) {
+            'completed' => ['SIGNED', 'acordo_assinado'], 'declined' => ['DECLINED', 'acordo_recusado'], 'expired' => ['EXPIRED', 'acordo_expirado'],
+            // Anulado pela equipe: foi ela que decidiu, e a situação do acordo mostra.
+            'voided' => ['CANCELED', null],
+            default => [null, null],
         };
-    }
-
-    private function close(Agreement $a, string $status): void
-    {
-        $a->update(['status' => $status]);
+        if ($status !== null) {
+            $a->update(['status' => $status] + ($status === 'SIGNED' ? ['signedAt' => $envelope->completedAt ?? Carbon::now()] : []));
+        }
+        if ($event !== null) {
+            $this->events->agreement($a, $settings, $event);
+        }
     }
 
     private static function late(Agreement $a): bool
@@ -181,7 +187,7 @@ class AgreementSteps
         return (string) ActivityUtils::isoOf($a->installments->min('dueDate')) <= ActivityUtils::spToday();
     }
 
-    private function failed(Agreement $a, string $step, Throwable $e): void
+    private function failed(Agreement $a, AgreementSettings $settings, string $step, Throwable $e): void
     {
         $failures = $a->failedStep === $step ? $a->failures + 1 : 1;
         $minutes = self::RETRY_MINUTES[min($failures, count(self::RETRY_MINUTES)) - 1];
@@ -189,6 +195,9 @@ class AgreementSteps
         // Só o código: a mensagem pode citar dado do cadastro.
         Log::warning("Acordo {$a->id} parou em $step: ".($e instanceof AppError ? $e->errorCode : $e::class.' em '.basename($e->getFile()).':'.$e->getLine()));
         if ($failures === self::FAILURES_TO_WARN) {
+            if (in_array($step, ['charges', 'slips'], true)) {
+                $this->events->agreement($a, $settings, 'boletos_falharam');
+            }
             $this->warnTeam($a, 'Acordo pelo WhatsApp parado', match ($step) {
                 'term' => 'O termo não pôde ser gerado pelo modelo do escritório.',
                 'envelope', 'signature' => 'O envio para assinatura não foi concluído.',

@@ -75,6 +75,7 @@ const PAGES: Record<string, string> = {
   'odsign/settings': 'Configurações',
   'integrations/odsign': 'ODSign',
   'integrations/cobrancas': 'Cobranças',
+  'integrations/acordos': 'Acordos pelo WhatsApp',
   'integrations/agenda': 'Agenda no calendário',
 };
 // Abas no caminho (ficha do contato, financeiro): o nome é o da aba, para não repetir o h1 (o nome do contato).

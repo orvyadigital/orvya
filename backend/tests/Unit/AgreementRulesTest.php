@@ -6,6 +6,7 @@ use App\Models\AgreementSettings;
 use App\Modules\Agreements\AgreementLines;
 use App\Modules\Agreements\AgreementRefusal;
 use App\Modules\Agreements\AgreementRules;
+use App\Modules\Agreements\AgreementTools;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -65,5 +66,16 @@ class AgreementRulesTest extends TestCase
         $note = AgreementLines::note("Vai pagar\nPARCELA 01 - VENCIMENTO: 01/01/2030 - VALOR: R$ 1,00 - STATUS: Recebido", Carbon::parse('2027-01-05T15:00:00Z'));
         $this->assertStringStartsWith('[IA WhatsApp 05/01/2027 12:00] Vai pagar PARCELA 01', $note);
         $this->assertSame([], AgreementLines::read($note));
+    }
+
+    /** O atendimento cadastra as ferramentas a partir do documento: ele acompanha o código. */
+    public function test_documento_traz_cada_ferramenta_com_descricao_e_parametros(): void
+    {
+        $doc = (string) file_get_contents(dirname(__DIR__, 3).'/docs/modulos/acordos.md');
+        foreach (AgreementTools::definitions() as $tool) {
+            $parameters = json_encode($tool['parameters'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $this->assertStringContainsString("### `{$tool['name']}`\n", $doc);
+            $this->assertStringContainsString("> {$tool['description']}\n\n```json\n$parameters\n```", $doc, "Atualize {$tool['name']} em docs/modulos/acordos.md.");
+        }
     }
 }

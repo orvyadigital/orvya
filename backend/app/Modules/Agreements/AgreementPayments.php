@@ -4,6 +4,7 @@ namespace App\Modules\Agreements;
 
 use App\Models\Activity;
 use App\Models\Agreement;
+use App\Models\AgreementSettings;
 use App\Models\ProviderCharge;
 use App\Modules\Activities\ActivityUtils;
 
@@ -15,7 +16,9 @@ class AgreementPayments
 {
     private const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED'];
 
-    public function sync(Agreement $a): void
+    public function __construct(private AgreementEvents $events) {}
+
+    public function sync(Agreement $a, AgreementSettings $settings): void
     {
         $task = $a->activityId ? Activity::query()->whereKey($a->activityId)->first(['id', 'status', 'description', 'deletedAt']) : null;
         $pending = $a->installments->where('status', 'PENDING');
@@ -29,6 +32,7 @@ class AgreementPayments
             }
             $paidAt = substr((string) $charge?->paidAt, 0, 10) ?: ($line['paidAt'] ?? null) ?: ActivityUtils::spToday();
             $p->update(['status' => 'PAID', 'paidAt' => ActivityUtils::pureDate($paidAt)]);
+            $this->events->agreement($a, $settings, 'parcela_paga', ":{$p->number}");
             if ($charge && $task) {
                 AgreementTask::rewrite($a, static fn (string $description) => AgreementLines::markPaid($description, $p->number, $paidAt));
             }

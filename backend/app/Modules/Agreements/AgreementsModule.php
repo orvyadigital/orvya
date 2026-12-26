@@ -16,6 +16,8 @@ class AgreementsModule extends ServiceProvider
         $jobs = $this->app->make(JobsService::class);
         $steps = fn (): AgreementSteps => $this->app->make(AgreementSteps::class);
         $jobs->register(AgreementSteps::JOB, static fn (array $d) => $steps()->advance($d['id']));
+        $jobs->register(AgreementEvents::JOB, fn (array $d) => $this->app->make(AgreementEvents::class)->deliver($d['id']));
+        $jobs->cron('agreements.notify.due', '* * * * *', fn () => $this->app->make(AgreementEvents::class)->deliverDue());
         $jobs->cron(AgreementSteps::CRON, '*/5 * * * *', static fn () => $steps()->resume());
     }
 }
