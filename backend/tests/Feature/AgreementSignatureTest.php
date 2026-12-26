@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Core\Support\Crypto;
 use App\Models\Agreement;
 use App\Models\AgreementAuthorization;
+use App\Models\AgreementEvent;
 use App\Models\AgreementInstallment;
 use App\Models\Document;
 use App\Models\Matter;
@@ -205,6 +207,7 @@ class AgreementSignatureTest extends AgreementTestCase
     public function test_recusa_anulacao_e_prazo_do_termo_liberam_o_processo(): void
     {
         $odsign = $this->ready();
+        $this->settings->update(['webhookUrl' => 'https://example.com/avisos', 'webhookSecretEnc' => Crypto::encrypt('x')]);
         [$a] = $this->agreed();
         $this->work();
         $envelope = OdsignEnvelope::admin()->findOrFail($a->fresh()->envelopeId);
@@ -220,6 +223,7 @@ class AgreementSignatureTest extends AgreementTestCase
         $this->assertSame('EXPIRED', $b->status);
         $this->assertSame('voided', $odsign->envelopes[OdsignEnvelope::admin()->findOrFail($b->envelopeId)->odsignId]['status']);
         $this->assertSame('expirado', $this->ok('fl_situacao_acordo', ['acordo_id' => $b->id], $conversation)['situacao']);
+        $this->assertSame([$a->id => 'acordo_recusado', $b->id => 'acordo_expirado'], AgreementEvent::admin()->where('tenantId', $a->tenantId)->orderBy('createdAt')->get()->mapWithKeys(static fn ($e) => [$e->payload['acordo_id'] => $e->event])->all());
     }
 
     public function test_configuracao_incompleta_ou_chave_geral_desligada_nao_criam_nada(): void

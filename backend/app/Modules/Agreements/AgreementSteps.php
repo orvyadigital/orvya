@@ -93,10 +93,7 @@ class AgreementSteps
         if ($a->status === 'PREPARING' && self::late($a)) {
             $step = 'envelope';
             $found = $this->document->find($a);
-            $a->update($found ? ['envelopeId' => $found, 'status' => 'AWAITING_SIGNATURE'] : ['status' => 'EXPIRED']);
-            if (! $found) {
-                $this->events->agreement($a, $settings, 'acordo_expirado');
-            }
+            $this->events->change($a, $settings, $found ? ['envelopeId' => $found, 'status' => 'AWAITING_SIGNATURE'] : ['status' => 'EXPIRED'], $found ? null : 'acordo_expirado');
         } elseif ($a->status === 'PREPARING' && $settings->writesEnabled) {
             $this->prepare($a, $settings, $step);
         }
@@ -134,8 +131,7 @@ class AgreementSteps
         $this->slips->issue($a, $settings);
         $step = 'slips';
         if ($a->slipsDocumentId === null && $a->installments->contains('status', 'PENDING')) {
-            $a->update(['slipsDocumentId' => $this->slips->pdf($a, $settings)]);
-            $this->events->agreement($a, $settings, 'boletos_prontos');
+            $this->events->change($a, $settings, ['slipsDocumentId' => $this->slips->pdf($a, $settings)], 'boletos_prontos');
         }
         if ($a->slipsDocumentId !== null && $a->slipsAttachedAt === null) {
             $this->task->attach($a, $a->slipsDocumentId, 'slips', AgreementSlips::fileName($a));
@@ -163,8 +159,7 @@ class AgreementSteps
         if (in_array($envelope->status, ['created', 'sent', 'delivered', 'correct'], true) && self::late($a)) {
             // Se a pessoa assinou agora há pouco, o ODSign recusa a anulação, e a próxima conferência traz a conclusão.
             $this->envelopes->void($envelope->id, 'O primeiro vencimento do acordo passou sem a assinatura.');
-            $a->update(['status' => 'EXPIRED']);
-            $this->events->agreement($a, $settings, 'acordo_expirado');
+            $this->events->change($a, $settings, ['status' => 'EXPIRED'], 'acordo_expirado');
 
             return;
         }
@@ -175,10 +170,7 @@ class AgreementSteps
             default => [null, null],
         };
         if ($status !== null) {
-            $a->update(['status' => $status] + ($status === 'SIGNED' ? ['signedAt' => $envelope->completedAt ?? Carbon::now()] : []));
-        }
-        if ($event !== null) {
-            $this->events->agreement($a, $settings, $event);
+            $this->events->change($a, $settings, ['status' => $status] + ($status === 'SIGNED' ? ['signedAt' => $envelope->completedAt ?? Carbon::now()] : []), $event);
         }
     }
 

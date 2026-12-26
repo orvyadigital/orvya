@@ -5,12 +5,15 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Jobs\JobsService;
 use App\Core\Support\Crypto;
+use App\Models\Activity;
 use App\Models\Agreement;
 use App\Models\AgreementAuthorization;
 use App\Models\AgreementEvent;
 use App\Models\Alert;
 use App\Models\AuditLog;
 use App\Modules\Agreements\AgreementEvents;
+use App\Modules\Agreements\AgreementSteps;
+use App\Modules\Efi\EfiClient;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -188,5 +191,41 @@ class AgreementTeamTest extends AgreementTestCase
         $event = AgreementEvent::admin()->where('tenantId', $this->office['tenant']->id)->firstOrFail();
         $this->assertSame(['autorizacao_decidida', $conversation['X-Libredesk-Conversation-UUID'], null], [$event->event, $event->payload['conversa_uuid'], $event->payload['acordo_id']]);
         $this->assertSame('REFUSED', AgreementAuthorization::admin()->findOrFail($id)->status);
+    }
+
+    public function test_cada_parcela_paga_e_a_falha_repetida_dos_boletos_avisam_uma_vez(): void
+    {
+        EfiClient::resetTokens();
+        EfiClient::$retryDelaysMs = [0, 0, 0];
+        $odsign = $this->ready($efi = new EfiFake('https://cobrancas-h.api.efipay.com.br'));
+        $this->settings->update(['webhookUrl' => self::HOOK, 'webhookSecretEnc' => Crypto::encrypt('x')]);
+        [$a] = $this->agreed();
+        $this->work();
+        $efi->listingBehind = true;
+        $break = static fn () => $efi->failNext['/v1/charge/one-step'] = ['status' => 503];
+        $break();
+        $this->sign($odsign, $a);
+        $this->work();
+        $events = static fn (string $event): int => AgreementEvent::admin()->where('tenantId', $a->tenantId)->where('event', $event)->count();
+        for ($i = 0; $i < 4; $i++) {
+            $this->travel(4)->hours();
+            $break();
+            app(AgreementSteps::class)->resume();
+        }
+        $this->assertGreaterThanOrEqual(3, $a->fresh()->failures);
+        $this->assertSame([1, 0], [$events('boletos_falharam'), $events('boletos_prontos')]);
+
+        $efi->failNext = [];
+        $efi->listingBehind = false;
+        $this->travel(4)->hours();
+        app(AgreementSteps::class)->resume();
+        $this->assertSame(1, $events('boletos_prontos'));
+
+        $task = Activity::admin()->findOrFail($a->fresh()->activityId);
+        $task->update(['description' => str_replace('STATUS: PENDENTE', 'STATUS: Recebido em 27/12/2026', (string) $task->description)]);
+        for ($i = 0; $i < 2; $i++) {
+            app(AgreementSteps::class)->resume();
+        }
+        $this->assertSame(3, $events('parcela_paga'));
     }
 }

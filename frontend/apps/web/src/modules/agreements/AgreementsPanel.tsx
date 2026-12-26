@@ -209,7 +209,7 @@ function SettingsForm({ settings: s }: { settings: AgreementSettings }) {
             label="Assistente faz acordos, envia para assinatura e emite boletos"
           />
           <p className="m-0 text-sm text-muted-foreground">
-            Desligado, o assistente só consulta. Os acordos já assinados continuam até a emissão dos boletos.
+            Desligado, o assistente só consulta, e os acordos em curso esperam ligar de novo para seguir.
           </p>
           {s.pending.length > 0 && (
             <Banner tone="warning" title="Falta configurar">

@@ -3,6 +3,7 @@
 namespace App\Modules\Agreements;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
 use App\Core\Support\Crypto;
 use App\Models\Agreement;
@@ -11,6 +12,7 @@ use App\Models\AgreementSettings;
 use App\Modules\Captain\Knowledge\DocumentSource;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB as Database;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -37,6 +39,21 @@ class AgreementEvents
         $this->record($settings, $event, "$event:{$a->id}$suffix", $a->conversationId, $a->id, $a->matterId);
     }
 
+    /**
+     * Muda o acordo e registra o aviso juntos: um sem o outro deixaria o atendimento sem saber.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function change(Agreement $a, AgreementSettings $settings, array $changes, ?string $event): void
+    {
+        Db::tx(function () use ($a, $settings, $changes, $event) {
+            $a->update($changes);
+            if ($event !== null) {
+                $this->agreement($a, $settings, $event);
+            }
+        });
+    }
+
     public function record(AgreementSettings $settings, string $event, string $dedupeKey, string $conversationId, ?string $agreementId, string $matterId): void
     {
         if (! $settings->webhookUrl || ! $settings->webhookSecretEnc) {
@@ -48,7 +65,8 @@ class AgreementEvents
             'payload' => ['evento' => $event, 'ocorrido_em' => $now->copy()->utc()->format('Y-m-d\TH:i:s\Z'), 'conversa_uuid' => $conversationId, 'acordo_id' => $agreementId, 'processo_id' => $matterId],
         ]);
         if ($row->wasRecentlyCreated) {
-            $this->jobs->enqueue(self::JOB, ['id' => $row->id]);
+            // Só depois de gravado. Se a fila não aceitar agora, a passada de cada minuto entrega.
+            Database::afterCommit(fn () => rescue(fn () => $this->jobs->enqueue(self::JOB, ['id' => $row->id])));
         }
     }
 
@@ -64,8 +82,8 @@ class AgreementEvents
     public function deliver(string $id): void
     {
         Cache::lock("agreements:notify:$id", 60)->get(function () use ($id) {
-            $row = AgreementEvent::query()->findOrFail($id);
-            if ($row->status !== 'PENDING' || $row->nextAttemptAt->isFuture()) {
+            $row = AgreementEvent::query()->find($id);
+            if ($row?->status !== 'PENDING' || $row->nextAttemptAt->isFuture()) {
                 return;
             }
             $settings = AgreementSettings::query()->first();

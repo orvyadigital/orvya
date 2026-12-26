@@ -2,6 +2,7 @@
 
 namespace App\Modules\Agreements;
 
+use App\Core\Database\Db;
 use App\Models\Activity;
 use App\Models\Agreement;
 use App\Models\AgreementSettings;
@@ -31,8 +32,10 @@ class AgreementPayments
                 continue;
             }
             $paidAt = substr((string) $charge?->paidAt, 0, 10) ?: ($line['paidAt'] ?? null) ?: ActivityUtils::spToday();
-            $p->update(['status' => 'PAID', 'paidAt' => ActivityUtils::pureDate($paidAt)]);
-            $this->events->agreement($a, $settings, 'parcela_paga', ":{$p->number}");
+            Db::tx(function () use ($a, $settings, $p, $paidAt) {
+                $p->update(['status' => 'PAID', 'paidAt' => ActivityUtils::pureDate($paidAt)]);
+                $this->events->agreement($a, $settings, 'parcela_paga', ":{$p->number}");
+            });
             if ($charge && $task) {
                 AgreementTask::rewrite($a, static fn (string $description) => AgreementLines::markPaid($description, $p->number, $paidAt));
             }
