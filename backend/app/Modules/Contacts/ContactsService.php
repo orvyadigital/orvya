@@ -19,6 +19,7 @@ use App\Core\Support\Pagination;
 use App\Core\Support\Reports;
 use App\Core\Support\RequestIntent;
 use App\Core\Support\SheetReader;
+use App\Models\Agreement;
 use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\CaptainContactInsight;
@@ -467,6 +468,7 @@ class ContactsService
         $r['calculations'] = DebtCalculation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId])
             + RgpsCalculation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $r['envelopes'] = OdsignEnvelope::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['agreements'] = Agreement::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $merge = Db::arrayParam($mergeIds);
         Db::app()->delete('DELETE FROM "ProviderCustomerLink" l WHERE l."tenantId" = ? AND l."contactId" = ANY(?::text[])
             AND EXISTS (SELECT 1 FROM "ProviderCustomerLink" o WHERE o."tenantId" = l."tenantId" AND o."accountId" = l."accountId" AND o.provider = l.provider

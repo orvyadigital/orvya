@@ -176,6 +176,11 @@ final class AuditLabels
         'support.identity' => 'Identidade confirmada no atendimento automático',
         'support.invoice.due_date' => 'Vencimento da fatura alterado no atendimento automático',
         'support.refund' => 'Fatura estornada no atendimento automático',
+        'agreement.key.create' => 'Chave dos acordos pelo WhatsApp gerada',
+        'agreement.key.revoke' => 'Chave dos acordos pelo WhatsApp revogada',
+        'agreement.tool' => 'Ferramenta de acordo usada pelo assistente de WhatsApp',
+        'agreement.user.create' => 'Usuário do assistente de WhatsApp criado',
+        'matter.debtorLawyer' => 'Advogado da parte cobrada marcado no processo',
         'support.tool' => 'Ferramenta usada no atendimento automático',
 
         // Sistema, versões e banco de dados

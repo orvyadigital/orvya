@@ -752,6 +752,28 @@ CREATE POLICY platform_admin_access ON "ProcessMonitoring" TO orvya_admin USING 
 DROP POLICY IF EXISTS platform_admin_access ON "MonitoringTarget";
 CREATE POLICY platform_admin_access ON "MonitoringTarget" TO orvya_admin USING (true) WITH CHECK (true);
 
+-- Acordos de pagamento pelo assistente de WhatsApp.
+ALTER TABLE "AgreementSettings" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgreementSettings" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "AgreementSettings";
+CREATE POLICY tenant_isolation ON "AgreementSettings" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "Agreement" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "Agreement" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "Agreement";
+CREATE POLICY tenant_isolation ON "Agreement" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "AgreementInstallment" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgreementInstallment" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "AgreementInstallment";
+CREATE POLICY tenant_isolation ON "AgreementInstallment" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "AgreementAuthorization" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgreementAuthorization" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "AgreementAuthorization";
+CREATE POLICY tenant_isolation ON "AgreementAuthorization" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "AgreementEvent" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AgreementEvent" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "AgreementEvent";
+CREATE POLICY tenant_isolation ON "AgreementEvent" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 -- Última etapa: o GRANT geral do início alcança qualquer tabela criada por migração. Tudo no schema sem RLS
 -- fecha para o runtime, exceto os dados de referência somente leitura abaixo. Tabela nova de leitura global
 -- entra nesta lista de propósito. REVOKE em vez de erro: esquecer um item nega acesso, não impede o boot.
