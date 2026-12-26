@@ -13,7 +13,7 @@ const perms = vi.hoisted(() => ({
   feature: () => true,
 }));
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: 'u1', name: 'Pessoa' } }),
+  useMe: () => ({ user: { id: 'u1', name: 'Pessoa' }, features: {} }),
   usePerms: () => perms,
   useRefreshMe: () => vi.fn(),
 }));
