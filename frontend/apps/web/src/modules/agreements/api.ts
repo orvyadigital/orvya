@@ -72,7 +72,7 @@ export const AGREEMENTS_KEY = ['agreements'] as const;
 export const SETTINGS_KEY = [...AGREEMENTS_KEY, 'settings'] as const;
 
 /** Só o escritório preparado recebe a chave: sem ela, nada aparece. */
-export const useAgreementsEnabled = () => useMe().features.agreements === true;
+export const useAgreementsEnabled = () => useMe().features?.agreements === true;
 
 /** Quem decide autorizações: coordenadores e administradores (a API confere de novo). */
 export function useCanDecide() {

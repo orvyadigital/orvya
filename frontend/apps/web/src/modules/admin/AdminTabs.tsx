@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ACTIVITY_TITLE_TYPES } from '@orvya/shared';
 import { Icon, PageHeader, Tabs, type IconName, type TabSection } from '@orvya/ui';
 import { useMe, usePerms } from '@/lib/auth';
+import { useAgreementsEnabled, useCanDecide } from '@/modules/agreements/api';
 import { useCaptainStatus } from '@/modules/captain/api';
 import { CAPTAIN_CONFIG_SECTIONS, KNOWLEDGE_SECTIONS } from '@/modules/captain/configLinks';
 import { useOdsignEnabled } from '@/modules/odsign/api';
@@ -24,6 +25,8 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
   const me = useMe();
   const perms = usePerms();
   const odsign = useOdsignEnabled();
+  const decides = useCanDecide();
+  const agreements = useAgreementsEnabled() && decides;
   const portal = me.features?.customerPortal !== false;
   const clients = new URLSearchParams(search).get('section') === 'clients';
   const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
@@ -61,6 +64,14 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         to: '/app/integrations/cobrancas',
         hidden: !perms.can('financial.access'),
         active: at('/app/integrations/cobrancas'),
+      },
+      {
+        key: 'acordos',
+        label: 'Acordos pelo WhatsApp',
+        icon: <Icon name="whatsapp" />,
+        to: '/app/integrations/acordos',
+        hidden: !agreements,
+        active: at('/app/integrations/acordos'),
       },
       {
         key: 'agenda',
