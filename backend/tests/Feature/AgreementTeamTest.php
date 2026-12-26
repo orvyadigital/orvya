@@ -11,6 +11,8 @@ use App\Models\AgreementAuthorization;
 use App\Models\AgreementEvent;
 use App\Models\Alert;
 use App\Models\AuditLog;
+use App\Models\Team;
+use App\Models\TeamMember;
 use App\Modules\Agreements\AgreementEvents;
 use App\Modules\Agreements\AgreementSteps;
 use App\Modules\Efi\EfiClient;
@@ -227,5 +229,33 @@ class AgreementTeamTest extends AgreementTestCase
             app(AgreementSteps::class)->resume();
         }
         $this->assertSame(3, $events('parcela_paga'));
+    }
+
+    public function test_equipe_responsavel_recebe_a_tarefa_e_os_avisos(): void
+    {
+        $odsign = $this->ready();
+        $tenantId = $this->office['tenant']->id;
+        $member = $this->addMember($tenantId, 'COLLABORATOR');
+        $team = Team::admin()->create(['tenantId' => $tenantId, 'name' => 'Agenda de acordos']);
+        $this->office['client']->patch('/agreements/settings', ['responsibleTeamId' => $team->id])->assertStatus(422);
+        TeamMember::insertRows([['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $member['user']->id]]);
+        $view = $this->office['client']->patch('/agreements/settings', ['responsibleTeamId' => $team->id])->assertOk()->json();
+        $this->assertSame([null, $team->id, []], [$view['responsibleId'], $view['responsibleTeamId'], $view['pending']]);
+        $this->assertContains($team->id, array_column($view['options']['teams'], 'id'));
+
+        [$a, $conversation] = $this->agreed();
+        $this->work();
+        $this->sign($odsign, $a);
+        $this->work();
+        $task = Activity::admin()->findOrFail($a->fresh()->activityId);
+        $this->assertSame([null, $team->id], [$task->responsibleId, $task->responsibleTeamId]);
+        $this->assertNotNull($a->fresh()->slipsAttachedAt);
+
+        $other = $this->lawsuit($this->office, $this->debtor);
+        $this->ok('fl_pedir_autorizacao', ['processo_id' => $other->id, 'parcelas' => self::installments(4, 13500), 'motivo' => 'Teste.'], $this->next($conversation));
+        $this->assertTrue(Alert::admin()->where('tenantId', $tenantId)->where('userId', $member['user']->id)->where('title', 'Pedido de autorização de acordo')->exists());
+
+        $view = $this->office['client']->patch('/agreements/settings', ['responsibleId' => $this->office['user']->id])->assertOk()->json();
+        $this->assertNull($view['responsibleTeamId']);
     }
 }

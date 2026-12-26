@@ -22,7 +22,7 @@ final class Schemas
             'surchargePct' => Z::coerceNumber('Informe um percentual.')->min(0, 'Mínimo 0')->max(100, 'Máximo 100'),
             'roundTo' => $amount(0.01, 'Mínimo de R$ 0,01.'),
             'firstDueDays' => Z::coerceNumber('Informe um número.')->int('Informe um número inteiro.')->min(1, 'Mínimo de 1 dia.')->max(120, 'Máximo de 120 dias.'),
-            'templateId' => Common::optId(), 'accountId' => Common::optId(), 'titleItemId' => Common::optId(), 'responsibleId' => Common::optId(),
+            'templateId' => Common::optId(), 'accountId' => Common::optId(), 'titleItemId' => Common::optId(), 'responsibleId' => Common::optId(), 'responsibleTeamId' => Common::optId(),
             'webhookUrl' => Z::string()->trim()->max(500, 'Use até 500 caracteres.')->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null),
         ]));
     }

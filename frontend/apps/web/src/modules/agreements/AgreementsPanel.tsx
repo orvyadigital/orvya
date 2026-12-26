@@ -42,6 +42,7 @@ const FIELDS = [
   'accountId',
   'titleItemId',
   'responsibleId',
+  'responsibleTeamId',
   'webhookUrl',
 ] as const;
 type Draft = Pick<AgreementSettings, (typeof FIELDS)[number]>;
@@ -171,12 +172,11 @@ function SettingsForm({ settings: s }: { settings: AgreementSettings }) {
     save.mutate({ writesEnabled: on });
   };
   const choice = (
-    key: 'templateId' | 'accountId' | 'titleItemId' | 'responsibleId',
+    key: 'templateId' | 'accountId' | 'titleItemId',
     label: string,
     options: { id: string; name: string }[],
-    hint?: string,
   ) => (
-    <Field label={label} htmlFor={`agreements-${key}`} error={errors[key]} hint={hint}>
+    <Field label={label} htmlFor={`agreements-${key}`} error={errors[key]}>
       <Select
         id={`agreements-${key}`}
         value={v[key] ?? ''}
@@ -267,12 +267,33 @@ function SettingsForm({ settings: s }: { settings: AgreementSettings }) {
             {choice('templateId', 'Modelo do termo', s.options.templates)}
             {choice('accountId', 'Conta que emite os boletos', s.options.accounts)}
             {choice('titleItemId', 'Título da tarefa', s.options.titles)}
-            {choice(
-              'responsibleId',
-              'Responsável pela tarefa',
-              s.options.members,
-              'Também recebe os avisos quando algo precisa da equipe.',
-            )}
+            <Field
+              label="Responsável pela tarefa"
+              htmlFor="agreements-responsible"
+              error={errors.responsibleId || errors.responsibleTeamId}
+              hint="Pessoa ou equipe. Também recebe os avisos quando algo precisa de alguém do escritório."
+            >
+              <Select
+                id="agreements-responsible"
+                value={
+                  v.responsibleTeamId
+                    ? `team:${v.responsibleTeamId}`
+                    : v.responsibleId
+                      ? `user:${v.responsibleId}`
+                      : ''
+                }
+                placeholder="Escolha"
+                onChange={(e) => {
+                  const [kind, id] = e.target.value.split(':');
+                  set('responsibleId', kind === 'user' ? id : null);
+                  set('responsibleTeamId', kind === 'team' ? id : null);
+                }}
+                options={[
+                  ...s.options.teams.map((t) => ({ value: `team:${t.id}`, label: `Equipe ${t.name}` })),
+                  ...s.options.members.map((m) => ({ value: `user:${m.id}`, label: m.name })),
+                ]}
+              />
+            </Field>
           </FormRow>
         </FormStack>
       </Card>

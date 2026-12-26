@@ -36,7 +36,7 @@ class AgreementTask
             $row = Agreement::query()->lockForUpdate()->findOrFail($a->id);
             if ($row->activityId === null) {
                 $task = $this->activities->create([
-                    'type' => 'TASK', 'titleItemId' => $settings->titleItemId, 'matterId' => $row->matterId, 'responsibleId' => $settings->responsibleId,
+                    'type' => 'TASK', 'titleItemId' => $settings->titleItemId, 'matterId' => $row->matterId, 'responsibleId' => $settings->responsibleId, 'responsibleTeamId' => $settings->responsibleTeamId,
                     'dueDate' => self::dueDate((string) ActivityUtils::isoOf($a->installments->min('dueDate'))), 'priority' => 0, 'description' => self::description($a, (array) $row->notes),
                 ], ['skipAlerts' => true]);
                 $row->update(['activityId' => $task['id']]);

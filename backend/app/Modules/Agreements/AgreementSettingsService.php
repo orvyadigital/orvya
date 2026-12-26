@@ -11,6 +11,7 @@ use App\Models\DocumentTemplate;
 use App\Models\FinancialAccount;
 use App\Models\Membership;
 use App\Models\OdsignConnection;
+use App\Models\TeamMember;
 use Illuminate\Support\Carbon;
 
 /** Configuração dos acordos pelo WhatsApp: a chave das ferramentas, a chave geral e os limites do escritório. */
@@ -46,6 +47,16 @@ class AgreementSettingsService
         return $settings;
     }
 
+    /** Quem responde pelos acordos hoje: a pessoa escolhida ou os membros ativos da equipe. @return list<string> */
+    public static function responsibleUsers(AgreementSettings $settings): array
+    {
+        $ids = $settings->responsibleTeamId
+            ? TeamMember::admin()->where('tenantId', $settings->tenantId)->where('teamId', $settings->responsibleTeamId)->pluck('userId')->all()
+            : array_filter([$settings->responsibleId]);
+
+        return Membership::admin()->where('tenantId', $settings->tenantId)->whereIn('userId', $ids)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->orderBy('userId')->pluck('userId')->all();
+    }
+
     /**
      * O que falta para concluir um acordo, em frases para a equipe. Vazio: pode ligar. Roda no contexto do escritório.
      *
@@ -57,7 +68,6 @@ class AgreementSettingsService
         $variables = $template ? array_column(DocumentVariables::readCustomVariables($template->customVariables), 'name') : [];
         $account = $settings->accountId ? FinancialAccount::query()->find($settings->accountId) : null;
         $title = $settings->titleItemId && ActivityTitleItem::query()->where('id', $settings->titleItemId)->where('type', 'TASK')->exists();
-        $responsible = $settings->responsibleId && Membership::admin()->where('tenantId', $settings->tenantId)->where('userId', $settings->responsibleId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->exists();
         $missing = array_diff(AgreementDocument::REQUIRED_VARIABLES, $variables);
 
         return array_values(array_filter([
@@ -69,7 +79,7 @@ class AgreementSettingsService
             },
             $account?->chargeProvider ? null : 'Escolha a conta que emite os boletos.',
             $title ? null : 'Escolha o título da tarefa de acordo.',
-            $responsible ? null : 'Escolha o responsável pelos acordos.',
+            self::responsibleUsers($settings) !== [] ? null : 'Escolha a pessoa ou a equipe responsável pelos acordos.',
             OdsignConnection::query()->where('status', 'ACTIVE')->exists() ? null : 'Conecte a conta de assinatura digital.',
         ]));
     }

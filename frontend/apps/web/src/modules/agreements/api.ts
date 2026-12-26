@@ -61,10 +61,11 @@ export interface AgreementSettings {
   accountId: string | null;
   titleItemId: string | null;
   responsibleId: string | null;
+  responsibleTeamId: string | null;
   webhookUrl: string | null;
   hasWebhookSecret: boolean;
   pending: string[];
-  options: Record<'templates' | 'accounts' | 'titles' | 'members', Choice[]>;
+  options: Record<'templates' | 'accounts' | 'titles' | 'teams' | 'members', Choice[]>;
 }
 
 export const AGREEMENTS_KEY = ['agreements'] as const;

@@ -3375,32 +3375,34 @@ model LegalKnowledgeSection {
 /// Acordos de pagamento pelo assistente de WhatsApp: uma linha por escritório que usa. Sem `keyHash`, nenhuma ferramenta
 /// responde; `writesEnabled` é a chave geral das que criam algo.
 model AgreementSettings {
-  id               String    @id @default(cuid())
-  tenantId         String    @unique
-  writesEnabled    Boolean   @default(false)
+  id                String    @id @default(cuid())
+  tenantId          String    @unique
+  writesEnabled     Boolean   @default(false)
   /// SHA-256 da chave das ferramentas `fl_*`, que identifica o escritório.
-  keyHash          String?   @unique
-  keyCreatedAt     DateTime?
-  keyCreatedById   String?
+  keyHash           String?   @unique
+  keyCreatedAt      DateTime?
+  keyCreatedById    String?
   /// Caixa de entrada do atendimento a que a chave está presa.
-  inboxId          String?
+  inboxId           String?
   /// Usuário "Assistente WhatsApp", sem acesso ao sistema, em nome de quem as ações são registradas.
-  technicalUserId  String?
-  maxInstallments  Int       @default(3)
-  minInstallment   Decimal   @default(100) @db.Decimal(14, 2)
+  technicalUserId   String?
+  maxInstallments   Int       @default(3)
+  minInstallment    Decimal   @default(100) @db.Decimal(14, 2)
   /// Acréscimo do parcelado sobre o valor à vista, em %.
-  surchargePct     Decimal   @default(8) @db.Decimal(5, 2)
+  surchargePct      Decimal   @default(8) @db.Decimal(5, 2)
   /// A parcela é arredondada para cima, em múltiplos deste valor.
-  roundTo          Decimal   @default(5) @db.Decimal(14, 2)
-  firstDueDays     Int       @default(30)
-  templateId       String?
-  accountId        String?
-  titleItemId      String?
-  responsibleId    String?
-  webhookUrl       String?
-  webhookSecretEnc String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  roundTo           Decimal   @default(5) @db.Decimal(14, 2)
+  firstDueDays      Int       @default(30)
+  templateId        String?
+  accountId         String?
+  titleItemId       String?
+  /// Quem recebe a tarefa e os avisos: uma pessoa ou uma equipe, nunca as duas.
+  responsibleId     String?
+  responsibleTeamId String?
+  webhookUrl        String?
+  webhookSecretEnc  String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 }
 
 /// Acordo feito pelo assistente. Situação: PREPARING, AWAITING_SIGNATURE, SIGNED, SETTLED, BROKEN, DECLINED, EXPIRED ou

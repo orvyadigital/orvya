@@ -2,6 +2,7 @@
 
 namespace App\Modules\Agreements;
 
+use App\Core\Context\Ctx;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Shared\Money;
@@ -10,6 +11,7 @@ use App\Core\Support\Phone;
 use App\Models\Agreement;
 use App\Models\AgreementSettings;
 use App\Models\Document;
+use App\Models\Membership;
 use App\Models\OdsignEnvelope;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Documents\DocumentsService;
@@ -35,14 +37,26 @@ class AgreementDocument
     {
         $file = $this->templates->generate([
             'templateId' => $settings->templateId, 'title' => self::title($a), 'format' => 'PDF', 'contactId' => $a->contactId, 'matterId' => $a->matterId,
-            'responsibleId' => $settings->responsibleId, 'customValues' => self::values($a),
+            'responsibleId' => self::issuer($a, $settings), 'customValues' => self::values($a),
         ]);
         if ($file['missing'] !== []) {
             throw Errors::rule('AGREEMENT_TEMPLATE_INCOMPLETE', 'O modelo do acordo ficou com campos sem valor: '.implode(', ', array_column($file['missing'], 'label')).'.');
         }
         $links = ['contactId' => $a->contactId, 'matterId' => $a->matterId];
 
-        return $this->documents->storeGenerated($file['buffer'], self::title($a).'.pdf', self::title($a), $links, (string) $settings->responsibleId, "agreement:{$a->id}:term")->id;
+        return $this->documents->storeGenerated($file['buffer'], self::title($a).'.pdf', self::title($a), $links, (string) Ctx::userId(), "agreement:{$a->id}:term")->id;
+    }
+
+    /**
+     * A pessoa em nome de quem o termo sai. Com uma equipe responsável, vale quem cuida do processo; se não está mais no
+     * escritório, um membro da equipe.
+     */
+    private static function issuer(Agreement $a, AgreementSettings $settings): ?string
+    {
+        $owner = $settings->responsibleTeamId ? $a->matter->responsibleId : null;
+        $active = $owner && Membership::query()->where('userId', $owner)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->exists();
+
+        return $active ? $owner : (AgreementSettingsService::responsibleUsers($settings)[0] ?? null);
     }
 
     /**

@@ -14,6 +14,7 @@ use App\Models\AgreementSettings;
 use App\Models\DocumentTemplate;
 use App\Models\FinancialAccount;
 use App\Models\Membership;
+use App\Models\Team;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Captain\Knowledge\DocumentSource;
 use App\Modules\Matters\MatterAccess;
@@ -54,12 +55,13 @@ class AgreementOffice
         return [
             'writesEnabled' => $s->writesEnabled, 'hasKey' => $s->keyHash !== null, 'keyCreatedAt' => $s->keyCreatedAt, 'inboxId' => $s->inboxId,
             'maxInstallments' => $s->maxInstallments, 'minInstallment' => $s->minInstallment, 'surchargePct' => $s->surchargePct, 'roundTo' => $s->roundTo, 'firstDueDays' => $s->firstDueDays,
-            'templateId' => $s->templateId, 'accountId' => $s->accountId, 'titleItemId' => $s->titleItemId, 'responsibleId' => $s->responsibleId,
+            'templateId' => $s->templateId, 'accountId' => $s->accountId, 'titleItemId' => $s->titleItemId, 'responsibleId' => $s->responsibleId, 'responsibleTeamId' => $s->responsibleTeamId,
             'webhookUrl' => $s->webhookUrl, 'hasWebhookSecret' => $s->webhookSecretEnc !== null, 'pending' => AgreementSettingsService::pending($s),
             'options' => [
                 'templates' => DocumentTemplate::query()->orderBy('title')->get(['id', 'title'])->map(static fn ($t) => ['id' => $t->id, 'name' => $t->title])->all(),
                 'accounts' => FinancialAccount::query()->whereNotNull('chargeProvider')->where('isActive', true)->orderBy('name')->get(['id', 'name'])->map(static fn ($a) => ['id' => $a->id, 'name' => $a->name])->all(),
                 'titles' => ActivityTitleItem::query()->where('type', 'TASK')->orderBy('name')->get(['id', 'name'])->map(static fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(),
+                'teams' => Team::query()->whereHas('members')->orderBy('name')->get(['id', 'name'])->map(static fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(),
                 'members' => Membership::query()->where('status', 'ACTIVE')->where('isCustomerPortal', false)->with('user:id,name')->get()->map(static fn ($m) => ['id' => $m->userId, 'name' => $m->user->name])->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all(),
             ],
         ];
@@ -78,6 +80,12 @@ class AgreementOffice
             } catch (AppError $e) {
                 throw Errors::field('webhookUrl', (string) ($e->details['fieldErrors'][0]['message'] ?? $e->getMessage()));
             }
+        }
+        // Pessoa ou equipe: escolher uma tira a outra.
+        if (($input['responsibleTeamId'] ?? null) !== null) {
+            $input['responsibleId'] = null;
+        } elseif (($input['responsibleId'] ?? null) !== null) {
+            $input['responsibleTeamId'] = null;
         }
         $s->fill($input);
         // Ligar exige tudo pronto: um acordo confirmado não pode parar por falta de cadastro.

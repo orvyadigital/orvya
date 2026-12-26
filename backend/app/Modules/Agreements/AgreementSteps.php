@@ -199,7 +199,7 @@ class AgreementSteps
         }
     }
 
-    /** Aviso no Orvya ao responsável pelos acordos e aos administradores que veem o processo. */
+    /** Aviso no Orvya à pessoa ou à equipe responsável pelos acordos e aos administradores que veem o processo. */
     public function warnTeam(Agreement $a, string $title, string $body, string $dedupeKey): void
     {
         self::warn($this->alerts, $a->tenantId, $a->matter, $title, $body, $dedupeKey);
@@ -207,9 +207,10 @@ class AgreementSteps
 
     public static function warn(AlertsService $alerts, string $tenantId, Matter $matter, string $title, string $body, string $dedupeKey): void
     {
-        $responsible = AgreementSettingsService::forTenant($tenantId)?->responsibleId;
+        $settings = AgreementSettingsService::forTenant($tenantId);
+        $responsible = $settings ? AgreementSettingsService::responsibleUsers($settings) : [];
         $users = Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
-            ->where(static fn ($q) => $q->where('isAdmin', true)->orWhere('userId', $responsible))->get()
+            ->where(static fn ($q) => $q->where('isAdmin', true)->orWhereIn('userId', $responsible))->get()
             ->filter(static fn (Membership $m) => Permissions::canViewMatter(MemberCtx::from($m, []), $matter))->pluck('userId')->all();
         $alerts->notify($users, ['tenantId' => $tenantId, 'category' => 'LAWSUIT', 'title' => $title, 'body' => $body, 'link' => "/app/matters/{$matter->id}", 'matterId' => $matter->id, 'dedupeKey' => $dedupeKey]);
     }

@@ -7,7 +7,7 @@ Tudo o que chega no corpo é entrada não confiável: identidade, limites, autor
 ## Preparar e ligar
 
 1. Na instalação, `php artisan agreements:prepare <id do escritório>` cria a configuração, desligada, e o usuário técnico "Assistente WhatsApp". Só o escritório preparado vê as telas e tem as ferramentas.
-2. Em **Configurações › Integrações › Acordos pelo WhatsApp**, um administrador confere as regras e escolhe o modelo do termo, a conta dos boletos, o título da tarefa, o responsável e o número da caixa de entrada. A tela lista o que falta.
+2. Em **Configurações › Integrações › Acordos pelo WhatsApp**, um administrador confere as regras e escolhe o modelo do termo, a conta dos boletos, o título da tarefa, a pessoa ou a equipe responsável e o número da caixa de entrada. A tela lista o que falta.
 3. Na mesma tela, **Gerar chave** mostra a chave uma única vez: é ali que o dono a copia para o atendimento. O Orvya guarda só o resumo dela. **Revogar chave** corta o acesso na hora, sem mexer nas ferramentas `orvya_*`.
 4. Para receber avisos, preencha o endereço e use **Gerar segredo dos avisos**, também mostrado uma única vez.
 5. A chave geral, **Assistente faz acordos, envia para assinatura e emite boletos**, só liga com tudo configurado. Desligada, ficam as consultas.

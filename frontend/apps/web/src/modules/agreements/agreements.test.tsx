@@ -59,10 +59,17 @@ const settings: AgreementSettings = {
   accountId: null,
   titleItemId: null,
   responsibleId: null,
+  responsibleTeamId: null,
   webhookUrl: null,
   hasWebhookSecret: false,
   pending: ['Escolha o modelo do termo.'],
-  options: { templates: [{ id: 't1', name: 'Acordo' }], accounts: [], titles: [], members: [] },
+  options: {
+    templates: [{ id: 't1', name: 'Acordo' }],
+    accounts: [],
+    titles: [],
+    teams: [{ id: 'e1', name: 'Agenda' }],
+    members: [{ id: 'u1', name: 'Ana' }],
+  },
 };
 
 function show(ui: ReactNode) {
@@ -152,6 +159,21 @@ describe('configuração dos acordos', () => {
     fireEvent.change(await screen.findByLabelText(/Modelo do termo/), { target: { value: 't1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(patch).toHaveBeenCalledWith('/agreements/settings', { templateId: 't1' }));
+  });
+
+  it('escolhe uma equipe como responsável, sem pessoa', async () => {
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue(settings as never);
+    show(<AgreementsPanel />);
+    fireEvent.change(await screen.findByLabelText(/Responsável pela tarefa/), {
+      target: { value: 'team:e1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith('/agreements/settings', {
+        responsibleId: null,
+        responsibleTeamId: 'e1',
+      }),
+    );
   });
 
   it('não pede a configuração para quem não administra', () => {

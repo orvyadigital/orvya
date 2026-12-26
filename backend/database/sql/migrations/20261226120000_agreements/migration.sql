@@ -22,6 +22,7 @@ CREATE TABLE "AgreementSettings" (
     "accountId" TEXT,
     "titleItemId" TEXT,
     "responsibleId" TEXT,
+    "responsibleTeamId" TEXT,
     "webhookUrl" TEXT,
     "webhookSecretEnc" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,

@@ -25,6 +25,7 @@ use App\Core\Database\Model;
  * @property string|null $accountId
  * @property string|null $titleItemId
  * @property string|null $responsibleId
+ * @property string|null $responsibleTeamId
  * @property string|null $webhookUrl
  * @property string|null $webhookSecretEnc
  * @property \Illuminate\Support\Carbon $createdAt

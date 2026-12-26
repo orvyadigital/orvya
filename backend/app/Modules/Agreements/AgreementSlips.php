@@ -2,6 +2,7 @@
 
 namespace App\Modules\Agreements;
 
+use App\Core\Context\Ctx;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Shared\Validators;
@@ -77,7 +78,7 @@ class AgreementSlips
             throw new AppError(503, 'BOLETO_UNAVAILABLE', 'O provedor ainda não devolveu o PDF de todos os boletos.');
         }
 
-        return $this->documents->storeGenerated($file['pdf'], self::fileName($a), 'Boletos do acordo', ['contactId' => $a->contactId, 'matterId' => $a->matterId], (string) $settings->responsibleId, "agreement:{$a->id}:slips")->id;
+        return $this->documents->storeGenerated($file['pdf'], self::fileName($a), 'Boletos do acordo', ['contactId' => $a->contactId, 'matterId' => $a->matterId], (string) Ctx::userId(), "agreement:{$a->id}:slips")->id;
     }
 
     public static function fileName(Agreement $a): string
