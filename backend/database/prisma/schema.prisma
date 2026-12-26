@@ -875,6 +875,7 @@ model Contact {
   bills             Bill[]
   entries           FinancialEntry[]
   odsignEnvelopes   OdsignEnvelope[]
+  agreements              Agreement[]
 
   @@index([tenantId, name])
 }
@@ -1049,6 +1050,8 @@ model Matter {
   isImportant     Boolean          @default(false)
   /// Processo em segredo de justiça.
   judicialSecrecy Boolean          @default(false)
+  /// Marcação da equipe: a parte cobrada tem advogado, e o assistente de acordos não negocia direto com ela.
+  debtorHasLawyer Boolean          @default(false)
   isMonitored     Boolean          @default(false)
   monitorStatus   String?
   lastMovementAt  DateTime?
@@ -1080,6 +1083,8 @@ model Matter {
   restrictedConsultations Consultation[] @relation("ConsultationRestriction")
   restrictedDocuments     Document[]     @relation("DocumentRestriction")
   odsignEnvelopes         OdsignEnvelope[]
+  agreements              Agreement[]
+  agreementAuthorizations AgreementAuthorization[]
 
   @@index([tenantId, status])
   @@unique([tenantId, recordNumber])
@@ -3365,4 +3370,151 @@ model LegalKnowledgeSection {
   version     LegalKnowledgeVersion    @relation(fields: [versionId], references: [id], onDelete: Cascade)
 
   @@unique([versionId, position])
+}
+
+/// Acordos de pagamento pelo assistente de WhatsApp: uma linha por escritório que usa. Sem `keyHash`, nenhuma ferramenta
+/// responde; `writesEnabled` é a chave geral das que criam algo.
+model AgreementSettings {
+  id                String    @id @default(cuid())
+  tenantId          String    @unique
+  writesEnabled     Boolean   @default(false)
+  /// SHA-256 da chave das ferramentas `fl_*`, que identifica o escritório.
+  keyHash           String?   @unique
+  keyCreatedAt      DateTime?
+  keyCreatedById    String?
+  /// Caixa de entrada do atendimento a que a chave está presa.
+  inboxId           String?
+  /// Usuário "Assistente WhatsApp", sem acesso ao sistema, em nome de quem as ações são registradas.
+  technicalUserId   String?
+  maxInstallments   Int       @default(3)
+  minInstallment    Decimal   @default(100) @db.Decimal(14, 2)
+  /// Acréscimo do parcelado sobre o valor à vista, em %.
+  surchargePct      Decimal   @default(8) @db.Decimal(5, 2)
+  /// A parcela é arredondada para cima, em múltiplos deste valor.
+  roundTo           Decimal   @default(5) @db.Decimal(14, 2)
+  firstDueDays      Int       @default(30)
+  templateId        String?
+  accountId         String?
+  titleItemId       String?
+  /// Quem recebe a tarefa e os avisos: uma pessoa ou uma equipe, nunca as duas.
+  responsibleId     String?
+  responsibleTeamId String?
+  webhookUrl        String?
+  webhookSecretEnc  String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+/// Acordo feito pelo assistente. Situação: PREPARING, AWAITING_SIGNATURE, SIGNED, SETTLED, BROKEN, DECLINED, EXPIRED ou
+/// CANCELED. Os índices parciais (um acordo em andamento por processo) ficam só no SQL.
+model Agreement {
+  id                  String                 @id @default(cuid())
+  tenantId            String
+  matterId            String
+  contactId           String
+  status              String
+  previewId           String
+  conversationId      String
+  previewMessageId    String
+  confirmMessageId    String
+  total               Decimal                @db.Decimal(14, 2)
+  /// WhatsApp que recebe o link da assinatura (DDD + número, só dígitos).
+  phone               String
+  authorizationId     String?
+  documentId          String?
+  envelopeId          String?
+  /// Gravado antes do pedido ao ODSign: com ele e sem `envelopeId`, confere antes de pedir de novo.
+  envelopeRequestedAt DateTime?
+  lastResentAt        DateTime?
+  signedDocumentId    String?
+  signedAt            DateTime?
+  activityId          String?
+  attachedAt          DateTime?
+  slipsDocumentId     String?
+  slipsAttachedAt     DateTime?
+  /// Etapa que parou e quando tentar de novo.
+  failedStep          String?
+  failures            Int                    @default(0)
+  retryAt             DateTime?
+  /// Informações do devedor guardadas até a tarefa existir.
+  notes               Json                   @default("[]")
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  matter              Matter                 @relation(fields: [matterId], references: [id], onDelete: Restrict)
+  contact             Contact                @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  installments        AgreementInstallment[]
+
+  @@unique([tenantId, previewId])
+  @@index([tenantId, matterId])
+  @@index([tenantId, contactId])
+  @@index([tenantId, envelopeId])
+  @@index([status, retryAt])
+}
+
+model AgreementInstallment {
+  id                String    @id @default(cuid())
+  tenantId          String
+  agreementId       String
+  number            Int
+  dueDate           DateTime  @db.Date
+  value             Decimal   @db.Decimal(14, 2)
+  /// PENDING ou PAID.
+  status            String    @default("PENDING")
+  paidAt            DateTime? @db.Date
+  /// Chave de idempotência da cobrança, a mesma no banco e no emissor.
+  chargeRef         String    @unique
+  chargeId          String?
+  chargeRequestedAt DateTime?
+  chargeIssuedAt    DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  agreement         Agreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+
+  @@unique([agreementId, number])
+  @@index([tenantId, chargeId])
+}
+
+/// Autorização da equipe para um acordo fora das regras. Situação: PENDING, APPROVED, REFUSED, USED ou REVOKED.
+model AgreementAuthorization {
+  id             String    @id @default(cuid())
+  tenantId       String
+  matterId       String
+  status         String    @default("PENDING")
+  /// Resumo do pedido do assistente: o mesmo pedido não abre outro.
+  requestKey     String?
+  conversationId String?
+  reason         String?
+  /// Parcelas pedidas e autorizadas: [{"dueDate": "AAAA-MM-DD", "cents": 18000}].
+  requested      Json      @default("[]")
+  granted        Json?
+  note           String?
+  decidedById    String?
+  decidedAt      DateTime?
+  expiresAt      DateTime?
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  matter         Matter    @relation(fields: [matterId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, matterId])
+  @@index([tenantId, status, createdAt])
+}
+
+/// Avisos ao sistema de atendimento, com nova tentativa por 24 horas. O `id` é o `evento_id`, sempre o mesmo.
+model AgreementEvent {
+  id            String    @id @default(cuid())
+  tenantId      String
+  dedupeKey     String
+  event         String
+  payload       Json
+  /// PENDING, DELIVERED ou GIVEN_UP.
+  status        String    @default("PENDING")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime
+  deliveredAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([tenantId, dedupeKey])
+  @@index([status, nextAttemptAt])
 }
