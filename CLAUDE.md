@@ -4,7 +4,7 @@
 
 Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro, documento ou anotação antiga**, inclusive o resto deste arquivo.
 
-1. **Onde trabalhar.** Sempre direto em `/opt/orvya`, na branch `main` local. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
+1. **Onde trabalhar.** Sempre direto na pasta deste arquivo, a instalação principal neste servidor, na branch `main` local. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
 2. **Testes.** Só rodar quando o dono pedir expressamente. Terminou sem testar: avisar em uma linha.
 3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). É proibido usar o CI do GitHub Actions: não disparar, repetir, acompanhar nem esperar execução, não ler o resultado e não baixar o que ela monta. Não abrir pull request, issue nem release. Se algo só puder ser feito pelo Actions, avisar o dono em vez de disparar.
 4. **Montagem (build).** Neste servidor, pelo roteiro de montagem, nunca pelo GitHub. Uma tarefa pesada por vez. Se faltar memória ou a montagem for bloqueada, parar e avisar, sem procurar outro caminho. Montar não é publicar: o roteiro nunca publica.
