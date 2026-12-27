@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $protocolActivityId
  * @property \Illuminate\Support\Carbon|null $protocolAttachedAt
  * @property \Illuminate\Support\Carbon|null $protocolSlipsAttachedAt
+ * @property string|null $defaultActivityId
  * @property string|null $failedStep
  * @property int $failures
  * @property \Illuminate\Support\Carbon|null $retryAt

@@ -72,7 +72,7 @@ class AgreementRulesTest extends TestCase
     public function test_documento_traz_cada_ferramenta_com_descricao_e_parametros(): void
     {
         $doc = (string) file_get_contents(dirname(__DIR__, 3).'/docs/modulos/acordos.md');
-        foreach (AgreementTools::definitions() as $tool) {
+        foreach ([...AgreementTools::definitions(), ...AgreementTools::systemDefinitions()] as $tool) {
             $parameters = json_encode($tool['parameters'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $this->assertStringContainsString("### `{$tool['name']}`\n", $doc);
             $this->assertStringContainsString("> {$tool['description']}\n\n```json\n$parameters\n```", $doc, "Atualize {$tool['name']} em docs/modulos/acordos.md.");

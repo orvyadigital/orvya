@@ -8,6 +8,7 @@ use App\Models\Agreement;
 use App\Models\AgreementSettings;
 use App\Models\Contact;
 use App\Models\Matter;
+use App\Modules\Activities\ActivityUtils;
 use App\Modules\Odsign\OdsignEnvelopesService;
 use Illuminate\Support\Carbon;
 
@@ -70,6 +71,28 @@ class AgreementTools
         ];
     }
 
+    /**
+     * Ferramentas que o próprio atendimento chama na cobrança das parcelas, sem o modelo: ele não as conhece. Só valem para
+     * acordo confirmado na mesma conversa.
+     *
+     * @return list<array{name: string, title: string, description: string, read_only: bool, parameters: array<string, mixed>}>
+     */
+    public static function systemDefinitions(): array
+    {
+        $id = ['type' => 'string', 'description' => 'Id do acordo.', 'maxLength' => 60];
+        $tool = static fn (string $name, string $title, string $description, bool $readOnly, array $properties): array => [
+            'name' => $name, 'title' => $title, 'description' => $description, 'read_only' => $readOnly,
+            'parameters' => ['type' => 'object', 'properties' => $properties, 'required' => array_keys($properties), 'additionalProperties' => false],
+        ];
+
+        return [
+            $tool('fl_acompanhar_acordo', 'Acompanhar acordo', 'Situação do acordo e das parcelas, com o nome do devedor no cadastro, para a cobrança de parcela em atraso.', true, ['acordo_id' => $id]),
+            $tool('fl_acordo_inadimplente', 'Abrir execução do acordo', 'Abre a tarefa de execução do acordo com parcela vencida, com o relato das cobranças. Chamar de novo não abre outra.', false, [
+                'acordo_id' => $id, 'relato' => ['type' => 'string', 'description' => 'As tentativas de cobrança e as respostas da pessoa.', 'maxLength' => 8000],
+            ]),
+        ];
+    }
+
     /** @return array<string, mixed> */
     private static function installmentsSchema(): array
     {
@@ -85,7 +108,7 @@ class AgreementTools
     /** @return array<string, mixed>|null */
     public static function definition(string $name): ?array
     {
-        return array_find(self::definitions(), static fn (array $d) => $d['name'] === $name);
+        return array_find([...self::definitions(), ...self::systemDefinitions()], static fn (array $d) => $d['name'] === $name);
     }
 
     /**
@@ -103,6 +126,8 @@ class AgreementTools
             'fl_boletos' => $this->slips($this->agreement($conversation, $input)),
             'fl_pedir_autorizacao' => $this->authorizations->request($settings, $conversation, $input['processo_id'], self::installments($input['parcelas']), $input['motivo']),
             'fl_registrar_informacao' => $this->note($this->agreement($conversation, $input), $input['texto']),
+            'fl_acompanhar_acordo' => $this->follow($this->ownAgreement($conversation, $input['acordo_id'])),
+            'fl_acordo_inadimplente' => $this->defaulted($settings, $this->ownAgreement($conversation, $input['acordo_id']), $input['relato']),
         };
     }
 
@@ -129,6 +154,33 @@ class AgreementTools
 
         return $find()->where('conversationId', $conversation->id)->first() ?? $find()->where('contactId', $conversation->debtorId())->first()
             ?? throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'não há acordo feito pelo assistente com este id para a pessoa desta conversa.');
+    }
+
+    /** O acordo confirmado nesta conversa. A cobrança acontece dias depois, quando a identificação da pessoa já venceu. */
+    private function ownAgreement(AgreementConversation $conversation, string $id): Agreement
+    {
+        return Agreement::query()->with(['installments', 'matter', 'contact'])->where('id', $id)->where('conversationId', $conversation->id)->first()
+            ?? throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'não há acordo com este id feito nesta conversa.');
+    }
+
+    /** @return array<string, mixed> */
+    private function follow(Agreement $a): array
+    {
+        return ['devedor' => $a->contact->name] + AgreementView::detail($a);
+    }
+
+    /** @return array<string, mixed> */
+    private function defaulted(AgreementSettings $settings, Agreement $a, string $report): array
+    {
+        if ($a->defaultActivityId === null) {
+            $overdue = $a->installments->contains(static fn ($p) => $p->status === 'PENDING' && (string) ActivityUtils::isoOf($p->dueDate) < ActivityUtils::spToday());
+            if (! in_array($a->status, ['SIGNED', 'BROKEN'], true) || ! $overdue) {
+                throw new AgreementRefusal(AgreementRefusal::NOT_FOUND, 'este acordo não tem parcela vencida em aberto. Situação: '.AgreementView::STATUS[$a->status].'.');
+            }
+        }
+        $created = $this->task->createDefault($a, $settings, $report);
+
+        return ['feito' => true, 'acordo_id' => $a->id, 'tarefa' => $created ? 'criada' : 'já existia'];
     }
 
     /** @return array<string, mixed> */

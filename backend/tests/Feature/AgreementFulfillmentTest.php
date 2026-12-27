@@ -249,6 +249,31 @@ class AgreementFulfillmentTest extends AgreementTestCase
         $get($a->slipsDocumentId, $otherKey)->assertStatus(404);
     }
 
+    public function test_parcela_vencida_abre_uma_tarefa_de_execucao_para_hoje(): void
+    {
+        $odsign = $this->ready();
+        [$a, $conversation] = $this->agreed(2, 27000);
+        $this->work();
+        $this->sign($odsign, $a);
+        $this->work();
+        $input = ['acordo_id' => $a->id, 'relato' => "Tentativa 1: modelo enviado.\nCancelar os boletos."];
+        $this->refused('NAO_ENCONTRADO', 'fl_acordo_inadimplente', $input, $conversation);
+
+        // A identificação da pessoa já venceu quando a parcela vence.
+        $this->travel(29)->days();
+        $view = $this->ok('fl_acompanhar_acordo', ['acordo_id' => $a->id], $this->next($conversation));
+        $this->assertSame([$this->debtor->name, 'assinado', ['vencida', 'pendente']], [$view['devedor'], $view['situacao'], array_column($view['parcelas'], 'situacao')]);
+        foreach (['fl_acompanhar_acordo' => ['acordo_id' => $a->id], 'fl_acordo_inadimplente' => $input] as $name => $arguments) {
+            $this->refused('NAO_ENCONTRADO', $name, $arguments, $this->conversation());
+        }
+        $this->assertSame('criada', $this->ok('fl_acordo_inadimplente', $input, $conversation)['tarefa']);
+        $this->assertSame('já existia', $this->ok('fl_acordo_inadimplente', $input, $conversation)['tarefa']);
+        $task = Activity::admin()->where('matterId', $this->matter->id)->where('title', 'Executar acordo inadimplente')->sole();
+        $this->assertSame([self::day(0), $this->office['user']->id, $task->id], [$task->dueDate->format('Y-m-d'), $task->responsibleId, $a->fresh()->defaultActivityId]);
+        $this->assertStringContainsString("Parcelas em aberto:\nParcela 01, vencimento ", (string) $task->description);
+        $this->assertStringEndsWith($input['relato'], (string) $task->description);
+    }
+
     public function test_prazo_da_tarefa_e_a_segunda_quinta_do_mes_seguinte(): void
     {
         $this->assertSame(['2027-03-11', '2027-01-14'], [AgreementTask::dueDate('2027-02-08'), AgreementTask::dueDate('2026-12-31')]);

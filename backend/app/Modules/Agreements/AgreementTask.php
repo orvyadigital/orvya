@@ -33,6 +33,8 @@ class AgreementTask
     /** Não começa por "Acordo": é por esse começo que se acham as tarefas de acordo feitas pela equipe. */
     public const PROTOCOL_TITLE = 'Protocolo de acordo';
 
+    public const DEFAULT_TITLE = 'Executar acordo inadimplente';
+
     private const SEPARATOR = "\n---\n";
 
     public function __construct(private ActivitiesService $activities, private ActivityAttachmentsService $attachments, private StorageService $storage) {}
@@ -74,6 +76,31 @@ class AgreementTask
             return $row->protocolActivityId;
         });
         $a->syncOriginalAttribute('protocolActivityId');
+    }
+
+    /**
+     * Abre a tarefa de execução do acordo não cumprido, uma vez, para hoje e com os responsáveis dos acordos.
+     *
+     * @return bool false se ela já existia
+     */
+    public function createDefault(Agreement $a, AgreementSettings $settings, string $report): bool
+    {
+        return Db::tx(function () use ($a, $settings, $report) {
+            $row = Agreement::query()->lockForUpdate()->findOrFail($a->id);
+            if ($row->defaultActivityId !== null) {
+                return false;
+            }
+            $number = $a->matter->cnjNumber ? ' '.Validators::formatCnj($a->matter->cnjNumber) : '';
+            $open = $a->installments->where('status', 'PENDING')->sortBy('number')->map(static fn (AgreementInstallment $p) => sprintf('Parcela %02d, vencimento %s, %s', $p->number, AgreementRules::br((string) ActivityUtils::isoOf($p->dueDate)), AgreementRules::brl(Money::toCents($p->value))))->implode("\n");
+            $task = $this->activities->create([
+                'type' => 'TASK', 'titleItemId' => TaskTitle::registerTaskTitle($row->tenantId, self::DEFAULT_TITLE)['titleItemId'], 'matterId' => $row->matterId,
+                'responsibleId' => $settings->responsibleId, 'responsibleTeamId' => $settings->responsibleTeamId, 'dueDate' => ActivityUtils::spToday(), 'priority' => 0,
+                'description' => implode(self::SEPARATOR, ["Acordo não cumprido no processo$number, com {$a->contact->name}.\n\nParcelas em aberto:\n$open", $report]),
+            ]);
+            $row->update(['defaultActivityId' => $task['id']]);
+
+            return true;
+        });
     }
 
     /** Anexa um documento à tarefa do protocolo. Se a equipe já a excluiu, não há o que anexar. */

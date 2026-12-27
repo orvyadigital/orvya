@@ -3436,6 +3436,8 @@ model Agreement {
   protocolActivityId  String?
   protocolAttachedAt  DateTime?
   protocolSlipsAttachedAt DateTime?
+  /// Tarefa de execução do acordo não cumprido.
+  defaultActivityId   String?
   /// Etapa que parou e quando tentar de novo.
   failedStep          String?
   failures            Int                    @default(0)

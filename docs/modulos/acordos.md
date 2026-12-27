@@ -589,6 +589,66 @@ Exemplo de resposta:
 
 Recusas: `NAO_ENCONTRADO`, `PRECISA_EQUIPE`. `PRECISA_EQUIPE` é o limite de anotações do dia.
 
+## Cobrança das parcelas
+
+O próprio atendimento chama estas duas ferramentas para conferir os pagamentos depois de cada vencimento. Não as cadastre para o assistente. Elas dispensam a identificação da pessoa, que já venceu, e só valem para acordo confirmado na mesma conversa. Cada cobrança enviada é anotada na tarefa do acordo com `fl_registrar_informacao`.
+
+### `fl_acompanhar_acordo`
+
+Consulta: continua valendo com a chave geral desligada.
+
+> Situação do acordo e das parcelas, com o nome do devedor no cadastro, para a cobrança de parcela em atraso.
+
+```json
+{
+    "type": "object",
+    "properties": {
+        "acordo_id": {
+            "type": "string",
+            "description": "Id do acordo.",
+            "maxLength": 60
+        }
+    },
+    "required": [
+        "acordo_id"
+    ],
+    "additionalProperties": false
+}
+```
+
+A resposta é a de `fl_situacao_acordo`, com `devedor` a mais. Recusa: `NAO_ENCONTRADO`.
+
+### `fl_acordo_inadimplente`
+
+Ação: para com a chave geral desligada.
+
+> Abre a tarefa de execução do acordo com parcela vencida, com o relato das cobranças. Chamar de novo não abre outra.
+
+```json
+{
+    "type": "object",
+    "properties": {
+        "acordo_id": {
+            "type": "string",
+            "description": "Id do acordo.",
+            "maxLength": 60
+        },
+        "relato": {
+            "type": "string",
+            "description": "As tentativas de cobrança e as respostas da pessoa.",
+            "maxLength": 8000
+        }
+    },
+    "required": [
+        "acordo_id",
+        "relato"
+    ],
+    "additionalProperties": false
+}
+```
+
+A tarefa "Executar acordo inadimplente" fica no processo do acordo, para o dia da chamada, com a pessoa ou a equipe responsável pelos acordos. `tarefa` volta como `criada` ou `já existia`. Nenhum boleto é cancelado: isso é da equipe. Recusa: `NAO_ENCONTRADO`, também quando não há parcela vencida em aberto.
+
 ## Arquivos
 
 `GET /api/atende/arquivos/<id>`, com a mesma chave e a mesma caixa de entrada, devolve o PDF do acordo assinado (`arquivo_do_acordo`) ou dos boletos (`arquivo_id`). Qualquer outro documento do escritório responde 404, e não há link público.
