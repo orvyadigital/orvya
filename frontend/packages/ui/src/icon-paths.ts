@@ -475,6 +475,11 @@ export const ICON_PATHS = {
     stroke: true,
   },
   italic: { viewBox: '1 1 22 22', d: 'M19 4L10 4M14 20L5 20M15 4L9 20', stroke: true },
+  kanban: {
+    viewBox: '1 1 22 22',
+    d: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2ZM8 7v7M12 7v4M16 7v9',
+    stroke: true,
+  },
   key: {
     viewBox: '1 1 22 22',
     d: 'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4zM16 7.5a0.5 0.5 0 1 0 1 0a0.5 0.5 0 1 0 -1 0',

@@ -1220,6 +1220,22 @@ model TaskList {
   @@index([tenantId, teamId])
 }
 
+/// Fase do quadro do CRM. `isDefault`: a da situação, que recebe as atividades sem fase própria e não é excluída.
+model ActivityStage {
+  id         String         @id @default(cuid())
+  tenantId   String
+  name       String
+  color      String
+  status     ActivityStatus
+  isDefault  Boolean        @default(false)
+  position   Int            @default(0)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  activities Activity[]
+
+  @@index([tenantId, position])
+}
+
 model ActivityTitleItem {
   id         String       @id @default(cuid())
   tenantId   String
@@ -1259,6 +1275,8 @@ model Activity {
   responsibleTeamId   String?
   createdById         String
   taskListId          String?
+  /// Fase no quadro do CRM; vazia ou de outra situação, vale a fase padrão da situação da atividade.
+  stageId             String?
   matterId            String?
   /// Processo restrito excluído do qual o item foi desvinculado: só quem via o processo vê o item.
   restrictedMatterId  String?
@@ -1284,6 +1302,7 @@ model Activity {
   titleItem           ActivityTitleItem?    @relation(fields: [titleItemId], references: [id], onDelete: SetNull)
   responsibleTeam     Team?                 @relation(fields: [responsibleTeamId], references: [id], onDelete: Restrict)
   taskList            TaskList?             @relation(fields: [taskListId], references: [id], onDelete: SetNull)
+  stage               ActivityStage?        @relation(fields: [stageId], references: [id], onDelete: SetNull)
   matter              Matter?               @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter    Matter?               @relation("ActivityRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   consultation        Consultation?         @relation(fields: [consultationId], references: [id], onDelete: SetNull)
@@ -1294,6 +1313,7 @@ model Activity {
 
   @@index([tenantId, titleItemId])
   @@index([tenantId, type, status])
+  @@index([tenantId, status, stageId])
   @@index([tenantId, responsibleId, startAt])
   @@index([tenantId, dueDate])
   @@index([tenantId, responsibleId, status, completedAt])

@@ -39,6 +39,7 @@ use App\Models\Workflow;
 use App\Modules\Alerts\AlertMail;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Alerts\HearingFeedback;
+use App\Modules\Crm\StagesService;
 use App\Modules\Matters\MattersUtil;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -760,6 +761,8 @@ class ActivitiesService
             // Documentos do Orvya anexados sem novo envio: só os que quem pede vê.
             'documents' => app(ActivityDocumentsService::class)->list($id),
             'permissions' => $this->perms($m, $a),
+            // Fase no quadro do CRM: o status que a pessoa vê e troca.
+            'stage' => app(StagesService::class)->forActivity($full),
             'seriesId' => $a->seriesId ?? $a->recurrenceParentId ?? ($a->recurrenceRule ? $a->id : null),
         ];
     }
@@ -787,6 +790,7 @@ class ActivitiesService
         }
         $this->assertRefs($m, $input);
         $data = self::stampDescription($this->dataOf($input['type'], $input), null);
+        $data['stageId'] = app(StagesService::class)->initialStageId($input['stageId'] ?? null);
         /** @var Activity $created */
         $created = $this->saveHearingSuggestion($input['type'], $input, null, function () use ($data, $input, $m) {
             return Db::tx(function () use ($data, $input, $m) {

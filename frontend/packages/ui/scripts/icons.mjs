@@ -119,6 +119,7 @@ const SYMBOLS = {
   info: 'info',
   'info-circle': 'info',
   italic: 'italic',
+  kanban: 'square-kanban',
   key: 'key-round',
   landmark: 'landmark',
   language: 'languages',

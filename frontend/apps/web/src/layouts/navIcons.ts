@@ -11,6 +11,8 @@ export const APP_NAV_ICONS = {
   // `computer`, o monitor do Lucide).
   workspace: 'home',
   calendar: 'calendar-alt',
+  // CRM (27/12/2026): o quadro com as colunas, `square-kanban` do Lucide.
+  crm: 'kanban',
   contacts: 'user',
   consultations: 'user-calendar',
   matters: 'folder',

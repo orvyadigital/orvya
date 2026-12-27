@@ -12,6 +12,7 @@ import {
 const SECTIONS: Record<string, string> = {
   workspace: 'Início',
   calendar: 'Agenda',
+  crm: 'CRM',
   contacts: 'Contatos',
   consultations: 'Atendimentos',
   matters: 'Processos',

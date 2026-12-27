@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $responsibleTeamId
  * @property string $createdById
  * @property string|null $taskListId
+ * @property string|null $stageId
  * @property string|null $matterId
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
@@ -97,6 +98,11 @@ class Activity extends Model
     public function taskList(): BelongsTo
     {
         return $this->belongsTo(TaskList::class, 'taskListId', 'id');
+    }
+
+    public function stage(): BelongsTo
+    {
+        return $this->belongsTo(ActivityStage::class, 'stageId', 'id');
     }
 
     public function matter(): BelongsTo

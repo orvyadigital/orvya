@@ -169,7 +169,8 @@ class Activities
     public static function activityCreate(): Schema
     {
         return self::activityFields()
-            ->extend(['type' => Z::enum(Enums::ACTIVITY_TYPES, 'Obrigatório')])
+            // `stageId`: fase do CRM em que a atividade nasce; sem ela, a padrão.
+            ->extend(['type' => Z::enum(Enums::ACTIVITY_TYPES, 'Obrigatório'), 'stageId' => self::nullableId()])
             ->superRefine(static function ($a, $ctx) {
                 foreach (self::validateActivityByType($a['type'], $a) as $issue) {
                     $ctx->addIssue(['path' => [$issue['path']], 'message' => $issue['message']]);

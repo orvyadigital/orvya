@@ -139,7 +139,8 @@ export function validateActivityByType(
 }
 
 export const activityCreateSchema = activityFields
-  .extend({ type: z.enum(ACTIVITY_TYPES, { error: 'Obrigatório' }) })
+  // `stageId`: fase do CRM em que a atividade nasce; sem ela, a padrão.
+  .extend({ type: z.enum(ACTIVITY_TYPES, { error: 'Obrigatório' }), stageId: nullableId })
   .superRefine((a, ctx) => {
     for (const i of validateActivityByType(a.type, a))
       ctx.addIssue({ code: 'custom', path: [i.path], message: i.message });

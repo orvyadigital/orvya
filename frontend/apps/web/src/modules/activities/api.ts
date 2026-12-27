@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import type { ActivityStatus, ActivityType } from '@orvya/shared';
 import { api } from '@/lib/api';
+import type { Stage } from '@/modules/crm/api';
 import { combineDateTime, date, splitDateTime, time } from '@/lib/format';
 
 // Tipos e utilitários compartilhados pelos módulos de atividades (Área de trabalho, agenda, overlay).
@@ -94,6 +95,8 @@ export interface ActivityDetail extends Activity {
   breadcrumbs: { id: string; title: string; type: string }[];
   permissions: Perms;
   seriesId: string | null;
+  /** Fase no quadro do CRM: o status que a pessoa vê e troca (o registro não tem). */
+  stage?: Stage | null;
   /** De quem é a lista da tarefa (a de outra pessoa não vem em `/task-lists`); `queueName` só na fila da equipe. */
   taskList?: { id: string; ownerId: string; queueName: string | null } | null;
   /** Só na resposta de "Esta e as próximas"; `kept` são as que ficaram como estavam. */
@@ -150,6 +153,7 @@ export function invalidateActivities(qc: QueryClient) {
   for (const k of [
     ['activities'],
     ['activity'],
+    ['crm', 'board'],
     ['alerts'],
     ['workspace'],
     ['matters'],

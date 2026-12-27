@@ -227,6 +227,7 @@ function MainNavigation() {
     odsign,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
+    { to: '/app/crm', label: 'CRM', icon: <Icon name={APP_NAV_ICONS.crm} /> },
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
     // De volta ao menu, logo abaixo de Processos (24/12/2026, pedido do dono).

@@ -358,6 +358,7 @@ function ActivityForm({
           : (existing?.recurrenceUntil ?? null),
       sourcePublicationId: context.publicationId ?? undefined,
       sourceMovementId: context.movementId ?? undefined,
+      stageId: existing ? undefined : context.stageId,
     };
   };
 

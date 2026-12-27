@@ -44,6 +44,7 @@ import { useMe } from '@/lib/auth';
 import { dateTime, todayIso } from '@/lib/format';
 import { useMembers, useTeams } from '@/lib/lookups';
 import { useLiveEvents } from '@/modules/alerts/live';
+import { StageEditor } from '@/modules/crm/StageEditor';
 import {
   TYPE_COLOR,
   TYPE_NOUN,
@@ -326,7 +327,26 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
               onChange={quick}
             />
           </Meta>
-          <Meta label="Status">{a.overdue ? 'Atrasada' : ACTIVITY_STATUS_LABEL[a.status]}</Meta>
+          <Meta label="Status">
+            {a.stage ? (
+              <span className="flex flex-wrap items-center gap-x-2">
+                <StageEditor
+                  activity={a}
+                  stage={a.stage}
+                  permissions={p}
+                  // No modo prazo, encerrar a atividade pelo status também passa à próxima.
+                  onMoved={(to) => {
+                    if (runIndex >= 0 && to.status !== 'OPEN') advance();
+                  }}
+                />
+                {a.overdue && <span className="text-destructive">Atrasada</span>}
+              </span>
+            ) : a.overdue ? (
+              'Atrasada'
+            ) : (
+              ACTIVITY_STATUS_LABEL[a.status]
+            )}
+          </Meta>
           <Meta label="Prioridade">
             <PriorityEditor
               value={a.priority}

@@ -13,6 +13,7 @@ import { siteOnThisHost, siteUrl } from '@/lib/siteLinks';
 import { QuickAddProvider } from './quickAdd';
 import { routes as workspace } from '@/modules/workspace/routes';
 import { routes as calendar } from '@/modules/calendar/routes';
+import { routes as crm } from '@/modules/crm/routes';
 import { routes as workflows } from '@/modules/workflows/routes';
 import { routes as contacts } from '@/modules/contacts/routes';
 import { routes as trash } from '@/modules/trash/routes';
@@ -220,6 +221,7 @@ const appRoutes: RouteObject[] = [
   { element: <PlanModule name="lawsuitSearch" />, children: lawsuitSearch },
   ...workspace,
   ...calendar,
+  ...crm,
   ...contacts,
   ...trash,
   ...consultations,

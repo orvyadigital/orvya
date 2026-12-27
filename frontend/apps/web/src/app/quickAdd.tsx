@@ -71,6 +71,8 @@ export interface QuickAddContext {
    */
   responsible?: { id: string; name?: string; label: string; kind: 'USER' | 'TEAM' };
   movementId?: string;
+  /** Fase do CRM em que a atividade nova nasce; sem ela, a padrão das atividades em aberto. */
+  stageId?: string;
   /** Valores detectados no tribunal, sempre revisados no formulário antes de salvar. */
   hearingSuggestion?: CourtHearingDetection & { excerpt?: string | null };
   /** Registro existente para edição (id), quando aplicável. */

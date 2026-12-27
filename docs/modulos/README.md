@@ -11,6 +11,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Matters` | Processos e casos: partes, andamentos, relatórios, ações em lote e documentos do tribunal |
 | `Consultations` | Atendimentos: cadastro, anotações, encerramento, reabertura e conversão em processo |
 | `Activities` | Agenda: prazos, tarefas, audiências, listas, filas de equipe, feriados e recorrência |
+| `Crm` | Quadro das atividades por status e o cadastro dos status do escritório ([detalhes](crm.md)) |
 | `Workflows` | Fluxos de trabalho: conjuntos de atividades com prazos encadeados |
 | `Publications` | Publicações: pesquisas por nome e OAB, tratamento, vínculo com processo e importação |
 | `Monitors` | Monitoramento de processos e busca por número ou OAB |

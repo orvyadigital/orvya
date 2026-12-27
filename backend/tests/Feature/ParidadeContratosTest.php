@@ -41,10 +41,10 @@ class ParidadeContratosTest extends TestCase
 
     /**
      * Campos novos do PHP, que o zod original não conhecia: o filtro por etiquetas das listas (Fase 1 do CRM, 12/2026),
-     * que vem vazio por padrão. Saem só do resultado do PHP, e só quando o zod não devolve o campo; o restante segue
+     * que vem vazio por padrão, e o status do quadro em que a atividade nasce (`stageId`, 27/12/2026). Saem só do resultado do PHP, e só quando o zod não devolve o campo; o restante segue
      * comparado.
      */
-    private const ADDED_FIELDS = ['contactsQuery' => ['tagIds'], 'matterFiltersSchema' => ['tagIds'], 'matterSearchSchema' => ['tagIds'], 'consultationListQuerySchema' => ['tagIds']];
+    private const ADDED_FIELDS = ['contactsQuery' => ['tagIds'], 'matterFiltersSchema' => ['tagIds'], 'matterSearchSchema' => ['tagIds'], 'consultationListQuerySchema' => ['tagIds'], 'activityCreateSchema' => ['stageId']];
 
     protected function tearDown(): void
     {
