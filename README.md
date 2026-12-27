@@ -119,7 +119,7 @@ bash scripts/orvya.sh test --filter=ContactsTest
 
 - Os testes nunca truncam tabelas: um teste não pode depender do que outro deixou. O `orvya:test-db` recria o banco do zero a partir de 256 MB (`--max-size`) ou com `--recreate`.
 - Nenhum teste chama serviço externo. O engine, o Asaas, a Efí, o ODSign e a IA têm dublês próprios.
-- Os testes de ponta a ponta (Playwright) ficam em `tests/e2e` e precisam da aplicação no ar com os dados fictícios. O CI roda os do painel do Super Admin a cada mudança; os demais, pelo disparo manual do workflow com a entrada `specs`.
+- Os testes de ponta a ponta (Playwright) ficam em `tests/e2e` e precisam da aplicação no ar com os dados fictícios. O CI roda os do painel do Super Admin em cada pull request; os demais, pelo disparo manual do workflow com a entrada `specs`.
 
 ## Outro servidor
 

@@ -83,6 +83,11 @@ except ValueError:
 PY
 }
 
+# A cópia de antes da mudança vai para o S3 e é conferida lá; a local serve só para desfazer uma falha e sai no fim.
+copy_to_s3() {
+    run "$ROOT/scripts/backup/orvya-copia.sh" enviar "host-$ID" "$BK/$ID" || { echo "Sem a cópia no S3, a mudança não foi feita."; return 1; }
+}
+
 op_hostname() { # op_hostname <fqdn-ou-nome>
     local fqdn="${1,,}" short tmp
     valid_hostname "$fqdn" || { echo "Nome do host inválido: $1"; return 1; }
@@ -95,6 +100,7 @@ op_hostname() { # op_hostname <fqdn-ou-nome>
     step "Backup de $ETC/hostname e $ETC/hosts em $BK/$ID/"
     mkdir -p "$BK/$ID"
     cp -a "$ETC/hostname" "$ETC/hosts" "$BK/$ID/" 2>/dev/null || true
+    copy_to_s3 || return 1
 
     step "Gravando $ETC/hostname: $short"
     tmp="$(mktemp)"; printf '%s\n' "$short" > "$tmp"; write_in_place "$ETC/hostname" "$tmp"; rm -f "$tmp"
@@ -124,6 +130,7 @@ op_dns() { # op_dns <servidor>...
     step "Backup de $ETC/netplan em $BK/$ID/netplan"
     mkdir -p "$BK/$ID"
     cp -a "$ETC/netplan" "$BK/$ID/netplan"
+    copy_to_s3 || return 1
 
     if [[ "$DRY" == "1" ]]; then
         printf '%s\n' "${servers[*]}" > "$DIR/.dry-dns"
@@ -182,6 +189,7 @@ for req in "$REQ"/*.req; do
         *) echo "Operação desconhecida: $op" >> "$log"; rc=1 ;;
     esac
     if [[ ${rc:-1} -eq 0 ]]; then step "Concluído." >> "$log"; echo success > "$status"; else step "Falhou; nada mais foi alterado." >> "$log"; echo failed > "$status"; fi
+    rm -rf -- "${BK:?}/$ID"
     mv -f "$req" "$REQ/done/"
 done
 write_state

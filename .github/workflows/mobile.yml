@@ -1,5 +1,5 @@
-# App móvel do Orvya (mobile/): tipos, lint, testes, build de iOS e envio ao TestFlight. Só roda quando o app ou os
-# pacotes que ele usa do web mudam.
+# App móvel do Orvya (mobile/): tipos, lint, testes, build de iOS e envio ao TestFlight. Num pull request, só roda
+# quando o app ou os pacotes que ele usa do web mudam; no push para a main, não roda (CLAUDE.md, Regras de trabalho).
 #
 # O repositório é público: os passos escrevem nomes, datas e versões, nunca o conteúdo de um segredo.
 #
@@ -17,7 +17,7 @@ name: App móvel
 
 on:
   pull_request:
-    paths: &caminhos
+    paths:
       - 'mobile/**'
       - 'frontend/packages/shared/**'
       - 'frontend/packages/tokens/**'
@@ -26,9 +26,7 @@ on:
       - 'frontend/packages/ui/src/components/logoPaths.ts'
       - '.github/workflows/mobile.yml'
   push:
-    branches: [main]
     tags: ['ios-v*']
-    paths: *caminhos
   workflow_dispatch:
     inputs:
       testflight:

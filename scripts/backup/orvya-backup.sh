@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Backup diário do Orvya em produção, guardado única e exclusivamente no AWS S3 (SSE-KMS).
-# Gera banco, papéis, configuração e volumes numa pasta temporária, envia um .tar ao bucket, confere o hash do que
-# voltou do destino e apaga a pasta. Nenhum conjunto fica no servidor: sem destino S3 válido, o backup não roda.
+# Gera banco, papéis, configuração e volumes numa pasta em memória (/dev/shm), envia um .tar ao bucket, confere o hash
+# do que voltou do destino e apaga a pasta. Nada passa pelo disco nem fica no servidor: sem destino S3 válido, ou sem
+# memória para o conjunto, o backup não roda. Cópias avulsas (banco, versão, arquivos): orvya-copia.sh.
 # Instalado em /usr/local/sbin/orvya-php-backup e chamado por orvya-php-backup.service (timer das 03:15).
 # Configuração em /etc/orvya-backup/offsite.env: ORVYA_OFFSITE_TARGET (s3://bucket/prefixo), ORVYA_OFFSITE_ENCRYPTION=sse-kms,
 # ORVYA_OFFSITE_KMS_KEY_ID (ARN), credenciais do usuário IAM orvya-backup-offsite (grava e lê, não apaga).
@@ -11,7 +12,7 @@ umask 077
 ROOT=${ORVYA_PHP_ROOT:-/opt/orvya}
 PROJECT=${ORVYA_PHP_PROJECT:-orvya}
 PG=${ORVYA_PHP_PG_CONTAINER:-${PROJECT}-prod-postgres}
-WORK=${ORVYA_BACKUP_WORKDIR:-/var/tmp}
+WORK=${ORVYA_BACKUP_WORKDIR:-/dev/shm}
 TARGET=${ORVYA_OFFSITE_TARGET:-}
 KMS_KEY=${ORVYA_OFFSITE_KMS_KEY_ID:-}
 FILES=(database.dump roles.sql production.env compose.production.yml minio.tar.gz database-control.tar.gz)
@@ -40,6 +41,14 @@ stage="$tmp/$name"
 mkdir "$stage"
 
 [[ $(docker inspect -f '{{.State.Running}}' "$PG" 2>/dev/null) == true ]] || fail "contêiner $PG parado."
+# O conjunto fica em memória até o envio, e o .tar final repete o tamanho dele: só começa com folga para os dois.
+need=$(docker exec "$PG" psql -U orvya -d orvya -XAtc 'SELECT pg_database_size(current_database())')
+for volume in "${PROJECT}_miniodata" "${PROJECT}_database-control"; do
+  need=$((need + $(du -sb "$(docker volume inspect -f '{{.Mountpoint}}' "$volume")" | cut -f1)))
+done
+free_mem=$(($(awk '/^MemAvailable:/ {print $2}' /proc/meminfo) * 1024))
+free_work=$(df --output=avail -B1 "$WORK" | tail -1)
+(( free_mem > need * 2 + 1073741824 && free_work > need * 2 )) || fail "memória insuficiente para o conjunto ($((need / 1048576)) MB sem compressão)."
 docker exec "$PG" pg_dump -U orvya --format=custom orvya > "$stage/database.dump"
 docker exec "$PG" pg_dumpall -U orvya --roles-only > "$stage/roles.sql"
 install -m 600 "$ROOT/.env" "$stage/production.env"

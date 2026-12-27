@@ -2,12 +2,11 @@
 # PostgreSQL (RLS), Redis, MinIO e Mailpit de teste numa rede sem saída externa; depois, os testes de ponta a ponta do
 # Super Admin com a aplicação no ar. Nenhuma etapa chama o Asaas, a Efí ou outro serviço pago: sem chaves, o Asaas fica
 # no modo simulado e as demais integrações ficam desconectadas.
+# Não roda no push para a main (CLAUDE.md, Regras de trabalho).
 name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       specs:

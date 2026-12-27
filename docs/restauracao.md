@@ -2,7 +2,7 @@
 
 ## O que é copiado
 
-`scripts/backup/orvya-backup.sh` roda uma vez por dia no servidor, pelo systemd, e guarda a cópia só no S3, cifrada com KMS. Nada fica no servidor. Um segundo timer confere a idade da última cópia e falha quando ela passa do limite, com aviso no endereço de `ORVYA_OFFSITE_ALERT_URL`, se houver.
+`scripts/backup/orvya-backup.sh` roda uma vez por dia no servidor, pelo systemd, e guarda a cópia só no S3, cifrada com KMS. Nada fica no servidor: o conjunto é montado na memória (`/dev/shm`) e sai de lá ao terminar. Um segundo timer confere a idade da última cópia e falha quando ela passa do limite, com aviso no endereço de `ORVYA_OFFSITE_ALERT_URL`, se houver.
 
 Cada conjunto é um `php-<data>.tar` com:
 
@@ -24,6 +24,10 @@ Ficam de fora:
 - o modelo do `embeddings`, baixado de novo, e a área de trabalho do `onlyoffice`;
 - os arquivos de um bucket externo, quando o armazenamento não é o MinIO do Compose. Nesse caso, a proteção é a do próprio bucket.
 
+## Cópias avulsas
+
+`scripts/backup/orvya-copia.sh` usa a mesma conexão e vai direto do comando para o S3, sem arquivo no disco. Serve para o banco (`banco`), as imagens da versão no ar (`versao`) e qualquer arquivo ou pasta antes de uma mudança (`enviar <nome> <caminho>`). Cada cópia é baixada de volta e lida; só então ganha ao lado um `.sha256`. **Sem o `.sha256`, a cópia não vale.** `listar [pasta]` mostra o que há em `banco/`, `versoes/` e `arquivos/`, e `conferir <chave>` repete a conferência. Nenhum dos roteiros apaga ou sobrescreve no S3.
+
 ## Instalar o backup
 
 O destino e a chave KMS ficam em `/etc/orvya-backup/offsite.env`; os nomes das variáveis estão no começo de `scripts/backup/orvya-backup.sh`. Com o arquivo pronto, rode `sudo scripts/backup/install.sh`. Os scripts contam com o projeto do Compose chamado `orvya` (`COMPOSE_PROJECT_NAME=orvya` no `.env`).
@@ -37,7 +41,7 @@ Os comandos rodam como root. Num ensaio, siga antes a seção seguinte.
 1. **Baixe e confira o conjunto**, numa pasta que só o root leia:
 
    ```bash
-   umask 077; mkdir /var/tmp/restauracao && cd /var/tmp/restauracao
+   umask 077; mkdir /dev/shm/restauracao && cd /dev/shm/restauracao   # memória, não disco
    aws s3 cp s3://<bucket>/<prefixo>/php-<data>.tar . && tar -xf php-<data>.tar
    sha256sum -c SHA256SUMS && cat manifest.json
    ```
@@ -47,9 +51,12 @@ Os comandos rodam como root. Num ensaio, siga antes a seção seguinte.
 3. **Suba só o banco** e espere ficar saudável. Num volume vazio, a primeira subida já cria os papéis com as senhas do `.env`:
 
    ```bash
-   docker compose build && docker compose up -d --wait postgres
-   docker compose exec -T postgres pg_restore -U orvya -d orvya --clean --if-exists --exit-on-error < /var/tmp/restauracao/database.dump
+   # antes, traga as imagens da versão (publicacao.md, Voltar à versão anterior) ou monte-as com scripts/montar.sh
+   docker compose up -d --no-build --wait postgres
+   docker compose exec -T postgres pg_restore -U orvya -d orvya --clean --if-exists --exit-on-error < /dev/shm/restauracao/database.dump
    ```
+
+   Uma cópia avulsa (`banco/orvya-banco-<data>.dump`) entra no mesmo `pg_restore`.
 
    O `roles.sql` só é preciso se havia papéis além dos três do projeto.
 
@@ -58,7 +65,7 @@ Os comandos rodam como root. Num ensaio, siga antes a seção seguinte.
    ```bash
    docker compose up --no-start minio app
    for v in miniodata:minio database-control:database-control; do
-     docker run --rm --user 0 --entrypoint tar -v "orvya_${v%%:*}:/data" -v /var/tmp/restauracao:/backup:ro \
+     docker run --rm --user 0 --entrypoint tar -v "orvya_${v%%:*}:/data" -v /dev/shm/restauracao:/backup:ro \
        "$(docker compose images -q postgres)" -xzf "/backup/${v#*:}.tar.gz" -C /data
    done
    ```
