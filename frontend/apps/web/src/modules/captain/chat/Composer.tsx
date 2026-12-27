@@ -146,8 +146,6 @@ interface ComposerProps {
   hero?: boolean;
   /** O campo sempre na largura toda, em cima, e a fileira dos botões e do enviar embaixo (as molduras do Assistente). */
   stacked?: boolean;
-  /** Lado em que as listas do "@" e do "/" abrem: para baixo na conversa nova, com a caixa no meio da tela. */
-  listSide?: 'top' | 'bottom';
   /** Texto fixo do campo vazio, no lugar das dicas que se alternam. */
   placeholder?: string;
   onSubmit: (value: ComposerSubmit) => void;
@@ -192,7 +190,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     autoFocus,
     hero,
     stacked = false,
-    listSide = 'top',
     placeholder: fixedPlaceholder,
     onSubmit,
     onStop,
@@ -668,12 +665,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
       onDrop={() => setDragging(false)}
     >
       {picker && (
-        <div
-          className={cn(
-            'absolute inset-x-0 z-30 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-md',
-            listSide === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2',
-          )}
-        >
+        <div className="absolute inset-x-0 bottom-full z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-md">
           {/* Sem a faixa de tipos (Tudo, Processos, Contatos…) desde 17/12/2026, a pedido do dono: a lista mostra todos. */}
           <ul
             id={listId}

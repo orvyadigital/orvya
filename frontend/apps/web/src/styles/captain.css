@@ -406,9 +406,9 @@
   font-weight: 500;
 }
 
-/* Pergunta de quem usa: balão cinza à direita, com o canto de cima reto (Jus IA, 22/12/2026). */
+/* Pergunta de quem usa: balão cinza à direita, com o canto de baixo quase reto, como no Breeze (27/12/2026). */
 .captain-chat .is-user [data-slot='user-bubble'] {
-  border-radius: 24px 0 24px 24px;
+  border-radius: 16px 16px 4px 16px;
   background-color: var(--secondary);
 }
 

@@ -210,6 +210,10 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(await screen.findByRole('heading', { name: 'Como posso ajudar, Ana?' })).toBeTruthy();
   const suggestions = await screen.findByRole('list', { name: 'Sugerido' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
+  // As sugestões vêm antes da caixa, que é a última parte da tela, com a aba de escolher o processo ou cliente.
+  const boxAtStart = screen.getByLabelText('Mensagem para o Assistente');
+  expect(suggestions.compareDocumentPosition(boxAtStart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Escolher processo ou cliente' })).toBeTruthy();
   // As conversas guardadas não ficam à vista: abrem em "Conversas", no menu da tela cheia.
   expect(screen.queryByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
@@ -233,6 +237,7 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   );
   // As sugestões se recolhem (saem da leitura de tela) e o composer é o mesmo: não perde o foco nem o que estiver nele.
   expect(screen.queryByRole('list', { name: 'Sugerido' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Escolher processo ou cliente' })).toBeNull();
   expect(screen.getByLabelText('Mensagem para o Assistente')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(screen.getByText(/^Quais prazos vencem nesta semana\?$/, { selector: 'header p' })).toBeTruthy();

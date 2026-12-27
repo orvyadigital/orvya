@@ -113,7 +113,7 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
         <MessageContent
           data-slot="user-bubble"
           title={timeOf(message.createdAt) || undefined}
-          className="max-w-[min(85%,42rem)] group-[.is-user]:p-4"
+          className="max-w-[min(85%,42rem)] group-[.is-user]:px-4 group-[.is-user]:py-2"
         >
           {hasChips && (
             <div className="flex flex-wrap gap-1.5">

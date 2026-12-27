@@ -7,7 +7,6 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type ReactNode,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -79,10 +78,10 @@ import {
 const LOCAL_ASSISTANT = 'captain-local-';
 /**
  * Coluna do chat: avisos, conversa e caixa com a mesma largura. No painel, a largura toda com 16 px de respiro; na tela
- * cheia, até 752 px no meio da área, como no Jus IA.
+ * cheia, até 768 px no meio da área, como no Breeze.
  */
 const PANEL_COLUMN = 'w-full px-4';
-const FULL_COLUMN = 'mx-auto w-full max-w-[800px] px-6 max-md:px-4';
+const FULL_COLUMN = 'mx-auto w-full max-w-[816px] px-6 max-md:px-4';
 
 type RunRequest =
   | { kind: 'send'; body: SendBody }
@@ -107,16 +106,21 @@ function skipApprovals(m: ChatMessage): ChatMessage {
 const TOOL =
   'no-fill text-secondary-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent! aria-expanded:text-foreground';
 
-/** Habilidades que completam as sugestões da conversa nova, com o texto da linha. */
-const STARTERS: { id: string; label: string }[] = [
-  { id: 'resumo', label: 'Resumir um processo' },
-  { id: 'minuta', label: 'Redigir uma petição, notificação ou contrato' },
-  { id: 'prazo', label: 'Calcular um prazo' },
-  { id: 'cliente', label: 'Ver o panorama de um cliente' },
-  { id: 'pesquisa', label: 'Pesquisar jurisprudência e lei em sites oficiais' },
+/** Atalhos da conversa nova, abaixo do cartão "Sugerido": o rótulo curto do bloco e o nome inteiro (dica e leitor de tela). */
+const TILES: { id: string; label: string; title: string; glyph: BreezeGlyphName }[] = [
+  { id: 'resumo', label: 'Resumir', title: 'Resumir um processo', glyph: 'doc' },
+  { id: 'minuta', label: 'Redigir', title: 'Redigir uma petição, notificação ou contrato', glyph: 'write' },
+  { id: 'prazo', label: 'Prazo', title: 'Calcular um prazo', glyph: 'calc' },
+  { id: 'cliente', label: 'Cliente', title: 'Ver o panorama de um cliente', glyph: 'user' },
+  {
+    id: 'pesquisa',
+    label: 'Pesquisar',
+    title: 'Pesquisar jurisprudência e lei em sites oficiais',
+    glyph: 'search',
+  },
 ];
-/** Sugestões à vista na conversa nova; as outras aparecem em "Mostrar mais sugestões". */
-const STARTERS_SHOWN = 4;
+/** Blocos numa fileira só, como no Breeze. */
+const TILES_SHOWN = 4;
 /** Habilidades que funcionam sem texto nem item: a sugestão já envia. */
 const INSTANT = new Set(['agenda', 'publicacoes', 'financeiro']);
 
@@ -171,9 +175,8 @@ export interface CaptainChatProps {
 }
 
 /**
- * Chat do Assistente no formato do Jus IA (22/12/2026; antes, o do Breeze do HubSpot), nas cores do Orvya: a mesma
- * conversa na barra lateral, na janela flutuante e
- * na tela cheia (assistant/CaptainAssistant.tsx escolhe a moldura). O Assistente consulta o escritório com as permissões de
+ * Chat do Assistente no layout do Breeze do HubSpot (27/12/2026), nas cores do Orvya, com as respostas no formato do Jus
+ * IA (22/12/2026): a mesma conversa na barra lateral, na janela flutuante e na tela cheia (assistant/CaptainAssistant.tsx escolhe a moldura). O Assistente consulta o escritório com as permissões de
  * quem pergunta (processos, contatos, atividades, documentos, publicações e financeiro), calcula prazos no servidor e
  * propõe o que criar — prazo, tarefa, audiência, evento ou minuta —, sempre para a pessoa conferir e salvar. "@" cita um
  * item do Orvya e "/" escolhe uma habilidade.
@@ -286,7 +289,6 @@ export default function CaptainChat({
     () => ({ openKey, open: (content: PanelContent) => openPanel(content), saved: savedDocs }),
     [openKey, openPanel, savedDocs],
   );
-  const [moreStarters, setMoreStarters] = useState(false);
   /** Termo da busca nas conversas guardadas; o campo mora dentro do histórico. */
   const [search, setSearch] = useState('');
   /** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
@@ -302,7 +304,7 @@ export default function CaptainChat({
   const [convKey, setConvKey] = useState(0);
 
   const skills = useMemo(() => config.data?.skills ?? [], [config.data]);
-  /** Conversa nova, ainda sem mensagens: saudação, sugestões e o composer no centro da tela. */
+  /** Conversa nova, ainda sem mensagens: saudação e sugestões logo acima da caixa, que fica sempre no pé. */
   const empty = !chatId && thread.messages.length === 0;
   const mentionTypes = useMemo<MentionType[]>(() => config.data?.mentionTypes ?? [], [config.data]);
 
@@ -985,15 +987,10 @@ export default function CaptainChat({
       ]}
     />
   );
-  // Na tela cheia, o layout fica no topo do menu, ao lado de "Assistente" (22/12/2026); com o
-  // menu recolhido, ou escondido no celular, fica aqui.
+  // Como no Breeze, o layout fica ao lado do fechar nas três molduras.
   const headTools = (
     <>
-      {isFull && navOpen && feature.visible ? (
-        <span className="flex md:hidden">{layoutMenu}</span>
-      ) : (
-        layoutMenu
-      )}
+      {layoutMenu}
       <IconButton
         size="icon-sm"
         variant="ghost"
@@ -1050,20 +1047,12 @@ export default function CaptainChat({
   const title = thread.chat?.title ?? (chatId ? (chats.data?.find((c) => c.id === chatId)?.title ?? '') : '');
   const lastIndex = thread.messages.length - 1;
 
-  // Conversa nova: as sugestões da página aberta e, depois, as habilidades mais usadas.
-  const starters = [
-    ...pageSuggestions.map((item) => ({
-      key: item.key,
-      label: item.label,
-      run: () => handleRequest(item.request),
-    })),
-    ...STARTERS.flatMap(({ id, label }) => {
-      const skill = skills.find((s) => s.id === id);
-      const repeated = pageSuggestions.some((item) => item.request.skill === id);
-      return skill && !repeated ? [{ key: `skill-${id}`, label, run: () => pick(skill) }] : [];
-    }),
-  ];
-  const visibleStarters = moreStarters ? starters : starters.slice(0, STARTERS_SHOWN);
+  // Conversa nova: as sugestões da página aberta e, nos blocos, as habilidades que elas ainda não trazem.
+  const tiles = TILES.flatMap((tile) => {
+    const skill = skills.find((s) => s.id === tile.id);
+    const repeated = pageSuggestions.some((item) => item.request.skill === tile.id);
+    return skill && !repeated ? [{ ...tile, skill }] : [];
+  }).slice(0, TILES_SHOWN);
 
   // Documentos prontos desta conversa, do mais novo ao mais antigo (o botão do cabeçalho).
   const documents = [
@@ -1197,11 +1186,59 @@ export default function CaptainChat({
         </ul>
       </div>
     ) : empty ? (
-      // Conversa nova, como a do Jus IA: a saudação no meio da tela, logo acima da caixa; as sugestões vêm embaixo dela.
-      <div className={cn(col, 'captain-start')}>
-        <div className="captain-start-hello motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
-          <SolidMark size={28} className="captain-mark" />
-          <h2 className="captain-start-title">Como posso ajudar{first ? `, ${first}` : ''}?</h2>
+      // Conversa nova, como a do Breeze: a marca e a saudação à esquerda, o cartão "Sugerido" e os blocos, tudo encostado na
+      // caixa, que fica no pé. Sem altura para tudo, esta parte rola e a caixa não sai do lugar.
+      <div className="captain-start visible-scrollbar">
+        <div
+          className={cn(
+            col,
+            'captain-start-group motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300',
+          )}
+        >
+          <div className="captain-start-hello">
+            <SolidMark size={34} className="captain-mark" />
+            <h2 className="captain-start-title">Como posso ajudar{first ? `, ${first}` : ''}?</h2>
+          </div>
+          {feature.usable && pageSuggestions.length > 0 && (
+            <div className="captain-suggested">
+              <p className="captain-suggested-title" aria-hidden>
+                <Glyph name="bulb" />
+                Sugerido
+              </p>
+              <div role="list" aria-label="Sugerido">
+                {pageSuggestions.map((item) => (
+                  <div key={item.key} role="listitem">
+                    <button
+                      type="button"
+                      className="captain-suggestion"
+                      title={item.hint}
+                      onClick={() => handleRequest(item.request)}
+                    >
+                      <Glyph name="forward" />
+                      <span className="min-w-0 truncate">{item.label}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {feature.usable && tiles.length > 0 && (
+            <div role="group" aria-label="Atalhos" className="captain-tiles">
+              {tiles.map((tile) => (
+                <button
+                  key={tile.id}
+                  type="button"
+                  className="captain-tile"
+                  aria-label={tile.title}
+                  title={tile.title}
+                  onClick={() => pick(tile.skill)}
+                >
+                  <Glyph name={tile.glyph} />
+                  <span className="max-w-full truncate">{tile.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     ) : (
@@ -1331,7 +1368,6 @@ export default function CaptainChat({
                 }}
                 menu={(chat) => chatMenu(chat, 'list')}
                 onConfig={(href) => navigate(href)}
-                tools={layoutMenu}
               />
             </div>
           )}
@@ -1348,8 +1384,12 @@ export default function CaptainChat({
             aria-label="Conversa com o Assistente"
           >
             {/* Topo: na tela cheia, o botão do menu e o título da conversa; no painel, o "Assistente ▾" (que arrasta a janela
-              flutuante). À direita, as opções da conversa, o layout (na tela cheia, no menu) e fechar. */}
-            <header data-captain-drag="" className="captain-breeze-head">
+              flutuante). À direita, as opções da conversa, o layout e fechar. */}
+            <header
+              data-captain-drag=""
+              data-titled={(!!title && pane === 'chat') || undefined}
+              className="captain-breeze-head"
+            >
               {isFull ? (
                 <IconButton
                   size="icon-sm"
@@ -1452,54 +1492,30 @@ export default function CaptainChat({
 
             {body}
 
-            {/* A caixa fica montada também no histórico e nas habilidades (escondida), para não perder o texto. */}
+            {/* A caixa fica sempre no pé, e montada também no histórico e nas habilidades (escondida), para não perder o texto. */}
             {!missing && (
-              <div
-                data-start={empty || undefined}
-                className={cn(col, 'captain-dock relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}
-              >
+              <div className={cn(col, 'captain-dock relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}>
+                {/* Aba de cima da caixa, na conversa nova: a lista de processos, contatos e outros itens, a mesma do "@". */}
+                {empty && (
+                  <button
+                    type="button"
+                    className="captain-scope"
+                    disabled={!feature.usable}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => composer.current?.openPicker('mention')}
+                  >
+                    <Glyph name="folder" />
+                    <span className="min-w-0 truncate">Escolher processo ou cliente</span>
+                  </button>
+                )}
                 <Composer
                   ref={composer}
                   autoFocus={!quiet}
                   stacked
-                  listSide={empty ? 'bottom' : 'top'}
                   placeholder="Digite sua mensagem ou use / para habilidades"
                   {...composerProps}
                 />
-                {!empty && (
-                  <p className="m-0 pt-2 text-center text-xs text-muted-foreground">
-                    O Assistente pode cometer erros. Confira prazos e informações importantes.
-                  </p>
-                )}
-              </div>
-            )}
-            {empty && pane === 'chat' && (
-              <div className={cn(col, 'captain-start-below')}>
-                {feature.usable && starters.length > 0 && (
-                  <>
-                    <div role="list" aria-label="Sugerido" className="captain-starters">
-                      {visibleStarters.map((item) => (
-                        <div key={item.key} role="listitem">
-                          <button type="button" className="captain-starter" onClick={item.run}>
-                            <Glyph name="message" />
-                            <span className="min-w-0 truncate">{item.label}</span>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                    {starters.length > STARTERS_SHOWN && (
-                      <button
-                        type="button"
-                        className="captain-starters-more"
-                        aria-expanded={moreStarters}
-                        onClick={() => setMoreStarters((v) => !v)}
-                      >
-                        {moreStarters ? 'Mostrar menos' : 'Mostrar mais sugestões'}
-                      </button>
-                    )}
-                  </>
-                )}
-                <p className="m-0 mt-auto pt-4 pb-2 text-center text-xs text-muted-foreground">
+                <p className="m-0 pt-2 text-center text-xs text-muted-foreground">
                   O Assistente pode cometer erros. Confira prazos e informações importantes.
                 </p>
               </div>
@@ -1536,7 +1552,7 @@ function PaneTitle({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /**
- * Menu da tela cheia (260 px, como o do Jus IA): a marca, a busca nas conversas, Novo chat, Conversas, Habilidades, a
+ * Menu da tela cheia (280 px, como o do Breeze): a marca, a busca nas conversas, Novo chat, Conversas, Habilidades, a
  * base de conhecimento (para quem administra) e as conversas recentes, com as fixadas primeiro.
  */
 function FullNav({
@@ -1554,7 +1570,6 @@ function FullNav({
   onSaveTitle,
   menu,
   onConfig,
-  tools,
 }: {
   admin: boolean;
   pane: 'chat' | 'history' | 'skills';
@@ -1570,8 +1585,6 @@ function FullNav({
   onSaveTitle: (chat: ChatSummary, value: string) => void;
   menu: (chat: ChatSummary) => MenuItem[];
   onConfig: (href: string) => void;
-  /** Botões à direita do "Assistente", no topo do menu. */
-  tools: ReactNode;
 }) {
   // O mesmo item do menu lateral do app (AppShell): 36 px, cantos de 8 px, peso 400 e ícone de 16 px.
   const item = (current: boolean, glyph: BreezeGlyphName, label: string, onClick: () => void) => (
@@ -1600,8 +1613,6 @@ function FullNav({
             Beta
           </Badge>
         </span>
-        {/* O ícone encosta no fim do botão, que termina junto com o fundo da pesquisa logo abaixo. */}
-        <span className="ml-auto flex [&_button]:justify-end [&_button]:border-r-0 [&_button]:pr-0">{tools}</span>
       </div>
       <SearchBox
         value=""
@@ -1625,7 +1636,7 @@ function FullNav({
       )}
       {list.length > 0 && (
         <>
-          <p className="m-0 px-3 pt-5 pb-1 text-xs font-semibold text-muted-foreground">Últimas conversas</p>
+          <p className="m-0 px-3 pt-6 pb-2 text-xs tracking-wide text-muted-foreground uppercase">Recentes</p>
           <ul className="m-0 flex list-none flex-col gap-px p-0">
             {list.map((chat) => (
               <ConversationItem key={chat.id} className="captain-breeze-recent-row group/chat relative">
@@ -1645,6 +1656,7 @@ function FullNav({
                           onClick={() => onOpen(chat.id)}
                           className="captain-breeze-recent"
                         >
+                          <Glyph name="message" className="shrink-0 text-muted-foreground" />
                           <span ref={titleRef} className="min-w-0 flex-1 truncate">
                             {chat.title}
                           </span>

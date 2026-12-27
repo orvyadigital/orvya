@@ -1,5 +1,5 @@
 /*
- * Conversa do Assistente no formato do Jus IA (22/12/2026, a pedido do dono), nas cores do Orvya: a pergunta com os
+ * Conversa do Assistente, nas cores do Orvya: a conversa nova no formato do Breeze (27/12/2026, a pedido do dono); a pergunta com os
  * anexos em cartões, as etapas da análise uma embaixo da outra, a resposta em 14/24, os cartões de documento com "Abrir",
  * as sugestões de continuação, a conversa nova e o painel ao lado (modules/captain/chat/DocumentPanel.tsx) com o PDF, o
  * Word, a minuta ou as fontes. Só tokens de cor (o lint-hex barra hex aqui).
@@ -213,8 +213,9 @@
     .captain-panel-button,
     .captain-doc-card,
     .captain-next-item,
-    .captain-starter,
-    .captain-starters-more,
+    .captain-suggestion,
+    .captain-tile,
+    .captain-scope,
     .captain-docs-button,
     .captain-panel-filter,
     .captain-panel-formats > button
@@ -276,7 +277,7 @@
 .captain-chat .captain-latest:hover {
   background: var(--secondary);
 }
-.captain-dock:not([data-start])::before {
+.captain-dock::before {
   content: '';
   position: absolute;
   inset: auto 0 100%;
@@ -379,94 +380,140 @@
   color: var(--captain-ink);
 }
 
-/* Cabeçalho estreito (flutuante perto da largura mínima): o nome sai e fica o emblema, para os botões e o fechar caberem. */
+/* Cabeçalho estreito com o título da conversa: o nome sai e fica o emblema, para os botões e o fechar caberem. */
 .captain-breeze-head {
   container: captain-head / inline-size;
 }
 @container captain-head (max-width: 400px) {
-  .captain-breeze-brand > span {
+  .captain-breeze-head[data-titled] .captain-breeze-brand > span {
     display: none;
   }
 }
 
 /* ---------- conversa nova ---------- */
 
+/* Medidas do Breeze (27/12/2026): saudação de 28/34 à esquerda, cartão "Sugerido" com raio de 16 px e linhas de 36 px,
+   blocos com raio de 20 px e a aba acima da caixa. */
 .captain-start {
   display: flex;
   min-height: 0;
-  flex: 2 1 0;
+  flex: 1;
   flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
+  overflow-y: auto;
+}
+/* Encosta na caixa; com `margin-top: auto`, e não `justify-content`, o começo continua alcançável quando rola. */
+.captain-start-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 24px;
+  padding-bottom: 16px;
 }
 .captain-start-hello {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 0 24px;
-  text-align: center;
+  align-items: flex-start;
+  gap: 8px;
+  padding-left: 6px;
 }
 .captain-start-title {
   margin: 0;
   font-family: var(--identity-font-family);
   font-size: 28px;
-  line-height: 36px;
+  line-height: 34px;
   color: var(--foreground);
 }
-.captain-breeze:not([data-mode='full']) .captain-start-title {
-  font-size: 22px;
-  line-height: 28px;
+.captain-chat .captain-start-title {
+  font-weight: 400;
 }
-.captain-start-below {
-  display: flex;
-  min-height: 0;
-  flex: 3 1 0;
-  flex-direction: column;
-  overflow-y: auto;
-  padding-top: 16px;
+.captain-suggested {
+  padding: 8px;
+  border: 1px solid var(--captain-breeze-line);
+  border-radius: 16px;
+  background: var(--background);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.captain-starters > * + * {
-  border-top: 1px solid var(--border);
-}
-.captain-starter {
+.captain-suggested-title {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 4px 12px;
+}
+.captain-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  min-height: 42px;
-  padding: 0 8px;
+  min-height: 36px;
+  padding: 4px 12px;
   border: 0;
-  border-radius: var(--identity-radius-control);
+  border-radius: 12px;
   background: transparent;
   color: var(--foreground);
   text-align: left;
   cursor: pointer;
 }
-.captain-starter > svg {
-  color: var(--muted-foreground);
-}
-.captain-starter:hover {
+.captain-suggestion:hover {
   background: var(--action-hover, var(--muted));
 }
-.captain-starters-more {
-  align-self: center;
-  height: 36px;
-  margin-top: 8px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: var(--identity-radius-control);
-  background: transparent;
-  color: var(--muted-foreground);
+:is(.captain-suggestion, .captain-tile) > svg {
+  color: var(--captain-accent);
+}
+.captain-tiles {
+  display: flex;
+  gap: 8px;
+}
+.captain-tile {
+  display: flex;
+  min-width: 0;
+  min-height: 60px;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 2px;
+  border: 1px solid var(--captain-breeze-line);
+  border-radius: 20px;
+  background: var(--background);
+  color: var(--foreground);
   font-size: 12px !important;
-  font-weight: 600 !important;
+  line-height: 18px;
   cursor: pointer;
 }
-.captain-starters-more:hover {
-  color: var(--foreground);
+.captain-tile:hover {
+  background: var(--action-hover, var(--muted));
 }
 
 /* ---------- caixa ---------- */
+
+/* Aba "Escolher processo ou cliente": sai de trás da caixa, 10 px para dentro de cada lado. */
+.captain-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 20px);
+  height: 42px;
+  margin: 0 10px -12px;
+  padding: 0 14px 12px;
+  border: 0;
+  border-radius: 16px 16px 0 0;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  font-size: 12px !important;
+  text-align: left;
+  cursor: pointer;
+}
+.captain-scope:hover:not(:disabled) {
+  color: var(--foreground);
+}
+.captain-scope:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
 
 .captain-deep {
   display: inline-flex;
