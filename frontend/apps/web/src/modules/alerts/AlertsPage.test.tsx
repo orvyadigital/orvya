@@ -114,7 +114,7 @@ const listed = (client: QueryClient) =>
     .flatMap(([, data]) => data?.items.map((a) => a.id) ?? []);
 
 describe('página de notificações', () => {
-  it('mostra a lista do painel do sino: grupos por data e hora curta ao lado do título, com a data completa', async () => {
+  it('mostra a lista em grupos por data e hora curta ao lado do título, com a data completa', async () => {
     renderPage();
     const today = await screen.findByRole('list', { name: 'Notificações de hoje' });
     expect(within(today).getByText('Novo andamento no processo')).toBeTruthy();

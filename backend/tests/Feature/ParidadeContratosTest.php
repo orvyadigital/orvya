@@ -44,7 +44,7 @@ class ParidadeContratosTest extends TestCase
      * que vem vazio por padrão, e o status do quadro em que a atividade nasce (`stageId`, 27/12/2026). Saem só do resultado do PHP, e só quando o zod não devolve o campo; o restante segue
      * comparado.
      */
-    private const ADDED_FIELDS = ['contactsQuery' => ['tagIds'], 'matterFiltersSchema' => ['tagIds'], 'matterSearchSchema' => ['tagIds'], 'consultationListQuerySchema' => ['tagIds'], 'activityCreateSchema' => ['stageId']];
+    private const ADDED_FIELDS = ['contactsQuery' => ['tagIds'], 'matterFiltersSchema' => ['tagIds'], 'matterSearchSchema' => ['tagIds'], 'consultationListQuerySchema' => ['tagIds'], 'activityCreateSchema' => ['stageId'], 'alertListQuery' => ['trashed']];
 
     protected function tearDown(): void
     {

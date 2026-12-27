@@ -19,21 +19,18 @@ const DAY_LIST_LABEL: Record<AlertDay, string> = {
 const ON_HOVER =
   'opacity-0 transition-opacity group-hover/alert:opacity-100 group-focus-within/alert:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100';
 
-export function NotificationReadButton({
+function NotificationReadButton({
   unread,
-  notificationTitle,
   className,
   onClick,
 }: {
   unread: boolean;
-  notificationTitle?: string;
   className?: string;
   onClick: () => void;
 }) {
-  const action = unread ? 'Marcar como lida' : 'Marcar como não lida';
   return (
     <RowActionButton
-      label={notificationTitle ? `${action}: ${notificationTitle}` : action}
+      label={unread ? 'Marcar como lida' : 'Marcar como não lida'}
       className={className}
       onClick={onClick}
     >
@@ -62,20 +59,16 @@ function byDay(rows: AlertRow[]): { day: AlertDay; rows: AlertRow[] }[] {
 }
 
 /**
- * Notificações do painel do sino e da página Notificações em grupos de Hoje, Ontem e Anteriores. O rótulo do grupo fica
- * preso no topo enquanto o grupo rola: no painel, no topo da lista (`top-0`); na página, logo abaixo do cabeçalho do
- * app (`stickyTop`).
+ * Notificações da página Notificações em grupos de Hoje, Ontem e Anteriores. O rótulo do grupo fica preso no topo
+ * enquanto o grupo rola, logo abaixo do cabeçalho do app (`stickyTop`).
  */
 export function NotificationDays({
   rows,
   stickyTop = 'top-0',
-  labelClassName,
   children,
 }: {
   rows: AlertRow[];
   stickyTop?: string;
-  /** Aparência do rótulo do grupo: no painel do sino, a faixa cinza. */
-  labelClassName?: string;
   children: (alert: AlertRow) => ReactNode;
 }) {
   const groups = useMemo(() => byDay(rows), [rows]);
@@ -89,7 +82,6 @@ export function NotificationDays({
             className={cn(
               'sticky z-[2] border-b border-border bg-background px-4 py-1.5 text-xs text-muted-foreground',
               stickyTop,
-              labelClassName,
             )}
           >
             {ALERT_DAY_LABEL[group.day]}

@@ -4,7 +4,7 @@ import type { AlertRow } from './types';
 
 export type AlertDay = 'TODAY' | 'YESTERDAY' | 'OLDER';
 
-/** Grupos de data do painel do sino. */
+/** Grupos de data da página Notificações. */
 export const ALERT_DAY_LABEL: Record<AlertDay, string> = {
   TODAY: 'Hoje',
   YESTERDAY: 'Ontem',
@@ -19,7 +19,7 @@ export function alertDay(at: string, now: number = Date.now()): AlertDay {
 }
 
 /**
- * Hora curta das notificações no painel do sino, ao lado do título e abaixo do grupo de data: "agora" e "12 min" na
+ * Hora curta das notificações na página Notificações, ao lado do título e abaixo do grupo de data: "agora" e "12 min" na
  * primeira hora; depois, o horário (10:21) de hoje e de ontem e a data das anteriores (13/11 no ano corrente, 13/11/2025
  * nos outros). A data e a hora completas ficam na dica.
  */
@@ -30,6 +30,16 @@ export function alertTime(at: string, now: number = Date.now()): string {
   if (alertDay(at, now) !== 'OLDER') return time(at);
   const day = date(at);
   return day.slice(6) === date(new Date(now)).slice(6) ? day.slice(0, 5) : day;
+}
+
+/** Idade da notificação no painel do sino: "agora", "12 min", "3 h" e "5 d"; depois de 30 dias, a data. */
+export function alertAge(at: string, now: number = Date.now()): string {
+  const minutes = Math.floor((now - new Date(at).getTime()) / 60_000);
+  if (minutes < 60) return minutes < 1 ? 'agora' : `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h`;
+  const days = Math.floor(hours / 24);
+  return days <= 30 ? `${days} d` : alertTime(at, now);
 }
 
 /** Também formata números antigos embutidos no título ou no corpo da notificação. */

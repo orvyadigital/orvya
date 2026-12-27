@@ -1848,6 +1848,8 @@ model Alert {
   consultationId   String?
   /// Processo do aviso (comentário no processo): a caixa de avisos reconfere se a pessoa ainda o vê.
   matterId         String?
+  /// Na lixeira do painel do sino desde esta data; fora dela, nulo. O aviso na lixeira também está lido.
+  trashedAt        DateTime?
 
   @@index([tenantId, userId, readAt])
   @@index([tenantId, userId, createdAt, id], map: "Alert_tenant_user_created_idx")

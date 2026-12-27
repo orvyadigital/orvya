@@ -21,7 +21,7 @@ import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useUrlState } from '@/lib/useUrlState';
 import { useLiveEvents } from './live';
 import { NotificationDays, NotificationItem } from './NotificationList';
-import type { AlertRow } from './types';
+import { CATEGORY_ORDER, type AlertRow } from './types';
 import { useNotificationMarks } from './useNotificationMarks';
 
 type TabKey = 'IMPORTANT' | 'ALL' | AlertCategory;
@@ -33,30 +33,19 @@ const emptyTitle = (tab: TabKey, status: ReadStatus) => {
   return `Nenhuma notificação ${STATUS_LABEL[status]}${tab === 'ALL' ? '' : ' nesta categoria'}`;
 };
 
-const ORDER: AlertCategory[] = [
-  'PUBLICATION',
-  'MOVEMENT',
-  'LAWSUIT',
-  'TASK',
-  'CALENDAR',
-  'FINANCIAL',
-  'CUSTOMER_PORTAL',
-  'INTEGRATION',
-  'OTHER',
-];
 /** O rótulo de Hoje, Ontem e Anteriores fica preso logo abaixo do cabeçalho do app, que é fixo. */
 const BELOW_HEADER = 'top-[calc(var(--shell-top-offset,0px)+var(--shell-header-h))]';
 
 /**
  * Notificações (doc 01 §3.18): abas por categoria, Não lidas ou Lidas, ações em lote e atualização em tempo real (SSE).
- * A lista é a do painel do sino, em grupos de Hoje, Ontem e Anteriores, com a caixa de seleção antes do ícone. O que
+ * A lista vem em grupos de Hoje, Ontem e Anteriores, com a caixa de seleção antes do ícone. O que
  * muda pela bolinha ou pelo importante fica no lugar até trocar de aba, de filtro ou de página, como no painel.
  */
 export default function AlertsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [tab, setTab] = useUrlState<TabKey>('tab', 'ALL', (value): value is TabKey =>
-    ['ALL', 'IMPORTANT', ...ORDER].includes(value),
+    ['ALL', 'IMPORTANT', ...CATEGORY_ORDER].includes(value),
   );
   useLiveEvents();
   const [status, setStatus] = useUrlState<ReadStatus>(
@@ -164,7 +153,7 @@ export default function AlertsPage() {
           items={[
             { key: 'IMPORTANT', label: 'Importantes', icon: <Icon name="star" /> },
             { key: 'ALL', label: 'Todas', icon: <Icon name="bell" /> },
-            ...ORDER.map((k) => ({ key: k as TabKey, label: ALERT_CATEGORY_LABEL[k] })),
+            ...CATEGORY_ORDER.map((k) => ({ key: k as TabKey, label: ALERT_CATEGORY_LABEL[k] })),
           ]}
         />
       </div>

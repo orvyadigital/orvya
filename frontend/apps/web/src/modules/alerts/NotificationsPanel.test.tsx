@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
-import { ALERT_CATEGORY_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
+import type { MovementHearingSuggestion } from '@orvya/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { NotificationsPanel } from './NotificationsPanel';
@@ -50,6 +50,7 @@ const alert = (over: Partial<AlertRow> = {}): AlertRow => ({
 
 const clients: QueryClient[] = [];
 let rows: AlertRow[];
+let trashed: AlertRow[];
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(NOW));
@@ -66,12 +67,17 @@ beforeEach(() => {
     }),
     alert({ id: 'a4', title: 'Andamento já visto', readAt: '2026-11-13T13:00:00Z' }),
   ];
-  vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+  trashed = [];
+  vi.spyOn(api, 'get').mockImplementation(async (path: string, params?: unknown) => {
     if (path === '/alerts/counts')
       return { unread: rows.filter((a) => !a.readAt).length, important: 0, byCategory: {} } as never;
-    return { items: rows, nextCursor: null, total: rows.length } as never;
+    const filter = (params ?? {}) as { unread?: boolean; trashed?: boolean; category?: string };
+    const items = (filter.trashed ? trashed : rows).filter(
+      (a) => (!filter.unread || !a.readAt) && (!filter.category || a.category === filter.category),
+    );
+    return { items, nextCursor: null, total: items.length } as never;
   });
-  vi.spyOn(api, 'post').mockResolvedValue({} as never);
+  vi.spyOn(api, 'post').mockResolvedValue({ updated: 1 } as never);
   vi.spyOn(api, 'patch').mockResolvedValue({} as never);
 });
 afterEach(() => {
@@ -130,29 +136,125 @@ function renderPanel() {
 }
 
 describe('painel de notificações do sino, à direita da tela', () => {
-  it('abre com o título, "Marcar todas como lidas" e todas as notificações, as não lidas em destaque', async () => {
+  it('abre nas não lidas, com o contador, e mostra as lidas em "Todas"', async () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
     expect(panel.getByRole('heading', { name: 'Notificações' })).toBeTruthy();
-    expect(panel.queryByRole('tab')).toBeNull();
-    const unread = (await panel.findByText('Novo andamento no processo')).closest('li')!;
-    const read = panel.getByText('Andamento já visto').closest('li')!;
-    expect(unread.hasAttribute('data-unread')).toBe(true);
+    const list = await panel.findByRole('list', { name: 'Notificações não lidas' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(api.get).toHaveBeenCalledWith('/alerts', { unread: true, limit: 20 }, expect.anything());
+    const tab = await panel.findByRole('tab', { name: 'Não lidas (2)' });
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(tab, { key: 'ArrowRight' });
+    const read = (await panel.findByText('Andamento já visto')).closest('li')!;
     expect(read.hasAttribute('data-unread')).toBe(false);
+    expect(panel.getByRole('tab', { name: 'Todas' }).getAttribute('aria-selected')).toBe('true');
     expect(api.get).toHaveBeenCalledWith('/alerts', { limit: 20 }, expect.anything());
   });
 
-  it('mostra a categoria, o texto com as quebras e a hora curta, em grupos de Hoje e Anteriores', async () => {
+  it('mostra a idade, com a data completa, e o vínculo com a mensagem', async () => {
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
-    const today = await panel.findByRole('list', { name: 'Notificações de hoje' });
-    const first = within(today).getByText('Novo andamento no processo').closest('li')!;
-    expect(within(first).getByText(ALERT_CATEGORY_LABEL.MOVEMENT)).toBeTruthy();
+    const first = (await panel.findByText('Novo andamento no processo')).closest('li')!;
     expect(within(first).getByText('5 min')).toBeTruthy();
-    const older = panel.getByRole('list', { name: 'Notificações anteriores' });
-    const publication = within(older).getByText('Nova publicação').closest('li')!;
-    expect(within(publication).getByText('13/11').getAttribute('datetime')).toBe('2026-11-13T12:00:00Z');
-    expect(within(publication).getByText(/Linha 1/).className).toContain('whitespace-pre-line');
+    expect(within(first).getByText('Silva x Banco')).toBeTruthy();
+    expect(within(first).getByText('Audiência designada para 18/12/2026.')).toBeTruthy();
+    const older = panel.getByText('Nova publicação').closest('li')!;
+    expect(within(older).getByText('4 d').getAttribute('datetime')).toBe('2026-11-13T12:00:00Z');
+  });
+
+  it('filtra pelo tipo e mostra o vazio do tipo sem tirar o filtro', async () => {
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    await panel.findByText('Novo andamento no processo');
+    fireEvent.click(panel.getByRole('button', { name: 'Tipo: Todos' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Financeiro' }));
+    expect(await panel.findByText('Nenhuma notificação deste tipo')).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith(
+      '/alerts',
+      { unread: true, category: 'FINANCIAL', limit: 20 },
+      expect.anything(),
+    );
+    expect(panel.getByRole('button', { name: 'Tipo: Financeiro' })).toBeTruthy();
+  });
+
+  it('exclui uma notificação na hora e a traz de volta se a API recusar', async () => {
+    vi.mocked(api.post).mockRejectedValueOnce(new Error('Sem conexão'));
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    await panel.findByText('Nova publicação');
+    fireEvent.click(panel.getByRole('button', { name: 'Excluir: Nova publicação' }));
+    expect(api.post).toHaveBeenCalledWith('/alerts/bulk', {
+      action: 'TRASH',
+      items: [{ id: 'a2', createdAt: '2026-11-13T12:00:00Z' }],
+    });
+    await waitFor(() => expect(panel.queryByText('Nova publicação')).toBeNull());
+    expect(await panel.findByText('Nova publicação')).toBeTruthy();
+  });
+
+  it('a seleção troca o filtro pelas ações e vale só para as escolhidas', async () => {
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    await panel.findByText('Nova publicação');
+    fireEvent.click(panel.getByRole('checkbox', { name: 'Selecionar Nova publicação' }));
+    expect(panel.getByText('1 selecionada')).toBeTruthy();
+    expect(panel.queryByRole('button', { name: /^Tipo:/ })).toBeNull();
+    fireEvent.click(panel.getByRole('button', { name: 'Marcar como lida' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/alerts/bulk', {
+        action: 'READ',
+        items: [{ id: 'a2', createdAt: '2026-11-13T12:00:00Z' }],
+      }),
+    );
+    expect(await panel.findByRole('button', { name: 'Tipo: Todos' })).toBeTruthy();
+  });
+
+  it('"Selecionar tudo" age sobre a aba inteira, até a notificação mais nova à vista', async () => {
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    await panel.findByText('Nova publicação');
+    fireEvent.click(panel.getByRole('checkbox', { name: 'Selecionar tudo' }));
+    expect(panel.getByText('2 selecionadas')).toBeTruthy();
+    fireEvent.click(panel.getByRole('button', { name: 'Excluir' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/alerts/bulk', {
+        action: 'TRASH',
+        scope: { unread: true, before: recent },
+      }),
+    );
+  });
+
+  it('excluir todas as não lidas não some com a que acabou de ser lida', async () => {
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    await panel.findByText('Nova publicação');
+    fireEvent.click(panel.getByRole('button', { name: 'Marcar como lida: Nova publicação' }));
+    await panel.findByRole('button', { name: 'Marcar como não lida: Nova publicação' });
+    fireEvent.click(panel.getByRole('checkbox', { name: 'Selecionar tudo' }));
+    // O servidor só exclui a que ainda não foi lida.
+    rows = [{ ...rows[1], readAt: recent }, rows[2]];
+    fireEvent.click(panel.getByRole('button', { name: 'Excluir' }));
+    await waitFor(() => expect(panel.queryByText('Nova publicação')).toBeNull());
+    fireEvent.click(panel.getByRole('tab', { name: 'Todas' }));
+    expect(await panel.findByText('Nova publicação')).toBeTruthy();
+    expect(panel.queryByText('Novo andamento no processo')).toBeNull();
+  });
+
+  it('a lixeira mostra as excluídas, que podem ser restauradas', async () => {
+    trashed = [alert({ id: 'a9', title: 'Aviso excluído', readAt: recent })];
+    const { openPanel } = renderPanel();
+    const panel = within(await openPanel());
+    fireEvent.click(panel.getByRole('tab', { name: 'Lixeira' }));
+    await panel.findByText('Aviso excluído');
+    trashed = [];
+    fireEvent.click(panel.getByRole('button', { name: 'Restaurar: Aviso excluído' }));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/alerts/bulk', {
+        action: 'RESTORE',
+        items: [{ id: 'a9', createdAt: '2026-11-13T12:00:00Z' }],
+      }),
+    );
+    expect(await panel.findByText('Nenhuma notificação excluída')).toBeTruthy();
   });
 
   it('o botão de leitura alterna entre lida e não lida, e a notificação fica no lugar até fechar o painel', async () => {
@@ -190,14 +292,13 @@ describe('painel de notificações do sino, à direita da tela', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
   });
 
-  it('marca todas como lidas e leva à página completa', async () => {
+  it('leva à página completa e às preferências, e fecha o painel', async () => {
     const { openPanel } = renderPanel();
-    const panel = within(await openPanel());
-    await panel.findByText('Novo andamento no processo');
-    fireEvent.click(panel.getByRole('button', { name: 'Marcar todas como lidas' }));
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/alerts/read-all', {}));
-    fireEvent.click(panel.getByRole('button', { name: 'Ver todas' }));
+    fireEvent.click(within(await openPanel()).getByRole('button', { name: 'Ver todas na página' }));
     expect(screen.getByTestId('where').textContent).toBe('/app/alerts');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
+    fireEvent.click(within(await openPanel()).getByRole('button', { name: 'Escolher o que receber' }));
+    expect(screen.getByTestId('where').textContent).toBe('/app/profile/notifications');
   });
 
   it('fecha com Esc, com o clique fora e pelo X', async () => {
@@ -215,16 +316,12 @@ describe('painel de notificações do sino, à direita da tela', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notificações' })).toBeNull());
   });
 
-  it('mostra o vazio e desliga "Marcar todas como lidas"', async () => {
+  it('mostra o vazio sem a barra de seleção', async () => {
     rows = [];
     const { openPanel } = renderPanel();
     const panel = within(await openPanel());
     expect(await panel.findByText('Tudo em dia')).toBeTruthy();
-    await waitFor(() =>
-      expect(
-        (panel.getByRole('button', { name: 'Marcar todas como lidas' }) as HTMLButtonElement).disabled,
-      ).toBe(true),
-    );
+    expect(panel.queryByRole('checkbox')).toBeNull();
   });
 });
 

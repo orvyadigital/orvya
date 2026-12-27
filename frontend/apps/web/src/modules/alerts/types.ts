@@ -1,5 +1,18 @@
 import type { AlertCategory, MovementHearingSuggestion } from '@orvya/shared';
 
+/** Ordem das categorias nas abas da página Notificações e no filtro do painel do sino. */
+export const CATEGORY_ORDER: AlertCategory[] = [
+  'PUBLICATION',
+  'MOVEMENT',
+  'LAWSUIT',
+  'TASK',
+  'CALENDAR',
+  'FINANCIAL',
+  'CUSTOMER_PORTAL',
+  'INTEGRATION',
+  'OTHER',
+];
+
 export interface AlertRow {
   id: string;
   category: AlertCategory;

@@ -22,6 +22,23 @@ class AlertsController extends Controller
         return Z::object(['category' => Z::enum(Enums::ALERT_CATEGORIES)->optional(), 'important' => Z::boolean()->optional()]);
     }
 
+    /**
+     * Ações do painel do sino sobre os avisos escolhidos (`items`, na versão vista) ou sobre a aba inteira (`scope`, até o
+     * aviso mais novo que a pessoa via). Um dos dois é obrigatório.
+     */
+    private static function selectionBody(): Schema
+    {
+        return Z::object([
+            'action' => Z::enum(['READ', 'UNREAD', 'TRASH', 'RESTORE']),
+            'items' => Z::array(Z::object(['id' => Z::string()->min(1), 'createdAt' => Z::string()->datetime()]))->min(1)->max(500)->optional(),
+            'scope' => Z::object([
+                'category' => Z::enum(Enums::ALERT_CATEGORIES)->optional(),
+                'unread' => Z::boolean()->optional(),
+                'before' => Z::string()->datetime(),
+            ])->optional(),
+        ]);
+    }
+
     private static function voteBody(): Schema
     {
         return Z::object(['vote' => Z::enum(CourtHearings::HEARING_SUGGESTION_VOTES)]);
@@ -54,6 +71,13 @@ class AlertsController extends Controller
     public function unreadAll()
     {
         return $this->svc->unreadAll($this->body(self::bulkBody()));
+    }
+
+    #[AllowReadOnly]
+    #[HttpCode(200)]
+    public function bulk()
+    {
+        return $this->svc->bulk($this->body(self::selectionBody()));
     }
 
     #[AllowReadOnly]

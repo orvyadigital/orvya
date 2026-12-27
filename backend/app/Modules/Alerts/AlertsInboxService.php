@@ -90,13 +90,19 @@ class AlertsInboxService
         return $a;
     }
 
+    /** Aviso na lixeira ou fora dela: listas, contadores e ações em massa só veem os de fora. */
+    private static function inTrash(bool $trashed): Closure
+    {
+        return static fn ($q) => $trashed ? $q->whereNotNull('trashedAt') : $q->whereNull('trashedAt');
+    }
+
     /** @param array<string, mixed> $q */
     public function list(array $q): array
     {
         $offset = Pagination::decodeCursor($q['cursor'] ?? null);
         $where = $this->accessibleWhere();
         $filtered = static function ($query) use ($where, $q) {
-            $query->where($where);
+            $query->where($where)->where(self::inTrash(! empty($q['trashed'])));
             if (! empty($q['category'])) {
                 $query->where('category', $q['category']);
             }
@@ -121,7 +127,7 @@ class AlertsInboxService
     public function counts(): array
     {
         $accessible = $this->accessibleWhere();
-        $where = static fn ($q) => $q->where($accessible)->whereNull('readAt');
+        $where = static fn ($q) => $q->where($accessible)->where(self::inTrash(false))->whereNull('readAt');
         $groups = Alert::query()->where($where)->select('category', Database::raw('count(*) as n'))->groupBy('category')->toBase()->get();
         $important = Alert::query()->where($where)->where('important', true)->count();
         $byCategory = array_fill_keys(Enums::ALERT_CATEGORIES, 0);
@@ -151,7 +157,7 @@ class AlertsInboxService
     public function readAll(array $b): array
     {
         $now = Carbon::now();
-        $count = Alert::query()->where($this->accessibleWhere())->whereNull('readAt')->where('createdAt', '<=', $now)->where(self::bulkScope($b))->update(['readAt' => $now]);
+        $count = Alert::query()->where($this->accessibleWhere())->where(self::inTrash(false))->whereNull('readAt')->where('createdAt', '<=', $now)->where(self::bulkScope($b))->update(['readAt' => $now]);
         $this->events->publish(Ctx::userId(), 'alert.read', []);
 
         return ['updated' => $count];
@@ -160,8 +166,48 @@ class AlertsInboxService
     /** @param array{category?: string, important?: bool} $b */
     public function unreadAll(array $b): array
     {
-        $count = Alert::query()->where($this->accessibleWhere())->whereNotNull('readAt')->where(self::bulkScope($b))->update(['readAt' => null]);
+        $count = Alert::query()->where($this->accessibleWhere())->where(self::inTrash(false))->whereNotNull('readAt')->where(self::bulkScope($b))->update(['readAt' => null]);
         $this->events->publish(Ctx::userId(), 'alert.updated', []);
+
+        return ['updated' => $count];
+    }
+
+    /**
+     * Seleção do painel do sino: ler, voltar a não lido, excluir (vai para a lixeira, já lido) e restaurar. O aviso que
+     * mudou depois de visto (novo andamento no mesmo grupo) tem outro `createdAt` e fica como está.
+     *
+     * @param  array{action: string, items?: list<array{id: string, createdAt: string}>, scope?: array{category?: string, unread?: bool, before: string}}  $b
+     */
+    public function bulk(array $b): array
+    {
+        $items = $b['items'] ?? null;
+        $scope = $b['scope'] ?? null;
+        if (($items === null) === ($scope === null)) {
+            throw Errors::field('items', 'Escolha as notificações ou a aba inteira.');
+        }
+        $at = static fn (string $value) => Carbon::parse($value)->utc();
+        $query = Alert::query()->where($this->accessibleWhere())->where(self::inTrash($b['action'] === 'RESTORE'));
+        if ($items !== null) {
+            $query->where(static function ($q) use ($items, $at) {
+                foreach ($items as $item) {
+                    $q->orWhere(static fn ($w) => $w->where('id', $item['id'])->where('createdAt', $at($item['createdAt'])));
+                }
+            });
+        } else {
+            $query->where('createdAt', '<=', $at($scope['before']))->where(self::bulkScope($scope));
+            if (! empty($scope['unread'])) {
+                $query->whereNull('readAt');
+            }
+        }
+        $now = Carbon::now();
+        $count = match ($b['action']) {
+            'READ' => $query->whereNull('readAt')->update(['readAt' => $now]),
+            'UNREAD' => $query->whereNotNull('readAt')->update(['readAt' => null]),
+            // Quem já estava lido guarda a data da leitura.
+            'TRASH' => $query->update(['trashedAt' => $now, 'readAt' => Database::raw('coalesce("readAt", now() at time zone \'utc\')')]),
+            'RESTORE' => $query->update(['trashedAt' => null]),
+        };
+        $this->events->publish(Ctx::userId(), $b['action'] === 'READ' ? 'alert.read' : 'alert.updated', []);
 
         return ['updated' => $count];
     }
@@ -182,7 +228,8 @@ class AlertsInboxService
     public function unread(string $id): Alert
     {
         $a = $this->own($id);
-        $a->update(['readAt' => null]);
+        // Não lido não fica na lixeira: a lista de não lidas e o contador do sino mostram o mesmo aviso.
+        $a->update(['readAt' => null, 'trashedAt' => null]);
         $this->events->publish(Ctx::userId(), 'alert.updated', ['id' => $id]);
 
         return $a;

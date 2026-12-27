@@ -329,6 +329,7 @@ class Activities
             'important' => self::booleanFlag(),
             'unread' => self::booleanFlag(),
             'read' => self::booleanFlag(),
+            'trashed' => self::booleanFlag(),
             'limit' => Z::coerceNumber()->int()->min(1)->max(100)->default(30),
             'cursor' => Z::string()->optional(),
         ]);

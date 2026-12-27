@@ -368,6 +368,8 @@ class AlertsService
                     $old->update(array_merge($grouped, [
                         'important' => $old->important || $grouped['important'],
                         'readAt' => null,
+                        // Andamento novo tira o grupo da lixeira: é outro aviso para a pessoa.
+                        'trashedAt' => null,
                         'createdAt' => Carbon::createFromTimestampMsUTC(max(Js::now(), $old->createdAt->getTimestampMs() + 1)),
                     ]));
                     $alerts[] = $old;
@@ -405,7 +407,7 @@ class AlertsService
         $groups = MovementNotifications::movementNotificationGroups($matterId, $legacy->movementIds, $movements);
         foreach ($groups as $index => $group) {
             $grouped = [
-                'tenantId' => $legacy->tenantId, 'userId' => $legacy->userId, 'category' => $legacy->category, 'readAt' => $legacy->readAt, 'createdAt' => $legacy->createdAt,
+                'tenantId' => $legacy->tenantId, 'userId' => $legacy->userId, 'category' => $legacy->category, 'readAt' => $legacy->readAt, 'trashedAt' => $legacy->trashedAt, 'createdAt' => $legacy->createdAt,
                 'movementMatterId' => $legacy->movementMatterId,
                 'important' => $legacy->important || $group['important'],
                 'movementGroupKey' => $group['key'],

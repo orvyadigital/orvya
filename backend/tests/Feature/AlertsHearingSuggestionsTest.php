@@ -397,6 +397,19 @@ class AlertsHearingSuggestionsTest extends TestCase
         $this->assertSame(2, $this->alerts()['total']);
     }
 
+    public function test_andamento_novo_tira_o_grupo_da_lixeira(): void
+    {
+        $this->setupScenario();
+        $this->receive('Conclusos para despacho.');
+        $first = $this->alerts()['items'][0];
+        $this->client()->post('/alerts/bulk', ['action' => 'TRASH', 'items' => [['id' => $first['id'], 'createdAt' => $first['createdAt']]]])->assertOk();
+        $this->assertSame(0, $this->alerts()['total']);
+        $this->receive('Juntada de petição.');
+        $list = $this->alerts();
+        $this->assertSame([$first['id']], array_column($list['items'], 'id'));
+        $this->assertNull($list['items'][0]['readAt']);
+    }
+
     public function test_separa_os_avisos_legados_preservando_leitura_importancia_e_tratadas(): void
     {
         $this->setupScenario();

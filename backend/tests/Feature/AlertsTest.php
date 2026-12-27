@@ -76,6 +76,48 @@ class AlertsTest extends TestCase
         $this->assertNull($c->post("/alerts/{$alert['id']}/unread")->json('readAt'));
     }
 
+    public function test_lixeira_tira_das_listas_e_dos_contadores_e_restaura(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        foreach (['TASK', 'TASK', 'FINANCIAL'] as $i => $category) {
+            $this->svc()->notify($user->id, ['tenantId' => $tenant->id, 'category' => $category, 'title' => "Aviso $i"]);
+        }
+        $all = $c->get('/alerts')->json('items');
+        $one = ['id' => $all[0]['id'], 'createdAt' => $all[0]['createdAt']];
+        // A versão que a pessoa não viu fica como está.
+        $c->post('/alerts/bulk', ['action' => 'TRASH', 'items' => [['id' => $one['id'], 'createdAt' => '2020-01-01T00:00:00.000Z']]])->assertOk()->assertJsonPath('updated', 0);
+        $c->post('/alerts/bulk', ['action' => 'TRASH', 'items' => [$one]])->assertOk()->assertJsonPath('updated', 1);
+        $this->assertNotContains($one['id'], array_column($c->get('/alerts')->json('items'), 'id'));
+        $this->assertSame(2, $c->get('/alerts/counts')->json('unread'));
+        $trash = $c->get('/alerts?trashed=true')->json('items');
+        $this->assertSame([$one['id']], array_column($trash, 'id'));
+        $this->assertNotNull($trash[0]['readAt']);
+        // As ações em massa da página e do aplicativo não alcançam a lixeira.
+        $this->assertSame(0, $c->post('/alerts/unread-all')->json('updated'));
+
+        // A aba inteira: só as não lidas do tipo escolhido.
+        $scope = ['category' => 'FINANCIAL', 'unread' => true, 'before' => $all[0]['createdAt']];
+        $c->post('/alerts/bulk', ['action' => 'READ', 'scope' => $scope])->assertOk();
+        $c->post('/alerts/bulk', ['action' => 'TRASH', 'scope' => ['before' => '2099-01-01T00:00:00.000Z']])->assertOk()->assertJsonPath('updated', 2);
+        $this->assertSame(0, $c->get('/alerts')->json('total'));
+        $c->post('/alerts/bulk', ['action' => 'RESTORE', 'items' => [$one]])->assertOk()->assertJsonPath('updated', 1);
+        $this->assertSame([$one['id']], array_column($c->get('/alerts')->json('items'), 'id'));
+        $this->assertSame(2, $c->get('/alerts?trashed=true')->json('total'));
+
+        $c->post('/alerts/bulk', ['action' => 'TRASH'])->assertStatus(422);
+        $c->post('/alerts/bulk', ['action' => 'TRASH', 'items' => [$one], 'scope' => $scope])->assertStatus(422);
+    }
+
+    public function test_lixeira_nao_alcanca_aviso_de_outra_pessoa(): void
+    {
+        ['client' => $c] = $this->createTenantWithOwner();
+        ['user' => $other, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $this->svc()->notify($other->id, ['tenantId' => $tenant->id, 'category' => 'OTHER', 'title' => 'Aviso']);
+        $alert = Alert::admin()->where('userId', $other->id)->firstOrFail();
+        $c->post('/alerts/bulk', ['action' => 'TRASH', 'items' => [['id' => $alert->id, 'createdAt' => $alert->createdAt->format('Y-m-d\TH:i:s.v\Z')]]])->assertOk()->assertJsonPath('updated', 0);
+        $this->assertNull(Alert::admin()->findOrFail($alert->id)->trashedAt);
+    }
+
     public function test_email_de_novo_andamento_so_sai_com_opcao_explicita(): void
     {
         ['user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();

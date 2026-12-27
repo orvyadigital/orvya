@@ -9,6 +9,7 @@ Route::get('alerts/counts', [A::class, 'counts']);
 Route::get('alerts/{id}', [A::class, 'detail']);
 Route::post('alerts/read-all', [A::class, 'readAll']);
 Route::post('alerts/unread-all', [A::class, 'unreadAll']);
+Route::post('alerts/bulk', [A::class, 'bulk']);
 Route::post('alerts/{id}/read', [A::class, 'read']);
 Route::post('alerts/{id}/unread', [A::class, 'unread']);
 Route::post('alerts/{id}/hearing-suggestions/{movementId}/handled', [A::class, 'handledSuggestion']);

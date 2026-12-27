@@ -46,7 +46,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Auth` | Cadastro, login (senha, Google e Apple), convites, sessões e troca de escritório |
 | `Me` | Perfil, foto, preferências e exclusão da conta |
 | `Office` | Dados do escritório, membros, equipes e logotipo |
-| `Alerts` | Avisos no sino, por e-mail e no celular; eventos ao vivo |
+| `Alerts` | Avisos no sino, por e-mail e no celular; lixeira; eventos ao vivo ([detalhes](notificacoes.md)) |
 | `Tenants` | Criação do escritório e limites do plano; usado pelos outros módulos, sem rotas |
 | `Plans` | Catálogo de planos, preços e adicionais |
 | `Coupons` | Cupons de desconto |

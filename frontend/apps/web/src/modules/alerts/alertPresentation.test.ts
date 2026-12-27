@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { alertContextLabel, alertDay, alertTime, formatAlertText } from './alertPresentation';
+import { alertAge, alertContextLabel, alertDay, alertTime, formatAlertText } from './alertPresentation';
 
-describe('data e hora das notificações no painel do sino', () => {
+describe('data e hora das notificações', () => {
   // 17/11/2026, 12h no horário de Brasília.
   const now = Date.parse('2026-11-17T15:00:00Z');
   const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+
+  it('mostra a idade no painel do sino e, depois de 30 dias, a data', () => {
+    expect(alertAge(ago(0), now)).toBe('agora');
+    expect(alertAge(ago(59), now)).toBe('59 min');
+    expect(alertAge(ago(60), now)).toBe('1 h');
+    expect(alertAge(ago(24 * 60), now)).toBe('1 d');
+    expect(alertAge(ago(30 * 24 * 60), now)).toBe('30 d');
+    expect(alertAge(ago(31 * 24 * 60), now)).toBe('17/10');
+  });
 
   it('separa hoje, ontem e anteriores pelo dia no fuso do usuário', () => {
     expect(alertDay(ago(5), now)).toBe('TODAY');

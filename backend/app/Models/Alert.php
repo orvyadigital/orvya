@@ -27,6 +27,7 @@ use App\Core\Database\Model;
  * @property string|null $documentId
  * @property string|null $consultationId
  * @property string|null $matterId
+ * @property \Illuminate\Support\Carbon|null $trashedAt
  */
 class Alert extends Model
 {
@@ -46,5 +47,6 @@ class Alert extends Model
         'createdAt' => 'datetime',
         'movementIds' => PgArray::class,
         'handledMovementIds' => PgArray::class,
+        'trashedAt' => 'datetime',
     ];
 }
