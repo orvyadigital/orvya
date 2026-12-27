@@ -297,7 +297,7 @@ export default function CrmPage() {
                 tabIndex={0}
                 data-horizontal-scroll
                 // `relative`: sem ele, os textos só para leitor de tela escapam desta rolagem e alargam a página inteira.
-                className="relative flex h-[max(420px,calc(100dvh-17rem))] min-w-0 gap-2 overflow-x-auto pb-2"
+                className="visible-scrollbar relative flex h-[max(20rem,calc(100dvh-15rem))] min-w-0 gap-2 overflow-x-auto pb-2"
               >
                 {columns.map((column, index) => {
                   const { stage } = column;
@@ -336,7 +336,8 @@ export default function CrmPage() {
                 {dragging && <CardGhost activity={dragging.activity} people={people} />}
               </DragOverlay>
             </DndContext>
-            <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
+            {/* Só para leitor de tela: avisa quantas atividades a busca e os filtros deixaram no quadro. */}
+            <p className="sr-only" aria-live="polite">
               {countLabel(board.data.total)}
             </p>
           </>

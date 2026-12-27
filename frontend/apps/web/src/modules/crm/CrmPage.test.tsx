@@ -98,6 +98,13 @@ describe('quadro do CRM', () => {
     expect(screen.getByRole('region', { name: 'Concluída' })).toBeTruthy();
   });
 
+  it('deixa à vista a barra de rolagem do quadro e não mostra a contagem geral', async () => {
+    open('', { ...board(), total: 3245 });
+    const region = await screen.findByRole('region', { name: 'Quadro de atividades' });
+    expect(region.classList.contains('visible-scrollbar')).toBe(true);
+    expect(screen.getByText('3.245 atividades').classList.contains('sr-only')).toBe(true);
+  });
+
   it('envia ao servidor o vencimento e os filtros do endereço', async () => {
     open('?due=TODAY&people=owner&sort=priority:desc');
     await screen.findByRole('region', { name: 'A concluir' });
