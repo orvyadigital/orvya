@@ -100,8 +100,9 @@ sempre maiores que os últimos do App Store Connect.
 - em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`). Se o código já
   passou pelo simulador no PR, desmarque "Passar pelo simulador antes": ele leva meia hora.
 
-Os Macs com chip Apple às vezes não saem da fila, e o GitHub desiste em 15 minutos. Nesse caso, em **Run workflow**, escolha
-`macos-26-intel` em **Mac**: leva três vezes o tempo, mas começa na hora.
+Os Macs com chip Apple às vezes não saem da fila, e o GitHub desiste em 15 minutos. Por isso a variável `IOS_MACOS_RUNNER` do
+repositório aponta para `macos-26-intel` (27/12/2026), que leva três vezes o tempo, mas começa na hora. Ela vale também nas tags e
+nos PRs; em **Run workflow**, o campo **Mac** troca só naquele disparo.
 
 A etiqueta `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar. Segredos, em **Settings › Secrets
 and variables › Actions**:

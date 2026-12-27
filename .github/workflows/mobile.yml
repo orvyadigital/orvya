@@ -13,6 +13,8 @@
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64        chave da API do App Store Connect (ID, emissor e texto do .p8)
 #   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD    certificado de distribuição (.p12 em base64) e a senha
 #   IOS_APPSTORE_PROFILE_BASE64                         perfil da App Store, só para quando a Apple não o entrega pela chave
+#
+# Variável do repositório: IOS_MACOS_RUNNER, o Mac de todos os disparos (macos-26 ou macos-26-intel; sem ela, macos-26).
 name: App móvel
 
 on:
@@ -39,10 +41,10 @@ on:
         type: string
         default: ''
       mac:
-        description: Mac. O com chip Intel leva três vezes o tempo, mas sai da fila na hora
+        description: Mac. O automático usa a variável IOS_MACOS_RUNNER. O com chip Intel leva três vezes o tempo, mas sai da fila na hora
         type: choice
-        options: [macos-26, macos-26-intel]
-        default: macos-26
+        options: [automático, macos-26, macos-26-intel]
+        default: automático
       aparelho:
         description: Aparelho do simulador. Um só, para conferir mais rápido uma correção
         type: choice
@@ -104,9 +106,9 @@ jobs:
     name: App no simulador
     # O código de uma tag já passou por aqui no PR; à mão, quem roda diz se passou.
     if: github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || inputs.simulador)
-    # Com os Macs de chip Apple lotados, o GitHub desiste em 15 minutos: rode à mão e escolha o Intel em "Mac".
-    runs-on: &mac ${{ inputs.mac || 'macos-26' }}
-    timeout-minutes: &prazo ${{ inputs.mac == 'macos-26-intel' && 200 || 90 }}
+    # Com os Macs de chip Apple lotados, o GitHub desiste em 15 minutos: por isso a variável IOS_MACOS_RUNNER aponta o Intel.
+    runs-on: &mac ${{ (inputs.mac != 'automático' && inputs.mac) || vars.IOS_MACOS_RUNNER || 'macos-26' }}
+    timeout-minutes: &prazo ${{ endsWith((inputs.mac != 'automático' && inputs.mac) || vars.IOS_MACOS_RUNNER || 'macos-26', 'intel') && 200 || 90 }}
     env:
       EXPO_PUBLIC_ORVYA_URL: http://localhost:8099
       EXPO_PUBLIC_APPLE_SIGN_IN: '1'
