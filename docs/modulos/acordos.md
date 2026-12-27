@@ -14,6 +14,8 @@ Tudo o que chega no corpo é entrada não confiável: identidade, limites, autor
 
 O modelo do termo precisa das variáveis próprias `Valor_Total`, `Qtd_Parcelas`, `Valor_Parcela` e `Primeiro_Vencimento`. Também aceita `Valor_Total_Extenso`, `Valor_Parcela_Extenso`, `Vencimentos` e `WhatsApp`. O modelo descreve parcelas iguais e mensais, e por isso só elas são aceitas, mesmo com autorização.
 
+Na parcela única, a frase do modelo que vai de "em `${Qtd_Parcelas}` parcelas" ao ponto final sai como "que será pago mediante boleto bancário encaminhado no ato da assinatura do presente acordo, com vencimento em `${Primeiro_Vencimento}`". Isso só acontece se o trecho falar em boleto e tiver o primeiro vencimento; escrito de outro jeito, o modelo sai como está.
+
 ## Chamada
 
 `POST /api/atende/ferramentas/<nome>`, com corpo JSON e estes cabeçalhos:

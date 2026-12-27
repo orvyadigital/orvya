@@ -368,8 +368,13 @@ class TemplatesService
         return '/\{\{['.self::JS_SPACE.']*([a-z_]+\.[a-z_]+)['.self::JS_SPACE.']*\}\}/iu';
     }
 
-    /** @return array{buffer: string, title: string, fileName: string, mimeType: string, missing: list<array{name: string, group: string, label: string}>} */
-    public function generate(array $input): array
+    /**
+     * `$adjust` recebe o arquivo Word do modelo e devolve o que vai ser preenchido; o modelo guardado não muda.
+     *
+     * @param  (callable(string): string)|null  $adjust
+     * @return array{buffer: string, title: string, fileName: string, mimeType: string, missing: list<array{name: string, group: string, label: string}>}
+     */
+    public function generate(array $input, ?callable $adjust = null): array
     {
         $template = $this->get($input['templateId']);
         $context = $input + ['clientId' => $input['contactId'] ?? null];
@@ -390,6 +395,9 @@ class TemplatesService
         $author = DocumentsService::officeName();
         if (Js::truthy($template->storageKey)) {
             $source = $this->docx($template->storageKey);
+            if ($adjust !== null) {
+                $source = $adjust($source);
+            }
             $missing = $this->missingDocx($source, $values, $custom);
             $buffer = CleanDocument::cleanDocx($this->engine->fillDocx($source, $values, $this->officeLogo()), $author);
             if ($pdf) {

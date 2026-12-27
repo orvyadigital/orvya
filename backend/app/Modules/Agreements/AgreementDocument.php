@@ -38,7 +38,7 @@ class AgreementDocument
         $file = $this->templates->generate([
             'templateId' => $settings->templateId, 'title' => self::title($a), 'format' => 'PDF', 'contactId' => $a->contactId, 'matterId' => $a->matterId,
             'responsibleId' => self::issuer($a, $settings), 'customValues' => self::values($a),
-        ]);
+        ], $a->installments->count() === 1 ? AgreementClause::single(...) : null);
         if ($file['missing'] !== []) {
             throw Errors::rule('AGREEMENT_TEMPLATE_INCOMPLETE', 'O modelo do acordo ficou com campos sem valor: '.implode(', ', array_column($file['missing'], 'label')).'.');
         }

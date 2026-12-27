@@ -52,12 +52,26 @@ class AgreementSignatureTest extends AgreementTestCase
         $this->assertSame(1, $this->creations($odsign));
         $values = $this->filled[0];
         $this->assertSame(['540,00', '3', '180,00'], [$values['Valor_Total'], $values['Qtd_Parcelas'], $values['Valor_Parcela']]);
+        $this->assertStringContainsString('meses subsequentes', $this->terms[0]);
         $fields = json_encode($odsign->last('POST', '/envelopes')['fields']);
         $this->assertStringContainsString('45999990001', preg_replace('/\D/', '', $fields));
         $this->assertStringContainsString('document', $fields);
         $view = $this->ok('fl_situacao_acordo', ['processo_id' => $this->matter->id], $this->next($conversation));
         $this->assertSame('aguardando assinatura', $view['situacao']);
         $this->assertSame('ACORDO_EM_ANDAMENTO', substr($this->refused('ACORDO_EM_ANDAMENTO', 'fl_preparar_acordo', ['processo_id' => $this->matter->id, 'parcelas' => self::installments(1, 50000), 'liberar_bloqueado' => false], $this->next($conversation)), 0, 19));
+    }
+
+    public function test_parcela_unica_sai_no_termo_com_um_so_vencimento(): void
+    {
+        $this->ready();
+        $conversation = $this->identified();
+        $id = $this->preview(self::installments(1, 50000), $conversation)['previa_id'];
+        $this->travel(30)->seconds();
+        $answer = $this->ok('fl_confirmar_acordo', ['previa_id' => $id], $this->next($conversation));
+        $this->work();
+        $this->assertSame('AWAITING_SIGNATURE', Agreement::admin()->findOrFail($answer['acordo_id'])->status);
+        $this->assertStringContainsString('que será pago mediante boleto bancário', $this->terms[0]);
+        $this->assertStringNotContainsString('parcelas', $this->terms[0]);
     }
 
     public function test_confirmar_na_mesma_mensagem_ou_em_outra_conversa_e_recusado(): void

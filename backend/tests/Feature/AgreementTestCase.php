@@ -23,6 +23,7 @@ use App\Modules\Agreements\AgreementDocument;
 use App\Modules\Agreements\AgreementRules;
 use App\Modules\Agreements\AgreementSettingsService;
 use App\Modules\Agreements\AgreementSteps;
+use App\Modules\Documents\CleanDocument;
 use App\Modules\Odsign\OdsignEnvelopesService;
 use Illuminate\Http\Client\Request as EngineRequest;
 use Illuminate\Support\Carbon;
@@ -57,6 +58,9 @@ abstract class AgreementTestCase extends TestCase
 
     /** @var list<array<string, string>> valores com que o termo foi preenchido */
     protected array $filled = [];
+
+    /** @var list<string> o texto do modelo de cada termo, antes de preencher */
+    protected array $terms = [];
 
     protected function setUp(): void
     {
@@ -176,15 +180,17 @@ abstract class AgreementTestCase extends TestCase
             'download.efipay.com.br/*' => static fn () => Http::response('%PDF-1.7 boleto', 200, ['Content-Type' => 'application/pdf']),
             '*/v1/documents/docx/inspect' => static fn () => Http::response(['variables' => $names = [...AgreementDocument::REQUIRED_VARIABLES, 'WhatsApp'], 'custom' => $names]),
             '*/v1/documents/docx/fill' => function (EngineRequest $r) {
-                $this->filled[] = (array) data_get(json_decode($r->body(), true), 'values');
+                $body = json_decode($r->body(), true);
+                $this->filled[] = (array) data_get($body, 'values');
+                $this->terms[] = CleanDocument::docxText((string) base64_decode((string) data_get($body, 'templateBase64')));
 
-                return Http::response(self::emptyDocx(), 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
+                return Http::response(self::termDocx(), 200, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
             },
             '*/v1/documents/docx/pdf' => static fn () => Http::response('%PDF-1.7 termo', 200, ['Content-Type' => 'application/pdf']),
             '*/v1/pdf/boletos' => static fn (EngineRequest $q) => Http::response(['pdfBase64' => base64_encode('%PDF-1.7 '.count($q['items'])), 'failed' => []]),
         ]);
         $storageKey = app(StorageService::class)->key($tenantId, 'templates', 'acordo.docx');
-        app(StorageService::class)->put($storageKey, self::emptyDocx(), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+        app(StorageService::class)->put($storageKey, self::termDocx(), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
         $template = DocumentTemplate::admin()->create([
             'tenantId' => $tenantId, 'title' => 'Acordo', 'fileName' => 'Acordo', 'storageKey' => $storageKey,
             'customVariables' => array_map(static fn (string $n) => ['name' => $n, 'label' => str_replace('_', ' ', $n)], [...AgreementDocument::REQUIRED_VARIABLES, 'WhatsApp']),
@@ -199,14 +205,14 @@ abstract class AgreementTestCase extends TestCase
         return $odsign;
     }
 
-    /** Word mínimo e válido, para a limpeza dos metadados. */
-    private static function emptyDocx(): string
+    /** Word mínimo e válido, só com a cláusula de pagamento. */
+    private static function termDocx(): string
     {
         $file = (string) tempnam(sys_get_temp_dir(), 'docx');
         $zip = new ZipArchive;
         $zip->open($file, ZipArchive::OVERWRITE);
         $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>');
-        $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p/></w:body></w:document>');
+        $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Acordo de R$ ${Valor_Total}, em ${Qtd_Parcelas} parcelas de R$ ${Valor_Parcela} cada, com primeiro vencimento em ${Primeiro_Vencimento} e as demais no mesmo dia dos meses subsequentes, a serem pagas mediante boleto bancário.</w:t></w:r></w:p></w:body></w:document>');
         $zip->close();
         $bytes = (string) file_get_contents($file);
         unlink($file);
