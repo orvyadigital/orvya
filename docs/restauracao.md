@@ -53,12 +53,11 @@ Os comandos rodam como root. Num ensaio, siga antes a seção seguinte.
    ```bash
    # antes, traga as imagens da versão (publicacao.md, Voltar à versão anterior) ou monte-as com scripts/montar.sh
    docker compose up -d --no-build --wait postgres
+   docker compose exec -T postgres psql -U orvya -d postgres < /dev/shm/restauracao/roles.sql   # "already exists" é esperado
    docker compose exec -T postgres pg_restore -U orvya -d orvya --clean --if-exists --exit-on-error < /dev/shm/restauracao/database.dump
    ```
 
-   Uma cópia avulsa (`banco/orvya-banco-<data>.dump`) entra no mesmo `pg_restore`.
-
-   O `roles.sql` só é preciso se havia papéis além dos três do projeto.
+   O `roles.sql` vem antes porque a instalação pode ter papéis além dos três do projeto; sem eles, o `pg_restore` para no meio. Uma cópia avulsa (`banco/orvya-banco-<data>.dump`) entra no mesmo `pg_restore`, com o `roles.sql` do conjunto diário.
 
 4. **Restaure os volumes**:
 
@@ -75,6 +74,8 @@ Os comandos rodam como root. Num ensaio, siga antes a seção seguinte.
 6. **Confira** como em [publicação](publicacao.md#conferir-depois) e abra um documento antigo, que prova a volta dos arquivos. Depois, apague a pasta da restauração.
 
 ## Ensaiar sem risco
+
+Último ensaio, em 27/12/2026: as imagens da 3.1.1 e o conjunto diário vieram do S3 para uma rede sem saída, em 98 s. As 191 tabelas voltaram, com o mesmo volume de linhas da produção, e a aplicação abriu. Ficou de fora o armazenamento de arquivos, que é externo.
 
 Um ensaio com os dados de verdade pode mandar e-mail, cobrar e consultar tribunais. Em outra máquina, sem acesso à internet:
 
