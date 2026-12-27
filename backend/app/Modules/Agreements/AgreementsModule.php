@@ -11,7 +11,7 @@ class AgreementsModule extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            $this->commands([PrepareAgreementsCommand::class]);
+            $this->commands([DiscardAgreementCommand::class, PrepareAgreementsCommand::class]);
         }
         $jobs = $this->app->make(JobsService::class);
         $steps = fn (): AgreementSteps => $this->app->make(AgreementSteps::class);

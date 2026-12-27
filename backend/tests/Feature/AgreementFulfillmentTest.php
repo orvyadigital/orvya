@@ -79,6 +79,38 @@ class AgreementFulfillmentTest extends AgreementTestCase
         $this->assertSame(['prontos', $a->slipsDocumentId, 3], [$view['boletos'], $view['arquivo_id'], count($view['parcelas'])]);
     }
 
+    public function test_acordo_desfeito_leva_boletos_tarefas_documentos_e_libera_o_processo(): void
+    {
+        $odsign = $this->ready();
+        [$a] = $this->agreed();
+        $this->work();
+        $this->sign($odsign, $a);
+        $this->work();
+        $a->refresh();
+        $charges = $this->chargeIds($a);
+        $files = [$a->documentId, $a->signedDocumentId, $a->slipsDocumentId];
+        $this->artisan('agreements:discard', ['agreement' => $a->id])->assertSuccessful();
+        $this->assertSame('SIGNED', $a->fresh()->status);
+        $this->assertSame($charges, $this->chargeIds($a));
+
+        AgreementInstallment::admin()->where('agreementId', $a->id)->where('number', 1)->update(['status' => 'PAID']);
+        $this->artisan('agreements:discard', ['agreement' => $a->id, '--confirmar' => true])->assertFailed();
+        $this->assertSame('SIGNED', $a->fresh()->status);
+        AgreementInstallment::admin()->where('agreementId', $a->id)->update(['status' => 'PENDING']);
+
+        $this->artisan('agreements:discard', ['agreement' => $a->id, '--confirmar' => true])->assertSuccessful();
+        $this->assertNull(Agreement::admin()->find($a->id));
+        $this->assertSame(0, AgreementInstallment::admin()->where('agreementId', $a->id)->count());
+        $this->assertSame(0, Activity::admin()->whereIn('id', [$a->activityId, $a->protocolActivityId])->whereNull('deletedAt')->count());
+        $this->assertSame(0, Document::admin()->whereIn('id', array_filter($files))->whereNull('deletedAt')->count());
+        $this->assertNotNull(OdsignEnvelope::admin()->findOrFail($a->envelopeId)->deletedAt);
+        $this->resume();
+        $this->assertSame(0, Agreement::admin()->where('matterId', $this->matter->id)->count());
+
+        [$again] = $this->agreed();
+        $this->assertNotSame($a->id, $again->id);
+    }
+
     public function test_concluir_ou_excluir_a_tarefa_do_protocolo_nao_para_o_acordo(): void
     {
         $odsign = $this->ready();
