@@ -1,0 +1,170 @@
+/*
+ * Marca do Orvya IA (docs/identidade-visual/orvya-ia.md): as cores e o movimento do logo (modules/captain/OrvyaIA.tsx) e do
+ * ícone `captain` do catálogo. Letras em Tinta e faísca em Azul Orvya no claro; no escuro, a versão negativa. Para outra cor, mude
+ * `--oia-letras` e `--oia-faisca` no elemento ou em um pai.
+ *
+ * Estados (`data-estado`): ouvindo, pensando, respondeu e abertura; sem o atributo, parado.
+ */
+:root {
+  --oia-letras: var(--identity-ia-ink);
+  --oia-faisca: var(--identity-ia-spark);
+}
+:root.dark {
+  --oia-letras: var(--identity-primary-foreground);
+  --oia-faisca: var(--identity-ia-spark-dark);
+}
+.oia {
+  display: inline-block;
+  flex-shrink: 0;
+  max-width: none;
+  line-height: 0;
+  vertical-align: middle;
+}
+.oia > svg {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  overflow: visible;
+}
+.oia-letras {
+  fill: var(--oia-letras);
+}
+.oia-faisca,
+.oia-travessa {
+  fill: var(--oia-faisca);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.oia-travessa {
+  transform: scale(0.62, 0);
+}
+.oia[data-tom='cor'] {
+  --oia-letras: var(--identity-ia-ink);
+  --oia-faisca: var(--identity-ia-spark);
+}
+.oia[data-tom='negativo'] {
+  --oia-letras: var(--identity-primary-foreground);
+  --oia-faisca: var(--identity-ia-spark-dark);
+}
+.oia[data-tom='tinta'] {
+  --oia-letras: var(--identity-ia-ink);
+  --oia-faisca: var(--identity-ia-ink);
+}
+.oia[data-tom='branco'] {
+  --oia-letras: var(--identity-primary-foreground);
+  --oia-faisca: var(--identity-primary-foreground);
+}
+
+.oia[data-estado='pensando'] .oia-faisca {
+  animation: oia-pensando-faisca 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.oia[data-estado='pensando'] .oia-travessa {
+  animation: oia-pensando-travessa 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.oia[data-estado='ouvindo'] .oia-faisca {
+  animation: oia-ouvindo-faisca 1.6s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+}
+.oia[data-estado='respondeu'] .oia-faisca {
+  animation: oia-respondeu-faisca 0.8s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.oia[data-estado='respondeu'] .oia-travessa {
+  animation: oia-respondeu-travessa 0.8s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.oia[data-estado='abertura'] .oia-faisca {
+  animation: oia-abertura-faisca 1.4s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+.oia[data-estado='abertura'] .oia-travessa {
+  animation: oia-abertura-travessa 1.4s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+
+@keyframes oia-pensando-faisca {
+  0%,
+  14%,
+  86%,
+  100% {
+    transform: scale(1);
+  }
+  46%,
+  56% {
+    transform: scale(1.1, 0.2);
+  }
+}
+@keyframes oia-pensando-travessa {
+  0%,
+  14%,
+  86%,
+  100% {
+    transform: scale(0.62, 0);
+  }
+  46%,
+  56% {
+    transform: scale(1);
+  }
+}
+@keyframes oia-ouvindo-faisca {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(0.78, 1.18);
+  }
+  36% {
+    transform: scale(1.04, 0.72);
+  }
+  54% {
+    transform: scale(0.7, 1.3);
+  }
+  76% {
+    transform: scale(0.96, 0.9);
+  }
+}
+@keyframes oia-respondeu-faisca {
+  0% {
+    transform: scale(1.1, 0.2);
+  }
+  55% {
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes oia-respondeu-travessa {
+  0% {
+    transform: scale(1);
+  }
+  45%,
+  100% {
+    transform: scale(0.62, 0);
+  }
+}
+@keyframes oia-abertura-faisca {
+  0%,
+  25% {
+    transform: scale(1.1, 0.2);
+  }
+  68% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes oia-abertura-travessa {
+  0%,
+  25% {
+    transform: scale(1);
+  }
+  62%,
+  100% {
+    transform: scale(0.62, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oia .oia-faisca,
+  .oia .oia-travessa {
+    animation: none;
+  }
+}

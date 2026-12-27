@@ -23,7 +23,7 @@ import { RenameSheet } from './RenameSheet';
 import { chatWhen, groupChats } from './time';
 import type { Chat } from './types';
 
-/** As conversas da pessoa com o Assistente, por época. Só ela as vê. */
+/** As conversas da pessoa com o Orvya IA, por época. Só ela as vê. */
 export function ConversationsScreen() {
   const { atual } = useLocalSearchParams<{ atual?: string }>();
   const { readOnly } = usePerms();
@@ -88,7 +88,7 @@ export function ConversationsScreen() {
           <EmptyState
             illustration="empty"
             title={search ? `Nenhuma conversa com “${search}”.` : 'Nenhuma conversa ainda'}
-            description={search ? undefined : 'Suas conversas com o Assistente aparecem aqui. Só você as vê.'}
+            description={search ? undefined : 'Suas conversas com o Orvya IA aparecem aqui. Só você as vê.'}
           />
         }
         renderHeader={(section) => <GroupTitle title={section.title} />}

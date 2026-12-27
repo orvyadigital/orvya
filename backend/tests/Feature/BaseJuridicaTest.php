@@ -10,7 +10,7 @@ use App\Modules\Captain\Office\OfficePolicy;
 use Tests\TestCase;
 
 /**
- * Super Admin › Assistente › Base jurídica: a versão enviada é guardada sem valer, só vale depois de ativada e a
+ * Super Admin › Orvya IA › Base jurídica: a versão enviada é guardada sem valer, só vale depois de ativada e a
  * anterior volta com um clique. A base é comum a todos os escritórios: cada teste devolve a versão ativa e apaga a que enviou.
  */
 class BaseJuridicaTest extends TestCase

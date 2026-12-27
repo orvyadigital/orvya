@@ -30,14 +30,14 @@ interface MatterSummary {
   attention: string[];
 }
 
-/** Resumo do processo pelo Assistente. Some quando o Assistente não atende processos deste escritório. */
+/** Resumo do processo pelo Orvya IA. Some quando o Orvya IA não atende processos deste escritório. */
 export function MatterAssistantCard({
   matterId,
   secrecy,
   title,
 }: {
   matterId: string;
-  /** Segredo de justiça: o cartão explica que o Assistente fica desligado. */
+  /** Segredo de justiça: o cartão explica que o Orvya IA fica desligado. */
   secrecy?: boolean;
   /** Nome do processo, para a conversa aberta daqui. */
   title?: string;
@@ -51,7 +51,7 @@ export function MatterAssistantCard({
   if (secrecy)
     return (
       <AssistantCard>
-        <Text tone="muted">Processo em segredo de justiça: o Assistente fica desligado para ele.</Text>
+        <Text tone="muted">Processo em segredo de justiça: o Orvya IA fica desligado para ele.</Text>
       </AssistantCard>
     );
   if (!data) {
@@ -131,7 +131,7 @@ const SOURCE_ICONS: Record<string, IconName> = {
 const TOPICS_SHOWN = 3;
 const PENDING_SHOWN = 8;
 
-/** Tópicos, pendências e cobranças vencidas de um cliente, pelo Assistente. */
+/** Tópicos, pendências e cobranças vencidas de um cliente, pelo Orvya IA. */
 export function ContactAssistantCard({ contactId }: { contactId: string }) {
   const assistant = useAssistant();
   const { readOnly } = usePerms();
@@ -220,7 +220,7 @@ export function ContactAssistantCard({ contactId }: { contactId: string }) {
             </Text>
           ))}
           <Text variant="small" tone="muted">
-            {`Gerado pelo Assistente${insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.`}
+            {`Gerado pelo Orvya IA${insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.`}
           </Text>
           {!readOnly && (
             <Button

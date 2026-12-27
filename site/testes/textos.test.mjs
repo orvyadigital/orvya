@@ -54,7 +54,7 @@ test('o site não promete o que o portal e o chat não fazem', () => {
   }
 });
 
-test('o que o site diz da orientação do Assistente combina com a pesquisa em sites oficiais', () => {
+test('o que o site diz da orientação do Orvya IA combina com a pesquisa em sites oficiais', () => {
   assert.match(ler('backend/app/Modules/Captain/Office/OfficeCopilot.php'), /'web_search'/);
   for (const [id, velho] of [[213, 'usar só os dados do Orvya'], [215, 'usar apenas o que está no Orvya']]) {
     const par = textos.find((p) => p.id === id).pares.find((x) => x.antes.includes(velho));

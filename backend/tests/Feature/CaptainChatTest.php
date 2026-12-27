@@ -21,7 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Chat do Assistente (página "Perguntar ao Assistente") com o motor falso: a conversa guardada só para a pessoa, a resposta em
+ * Chat do Orvya IA (página "Perguntar ao Orvya IA") com o motor falso: a conversa guardada só para a pessoa, a resposta em
  * eventos (texto, consultas às ferramentas, propostas), os itens citados com @ lidos com as permissões de quem pergunta
  * e sem os processos em segredo de justiça, as habilidades, a falha, o refazer e a interrupção.
  */
@@ -292,7 +292,7 @@ class CaptainChatTest extends TestCase
         $this->llm->script = [['throw' => ['UPSTREAM', 'A Anthropic está sobrecarregada.']]];
         $events = self::events($t['client']->post('/captain/chat/messages', ['content' => 'Olá']));
         $error = self::last($events, 'error');
-        $this->assertSame('O Assistente não conseguiu responder agora. Tente de novo.', $error['message']);
+        $this->assertSame('O Orvya IA não conseguiu responder agora. Tente de novo.', $error['message']);
         $this->assertSame('FAILED', $error['assistant']['status']);
         $chatId = self::last($events, 'start')['chat']['id'];
         $this->assertSame(['OK', 'FAILED'], CaptainChatMessage::admin()->where('chatId', $chatId)->orderBy('createdAt')->orderBy('id')->pluck('status')->all());

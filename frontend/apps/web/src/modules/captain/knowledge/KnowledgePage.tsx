@@ -14,7 +14,7 @@ const ScenariosPanel = lazy(() => import('./ScenariosPanel'));
 const ToolsPanel = lazy(() => import('./ToolsPanel'));
 
 /**
- * Configurações › Assistente › Assistente do escritório: os assistentes e tudo o que eles sabem — documentos, perguntas
+ * Configurações › Orvya IA › Assistente do escritório: os assistentes e tudo o que eles sabem — documentos, perguntas
  * revisadas, cenários e ferramentas. Cada parte é um subitem do menu lateral (`section` vem da rota).
  */
 export default function KnowledgePage({ section }: { section: KnowledgeSection }) {
@@ -51,7 +51,7 @@ export default function KnowledgePage({ section }: { section: KnowledgeSection }
       {assistant !== null && (
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex items-center gap-2 text-xl font-medium">
-            <CaptainMark size={18} />
+            <CaptainMark size={20} />
             <span className="truncate">{assistant.name}</span>
           </span>
           {items.length > 1 && (

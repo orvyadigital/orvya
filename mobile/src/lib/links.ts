@@ -4,7 +4,7 @@ import { Linking } from 'react-native';
 import { ORVYA_URL } from './config';
 
 /**
- * Endereços do web (`/app/...`) que chegam em avisos, notificações e respostas do Assistente, traduzidos para as telas do
+ * Endereços do web (`/app/...`) que chegam em avisos, notificações e respostas do Orvya IA, traduzidos para as telas do
  * app. Cada linha da tabela corresponde a um endereço que o servidor gera ou que já gerou e ainda está em avisos antigos.
  */
 
@@ -124,7 +124,7 @@ export function hrefFor(link: string | null | undefined): Href | null {
   if (!location) return null;
   const { parts, query, hash } = location;
 
-  // No web, a atividade e o lançamento abrem por cima de qualquer página: o Assistente os cita só com a consulta.
+  // No web, a atividade e o lançamento abrem por cima de qualquer página: o Orvya IA os cita só com a consulta.
   const activity = query.get('activity');
   if (isId(activity)) return `/atividades/${activity}`;
   const entry = query.get('entry');

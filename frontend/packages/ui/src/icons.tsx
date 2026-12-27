@@ -24,7 +24,7 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
 }
 
 /**
- * Outro desenho para parte dos ícones, numa área da tela (ex.: o chat do Assistente, no Material Symbols): `paths` traz o
+ * Outro desenho para parte dos ícones, numa área da tela (ex.: o chat do Orvya IA, no Material Symbols): `paths` traz o
  * `d` de cada nome trocado, preenchido, na moldura `viewBox`; os nomes que faltam seguem o catálogo. Menus e modais
  * abertos de dentro da área também recebem a troca (o portal mantém o contexto do React).
  */
@@ -85,15 +85,15 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
           : style
       }
     >
-      {/* O brilho da marca do Assistente passa da caixa: a cabeça fica no tamanho dos demais ícones. */}
-      <svg
-        viewBox={viewBox}
-        overflow={symbol === 'captain' ? 'visible' : undefined}
-        {...drawing}
-        aria-hidden="true"
-        focusable="false"
-      >
-        <path d={d} />
+      {/* A marca do Orvya IA tem duas cores: a letra e, no segundo traço, a faísca (styles/orvya-ia.css). */}
+      <svg viewBox={viewBox} {...drawing} aria-hidden="true" focusable="false">
+        {symbol === 'captain' && !swapped ? (
+          d
+            .split(/(?=M)/)
+            .map((path, n) => <path key={path} d={path} className={n ? 'oia-faisca' : 'oia-letras'} />)
+        ) : (
+          <path d={d} />
+        )}
       </svg>
     </span>
   );

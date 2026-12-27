@@ -17,7 +17,7 @@ export const TABLE_SECTIONS: { type: (typeof ACTIVITY_TITLE_TYPES)[number]; slug
 ];
 
 /**
- * Seções das abas das configurações (Acesso, Integrações, Assistente, Tabelas), para o menu da aba (TabSectionMenu), que
+ * Seções das abas das configurações (Acesso, Integrações, Orvya IA, Tabelas), para o menu da aba (TabSectionMenu), que
  * abre com o ponteiro sobre ela mesmo com a aba fechada; a seção aberta vem do endereço.
  */
 function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
@@ -151,7 +151,7 @@ export function useAdminTabItems() {
     },
     { key: 'templates', label: 'Modelos de documento', icon: <Icon name="file-alt" /> },
     { key: 'integrations', label: 'Integrações', icon: <Icon name="plugs" /> },
-    { key: 'captain', label: 'Assistente', icon: <Icon name="captain" />, hidden: !captain.data?.available },
+    { key: 'captain', label: 'Orvya IA', icon: <Icon name="captain" />, hidden: !captain.data?.available },
     {
       key: 'workflows',
       label: 'Workflows',

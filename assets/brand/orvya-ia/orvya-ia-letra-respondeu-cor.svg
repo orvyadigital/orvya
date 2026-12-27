@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="200" height="200" role="img" aria-label="Orvya IA">
+<title>Orvya IA</title>
+<style>
+.f, .t { transform-box: fill-box; transform-origin: center }
+.t { transform: scale(.62, 0); animation: t .8s cubic-bezier(.3, 0, .2, 1) both }
+.f { animation: f .8s cubic-bezier(.3, 0, .2, 1) both }
+@keyframes f { 0% { transform: scale(1.1, .2) } 55% { transform: scale(1.24) } 100% { transform: scale(1) } }
+@keyframes t { 0% { transform: scale(1) } 45%, 100% { transform: scale(.62, 0) } }
+@media (prefers-reduced-motion: reduce) { .f, .t { animation: none } }
+</style>
+<rect class="t" fill="#2781F6" x="20.8" y="63.52" width="58.4" height="12.8"/>
+<path class="f" fill="#2781F6" d="M48.5 51.09C48.5 50.26 49.17 49.59 50 49.59C50.83 49.59 51.5 50.26 51.5 51.09Q53.66 66.26 68.83 68.42C69.66 68.42 70.33 69.09 70.33 69.92C70.33 70.75 69.66 71.42 68.83 71.42Q53.66 73.58 51.5 88.75C51.5 89.58 50.83 90.25 50 90.25C49.17 90.25 48.5 89.58 48.5 88.75Q46.34 73.58 31.17 71.42C30.34 71.42 29.67 70.75 29.67 69.92C29.67 69.09 30.34 68.42 31.17 68.42Q46.34 66.26 48.5 51.09Z"/>
+<path fill="#0D1220" d="M41.5 8.5H58.5L98 91.5H84L50 20.06L16 91.5H2L41.5 8.5Z"/>
+</svg>

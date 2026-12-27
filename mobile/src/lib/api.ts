@@ -15,7 +15,7 @@ export interface RequestOptions {
   query?: Query;
   headers?: Record<string, string>;
   signal?: AbortSignal;
-  /** Limite em milissegundos até a resposta começar; `0` desliga (respostas longas do Assistente). */
+  /** Limite em milissegundos até a resposta começar; `0` desliga (respostas longas do Orvya IA). */
   timeout?: number;
 }
 
@@ -201,7 +201,7 @@ export const api = {
     bytes > UPLOAD_MAX_TOTAL_BYTES
       ? Promise.reject<T>(apiErrorFrom(413, null))
       : json<T>('POST', path, repeatedAsList(form), { timeout: uploadTimeout(bytes), ...options }),
-  /** Resposta crua, com o corpo ainda por ler (respostas do Assistente que chegam aos poucos, arquivos). */
+  /** Resposta crua, com o corpo ainda por ler (respostas do Orvya IA que chegam aos poucos, arquivos). */
   response: (method: string, path: string, body?: unknown, options?: RequestOptions) =>
     request(method, path, body, options),
 };

@@ -170,18 +170,18 @@ test('sem publicações no plano, a aba some e nada é pedido ao servidor', asyn
   expect(server.sent('GET /publications/counts')).toEqual([]);
 });
 
-describe('Assistente na barra', () => {
+describe('Orvya IA na barra', () => {
   const HAS_IT = { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG };
 
   test('vem antes do Perfil, com a conversa na própria aba', async () => {
     await openTabs(0, ME, HAS_IT);
     await showBar();
-    await fireEvent.press(await screen.findByLabelText('Assistente, aba 4 de 5'));
+    await fireEvent.press(await screen.findByLabelText('Orvya IA, aba 4 de 5'));
     expect(screen).toHavePathname('/assistente');
     await type('Quais prazos vencem?');
     // O texto continua lá depois de passar por outra aba.
     await fireEvent.press(screen.getByLabelText('Agenda, aba 1 de 5'));
-    await fireEvent.press(screen.getByLabelText('Assistente, aba 4 de 5'));
+    await fireEvent.press(screen.getByLabelText('Orvya IA, aba 4 de 5'));
     expect(messageBox().props.value).toBe('Quais prazos vencem?');
     await fireEvent.press(screen.getByLabelText('Conversas'));
     expect(screen).toHavePathname('/assistente/conversas');
@@ -192,7 +192,7 @@ describe('Assistente na barra', () => {
     storage.set('assistente-do-escritorio', ME.tenant!.id);
     await openTabs(0, ME, { 'GET /captain/status': () => new Promise(() => undefined) });
     await showBar();
-    expect(screen.getByLabelText('Assistente, aba 4 de 5')).toBeTruthy();
+    expect(screen.getByLabelText('Orvya IA, aba 4 de 5')).toBeTruthy();
   });
 });
 
@@ -257,7 +257,7 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
 
   test('ele tem todas as abas, no lugar da barra de baixo, e nada para abrir', async () => {
     await openTabs(12, ME, { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG });
-    expect(await menu().findByLabelText('Assistente')).toBeTruthy();
+    expect(await menu().findByLabelText('Orvya IA')).toBeTruthy();
     expect(
       menu()
         .getAllByRole('button')
@@ -266,7 +266,7 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
       'Agenda',
       'Processos',
       'Publicações, 12 a tratar',
-      'Assistente',
+      'Orvya IA',
       'Contatos',
       'Atendimentos',
       'Documentos',

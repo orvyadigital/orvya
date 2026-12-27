@@ -48,7 +48,7 @@ describe('lista de conversas', () => {
       request.query.get('q') === 'acordo' ? [PINNED] : [],
     );
     expect(await screen.findByText('Nenhuma conversa ainda')).toBeTruthy();
-    expect(screen.getByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeTruthy();
+    expect(screen.getByText('Suas conversas com o Orvya IA aparecem aqui. Só você as vê.')).toBeTruthy();
     const search = screen.getByLabelText('Pesquisar no histórico');
     await fireEvent.changeText(search, 'acordo');
     expect(await screen.findByText('Modelo de acordo')).toBeTruthy();
@@ -84,7 +84,7 @@ describe('lista de conversas', () => {
     await press('Conversas');
     await press('Nova conversa');
     expect(screen).toHavePathname('/assistente/nova');
-    expect(await screen.findAllByLabelText('Mensagem para o Assistente')).toHaveLength(1);
+    expect(await screen.findAllByLabelText('Mensagem para o Orvya IA')).toHaveLength(1);
   });
 
   test('fixa pelo menu e desfaz quando o servidor recusa', async () => {

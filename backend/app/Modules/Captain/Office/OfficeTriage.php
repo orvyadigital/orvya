@@ -18,13 +18,13 @@ use Throwable;
 
 /**
  * Triagem automática das publicações (10/12/2026): a cada 5 minutos, as publicações que chegaram nos últimos
- * {@see WINDOW_DAYS} dias, ainda não tratadas e sem triagem, entram na fila; cada uma é lida pelo Assistente como no
+ * {@see WINDOW_DAYS} dias, ainda não tratadas e sem triagem, entram na fila; cada uma é lida pelo Orvya IA como no
  * botão "Resumir e sugerir prazo" ({@see OfficeTasks::autoTriage()}), e a lista e a página da publicação mostram a
  * urgência, o resumo e o prazo calculado com os feriados do escritório. Nada é criado na agenda: a pessoa confere e
  * adiciona.
  *
- * Só entra escritório com o Assistente liberado no plano, as funcionalidades Publicações e Triagem automática ligadas em
- * Configurações › Assistente e espaço na parte dos créditos reservada à triagem ({@see OfficeAccountService::triageRoom()}).
+ * Só entra escritório com o Orvya IA liberado no plano, as funcionalidades Publicações e Triagem automática ligadas em
+ * Configurações › Orvya IA e espaço na parte dos créditos reservada à triagem ({@see OfficeAccountService::triageRoom()}).
  * Sem espaço, quem recebe as publicações é avisado ({@see pausedNotice()}) e a tela de Publicações diz que ela parou.
  *
  * Desde 11/12/2026, a triagem automática que marca urgência ALTA gera uma notificação (categoria Publicações, com push
@@ -58,7 +58,7 @@ class OfficeTriage
     public function due(): array
     {
         if (! $this->platform->anyReady()) {
-            return ['enfileiradas' => 0, 'motivo' => 'Assistente sem chave'];
+            return ['enfileiradas' => 0, 'motivo' => 'Orvya IA sem chave'];
         }
         // Por escritório: publicações paradas de quem não usa a triagem não podem ocupar o lugar das dos outros.
         $waiting = static fn () => Publication::admin()->from('Publication as p')
@@ -176,7 +176,7 @@ class OfficeTriage
             'prefKey' => 'publications',
             'important' => true,
             'title' => 'Publicação urgente',
-            'body' => $cnj ? "Processo $cnj. Abra o Orvya para ver o prazo sugerido pelo Assistente." : 'Abra o Orvya para ver o prazo sugerido pelo Assistente.',
+            'body' => $cnj ? "Processo $cnj. Abra o Orvya para ver o prazo sugerido pelo Orvya IA." : 'Abra o Orvya para ver o prazo sugerido pelo Orvya IA.',
             'link' => "/app/publications/{$p->id}",
         ]);
     }

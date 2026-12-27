@@ -1,6 +1,7 @@
 import { Fragment, memo, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { Button, IconButton } from '@/components/Button';
+import { OrvyaIA } from '@/components/OrvyaIA';
 import { Banner } from '@/components/States';
 import { Text } from '@/components/Text';
 import { time } from '@/lib/format';
@@ -30,7 +31,6 @@ import { SourcesSheet } from './SourcesSheet';
 import { RunningStep, SHOW_TIME_FROM, Steps, useSeconds } from './StepList';
 import { toSteps } from './steps';
 import { SuggestionList } from './SuggestionList';
-import { Thinking } from './Thinking';
 import type { Decision, Message } from './types';
 
 export interface AnswerProps {
@@ -51,8 +51,11 @@ export interface AnswerProps {
   onAsk?: (question: string) => void;
 }
 
+/** Largura da letra da marca, à esquerda da resposta: a altura da primeira linha. */
+const LETTER = 24;
+
 /**
- * Resposta do Assistente: as etapas, o texto, as alterações que esperam a pessoa, o que ele propõe criar, os documentos,
+ * Resposta do Orvya IA: a letra da marca, as etapas, o texto, as alterações que esperam a pessoa, o que ele propõe criar, os documentos,
  * as fontes, as ações e, na última, as continuações.
  */
 export const Answer = memo(function Answer({
@@ -90,8 +93,6 @@ export const Answer = memo(function Answer({
   };
 
   const firstTools = segments[0]?.kind === 'tools' ? 0 : -1;
-  /** Só o texto que fecha a mensagem é a resposta: antes de uma consulta, ele é um comentário do meio do caminho. */
-  const answerAt = segments.at(-1)?.kind === 'text' ? segments.length - 1 : -1;
   const sources = messageSources(message);
   const text = answerText(message);
   const plainAnswer = () => markdownToText(cleanAssistantText(partial ? settleMarkdown(text) : text));
@@ -99,114 +100,119 @@ export const Answer = memo(function Answer({
   const regenerate = approvalsOf(message).some((approval) => approval.state === 'done')
     ? undefined
     : onRegenerate;
+  /** A resposta começou enquanto a pessoa olhava: só a última mensagem se move. */
+  const [asked] = useState(live && !segments.length);
+  const motion = !last ? 'still' : live && !text ? 'thinking' : asked ? 'answered' : 'still';
   const suggestions =
     last && onAsk && message.status === 'OK' && !pending.length ? followUps(message, sources) : [];
 
   return (
     <View style={styles.answer}>
-      {!!skill && firstTools < 0 && <Steps steps={[]} skill={skill} live={live} />}
-      {segments.map((segment, index) => (
-        <Fragment key={index}>
-          {segment.kind === 'tools' && (
-            <Steps
-              steps={toSteps(segment.tools, live)}
-              skill={index === firstTools ? skill : null}
-              live={live}
-            />
-          )}
-          {segment.kind === 'text' && (
-            <View style={styles.text}>
-              {index === answerAt && (
-                <Text
-                  variant="smallStrong"
-                  tone="muted"
-                  accessibilityRole="header"
-                  accessibilityLabel={`Resposta do Assistente, ${time(message.createdAt)}`}
-                >
-                  Resposta
-                </Text>
-              )}
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={`Resposta do Orvya IA, ${time(message.createdAt)}`}
+      >
+        <OrvyaIA width={LETTER} motion={motion} />
+      </View>
+      <View style={styles.column}>
+        {!!skill && firstTools < 0 && <Steps steps={[]} skill={skill} live={live} />}
+        {segments.map((segment, index) => (
+          <Fragment key={index}>
+            {segment.kind === 'tools' && (
+              <Steps
+                steps={toSteps(segment.tools, live)}
+                skill={index === firstTools ? skill : null}
+                live={live}
+              />
+            )}
+            {segment.kind === 'text' && (
               <Markdown
                 text={cleanAssistantText(splitSources(segment.text).text)}
                 partial={partial && index === segments.length - 1}
               />
-            </View>
-          )}
-          {segment.kind === 'approval' && (
-            <ApprovalCard
-              tool={segment.name}
-              approval={segment.approval}
-              choice={choices[segment.approval.callId ?? '']}
-              sending={live}
-              disabled={live || offline || !segment.approval.callId}
-              onChoose={onDecide && ((approved) => choose(segment.approval.callId ?? '', approved))}
+            )}
+            {segment.kind === 'approval' && (
+              <ApprovalCard
+                tool={segment.name}
+                approval={segment.approval}
+                choice={choices[segment.approval.callId ?? '']}
+                sending={live}
+                disabled={live || offline || !segment.approval.callId}
+                onChoose={onDecide && ((approved) => choose(segment.approval.callId ?? '', approved))}
+              />
+            )}
+          </Fragment>
+        ))}
+        {live && <Working activity={activityOf(message, resuming)} progress={text.length} />}
+        {message.proposals.map((proposal, index) =>
+          isDocument(proposal) ? (
+            <DocumentCard key={index} document={proposal} createdAt={message.createdAt} chatId={chatId} />
+          ) : isActivity(proposal) ? (
+            <ActivityCard
+              key={index}
+              proposal={proposal}
+              messageId={message.id}
+              position={index}
+              live={live}
             />
-          )}
-        </Fragment>
-      ))}
-      {live && <Working activity={activityOf(message, resuming)} progress={text.length} />}
-      {message.proposals.map((proposal, index) =>
-        isDocument(proposal) ? (
-          <DocumentCard key={index} document={proposal} createdAt={message.createdAt} chatId={chatId} />
-        ) : isActivity(proposal) ? (
-          <ActivityCard key={index} proposal={proposal} messageId={message.id} position={index} live={live} />
-        ) : null,
-      )}
-      {message.status === 'STOPPED' && (
-        <Text variant="small" tone="muted">
-          Resposta interrompida.
-        </Text>
-      )}
-      {message.status === 'FAILED' && (
-        <Banner
-          tone="danger"
-          action={last && regenerate ? { label: 'Tentar de novo', onPress: regenerate } : undefined}
-        >
-          {message.failure ?? NO_ANSWER}
-        </Banner>
-      )}
-      {!live && <SourcesButton sources={sources} />}
-      {!live && message.status !== 'FAILED' && (!!text || (last && !!regenerate)) && (
-        <View style={styles.actions}>
-          {!!text && (
-            <>
-              <CopyButton label="Copiar resposta" text={plainAnswer} message="Resposta copiada." />
+          ) : null,
+        )}
+        {message.status === 'STOPPED' && (
+          <Text variant="small" tone="muted">
+            Resposta interrompida.
+          </Text>
+        )}
+        {message.status === 'FAILED' && (
+          <Banner
+            tone="danger"
+            action={last && regenerate ? { label: 'Tentar de novo', onPress: regenerate } : undefined}
+          >
+            {message.failure ?? NO_ANSWER}
+          </Banner>
+        )}
+        {!live && <SourcesButton sources={sources} />}
+        {!live && message.status !== 'FAILED' && (!!text || (last && !!regenerate)) && (
+          <View style={styles.actions}>
+            {!!text && (
+              <>
+                <CopyButton label="Copiar resposta" text={plainAnswer} message="Resposta copiada." />
+                <IconButton
+                  icon="share-alt"
+                  label="Compartilhar resposta"
+                  variant="plain"
+                  small
+                  onPress={() => void Share.share({ message: plainAnswer() }).catch(() => undefined)}
+                />
+              </>
+            )}
+            {last && regenerate && (
               <IconButton
-                icon="share-alt"
-                label="Compartilhar resposta"
+                icon="sync-alt"
+                label="Refazer a resposta"
                 variant="plain"
                 small
-                onPress={() => void Share.share({ message: plainAnswer() }).catch(() => undefined)}
+                onPress={regenerate}
               />
-            </>
-          )}
-          {last && regenerate && (
-            <IconButton
-              icon="sync-alt"
-              label="Refazer a resposta"
-              variant="plain"
-              small
-              onPress={regenerate}
-            />
-          )}
-        </View>
-      )}
-      {suggestions.length > 0 && (
-        <View style={styles.suggestions}>
-          <Text variant="smallStrong" tone="muted" accessibilityRole="header">
-            Sugestões
-          </Text>
-          <Text>Quer continuar com alguma dessas sugestões?</Text>
+            )}
+          </View>
+        )}
+        {suggestions.length > 0 && (
           <SuggestionList labels={suggestions} onChoose={(index) => onAsk?.(suggestions[index])} />
-        </View>
-      )}
+        )}
+      </View>
     </View>
   );
 });
 
 /** O que ele faz agora, embaixo do que já chegou. */
 function Working({ activity, progress }: { activity: Activity; progress: number }) {
-  if (activity.kind === 'thinking') return <Thinking />;
+  if (activity.kind === 'thinking')
+    return (
+      <Text variant="reading" tone="muted" accessibilityLiveRegion="polite">
+        Lendo o seu pedido
+      </Text>
+    );
   if (activity.kind === 'working') return <RunningStep key={activity.label} label={activity.label} />;
   // Recomeça a contar a cada trecho que chega: só aparece quando o texto para.
   return activity.kind === 'writing' ? <Stalled key={progress} /> : null;
@@ -238,10 +244,9 @@ function SourcesButton({ sources }: { sources: ReturnType<typeof messageSources>
 }
 
 const styles = StyleSheet.create({
-  answer: { gap: space.md },
-  text: { gap: space.xs },
+  answer: { flexDirection: 'row', gap: space.md },
+  column: { flex: 1, gap: space.md },
   sources: { alignSelf: 'flex-start' },
   // Encostados à esquerda pelo desenho, e não pela área de toque.
   actions: { flexDirection: 'row', gap: space.xs, marginLeft: -space.sm + 2 },
-  suggestions: { gap: space.sm, paddingTop: space.sm },
 });

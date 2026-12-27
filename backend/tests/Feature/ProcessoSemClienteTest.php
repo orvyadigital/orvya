@@ -15,7 +15,7 @@ use Tests\TestCase;
 /** Processo importado sem cliente marcado: os outros dados podem ser editados sem mexer nas partes. */
 class ProcessoSemClienteTest extends TestCase
 {
-    /** O Assistente em nome da pessoa, como no chat. */
+    /** O Orvya IA em nome da pessoa, como no chat. */
     private function assistant(array $t, callable $fn): mixed
     {
         $member = MemberCtx::from(Membership::admin()->where('tenantId', $t['tenant']->id)->where('userId', $t['user']->id)->firstOrFail());
@@ -43,7 +43,7 @@ class ProcessoSemClienteTest extends TestCase
         }
         $this->assertSame(2, MatterParty::admin()->where('matterId', $matter->id)->count());
 
-        // O Assistente edita pelo mesmo caminho.
+        // O Orvya IA edita pelo mesmo caminho.
         $card = $this->assistant($t, static fn (OfficeWrites $w) => $w->prepare('editar_processo', ['id' => $matter->id, 'observacoes' => 'Audiência confirmada']));
         $this->assertArrayNotHasKey('erro', $card, json_encode($card, JSON_UNESCAPED_UNICODE));
         $this->assistant($t, static fn (OfficeWrites $w) => $w->apply('editar_processo', $card['input']));

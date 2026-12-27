@@ -174,7 +174,7 @@ export function RecentMovements({
 
 /**
  * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
- * ao lado, o que o escritório acompanha — Assistente, agenda, responsável, vínculos e atendimentos.
+ * ao lado, o que o escritório acompanha — Orvya IA, agenda, responsável, vínculos e atendimentos.
  */
 export function MatterOverview({
   data,
@@ -222,7 +222,7 @@ export function MatterOverview({
           {/* Sem "Últimos andamentos" na visão geral (desde 29/11/2026): eles ficam na aba própria. */}
         </div>
         <div className="min-w-0 space-y-5">
-          {/* O Assistente abre a lateral, acima da agenda e do responsável. */}
+          {/* O Orvya IA abre a lateral, acima da agenda e do responsável. */}
           <MatterCaptainCard matterId={m.id} title={m.title} secret={!!m.judicialSecrecy} />
           {wide && upcoming}
           <MatterAgreementsCard matterId={m.id} />

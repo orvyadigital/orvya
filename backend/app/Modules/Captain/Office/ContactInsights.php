@@ -19,14 +19,14 @@ use App\Modules\Activities\ActivityUtils;
 use Illuminate\Support\Collection;
 
 /**
- * Insights do cliente pelo Assistente (card na ficha do contato, irmão do "Resumir processo"): de 3 a 6 tópicos, cada um
+ * Insights do cliente pelo Orvya IA (card na ficha do contato, irmão do "Resumir processo"): de 3 a 6 tópicos, cada um
  * com a ação sugerida e as fontes clicáveis (processo, atendimento ou atividade), a partir do que a pessoa vê.
  *
- * - Sob demanda: o botão gera e desconta os créditos do Assistente (funcionalidade "Processos"); o resultado fica guardado
+ * - Sob demanda: o botão gera e desconta os créditos do Orvya IA (funcionalidade "Processos"); o resultado fica guardado
  *   por pessoa, porque depende do que cada um vê, e "Refazer" gera de novo.
  * - Pendências (atividades em aberto) e cobranças vencidas (só para quem acessa o financeiro) são lidas na hora, sem
  *   gastar crédito, e acompanham o card mesmo antes de gerar.
- * - Processo em segredo de justiça fica de fora do que vai para o modelo, como no resto do Assistente.
+ * - Processo em segredo de justiça fica de fora do que vai para o modelo, como no resto do Orvya IA.
  */
 class ContactInsights
 {
@@ -83,7 +83,7 @@ class ContactInsights
         ];
     }
 
-    /** Gera (ou refaz) os tópicos: uma resposta do Assistente. @return array<string, mixed> */
+    /** Gera (ou refaz) os tópicos: uma resposta do Orvya IA. @return array<string, mixed> */
     public function generate(string $contactId): array
     {
         $contact = $this->contact($contactId);
@@ -187,7 +187,7 @@ class ContactInsights
         if ($matters->isNotEmpty()) {
             $lines[] = '<processos total="'.$matterCount.'" enviados="'.$matters->count().'">';
             if ($matterCount > $matters->count()) {
-                $notes[] = "O cliente tem $matterCount processos: o Assistente considerou {$matters->count()}, os ativos e os atualizados mais recentemente primeiro.";
+                $notes[] = "O cliente tem $matterCount processos: o Orvya IA considerou {$matters->count()}, os ativos e os atualizados mais recentemente primeiro.";
             }
             foreach ($matters as $i => $m) {
                 $ref = 'P'.($i + 1);
@@ -207,7 +207,7 @@ class ContactInsights
         if ($consultations->isNotEmpty()) {
             $lines[] = '<atendimentos total="'.$consultationCount.'" enviados="'.$consultations->count().'">';
             if ($consultationCount > $consultations->count()) {
-                $notes[] = "O cliente tem $consultationCount atendimentos: o Assistente considerou {$consultations->count()}, os ativos e os atualizados mais recentemente primeiro.";
+                $notes[] = "O cliente tem $consultationCount atendimentos: o Orvya IA considerou {$consultations->count()}, os ativos e os atualizados mais recentemente primeiro.";
             }
             foreach ($consultations as $i => $c) {
                 $ref = 'A'.($i + 1);
@@ -235,7 +235,7 @@ class ContactInsights
             if ($activities->isNotEmpty()) {
                 $lines[] = '<atividades_em_aberto total="'.$activityCount.'" enviadas="'.$activities->count().'">';
                 if ($activityCount > $activities->count()) {
-                    $notes[] = "Há $activityCount atividades em aberto nesses processos e atendimentos: o Assistente considerou as {$activities->count()} mais próximas.";
+                    $notes[] = "Há $activityCount atividades em aberto nesses processos e atendimentos: o Orvya IA considerou as {$activities->count()} mais próximas.";
                 }
             }
             foreach ($activities as $i => $a) {

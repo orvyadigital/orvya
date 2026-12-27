@@ -198,7 +198,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   return (
     <div className="flex flex-col gap-5">
       <Banner tone="info">
-        As ferramentas ainda não são usadas nas conversas do Assistente. Por enquanto, aqui você as cadastra,
+        As ferramentas ainda não são usadas nas conversas do Orvya IA. Por enquanto, aqui você as cadastra,
         testa e aprova.
       </Banner>
 
@@ -375,7 +375,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
           <Field
             label="Para que serve"
             htmlFor="tool-description"
-            hint="Descreva bem: é por este texto que o Assistente vai saber quando usar a ferramenta."
+            hint="Descreva bem: é por este texto que o Orvya IA vai saber quando usar a ferramenta."
           >
             <TextInput
               id="tool-description"
@@ -701,7 +701,7 @@ function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () 
       placement="drawer"
       onClose={onClose}
       title={`Ferramentas de ${server.name}`}
-      description="Aprove só as ferramentas que o escritório quer liberar ao Assistente."
+      description="Aprove só as ferramentas que o escritório quer liberar ao Orvya IA."
       confirmLabel="Fechar"
       onConfirm={onClose}
       footerStart={

@@ -54,9 +54,7 @@ function Balance({ account }: { account: AssistantAccount }) {
         }.`}
       </Text>
       {blocked ? (
-        <Banner tone="danger">
-          Os créditos deste mês acabaram. O Assistente volta a responder no dia 1º.
-        </Banner>
+        <Banner tone="danger">Os créditos deste mês acabaram. O Orvya IA volta a responder no dia 1º.</Banner>
       ) : low ? (
         <Banner tone="warning">Restam menos de 20% dos créditos do mês.</Banner>
       ) : null}
@@ -76,7 +74,7 @@ function Breakdown({ usage }: { usage: AssistantUsage }) {
       <CreditList
         title="Por pessoa"
         items={usage.byUser.map(({ userId, name, credits }) => ({ key: userId, label: name, credits }))}
-        empty="Ninguém usou o Assistente neste mês."
+        empty="Ninguém usou o Orvya IA neste mês."
       />
       {usage.failed > 0 && (
         <Text variant="small" tone="muted">

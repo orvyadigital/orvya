@@ -38,7 +38,7 @@ export const updateChat = (id: string, change: { title?: string; pinned?: boolea
 
 /** O que uma conversa aberta pede ao servidor. */
 export const conversationServer = {
-  /** Resposta em eventos. Não tem limite de tempo: o Assistente pode ficar um minuto lendo antes de escrever. */
+  /** Resposta em eventos. Não tem limite de tempo: o Orvya IA pode ficar um minuto lendo antes de escrever. */
   stream: (path: string, body: unknown, signal: AbortSignal) =>
     api.response('POST', path, body, { signal, timeout: 0, headers: { Accept: 'text/event-stream' } }),
   load: (id: string, signal?: AbortSignal) =>

@@ -11,10 +11,10 @@ const REFRESH_MS = 5 * 60_000;
 const whole = (value: number) => String(Math.max(0, Math.floor(value)));
 
 /**
- * Saldo de créditos do Assistente no mês, no cabeçalho principal, ao lado da pesquisa (22/12/2026, a pedido do dono; antes,
+ * Saldo de créditos do Orvya IA no mês, no cabeçalho principal, ao lado da pesquisa (22/12/2026, a pedido do dono; antes,
  * no topo do chat): só a marca, numa pílula com a mesma borda da pesquisa. Em amarelo a partir de 20% e
  * em vermelho quando acabou. Sem dica no hover. O clique abre um novo chat sempre na
- * barra lateral, na largura padrão (23/12/2026, pedido do dono). Só aparece para quem usa o Assistente.
+ * barra lateral, na largura padrão (23/12/2026, pedido do dono). Só aparece para quem usa o Orvya IA.
  */
 export function CaptainCreditsBadge() {
   const { data: status } = useCaptainStatus(true, REFRESH_MS);
@@ -26,7 +26,7 @@ export function CaptainCreditsBadge() {
   const state = credits.blocked ? 'blocked' : credits.low ? 'low' : undefined;
   const content = (
     <>
-      <CaptainMark size={20} className="" />
+      <CaptainMark size={20} />
       {/* Só o ícone aparece: o saldo fica para o leitor de tela. */}
       <span className="sr-only">{credits.blocked ? 'Sem créditos de IA' : `Créditos de IA: ${left}`}</span>
     </>

@@ -1,182 +1,42 @@
 /*
- * Assistente, a IA do Orvya: usa o azul primário do app (escala identity-captain-*, com valores próprios em packages/tokens)
- * e a faixa quadriculada do Super Admin (.sa-pixel-band) nos mesmos tons. Fora das camadas do Tailwind de propósito: vence as variantes do Button e o
- * anel do Card sem !important.
+ * Orvya IA, a inteligência artificial do app (docs/identidade-visual/orvya-ia.md): letras, botões e textos em Tinta, o azul só na faísca
+ * do logo (styles/orvya-ia.css) e nos links, e o resto nos neutros do app. Fora das camadas do Tailwind de propósito: vence
+ * as variantes do Button e o anel do Card sem !important.
  *
- * - .captain-mark: a marca (CaptainMark e o ícone `captain`) no cinza escuro dos ícones do app;
- * - .captain-text: o nome "Assistente" com o texto em degradê;
- * - .captain-card: cartão com anel azul, sem faixa nem grade no topo (17/12/2026);
- * - .captain-link: ação em texto (Usar o Assistente) em azul;
- * - .captain-chip: selo suave (Em uso, Assistente incluído);
- * - .captain-composer: a moldura e a linha única da caixa de mensagem do chat (PromptInput do AI Elements).
+ * - .captain-text: o nome "Orvya IA" escrito ao lado da marca;
+ * - .captain-card: cartão do Orvya IA, com os botões em Tinta;
+ * - .captain-link: ação em texto (usar o Orvya IA);
+ * - .captain-chip: selo (habilidade escolhida, análise profunda);
+ * - .captain-composer: a moldura e a caixa de mensagem do chat (PromptInput do AI Elements).
  */
 :root {
-  --captain-ink: var(--identity-captain-700);
-  --captain-accent: var(--identity-captain-600);
-  --captain-line: color-mix(in srgb, var(--identity-captain-500) 30%, var(--border));
-  --captain-glow: color-mix(in srgb, var(--identity-captain-500) 28%, transparent);
-  --captain-soft: var(--identity-captain-50);
-  --captain-on: var(--identity-primary-foreground);
+  --captain-ink: var(--identity-ia-ink);
+  --captain-accent: var(--identity-ia-link);
+  --captain-line: var(--border);
+  --captain-soft: var(--secondary);
+  --captain-button: var(--identity-ia-ink);
+  --captain-on-button: var(--identity-primary-foreground);
 }
 :root.dark {
-  --captain-ink: var(--identity-captain-200);
-  --captain-accent: var(--identity-captain-300);
-  --captain-line: color-mix(in srgb, var(--identity-captain-400) 32%, var(--border));
-  --captain-glow: color-mix(in srgb, var(--identity-captain-500) 35%, transparent);
-  --captain-soft: color-mix(in srgb, var(--identity-captain-500) 16%, var(--card));
+  --captain-ink: var(--foreground);
+  --captain-accent: var(--identity-ia-spark-dark);
+  --captain-button: var(--identity-primary-foreground);
+  --captain-on-button: var(--identity-ia-ink);
 }
-
-/* No cinza escuro dos ícones do app (23/12/2026, pedido do dono; antes, no azul do Assistente). */
-.captain-mark {
-  color: var(--secondary-foreground);
-}
-
-/* O nome "Assistente" sempre na cor do texto (preto no claro), sem degradê, a pedido do dono (17/12/2026). */
 .captain-text {
   color: var(--foreground);
   font-weight: var(--font-weight-semibold, 600);
 }
-
-/* Nome do Assistente nos atalhos (item do menu lateral, botão do chat), 10/12/2026: mais apagado em repouso; no hover, no
-   item atual e com a lista aberta, o nome acende e ganha um brilho em volta, sem fundo. */
-.captain-shine {
-  opacity: 0.85;
-  transition:
-    opacity 0.2s ease,
-    filter 0.2s ease;
+/* Botões principais do Orvya IA em Tinta; no escuro, brancos com o texto em Tinta. */
+:is(.captain-card, .captain-chat) {
+  --button-primary: var(--captain-button);
+  --button-primary-hover: color-mix(in srgb, var(--captain-button) 88%, var(--background));
+  --button-primary-active: color-mix(in srgb, var(--captain-button) 80%, var(--background));
 }
-:is(a, button):is(:hover, :focus-visible, [aria-current='page'], [aria-expanded='true'], [data-active='true'])
-  .captain-shine {
-  opacity: 1;
-  filter: brightness(1.12) drop-shadow(0 0 6px var(--captain-glow));
-}
-/* O item do Assistente é a única exceção do menu lateral: sem o fundo do hover e do item atual (o seletor repetido vence a
-   regra do item ativo em global.css e as classes do Tailwind). */
-.captain-nav-item.captain-nav-item.captain-nav-item {
-  background-color: transparent;
+:root.dark :is(.captain-card, .captain-chat) .bg-button-primary {
+  color: var(--captain-on-button);
 }
 
-/* Emblema do Assistente no centro da conversa vazia (CaptainEmblem, 10/12/2026): a marca em degradê azul → azul bebê e, a cada
-   5 s, o efeito do Assistente, com tudo começando junto:
-   - 0–50%: o emblema pulsa (cresce 7% e volta);
-   - 28–46%: uma faixa de luz atravessa a marca;
-   - nos intervalos, os olhos piscam: num ciclo de 15 s (três efeitos), uma piscada, uma piscada dupla e outra piscada,
-     sempre com o emblema parado, para não ficar mecânico;
-   - sem brilho em volta (retirado a pedido do dono). Para quem prefere menos movimento, só o degradê, parado. */
-:root {
-  --captain-grad-from: var(--identity-captain-600);
-  --captain-grad-to: var(--identity-captain-glow);
-}
-:root.dark {
-  --captain-grad-from: var(--identity-captain-400);
-  --captain-grad-to: var(--identity-captain-glow-dark);
-}
-.captain-emblem {
-  position: relative;
-  display: inline-flex;
-  flex-shrink: 0;
-}
-.captain-emblem-from {
-  stop-color: var(--captain-grad-from);
-}
-.captain-emblem-to {
-  stop-color: var(--captain-grad-to);
-}
-.captain-emblem-mark {
-  display: block;
-  overflow: visible;
-  transform-origin: center;
-  animation: captain-emblem-pulse 5s ease-in-out infinite;
-}
-/* A faixa de luz é branca nos dois temas. */
-.captain-emblem-sheen-stop {
-  stop-color: var(--color-white);
-}
-.captain-emblem-sheen {
-  animation: captain-emblem-sheen 5s linear infinite;
-}
-/* Safari/WebKit (iPhone, iPad, Mac): a faixa animada sai do recorte e vira um quadrado claro atrás do emblema; lá ela não
-   aparece. O rastro em moldura em volta do emblema e do item do menu saiu a pedido do dono (17/12/2026). */
-@supports (font: -apple-system-body) {
-  .captain-emblem-sheen {
-    display: none;
-  }
-}
-@keyframes captain-emblem-pulse {
-  0%,
-  50%,
-  100% {
-    transform: scale(1);
-  }
-  10%,
-  36% {
-    transform: scale(1.07);
-  }
-}
-/* Piscadas de ~0,2 s (fecha em 70 ms, fica fechado 40 ms e abre em 100 ms) aos 3,1 s, 8,2 s e 8,55 s (dupla) e 13,6 s
-   do ciclo de 15 s: sempre no intervalo entre um efeito e outro. */
-.captain-emblem-eye {
-  transform-box: fill-box;
-  transform-origin: 50% 60%;
-  animation: captain-emblem-blink 15s ease-in-out infinite;
-}
-@keyframes captain-emblem-blink {
-  0%,
-  20.667%,
-  22.067%,
-  54.667%,
-  56.067%,
-  57%,
-  58.4%,
-  90.667%,
-  92.067%,
-  100% {
-    transform: scaleY(1);
-  }
-  21.133%,
-  21.4%,
-  55.133%,
-  55.4%,
-  57.467%,
-  57.733%,
-  91.133%,
-  91.4% {
-    transform: scaleY(0.12);
-  }
-}
-@keyframes captain-emblem-sheen {
-  0%,
-  28% {
-    transform: translateX(0);
-  }
-  46%,
-  100% {
-    transform: translateX(1280px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .captain-emblem-mark,
-  .captain-emblem-eye,
-  .captain-emblem-sheen {
-    animation: none;
-  }
-}
-
-/* A marca do Assistente é larga e baixa: com 18 px (os demais ícones do menu têm 16 px, global.css) fica com o mesmo peso
-   visual deles. */
-.captain-nav-item.captain-nav-item > .app-icon:first-child {
-  width: 18px !important;
-  height: 18px !important;
-  /* 1 px a menos de cada lado: o ícone cresce sem tirar o texto do alinhamento com os outros itens. */
-  margin-inline: -1px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .captain-shine {
-    transition: none;
-  }
-}
-
-/* O anel do Card é box-shadow do Tailwind (ring-1 ring-border): troca só a cor. A faixa fica atrás do conteúdo. */
 .captain-card {
   --tw-ring-color: var(--captain-line);
   position: relative;
@@ -267,7 +127,7 @@
   border-color: var(--captain-line);
 }
 
-/* Blocos de código das respostas do Assistente (Streamdown, em AI Elements › MessageResponse): o Assistente os usa para
+/* Blocos de código das respostas do Orvya IA (Streamdown, em AI Elements › MessageResponse): o Orvya IA os usa para
    textos copiáveis, como as notas de um processo. Mais compactos e com letra menor que os 14 px do Streamdown: menos
    respiro em volta, faixa de cima mais baixa (só os botões Baixar e Copiar) e o texto em 12 px. */
 [data-streamdown='code-block'] {
@@ -296,7 +156,7 @@
   line-height: inherit;
 }
 
-/* Tabelas das respostas do Assistente (Streamdown), desde 10/12/2026: compactas como os blocos de código, a pedido do
+/* Tabelas das respostas do Orvya IA (Streamdown), desde 10/12/2026: compactas como os blocos de código, a pedido do
    dono (a agenda com hora, audiência e processo ficava grande demais). Moldura mais fina, faixa dos botões mais baixa
    e células em 11 px, numa linha só e com pouco respiro, no lugar dos 14 px com 16 px de cada lado do Streamdown.
    Tabela mais larga que o chat rola de lado na caixa do próprio Streamdown (overflow-x-auto). */
@@ -316,13 +176,13 @@
   white-space: nowrap;
 }
 
-/* Títulos das respostas do Assistente (Streamdown): na escala do Jus IA desde 22/12/2026 (o h3 com 20/26, no peso 600);
+/* Títulos das respostas do Orvya IA (Streamdown): na escala do Jus IA desde 22/12/2026 (o h3 com 20/26, no peso 600);
    nas molduras estreitas, um degrau abaixo (styles/captain-conversation.css). */
 [data-streamdown^='heading-'] {
   line-height: 1.3;
 }
 
-/* Letra das respostas do Assistente (.captain-response, a MessageContent do MessageView): a do app (Inter), no texto e nos
+/* Letra das respostas do Orvya IA (.captain-response, a MessageContent do MessageView): a do app (Inter), no texto e nos
    títulos. Os negritos e títulos vão até 600 (22/12/2026). */
 .captain-response {
   font-family: var(--identity-font-family);
@@ -352,63 +212,36 @@
 }
 
 /*
- * Chat do Assistente (/app/captain, `.captain-chat` na raiz da página), desde 10/12/2026: a escala do Assistente
- * (`--identity-captain-*`, o azul primário) no lugar das variáveis do app, a letra do app e nenhum peso acima de 600
- * (500 até 22/12/2026), nem nos títulos e negritos das respostas. Os ícones são os do Material Symbols no peso 600
- * (modules/captain/chat/symbols.ts, pelo IconSetProvider).
- * As variáveis do azul primário são trocadas aqui: botões, links, foco e o composer seguem essa escala sem mudar os
- * componentes. Os menus e modais abertos do chat vão para fora da página (portal): ficam com a letra e as cores do app,
- * e só os ícones seguem o Material (o contexto do React atravessa o portal).
+ * Chat do Orvya IA (/app/captain, `.captain-chat` na raiz da página): links em azul, foco e botões em Tinta, a letra do app e
+ * nenhum peso acima de 600, nem nos títulos e negritos das respostas. As variáveis do azul primário são trocadas aqui: os
+ * componentes seguem a marca sem mudar. Os menus e modais abertos do chat vão para fora da página (portal) e ficam com as
+ * cores do app.
  */
 .captain-chat {
-  --primary: var(--identity-captain-600);
-  --primary-foreground: var(--identity-primary-foreground);
-  --primary-action: var(--identity-captain-600);
-  --primary-hover: var(--identity-captain-700);
-  --primary-active: var(--identity-captain-800);
-  --primary-text: var(--identity-captain-600);
-  --primary-text-hover: var(--identity-captain-800);
-  --primary-soft: var(--identity-captain-50);
-  --primary-soft-foreground: var(--identity-captain-700);
-  --primary-soft-border: var(--identity-captain-200);
-  --button-primary: var(--identity-captain-600);
-  --button-primary-hover: var(--identity-captain-700);
-  --button-primary-active: var(--identity-captain-800);
-  --ring: var(--identity-captain-500);
+  --primary: var(--captain-button);
+  --primary-foreground: var(--captain-on-button);
+  --primary-action: var(--captain-button);
+  --primary-hover: var(--button-primary-hover);
+  --primary-active: var(--button-primary-active);
+  --primary-text: var(--captain-accent);
+  --primary-text-hover: var(--captain-ink);
+  --primary-soft: var(--captain-soft);
+  --primary-soft-foreground: var(--captain-ink);
+  --primary-soft-border: var(--captain-line);
+  --ring: var(--captain-accent);
   --font-sans: var(--identity-font-family);
   --font-heading: var(--font-sans);
   font-family: var(--font-sans);
   font-feature-settings: normal;
-}
-:root.dark .captain-chat {
-  --primary: var(--identity-captain-300);
-  --primary-foreground: var(--identity-captain-950);
-  --primary-action: var(--identity-captain-300);
-  --primary-hover: var(--identity-captain-200);
-  --primary-active: var(--identity-captain-100);
-  --primary-text: var(--identity-captain-300);
-  --primary-text-hover: var(--identity-captain-200);
-  --primary-soft: color-mix(in srgb, var(--identity-captain-500) 16%, var(--card));
-  --primary-soft-foreground: var(--identity-captain-200);
-  --primary-soft-border: color-mix(in srgb, var(--identity-captain-400) 32%, var(--border));
-  --button-primary: var(--identity-captain-500);
-  --button-primary-hover: var(--identity-captain-400);
-  --button-primary-active: var(--identity-captain-300);
-  --ring: var(--identity-captain-400);
 }
 /* Teto de 600 (22/12/2026, como nos títulos do Jus IA; antes, 500): os utilitários de peso, os títulos e os negritos do Markdown. */
 .captain-chat
   :is(strong, b, th, h1, h2, h3, h4, h5, h6, .font-semibold, .font-bold, .font-extrabold, .font-black) {
   font-weight: 600;
 }
-/* No chat, o nome "Assistente" fica com o peso do teto. */
-.captain-chat .captain-text {
-  font-weight: 500;
-}
-
-/* Pergunta de quem usa: balão cinza à direita, com o canto de baixo quase reto, como no Breeze (27/12/2026). */
+/* Pergunta de quem usa: balão à direita, com o canto de baixo quase reto. */
 .captain-chat .is-user [data-slot='user-bubble'] {
-  border-radius: 16px 16px 4px 16px;
+  border-radius: 20px 20px 6px 20px;
   background-color: var(--secondary);
 }
 
@@ -426,12 +259,4 @@
   flex: 1;
   height: 1px;
   background-color: var(--border);
-}
-
-/* Emblema trabalhando: o efeito do Assistente sem a pausa de 5 s (pulso e faixa de luz a cada 2 s). */
-.captain-emblem[data-working] .captain-emblem-mark {
-  animation-duration: 2s;
-}
-.captain-emblem[data-working] .captain-emblem-sheen {
-  animation-duration: 2s;
 }

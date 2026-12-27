@@ -8,7 +8,7 @@ use Throwable;
 
 /**
  * {@see OfficeLlm} pela assinatura do Claude: o Claude Code CLI (`claude -p`) com o token de `claude setup-token`
- * (`CLAUDE_CODE_OAUTH_TOKEN`). Para o escritório escolhido (ou todos os escritórios) em Super Admin › Assistente ›
+ * (`CLAUDE_CODE_OAUTH_TOKEN`). Para o escritório escolhido (ou todos os escritórios) em Super Admin › Orvya IA ›
  * Configurações ({@see CaptainSettings::usesSubscription()}); os demais seguem na chave de API.
  *
  * O CLI roda sem as ferramentas próprias dele (sem Bash, arquivos ou configurações da máquina), num HOME temporário, e
@@ -87,7 +87,7 @@ class OfficeLlmCli implements OfficeLlm
         return $env;
     }
 
-    /** Erro do resultado do CLI como falha do Assistente. */
+    /** Erro do resultado do CLI como falha do Orvya IA. */
     private static function resultError(array $res): OfficeLlmException
     {
         $status = (int) ($res['api_error_status'] ?? 0);
@@ -245,7 +245,7 @@ class OfficeLlmCli implements OfficeLlm
         foreach ($messages as $m) {
             $text = self::flatten($m['content'] ?? '');
             if ($text !== '') {
-                $history[] = ($m['role'] === 'assistant' ? 'Assistente' : 'Usuário').":\n".$text;
+                $history[] = ($m['role'] === 'assistant' ? 'Orvya IA' : 'Usuário').":\n".$text;
             }
         }
         if ($resuming) {

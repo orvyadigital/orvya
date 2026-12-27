@@ -29,7 +29,7 @@ const MAX_LENGTH = 5000;
 const MAX_SUGGESTIONS = 8;
 
 /**
- * Caixa de escrever o comentário, a mesma do Assistente, com a barra de pessoas que aparece ao digitar "@". `onSend` devolve `false`
+ * Caixa de escrever o comentário, a mesma do Orvya IA, com a barra de pessoas que aparece ao digitar "@". `onSend` devolve `false`
  * quando o envio falhou, e o texto fica na caixa. O que foi escrito e não enviado continua lá ao voltar para a seção.
  */
 export function CommentComposer({

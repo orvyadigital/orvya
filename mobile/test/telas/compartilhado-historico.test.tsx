@@ -23,15 +23,15 @@ test('mostra o registro e cada alteração: antes, depois, quando, quem e por on
   // O nome do registro no topo e o valor de antes.
   expect(screen.getAllByText('Marina Torres')).toHaveLength(2);
   expect(screen.getAllByText('20/12/2026, 12:00 · Rafael Prado').length).toBeGreaterThan(0);
-  // Pelo Assistente em nome de alguém; pela importação, sem pessoa.
-  expect(screen.getByText('20/12/2026, 12:00 · Rafael Prado · Assistente')).toBeTruthy();
+  // Pelo Orvya IA em nome de alguém; pela importação, sem pessoa.
+  expect(screen.getByText('20/12/2026, 12:00 · Rafael Prado · Orvya IA')).toBeTruthy();
   expect(screen.getByText('20/12/2026, 12:00 · Importação')).toBeTruthy();
   expect(screen.getByText('(vazio)')).toBeTruthy();
   expect(screen.getByText('Restaurado')).toBeTruthy();
   expect(screen.getByText('Cadastro')).toBeTruthy();
   expect(
     screen.getByLabelText(
-      'Apelido, restaurado. De vazio para Mari. 20/12/2026, 12:00, Rafael Prado · Assistente',
+      'Apelido, restaurado. De vazio para Mari. 20/12/2026, 12:00, Rafael Prado · Orvya IA',
     ),
   ).toBeTruthy();
   expect(server.missing).toEqual([]);

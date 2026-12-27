@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import Svg, { Defs, G, LinearGradient, Path, Stop, SvgXml } from 'react-native-svg';
-import { tokenValues } from '@orvya/tokens';
-import { ICON_PATHS } from '@orvya/ui/icon-paths';
+import Svg, { Path, SvgXml } from 'react-native-svg';
 import { LOGO_PATHS, LOGO_RATIO, LOGO_VIEWBOX, SYMBOL_PATHS, SYMBOL_VIEWBOX } from '@orvya/ui/logo-paths';
 import { colors } from '@/theme';
 
@@ -51,36 +49,6 @@ export function GoogleMark({ size = 18 }: { size?: number }) {
     </Decoration>
   );
 }
-
-// As partes da marca do web: os olhos e a cabeça, com o contorno de fora e o vão. As duas estrelas ficam de fora no app.
-const [LEFT_EYE, RIGHT_EYE, HEAD, HEAD_HOLE] = ICON_PATHS.captain.d.split(/(?=M)/);
-
-/**
- * Símbolo do Assistente no degradê da marca, para a abertura da conversa: só a cabeça, inteira e centrada. Nos botões, nas
- * abas e nos menus, ele é o ícone `assistant`, no traço dos outros.
- */
-export function AssistantSymbol({ size = 48 }: { size?: number }) {
-  return (
-    <Decoration size={size}>
-      <Svg width={size} height={size} viewBox={ASSISTANT_VIEWBOX}>
-        <Defs>
-          <LinearGradient id="assistant" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={tokenValues['identity-captain-600']} />
-            <Stop offset="1" stopColor={tokenValues['identity-captain-glow']} />
-          </LinearGradient>
-        </Defs>
-        <G fill="url(#assistant)" fillRule="evenodd">
-          {[LEFT_EYE + RIGHT_EYE, HEAD + HEAD_HOLE].map((d) => (
-            <Path key={d} d={d} />
-          ))}
-        </G>
-      </Svg>
-    </Decoration>
-  );
-}
-
-/** Quadrado em volta da cabeça, que vai de 12 a 544 na largura e de 58 a 498 na altura. */
-const ASSISTANT_VIEWBOX = '8 8 540 540';
 
 /** Desenho que acompanha um texto: fica fora da leitura do VoiceOver e não disputa o toque do botão em volta. */
 function Decoration({ size, children }: { size: number; children: ReactNode }) {

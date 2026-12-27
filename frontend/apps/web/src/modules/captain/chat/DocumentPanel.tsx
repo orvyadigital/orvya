@@ -26,7 +26,7 @@ import { type PanelContent } from './panel';
 import type { Source } from './sources';
 
 /**
- * Painel ao lado do chat do Assistente (22/12/2026, a pedido do dono, como o do Jus IA): o documento pronto para ler sem
+ * Painel ao lado do chat do Orvya IA (22/12/2026, a pedido do dono, como o do Jus IA): o documento pronto para ler sem
  * sair da conversa — PDF e Word nas páginas deles, a minuta em Markdown como texto corrido — ou as fontes da pesquisa.
  * Cada moldura do chat o acomoda de um jeito:
  * - tela cheia: divide a área com a conversa (60% para o documento, ajustável pela linha entre os dois);
@@ -337,7 +337,7 @@ interface ViewProps {
   takeFocus: boolean;
 }
 
-/** Documento gerado pelo Assistente em arquivo (PDF e/ou Word, no timbrado do escritório). */
+/** Documento gerado pelo Orvya IA em arquivo (PDF e/ou Word, no timbrado do escritório). */
 function FileView({
   proposal: p,
   title,
@@ -520,7 +520,7 @@ function DraftView({
         contentHtml: markdownToHtml(p.content),
         matterId: p.matterId ?? undefined,
         contactId: p.contactId ?? undefined,
-        // A minuta do Assistente só sai em DOCX/PDF limpa, salvo o modelo em branco pedido expressamente.
+        // A minuta do Orvya IA só sai em DOCX/PDF limpa, salvo o modelo em branco pedido expressamente.
         origin: 'CAPTAIN',
         blankTemplate: p.blankTemplate === true,
       });

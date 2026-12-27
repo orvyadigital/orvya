@@ -8,8 +8,8 @@ use Illuminate\Support\Str;
 use ZipArchive;
 
 /**
- * Documento limpo, pronto para protocolo (Partes 1.2 e 11.4 da base jurídica do Assistente): antes de gerar DOCX ou PDF
- * da peça que o Assistente escreve, o texto não pode ter pendências. O documento feito de modelo do escritório sai como
+ * Documento limpo, pronto para protocolo (Partes 1.2 e 11.4 da base jurídica do Orvya IA): antes de gerar DOCX ou PDF
+ * da peça que o Orvya IA escreve, o texto não pode ter pendências. O documento feito de modelo do escritório sai como
  * está; no chat, as pendências dele viram aviso.
  *
  * Bloqueiam: colchetes de pendência ([A CONFIRMAR], [PREENCHER], [CONFERIR]...), campos entre colchetes ([NOME],
@@ -198,7 +198,7 @@ final class CleanDocument
     {
         $lines = array_map(static fn (array $p) => '• '.$p['motivo'].': '.$p['trecho'], $problems);
 
-        return Errors::rule('DOCUMENT_NOT_CLEAN', $what.' tem pendências e não foi gerado. Corrija o texto (ou peça os dados ao Assistente) e gere de novo:'."\n".implode("\n", $lines), ['problems' => $problems]);
+        return Errors::rule('DOCUMENT_NOT_CLEAN', $what.' tem pendências e não foi gerado. Corrija o texto (ou peça os dados ao Orvya IA) e gere de novo:'."\n".implode("\n", $lines), ['problems' => $problems]);
     }
 
     /**

@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\DB as Database;
 use Tests\TestCase;
 
 /**
- * Insights do cliente pelo Assistente (motor falso): tópicos com fontes clicáveis, guardados por pessoa, crédito por
+ * Insights do cliente pelo Orvya IA (motor falso): tópicos com fontes clicáveis, guardados por pessoa, crédito por
  * pedido, pendências e cobranças vencidas lidas na hora, e o que cada um vê (processo restrito, segredo, financeiro).
  */
 class CaptainContactInsightsTest extends TestCase
@@ -142,7 +142,7 @@ class CaptainContactInsightsTest extends TestCase
         $r = $t['client']->post("/captain/tasks/contacts/{$client->id}")->assertOk();
         // 22 visíveis fora do segredo (dois do cenário e estes 20): o modelo e a pessoa sabem que dois ficaram de fora.
         $this->assertStringContainsString('<processos total="22" enviados="20">', end($this->llm->calls)['messages'][0]['content']);
-        $this->assertContains('O cliente tem 22 processos: o Assistente considerou 20, os ativos e os atualizados mais recentemente primeiro.', $r->json('insight.notes'));
+        $this->assertContains('O cliente tem 22 processos: o Orvya IA considerou 20, os ativos e os atualizados mais recentemente primeiro.', $r->json('insight.notes'));
         $this->assertStringContainsString('<atividades_em_aberto total="21" enviadas="21">', end($this->llm->calls)['messages'][0]['content']);
     }
 

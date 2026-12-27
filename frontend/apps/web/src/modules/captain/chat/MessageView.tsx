@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Banner, Button, COPY_DONE_MS, Icon, copyText, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
@@ -42,6 +42,7 @@ import { CAPTAIN_PLUGINS, CAPTAIN_REHYPE, CARD_ROWS } from './ItemCard';
 import { TONE } from './itemBlock';
 import { documentContent, documentKey, usePanel, type DocumentLike } from './panel';
 import { formatElapsed, timeOf, type Progress } from './progress';
+import { OrvyaIA, type OrvyaIAEstado } from '../OrvyaIA';
 import { messageSources, splitSources, type Source } from './sources';
 import { isInternal, toSteps, type Step, type ToolPart } from './steps';
 
@@ -113,7 +114,7 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
         <MessageContent
           data-slot="user-bubble"
           title={timeOf(message.createdAt) || undefined}
-          className="max-w-[min(85%,42rem)] group-[.is-user]:px-4 group-[.is-user]:py-2"
+          className="max-w-[min(88%,480px)] group-[.is-user]:px-5 group-[.is-user]:py-3"
         >
           {hasChips && (
             <div className="flex flex-wrap gap-1.5">
@@ -149,7 +150,7 @@ type Segment =
   | { kind: 'tools'; tools: ToolPart[] }
   | { kind: 'approvals'; group: string | null; items: ApprovalItem[] };
 
-/** Uma alteração pedida pelo Assistente: a ferramenta (que dá o ícone) e o cartão dela. */
+/** Uma alteração pedida pelo Orvya IA: a ferramenta (que dá o ícone) e o cartão dela. */
 type ApprovalItem = { name: string; approval: ChatApproval };
 
 /**
@@ -184,7 +185,7 @@ function segments(parts: ChatPart[]): Segment[] {
 
 /** Uma etapa da resposta: o ícone, o que foi feito e, em cinza, o contador ou o que a consulta encontrou. */
 function StepRow({ icon, active, note, title, children }: {
-  icon: IconName;
+  icon?: IconName;
   active?: boolean;
   note?: ReactNode;
   title?: string;
@@ -192,7 +193,12 @@ function StepRow({ icon, active, note, title, children }: {
 }) {
   return (
     <li className="captain-act" data-state={active ? 'active' : 'done'} aria-current={active ? 'step' : undefined} title={title}>
-      <Icon name={icon} className={cn('size-4! shrink-0', icon === 'spinner-third' && 'animate-spin')} aria-hidden />
+      {/* Em curso: um ponto parado; quem se move é a marca, ao lado da resposta. */}
+      {active ? (
+        <span className="captain-act-dot" aria-hidden />
+      ) : (
+        <Icon name={icon!} className="size-4! shrink-0" aria-hidden />
+      )}
       <span className="min-w-0 truncate">
         {children}
         {note && <span className="captain-act-note"> · {note}</span>}
@@ -212,11 +218,11 @@ function useElapsed(): string | null {
   return seconds >= 3 ? formatElapsed(seconds * 1000) : null;
 }
 
-/** Etapa em curso: a roda girando, o que está sendo feito e o tempo. */
+/** Etapa em curso: o que está sendo feito e o tempo. */
 function RunningStep({ label }: { label: string }) {
   const elapsed = useElapsed();
   return (
-    <StepRow icon="spinner-third" active note={elapsed}>
+    <StepRow active note={elapsed}>
       {label}
     </StepRow>
   );
@@ -259,27 +265,18 @@ function Steps({ steps, skill, status }: { steps: Step[]; skill?: string | null;
   );
 }
 
-/** Antes da primeira etapa: três pontos e "Pensando…". */
+/** Antes da primeira etapa: o que ele está fazendo, ao lado da marca em movimento. */
 function Thinking() {
-  return (
-    <p className="captain-thinking">
-      <span aria-hidden className="captain-dots">
-        <i />
-        <i />
-        <i />
-      </span>
-      Pensando…
-    </p>
-  );
+  return <p className="captain-thinking">Lendo o seu pedido</p>;
 }
 
-/** O texto parou de chegar no meio da resposta (o Assistente prepara a próxima consulta ou o documento): mostra que segue. */
+/** O texto parou de chegar no meio da resposta (o Orvya IA prepara a próxima consulta ou o documento): mostra que segue. */
 function StillWorking() {
   const elapsed = useElapsed();
   if (!elapsed) return null;
   return (
     <ol className="captain-acts" aria-label="Etapas da resposta">
-      <StepRow icon="spinner-third" active note={elapsed}>
+      <StepRow active note={elapsed}>
         Trabalhando na resposta
       </StepRow>
     </ol>
@@ -684,7 +681,7 @@ function ApprovalBatch({
 }
 
 /**
- * Alteração que o Assistente quer fazer (Confirmation do AI Elements): cada campo com o valor novo e o que mudou em
+ * Alteração que o Orvya IA quer fazer (Confirmation do AI Elements): cada campo com o valor novo e o que mudou em
  * destaque (ChangeValue), o aviso e os botões. Nada é gravado sem o "Pode fazer"; depois da decisão, o cartão mostra
  * como terminou, com o link do item.
  */
@@ -784,7 +781,7 @@ function ApprovalCard({
       {waiting && sending && (
         <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon name="spinner-third" aria-hidden className="size-3! animate-spin" />
-          {choice ? 'Gravando…' : 'Avisando o Assistente…'}
+          {choice ? 'Gravando…' : 'Avisando o Orvya IA…'}
         </p>
       )}
       <ConfirmationAccepted>
@@ -854,7 +851,7 @@ function followUps(message: ChatMessage, sources: Source[]): string[] {
 }
 
 /**
- * Resposta do Assistente no formato do Jus IA (22/12/2026): as etapas da análise uma embaixo da outra, a "Resposta" em
+ * Resposta do Orvya IA no formato do Jus IA (22/12/2026): as etapas da análise uma embaixo da outra, a "Resposta" em
  * Markdown pelo Streamdown (MessageResponse), os documentos prontos (que abrem no painel ao lado), os cartões do que ele
  * propõe criar e das alterações pedidas (só gravadas com o OK), as fontes, copiar e refazer e, na última, as sugestões de
  * continuação.
@@ -903,7 +900,7 @@ export function AssistantMessage({
   };
   // Resposta que já gravou alguma coisa não é refeita: refazer repetiria a alteração.
   const regenerate = approvals.some((a) => a.state === 'done') ? undefined : onRegenerate;
-  // O que o Assistente faz agora: pensa (nada chegou), consulta (a própria etapa mostra) ou analisa o que encontrou.
+  // O que o Orvya IA faz agora: pensa (nada chegou), consulta (a própria etapa mostra) ou analisa o que encontrou.
   const lastPart = message.parts.at(-1);
   const thinking = live && message.parts.every((p) => p.type === 'tool' && isInternal(p));
   const analysing =
@@ -913,8 +910,12 @@ export function AssistantMessage({
         : 'Analisando os resultados'
       : null;
   const firstTools = parts[0]?.kind === 'tools' ? 0 : -1;
-  // "Resposta" só no texto que fecha a mensagem: antes de uma consulta, o texto é um comentário do meio do caminho.
-  const answer = parts.at(-1)?.kind === 'text' ? parts.length - 1 : -1;
+  // A marca pensa do envio até o texto começar (e a cada nova consulta) e abre a faísca uma vez quando ele começa. Só na
+  // última resposta, e só se ela chegou nesta tela: a que já estava pronta fica parada.
+  const arrived = useRef(live);
+  if (live) arrived.current = true;
+  const mark: OrvyaIAEstado =
+    !last || !arrived.current ? 'parado' : live && lastPart?.type !== 'text' ? 'pensando' : 'respondeu';
   const sources = messageSources(message);
   const time = timeOf(message.createdAt);
   const text =
@@ -931,31 +932,29 @@ export function AssistantMessage({
     <Message
       from="assistant"
       data-role="assistant"
-      aria-label={`Resposta do Assistente${time ? `, ${time}` : ''}`}
+      aria-label={`Resposta do Orvya IA${time ? `, ${time}` : ''}`}
       role="group"
       aria-busy={live || undefined}
-      className="max-w-full gap-3"
+      className="captain-reply max-w-full gap-3"
     >
-      <MessageContent className="captain-response w-full gap-3 overflow-visible">
+      <OrvyaIA tamanho={28} estado={mark} rotulo="" className="captain-reply-mark" />
+      <MessageContent
+        title={time || undefined}
+        className="captain-response w-full gap-3 overflow-visible"
+      >
         {skill && firstTools < 0 && <Steps steps={[]} skill={skill} />}
         {parts.map((segment, n) =>
           segment.kind === 'text' ? (
-            <Fragment key={n}>
-              {n === answer && (
-                <p className="captain-label" title={time || undefined}>
-                  Resposta
-                </p>
-              )}
-              <MessageResponse
-                mode={live ? 'streaming' : 'static'}
-                isAnimating={live && n === parts.length - 1}
-                caret="block"
-                plugins={CAPTAIN_PLUGINS}
-                rehypePlugins={CAPTAIN_REHYPE}
-              >
-                {splitSources(segment.text).text}
-              </MessageResponse>
-            </Fragment>
+            <MessageResponse
+              key={n}
+              mode={live ? 'streaming' : 'static'}
+              isAnimating={live && n === parts.length - 1}
+              caret="block"
+              plugins={CAPTAIN_PLUGINS}
+              rehypePlugins={CAPTAIN_REHYPE}
+            >
+              {splitSources(segment.text).text}
+            </MessageResponse>
           ) : segment.kind === 'approvals' && segment.items.length > 1 ? (
             <ApprovalBatch
               key={n}
@@ -1001,7 +1000,7 @@ export function AssistantMessage({
         {message.status === 'FAILED' && (
           <Banner
             tone="danger"
-            title={message.error ?? 'O Assistente não conseguiu responder agora.'}
+            title={message.error ?? 'O Orvya IA não conseguiu responder agora.'}
             action={
               last && regenerate ? (
                 <Button size="sm" variant="outline" onClick={regenerate}>
@@ -1054,7 +1053,6 @@ export function AssistantMessage({
       )}
       {suggestions.length > 0 && (
         <section className="captain-next" aria-label="Sugestões">
-          <p className="captain-label">Sugestões</p>
           <p className="m-0 text-sm">Quer continuar com alguma dessas sugestões?</p>
           {suggestions.map((label) => (
             <button key={label} type="button" className="captain-next-item" onClick={() => onAsk?.(label)}>

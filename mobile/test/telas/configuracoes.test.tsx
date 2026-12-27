@@ -55,7 +55,7 @@ describe('menu', () => {
     ['Equipes', '/configuracoes/equipes'],
     ['Etiquetas', '/configuracoes/etiquetas'],
     ['Feriados', '/configuracoes/feriados'],
-    ['Assistente', '/configuracoes/assistente'],
+    ['Orvya IA', '/configuracoes/assistente'],
   ])('%s leva à tela da seção', async (label, pathname) => {
     await open(
       '/configuracoes',
@@ -75,11 +75,11 @@ describe('menu', () => {
     expect(server.missing).toEqual([]);
   });
 
-  test('sem o Assistente no escritório, a seção dele não aparece', async () => {
+  test('sem o Orvya IA no escritório, a seção dele não aparece', async () => {
     await open('/configuracoes', { 'GET /captain/status': { available: false } });
     await screen.findByText('Feriados');
     await waitFor(() => expect(server.sent('GET /captain/status')).toHaveLength(1));
-    expect(screen.queryByText('Assistente')).toBeNull();
+    expect(screen.queryByText('Orvya IA')).toBeNull();
     // O que ficou só no computador é dito em texto, sem botão.
     expect(screen.getByText('Outras configurações estão disponíveis no Orvya pelo computador.')).toBeTruthy();
     for (const absent of ['Plano de uso', 'Integrações', 'Tabelas', 'Zona de perigo'])
@@ -103,7 +103,7 @@ test.each<[string, ComponentType]>([
   ['edição da etiqueta', TagFormScreen],
   ['feriados', HolidaysScreen],
   ['novo feriado', HolidayFormScreen],
-  ['Assistente', AssistantSettingsScreen],
+  ['Orvya IA', AssistantSettingsScreen],
 ])('quem não administra não vê nada de %s, e nada é pedido ao servidor', async (_name, Screen) => {
   await openScreen('/tela', { _layout: Stack as ComponentType, tela: Screen }, {}, { me: NOT_ADMIN });
   expect(await screen.findByText('Acesso restrito')).toBeTruthy();

@@ -28,7 +28,7 @@ export interface HistoryItem {
 /** Por onde veio a alteração. */
 const SOURCES = {
   PERSON: 'Pessoa',
-  CAPTAIN: 'Assistente',
+  CAPTAIN: 'Orvya IA',
   MONITOR: 'Monitoramento',
   IMPORT: 'Importação',
   SYSTEM: 'Sistema',

@@ -11,7 +11,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 
 /**
- * Super Admin › Assistente: a política (liga, rotas de modelo, preços, créditos por plano e como o custo vira crédito), o
+ * Super Admin › Orvya IA: a política (liga, rotas de modelo, preços, créditos por plano e como o custo vira crédito), o
  * consumo de créditos por escritório e o gasto por rota.
  */
 #[RequirePlatformAreas('CLIENTS')]

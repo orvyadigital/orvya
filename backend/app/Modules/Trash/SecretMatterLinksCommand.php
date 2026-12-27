@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
 /**
  * Devolve a marca de origem (`restrictedMatterId`) a tarefas, eventos, atendimentos e documentos soltos na exclusão de
  * processos em segredo de justiça públicos no escritório, feita antes de a exclusão gravar essa marca: sem ela, o
- * Assistente os lê como itens comuns. A lista do que cada exclusão soltou vem da auditoria, e só muda o que continua
+ * Orvya IA os lê como itens comuns. A lista do que cada exclusão soltou vem da auditoria, e só muda o que continua
  * solto. Ninguém passa a ver ou deixa de ver nada no Orvya.
  *
  *   php artisan orvya:segredo-na-lixeira              simula: conta o que mudaria, por tipo
@@ -26,7 +26,7 @@ class SecretMatterLinksCommand extends Command
         {--executar : Grava; sem a opção, só simula}
         {--escritorio= : Só o escritório com este ID}';
 
-    protected $description = 'Marca o que foi solto de processos em segredo de justiça excluídos, para ficar fora do Assistente';
+    protected $description = 'Marca o que foi solto de processos em segredo de justiça excluídos, para ficar fora do Orvya IA';
 
     public function handle(): int
     {

@@ -236,7 +236,7 @@ class AssistantService
     }
 
     /**
-     * O que o assistente acrescenta às instruções do Assistente: a base de conhecimento, quando ela tem resposta aprovada
+     * O que o assistente acrescenta às instruções do Orvya IA: a base de conhecimento, quando ela tem resposta aprovada
      * (`$knowledge`), e o que o escritório escreveu (instruções próprias, diretrizes de resposta, limites e cenários
      * ligados), que vale sempre (desde 10/12/2026; antes, só entrava com a base). Vai para o fim do prompt, depois das
      * instruções fixas e, no chat, das regras do chat. Vazio quando não há nada a acrescentar.

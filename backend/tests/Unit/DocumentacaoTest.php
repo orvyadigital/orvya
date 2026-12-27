@@ -218,10 +218,10 @@ class DocumentacaoTest extends TestCase
 
     public function test_nome_de_codigo_nao_vira_o_nome_da_tela(): void
     {
-        // "Assistente" é o nome na tela; classes, tabelas e pastas se chamam Captain.
+        // "Orvya IA" é o nome na tela; classes, tabelas e pastas se chamam Captain.
         $wrong = [];
         foreach (self::files('/\.md$/') as $path) {
-            preg_match_all('/`Assistente(?:::|\*)[^`]*`|"Assistente" → "Assistente"/', self::read($path), $m);
+            preg_match_all('/`(?:Assistente|Orvya IA)(?:::|\*)[^`]*`|"(Assistente|Orvya IA)" → "\1"/', self::read($path), $m);
             array_push($wrong, ...array_map(static fn (string $name): string => "$path: $name", $m[0]));
         }
         $this->assertSame([], $wrong);
@@ -229,10 +229,10 @@ class DocumentacaoTest extends TestCase
 
     public function test_troca_de_nome_nao_repete_o_assistente(): void
     {
-        // A troca de "Captain" por "Assistente" em massa dobrou o nome onde o texto já dizia "assistente do Captain".
+        // A troca de "Captain" por "Orvya IA" em massa dobrou o nome onde o texto já dizia "assistente do Captain".
         $wrong = [];
         foreach (self::files('/\.(php|tsx?|css|md)$/') as $path) {
-            foreach (preg_grep('/\b(assistente) do \1\b/iu', explode("\n", self::read($path))) ?: [] as $n => $line) {
+            foreach (preg_grep('/\b(assistente|Orvya IA) do (?:\1|Orvya IA)\b/iu', explode("\n", self::read($path))) ?: [] as $n => $line) {
                 $wrong[] = "$path:".($n + 1);
             }
         }

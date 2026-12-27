@@ -45,7 +45,7 @@ class ValorPagoNoCaixaTest extends TestCase
         $this->assertSame(['realized' => '1530.00', 'forecast' => '1530.00'], $next, 'o ano seguinte abre com o mesmo valor');
 
         $summary = Ctx::runAsTenant($t['tenant']->id, static fn () => (new ReflectionMethod(OfficeCopilot::class, 'finance'))->invoke(app(OfficeCopilot::class), substr(self::todaySP(), 0, 7)));
-        $this->assertSame(1535.0, $summary['aReceber']['recebido'], 'o resumo do Assistente soma o mesmo valor');
+        $this->assertSame(1535.0, $summary['aReceber']['recebido'], 'o resumo do Orvya IA soma o mesmo valor');
 
         // Contestação em análise: o dinheiro segue na conta.
         FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargeStatus' => 'CHARGEBACK_REQUESTED']);

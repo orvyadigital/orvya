@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Preferências do Assistente no escritório (Configurações › Assistente): as funcionalidades ligadas, quem pode usar e o teto
+ * Preferências do Orvya IA no escritório (Configurações › Orvya IA): as funcionalidades ligadas, quem pode usar e o teto
  * mensal de créditos. A credencial é uma só, da plataforma, e nunca passa por aqui.
  *
  * Toda ação passa por {@see run()}: confere a disponibilidade, a permissão e o saldo de créditos (os do plano, ou o
@@ -136,10 +136,10 @@ class OfficeAccountService
 
     private static function blockedMessage(): string
     {
-        return 'Os créditos do Assistente deste mês acabaram. Eles voltam no dia 1º do próximo mês.';
+        return 'Os créditos do Orvya IA deste mês acabaram. Eles voltam no dia 1º do próximo mês.';
     }
 
-    /** O que a tela do usuário precisa saber para mostrar os botões do Assistente e o saldo. */
+    /** O que a tela do usuário precisa saber para mostrar os botões do Orvya IA e o saldo. */
     public function status(): array
     {
         $tenantId = Ctx::tenantId();
@@ -159,8 +159,8 @@ class OfficeAccountService
             'credits' => $credits,
             'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
             'reason' => ! $ready
-                ? 'O Assistente está indisponível no momento. Tente mais tarde.'
-                : (! $allowed ? 'Só os administradores do escritório usam o Assistente.' : ($credits['blocked'] ? self::blockedMessage() : null)),
+                ? 'O Orvya IA está indisponível no momento. Tente mais tarde.'
+                : (! $allowed ? 'Só os administradores do escritório usam o Orvya IA.' : ($credits['blocked'] ? self::blockedMessage() : null)),
         ];
     }
 
@@ -248,23 +248,23 @@ class OfficeAccountService
 
     /**
      * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
-     * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Assistente trabalhando sozinho (a triagem
+     * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Orvya IA trabalhando sozinho (a triagem
      * automática), sem pessoa: não confere quem usa e fica dentro de {@see triageRoom()}.
      */
     public function assertCanUse(string $feature, bool $credits = true, bool $system = false): CaptainAccount
     {
         $tenantId = Ctx::tenantId();
         if (! $this->policy->availableFor($tenantId)) {
-            throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Assistente não está disponível no plano do escritório.');
+            throw Errors::rule('CAPTAIN_UNAVAILABLE', 'O Orvya IA não está disponível no plano do escritório.');
         }
         $a = $this->account();
         // O documento da base é lido no job, sem pessoa no contexto; quem o cadastra é sempre administrador.
         $job = $feature === 'knowledge' && Ctx::get()->member === null;
         if (! $system && ! $job && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
-            throw Errors::forbidden('Só os administradores do escritório usam o Assistente.');
+            throw Errors::forbidden('Só os administradores do escritório usam o Orvya IA.');
         }
         if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {
-            throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Assistente está desligada em Configurações › Assistente.');
+            throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Orvya IA está desligada em Configurações › Orvya IA.');
         }
         if ($system) {
             if ($this->triageRoom($a) < 1) {
@@ -282,7 +282,7 @@ class OfficeAccountService
 
     /**
      * O motor e a credencial do escritório do contexto: a assinatura do Claude pelo Claude Code CLI, se ele for o
-     * escolhido (ou todos os escritórios) em Super Admin › Assistente, ou a Messages API com a chave da plataforma.
+     * escolhido (ou todos os escritórios) em Super Admin › Orvya IA, ou a Messages API com a chave da plataforma.
      *
      * @return array{0: OfficeLlm, 1: string|null, 2: bool} motor, credencial e se é a assinatura
      */
@@ -296,7 +296,7 @@ class OfficeAccountService
     }
 
     /**
-     * Executa uma ação do Assistente: saldo, chave da plataforma, motor na rota pedida e registro do uso com o custo real e
+     * Executa uma ação do Orvya IA: saldo, chave da plataforma, motor na rota pedida e registro do uso com o custo real e
      * os créditos ({@see CHARGE_QUESTION}, {@see CHARGE_EXACT} ou {@see CHARGE_NONE}).
      *
      * Na rota Forte, uma falha do motor antes de qualquer texto chegar à pessoa passa a resposta para a Reserva (se
@@ -317,7 +317,7 @@ class OfficeAccountService
     {
         $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE, $automatic);
         [$llm, $key, $subscription] = $this->engine();
-        $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Assistente está indisponível no momento. Tente mais tarde.');
+        $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Orvya IA está indisponível no momento. Tente mais tarde.');
         $emitted = false;
         $listener = $onEvent === null ? null : static function (string $type, array $data) use ($onEvent, &$emitted) {
             if ($type === 'text') {
@@ -422,7 +422,7 @@ class OfficeAccountService
     }
 
     /**
-     * Token da assinatura recusado: fica registrado em Super Admin › Assistente › Configurações. `$keyWorks`: a chave de
+     * Token da assinatura recusado: fica registrado em Super Admin › Orvya IA › Configurações. `$keyWorks`: a chave de
      * API, se houver, não foi recusada também e responde no lugar da assinatura.
      */
     private function subscriptionFailed(OfficeLlmException $e, bool $keyWorks = true): void
@@ -434,7 +434,7 @@ class OfficeAccountService
     }
 
     /**
-     * Sem a chave, o Assistente para em todos os escritórios que dependem dela: os Super Admins recebem um e-mail por
+     * Sem a chave, o Orvya IA para em todos os escritórios que dependem dela: os Super Admins recebem um e-mail por
      * ocorrência. Com `$reserve`, a chave de API responde no lugar da assinatura e nenhum escritório percebe.
      */
     private function refused(OfficeLlmException $e, bool $subscription = false, bool $reserve = false): void
@@ -443,15 +443,15 @@ class OfficeAccountService
             return;
         }
         if ($reserve) {
-            $this->lifecycle->notifySuperAdmins('ops.alert', 'Assistente: token da assinatura recusado — Orvya', 'Assistente respondendo pela chave de API',
-                '<p>A Anthropic recusou o token da assinatura do Assistente. Até a troca, os escritórios da assinatura continuam atendidos pela chave de API, com custo por uso.</p>'
-                .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Troque o token em Super Admin › Assistente › Configurações.</p>');
+            $this->lifecycle->notifySuperAdmins('ops.alert', 'Orvya IA: token da assinatura recusado — Orvya', 'Orvya IA respondendo pela chave de API',
+                '<p>A Anthropic recusou o token da assinatura do Orvya IA. Até a troca, os escritórios da assinatura continuam atendidos pela chave de API, com custo por uso.</p>'
+                .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Troque o token em Super Admin › Orvya IA › Configurações.</p>');
 
             return;
         }
-        $this->lifecycle->notifySuperAdmins('ops.alert', 'Assistente parado: '.($subscription ? 'token recusado' : 'chave recusada').' — Orvya', 'Assistente indisponível para os escritórios',
-            '<p>A Anthropic recusou '.($subscription ? 'o token da assinatura' : 'a chave de API').' do Assistente. Até a troca, os escritórios que dependem '.($subscription ? 'dele' : 'dela').' leem que o Assistente está indisponível no momento.</p>'
-            .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Confira em Super Admin › Assistente › Configurações.</p>');
+        $this->lifecycle->notifySuperAdmins('ops.alert', 'Orvya IA parado: '.($subscription ? 'token recusado' : 'chave recusada').' — Orvya', 'Orvya IA indisponível para os escritórios',
+            '<p>A Anthropic recusou '.($subscription ? 'o token da assinatura' : 'a chave de API').' do Orvya IA. Até a troca, os escritórios que dependem '.($subscription ? 'dele' : 'dela').' leem que o Orvya IA está indisponível no momento.</p>'
+            .'<p>Motivo informado: '.MailTemplates::escapeHtml($e->getMessage()).'</p><p>Confira em Super Admin › Orvya IA › Configurações.</p>');
     }
 
     /**
@@ -467,10 +467,10 @@ class OfficeAccountService
             $this->refused($e);
         }
         throw match ($e->kind) {
-            'AUTH' => Errors::upstream('O Assistente está indisponível no momento. Tente mais tarde.'),
-            'LIMIT' => Errors::rateLimited('O Assistente está com pedidos demais agora. Tente de novo em alguns minutos.'),
-            'REQUEST' => Errors::upstream('O Assistente não conseguiu atender a este pedido. Se continuar assim, fale com o suporte do Orvya.'),
-            default => Errors::upstream($e->userMessage ?? 'O Assistente não conseguiu responder agora. Tente de novo.'),
+            'AUTH' => Errors::upstream('O Orvya IA está indisponível no momento. Tente mais tarde.'),
+            'LIMIT' => Errors::rateLimited('O Orvya IA está com pedidos demais agora. Tente de novo em alguns minutos.'),
+            'REQUEST' => Errors::upstream('O Orvya IA não conseguiu atender a este pedido. Se continuar assim, fale com o suporte do Orvya.'),
+            default => Errors::upstream($e->userMessage ?? 'O Orvya IA não conseguiu responder agora. Tente de novo.'),
         };
     }
 

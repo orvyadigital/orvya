@@ -8,11 +8,11 @@ import { space } from '@/theme';
 import { cleanAssistantText } from './cleanText';
 import { assistantError } from './errors';
 import { openAssistant, type Subject } from './open';
-import { Pulse } from './Pulse';
+import { Working } from './Working';
 import { useAssistant, type AssistantFeature } from './status';
 
 /**
- * Bloco do Assistente nas telas dos registros: o ícone e o nome, o conteúdo, as ações e, quando há um texto gerado, o aviso de
+ * Bloco do Orvya IA nas telas dos registros: o ícone e o nome, o conteúdo, as ações e, quando há um texto gerado, o aviso de
  * que ele precisa ser conferido.
  */
 export function AssistantCard({
@@ -26,11 +26,11 @@ export function AssistantCard({
   actions?: ReactNode;
   /** Observações do servidor sobre a resposta, em letras pequenas. */
   notes?: string[];
-  /** Há um texto do Assistente: mostra "Gerado pelo Assistente. Confira antes de usar.", ou o aviso informado. */
+  /** Há um texto do Orvya IA: mostra "Gerado pelo Orvya IA. Confira antes de usar.", ou o aviso informado. */
   generated?: boolean | string;
 }) {
   return (
-    <Card title="Assistente" icon="assistant">
+    <Card title="Orvya IA" icon="assistant">
       <View style={styles.body}>
         {children}
         {actions && <ButtonRow>{actions}</ButtonRow>}
@@ -43,7 +43,7 @@ export function AssistantCard({
             ))}
             {!!generated && (
               <Text variant="small" tone="muted">
-                {generated === true ? 'Gerado pelo Assistente. Confira antes de usar.' : generated}
+                {generated === true ? 'Gerado pelo Orvya IA. Confira antes de usar.' : generated}
               </Text>
             )}
           </View>
@@ -54,7 +54,7 @@ export function AssistantCard({
 }
 
 /**
- * Pedido ao Assistente antes de haver um resultado: o botão e, embaixo, o que ele faz, o andamento, o erro ou o motivo de
+ * Pedido ao Orvya IA antes de haver um resultado: o botão e, embaixo, o que ele faz, o andamento, o erro ou o motivo de
  * não dar para usar agora.
  */
 export function AssistantRequest({
@@ -82,6 +82,7 @@ export function AssistantRequest({
       {!!error && !running && <Banner tone="danger">{assistantError(error)}</Banner>}
       <Button
         title={label}
+        variant="brand"
         size="sm"
         loading={running}
         disabled={!ready}
@@ -89,7 +90,7 @@ export function AssistantRequest({
         onPress={onPress}
         style={styles.request}
       />
-      {running ? <Pulse>{working}</Pulse> : <Text tone="muted">{ready ? hint : (reason ?? hint)}</Text>}
+      {running ? <Working>{working}</Working> : <Text tone="muted">{ready ? hint : (reason ?? hint)}</Text>}
     </>
   );
 }

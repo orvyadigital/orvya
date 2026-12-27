@@ -177,7 +177,7 @@ class OfficeService
 
     /**
      * Peças e assinaturas: razão social, cidade das peças, signatários, regra de assinatura, preposto padrão e conta
-     * para alvará, que a base jurídica do Assistente usa (bloco 0.1). Só deste escritório.
+     * para alvará, que a base jurídica do Orvya IA usa (bloco 0.1). Só deste escritório.
      *
      * @param  array{legalName?: string|null, piecesCity?: string|null, legalProfile: array<string, mixed>}  $input
      */
@@ -321,7 +321,7 @@ class OfficeService
             $entries = FinancialEntry::admin()->where('tenantId', $tenantId)->whereRaw('cardinality("attachmentKeys") > 0')->get(['attachmentKeys']);
             $contacts = Contact::admin()->where('tenantId', $tenantId)->whereNotNull('photoKey')->pluck('photoKey')->all();
             $calculations = RgpsCalculation::admin()->where('tenantId', $tenantId)->whereRaw('"pdfs" <> \'{}\'')->get(['pdfs']);
-            // Arquivos da conversa: os anexados à pergunta (`parts`) e os gerados pelo Assistente (`proposals`).
+            // Arquivos da conversa: os anexados à pergunta (`parts`) e os gerados pelo Orvya IA (`proposals`).
             $messages = CaptainChatMessage::admin()->where('tenantId', $tenantId)->whereRaw('("parts"::text LIKE \'%"key"%\' OR "proposals"::text LIKE \'%"key"%\')')->get(['parts', 'proposals']);
             $storageKeys = [
                 ...$docs, ...$attachments,

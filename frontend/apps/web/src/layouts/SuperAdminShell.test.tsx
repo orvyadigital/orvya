@@ -75,7 +75,7 @@ const DESTINATIONS = [
   'Painel',
   'Contas e usuários',
   'Aquisição',
-  'Assistente',
+  'Orvya IA',
   'Planos',
   'Cobranças',
   'Integrações',

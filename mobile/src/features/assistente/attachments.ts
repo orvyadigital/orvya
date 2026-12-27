@@ -2,7 +2,7 @@ import { extensionOf, type PickedFile } from '@/lib/file-rules';
 import { ApiError } from '@/lib/errors';
 import { readBase64 } from './readFile';
 
-/** Tipos que o Assistente lê, com o limite de cada um no servidor. */
+/** Tipos que o Orvya IA lê, com o limite de cada um no servidor. */
 const MB = 1024 * 1024;
 const IMAGES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const PDF = 'application/pdf';
@@ -31,7 +31,7 @@ export const ACCEPT = [
   ...Object.keys(TEXT_BY_EXTENSION).map((extension) => `.${extension}`),
 ].join();
 
-/** Tipo aceito do arquivo; vazio quando o Assistente não o lê. */
+/** Tipo aceito do arquivo; vazio quando o Orvya IA não o lê. */
 const typeOf = ({ mime, name }: PickedFile): string | null =>
   [...IMAGES, PDF, ...TEXTS].find((type) => type === mime) ?? TEXT_BY_EXTENSION[extensionOf(name)] ?? null;
 
@@ -53,7 +53,7 @@ export function checkFiles(
     const mime = typeOf(file);
     const chosen = [...current, ...accepted];
     if (!mime)
-      error ??= `«${file.name}»: o Assistente lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.`;
+      error ??= `«${file.name}»: o Orvya IA lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.`;
     else if (chosen.length >= MAX_FILES) error ??= `Anexe até ${MAX_FILES} arquivos por mensagem.`;
     else if (total(chosen) + file.size > MAX_TOTAL)
       error ??= 'Os anexos são grandes demais. Eles podem somar até 1,4 MB por mensagem.';

@@ -123,7 +123,7 @@ function LeftOutList({ items }: { items: LeftOut[] }) {
   );
 }
 
-/** Texto da confirmação de ativar ou voltar: a pessoa sabe antes o que o Assistente deixa de levar. */
+/** Texto da confirmação de ativar ou voltar: a pessoa sabe antes o que o Orvya IA deixa de levar. */
 function activationMessage(v: LegalVersion) {
   const when = 'Vale a partir da próxima pergunta, em todos os escritórios.';
   if (!v.leftOut?.length) return when;
@@ -137,9 +137,9 @@ function activationMessage(v: LegalVersion) {
 }
 
 /**
- * Super Admin › Assistente › Base jurídica: a base comum a todos os escritórios. Versão ativa, envio de uma versão nova
+ * Super Admin › Orvya IA › Base jurídica: a base comum a todos os escritórios. Versão ativa, envio de uma versão nova
  * (.md, com pré-visualização antes de salvar), ativação, volta para a anterior e quanto da base vai em cada pergunta.
- * Para o escritório, aparece só como "base jurídica do assistente", com a versão e a data.
+ * Para o escritório, aparece só como "base jurídica do Orvya IA", com a versão e a data.
  */
 export function LegalBaseTab() {
   const q = useQuery({
@@ -205,12 +205,12 @@ function ActiveCard({
   };
   return (
     <Card
-      title="Base jurídica do assistente"
+      title="Base jurídica do Orvya IA"
       action={active ? <Badge tone="success">Ativa</Badge> : <Badge tone="warning">Nenhuma ativa</Badge>}
     >
       <FormStack>
         <p className="m-0 text-sm text-muted-foreground">
-          Conhecimento jurídico comum a todos os escritórios: o Assistente segue esta base ao redigir e analisar
+          Conhecimento jurídico comum a todos os escritórios: o Orvya IA segue esta base ao redigir e analisar
           peças. As orientações que cada escritório escreve no assistente valem mais que ela.
         </p>
         {active ? (
@@ -225,7 +225,7 @@ function ActiveCard({
             ]}
           />
         ) : (
-          <Banner tone="warning">Sem versão ativa, o Assistente responde sem a base jurídica.</Banner>
+          <Banner tone="warning">Sem versão ativa, o Orvya IA responde sem a base jurídica.</Banner>
         )}
         {!!active?.leftOut?.length && (
           <Banner tone="warning" title="Com os orçamentos atuais, estas seções ficam de fora:">

@@ -168,13 +168,13 @@ return [
     // Área Operação do Super Admin (versões, servidor, funcionalidades, buscas judiciais, índices): exige a
     // lista de IPs do painel (Configurações › Segurança) preenchida. Ligada por padrão em produção.
     'operations_require_ip_allowlist' => $flag('OPERATIONS_REQUIRE_IP_ALLOWLIST', $production),
-    // Assistente (IA do Orvya): uma só chave de API do Claude para toda a plataforma, usada quando ela não foi salva em
-    // Super Admin › Assistente › Configurações, mais o serviço local de embeddings da base de conhecimento.
+    // Orvya IA: uma só chave de API do Claude para toda a plataforma, usada quando ela não foi salva em
+    // Super Admin › Orvya IA › Configurações, mais o serviço local de embeddings da base de conhecimento.
     'captain' => [
-        // Chave de API do Claude usada quando ela não foi salva em Super Admin › Assistente › Configurações.
+        // Chave de API do Claude usada quando ela não foi salva em Super Admin › Orvya IA › Configurações.
         'anthropic_key' => env('ANTHROPIC_API_KEY') ?: null,
 
-        // Claude Code CLI usado pela conexão por assinatura (o escritório escolhido ou todos, em Super Admin › Assistente).
+        // Claude Code CLI usado pela conexão por assinatura (o escritório escolhido ou todos, em Super Admin › Orvya IA).
         'claude_bin' => (string) env('CLAUDE_CODE_BIN', 'claude'),
 
         // Embeddings da base de conhecimento, no serviço `embeddings` do compose (docker-compose.yml).

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 /**
- * A página aberta na tela, mandada com cada mensagem do Assistente: "o processo", "este cliente" ou "analise os
+ * A página aberta na tela, mandada com cada mensagem do Orvya IA: "o processo", "este cliente" ou "analise os
  * andamentos" valem para o registro dela. Vai só o endereço; qual é o registro, e se a pessoa pode vê-lo, é o servidor que
  * confere (OfficePage, no backend).
  */
@@ -15,7 +15,7 @@ export interface PageContext {
 
 export interface OpenRecord {
   type: 'charge';
-  /** Id no provedor; o carnê inteiro é `carnet:<id>`, como nas ferramentas do Assistente. */
+  /** Id no provedor; o carnê inteiro é `carnet:<id>`, como nas ferramentas do Orvya IA. */
   id: string;
   accountId: string;
 }
@@ -26,7 +26,7 @@ const KEPT = ['tab', 'aba', 'activity', 'entry', 'bill'];
 /** Janelas abertas agora, da mais antiga à mais recente. */
 const openRecords: OpenRecord[] = [];
 
-/** Avisa o Assistente do registro aberto numa janela que não muda o endereço, enquanto ela estiver aberta. */
+/** Avisa o Orvya IA do registro aberto numa janela que não muda o endereço, enquanto ela estiver aberta. */
 export function useOpenRecord({ type, id, accountId }: OpenRecord) {
   useEffect(() => {
     const record = { type, id, accountId };

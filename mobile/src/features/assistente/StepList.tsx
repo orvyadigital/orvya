@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Chevron } from '@/components/Chevron';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
@@ -33,14 +33,11 @@ function Line({ icon, note, children }: { icon: ReactNode; note?: string | null;
   );
 }
 
-/** O que o Assistente faz agora, com o tempo quando demora. `since`: segundos que já tinham passado. */
+/** O que o Orvya IA faz agora, com o tempo quando demora. `since`: segundos que já tinham passado. */
 export function RunningStep({ label, since = 0 }: { label: string; since?: number }) {
   const seconds = since + useSeconds();
   return (
-    <Line
-      icon={<ActivityIndicator size="small" color={colors.link} style={styles.spinner} />}
-      note={seconds >= SHOW_TIME_FROM ? elapsed(seconds) : null}
-    >
+    <Line icon={<View style={styles.now} />} note={seconds >= SHOW_TIME_FROM ? elapsed(seconds) : null}>
       {label}
     </Line>
   );
@@ -125,7 +122,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  spinner: { transform: [{ scale: 0.8 }] },
+  now: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.iaSpark },
   text: { flexShrink: 1 },
   detail: { paddingLeft: iconSize.small + space.sm, paddingBottom: space.xs },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },

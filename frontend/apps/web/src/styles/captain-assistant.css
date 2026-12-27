@@ -1,11 +1,10 @@
 /*
- * Assistente no formato do Breeze do HubSpot (16/12/2026; modules/captain/assistant): barra lateral, janela
+ * Orvya IA no formato do Breeze do HubSpot (16/12/2026; modules/captain/assistant): barra lateral, janela
  * flutuante e tela cheia, a barra do rodapé das páginas e o botão ao lado da pesquisa. Medidas tiradas do Breeze: cartão
- * com raio de 16 px, título de 28/34, cartão "Sugerido" e blocos com borda clara, aba "Escolher" acima da caixa
- * (styles/captain-conversation.css) e a caixa do chat (abaixo). Cores só dos tokens (o lint-hex barra hex aqui).
+ * com raio de 16 px. A saudação, as sugestões e a caixa seguem a identidade do Orvya IA
+ * (styles/captain-conversation.css e abaixo). Cores só dos tokens (o lint-hex barra hex aqui).
  */
 :root {
-  --captain-breeze-line: color-mix(in srgb, var(--foreground) 16%, transparent);
   --captain-breeze-soft-line: color-mix(in srgb, var(--foreground) 9%, transparent);
   --captain-breeze-canvas: var(--muted);
   --captain-breeze-gap: 12px;
@@ -20,7 +19,7 @@
   background: var(--captain-breeze-canvas);
 }
 /* Alça da largura da barra lateral (17/12/2026, pedido do dono): o mesmo desenho da alça do menu da tela cheia
-   (.captain-breeze-nav-grip), presa à borda direita e visível com o ponteiro sobre o Assistente. */
+   (.captain-breeze-nav-grip), presa à borda direita e visível com o ponteiro sobre o Orvya IA. */
 .captain-breeze-dock-resizer {
   position: absolute;
   top: 0;
@@ -144,34 +143,25 @@
 .captain-breeze-brand[aria-expanded='true'] {
   background: transparent;
 }
-/* Marca do Assistente no topo do chat (painel e menu da tela cheia), na cor do texto; no hover do conjunto, só ela ganha a
-   cor oficial (23/12/2026, pedido do dono). */
+/* Nome completo do Orvya IA no topo do menu da tela cheia. */
 .captain-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: var(--foreground);
+  gap: 10px;
   cursor: default;
 }
-.captain-brand-mark {
-  transition: color 0.2s ease;
-}
-:is(.captain-brand, .captain-breeze-brand):hover .captain-brand-mark,
-.captain-breeze-brand[aria-expanded='true'] .captain-brand-mark {
-  color: var(--captain-accent);
-}
 
-/* A caixa do chat (Composer) no desenho do Breeze (27/12/2026, pedido do dono), nas cores do Orvya: branca, raio de 20 px e
-   sombra leve; o campo em cima e, embaixo, o "+" num círculo com borda e o enviar num círculo escuro, os dois de 32 px. */
+/* A caixa do chat (Composer): branca, borda fina e raio de 22 px, sem sombra; o campo em cima e, embaixo, anexar, citar (@) e
+   comandos (/) à esquerda e o enviar em Tinta à direita. */
 .captain-breeze .captain-composer > [data-slot='input-group'] {
-  border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
-  border-radius: 20px;
+  border-color: color-mix(in srgb, var(--foreground) 26%, var(--background));
+  border-radius: 22px;
   background-color: var(--background);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 8%, transparent);
+  box-shadow: none;
 }
 .captain-breeze .captain-composer > [data-slot='input-group']:focus-within {
-  border-color: color-mix(in srgb, var(--foreground) 32%, transparent) !important;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--foreground) 60%, var(--background)) !important;
+  box-shadow: none !important;
 }
 /* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
    ícone com !important, e um !important em camada só perde para outro de camada anterior. */
@@ -180,28 +170,27 @@
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']) {
-    width: 32px !important;
-    height: 32px !important;
+    width: 44px !important;
+    height: 44px !important;
     border-color: transparent !important;
-    border-radius: 999px !important;
-    background: var(--foreground) !important;
+    border-radius: 14px !important;
+    background: var(--captain-button) !important;
     box-shadow: none !important;
-    color: var(--background) !important;
+    color: var(--captain-on-button) !important;
   }
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']):hover:not(:disabled) {
-    background: color-mix(in srgb, var(--foreground) 85%, var(--background)) !important;
+    background: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
   }
-  /* Sem o que enviar: o círculo fica claro. */
+  /* Sem o que enviar: a mesma Tinta, mais clara. */
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button'][aria-label='Enviar']:disabled {
-    background: var(--secondary) !important;
-    color: var(--muted-foreground) !important;
-    opacity: 1;
+    opacity: 0.5;
+    cursor: default;
   }
 }
 .captain-breeze .captain-composer[data-expanded] > [data-slot='input-group'] {
@@ -212,12 +201,12 @@
   padding: 0;
 }
 .captain-breeze .captain-composer textarea {
-  font-size: 14px !important;
-  line-height: 24px !important;
+  font-size: 17px !important;
+  line-height: 26px !important;
 }
 .captain-breeze .captain-composer[data-expanded] textarea {
-  min-height: 48px !important;
-  padding: 16px 12px 8px !important;
+  min-height: 50px !important;
+  padding: 18px 20px 6px !important;
 }
 .captain-breeze .captain-composer textarea::placeholder {
   color: var(--muted-foreground);
@@ -226,27 +215,20 @@
 .captain-breeze .captain-composer[data-expanded] [data-composer-area='submit'] {
   height: auto !important;
   min-width: 0;
-  padding: 4px 12px 12px !important;
+  padding: 4px 10px 10px 12px !important;
 }
 .captain-breeze
   .captain-composer
   [data-slot='input-group']
   [data-composer-area='tools']
   :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border: 0 !important;
-  border-radius: 999px !important;
+  border-radius: 12px !important;
   background-color: transparent !important;
   /* O cinza dos botões só de ícone do app. */
   color: var(--secondary-foreground);
-}
-.captain-breeze
-  .captain-composer
-  [data-slot='input-group']
-  [data-composer-area='tools']
-  button[data-slot][aria-label='Mais opções'] {
-  border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent) !important;
 }
 .captain-breeze
   .captain-composer
@@ -440,53 +422,20 @@
 
 /* ---------- botão ao lado da pesquisa ---------- */
 
-/* Quadrado, com a mesma altura (38 px) e o raio da caixa de pesquisa ao lado. */
+/* Quadrado, com a mesma altura (38 px), a borda e o raio da caixa de pesquisa ao lado; a marca nas cores dela. */
 .captain-breeze-toggle {
-  /* O mesmo vidro fosco da pílula (17/12/2026): cinza claro translúcido, brilho de cima, luz no centro de baixo, aro
-     branco e o fio cinza por fora, com a marca lisa em cinza bem escuro. */
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 38px;
   height: 38px;
   flex: none;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-control-md, 8px);
-  background:
-    radial-gradient(
-      ellipse 60% 70% at 50% 115%,
-      color-mix(in srgb, white 95%, transparent) 0%,
-      color-mix(in srgb, white 45%, transparent) 35%,
-      transparent 70%
-    ),
-    linear-gradient(180deg, color-mix(in srgb, white 50%, transparent) 0%, transparent 45%),
-    color-mix(in srgb, color-mix(in srgb, var(--foreground) 11%, var(--background)) 78%, transparent);
-  -webkit-backdrop-filter: blur(6px) saturate(180%);
-  backdrop-filter: blur(6px) saturate(180%);
-  box-shadow:
-    inset 0 1.5px 0 white,
-    inset 0 -1.5px 1px color-mix(in srgb, white 85%, transparent),
-    inset 0 0 6px color-mix(in srgb, var(--foreground) 7%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--foreground) 10%, transparent),
-    0 2px 6px color-mix(in srgb, var(--foreground) 10%, transparent);
+  background: var(--background);
   cursor: pointer;
-  transition:
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+  transition: background-color 0.2s ease;
 }
-.captain-breeze-toggle:hover,
-.captain-breeze-toggle[aria-pressed='true'] {
-  box-shadow:
-    inset 0 1.5px 0 white,
-    inset 0 -1.5px 1px white,
-    inset 0 0 6px color-mix(in srgb, var(--foreground) 9%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent),
-    0 4px 12px color-mix(in srgb, var(--foreground) 14%, transparent);
-}
-.captain-breeze-toggle:active {
-  transform: scale(0.96);
-}
-.captain-breeze-pill-mark {
-  color: color-mix(in srgb, var(--foreground) 88%, var(--background));
+.captain-breeze-toggle:is(:hover, [aria-pressed='true']) {
+  background: var(--secondary);
 }

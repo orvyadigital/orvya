@@ -223,7 +223,7 @@ test('sair com alterações pergunta antes', async () => {
   expect(screen).toHavePathname(FORM);
 });
 
-test('do cartão do Assistente, as sugestões dele vêm primeiro e não se repetem', async () => {
+test('do cartão do Orvya IA, as sugestões dele vêm primeiro e não se repetem', async () => {
   await open(
     { matter: MATTER },
     {
@@ -247,7 +247,7 @@ test('da lista, abre com o prazo sugerido no cartão', async () => {
   );
   await ready();
   expect(screen.getByText('Réplica ao banco')).toBeTruthy();
-  expect(screen.getByText('Sugerida pelo Assistente.')).toBeTruthy();
+  expect(screen.getByText('Sugerida pelo Orvya IA.')).toBeTruthy();
 });
 
 test('a leitura do texto falhou: avisa e deixa preencher à mão', async () => {

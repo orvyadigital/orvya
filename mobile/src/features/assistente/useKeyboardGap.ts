@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSpace } from '@/components/BottomSpace';
 import { space } from '@/theme';
 
-/** Margem de baixo da caixa de mensagem: protege da barra do iPhone ou, na aba do Assistente, da barra de abas. */
+/** Margem de baixo da caixa de mensagem: protege da barra do iPhone ou, na aba do Orvya IA, da barra de abas. */
 export function useDockSpace(): number {
   const { bottom } = useSafeAreaInsets();
   const bar = use(BottomSpace);

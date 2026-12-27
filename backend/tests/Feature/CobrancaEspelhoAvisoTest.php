@@ -8,7 +8,7 @@ use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
 use Tests\TestCase;
 
-/** 02-1b-14: quem lê as cobranças fora da lista (Assistente e Relatórios) também sabe que elas podem estar desatualizadas. */
+/** 02-1b-14: quem lê as cobranças fora da lista (Orvya IA e Relatórios) também sabe que elas podem estar desatualizadas. */
 class CobrancaEspelhoAvisoTest extends TestCase
 {
     use CobrancaListaFixtures;

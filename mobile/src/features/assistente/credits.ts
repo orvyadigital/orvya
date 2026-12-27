@@ -9,4 +9,4 @@ export const creditsLeft = ({ left, total }: AssistantCredits) =>
   `${formatCredits(left)} de ${formatCredits(total)} créditos neste mês`;
 
 export const creditsRunningOut = ({ left, total }: AssistantCredits) =>
-  `Restam ${formatCredits(left)} dos ${formatCredits(total)} créditos do Assistente neste mês. Quando acabarem, ele volta a responder no dia 1º.`;
+  `Restam ${formatCredits(left)} dos ${formatCredits(total)} créditos do Orvya IA neste mês. Quando acabarem, ele volta a responder no dia 1º.`;

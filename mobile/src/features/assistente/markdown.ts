@@ -1,8 +1,8 @@
 import { safeHref } from './links';
 
 /**
- * Markdown das respostas do Assistente como uma árvore de blocos e trechos, que a tela desenha com componentes nativos. A
- * mesma árvore vira texto corrido e HTML em `markdownOutput.ts`. Cobre o que o Assistente escreve: títulos, parágrafos,
+ * Markdown das respostas do Orvya IA como uma árvore de blocos e trechos, que a tela desenha com componentes nativos. A
+ * mesma árvore vira texto corrido e HTML em `markdownOutput.ts`. Cobre o que o Orvya IA escreve: títulos, parágrafos,
  * listas com níveis, citação, código, linha, tabela, negrito, itálico, tachado, destaques em cor e links. Nenhuma imagem é
  * baixada, e HTML no meio do texto aparece como texto.
  */

@@ -10,12 +10,12 @@
         "conteudo": 1
       },
       {
-        "antes": "Com IA Assistente",
+        "antes": "Com Orvya IA",
         "depois": "Com assistente de IA",
         "conteudo": 1
       },
       {
-        "antes": "em um só lugar, com a IA Assistente. Teste",
+        "antes": "em um só lugar, com o Orvya IA. Teste",
         "depois": "em um só lugar, com assistente de IA. Teste",
         "conteudo": 0,
         "fora": 1
@@ -231,13 +231,13 @@
         "conteudo": 1
       },
       {
-        "antes": "<b>Assistentes:</b> quem o Assistente é para a equipe",
-        "depois": "<b>Instruções:</b> quem o Assistente é para a equipe",
+        "antes": "<b>Assistentes:</b> quem o Orvya IA é para a equipe",
+        "depois": "<b>Instruções:</b> quem o Orvya IA é para a equipe",
         "conteudo": 1
       },
       {
         "antes": "você cria assistentes com instruções e limites, escreve cenários",
-        "depois": "você define as instruções e os limites do Assistente, escreve cenários",
+        "depois": "você define as instruções e os limites do Orvya IA, escreve cenários",
         "conteudo": 1,
         "fora": 1
       },
@@ -247,8 +247,8 @@
         "conteudo": 1
       },
       {
-        "antes": "<h3>Conecta os sistemas do escritório</h3><p>Para equipes com sistemas próprios: cadastre uma ferramenta que consulta um endereço do escritório ou conecte um servidor MCP. Você escolhe, uma a uma, quais ferramentas o Assistente pode usar.</p>",
-        "depois": "<h3>Pesquisa em sites oficiais</h3><p>Peça a jurisprudência ou a lei sobre um tema: o Assistente procura decisões, súmulas e leis em sites oficiais e mostra o link de cada fonte, para você conferir antes de usar.</p>",
+        "antes": "<h3>Conecta os sistemas do escritório</h3><p>Para equipes com sistemas próprios: cadastre uma ferramenta que consulta um endereço do escritório ou conecte um servidor MCP. Você escolhe, uma a uma, quais ferramentas o Orvya IA pode usar.</p>",
+        "depois": "<h3>Pesquisa em sites oficiais</h3><p>Peça a jurisprudência ou a lei sobre um tema: o Orvya IA procura decisões, súmulas e leis em sites oficiais e mostra o link de cada fonte, para você conferir antes de usar.</p>",
         "conteudo": 1
       },
       {
@@ -309,8 +309,8 @@
     "motivo": "O chat usa as instruções do assistente padrão e não chama ferramentas de fora.",
     "pares": [
       {
-        "antes": "Assistentes, cenários e base de conhecimento para o Assistente responder com as regras e o tom do seu escritório.",
-        "depois": "Instruções, cenários e base de conhecimento para o Assistente responder com as regras e o tom do seu escritório.",
+        "antes": "Assistentes, cenários e base de conhecimento para o Orvya IA responder com as regras e o tom do seu escritório.",
+        "depois": "Instruções, cenários e base de conhecimento para o Orvya IA responder com as regras e o tom do seu escritório.",
         "conteudo": 0,
         "fora": 1
       },
@@ -327,8 +327,8 @@
         "fora": 1
       },
       {
-        "antes": "Assistentes: quem o Assistente é para a sua equipe",
-        "depois": "Instruções: quem o Assistente é para a sua equipe",
+        "antes": "Assistentes: quem o Orvya IA é para a sua equipe",
+        "depois": "Instruções: quem o Orvya IA é para a sua equipe",
         "conteudo": 1
       },
       {
@@ -353,8 +353,8 @@
         "conteudo": 1
       },
       {
-        "antes": "Se o escritório tem um sistema próprio, dá para cadastrar uma ferramenta que consulta um endereço desse sistema ou conectar um servidor MCP. Depois de conectar, você escolhe, uma a uma, quais ferramentas o Assistente pode usar. O que altera dados continua pedindo a confirmação de quem perguntou.",
-        "depois": "Além do que está no Orvya, o Assistente procura decisões, súmulas e leis em sites oficiais e mostra o link de cada fonte, para você conferir antes de usar. O administrador liga ou desliga essa pesquisa em Configurações › Assistente.",
+        "antes": "Se o escritório tem um sistema próprio, dá para cadastrar uma ferramenta que consulta um endereço desse sistema ou conectar um servidor MCP. Depois de conectar, você escolhe, uma a uma, quais ferramentas o Orvya IA pode usar. O que altera dados continua pedindo a confirmação de quem perguntou.",
+        "depois": "Além do que está no Orvya, o Orvya IA procura decisões, súmulas e leis em sites oficiais e mostra o link de cada fonte, para você conferir antes de usar. O administrador liga ou desliga essa pesquisa em Configurações › Orvya IA.",
         "conteudo": 1
       }
     ]

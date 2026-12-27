@@ -745,7 +745,7 @@ class DocumentsService
     }
 
     /**
-     * Minuta do Assistente só sai em DOCX/PDF limpo (base jurídica, Partes 1.2 e 11.4), salvo o modelo em branco pedido
+     * Minuta do Orvya IA só sai em DOCX/PDF limpo (base jurídica, Partes 1.2 e 11.4), salvo o modelo em branco pedido
      * expressamente. Documento feito de modelo do escritório sai como está: os campos a completar são do escritório.
      */
     private static function assertClean(Document $document): void

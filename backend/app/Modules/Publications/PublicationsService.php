@@ -856,7 +856,7 @@ class PublicationsService
                 throw Errors::conflict('PUBLICATION_ALREADY_ASSIGNED', 'Publicações concluídas não podem ser excluídas.');
             }
             PublicationLink::removeMovement(Ctx::tenantId(), $id);
-            // O resumo do Assistente repete partes, ato e prazo do texto apagado.
+            // O resumo do Orvya IA repete partes, ato e prazo do texto apagado.
             CaptainPublicationTriage::query()->where('publicationId', $id)->delete();
         });
         MarketingEvents::publicationTreated(Ctx::tenantId());

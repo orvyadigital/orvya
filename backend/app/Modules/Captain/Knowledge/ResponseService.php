@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * As FAQs da base de conhecimento: a pergunta e a resposta que o Assistente procura por semelhança.
+ * As FAQs da base de conhecimento: a pergunta e a resposta que o Orvya IA procura por semelhança.
  *
  * Como no Captain do Chatwoot, o que a busca compara é a FAQ, não pedaços do documento. Escrita à mão, a FAQ já nasce
  * aprovada; gerada a partir de um documento, nasce esperando aprovação. O vetor é o de "pergunta: resposta", o mesmo

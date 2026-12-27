@@ -27,7 +27,7 @@ const deadline = (
   reason: string | null = null,
 ): PublicationSuggestion => ({ type: 'DEADLINE', title, dueDate, reason });
 // Os motivos como o servidor os escreve (OfficeTasks::suggestions e PublicationRules::deadlineReason).
-const byCaptain = (days: number) => `Sugerido pelo Assistente: prazo de ${days} dias úteis (CPC).`;
+const byCaptain = (days: number) => `Sugerido pelo Orvya IA: prazo de ${days} dias úteis (CPC).`;
 const byRules = (days: number) =>
   `Publicação menciona "prazo de ${days} dias", contados em dias corridos. Contagem a partir de 21/10/2026.`;
 const HEARING: PublicationSuggestion = {
@@ -117,13 +117,13 @@ it('abrir e fechar sem mexer em nada não pede confirmação', async () => {
   await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
 });
 
-it('o mesmo prazo com datas diferentes no Assistente e nas regras vem marcado uma vez, na data mais próxima', async () => {
+it('o mesmo prazo com datas diferentes no Orvya IA e nas regras vem marcado uma vez, na data mais próxima', async () => {
   setup({ captain: [deadline('2026-11-05', 'Manifestação')], rules: [deadline('2026-11-03')] });
   await screen.findByRole('checkbox', { name: 'Criar atividade 2' });
   expect(checked()).toEqual([false, true]);
   expect(
     screen.getAllByText(
-      /O Assistente e as regras chegaram a datas diferentes para este prazo: 05\/11\/2026 e 03\/11\/2026/,
+      /O Orvya IA e as regras chegaram a datas diferentes para este prazo: 05\/11\/2026 e 03\/11\/2026/,
     ),
   ).toHaveLength(2);
 });
@@ -143,7 +143,7 @@ it('o par é o prazo com o mesmo número de dias, não o primeiro da lista', asy
 
 it('sem o número de dias, o par é o prazo do mesmo ato', async () => {
   setup({
-    captain: [deadline('2026-11-12', 'Contestação', 'Sugerida pelo Assistente.')],
+    captain: [deadline('2026-11-12', 'Contestação', 'Sugerida pelo Orvya IA.')],
     rules: [
       deadline('2026-11-10', 'Prazo para pagamento', byRules(13)),
       deadline('2026-11-16', 'Prazo para contestação', byRules(15)),
@@ -164,7 +164,7 @@ it.each([
   expect(checked()).toEqual([true, true]);
   expect(
     screen.getAllByText(
-      /O Assistente indicou 12\/11\/2026 e as regras, 29\/10\/2026: podem ser prazos distintos/,
+      /O Orvya IA indicou 12\/11\/2026 e as regras, 29\/10\/2026: podem ser prazos distintos/,
     ),
   ).toHaveLength(2);
 });

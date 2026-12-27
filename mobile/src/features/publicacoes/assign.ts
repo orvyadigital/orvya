@@ -19,7 +19,7 @@ export interface ActivityDraft {
   /** Só vale nas audiências e nos eventos. */
   time: string;
   responsibleId: string | null;
-  /** Como o servidor ou o Assistente chegou à data. */
+  /** Como o servidor ou o Orvya IA chegou à data. */
   reason: string | null;
   /** Escrita pela pessoa: pode ser retirada, e não só desmarcada. */
   added: boolean;
@@ -41,7 +41,7 @@ const DEFAULT_TIME = '09:00';
 const dayOf = ({ dueDate, startAt }: PublicationSuggestion) => dueDate ?? startAt?.slice(0, 10) ?? '';
 
 /**
- * Linhas do formulário: as sugestões do Assistente primeiro e, depois, as que o servidor leu no texto e não repetem o tipo e
+ * Linhas do formulário: as sugestões do Orvya IA primeiro e, depois, as que o servidor leu no texto e não repetem o tipo e
  * o dia de uma delas. Sem permissão para o tipo, a linha vem desmarcada.
  */
 export function draftsFrom(

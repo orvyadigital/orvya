@@ -24,7 +24,7 @@ export class Refusal {
   ) {}
 }
 
-/** Resposta que chega aos poucos, em bytes, como as do Assistente. Quem combina decide quando cada pedaço sai. */
+/** Resposta que chega aos poucos, em bytes, como as do Orvya IA. Quem combina decide quando cada pedaço sai. */
 export class Stream {
   constructor(public chunks: AsyncIterable<Uint8Array>) {}
 }

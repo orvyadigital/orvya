@@ -35,4 +35,5 @@ export { useDraftGuard, draftRegistry } from './components/drafts';
 export { FormErrorSummary } from './components/FormErrorSummary';
 
 export { ICON_PATHS } from './icon-paths';
+export { ORVYA_IA } from './components/orvyaIaPaths';
 export { ICON_SIZES, IconSetProvider, type IconSet, type IconSize } from './icons';

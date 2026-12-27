@@ -3,7 +3,7 @@ import { api } from '@/lib/api';
 import type { CaptainStatus } from '../api';
 import type { PageContext } from '../assistant/pageContext';
 
-/** Itens do escritório que a pessoa cita com @ no chat do Assistente. */
+/** Itens do escritório que a pessoa cita com @ no chat do Orvya IA. */
 export type MentionType = 'matter' | 'contact' | 'activity' | 'document' | 'publication';
 
 export interface ChatMention {
@@ -13,7 +13,7 @@ export interface ChatMention {
   sublabel?: string | null;
 }
 
-/** Habilidade do / : instruções prontas do Assistente para uma tarefa do dia a dia do escritório. */
+/** Habilidade do / : instruções prontas do Orvya IA para uma tarefa do dia a dia do escritório. */
 export interface ChatSkill {
   id: string;
   label: string;
@@ -38,7 +38,7 @@ export interface ChatSummary {
   createdAt: string | null;
 }
 
-/** Situação do cartão de confirmação de uma alteração pedida pelo Assistente. */
+/** Situação do cartão de confirmação de uma alteração pedida pelo Orvya IA. */
 export type ApprovalState = 'requested' | 'done' | 'failed' | 'denied' | 'skipped' | 'expired';
 
 /** Cartão de confirmação: o que a alteração muda e, depois da decisão, como terminou. Nada é gravado sem o OK. */
@@ -85,7 +85,7 @@ export interface ActivityProposal {
   matterId: string | null;
   matterTitle: string | null;
   description: string | null;
-  /** Pessoa ou equipe responsável pedida ao Assistente ("Equipe <nome>" no rótulo); sem ela, o formulário abre com quem pede. */
+  /** Pessoa ou equipe responsável pedida ao Orvya IA ("Equipe <nome>" no rótulo); sem ela, o formulário abre com quem pede. */
   responsible?: { id: string; name?: string; label: string; kind: 'USER' | 'TEAM' } | null;
 }
 
@@ -102,7 +102,7 @@ export interface DocumentProposal {
   blankTemplate?: boolean;
 }
 
-/** Arquivo gerado pelo Assistente (PDF ou Word, no timbrado do escritório), baixado por `id` (endereço assinado). */
+/** Arquivo gerado pelo Orvya IA (PDF ou Word, no timbrado do escritório), baixado por `id` (endereço assinado). */
 export interface ChatFile {
   id: string;
   name: string;
@@ -220,7 +220,7 @@ export interface StreamHandlers {
   /** Cartão de confirmação pedido, ou decidido depois da resposta da pessoa. */
   onApproval?: (e: { index: number; summary: string; approval: ChatApproval }) => void;
   onDone?: (e: { message: ChatMessage; chat: ChatSummary | null }) => void;
-  /** Depois do `done` da primeira resposta: a conversa com o título que o Assistente deu a ela. */
+  /** Depois do `done` da primeira resposta: a conversa com o título que o Orvya IA deu a ela. */
   onChat?: (e: { chat: ChatSummary }) => void;
   onError?: (e: { message: string; code?: string | null; assistant?: ChatMessage }) => void;
 }
@@ -273,7 +273,7 @@ export function dispatchFrame(frame: string, h: StreamHandlers) {
 }
 
 /**
- * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Assistente indisponível, teto
+ * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Orvya IA indisponível, teto
  * do mês, conversa de outra pessoa) chegam como ApiError. `signal` só fecha a leitura: quem para a resposta é `stopChat`.
  */
 export async function streamChat(
@@ -285,7 +285,7 @@ export async function streamChat(
 }
 
 /**
- * Responde aos cartões de confirmação de uma resposta do Assistente: grava o que a pessoa autorizou e a mesma resposta
+ * Responde aos cartões de confirmação de uma resposta do Orvya IA: grava o que a pessoa autorizou e a mesma resposta
  * continua em eventos, como em `streamChat`.
  */
 export async function streamDecision(
@@ -334,10 +334,10 @@ export const MENTION_META: Record<MentionType, { label: string; plural: string }
 
 /** Textos de cada tipo de atividade proposta, com a concordância de cada um ("tarefa proposta", "prazo proposto"). */
 export const ACTIVITY_COPY: Record<ActivityKind, { proposed: string; plural: string }> = {
-  DEADLINE: { proposed: 'Prazo proposto pelo Assistente', plural: 'prazos' },
-  TASK: { proposed: 'Tarefa proposta pelo Assistente', plural: 'tarefas' },
-  HEARING: { proposed: 'Audiência proposta pelo Assistente', plural: 'audiências' },
-  EVENT: { proposed: 'Evento proposto pelo Assistente', plural: 'eventos' },
+  DEADLINE: { proposed: 'Prazo proposto pelo Orvya IA', plural: 'prazos' },
+  TASK: { proposed: 'Tarefa proposta pelo Orvya IA', plural: 'tarefas' },
+  HEARING: { proposed: 'Audiência proposta pelo Orvya IA', plural: 'audiências' },
+  EVENT: { proposed: 'Evento proposto pelo Orvya IA', plural: 'eventos' },
 };
 
 /** Página do item citado (a atividade abre por cima da página atual, como no resto do app). */

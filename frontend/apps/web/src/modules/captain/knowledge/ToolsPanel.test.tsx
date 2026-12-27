@@ -77,9 +77,9 @@ function open(tools: CustomTool[], servers: McpServer[]) {
 
 it('diz que as ferramentas ainda não são usadas nas conversas, em vez de prometer que são', async () => {
   open([], []);
-  expect(await screen.findByText(/ainda não são usadas nas conversas do Assistente/)).toBeTruthy();
+  expect(await screen.findByText(/ainda não são usadas nas conversas do Orvya IA/)).toBeTruthy();
   const text = document.body.textContent ?? '';
-  expect(text).not.toMatch(/o Assistente usa na hora|para o Assistente (usar|consultar)|o Assistente pode chamar/);
+  expect(text).not.toMatch(/o Orvya IA usa na hora|para o Orvya IA (usar|consultar)|o Orvya IA pode chamar/);
 });
 
 it('testa a ferramenta com os valores pedidos e mostra o que ela respondeu', async () => {

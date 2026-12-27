@@ -38,7 +38,7 @@ let waiting: { key: string; onSaved: NonNullable<ActivityDraft['onSaved']> } | n
 let openings = 0;
 
 /**
- * Abre o formulário já preenchido. Publicações, Assistente e sugestões de audiência entram por aqui:
+ * Abre o formulário já preenchido. Publicações, Orvya IA e sugestões de audiência entram por aqui:
  *
  *   openActivityForm({ type: 'DEADLINE', date, description, onSaved }, { matter, publication });
  */

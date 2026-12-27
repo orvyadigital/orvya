@@ -125,7 +125,7 @@ export const analysis = (changes: Partial<PublicationAnalysis> = {}): Publicatio
   ...changes,
 });
 
-/** Assistente ligado para as publicações do escritório. */
+/** Orvya IA ligado para as publicações do escritório. */
 export const ASSISTANT_ON = {
   available: true,
   ready: true,

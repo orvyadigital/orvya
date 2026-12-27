@@ -14,7 +14,7 @@ const READ: Done['unit'] = ['leitura', 'leituras'];
 const QUERY: Done['unit'] = ['consulta', 'consultas'];
 
 /**
- * O que cada consulta do Assistente fez, na linguagem do escritório (22/12/2026, no formato das etapas do Jus IA). O
+ * O que cada consulta do Orvya IA fez, na linguagem do escritório (22/12/2026, no formato das etapas do Jus IA). O
  * servidor manda o rótulo no gerúndio ("Lendo o processo"), que vale enquanto a consulta corre; sem nome aqui, `past`
  * passa esse rótulo para o passado.
  */

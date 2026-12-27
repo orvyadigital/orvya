@@ -14,7 +14,7 @@ const SCREENS = {
   agenda: 'Agenda',
   processos: 'Processos',
   publicacoes: 'Publicações',
-  assistente: 'Assistente',
+  assistente: 'Orvya IA',
   perfil: 'Meu perfil',
 };
 

@@ -67,7 +67,7 @@ export function skipApprovals(message: Message): Message {
   };
 }
 
-/** O que o Assistente faz agora, embaixo do que já chegou. */
+/** O que o Orvya IA faz agora, embaixo do que já chegou. */
 export type Activity =
   | { kind: 'thinking' }
   /** Uma consulta terminou e a próxima parte ainda não veio. */

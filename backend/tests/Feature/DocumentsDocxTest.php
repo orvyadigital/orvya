@@ -177,7 +177,7 @@ class DocumentsDocxTest extends TestCase
             ->assertExactJson(['missing' => [['name' => 'Email_pessoa', 'group' => 'Pessoa — informações pessoais', 'label' => 'Email']]]);
         // Sem pessoa escolhida, faltam também os campos dela; a variável própria tem a etapa dela na janela.
         $this->assertSame(['Nome_pessoa', 'Email_pessoa'], array_column($c->post('/document-templates/generated-missing', ['contactId' => null] + $input)->json('missing'), 'name'));
-        // A resposta da geração (API e Assistente) traz a mesma lista, com as variáveis próprias que ficaram sem valor.
+        // A resposta da geração (API e Orvya IA) traz a mesma lista, com as variáveis próprias que ficaram sem valor.
         $this->assertSame(['Email_pessoa', 'Valor_acordado'], array_column($c->post('/documents/generated', $input)->assertCreated()->json('missing'), 'name'));
 
         $html = $c->post('/document-templates', ['title' => 'Procuração', 'contentHtml' => '<p>{{cliente.nome}}, {{ cliente.profissao }}, {{escritorio.nome}}, {{cliente.profissao}}</p>'])->assertCreated()->json('id');

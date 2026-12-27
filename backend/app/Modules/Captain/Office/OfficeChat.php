@@ -31,19 +31,19 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Chat do Assistente (página "Perguntar ao Assistente"): conversas guardadas por pessoa, itens do escritório citados com @
+ * Chat do Orvya IA (página "Perguntar ao Orvya IA"): conversas guardadas por pessoa, itens do escritório citados com @
  * (processo, contato, atividade, documento, publicação), habilidades escolhidas com / e a resposta em tempo real.
  *
  * Cada mensagem leva também a página aberta na tela naquele momento ({@see OfficePage}): o registro dela é o assunto padrão
  * do pedido, abaixo do que a pessoa citar com @ ou disser no texto.
  *
- * O Assistente responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
+ * O Orvya IA responde com as ferramentas do {@see OfficeCopilot} (as permissões de quem pergunta, sem os processos em
  * segredo de justiça): consulta, propõe atividades e minutas como cartões que a pessoa confere e salva e, quando ela pede,
  * cria, edita e exclui atividades, processos e contatos ({@see OfficeWrites}). Cada alteração para a resposta num cartão
  * de confirmação, com o que muda (o pedido que alcança vários registros vem num lote, um cartão por item e uma autorização
  * só); a execução fica guardada (CaptainRun, uma CaptainToolCall por alteração) e só segue,
  * gravando o que a pessoa autorizou, quando ela responde (`decide`). Seguir a conversa sem responder, ou deixar passar
- * 24 horas, descarta o pedido sem gravar nada. Cada volta ao modelo é uma ação do Assistente (funcionalidade Copilot),
+ * 24 horas, descarta o pedido sem gravar nada. Cada volta ao modelo é uma ação do Orvya IA (funcionalidade Copilot),
  * contada e cobrada como as demais.
  *
  * A resposta vai por eventos (SSE) no corpo do POST: `start` (mensagem da pessoa e a conversa), `text` (trecho),
@@ -67,7 +67,7 @@ class OfficeChat
      * frontend; o formato está em modules/captain/chat/itemBlock.ts).
      */
     private const SYSTEM = <<<'TXT'
-        Você está no chat do Assistente, numa página inteira do Orvya. Escreva em Markdown, em parágrafos curtos, começando pela resposta direta. Não mostre ids internos no texto.
+        Você está no chat do Orvya IA, numa página inteira do Orvya. Escreva em Markdown, em parágrafos curtos, começando pela resposta direta. Não mostre ids internos no texto.
         Use poucos marcadores: nada de lista dentro de lista nem de lista com os dados de um item. Lista simples só para passos em ordem ou opções; para comparar vários itens lado a lado, tabela; título curto (###) só em resposta longa, com mais de um assunto.
         Destaque sempre o que importa: **negrito** em datas, horários, prazos, valores e decisões; !!assim!! (vermelho) em problema ou pendência, como atraso, vencimento, falta de responsável ou de dado; ++assim++ (verde) no que está resolvido, como concluída, paga ou assinado.
         Todo processo, atividade (prazo, tarefa, audiência ou evento), contato, documento, assinatura, publicação, cálculo ou lançamento financeiro de que a resposta der detalhes vai num bloco orvya, que o chat mostra como cartão:
@@ -95,16 +95,16 @@ class OfficeChat
     /** Alterações à espera de confirmação numa mesma resposta, somados os lotes. */
     public const MAX_PENDING = 300;
 
-    /** Segundos para gravar o que a pessoa autorizou: a resposta inteira tem 310 (PHP-FPM), e o Assistente ainda a conclui. */
+    /** Segundos para gravar o que a pessoa autorizou: a resposta inteira tem 310 (PHP-FPM), e o Orvya IA ainda a conclui. */
     private const APPLY_BUDGET = 150;
 
     /** Alterações listadas uma a uma no histórico do modelo; com mais, vão as contagens. */
     private const HISTORY_CHANGES = 12;
 
-    /** Resultado para o Assistente quando a pessoa recusa uma alteração. */
+    /** Resultado para o Orvya IA quando a pessoa recusa uma alteração. */
     private const DENIED = 'A pessoa não autorizou esta alteração. Nada foi gravado. Siga sem ela, diga isso na resposta e não insista.';
 
-    /** Rótulo da consulta mostrada enquanto o Assistente usa cada ferramenta. */
+    /** Rótulo da consulta mostrada enquanto o Orvya IA usa cada ferramenta. */
     public const TOOL_LABELS = [
         'buscar_processos' => 'Buscando processos', 'panorama_processos' => 'Contando os processos', 'ver_processo' => 'Lendo o processo', 'listar_prazos' => 'Consultando prazos e audiências',
         'buscar_contatos' => 'Buscando contatos', 'ver_contato' => 'Lendo a ficha do contato', 'buscar_atividades' => 'Buscando atividades',
@@ -261,7 +261,7 @@ class OfficeChat
         };
     }
 
-    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Assistente. */
+    /** Habilidades e tipos de @ que a pessoa pode usar, com a situação do Orvya IA. */
     public function config(): array
     {
         $skills = [];
@@ -378,7 +378,7 @@ class OfficeChat
     {
         $chat = self::find($id);
         $files = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'USER')->pluck('parts')->all();
-        // Arquivos gerados pelo Assistente na conversa (os salvos nos documentos têm cópia própria e ficam).
+        // Arquivos gerados pelo Orvya IA na conversa (os salvos nos documentos têm cópia própria e ficam).
         $generated = CaptainChatMessage::query()->where('chatId', $chat->id)->where('role', 'ASSISTANT')->pluck('proposals')
             ->flatMap(static fn ($p) => OfficeDocuments::keys($p))->all();
         OfficeChatLive::stop($chat->id, OfficeChatLive::DISCARD);
@@ -722,7 +722,7 @@ class OfficeChat
     }
 
     /**
-     * Prompt do chat: as instruções fixas do Assistente, as regras do chat e, por último, o que o assistente do escritório
+     * Prompt do chat: as instruções fixas do Orvya IA, as regras do chat e, por último, o que o assistente do escritório
      * acrescenta (instruções, diretrizes, limites e situações). No fim, as especificidades de cada escritório valem sobre
      * as regras gerais quando conflitarem (antes de 10/12/2026, vinham antes das regras do chat).
      */
@@ -814,7 +814,7 @@ class OfficeChat
 
     /**
      * Envia a mensagem (ou refaz a última resposta) e devolve a resposta em eventos. O que pode falhar antes de responder
-     * (conversa de outra pessoa, Assistente indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
+     * (conversa de outra pessoa, Orvya IA indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
      *
      * @param  array{chatId?: string|null, content?: string, mentions?: list<array{type: string, id: string}>, skill?: string|null, regenerate?: bool, page?: array<string, mixed>|null}  $in
      */
@@ -1113,7 +1113,7 @@ class OfficeChat
     }
 
     /**
-     * Roda o Assistente sobre o estado da mensagem (partes, texto e propostas: vazio numa resposta nova; o já guardado quando
+     * Roda o Orvya IA sobre o estado da mensagem (partes, texto e propostas: vazio numa resposta nova; o já guardado quando
      * a pessoa responde a um cartão de confirmação) e vai mandando a resposta em eventos. Uma ferramenta de alteração
      * não grava: monta o cartão e a resposta para ali (`paused`), até a pessoa decidir.
      *
@@ -1269,7 +1269,7 @@ class OfficeChat
         } catch (Throwable $e) {
             report($e);
             $status = 'FAILED';
-            $error = 'O Assistente não conseguiu responder agora. Tente de novo.';
+            $error = 'O Orvya IA não conseguiu responder agora. Tente de novo.';
         }
         // Cartão pedido numa resposta que não parou à espera (interrompida ou com erro): fica sem confirmação e nada é gravado.
         if ($paused === null) {
@@ -1380,7 +1380,7 @@ class OfficeChat
 
     /**
      * A pessoa respondeu aos cartões de confirmação de uma resposta. O que ela autorizou é gravado (pelos serviços da
-     * tela), o Assistente recebe o resultado de cada alteração e a mesma resposta continua em eventos, como em `send`.
+     * tela), o Orvya IA recebe o resultado de cada alteração e a mesma resposta continua em eventos, como em `send`.
      * Alteração sem decisão conta como recusada.
      *
      * @param  array{decisions?: list<array{callId: string, approved: bool}>}  $in
@@ -1405,7 +1405,7 @@ class OfficeChat
         if ($run->updatedAt !== null && $run->updatedAt->lt(Carbon::now()->subHours(self::APPROVAL_HOURS))) {
             $this->closeRun($run, 'expired');
 
-            throw Errors::rule('CAPTAIN_APPROVAL_EXPIRED', 'A confirmação expirou e nada foi gravado. Peça de novo ao Assistente.');
+            throw Errors::rule('CAPTAIN_APPROVAL_EXPIRED', 'A confirmação expirou e nada foi gravado. Peça de novo ao Orvya IA.');
         }
         // Só um pedido segue: um segundo clique (ou outra aba) não grava duas vezes.
         if (CaptainRun::query()->where('id', $run->id)->where('status', 'AWAITING_APPROVAL')->update(['status' => 'RUNNING']) === 0) {
@@ -1540,7 +1540,7 @@ class OfficeChat
     }
 
     /**
-     * O resultado de um lote para o Assistente: quantas alterações foram feitas e, de cada uma, o item e como terminou.
+     * O resultado de um lote para o Orvya IA: quantas alterações foram feitas e, de cada uma, o item e como terminou.
      *
      * @param  list<array{item: string, state: string, result: array<string, mixed>}>  $rows
      * @param  list<array<string, mixed>>  $left  os itens que nem chegaram ao cartão, com o motivo
@@ -1565,7 +1565,7 @@ class OfficeChat
     }
 
     /**
-     * Grava (ou recusa) uma alteração pendente. Devolve o resultado para o Assistente, o cartão atualizado e o que o
+     * Grava (ou recusa) uma alteração pendente. Devolve o resultado para o Orvya IA, o cartão atualizado e o que o
      * serviço respondeu. Com `$halt`, a autorizada não chega a ser feita, e esse é o motivo.
      *
      * @param  array<string, mixed>  $approval

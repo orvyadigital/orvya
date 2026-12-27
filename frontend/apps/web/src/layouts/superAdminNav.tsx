@@ -88,10 +88,10 @@ export const ADMIN_NAV: AdminNavItem[] = [
   },
   {
     to: `${SA}/captain`,
-    label: 'Assistente',
+    label: 'Orvya IA',
     group: 'Clientes',
     areasAny: ['CLIENTS'],
-    icon: <Icon name="captain" className="captain-mark" />,
+    icon: <Icon name="captain" />,
     keywords:
       'ia inteligência artificial assistente copilot chave de api modelo escritórios respostas incluídas',
   },

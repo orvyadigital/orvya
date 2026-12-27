@@ -34,7 +34,7 @@ export interface LegalProfile {
   payoutAccount: { bank: string; agency: string; account: string; beneficiary: string; document: string };
 }
 
-/** Os campos do escritório que a base jurídica do Assistente usa nas peças (Configurações › Escritório). */
+/** Os campos do escritório que a base jurídica do Orvya IA usa nas peças (Configurações › Escritório). */
 export interface OfficeLegal {
   name: string;
   address: { city?: string } | null;
@@ -68,7 +68,7 @@ const orDash = (v: string | null | undefined) => (v && v.trim() ? v : null);
 
 /**
  * Peças e assinaturas: razão social, cidade das peças, signatários, regra de assinatura, preposto padrão e conta para
- * alvará. O Assistente usa esses dados nas peças; campo vazio, ele pergunta.
+ * alvará. O Orvya IA usa esses dados nas peças; campo vazio, ele pergunta.
  */
 export function OfficeLegalCard({ office }: { office: OfficeLegal }) {
   const [edit, setEdit] = useState(false);
@@ -86,15 +86,12 @@ export function OfficeLegalCard({ office }: { office: OfficeLegal }) {
   return (
     <>
       <Card
-        title="Peças e assinaturas (Assistente)"
-        // Marca do Assistente em 24 px (12/12/2026): o cartão põe os ícones do título em 20 px.
+        title="Peças e assinaturas (Orvya IA)"
+        // Marca do Orvya IA em 24 px (12/12/2026): o cartão põe os ícones do título em 20 px.
         icon={
-          <Icon
-            name="captain"
-            className="captain-mark size-6! [&>svg]:size-full!"
-          />
+          <Icon name="captain" className="size-6! [&>svg]:size-full!" />
         }
-        meta="O Assistente usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
+        meta="O Orvya IA usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
         className="h-full"
         action={<SectionAction label="Editar peças e assinaturas" onClick={() => setEdit(true)} />}
       >

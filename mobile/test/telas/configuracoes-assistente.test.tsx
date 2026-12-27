@@ -41,7 +41,7 @@ const press = async (name: string) => fireEvent.press(await screen.findByRole('b
 
 test('mostra as funções ligadas e desligadas, e a base jurídica', async () => {
   await open();
-  expect(await screen.findByText('Botão Assistente nos textos')).toBeTruthy();
+  expect(await screen.findByText('Botão Orvya IA nos textos')).toBeTruthy();
   expect(toggle('Publicações').props.value).toBe(true);
   expect(toggle('Base de conhecimento').props.value).toBe(false);
   expect(screen.getByText('Processos em segredo de justiça ficam sempre de fora.')).toBeTruthy();
@@ -55,17 +55,17 @@ test('falha ao carregar mostra "Tentar novamente", sem as seções', async () =>
   expect(screen.queryByRole('tab')).toBeNull();
   server.on({ 'GET /captain/account': ACCOUNT });
   await press('Tentar novamente');
-  expect(await screen.findByText('Botão Assistente nos textos')).toBeTruthy();
+  expect(await screen.findByText('Botão Orvya IA nos textos')).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Utilização' })).toBeTruthy();
 });
 
 test('nenhuma seção fala de plano, preço ou compra', async () => {
   await open();
-  await screen.findByText('Botão Assistente nos textos');
+  await screen.findByText('Botão Orvya IA nos textos');
   const forbidden = /plano|comprar|contratar|R\$|extra/i;
   expect(screen.queryByText(forbidden)).toBeNull();
   await fireEvent.press(screen.getByRole('tab', { name: 'Utilização' }));
-  await screen.findByText('Quem pode usar o Assistente');
+  await screen.findByText('Quem pode usar o Orvya IA');
   expect(screen.queryByText(forbidden)).toBeNull();
   await fireEvent.press(screen.getByRole('tab', { name: 'Uso e consumo' }));
   await screen.findByText('Por pessoa');
@@ -117,7 +117,7 @@ test('restringe o uso aos administradores', async () => {
   await open(ACCESS, { 'PUT /captain/account': { ...ACCOUNT, members: 'ADMINS' } });
   expect(await screen.findByRole('radio', { name: 'Toda a equipe' })).toBeChecked();
   await fireEvent.press(screen.getByRole('radio', { name: 'Só administradores' }));
-  expect(await screen.findByText('Só os administradores usam o Assistente.')).toBeTruthy();
+  expect(await screen.findByText('Só os administradores usam o Orvya IA.')).toBeTruthy();
   expect(server.sent('PUT /captain/account')[0].body).toEqual({ members: 'ADMINS' });
   expect(screen.getByRole('radio', { name: 'Só administradores' })).toBeChecked();
 });
@@ -161,7 +161,7 @@ test('mostra o saldo do mês e onde os créditos foram gastos', async () => {
 
 test('mês sem uso: a API manda a lista por função vazia', async () => {
   await open(USAGE, { 'GET /captain/usage': { byFeature: [], byUser: [], failed: 0 } });
-  expect(await screen.findByText('Ninguém usou o Assistente neste mês.')).toBeTruthy();
+  expect(await screen.findByText('Ninguém usou o Orvya IA neste mês.')).toBeTruthy();
   expect(screen.getByLabelText('Textos: 0')).toBeTruthy();
 });
 
@@ -170,7 +170,7 @@ test.each([
   [
     'no fim',
     { low: true, blocked: true, left: 0, used: 500 },
-    'Os créditos deste mês acabaram. O Assistente volta a responder no dia 1º.',
+    'Os créditos deste mês acabaram. O Orvya IA volta a responder no dia 1º.',
   ],
 ])('saldo %s', async (_name, usage, text) => {
   await open(USAGE, withUsage(usage));
@@ -191,13 +191,13 @@ test('sem o consumo, o saldo continua na tela', async () => {
 test('indisponível no momento: avisa sem detalhe técnico', async () => {
   await open(FEATURES, { 'GET /captain/account': { ...ACCOUNT, ready: false } });
   expect(
-    await screen.findByText('O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.'),
+    await screen.findByText('O Orvya IA está indisponível no momento. A equipe do Orvya já foi avisada.'),
   ).toBeTruthy();
 });
 
-test('escritório sem o Assistente: explica, sem seções', async () => {
+test('escritório sem o Orvya IA: explica, sem seções', async () => {
   await open(FEATURES, { 'GET /captain/account': { ...ACCOUNT, available: false } });
-  expect(await screen.findByText('O Assistente não está disponível para o seu escritório.')).toBeTruthy();
+  expect(await screen.findByText('O Orvya IA não está disponível para o seu escritório.')).toBeTruthy();
   expect(screen.queryByRole('tab')).toBeNull();
 });
 

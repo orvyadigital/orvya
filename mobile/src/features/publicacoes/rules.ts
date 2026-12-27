@@ -59,7 +59,7 @@ export function publicationHref(id: string, list?: ListContext): Href {
   return `/publicacoes/${id}${text ? `?${text}` : ''}` as Href;
 }
 
-/** Prazo do Assistente mostrado na lista. */
+/** Prazo do Orvya IA mostrado na lista. */
 export type SuggestedDeadline = NonNullable<ListAnalysis['deadline']>;
 
 /**
@@ -107,7 +107,7 @@ export const processNumber = ({ cnjFormatted, cnjNumber }: Pick<Publication, 'cn
 export const matterTitle = (matter: MatterRef, number?: string | null) =>
   [`Ficha ${matter.recordNumber}`, number || matter.sublabel, matter.label].filter(Boolean).join(' - ');
 
-/** "Publicação de 21/12/2026 · DJE-SP": o nome da publicação nos formulários e na conversa com o Assistente. */
+/** "Publicação de 21/12/2026 · DJE-SP": o nome da publicação nos formulários e na conversa com o Orvya IA. */
 export const publicationName = (publication: Pick<Publication, 'publishedAt' | 'journal'>) =>
   [`Publicação de ${publicationDate(publication)}`, publication.journal].filter(Boolean).join(' · ');
 
@@ -181,7 +181,7 @@ const TAKEN: Record<string, string> = {
 export const isTaken = (error: unknown) =>
   error instanceof ApiError && (error.code in TAKEN || error.status === 404);
 
-/** Publicação de um processo em segredo de justiça: o Assistente não a lê. */
+/** Publicação de um processo em segredo de justiça: o Orvya IA não a lê. */
 export const isSecret = (error: unknown) => error instanceof ApiError && error.code === 'CAPTAIN_SECRECY';
 
 /** Erro ou texto pronto, para `toast.error`. */

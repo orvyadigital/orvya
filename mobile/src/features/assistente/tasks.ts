@@ -2,7 +2,7 @@ import { skipToken, useMutation, useMutationState, useQuery, useQueryClient } fr
 import { api } from '@/lib/api';
 import { STATUS_KEY } from './status';
 
-/** Resposta das tarefas prontas do Assistente. `model` também vem, e nunca aparece. */
+/** Resposta das tarefas prontas do Orvya IA. `model` também vem, e nunca aparece. */
 export interface TaskResponse<T> {
   result: T;
   notes: string[];

@@ -29,7 +29,7 @@ use App\Modules\Rgps\RgpsCalculationsService;
 
 /**
  * A página aberta na tela de quem pergunta, mandada pelo app em cada mensagem do chat: o registro aberto (processo,
- * contato, atividade, publicação, documento, cobrança, envelope…) é o assunto padrão do pedido, para o Assistente não
+ * contato, atividade, publicação, documento, cobrança, envelope…) é o assunto padrão do pedido, para o Orvya IA não
  * perguntar "qual processo?" com ele na tela.
  *
  * O app manda só o endereço (e a cobrança aberta em janela, que não tem endereço). O que o endereço quer dizer é decidido
@@ -199,7 +199,7 @@ final class OfficePage
             return ['label' => mb_substr($found['label'], 0, 200), 'details' => array_values(array_filter($found['details'], Js::truthy(...)))] + $found;
         }
 
-        return ['label' => '', 'details' => [], 'blocked' => is_string($found) ? $found : 'Não encontrado, ou a pessoa não tem acesso a ele pelo Assistente.'];
+        return ['label' => '', 'details' => [], 'blocked' => is_string($found) ? $found : 'Não encontrado, ou a pessoa não tem acesso a ele pelo Orvya IA.'];
     }
 
     private static function feature(string $key): bool
@@ -438,7 +438,7 @@ final class OfficePage
         foreach ($page['records'] as $r) {
             [$name, $tool] = self::TYPES[$r['type']];
             if (isset($r['blocked'])) {
-                $lines[] = "Registro aberto: $name indisponível para o Assistente. {$r['blocked']}";
+                $lines[] = "Registro aberto: $name indisponível para o Orvya IA. {$r['blocked']}";
 
                 continue;
             }

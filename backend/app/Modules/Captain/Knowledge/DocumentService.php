@@ -355,7 +355,7 @@ class DocumentService
 
     /**
      * Releitura das páginas acompanhadas, uma volta do cron: todas as que ainda não foram lidas hoje, em levas de
-     * {@see SYNC_BATCH} por minuto. Fica de fora a do escritório sem o Assistente no plano ou com a base desligada: a
+     * {@see SYNC_BATCH} por minuto. Fica de fora a do escritório sem o Orvya IA no plano ou com a base desligada: a
      * leitura só falharia.
      */
     public function syncDue(): array

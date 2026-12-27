@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use LogicException;
 
 /**
- * Processo em segredo de justiça não vai para o assistente do atendimento, como não vai para o Assistente do app: as mesmas
+ * Processo em segredo de justiça não vai para o assistente do atendimento, como não vai para o Orvya IA do app: as mesmas
  * regras (OfficeSecrecy), aplicadas depois da visibilidade da pessoa, que é a das rotas do app.
  */
 final class AtendeSecrecy

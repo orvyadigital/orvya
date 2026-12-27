@@ -30,7 +30,7 @@ export function splitSources(text: string): { text: string; sources: Source[] } 
 
 const INLINE = /\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g;
 
-/** Links de fora do Orvya no meio do texto: na resposta com pesquisa, o Assistente às vezes cita a fonte ali. */
+/** Links de fora do Orvya no meio do texto: na resposta com pesquisa, o Orvya IA às vezes cita a fonte ali. */
 function inlineSources(text: string): Source[] {
   const sources: Source[] = [];
   for (const [, title, url] of text.matchAll(INLINE)) {

@@ -207,20 +207,20 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
     ]);
   });
 
-  expect(await screen.findByRole('heading', { name: 'Como posso ajudar, Ana?' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Por onde começamos, Ana?' })).toBeTruthy();
   const suggestions = await screen.findByRole('list', { name: 'Sugerido' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
-  // As sugestões vêm antes da caixa, que é a última parte da tela, com a aba de escolher o processo ou cliente.
-  const boxAtStart = screen.getByLabelText('Mensagem para o Assistente');
+  // As sugestões vêm antes da caixa, que é a última parte da tela, com o botão de citar um processo ou cliente.
+  const boxAtStart = screen.getByLabelText('Mensagem para o Orvya IA');
   expect(suggestions.compareDocumentPosition(boxAtStart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Escolher processo ou cliente' })).toBeTruthy();
   // As conversas guardadas não ficam à vista: abrem em "Conversas", no menu da tela cheia.
-  expect(screen.queryByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeNull();
+  expect(screen.queryByText('Suas conversas com o Orvya IA aparecem aqui. Só você as vê.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
-  expect(await screen.findByText('Suas conversas com o Assistente aparecem aqui. Só você as vê.')).toBeTruthy();
+  expect(await screen.findByText('Suas conversas com o Orvya IA aparecem aqui. Só você as vê.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
-  const box = screen.getByLabelText('Mensagem para o Assistente');
+  const box = screen.getByLabelText('Mensagem para o Orvya IA');
   fireEvent.change(box, { target: { value: 'Quais prazos vencem nesta semana?' } });
   fireEvent.keyDown(box, { key: 'Enter' });
 
@@ -237,8 +237,7 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   );
   // As sugestões se recolhem (saem da leitura de tela) e o composer é o mesmo: não perde o foco nem o que estiver nele.
   expect(screen.queryByRole('list', { name: 'Sugerido' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Escolher processo ou cliente' })).toBeNull();
-  expect(screen.getByLabelText('Mensagem para o Assistente')).toBe(box);
+  expect(screen.getByLabelText('Mensagem para o Orvya IA')).toBe(box);
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c9'));
   expect(screen.getByText(/^Quais prazos vencem nesta semana\?$/, { selector: 'header p' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
@@ -310,7 +309,7 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
   expect(screen.getByText('/Redigir minuta')).toBeTruthy();
   // A conversa aberta fica marcada nas recentes do menu da tela cheia.
   expect(
-    within(screen.getByRole('navigation', { name: 'Menu do Assistente' }))
+    within(screen.getByRole('navigation', { name: 'Menu do Orvya IA' }))
       .getByRole('button', { name: 'Contrato de honorários' })
       .getAttribute('aria-current'),
   ).toBe('page');
@@ -393,7 +392,7 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
 
   // Pela lista (as recentes do menu da tela cheia): a conversa aberta também está no cabeçalho, mas só a lista vira
   // campo (dois campos disputavam o foco).
-  const list = await screen.findByRole('navigation', { name: 'Menu do Assistente' });
+  const list = await screen.findByRole('navigation', { name: 'Menu do Orvya IA' });
   fireEvent.click(
     await within(list).findByRole('button', { name: 'Opções da conversa Contrato de honorários' }),
   );
@@ -401,7 +400,7 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   const field = await screen.findByRole('textbox', { name: 'Nome da conversa' });
   expect(screen.getAllByRole('textbox', { name: 'Nome da conversa' })).toHaveLength(1);
   expect(
-    within(screen.getByRole('navigation', { name: 'Menu do Assistente' })).getByRole('textbox'),
+    within(screen.getByRole('navigation', { name: 'Menu do Orvya IA' })).getByRole('textbox'),
   ).toBe(field);
   await waitFor(() => expect(document.activeElement).toBe(field));
   fireEvent.change(field, { target: { value: 'Honorários do contrato novo' } });
@@ -438,16 +437,16 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
     .mockRejectedValueOnce(
       new ApiError(422, 'CAPTAIN_LIMIT', 'O escritório chegou ao teto de ações do mês.'),
     );
-  const box = (await screen.findByLabelText('Mensagem para o Assistente')) as HTMLTextAreaElement;
+  const box = (await screen.findByLabelText('Mensagem para o Orvya IA')) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: 'Resuma o processo' } });
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(await screen.findByText('O escritório chegou ao teto de ações do mês.')).toBeTruthy();
   await waitFor(() =>
-    expect((screen.getByLabelText('Mensagem para o Assistente') as HTMLTextAreaElement).value).toBe(
+    expect((screen.getByLabelText('Mensagem para o Orvya IA') as HTMLTextAreaElement).value).toBe(
       'Resuma o processo',
     ),
   );
-  expect(screen.getByRole('heading', { name: 'Como posso ajudar, Ana?' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Por onde começamos, Ana?' })).toBeTruthy();
 
   response.mockImplementationOnce(async (_m, _p, _b, options) => {
     const encoder = new TextEncoder();
@@ -469,7 +468,7 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
       }),
     );
   });
-  const again = screen.getByLabelText('Mensagem para o Assistente');
+  const again = screen.getByLabelText('Mensagem para o Orvya IA');
   fireEvent.keyDown(again, { key: 'Enter' });
   expect(await screen.findByText('Começando o resumo')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Parar a resposta' }));
@@ -506,7 +505,7 @@ it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitur
   open('/app/captain/c1', (p) =>
     p === '/captain/chats/c1' ? { chat: chat(), messages: saved } : p === '/captain/chats' ? [chat()] : [],
   );
-  const box = await screen.findByLabelText('Mensagem para o Assistente');
+  const box = await screen.findByLabelText('Mensagem para o Orvya IA');
   fireEvent.change(box, { target: { value: 'Resuma' } });
   fireEvent.keyDown(box, { key: 'Enter' });
   expect(await screen.findByText('Começando')).toBeTruthy();
@@ -542,7 +541,7 @@ it('de volta à conversa, acompanha a resposta que segue no servidor até o fim 
   expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
 });
 
-it('sem o Assistente ligado no escritório, explica e leva às configurações', async () => {
+it('sem o Orvya IA ligado no escritório, explica e leva às configurações', async () => {
   vi.spyOn(api, 'get').mockImplementation(
     async (p: string) =>
       (p === '/captain/status' ? { available: true, features: { copilot: false } } : []) as never,
@@ -563,8 +562,8 @@ it('sem o Assistente ligado no escritório, explica e leva às configurações',
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('O Assistente não está ativo neste escritório')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Abrir as configurações do Assistente' }));
+  expect(await screen.findByText('O Orvya IA não está ativo neste escritório')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir as configurações do Orvya IA' }));
   await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/config/captain'));
 });
 

@@ -65,6 +65,7 @@ function FileCard({ file, createdAt, chatId }: CardProps & { file: FileProposal 
         <ButtonRow>
           <Button
             title="Abrir"
+            variant="brand"
             size="sm"
             accessibilityLabel={`Abrir ${title}`}
             {...byFormat(files, (chosen) => void actions.open(chosen))}
@@ -144,7 +145,7 @@ function Frame({
   title: string;
   icon: React.ReactNode;
   details: (string | null | undefined)[];
-  /** Peça escrita pelo Assistente: precisa ser conferida antes de ir a um processo. */
+  /** Peça escrita pelo Orvya IA: precisa ser conferida antes de ir a um processo. */
   review: boolean;
   onOpen?: () => void;
   children: React.ReactNode;

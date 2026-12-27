@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { KeyboardChatScrollView } from 'react-native-keyboard-controller';
 import { Button } from '@/components/Button';
-import { AssistantSymbol } from '@/components/Logo';
 import { Text } from '@/components/Text';
 import { useMe } from '@/lib/auth';
 import { column, space } from '@/theme';
@@ -11,19 +10,16 @@ import { SuggestionList } from './SuggestionList';
 import { SHOWN, type Suggestion } from './suggestions';
 import { useKeyboardGap } from './useKeyboardGap';
 
-/** Conversa nova: a saudação no meio e, logo acima da caixa, o que dá para pedir. */
+/** Conversa nova: a saudação e o que dá para pedir, logo acima da caixa. */
 export function Start({
   suggestions,
   note,
-  typing,
   onChoose,
   bottom,
 }: {
   suggestions: Suggestion[];
   /** Saldo de créditos. */
   note: string | null;
-  /** Já há texto na caixa: a saudação desce, para o teclado não a empurrar para trás do cabeçalho. */
-  typing?: boolean;
   onChoose: (suggestion: Suggestion) => void;
   /** Altura da caixa de mensagem, que flutua sobre o fim da tela. */
   bottom: number;
@@ -41,13 +37,12 @@ export function Start({
       keyboardDismissMode="interactive"
       contentContainerStyle={[styles.content, { paddingBottom: bottom + space.md }]}
     >
-      <View style={[styles.hello, typing && styles.low]}>
-        <AssistantSymbol size={44} />
-        <Text variant="title" align="center" accessibilityRole="header">
-          {`Como posso ajudar${first ? `, ${first}` : ''}?`}
+      <View style={styles.hello}>
+        <Text variant="greeting" accessibilityRole="header">
+          {`Por onde começamos${first ? `, ${first}` : ''}?`}
         </Text>
         {!!note && (
-          <Text variant="small" tone="muted" align="center">
+          <Text variant="small" tone="muted">
             {note}
           </Text>
         )}
@@ -82,10 +77,9 @@ const styles = StyleSheet.create({
   },
   hello: {
     flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.md,
-    paddingVertical: space.xxl,
+    justifyContent: 'flex-end',
+    gap: space.sm,
+    paddingTop: space.xxl,
+    paddingBottom: space.sm,
   },
-  low: { justifyContent: 'flex-end', paddingBottom: 56 },
 });

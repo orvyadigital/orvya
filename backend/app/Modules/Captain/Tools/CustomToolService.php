@@ -183,7 +183,7 @@ class CustomToolService
     }
 
     /**
-     * Chama a ferramenta com valores de exemplo, para o administrador conferir antes de liberá-la ao Assistente.
+     * Chama a ferramenta com valores de exemplo, para o administrador conferir antes de liberá-la ao Orvya IA.
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>

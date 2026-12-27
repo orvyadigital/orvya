@@ -73,8 +73,8 @@ const lastMonths = (n: number) => {
 };
 
 /**
- * Super Admin › Assistente › App dos escritórios: o Assistente em cada plano, com os créditos por mês, o gasto do mês por rota
- * de modelo e os créditos de cada escritório. Acabados os créditos, o Assistente para: não há resposta extra a cobrar.
+ * Super Admin › Orvya IA › App dos escritórios: o Orvya IA em cada plano, com os créditos por mês, o gasto do mês por rota
+ * de modelo e os créditos de cada escritório. Acabados os créditos, o Orvya IA para: não há resposta extra a cobrar.
  */
 export function TenantsTab() {
   const [month, setMonth] = useState(thisMonth());
@@ -190,7 +190,7 @@ function PlansCard() {
   if (q.isError || !draft)
     return (
       <ErrorCard
-        title="Não foi possível carregar o Assistente nos planos."
+        title="Não foi possível carregar o Orvya IA nos planos."
         error={q.error}
         onRetry={() => void q.refetch()}
       />
@@ -212,7 +212,7 @@ function PlansCard() {
       });
       qc.setQueryData(POLICY_KEY, r);
       void qc.invalidateQueries({ queryKey: ['sa', 'captain', 'offices', 'list'] });
-      toast.success('Assistente nos planos salvo.');
+      toast.success('Orvya IA nos planos salvo.');
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -222,7 +222,7 @@ function PlansCard() {
 
   return (
     <Card
-      title="Assistente nos planos"
+      title="Orvya IA nos planos"
       action={
         canWrite && (
           <Button loading={saving} onClick={() => void save()}>
@@ -252,7 +252,7 @@ function PlansCard() {
           },
           {
             key: 'enabled',
-            header: 'Assistente no plano',
+            header: 'Orvya IA no plano',
             render: (p) => (
               <Switch
                 checked={p.enabled}
@@ -400,7 +400,7 @@ function OfficesCard({ q, month }: { q: OfficesQuery; month: string }) {
           />
         ) : (
           <p className="p-4 text-sm text-muted-foreground">
-            Nenhum escritório usou o Assistente em {monthLabel(month)}.
+            Nenhum escritório usou o Orvya IA em {monthLabel(month)}.
           </p>
         ))}
     </Card>

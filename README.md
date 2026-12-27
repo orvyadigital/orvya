@@ -89,7 +89,7 @@ Comandos operacionais do Artisan: `orvya:cli monitoring:verify`, `orvya:cli moni
 | `setup` | Migrations, RLS, catálogos e seeds a cada subida; roda uma vez e sai |
 | `postgres` | Banco, com pgvector |
 | `redis`, `minio`, `mailpit` | Filas e cache, arquivos S3 e e-mail de desenvolvimento |
-| `embeddings` | Modelo local de embeddings da base de conhecimento do Assistente |
+| `embeddings` | Modelo local de embeddings da base de conhecimento do Orvya IA |
 | `onlyoffice` | Editor de .docx. Sem `ONLYOFFICE_JWT_SECRET`, o botão Editar não aparece, mas o contêiner sobe e ocupa memória do mesmo jeito |
 | `engine` | Node: PDF, DOCX e conectores judiciais ([rotas](services/engine/README.md)) |
 | `court-browser` | Chromium para os conectores que exigem navegador |
@@ -139,4 +139,4 @@ O TLS termina num proxy à frente do `nginx`; o modelo está em `infra/nginx/hos
 
 ## Integrações
 
-Nenhuma integração externa vem configurada. Fora de produção, o Asaas da plataforma opera em modo simulado; as demais ficam inativas até receberem credenciais em Super Admin › Integrações, em Super Admin › Assistente ou pelo `.env`. Cada variável está explicada no [.env.example](.env.example).
+Nenhuma integração externa vem configurada. Fora de produção, o Asaas da plataforma opera em modo simulado; as demais ficam inativas até receberem credenciais em Super Admin › Integrações, em Super Admin › Orvya IA ou pelo `.env`. Cada variável está explicada no [.env.example](.env.example).

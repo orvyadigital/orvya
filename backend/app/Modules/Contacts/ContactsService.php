@@ -474,7 +474,7 @@ class ContactsService
             AND EXISTS (SELECT 1 FROM "ProviderCustomerLink" o WHERE o."tenantId" = l."tenantId" AND o."accountId" = l."accountId" AND o.provider = l.provider
               AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."createdAt", o.id) < (l."createdAt", l.id))))', [$tenantId, $merge, $keepId, $merge]);
         ProviderCustomerLink::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-        // Resumo do Assistente: um por pessoa. Fica o do contato mantido, senão o mais recente dos mesclados.
+        // Resumo do Orvya IA: um por pessoa. Fica o do contato mantido, senão o mais recente dos mesclados.
         Db::app()->delete('DELETE FROM "CaptainContactInsight" i WHERE i."tenantId" = ? AND i."contactId" = ANY(?::text[])
             AND EXISTS (SELECT 1 FROM "CaptainContactInsight" o WHERE o."tenantId" = i."tenantId" AND o."userId" = i."userId"
               AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."updatedAt", o.id) > (i."updatedAt", i.id))))', [$tenantId, $merge, $keepId, $merge]);

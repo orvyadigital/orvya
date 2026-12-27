@@ -1,6 +1,6 @@
 # Site e central de ajuda
 
-O site público (orvya.net) é um WordPress, e a central de ajuda (ajuda.orvya.net) fica no sistema de atendimento. Os dois rodam fora do app. Neste repositório ficam o tema do site e os geradores do conteúdo, em [site](../../site/README.md). O app (app.orvya.net) não é indexável: `X-Robots-Tag: noindex` e `robots.txt` fechado no nginx.
+O site público (orvya.net) é um WordPress, e a central de ajuda (ajuda.orvya.net) são páginas prontas na mesma hospedagem. Os dois rodam fora do app. Neste repositório ficam o tema do site e os geradores do conteúdo, em [site](../../site/README.md). O app (app.orvya.net) não é indexável: `X-Robots-Tag: noindex` e `robots.txt` fechado no nginx.
 
 ## O que o site usa do app
 

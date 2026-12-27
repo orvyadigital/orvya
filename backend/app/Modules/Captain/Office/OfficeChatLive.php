@@ -6,7 +6,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * A resposta do chat em curso, guardada em cache enquanto o Assistente trabalha. A resposta não depende da página aberta:
+ * A resposta do chat em curso, guardada em cache enquanto o Orvya IA trabalha. A resposta não depende da página aberta:
  * fechar o chat, trocar de conversa ou perder a conexão não a interrompe, e quem volta à conversa vê até onde ela chegou
  * ({@see OfficeChat::get}). Só um pedido de parar ({@see self::stop}) a interrompe.
  *

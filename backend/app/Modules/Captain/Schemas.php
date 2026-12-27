@@ -5,7 +5,7 @@ namespace App\Modules\Captain;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 
-/** Validação das configurações do Assistente (Super Admin › Assistente). */
+/** Validação das configurações do Orvya IA (Super Admin › Orvya IA). */
 final class Schemas
 {
     public static function settings(): Schema

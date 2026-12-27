@@ -16,7 +16,7 @@ O que saiu do Orvya, o que ficou guardado e como apagar. Todas as migrations est
 | Assistente do atendimento e chat do site | 12/2026, `2026_12_01_110000` | Nada |
 | Atendimento e WhatsApp da plataforma no Super Admin | 12/2026, `2026_12_08_190000` | O suporte passou para um sistema à parte |
 
-A IA de hoje é o **Assistente** (módulo `Captain`), com tabelas e código próprios.
+A IA de hoje é o **Orvya IA** (módulo `Captain`), com tabelas e código próprios.
 
 ## O arquivo `arquivo_descontinuado`
 

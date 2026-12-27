@@ -32,6 +32,7 @@ import {
 } from '@/components/ai-elements/prompt-input';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { errorMessage } from '@/lib/api';
+import { Glyph } from '../assistant/glyphs';
 import { MENTION_META, searchMentions, type ChatMention, type ChatSkill, type MentionType } from './api';
 import {
   ATTACHMENT_ACCEPT,
@@ -137,14 +138,14 @@ export interface ComposerHandle {
 interface ComposerProps {
   skills: ChatSkill[];
   mentionTypes: MentionType[];
-  /** O Assistente pode responder agora (configurado, permissão e teto do mês). */
+  /** O Orvya IA pode responder agora (configurado, permissão e teto do mês). */
   usable: boolean;
   unusableReason?: string | null;
   busy: boolean;
   autoFocus?: boolean;
   /** Maior e no meio da tela, na conversa vazia. */
   hero?: boolean;
-  /** O campo sempre na largura toda, em cima, e a fileira dos botões e do enviar embaixo (as molduras do Assistente). */
+  /** O campo sempre na largura toda, em cima, e a fileira dos botões e do enviar embaixo (as molduras do Orvya IA). */
   stacked?: boolean;
   /** Texto fixo do campo vazio, no lugar das dicas que se alternam. */
   placeholder?: string;
@@ -154,7 +155,7 @@ interface ComposerProps {
 }
 
 /**
- * Caixa de mensagem do chat do Assistente, no Prompt Input do AI Elements (components/ai-elements/prompt-input.tsx): o texto
+ * Caixa de mensagem do chat do Orvya IA, no Prompt Input do AI Elements (components/ai-elements/prompt-input.tsx): o texto
  * cresce com o conteúdo; "@" cita um item do escritório (processo, contato, atividade, documento ou publicação, buscados
  * no servidor com as permissões de quem pergunta) e "/" escolhe uma habilidade (instruções prontas para uma tarefa do dia
  * a dia). Os itens e a habilidade viram selos acima do texto e seguem para o servidor como ids, conferidos lá; os anexos
@@ -208,7 +209,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const [dragging, setDragging] = useState(false);
   /** Texto que não cabe na linha única: a caixa abre, com o campo na largura toda e os botões embaixo. */
   const [opened, setExpanded] = useState(false);
-  /** Caixa aberta (campo em cima, botões embaixo): sempre nas molduras do Assistente, ou quando o texto não cabe na linha. */
+  /** Caixa aberta (campo em cima, botões embaixo): sempre nas molduras do Orvya IA, ou quando o texto não cabe na linha. */
   const expanded = stacked || opened;
   /** Largura da caixa: ao mudar (janela, painel), o texto pode passar a caber ou não na linha. */
   const [boxWidth, setBoxWidth] = useState(0);
@@ -480,8 +481,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   const onlyTrigger = /^[@/]$/.test(text.trim()) && !skill && files.length === 0;
 
   /** O botão Habilidades: abre a lista ou fecha a que já está aberta, tirando o "/" que ele pôs. */
-  const toggleSkills = () => {
-    if (picker?.kind === 'skill') {
+  const togglePicker = (kind: 'mention' | 'skill') => {
+    if (picker?.kind === kind) {
       if (!picker.query) {
         replaceRange(picker.start, picker.end, '');
         autoAt.current = null;
@@ -491,7 +492,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     }
     // Um "@" ou "/" que ficou sozinho no campo dá lugar ao novo.
     const [base, caret] = onlyTrigger ? ['', 0] : [text, undefined];
-    autoAt.current = insertTrigger('skill', base, caret);
+    if (kind === 'mention') openMentionFor(null, base, caret);
+    else autoAt.current = insertTrigger('skill', base, caret);
   };
 
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
@@ -613,11 +615,11 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     }
   };
 
-  // Sem habilidade e com o Assistente disponível, o campo vazio mostra as dicas que se alternam (o placeholder nativo não
+  // Sem habilidade e com o Orvya IA disponível, o campo vazio mostra as dicas que se alternam (o placeholder nativo não
   // tem transição, então elas ficam num texto sobreposto ao campo). Com habilidade, vale a pergunta dela; indisponível, o
   // motivo.
   const placeholder = !usable
-    ? (unusableReason ?? 'O Assistente não está disponível agora.')
+    ? (unusableReason ?? 'O Orvya IA não está disponível agora.')
     : skill
       ? skill.placeholder
       : // Vazio, não `undefined`: sem placeholder o Prompt Input poria o dele por baixo das dicas.
@@ -670,7 +672,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           <ul
             id={listId}
             role="listbox"
-            aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Assistente'}
+            aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Orvya IA'}
             className="m-0 max-h-[min(20rem,42dvh)] list-none overflow-y-auto p-2"
           >
             {/* Nome e descrição, sem ícone nem grupos, como a lista de habilidades do Jus IA (22/12/2026). */}
@@ -736,7 +738,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         </div>
       )}
 
-      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Assistente, e a grade da linha única
+      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Orvya IA, e a grade da linha única
           (data-composer-area) vem de captain.css. */}
       <PromptInput
         accept={ATTACHMENT_ACCEPT}
@@ -782,7 +784,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           <PromptInputTextarea
             ref={input}
             rows={1}
-            aria-label="Mensagem para o Assistente"
+            aria-label="Mensagem para o Orvya IA"
             aria-autocomplete="list"
             aria-controls={picker ? listId : undefined}
             aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}
@@ -857,7 +859,18 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               },
             ]}
           />
-          {/* Habilidades: abre a mesma lista do "/". Processo ou cliente, pelo "@" ou pelo "+" (22/12/2026, a pedido do dono). */}
+          {/* O "@" e o "/" abrem as mesmas listas de quando são digitados: processo ou cliente e habilidades. */}
+          <PromptInputButton
+            aria-label="Escolher processo ou cliente"
+            title="Escolher processo ou cliente"
+            size="icon-xs"
+            aria-expanded={picker?.kind === 'mention'}
+            disabled={!usable || mentions.length >= MAX_MENTIONS}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => togglePicker('mention')}
+          >
+            <Glyph name="at" className="size-[18px]!" />
+          </PromptInputButton>
           <PromptInputButton
             aria-label="Habilidades"
             title="Habilidades"
@@ -865,9 +878,9 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             aria-expanded={picker?.kind === 'skill'}
             disabled={!usable || !!skill}
             onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleSkills}
+            onClick={() => togglePicker('skill')}
           >
-            <Icon name="briefcase" className="size-4" aria-hidden />
+            <Glyph name="slash" className="size-[18px]!" />
           </PromptInputButton>
           {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
           {deep && (
@@ -925,7 +938,7 @@ function MoreOptions({
           size="icon-xs"
           disabled={disabled}
         >
-          <Icon name="plus" className="size-[17px]!" aria-hidden />
+          <Icon name="plus" className="size-[18px]!" aria-hidden />
         </PromptInputButton>
       )}
       items={[

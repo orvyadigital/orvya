@@ -70,15 +70,15 @@ function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/cap
 
 it('abre nas funcionalidades, com o menu lateral, sem falar de chave nem de provedor', async () => {
   open();
-  expect(await screen.findByText('Botão Assistente nos textos')).toBeTruthy();
-  expect(screen.getByText('Assistente')).toBeTruthy();
-  expect(screen.getByText(/O Assistente aprende com os documentos do escritório/)).toBeTruthy();
+  expect(await screen.findByText('Botão Orvya IA nos textos')).toBeTruthy();
+  expect(screen.getByText('Orvya IA')).toBeTruthy();
+  expect(screen.getByText(/O Orvya IA aprende com os documentos do escritório/)).toBeTruthy();
   // As seções ficam no menu suspenso do título da seção aberta (SecondarySidebar, 17/12/2026).
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Configurações do Assistente: Funcionalidades' }), {
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Configurações do Orvya IA: Funcionalidades' }), {
     key: 'Enter',
   });
   // O Radix nomeia o menu pelo botão que o abre (aria-labelledby).
-  const nav = await screen.findByRole('menu', { name: /^Configurações do Assistente/ });
+  const nav = await screen.findByRole('menu', { name: /^Configurações do Orvya IA/ });
   for (const label of ['Funcionalidades', 'Utilização', 'Uso e consumo', 'Assistentes', 'Cenários'])
     expect(nav.textContent).toContain(label);
   expect(screen.queryByText('Toda a equipe')).toBeNull();
@@ -101,7 +101,7 @@ it('liga uma funcionalidade desligada', async () => {
   const put = vi
     .spyOn(api, 'put')
     .mockResolvedValue({ ...ACCOUNT, features: { ...ACCOUNT.features, copilot: true } } as never);
-  fireEvent.click(await screen.findByLabelText('Assistente'));
+  fireEvent.click(await screen.findByLabelText('Orvya IA'));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { features: { copilot: true } }));
 });
 
@@ -113,7 +113,7 @@ it('restringe o uso aos administradores', async () => {
 });
 
 it('salva e limpa o teto de créditos do mês', async () => {
-  // O teto fica em Acesso desde que as configurações do Assistente ganharam o menu lateral (10/12/2026).
+  // O teto fica em Acesso desde que as configurações do Orvya IA ganharam o menu lateral (10/12/2026).
   open({}, '/app/config/captain/access');
   const field = await screen.findByLabelText('Teto de créditos por mês');
   const put = vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, monthlyCreditLimit: 300 } as never);
@@ -122,16 +122,16 @@ it('salva e limpa o teto de créditos do mês', async () => {
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { monthlyCreditLimit: 300 }));
 });
 
-it('fora do plano, explica que o Assistente não está disponível', async () => {
+it('fora do plano, explica que o Orvya IA não está disponível', async () => {
   open({ available: false });
   expect(await screen.findByText(/não está disponível no plano do escritório/)).toBeTruthy();
 });
 
-it('com o Assistente indisponível, avisa sem detalhe técnico', async () => {
+it('com o Orvya IA indisponível, avisa sem detalhe técnico', async () => {
   open({ ready: false });
   expect(
     await screen.findByText(
-      'O Assistente está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do Orvya.',
+      'O Orvya IA está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do Orvya.',
     ),
   ).toBeTruthy();
 });

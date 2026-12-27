@@ -87,6 +87,9 @@ O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plat
 - `Icon` recebe o papel, e o papel dá o tamanho: `button` (24) no cabeçalho, na barra de abas e nos botões só de ícone;
   `text` (20, o padrão) ao lado de um texto; `small` (16) num metadado e na seta de lista suspensa. O traço de todos tem o
   peso da seta de voltar do iPhone (`iconStroke`). Mudou? Refaça `assets/imagens/voltar.png`, que é a seta da barra.
+- **Orvya IA:** o ícone `assistant` e o componente `OrvyaIA` são a marca dele e têm cor própria (`iaInk` e `iaSpark`); não os
+  pinte. Os botões do que ele faz usam a variante `brand`. A forma de `OrvyaIA` segue a largura (`horizontal` a partir de 96, `sigla` de 32 a 95, `letra` de 16 a 31) e se move
+  só na última resposta e nas esperas. Regras em `docs/identidade-visual/orvya-ia.md`.
 - Ícone que não é botão, só informa: `colors.muted`.
 - Botão só de ícone: 40; dentro de um bloco ou de uma linha, `small` (32).
 - Editar é sempre `edit`, o quadrado com o lápis; selecionar, `check-square`; excluir, `trash-alt`; mais ações, `ellipsis-h`;
@@ -105,7 +108,7 @@ O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plat
 
 ## Letra
 
-Seis tamanhos: 22 (`title`), 20 (`section`), 17 (`heading`, `input`, `reading`), 15 (`body`, `medium`, `strong`), 13 (`small`,
+Sete tamanhos: 34 (`greeting`, só a saudação do Orvya IA), 22 (`title`), 20 (`section`), 17 (`heading`, `input`, `reading`), 15 (`body`, `medium`, `strong`), 13 (`small`,
 `smallStrong`) e 11 (`tiny`). Três pesos: 400, 500 e 600. Texto de apoio é `body` ou `small` com `tone="muted"`.
 
 ## Folhas

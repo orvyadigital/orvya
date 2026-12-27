@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { Icon, PageHeader, Tabs } from '@orvya/ui';
-import { CaptainMark } from '@/modules/captain/icons';
+import { OrvyaIA } from '@/modules/captain/OrvyaIA';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { useSaPerms } from '../../ui';
 import { LegalBaseTab } from './LegalBaseTab';
@@ -16,7 +16,7 @@ const TABS: { key: CaptainTab; label: string; icon: ReactNode }[] = [
   { key: 'tenants', label: 'App dos escritórios', icon: <Icon name="building" /> },
 ];
 
-/** Super Admin › Assistente: a configuração do Assistente, a base jurídica comum e o que cada plano e escritório podem usar. */
+/** Super Admin › Orvya IA: a configuração do Orvya IA, a base jurídica comum e o que cada plano e escritório podem usar. */
 export default function CaptainPage() {
   const { canClients } = useSaPerms();
   const [params, setParams] = useSearchParams();
@@ -27,14 +27,10 @@ export default function CaptainPage() {
   return (
     <>
       <PageHeader
-        title={
-          <span className="inline-flex items-center gap-2">
-            <CaptainMark size={26} /> <span className="captain-text">Assistente</span>
-          </span>
-        }
+        title={<OrvyaIA forma="horizontal" tamanho={120} className="my-1" />}
         subtitle="O assistente de IA do app dos escritórios: como ele responde e o que cada plano pode usar."
       />
-      <Tabs items={TABS} value={tab} onChange={setTab} ariaLabel="Seções do Assistente" className="mb-4" />
+      <Tabs items={TABS} value={tab} onChange={setTab} ariaLabel="Seções do Orvya IA" className="mb-4" />
       {tab === 'settings' ? <SettingsTab /> : tab === 'legal' ? <LegalBaseTab /> : <TenantsTab />}
     </>
   );

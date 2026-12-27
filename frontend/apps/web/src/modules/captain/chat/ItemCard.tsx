@@ -138,7 +138,7 @@ function ItemBlock({ code, isIncomplete }: CustomRendererProps) {
   );
 }
 
-/** Plugins das respostas do Assistente: os blocos ```orvya como cartão e os destaques em cor no texto. */
+/** Plugins das respostas do Orvya IA: os blocos ```orvya como cartão e os destaques em cor no texto. */
 export const CAPTAIN_PLUGINS: StreamdownProps['plugins'] = {
   renderers: [{ language: ITEM_LANGUAGE, component: ItemBlock }],
 };

@@ -123,7 +123,7 @@ describe('o que a resposta traz', () => {
         'Não deu certo: O contato não tem CPF nem CNPJ: o banco pode recusar a emissão.',
       ),
     ).toBeTruthy();
-    expect(screen.getByText('Não deu certo. Peça de novo ao Assistente.')).toBeTruthy();
+    expect(screen.getByText('Não deu certo. Peça de novo ao Orvya IA.')).toBeTruthy();
     expect(screen.getByText('Ficou sem confirmação. Nada foi gravado.')).toBeTruthy();
     expect(screen.getByText('A confirmação expirou. Nada foi gravado.')).toBeTruthy();
   });
@@ -155,7 +155,7 @@ describe('o que a resposta traz', () => {
 
   test('a atividade proposta abre o formulário preenchido', async () => {
     await openSaved([ASKED, answer('Confira.', { proposals: [DEADLINE] })]);
-    expect(await screen.findByText('Prazo proposto pelo Assistente')).toBeTruthy();
+    expect(await screen.findByText('Prazo proposto pelo Orvya IA')).toBeTruthy();
     expect(
       screen.getByText('11/01/2027 · Marina Prates x Construtora Horizonte · Rafael Costa'),
     ).toBeTruthy();

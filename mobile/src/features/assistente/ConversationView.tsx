@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/Loading';
 import type { MenuAction } from '@/components/Menu';
 import { Banner, EmptyState, ErrorState } from '@/components/States';
 import { Page } from '@/components/Surface';
-import { WRITING_BOX_HEIGHT } from '@/components/WritingBox';
+import { BRAND_BOX_HEIGHT } from '@/components/WritingBox';
 import { useToast } from '@/components/Toast';
 import { usePerms } from '@/lib/auth';
 import { alpha, colors, column, gradient, space } from '@/theme';
@@ -62,7 +62,7 @@ export function ConversationView({
   id: string | null;
   /** Registro de que a pessoa partiu: já vai citado. */
   subject: Subject | null;
-  /** Na aba do Assistente, com a barra de abas embaixo. */
+  /** Na aba do Orvya IA, com a barra de abas embaixo. */
   tab?: boolean;
   /** Começa outra conversa nesta mesma tela. */
   onNew: () => void;
@@ -93,7 +93,7 @@ export function ConversationView({
   const skills = config.data?.skills ?? [];
   const mentionTypes = (config.data?.mentionTypes ?? []).filter(isKnownType);
   const usable = assistant.usable('copilot');
-  const blocked = usable ? null : (assistant.reason ?? 'O Assistente não está disponível agora.');
+  const blocked = usable ? null : (assistant.reason ?? 'O Orvya IA não está disponível agora.');
   const isNew = !chat.id && !messages.length;
   const free = usable && online && !answering;
   /** Com o pedido já começado na caixa, as sugestões só atrapalham. */
@@ -186,7 +186,7 @@ export function ConversationView({
   const toast = useToast();
   const focused = useIsFocused();
   /** Altura da caixa com a margem: a conversa já abre com o lugar dela, sem um salto quando a medida chega. */
-  const [dock, setDock] = useState(space.sm + WRITING_BOX_HEIGHT + dockSpace);
+  const [dock, setDock] = useState(space.sm + BRAND_BOX_HEIGHT + dockSpace);
   useEffect(
     () => (focused ? toast.raise(dock - insets.bottom - TOAST_GAP) : undefined),
     [focused, dock, insets.bottom, toast],
@@ -195,7 +195,7 @@ export function ConversationView({
   return (
     <Page tab={tab}>
       <ConversationBar
-        title={isNew ? 'Assistente' : (current?.title ?? 'Assistente')}
+        title={isNew ? 'Orvya IA' : (current?.title ?? 'Orvya IA')}
         isNew={isNew}
         readOnly={perms.readOnly}
         tab={tab}
@@ -205,7 +205,7 @@ export function ConversationView({
       />
       {blocked && (
         <View style={styles.banner}>
-          <Banner tone="warning" title="O Assistente não pode responder agora">
+          <Banner tone="warning" title="O Orvya IA não pode responder agora">
             {blocked}
           </Banner>
         </View>
@@ -225,7 +225,7 @@ export function ConversationView({
           <EmptyState
             illustration="not-found"
             title="Conversa não encontrada"
-            description="Ela pode ter sido excluída. As conversas com o Assistente são só de quem as começou."
+            description="Ela pode ter sido excluída. As conversas com o Orvya IA são só de quem as começou."
             action={{ label: 'Começar uma conversa', onPress: onNew }}
           />
         ) : chat.loading ? (
@@ -240,7 +240,6 @@ export function ConversationView({
           <Start
             suggestions={blocked || started || !config.data ? [] : suggestionsFor(subject, skills, perms)}
             note={assistant.credits && !blocked ? creditsLeft(assistant.credits) : null}
-            typing={started}
             onChoose={suggest}
             bottom={dock}
           />

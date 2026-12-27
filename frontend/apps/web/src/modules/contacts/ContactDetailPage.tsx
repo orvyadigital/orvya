@@ -458,7 +458,7 @@ function DataTab({ c }: { c: Contact }) {
     { title: 'Outros documentos', items: pf ? filled(otherDocs) : [] },
     { title: 'Conta bancária', items: filled(bank) },
   ].filter((s) => s.items.length > 0);
-  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Assistente vem antes, na largura toda.
+  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Orvya IA vem antes, na largura toda.
   return (
     <>
       <ContactCaptainCard contactId={c.id} />

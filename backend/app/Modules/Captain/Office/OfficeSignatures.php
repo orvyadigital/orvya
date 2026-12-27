@@ -27,9 +27,9 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Assinatura digital (ODSign, /app/odsign) no Assistente: consultar e buscar envelopes, ver os detalhes (documentos,
+ * Assinatura digital (ODSign, /app/odsign) no Orvya IA: consultar e buscar envelopes, ver os detalhes (documentos,
  * destinatários, situação de cada um e a trilha do ODSign), entregar no chat o documento assinado ou o comprovante,
- * criar envelope com documentos do Orvya ou arquivos da conversa (anexos e arquivos que o Assistente entregou), enviar,
+ * criar envelope com documentos do Orvya ou arquivos da conversa (anexos e arquivos que o Orvya IA entregou), enviar,
  * reenviar, anular, excluir, restaurar, mudar os vínculos e guardar o assinado nos documentos.
  *
  * Tudo passa pelo {@see OdsignEnvelopesService}, o mesmo serviço da tela: as regras do ODSign, o espelho, os avisos e a
@@ -38,8 +38,8 @@ use Throwable;
  * do OK da pessoa.
  *
  * Depois de criado, o envelope não muda no ODSign (a API não edita assunto, documentos nem destinatários): como na tela,
- * o rascunho se corrige copiando (`copiarDe`), e o Assistente pode tirar o rascunho antigo do Orvya na mesma confirmação.
- * Envelope de processo em segredo de justiça fica de fora, como no resto do Assistente.
+ * o rascunho se corrige copiando (`copiarDe`), e o Orvya IA pode tirar o rascunho antigo do Orvya na mesma confirmação.
+ * Envelope de processo em segredo de justiça fica de fora, como no resto do Orvya IA.
  */
 final class OfficeSignatures
 {
@@ -84,7 +84,7 @@ final class OfficeSignatures
         'codigo_whatsapp' => 'whatsapp', 'link_pessoal' => 'link',
     ];
 
-    /** Arquivos que o Assistente entrega no chat: argumento => tipo do download do ODSign (só os PDFs). */
+    /** Arquivos que o Orvya IA entrega no chat: argumento => tipo do download do ODSign (só os PDFs). */
     private const FILES = ['assinado' => 'signed', 'comprovante' => 'certificate', 'final' => 'final', 'original' => 'original'];
 
     /** Tipos de arquivo que o ODSign aceita no envelope. */
@@ -945,7 +945,7 @@ final class OfficeSignatures
         return $v === '' || in_array(self::fold($v), ['nenhum', 'nenhuma', 'null', 'desvincular'], true) ? null : $v;
     }
 
-    /** A linha do envelope para o Assistente. @param array<string, mixed> $e */
+    /** A linha do envelope para o Orvya IA. @param array<string, mixed> $e */
     private static function row(array $e): array
     {
         return array_filter([
@@ -1118,7 +1118,7 @@ final class OfficeSignatures
         return $names[$parts[0] ?? ''] ?? $path;
     }
 
-    /** Motivo da falha, para o Assistente e para o cartão. */
+    /** Motivo da falha, para o Orvya IA e para o cartão. */
     private static function failure(Throwable $e): string
     {
         if ($e instanceof AppError) {

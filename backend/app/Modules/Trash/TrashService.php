@@ -397,7 +397,7 @@ class TrashService
 
     /**
      * Processo em segredo de justiça com publicação ou envelope de assinatura: o registro fica, oculto e sem os dados,
-     * porque é ele que diz que os dois são sigilosos e os mantém fora do Assistente.
+     * porque é ele que diz que os dois são sigilosos e os mantém fora do Orvya IA.
      */
     private static function secrecyKeptBy(string $tenantId, string $matterId): bool
     {

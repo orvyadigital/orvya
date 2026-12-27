@@ -14,7 +14,7 @@ import { useAccount } from './account';
 import { FeaturesPanel } from './FeaturesPanel';
 import { UsagePanel } from './UsagePanel';
 
-const TITLE = 'Assistente';
+const TITLE = 'Orvya IA';
 const SECTIONS = ['funcionalidades', 'utilizacao', 'consumo'] as const;
 type Section = (typeof SECTIONS)[number];
 
@@ -24,7 +24,7 @@ const TABS: TabItem<Section>[] = [
   { value: 'consumo', label: 'Uso e consumo' },
 ];
 
-/** O que o Assistente faz no escritório, quem o usa e o consumo do mês. */
+/** O que o Orvya IA faz no escritório, quem o usa e o consumo do mês. */
 function AssistantSettings() {
   const perms = usePerms();
   const client = useQueryClient();
@@ -41,7 +41,7 @@ function AssistantSettings() {
               <>
                 {!account.ready && (
                   <Banner tone="warning">
-                    O Assistente está indisponível no momento. A equipe do Orvya já foi avisada.
+                    O Orvya IA está indisponível no momento. A equipe do Orvya já foi avisada.
                   </Banner>
                 )}
                 {section === 'funcionalidades' && (
@@ -55,8 +55,8 @@ function AssistantSettings() {
             ) : (
               <EmptyState
                 illustration="suggestion"
-                title="Assistente indisponível"
-                description="O Assistente não está disponível para o seu escritório."
+                title="Orvya IA indisponível"
+                description="O Orvya IA não está disponível para o seu escritório."
               />
             )
           }

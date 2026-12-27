@@ -15,7 +15,7 @@
 | Tribunais | DJEN, JUS.BR e portais dos tribunais, chamados e agendados pelo Laravel | `services/engine/src/modules/search-api` |
 | Navegador | Chromium para os conectores que exigem navegador | `services/court-browser` |
 | Tempo real | Relay SSE em Node; a autorização continua no PHP | `services/realtime` |
-| Assistente | API da Anthropic, base de conhecimento com embeddings locais | `backend/app/Modules/Captain`, serviço `embeddings` |
+| Orvya IA | API da Anthropic, base de conhecimento com embeddings locais | `backend/app/Modules/Captain`, serviço `embeddings` |
 | Arquivos | S3 compatível: o MinIO do Compose ou o bucket escolhido em Super Admin › Integrações | `backend/app/Core/Services/StorageService.php` |
 
 O site público e a central de ajuda ficam fora do app: veja [site e central de ajuda](modulos/site-externo.md).

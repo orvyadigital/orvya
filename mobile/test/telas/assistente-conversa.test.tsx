@@ -60,7 +60,7 @@ describe('conversa guardada', () => {
 
   test('uma continuação tocada segue como pergunta e não apaga o que está na caixa', async () => {
     await openSaved([ASKED, READ], { [SEND]: () => new LiveAnswer().stream });
-    await screen.findByText('Sugestões');
+    await screen.findByText('Apresente os principais pontos em tópicos');
     await type('Rascunho');
     await fireEvent.press(screen.getByText('Recomende os próximos passos práticos'));
     await waitFor(() =>
@@ -73,14 +73,14 @@ describe('conversa guardada', () => {
     );
     expect(messageBox().props.value).toBe('Rascunho');
     // Enquanto ela responde, não há outra continuação para tocar.
-    expect(screen.queryByText('Sugestões')).toBeNull();
+    expect(screen.queryByText('Apresente os principais pontos em tópicos')).toBeNull();
   });
 
   test('refaz a última resposta', async () => {
     await openSaved([ASKED, READ], { [SEND]: () => new LiveAnswer().stream });
     await press('Refazer a resposta');
     await waitFor(() => expect(lastBody()).toEqual({ chatId: 'c1', regenerate: true }));
-    expect(await screen.findByText('Pensando…')).toBeTruthy();
+    expect(await screen.findByText('Lendo o seu pedido')).toBeTruthy();
   });
 
   test('acompanha a resposta que o servidor ainda escreve, até ela terminar, e para quando pedem', async () => {
@@ -116,7 +116,7 @@ describe('conversa guardada', () => {
       [ASKED, answer('', { status: 'FAILED', error: 'A conta da Anthropic atingiu o limite de uso.' })],
       { [SEND]: () => new LiveAnswer().stream },
     );
-    expect(await screen.findByText('O Assistente não conseguiu responder agora.')).toBeTruthy();
+    expect(await screen.findByText('O Orvya IA não conseguiu responder agora.')).toBeTruthy();
     expect(screen.queryByText(/Anthropic/)).toBeNull();
     await fireEvent.press(screen.getByText('Tentar de novo'));
     await waitFor(() => expect(lastBody()).toMatchObject({ regenerate: true }));
@@ -125,9 +125,9 @@ describe('conversa guardada', () => {
   test('conversa que não existe mais explica e deixa começar outra', async () => {
     await openAssistant('/assistente/c1', { 'GET /captain/chats/c1': new Refusal(404, 'NOT_FOUND') });
     expect(await screen.findByText('Conversa não encontrada')).toBeTruthy();
-    expect(screen.queryByLabelText('Mensagem para o Assistente')).toBeNull();
+    expect(screen.queryByLabelText('Mensagem para o Orvya IA')).toBeNull();
     await fireEvent.press(screen.getByText('Começar uma conversa'));
-    expect(await screen.findByText('Como posso ajudar, Carla?')).toBeTruthy();
+    expect(await screen.findByText('Por onde começamos, Carla?')).toBeTruthy();
   });
 
   test('sem conseguir abrir, mostra o erro e tenta de novo', async () => {
@@ -186,15 +186,15 @@ describe('conversa guardada', () => {
     expect(await screen.findByText('Conversa excluída.')).toBeTruthy();
     expect(server.sent('DELETE /captain/chats/c1')).toHaveLength(1);
     // A tela segue numa conversa em branco, no mesmo lugar.
-    expect(await screen.findByText('Como posso ajudar, Carla?')).toBeTruthy();
+    expect(await screen.findByText('Por onde começamos, Carla?')).toBeTruthy();
   });
 });
 
 describe('quando não dá para usar', () => {
   test('desligado no escritório: explica e não oferece nada', async () => {
     await openAssistant('/assistente/nova', { 'GET /captain/status': { available: false } });
-    expect(await screen.findByText('O Assistente não está ativo neste escritório')).toBeTruthy();
-    expect(screen.queryByLabelText('Mensagem para o Assistente')).toBeNull();
+    expect(await screen.findByText('O Orvya IA não está ativo neste escritório')).toBeTruthy();
+    expect(screen.queryByLabelText('Mensagem para o Orvya IA')).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
@@ -204,10 +204,10 @@ describe('quando não dá para usar', () => {
       'GET /captain/status': () => (fails ? new Refusal(500, 'INTERNAL', 'Tente mais tarde.') : status()),
     });
     await screen.findByText('Tentar novamente');
-    expect(screen.queryByText('O Assistente não está ativo neste escritório')).toBeNull();
+    expect(screen.queryByText('O Orvya IA não está ativo neste escritório')).toBeNull();
     fails = false;
     await fireEvent.press(screen.getByText('Tentar novamente'));
-    expect(await screen.findByText('Como posso ajudar, Carla?')).toBeTruthy();
+    expect(await screen.findByText('Por onde começamos, Carla?')).toBeTruthy();
   });
 
   test('créditos no fim: avisa uma vez por sessão', async () => {
@@ -218,7 +218,7 @@ describe('quando não dá para usar', () => {
     });
     expect(
       await screen.findByText(
-        'Restam 60 dos 500 créditos do Assistente neste mês. Quando acabarem, ele volta a responder no dia 1º.',
+        'Restam 60 dos 500 créditos do Orvya IA neste mês. Quando acabarem, ele volta a responder no dia 1º.',
       ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByText('Entendi'));
@@ -231,10 +231,10 @@ describe('quando não dá para usar', () => {
       'GET /captain/status': NO_CREDITS,
       'POST /captain/chat/messages/r1/decide': () => new LiveAnswer().stream,
     });
-    expect(await screen.findByText('O Assistente não pode responder agora')).toBeTruthy();
+    expect(await screen.findByText('O Orvya IA não pode responder agora')).toBeTruthy();
     expect(
       screen.getByText(
-        'O limite de uso do Assistente deste mês foi atingido. Ele volta no dia 1º do próximo mês.',
+        'O limite de uso do Orvya IA deste mês foi atingido. Ele volta no dia 1º do próximo mês.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/comprar|contratar|plano/i)).toBeNull();
@@ -251,10 +251,10 @@ describe('quando não dá para usar', () => {
     await openSaved([ASKED, waiting], {
       'GET /captain/status': status({
         canUse: false,
-        reason: 'Só os administradores do escritório usam o Assistente.',
+        reason: 'Só os administradores do escritório usam o Orvya IA.',
       }),
     });
-    expect(await screen.findByText('Só os administradores do escritório usam o Assistente.')).toBeTruthy();
+    expect(await screen.findByText('Só os administradores do escritório usam o Orvya IA.')).toBeTruthy();
     expect(await screen.findByText(/Ligar para o cliente/)).toBeTruthy();
     expect(screen.queryByText('Pode fazer')).toBeNull();
   });

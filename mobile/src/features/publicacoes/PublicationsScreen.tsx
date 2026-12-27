@@ -13,7 +13,7 @@ import { useCounts } from './queries';
 import { KINDS, type ListContext } from './rules';
 
 const INITIAL: ListContext = { status: 'RECEIVED', kind: 'ALL', q: '', period: 'all' };
-/** Leituras do Assistente que aparecem nos cartões. */
+/** Leituras do Orvya IA que aparecem nos cartões. */
 const ANALYSES = ['captain', 'publications'];
 const openNames = () => router.push('/publicacoes/nomes' as Href);
 

@@ -3,17 +3,21 @@ import Svg, { Path } from 'react-native-svg';
 import { ICON_PATHS } from '@orvya/ui/icon-paths';
 import { colors, iconSize, iconStroke, useShade, type Color, type IconRole } from '@/theme';
 
-/** Desenhos que só existem no app, na grade de 24 e com o traço do catálogo do web. */
+/** Desenhos que só existem no app, na grade de 24: os de traço, com o traço do catálogo do web, e a marca do Orvya IA. */
 const APP_ICONS = {
   /** Dois traços, o de baixo mais curto: o sinal de menu lateral dos apps de iPhone. */
-  menu: { d: 'M4 8.5h16M4 15.5h10' },
+  menu: { d: 'M4 8.5h16M4 15.5h10', stroke: true },
   /** A seta do botão de voltar; assets/imagens/voltar.png é este mesmo desenho, para a barra do iPhone. */
-  back: { d: 'M14.75 5.25 8 12l6.75 6.75' },
-  /** A marca do Assistente em traço, sem os brilhos: a cabeça ocupa a grade como os outros desenhos. */
+  back: { d: 'M14.75 5.25 8 12l6.75 6.75', stroke: true },
+  /** A letra da marca Orvya IA na grade de 24: a faísca é o segundo traçado, na cor dela. */
   assistant: {
-    d: 'M21.62 12C21.5 13.49 21.26 16.28 20.81 17.61C20.69 17.97 20.53 18.31 20.27 18.58C19.38 19.49 17.54 19.54 16.34 19.66C13.32 19.98 10.33 19.97 7.31 19.65C6.43 19.56 5.51 19.48 4.66 19.21C4.2 19.06 3.76 18.83 3.44 18.45C2.26 17.01 2.16 9.72 2.34 7.7C2.41 6.82 2.61 5.92 3.37 5.38C4.28 4.72 5.56 4.63 6.64 4.48C10.19 3.99 13.72 3.99 17.27 4.47C18.22 4.6 19.22 4.7 20.12 5.07C20.52 5.23 20.89 5.47 21.16 5.82C22.07 6.99 21.75 10.5 21.62 12ZM7.82 9.43V11.49M10.69 9.43V11.49',
+    d: 'M10.13 2.87H13.87L22.56 21.13H19.48L12 5.41L4.52 21.13H1.44L10.13 2.87Z',
+    spark:
+      'M11.67 12.24C11.67 12.06 11.82 11.91 12 11.91C12.18 11.91 12.33 12.06 12.33 12.24Q12.81 15.58 16.14 16.05C16.33 16.05 16.47 16.2 16.47 16.38C16.47 16.56 16.33 16.71 16.14 16.71Q12.81 17.19 12.33 20.52C12.33 20.71 12.18 20.86 12 20.86C11.82 20.86 11.67 20.71 11.67 20.52Q11.19 17.19 7.86 16.71C7.67 16.71 7.53 16.56 7.53 16.38C7.53 16.2 7.67 16.05 7.86 16.05Q11.19 15.58 11.67 12.24Z',
   },
-};
+  /** Segue para uma pergunta pronta. */
+  ask: { d: 'M7 17 17 7M8.5 7H17v8.5', stroke: true },
+} satisfies Record<string, Drawing>;
 
 export type IconName = keyof typeof ICON_PATHS | keyof typeof APP_ICONS;
 
@@ -22,6 +26,8 @@ interface Drawing {
   /** Só nas marcas preenchidas, que têm a própria caixa. */
   viewBox?: string;
   stroke?: true;
+  /** Só na marca do Orvya IA: a parte azul. */
+  spark?: string;
 }
 
 /** O desenho de um ícone, para quem o entrega ao sistema em vez de pôr na tela. */
@@ -53,9 +59,13 @@ export function Glyph({
   /** Espessura do traço em pontos, a mesma em qualquer tamanho de desenho. */
   stroke?: number;
 }) {
-  const paint = useShade()(color);
+  const shade = useShade();
   const icon = drawingOf(name);
-  const brand = name in ICON_PATHS && !icon.stroke;
+  // A marca do Orvya IA tem as próprias cores; sobre um fundo cheio, fica numa cor só, a do texto ao lado.
+  const own = !!icon.spark && color !== colors.inverse;
+  const paint = shade(own ? colors.iaInk : color);
+  const filled = !icon.stroke;
+  const brand = filled && name in ICON_PATHS;
   const side = brand ? size * BRAND : size;
   return (
     <View
@@ -69,12 +79,13 @@ export function Glyph({
       <Svg width={side} height={side} viewBox={brand ? icon.viewBox : `0 0 ${GRID} ${GRID}`}>
         <Path
           d={icon.d}
-          fill={brand ? paint : 'none'}
-          stroke={brand ? undefined : paint}
-          strokeWidth={brand ? undefined : (stroke * GRID) / size}
+          fill={filled ? paint : 'none'}
+          stroke={filled ? undefined : paint}
+          strokeWidth={filled ? undefined : (stroke * GRID) / size}
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {!!icon.spark && <Path d={icon.spark} fill={own ? shade(colors.iaSpark) : paint} />}
       </Svg>
     </View>
   );

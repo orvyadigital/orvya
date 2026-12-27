@@ -39,11 +39,14 @@ import { Text } from './Text';
 /** Cabeçalho das telas de abertura das abas: o botão do menu lateral, o título e as ações, em botões de vidro. */
 export function TabHeader({
   title,
+  brand,
   subtitle,
   leading,
   actions,
 }: {
   title: string;
+  /** Marca no meio do cabeçalho, no lugar do título, que ela própria diz ao VoiceOver. */
+  brand?: ReactNode;
   subtitle?: string;
   leading?: ReactNode;
   actions?: ReactNode;
@@ -65,15 +68,17 @@ export function TabHeader({
         )}
         {leading}
         <View style={styles.headerTitles}>
-          <Text
-            variant="title"
-            accessibilityRole="header"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-          >
-            {title}
-          </Text>
+          {!brand && (
+            <Text
+              variant="title"
+              accessibilityRole="header"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              {title}
+            </Text>
+          )}
           {!!subtitle && (
             <Text variant="small" tone="muted" numberOfLines={1}>
               {subtitle}
@@ -81,6 +86,11 @@ export function TabHeader({
           )}
         </View>
         {actions && <Glass style={styles.headerActions}>{actions}</Glass>}
+        {brand && (
+          <View pointerEvents="none" style={styles.headerBrand}>
+            {brand}
+          </View>
+        )}
       </View>
     </View>
   );
@@ -443,6 +453,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   headerTitles: { flex: 1, minWidth: 0 },
+  headerBrand: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   headerMenu: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   headerActions: {
     flexDirection: 'row',

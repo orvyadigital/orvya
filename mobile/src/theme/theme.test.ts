@@ -135,11 +135,11 @@ test('um tamanho de ícone por papel, com o mesmo traço nos botões', () => {
   expect(iconStroke.button).toBe(iconStroke.text);
 });
 
-test('a fonte é a do iPhone, só pelo peso, nunca em 700 e em seis tamanhos', () => {
+test('a fonte é a do iPhone, só pelo peso, nunca em 700 e em sete tamanhos', () => {
   expect(Object.values(fonts).map(({ fontWeight }) => fontWeight)).toEqual(['400', '500', '600']);
   const styles = Object.values(typography);
   for (const style of styles) expect(style).not.toHaveProperty('fontFamily');
   expect([...new Set(styles.map(({ fontSize }) => fontSize))].sort((a, b) => a - b)).toEqual([
-    11, 13, 15, 17, 20, 22,
+    11, 13, 15, 17, 20, 22, 34,
   ]);
 });

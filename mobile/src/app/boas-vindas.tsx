@@ -30,7 +30,7 @@ const SLIDES: { art: LineArtName; title: string; text: string }[] = [
   },
   {
     art: 'assistant',
-    title: 'Um Assistente ao seu lado',
+    title: 'O Orvya IA ao seu lado',
     text: 'Tire dúvidas sobre os processos e prepare textos em uma conversa',
   },
 ];

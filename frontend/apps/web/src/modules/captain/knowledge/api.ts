@@ -1,5 +1,5 @@
-// Base de conhecimento do Assistente e as ferramentas do escritório: tipos e chaves de cache das telas de
-// Configurações › Assistente. Tudo aqui é de administrador do escritório.
+// Base de conhecimento do Orvya IA e as ferramentas do escritório: tipos e chaves de cache das telas de
+// Configurações › Orvya IA. Tudo aqui é de administrador do escritório.
 
 import { api } from '@/lib/api';
 
@@ -83,7 +83,7 @@ export interface CustomTool {
   createdAt: string | null;
 }
 
-/** `result.resposta`: o que voltaria ao Assistente, já com o modelo de resposta aplicado. */
+/** `result.resposta`: o que voltaria ao Orvya IA, já com o modelo de resposta aplicado. */
 export interface ToolTestResult {
   ok: boolean;
   error: string | null;

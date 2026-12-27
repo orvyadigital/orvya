@@ -69,6 +69,11 @@ export const colors = {
   /** Texto e ícone por cima de `strong`. */
   onStrong: themed(white, navy),
 
+  /** Orvya IA: a Tinta das letras do logo e do botão de enviar, branca no escuro, e o azul da faísca. */
+  iaInk: themed(token['identity-ia-ink'], white),
+  onIaInk: themed(white, token['identity-ia-ink']),
+  iaSpark: themed(token['identity-primary-600'], token['identity-ia-spark-dark']),
+
   /** Preenchimento azul: botões, marcações e o que está escolhido. */
   primary: deep,
   primaryPressed: token['identity-primary-700'],
@@ -289,10 +294,12 @@ export const fonts = {
 } as const satisfies Record<string, TextStyle>;
 
 /**
- * Papéis de texto, nos tamanhos do iOS: 22, 20, 17, 15, 13 e 11, e nenhum outro. O texto escolhe o papel; tamanho solto numa
+ * Papéis de texto, nos tamanhos do iOS: 34, 22, 20, 17, 15, 13 e 11, e nenhum outro. O texto escolhe o papel; tamanho solto numa
  * tela o lint recusa.
  */
 export const typography = {
+  /** Saudação do Orvya IA, o título grande do iPhone. */
+  greeting: { ...fonts.semibold, fontSize: 34, lineHeight: 41 },
   /** Título das telas das abas, da entrada e do registro aberto (nome do processo, da pessoa). */
   title: { ...fonts.semibold, fontSize: 22, lineHeight: 28 },
   /** Números de destaque e título de seção. */
@@ -301,7 +308,7 @@ export const typography = {
   heading: { ...fonts.semibold, fontSize: 17, lineHeight: 22 },
   /** Texto dos campos, das linhas de menu e dos botões grandes. */
   input: { ...fonts.regular, fontSize: 17, lineHeight: 22 },
-  /** Texto longo para leitura (publicação, resposta do Assistente). */
+  /** Texto longo para leitura (publicação, resposta do Orvya IA). */
   reading: { ...fonts.regular, fontSize: 17, lineHeight: 25 },
   body: { ...fonts.regular, fontSize: 15, lineHeight: 20 },
   medium: { ...fonts.medium, fontSize: 15, lineHeight: 20 },

@@ -1232,7 +1232,7 @@ class OdsignEnvelopesService
     }
 
     /**
-     * O mesmo arquivo de {@see download()}, em bytes, para o Assistente entregar no chat (com a mesma auditoria).
+     * O mesmo arquivo de {@see download()}, em bytes, para o Orvya IA entregar no chat (com a mesma auditoria).
      *
      * @return array{body: string, name: string, mime: string, subject: string, contactId: ?string}
      */

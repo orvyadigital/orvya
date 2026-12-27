@@ -227,7 +227,7 @@ describe('catálogo de ícones do app', () => {
     expect(missing).toEqual([]);
   });
 
-  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7 e o ícone captain a marca do Assistente, preenchidos)', () => {
+  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7 e o ícone captain a marca do Orvya IA, preenchidos)', () => {
     for (const [name, entry] of Object.entries(ICON_PATHS)) {
       const { viewBox, d } = entry;
       const stroke = 'stroke' in entry && entry.stroke;
@@ -235,8 +235,8 @@ describe('catálogo de ícones do app', () => {
         expect(viewBox).toBe('0 128 1536 1536');
         expect(stroke).toBe(false);
       } else if (name === 'captain') {
-        // A cabeça no tamanho dos demais ícones; o brilho (duas estrelas no canto superior direito) passa da caixa: a mesma moldura de CAPTAIN_VIEWBOX em modules/captain/icons.tsx.
-        expect(viewBox).toBe('43 -17 534 534');
+        // A letra com a faísca, na grade de 100 do arquivo da marca (docs/identidade-visual/orvya-ia.md).
+        expect(viewBox).toBe('0 0 100 100');
         expect(stroke).toBe(false);
       } else {
         expect(viewBox, name).toBe('1 1 22 22');

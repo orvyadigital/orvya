@@ -11,8 +11,8 @@ permissão do titular; os arquivos `assets/fonts/HubSpot*.woff2` ficam só no se
 repositório público), com Onest e Literata (OFL) como alternativas, ícones Lucide (ISC) em
 `assets/img/hs-icons.svg` com os mesmos ids `oi-*` do conjunto anterior, ícones das lojas de aplicativos do Simple Icons (CC0),
 fundo creme, cartões com borda fina, faixa final escura e rodapé em colunas. Mantém a cor primária (`#2781F6`)
-e os logotipos do Orvya. O Assistente usa o azul primário com degradê até o azul bebê `#7FD4FF` (`orvya-captain.css`, variável
-`--cpt-grad`; ver `docs/identidade-visual/assistente-cores.md`).
+e os logotipos do Orvya. O Orvya IA tem marca própria, com letras e botões em Tinta e azul só na faísca
+(`orvya-captain.css`; ver `docs/identidade-visual/orvya-ia.md`).
 
 - `tema-orvya-hs/inc/hs-nav.php`: estrutura do menu (Recursos, Soluções, Planos, Conteúdos), barra utilitária e rodapé.
 - `tema-orvya-hs/header.php`, `footer.php`: cabeçalho e rodapé novos.
@@ -48,9 +48,12 @@ Gerado por `conteudo/home.py` (página inicial, ID 8) e `conteudo/lp.py` (campan
 monitoramento de publicações, ID 227, criada nesta mudança). O HTML gerado está em `conteudo/gerado/`
 e é o registro do que está no ar: mudança em página publicada entra como troca de trecho (`conteudo/textos.php`, abaixo).
 
-Recursos e soluções (25 páginas e os 2 índices, exceto a do Assistente) são convertidos do HTML anterior por
+Recursos e soluções (25 páginas e os 2 índices, exceto a do Orvya IA) são convertidos do HTML anterior por
 `conteudo/convert.py` (`python3 convert.py <export-das-páginas.json> <saída>`); o resultado está em
 `conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
+
+A troca do nome e da marca da IA em todas as páginas, artigos e no menu é `conteudo/orvya-ia.php` (só simula; com `aplicar`, guarda
+a cópia e grava); os desenhos vêm de `conteudo/orvya-ia.json`. Os dois arquivos vão juntos para o servidor.
 
 Correções de trecho nas páginas e nos artigos ficam em `conteudo/textos/<data>.json`, com o antes, o depois e quantas vezes
 o trecho aparece. `conteudo/textos.php` confere e só simula por padrão; com `aplicar`, guarda a cópia do que muda e grava

@@ -8,11 +8,12 @@ import { PressScale } from './PressScale';
 import { Text } from './Text';
 
 /**
- * Botões em pílula de vidro: azul na ação principal, vermelho nas que destroem e sem cor nas demais. No vidro sem cor, o
+ * Botões em pílula de vidro: azul na ação principal, vermelho nas que destroem, em Tinta nas do Orvya IA (branco no
+ * escuro) e sem cor nas demais. No vidro sem cor, o
  * ícone e o texto são sempre pretos, e brancos no tema escuro; no colorido, brancos. Só o que exclui ou encerra pode ter o
  * texto vermelho no vidro sem cor.
  */
-export type ButtonVariant = 'primary' | 'neutral' | 'danger' | 'dangerSoft';
+export type ButtonVariant = 'primary' | 'neutral' | 'danger' | 'dangerSoft' | 'brand';
 
 const VARIANTS: Record<ButtonVariant, { tone: GlassTone; color: Color }> = {
   primary: { tone: 'primary', color: colors.inverse },
@@ -20,6 +21,8 @@ const VARIANTS: Record<ButtonVariant, { tone: GlassTone; color: Color }> = {
   danger: { tone: 'danger', color: colors.inverse },
   /** Vidro branco com o texto vermelho (ex.: "Não é do escritório"). */
   dangerSoft: { tone: 'plain', color: colors.alert },
+  /** O que o Orvya IA faz: pedir uma leitura, confirmar uma alteração. */
+  brand: { tone: 'brand', color: colors.onIaInk },
 };
 
 export interface ButtonProps {

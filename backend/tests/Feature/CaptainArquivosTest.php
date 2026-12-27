@@ -16,7 +16,7 @@ use Tests\ApiClient;
 use Tests\TestCase;
 use ZipArchive;
 
-/** Arquivos que o Assistente gera na conversa: guardados enquanto ela os cita e salvos nos documentos só com o OK da pessoa. */
+/** Arquivos que o Orvya IA gera na conversa: guardados enquanto ela os cita e salvos nos documentos só com o OK da pessoa. */
 class CaptainArquivosTest extends TestCase
 {
     use CaptainCartoes;

@@ -41,7 +41,7 @@ trait CaptainCartoes
     }
 
     /**
-     * O Assistente pede as alterações e a resposta para nos cartões.
+     * O Orvya IA pede as alterações e a resposta para nos cartões.
      *
      * @param  list<array{0: string, 1: array<string, mixed>}>  $tools
      * @return array{messageId: string, chatId: string, cards: list<array<string, mixed>>}

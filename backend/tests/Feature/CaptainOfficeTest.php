@@ -35,7 +35,7 @@ use Tests\TestCase;
 require_once __DIR__.'/PlanosFixtures.php';
 
 /**
- * O Assistente no app dos escritórios com o motor falso: a política do Super Admin, a chave de API única da plataforma,
+ * O Orvya IA no app dos escritórios com o motor falso: a política do Super Admin, a chave de API única da plataforma,
  * as preferências do escritório (funcionalidades, quem usa, teto), as tarefas (editor, publicação com prazo calculado,
  * processo), o Copilot com as permissões de quem pergunta, as rotas de modelo, os créditos e a chave recusada.
  * Os dados de cada cenário são únicos; as configurações globais são apagadas ao fim de cada teste.
@@ -58,7 +58,7 @@ class CaptainOfficeTest extends TestCase
     {
         app(SettingsService::class)->remove(OfficePolicy::KEY);
         app(SettingsService::class)->remove(OfficePolicy::CATALOG_KEY);
-        // A chave de API do Assistente também é global.
+        // A chave de API do Orvya IA também é global.
         app(SettingsService::class)->remove(CaptainSettings::KEY);
         parent::tearDown();
     }
@@ -78,7 +78,7 @@ class CaptainOfficeTest extends TestCase
         $url = '/superadmin/captain/offices/';
         $sa['client']->put($url.'policy', ['routes' => ['strong' => ['model' => 'claude-opus-6-1']]])->assertStatus(422);
 
-        // Fora da lista: gerações antigas, com data no nome e famílias que o Assistente não usa.
+        // Fora da lista: gerações antigas, com data no nome e famílias que o Orvya IA não usa.
         $this->llm->models = ['claude-opus-6-1', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-6', 'claude-sonnet-7-10', 'claude-haiku-5-5', 'claude-haiku-4-5-20251001', 'claude-opus-4-8', 'claude-mythos-5-2'];
         $r = $sa['client']->post($url.'models/refresh')->assertOk()
             ->assertJsonPath('refresh.api.ok', true)->assertJsonPath('refresh.subscription.ok', false)
@@ -130,7 +130,7 @@ class CaptainOfficeTest extends TestCase
         $this->assertTrue($status->json('canUse'));
         $this->assertNull($status->json('reason'));
 
-        // Plano sem o Assistente.
+        // Plano sem o Orvya IA.
         $plan = $this->setPlanFunctions($t['tenant']->id, []);
         $sa['client']->put('/superadmin/captain/offices/policy', ['plans' => [['id' => $plan->id, 'enabled' => false, 'credits' => 0]]])->assertOk();
         $t['client']->get('/captain/status')->assertOk()->assertJsonPath('available', false);
@@ -292,7 +292,7 @@ class CaptainOfficeTest extends TestCase
         $this->assertTrue($r->json('ok'));
         $this->assertNull($r->json('settings.lastError'));
 
-        // Removida a chave salva, volta a do ambiente; sem ela, o Assistente fica sem chave.
+        // Removida a chave salva, volta a do ambiente; sem ela, o Orvya IA fica sem chave.
         $sa['client']->put('/superadmin/captain/settings', ['removeKey' => true])->assertOk()->assertJsonPath('settings.keySource', 'env');
         config(['orvya.captain.anthropic_key' => null]);
         $sa['client']->get('/superadmin/captain/settings')->assertOk()->assertJsonPath('settings.keySource', null)->assertJsonPath('settings.ready', false);
@@ -533,12 +533,12 @@ class CaptainOfficeTest extends TestCase
         $this->assertEquals([3, 3, false, false], [$status->json('credits.total'), $status->json('credits.left'), $status->json('credits.low'), $status->json('credits.blocked')]);
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertOk();
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'b'])->assertOk();
-        // Sobrou 1 de 3: abaixo de 20%? Não (33%). Gastos os 3, o Assistente para.
+        // Sobrou 1 de 3: abaixo de 20%? Não (33%). Gastos os 3, o Orvya IA para.
         $this->assertFalse($t['client']->get('/captain/status')->json('credits.low'));
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'c'])->assertOk();
         $status = $t['client']->get('/captain/status')->assertOk();
         $this->assertEquals([0, true, true, false], [$status->json('credits.left'), $status->json('credits.low'), $status->json('credits.blocked'), $status->json('canUse')]);
-        $this->assertStringContainsString('créditos do Assistente deste mês acabaram', (string) $status->json('reason'));
+        $this->assertStringContainsString('créditos do Orvya IA deste mês acabaram', (string) $status->json('reason'));
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'd'])->assertStatus(402);
 
         // O custo real vira crédito pelo câmbio, com a margem, dividido pelo valor do crédito.
@@ -567,10 +567,10 @@ class CaptainOfficeTest extends TestCase
 
         // O escritório recebe um texto genérico, sem falar de chave, de provedor nem de tecnologia.
         $r = $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(502);
-        $this->assertSame('O Assistente está indisponível no momento. Tente mais tarde.', $r->json('error.message'));
+        $this->assertSame('O Orvya IA está indisponível no momento. Tente mais tarde.', $r->json('error.message'));
         $this->assertStringNotContainsStringIgnoringCase('chave', (string) $r->json('error.message'));
 
-        // Quem cuida da plataforma vê o motivo em Super Admin › Assistente › Configurações.
+        // Quem cuida da plataforma vê o motivo em Super Admin › Orvya IA › Configurações.
         $settings = $sa['client']->get('/superadmin/captain/settings')->assertOk();
         $this->assertSame('authentication_error: invalid x-api-key', $settings->json('settings.lastError'));
         $this->assertNotNull($settings->json('settings.lastErrorAt'));
@@ -607,14 +607,14 @@ class CaptainOfficeTest extends TestCase
 
         $this->assertCount(4, array_unique($messages));
         foreach ($messages as $message) {
-            $this->assertStringStartsWith('O Assistente ', $message);
+            $this->assertStringStartsWith('O Orvya IA ', $message);
             $this->assertDoesNotMatchRegularExpression('/Anthropic|Claude|HTTP|token|chave|Super Admin|exit/i', $message);
         }
         // O motivo de verdade fica no uso, para quem cuida da plataforma.
         $this->assertTrue(CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('error', 'like', '%HTTP 400%')->exists());
     }
 
-    /** Ninguém fica olhando a tela de configurações: a chave recusada para o Assistente de todos os escritórios, e a equipe precisa saber. */
+    /** Ninguém fica olhando a tela de configurações: a chave recusada para o Orvya IA de todos os escritórios, e a equipe precisa saber. */
     public function test_chave_recusada_avisa_os_super_admins_por_email_uma_vez_por_ocorrencia(): void
     {
         $sa = $this->enable();
@@ -625,7 +625,7 @@ class CaptainOfficeTest extends TestCase
         $avisos = static fn () => OutboundMessage::admin()->where('to', $sa['email'])->where('template', 'ops.alert')->pluck('subject')->all();
         $pede()->assertStatus(502);
         $pede()->assertStatus(502);
-        $this->assertSame(['Assistente parado: chave recusada — Orvya'], $avisos());
+        $this->assertSame(['Orvya IA parado: chave recusada — Orvya'], $avisos());
         $pede()->assertOk();
         $pede()->assertStatus(502);
         $this->assertCount(2, $avisos());
@@ -661,7 +661,7 @@ class CaptainOfficeTest extends TestCase
         $pede()->assertOk()->assertJsonPath('text', 'respondeu pela chave');
         $pede()->assertOk();
         $alertas = self::alertas($sa['email']);
-        $this->assertSame(['Assistente: token da assinatura recusado — Orvya'], array_column($alertas, 0));
+        $this->assertSame(['Orvya IA: token da assinatura recusado — Orvya'], array_column($alertas, 0));
         $this->assertStringContainsString('continuam atendidos pela chave de API, com custo por uso', $alertas[0][1]);
         $this->assertStringNotContainsString('indisponível', $alertas[0][1]);
     }
@@ -675,13 +675,13 @@ class CaptainOfficeTest extends TestCase
         // A chave de API também é recusada: ninguém responde no lugar da assinatura.
         $this->llm->script = [['throw' => ['AUTH', 'authentication_error: invalid x-api-key']]];
         $pede();
-        $this->assertEqualsCanonicalizing(['Assistente parado: token recusado — Orvya', 'Assistente parado: chave recusada — Orvya'], array_column(self::alertas($sa['email']), 0));
+        $this->assertEqualsCanonicalizing(['Orvya IA parado: token recusado — Orvya', 'Orvya IA parado: chave recusada — Orvya'], array_column(self::alertas($sa['email']), 0));
 
         // Sem chave de API nenhuma.
         app(CaptainSettings::class)->clearFailure(true);
         config(['orvya.captain.anthropic_key' => null]);
         $pede();
-        $this->assertSame(2, array_count_values(array_column(self::alertas($sa['email']), 0))['Assistente parado: token recusado — Orvya']);
+        $this->assertSame(2, array_count_values(array_column(self::alertas($sa['email']), 0))['Orvya IA parado: token recusado — Orvya']);
     }
 
     public function test_super_admin_ve_os_creditos_por_escritorio_e_o_gasto_por_rota(): void
@@ -710,7 +710,7 @@ class CaptainOfficeTest extends TestCase
         $added = static fn (string $route, string $field) => $after[$route][$field] - $before[$route][$field];
         $this->assertSame([3, 1, 3300], [$added('strong', 'answers'), $added('strong', 'failed'), $added('strong', 'inputTokens') + $added('strong', 'outputTokens')]);
         $this->assertSame([1, 0], [$added('light', 'answers'), $added('standard', 'answers')]);
-        // A cobrança de respostas extras saiu: o Assistente para quando os créditos acabam.
+        // A cobrança de respostas extras saiu: o Orvya IA para quando os créditos acabam.
         $sa['client']->post("/superadmin/captain/offices/{$t['tenant']->id}/invoice", ['month' => $month])->assertStatus(404);
     }
 

@@ -39,7 +39,7 @@ use Tests\ApiClient;
 use Tests\TestCase;
 
 /**
- * O que o Assistente lê do escritório: nada de processo em segredo de justiça chega ao modelo, por nenhuma ferramenta
+ * O que o Orvya IA lê do escritório: nada de processo em segredo de justiça chega ao modelo, por nenhuma ferramenta
  * nem pela página aberta, também com o processo na lixeira; processo restrito não aparece para quem não o vê.
  */
 class CaptainSigiloTest extends TestCase
@@ -364,7 +364,7 @@ class CaptainSigiloTest extends TestCase
         $deadline = Activity::admin()->create(['tenantId' => $tid, 'type' => 'DEADLINE', 'title' => 'Prazo do novo caso', 'dueDate' => self::addDays(self::todaySP(), 2), 'matterId' => $new, 'consultationId' => $cons->id, 'responsibleId' => $u, 'createdById' => $u]);
         $t['client']->put("/documents/{$doc->id}", ['matterId' => $new])->assertOk();
 
-        // O vínculo atual vale sobre a origem, como na visibilidade: o que é do processo comum não some do Assistente.
+        // O vínculo atual vale sobre a origem, como na visibilidade: o que é do processo comum não some do Orvya IA.
         [$list, $matter, $one, $document] = $this->ask($t['client'], [['listar_prazos', []], ['ver_processo', ['id' => $new]], ['ver_atividade', ['id' => $deadline->id]], ['ver_documento', ['id' => $doc->id]]]);
         $this->assertStringContainsString('Prazo do novo caso', self::text($list));
         $this->assertStringContainsString('Prazo do novo caso', self::text($matter));

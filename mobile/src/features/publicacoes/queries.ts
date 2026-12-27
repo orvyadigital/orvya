@@ -96,7 +96,7 @@ export function useSearches() {
 
 export const analysisKey = (id: string) => ['captain', 'publication', id] as const;
 
-/** Leitura do Assistente já guardada para a publicação; `null` quando ainda não há. Consultar não gasta nada. */
+/** Leitura do Orvya IA já guardada para a publicação; `null` quando ainda não há. Consultar não gasta nada. */
 export function useAnalysis(id: string, enabled: boolean) {
   return useQuery({
     queryKey: analysisKey(id),
@@ -115,7 +115,7 @@ export function useAnalysis(id: string, enabled: boolean) {
 const ANALYSES_PER_REQUEST = 30;
 const NO_ANALYSES: Record<string, ListAnalysis> = {};
 
-/** Leituras do Assistente das publicações da lista. As novas chegam alguns minutos depois da publicação. */
+/** Leituras do Orvya IA das publicações da lista. As novas chegam alguns minutos depois da publicação. */
 export function useListAnalyses(ids: string[]): Record<string, ListAnalysis> {
   const assistant = useAssistant();
   const focused = useIsFocused();

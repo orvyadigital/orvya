@@ -7,8 +7,8 @@ use App\Models\CaptainChat;
 use App\Models\CaptainChatMessage;
 
 /**
- * A conversa em que o Assistente está respondendo, para as ferramentas que usam os arquivos dela: os anexos que a pessoa
- * mandou e os arquivos que o Assistente entregou (peças, boletos, documentos assinados), inclusive os desta mesma
+ * A conversa em que o Orvya IA está respondendo, para as ferramentas que usam os arquivos dela: os anexos que a pessoa
+ * mandou e os arquivos que o Orvya IA entregou (peças, boletos, documentos assinados), inclusive os desta mesma
  * resposta, que ainda não foram gravados. {@see OfficeChat} entra na conversa antes de responder; fora do chat (tarefas,
  * Playground) não há conversa e não há arquivos.
  *

@@ -19,7 +19,7 @@ const CELL_MAX = 220;
 /** Largura média de uma letra das células, para a coluna acompanhar o conteúdo. */
 const CELL_LETTER = 7;
 
-/** Texto do Assistente com os componentes do app. `partial`: ainda está chegando ou parou no meio. */
+/** Texto do Orvya IA com os componentes do app. `partial`: ainda está chegando ou parou no meio. */
 export function Markdown({ text, partial }: { text: string; partial?: boolean }) {
   const blocks = parseSourceBlocks(partial ? settleMarkdown(text) : text);
   return (

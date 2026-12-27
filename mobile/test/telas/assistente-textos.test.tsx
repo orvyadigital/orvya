@@ -41,7 +41,7 @@ import { ApiError, NETWORK_MESSAGE, NetworkError } from '@/lib/errors';
 
 jest.mock('@/features/assistente/readFile', () => ({ readBase64: jest.fn() }));
 
-// Regras do Assistente que não dependem de tela.
+// Regras do Orvya IA que não dependem de tela.
 
 const FULL = { can: () => true } as unknown as Perms;
 const NO_MONEY = { can: (action: string) => action !== 'financial.access' } as unknown as Perms;
@@ -101,7 +101,7 @@ describe('textos do servidor', () => {
     );
   });
 
-  test('reconhece o recado escrito para o próprio Assistente', () => {
+  test('reconhece o recado escrito para o próprio Orvya IA', () => {
     for (const text of [
       'Contato não encontrado: busque com buscar_contatos e mande o id.',
       'Mande a data em AAAA-MM-DD',
@@ -121,21 +121,21 @@ describe('textos do servidor', () => {
   test('os erros viram frases do app, sem plano, configuração do web nem fornecedor', () => {
     const error = (code: string, message = 'Texto do servidor', status = 422) =>
       assistantError(new ApiError(status, code, message));
-    expect(error('CAPTAIN_UNAVAILABLE')).toBe('O Assistente não está disponível para o seu escritório.');
-    expect(error('CAPTAIN_FEATURE_OFF')).toBe('Esta função do Assistente está desligada no seu escritório.');
+    expect(error('CAPTAIN_UNAVAILABLE')).toBe('O Orvya IA não está disponível para o seu escritório.');
+    expect(error('CAPTAIN_FEATURE_OFF')).toBe('Esta função do Orvya IA está desligada no seu escritório.');
     expect(error('PLAN_LIMIT_REACHED')).toBe(
-      'O limite de uso do Assistente deste mês foi atingido. Ele volta no dia 1º do próximo mês.',
+      'O limite de uso do Orvya IA deste mês foi atingido. Ele volta no dia 1º do próximo mês.',
     );
     expect(error('PAYLOAD_TOO_LARGE')).toBe('Os anexos são grandes demais. Envie arquivos menores.');
     expect(error('TENANT_READ_ONLY')).toBe('O escritório está em modo somente leitura.');
     expect(error('UPSTREAM_ERROR', 'O Claude Code não respondeu.')).toBe(
-      'O Assistente não conseguiu responder agora. Tente de novo.',
+      'O Orvya IA não conseguiu responder agora. Tente de novo.',
     );
     expect(error('OUTRO', 'O Claude Code não respondeu.')).toBe(
-      'O Assistente não conseguiu responder agora. Tente de novo.',
+      'O Orvya IA não conseguiu responder agora. Tente de novo.',
     );
-    expect(error('FORBIDDEN', 'Só os administradores do escritório usam o Assistente.')).toBe(
-      'Só os administradores do escritório usam o Assistente.',
+    expect(error('FORBIDDEN', 'Só os administradores do escritório usam o Orvya IA.')).toBe(
+      'Só os administradores do escritório usam o Orvya IA.',
     );
     expect(
       assistantError(
@@ -146,9 +146,9 @@ describe('textos do servidor', () => {
     ).toBe('Escreva a mensagem.');
     expect(assistantError(new NetworkError())).toBe(NETWORK_MESSAGE);
     expect(streamError('RATE_LIMITED')).toBe(
-      'O Assistente está com muitos pedidos agora. Tente de novo em alguns minutos.',
+      'O Orvya IA está com muitos pedidos agora. Tente de novo em alguns minutos.',
     );
-    expect(streamError(null)).toBe('O Assistente não conseguiu responder agora. Tente de novo.');
+    expect(streamError(null)).toBe('O Orvya IA não conseguiu responder agora. Tente de novo.');
   });
 });
 
@@ -508,7 +508,7 @@ describe('caixa de mensagem', () => {
       error: null,
     });
     expect(checkFiles([], [file('peca.docx', 'application/msword')]).error).toBe(
-      '«peca.docx»: o Assistente lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.',
+      '«peca.docx»: o Orvya IA lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.',
     );
     const four = Array.from({ length: 4 }, (_, n) => file(`${n}.txt`, 'text/plain', 10));
     expect(checkFiles(four, [file('5.txt', 'text/plain', 10)]).error).toBe(
@@ -599,7 +599,7 @@ describe('conversa nova e lista', () => {
     const credits = { total: 500, used: 439.55, left: 60.45, low: true, blocked: false };
     expect(creditsLeft(credits)).toBe('60,4 de 500 créditos neste mês');
     expect(creditsRunningOut(credits)).toBe(
-      'Restam 60,4 dos 500 créditos do Assistente neste mês. Quando acabarem, ele volta a responder no dia 1º.',
+      'Restam 60,4 dos 500 créditos do Orvya IA neste mês. Quando acabarem, ele volta a responder no dia 1º.',
     );
   });
 });

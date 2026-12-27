@@ -1,4 +1,4 @@
-/** Formato das respostas do servidor para o Assistente. No código da API ele se chama `captain`. */
+/** Formato das respostas do servidor para o Orvya IA. No código da API ele se chama `captain`. */
 
 export type AssistantFeature =
   'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage';
@@ -12,7 +12,7 @@ export interface AssistantCredits {
   blocked: boolean;
 }
 
-/** GET /captain/status. Sem o Assistente no escritório, só `available` vem. */
+/** GET /captain/status. Sem o Orvya IA no escritório, só `available` vem. */
 export interface StatusResponse {
   available: boolean;
   ready?: boolean;
@@ -66,7 +66,7 @@ export interface Change {
   after: string | null;
 }
 
-/** Alteração que o Assistente quer fazer. Nada é gravado sem a autorização da pessoa. */
+/** Alteração que o Orvya IA quer fazer. Nada é gravado sem a autorização da pessoa. */
 export interface Approval {
   state: ApprovalState;
   runId?: string;

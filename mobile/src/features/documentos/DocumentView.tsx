@@ -8,7 +8,7 @@ import type { DocumentItem } from './types';
 import { useDocumentActions } from './useDocumentActions';
 
 /**
- * Documento para quem só pode consultar. O Assistente e as notificações apontam para a edição, como no web: quem não edita
+ * Documento para quem só pode consultar. O Orvya IA e as notificações apontam para a edição, como no web: quem não edita
  * ainda precisa chegar ao arquivo.
  */
 export function DocumentView({ document }: { document: DocumentItem }) {

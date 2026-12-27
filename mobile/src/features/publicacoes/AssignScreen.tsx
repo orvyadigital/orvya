@@ -56,7 +56,7 @@ export function AssignScreen() {
 
 interface Opening {
   publication: PublicationDetail;
-  /** Sugestões do Assistente, antes das que o servidor leu no texto. */
+  /** Sugestões do Orvya IA, antes das que o servidor leu no texto. */
   assistant: PublicationSuggestion[];
   rules: PublicationSuggestion[];
   /** A leitura do texto falhou. */
@@ -101,7 +101,7 @@ function Loader({ title }: { title: string }) {
     publication: p,
     assistant:
       origem === 'lista' && titulo && data && isCivilDate(data)
-        ? [{ type: 'DEADLINE', title: titulo, dueDate: data, reason: 'Sugerida pelo Assistente.' }]
+        ? [{ type: 'DEADLINE', title: titulo, dueDate: data, reason: 'Sugerida pelo Orvya IA.' }]
         : (analysis.data?.result.suggestions ?? []),
     rules: rules.data ?? [],
     failure: rules.error,

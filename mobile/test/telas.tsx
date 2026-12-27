@@ -116,7 +116,7 @@ export async function openScreen(
     // Peças comuns de Notificações que a Agenda e o processo mostram: aviso da plataforma e sugestões de audiência.
     'GET /notices': [],
     'GET /matters/:id/hearing-suggestions': { items: [] },
-    // Os menus "…" dos registros perguntam se o escritório tem o Assistente.
+    // Os menus "…" dos registros perguntam se o escritório tem o Orvya IA.
     'GET /captain/status': { available: false },
     'GET /lookups/members': [],
     'GET /lookups/teams': [],

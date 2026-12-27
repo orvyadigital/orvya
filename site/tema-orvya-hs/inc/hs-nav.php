@@ -39,7 +39,7 @@ function orvya_hs_menu(): array
                 ['oi-workflows', 'Workflows', 'Etapas e responsáveis das rotinas do escritório', '/recursos/workflows/'],
             ],
             'bottom' => [
-                ['oi-inteligencia', 'Assistente, a IA do Orvya', 'Pergunte, resuma e organize com a IA que conhece o seu escritório (Beta)', '/recursos/captain/'],
+                ['oi-inteligencia', 'Orvya IA', 'Pergunte, resuma e organize com a inteligência que conhece o seu escritório (Beta)', '/recursos/captain/'],
                 ['oi-calculos', 'Cálculos jurídicos', 'Atualização monetária e cálculos previdenciários', '/recursos/calculos/'],
             ],
         ],
@@ -195,7 +195,7 @@ function orvya_hs_footer_cols(): array
             ['Notificações', '/recursos/notificacoes/'],
             ['Atendimentos', '/recursos/atendimentos/'],
             ['Clientes e contatos', '/recursos/contatos/'],
-            ['Assistente, a IA do Orvya', '/recursos/captain/'],
+            ['Orvya IA', '/recursos/captain/'],
             ['Documentos e modelos', '/recursos/documentos/'],
             ['Assinatura eletrônica', '/recursos/assinatura-eletronica/'],
             ['Gestão financeira', '/recursos/financeiro/'],

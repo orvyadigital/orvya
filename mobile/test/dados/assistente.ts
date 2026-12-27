@@ -19,7 +19,7 @@ import type {
 import { server, Stream } from '../servidor';
 import { act, fireEvent, openScreen, screen } from '../telas';
 
-// Conversas fictícias com o Assistente. As respostas são gravadas aqui: nenhum teste chama um modelo.
+// Conversas fictícias com o Orvya IA. As respostas são gravadas aqui: nenhum teste chama um modelo.
 
 const FEATURES = {
   editor: true,
@@ -44,7 +44,7 @@ export const status = (changes: Partial<StatusResponse> = {}): StatusResponse =>
 export const NO_CREDITS = status({
   canUse: false,
   credits: { total: 500, used: 500, left: 0, low: true, blocked: true },
-  reason: 'Os créditos do Assistente deste mês acabaram. Eles voltam no dia 1º do próximo mês.',
+  reason: 'Os créditos do Orvya IA deste mês acabaram. Eles voltam no dia 1º do próximo mês.',
 });
 
 const skill = (changes: Partial<Skill> & Pick<Skill, 'id' | 'label'>): Skill => ({
@@ -250,7 +250,7 @@ export const recorded = (...events: StreamEvent[]) => {
 
 export const SEND = 'POST /captain/chat/messages';
 
-/** Abre as telas do Assistente, com ele ligado e uma conversa na lista. */
+/** Abre as telas do Orvya IA, com ele ligado e uma conversa na lista. */
 export const openAssistant = (
   url = '/assistente/nova',
   answers: Record<string, unknown> = {},
@@ -289,7 +289,7 @@ export const ASKED = question('Quais prazos vencem?');
 /** Corpo do último pedido a um endereço. */
 export const lastBody = (route = SEND) => server.sent(route).at(-1)!.body;
 
-export const messageBox = () => screen.getByLabelText('Mensagem para o Assistente');
+export const messageBox = () => screen.getByLabelText('Mensagem para o Orvya IA');
 
 /** Escreve na caixa como no iPhone: o texto e, depois dele, o cursor. */
 export async function type(text: string) {

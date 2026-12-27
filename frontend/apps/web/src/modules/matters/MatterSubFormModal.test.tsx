@@ -185,7 +185,7 @@ it('o recurso nomeia os campos pelo rótulo visível, explica o vínculo no text
 
 const STATUS = { available: true, ready: true, canUse: true, features: { editor: true }, reason: null };
 
-/** Abre o andamento com o Assistente ligado; o processo `m1` corre ou não em segredo de justiça. */
+/** Abre o andamento com o Orvya IA ligado; o processo `m1` corre ou não em segredo de justiça. */
 function withAssistant(judicialSecrecy: boolean, matterId: string | undefined = 'm1') {
   vi.spyOn(api, 'get').mockImplementation(async (path) => {
     if (path === '/captain/status') return STATUS as never;
@@ -209,15 +209,15 @@ function withAssistant(judicialSecrecy: boolean, matterId: string | undefined = 
   return post;
 }
 
-it('o andamento de processo em segredo de justiça não oferece o Assistente', async () => {
+it('o andamento de processo em segredo de justiça não oferece o Orvya IA', async () => {
   withAssistant(true);
-  expect(await screen.findByText('Segredo de justiça: o Assistente fica desligado')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Assistente' })).toBeNull();
+  expect(await screen.findByText('Segredo de justiça: o Orvya IA fica desligado')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Orvya IA' })).toBeNull();
 });
 
-it('o andamento de processo comum diz ao Assistente de que processo é o texto', async () => {
+it('o andamento de processo comum diz ao Orvya IA de que processo é o texto', async () => {
   const post = withAssistant(false);
-  const button = await screen.findByRole('button', { name: 'Assistente' });
+  const button = await screen.findByRole('button', { name: 'Orvya IA' });
   await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
   fireEvent.keyDown(button, { key: 'Enter' });
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Mais curto' }));
@@ -230,9 +230,9 @@ it('o andamento de processo comum diz ao Assistente de que processo é o texto',
   );
 });
 
-it('sem o processo escolhido, o Assistente espera a escolha', async () => {
+it('sem o processo escolhido, o Orvya IA espera a escolha', async () => {
   withAssistant(false, '');
-  const button = await screen.findByRole('button', { name: 'Assistente' });
+  const button = await screen.findByRole('button', { name: 'Orvya IA' });
   // Desabilitado com o motivo na dica: não abre o menu das operações.
   expect(button.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(button);

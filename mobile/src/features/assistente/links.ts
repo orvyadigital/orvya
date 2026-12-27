@@ -2,7 +2,7 @@ import { hrefFor, openAppLink, openExternalLink } from '@/lib/links';
 import type { MentionType } from './types';
 
 /**
- * Destino aceito num link do Assistente: página da internet, e-mail ou tela que o app tem (`/app/…` e `?activity=ID`, que
+ * Destino aceito num link do Orvya IA: página da internet, e-mail ou tela que o app tem (`/app/…` e `?activity=ID`, que
  * no web abre por cima de qualquer página). Qualquer outro vira texto, na tela e na cópia.
  */
 export function safeHref(raw: string | null | undefined): string | null {

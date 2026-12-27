@@ -432,7 +432,7 @@ describe('seleção de várias', () => {
   });
 });
 
-describe('leitura do Assistente', () => {
+describe('leitura do Orvya IA', () => {
   const { summary, actDescription } = analysis().result;
   const read = {
     'GET /captain/status': ASSISTANT_ON,

@@ -18,7 +18,7 @@ O login do Orvya não tem verificação em duas etapas. Se passar a ter, quem a 
 
 ## O que cada ferramenta pode
 
-Tudo passa pelas rotas do próprio app, com uma sessão temporária da pessoa (`AppAsPerson`): perfil, plano, escritório, validação e histórico são os de quando ela usa a tela. Plano, cobranças, usuários e dados do escritório são só do administrador. O que é de processo em segredo de justiça não aparece nem muda, com as mesmas regras do Assistente (`OfficeSecrecy`).
+Tudo passa pelas rotas do próprio app, com uma sessão temporária da pessoa (`AppAsPerson`): perfil, plano, escritório, validação e histórico são os de quando ela usa a tela. Plano, cobranças, usuários e dados do escritório são só do administrador. O que é de processo em segredo de justiça não aparece nem muda, com as mesmas regras do Orvya IA (`OfficeSecrecy`).
 
 O que muda algo devolve antes a prévia (`AtendeStep`). Só `orvya_confirmar` executa, depois de outra mensagem da pessoa, em até 30 minutos, uma vez, na mesma conversa e no mesmo escritório. Ao confirmar, a prévia é refeita: se algo mudou, nada é executado. As ações que saem na hora (link de senha, reenvio de convite, nova consulta do processo) não se repetem para a mesma mensagem e têm limite de frequência.
 

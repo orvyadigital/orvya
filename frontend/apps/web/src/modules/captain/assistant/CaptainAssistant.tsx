@@ -26,7 +26,7 @@ import { CaptainMark } from '../icons';
 import { pageContext, type PageContext } from './pageContext';
 
 /**
- * Assistente no formato do Breeze do HubSpot (16/12/2026, a pedido do dono): o mesmo chat em três modos, que a
+ * Orvya IA no formato do Breeze do HubSpot (16/12/2026, a pedido do dono): o mesmo chat em três modos, que a
  * pessoa troca pelo botão de layout do painel e que fica guardado no navegador.
  * - Barra lateral: um cartão de 400 px colado ao menu, que empurra a página (ela continua usável ao lado).
  * - Flutuante: uma janela sobre a página, no canto inferior esquerdo; arrasta pelo topo e redimensiona pelos 4 cantos.
@@ -69,7 +69,7 @@ interface OpenOptions extends CaptainRequest {
 }
 
 interface PublicContext {
-  /** O chat do Assistente está ligado no escritório e a pessoa pode vê-lo. */
+  /** O chat do Orvya IA está ligado no escritório e a pessoa pode vê-lo. */
   available: boolean;
   mode: CaptainMode;
   /** Painel à vista (barra lateral ou flutuante) ou a tela cheia aberta. */
@@ -404,7 +404,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   return (
     <Ctx.Provider value={value}>
       {children}
-      {/* Na página do Assistente desenha mesmo desligado: o chat mostra o aviso e o caminho para as configurações. */}
+      {/* Na página do Orvya IA desenha mesmo desligado: o chat mostra o aviso e o caminho para as configurações. */}
       {(feature.visible || onFullRoute) && started && node && (
         <>
           {createPortal(
@@ -438,7 +438,7 @@ function useInternal() {
   return ctx;
 }
 
-/** Abrir, fechar e trocar o modo do Assistente de qualquer tela do app. */
+/** Abrir, fechar e trocar o modo do Orvya IA de qualquer tela do app. */
 export function useCaptainAssistant(): PublicContext {
   return useInternal();
 }
@@ -499,7 +499,7 @@ function saveSideWidth(w: number) {
 
 /**
  * Alça vertical à direita da borda da barra lateral, no mesmo desenho da alça do menu da tela cheia: aparece com o
- * ponteiro sobre o Assistente e só ela arrasta. Pelo teclado, as setas para os lados mudam de 16 em 16 px.
+ * ponteiro sobre o Orvya IA e só ela arrasta. Pelo teclado, as setas para os lados mudam de 16 em 16 px.
  */
 function SideResizer({
   width,
@@ -524,7 +524,7 @@ function SideResizer({
       <div
         role="separator"
         aria-orientation="vertical"
-        aria-label="Largura do Assistente"
+        aria-label="Largura do Orvya IA"
         aria-valuemin={SIDE_MIN}
         aria-valuemax={SIDE_MAX}
         aria-valuenow={width}
@@ -579,7 +579,7 @@ export function CaptainSideDock() {
   if (!available || !panelOpen || mode !== 'side') return null;
   return (
     <aside
-      aria-label="Assistente"
+      aria-label="Orvya IA"
       data-resizing={resizing ? '' : undefined}
       style={{ '--captain-side-w': `${width}px` } as CSSProperties}
       className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] w-(--captain-side-w) shrink-0 self-start border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
@@ -686,7 +686,7 @@ function FloatingHost() {
     <div
       ref={box}
       role="dialog"
-      aria-label="Assistente"
+      aria-label="Orvya IA"
       data-floating=""
       // Sobre o canto do balão do suporte: ele sai enquanto a janela estiver ali (captain-conversation.css).
       data-over-support={left + w > vw - 84 && top + h > vh - 84 ? '' : undefined}
@@ -729,20 +729,20 @@ export function CaptainFullHost() {
   );
 }
 
-/** Botão do Assistente ao lado da pesquisa do cabeçalho, como o do Breeze ao lado da busca do HubSpot. */
+/** Botão do Orvya IA ao lado da pesquisa do cabeçalho, como o do Breeze ao lado da busca do HubSpot. */
 export function CaptainHeaderToggle({ className }: { className?: string }) {
   const ctx = useContext(Ctx);
   if (!ctx?.available) return null;
   return (
     <button
       type="button"
-      title="Assistente"
-      aria-label="Assistente"
+      title="Orvya IA"
+      aria-label="Orvya IA"
       aria-pressed={ctx.open}
       onClick={ctx.toggle}
       className={cn('captain-breeze-toggle', className)}
     >
-      <CaptainMark size={18} className="captain-breeze-pill-mark" />
+      <CaptainMark size={20} />
     </button>
   );
 }

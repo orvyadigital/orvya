@@ -139,7 +139,7 @@ export function DocxDocument({
 }: {
   blob: Blob;
   label: string;
-  /** Encolhe as páginas para caberem na largura (painel ao lado do chat do Assistente); 100% passa a ser essa largura. */
+  /** Encolhe as páginas para caberem na largura (painel ao lado do chat do Orvya IA); 100% passa a ser essa largura. */
   fit?: boolean;
   onFailed: () => void;
   onEscape: () => void;

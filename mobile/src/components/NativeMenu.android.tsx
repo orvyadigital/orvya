@@ -43,7 +43,7 @@ export function NativeMenu({ title, actions, hold, slop, children, ...props }: N
         return {
           label: action.label,
           description: action.description,
-          icon: drawing?.d,
+          icon: drawing && drawing.d + (drawing.spark ?? ''),
           filled: !!drawing && !drawing.stroke,
           danger: !!action.destructive,
           disabled: !!action.disabled,

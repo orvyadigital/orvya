@@ -61,7 +61,7 @@ function NewValue({ change: { before, after } }: { change: Change }) {
 }
 
 /**
- * Alteração que o Assistente quer fazer: o que muda, o aviso e os botões. Nada é gravado sem o "Pode fazer"; depois da
+ * Alteração que o Orvya IA quer fazer: o que muda, o aviso e os botões. Nada é gravado sem o "Pode fazer"; depois da
  * decisão, o cartão mostra como terminou.
  */
 export function ApprovalCard({
@@ -129,7 +129,7 @@ export function ApprovalCard({
           />
           <Button
             title={danger ? 'Pode excluir' : 'Pode fazer'}
-            variant={danger ? 'danger' : 'primary'}
+            variant={danger ? 'danger' : 'brand'}
             disabled={disabled}
             accessibilityLabel={`${danger ? 'Pode excluir' : 'Pode fazer'}: ${title}`}
             onPress={() => onChoose(true)}
@@ -149,7 +149,7 @@ export function ApprovalCard({
         <View style={styles.note}>
           <ActivityIndicator size="small" color={colors.muted} style={styles.spinner} />
           <Text variant="small" tone="muted" style={styles.fill}>
-            {choice ? 'Gravando…' : 'Avisando o Assistente…'}
+            {choice ? 'Gravando…' : 'Avisando o Orvya IA…'}
           </Text>
         </View>
       )}
@@ -189,7 +189,7 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
         <Icon name="exclamation-circle" size="small" color={colors.alert} style={styles.noteIcon} />
         <Text variant="small" tone="danger" style={styles.fill}>
           {!error || isTechnical(error)
-            ? 'Não deu certo. Peça de novo ao Assistente.'
+            ? 'Não deu certo. Peça de novo ao Orvya IA.'
             : `Não deu certo: ${cleanNotice(error)}`}
         </Text>
       </View>

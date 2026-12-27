@@ -38,7 +38,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Alterações que o Assistente faz no chat quando a pessoa pede: criar, editar, concluir, reabrir, cancelar e excluir
+ * Alterações que o Orvya IA faz no chat quando a pessoa pede: criar, editar, concluir, reabrir, cancelar e excluir
  * atividades, e criar, editar e excluir processos e contatos. As cobranças (emitir, carnê, alterar, remover, baixa,
  * reenvio, anotação, vínculos e NFS-e) vêm de {@see OfficeCharges} e os envelopes da Assinatura digital (criar, enviar,
  * reenviar, anular, excluir, restaurar, vínculos e arquivar) de {@see OfficeSignatures}, pelo mesmo fluxo de cartão.
@@ -47,7 +47,7 @@ use Throwable;
  * monta o cartão de confirmação com o que muda; o chat para a resposta ali, até a pessoa decidir. `apply` grava depois
  * do OK, pelos mesmos serviços da tela (mesmas regras, histórico, auditoria e avisos), relendo o registro, porque ele
  * pode ter mudado enquanto a pessoa decidia: atividades e processos conferem a versão; contatos, a última alteração.
- * Processo em segredo de justiça fica de fora, como no resto do Assistente. O responsável é uma pessoa do escritório ou uma
+ * Processo em segredo de justiça fica de fora, como no resto do Orvya IA. O responsável é uma pessoa do escritório ou uma
  * equipe ({@see OfficePeople}), como no formulário.
  *
  * O pedido repetido em vários registros vem numa chamada só ({@see self::BATCH}): `batch` prepara cada item pela
@@ -72,7 +72,7 @@ class OfficeWrites
         'criar_contato', 'editar_contato', 'excluir_contato', 'salvar_documento',
     ];
 
-    /** Rótulo da etapa enquanto o Assistente prepara cada alteração. */
+    /** Rótulo da etapa enquanto o Orvya IA prepara cada alteração. */
     public const LABELS = [
         'criar_atividade' => 'Preparando a atividade', 'editar_atividade' => 'Preparando a alteração', 'mudar_situacao_atividade' => 'Preparando a alteração',
         'excluir_atividade' => 'Preparando a exclusão', 'criar_processo' => 'Preparando o processo', 'editar_processo' => 'Preparando a alteração',
@@ -97,7 +97,7 @@ class OfficeWrites
         'estadoCivil' => ['maritalStatus', 'Estado civil'], 'nascimento' => ['birthDate', 'Nascimento'], 'observacoes' => ['comments', 'Observações'],
     ];
 
-    /** Nome dos campos nos erros de validação dos serviços, para o Assistente e para o cartão. */
+    /** Nome dos campos nos erros de validação dos serviços, para o Orvya IA e para o cartão. */
     private const FIELD_LABELS = [
         'title' => 'título', 'titleItemId' => 'título', 'dueDate' => 'data', 'startAt' => 'início', 'endAt' => 'término', 'responsibleId' => 'responsável',
         'responsibleTeamId' => 'responsável', 'taskListId' => 'lista de tarefas', 'matterId' => 'processo', 'description' => 'descrição', 'priority' => 'prioridade',
@@ -275,7 +275,7 @@ class OfficeWrites
      *
      * @param  array<string, mixed>  $in
      * @return array<string, mixed> `card` (título, item, linhas do que muda, aviso) e `input` (o que `apply` grava), ou
-     *                              `erro` com o motivo, para o Assistente corrigir o pedido
+     *                              `erro` com o motivo, para o Orvya IA corrigir o pedido
      */
     public function prepare(string $name, array $in): array
     {
@@ -313,7 +313,7 @@ class OfficeWrites
      */
     public function apply(string $name, array $input): array
     {
-        // O que o Assistente grava entra no histórico de cada ficha com a origem "Assistente".
+        // O que o Orvya IA grava entra no histórico de cada ficha com a origem "Orvya IA".
         return AuditService::as('CAPTAIN', fn () => $this->applyConfirmed($name, $input));
     }
 
@@ -578,7 +578,7 @@ class OfficeWrites
         }
         $a = $this->activities->findVisible($id);
         if ($a->type === 'RECORD') {
-            throw self::no('Registros de andamento não são alterados pelo Assistente.');
+            throw self::no('Registros de andamento não são alterados pelo Orvya IA.');
         }
         if (OfficeSecrecy::covers($a)) {
             throw new AppError(422, 'CAPTAIN_SECRECY', OfficeContext::SECRECY);
@@ -588,7 +588,7 @@ class OfficeWrites
     }
 
     /**
-     * Título da tabela do escritório para o tipo. Fora da tabela, o Assistente recebe os mais parecidos e tenta de novo.
+     * Título da tabela do escritório para o tipo. Fora da tabela, o Orvya IA recebe os mais parecidos e tenta de novo.
      *
      * @return array<string, mixed>
      */
@@ -1546,7 +1546,7 @@ class OfficeWrites
         return $out;
     }
 
-    /** Motivo da falha, para o Assistente e para o cartão: os erros de campo com o nome do campo em português. */
+    /** Motivo da falha, para o Orvya IA e para o cartão: os erros de campo com o nome do campo em português. */
     private static function failure(Throwable $e): string
     {
         if ($e instanceof AppError) {

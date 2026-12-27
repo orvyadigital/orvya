@@ -23,7 +23,7 @@ use Illuminate\Support\Carbon;
 use Tests\ApiClient;
 use Tests\TestCase;
 
-/** O que as consultas do Assistente devolvem ao modelo: o marco do prazo de cada publicação e o total de cada lista. */
+/** O que as consultas do Orvya IA devolvem ao modelo: o marco do prazo de cada publicação e o total de cada lista. */
 class CaptainLeituraTest extends TestCase
 {
     private FakeOfficeLlm $llm;

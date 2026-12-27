@@ -1,6 +1,6 @@
-# Base jurídica do Assistente
+# Base jurídica do Orvya IA
 
-Conhecimento jurídico comum a todos os escritórios, versionado, que o Assistente segue ao redigir e analisar peças.
+Conhecimento jurídico comum a todos os escritórios, versionado, que o Orvya IA segue ao redigir e analisar peças.
 Implantado em 11/12/2026 (versão 2.8.0). Arquivo da versão 1: `backend/resources/captain/base-juridica-v1.md`
 (cópia fiel do arquivo recebido, sem nenhuma mudança no conteúdo).
 
@@ -12,7 +12,7 @@ Implantado em 11/12/2026 (versão 2.8.0). Arquivo da versão 1: `backend/resourc
 | Divisão em trechos (um por "##"), "(verificar)", núcleo, avisos de dados pessoais | `backend/app/Modules/Captain/LegalBase/LegalBaseParser.php` |
 | Núcleo, busca textual, montagem do prompt, `buscar_base_juridica` | `backend/app/Modules/Captain/LegalBase/LegalBaseService.php` |
 | Dados do escritório (bloco 0.1) e troca dos `{{...}}` | `backend/app/Modules/Captain/LegalBase/OfficeProfile.php` |
-| Super Admin › Assistente › Base jurídica | `LegalBaseAdmin.php`, `LegalBaseController.php`, `frontend/.../superadmin/pages/captain/LegalBaseTab.tsx` |
+| Super Admin › Orvya IA › Base jurídica | `LegalBaseAdmin.php`, `LegalBaseController.php`, `frontend/.../superadmin/pages/captain/LegalBaseTab.tsx` |
 | Documento limpo e metadados do .docx | `backend/app/Modules/Documents/CleanDocument.php` |
 | Configurações › Escritório › Peças e assinaturas | `PUT /office/legal`, `frontend/.../admin/OfficeLegalCard.tsx` |
 
@@ -37,14 +37,14 @@ segredo de justiça) valem sempre.
   maior), com os `{{...}}` já trocados; data de hoje, quem pergunta, títulos e orientações do escritório.
 - O prompt do sistema vai em blocos separados por `OfficeLlmClient::CACHE_BREAK`; a gravação de 1 hora é cobrada
   pelo dobro da entrada (`OfficePolicy::cost`, `cacheWrite1hTokens`).
-- Orçamentos (Super Admin › Assistente › Base jurídica): pergunta comum 6.000 tokens, análise profunda 24.000,
+- Orçamentos (Super Admin › Orvya IA › Base jurídica): pergunta comum 6.000 tokens, análise profunda 24.000,
   triagem de publicações 2.000; "base inteira na análise profunda" desligada.
-- Entram: o chat, "Perguntar ao Assistente" e a triagem de publicações. Não entram: reescrever texto, resumo de
+- Entram: o chat, "Perguntar ao Orvya IA" e a triagem de publicações. Não entram: reescrever texto, resumo de
   processo e as execuções do Playground.
 
 ## Publicar uma versão nova
 
-1. Super Admin › Assistente › Base jurídica › Enviar nova versão: escolha o .md (títulos "# PARTE N" e "## N.N").
+1. Super Admin › Orvya IA › Base jurídica › Enviar nova versão: escolha o .md (títulos "# PARTE N" e "## N.N").
 2. Confira a pré-visualização: data, trechos, itens "(verificar)", tamanho e avisos de dados pessoais. Se o arquivo
    não tiver o quadro "Versão | x, de dd/mm/aaaa", informe a data da base.
 3. Salvar como nova versão: ela fica guardada, ainda sem valer.
@@ -59,7 +59,7 @@ Versão salva não muda; para corrigir, envia-se outra.
 139 trechos. Não entra sozinha: a versão 1 vale até alguém enviar e ativar a nova pelo passo a passo acima.
 
 Os trechos cresceram, e o que não cabe no orçamento é pulado. A confirmação de ativar lista as seções que ficariam de fora
-e o orçamento que resolve. **Antes de ativar**, ajuste em Super Admin › Assistente › Base jurídica:
+e o orçamento que resolve. **Antes de ativar**, ajuste em Super Admin › Orvya IA › Base jurídica:
 
 | Orçamento | Com a versão 1 | Com a versão 2 | Por quê |
 | --- | --- | --- | --- |
@@ -71,15 +71,15 @@ Testes: `BaseJuridicaVersao2Test` (divisão igual à da versão 1 e exemplos de 
 
 ## Documento limpo
 
-Bloqueiam a geração de DOCX/PDF da peça que o Assistente escreve: colchetes de pendência e campos
+Bloqueiam a geração de DOCX/PDF da peça que o Orvya IA escreve: colchetes de pendência e campos
 entre colchetes (inclusive em caixa alta, como [COMARCA]), `${...}`, `{{...}}`, "XX" como marcador ("mov. XX",
 "XX.X"; o inciso XX e o século XX passam), "R$ 0,00 (zero)", parágrafos que começam com NOTA:, OBS:, OBSERVAÇÃO:,
 COMENTÁRIO:, PENDÊNCIA: ou ATENÇÃO:, "NÃO PROTOCOLAR", "CONFERIR ANTES DO PROTOCOLO" e MINUTA/RASCUNHO no começo do
-parágrafo. "[...]" e "[sic]" passam. No chat, `gerar_documento` devolve a recusa com as pendências, e o Assistente corrige
-antes de entregar. "Modelo em branco" (marcado pela pessoa ou pedido expressamente ao Assistente) libera os campos.
+parágrafo. "[...]" e "[sic]" passam. No chat, `gerar_documento` devolve a recusa com as pendências, e o Orvya IA corrige
+antes de entregar. "Modelo em branco" (marcado pela pessoa ou pedido expressamente ao Orvya IA) libera os campos.
 
 O documento feito de **modelo do escritório** não é bloqueado: os campos que ele deixa abertos saem como estão, para
-completar no Word. Quando é o Assistente que o gera, cada pendência vira um aviso "Completar no Word" no chat.
+completar no Word. Quando é o Orvya IA que o gera, cada pendência vira um aviso "Completar no Word" no chat.
 
 Os .docx gerados saem sem título, assunto, descrição, palavras-chave e comentários do Word, com o escritório como autor.
 
@@ -92,7 +92,7 @@ Os .docx gerados saem sem título, assunto, descrição, palavras-chave e coment
 | `Valor_causa` | Não existe com esse nome (é `Valor_causa_processo`) |
 | `Nome_devedor`, `RG_parte_re`, `CPF_parte_re`, `Endereco_parte_re` | Sem variável própria: o dado existe no contato do polo passivo, mas só há `Polo_passivo` e `Qualificacao_polo_passivo` |
 | `Cidade_juizo`, `UF_juizo` | Sem variável: o dado está em Processos (foro e tribunal) |
-| `CPF_preposto` | Sem variável de modelo; o Assistente recebe o CPF do preposto padrão de Peças e assinaturas |
+| `CPF_preposto` | Sem variável de modelo; o Orvya IA recebe o CPF do preposto padrão de Peças e assinaturas |
 | `WhatsApp` (autorizado no termo de acordo), `Endereco_citacao`, `Telefone_citacao`, `Endereco_1`, `Endereco_2` | Não existem |
 | Acordo: `Valor_Total`, `Qtd_Parcelas`, `Valor_Parcela`, `Primeiro_Vencimento`, `Forma_pagamento` | Não existem |
 | Contrato de honorários: `Objeto_contrato`, `Valor_honorarios_iniciais`, `Forma_pagamento_honorarios`, `Percentual_honorarios_exito`, `Compensacao_exito`, `Comarca_foro` | Não existem |
@@ -101,4 +101,4 @@ Os .docx gerados saem sem título, assunto, descrição, palavras-chave e coment
 | `Valor_bloqueado`, `Valor_ordem`, `Documento_quitacao` | Não existem |
 | `Data_base`, `Valor_debito_atualizado` e a tabela do cálculo | Sem variável: o dado existe em Cálculos |
 
-Nenhum campo novo foi criado em Pessoas ou Processos. Sem a variável, o Assistente pede o dado no chat.
+Nenhum campo novo foi criado em Pessoas ou Processos. Sem a variável, o Orvya IA pede o dado no chat.

@@ -14,7 +14,7 @@ test.each([
   [false, true],
   [true, false],
 ])(
-  'no menu do processo, com segredo de justiça %s, perguntar ao Assistente aparece: %s',
+  'no menu do processo, com segredo de justiça %s, perguntar ao Orvya IA aparece: %s',
   async (secrecy, shown) => {
     const matter = {
       id: 'm1',
@@ -37,7 +37,7 @@ test.each([
       { 'GET /captain/status': LIGADO, 'GET /follows': { following: false } },
     );
     await screen.findByText(/Histórico de alterações/);
-    if (shown) expect(await screen.findByText(/Perguntar ao Assistente/)).toBeTruthy();
-    else expect(screen.queryByText(/Perguntar ao Assistente/)).toBeNull();
+    if (shown) expect(await screen.findByText(/Perguntar ao Orvya IA/)).toBeTruthy();
+    else expect(screen.queryByText(/Perguntar ao Orvya IA/)).toBeNull();
   },
 );

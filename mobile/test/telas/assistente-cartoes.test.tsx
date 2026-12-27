@@ -77,7 +77,7 @@ describe('resumo do processo', () => {
   test('resume a pedido e leva para a conversa sobre o processo', async () => {
     let finish!: (value: unknown) => void;
     await open(Matter, { [TASK]: () => new Promise((resolve) => (finish = resolve)) });
-    expect(await screen.findByText('Assistente')).toBeTruthy();
+    expect(await screen.findByText('Orvya IA')).toBeTruthy();
     await fireEvent.press(screen.getByText('Resumir processo'));
     expect(await screen.findByText('Lendo os andamentos e as publicações…')).toBeTruthy();
     await waitFor(() => expect(server.sent(TASK)).toHaveLength(1));
@@ -89,7 +89,7 @@ describe('resumo do processo', () => {
     expect(screen.getByText('Confirmar as testemunhas')).toBeTruthy();
     expect(screen.getByText('Procuração vence em janeiro')).toBeTruthy();
     expect(screen.getByText('Foram lidos os 40 andamentos mais recentes.')).toBeTruthy();
-    expect(screen.getByText('Gerado pelo Assistente. Confira antes de usar.')).toBeTruthy();
+    expect(screen.getByText('Gerado pelo Orvya IA. Confira antes de usar.')).toBeTruthy();
     expect(screen.queryByText(/motor-interno/)).toBeNull();
     // Cada resumo gasta créditos: a situação é lida de novo.
     await waitFor(() => expect(server.sent('GET /captain/status')).toHaveLength(2));
@@ -115,17 +115,15 @@ describe('resumo do processo', () => {
   test('a recusa mostra o motivo, sem o nome do fornecedor, e deixa tentar de novo', async () => {
     await open(Matter, { [TASK]: new Refusal(502, 'UPSTREAM_ERROR', 'O Claude Code não respondeu.') });
     await fireEvent.press(await screen.findByText('Resumir processo'));
-    expect(
-      await screen.findByText('O Assistente não conseguiu responder agora. Tente de novo.'),
-    ).toBeTruthy();
+    expect(await screen.findByText('O Orvya IA não conseguiu responder agora. Tente de novo.')).toBeTruthy();
     expect(screen.queryByText(/Claude/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Resumir processo' })).toBeEnabled();
   });
 
-  test('segredo de justiça: explica por que o Assistente fica desligado', async () => {
+  test('segredo de justiça: explica por que o Orvya IA fica desligado', async () => {
     await open(Secret);
     expect(
-      await screen.findByText('Processo em segredo de justiça: o Assistente fica desligado para ele.'),
+      await screen.findByText('Processo em segredo de justiça: o Orvya IA fica desligado para ele.'),
     ).toBeTruthy();
     expect(screen.queryByText('Resumir processo')).toBeNull();
   });
@@ -134,16 +132,16 @@ describe('resumo do processo', () => {
     await open(Matter, { 'GET /captain/status': NO_CREDITS });
     expect(
       await screen.findByText(
-        'O limite de uso do Assistente deste mês foi atingido. Ele volta no dia 1º do próximo mês.',
+        'O limite de uso do Orvya IA deste mês foi atingido. Ele volta no dia 1º do próximo mês.',
       ),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Resumir processo' })).toBeDisabled();
   });
 
-  test('some no escritório sem o Assistente e no modo somente leitura', async () => {
+  test('some no escritório sem o Orvya IA e no modo somente leitura', async () => {
     await open(Matter, { 'GET /captain/status': { available: false } });
     await waitFor(() => expect(server.sent('GET /captain/status')).toHaveLength(1));
-    expect(screen.queryByText('Assistente')).toBeNull();
+    expect(screen.queryByText('Orvya IA')).toBeNull();
   });
 
   test('no modo somente leitura não há o que pedir', async () => {
@@ -165,7 +163,7 @@ describe('assuntos do cliente', () => {
     await fireEvent.press(screen.getByText('Ver todos'));
     expect(screen.getByText('Assunto 4')).toBeTruthy();
     expect(
-      screen.getByText('Gerado pelo Assistente em 20/12/2026, 12:30. Confira antes de usar.'),
+      screen.getByText('Gerado pelo Orvya IA em 20/12/2026, 12:30. Confira antes de usar.'),
     ).toBeTruthy();
     expect(screen.getByText('Vencida')).toBeTruthy();
     expect(screen.getByText(/^Fatura 12 R\$.350,00 · venceu em 05\/12\/2026$/)).toBeTruthy();
@@ -216,11 +214,11 @@ describe('assuntos do cliente', () => {
   test('no modo somente leitura e sem nada guardado, o cartão não aparece', async () => {
     await open(Contact, { [STORED]: EMPTY }, READ_ONLY);
     await waitFor(() => expect(server.sent(STORED)).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText('Assistente')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Orvya IA')).toBeNull());
   });
 });
 
-describe('"Perguntar ao Assistente" no menu dos registros', () => {
+describe('"Perguntar ao Orvya IA" no menu dos registros', () => {
   const subject = (type: Subject['type']): Subject => ({ type, id: 'x1', label: 'Nome do registro' });
   const Menu = () => {
     const ask = useAskAssistant();
@@ -236,7 +234,7 @@ describe('"Perguntar ao Assistente" no menu dos registros', () => {
     ['document', { documento: 'x1', documentoNome: 'Nome do registro' }],
   ])('%s: a conversa abre com o registro', async (type, params) => {
     await open(Menu);
-    await fireEvent.press(await screen.findByText(`Perguntar ao Assistente: ${type}`));
+    await fireEvent.press(await screen.findByText(`Perguntar ao Orvya IA: ${type}`));
     expect(screen).toHavePathname('/assistente/nova');
     expect(screen).toHaveSearchParams(params);
   });
@@ -245,6 +243,6 @@ describe('"Perguntar ao Assistente" no menu dos registros', () => {
     const features = { ...status().features!, copilot: false };
     await open(Menu, { 'GET /captain/status': status({ features }) });
     await waitFor(() => expect(server.sent('GET /captain/status')).toHaveLength(1));
-    expect(screen.queryByText(/^Perguntar ao Assistente/)).toBeNull();
+    expect(screen.queryByText(/^Perguntar ao Orvya IA/)).toBeNull();
   });
 });

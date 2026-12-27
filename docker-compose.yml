@@ -69,7 +69,7 @@ x-php-env: &php-env
   # Super Admins como agentes do Libredesk (atende.orvya.net): em branco, a sincronização fica desligada.
   LIBREDESK_URL: ${LIBREDESK_URL:-}
   LIBREDESK_API_KEY: ${LIBREDESK_API_KEY:-}
-  # Assistente: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Assistente › Configurações.
+  # Orvya IA: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Orvya IA › Configurações.
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   # Embeddings da base de conhecimento do Captain: o serviço `embeddings` deste compose.
   EMBEDDINGS_URL: ${EMBEDDINGS_URL:-http://embeddings:3500}

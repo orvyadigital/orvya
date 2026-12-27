@@ -40,9 +40,9 @@ name: Tablet deitado
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 90-tablet-deitado-financeiro
-- tapOn: 'Assistente'
+- tapOn: 'Orvya IA'
 - extendedWaitUntil:
-    visible: 'Mensagem para o Assistente.*'
+    visible: 'Mensagem para o Orvya IA.*'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 91-tablet-deitado-assistente

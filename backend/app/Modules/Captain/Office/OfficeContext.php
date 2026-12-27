@@ -18,7 +18,7 @@ use App\Modules\Publications\PublicationRules;
 use Illuminate\Support\Carbon;
 
 /**
- * Dados que o Assistente lê de publicações e processos (porte de `AiAnalysisContext`, removido em 01/12/2026): o texto
+ * Dados que o Orvya IA lê de publicações e processos (porte de `AiAnalysisContext`, removido em 01/12/2026): o texto
  * vai cortado nos tetos de caracteres, com o aviso do corte, e nunca entra processo em segredo de justiça.
  */
 final class OfficeContext
@@ -37,7 +37,7 @@ final class OfficeContext
 
     public const MAX_SUMMARY_PUBLICATION_CHARS = 30000;
 
-    public const SECRECY = 'Processo em segredo de justiça: o Assistente fica desligado para ele e para as publicações e andamentos dele.';
+    public const SECRECY = 'Processo em segredo de justiça: o Orvya IA fica desligado para ele e para as publicações e andamentos dele.';
 
     /** Recusa o processo em segredo de justiça. */
     public static function guard(?string $matterId): void
@@ -254,7 +254,7 @@ final class OfficeContext
             $items[] = '['.self::date($mv->occurredAt)."] ($origin) $text";
         }
         if (count($items) < $total) {
-            $notes[] = "O processo tem $total andamentos: o Assistente considerou os ".count($items).' mais recentes.';
+            $notes[] = "O processo tem $total andamentos: o Orvya IA considerou os ".count($items).' mais recentes.';
         }
 
         return ["<andamentos total=\"$total\" enviados=\"".count($items).'">', ...($items ?: ['Nenhum andamento cadastrado.']), '</andamentos>'];
@@ -283,7 +283,7 @@ final class OfficeContext
             $items[] = '['.(self::publicationMark($p) === 'disponibilizacao' ? 'disponibilizada em ' : '').self::date($p->publishedAt).'] '.($p->journal ? "({$p->journal}) " : '').$text;
         }
         if (count($items) < $total) {
-            $notes[] = "O processo tem $total publicações: o Assistente considerou as ".count($items).' mais recentes.';
+            $notes[] = "O processo tem $total publicações: o Orvya IA considerou as ".count($items).' mais recentes.';
         }
 
         return ["<publicacoes total=\"$total\" enviadas=\"".count($items).'">', ...($items ?: ['Nenhuma publicação vinculada.']), '</publicacoes>'];

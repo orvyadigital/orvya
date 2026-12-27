@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
-import { CaptainMark } from '@/modules/captain/icons';
-import { Shimmer } from '@/components/ai-elements/shimmer';
+import { CaptainMark, CaptainWorking } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { STATUS_KEY, useCaptainFeature } from './api';
 
@@ -45,7 +44,7 @@ export function textToHtml(text: string): string {
  * Botão Captain dos textos (porte das tarefas do editor do Chatwoot): linguagem simples, mais formal, mais curto,
  * cordial, melhorar, corrigir e traduzir. A resposta aparece para conferir; só substitui o texto ao confirmar.
  * `format="html"` lê e devolve o HTML do editor rico (a formatação vira parágrafos).
- * `matterId` é o processo do texto (`null` enquanto a pessoa não o escolhe): em segredo de justiça, o Assistente fica
+ * `matterId` é o processo do texto (`null` enquanto a pessoa não o escolhe): em segredo de justiça, o Orvya IA fica
  * desligado; o servidor confere de novo.
  */
 export function CaptainRewriteButton({
@@ -76,11 +75,11 @@ export function CaptainRewriteButton({
   if (!feature.visible) return null;
   if (matterId && matter.data?.judicialSecrecy)
     return (
-      <span className="text-xs text-muted-foreground">Segredo de justiça: o Assistente fica desligado</span>
+      <span className="text-xs text-muted-foreground">Segredo de justiça: o Orvya IA fica desligado</span>
     );
   const plain = format === 'html' ? htmlToText(value) : value.trim();
   const run = async (op: RewriteOperation) => {
-    if (!plain) return toast.error('Escreva o texto antes de usar o Assistente.');
+    if (!plain) return toast.error('Escreva o texto antes de usar o Orvya IA.');
     setBusy(true);
     try {
       const r = await api.post<{ text: string }>('/captain/tasks/rewrite', {
@@ -96,7 +95,7 @@ export function CaptainRewriteButton({
       void qc.invalidateQueries({ queryKey: STATUS_KEY });
     }
   };
-  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Assistente';
+  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Orvya IA';
   return (
     <>
       <Dropdown
@@ -117,19 +116,17 @@ export function CaptainRewriteButton({
             disabled={disabled || busy || !matterId || matter.isPending}
             title={
               !matterId
-                ? 'Escolha o processo para usar o Assistente.'
+                ? 'Escolha o processo para usar o Orvya IA.'
                 : feature.usable
                   ? undefined
                   : (feature.reason ?? undefined)
             }
           >
             {busy ? (
-              <Shimmer as="span" className="text-sm">
-                Reescrevendo…
-              </Shimmer>
+              <CaptainWorking>Reescrevendo…</CaptainWorking>
             ) : (
               <>
-                <CaptainMark size={14} /> <span className="captain-text">Assistente</span>
+                <CaptainMark /> <span className="captain-text">Orvya IA</span>
               </>
             )}
           </Button>
@@ -140,7 +137,7 @@ export function CaptainRewriteButton({
         onClose={() => setPreview(null)}
         title={
           <span className="flex items-center gap-2">
-            <CaptainMark size={16} /> {label}
+            <CaptainMark /> {label}
           </span>
         }
         footer={
@@ -160,13 +157,13 @@ export function CaptainRewriteButton({
         }
       >
         <Textarea
-          aria-label="Texto sugerido pelo Assistente"
+          aria-label="Texto sugerido pelo Orvya IA"
           rows={10}
           value={preview?.text ?? ''}
           onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          Gerado pelo Assistente. Confira e ajuste antes de usar.
+          Gerado pelo Orvya IA. Confira e ajuste antes de usar.
         </p>
       </Modal>
     </>

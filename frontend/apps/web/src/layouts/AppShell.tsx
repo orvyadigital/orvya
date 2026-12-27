@@ -114,11 +114,11 @@ interface NavItem {
   exclude?: string;
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
-  /** Classes somadas às do rótulo (ex.: o degradê do Assistente). */
+  /** Classes somadas às do rótulo (ex.: o degradê do Orvya IA). */
   labelClassName?: string;
   /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
   className?: string;
-  /** Clique no item (ex.: o Assistente abre no modo escolhido em vez de ir para a tela cheia). */
+  /** Clique no item (ex.: o Orvya IA abre no modo escolhido em vez de ir para a tela cheia). */
   onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
 }
 
@@ -369,7 +369,7 @@ function MainNavigation() {
       <SidebarGroup className="px-0.5 py-0">
         {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
         <SidebarMenu className="gap-px">{[...items, ...secondary].map(render)}</SidebarMenu>
-        {/* "Experimente o Assistente" saiu do menu em 17/12/2026, a pedido do dono: o Assistente abre pelo botão ao lado da
+        {/* "Experimente o Orvya IA" saiu do menu em 17/12/2026, a pedido do dono: o Orvya IA abre pelo botão ao lado da
             pesquisa. */}
       </SidebarGroup>
     </ShellSidebar>
@@ -474,7 +474,7 @@ function Header() {
           {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
         </NavLink>
       </div>
-      {/* A pesquisa e, ao lado dela, os créditos do Assistente e o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
+      {/* A pesquisa e, ao lado dela, os créditos do Orvya IA e o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
       <div className="hidden min-w-0 flex-1 items-center justify-start gap-4 md:flex">
         <HeaderSearch key={me.tenant?.id} className="relative" />
         <div className="-ml-2 flex shrink-0 items-center">
@@ -715,7 +715,7 @@ export function AppShell() {
           </a>
           {notice.banner}
           <Header />
-          {/* `data-shell-row`: com o Assistente acoplado (CaptainSideDock), a página vira um cartão com a mesma margem do chat
+          {/* `data-shell-row`: com o Orvya IA acoplado (CaptainSideDock), a página vira um cartão com a mesma margem do chat
             (styles/captain-assistant.css). */}
           <div
             data-shell-row=""
@@ -723,7 +723,7 @@ export function AppShell() {
           >
             <MainNavigation />
             <CaptainSideDock />
-            {/* Página de altura total (`data-full-bleed`, ex.: o chat do Assistente): sem o espaçamento das demais. */}
+            {/* Página de altura total (`data-full-bleed`, ex.: o chat do Orvya IA): sem o espaçamento das demais. */}
             <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0">
               <div className="flex min-w-0 flex-1 flex-col">
                 <TopBanners />

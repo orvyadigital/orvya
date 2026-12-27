@@ -68,7 +68,7 @@ final class OfficeChatGuard
 
     /**
      * A conversa com o modelo parada à espera da confirmação: os textos e resultados fechados saem; os pedidos de
-     * ferramenta ficam, porque cada um precisa do seu resultado. O que o Assistente escreveu depois de ler o item sai
+     * ferramenta ficam, porque cada um precisa do seu resultado. O que o Orvya IA escreveu depois de ler o item sai
      * também, e o raciocínio sai inteiro: a assinatura dele só vale com a conversa sem mudança.
      *
      * @param  list<array<string, mixed>>  $messages

@@ -503,13 +503,13 @@ describe('atividades', () => {
   });
 });
 
-describe('cartão do Assistente', () => {
+describe('cartão do Orvya IA', () => {
   const on = { 'GET /captain/status': ASSISTANT_ON };
 
-  test('some quando o escritório não tem o Assistente', async () => {
+  test('some quando o escritório não tem o Orvya IA', async () => {
     await open();
     await ready();
-    expect(screen.queryByText('Assistente')).toBeNull();
+    expect(screen.queryByText('Orvya IA')).toBeNull();
     expect(server.sent('GET /captain/publications/pub-1/triage')).toHaveLength(0);
   });
 
@@ -518,7 +518,7 @@ describe('cartão do Assistente', () => {
     expect(await screen.findByText('Intimação para réplica')).toBeTruthy();
     expect(screen.getByText('Réplica à contestação · vence em 12/02/2027')).toBeTruthy();
     expect(
-      screen.getByText('Análise automática do Assistente, 21/12/2026, 15:25. Confira antes de usar.'),
+      screen.getByText('Análise automática do Orvya IA, 21/12/2026, 15:25. Confira antes de usar.'),
     ).toBeTruthy();
     expect(screen.queryByText('Pontos de atenção')).toBeNull();
     await press('Ver análise completa');
@@ -533,7 +533,7 @@ describe('cartão do Assistente', () => {
   test('o menu leva a publicação para uma conversa', async () => {
     await open({}, { ...on, 'GET /captain/publications/:id/triage': { triage: null } });
     await screen.findByText('Resumir e sugerir prazo');
-    expect(await menu()).toContain('Perguntar ao Assistente');
+    expect(await menu()).toContain('Perguntar ao Orvya IA');
   });
 
   test('sem leitura guardada, pede uma e mostra o resultado', async () => {
@@ -548,7 +548,7 @@ describe('cartão do Assistente', () => {
     expect(await screen.findByText('Resumo, providência e prazo sugerido, para você conferir.')).toBeTruthy();
     await press('Resumir e sugerir prazo');
     expect(await screen.findByText('Intimação para réplica')).toBeTruthy();
-    expect(screen.getByText('Gerado pelo Assistente. Confira antes de usar.')).toBeTruthy();
+    expect(screen.getByText('Gerado pelo Orvya IA. Confira antes de usar.')).toBeTruthy();
     expect(server.sent('POST /captain/tasks/publications/pub-1')).toHaveLength(1);
   });
 
@@ -562,9 +562,9 @@ describe('cartão do Assistente', () => {
     expect(screen.getAllByRole('button', { name: 'Adicionar atividade' })).toHaveLength(1);
   });
 
-  test('segredo de justiça: diz por que o Assistente não lê', async () => {
+  test('segredo de justiça: diz por que o Orvya IA não lê', async () => {
     const reason =
-      'Processo em segredo de justiça: o Assistente fica desligado para ele e para as publicações e andamentos dele.';
+      'Processo em segredo de justiça: o Orvya IA fica desligado para ele e para as publicações e andamentos dele.';
     await open(
       {},
       { ...on, 'GET /captain/publications/:id/triage': new Refusal(422, 'CAPTAIN_SECRECY', reason) },
@@ -572,6 +572,6 @@ describe('cartão do Assistente', () => {
     expect(await screen.findByText(reason)).toBeTruthy();
     expect(button('Resumir e sugerir prazo')).toBeNull();
     // Nem o menu oferece a conversa, que gastaria créditos para dizer o mesmo.
-    expect(await menu()).not.toContain('Perguntar ao Assistente');
+    expect(await menu()).not.toContain('Perguntar ao Orvya IA');
   });
 });

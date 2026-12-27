@@ -121,7 +121,7 @@ export default function PublicationsPage() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [activitiesQueue, setActivitiesQueue] = useState<string[]>([]);
-  // "Atividade sugerida": a publicação aberta no Adicionar atividades com o prazo sugerido pelo Assistente.
+  // "Atividade sugerida": a publicação aberta no Adicionar atividades com o prazo sugerido pelo Orvya IA.
   const [suggestedFor, setSuggestedFor] = useState<{
     publication: Publication;
     deadline: { title: string; dueDate: string };
@@ -341,7 +341,7 @@ export default function PublicationsPage() {
   const pageChecked = pageIds.length > 0 && pageIds.every((id) => selected.includes(id));
   const triage = usePublicationTriage(pageIds);
   const captain = useCaptainFeature('triage');
-  // "Atividade sugerida" só nas recebidas com prazo sugerido pelo Assistente e para quem pode tratar.
+  // "Atividade sugerida" só nas recebidas com prazo sugerido pelo Orvya IA e para quem pode tratar.
   const suggestionFor = (p: Publication) => {
     const deadline = triage[p.id]?.deadline;
     return !perms.readOnly && p.status === 'RECEIVED' && deadline
@@ -376,7 +376,7 @@ export default function PublicationsPage() {
       )}
       {captain.visible && captain.status?.triagePaused && (
         <Banner tone="warning">
-          A triagem automática parou até o dia 1º: acabou a parte dos créditos do Assistente que ela pode usar no
+          A triagem automática parou até o dia 1º: acabou a parte dos créditos do Orvya IA que ela pode usar no
           mês. As publicações chegam sem urgência, resumo nem prazo sugerido, inclusive as urgentes.
           {captain.usable && ' Para analisar uma delas, abra-a e use «Resumir e sugerir prazo».'}
         </Banner>
@@ -545,7 +545,7 @@ export default function PublicationsPage() {
               type: 'DEADLINE',
               title: suggestedFor.deadline.title,
               dueDate: suggestedFor.deadline.dueDate,
-              reason: 'Sugerida pelo Assistente.',
+              reason: 'Sugerida pelo Orvya IA.',
             },
           ]}
           onClose={() => setSuggestedFor(null)}
@@ -597,7 +597,7 @@ function PublicationListItem({
   /** Menu do botão direito sobre o bloco. */
   rowProps?: ComponentProps<'li'>;
   menuOpen?: boolean;
-  /** Triagem do Assistente (automática ou do botão), quando houver. */
+  /** Triagem do Orvya IA (automática ou do botão), quando houver. */
   triage?: PublicationTriageItem;
   selection?: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void };
   /** Página da publicação, com a aba, a busca e o período da lista para a navegação entre publicações. */
@@ -608,7 +608,7 @@ function PublicationListItem({
   onAction?: (action: Action) => Promise<void>;
   /** Busca o processo nos tribunais pelo número, cadastra e vincula (sem processo vinculado nem sugerido). */
   onFindMatter?: () => void;
-  /** Abre o Adicionar atividades com o prazo sugerido pelo Assistente (só quando há sugestão). */
+  /** Abre o Adicionar atividades com o prazo sugerido pelo Orvya IA (só quando há sugestão). */
   onSuggested?: () => void;
   findingMatter: boolean;
   findBusy: boolean;
@@ -720,11 +720,11 @@ function PublicationListItem({
               : `${content.slice(0, 420)}…`
             : 'Conteúdo da publicação não informado.'}
         </p>
-        {/* Leitura do Assistente: no tom claro do Assistente (o fundo e a borda do .captain-chip), destacada da publicação e
+        {/* Leitura do Orvya IA: no fundo de destaque (o do .captain-chip), destacada da publicação e
             logo abaixo da prévia do texto dela (11/12/2026). */}
         {triage && (triage.actDescription || triage.actLabel || triage.summary) && (
           <p className="m-0 flex min-w-0 items-start gap-1.5 rounded-lg border border-(--captain-line) bg-(--captain-soft) px-2.5 py-1.5 text-sm leading-[1.5]">
-            <CaptainMark size={16} className="captain-mark mt-0.5 shrink-0" />
+            <CaptainMark className="mt-1" />
             <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
               <span className="font-medium">{triage.actDescription || triage.actLabel}</span>
               {triage.deadline && (
@@ -761,16 +761,16 @@ function PublicationListItem({
             buscar e vincular o processo pelo número. O bloco não muda de fundo no hover (11/12/2026). */}
         {((onAction && actions.length > 0) || (unlinked && onFindMatter) || onSuggested) && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {/* Com sugestão do Assistente: o botão na cor do Assistente (o .captain-chip), com a marca dele, primeiro. No hover, o
-                mesmo azul um pouco mais escuro (8% do azul do Assistente); ao clicar, encolhe a 97% como os demais botões.
+            {/* Com sugestão do Orvya IA: o botão com a marca dele (o .captain-chip), primeiro. No hover, o fundo
+                um pouco mais escuro (8% da Tinta); ao clicar, encolhe a 97% como os demais botões.
                 O `!` vence o fundo do .captain-chip, que fica fora das camadas. */}
             {onSuggested && (
               <button
                 type="button"
                 onClick={onSuggested}
-                className="captain-chip inline-flex h-(--control-h-sm) cursor-pointer items-center gap-1.5 rounded-control-md border px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_oklch,var(--captain-soft),var(--captain-accent)_8%)]! active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
+                className="captain-chip inline-flex h-(--control-h-sm) cursor-pointer items-center gap-1.5 rounded-control-md border px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_oklch,var(--captain-soft),var(--captain-ink)_8%)]! active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
               >
-                <CaptainMark size={14} className="" />
+                <CaptainMark />
                 Atividade sugerida
               </button>
             )}

@@ -32,7 +32,7 @@ describe('menu do Console Admin', () => {
       'Painel',
       'Contas e usuários',
       'Aquisição',
-      'Assistente',
+      'Orvya IA',
       'Planos',
       'Cobranças',
       'Integrações',
@@ -54,7 +54,7 @@ describe('menu do Console Admin', () => {
       'Painel',
       'Contas e usuários',
       'Aquisição',
-      'Assistente',
+      'Orvya IA',
       'Configurações',
     ]);
     expect(labels(user(['BILLING']))).toEqual(['Painel', 'Planos', 'Cobranças']);
@@ -87,7 +87,7 @@ describe('menu do Console Admin', () => {
       'Painel',
       'Contas e usuários',
       'Aquisição',
-      'Assistente',
+      'Orvya IA',
       'Configurações',
     ]);
   });
@@ -136,7 +136,7 @@ describe('menu do Console Admin', () => {
     expect(isNavItemActive(item('Integrações'), '/superadmin/integrations/courts/tribunais/tjsp')).toBe(true);
     expect(isNavItemActive(item('Cobranças'), '/superadmin/billing/invoices/i1')).toBe(true);
     expect(isNavItemActive(item('Repositório'), '/superadmin/repository')).toBe(true);
-    expect(isNavItemActive(item('Assistente'), '/superadmin/captain')).toBe(true);
+    expect(isNavItemActive(item('Orvya IA'), '/superadmin/captain')).toBe(true);
     expect(isNavItemActive(item('Planos'), '/superadmin/repository')).toBe(false);
     const home = item('Painel');
     expect(isNavItemActive(home, '/superadmin')).toBe(true);
@@ -148,7 +148,7 @@ describe('menu do Console Admin', () => {
     expect(labels(full, 'usuários')).toEqual(['Contas e usuários']);
     expect(labels(full, 'webhook')).toEqual(['Cobranças']);
     expect(labels(full, 'auditoria')).toEqual(['Atividades']);
-    expect(labels(full, 'copilot')).toEqual(['Assistente']);
+    expect(labels(full, 'copilot')).toEqual(['Orvya IA']);
     expect(labels(full, 'commit')).toEqual(['Repositório']);
     expect(labels(full, 'multa')).toEqual(['Cobranças']);
     expect(labels(full, 'central de ajuda')).toEqual(['Configurações']);

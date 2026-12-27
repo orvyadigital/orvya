@@ -5,7 +5,7 @@ import { STATUS_KEY } from '@/features/assistente/status';
 import type { AssistantCredits, AssistantFeature, StatusResponse } from '@/features/assistente/types';
 import { api } from '@/lib/api';
 
-/** Preferências do Assistente no escritório e o saldo do mês (GET /captain/account). */
+/** Preferências do Orvya IA no escritório e o saldo do mês (GET /captain/account). */
 export interface AssistantAccount {
   available: boolean;
   /** Preparado para responder. */
@@ -51,7 +51,7 @@ export const legalBaseQuery = queryOptions({
   select: ({ legalBase }) => legalBase,
 });
 
-/** O escritório tem o Assistente, mesmo com todas as funções desligadas: só então as configurações dele aparecem. */
+/** O escritório tem o Orvya IA, mesmo com todas as funções desligadas: só então as configurações dele aparecem. */
 export const useAssistantAvailable = () =>
   useQuery({
     queryKey: STATUS_KEY,
@@ -61,11 +61,11 @@ export const useAssistantAvailable = () =>
     retry: false,
   });
 
-/** Funções do Assistente, com os textos do web, sem os que falam de plano e de respostas avulsas. */
+/** Funções do Orvya IA, com os textos do web, sem os que falam de plano e de respostas avulsas. */
 export const FEATURES: { key: AssistantFeature; label: string; hint: string }[] = [
   {
     key: 'editor',
-    label: 'Botão Assistente nos textos',
+    label: 'Botão Orvya IA nos textos',
     hint: 'Linguagem simples, mais formal, mais curto, corrigir e traduzir.',
   },
   {
@@ -81,18 +81,18 @@ export const FEATURES: { key: AssistantFeature; label: string; hint: string }[] 
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {
     key: 'copilot',
-    label: 'Assistente',
-    hint: 'Perguntar ao Assistente sobre prazos, processos, publicações, clientes e financeiro.',
+    label: 'Orvya IA',
+    hint: 'Perguntar ao Orvya IA sobre prazos, processos, publicações, clientes e financeiro.',
   },
   {
     key: 'research',
     label: 'Pesquisa em fontes oficiais',
-    hint: 'No chat, o Assistente pesquisa jurisprudência e leis em sites de tribunais, do governo e do Legislativo, com o link de cada fonte.',
+    hint: 'No chat, o Orvya IA pesquisa jurisprudência e leis em sites de tribunais, do governo e do Legislativo, com o link de cada fonte.',
   },
   {
     key: 'knowledge',
     label: 'Base de conhecimento',
-    hint: 'O Assistente aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
+    hint: 'O Orvya IA aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
   },
 ];
 
@@ -116,7 +116,7 @@ type AccountChange = Partial<Pick<AssistantAccount, 'members' | 'monthlyCreditLi
 export type SaveAccount = (change: AccountChange, done: string) => Promise<boolean>;
 
 /**
- * Preferências do Assistente, já com as mudanças que ainda estão a caminho do servidor: a chave troca na hora, e uma
+ * Preferências do Orvya IA, já com as mudanças que ainda estão a caminho do servidor: a chave troca na hora, e uma
  * recusa a devolve ao que está gravado. As mudanças seguem uma de cada vez, na ordem dos toques.
  */
 export function useAccount() {
@@ -132,7 +132,7 @@ export function useAccount() {
     queue.current = request.catch(() => undefined);
     try {
       client.setQueryData(accountQuery.queryKey, await request);
-      // A situação do Assistente liga e desliga os botões dele no app inteiro.
+      // A situação do Orvya IA liga e desliga os botões dele no app inteiro.
       void client.invalidateQueries({ queryKey: STATUS_KEY });
       toast.success(done);
       return true;

@@ -8,7 +8,7 @@ use App\Modules\Captain\Office\OfficeController as O;
 use App\Modules\Captain\Tools\ToolsController as T;
 use Illuminate\Support\Facades\Route;
 
-// Super Admin › Assistente › Configurações: a chave de API do Claude que todo o Assistente usa.
+// Super Admin › Orvya IA › Configurações: a chave de API do Claude que todo o Orvya IA usa.
 Route::prefix('superadmin/captain')->group(function () {
     Route::get('settings', [C::class, 'settingsView']);
     Route::put('settings', [C::class, 'saveSettings']);
@@ -16,7 +16,7 @@ Route::prefix('superadmin/captain')->group(function () {
     Route::post('settings/subscription/test', [C::class, 'testSubscription']);
 });
 
-// Super Admin › Assistente: política (rotas, preços, créditos por plano), consumo por escritório e gasto por rota.
+// Super Admin › Orvya IA: política (rotas, preços, créditos por plano), consumo por escritório e gasto por rota.
 Route::prefix('superadmin/captain/offices')->group(function () {
     Route::get('policy', [OA::class, 'policy']);
     Route::put('policy', [OA::class, 'savePolicy']);
@@ -24,7 +24,7 @@ Route::prefix('superadmin/captain/offices')->group(function () {
     Route::get('', [OA::class, 'offices']);
 });
 
-// Super Admin › Assistente › Base jurídica: versões da base comum a todos os escritórios, envio, ativação e orçamentos.
+// Super Admin › Orvya IA › Base jurídica: versões da base comum a todos os escritórios, envio, ativação e orçamentos.
 Route::prefix('superadmin/captain/legal-base')->group(function () {
     Route::get('', [LB::class, 'view']);
     Route::post('preview', [LB::class, 'preview']);
@@ -36,7 +36,7 @@ Route::prefix('superadmin/captain/legal-base')->group(function () {
     Route::get('sections/{id}', [LB::class, 'section']);
 });
 
-// Assistente no app do escritório: situação, preferências (administradores), tarefas, Copilot e o chat.
+// Orvya IA no app do escritório: situação, preferências (administradores), tarefas, Copilot e o chat.
 Route::prefix('captain')->group(function () {
     Route::get('status', [O::class, 'status']);
     Route::get('account', [O::class, 'view']);
@@ -52,12 +52,12 @@ Route::prefix('captain')->group(function () {
     Route::get('publications/triage', [O::class, 'triageList']);
     Route::get('publications/{id}/triage', [O::class, 'triage']);
     Route::post('copilot', [O::class, 'ask']);
-    // Chat do Assistente (página "Perguntar ao Assistente"): conversas da pessoa, @ e a resposta em tempo real.
+    // Chat do Orvya IA (página "Perguntar ao Orvya IA"): conversas da pessoa, @ e a resposta em tempo real.
     Route::get('chat/config', [O::class, 'chatConfig']);
     Route::get('chat/mentions', [O::class, 'mentions']);
     Route::post('chat/messages', [O::class, 'sendChat']);
     Route::post('chat/messages/{id}/decide', [O::class, 'decideChat']);
-    // Arquivos que o Assistente gerou no chat: baixar (só quem pediu) e salvar nos documentos do Orvya.
+    // Arquivos que o Orvya IA gerou no chat: baixar (só quem pediu) e salvar nos documentos do Orvya.
     Route::get('chat/files/{token}', [O::class, 'chatFile']);
     Route::post('chat/files/{token}/save', [O::class, 'saveChatFile']);
     Route::get('chats', [O::class, 'chats']);
@@ -67,8 +67,8 @@ Route::prefix('captain')->group(function () {
     Route::post('chats/{id}/stop', [O::class, 'stopChat']);
 });
 
-// Base de conhecimento do Assistente (administradores do escritório): assistentes, cenários, documentos e as perguntas e
-// respostas que o Assistente procura por semelhança.
+// Base de conhecimento do Orvya IA (administradores do escritório): assistentes, cenários, documentos e as perguntas e
+// respostas que o Orvya IA procura por semelhança.
 Route::prefix('captain/knowledge')->group(function () {
     Route::get('assistants', [K::class, 'assistants']);
     Route::post('assistants', [K::class, 'createAssistant']);
@@ -95,7 +95,7 @@ Route::prefix('captain/knowledge')->group(function () {
     Route::delete('responses/{id}', [K::class, 'removeResponse']);
 });
 
-// Ferramentas do Assistente (administradores do escritório): ferramentas próprias, servidores MCP com as ferramentas
+// Ferramentas do Orvya IA (administradores do escritório): ferramentas próprias, servidores MCP com as ferramentas
 // aprovadas, o Playground e as execuções que esperam confirmação.
 Route::prefix('captain/tools')->group(function () {
     Route::get('assistants/{assistantId}/custom', [T::class, 'tools']);
@@ -113,7 +113,7 @@ Route::prefix('captain/tools')->group(function () {
     Route::patch('mcp/tools/{id}', [T::class, 'approveServerTool']);
 });
 
-// Playground e execuções do Assistente.
+// Playground e execuções do Orvya IA.
 Route::prefix('captain')->group(function () {
     Route::post('playground', [T::class, 'play']);
     Route::get('runs/{id}', [T::class, 'run']);

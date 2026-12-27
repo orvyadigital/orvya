@@ -74,7 +74,7 @@ function MatterList({
   const [sheet, setSheet] = useState<'filters' | 'tags' | null>(null);
   const [tagged, setTagged] = useState<{ id: string; tags: string[] } | null>(null);
 
-  // Filtros de um atalho (um endereço do web ou do Assistente): valem na chegada e saem do endereço, para o mesmo atalho valer outra vez depois.
+  // Filtros de um atalho (um endereço do web ou do Orvya IA): valem na chegada e saem do endereço, para o mesmo atalho valer outra vez depois.
   if (filtros !== linked) {
     setLinked(filtros);
     if (filtros) {

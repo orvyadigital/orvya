@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 
 /**
- * Largura do menu da tela cheia do Assistente, ajustável arrastando a linha da direita (17/12/2026, pedido do dono): entre
+ * Largura do menu da tela cheia do Orvya IA, ajustável arrastando a linha da direita (17/12/2026, pedido do dono): entre
  * 220 e 440 px, 280 px de partida (a do Breeze). Fica no navegador; duplo clique na linha volta ao padrão.
  */
 export const NAV_MIN = 220;
@@ -31,7 +31,7 @@ function saveNavWidth(w: number) {
 }
 
 /**
- * Alça vertical à direita da linha entre o menu e a conversa, como a da barra do Assistente no rodapé: só ela arrasta (a
+ * Alça vertical à direita da linha entre o menu e a conversa, como a da barra do Orvya IA no rodapé: só ela arrasta (a
  * linha não, pedido do dono) e aparece com o ponteiro sobre o menu. Pelo teclado, as setas para os lados mudam de 16 em
  * 16 px.
  */
@@ -58,7 +58,7 @@ export function NavResizer({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Largura do menu do Assistente"
+      aria-label="Largura do menu do Orvya IA"
       aria-valuemin={NAV_MIN}
       aria-valuemax={NAV_MAX}
       aria-valuenow={width}

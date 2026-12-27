@@ -7,7 +7,7 @@ use App\Models\Contact;
 use App\Models\FinancialAccount;
 use Tests\TestCase;
 
-/** Cartões de cobrança do Assistente: o que a pessoa lê antes de autorizar é o que vai ao provedor. */
+/** Cartões de cobrança do Orvya IA: o que a pessoa lê antes de autorizar é o que vai ao provedor. */
 class CaptainCobrancasTest extends TestCase
 {
     use AsaasFixtures {

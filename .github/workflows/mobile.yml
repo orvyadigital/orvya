@@ -24,6 +24,7 @@ on:
       - 'frontend/packages/ui/src/icon-paths.ts'
       - 'frontend/packages/ui/src/masks.ts'
       - 'frontend/packages/ui/src/components/logoPaths.ts'
+      - 'frontend/packages/ui/src/components/orvyaIaPaths.ts'
       - '.github/workflows/mobile.yml'
   push:
     tags: ['ios-v*']

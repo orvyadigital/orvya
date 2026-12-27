@@ -4,7 +4,7 @@ import type { CaptainChatPrefill } from '../CaptainChatButton';
 import { CaptainFullHost, useCaptainAssistantRoute } from '../assistant/CaptainAssistant';
 
 /**
- * Tela cheia do Assistente (/app/captain/:chatId?), como a do Breeze: a conversa é a mesma da barra lateral e da janela
+ * Tela cheia do Orvya IA (/app/captain/:chatId?), como a do Breeze: a conversa é a mesma da barra lateral e da janela
  * flutuante (assistant/CaptainAssistant.tsx); aqui só entra a moldura e a URL escolhe a conversa. Quem chega com um item
  * no estado da navegação (links antigos) abre a conversa nova com ele citado.
  */
@@ -27,7 +27,7 @@ export default function CaptainChatPage() {
 
   return (
     <>
-      <h1 className="sr-only">Assistente</h1>
+      <h1 className="sr-only">Orvya IA</h1>
       <CaptainFullHost />
     </>
   );

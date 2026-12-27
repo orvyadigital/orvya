@@ -231,7 +231,7 @@ describe('uma pergunta', () => {
     await settle();
     expect(last()).toMatchObject({
       status: 'FAILED',
-      failure: 'O Assistente está com muitos pedidos agora. Tente de novo em alguns minutos.',
+      failure: 'O Orvya IA está com muitos pedidos agora. Tente de novo em alguns minutos.',
     });
   });
 });

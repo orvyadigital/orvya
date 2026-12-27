@@ -8,7 +8,7 @@ import { useChatConfig } from './api';
 import { SkillRow } from './PickerRows';
 import type { Skill } from './types';
 
-/** Habilidades do Assistente, por assunto. A escolha só vale depois que a folha sai: ela pode abrir outra. */
+/** Habilidades do Orvya IA, por assunto. A escolha só vale depois que a folha sai: ela pode abrir outra. */
 export function SkillsSheet({
   open,
   onChoose,

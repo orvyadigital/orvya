@@ -117,6 +117,12 @@ const styles = StyleSheet.create({
   },
   fileText: { flex: 1 },
   thumbnail: { width: 32, height: 32, borderRadius: radius.badge },
-  bubble: { maxWidth: '100%', gap: space.sm, paddingVertical: space.md },
+  bubble: {
+    maxWidth: '100%',
+    gap: space.sm,
+    paddingVertical: space.md,
+    borderRadius: 20,
+    borderBottomRightRadius: radius.badge,
+  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm - 2 },
 });

@@ -13,7 +13,7 @@ O status do quadro (`ActivityStage`) é do escritório: nome, cor e posição. C
 
 ## Como a atividade entra no quadro
 
-Nada é copiado: o quadro lê as próprias atividades, com a visibilidade das listas. `Activity.stageId` só vale quando é de um status da mesma situação da atividade; vazio ou de outra situação, vale o padrão. Assim, toda atividade criada (formulário, workflow, recorrência, publicação, Assistente ou aplicativo) já aparece, e a concluída que é reaberta volta ao status em que estava. Os registros do processo não entram.
+Nada é copiado: o quadro lê as próprias atividades, com a visibilidade das listas. `Activity.stageId` só vale quando é de um status da mesma situação da atividade; vazio ou de outra situação, vale o padrão. Assim, toda atividade criada (formulário, workflow, recorrência, publicação, Orvya IA ou aplicativo) já aparece, e a concluída que é reaberta volta ao status em que estava. Os registros do processo não entram.
 
 A regra está em dois lugares, que mudam juntos: `StagesService::of` (uma atividade) e `BoardService::inStage` (a consulta da coluna).
 

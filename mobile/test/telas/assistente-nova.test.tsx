@@ -27,11 +27,9 @@ afterEach(async () => {
 describe('conversa nova', () => {
   test('cumprimenta, mostra o saldo sem falar em compra e traz as sugestões', async () => {
     await openAssistant();
-    expect(await screen.findByText('Como posso ajudar, Carla?')).toBeTruthy();
+    expect(await screen.findByText('Por onde começamos, Carla?')).toBeTruthy();
     expect(screen.getByText('480 de 500 créditos neste mês')).toBeTruthy();
-    expect(
-      screen.getByText('O Assistente pode cometer erros. Confira prazos e informações importantes.'),
-    ).toBeTruthy();
+    expect(screen.getByText('O Orvya IA pode errar: confira antes de usar.')).toBeTruthy();
     expect(await screen.findByText('Minha semana')).toBeTruthy();
     expect(screen.queryByText('Calcular um prazo')).toBeNull();
     await fireEvent.press(screen.getByText('Mostrar mais sugestões'));
@@ -52,7 +50,7 @@ describe('conversa nova', () => {
     // Com o pedido começado, as sugestões saem do caminho.
     expect(screen.queryByText('Minha semana')).toBeNull();
     await press('Enviar');
-    expect(await screen.findByText('Pensando…')).toBeTruthy();
+    expect(await screen.findByText('Lendo o seu pedido')).toBeTruthy();
     expect(messageBox().props.value).toBe('');
     expect(screen.getByLabelText('Parar a resposta')).toBeTruthy();
     await waitFor(() => expect(server.sent(SEND)).toHaveLength(1));
@@ -85,10 +83,7 @@ describe('conversa nova', () => {
     expect(screen.getByLabelText('Refazer a resposta')).toBeTruthy();
     expect(screen.getByLabelText('Enviar')).toBeTruthy();
     // Quem usa o VoiceOver sabe quando a resposta começa e quando termina.
-    expect(spoken.mock.calls).toEqual([
-      ['O Assistente está respondendo…'],
-      ['Resposta do Assistente pronta.'],
-    ]);
+    expect(spoken.mock.calls).toEqual([['O Orvya IA está respondendo…'], ['Resposta do Orvya IA pronta.']]);
     expect(server.missing).toEqual([]);
   });
 
@@ -101,7 +96,7 @@ describe('conversa nova', () => {
     await press('Enviar');
     expect(await screen.findByText('Muitas tentativas. Aguarde e tente novamente.')).toBeTruthy();
     expect(messageBox().props.value).toBe('Quais prazos vencem?');
-    expect(screen.getByText('Como posso ajudar, Carla?')).toBeTruthy();
+    expect(screen.getByText('Por onde começamos, Carla?')).toBeTruthy();
   });
 
   test('aberta de um processo, cita o registro, sugere perguntas sobre ele e diz de que tela veio', async () => {

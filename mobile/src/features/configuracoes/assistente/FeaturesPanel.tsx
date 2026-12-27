@@ -4,7 +4,7 @@ import { MenuGroup, SwitchRow } from '@/components/Row';
 import { Text } from '@/components/Text';
 import { FEATURES, legalBaseQuery, type AssistantAccount, type SaveAccount } from './account';
 
-/** O que o Assistente faz no escritório. Cada chave grava na hora. */
+/** O que o Orvya IA faz no escritório. Cada chave grava na hora. */
 export function FeaturesPanel({
   account,
   save,
@@ -36,14 +36,14 @@ export function FeaturesPanel({
   );
 }
 
-/** A base jurídica do Assistente, comum a todos os escritórios: só a versão e a data. */
+/** A base jurídica do Orvya IA, comum a todos os escritórios: só a versão e a data. */
 function LegalBaseCard() {
   const { data } = useQuery(legalBaseQuery);
   if (!data) return null;
   return (
-    <Card title="Base jurídica do assistente" icon="book-open">
+    <Card title="Base jurídica do Orvya IA" icon="book-open">
       <Text>
-        {`O Assistente redige e analisa peças seguindo a base jurídica do assistente, versão ${data.version}, de ${data.baseDate}.`}
+        {`O Orvya IA redige e analisa peças seguindo a própria base jurídica, versão ${data.version}, de ${data.baseDate}.`}
       </Text>
     </Card>
   );

@@ -23,7 +23,7 @@ const ORGANIZATION: Entry[] = [
   { icon: 'tag', label: 'Etiquetas', href: '/configuracoes/etiquetas' },
   { icon: 'calendar-alt', label: 'Feriados', href: '/configuracoes/feriados' },
 ];
-const ASSISTANT: Entry[] = [{ icon: 'assistant', label: 'Assistente', href: '/configuracoes/assistente' }];
+const ASSISTANT: Entry[] = [{ icon: 'assistant', label: 'Orvya IA', href: '/configuracoes/assistente' }];
 
 /** Seções das configurações que cabem no celular; as demais ficam no computador. */
 function Settings() {

@@ -25,7 +25,7 @@ const ask = (send: string, opts: { skill?: string; mentions?: ChatMention[] } = 
 });
 
 /**
- * Sugestões do Assistente conforme a página aberta (17/12/2026): num processo, perguntas sobre aquele processo (já citado);
+ * Sugestões do Orvya IA conforme a página aberta (17/12/2026): num processo, perguntas sobre aquele processo (já citado);
  * num contato, sobre aquele cliente; em Publicações, Agenda, Financeiro, Cobranças e na lista de Processos, perguntas da
  * área. Nas demais, as habilidades gerais. As que dependem de uma habilidade só aparecem se ela estiver ligada.
  */

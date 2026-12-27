@@ -51,7 +51,7 @@ export function useMatterMenus(matter: MatterDetail, onRemoved: () => void) {
   const more: MenuAction[] = [
     {
       ...askAssistant({ type: 'matter', id: matter.id, label: matter.title }),
-      // Em segredo de justiça, o Assistente não lê o processo.
+      // Em segredo de justiça, o Orvya IA não lê o processo.
       ...(matter.judicialSecrecy && { hidden: true }),
     },
     {

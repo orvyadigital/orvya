@@ -21,7 +21,7 @@ export interface ConversationState {
    * servidor. Em `idle` ainda pode haver uma resposta em curso só no servidor: veja `isAnswering`.
    */
   link: 'idle' | 'receiving' | 'lost';
-  /** O que o Assistente faz depois de a pessoa responder aos cartões. */
+  /** O que o Orvya IA faz depois de a pessoa responder aos cartões. */
   resuming: string | null;
 }
 

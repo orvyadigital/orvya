@@ -57,7 +57,7 @@ function setup(props: Partial<Parameters<typeof Composer>[0]> = {}) {
       />
     </FeedbackProvider>,
   );
-  const box = screen.getByLabelText('Mensagem para o Assistente') as HTMLTextAreaElement;
+  const box = screen.getByLabelText('Mensagem para o Orvya IA') as HTMLTextAreaElement;
   const type = (value: string) => {
     fireEvent.change(box, { target: { value } });
     box.setSelectionRange(value.length, value.length);
@@ -104,7 +104,7 @@ it('com / lista as habilidades; a que pede um processo abre a busca de processos
     .mockResolvedValue([{ type: 'matter', id: 'm1', label: 'Silva x Banco', sublabel: null }] as never);
   const { box, type } = setup();
   type('/res');
-  const list = await screen.findByRole('listbox', { name: 'Habilidades do Assistente' });
+  const list = await screen.findByRole('listbox', { name: 'Habilidades do Orvya IA' });
   expect(
     within(list)
       .getAllByRole('option')
@@ -154,7 +154,7 @@ it('Análise profunda por /analisar vai junto do envio e desliga depois', async 
 
   // Na lista do "/", a opção liga o modo (como a do menu "+") e sai do texto; o selo dela desliga.
   type('/anali');
-  const list = await screen.findByRole('listbox', { name: 'Habilidades do Assistente' });
+  const list = await screen.findByRole('listbox', { name: 'Habilidades do Orvya IA' });
   expect(
     within(list)
       .getAllByRole('option')
@@ -235,7 +235,7 @@ it('colar um print ou arquivo vira anexo, texto colado continua texto e tipos n�
       getData: () => '',
     },
   });
-  expect(await screen.findByText(/o Assistente lê imagens/)).toBeTruthy();
+  expect(await screen.findByText(/o Orvya IA lê imagens/)).toBeTruthy();
 
   // Só com anexo já dá para enviar.
   fireEvent.keyDown(box, { key: 'Enter' });

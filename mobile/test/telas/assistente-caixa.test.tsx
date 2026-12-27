@@ -123,7 +123,7 @@ describe('caixa de mensagem', () => {
     await press('Adicionar à mensagem');
     expect(
       await screen.findByText(
-        '«planilha.xlsx»: o Assistente lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.',
+        '«planilha.xlsx»: o Orvya IA lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.',
       ),
     ).toBeTruthy();
     await press('Adicionar à mensagem');
@@ -148,7 +148,7 @@ describe('caixa de mensagem', () => {
       fireEvent(messageBox(), 'contentSizeChange', {
         nativeEvent: { contentSize: { width: 240, height } },
       });
-    expect(messageBox().props.placeholder).toBe('Pergunte ao Assistente');
+    expect(messageBox().props.placeholder).toBe('Pergunte ao Orvya IA');
     expect(margin()).toBeGreaterThan(40);
     await type('Quais prazos vencem');
     await measure(36);
@@ -168,9 +168,9 @@ describe('caixa de mensagem', () => {
     await screen.findByText('Minha semana');
     await type('Rascunho da pergunta');
     await act(async () => router.replace('/perfil'));
-    expect(screen.queryByLabelText('Mensagem para o Assistente')).toBeNull();
+    expect(screen.queryByLabelText('Mensagem para o Orvya IA')).toBeNull();
     await act(async () => router.replace('/assistente/nova' as Href));
-    expect((await screen.findByLabelText('Mensagem para o Assistente')).props.value).toBe(
+    expect((await screen.findByLabelText('Mensagem para o Orvya IA')).props.value).toBe(
       'Rascunho da pergunta',
     );
   });

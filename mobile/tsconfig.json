@@ -14,6 +14,7 @@
       "@orvya/ui/icon-paths": ["../frontend/packages/ui/src/icon-paths.ts"],
       "@orvya/ui/masks": ["../frontend/packages/ui/src/masks.ts"],
       "@orvya/ui/logo-paths": ["../frontend/packages/ui/src/components/logoPaths.ts"],
+      "@orvya/ui/orvya-ia-paths": ["../frontend/packages/ui/src/components/orvyaIaPaths.ts"],
       "zod": ["./node_modules/zod"],
       "decimal.js": ["./node_modules/decimal.js"]
     }

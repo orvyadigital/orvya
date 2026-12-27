@@ -13,10 +13,10 @@ import { colors, radius, size, space } from '@/theme';
 import type { ActivityKind, ActivityProposal } from './types';
 
 const KINDS: Record<ActivityKind, { proposed: string; plural: string; icon: IconName }> = {
-  DEADLINE: { proposed: 'Prazo proposto pelo Assistente', plural: 'prazos', icon: 'calendar-check' },
-  TASK: { proposed: 'Tarefa proposta pelo Assistente', plural: 'tarefas', icon: 'check-square' },
-  HEARING: { proposed: 'Audiência proposta pelo Assistente', plural: 'audiências', icon: 'gavel' },
-  EVENT: { proposed: 'Evento proposto pelo Assistente', plural: 'eventos', icon: 'calendar-alt' },
+  DEADLINE: { proposed: 'Prazo proposto pelo Orvya IA', plural: 'prazos', icon: 'calendar-check' },
+  TASK: { proposed: 'Tarefa proposta pelo Orvya IA', plural: 'tarefas', icon: 'check-square' },
+  HEARING: { proposed: 'Audiência proposta pelo Orvya IA', plural: 'audiências', icon: 'gavel' },
+  EVENT: { proposed: 'Evento proposto pelo Orvya IA', plural: 'eventos', icon: 'calendar-alt' },
 };
 
 /**
@@ -117,6 +117,7 @@ export function ActivityCard({
       ) : allowed ? (
         <Button
           title="Revisar e criar"
+          variant="brand"
           size="sm"
           disabled={live}
           accessibilityLabel={`Revisar e criar: ${title}`}

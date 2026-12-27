@@ -58,7 +58,7 @@ interface Office {
   deadlineRecessSuspension?: boolean;
   /** Dias "Aguardando o cliente" no atendimento até avisar o responsável. Uma API anterior não envia o campo. */
   consultationWaitDays?: number;
-  /** Peças e assinaturas (base jurídica do Assistente). Uma API anterior não envia os campos. */
+  /** Peças e assinaturas (base jurídica do Orvya IA). Uma API anterior não envia os campos. */
   legalName?: string | null;
   piecesCity?: string | null;
   legalProfile?: Partial<LegalProfile> | null;
@@ -322,7 +322,7 @@ export default function OfficeTab() {
               <div className="text-sm font-normal">Conta inteira</div>
               <p>
                 Exclui processos, contatos, atividades, publicações, documentos, envelopes, cálculos,
-                conversas do Assistente e financeiro. Usuários e configurações ficam.
+                conversas do Orvya IA e financeiro. Usuários e configurações ficam.
               </p>
             </div>
             <Button
@@ -334,7 +334,7 @@ export default function OfficeTab() {
                   await confirm({
                     title: 'Limpeza de conta',
                     message:
-                      'Processos, contatos, atividades, atendimentos, publicações, documentos, envelopes, cálculos, conversas do Assistente e o financeiro serão excluídos definitivamente. Usuários, equipes, modelos e configurações ficam. Esta ação é irreversível e será registrada na auditoria.',
+                      'Processos, contatos, atividades, atendimentos, publicações, documentos, envelopes, cálculos, conversas do Orvya IA e o financeiro serão excluídos definitivamente. Usuários, equipes, modelos e configurações ficam. Esta ação é irreversível e será registrada na auditoria.',
                     warning:
                       'Recomendamos exportar seus dados antes de continuar. As cobranças no provedor e os envelopes no ODSign continuam lá, e as cobranças voltam a aparecer enquanto a conta financeira estiver conectada.',
                     typeToConfirm: o!.name,

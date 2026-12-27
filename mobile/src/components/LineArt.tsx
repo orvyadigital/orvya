@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
+import { ORVYA_IA } from '@orvya/ui/orvya-ia-paths';
 import { colors, illustrationColors, useScheme, useShade } from '@/theme';
 import { useBackdrop } from './Surface';
 
@@ -8,7 +9,7 @@ const DOT = 'fill="none" stroke-width="14" stroke-linecap="round"';
 
 /**
  * Desenhos de linha das telas de acesso, em 240×240, nas cores da marca. `$ink`, `$primary` e `$accent` são os traços;
- * `$page`, a cor do fundo, cobre o que passa por trás.
+ * `$page`, a cor do fundo, cobre o que passa por trás; `$ia` e `$spark`, a marca do Orvya IA.
  */
 const SCENES = {
   matters: `
@@ -37,7 +38,8 @@ const SCENES = {
     <path d="M168 112a48 48 0 0 1 48 48M168 132v28l20 14" ${LINE} stroke="$ink"/>`,
   assistant: `
     <path d="M22 158v-16a32 32 0 0 1 32-32h56a32 32 0 0 1 32 32v32a32 32 0 0 1-32 32H82" ${LINE} stroke="$primary"/>
-    <path d="M22 158v16a32 32 0 0 0 32 32h28M66 146v24M98 146v24" ${LINE} stroke="$ink"/>
+    <path d="M22 158v16a32 32 0 0 0 32 32h28" ${LINE} stroke="$ink"/>
+    <g transform="translate(54 129) scale(0.56)"><path d="${ORVYA_IA.letra.letras}" fill="$ia"/><path d="${ORVYA_IA.letra.desenhoFaisca}" fill="$spark"/></g>
     <path d="M104 62V48a20 20 0 0 1 20-20h38" ${LINE} stroke="$ink"/>
     <path d="M162 28h36a20 20 0 0 1 20 20v26a20 20 0 0 1-20 20h-14l-24 22V94h-36a20 20 0 0 1-20-20V62" ${LINE} stroke="$primary"/>
     <path d="M130 52h62M130 72h38" ${LINE} stroke="$accent"/>`,
@@ -65,6 +67,8 @@ export function LineArt({ name, size }: { name: LineArtName; size: number }) {
     primary: shade(colors.link),
     accent,
     page: shade(useBackdrop()),
+    ia: shade(colors.iaInk),
+    spark: shade(colors.iaSpark),
   };
   const lines = SCENES[name].replace(/\$(\w+)/g, (_, role: string) => palette[role]);
   return (

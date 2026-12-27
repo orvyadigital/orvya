@@ -4,11 +4,12 @@ import { Loading } from '@/components/Loading';
 import { TabHeader } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Page } from '@/components/Surface';
+import { Brand } from './ConversationBar';
 import { ConversationView } from './ConversationView';
 import { useSubject } from './open';
 import { useAssistant } from './status';
 
-/** Aba do Assistente: a conversa continua ali enquanto a pessoa usa as outras. */
+/** Aba do Orvya IA: a conversa continua ali enquanto a pessoa usa as outras. */
 export const AssistantTab = () => <Conversations id={null} tab />;
 
 /**
@@ -38,15 +39,19 @@ function Conversations({ id, tab }: { id: string | null; tab?: boolean }) {
     );
   return (
     <Page tab={tab}>
-      {tab ? <TabHeader title="Assistente" /> : <Stack.Screen options={{ title: 'Assistente' }} />}
+      {tab ? (
+        <TabHeader title="Orvya IA" brand={<Brand />} />
+      ) : (
+        <Stack.Screen options={{ title: 'Orvya IA', headerTitle: Brand, headerTitleAlign: 'center' }} />
+      )}
       {assistant.loading ? (
         <Loading />
       ) : assistant.error ? (
         <ErrorState error={assistant.error} onRetry={assistant.reload} />
       ) : (
         <EmptyState
-          title="O Assistente não está ativo neste escritório"
-          description="O Assistente responde perguntas sobre processos, prazos, publicações e clientes. Fale com quem administra o escritório."
+          title="O Orvya IA não está ativo neste escritório"
+          description="O Orvya IA responde perguntas sobre processos, prazos, publicações e clientes. Fale com quem administra o escritório."
         />
       )}
     </Page>

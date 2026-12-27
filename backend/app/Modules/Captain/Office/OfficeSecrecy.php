@@ -10,7 +10,7 @@ use App\Models\Publication;
 use Closure;
 
 /**
- * O que o Assistente não lê por ser de processo em segredo de justiça. Toda saída de dado do escritório para o modelo
+ * O que o Orvya IA não lê por ser de processo em segredo de justiça. Toda saída de dado do escritório para o modelo
  * passa por um destes filtros. O processo na lixeira continua valendo: por isso nenhum deles olha `deletedAt`.
  */
 final class OfficeSecrecy

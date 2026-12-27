@@ -11,6 +11,9 @@ configure({ asyncUtilTimeout: 10_000 });
 jest.mock('@/lib/transport', () => jest.requireActual('./servidor'));
 
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+// O dublê que o expo-router usa nas telas devolve um número em `bezierFn`, que no aparelho devolve a curva.
+jest.requireActual<{ Easing: Record<string, unknown> }>('react-native-reanimated/mock').Easing.bezierFn =
+  () => (part: number) => part;
 jest.mock('react-native-keyboard-controller', () =>
   jest.requireActual('react-native-keyboard-controller/jest'),
 );

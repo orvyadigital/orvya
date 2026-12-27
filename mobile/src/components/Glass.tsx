@@ -65,13 +65,14 @@ export const GlassBackdrop = ({ style }: { style?: StyleProp<ViewStyle> }) => (
   <View style={[StyleSheet.absoluteFill, style, { backgroundColor: colors.sheet }]} />
 );
 
-/** `plain`, branco; `primary`, a ação principal; `danger`, a que destrói. */
-export type GlassTone = 'plain' | 'primary' | 'danger';
+/** `plain`, branco; `primary`, a ação principal; `danger`, a que destrói; `brand`, a do Orvya IA, em Tinta. */
+export type GlassTone = 'plain' | 'primary' | 'danger' | 'brand';
 
 const PRESSED: Record<GlassTone, ViewStyle> = {
   plain: { backgroundColor: colors.pillPressed },
   primary: { backgroundColor: colors.primaryPressed },
   danger: { backgroundColor: colors.dangerPressed },
+  brand: { backgroundColor: alpha(colors.iaInk, 0.8) },
 };
 
 export interface GlassPressableProps extends Omit<PressableProps, 'style' | 'children' | 'hitSlop'> {
@@ -180,6 +181,7 @@ const styles = StyleSheet.create({
   flat: { backgroundColor: colors.neutral },
   primary: gloss(colors.primary),
   danger: gloss(colors.danger),
+  brand: { backgroundColor: colors.iaInk },
   selected: { backgroundColor: colors.primary100 },
   disabled: { opacity: 0.5 },
 });

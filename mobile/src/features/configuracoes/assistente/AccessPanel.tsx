@@ -10,11 +10,11 @@ import type { AssistantAccount, SaveAccount } from './account';
 type Members = AssistantAccount['members'];
 
 const MEMBERS: { value: Members; label: string; done: string }[] = [
-  { value: 'ALL', label: 'Toda a equipe', done: 'Toda a equipe pode usar o Assistente.' },
-  { value: 'ADMINS', label: 'Só administradores', done: 'Só os administradores usam o Assistente.' },
+  { value: 'ALL', label: 'Toda a equipe', done: 'Toda a equipe pode usar o Orvya IA.' },
+  { value: 'ADMINS', label: 'Só administradores', done: 'Só os administradores usam o Orvya IA.' },
 ];
 
-/** Quem usa o Assistente e o teto de créditos do mês. */
+/** Quem usa o Orvya IA e o teto de créditos do mês. */
 export function AccessPanel({
   account,
   save,
@@ -30,7 +30,7 @@ export function AccessPanel({
         <Details
           items={[
             {
-              label: 'Quem pode usar o Assistente',
+              label: 'Quem pode usar o Orvya IA',
               value: MEMBERS.find((option) => option.value === account.members)?.label,
             },
             {
@@ -48,7 +48,7 @@ export function AccessPanel({
     <>
       <Card>
         <Field
-          label="Quem pode usar o Assistente"
+          label="Quem pode usar o Orvya IA"
           hint="Mudar estas opções e ver o uso é sempre só para administradores."
         >
           <RadioGroup
@@ -97,7 +97,7 @@ function LimitField({ account, save }: { account: AssistantAccount; save: SaveAc
         setError(null);
       }}
       error={error}
-      hint="Em branco: valem todos os créditos do mês. Cada pergunta gasta créditos conforme o tamanho do trabalho; acabados os do mês, o Assistente para até o dia 1º."
+      hint="Em branco: valem todos os créditos do mês. Cada pergunta gasta créditos conforme o tamanho do trabalho; acabados os do mês, o Orvya IA para até o dia 1º."
       trailing={
         <Button
           title="Salvar"

@@ -1,13 +1,13 @@
 appId: net.orvya.ios
-name: Assistente
+name: Orvya IA
 ---
 - launchApp
 - extendedWaitUntil:
     visible: 'Hoje, .*'
     timeout: 120000
-- tapOn: 'Assistente, aba.*'
+- tapOn: 'Orvya IA, aba.*'
 - extendedWaitUntil:
-    visible: 'Mensagem para o Assistente.*'
+    visible: 'Mensagem para o Orvya IA.*'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 36-assistente
@@ -26,7 +26,7 @@ name: Assistente
 - tapOn:
     point: 50%, 8%
 - waitForAnimationToEnd
-- tapOn: 'Mensagem para o Assistente.*'
+- tapOn: 'Mensagem para o Orvya IA.*'
 - inputText: Quais prazos vencem esta semana nos processos do Carlos Pereira?
 - extendedWaitUntil:
     visible:

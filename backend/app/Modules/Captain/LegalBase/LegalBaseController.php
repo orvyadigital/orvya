@@ -7,7 +7,7 @@ use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
 use App\Core\Validation\Z;
 
-/** Super Admin › Assistente › Base jurídica ({@see LegalBaseAdmin}). */
+/** Super Admin › Orvya IA › Base jurídica ({@see LegalBaseAdmin}). */
 #[RequirePlatformAreas('CLIENTS')]
 class LegalBaseController extends Controller
 {

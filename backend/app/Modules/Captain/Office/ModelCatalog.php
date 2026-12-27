@@ -7,7 +7,7 @@ use App\Modules\Captain\CaptainSettings;
 use Illuminate\Support\Carbon;
 
 /**
- * Lista de modelos do Claude oferecida em Super Admin › Assistente, buscada na Anthropic pelo botão "Atualizar modelos":
+ * Lista de modelos do Claude oferecida em Super Admin › Orvya IA, buscada na Anthropic pelo botão "Atualizar modelos":
  * pela chave de API (`GET /v1/models`) e pela assinatura (o que o Claude Code instalado conhece). Nenhuma das duas buscas
  * gasta tokens. O resultado fica em GlobalSetting `captain.models`; {@see OfficePolicy::models()} decide o que entra na tela.
  */

@@ -1,6 +1,6 @@
 /**
  * Textos do servidor prontos para a pessoa: sem o nome dos serviços de fora que o escritório usa por trás (a assinatura
- * digital e os bancos das cobranças) e sem os recados que o servidor escreve para o próprio Assistente.
+ * digital e os bancos das cobranças) e sem os recados que o servidor escreve para o próprio Orvya IA.
  */
 
 type Rule = [pattern: RegExp, replacement: string];
@@ -60,7 +60,7 @@ const apply = (text: string, rules: Rule[]) =>
   rules.reduce((current, [pattern, replacement]) => current.replace(pattern, replacement), text);
 
 /**
- * Tira de uma resposta do Assistente nomes técnicos e marcas internas que não fazem sentido para a pessoa. Serve para
+ * Tira de uma resposta do Orvya IA nomes técnicos e marcas internas que não fazem sentido para a pessoa. Serve para
  * qualquer texto dele (resumo, tópico, resposta inteira): nomes de partes e endereços de links ficam como vieram.
  */
 export function cleanAssistantText(text: string): string {
@@ -72,10 +72,10 @@ export function cleanNotice(text: string): string {
   return apply(cleanAssistantText(text), PROVIDER);
 }
 
-/** Nomes de ferramentas e de parâmetros, formatos de data e nomes de motores: o recado é para o Assistente. */
+/** Nomes de ferramentas e de parâmetros, formatos de data e nomes de motores: o recado é para o Orvya IA. */
 const TECHNICAL =
   /\p{L}+_\p{L}+|\bids?\b|\bHTTP\b|\bAnthropic\b|\bClaude\b|AAAA-MM-DD|HH:MM|<\w+>|\bferramenta\b|\besta pessoa não\b/iu;
 const PARAMETER = /\b[a-z]+(?:[A-Z][a-z]+)+\b/;
 
-/** O texto foi escrito para o Assistente, não para quem lê: a tela o esconde ou usa uma frase própria. */
+/** O texto foi escrito para o Orvya IA, não para quem lê: a tela o esconde ou usa uma frase própria. */
 export const isTechnical = (text: string) => TECHNICAL.test(text) || PARAMETER.test(text);

@@ -22,7 +22,7 @@ import type { Treatment } from './useTreatment';
 
 export interface PublicationCardProps {
   publication: Publication;
-  /** Leitura do Assistente, quando houver. */
+  /** Leitura do Orvya IA, quando houver. */
   analysis?: ListAnalysis;
   /** Em modo de seleção o cartão só marca e desmarca. */
   selection?: { checked: boolean; disabled: boolean; toggle: () => void };
@@ -31,7 +31,7 @@ export interface PublicationCardProps {
   onTreat?: (action: Treatment) => Promise<boolean>;
   /** Entra no modo de seleção com esta publicação marcada. */
   onSelect?: () => void;
-  /** Abre o formulário com o prazo sugerido pelo Assistente. */
+  /** Abre o formulário com o prazo sugerido pelo Orvya IA. */
   onSuggested?: () => void;
 }
 
@@ -199,7 +199,7 @@ function CardSummary({
         process && `processo ${process}`,
         status,
         preview.slice(0, 160),
-        analyzed && ['Assistente:', act, deadline].filter(Boolean).join(' '),
+        analyzed && ['Orvya IA:', act, deadline].filter(Boolean).join(' '),
         note,
         treated,
       ]

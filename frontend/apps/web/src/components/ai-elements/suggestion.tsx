@@ -24,7 +24,7 @@ export type SuggestionProps = Omit<ComponentProps<'button'>, 'onClick'> & {
 /*
  * Pílula da imagem de referência: 30 px de altura, borda e texto em azul-acinzentado (os dois saem do azul-escuro da marca,
  * --identity-primary-dark-soft, misturado ao fundo e a um cinza), 12 px (pedido do dono), 12 px de respiro e sombra curta
- * embaixo. No hover, um azul claro (10% do azul bebê do Assistente sobre o fundo); no tema escuro, a borda e o texto do tema.
+ * embaixo. No hover, o cinza claro dos botões; no tema escuro, a borda e o texto do tema.
  * É um <button> simples, e não o Button do shadcn: o chatwoot.css (fora das camadas) pinta todo botão outline de cinza
  * sem borda e venceria estas classes.
  */
@@ -36,7 +36,7 @@ export const Suggestion = ({ suggestion, onClick, className, children, ...props 
       'border-[color:color-mix(in_srgb,var(--identity-primary-dark-soft)_20%,var(--background))] bg-background px-3',
       'text-[12px] leading-none font-normal text-[color:color-mix(in_srgb,var(--identity-primary-dark-soft)_47.5%,var(--identity-navy-subtle))]',
       'shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_8%,transparent)] transition-colors select-none',
-      'hover:bg-[color:color-mix(in_srgb,var(--identity-captain-violet)_10%,var(--background))] disabled:pointer-events-none disabled:opacity-50',
+      'hover:bg-secondary disabled:pointer-events-none disabled:opacity-50',
       'dark:border-border dark:text-foreground',
       className,
     )}

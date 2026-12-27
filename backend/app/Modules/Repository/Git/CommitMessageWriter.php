@@ -10,7 +10,7 @@ use RuntimeException;
 
 /**
  * Escreve a mensagem do commit a partir do que está pendente (o botão de IA em Super Admin › Repositório), pela conexão com
- * a Anthropic que o Assistente já usa. Só sugere o texto: o commit continua sendo uma ação de quem administra.
+ * a Anthropic que o Orvya IA já usa. Só sugere o texto: o commit continua sendo uma ação de quem administra.
  *
  * O resumo das alterações vai para a Anthropic. Arquivos que costumam guardar segredo entram só pelo nome, e cada arquivo
  * vai cortado, para o pedido ficar pequeno mesmo com muita coisa pendente.
@@ -55,7 +55,7 @@ class CommitMessageWriter
         $key = $this->settings->apiKey();
         $token = $key === null ? $this->settings->subscriptionToken() : null;
         if ($key === null && $token === null) {
-            throw new RuntimeException('Conecte a Anthropic em Super Admin › Assistente › Configurações para gerar a mensagem.');
+            throw new RuntimeException('Conecte a Anthropic em Super Admin › Orvya IA › Configurações para gerar a mensagem.');
         }
         try {
             $r = ($key !== null ? $this->llm : $this->cli)->run((string) ($key ?? $token), self::MODEL, self::SYSTEM, [['role' => 'user', 'content' => $this->describe($git, $pending)]], maxTokens: 6000, effort: self::EFFORT);

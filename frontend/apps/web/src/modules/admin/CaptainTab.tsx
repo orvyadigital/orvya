@@ -39,7 +39,7 @@ const KEY = ['captain', 'account'] as const;
 const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
   {
     key: 'editor',
-    label: 'Botão Assistente nos textos',
+    label: 'Botão Orvya IA nos textos',
     hint: 'Linguagem simples, mais formal, mais curto, corrigir e traduzir.',
   },
   {
@@ -55,18 +55,18 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {
     key: 'copilot',
-    label: 'Assistente',
-    hint: 'Perguntar ao Assistente sobre prazos, processos, publicações, clientes e financeiro.',
+    label: 'Orvya IA',
+    hint: 'Perguntar ao Orvya IA sobre prazos, processos, publicações, clientes e financeiro.',
   },
   {
     key: 'research',
     label: 'Pesquisa em fontes oficiais',
-    hint: 'No chat, o Assistente pesquisa jurisprudência e leis em sites de tribunais, do governo e do Legislativo, com o link de cada fonte.',
+    hint: 'No chat, o Orvya IA pesquisa jurisprudência e leis em sites de tribunais, do governo e do Legislativo, com o link de cada fonte.',
   },
   {
     key: 'knowledge',
     label: 'Base de conhecimento',
-    hint: 'O Assistente aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
+    hint: 'O Orvya IA aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
   },
 ];
 
@@ -85,7 +85,7 @@ const TriagePaused = () => (
   </Banner>
 );
 
-/** A base jurídica do assistente, comum a todos os escritórios: só a versão e a data. */
+/** A base jurídica do Orvya IA, comum a todos os escritórios: só a versão e a data. */
 function LegalBaseCard() {
   const q = useQuery({
     queryKey: ['captain', 'legal-base'],
@@ -99,9 +99,9 @@ function LegalBaseCard() {
   const b = q.data?.legalBase;
   if (!b) return null;
   return (
-    <Card title="Base jurídica do assistente" icon={<Icon name="book-open" />}>
+    <Card title="Base jurídica do Orvya IA" icon={<Icon name="book-open" />}>
       <p className="m-0 text-sm">
-        O Assistente redige e analisa peças seguindo a base jurídica do assistente, versão {b.version}, de{' '}
+        O Orvya IA redige e analisa peças seguindo a própria base jurídica, versão {b.version}, de{' '}
         {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
       </p>
       <p className="mb-0 text-xs text-muted-foreground">
@@ -113,7 +113,7 @@ function LegalBaseCard() {
 }
 
 /**
- * Configurações › Assistente: um menu lateral com uma página para cada parte — o que o Assistente faz no escritório, quem pode
+ * Configurações › Orvya IA: um menu lateral com uma página para cada parte — o que o Orvya IA faz no escritório, quem pode
  * usar e o teto de créditos, os créditos do mês e o assistente do escritório (a base de conhecimento). É tela de
  * administrador.
  */
@@ -159,7 +159,7 @@ export default function CaptainTab() {
   if (q.isError || !a)
     return (
       <ErrorCard
-        title="Não foi possível carregar o Assistente."
+        title="Não foi possível carregar o Orvya IA."
         error={q.error}
         onRetry={() => void q.refetch()}
       />
@@ -167,17 +167,17 @@ export default function CaptainTab() {
   if (!a.available)
     return (
       <Banner tone="info">
-        O Assistente não está disponível no plano do escritório. Fale com o suporte do Orvya para saber como
+        O Orvya IA não está disponível no plano do escritório. Fale com o suporte do Orvya para saber como
         incluir.
       </Banner>
     );
 
   const u = a.usage;
   return (
-    // Seções no menu da aba Assistente (SecondarySidebar, 17/12/2026; antes, um menu lateral próprio com subitens): as
+    // Seções no menu da aba Orvya IA (SecondarySidebar, 17/12/2026; antes, um menu lateral próprio com subitens): as
     // partes da configuração e, depois de uma linha, os subitens da base de conhecimento.
     <SecondarySidebar<string>
-      ariaLabel="Configurações do Assistente"
+      ariaLabel="Configurações do Orvya IA"
       value={section === 'assistant' ? `assistant/${sub}` : section}
       items={[
         ...CAPTAIN_CONFIG_SECTIONS.filter((item) => item.key !== 'assistant').map((item) => ({
@@ -200,7 +200,7 @@ export default function CaptainTab() {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         {!a.ready && (
           <Banner tone="warning">
-            O Assistente está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do
+            O Orvya IA está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do
             Orvya.
           </Banner>
         )}
@@ -237,12 +237,12 @@ export default function CaptainTab() {
             <Card title="Utilização" icon={<Icon name="users" />}>
               <FormStack>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Quem pode usar o Assistente</span>
+                  <span className="text-sm font-medium">Quem pode usar o Orvya IA</span>
                   {/* Dois checkboxes que se excluem: um dos dois fica sempre marcado. */}
                   <div
                     className="flex flex-wrap gap-x-6 gap-y-2"
                     role="group"
-                    aria-label="Quem pode usar o Assistente"
+                    aria-label="Quem pode usar o Orvya IA"
                   >
                     <Checkbox
                       id="captain-members-all"
@@ -250,7 +250,7 @@ export default function CaptainTab() {
                       checked={a.members === 'ALL'}
                       onCheckedChange={(v) => {
                         if (v === true && a.members !== 'ALL')
-                          void save({ members: 'ALL' }, 'Toda a equipe pode usar o Assistente.');
+                          void save({ members: 'ALL' }, 'Toda a equipe pode usar o Orvya IA.');
                       }}
                     />
                     <Checkbox
@@ -259,7 +259,7 @@ export default function CaptainTab() {
                       checked={a.members === 'ADMINS'}
                       onCheckedChange={(v) => {
                         if (v === true && a.members !== 'ADMINS')
-                          void save({ members: 'ADMINS' }, 'Só os administradores usam o Assistente.');
+                          void save({ members: 'ADMINS' }, 'Só os administradores usam o Orvya IA.');
                       }}
                     />
                   </div>
@@ -293,7 +293,7 @@ export default function CaptainTab() {
                 </Field>
                 <p className="mb-0 -mt-2 text-[12px] text-muted-foreground">
                   Em branco: valem só os créditos do plano. Cada pergunta gasta créditos conforme o tamanho do
-                  trabalho; acabados os do mês, o Assistente para até o dia 1º.
+                  trabalho; acabados os do mês, o Orvya IA para até o dia 1º.
                 </p>
               </FormStack>
             </Card>
@@ -330,7 +330,7 @@ export default function CaptainTab() {
                   </p>
                   {u.blocked ? (
                     <Banner tone="danger">
-                      Os créditos deste mês acabaram. O Assistente volta a responder no dia 1º.
+                      Os créditos deste mês acabaram. O Orvya IA volta a responder no dia 1º.
                     </Banner>
                   ) : u.low ? (
                     <Banner tone="warning">Restam menos de 20% dos créditos do mês.</Banner>
@@ -370,7 +370,7 @@ export default function CaptainTab() {
                           ))}
                         </ul>
                       ) : (
-                        <p className="m-0 text-muted-foreground">Ninguém usou o Assistente neste mês.</p>
+                        <p className="m-0 text-muted-foreground">Ninguém usou o Orvya IA neste mês.</p>
                       )}
                       {usage.data.failed > 0 && (
                         <p className="m-0 mt-2 text-xs text-muted-foreground">
@@ -393,7 +393,7 @@ export default function CaptainTab() {
             </Suspense>
           ) : (
             <Banner tone="info">
-              A Base de conhecimento está desligada: o Assistente não consulta os documentos nem as perguntas do
+              A Base de conhecimento está desligada: o Orvya IA não consulta os documentos nem as perguntas do
               escritório. As instruções e os cenários do assistente continuam valendo; para mudá-los, ligue a
               base em <Link to={captainConfigHref('features')}>Funcionalidades</Link>.
             </Banner>

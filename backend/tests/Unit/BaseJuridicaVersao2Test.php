@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
- * A versão 2 da base jurídica do Assistente: divide-se nos mesmos trechos da versão 1 (o código fixa seções pelo número)
+ * A versão 2 da base jurídica do Orvya IA: divide-se nos mesmos trechos da versão 1 (o código fixa seções pelo número)
  * e os exemplos de prazo escritos nela são os que {@see Dates::deadline()} calcula. As datas são lidas do próprio texto:
  * mudar o texto ou a contagem quebra o teste.
  */

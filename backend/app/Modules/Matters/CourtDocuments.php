@@ -184,7 +184,7 @@ final class CourtDocuments
 
     /**
      * O arquivo de um documento, lido agora no tribunal, com a abertura na auditoria. `$via` diz quem abriu quando não
-     * foi a tela (o Assistente, a pedido da pessoa).
+     * foi a tela (o Orvya IA, a pedido da pessoa).
      *
      * @return array{bytes: string, type: string, name: string}
      */

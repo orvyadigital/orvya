@@ -30,7 +30,7 @@ export function useDocumentActions() {
     try {
       await deliver(document.id, documentFile(document, format), how);
     } catch (error) {
-      // A minuta do Assistente com campos por preencher não sai: o servidor lista as pendências, uma por linha.
+      // A minuta do Orvya IA com campos por preencher não sai: o servidor lista as pendências, uma por linha.
       if (error instanceof ApiError && error.code === 'DOCUMENT_NOT_CLEAN')
         inform({ title: 'Documento com pendências', message: error.message });
       else toast.error(error);

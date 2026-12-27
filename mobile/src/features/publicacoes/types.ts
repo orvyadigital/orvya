@@ -110,7 +110,7 @@ export interface PublicationSearches {
   used: number;
 }
 
-/** Leitura do Assistente guardada para uma publicação, na lista. */
+/** Leitura do Orvya IA guardada para uma publicação, na lista. */
 export interface ListAnalysis {
   actLabel: string;
   actDescription: string;
@@ -118,7 +118,7 @@ export interface ListAnalysis {
   deadline: { title: string; dueDate: string } | null;
 }
 
-/** Leitura completa do Assistente. */
+/** Leitura completa do Orvya IA. */
 export interface PublicationAnalysis {
   result: {
     summary: string;

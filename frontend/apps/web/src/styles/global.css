@@ -1,5 +1,6 @@
 @import '@orvya/tokens/layout.css';
 @import './superadmin.css';
+@import './orvya-ia.css';
 @import './captain.css';
 @import './captain-assistant.css';
 @import './captain-conversation.css';
@@ -1363,7 +1364,7 @@ body:has(
    o destrutivo, o ícone-link (`icon-link`) os dias e setas dos calendários (seletores de data)
    os botões do cabeçalho dos modais (`modal-header-actions` e `.close-button`, o X; regra logo abaixo) e os marcados com
    `.no-fill` (o número do dia no calendário mensal da Agenda, o círculo de concluir das listagens de atividades, a seta
-   dos cartões de contato, as setas da paginação e o copiar e refazer das respostas do Assistente). Os que abrem menu chegam com `data-slot` do gatilho do Radix (`dropdown-menu-trigger`), que substitui o do botão. */
+   dos cartões de contato, as setas da paginação e o copiar e refazer das respostas do Orvya IA). Os que abrem menu chegam com `data-slot` do gatilho do Radix (`dropdown-menu-trigger`), que substitui o do botão. */
 :is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
     [data-size='icon-xs'],
     [data-size='icon-sm'],

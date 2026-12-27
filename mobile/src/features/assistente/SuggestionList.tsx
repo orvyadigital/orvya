@@ -1,10 +1,10 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/Icon';
-import { Block, RowLine } from '@/components/Surface';
+import { Divider } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, iconSize, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 
-/** Perguntas prontas, num bloco só: um toque, e ela vai. */
+/** Perguntas prontas, uma por linha: um toque, e ela vai. */
 export function SuggestionList({
   labels,
   onChoose,
@@ -13,22 +13,24 @@ export function SuggestionList({
   onChoose: (index: number) => void;
 }) {
   return (
-    <Block>
+    <View>
+      <Divider />
       {labels.map((label, index) => (
-        <Pressable
-          key={label}
-          accessibilityRole="button"
-          onPress={() => onChoose(index)}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
-        >
-          <Icon name="comment-alt" />
-          <Text style={styles.label}>{label}</Text>
-          {index < labels.length - 1 && (
-            <RowLine inset={space.lg + iconSize.text + space.md} end={space.lg} />
-          )}
-        </Pressable>
+        <View key={label}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onChoose(index)}
+            style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.pressed }]}
+          >
+            <Text variant="input" style={styles.label}>
+              {label}
+            </Text>
+            <Icon name="ask" color={colors.muted} />
+          </Pressable>
+          <Divider />
+        </View>
       ))}
-    </Block>
+    </View>
   );
 }
 
@@ -37,8 +39,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    minHeight: size.touch + 4,
-    paddingHorizontal: space.lg,
+    minHeight: size.large,
     paddingVertical: space.md,
   },
   label: { flex: 1 },

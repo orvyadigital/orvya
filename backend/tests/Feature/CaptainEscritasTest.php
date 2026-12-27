@@ -13,7 +13,7 @@ use App\Models\Membership;
 use App\Models\StakeholderRole;
 use Tests\TestCase;
 
-/** Cartões do Assistente que mexem em processos, contatos e atividades: o cartão mostra o que é gravado, e só isso. */
+/** Cartões do Orvya IA que mexem em processos, contatos e atividades: o cartão mostra o que é gravado, e só isso. */
 class CaptainEscritasTest extends TestCase
 {
     use CaptainCartoes;
@@ -146,7 +146,7 @@ class CaptainEscritasTest extends TestCase
     {
         $t = $this->createTenantWithOwner();
         $m = self::matter($t, ['notes' => 'Base']);
-        $tools = [['editar_processo', ['id' => $m->id, 'situacao' => 'encerrado']], ['editar_processo', ['id' => $m->id, 'acrescentarObservacao' => 'Do Assistente']]];
+        $tools = [['editar_processo', ['id' => $m->id, 'situacao' => 'encerrado']], ['editar_processo', ['id' => $m->id, 'acrescentarObservacao' => 'Do Orvya IA']]];
         $p = $this->propose($t['client'], $tools);
         // Entre o cartão e o OK, uma colega anota no processo.
         Matter::admin()->where('id', $m->id)->update(['notes' => "Base\nDa colega", 'version' => $m->fresh()->version + 1]);
@@ -158,7 +158,7 @@ class CaptainEscritasTest extends TestCase
         // Sem ninguém no meio, os dois valem.
         $tools[0][1]['situacao'] = 'ativo';
         $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $this->propose($t['client'], $tools)), 'state'));
-        $this->assertSame(['ACTIVE', "Base\nDa colega\nDo Assistente"], [$m->fresh()->status, $m->fresh()->notes]);
+        $this->assertSame(['ACTIVE', "Base\nDa colega\nDo Orvya IA"], [$m->fresh()->status, $m->fresh()->notes]);
     }
 
     public function test_concluir_e_editar_a_mesma_atividade_na_mesma_resposta(): void

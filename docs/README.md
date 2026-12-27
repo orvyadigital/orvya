@@ -20,12 +20,12 @@ O [README](../README.md) explica como instalar, rodar e testar. Aqui fica o que 
 - [Cálculos previdenciários](modulos/calculos-previdenciarios.md): integração com a Fábrica de Cálculos.
 - [Site e central de ajuda](modulos/site-externo.md): o que fica fora do app e a API que o site usa. O tema do site está em [site](../site/README.md).
 - [Recursos descontinuados](modulos/descontinuados.md): o que saiu, o que ficou guardado e o expurgo.
-- Assistente: [base jurídica](captain-base-juridica.md) e [cores](identidade-visual/assistente-cores.md).
+- Orvya IA: [base jurídica](captain-base-juridica.md) e [identidade visual](identidade-visual/orvya-ia.md).
 
 ## Registros e propostas
 
 Contam como uma decisão foi tomada ou o que se pretendia fazer; não descrevem o sistema de hoje.
 
-- [Migração do Assistente](captain-migracao.md) e o [plano](plano.md) dela (dezembro de 2026).
+- [Migração do Orvya IA](captain-migracao.md) e o [plano](plano.md) dela (dezembro de 2026).
 - [Acordos com IA](acordos/fluxo-acordos-ia.md): proposta de fluxo.
 - [Login pelo Firebase](autenticacao/prompt-migracao-firebase.md): roteiro de uma migração que não foi feita.

@@ -11,7 +11,7 @@ import {
 } from '@/features/assistente/AssistantCard';
 import { cleanAssistantText } from '@/features/assistente/cleanText';
 import { assistantError } from '@/features/assistente/errors';
-import { Pulse } from '@/features/assistente/Pulse';
+import { Working } from '@/features/assistente/Working';
 import { useAssistant } from '@/features/assistente/status';
 import { useAssistantTask } from '@/features/assistente/tasks';
 import { usePerms } from '@/lib/auth';
@@ -22,8 +22,8 @@ import { assignHref, isSecret, publicationName } from './rules';
 import type { PublicationAnalysis, PublicationDetail, PublicationSuggestion } from './types';
 
 /**
- * Leitura do Assistente: o ato, o resumo, a providência, os prazos sugeridos e os pontos de atenção. Muitas chegam prontas,
- * feitas quando a publicação entrou; as outras são pedidas aqui. Some quando o escritório não tem o Assistente.
+ * Leitura do Orvya IA: o ato, o resumo, a providência, os prazos sugeridos e os pontos de atenção. Muitas chegam prontas,
+ * feitas quando a publicação entrou; as outras são pedidas aqui. Some quando o escritório não tem o Orvya IA.
  */
 export function PublicationAssistantCard({ publication: p }: { publication: PublicationDetail }) {
   const perms = usePerms();
@@ -38,7 +38,7 @@ export function PublicationAssistantCard({ publication: p }: { publication: Publ
   if (stored.isPending)
     return (
       <AssistantCard>
-        <Pulse>Procurando a análise desta publicação…</Pulse>
+        <Working>Procurando a análise desta publicação…</Working>
       </AssistantCard>
     );
   if (isSecret(stored.error))
@@ -86,7 +86,7 @@ function Analysis({
       notes={open ? analysis.notes : []}
       generated={
         analysis.automatic
-          ? `Análise automática do Assistente${analysis.at ? `, ${dateTime(analysis.at)}` : ''}. Confira antes de usar.`
+          ? `Análise automática do Orvya IA${analysis.at ? `, ${dateTime(analysis.at)}` : ''}. Confira antes de usar.`
           : true
       }
       actions={
@@ -94,6 +94,7 @@ function Analysis({
           {canAssign && (
             <Button
               title={suggestions.length > 1 ? 'Adicionar atividades' : 'Adicionar atividade'}
+              variant="brand"
               size="sm"
               onPress={() => router.push(assignHref(p.id, 'assistente'))}
             />

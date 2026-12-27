@@ -4,12 +4,12 @@ import { openForm, useRecordContext, type RecordRef } from '@/features/comum/con
 import { useAssistant } from './status';
 import type { Mention, PageContext } from './types';
 
-/** Registro de que a pessoa quer falar com o Assistente. O atendimento não é citado com @: vai como página aberta. */
+/** Registro de que a pessoa quer falar com o Orvya IA. O atendimento não é citado com @: vai como página aberta. */
 export interface Subject extends RecordRef {
   type: Mention['type'] | 'consultation';
 }
 
-/** Conversa nova por cima da tela atual, sem mexer na que está na aba do Assistente. */
+/** Conversa nova por cima da tela atual, sem mexer na que está na aba do Orvya IA. */
 const NEW = '/assistente/nova';
 
 /** Abre uma conversa nova; com um registro, ela já começa com ele citado e com as perguntas prontas dele. */
@@ -21,11 +21,11 @@ export function openAssistant(subject?: Subject) {
   openForm(NEW, { [type]: { id, label } });
 }
 
-/** "Perguntar ao Assistente", para o menu "…" de um registro. Some quando o escritório não tem o Assistente. */
+/** "Perguntar ao Orvya IA", para o menu "…" de um registro. Some quando o escritório não tem o Orvya IA. */
 export function useAskAssistant(): (subject: Subject) => MenuAction {
   const visible = useAssistant().visible('copilot');
   return (subject) => ({
-    label: 'Perguntar ao Assistente',
+    label: 'Perguntar ao Orvya IA',
     icon: 'assistant',
     hidden: !visible,
     onPress: () => openAssistant(subject),

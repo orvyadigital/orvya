@@ -105,7 +105,7 @@ function Detail({
   const perms = usePerms();
   const copy = useCopy();
   const askAssistant = useAskAssistant();
-  // A mesma consulta do cartão do Assistente: o processo em segredo de justiça só aparece na recusa dela.
+  // A mesma consulta do cartão do Orvya IA: o processo em segredo de justiça só aparece na recusa dela.
   const secret = isSecret(useAnalysis(p.id, useAssistant().visible('publications')).error);
   const { treat } = useTreatment();
   // Como estava ao abrir: tratada, a publicação sai da lista de origem, mas a próxima continua sendo a de lá.

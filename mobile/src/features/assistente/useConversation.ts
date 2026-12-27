@@ -26,7 +26,7 @@ const AWAY_MS = 5000;
 /** O que contar a quem usa o VoiceOver quando uma resposta termina. */
 function endingOf(last: Message | undefined): string {
   if (last?.status === 'STOPPED') return 'Resposta interrompida.';
-  return last?.status === 'FAILED' ? (last.failure ?? NO_ANSWER) : 'Resposta do Assistente pronta.';
+  return last?.status === 'FAILED' ? (last.failure ?? NO_ANSWER) : 'Resposta do Orvya IA pronta.';
 }
 
 /** Uma conversa na tela: as mensagens, a caixa e tudo o que dá para fazer com elas. */
@@ -110,7 +110,7 @@ export function useConversation(initialId: string | null, subject: Subject | nul
     was.current = { answering, focused };
     if (before === answering) return;
     if (answering) {
-      if (focused) AccessibilityInfo.announceForAccessibility('O Assistente está respondendo…');
+      if (focused) AccessibilityInfo.announceForAccessibility('O Orvya IA está respondendo…');
       return;
     }
     // Vale também para a resposta que só o servidor escrevia: a lista e os créditos mudaram.

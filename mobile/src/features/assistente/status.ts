@@ -7,13 +7,13 @@ import type { AssistantCredits, AssistantFeature, StatusResponse } from './types
 export type { AssistantFeature } from './types';
 
 export interface AssistantStatus {
-  /** O escritório tem o Assistente nesta função: mostra o cartão ou o botão. */
+  /** O escritório tem o Orvya IA nesta função: mostra o cartão ou o botão. */
   visible: (feature: AssistantFeature) => boolean;
   /** Dá para usar agora (ligado, com permissão e com créditos). */
   usable: (feature: AssistantFeature) => boolean;
   /** Por que não dá para usar, pronto para mostrar. */
   reason: string | null;
-  /** A situação ainda não chegou: até lá, nada do Assistente aparece. */
+  /** A situação ainda não chegou: até lá, nada do Orvya IA aparece. */
   loading: boolean;
   /** Não deu para saber a situação (sem internet, por exemplo). */
   error: unknown;
@@ -28,7 +28,7 @@ export interface AssistantStatus {
 
 export const STATUS_KEY = ['captain', 'status'] as const;
 
-/** Situação do Assistente para a pessoa. Depois de cada uso, atualize a área `captain`. */
+/** Situação do Orvya IA para a pessoa. Depois de cada uso, atualize a área `captain`. */
 export function useAssistant(): AssistantStatus {
   const { readOnly } = usePerms();
   const { data, isPending, error, refetch } = useQuery({

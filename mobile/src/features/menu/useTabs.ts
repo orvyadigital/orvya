@@ -8,7 +8,7 @@ import { storage } from '@/lib/storage';
 export type Tab = Omit<TabBarItem, 'spoken'>;
 
 /**
- * As abas do app. Publicações depende do plano e do perfil da pessoa; o Assistente, de o escritório o ter. A última é a da
+ * As abas do app. Publicações depende do plano e do perfil da pessoa; o Orvya IA, de o escritório o ter. A última é a da
  * própria pessoa.
  */
 export function useTabs(): Tab[] {
@@ -22,12 +22,12 @@ export function useTabs(): Tab[] {
   ];
   if (publications)
     tabs.push({ name: 'publicacoes', label: 'Publicações', icon: 'bullhorn', badge: received });
-  if (assistant) tabs.push({ name: 'assistente', label: 'Assistente', icon: 'assistant' });
+  if (assistant) tabs.push({ name: 'assistente', label: 'Orvya IA', icon: 'assistant' });
   tabs.push({ name: 'perfil', label: 'Meu perfil', icon: 'user' });
   return tabs;
 }
 
-/** Último escritório que tinha o Assistente neste aparelho. */
+/** Último escritório que tinha o Orvya IA neste aparelho. */
 const LAST = 'assistente-do-escritorio';
 
 /** Até o servidor responder, vale a última resposta dele: a barra não muda de tamanho a cada abertura do app. */

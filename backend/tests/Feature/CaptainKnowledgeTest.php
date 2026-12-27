@@ -27,7 +27,7 @@ use Tests\TestCase;
 require_once __DIR__.'/PlanosFixtures.php';
 
 /**
- * A base de conhecimento do Assistente: assistentes e cenários, os documentos que entram (texto, endereço, arquivo), as
+ * A base de conhecimento do Orvya IA: assistentes e cenários, os documentos que entram (texto, endereço, arquivo), as
  * perguntas e respostas geradas e aprovadas, a busca por semelhança, os tetos do plano e quem pode mexer.
  *
  * O motor do modelo e o serviço de embeddings são falsos: nenhum teste chama serviço pago.
@@ -712,7 +712,7 @@ class CaptainKnowledgeTest extends TestCase
             return (string) $d->error;
         };
         $this->llm->script = [['throw' => ['UPSTREAM', 'Não foi possível falar com a Anthropic. Tente de novo.']]];
-        $this->assertSame('O Assistente não conseguiu responder agora. Tente de novo.', $read());
+        $this->assertSame('O Orvya IA não conseguiu responder agora. Tente de novo.', $read());
 
         // Falha inesperada (aqui, um arquivo que sumiu do armazenamento).
         CaptainDocument::admin()->where('id', $doc->json('id'))->update(['kind' => 'UPLOAD', 'storageKey' => 'nao-existe']);

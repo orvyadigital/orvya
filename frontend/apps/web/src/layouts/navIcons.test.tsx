@@ -32,7 +32,9 @@ describe('ícones do menu lateral', () => {
       const { container, unmount } = render(<>{icon}</>);
       const symbol = container.querySelector<HTMLElement>('[data-symbol]');
       const name = symbol?.dataset.symbol as keyof typeof ICON_PATHS;
-      expect(symbol?.querySelector('path')?.getAttribute('d')).toBe(ICON_PATHS[name].d);
+      // O do Orvya IA tem duas cores, em dois traçados: juntos, são o desenho inteiro.
+      const drawing = [...(symbol?.querySelectorAll('path') ?? [])].map((path) => path.getAttribute('d')).join('');
+      expect(drawing).toBe(ICON_PATHS[name].d);
       unmount();
     }
     for (const [item, name] of Object.entries(APP_NAV_ICONS)) expect(name in ICON_PATHS, item).toBe(true);

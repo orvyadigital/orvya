@@ -8,7 +8,7 @@ use App\Models\OdsignEnvelope;
 use App\Models\OdsignOauthAttempt;
 use Tests\TestCase;
 
-/** Cartões da Assinatura digital no Assistente: a pessoa lê tudo o que vai aos destinatários antes de autorizar. */
+/** Cartões da Assinatura digital no Orvya IA: a pessoa lê tudo o que vai aos destinatários antes de autorizar. */
 class CaptainAssinaturasTest extends TestCase
 {
     use CaptainCartoes;

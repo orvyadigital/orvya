@@ -165,10 +165,11 @@ export function Composer({
         />
       )}
       <WritingBox
+        shape="brand"
         inputRef={inputRef}
         testID="caixa"
-        accessibilityLabel="Mensagem para o Assistente"
-        placeholder={blocked ? 'Indisponível agora' : (skill?.placeholder ?? 'Pergunte ao Assistente')}
+        accessibilityLabel="Mensagem para o Orvya IA"
+        placeholder={blocked ? 'Indisponível agora' : (skill?.placeholder ?? 'Pergunte ao Orvya IA')}
         maxLength={MAX_LENGTH}
         editable={!blocked}
         value={content}
@@ -236,7 +237,7 @@ export function Composer({
           ) : (
             <RoundAction
               label="Enviar"
-              strong={ready}
+              strong
               disabled={!ready}
               onPress={() => {
                 // A resposta precisa da tela toda.
@@ -244,7 +245,7 @@ export function Composer({
                 onSend(draft);
               }}
             >
-              <Icon name="arrow-up" size="button" color={ready ? colors.onStrong : colors.subtle} />
+              <Icon name="arrow-up" size="button" color={colors.onIaInk} />
             </RoundAction>
           )
         }
@@ -267,6 +268,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingTop: space.md,
   },
-  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.onStrong },
+  stop: { width: 12, height: 12, borderRadius: 2, backgroundColor: colors.onIaInk },
   offline: { paddingTop: space.sm },
 });

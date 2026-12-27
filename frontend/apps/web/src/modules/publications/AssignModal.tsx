@@ -99,7 +99,7 @@ function sameDeadline(a: PublicationSuggestion, b: PublicationSuggestion) {
 }
 
 /**
- * Sugestões do Assistente e das regras numa lista só. As das regras que repetem o mesmo tipo e data ficam de fora. Prazo
+ * Sugestões do Orvya IA e das regras numa lista só. As das regras que repetem o mesmo tipo e data ficam de fora. Prazo
  * dos dois lados com datas diferentes: havendo indício de ser o mesmo, contado de dois jeitos, só o de data mais próxima
  * vem marcado; sem indício, os dois vêm, porque desmarcar um prazo de verdade é pior que repetir. O aviso sai nos dois casos.
  */
@@ -119,8 +119,8 @@ function mergeSuggestions(captain: PublicationSuggestion[], rules: PublicationSu
     if (!y) continue;
     if (pair) unchecked.add(x.dueDate! <= y.dueDate! ? y : x);
     const note = pair
-      ? `O Assistente e as regras chegaram a datas diferentes para este prazo: ${date(x.dueDate)} e ${date(y.dueDate)}. Confira no texto e marque só a certa.`
-      : `O Assistente indicou ${date(x.dueDate)} e as regras, ${date(y.dueDate)}: podem ser prazos distintos. Confira no texto e, se for o mesmo, desmarque a data errada.`;
+      ? `O Orvya IA e as regras chegaram a datas diferentes para este prazo: ${date(x.dueDate)} e ${date(y.dueDate)}. Confira no texto e marque só a certa.`
+      : `O Orvya IA indicou ${date(x.dueDate)} e as regras, ${date(y.dueDate)}: podem ser prazos distintos. Confira no texto e, se for o mesmo, desmarque a data errada.`;
     notes.set(x, note);
     notes.set(y, note);
   }
@@ -161,7 +161,7 @@ function recalculated(rows: Row[], fresh: Row[]): Row[] {
 /**
  * "Adicionar atividade" da publicação: no processo vinculado (automaticamente pelo CNJ ou escolhido
  * aqui), cria as atividades sugeridas pelo texto (revisáveis) e, opcionalmente, um workflow; ao salvar,
- * a publicação fica concluída. Vindo do Assistente, as sugestões dele entram primeiro, sempre para revisão.
+ * a publicação fica concluída. Vindo do Orvya IA, as sugestões dele entram primeiro, sempre para revisão.
  */
 export function AssignModal({
   publication,

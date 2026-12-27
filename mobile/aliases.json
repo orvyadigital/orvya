@@ -4,5 +4,6 @@
   "@orvya/tokens": "../frontend/packages/tokens/dist/tokens.ts",
   "@orvya/ui/icon-paths": "../frontend/packages/ui/src/icon-paths.ts",
   "@orvya/ui/masks": "../frontend/packages/ui/src/masks.ts",
-  "@orvya/ui/logo-paths": "../frontend/packages/ui/src/components/logoPaths.ts"
+  "@orvya/ui/logo-paths": "../frontend/packages/ui/src/components/logoPaths.ts",
+  "@orvya/ui/orvya-ia-paths": "../frontend/packages/ui/src/components/orvyaIaPaths.ts"
 }

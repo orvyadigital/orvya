@@ -35,7 +35,7 @@ export const byFormat = (
     ? { onPress: () => run(files[0]) }
     : { menu: { actions: files.map((file) => ({ label: formatName(file), onPress: () => run(file) })) } };
 
-/** Abre, compartilha e guarda nos documentos do Orvya os arquivos feitos pelo Assistente. */
+/** Abre, compartilha e guarda nos documentos do Orvya os arquivos feitos pelo Orvya IA. */
 export function useDocumentFiles(chatId: string | null) {
   const toast = useToast();
   const client = useQueryClient();

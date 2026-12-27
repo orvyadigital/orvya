@@ -223,7 +223,7 @@ describe('regras', () => {
 describe('criar atividades e concluir', () => {
   const all = () => true;
 
-  test('as sugestões do Assistente entram primeiro, sem repetir o mesmo tipo e dia', () => {
+  test('as sugestões do Orvya IA entram primeiro, sem repetir o mesmo tipo e dia', () => {
     const assistant = [{ ...DEADLINE, title: 'Réplica à contestação' }];
     const drafts = draftsFrom(assistant, [DEADLINE, HEARING], 'u-carla', all);
     expect(drafts.map(({ title, date, time }) => [title, date, time])).toEqual([
