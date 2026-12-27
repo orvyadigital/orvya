@@ -630,4 +630,4 @@ A visão geral do processo mostra os acordos feitos pelo assistente e as autoriz
 
 ## Depois da assinatura
 
-`AgreementSteps` faz uma etapa por vez e guarda onde parou: baixa o termo assinado, cria a tarefa com o PDF, emite um boleto por parcela e junta todos num arquivo. Se o emissor não responde, o Orvya procura a cobrança antes de emitir de novo; sem certeza, não emite e avisa a equipe. Na terceira falha da mesma etapa a equipe é avisada, e as tentativas continuam.
+`AgreementSteps` faz uma etapa por vez e guarda onde parou: baixa o termo assinado, cria as duas tarefas com o PDF, emite um boleto por parcela, junta todos num arquivo e o anexa às duas. A primeira tarefa, com o título escolhido na configuração, acompanha os pagamentos; a segunda, "Protocolo de acordo", vence no dia da assinatura. As duas ficam no processo e com a pessoa ou a equipe responsável pelos acordos. Se o emissor não responde, o Orvya procura a cobrança antes de emitir de novo; sem certeza, não emite e avisa a equipe. Na terceira falha da mesma etapa a equipe é avisada, e as tentativas continuam.

@@ -33,6 +33,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $attachedAt
  * @property string|null $slipsDocumentId
  * @property \Illuminate\Support\Carbon|null $slipsAttachedAt
+ * @property string|null $protocolActivityId
+ * @property \Illuminate\Support\Carbon|null $protocolAttachedAt
+ * @property \Illuminate\Support\Carbon|null $protocolSlipsAttachedAt
  * @property string|null $failedStep
  * @property int $failures
  * @property \Illuminate\Support\Carbon|null $retryAt
@@ -59,6 +62,8 @@ class Agreement extends Model
         'signedAt' => 'datetime',
         'attachedAt' => 'datetime',
         'slipsAttachedAt' => 'datetime',
+        'protocolAttachedAt' => 'datetime',
+        'protocolSlipsAttachedAt' => 'datetime',
         'failures' => 'integer',
         'retryAt' => 'datetime',
         'notes' => JsonValue::class,

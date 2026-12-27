@@ -248,7 +248,8 @@ class AgreementTeamTest extends AgreementTestCase
         $this->sign($odsign, $a);
         $this->work();
         $task = Activity::admin()->findOrFail($a->fresh()->activityId);
-        $this->assertSame([null, $team->id], [$task->responsibleId, $task->responsibleTeamId]);
+        $protocol = Activity::admin()->findOrFail($a->fresh()->protocolActivityId);
+        $this->assertSame([null, $team->id, null, $team->id], [$task->responsibleId, $task->responsibleTeamId, $protocol->responsibleId, $protocol->responsibleTeamId]);
         $this->assertNotNull($a->fresh()->slipsAttachedAt);
 
         $other = $this->lawsuit($this->office, $this->debtor);

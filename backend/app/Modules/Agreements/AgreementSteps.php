@@ -110,7 +110,7 @@ class AgreementSteps
         }
     }
 
-    /** Depois da assinatura: guarda o PDF assinado, abre a tarefa, emite os boletos e junta tudo na tarefa. */
+    /** Depois da assinatura: guarda o PDF assinado, abre as tarefas, emite os boletos e junta tudo nas tarefas. */
     private function fulfill(Agreement $a, AgreementSettings $settings, string &$step): void
     {
         $step = 'signed-file';
@@ -121,11 +121,18 @@ class AgreementSteps
         $step = 'task';
         if ($a->activityId === null) {
             $this->task->create($a, $settings);
-            $this->warnTeam($a, 'Acordo assinado pelo WhatsApp', 'Falta protocolar o acordo no processo. O PDF assinado e as parcelas estão na tarefa de acordo.', "agreement-signed:{$a->id}");
+        }
+        if ($a->protocolActivityId === null) {
+            $this->task->createProtocol($a, $settings);
+            $this->warnTeam($a, 'Acordo assinado pelo WhatsApp', 'Falta protocolar o acordo no processo: a tarefa é para o dia da assinatura e traz o PDF assinado.', "agreement-signed:{$a->id}");
         }
         if ($a->attachedAt === null) {
             $this->task->attach($a, $a->signedDocumentId, 'signed', AgreementDocument::title($a).'-ODSign.pdf');
             $a->update(['attachedAt' => Carbon::now()]);
+        }
+        if ($a->protocolAttachedAt === null) {
+            $this->task->attachToProtocol($a, $a->signedDocumentId, 'signed', AgreementDocument::title($a).'-ODSign.pdf');
+            $a->update(['protocolAttachedAt' => Carbon::now()]);
         }
         $step = 'charges';
         $this->slips->issue($a, $settings);
@@ -136,6 +143,10 @@ class AgreementSteps
         if ($a->slipsDocumentId !== null && $a->slipsAttachedAt === null) {
             $this->task->attach($a, $a->slipsDocumentId, 'slips', AgreementSlips::fileName($a));
             $a->update(['slipsAttachedAt' => Carbon::now()]);
+        }
+        if ($a->slipsDocumentId !== null && $a->protocolSlipsAttachedAt === null) {
+            $this->task->attachToProtocol($a, $a->slipsDocumentId, 'slips', AgreementSlips::fileName($a));
+            $a->update(['protocolSlipsAttachedAt' => Carbon::now()]);
         }
     }
 

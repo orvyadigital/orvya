@@ -14,6 +14,7 @@ use App\Modules\Agreements\AgreementLines;
 use App\Modules\Agreements\AgreementSteps;
 use App\Modules\Agreements\AgreementTask;
 use App\Modules\Efi\EfiClient;
+use Illuminate\Support\Carbon;
 
 class AgreementFulfillmentTest extends AgreementTestCase
 {
@@ -53,8 +54,10 @@ class AgreementFulfillmentTest extends AgreementTestCase
         $a->refresh();
 
         $this->assertSame(['SIGNED', null], [$a->status, $a->failedStep]);
-        $this->assertSame(1, Activity::admin()->where('matterId', $this->matter->id)->where('type', 'TASK')->count());
-        $files = ActivityAttachment::admin()->where('activityId', $a->activityId)->orderBy('fileName')->pluck('fileName')->all();
+        $this->assertSame(2, Activity::admin()->where('matterId', $this->matter->id)->where('type', 'TASK')->count());
+        $attached = static fn (?string $id) => ActivityAttachment::admin()->where('activityId', $id)->orderBy('fileName')->pluck('fileName')->all();
+        $files = $attached($a->activityId);
+        $this->assertSame($files, $attached($a->protocolActivityId));
         $this->assertCount(2, $files);
         $this->assertStringStartsWith('Acordo ', $files[0]);
         $this->assertStringEndsWith('-ODSign.pdf', $files[0]);
@@ -65,12 +68,33 @@ class AgreementFulfillmentTest extends AgreementTestCase
         $task = $this->task($a);
         $first = AgreementInstallment::admin()->where('agreementId', $a->id)->where('number', 1)->firstOrFail();
         $this->assertStringStartsWith('PARCELA 01 - VENCIMENTO: '.$first->dueDate->format('d/m/Y')." - VALOR: R$ 180,00 - STATUS: PENDENTE\nPARCELA 02 - ", (string) $task->description);
-        $this->assertStringContainsString('FALTA PROTOCOLAR', (string) $task->description);
+        $this->assertStringContainsString('O protocolo no processo está na tarefa', (string) $task->description);
+        $protocol = Activity::admin()->findOrFail($a->protocolActivityId);
+        $this->assertSame(['Protocolo de acordo', 'OPEN', $this->matter->id, $this->office['user']->id], [$protocol->title, $protocol->status, $protocol->matterId, $protocol->responsibleId]);
+        $this->assertSame($a->signedAt->copy()->timezone('America/Sao_Paulo')->format('Y-m-d'), $protocol->dueDate->format('Y-m-d'));
         $this->assertSame(['Acordo (Confirmação de Recebimento)', 'OPEN', $this->office['user']->id, $this->settings->technicalUserId], [$task->title, $task->status, $task->responsibleId, $task->createdById]);
         $this->assertSame(1, Alert::admin()->where('tenantId', $a->tenantId)->where('userId', $this->office['user']->id)->where('title', 'Acordo assinado pelo WhatsApp')->count());
 
         $view = $this->ok('fl_boletos', ['acordo_id' => $a->id], $conversation);
         $this->assertSame(['prontos', $a->slipsDocumentId, 3], [$view['boletos'], $view['arquivo_id'], count($view['parcelas'])]);
+    }
+
+    public function test_concluir_ou_excluir_a_tarefa_do_protocolo_nao_para_o_acordo(): void
+    {
+        $odsign = $this->ready();
+        [$a] = $this->agreed();
+        $this->work();
+        $this->sign($odsign, $a);
+        $this->work();
+        foreach ([['status' => 'DONE'], ['deletedAt' => Carbon::now()]] as $change) {
+            Activity::admin()->findOrFail($a->fresh()->protocolActivityId)->update($change);
+            Agreement::admin()->whereKey($a->id)->update(['protocolAttachedAt' => null, 'protocolSlipsAttachedAt' => null]);
+            $this->resume();
+            $a->refresh();
+            $this->assertSame(['SIGNED', null], [$a->status, $a->failedStep]);
+            $this->assertNotNull($a->protocolSlipsAttachedAt);
+        }
+        $this->assertSame(2, ActivityAttachment::admin()->where('activityId', $a->protocolActivityId)->count());
     }
 
     public function test_emissor_que_falha_na_segunda_parcela_retoma_so_o_que_falta(): void

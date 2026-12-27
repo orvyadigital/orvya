@@ -8,6 +8,7 @@ use App\Core\Errors\Errors;
 use App\Core\Http\UploadFile;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Money;
+use App\Core\Shared\Validators;
 use App\Core\Support\Phone;
 use App\Models\Activity;
 use App\Models\Agreement;
@@ -17,14 +18,21 @@ use App\Models\Document;
 use App\Modules\Activities\ActivitiesService;
 use App\Modules\Activities\ActivityAttachmentsService;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Activities\TaskTitle;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB as Database;
 use Ramsey\Uuid\Uuid;
 
-/** A tarefa que acompanha o acordo assinado, no padrão que a equipe já usa: parcelas na descrição e PDFs nos anexos. */
+/**
+ * As tarefas do acordo assinado: a que acompanha os pagamentos, no padrão que a equipe já usa (parcelas na descrição e PDFs
+ * nos anexos), e a do protocolo no processo, para o dia da assinatura.
+ */
 class AgreementTask
 {
+    /** Não começa por "Acordo": é por esse começo que se acham as tarefas de acordo feitas pela equipe. */
+    public const PROTOCOL_TITLE = 'Protocolo de acordo';
+
     private const SEPARATOR = "\n---\n";
 
     public function __construct(private ActivitiesService $activities, private ActivityAttachmentsService $attachments, private StorageService $storage) {}
@@ -47,15 +55,44 @@ class AgreementTask
         $a->syncOriginalAttribute('activityId');
     }
 
-    /** Anexa um documento do acordo à tarefa, uma vez por finalidade. */
-    public function attach(Agreement $a, string $documentId, string $purpose, string $fileName): void
+    /** Cria a tarefa do protocolo uma vez, para os mesmos responsáveis. */
+    public function createProtocol(Agreement $a, AgreementSettings $settings): void
+    {
+        $a->protocolActivityId = Db::tx(function () use ($a, $settings) {
+            $row = Agreement::query()->lockForUpdate()->findOrFail($a->id);
+            if ($row->protocolActivityId === null) {
+                $signed = ($a->signedAt ?? Carbon::now())->copy()->timezone('America/Sao_Paulo');
+                $number = $a->matter->cnjNumber ? ' '.Validators::formatCnj($a->matter->cnjNumber) : '';
+                $task = $this->activities->create([
+                    'type' => 'TASK', 'titleItemId' => TaskTitle::registerTaskTitle($row->tenantId, self::PROTOCOL_TITLE)['titleItemId'], 'matterId' => $row->matterId,
+                    'responsibleId' => $settings->responsibleId, 'responsibleTeamId' => $settings->responsibleTeamId, 'dueDate' => $signed->format('Y-m-d'), 'priority' => 0,
+                    'description' => "Protocolar no processo$number o acordo com {$a->contact->name}, assinado pelo WhatsApp em {$signed->format('d/m/Y')}. O acordo assinado e os boletos estão nos anexos.",
+                ], ['skipAlerts' => true]);
+                $row->update(['protocolActivityId' => $task['id']]);
+            }
+
+            return $row->protocolActivityId;
+        });
+        $a->syncOriginalAttribute('protocolActivityId');
+    }
+
+    /** Anexa um documento à tarefa do protocolo. Se a equipe já a excluiu, não há o que anexar. */
+    public function attachToProtocol(Agreement $a, string $documentId, string $purpose, string $fileName): void
+    {
+        if (Activity::query()->whereKey($a->protocolActivityId)->whereNull('deletedAt')->exists()) {
+            $this->attach($a, $documentId, "protocol-$purpose", $fileName, $a->protocolActivityId);
+        }
+    }
+
+    /** Anexa um documento do acordo à tarefa que acompanha os pagamentos, ou à indicada, uma vez por finalidade. */
+    public function attach(Agreement $a, string $documentId, string $purpose, string $fileName, ?string $activityId = null): void
     {
         $document = Document::query()->where('id', $documentId)->whereNull('deletedAt')->first();
         if (! $document?->storageKey) {
             throw Errors::rule('AGREEMENT_FILE_MISSING', 'Um documento do acordo foi excluído antes de ir para a tarefa.');
         }
         $bytes = $this->storage->getBuffer($document->storageKey);
-        $this->attachments->upload((string) $a->activityId, [new UploadFile($bytes, $fileName, 'application/pdf', strlen($bytes))], [
+        $this->attachments->upload((string) ($activityId ?? $a->activityId), [new UploadFile($bytes, $fileName, 'application/pdf', strlen($bytes))], [
             'key' => Uuid::uuid5(Uuid::NAMESPACE_URL, "orvya:agreement:{$a->id}:attachment:$purpose")->toString(),
         ]);
     }
@@ -122,7 +159,7 @@ class AgreementTask
                 'number' => $p->number, 'dueDate' => (string) ActivityUtils::isoOf($p->dueDate), 'cents' => Money::toCents($p->value), 'paidAt' => $p->paidAt ? ActivityUtils::isoOf($p->paidAt) : null,
             ])->values()->all()),
             'Tel. Devedor: '.Phone::format($a->phone),
-            'FALTA PROTOCOLAR O ACORDO NO PROCESSO. Assinado pelo WhatsApp em '.$a->signedAt?->copy()->timezone('America/Sao_Paulo')->format('d/m/Y').'; o PDF assinado está nos anexos.',
+            'Assinado pelo WhatsApp em '.$a->signedAt?->copy()->timezone('America/Sao_Paulo')->format('d/m/Y').'; o acordo assinado está nos anexos. O protocolo no processo está na tarefa "'.self::PROTOCOL_TITLE.'".',
             "Repasses ao cliente:\n$transfers",
             implode("\n", $notes),
         ]));

@@ -3432,6 +3432,10 @@ model Agreement {
   attachedAt          DateTime?
   slipsDocumentId     String?
   slipsAttachedAt     DateTime?
+  /// Tarefa do protocolo no processo, com os mesmos anexos.
+  protocolActivityId  String?
+  protocolAttachedAt  DateTime?
+  protocolSlipsAttachedAt DateTime?
   /// Etapa que parou e quando tentar de novo.
   failedStep          String?
   failures            Int                    @default(0)
