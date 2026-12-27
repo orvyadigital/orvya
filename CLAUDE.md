@@ -25,7 +25,7 @@ scripts/montar.sh 3.3.0             # só confere e diz o que faria
 scripts/montar.sh 3.3.0 --montar    # monta; no fim, confere cada imagem e mostra tempo, pico de memória e resposta do site
 ```
 
-Limites de partida: 4 GB, 2 núcleos, 2,5 GB de folga; interrompe com menos de 1,2 GB livres. Ainda sem montagem de verdade: na primeira, medir e ajustar.
+Limites: 3 GB, 2 núcleos, 2,5 GB de folga; interrompe com menos de 1,2 GB livres. Primeira montagem, sem nada reaproveitado (3.2.1, 27/12/2026): 7min35, pico de 2 GB, nunca menos de 6,8 GB livres na máquina e resposta mais lenta do site de 0,28 s.
 
 **Publicar**: Super Admin › Painel › Alterar versão. O agente (`scripts/deploy-agent.sh`) copia o banco e a versão no ar para o S3, usa as imagens montadas (ou monta) e só então troca. Detalhes e volta: [docs/publicacao.md](docs/publicacao.md).
 
