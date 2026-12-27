@@ -180,6 +180,7 @@ final class AuditLabels
         'agreement.authorization.grant' => 'Autorizou condição de acordo',
         'agreement.authorization.refuse' => 'Recusou autorização de acordo',
         'agreement.authorization.revoke' => 'Cancelou autorização de acordo',
+        'agreement.discard' => 'Desfez acordo feito pelo WhatsApp',
         'agreement.file' => 'Baixou arquivo de acordo pelo WhatsApp',
         'agreement.key.create' => 'Chave dos acordos pelo WhatsApp gerada',
         'agreement.key.revoke' => 'Chave dos acordos pelo WhatsApp revogada',
