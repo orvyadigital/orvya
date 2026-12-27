@@ -1,5 +1,39 @@
 # Histórico de versões
 
+## [3.3.0] — 27/12/2026
+
+- CRM no menu: quadro das atividades por status, com busca, filtros e arraste entre colunas
+- Toda atividade entra no quadro ao ser criada, e as que já existiam também aparecem
+- Administradores e coordenadores criam, editam, ordenam e excluem status
+- Status da atividade no painel dela, com troca por ali
+
+## [3.2.1] — 27/12/2026
+
+- Cópia de segurança conferida antes de cada troca de versão
+- Sem mudança nas telas
+
+## [3.2.0] — 27/12/2026
+
+- Acordo de parcela única sai no termo com um só vencimento
+- Tarefa "Protocolo de acordo" no dia da assinatura, com o acordo assinado e os boletos anexados
+- Tarefa "Executar acordo inadimplente" para o acordo com parcela em atraso
+
+## [3.1.1] — 26/12/2026
+
+- Menu de Integrações, em Configurações, mostra os Acordos pelo WhatsApp
+
+## [3.1.0] — 26/12/2026
+
+- Acordos pelo assistente de WhatsApp: consulta, proposta, assinatura digital, tarefa e boletos, desligados até o escritório configurar
+- Pedidos de autorização de acordo, decididos pela equipe no processo e em Integrações
+
+## [3.0.1] — 26/12/2026
+
+- Suporte do chat consulta e resolve assuntos na conta de quem está na conversa, com identificação e confirmação antes de cada alteração
+- Cobranças em Atividades, no Super Admin, mostra as faturas da plataforma
+
+## [3.0.0] — 25/12/2026
+
 ## [2.18.1] — 25/12/2026
 
 ## [2.18.0] — 24/12/2026
