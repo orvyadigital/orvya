@@ -56,7 +56,8 @@ done
 step 'Percorrendo as telas'
 
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true MAESTRO_DISABLE_UPDATE_CHECK=true
-export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+# No Mac com chip Intel, a primeira abertura do controle passa de 5 minutos.
+export MAESTRO_DRIVER_STARTUP_TIMEOUT=900000
 run() {
   local report=$1
   shift
@@ -67,6 +68,12 @@ run() {
 # merece outra tentativa, uma vez: uma tela errada, não.
 flows() {
   if run "$@"; then return 0; fi
+  # Sem relatório, o controle nem abriu: nenhuma tela foi vista.
+  if [ ! -f "$output/$1.xml" ]; then
+    step 'O controle do simulador não abriu: de novo'
+    run "$@"
+    return
+  fi
   if grep -q 'became unreachable' "$output/$1.xml"; then
     step 'O controle do simulador caiu: de novo'
     run "$@"
