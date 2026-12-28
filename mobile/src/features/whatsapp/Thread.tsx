@@ -48,6 +48,7 @@ export function Thread({
   query,
   bottom,
   notice,
+  empty,
   renderEntry,
   onScroll,
 }: {
@@ -58,6 +59,8 @@ export function Thread({
   bottom: number;
   /** Aviso acima da primeira mensagem. */
   notice?: string | null;
+  /** O que fazer numa conversa sem mensagens. */
+  empty: string;
   renderEntry: (entry: Entry) => ReactNode;
   onScroll?: () => void;
 }) {
@@ -147,11 +150,7 @@ export function Thread({
   if (!entries.length)
     return (
       <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
-        <EmptyState
-          compact
-          title="Nenhuma mensagem ainda"
-          description={notice ?? 'Envie um modelo para começar.'}
-        />
+        <EmptyState compact title="Nenhuma mensagem ainda" description={notice ?? empty} />
       </View>
     );
   return (

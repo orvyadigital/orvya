@@ -18,9 +18,15 @@ export const STATUS: Record<SentStatus, { label: string; icon: IconName; color: 
 export const statusOf = (message: Message): SentStatus | null =>
   message.direction === 'OUT' && !message.revoked && message.status !== 'RECEIVED' ? message.status : null;
 
-/** Quem escreveu pelo escritório: aparece na primeira mensagem de cada sequência. */
-export const senderOf = ({ origin, sentBy }: Message): string | null =>
-  origin === 'AI' ? 'Orvya IA' : origin === 'PHONE' ? 'Pelo celular' : origin === 'OFFICE' ? sentBy : null;
+/** Quem escreveu pelo escritório ou, num grupo, pelo outro lado: aparece na primeira mensagem de cada sequência. */
+export const senderOf = ({ origin, sentBy, author }: Message): string | null =>
+  origin === 'AI'
+    ? 'Orvya IA'
+    : origin === 'PHONE'
+      ? 'Pelo celular'
+      : origin === 'OFFICE'
+        ? sentBy
+        : (author ?? null);
 
 /** A reação vale para o que chegou ao cliente ou veio dele. */
 export const isReactable = ({ revoked, status }: Message) =>

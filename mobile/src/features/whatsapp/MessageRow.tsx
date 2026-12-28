@@ -26,7 +26,7 @@ export function spokenMessage(message: Message, contactName: string): string {
   const status = statusOf(message);
   const kind = message.type === 'text' ? null : (MEDIA_LABEL[message.type] ?? null);
   return [
-    message.direction === 'IN' ? contactName : (senderOf(message) ?? 'Escritório'),
+    senderOf(message) ?? (message.direction === 'IN' ? contactName : 'Escritório'),
     message.payload?.forwarded && 'encaminhada',
     message.replyTo && `em resposta a ${quotedText(message.replyTo)}`,
     message.revoked ? 'mensagem apagada' : kind,

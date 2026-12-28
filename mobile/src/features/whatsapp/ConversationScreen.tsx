@@ -497,6 +497,7 @@ function Conversation({
           notice={
             importing ? `Importando as conversas do celular: ${connection.historyProgress ?? 0}%.` : null
           }
+          empty={qr ? 'A conversa começa quando o cliente escrever.' : 'Envie um modelo para começar.'}
           renderEntry={renderEntry}
           onScroll={() => ANDROID && setFocus(null)}
         />
@@ -617,7 +618,7 @@ function Conversation({
         <MediaViewer
           items={seeing.type === 'sticker' ? [seeing] : gallery}
           start={seeing.id}
-          authorOf={(message) => (message.direction === 'IN' ? name : (senderOf(message) ?? 'Escritório'))}
+          authorOf={(message) => senderOf(message) ?? (message.direction === 'IN' ? name : 'Escritório')}
           onClose={() => setViewing(null)}
         />
       )}

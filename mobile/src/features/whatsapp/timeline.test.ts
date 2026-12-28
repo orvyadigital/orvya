@@ -54,6 +54,16 @@ it('mostra o dia só na primeira mensagem dele', () => {
   expect(list.map(({ day }) => !!day)).toEqual([false, false, true, true]);
 });
 
+it('num grupo, outra pessoa começa outra sequência', () => {
+  const messages = [
+    message('a', { author: 'Ana' }),
+    message('b', { author: 'Ana' }),
+    message('c', { author: 'Bruno' }),
+  ];
+  const list = timeline(messages, [], null);
+  expect(list.map(({ first }) => first)).toEqual([true, false, true]);
+});
+
 it('conta as não lidas só entre as recebidas', () => {
   const messages = [message('a'), message('b'), message('c', { direction: 'OUT' }), message('d')];
   expect(firstUnread(messages, 2)).toEqual({ id: 'b', count: 2 });

@@ -65,11 +65,13 @@ export const PlayMark = ({ side = 52 }: { side?: number }) => (
   </View>
 );
 
-/** Quem falou, ao lado do áudio: a foto do contato, as iniciais da pessoa do escritório ou o ícone de onde veio. */
+/** Quem falou, ao lado do áudio: a foto do contato, as iniciais da pessoa do grupo ou do escritório ou o ícone de onde veio. */
 function Speaker({ message, contact }: { message: Message; contact: AvatarOf }) {
   return (
     <View>
-      {message.direction === 'IN' ? (
+      {message.direction === 'IN' && message.author ? (
+        <Avatar size={42} name={message.author} />
+      ) : message.direction === 'IN' ? (
         <ContactAvatar conversation={contact} size={42} />
       ) : (
         <Avatar
@@ -128,17 +130,19 @@ export function MessageMedia({
         {/* `media`: mídia do histórico com mais de 14 dias, que a Meta não entrega. */}
         {message.type === 'media'
           ? 'Mídia antiga: disponível só no celular.'
-          : `${label}: o arquivo não está mais disponível na Meta.`}
+          : `${label}: o arquivo não está mais disponível no WhatsApp.`}
       </Text>
     );
   if (media.status === 'FAILED')
     return (
       <View style={styles.problem}>
-        <Text tone="muted">Não foi possível baixar o arquivo.</Text>
+        <Text tone="muted">
+          {media.onDemand ? `${label} no celular.` : 'Não foi possível baixar o arquivo.'}
+        </Text>
         <Button
           size="sm"
           variant="neutral"
-          title="Tentar de novo"
+          title={media.onDemand ? 'Baixar' : 'Tentar de novo'}
           loading={retry.isPending}
           onPress={() => retry.mutate()}
         />

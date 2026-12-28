@@ -58,6 +58,10 @@ export interface Conversation {
   favorite: boolean;
   muted: boolean;
   markedUnread: boolean;
+  /** Só no número por QR Code. Ausentes numa API anterior. */
+  isGroup?: boolean;
+  /** Quando a foto do perfil foi guardada; muda com ela. */
+  photoAt?: string | null;
 }
 
 export interface ConversationDetail extends Conversation {
@@ -100,6 +104,8 @@ export interface Message {
     mime: string | null;
     name: string | null;
     size: number | null;
+    /** Arquivo antigo do celular: só é baixado quando alguém pede. */
+    onDemand?: boolean;
   } | null;
   transcript: string | null;
   transcriptStatus: 'PENDING' | 'DONE' | 'FAILED' | 'OFF' | null;
@@ -108,6 +114,8 @@ export interface Message {
   status: MessageStatus;
   error: string | null;
   sentBy: string | null;
+  /** Quem escreveu, nas mensagens de grupo. */
+  author?: string | null;
   sentAt: string;
   edited: boolean;
   revoked: boolean;

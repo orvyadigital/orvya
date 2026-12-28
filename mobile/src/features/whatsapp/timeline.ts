@@ -27,7 +27,8 @@ export function timeline(
     return {
       key: message.clientId ?? message.id,
       message,
-      first: startsTurn(message, before),
+      // Num grupo, cada pessoa que escreve começa a própria sequência.
+      first: startsTurn(message, before) || (message.author ?? null) !== (before?.author ?? null),
       day: !before || dayTitle(before.sentAt) !== day ? day : null,
       unread: unreadFrom?.id === message.id ? unreadFrom.count : 0,
     };

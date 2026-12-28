@@ -93,19 +93,27 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
     });
     if (mute) void state(conversation, { muted: true }, { mute });
   };
+  const connectionOf = ({ connectionId }: Conversation) =>
+    summary?.connections.find(({ id }) => id === connectionId);
+  const isConnected = (conversation: Conversation) => connectionOf(conversation)?.status === 'ACTIVE';
+  const isQr = (conversation: Conversation) => connectionOf(conversation)?.mode === 'QR';
   const toggleBlock = async (conversation: Conversation) => {
     const { blocked, name } = conversation;
+    const qr = isQr(conversation);
     const confirmed = await confirm(
       blocked
         ? {
             title: `Desbloquear ${name}?`,
-            message: 'A pessoa volta a poder escrever para este número do escritório.',
+            message: qr
+              ? 'O escritório volta a receber avisos e a poder escrever para esta pessoa.'
+              : 'A pessoa volta a poder escrever para este número do escritório.',
             confirmLabel: 'Desbloquear',
           }
         : {
             title: `Bloquear ${name}?`,
-            message:
-              'A pessoa não consegue mais escrever para este número do escritório, e ninguém do escritório envia mensagens a ela até desbloquear.',
+            message: qr
+              ? 'Ninguém do escritório recebe avisos desta conversa nem envia mensagens por ela até desbloquear. Para a pessoa parar de escrever para o número, bloqueie também no celular.'
+              : 'A pessoa não consegue mais escrever para este número do escritório, e ninguém do escritório envia mensagens a ela até desbloquear.',
             confirmLabel: 'Bloquear',
             destructive: true,
           },
@@ -153,9 +161,6 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
     client.removeQueries({ queryKey: keys.conversation(conversation.id) });
   };
 
-  const isConnected = ({ connectionId }: Conversation) =>
-    summary?.connections.find(({ id }) => id === connectionId)?.status === 'ACTIVE';
-
   /** As opções da conversa, na ordem do WhatsApp. */
   const menuOf = (conversation: Conversation): MenuAction[] => {
     const { status, muted, pinned, favorite, lists, blocked, windowEndsAt, lastMessageAt } = conversation;
@@ -196,11 +201,15 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
         onPress: () => void archive(conversation),
       },
       {
-        // A Meta só aceita bloquear quem escreveu nas últimas 24 horas.
+        // A Meta só aceita bloquear quem escreveu nas últimas 24 horas. Por QR Code, o bloqueio é só do Orvya.
         label: blocked ? 'Desbloquear' : 'Bloquear',
         icon: 'ban',
         divided: true,
-        hidden: !canEdit || !isConnected(conversation) || (!blocked && !windowOpen(windowEndsAt)),
+        hidden:
+          !canEdit ||
+          !isConnected(conversation) ||
+          !!conversation.isGroup ||
+          (!blocked && !isQr(conversation) && !windowOpen(windowEndsAt)),
         onPress: () => void toggleBlock(conversation),
       },
       {
