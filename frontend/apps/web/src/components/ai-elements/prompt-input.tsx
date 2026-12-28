@@ -732,6 +732,21 @@ export const PromptInputBody = ({ className, ...props }: PromptInputBodyProps) =
   <div className={cn('contents', className)} {...props} />
 );
 
+/** Arquivos colados que viram anexo. Texto colado junto (célula de planilha, trecho de página) continua texto. */
+export function pastedFiles(data: DataTransfer): File[] {
+  const files: File[] = Array.from(data.files ?? []);
+  if (!files.length && data.items) {
+    for (const item of Array.from(data.items)) {
+      const file = item.kind === 'file' ? item.getAsFile() : null;
+      if (file) files.push(file);
+    }
+  }
+  if (!files.length) return files;
+  // O nome do arquivo copiado não conta como texto.
+  const text = data.getData('text/plain').trim();
+  return text && !files.some((f) => f.name === text) ? [] : files;
+}
+
 export type PromptInputTextareaProps = ComponentProps<typeof InputGroupTextarea>;
 
 export const PromptInputTextarea = ({
@@ -788,29 +803,8 @@ export const PromptInputTextarea = ({
       return;
     }
 
-    const data = event.clipboardData;
-    if (!data) {
-      return;
-    }
-
-    const files: File[] = Array.from(data.files ?? []);
-    if (!files.length && data.items) {
-      for (const item of Array.from(data.items)) {
-        if (item.kind === 'file') {
-          const file = item.getAsFile();
-          if (file) {
-            files.push(file);
-          }
-        }
-      }
-    }
+    const files = event.clipboardData ? pastedFiles(event.clipboardData) : [];
     if (files.length === 0) {
-      return;
-    }
-
-    // Texto colado junto (célula de planilha, trecho de página) continua texto; o nome do arquivo copiado não conta.
-    const text = data.getData('text/plain').trim();
-    if (text && !files.some((f) => f.name === text)) {
       return;
     }
 

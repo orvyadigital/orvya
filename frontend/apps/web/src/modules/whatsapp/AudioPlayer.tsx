@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon } from '@orvya/ui';
+import { Button, Icon, IconButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { duration } from './format';
 
@@ -92,14 +92,15 @@ export function AudioPlayer({
   const side = avatar && (
     <span className="wa-audio-side" data-end={avatarEnd || undefined}>
       {on ? (
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="xs"
           className="wa-rate"
           aria-label={`Velocidade: ${rate.toLocaleString('pt-BR')}×. Mudar`}
           onClick={nextRate}
         >
           {rate.toLocaleString('pt-BR')}×
-        </button>
+        </Button>
       ) : (
         <span className="relative">
           {avatar}
@@ -128,9 +129,9 @@ export function AudioPlayer({
         }
       />
       {!avatarEnd && side}
-      <button type="button" className="wa-play" aria-label={on ? 'Pausar' : 'Tocar'} onClick={toggle}>
-        <Icon name={on ? 'pause' : 'play'} aria-hidden />
-      </button>
+      <IconButton label={on ? 'Pausar' : 'Tocar'} className="no-fill wa-play" onClick={toggle}>
+        <Icon name={on ? 'pause' : 'play'} />
+      </IconButton>
       <span className="wa-track">
         <span aria-hidden className="wa-wave" data-line={!wave || undefined}>
           {wave ? (

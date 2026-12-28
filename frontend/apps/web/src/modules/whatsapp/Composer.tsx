@@ -1,6 +1,16 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, Icon, IconButton, Tooltip, useToast } from '@orvya/ui';
+import {
+  Button,
+  Dropdown,
+  Icon,
+  IconButton,
+  MarkedInput,
+  Tooltip,
+  useToast,
+  type MarkedInputHandle,
+} from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import {
   PromptInput,
@@ -11,8 +21,8 @@ import {
   PromptInputHeader,
   PromptInputProvider,
   PromptInputSubmit,
-  PromptInputTextarea,
   PromptInputTools,
+  pastedFiles,
   usePromptInputController,
   type PromptInputButtonProps,
   type PromptInputFile,
@@ -28,11 +38,13 @@ import { useQuickReplies, type ConversationDetail, type Message, type QuickReply
 import { AudioPlayer } from './AudioPlayer';
 import { getDraft, setDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
+import { FormatBar, styleOfKey } from './FormatBar';
 import { duration, fileProblem, missingVariables, variableLabel } from './format';
 import { LIST_FOOT, LIST_OPTIONS, LIST_PANEL, optionClass } from './listPanel';
 import { send } from './outbox';
 import { Quote, quoteOf } from './Quote';
 import { findSlash, matchReplies, type Slash } from './quickTrigger';
+import { breakLine, composerMarks, fromHtml, toggleBlock, toggleStyle, type TextEdit } from './richText';
 import { MAX_SECONDS, useRecorder } from './useRecorder';
 
 const MAX_FILES = 10;
@@ -115,7 +127,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   const { textInput, attachments } = usePromptInputController();
   const text = textInput.value;
   const files = attachments.files;
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useRef<MarkedInputHandle>(null);
   const root = useRef<HTMLDivElement>(null);
   const emojiButton = useRef<HTMLSpanElement>(null);
   /** Lista fechada com Escape: não reabre enquanto a mesma "/" continuar no texto. */
@@ -123,6 +135,10 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   const [slash, setSlash] = useState<Slash | null>(null);
   const [active, setActive] = useState(0);
   const [emoji, setEmoji] = useState(false);
+  /** Trecho selecionado: a cápsula de formatação aparece sobre ele. */
+  const [selected, setSelected] = useState<{ start: number; end: number } | null>(null);
+  /** Arrastando para selecionar: a cápsula espera o botão do mouse subir. */
+  const [pressing, setPressing] = useState(false);
   /** Resposta rápida com anexo escolhida: o arquivo sai do cadastro, com o texto da caixa junto. */
   const [withFile, setWithFile] = useState<QuickReply | null>(null);
   /** Documentos do Orvya anexados: o arquivo sai do cadastro, sem passar pelo navegador. */
@@ -144,39 +160,42 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   useEffect(() => setDraft(id, text), [id, text]);
 
   useEffect(() => {
-    if (replyTo) input.current?.focus({ preventScroll: true });
+    if (replyTo) input.current?.focus();
   }, [replyTo]);
 
-  // A altura acompanha o texto até o limite do CSS, depois rola (nem todo navegador conhece `field-sizing`).
-  useLayoutEffect(() => {
-    const el = input.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [text, recorder.state]);
+  useEffect(() => {
+    const up = () => setPressing(false);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, []);
 
   useEffect(() => {
     if (slash) document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: 'nearest' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, slash]);
 
-  const focusAt = (start: number, end = start) =>
-    requestAnimationFrame(() => {
-      input.current?.focus({ preventScroll: true });
-      input.current?.setSelectionRange(start, end);
-    });
+  /** Espera o menu ou a janela que estava aberta devolver o foco. */
+  const focus = () => requestAnimationFrame(() => input.current?.focus());
 
-  const replaceRange = (start: number, end: number, insert: string) => {
-    const next = text.slice(0, start) + insert + text.slice(end);
-    textInput.setInput(next);
-    return next;
+  const edit = (change: TextEdit | null) => {
+    if (change) input.current?.replaceRange(change.from, change.to, change.insert, change.select);
   };
 
   const insertAtCaret = (insert: string) => {
     const el = input.current;
-    const start = el?.selectionStart ?? text.length;
-    replaceRange(start, el?.selectionEnd ?? start, insert);
-    focusAt(start + insert.length);
+    if (!el) return;
+    el.replaceRange(el.selectionStart, el.selectionEnd, insert);
+    focus();
+  };
+
+  /** Troca o texto inteiro. Sem o campo na tela (gravando uma mensagem de voz), guarda para quando ele voltar. */
+  const setText = (next: string) => {
+    if (input.current) input.current.replaceRange(0, input.current.value.length, next);
+    else textInput.setInput(next);
   };
 
   const detect = (value: string, caret: number) => {
@@ -201,10 +220,10 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
     onSuccess: (body, { reply, at, before }) => {
       // O texto mudou enquanto os dados chegavam: não escreve por cima do que a pessoa digitou.
       if (input.current && input.current.value !== before) return;
-      const next = replaceRange(at.start, at.end, body);
       const gap = missingVariables(body)[0];
-      const from = gap ? next.indexOf(gap, at.start) : at.start + body.length;
-      focusAt(from, gap ? from + gap.length : from);
+      const from = at.start + (gap ? body.indexOf(gap) : body.length);
+      input.current?.replaceRange(at.start, at.end, body, [from, from + (gap?.length ?? 0)]);
+      focus();
       if (reply.attachment) setWithFile(reply);
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -222,16 +241,16 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
       if (input.current && input.current.value !== before) {
         toast.info('A sugestão ficou pronta. Seu texto foi mantido.', {
           label: 'Usar a sugestão',
-          onClick: () => textInput.setInput(suggested),
+          onClick: () => setText(suggested),
         });
         return;
       }
-      textInput.setInput(suggested);
-      focusAt(suggested.length);
+      setText(suggested);
+      focus();
       if (before.trim())
         toast.info('A sugestão entrou no lugar do seu texto.', {
           label: 'Desfazer',
-          onClick: () => textInput.setInput(before),
+          onClick: () => setText(before),
         });
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -240,12 +259,11 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   /** Pelo menu: põe a barra no lugar do cursor e abre a lista. */
   const openReplies = () => {
     const el = input.current;
-    const at = el?.selectionStart ?? text.length;
-    const lead = at > 0 && !/\s/.test(text[at - 1]) ? ' /' : '/';
-    const next = replaceRange(at, el?.selectionEnd ?? at, lead);
+    if (!el) return;
+    const at = el.selectionStart;
     dismissed.current = null;
-    detect(next, at + lead.length);
-    focusAt(at + lead.length);
+    el.replaceRange(at, el.selectionEnd, at > 0 && !/\s/.test(el.value[at - 1]) ? ' /' : '/');
+    focus();
   };
 
   const canSend =
@@ -261,7 +279,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
     const room = Math.max(0, MAX_FILES - attached);
     if (fresh.length > room) toast.warning(`Envie até ${MAX_FILES} arquivos por vez.`);
     setDocuments([...documents, ...fresh.slice(0, room)]);
-    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+    focus();
   };
 
   const submit = (message: PromptInputMessage) => {
@@ -317,31 +335,55 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
     onReplyDone();
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing) return;
+  /** `true`: a tecla já foi usada; as demais seguem para o campo. */
+  const onKeyDown = (e: KeyboardEvent): boolean => {
+    const el = input.current;
+    if (e.isComposing || !el) return false;
+    const used = () => {
+      e.preventDefault();
+      e.stopPropagation();
+      return true;
+    };
     if (slash) {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
         if (options.length)
           setActive((activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
-        return;
+        return used();
       }
       if (((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') && options.length) {
-        e.preventDefault();
         choose(options[activeIndex]);
-        return;
+        return used();
       }
       if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
         closeList();
-        return;
+        return used();
       }
     }
-    if (e.key === 'Escape' && replyTo) {
-      e.preventDefault();
-      onReplyDone();
+    const style = styleOfKey(e);
+    if (style) {
+      edit(toggleStyle(el.value, el.selectionStart, el.selectionEnd, style));
+      return used();
     }
+    if (e.key === 'Enter') {
+      if (e.shiftKey) edit(breakLine(el.value, el.selectionStart, el.selectionEnd));
+      else {
+        // A última letra pode ainda não ter chegado à tela: o envio lê o texto de lá.
+        if (el.value !== text) flushSync(() => textInput.setInput(el.value));
+        root.current?.querySelector('form')?.requestSubmit();
+      }
+      return used();
+    }
+    if (e.key === 'Escape' && (selected || replyTo)) {
+      if (selected) setSelected(null);
+      else onReplyDone();
+      return used();
+    }
+    const lastFile = files[files.length - 1];
+    if (e.key === 'Backspace' && !el.value && lastFile) {
+      attachments.remove(lastFile.id);
+      return used();
+    }
+    return false;
   };
 
   if (recorder.state !== 'idle')
@@ -351,12 +393,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
         aria-label="Mensagem de voz"
         className="flex min-h-[52px] items-center gap-2 rounded-2xl border border-border bg-background px-2.5 py-1.5"
       >
-        <IconButton
-          label="Descartar gravação"
-          variant="ghost"
-          className="no-fill size-8 rounded-[10px]!"
-          onClick={recorder.discard}
-        >
+        <IconButton label="Descartar gravação" variant="ghost" onClick={recorder.discard}>
           <Icon name="trash-alt" />
         </IconButton>
         {recorder.state === 'ready' && recorder.recording ? (
@@ -385,12 +422,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
           </p>
         )}
         {recorder.state === 'recording' && (
-          <IconButton
-            label="Parar"
-            variant="ghost"
-            className="no-fill size-8 rounded-[10px]! text-destructive"
-            onClick={recorder.stop}
-          >
+          <IconButton label="Parar" variant="ghost" className="text-destructive!" onClick={recorder.stop}>
             <Icon name="stop-circle" />
           </IconButton>
         )}
@@ -398,7 +430,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
           <IconButton
             label="Enviar"
             variant="default"
-            className="size-8 rounded-[10px]! bg-(--captain-button)! text-(--captain-on-button)!"
+            className="bg-(--captain-button)! text-(--captain-on-button)!"
             onClick={sendVoice}
           >
             <Icon name="arrow-up" />
@@ -418,6 +450,11 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={() => setDragging(false)}
+      onBlur={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget)) return;
+        setSlash(null);
+        setSelected(null);
+      }}
     >
       {slash && (
         <div className={`${LIST_PANEL} inset-x-0`}>
@@ -540,10 +577,11 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
                 <IconButton
                   label="Cancelar resposta"
                   variant="ghost"
-                  className="no-fill mx-2 size-8 self-center rounded-[10px]!"
+                  size="icon-xs"
+                  className="mx-2 self-center"
                   onClick={onReplyDone}
                 >
-                  <Icon name="times" className="size-5!" />
+                  <Icon name="times" />
                 </IconButton>
               </div>
             )}
@@ -571,27 +609,40 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
           </PromptInputHeader>
         )}
         <PromptInputBody>
-          <PromptInputTextarea
-            ref={input}
-            rows={1}
-            aria-label="Mensagem"
-            aria-autocomplete="list"
-            aria-controls={slash ? listId : undefined}
-            aria-activedescendant={slash && options.length ? optionId(activeIndex) : undefined}
-            aria-invalid={tooLong || missing.length > 0 || undefined}
-            placeholder="Digite uma mensagem ou / para respostas rápidas"
+          <div
             data-composer-area="input"
-            className="max-h-60 min-h-10 px-3.5 pt-2.5 pb-1 text-[13px] leading-normal"
-            onChange={(e) => detect(e.target.value, e.target.selectionStart ?? e.target.value.length)}
-            onSelect={(e) => {
-              const el = e.currentTarget;
-              if (el.selectionStart === el.selectionEnd) detect(el.value, el.selectionStart);
-            }}
-            onBlur={(e) => {
-              if (!root.current?.contains(e.relatedTarget as Node | null)) setSlash(null);
-            }}
-            onKeyDown={onKeyDown}
-          />
+            className="wa-editor"
+            onPointerDown={(e) => e.button === 0 && setPressing(true)}
+          >
+            <MarkedInput
+              ref={input}
+              value={text}
+              marks={composerMarks}
+              ariaLabel="Mensagem"
+              placeholder="Digite uma mensagem ou / para respostas rápidas"
+              aria={{
+                'aria-autocomplete': 'list',
+                'aria-controls': slash ? listId : undefined,
+                'aria-activedescendant': slash && options.length ? optionId(activeIndex) : undefined,
+                'aria-invalid': tooLong || missing.length > 0 ? 'true' : undefined,
+              }}
+              onChange={(value, { start }) => {
+                textInput.setInput(value);
+                detect(value, start);
+              }}
+              onSelect={({ start, end }) => {
+                setSelected(start === end ? null : { start, end });
+                if (start === end && input.current) detect(input.current.value, start);
+              }}
+              onKeyDown={onKeyDown}
+              onPaste={(data) => {
+                const pasted = pastedFiles(data);
+                if (!pasted.length) return fromHtml(data.getData('text/html')) ?? undefined;
+                attachments.add(pasted);
+                return true;
+              }}
+            />
+          </div>
         </PromptInputBody>
         <PromptInputTools data-composer-area="tools" className="h-9 px-1.5">
           <Dropdown
@@ -655,6 +706,17 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
           </Tooltip>
         </div>
       </PromptInput>
+      {selected && !pressing && !slash && (
+        <FormatBar
+          input={input}
+          root={root}
+          text={text}
+          start={selected.start}
+          end={selected.end}
+          onStyle={(style) => edit(toggleStyle(text, selected.start, selected.end, style))}
+          onBlock={(kind) => edit(toggleBlock(text, selected.start, selected.end, kind))}
+        />
+      )}
       {(missing.length > 0 || tooLong) && (
         <p role="status" className="m-0 px-1 pt-1.5 text-xs text-destructive">
           {missing.length > 0

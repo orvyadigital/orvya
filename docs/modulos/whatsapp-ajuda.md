@@ -27,6 +27,8 @@ As conversas ficam em **CRM › Caixa de entrada**. Quem responde primeiro assum
 
 **Enviar um documento do Orvya.** No botão **+** da caixa, escolha **Documento do Orvya**, marque os documentos e envie. O texto da caixa vai junto do primeiro. Links não podem ser enviados.
 
+**Formatar o texto.** Selecione um trecho e escolha na barra que aparece: negrito, itálico, riscado, código, lista ou citação. O mesmo botão tira a formatação. Também valem **Ctrl+B**, **Ctrl+I**, **Ctrl+Shift+X** e os sinais do WhatsApp, como `*negrito*`. Os sinais ficam em cinza na caixa e não aparecem para o cliente.
+
 **Responder, reagir e encaminhar.** Clique com o botão direito na mensagem, ou na seta que aparece no canto do balão. Para reagir, há também o botão ao lado do balão. Na resposta, clique na mensagem citada para ir até ela. Ao encaminhar, escolha até 10 mensagens e até 5 conversas. Só recebe quem escreveu ao escritório nas últimas 24 horas, e a mensagem chega sem a marca "Encaminhada".
 
 **Organizar a lista.** Para alargar ou estreitar a lista, arraste a alça na borda dela; o duplo clique volta ao padrão. Quando os filtros não cabem na largura da lista, uma seta na ponta mostra os demais. Clique com o botão direito na conversa, ou na seta que aparece ao passar o mouse. Fixar, favoritar, silenciar e marcar como não lida valem só para você. Arquivar, colocar em uma lista e bloquear valem para todos que atendem o número. Limpar e apagar tiram as mensagens de todo o escritório, não têm volta e são só para administradores e coordenadores. Dá para bloquear quem escreveu nas últimas 24 horas.

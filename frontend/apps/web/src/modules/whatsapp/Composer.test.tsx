@@ -85,13 +85,18 @@ async function setup(canSuggest = false) {
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  const box = screen.getByLabelText('Mensagem') as HTMLTextAreaElement;
+  const box = screen.getByRole('textbox', { name: 'Mensagem' });
   await act(async () => {});
-  const type = (value: string) => {
-    fireEvent.change(box, { target: { value, selectionStart: value.length, selectionEnd: value.length } });
+  /** O jsdom não digita em contenteditable: seleciona tudo e cola o texto novo por cima. */
+  const type = (value: string, html = '') => {
+    fireEvent.keyDown(box, { key: 'a', ctrlKey: true });
+    fireEvent.paste(box, {
+      clipboardData: { getData: (kind: string) => (kind === 'text/html' ? html : value) },
+    });
   };
+  const value = () => [...box.querySelectorAll('p')].map((line) => line.textContent).join('\n');
   const sent = () => post.mock.calls.filter(([path]) => String(path).endsWith('/messages'));
-  return { box, type, post, sent, onManageReplies };
+  return { box, type, value, post, sent, onManageReplies };
 }
 
 it('segue o layout da caixa do Orvya IA: botões à esquerda e o enviar sempre à direita', async () => {
@@ -108,13 +113,13 @@ it('segue o layout da caixa do Orvya IA: botões à esquerda e o enviar sempre �
 });
 
 it('a barra abre a lista, filtra, e Enter preenche sem enviar', async () => {
-  const { box, type, sent } = await setup();
+  const { box, type, sent, value } = await setup();
   type('/');
   expect(await screen.findAllByRole('option')).toHaveLength(3);
   type('/bom');
   expect(screen.getAllByRole('option')).toHaveLength(1);
   fireEvent.keyDown(box, { key: 'Enter' });
-  await waitFor(() => expect(box.value).toBe('Bom dia, Ana!'));
+  await waitFor(() => expect(value()).toBe('Bom dia, Ana!'));
   expect(screen.queryByRole('option')).toBeNull();
   expect(sent()).toHaveLength(0);
 });
@@ -138,15 +143,15 @@ it('data e endereço não abrem a lista', async () => {
 });
 
 it('variável sem dado segura o envio', async () => {
-  const { box, type, sent } = await setup();
+  const { box, type, sent, value } = await setup();
   type('/processo');
   await screen.findAllByRole('option');
   fireEvent.keyDown(box, { key: 'Tab' });
-  await waitFor(() => expect(box.value).toContain('{{processo.numero}}'));
+  await waitFor(() => expect(value()).toContain('{{processo.numero}}'));
   fireEvent.keyDown(box, { key: 'Enter' });
   await act(async () => {});
   expect(sent()).toHaveLength(0);
-  expect(box.value).toContain('{{processo.numero}}');
+  expect(value()).toContain('{{processo.numero}}');
 });
 
 it('sem resultado, oferece criar com o atalho digitado', async () => {
@@ -157,12 +162,12 @@ it('sem resultado, oferece criar com o atalho digitado', async () => {
 });
 
 it('envia o texto uma vez e limpa a caixa', async () => {
-  const { box, type, sent } = await setup();
+  const { box, type, sent, value } = await setup();
   type('Olá, Ana');
   fireEvent.keyDown(box, { key: 'Enter' });
   await waitFor(() => expect(sent()).toHaveLength(1));
   expect(sent()[0][1]).toMatchObject({ body: 'Olá, Ana', clientId: expect.any(String) });
-  await waitFor(() => expect(box.value).toBe(''));
+  await waitFor(() => expect(value()).toBe(''));
 });
 
 it('a resposta rápida com anexo não descarta os arquivos da pessoa', async () => {
@@ -173,13 +178,13 @@ it('a resposta rápida com anexo não descarta os arquivos da pessoa', async () 
   const upload = vi
     .spyOn(api, 'upload')
     .mockResolvedValue({ id: 'm2', clientId: 'y', sentAt: '2026-12-28T12:00:00Z' } as never);
-  const { box, type, sent } = await setup();
+  const { box, type, sent, value } = await setup();
   const file = new File(['pdf'], 'rg.pdf', { type: 'application/pdf' });
   fireEvent.drop(box.closest('form')!, { dataTransfer: { files: [file], types: ['Files'] } });
   type('/contrato');
   await screen.findAllByRole('option');
   fireEvent.keyDown(box, { key: 'Enter' });
-  await waitFor(() => expect(box.value).toBe('Segue o contrato.'));
+  await waitFor(() => expect(value()).toBe('Segue o contrato.'));
   fireEvent.keyDown(box, { key: 'Enter' });
   await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
   expect(sent()[0][1]).toMatchObject({ body: 'Segue o contrato.', quickReplyId: 'r4' });
@@ -187,16 +192,16 @@ it('a resposta rápida com anexo não descarta os arquivos da pessoa', async () 
 });
 
 it('a sugestão não apaga o que a pessoa escreveu enquanto esperava', async () => {
-  const { box, type, post } = await setup(true);
+  const { type, post, value } = await setup(true);
   let finish = (_: unknown) => {};
   post.mockImplementationOnce((() => new Promise((resolve) => (finish = resolve))) as never);
   fireEvent.click(screen.getByRole('button', { name: /Sugerir resposta/ }));
   type('Já estou vendo');
   await waitFor(() => expect(post).toHaveBeenCalled());
   await act(async () => finish({ text: 'Olá! Como posso ajudar?' }));
-  expect(box.value).toBe('Já estou vendo');
+  expect(value()).toBe('Já estou vendo');
   fireEvent.click(await screen.findByRole('button', { name: 'Usar a sugestão' }));
-  await waitFor(() => expect(box.value).toBe('Olá! Como posso ajudar?'));
+  await waitFor(() => expect(value()).toBe('Olá! Como posso ajudar?'));
 });
 
 it('as dicas dos botões são as do app, não as do navegador', async () => {
@@ -248,7 +253,7 @@ it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arqui
 
 it('editar uma resposta rápida fica na linha dela e não a escolhe', async () => {
   vi.mocked(api.get).mockResolvedValue([{ ...REPLIES[1], canEdit: true }] as never);
-  const { box, type, onManageReplies } = await setup();
+  const { type, onManageReplies, value } = await setup();
   type('/');
   const edit = await screen.findByRole('button', { name: 'Editar /endereco' });
   // Um fundo só, na linha inteira.
@@ -257,5 +262,40 @@ it('editar uma resposta rápida fica na linha dela e não a escolhe', async () =
   expect(screen.getByRole('option').className).not.toContain('bg-');
   fireEvent.click(edit);
   expect(onManageReplies).toHaveBeenCalledWith({ edit: expect.objectContaining({ id: 'r2' }) });
-  expect(box.value).toBe('/');
+  expect(value()).toBe('/');
+});
+
+it('a cápsula formata a seleção e, de novo, tira a formatação', async () => {
+  const { box, type, value, sent } = await setup();
+  type('Traga o RG');
+  expect(screen.queryByRole('toolbar', { name: 'Formatação' })).toBeNull();
+  fireEvent.keyDown(box, { key: 'a', ctrlKey: true });
+  fireEvent.click(await screen.findByRole('button', { name: 'Negrito' }));
+  expect(value()).toBe('*Traga o RG*');
+  // O trecho aparece em negrito, com os sinais à parte.
+  expect(box.querySelector('.font-semibold')?.textContent).toBe('Traga o RG');
+  expect(screen.getByRole('button', { name: 'Negrito' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Negrito' }));
+  expect(value()).toBe('Traga o RG');
+  fireEvent.keyDown(box, { key: 'i', ctrlKey: true });
+  expect(value()).toBe('_Traga o RG_');
+  fireEvent.keyDown(box, { key: 'Escape' });
+  expect(screen.queryByRole('toolbar', { name: 'Formatação' })).toBeNull();
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() => expect(sent()).toHaveLength(1));
+  expect(sent()[0][1]).toMatchObject({ body: '_Traga o RG_' });
+});
+
+it('o texto formatado colado entra com os sinais do WhatsApp', async () => {
+  const { type, value } = await setup();
+  type('RG e CPF', '<p><b>RG</b> e <i>CPF</i></p>');
+  expect(value()).toBe('*RG* e _CPF_');
+});
+
+it('Shift+Enter quebra a linha e continua a lista', async () => {
+  const { box, type, value, sent } = await setup();
+  type('1. RG');
+  fireEvent.keyDown(box, { key: 'Enter', shiftKey: true });
+  expect(value()).toBe('1. RG\n2. ');
+  expect(sent()).toHaveLength(0);
 });

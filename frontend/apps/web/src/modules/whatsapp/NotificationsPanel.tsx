@@ -84,13 +84,7 @@ export function NotificationsPanel({ onBack }: { onBack: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-14 shrink-0 items-center gap-2 px-2">
-        <IconButton
-          label="Fechar notificações"
-          variant="ghost"
-          className="no-fill rounded-full!"
-          autoFocus
-          onClick={onBack}
-        >
+        <IconButton label="Fechar notificações" variant="ghost" autoFocus onClick={onBack}>
           <Icon name="arrow-left" />
         </IconButton>
         <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-medium">Notificações</h2>

@@ -55,6 +55,8 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Documento do Orvya** (`POST whatsapp/conversations/{id}/document`): só o que a pessoa vê em Documentos (`DocumentsService::fileToSend`). Vai uma cópia do arquivo; o documento padrão sai em PDF, e o link não é enviado.
 
+**Texto formatado:** a mensagem guarda e envia o texto com os sinais do WhatsApp (`*`, `_`, `~`, `` ` ``, listas e `> `). A caixa (`MarkedInput`, em `packages/ui`) só muda a aparência; as regras, a cápsula e a conversão do que é colado ficam em `richText.ts`.
+
 **Largura da lista:** de 260 a 480 px, guardada no navegador (`ListResizer.tsx`). Sem espaço, a lista encolhe antes da conversa.
 
 A tela segue o layout do WhatsApp Web com as cores do app; as medidas estão em `frontend/apps/web/src/styles/whatsapp.css`.

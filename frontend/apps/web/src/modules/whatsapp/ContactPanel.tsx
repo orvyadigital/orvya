@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
   Banner,
+  Button,
   Field,
   FormStack,
   Icon,
@@ -100,14 +101,15 @@ function Row({
 /** Ação em destaque sob o nome: o ícone em cima e o texto embaixo. */
 function Tile({ icon, onClick, children }: { icon: IconName; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      data-with-icon=""
       onClick={onClick}
-      className="flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1 rounded-lg border border-border px-2 py-2 text-xs hover:bg-action-hover"
+      className="h-auto min-w-0 flex-1 flex-col gap-1.5 px-2 py-2 whitespace-normal"
     >
       <Icon name={icon} className="size-5!" aria-hidden />
       {children}
-    </button>
+    </Button>
   );
 }
 

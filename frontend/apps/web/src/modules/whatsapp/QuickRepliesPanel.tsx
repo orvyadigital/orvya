@@ -22,7 +22,8 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { messageTemplatesKey } from '@/modules/messages/api';
 import { keys, useQuickReplies, type QuickReply } from './api';
 import { EmojiPicker } from './EmojiPicker';
-import { fileProblem, formatText } from './format';
+import { fileProblem } from './format';
+import { FormattedText } from './FormattedText';
 import { matchReplies } from './quickTrigger';
 import { cleanShortcut, SHORTCUT_MAX } from './shortcut';
 
@@ -363,17 +364,7 @@ function ReplyForm({
           <section aria-label="Prévia">
             <p className="m-0 mb-1.5 text-sm text-muted-foreground">Prévia, com dados de exemplo</p>
             <div className="ml-auto w-fit max-w-[90%] rounded-2xl bg-muted px-3.5 py-2.5 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">
-              {formatText(preview).map((part, n) =>
-                part.style === 'bold' ? (
-                  <strong key={n}>{part.text}</strong>
-                ) : part.style === 'italic' ? (
-                  <em key={n}>{part.text}</em>
-                ) : part.style === 'strike' ? (
-                  <s key={n}>{part.text}</s>
-                ) : (
-                  part.text
-                ),
-              )}
+              <FormattedText text={preview} />
             </div>
           </section>
         )}

@@ -144,15 +144,10 @@ function Inbox({ summary }: { summary: Summary }) {
             }}
           />
         )}
-        <div className={cn('flex min-h-14 items-center gap-0.5 pr-2 pl-4', notifications && 'hidden')}>
+        <div className={cn('flex min-h-14 items-center gap-1.5 pr-3 pl-4', notifications && 'hidden')}>
           <h1 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">Conversas</h1>
           {canCreate && (
-            <IconButton
-              label="Nova conversa"
-              variant="ghost"
-              className="no-fill rounded-full!"
-              onClick={() => setStarting(true)}
-            >
+            <IconButton label="Nova conversa" variant="ghost" onClick={() => setStarting(true)}>
               <Icon name="pen-to-square" />
             </IconButton>
           )}
@@ -167,7 +162,6 @@ function Inbox({ summary }: { summary: Summary }) {
                 }}
                 label="Menu das conversas"
                 variant="ghost"
-                className="no-fill rounded-full!"
               >
                 <Icon name="ellipsis-v" />
               </IconButton>
@@ -334,7 +328,6 @@ function OpenConversation({
             label="Dados do contato"
             aria-pressed={panel}
             variant="ghost"
-            className="no-fill rounded-full!"
             onClick={() => setPanel(!panel)}
           >
             <Icon name="user" />
@@ -375,7 +368,6 @@ function OpenConversation({
               <IconButton
                 label="Fechar dados do contato"
                 variant="ghost"
-                className="no-fill rounded-full!"
                 onClick={() => {
                   setPanel(false);
                   opener.current?.focus();

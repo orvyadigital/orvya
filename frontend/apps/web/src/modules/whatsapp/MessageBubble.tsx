@@ -21,7 +21,8 @@ import { AudioPlayer } from './AudioPlayer';
 import { Bubble } from './Bubble';
 import { ContactAvatar, type AvatarOf } from './ContactAvatar';
 import { EmojiPicker } from './EmojiPicker';
-import { fileSize, formatText, hour, MEDIA_LABEL } from './format';
+import { fileSize, hour, MEDIA_LABEL } from './format';
+import { FormattedText } from './FormattedText';
 import { boxStyle, FileCard, photoBox } from './MediaCards';
 import { Quote } from './Quote';
 import { ReactionBar, useReaction } from './Reactions';
@@ -46,32 +47,6 @@ const STATUS: Record<SentStatus, { label: string; className?: string }> = {
   FAILED: { label: 'Não enviada', className: 'text-destructive' },
   UNCONFIRMED: { label: 'Envio não confirmado', className: 'text-warning' },
 };
-
-/** `end`: a cópia invisível da hora, que guarda o lugar dela na última linha. */
-function FormattedText({ text, end }: { text: string; end?: ReactNode }) {
-  return (
-    <p className="wa-text">
-      {formatText(text).map((part, n) =>
-        part.href ? (
-          <a key={n} href={part.href} target="_blank" rel="noopener noreferrer">
-            {part.text}
-          </a>
-        ) : part.style === 'bold' ? (
-          <strong key={n}>{part.text}</strong>
-        ) : part.style === 'italic' ? (
-          <em key={n}>{part.text}</em>
-        ) : part.style === 'strike' ? (
-          <s key={n}>{part.text}</s>
-        ) : part.style === 'code' ? (
-          <code key={n}>{part.text}</code>
-        ) : (
-          part.text
-        ),
-      )}
-      {end}
-    </p>
-  );
-}
 
 function Media({
   message,
@@ -281,14 +256,11 @@ function Transcript({
     return <p className="m-0 text-xs text-muted-foreground">Transcrevendo…</p>;
   if (!available) return null;
   return (
-    <button
-      type="button"
-      className="w-fit cursor-pointer text-xs text-primary-text hover:underline"
-      disabled={ask.isPending}
-      onClick={() => ask.mutate()}
-    >
-      {message.transcriptStatus === 'FAILED' ? 'Tentar transcrever de novo' : 'Transcrever'}
-    </button>
+    <p className="m-0 text-xs">
+      <Button variant="link" size="inline" loading={ask.isPending} onClick={() => ask.mutate()}>
+        {message.transcriptStatus === 'FAILED' ? 'Tentar transcrever de novo' : 'Transcrever'}
+      </Button>
+    </p>
   );
 }
 
@@ -537,7 +509,13 @@ export function MessageBubble({
             {!body && end}
           </p>
         )}
-        {body && <FormattedText text={body} end={end} />}
+        {body && (
+          <p className="wa-text">
+            <FormattedText text={body} />
+            {/* A cópia invisível da hora, que guarda o lugar dela na última linha. */}
+            {end}
+          </p>
+        )}
         {sound && (
           <Transcript
             message={message}
@@ -566,16 +544,14 @@ export function MessageBubble({
         )}
         {reactable && !picking && (
           <span ref={anchor} className="wa-react">
-            <Tooltip content="Reagir">
-              <button
-                type="button"
-                aria-label="Reagir"
-                aria-expanded={!!reacting}
-                onClick={() => setReacting(reacting ? null : 'bar')}
-              >
-                <Icon name="smile" aria-hidden />
-              </button>
-            </Tooltip>
+            <IconButton
+              label="Reagir"
+              size="icon-xs"
+              aria-expanded={!!reacting}
+              onClick={() => setReacting(reacting ? null : 'bar')}
+            >
+              <Icon name="smile" />
+            </IconButton>
           </span>
         )}
       </Bubble>

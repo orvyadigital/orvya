@@ -4,32 +4,11 @@ import {
   closingSoon,
   contactInitials,
   fileProblem,
-  formatText,
   missingVariables,
   startsTurn,
   variableLabel,
   windowOpen,
 } from './format';
-
-it('formata como o WhatsApp, sem mexer no que não é formatação', () => {
-  expect(formatText('Traga *RG* e _CPF_')).toEqual([
-    { text: 'Traga ' },
-    { text: 'RG', style: 'bold' },
-    { text: ' e ' },
-    { text: 'CPF', style: 'italic' },
-  ]);
-  for (const plain of ['2*3*4', 'arquivo_final_v2', '* item', 'sem nada'])
-    expect(formatText(plain)).toEqual([{ text: plain }]);
-});
-
-it('o endereço não leva a pontuação da frase', () => {
-  expect(formatText('Veja https://exemplo.com.br/a.')).toEqual([
-    { text: 'Veja ' },
-    { text: 'https://exemplo.com.br/a', href: 'https://exemplo.com.br/a' },
-    { text: '.' },
-  ]);
-  expect(formatText('javascript:alert(1)')).toEqual([{ text: 'javascript:alert(1)' }]);
-});
 
 it('acha as variáveis sem dado, uma vez cada', () => {
   expect(missingVariables('Olá {{cliente.nome}}, {{ processo.numero }} e {{cliente.nome}}')).toEqual([

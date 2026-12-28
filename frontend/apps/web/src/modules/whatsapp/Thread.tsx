@@ -228,7 +228,7 @@ export function Thread({
             title={undefined}
             variant="outline"
             size="icon-lg"
-            className="right-4 left-auto translate-x-0 rounded-full!"
+            className="right-4 left-auto translate-x-0 rounded-control-md"
           >
             <Icon name="angle-down" />
           </ConversationScrollButton>
@@ -240,12 +240,7 @@ export function Thread({
           aria-label="Encaminhar mensagens"
           className="flex min-h-16 items-center gap-3 border-t border-border px-4"
         >
-          <IconButton
-            label="Cancelar"
-            variant="ghost"
-            className="no-fill rounded-full!"
-            onClick={() => setPicked(null)}
-          >
+          <IconButton label="Cancelar" variant="ghost" onClick={() => setPicked(null)}>
             <Icon name="times" />
           </IconButton>
           <p role="status" className="m-0 min-w-0 flex-1 text-base">
@@ -254,7 +249,6 @@ export function Thread({
           <IconButton
             label="Encaminhar"
             variant="ghost"
-            className="no-fill rounded-full!"
             disabled={!chosen.length}
             onClick={() => setForwarding(true)}
           >

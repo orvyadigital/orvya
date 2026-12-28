@@ -199,19 +199,15 @@ function Pill({
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
+      size="xs"
       aria-pressed={pressed}
       onClick={onClick}
-      className={cn(
-        'flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border px-2.5 text-xs whitespace-nowrap',
-        pressed
-          ? 'bg-accent font-medium text-accent-foreground'
-          : 'text-muted-foreground hover:bg-action-hover',
-      )}
+      className={cn('h-7 px-2.5', pressed && 'bg-accent text-accent-foreground hover:bg-accent')}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -247,13 +243,7 @@ function PushInvite() {
           <Button size="sm" variant="outline" loading={toggle.isPending} onClick={() => toggle.mutate(true)}>
             Ativar
           </Button>
-          <IconButton
-            label="Dispensar"
-            variant="ghost"
-            size="icon-sm"
-            className="no-fill rounded-full!"
-            onClick={dismiss}
-          >
+          <IconButton label="Dispensar" variant="ghost" size="icon-sm" onClick={dismiss}>
             <Icon name="times" />
           </IconButton>
         </span>

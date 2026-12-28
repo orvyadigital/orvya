@@ -30,6 +30,7 @@ export * from './masks';
 export { lockBodyScroll, useOverlayFocus } from './components/overlays';
 export { useModalNavigation } from './components/modal-navigation';
 export * from './components/MentionInput';
+export * from './components/MarkedInput';
 export { useDraftGuard, draftRegistry } from './components/drafts';
 
 export { FormErrorSummary } from './components/FormErrorSummary';

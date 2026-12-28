@@ -1,6 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Icon, Popover, Tooltip, useToast } from '@orvya/ui';
+import { Icon, IconButton, Popover, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { putMessage, type Message } from './api';
@@ -37,7 +37,7 @@ export function useReaction(message: Message, conversationId: string) {
   };
 }
 
-/** Barra de reações, ao lado do balão. */
+/** Barra de reações, ao lado do balão: compacta com o mouse; no toque, os botões têm o tamanho do dedo. */
 export function ReactionBar({
   anchor,
   open,
@@ -65,38 +65,38 @@ export function ReactionBar({
       align={align}
       initialFocus={first}
       label="Reagir"
-      className="min-w-0 rounded-full p-1"
+      className="min-w-0 p-0.5"
     >
       <div role="group" aria-label="Reações" className="flex items-center">
         {(current && !QUICK.some(([emoji]) => emoji === current)
           ? [...QUICK, [current, 'Reação atual'] as [string, string]]
           : QUICK
         ).map(([emoji, name], n) => (
-          <button
+          <IconButton
             key={emoji}
             ref={n === 0 ? first : undefined}
-            type="button"
-            aria-label={emoji === current ? `Tirar a reação ${name}` : name}
+            label={emoji === current ? `Tirar a reação ${name}` : name}
+            // Sem a dica: o foco já entra na primeira, e ela abriria junto com a barra.
+            title={undefined}
+            size="icon-xs"
             aria-pressed={emoji === current}
             className={cn(
-              'flex size-10 cursor-pointer items-center justify-center rounded-full text-2xl hover:bg-action-hover',
+              'no-fill size-8 text-lg! pointer-coarse:size-10 pointer-coarse:text-2xl!',
               emoji === current && 'bg-accent',
             )}
             onClick={() => onPick(emoji)}
           >
             {emoji}
-          </button>
+          </IconButton>
         ))}
-        <Tooltip content="Mais emojis">
-          <button
-            type="button"
-            aria-label="Mais emojis"
-            className="ml-1 flex size-8 cursor-pointer items-center justify-center rounded-full bg-secondary text-secondary-foreground hover:bg-action-hover"
-            onClick={onMore}
-          >
-            <Icon name="plus" size="sm" aria-hidden />
-          </button>
-        </Tooltip>
+        <IconButton
+          label="Mais emojis"
+          size="icon-xs"
+          className="mx-0.5 size-6 pointer-coarse:size-8"
+          onClick={onMore}
+        >
+          <Icon name="plus" className="size-3.5!" />
+        </IconButton>
       </div>
     </Popover>
   );

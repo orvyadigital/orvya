@@ -121,32 +121,3 @@ export function fileProblem(file: File): string | null {
   const limit = file.type.startsWith('image/') ? 5 : /^(video|audio)\//.test(file.type) ? 16 : 25;
   return file.size > limit * 1_048_576 ? `“${file.name}” passa do limite de ${limit} MB.` : null;
 }
-
-export type TextPart = { text: string; style?: 'bold' | 'italic' | 'strike' | 'code'; href?: string };
-
-// O sinal colado numa letra antes (`a*b*`) não formata; a conferência fica no código porque o Safari antigo não lê `(?<!…)`.
-const INLINE =
-  /(https?:\/\/[^\s<>"]+)|(?:\*(\S(?:[^*\n]*\S)?)\*|_(\S(?:[^_\n]*\S)?)_|~(\S(?:[^~\n]*\S)?)~|`([^`\n]+)`)(?![\p{L}\p{N}])/gu;
-const WORD_END = /[\p{L}\p{N}]$/u;
-
-/** Formatação do WhatsApp (*negrito*, _itálico_, ~riscado~, `código`) e links. O resto sai como foi escrito. */
-export function formatText(text: string): TextPart[] {
-  const parts: TextPart[] = [];
-  let at = 0;
-  for (const m of text.matchAll(INLINE)) {
-    if (!m[1] && WORD_END.test(text.slice(Math.max(0, m.index - 2), m.index))) continue;
-    if (m.index > at) parts.push({ text: text.slice(at, m.index) });
-    if (m[1]) {
-      // A pontuação do fim da frase não faz parte do endereço.
-      const href = m[1].replace(/[.,;:!?)\]]+$/, '');
-      parts.push({ text: href, href });
-      if (href.length < m[1].length) parts.push({ text: m[1].slice(href.length) });
-    } else if (m[2]) parts.push({ text: m[2], style: 'bold' });
-    else if (m[3]) parts.push({ text: m[3], style: 'italic' });
-    else if (m[4]) parts.push({ text: m[4], style: 'strike' });
-    else parts.push({ text: m[5], style: 'code' });
-    at = m.index + m[0].length;
-  }
-  if (at < text.length) parts.push({ text: text.slice(at) });
-  return parts;
-}
