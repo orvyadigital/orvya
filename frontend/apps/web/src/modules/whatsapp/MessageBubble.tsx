@@ -114,7 +114,10 @@ function Media({
   if (media.status === 'EXPIRED')
     return (
       <p className="m-0 text-sm text-muted-foreground">
-        {label}: o arquivo não está mais disponível na Meta.
+        {/* `media`: mídia do histórico com mais de 14 dias, que a Meta não entrega. */}
+        {message.type === 'media'
+          ? 'Mídia antiga: disponível só no celular.'
+          : `${label}: o arquivo não está mais disponível na Meta.`}
       </p>
     );
   if (media.status === 'FAILED')

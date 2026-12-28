@@ -4,6 +4,7 @@ namespace App\Modules\WhatsApp;
 
 use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
+use App\Core\Support\Crypto;
 use App\Models\Alert;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
@@ -26,6 +27,9 @@ class InboundService
     private const RANK = ['SENDING' => 0, 'UNCONFIRMED' => 1, 'SENT' => 2, 'DELIVERED' => 3, 'READ' => 4, 'PLAYED' => 5];
 
     private const HISTORY_DECLINED = 2593109;
+
+    /** Prazo do ID de um arquivo na Meta: a mídia do histórico espera a mensagem dela por este tempo. */
+    private const MEDIA_WAIT = 7 * 86400;
 
     public function __construct(
         private ConversationStore $conversations,
@@ -320,16 +324,58 @@ class InboundService
                 WhatsAppConnection::query()->where('id', $c->id)->where('historyProgress', '<=', $progress)->update(['historyProgress' => $progress, 'historySync' => $progress >= 100 ? 'DONE' : 'RUNNING']);
             }
         }
-        // As mídias dos últimos 14 dias chegam depois, em mensagens avulsas com o mesmo ID.
-        foreach (array_filter((array) ($value['messages'] ?? []), 'is_array') as $m) {
+        // As mídias dos últimos 14 dias vêm à parte, em mensagens avulsas com o mesmo ID: as do cliente em `messages` e as do
+        // escritório em `message_echoes`. Podem chegar antes da mensagem: ficam guardadas até ela ser gravada.
+        $media = array_filter([...(array) ($value['messages'] ?? []), ...(array) ($value['message_echoes'] ?? [])], 'is_array');
+        $wamids = [];
+        foreach ($media as $m) {
             $data = MessageParser::parse($m);
-            $row = $data['wamid'] !== null ? $this->byWamid($data['wamid']) : null;
-            if ($row && isset($data['mediaId']) && $row->mediaKey === null) {
-                $row->update(array_intersect_key($data, ['type' => 1, 'body' => 1, 'mediaId' => 1, 'mediaStatus' => 1, 'mediaMime' => 1, 'mediaName' => 1]));
-                $this->jobs->enqueue(MediaService::JOB, ['id' => $row->id], ['jobId' => 'wa-media-'.$row->id, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
+            if ($data['wamid'] !== null && isset($data['mediaId'])) {
+                $columns = array_intersect_key($data, ['type' => 1, 'body' => 1, 'mediaId' => 1, 'mediaStatus' => 1, 'mediaMime' => 1, 'mediaName' => 1]);
+                Cache::put(self::mediaKey($c, $data['wamid']), Crypto::encrypt((string) json_encode($columns, JSON_UNESCAPED_UNICODE)), self::MEDIA_WAIT);
+                $wamids[] = $data['wamid'];
             }
         }
+        $this->attachMedia($c, $wamids);
+        if ($media === [] && ! isset($value['history'])) {
+            // O conteúdo do evento é apagado: sem isto, um formato novo da Meta passaria sem deixar rastro.
+            Log::warning('[WhatsApp] Histórico em formato desconhecido: '.implode(', ', array_keys($value)));
+        }
         $this->access->changed($c);
+    }
+
+    private static function mediaKey(WhatsAppConnection $c, string $wamid): string
+    {
+        return 'whatsapp:history-media:'.$c->tenantId.':'.$wamid;
+    }
+
+    /**
+     * Liga às mensagens já gravadas os arquivos do histórico que esperam por elas. Quem grava a mensagem e quem guarda o
+     * arquivo chamam depois de terminar: em qualquer ordem, o último dos dois encontra o outro.
+     *
+     * @param  list<string>  $wamids
+     */
+    private function attachMedia(WhatsAppConnection $c, array $wamids): void
+    {
+        foreach (array_unique($wamids) as $wamid) {
+            $key = self::mediaKey($c, $wamid);
+            $waiting = Cache::get($key);
+            $row = is_string($waiting) ? $this->byWamid($wamid) : null;
+            if (! $row) {
+                continue;
+            }
+            $data = (array) json_decode(Crypto::decrypt($waiting), true);
+            // Só a que ainda não tem arquivo: outro processo pode ter acabado de baixá-lo.
+            if (WhatsAppMessage::query()->where('id', $row->id)->whereNull('mediaKey')->update($data)) {
+                $row->refresh();
+                $this->jobs->enqueue(MediaService::JOB, ['id' => $row->id], ['jobId' => 'wa-media-'.$row->id.'-'.$data['mediaId'], 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
+                $conversation = WhatsAppConversation::query()->where('id', $row->conversationId)->firstOrFail();
+                if (($patch = self::touch($conversation, $row)) !== []) {
+                    $conversation->update($patch);
+                }
+            }
+            Cache::forget($key);
+        }
     }
 
     /** @param array<string, mixed> $thread */
@@ -370,6 +416,8 @@ class InboundService
                 $conversation->update($patch);
             }
         });
+        // Inclui as que já estavam gravadas: o evento pode ter caído antes de chegar aqui.
+        $this->attachMedia($c, array_values(array_map(static fn ($m) => (string) $m['id'], array_filter($messages, static fn ($m) => ($m['type'] ?? null) === 'media_placeholder' && isset($m['id'])))));
     }
 
     /** Agenda do celular: só dá nome às conversas. @param array<string, mixed> $value */
