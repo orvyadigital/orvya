@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { FeedbackProvider } from '@orvya/ui';
+import { Badge, FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import TagsTab from '../admin/TagsTab';
+import { TAG_COLORS, tagBadgeClass } from './api';
 import { TagChoiceModal } from './BulkTagModal';
 import { TagPicker } from './TagPicker';
 
@@ -145,4 +146,17 @@ it('etiquetar: as caixas vêm com as etiquetas atuais; marcar acrescenta, desmar
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(onConfirm).toHaveBeenLastCalledWith({ add: ['ind'], remove: ['vip'] });
   });
+});
+
+it('a etiqueta clicável mantém a própria cor no hover, em vez do véu quase transparente do selo comum', () => {
+  for (const { value } of TAG_COLORS) {
+    render(
+      <Badge asChild className={tagBadgeClass(value)}>
+        <button type="button">{value}</button>
+      </Badge>,
+    );
+    const { className } = screen.getByRole('button', { name: value });
+    expect(className).not.toContain(':hover]:bg-current/10');
+    expect(className).toContain(`:hover]:${tagBadgeClass(value).split(' ')[0]}`);
+  }
 });

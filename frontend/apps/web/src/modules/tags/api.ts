@@ -33,20 +33,28 @@ export interface Tag extends TagRef {
 /**
  * Cor de cada etiqueta: o fundo da badge (e a bolinha dos filtros e seletores) e o texto, claro ou escuro, o que der
  * mais contraste nesse fundo (ao menos 4,5:1, o mínimo de leitura). Classes escritas por extenso, para o Tailwind
- * gerá-las; uma cor desconhecida cai no cinza.
+ * gerá-las; uma cor desconhecida cai no cinza. O `hover` repete o fundo: numa etiqueta clicável (o status da atividade), o
+ * hover do selo comum trocaria a cor por um véu quase transparente, e o texto branco sumia sobre o fundo branco.
  */
-const TAG_STYLE: Record<TagColor, { bg: string; text: string }> = {
-  gray: { bg: 'bg-slate-600', text: 'text-white' },
-  red: { bg: 'bg-red-600', text: 'text-white' },
-  amber: { bg: 'bg-amber-400', text: 'text-black' },
+const TAG_STYLE: Record<TagColor, { bg: string; hover: string; text: string }> = {
+  gray: { bg: 'bg-slate-600', hover: '[&:is(a,button):hover]:bg-slate-600', text: 'text-white' },
+  red: { bg: 'bg-red-600', hover: '[&:is(a,button):hover]:bg-red-600', text: 'text-white' },
+  amber: { bg: 'bg-amber-400', hover: '[&:is(a,button):hover]:bg-amber-400', text: 'text-black' },
   // O amarelo do Tailwind está preso ao âmbar no tema (shadcn.css): o dourado da identidade (16/12/2026, "Em análise").
-  yellow: { bg: 'bg-[color:var(--identity-priority-gold)]', text: 'text-black' },
-  green: { bg: 'bg-green-600', text: 'text-white' },
-  blue: { bg: 'bg-blue-700', text: 'text-white' },
+  yellow: {
+    bg: 'bg-[color:var(--identity-priority-gold)]',
+    hover: '[&:is(a,button):hover]:bg-[color:var(--identity-priority-gold)]',
+    text: 'text-black',
+  },
+  green: { bg: 'bg-green-600', hover: '[&:is(a,button):hover]:bg-green-600', text: 'text-white' },
+  blue: { bg: 'bg-blue-700', hover: '[&:is(a,button):hover]:bg-blue-700', text: 'text-white' },
 };
 const styleOf = (color: string) => TAG_STYLE[color as TagColor] ?? TAG_STYLE.gray;
 export const tagDotClass = (color: string) => styleOf(color).bg;
-export const tagBadgeClass = (color: string) => `${styleOf(color).bg} ${styleOf(color).text}`;
+export const tagBadgeClass = (color: string) => {
+  const { bg, hover, text } = styleOf(color);
+  return `${bg} ${hover} ${text}`;
+};
 
 export const tagsKey = ['tags'] as const;
 export function useTags(enabled = true) {
