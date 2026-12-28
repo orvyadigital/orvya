@@ -30,6 +30,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $lastDirection
  * @property array $tagIds
  * @property \Illuminate\Support\Carbon|null $blockedAt
+ * @property string|null $chatId
+ * @property bool $isGroup
+ * @property string|null $photoKey
+ * @property \Illuminate\Support\Carbon|null $photoAt
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -52,6 +56,8 @@ class WhatsAppConversation extends Model
         'lastMessageAt' => 'datetime',
         'tagIds' => PgArray::class,
         'blockedAt' => 'datetime',
+        'isGroup' => 'boolean',
+        'photoAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];

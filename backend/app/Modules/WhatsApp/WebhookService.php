@@ -11,6 +11,9 @@ use App\Core\Support\Crypto;
 use App\Models\Tenant;
 use App\Models\WebhookEvent;
 use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppQrSession;
+use App\Modules\WhatsApp\Qr\QrInbound;
+use App\Modules\WhatsApp\Qr\WahaClient;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -28,6 +31,9 @@ class WebhookService
     public const JOB = 'whatsapp.webhook.process';
 
     public const ATTEMPTS = 6;
+
+    /** Começo do tipo dos eventos dos números conectados por QR Code. */
+    private const QR = 'qr.';
 
     /** Mudanças da conta inteira, sem o número no corpo. */
     private const ACCOUNT_FIELDS = ['account_update', 'account_review_update', 'account_alerts', 'message_template_status_update', 'message_template_quality_update', 'template_category_update'];
@@ -91,20 +97,47 @@ class WebhookService
             if (! $tenant || $tenant->deletedAt || $tenant->purgedAt) {
                 continue;
             }
-            $json = (string) json_encode(['field' => $field, 'value' => $value], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            // O número vai no começo do externalId: "accountId" é só de conta financeira.
-            $id = $connection->id.':'.Crypto::sha256($json.$occurrence);
+            $this->keep($connection->id, $connection->tenantId, $field, ['field' => $field, 'value' => $value], $occurrence);
             WhatsAppConnection::admin()->where('id', $connection->id)->update(['lastWebhookAt' => Carbon::now()]);
-            try {
-                $event = WebhookEvent::admin()->create([
-                    'provider' => self::PROVIDER, 'externalId' => $id, 'eventType' => mb_substr($field, 0, 60), 'payload' => ['enc' => Crypto::encrypt($json)],
-                    'scope' => 'TENANT', 'tenantId' => $connection->tenantId, 'status' => 'RECEIVED',
-                ]);
-            } catch (UniqueConstraintViolationException) {
-                continue;
-            }
-            $this->enqueue($event);
         }
+    }
+
+    /** Guarda o evento cifrado e o põe na fila. @param array<string, mixed> $content */
+    private function keep(string $ownerId, string $tenantId, string $type, array $content, string $occurrence = ''): void
+    {
+        $json = (string) json_encode($content, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        try {
+            $event = WebhookEvent::admin()->create([
+                // O dono vai no começo do externalId: "accountId" é só de conta financeira.
+                'provider' => self::PROVIDER, 'externalId' => $ownerId.':'.Crypto::sha256($json.$occurrence), 'eventType' => mb_substr($type, 0, 60), 'payload' => ['enc' => Crypto::encrypt($json)],
+                'scope' => 'TENANT', 'tenantId' => $tenantId, 'status' => 'RECEIVED',
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return;
+        }
+        $this->enqueue($event);
+    }
+
+    /** Evento de um número do modo QR, assinado com o segredo da sessão dele. @return array{received: bool} */
+    public function receiveQr(string $raw, string $signature): array
+    {
+        $body = json_decode($raw, true);
+        $name = is_array($body) && is_string($body['session'] ?? null) ? $body['session'] : '';
+        $session = $name === '' ? null : WhatsAppQrSession::admin()->where('name', $name)->first();
+        // Sem dizer se a sessão existe: a recusa é a mesma da assinatura errada.
+        if (! $session || ! Crypto::safeEqual(hash_hmac('sha512', $raw, Crypto::decrypt($session->secretEnc)), strtolower(trim($signature)))) {
+            throw new AppError(401, 'WEBHOOK_SIGNATURE_INVALID', 'Assinatura do evento inválida.');
+        }
+        $tenant = Tenant::admin()->where('id', $session->tenantId)->first(['id', 'deletedAt', 'purgedAt']);
+        $event = (string) ($body['event'] ?? '');
+        if ($tenant && ! $tenant->deletedAt && ! $tenant->purgedAt && in_array($event, WahaClient::EVENTS, true)) {
+            $this->keep($session->id, $session->tenantId, self::QR.$event, ['id' => $body['id'] ?? null] + array_intersect_key($body, ['event' => 1, 'timestamp' => 1, 'payload' => 1, 'me' => 1]));
+            if ($session->connectionId) {
+                WhatsAppConnection::admin()->where('id', $session->connectionId)->update(['lastWebhookAt' => Carbon::now()]);
+            }
+        }
+
+        return ['received' => true];
     }
 
     private function enqueue(WebhookEvent $event): void
@@ -124,14 +157,17 @@ class WebhookService
             return 'SKIPPED';
         }
         WebhookEvent::admin()->where('id', $id)->update(['status' => 'PROCESSING', 'attempts' => $event->attempts + 1, 'lastAttemptAt' => Carbon::now()]);
-        $connection = WhatsAppConnection::admin()->where('id', strstr($event->externalId, ':', true))->where('tenantId', $event->tenantId)->first();
+        $qr = str_starts_with($event->eventType, self::QR);
+        $owner = ($qr ? WhatsAppQrSession::admin() : WhatsAppConnection::admin())->where('id', strstr($event->externalId, ':', true))->where('tenantId', $event->tenantId)->first();
         $enc = $event->payload['enc'] ?? null;
-        if (! $connection || ! is_string($enc)) {
+        if (! $owner || ! is_string($enc)) {
             return $this->finish($id, 'IGNORED');
         }
         try {
             $data = json_decode(Crypto::decrypt($enc), true);
-            Ctx::runAsTenant($event->tenantId, fn () => $this->inbound->handle($connection, (string) $data['field'], (array) $data['value'], $job->attemptsMade >= 2));
+            $last = $job->attemptsMade >= 2;
+            Ctx::runAsTenant($event->tenantId, fn () => $owner instanceof WhatsAppQrSession ? app(QrInbound::class)->handle($owner, (array) $data, $last)
+                : $this->inbound->handle($owner, (string) $data['field'], (array) $data['value'], $last));
 
             return $this->finish($id, 'PROCESSED');
         } catch (Throwable $e) {

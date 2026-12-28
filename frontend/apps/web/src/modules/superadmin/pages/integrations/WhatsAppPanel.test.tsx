@@ -83,3 +83,34 @@ it('passa os eventos do aplicativo para o Orvya e esconde o botão depois', asyn
     expect(screen.queryByRole('button', { name: 'Receber eventos no Orvya', hidden: true })).toBeNull(),
   );
 });
+
+it('libera o QR Code à parte, com o aviso de banimento', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue(VIEW);
+  const qr = {
+    configured: true,
+    release: 'OFF' as const,
+    tenants: [],
+    lastTest: null,
+    connections: { active: 0, reconnect: 0, restricted: 0 },
+  };
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <WhatsAppPanel
+          view={{ ...VIEW, qr }}
+          test={{ pending: false, run: vi.fn() } as unknown as IntegrationTest}
+        />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Escolher quem pode usar' }));
+  await screen.findByText('O WhatsApp pode banir os números conectados assim.');
+  fireEvent.click(screen.getByRole('radio', { name: 'Todos os escritórios com a função no plano' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/superadmin/integrations/whatsapp/qr', {
+      release: 'ALL',
+      tenantIds: [],
+    }),
+  );
+});

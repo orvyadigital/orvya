@@ -83,6 +83,13 @@ class ConversationStore
         Cache::put(self::nameKey($connectionId, $waId), mb_substr($name, 0, 200), 30 * 86400);
     }
 
+    public static function knownName(string $connectionId, string $waId): ?string
+    {
+        $name = Cache::get(self::nameKey($connectionId, $waId));
+
+        return is_string($name) ? $name : null;
+    }
+
     public static function forgetName(string $connectionId, string $waId): void
     {
         Cache::forget(self::nameKey($connectionId, $waId));

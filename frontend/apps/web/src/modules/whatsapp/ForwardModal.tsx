@@ -16,7 +16,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useConversations, type Conversation, type Message, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { canForward, MEDIA_LABEL, windowOpen } from './format';
-import { canStart } from './NewConversationModal';
+import { canSend } from './NewConversationModal';
 import { send } from './outbox';
 
 /** Os limites do WhatsApp para o destino; o de mensagens cabe no limite de envios por minuto. */
@@ -44,11 +44,14 @@ export function ForwardModal({
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
   const items = rows.filter((c, n) => rows.findIndex((x) => x.id === c.id) === n);
 
-  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas. */
+  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas; por QR Code, a quem já escreveu. */
   const blocked = (c: Conversation) => {
     const connection = summary.connections.find((x) => x.id === c.connectionId);
-    if (!connection || !canStart(connection)) return 'O número do escritório não está enviando';
-    return windowOpen(c.windowEndsAt) ? null : 'Não escreveu nas últimas 24 horas';
+    if (!connection || !canSend(connection)) return 'O número do escritório não está enviando';
+    if (windowOpen(c.windowEndsAt)) return null;
+    return connection.mode === 'QR'
+      ? 'Ainda não escreveu para este número'
+      : 'Não escreveu nas últimas 24 horas';
   };
   const toggle = (c: Conversation) => {
     if (chosen.some((x) => x.id === c.id)) return setChosen(chosen.filter((x) => x.id !== c.id));

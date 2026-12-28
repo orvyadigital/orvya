@@ -62,3 +62,36 @@ it('só o número desconectado pode ter a caixa de entrada excluída, depois de 
   fireEvent.click(confirm);
   await waitFor(() => expect(del).toHaveBeenCalledWith('/whatsapp/connections/n2/inbox'));
 });
+
+it('número por QR Code restrito avisa para não reconectar e não oferece modelos', async () => {
+  open([
+    {
+      ...number('n3', 'Celular', 'ACTIVE'),
+      mode: 'QR',
+      restriction: 'NEW_CHATS',
+      restrictedUntil: '2026-12-29T15:00:00.000Z',
+      groupsEnabled: false,
+      limits: { hour: 30, day: 150, cold: 3 },
+    },
+  ]);
+  await screen.findByText('O WhatsApp restringiu este número.');
+  expect(screen.getByText(/Não\s+desconecte nem conecte de novo/)).toBeTruthy();
+  expect(screen.getByText('30 por hora e 150 em 24 horas')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Opções de Celular' }));
+  await screen.findByRole('menuitem', { name: 'Cuidados contra banimento' });
+  expect(screen.queryByRole('menuitem', { name: 'Modelos' })).toBeNull();
+});
+
+it('número banido mostra o prazo, sem o botão de conectar de novo', async () => {
+  open([
+    {
+      ...number('n4', 'Celular', 'RECONNECT_REQUIRED'),
+      mode: 'QR',
+      statusReason: 'O WhatsApp baniu este número por um tempo.',
+      restriction: 'TEMPORARY_BAN',
+      restrictedUntil: '2026-12-29T15:00:00.000Z',
+    },
+  ]);
+  await screen.findByText(/baniu este número por um tempo\..*Prazo:/);
+  expect(screen.queryByRole('button', { name: 'Conectar de novo' })).toBeNull();
+});

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Tabela "WhatsAppConnection". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -34,6 +35,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $syncDeadlineAt
  * @property \Illuminate\Support\Carbon|null $templatesSyncedAt
  * @property \Illuminate\Support\Carbon|null $lastWebhookAt
+ * @property string|null $restriction
+ * @property \Illuminate\Support\Carbon|null $restrictedUntil
+ * @property bool $groupsEnabled
  * @property string|null $connectedById
  * @property \Illuminate\Support\Carbon $connectedAt
  * @property \Illuminate\Support\Carbon|null $disconnectedAt
@@ -59,6 +63,8 @@ class WhatsAppConnection extends Model
         'syncDeadlineAt' => 'datetime',
         'templatesSyncedAt' => 'datetime',
         'lastWebhookAt' => 'datetime',
+        'restrictedUntil' => 'datetime',
+        'groupsEnabled' => 'boolean',
         'connectedAt' => 'datetime',
         'disconnectedAt' => 'datetime',
         'createdAt' => 'datetime',
@@ -83,5 +89,10 @@ class WhatsAppConnection extends Model
     public function templates(): HasMany
     {
         return $this->hasMany(WhatsAppTemplate::class, 'connectionId', 'id');
+    }
+
+    public function qrSession(): HasOne
+    {
+        return $this->hasOne(WhatsAppQrSession::class, 'connectionId', 'id');
     }
 }

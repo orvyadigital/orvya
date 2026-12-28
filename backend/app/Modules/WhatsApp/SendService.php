@@ -4,6 +4,7 @@ namespace App\Modules\WhatsApp;
 
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\EngineClient;
 use App\Core\Services\RateLimitService;
@@ -15,6 +16,11 @@ use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Documents\DocumentsService;
 use App\Modules\Tenants\PlanLimitsService;
+use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\QrMessage;
+use App\Modules\WhatsApp\Qr\QrSender;
+use App\Modules\WhatsApp\Qr\SendGuard;
+use App\Modules\WhatsApp\Qr\WahaException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -52,6 +58,11 @@ class SendService
     /** Só mensagem do cliente recebida ao vivo abre as 24 horas para escrever livremente. */
     public static function windowEndsAt(WhatsAppConversation $c): ?Carbon
     {
+        if ($c->chatId !== null) {
+            // QR Code não tem janela de 24 horas: basta a pessoa já ter escrito. O prazo à frente é para os aplicativos instalados,
+            // que leem este campo.
+            return $c->isGroup || $c->lastInboundAt !== null ? Carbon::now()->addDays(30) : null;
+        }
         $end = $c->lastInboundAt?->copy()->addHours(24);
 
         return $end?->isFuture() ? $end : null;
@@ -204,11 +215,29 @@ class SendService
             throw Errors::rule('WHATSAPP_REACTION_UNAVAILABLE', 'O WhatsApp só aceita reação a mensagens dos últimos '.self::REACTION_DAYS.' dias.');
         }
         $connection = $this->sendable($conversation);
+        if ($connection->mode === 'QR') {
+            try {
+                $reactionId = app(QrConnection::class)->client($connection)->react(QrMessage::fullId($m, $conversation), $emoji);
+            } catch (WahaException $e) {
+                throw $e->toAppError();
+            }
+            if ($reactionId !== null) {
+                Cache::put(self::REACTION.QrMessage::wamid($connection->id, $reactionId), $m->id, 3 * 86400);
+            }
+
+            return $this->reacted($connection, $m, $emoji);
+        }
         $to = $conversation->waId !== null ? ['to' => $conversation->waId] : ['recipient' => $conversation->bsuid];
         $sent = $this->guarded($connection, fn () => $this->connections->client($connection)->message($connection->phoneNumberId, $to + ['type' => 'reaction', 'reaction' => ['message_id' => $m->wamid, 'emoji' => $emoji]]));
         Cache::put(self::REACTION.$sent['wamid'], $m->id, 3 * 86400);
+
+        return $this->reacted($connection, $m, $emoji);
+    }
+
+    private function reacted(WhatsAppConnection $connection, WhatsAppMessage $m, string $emoji): WhatsAppMessage
+    {
         $m = self::setReaction($m->id, 'out', $emoji) ?? $m;
-        $this->access->changed($connection, $conversation->id);
+        $this->access->changed($connection, $m->conversationId);
 
         return $m;
     }
@@ -248,7 +277,7 @@ class SendService
         $this->limits->addStorage(strlen($bytes), $conversation->tenantId);
         try {
             $this->storage->put($key, $bytes, $mime);
-            $metaId = $this->guarded($connection, fn () => $this->connections->client($connection)->upload($connection->phoneNumberId, $bytes, $mime, $name));
+            $metaId = $connection->mode === 'QR' ? null : $this->guarded($connection, fn () => $this->connections->client($connection)->upload($connection->phoneNumberId, $bytes, $mime, $name));
             $message = $this->deliver($conversation, $clientId, $extra + ['type' => $type, 'body' => $caption, 'mediaKey' => $key, 'mediaMime' => $mime, 'mediaName' => $type === 'document' ? $name : null, 'mediaSize' => strlen($bytes), 'mediaStatus' => 'READY'], static function () use ($type, $metaId, $caption, $name) {
                 $kind = $type === 'voice' ? 'audio' : $type;
 
@@ -283,7 +312,7 @@ class SendService
     {
         $connection = $this->sendable($conversation);
         $userId = $origin === 'OFFICE' ? Ctx::userId() : null;
-        [$message, $created, $conversation] = Db::tx(function () use ($conversation, $clientId, $data, $origin, $stillValid, $window, $userId) {
+        [$message, $created, $conversation] = Db::tx(function () use ($connection, $conversation, $clientId, $data, $origin, $stillValid, $window, $userId) {
             $row = WhatsAppConversation::query()->where('id', $conversation->id)->lockForUpdate()->firstOrFail();
             if ($existing = $this->existing($row->id, $clientId)) {
                 return [$existing, false, $row];
@@ -292,7 +321,10 @@ class SendService
                 return [null, false, $row];
             }
             if ($window && ! self::windowEndsAt($row)) {
-                throw Errors::rule('WHATSAPP_WINDOW_CLOSED', (string) MetaException::describe(131047));
+                throw self::closed($row);
+            }
+            if ($connection->mode === 'QR') {
+                app(SendGuard::class)->check($connection, $row, (string) $data['type'], $data['body'] ?? null);
             }
             $message = WhatsAppMessage::query()->create($data + [
                 'tenantId' => $row->tenantId, 'conversationId' => $row->id, 'clientId' => $clientId, 'direction' => 'OUT', 'origin' => $origin,
@@ -306,6 +338,13 @@ class SendService
             return [$message, true, $row];
         });
         if (! $created) {
+            return $message;
+        }
+        if ($connection->mode === 'QR') {
+            // Sai pela fila do número, uma por vez e com intervalo ({@see QrSender}).
+            app(QrSender::class)->queue($connection);
+            $this->access->changed($connection, $conversation->id);
+
             return $message;
         }
         $to = $conversation->waId !== null ? ['to' => $conversation->waId] : ['recipient' => $conversation->bsuid];
@@ -350,8 +389,11 @@ class SendService
     /** Processo que caiu no meio do envio: não se sabe se saiu. */
     public function expireStuck(): void
     {
-        WhatsAppMessage::admin()->where('status', 'SENDING')->where('createdAt', '<', Carbon::now()->subMinutes(10))
-            ->update(['status' => 'UNCONFIRMED', 'errorText' => 'A Meta não confirmou o envio. Confira no celular antes de mandar de novo.']);
+        $stuck = static fn () => WhatsAppMessage::admin()->where('status', 'SENDING')->where('createdAt', '<', Carbon::now()->subMinutes(QrSender::MAX_WAIT_MINUTES));
+        // No QR Code, sem `wamid` a mensagem ainda estava na fila do número: não saiu.
+        $stuck()->whereNull('wamid')->whereIn('conversationId', WhatsAppConversation::admin()->whereNotNull('chatId')->select('id'))
+            ->update(['status' => 'FAILED', 'errorText' => 'A mensagem esperou demais na fila e não saiu. Envie de novo.']);
+        $stuck()->update(['status' => 'UNCONFIRMED', 'errorText' => 'O WhatsApp não confirmou o envio. Confira no celular antes de mandar de novo.']);
     }
 
     // ---------------------------------------------------------------- conferências
@@ -361,10 +403,16 @@ class SendService
         $this->rate->hit('whatsapp:send:'.Ctx::userId(), 60, 60);
         $conversation = $this->access->conversation($conversationId);
         if ($window && ! self::windowEndsAt($conversation)) {
-            throw Errors::rule('WHATSAPP_WINDOW_CLOSED', (string) MetaException::describe(131047));
+            throw self::closed($conversation);
         }
 
         return $conversation;
+    }
+
+    private static function closed(WhatsAppConversation $c): AppError
+    {
+        return Errors::rule('WHATSAPP_WINDOW_CLOSED', $c->chatId !== null
+            ? 'Este contato ainda não escreveu para o número. Escreva pelo celular: quando ele responder, a conversa segue aqui.' : (string) MetaException::describe(131047));
     }
 
     private function sendable(WhatsAppConversation $conversation): WhatsAppConnection

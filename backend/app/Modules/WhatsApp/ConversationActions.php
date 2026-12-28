@@ -95,6 +95,12 @@ class ConversationActions
         if ($connection->status !== 'ACTIVE') {
             throw Errors::conflict('WHATSAPP_RECONNECT_REQUIRED', 'Este número está desconectado. Um administrador precisa conectá-lo de novo em Configurações › Integrações › WhatsApp.');
         }
+        if ($connection->mode === 'QR') {
+            // O aparelho conectado não bloqueia no WhatsApp: o Orvya para de enviar e de avisar, e o bloqueio de verdade é no celular.
+            $this->blocked($c, $connection, $blocked);
+
+            return;
+        }
         if ($blocked && ! SendService::windowEndsAt($c)) {
             throw Errors::rule('WHATSAPP_BLOCK_UNAVAILABLE', 'O WhatsApp só deixa bloquear quem escreveu nas últimas 24 horas.');
         }
@@ -105,6 +111,11 @@ class ConversationActions
             $service->observe($connection, $e->metaCode, $e->revoked());
             throw $e->toAppError();
         }
+        $this->blocked($c, $connection, $blocked);
+    }
+
+    private function blocked(WhatsAppConversation $c, WhatsAppConnection $connection, bool $blocked): void
+    {
         $c->update(['blockedAt' => $blocked ? Carbon::now() : null]);
         $this->audit->log(['action' => $blocked ? 'whatsapp.conversation.block' : 'whatsapp.conversation.unblock', 'entity' => 'WhatsAppConversation', 'entityId' => $c->id]);
         $this->access->changed($connection, $c->id);
@@ -137,7 +148,8 @@ class ConversationActions
         [$files, $count] = Db::tx(static function () use ($c) {
             WhatsAppConversation::query()->where('id', $c->id)->lockForUpdate()->first(['id']);
             $q = WhatsAppMessage::query()->where('conversationId', $c->id);
-            $result = [self::files($q), $q->count()];
+            $photo = WhatsAppConversation::query()->where('id', $c->id)->value('photoKey');
+            $result = [self::files($q) + ($photo ? [$photo => 0] : []), $q->count()];
             // As mensagens e o que cada pessoa marcou saem em cascata.
             WhatsAppConversation::query()->where('id', $c->id)->delete();
 

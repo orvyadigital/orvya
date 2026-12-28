@@ -9,7 +9,7 @@ use App\Core\Http\Controller;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** Eventos da Meta (sem sessão nem CSRF): a autenticidade vem do `X-Hub-Signature-256`, com o segredo do aplicativo. */
+/** Eventos do WhatsApp (sem sessão nem CSRF). Os da Meta são autenticados pelo `X-Hub-Signature-256`, com o segredo do aplicativo. */
 #[PublicRoute]
 #[SkipCsrf]
 class WebhookController extends Controller
@@ -29,5 +29,12 @@ class WebhookController extends Controller
     public function receive(Request $request)
     {
         return $this->webhooks->receive($request->getContent(), (string) $request->header('X-Hub-Signature-256', ''));
+    }
+
+    /** Números conectados por QR Code: cada sessão assina com o próprio segredo (HMAC SHA-512). */
+    #[HttpCode(200)]
+    public function receiveQr(Request $request)
+    {
+        return $this->webhooks->receiveQr($request->getContent(), (string) $request->header('X-Webhook-Hmac', ''));
     }
 }

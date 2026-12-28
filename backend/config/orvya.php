@@ -110,6 +110,14 @@ return [
         'token' => env('ENGINE_TOKEN', ''),
     ],
 
+    // Números de WhatsApp conectados por QR Code (serviço waha): sem a chave, esse modo não existe. `app_url` é o endereço do
+    // nginx que o serviço usa para entregar os eventos.
+    'waha' => [
+        'url' => rtrim((string) env('WAHA_URL', 'http://waha:3000'), '/'),
+        'key' => (string) env('WAHA_API_KEY', ''),
+        'app_url' => rtrim((string) env('WAHA_APP_INTERNAL_URL', 'http://nginx'), '/'),
+    ],
+
     // Confirmação de humano do Cloudflare (Turnstile) no cadastro: sem as duas chaves, fica desligada.
     'turnstile' => [
         'site_key' => (string) env('TURNSTILE_SITE_KEY', ''),

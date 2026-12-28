@@ -58,18 +58,22 @@ export function useConversationActions(
         void qc.invalidateQueries({ queryKey: keys.detail(c.id) });
       },
     });
+  const isQr = (c: Conversation) => summary.connections.find((n) => n.id === c.connectionId)?.mode === 'QR';
   const block = async (c: Conversation) => {
     const ok = await confirm(
       c.blocked
         ? {
             title: `Desbloquear ${c.name}?`,
-            message: 'A pessoa volta a poder escrever para este número do escritório.',
+            message: isQr(c)
+              ? 'O escritório volta a receber avisos e a poder escrever para esta pessoa.'
+              : 'A pessoa volta a poder escrever para este número do escritório.',
             confirmLabel: 'Desbloquear',
           }
         : {
             title: `Bloquear ${c.name}?`,
-            message:
-              'A pessoa não consegue mais escrever para este número do escritório, e ninguém do escritório envia mensagens a ela até desbloquear.',
+            message: isQr(c)
+              ? 'Ninguém do escritório recebe avisos desta conversa nem envia mensagens por ela até desbloquear. Para a pessoa parar de escrever para o número, bloqueie também no celular.'
+              : 'A pessoa não consegue mais escrever para este número do escritório, e ninguém do escritório envia mensagens a ela até desbloquear.',
             confirmLabel: 'Bloquear',
             danger: true,
           },
@@ -170,10 +174,14 @@ export function useConversationActions(
       },
       { separator: true },
       {
-        // A Meta só aceita bloquear quem escreveu nas últimas 24 horas.
+        // A Meta só aceita bloquear quem escreveu nas últimas 24 horas. Por QR Code, o bloqueio é só do Orvya.
         label: c.blocked ? 'Desbloquear' : 'Bloquear',
         icon: <Icon name="ban" />,
-        hidden: !canEdit || !connected || (!c.blocked && !windowOpen(c.windowEndsAt, Date.now())),
+        hidden:
+          !canEdit ||
+          !connected ||
+          !!c.isGroup ||
+          (!c.blocked && !isQr(c) && !windowOpen(c.windowEndsAt, Date.now())),
         onClick: () => void block(c),
       },
       {

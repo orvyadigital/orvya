@@ -6,6 +6,9 @@ use App\Core\Jobs\JobHandle;
 use App\Core\Jobs\JobsService;
 use App\Models\WhatsAppConnection;
 use App\Modules\Tenants\PlanLimitsService;
+use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\QrHistory;
+use App\Modules\WhatsApp\Qr\QrSender;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
@@ -24,7 +27,15 @@ class WhatsAppModule extends ServiceProvider
         $jobs->register(Transcriber::JOB, static fn (array $d, JobHandle $job) => $make(Transcriber::class)->run((string) $d['id'], $job));
         $jobs->register(ReplyAssistant::JOB, static fn (array $d) => $make(ReplyAssistant::class)->run((string) $d['id'], (string) $d['messageId'], (int) ($d['tries'] ?? 0)));
         $jobs->register(BrowserPush::JOB, static fn (array $d) => $make(BrowserPush::class)->run($d));
-        $jobs->register(ConversationsService::JOB_READ, static fn (array $d) => $make(ConversationsService::class)->markReadOnMeta((string) $d['id']));
+        $jobs->register(ConversationsService::JOB_READ, static fn (array $d) => $make(ConversationsService::class)->markReadOutside((string) $d['id'], (int) ($d['count'] ?? 1)));
+        $jobs->register(QrSender::JOB, static fn (array $d) => $make(QrSender::class)->run((string) $d['id']));
+        $jobs->register(QrHistory::JOB_IMPORT, static fn (array $d, JobHandle $job) => $make(QrHistory::class)->import($d, $job));
+        $jobs->register(QrHistory::JOB_CONTACTS, static fn (array $d) => $make(QrHistory::class)->contacts((string) $d['id']));
+        $jobs->register(QrHistory::JOB_PHOTO, static fn (array $d) => $make(QrHistory::class)->photo((string) $d['id']));
+        $jobs->register(QrConnection::JOB_REMOVE, static fn (array $d) => $make(QrConnection::class)->removeSession((string) $d['name']));
+        $jobs->cron('whatsapp.qr.tick', '* * * * *', static fn () => $make(QrHistory::class)->tick());
+        $jobs->cron('whatsapp.qr.check', '*/10 * * * *', static fn () => $make(QrConnection::class)->check());
+        $jobs->cron('whatsapp.qr.daily', '40 4 * * *', static fn () => $make(QrHistory::class)->daily());
         $jobs->cron('whatsapp.retry', '*/10 * * * *', static function () use ($make) {
             $make(WebhookService::class)->retryStuck();
             $make(SendService::class)->expireStuck();

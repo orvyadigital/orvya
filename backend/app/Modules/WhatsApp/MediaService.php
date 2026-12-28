@@ -11,6 +11,8 @@ use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
 use App\Modules\Tenants\PlanLimitsService;
+use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\WahaException;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -43,13 +45,17 @@ class MediaService
         $conversation = WhatsAppConversation::query()->where('id', $m->conversationId)->firstOrFail();
         $c = WhatsAppConnection::query()->where('id', $conversation->connectionId)->firstOrFail();
         try {
-            $file = $this->connections->client($c)->download($m->mediaId);
+            $file = $c->mode === 'QR' ? app(QrConnection::class)->client($c)->media($m->mediaId) : $this->connections->client($c)->download($m->mediaId);
             $key = $this->storage->key($m->tenantId, 'whatsapp/'.$conversation->id, (string) $m->mediaName);
             $mime = mb_substr(trim(explode(';', $file['mime'])[0]), 0, 120) ?: 'application/octet-stream';
             $this->storage->put($key, $file['bytes'], $mime);
         } catch (Throwable $e) {
-            // Recusa da Meta ou número desconectado não mudam ao repetir; o resto (rede, armazenamento) tenta até a última vez.
-            $final = $e instanceof MetaException ? ! $e->transient() && ! $e->network() : $e instanceof AppError;
+            // Recusa do WhatsApp ou número desconectado não mudam ao repetir; o resto (rede, armazenamento) tenta até a última vez.
+            $final = match (true) {
+                $e instanceof MetaException => ! $e->transient() && ! $e->network(),
+                $e instanceof WahaException => ! $e->transient(),
+                default => $e instanceof AppError,
+            };
             if (! $final && $job->attemptsMade + 1 < $job->maxAttempts) {
                 throw $e;
             }
@@ -95,7 +101,7 @@ class MediaService
     {
         $m = $this->visible($messageId);
         if ($m->mediaStatus !== 'FAILED' || ! $m->mediaId) {
-            throw Errors::rule('WHATSAPP_MEDIA_GONE', 'Este arquivo não está mais disponível na Meta. Peça ao cliente para enviar de novo.');
+            throw Errors::rule('WHATSAPP_MEDIA_GONE', 'Este arquivo não está mais disponível no WhatsApp. Peça ao cliente para enviar de novo.');
         }
         $m->update(['mediaStatus' => 'PENDING']);
         $this->jobs->enqueue(self::JOB, ['id' => $m->id], ['attempts' => 2]);
@@ -117,6 +123,14 @@ class MediaService
         }
 
         return $this->stream($m->mediaKey, (string) $m->mediaMime, $m->mediaName ?? self::fallbackName($m), $attachment);
+    }
+
+    public function photo(string $conversationId): StreamedResponse
+    {
+        $key = $this->access->conversation($conversationId)->photoKey ?? throw Errors::notFound('Conversa sem foto.');
+        $ext = strtolower(pathinfo($key, PATHINFO_EXTENSION));
+
+        return $this->stream($key, ['png' => 'image/png', 'webp' => 'image/webp'][$ext] ?? 'image/jpeg', 'perfil', false);
     }
 
     public function stream(string $key, string $mime, string $name, bool $attachment): StreamedResponse

@@ -67,7 +67,8 @@ export interface ComposerProps {
   onReplyDone: () => void;
   /** Botão Sugerir resposta: só com o Orvya IA ligado neste número. */
   canSuggest: boolean;
-  onTemplate: () => void;
+  /** Ausente no número por QR Code, que não envia modelos. */
+  onTemplate?: () => void;
   onManageReplies: (open: { create?: string; edit?: QuickReply } | null) => void;
 }
 
@@ -665,7 +666,12 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
                 onClick: () => setPickingDocuments(true),
               },
               { label: 'Respostas rápidas', icon: <Icon name="bolt" />, onClick: openReplies },
-              { label: 'Enviar modelo', icon: <Icon name="file-alt" />, onClick: onTemplate },
+              {
+                label: 'Enviar modelo',
+                icon: <Icon name="file-alt" />,
+                hidden: !onTemplate,
+                onClick: onTemplate,
+              },
             ]}
           />
           <span ref={emojiButton} className="inline-flex">

@@ -2,6 +2,7 @@ import { Avatar, Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import type { Conversation } from './api';
 import { contactInitials } from './format';
+import { useMedia, useSeen } from './useMedia';
 
 /** Fundo claro e letra escura da mesma cor, como no WhatsApp: cada conversa fica sempre com a sua. */
 const COLORS = [
@@ -22,22 +23,41 @@ const SIZE = {
   profile: { box: 'size-20', text: 'text-2xl', icon: 'size-9!' },
 };
 
-export type AvatarOf = Pick<Conversation, 'id' | 'contact' | 'profileName'>;
+export type AvatarOf = Pick<Conversation, 'id' | 'contact' | 'profileName' | 'isGroup' | 'photoAt'>;
 
-/** Quem está do outro lado: as iniciais do nome ou, só com o telefone, o ícone de pessoa. O nome vem sempre ao lado. */
-export function ContactAvatar({
-  conversation: c,
-  size = 'header',
-}: {
+interface Props {
   conversation: AvatarOf;
   size?: keyof typeof SIZE;
-}) {
+}
+
+/**
+ * Quem está do outro lado: a foto do perfil, que só os números por QR Code trazem, as iniciais do nome ou, só com o
+ * telefone, o ícone de pessoa. O nome vem sempre ao lado.
+ */
+export function ContactAvatar(props: Props) {
+  return props.conversation.photoAt ? <Photo {...props} /> : <Face {...props} />;
+}
+
+function Photo(props: Props) {
+  const { id, photoAt } = props.conversation;
+  const { ref, seen } = useSeen<HTMLSpanElement>();
+  const { url } = useMedia(`/whatsapp/conversations/${id}/photo?v=${encodeURIComponent(photoAt!)}`, seen);
+  return (
+    <span ref={ref} className="inline-flex shrink-0">
+      <Face {...props} src={url ?? undefined} />
+    </span>
+  );
+}
+
+function Face({ conversation: c, size = 'header', src }: Props & { src?: string }) {
   const { box, text, icon } = SIZE[size];
+  const person = <Icon name={c.isGroup ? 'users' : 'user'} className={icon} />;
   return (
     <Avatar
       decorative
+      src={src}
       className={box}
-      icon={contactInitials(c.contact?.name ?? c.profileName) ?? <Icon name="user" className={icon} />}
+      icon={c.isGroup ? person : (contactInitials(c.contact?.name ?? c.profileName) ?? person)}
       fallbackClassName={cn(colorOf(c.id), text)}
     />
   );

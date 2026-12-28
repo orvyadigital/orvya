@@ -12,7 +12,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Consultations` | Atendimentos: cadastro, anotações, encerramento, reabertura e conversão em processo |
 | `Activities` | Agenda: prazos, tarefas, audiências, listas, filas de equipe, feriados e recorrência |
 | `Crm` | Quadro das atividades por status e o cadastro dos status do escritório ([detalhes](crm.md)) |
-| `WhatsApp` | Números de WhatsApp do escritório pela API oficial da Meta e as conversas do CRM ([detalhes](whatsapp.md)) |
+| `WhatsApp` | Números de WhatsApp do escritório, pela API oficial da Meta ou por QR Code, e as conversas do CRM ([detalhes](whatsapp.md), [QR Code](whatsapp-qr.md)) |
 | `Workflows` | Fluxos de trabalho: conjuntos de atividades com prazos encadeados |
 | `Publications` | Publicações: pesquisas por nome e OAB, tratamento, vínculo com processo e importação |
 | `Monitors` | Monitoramento de processos e busca por número ou OAB |

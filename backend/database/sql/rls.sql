@@ -542,6 +542,7 @@ BEGIN
     ('Contact', 'photoKey', false, 'tenants'),
     ('Expense', 'attachmentKeys', true, 'tenants'),
     ('WhatsAppMessage', 'mediaKey', false, 'tenants'),
+    ('WhatsAppConversation', 'photoKey', false, 'tenants'),
     ('TenantExport', 'fileKey', false, 'exports')
   ) AS refs(source, field, is_array, namespace)
   LOOP
@@ -779,6 +780,10 @@ ALTER TABLE "WhatsAppMessage" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "WhatsAppMessage" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppMessage";
 CREATE POLICY tenant_isolation ON "WhatsAppMessage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "WhatsAppQrSession" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WhatsAppQrSession" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppQrSession";
+CREATE POLICY tenant_isolation ON "WhatsAppQrSession" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 ALTER TABLE "WhatsAppTemplate" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "WhatsAppTemplate" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppTemplate";

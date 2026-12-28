@@ -64,7 +64,7 @@ class TemplatesService
     {
         $c = $this->access->connection($connectionId);
         $stale = ! $c->templatesSyncedAt || $c->templatesSyncedAt->lt(Carbon::now()->subHours($refresh ? 0 : 6));
-        if ($stale && $c->status === 'ACTIVE') {
+        if ($stale && $c->status === 'ACTIVE' && $c->mode !== 'QR') {
             app(RateLimitService::class)->hit('whatsapp:templates:'.$c->id, 20, 600);
             $this->sync($c);
         }

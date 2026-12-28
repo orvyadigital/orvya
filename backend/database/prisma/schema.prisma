@@ -3404,7 +3404,7 @@ model WhatsAppConnection {
   id                String    @id @default(cuid())
   tenantId          String
   name              String
-  /// COEXISTENCE (o celular continua em uso) ou CLOUD (só no Orvya).
+  /// COEXISTENCE (o celular continua em uso), CLOUD (só no Orvya) ou QR (aparelho conectado, docs/modulos/whatsapp-qr.md).
   mode              String
   wabaId            String
   phoneNumberId     String
@@ -3436,6 +3436,11 @@ model WhatsAppConnection {
   syncDeadlineAt    DateTime?
   templatesSyncedAt DateTime?
   lastWebhookAt     DateTime?
+  /// Restrição do WhatsApp ao número, só no modo QR: NEW_CHATS, QUOTA, TEMPORARY_BAN ou BANNED.
+  restriction       String?
+  restrictedUntil   DateTime?
+  /// Modo QR: mostrar também as conversas de grupo.
+  groupsEnabled     Boolean   @default(false)
   connectedById     String?
   connectedAt       DateTime  @default(now())
   disconnectedAt    DateTime?
@@ -3445,9 +3450,34 @@ model WhatsAppConnection {
   access            WhatsAppConnectionAccess[]
   conversations     WhatsAppConversation[]
   templates         WhatsAppTemplate[]
+  qrSession         WhatsAppQrSession?
 
   @@unique([tenantId, phoneNumberId])
   @@index([wabaId])
+}
+
+/// Aparelho conectado de um número do modo QR, desde a leitura do código. Sem número lido, `connectionId` fica nulo.
+model WhatsAppQrSession {
+  id            String   @id @default(cuid())
+  tenantId      String
+  connectionId  String?  @unique
+  /// Nome da sessão no serviço.
+  name          String   @unique
+  /// Segredo que assina os eventos desta sessão, cifrado com Crypto.
+  secretEnc     String
+  /// STARTING, SCAN_QR_CODE, PASSKEY_REQUIRED, PASSKEY_CONFIRMATION_REQUIRED, WORKING, FAILED ou STOPPED.
+  state         String   @default("STARTING")
+  stateReason   String?
+  stateAt       DateTime @default(now())
+  groupsEnabled Boolean  @default(false)
+  /// Quem aceitou o risco de restrição e quando.
+  acceptedById  String
+  acceptedAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  connection    WhatsAppConnection? @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
 /// Quem atende o número: uma pessoa ou uma equipe por linha.
@@ -3491,6 +3521,11 @@ model WhatsAppConversation {
   /// Listas da conversa: etiquetas do escritório.
   tagIds        String[]  @default([])
   blockedAt     DateTime?
+  /// Modo QR: endereço da conversa no aparelho conectado, se é grupo e a cópia da foto do perfil.
+  chatId        String?
+  isGroup       Boolean   @default(false)
+  photoKey      String?
+  photoAt       DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   connection    WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
@@ -3558,6 +3593,9 @@ model WhatsAppMessage {
   errorCode        Int?
   errorText        String?
   isHistory        Boolean   @default(false)
+  /// Quem escreveu, nas conversas de grupo.
+  authorId         String?
+  authorName       String?
   sentById         String?
   sentAt           DateTime
   editedAt         DateTime?

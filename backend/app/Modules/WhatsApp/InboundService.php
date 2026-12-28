@@ -108,7 +108,7 @@ class InboundService
     }
 
     /** Reação, edição, exclusão e troca de número mudam o que já existe, sem criar mensagem. @param array<string, mixed> $m */
-    private function special(WhatsAppConnection $c, array $m, string $side, ?string $waId, ?string $bsuid): bool
+    public function special(WhatsAppConnection $c, array $m, string $side, ?string $waId, ?string $bsuid): bool
     {
         $type = $m['type'] ?? null;
         if ($type === 'reaction') {
@@ -161,14 +161,27 @@ class InboundService
     /** @param array<string, mixed> $m */
     private function store(WhatsAppConnection $c, array $m, ?string $waId, ?string $bsuid, ?string $name, string $direction, string $origin, string $status): void
     {
-        $data = MessageParser::parse($m);
+        $this->save($c, MessageParser::parse($m), $waId, $bsuid, $name, $direction, $origin, $status);
+    }
+
+    /**
+     * Mensagem ao vivo já nas colunas de WhatsAppMessage.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array{chatId?: string, isGroup?: bool}  $chat  endereço da conversa no aparelho conectado (modo QR)
+     */
+    public function save(WhatsAppConnection $c, array $data, ?string $waId, ?string $bsuid, ?string $name, string $direction, string $origin, string $status, array $chat = []): void
+    {
         if ($data['wamid'] === null) {
             return;
         }
-        $created = Db::tx(function () use ($c, $waId, $bsuid, $name, $direction, $origin, $status, $data) {
+        $created = Db::tx(function () use ($c, $waId, $bsuid, $name, $direction, $origin, $status, $data, $chat) {
             $conversation = $this->conversations->resolve($c, $waId, $bsuid, $name);
             if (! $conversation) {
                 return null;
+            }
+            if ($chat !== []) {
+                $conversation->update($chat);
             }
             if ($known = $this->byWamid($data['wamid'])) {
                 return $known->isHistory || $known->direction !== $direction ? null : [WhatsAppConversation::query()->where('id', $known->conversationId)->firstOrFail(), $known, null];
@@ -176,7 +189,9 @@ class InboundService
             $message = WhatsAppMessage::query()->create($data + ['tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'direction' => $direction, 'origin' => $origin, 'status' => $status]);
             $first = $conversation->unreadCount === 0;
             $patch = self::touch($conversation, $message);
-            if ($direction === 'IN') {
+            if ($direction === 'IN' && self::silenced($c, $conversation)) {
+                $first = null;
+            } elseif ($direction === 'IN') {
                 $patch += ['unreadCount' => $conversation->unreadCount + 1, 'status' => 'OPEN'];
                 if (! $conversation->lastInboundAt || $data['sentAt']->gt($conversation->lastInboundAt)) {
                     $patch['lastInboundAt'] = $data['sentAt'];
@@ -199,11 +214,11 @@ class InboundService
             $this->jobs->enqueue(MediaService::JOB, ['id' => $message->id], ['jobId' => 'wa-media-'.$message->id, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
         }
         $this->access->changed($c, $conversation->id);
-        if ($direction !== 'IN') {
+        if ($direction !== 'IN' || self::silenced($c, $conversation)) {
             return;
         }
         // Número sem autorização da Meta não envia: a IA não responderia, e a equipe precisa saber.
-        $auto = $c->aiMode === 'AUTO' && $c->status === 'ACTIVE' && ! $c->suspended && $conversation->aiState !== 'HUMAN';
+        $auto = $c->aiMode === 'AUTO' && $c->mode !== 'QR' && $c->status === 'ACTIVE' && ! $c->suspended && $conversation->aiState !== 'HUMAN';
         if ($auto) {
             ReplyAssistant::schedule($this->jobs, $conversation->id, $message);
 
@@ -214,6 +229,12 @@ class InboundService
         if ($first ?? $this->unannounced($conversation)) {
             $this->notifyNew($c, $conversation);
         }
+    }
+
+    /** No modo QR o bloqueio é só do Orvya, e o contato continua escrevendo: a mensagem fica guardada, sem chamar ninguém. */
+    private static function silenced(WhatsAppConnection $c, WhatsAppConversation $conversation): bool
+    {
+        return $c->mode === 'QR' && $conversation->blockedAt !== null;
     }
 
     /** Prévia da lista, se a mensagem for a mais recente. @return array<string, mixed> */
@@ -258,7 +279,7 @@ class InboundService
     // ---------------------------------------------------------------- situação dos envios
 
     /** @param array<string, mixed> $s @return bool a mensagem existe */
-    private function status(WhatsAppConnection $c, array $s): bool
+    public function status(WhatsAppConnection $c, array $s): bool
     {
         $wamid = (string) ($s['id'] ?? '');
         $status = strtoupper((string) ($s['status'] ?? ''));
@@ -387,37 +408,71 @@ class InboundService
         if ($messages === [] || ($waId === null && $bsuid === null)) {
             return;
         }
-        Db::tx(function () use ($c, $waId, $bsuid, $messages) {
-            $conversation = $this->conversations->resolve($c, $waId, $bsuid, null);
-            if (! $conversation) {
-                return;
+        $rows = [];
+        foreach ($messages as $m) {
+            if (in_array($m['type'] ?? null, ['reaction', 'edit', 'revoke', 'system'], true)) {
+                continue;
             }
-            $known = WhatsAppMessage::query()->whereIn('wamid', array_values(array_filter(array_map(static fn ($m) => isset($m['id']) ? (string) $m['id'] : null, $messages))))->pluck('wamid')->flip();
+            $from = Numbers::digits(isset($m['from']) ? (string) $m['from'] : null);
+            $in = $from !== null && $waId !== null ? Numbers::key($from) === Numbers::key($waId) : isset($m['from_user_id']) && (string) $m['from_user_id'] === $bsuid;
+            $rows[] = MessageParser::parse($m) + self::past($in, strtoupper((string) ($m['history_context']['status'] ?? '')));
+        }
+        $this->saveHistory($c, $waId, $bsuid, null, $rows);
+        // Inclui as que já estavam gravadas: o evento pode ter caído antes de chegar aqui.
+        $this->attachMedia($c, array_values(array_map(static fn ($m) => (string) $m['id'], array_filter($messages, static fn ($m) => ($m['type'] ?? null) === 'media_placeholder' && isset($m['id'])))));
+    }
+
+    /** Lado e situação de uma mensagem antiga. @return array{direction: string, origin: string, status: string} */
+    public static function past(bool $in, string $state): array
+    {
+        return ['direction' => $in ? 'IN' : 'OUT', 'origin' => $in ? 'CUSTOMER' : 'PHONE',
+            'status' => $in ? 'RECEIVED' : (in_array($state, ['DELIVERED', 'READ', 'PLAYED'], true) ? $state : ($state === 'ERROR' ? 'FAILED' : 'SENT'))];
+    }
+
+    /**
+     * Grava as mensagens antigas de uma conversa, sem aviso nem não lidas. As que já existem ficam como estão.
+     *
+     * @param  list<array<string, mixed>>  $rows  colunas, com o lado e a situação ({@see past})
+     * @param  array{chatId?: string, isGroup?: bool}  $chat
+     * @param  int  $spacing  intervalo entre os arquivos a baixar, em milissegundos
+     * @return int quantas entraram
+     */
+    public function saveHistory(WhatsAppConnection $c, ?string $waId, ?string $bsuid, ?string $name, array $rows, array $chat = [], int $spacing = 0): int
+    {
+        return Db::tx(function () use ($c, $waId, $bsuid, $name, $rows, $chat, $spacing) {
+            $conversation = $this->conversations->resolve($c, $waId, $bsuid, $name);
+            if (! $conversation) {
+                return 0;
+            }
+            $known = WhatsAppMessage::query()->whereIn('wamid', array_values(array_filter(array_column($rows, 'wamid'))))->pluck('wamid')->flip();
             $newest = null;
-            foreach ($messages as $m) {
-                $data = MessageParser::parse($m);
-                if ($data['wamid'] === null || isset($known[$data['wamid']]) || in_array($m['type'] ?? null, ['reaction', 'edit', 'revoke', 'system'], true)) {
+            $inbound = null;
+            $added = 0;
+            $files = 0;
+            foreach ($rows as $data) {
+                if ($data['wamid'] === null || isset($known[$data['wamid']])) {
                     continue;
                 }
                 $known[$data['wamid']] = true;
-                $from = Numbers::digits(isset($m['from']) ? (string) $m['from'] : null);
-                $in = $from !== null && $waId !== null ? Numbers::key($from) === Numbers::key($waId) : isset($m['from_user_id']) && (string) $m['from_user_id'] === $bsuid;
-                $state = strtoupper((string) ($m['history_context']['status'] ?? ''));
-                $row = WhatsAppMessage::query()->create($data + [
-                    'tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'isHistory' => true, 'direction' => $in ? 'IN' : 'OUT', 'origin' => $in ? 'CUSTOMER' : 'PHONE',
-                    'status' => $in ? 'RECEIVED' : (in_array($state, ['DELIVERED', 'READ', 'PLAYED'], true) ? $state : ($state === 'ERROR' ? 'FAILED' : 'SENT')),
-                ]);
+                $row = WhatsAppMessage::query()->create($data + ['tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'isHistory' => true]);
+                $added++;
                 if ($row->mediaStatus === 'PENDING') {
-                    $this->jobs->enqueue(MediaService::JOB, ['id' => $row->id], ['jobId' => 'wa-media-'.$row->id, 'attempts' => 5, 'delay' => 5000, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
+                    $this->jobs->enqueue(MediaService::JOB, ['id' => $row->id], ['jobId' => 'wa-media-'.$row->id, 'attempts' => 5, 'delay' => 5000 + $spacing * $files++, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
                 }
                 $newest = ! $newest || $row->sentAt->gt($newest->sentAt) ? $row : $newest;
+                $inbound = $row->direction === 'IN' && (! $inbound || $row->sentAt->gt($inbound)) ? $row->sentAt : $inbound;
             }
-            if ($newest && ($patch = self::touch($conversation, $newest)) !== []) {
+            $patch = $chat + ($newest ? self::touch($conversation, $newest) : []);
+            // No modo QR não há janela de 24 horas: o que importa é a pessoa já ter escrito para o número.
+            if ($c->mode === 'QR' && $inbound && (! $conversation->lastInboundAt || $inbound->gt($conversation->lastInboundAt))) {
+                $patch['lastInboundAt'] = $inbound;
+            }
+            if ($patch !== []) {
                 $conversation->update($patch);
             }
+
+            return $added;
         });
-        // Inclui as que já estavam gravadas: o evento pode ter caído antes de chegar aqui.
-        $this->attachMedia($c, array_values(array_map(static fn ($m) => (string) $m['id'], array_filter($messages, static fn ($m) => ($m['type'] ?? null) === 'media_placeholder' && isset($m['id'])))));
     }
 
     /** Agenda do celular: só dá nome às conversas. @param array<string, mixed> $value */
@@ -434,11 +489,16 @@ class InboundService
 
                 continue;
             }
-            ConversationStore::rememberName($c->id, $waId, $name);
-            WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))->update(['profileName' => mb_substr($name, 0, 200)]);
+            $this->agendaName($c, $waId, $name);
         }
         WhatsAppConnection::query()->where('id', $c->id)->whereIn('contactsSync', ['REQUESTED', 'RUNNING'])->update(['contactsSync' => 'DONE']);
         $this->access->changed($c);
+    }
+
+    public function agendaName(WhatsAppConnection $c, string $waId, string $name): void
+    {
+        ConversationStore::rememberName($c->id, $waId, $name);
+        WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))->update(['profileName' => mb_substr($name, 0, 200)]);
     }
 
     // ---------------------------------------------------------------- avisos da conta

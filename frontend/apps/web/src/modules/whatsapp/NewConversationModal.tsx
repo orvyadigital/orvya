@@ -19,8 +19,11 @@ import { keys, type ConnectionLite, type ConversationDetail } from './api';
 export const startConversation = (body: { connectionId: string; phone: string; contactId?: string | null }) =>
   api.post<ConversationDetail>('/whatsapp/conversations', body);
 
-/** Número que pode iniciar conversa: conectado, dentro do limite do plano e pronto para enviar. */
-export const canStart = (c: ConnectionLite) => c.status === 'ACTIVE' && !c.suspended && !c.needsPin;
+/** Número que está enviando: conectado, dentro do limite do plano e pronto. */
+export const canSend = (c: ConnectionLite) => c.status === 'ACTIVE' && !c.suspended && !c.needsPin;
+
+/** Número que pode iniciar conversa. O de QR Code só responde: escrever primeiro é o que mais leva a banimento. */
+export const canStart = (c: ConnectionLite) => canSend(c) && c.mode !== 'QR';
 
 /** O escritório escreve primeiro: escolhe o contato ou digita um telefone. */
 export function NewConversationModal({

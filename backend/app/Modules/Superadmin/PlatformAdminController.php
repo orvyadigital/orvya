@@ -9,6 +9,7 @@ use App\Core\Http\Controller;
 use App\Core\Http\Http;
 use App\Core\Shared\Schemas\Common;
 use App\Modules\Odsign\OdsignPlatform;
+use App\Modules\WhatsApp\Qr\QrPlatform;
 use App\Modules\WhatsApp\Schemas as WhatsAppSchemas;
 use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Http\Request;
@@ -119,6 +120,19 @@ class PlatformAdminController extends Controller
     public function takeWhatsappWebhook()
     {
         return app(WhatsAppPlatform::class)->takeWebhook();
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function saveWhatsappQr()
+    {
+        return app(QrPlatform::class)->save($this->body(WhatsAppSchemas::qrPlatform()));
+    }
+
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function testWhatsappQr()
+    {
+        return app(QrPlatform::class)->test();
     }
 
     #[RequirePlatform('platform.write')]

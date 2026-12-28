@@ -2,6 +2,7 @@
 
 use App\Modules\WhatsApp\ConnectionsController as N;
 use App\Modules\WhatsApp\ConversationsController as C;
+use App\Modules\WhatsApp\Qr\QrController as Q;
 use App\Modules\WhatsApp\WebhookController as W;
 use Illuminate\Support\Facades\Route;
 
@@ -12,6 +13,12 @@ Route::patch('whatsapp/connections/{id}', [N::class, 'update']);
 Route::post('whatsapp/connections/{id}/register', [N::class, 'register']);
 Route::delete('whatsapp/connections/{id}', [N::class, 'disconnect']);
 Route::delete('whatsapp/connections/{id}/inbox', [N::class, 'destroy']);
+
+// Conectar por QR Code: o pareamento, até o número aparecer em `connections`.
+Route::post('whatsapp/qr', [Q::class, 'start']);
+Route::get('whatsapp/qr/{id}', [Q::class, 'poll']);
+Route::post('whatsapp/qr/{id}/code', [Q::class, 'code']);
+Route::delete('whatsapp/qr/{id}', [Q::class, 'cancel']);
 
 // Modelos aprovados pela Meta, por número.
 Route::get('whatsapp/connections/{id}/templates', [C::class, 'templates']);
@@ -30,6 +37,7 @@ Route::put('whatsapp/conversations/{id}/lists', [C::class, 'lists']);
 Route::post('whatsapp/conversations/{id}/block', [C::class, 'block']);
 Route::post('whatsapp/conversations/{id}/clear', [C::class, 'clear']);
 Route::delete('whatsapp/conversations/{id}', [C::class, 'destroy']);
+Route::get('whatsapp/conversations/{id}/photo', [C::class, 'photo']);
 Route::get('whatsapp/conversations/{id}/people', [C::class, 'people']);
 Route::get('whatsapp/conversations/{id}/messages', [C::class, 'messages']);
 Route::post('whatsapp/conversations/{id}/messages', [C::class, 'text']);
@@ -54,3 +62,6 @@ Route::post('whatsapp/push/test', [C::class, 'pushTest']);
 // Eventos da Meta (todos os escritórios no mesmo endereço).
 Route::get('webhooks/whatsapp', [W::class, 'verify']);
 Route::post('webhooks/whatsapp', [W::class, 'receive']);
+
+// Eventos dos números conectados por QR Code, vindos da rede interna.
+Route::post('webhooks/whatsapp-qr', [W::class, 'receiveQr']);

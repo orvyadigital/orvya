@@ -13,6 +13,14 @@ Só administradores conectam.
 3. Siga a janela da Meta até a última tela. Ela mostra o nome **Orvya**, o nosso aplicativo.
 4. Na volta, escolha quem atende o número e como o Orvya IA participa.
 
+**Conectar por QR Code.** Aparece só nos escritórios em que o Orvya liberou. Serve o WhatsApp comum ou o Business e conecta o Orvya como um aparelho, igual ao WhatsApp Web. **Não é uma conexão oficial: o WhatsApp pode restringir ou banir o número, e nenhum cuidado elimina esse risco.** Se puder, use a Coexistência. Leia os riscos, marque que está ciente, clique em **Gerar QR Code** e leia o código no celular, em **Aparelhos conectados**. Para reduzir o risco:
+
+- O Orvya só responde a quem já escreveu para o número. A primeira mensagem para alguém sai pelo celular.
+- Os envios saem um por vez, com intervalo, e têm limite por hora e por dia, menor nas duas primeiras semanas.
+- O Orvya IA sugere respostas, mas não responde sozinho.
+- Abra o WhatsApp no celular pelo menos uma vez por semana.
+- Se o número for restrito, não desconecte nem conecte de novo: responda só a quem escreveu há pouco e espere o prazo.
+
 As conversas e os contatos do celular chegam aos poucos. Das conversas antigas, as fotos, os áudios e os documentos vêm só dos últimos 14 dias; os anteriores continuam no celular. Quantos números cabem depende do plano.
 
 **Excluir a caixa de entrada.** Primeiro, desconecte o número em **Opções › Desconectar**. Depois, no cartão dele, clique em **Excluir caixa de entrada** e digite EXCLUIR. Todas as conversas daquele número são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos, e não há como recuperar. Os contatos e os processos continuam. Só administradores podem excluir.

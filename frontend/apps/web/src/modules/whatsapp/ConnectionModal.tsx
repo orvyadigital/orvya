@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
+  Checkbox,
   Field,
   FormStack,
   Modal,
@@ -46,6 +47,8 @@ export function ConnectionModal({
   const [users, setUsers] = useState<AcOption[]>(() => c.userIds.map((id) => ({ id, label: '…' })));
   const [groups, setGroups] = useState<AcOption[]>(() => c.teamIds.map((id) => ({ id, label: '…' })));
   const [aiMode, setAiMode] = useState<AiMode>(c.aiMode);
+  const qr = c.mode === 'QR';
+  const [chatGroups, setChatGroups] = useState(c.groupsEnabled ?? false);
   const [assistant, setAssistant] = useState(c.aiAssistantId ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -73,6 +76,7 @@ export function ConnectionModal({
         teamIds: accessMode === 'SELECTED' ? groups.map((g) => g.id) : [],
         aiMode,
         aiAssistantId: assistant || null,
+        ...(qr ? { groupsEnabled: chatGroups } : {}),
       }),
     onSuccess: () => {
       for (const queryKey of [keys.connections, keys.summary, keys.lists])
@@ -116,7 +120,8 @@ export function ConnectionModal({
       <FormStack>
         {fresh && isImporting(c) && (
           <Banner tone="progress" title="Importando as conversas do celular">
-            Pode levar algumas horas. Mantenha o WhatsApp Business aberto no celular por alguns minutos.
+            Pode levar algumas horas. Mantenha o {qr ? 'WhatsApp' : 'WhatsApp Business'} aberto no celular por
+            alguns minutos.
           </Banner>
         )}
         <Field label="Nome no Orvya" required htmlFor="wc-name" error={errors.name}>
@@ -182,15 +187,27 @@ export function ConnectionModal({
                 label: 'Sugerir',
                 description: 'Escreve um rascunho quando a pessoa pede. Quem envia é ela.',
               },
-              {
-                value: 'AUTO',
-                label: 'Responder sozinho',
-                description:
-                  'Responde com a base de conhecimento e passa para a equipe quando não souber ou o cliente pedir.',
-              },
+              // Por QR Code, resposta automática leva a banimento.
+              ...(qr
+                ? []
+                : [
+                    {
+                      value: 'AUTO' as const,
+                      label: 'Responder sozinho',
+                      description:
+                        'Responde com a base de conhecimento e passa para a equipe quando não souber ou o cliente pedir.',
+                    },
+                  ]),
             ]}
           />
         </Field>
+        {qr && (
+          <Checkbox
+            checked={chatGroups}
+            onCheckedChange={(v) => setChatGroups(v === true)}
+            label="Mostrar os grupos do WhatsApp a quem atende este número"
+          />
+        )}
         {aiMode !== 'OFF' && (
           <Field
             label="Assistente"

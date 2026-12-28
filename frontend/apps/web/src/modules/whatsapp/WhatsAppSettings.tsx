@@ -10,7 +10,6 @@ import {
   Dropdown,
   EmptyState,
   Field,
-  FormStack,
   Icon,
   IconButton,
   Modal,
@@ -25,16 +24,9 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import {
-  isImporting,
-  keys,
-  useConnections,
-  useMetaTemplates,
-  type AiMode,
-  type Connection,
-  type ConnectionMode,
-} from './api';
+import { isImporting, keys, useConnections, useMetaTemplates, type AiMode, type Connection } from './api';
 import { ConnectionModal } from './ConnectionModal';
+import { BanCare, ConnectQrModal } from './ConnectQrModal';
 import { ConnectModal, ConnectOptions, WhatsAppLogo } from './ConnectWhatsApp';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
 
@@ -70,11 +62,11 @@ function Section({ title, aside, children }: { title: string; aside?: string; ch
 /** Configurações › Integrações › WhatsApp: números do escritório, quem atende cada um, Orvya IA e modelos. */
 export function WhatsAppSettings() {
   const overview = useConnections();
-  const [reconnecting, setReconnecting] = useState<ConnectionMode | null>(null);
+  const [reconnecting, setReconnecting] = useState<Connection | null>(null);
   const [editing, setEditing] = useState<{ connection: Connection; fresh: boolean } | null>(null);
   if (overview.isError) return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
   if (!overview.data) return <Skeleton count={4} height={64} />;
-  const { limit, used, signup, items } = overview.data;
+  const { limit, used, signup, qr, items } = overview.data;
   const connected = (connection: Connection) => setEditing({ connection, fresh: true });
   // Sem nenhum número conectado, conectar vem antes dos números antigos; depois, vai para o fim.
   const connect = (
@@ -98,18 +90,28 @@ export function WhatsAppSettings() {
             <ConnectionCard
               key={c.id}
               connection={c}
-              canReconnect={!!signup}
+              canReconnect={c.mode === 'QR' ? !!qr : !!signup}
               onEdit={() => setEditing({ connection: c, fresh: false })}
               // Um número que já conta no limite pode ser reconectado mesmo com o limite cheio.
-              onReconnect={() => setReconnecting(c.mode)}
+              onReconnect={() => setReconnecting(c)}
             />
           ))}
         </Section>
       )}
       {used > 0 && connect}
-      {reconnecting && signup && (
+      {reconnecting?.mode === 'QR' && (
+        <ConnectQrModal
+          reconnect={reconnecting}
+          onClose={() => setReconnecting(null)}
+          onConnected={(connection) => {
+            setReconnecting(null);
+            connected(connection);
+          }}
+        />
+      )}
+      {reconnecting && reconnecting.mode !== 'QR' && signup && (
         <ConnectModal
-          mode={reconnecting}
+          mode={reconnecting.mode}
           signup={signup}
           onClose={() => setReconnecting(null)}
           onConnected={(connection) => {
@@ -146,7 +148,11 @@ function ConnectionCard({
   const navigate = useNavigate();
   const [pin, setPin] = useState(false);
   const [templates, setTemplates] = useState(false);
+  const [care, setCare] = useState(false);
   const live = c.status !== 'DISCONNECTED';
+  const qr = c.mode === 'QR';
+  const phone = qr || c.mode === 'COEXISTENCE';
+  const banned = c.restriction === 'TEMPORARY_BAN' || c.restriction === 'BANNED';
   const disconnect = useMutation({
     mutationFn: () => api.del(`/whatsapp/connections/${c.id}`),
     onSuccess: () => {
@@ -195,7 +201,7 @@ function ConnectionCard({
                 if (
                   await confirm({
                     title: `Excluir a caixa de entrada de ${c.name}?`,
-                    message: `Todas as conversas de ${c.displayPhone} são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos. Os contatos e os processos continuam${c.mode === 'COEXISTENCE' ? ', e no celular nada muda' : ''}.`,
+                    message: `Todas as conversas de ${c.displayPhone} são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos. Os contatos e os processos continuam${phone ? ', e no celular nada muda' : ''}.`,
                     warning: 'Não dá para desfazer nem recuperar as conversas depois.',
                     typeToConfirm: 'EXCLUIR',
                     confirmLabel: 'Excluir caixa de entrada',
@@ -226,7 +232,18 @@ function ConnectionCard({
                     icon: <Icon name="comments" />,
                     onClick: () => navigate(`/app/crm/conversas?numero=${c.id}`),
                   },
-                  { label: 'Modelos', icon: <Icon name="file-alt" />, onClick: () => setTemplates(true) },
+                  {
+                    label: 'Modelos',
+                    icon: <Icon name="file-alt" />,
+                    hidden: qr,
+                    onClick: () => setTemplates(true),
+                  },
+                  {
+                    label: 'Cuidados contra banimento',
+                    icon: <Icon name="exclamation-triangle" />,
+                    hidden: !qr,
+                    onClick: () => setCare(true),
+                  },
                   {
                     label: 'Desconectar',
                     icon: <Icon name="plug" />,
@@ -236,10 +253,12 @@ function ConnectionCard({
                       if (
                         await confirm({
                           title: `Desconectar ${c.name}?`,
-                          message:
-                            c.mode === 'COEXISTENCE'
-                              ? 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas, e o aplicativo do celular segue funcionando.'
-                              : 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas.',
+                          message: phone
+                            ? 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas, e o aplicativo do celular segue funcionando.'
+                            : 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas.',
+                          warning: qr
+                            ? 'Conectar e desconectar várias vezes aumenta o risco de banimento.'
+                            : undefined,
                           confirmLabel: 'Desconectar',
                           danger: true,
                         })
@@ -257,12 +276,26 @@ function ConnectionCard({
             tone="danger"
             title="Este número parou de receber mensagens no Orvya."
             action={
-              <Button size="sm" disabled={!canReconnect} onClick={onReconnect}>
-                Conectar de novo
-              </Button>
+              banned ? undefined : (
+                <Button size="sm" disabled={!canReconnect} onClick={onReconnect}>
+                  Conectar de novo
+                </Button>
+              )
             }
           >
-            {c.statusReason ?? 'A autorização da Meta venceu ou foi retirada.'}
+            {c.statusReason ??
+              (qr ? 'A conexão foi desfeita no celular.' : 'A autorização da Meta venceu ou foi retirada.')}
+            {banned && c.restrictedUntil && ` Prazo: ${dateTime(c.restrictedUntil)}.`}
+          </Banner>
+        )}
+        {c.status === 'ACTIVE' && c.restriction && !banned && (
+          <Banner tone="warning" title="O WhatsApp restringiu este número.">
+            {c.restriction === 'QUOTA'
+              ? 'Ele atingiu o limite de conversas novas do WhatsApp.'
+              : 'Ele não pode escrever para quem não respondeu.'}{' '}
+            {c.restrictedUntil && `Até ${dateTime(c.restrictedUntil)}, `}
+            {c.restrictedUntil ? 'responda' : 'Responda'} só a quem escreveu nas últimas 24 horas. Não
+            desconecte nem conecte de novo: isso piora a restrição.
           </Banner>
         )}
         {c.suspended && live && (
@@ -314,19 +347,32 @@ function ConnectionCard({
         )}
         {live && c.historySync === 'FAILED' && (
           <p className="m-0 text-sm text-muted-foreground">
-            A Meta não entregou o histórico. As mensagens novas chegam normalmente.
+            {qr ? 'O celular não entregou todo o histórico.' : 'A Meta não entregou o histórico.'} As
+            mensagens novas chegam normalmente.
           </p>
         )}
         {live && (
           <DescriptionList
             items={[
-              ['Uso', c.mode === 'COEXISTENCE' ? 'Celular + Orvya' : 'Só no Orvya'],
+              ['Uso', phone ? 'Celular + Orvya' : 'Só no Orvya'],
               ['Quem atende', people],
               [
                 'Orvya IA',
                 `${AI_LABEL[c.aiMode]}${c.aiMode === 'AUTO' && c.aiAssistantName ? `, com ${c.aiAssistantName}` : ''}`,
               ],
-              ['Qualidade na Meta', QUALITY[c.qualityRating ?? ''] ?? 'Sem avaliação ainda'],
+              ...(qr
+                ? ([
+                    ['Conexão', 'QR Code (não oficial)'],
+                    ['Grupos', c.groupsEnabled ? 'Aparecem no Orvya' : 'Só no celular'],
+                    [
+                      'Limite de envio',
+                      c.limits ? `${c.limits.hour} por hora e ${c.limits.day} em 24 horas` : '—',
+                    ],
+                  ] as [string, string][])
+                : ([['Qualidade na Meta', QUALITY[c.qualityRating ?? ''] ?? 'Sem avaliação ainda']] as [
+                    string,
+                    string,
+                  ][])),
               ['Último sinal', c.lastEventAt ? dateTime(c.lastEventAt) : 'Nenhum ainda'],
             ]}
           />
@@ -334,6 +380,11 @@ function ConnectionCard({
       </div>
       {pin && <PinModal connection={c} onClose={() => setPin(false)} />}
       {templates && <TemplatesModal connection={c} onClose={() => setTemplates(false)} />}
+      {care && (
+        <Modal open size="medium" onClose={() => setCare(false)} title="Cuidados contra banimento">
+          <BanCare />
+        </Modal>
+      )}
     </Card>
   );
 }

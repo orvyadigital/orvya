@@ -95,7 +95,8 @@ export function Composer({
   onReplyDone: () => void;
   /** Sugerir resposta: só com o Orvya IA ligado neste número. */
   canSuggest: boolean;
-  onTemplate: () => void;
+  /** Ausente no número por QR Code, que não envia modelos. */
+  onTemplate?: () => void;
 }) {
   const { id } = conversation;
   const client = useQueryClient();
@@ -327,7 +328,7 @@ export function Composer({
       { label: 'Arquivo', icon: 'paperclip', onPress: () => void add(() => pickDocuments()) },
       { label: 'Documento do Orvya', icon: 'folder', onPress: () => setPicking(true) },
       { label: 'Respostas rápidas', icon: 'bolt', divided: true, onPress: () => setManaging(true) },
-      { label: 'Enviar modelo', icon: 'file-alt', onPress: onTemplate },
+      { label: 'Enviar modelo', icon: 'file-alt', hidden: !onTemplate, onPress: () => onTemplate?.() },
       {
         label: 'Sugerir resposta',
         icon: 'assistant',

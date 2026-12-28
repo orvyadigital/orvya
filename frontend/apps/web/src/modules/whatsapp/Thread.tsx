@@ -77,6 +77,7 @@ export function Thread({
   const pending = outbox.filter((o) => !known.has(o.clientId));
   const canWrite = !perms.readOnly && perms.can('records.create');
   const connection = summary.connections.find((c) => c.id === conversation.connectionId);
+  const qr = connection?.mode === 'QR';
 
   // A janela de 24 horas fecha com a conversa aberta na tela.
   useEffect(() => {
@@ -175,7 +176,13 @@ export function Thread({
             </p>
           )}
           {query.isSuccess && !messages.length && !pending.length && (
-            <EmptyState compact title="Nenhuma mensagem ainda" description="Envie um modelo para começar." />
+            <EmptyState
+              compact
+              title="Nenhuma mensagem ainda"
+              description={
+                qr ? 'A conversa começa quando o cliente escrever.' : 'Envie um modelo para começar.'
+              }
+            />
           )}
           {messages.map((m, n) => {
             const day = dayTitle(m.sentAt);
@@ -191,7 +198,9 @@ export function Thread({
                   conversationId={id}
                   contact={conversation}
                   contactName={conversation.name}
-                  first={startsTurn(m, messages[n - 1])}
+                  first={
+                    startsTurn(m, messages[n - 1]) || (m.author ?? null) !== (messages[n - 1]?.author ?? null)
+                  }
                   transcription={summary.transcription && canWrite}
                   secrecy={conversation.secrecy}
                   canReact={open && !blocked}
@@ -257,7 +266,7 @@ export function Thread({
         </div>
       )}
       <div ref={foot} className="relative">
-        {templates && !blocked && (
+        {templates && !blocked && !qr && (
           <TemplateList
             conversation={conversation}
             onClose={(refocus) => {
@@ -279,6 +288,7 @@ export function Thread({
           <Foot
             blocked={blocked}
             open={open}
+            qr={qr}
             onTemplate={() => onTemplates(!templates)}
             expanded={templates}
             never={!messages.some((m) => m.direction === 'IN')}
@@ -288,7 +298,7 @@ export function Thread({
               replyTo={replyTo}
               onReplyDone={() => setReplyTo(null)}
               canSuggest={summary.ai && !conversation.secrecy && !!connection && connection.aiMode !== 'OFF'}
-              onTemplate={() => onTemplates(true)}
+              onTemplate={qr ? undefined : () => onTemplates(true)}
               onManageReplies={onManageReplies}
             />
           </Foot>
@@ -332,6 +342,7 @@ function blockedReason(
 function Foot({
   blocked,
   open,
+  qr,
   never,
   expanded,
   onTemplate,
@@ -339,6 +350,7 @@ function Foot({
 }: {
   blocked: string | null;
   open: boolean;
+  qr: boolean;
   never: boolean;
   expanded: boolean;
   onTemplate: () => void;
@@ -346,6 +358,13 @@ function Foot({
 }) {
   if (blocked) return <Banner tone="gray">{blocked}</Banner>;
   if (open) return children;
+  if (qr)
+    return (
+      <Banner tone="gray" title="Este contato ainda não escreveu para o número">
+        Escrever primeiro pelo Orvya pode levar a banimento. Use o celular: quando a pessoa responder, a
+        conversa segue aqui.
+      </Banner>
+    );
   return (
     <Banner
       tone="gray"

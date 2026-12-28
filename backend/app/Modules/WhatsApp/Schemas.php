@@ -50,7 +50,24 @@ final class Schemas
             'teamIds' => Z::array(self::id())->max(200)->optional(),
             'aiMode' => Z::enum(['OFF', 'SUGGEST', 'AUTO'])->optional(),
             'aiAssistantId' => self::id()->optional()->nullable(),
+            // Só no modo QR.
+            'groupsEnabled' => Z::boolean()->optional(),
         ]);
+    }
+
+    /** Conectar por QR Code: sem o aceite do risco, não começa. */
+    public static function qrStart(): Schema
+    {
+        return Z::object([
+            'accepted' => Z::boolean()->refine(static fn ($v) => $v === true, 'Leia os riscos e marque que está ciente.'),
+            'groups' => Z::boolean()->optional(),
+            'connectionId' => self::id()->optional()->nullable(),
+        ]);
+    }
+
+    public static function qrCode(): Schema
+    {
+        return Z::object(['phone' => Z::string('Informe o celular com DDD.')->trim()->min(8, 'Informe o celular com DDD.')->max(40, 'Informe o celular com DDD.')]);
     }
 
     public static function listQuery(): Schema
@@ -190,6 +207,11 @@ final class Schemas
             'footer' => Z::string()->trim()->max(60, 'Máximo de 60 caracteres')->optional()->nullable(),
             'examples' => Z::record(Z::string(), Z::string()->max(200))->default([]),
         ]);
+    }
+
+    public static function qrPlatform(): Schema
+    {
+        return Z::object(['release' => Z::enum(WhatsAppPlatform::RELEASES), 'tenantIds' => Z::array(self::id())->max(200)->default([])]);
     }
 
     public static function platform(): Schema

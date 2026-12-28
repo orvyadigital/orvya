@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  Banner,
   Button,
   Card,
   Field,
@@ -15,7 +16,7 @@ import {
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useSaPerms, type AdminPage } from '../../ui';
-import type { IntegrationTest, WhatsAppPlatformView } from './shared';
+import { useIntegrationTest, type IntegrationTest, type WhatsAppPlatformView } from './shared';
 
 const RELEASE: Record<WhatsAppPlatformView['release'], string> = {
   OFF: 'Desligado para todos',
@@ -125,8 +126,108 @@ export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test
           ],
         ]}
       />
+      {view.qr && <QrCard qr={view.qr} />}
       {editing && <WhatsAppModal view={view} onClose={() => setEditing(false)} />}
     </>
+  );
+}
+
+type QrView = NonNullable<WhatsAppPlatformView['qr']>;
+
+/** Conexão por QR Code (WAHA): não é oficial, e por isso tem liberação própria. */
+function QrCard({ qr }: { qr: QrView }) {
+  const perms = useSaPerms();
+  const test = useIntegrationTest('/superadmin/integrations/whatsapp/qr/test');
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <Card
+        title="Conexão por QR Code (não oficial)"
+        rows={[
+          [
+            'Situação',
+            qr.configured ? 'Configurado' : 'Desligado: falta a WAHA_API_KEY no .env e o serviço waha no ar',
+          ],
+          ['Liberação', RELEASE[qr.release]],
+          ...(qr.release === 'SELECTED'
+            ? [['Escritórios', qr.tenants.map((t) => t.name).join(', ') || 'Nenhum'] as [string, string]]
+            : []),
+          ['Números conectados', String(qr.connections.active)],
+          ['Para reconectar', String(qr.connections.reconnect)],
+          ['Com restrição do WhatsApp', String(qr.connections.restricted)],
+          [
+            'Último teste',
+            qr.lastTest
+              ? `${qr.lastTest.ok ? 'Aprovado' : (qr.lastTest.error ?? 'Falhou')} · ${dateTime(qr.lastTest.at)}`
+              : 'Nunca testado',
+          ],
+        ]}
+        footer={
+          perms.canWrite &&
+          qr.configured && (
+            <>
+              <Button onClick={() => setEditing(true)}>Escolher quem pode usar</Button>
+              <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
+                Testar serviço
+              </Button>
+            </>
+          )
+        }
+      />
+      {editing && <QrReleaseModal qr={qr} onClose={() => setEditing(false)} />}
+    </>
+  );
+}
+
+function QrReleaseModal({ qr, onClose }: { qr: QrView; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [release, setRelease] = useState(qr.release);
+  const [tenants, setTenants] = useState<AcOption[]>(qr.tenants.map((t) => ({ id: t.id, label: t.name })));
+  const save = useMutation({
+    mutationFn: () =>
+      api.put('/superadmin/integrations/whatsapp/qr', { release, tenantIds: tenants.map((t) => t.id) }),
+    onMutate: () => toast.loading('Salvando…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Liberação salva.', { id });
+      void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      onClose();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  return (
+    <FormModal
+      open
+      onClose={onClose}
+      title="Quem pode conectar por QR Code"
+      confirmLabel="Salvar"
+      loading={save.isPending}
+      onConfirm={() => save.mutate()}
+    >
+      <Banner tone="warning" title="O WhatsApp pode banir os números conectados assim.">
+        A conexão contraria os Termos do WhatsApp. Libere só para quem não consegue usar a oficial. Cada
+        administrador lê os riscos e confirma antes de conectar.
+      </Banner>
+      <Field label="Quem pode usar">
+        <RadioGroup<QrView['release']>
+          vertical
+          value={release}
+          onChange={setRelease}
+          options={(['OFF', 'SELECTED', 'ALL'] as const).map((value) => ({ value, label: RELEASE[value] }))}
+        />
+      </Field>
+      {release === 'SELECTED' && (
+        <Field label="Escritórios">
+          <MultiAutocomplete
+            aria-label="Escritórios liberados para o QR Code"
+            values={tenants}
+            onChange={setTenants}
+            load={loadOffices}
+            placeholder="Digite para procurar"
+          />
+        </Field>
+      )}
+    </FormModal>
   );
 }
 

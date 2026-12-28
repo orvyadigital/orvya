@@ -135,6 +135,12 @@ class ConversationsController extends Controller
         $this->push->test($this->body(Schemas::pushEndpoint())['endpoint']);
     }
 
+    /** Foto do perfil, nos números conectados por QR Code. */
+    public function photo(string $id)
+    {
+        return $this->media->photo($id);
+    }
+
     public function people(string $id)
     {
         return $this->svc->people($id);

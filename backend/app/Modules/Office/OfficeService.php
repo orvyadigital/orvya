@@ -327,8 +327,9 @@ class OfficeService
             // Arquivos da conversa: os anexados à pergunta (`parts`) e os gerados pelo Orvya IA (`proposals`).
             $messages = CaptainChatMessage::admin()->where('tenantId', $tenantId)->whereRaw('("parts"::text LIKE \'%"key"%\' OR "proposals"::text LIKE \'%"key"%\')')->get(['parts', 'proposals']);
             $whatsapp = WhatsAppMessage::admin()->where('tenantId', $tenantId)->whereNotNull('mediaKey')->pluck('mediaKey')->all();
+            $whatsappPhotos = WhatsAppConversation::admin()->where('tenantId', $tenantId)->whereNotNull('photoKey')->pluck('photoKey')->all();
             $storageKeys = [
-                ...$docs, ...$attachments, ...$whatsapp,
+                ...$docs, ...$attachments, ...$whatsapp, ...$whatsappPhotos,
                 ...$calculations->flatMap(static fn ($row) => RgpsCalculationsService::pdfKeys($row->pdfs))->all(),
                 ...$messages->flatMap(static fn ($row) => [...array_column(OfficeChatAttachments::of($row->parts), 'key'), ...OfficeDocuments::keys($row->proposals)])->all(),
                 ...$expenses->flatMap(static fn ($row) => $row->attachmentKeys)->all(),

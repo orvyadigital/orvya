@@ -1,14 +1,14 @@
 # WhatsApp no CRM
 
-Cada escritório conecta os próprios números pela API oficial da Meta e atende em **CRM › Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
+Cada escritório conecta os próprios números pela API oficial da Meta ou, onde for liberado, por [QR Code](whatsapp-qr.md), que não é oficial, e atende em **CRM › Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
 
 ## Quem vê
 
 O módulo aparece quando as três condições valem:
 
 1. o plano tem a função `whatsapp`;
-2. o aplicativo da Meta está configurado em **Super Admin › Integrações › WhatsApp dos escritórios**;
-3. a liberação ali é "Só os escritórios escolhidos", com o escritório na lista, ou "Todos". O padrão é desligado.
+2. o aplicativo da Meta ou o serviço do QR Code está configurado em **Super Admin › Integrações › WhatsApp dos escritórios**;
+3. a liberação de um dos dois, que são separadas, é "Só os escritórios escolhidos", com o escritório na lista, ou "Todos". O padrão é desligado.
 
 Conectar, configurar e desconectar números é só para administradores. As conversas de cada número são de todo o escritório ou das pessoas e equipes marcadas; administradores veem todas.
 
@@ -20,7 +20,7 @@ Conectar, configurar e desconectar números é só para administradores. As conv
 
 A janela da Meta (cadastro incorporado) devolve ao navegador um código de uso único; o servidor o troca pelo token, confere a conta e o número por ele e assina os eventos da conta com endereço próprio (`override_callback_uri`).
 
-Os dois modos são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e em CRM › Caixa de entrada enquanto não há número: **WhatsApp Business APP Coexistência** (`COEXISTENCE`) e **WhatsApp Business API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
+Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e em CRM › Caixa de entrada enquanto não há número: **WhatsApp Business APP Coexistência** (`COEXISTENCE`) e **WhatsApp Business API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
 
 O ícone é o glifo oficial (`public/brand/integrations/whatsapp.svg`), do [centro de marca da Meta](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/), que não tem ícone próprio para a API nem para a Coexistência. A Coexistência usa `whatsapp-coexistence.svg`, o quadrado verde com o balão aberto para o "+": desenho pedido pelo dono (28/12/2026), que não é arquivo da Meta.
 
@@ -28,6 +28,7 @@ O ícone é o glifo oficial (`public/brand/integrations/whatsapp.svg`), do [cent
 | --- | --- |
 | `COEXISTENCE` | O número continua no WhatsApp Business do celular. O Orvya pede contatos e histórico uma vez, em até 24 horas. Nunca chamar `/register`: desligaria o aplicativo do celular |
 | `CLOUD` | O número fica só no Orvya e precisa ser ativado com PIN |
+| `QR` | Aparelho conectado, sem a API oficial, com risco de banimento. Regras próprias em [whatsapp-qr.md](whatsapp-qr.md) |
 
 O aplicativo da Meta atende outros sistemas. Se a conta ou o número já aponta para outro endereço, a conexão é recusada em vez de tomá-lo. Um número ativo pertence a um só escritório.
 
@@ -118,7 +119,7 @@ A conversa segue o contato na mescla. O contato com conversa não é apagado de 
 
 ## Ainda fora
 
-Disparo em massa, grupos, status e ligações.
+Disparo em massa, status e ligações. Grupos, só nos números por [QR Code](whatsapp-qr.md).
 
 ## No aplicativo
 

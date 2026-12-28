@@ -20,6 +20,9 @@ use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Tenants\PlanLimitsService;
+use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\QrPlatform;
+use App\Modules\WhatsApp\Qr\SendGuard;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -55,6 +58,9 @@ class ConnectionService
 
     public function client(WhatsAppConnection $c): MetaClient
     {
+        if ($c->mode === 'QR') {
+            throw Errors::rule('WHATSAPP_QR_UNSUPPORTED', 'Número conectado por QR Code não tem este recurso. Ele só existe na conexão oficial da Meta.');
+        }
         if ($c->status !== 'ACTIVE' || ! $c->tokenEnc) {
             throw Errors::conflict('WHATSAPP_RECONNECT_REQUIRED', 'Este número está desconectado. Um administrador precisa conectá-lo de novo em Configurações › Integrações › WhatsApp.');
         }
@@ -68,7 +74,7 @@ class ConnectionService
     /** @return array<string, mixed> */
     public function overview(): array
     {
-        $credentials = $this->platform->credentials();
+        $credentials = $this->platform->officialFor(Ctx::tenantId()) ? $this->platform->credentials() : null;
         $limit = $this->limits->limits()['whatsappNumbers'];
         $rows = WhatsAppConnection::query()->with(['access', 'aiAssistant:id,name'])->orderByRaw("status = 'DISCONNECTED'")->orderBy('connectedAt')->get();
 
@@ -77,6 +83,8 @@ class ConnectionService
             'used' => $rows->where('status', '<>', 'DISCONNECTED')->count(),
             // Dados públicos do aplicativo, que a janela da Meta exige no navegador.
             'signup' => $credentials ? ['appId' => $credentials['appId'], 'configId' => $credentials['configId'], 'version' => MetaClient::VERSION] : null,
+            // Conexão por QR Code, que não é oficial, liberada à parte pela plataforma.
+            'qr' => app(QrPlatform::class)->releasedFor(Ctx::tenantId()),
             'items' => $rows->map(fn (WhatsAppConnection $c) => self::view($c))->all(),
         ];
     }
@@ -94,6 +102,8 @@ class ConnectionService
             'userIds' => $c->access->pluck('userId')->filter()->values()->all(), 'teamIds' => $c->access->pluck('teamId')->filter()->values()->all(),
             'aiMode' => $c->aiMode, 'aiAssistantId' => $c->aiAssistantId, 'aiAssistantName' => $c->aiAssistant?->name,
             'contactsSync' => $c->contactsSync, 'historySync' => $c->historySync, 'historyProgress' => $c->historyProgress,
+            'groupsEnabled' => $c->groupsEnabled, 'restriction' => SendGuard::restricted($c) ? $c->restriction : null, 'restrictedUntil' => SendGuard::restricted($c) ? $c->restrictedUntil?->toIso8601String() : null,
+            'limits' => $c->mode === 'QR' ? SendGuard::stage($c) : null,
             'lastEventAt' => $c->lastWebhookAt?->toIso8601String(), 'connectedAt' => $c->connectedAt->toIso8601String(), 'disconnectedAt' => $c->disconnectedAt?->toIso8601String(),
         ];
     }
@@ -108,6 +118,9 @@ class ConnectionService
             throw Errors::forbidden('Encerre o acesso como outra pessoa antes de conectar o WhatsApp.');
         }
         $this->rate->hit('whatsapp:connect:'.Ctx::tenantId(), 20, 3600);
+        if (! $this->platform->officialFor(Ctx::tenantId())) {
+            throw Errors::rule('WHATSAPP_UNAVAILABLE', 'A conexão oficial da Meta não está disponível para o seu escritório.');
+        }
         $p = $this->platform->required();
         $app = new MetaClient($p['appId'], $p['appSecret']);
         try {
@@ -294,7 +307,7 @@ class ConnectionService
 
     // ---------------------------------------------------------------- ajustes
 
-    /** @param array{name?: string, accessMode?: string, userIds?: list<string>, teamIds?: list<string>, aiMode?: string, aiAssistantId?: ?string} $input @return array<string, mixed> */
+    /** @param array{name?: string, accessMode?: string, userIds?: list<string>, teamIds?: list<string>, aiMode?: string, aiAssistantId?: ?string, groupsEnabled?: bool} $input @return array<string, mixed> */
     public function update(string $id, array $input): array
     {
         $c = $this->fresh($id);
@@ -302,11 +315,17 @@ class ConnectionService
         if (! empty($data['aiAssistantId']) && ! CaptainAssistant::query()->where('id', $data['aiAssistantId'])->where('enabled', true)->exists()) {
             throw Errors::field('aiAssistantId', 'Escolha um assistente ativo.');
         }
+        if ($c->mode === 'QR' && ($data['aiMode'] ?? null) === 'AUTO') {
+            throw Errors::field('aiMode', 'Resposta automática em número conectado por QR Code leva a banimento. Use as sugestões, com alguém conferindo antes de enviar.');
+        }
         // Fora do escritório, a IA só fala com o assistente que o administrador escolheu para este número.
         if (($data['aiMode'] ?? $c->aiMode) === 'AUTO' && ! (array_key_exists('aiAssistantId', $data) ? $data['aiAssistantId'] : $c->aiAssistantId)) {
             throw Errors::field('aiAssistantId', 'Escolha o assistente que vai responder aos clientes.');
         }
-        $before = array_intersect_key(self::view($c), $data + ['userIds' => 1, 'teamIds' => 1]);
+        $before = array_intersect_key(self::view($c), $data + ['userIds' => 1, 'teamIds' => 1, 'groupsEnabled' => 1]);
+        if ($c->mode === 'QR' && isset($input['groupsEnabled'])) {
+            app(QrConnection::class)->groups($c, $input['groupsEnabled']);
+        }
         Db::tx(function () use ($c, $data, $input) {
             $c->update($data);
             if (! isset($input['userIds']) && ! isset($input['teamIds'])) {
@@ -331,7 +350,8 @@ class ConnectionService
         $c = $this->fresh($id);
         if ($c->status !== 'DISCONNECTED') {
             // A assinatura é da conta inteira: com outro número dela ligado, a conta continua assinada.
-            $shared = WhatsAppConnection::admin()->where('wabaId', $c->wabaId)->where('id', '<>', $c->id)->where('status', '<>', 'DISCONNECTED')->exists();
+            $qr = $c->mode === 'QR';
+            $shared = $qr || WhatsAppConnection::admin()->where('wabaId', $c->wabaId)->where('id', '<>', $c->id)->where('status', '<>', 'DISCONNECTED')->exists();
             if (! $shared && $c->tokenEnc && $c->status === 'ACTIVE') {
                 try {
                     $this->client($c)->unsubscribe($c->wabaId);
@@ -340,6 +360,9 @@ class ConnectionService
                 }
             }
             WhatsAppConnection::query()->where('id', $id)->update(['status' => 'DISCONNECTED', 'tokenEnc' => null, 'pinEnc' => null, 'statusReason' => null, 'suspended' => false, 'disconnectedAt' => Carbon::now()]);
+            if ($qr) {
+                app(QrConnection::class)->disconnect($c);
+            }
             $this->audit->log(['action' => 'whatsapp.disconnect', 'entity' => 'WhatsAppConnection', 'entityId' => $id, 'before' => ['phone' => $c->displayPhone]]);
             $this->limits->reconcileWhatsapp($c->tenantId);
         }
@@ -364,7 +387,9 @@ class ConnectionService
             }
             $conversations = WhatsAppConversation::query()->where('connectionId', $c->id)->pluck('id')->all();
             $q = WhatsAppMessage::query()->whereIn('conversationId', WhatsAppConversation::query()->where('connectionId', $c->id)->select('id'));
-            $files = (clone $q)->whereNotNull('mediaKey')->pluck('mediaSize', 'mediaKey')->map(static fn ($size) => (int) $size)->all();
+            $files = (clone $q)->whereNotNull('mediaKey')->pluck('mediaSize', 'mediaKey')->map(static fn ($size) => (int) $size)->all()
+                // Fotos de perfil não contam no espaço usado.
+                + WhatsAppConversation::query()->where('connectionId', $c->id)->whereNotNull('photoKey')->pluck('photoKey')->mapWithKeys(static fn ($key) => [$key => 0])->all();
             $messages = $q->count();
             // Conversas, mensagens, o que cada pessoa marcou, acessos e modelos saem em cascata.
             WhatsAppConnection::query()->where('id', $c->id)->delete();

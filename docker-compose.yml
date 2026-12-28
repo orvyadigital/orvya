@@ -87,6 +87,10 @@ x-php-env: &php-env
   ONLYOFFICE_JWT_SECRET: ${ONLYOFFICE_JWT_SECRET:-}
   ONLYOFFICE_INTERNAL_URL: ${ONLYOFFICE_INTERNAL_URL:-http://onlyoffice}
   ONLYOFFICE_APP_INTERNAL_URL: ${ONLYOFFICE_APP_INTERNAL_URL:-http://nginx}
+  # WhatsApp por QR Code (serviço waha, perfil waha): sem a chave, esse modo de conexão não existe.
+  WAHA_API_KEY: ${WAHA_API_KEY:-}
+  WAHA_URL: ${WAHA_URL:-http://waha:3000}
+  WAHA_APP_INTERNAL_URL: ${WAHA_APP_INTERNAL_URL:-http://nginx}
   RATE_LIMIT_EXEMPT_IPS: ${RATE_LIMIT_EXEMPT_IPS:-127.0.0.1,::1}
   TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
   COMMERCIAL_TIMEZONE: ${COMMERCIAL_TIMEZONE:-America/Sao_Paulo}
@@ -331,6 +335,43 @@ services:
       timeout: 5s
       retries: 10
       start_period: 120s
+    networks: [internal]
+
+  # Números de WhatsApp conectados por QR Code (docs/modulos/whatsapp-qr.md): cada um é um aparelho conectado, sem navegador
+  # (motor GOWS). Só sobe com o perfil `waha` em COMPOSE_PROFILES e a WAHA_API_KEY no .env. Sem porta publicada: quem fala
+  # com ele é só o PHP. O volume guarda as chaves dos aparelhos: perdê-lo obriga a parear todos os números de novo.
+  waha:
+    profiles: [waha]
+    image: devlikeapro/waha:gows-2026.11.1@sha256:21fe3a3be3f500764ab7705609ad045e147845726423e896a90f7ba4ca179b76
+    restart: unless-stopped
+    init: true
+    mem_limit: ${WAHA_MEM_LIMIT:-1g}
+    # Tempo para fechar as ligações com o WhatsApp: cortar no meio derruba os aparelhos.
+    stop_grace_period: 60s
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # Não use `:?` aqui: o compose lê isto também com o perfil desligado, e travaria a instalação sem a chave.
+      WAHA_API_KEY: ${WAHA_API_KEY:-}
+      WHATSAPP_DEFAULT_ENGINE: GOWS
+      WAHA_DASHBOARD_ENABLED: 'False'
+      WHATSAPP_SWAGGER_ENABLED: 'False'
+      WAHA_PRINT_QR: 'False'
+      WAHA_LOG_LEVEL: warn
+      WAHA_LOCAL_STORE_BASE_DIR: /app/.sessions
+      # Depois de reiniciar, os números voltam sozinhos, um de cada vez.
+      WHATSAPP_RESTART_ALL_SESSIONS: 'True'
+      WAHA_AUTO_START_DELAY_SECONDS: 5
+      # O arquivo é baixado por mensagem, a pedido do PHP, e não vai no evento.
+      WAHA_EVENTS_DOWNLOAD_MEDIA: 'False'
+      WAHA_CLIENT_DEVICE_NAME: Orvya
+    volumes:
+      - wahasessions:/app/.sessions
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -H \"X-Api-Key: $$WAHA_API_KEY\" http://127.0.0.1:3000/api/server/version >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
     networks: [internal]
 
   # Tempo real (SSE de alertas): relay em Node que assina o Redis e repassa os eventos às abas abertas,
@@ -604,4 +645,5 @@ volumes:
   miniodata:
   onlyofficedata:
   onlyofficecache:
+  wahasessions:
   database-control:

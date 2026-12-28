@@ -19,6 +19,9 @@ use App\Modules\Documents\TemplatesService;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Messages\MessagesService;
 use App\Modules\Tags\TagsService;
+use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\QrMessage;
+use App\Modules\WhatsApp\Qr\WahaException;
 
 /** Conversas do CRM: lista, mensagens, responsável, vínculo com o contato e o processo. */
 class ConversationsService
@@ -137,7 +140,7 @@ class ConversationsService
                 'assignedTo' => $r->assignedToId ? ['id' => $r->assignedToId, 'name' => $users[$r->assignedToId] ?? 'Usuário'] : null,
                 'status' => $r->status, 'aiState' => $r->aiState, 'handoffReason' => $r->handoffReason, 'unread' => $r->unreadCount,
                 'lastMessageAt' => $r->lastMessageAt?->toIso8601String(), 'lastPreview' => $r->lastPreview, 'lastDirection' => $r->lastDirection,
-                'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(), 'blocked' => $r->blockedAt !== null, 'lists' => TagsService::present($r->tagIds, $tags),
+                'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(), 'blocked' => $r->blockedAt !== null, 'isGroup' => $r->isGroup, 'photoAt' => $r->photoKey !== null ? $r->photoAt?->toIso8601String() : null, 'lists' => TagsService::present($r->tagIds, $tags),
                 'pinned' => $state?->pinnedAt !== null, 'favorite' => $state?->favoriteAt !== null, 'muted' => $state?->mutedUntil?->isFuture() ?? false, 'markedUnread' => $state->markedUnread ?? false,
             ];
         }, $rows);
@@ -189,7 +192,10 @@ class ConversationsService
             return [
                 'id' => $m->id, 'clientId' => $m->clientId, 'direction' => $m->direction, 'origin' => $m->origin, 'type' => $m->type,
                 'body' => $gone ? null : $m->body, 'payload' => $gone ? null : $m->payload,
-                'media' => $m->mediaStatus && ! $gone ? ['status' => $m->mediaStatus, 'mime' => $m->mediaMime, 'name' => $m->mediaName, 'size' => $m->mediaSize] : null,
+                'media' => $m->mediaStatus && ! $gone ? ['status' => $m->mediaStatus, 'mime' => $m->mediaMime, 'name' => $m->mediaName, 'size' => $m->mediaSize,
+                    // Arquivo antigo do celular, que só é baixado quando alguém pede.
+                    'onDemand' => $m->mediaStatus === 'FAILED' && $m->isHistory && str_contains((string) $m->mediaId, '@')] : null,
+                'author' => $m->authorName,
                 'transcript' => $gone ? null : $m->transcript, 'transcriptStatus' => $m->transcriptStatus,
                 'replyTo' => $q ? self::quoted($q) : null,
                 'reactions' => (object) (array) $m->reactions, 'status' => $m->status, 'error' => $m->errorText,
@@ -229,14 +235,28 @@ class ConversationsService
             return;
         }
         WhatsAppConversation::query()->where('id', $id)->update(['unreadCount' => 0]);
-        $this->jobs->enqueue(self::JOB_READ, ['id' => $id], ['attempts' => 2]);
+        $this->jobs->enqueue(self::JOB_READ, ['id' => $id, 'count' => $c->unreadCount], ['attempts' => 2]);
         $this->access->changed(WhatsAppConnection::query()->where('id', $c->connectionId)->firstOrFail(), $id);
     }
 
-    public function markReadOnMeta(string $id): void
+    /** @param int $count quantas estavam não lidas */
+    public function markReadOutside(string $id, int $count): void
     {
         $c = WhatsAppConversation::query()->where('id', $id)->first();
         $connection = $c ? WhatsAppConnection::query()->where('id', $c->connectionId)->where('status', 'ACTIVE')->first() : null;
+        if ($connection?->mode === 'QR') {
+            // Aqui cada mensagem é confirmada pelo ID, e não só a última.
+            $unread = WhatsAppMessage::query()->where('conversationId', $id)->where('direction', 'IN')->where('isHistory', false)->orderByDesc('sentAt')->orderByDesc('seq')->limit(max(1, min(50, $count)))->get();
+            try {
+                if ($unread->isNotEmpty()) {
+                    app(QrConnection::class)->client($connection)->seen((string) $c->chatId, $unread->map(static fn ($m) => QrMessage::fullId($m, $c))->values()->all());
+                }
+            } catch (WahaException) {
+                // Sem consequência no Orvya: o cliente só não vê a confirmação de leitura.
+            }
+
+            return;
+        }
         $wamid = $c ? WhatsAppMessage::query()->where('conversationId', $id)->where('direction', 'IN')->where('isHistory', false)->orderByDesc('sentAt')->orderByDesc('seq')->value('wamid') : null;
         if ($connection && $wamid) {
             try {
@@ -301,6 +321,13 @@ class ConversationsService
             throw Errors::conflict('WHATSAPP_RECONNECT_REQUIRED', 'Este número está desconectado.');
         }
         $waId = Numbers::fromContact($b['phone']) ?? throw Errors::field('phone', 'Informe o celular com DDD.');
+        if ($connection->mode === 'QR') {
+            // Escrever para quem não espera é o que mais leva a banimento: só abre a conversa que já existe.
+            $row = WhatsAppConversation::query()->where('connectionId', $connection->id)->whereIn('waId', Numbers::variants($waId))->first();
+
+            return $row && SendService::windowEndsAt($row) ? $this->get($row->id)
+                : throw Errors::rule('WHATSAPP_QR_NO_NEW', 'Número conectado por QR Code não inicia conversa pelo Orvya, porque isso leva a banimento. Escreva a primeira mensagem pelo celular: quando o cliente responder, a conversa segue aqui.');
+        }
         $contactId = $b['contactId'] ?? null;
         if ($contactId !== null && ! Contact::query()->where('id', $contactId)->whereNull('deletedAt')->exists()) {
             throw Errors::notFound('Contato não encontrado.');

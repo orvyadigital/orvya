@@ -87,6 +87,14 @@ export interface WhatsAppPlatformView {
   tenants: { id: string; name: string }[];
   lastTest: { ok: boolean; at: string; error?: string } | null;
   connections: { active: number; reconnect: number; lastEventAt: string | null };
+  /** Conexão por QR Code, com liberação própria. Ausente numa API anterior. */
+  qr?: {
+    configured: boolean;
+    release: 'OFF' | 'SELECTED' | 'ALL';
+    tenants: { id: string; name: string }[];
+    lastTest: { ok: boolean; at: string; error?: string } | null;
+    connections: { active: number; reconnect: number; restricted: number };
+  };
 }
 /** Destino dos arquivos: MinIO da instalação (.env) ou a conexão Amazon S3 salva no Super Admin. */
 export interface StorageView {

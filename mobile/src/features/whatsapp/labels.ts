@@ -23,9 +23,12 @@ export const boxCount = (summary: Summary, box: ListBox): number =>
 export const isUnread = ({ unread, markedUnread }: Pick<Conversation, 'unread' | 'markedUnread'>) =>
   unread > 0 || markedUnread;
 
-/** Dá para começar uma conversa por este número. */
-export const canStart = ({ status, suspended, needsPin }: ConnectionLite) =>
+/** O número está enviando. */
+export const canSend = ({ status, suspended, needsPin }: ConnectionLite) =>
   status === 'ACTIVE' && !suspended && !needsPin;
+
+/** Dá para começar uma conversa por este número. O de QR Code só responde: escrever primeiro leva a banimento. */
+export const canStart = (connection: ConnectionLite) => canSend(connection) && connection.mode !== 'QR';
 
 /** Por que não dá para escrever nesta conversa; `null` quando dá. */
 export function blockedReason(

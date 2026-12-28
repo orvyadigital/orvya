@@ -5,7 +5,8 @@ import type { TagRef } from '@/modules/tags/api';
 
 /** WhatsApp no CRM: tipos e consultas de `backend/app/Modules/WhatsApp` e das respostas rápidas (`Modules/Messages`). */
 
-export type ConnectionMode = 'COEXISTENCE' | 'CLOUD';
+/** `QR`: aparelho conectado por QR Code, sem a API oficial da Meta. */
+export type ConnectionMode = 'COEXISTENCE' | 'CLOUD' | 'QR';
 export type ConnectionStatus = 'ACTIVE' | 'RECONNECT_REQUIRED' | 'DISCONNECTED';
 export type AiMode = 'OFF' | 'SUGGEST' | 'AUTO';
 
@@ -31,6 +32,11 @@ export interface Connection {
   contactsSync: string | null;
   historySync: string | null;
   historyProgress: number | null;
+  /** Só no modo QR. Ausentes numa API anterior. */
+  groupsEnabled?: boolean;
+  restriction?: 'NEW_CHATS' | 'QUOTA' | 'TEMPORARY_BAN' | 'BANNED' | null;
+  restrictedUntil?: string | null;
+  limits?: { hour: number; day: number; cold: number } | null;
   lastEventAt: string | null;
   connectedAt: string | null;
   disconnectedAt: string | null;
@@ -40,7 +46,19 @@ export interface ConnectionsOverview {
   limit: number;
   used: number;
   signup: { appId: string; configId: string; version: string } | null;
+  /** Conexão por QR Code liberada para o escritório. Ausente numa API anterior. */
+  qr?: boolean;
   items: Connection[];
+}
+
+/** Pareamento por QR Code em andamento. */
+export interface QrPairing {
+  id: string;
+  state: 'STARTING' | 'SCAN' | 'CONNECTED' | 'FAILED';
+  qr: string | null;
+  message: string | null;
+  canRetry: boolean;
+  connection: Connection | null;
 }
 
 /** Número como a pessoa que atende o vê (`GET whatsapp/summary`). */
@@ -88,6 +106,9 @@ export interface Conversation {
   lastDirection: 'IN' | 'OUT' | null;
   windowEndsAt: string | null;
   blocked: boolean;
+  /** Só no modo QR. Ausentes numa API anterior. */
+  isGroup?: boolean;
+  photoAt?: string | null;
   lists: TagRef[];
   /** Só da própria pessoa. */
   pinned: boolean;
@@ -136,7 +157,11 @@ export interface Message {
     mime: string | null;
     name: string | null;
     size: number | null;
+    /** Arquivo antigo do celular: só é baixado quando alguém pede. */
+    onDemand?: boolean;
   } | null;
+  /** Quem escreveu, nas mensagens de grupo. */
+  author?: string | null;
   transcript: string | null;
   transcriptStatus: 'PENDING' | 'DONE' | 'FAILED' | 'OFF' | null;
   replyTo: Quoted | null;
@@ -185,6 +210,7 @@ export const keys = {
   all: KEY,
   summary: [...KEY, 'summary'] as const,
   connections: [...KEY, 'connections'] as const,
+  pairing: (id: string) => [...KEY, 'pairing', id] as const,
   lists: [...KEY, 'list'] as const,
   conversation: (id: string) => [...KEY, 'conversation', id] as const,
   detail: (id: string) => [...KEY, 'conversation', id, 'detail'] as const,

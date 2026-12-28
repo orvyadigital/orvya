@@ -5,9 +5,10 @@ import { Badge, Banner, Button, FormStack, Icon, Modal, ModalActions } from '@or
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type ConnectionMode, type ConnectionsOverview } from './api';
+import { ConnectQrModal } from './ConnectQrModal';
 import { loadSdk, openSignup } from './embeddedSignup';
 
-/** Vale para as duas formas de conexão. */
+/** Vale para as duas formas oficiais de conexão. */
 const COST =
   'A Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês, enviados pelo Orvya.';
 
@@ -17,47 +18,67 @@ const COST =
  */
 export function WhatsAppLogo({ mode, className }: { mode: ConnectionMode; className?: string }) {
   return (
-    <img
-      src={`/brand/integrations/${mode === 'COEXISTENCE' ? 'whatsapp-coexistence' : 'whatsapp'}.svg`}
-      alt=""
-      className={cn('size-9 shrink-0', className)}
-    />
+    <img src={`/brand/integrations/${LOGO[mode]}.svg`} alt="" className={cn('size-9 shrink-0', className)} />
   );
 }
 
-/** As duas formas de conectar um número: onde a equipe atende, para quem serve e o que muda. */
-const KINDS: { mode: ConnectionMode; title: string; where: string; description: string; facts: string[] }[] =
-  [
-    {
-      mode: 'CLOUD',
-      title: 'WhatsApp Business API',
-      where: 'Só no Orvya',
-      description: 'Para um número novo ou que não está em um aplicativo.',
-      facts: [
-        'Várias pessoas atendem pelo Orvya',
-        'O número não pode estar em uso em um aplicativo do WhatsApp',
-        'As conversas começam da data da conexão',
-      ],
-    },
-    {
-      mode: 'COEXISTENCE',
-      title: 'WhatsApp Business APP Coexistência',
-      where: 'Celular + Orvya',
-      description: 'Para o número que já está no WhatsApp Business do celular.',
-      facts: [
-        'O aplicativo do celular continua funcionando',
-        'Traz os contatos e até 6 meses de conversas',
-        'O que sai pelo celular não é cobrado pela Meta',
-      ],
-    },
-  ];
+const LOGO: Record<ConnectionMode, string> = {
+  CLOUD: 'whatsapp',
+  COEXISTENCE: 'whatsapp-coexistence',
+  QR: 'whatsapp-qr',
+};
+
+/** As formas de conectar um número: onde a equipe atende, para quem serve e o que muda. */
+const KINDS: {
+  mode: ConnectionMode;
+  title: string;
+  where: string;
+  description: string;
+  facts: string[];
+  risk?: string;
+}[] = [
+  {
+    mode: 'CLOUD',
+    title: 'WhatsApp Business API',
+    where: 'Só no Orvya',
+    description: 'Para um número novo ou que não está em um aplicativo.',
+    facts: [
+      'Várias pessoas atendem pelo Orvya',
+      'O número não pode estar em uso em um aplicativo do WhatsApp',
+      'As conversas começam da data da conexão',
+    ],
+  },
+  {
+    mode: 'COEXISTENCE',
+    title: 'WhatsApp Business APP Coexistência',
+    where: 'Celular + Orvya',
+    description: 'Para o número que já está no WhatsApp Business do celular.',
+    facts: [
+      'O aplicativo do celular continua funcionando',
+      'Traz os contatos e até 6 meses de conversas',
+      'O que sai pelo celular não é cobrado pela Meta',
+    ],
+  },
+  {
+    mode: 'QR',
+    title: 'WhatsApp por QR Code',
+    where: 'Não oficial',
+    description: 'Para quem não pode usar as conexões oficiais. Serve o WhatsApp comum ou o Business.',
+    facts: [
+      'O aplicativo do celular continua funcionando',
+      'Traz contatos, fotos de perfil e até 6 meses de conversas',
+      'Só responde: não inicia conversas nem envia modelos',
+    ],
+    risk: 'O WhatsApp pode restringir ou banir o número. Prefira a Coexistência.',
+  },
+];
 
 /**
  * Cartões para conectar um número, em Integrações › WhatsApp e no CRM sem nenhum número. Com o limite do plano cheio, os
  * cartões dão lugar ao aviso; sem nenhum número conectado, ficam à vista, com o botão desligado.
  */
 export function ConnectOptions({
-  overview: { limit, used, signup },
+  overview: { limit, used, signup, qr },
   heading: Heading = 'h3',
   onConnected,
 }: {
@@ -68,10 +89,11 @@ export function ConnectOptions({
 }) {
   const [mode, setMode] = useState<ConnectionMode | null>(null);
   const full = used >= limit;
+  const kinds = KINDS.filter((kind) => kind.mode !== 'QR' || qr);
   return (
     <div className="flex flex-col gap-4">
       {!signup && (
-        <Banner tone="info">A conexão com a Meta ainda não está disponível. Tente mais tarde.</Banner>
+        <Banner tone="info">A conexão oficial da Meta ainda não está disponível. Tente mais tarde.</Banner>
       )}
       {full && (
         <p className="m-0 text-sm text-muted-foreground">
@@ -81,15 +103,15 @@ export function ConnectOptions({
       )}
       {(!full || !used) && (
         <>
-          <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
-            {KINDS.map((kind) => (
+          <ul className={cn('m-0 grid list-none gap-4 p-0 md:grid-cols-2', qr && 'xl:grid-cols-3')}>
+            {kinds.map((kind) => (
               <li
                 key={kind.mode}
                 className="flex flex-col rounded-lg border border-border bg-card p-5 text-left"
               >
                 <div className="flex items-center justify-between gap-3">
                   <WhatsAppLogo mode={kind.mode} />
-                  <Badge tone="neutral">{kind.where}</Badge>
+                  <Badge tone={kind.risk ? 'warning' : 'neutral'}>{kind.where}</Badge>
                 </div>
                 <Heading className="m-0 mt-4 text-base font-semibold text-foreground">{kind.title}</Heading>
                 <p className="m-0 mt-1 text-sm text-muted-foreground">{kind.description}</p>
@@ -100,12 +122,23 @@ export function ConnectOptions({
                       <span className="min-w-0">{fact}</span>
                     </li>
                   ))}
+                  {kind.risk && (
+                    <li className="flex items-start gap-2">
+                      <Icon
+                        name="exclamation-triangle"
+                        className="mt-0.5 size-4! shrink-0 text-warning"
+                        aria-hidden
+                      />
+                      <span className="min-w-0 font-medium">{kind.risk}</span>
+                    </li>
+                  )}
                 </ul>
                 <div className="mt-auto pt-5">
                   <Button
+                    variant={kind.risk ? 'outline' : 'default'}
                     className="w-full"
                     aria-label={`Conectar ${kind.title}`}
-                    disabled={!signup || full}
+                    disabled={full || (kind.mode === 'QR' ? !qr : !signup)}
                     onClick={() => setMode(kind.mode)}
                   >
                     Conectar
@@ -117,7 +150,16 @@ export function ConnectOptions({
           <p className="m-0 text-xs text-muted-foreground">{COST}</p>
         </>
       )}
-      {mode && signup && (
+      {mode === 'QR' && (
+        <ConnectQrModal
+          onClose={() => setMode(null)}
+          onConnected={(connection) => {
+            setMode(null);
+            onConnected(connection);
+          }}
+        />
+      )}
+      {mode && mode !== 'QR' && signup && (
         <ConnectModal
           mode={mode}
           signup={signup}

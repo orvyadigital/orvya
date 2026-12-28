@@ -148,6 +148,9 @@ class IntegrationsOverviewService
             default => 'Desligado para todos os escritórios',
         };
         $active = $v['connections']['active'];
+        if ($v['qr']['configured'] && $v['qr']['release'] !== 'OFF') {
+            $release .= ' · QR Code ligado';
+        }
 
         return self::item('whatsapp', ...self::NAMES['whatsapp'], state: $state, stateLabel: $label, detail: $release.($active ? " · $active ".($active === 1 ? 'número conectado' : 'números conectados') : ''),
             source: $v['configured'] ? 'db' : null, sourceLabel: $v['configured'] ? 'Painel' : 'Não configurada', lastTest: $v['lastTest'], testable: $v['configured'], toggle: null);

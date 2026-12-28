@@ -11,6 +11,7 @@ use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\Tenant;
 use App\Models\WhatsAppConnection;
+use App\Modules\WhatsApp\Qr\QrPlatform;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -142,8 +143,14 @@ class WhatsAppPlatform
         return in_array($r, self::RELEASES, true) ? $r : 'OFF';
     }
 
-    /** Aplicativo configurado e módulo liberado para o escritório (o plano é conferido à parte). */
+    /** Módulo liberado para o escritório por algum dos modos de conexão (o plano é conferido à parte). */
     public function releasedFor(string $tenantId): bool
+    {
+        return $this->officialFor($tenantId) || app(QrPlatform::class)->releasedFor($tenantId);
+    }
+
+    /** Aplicativo da Meta configurado e conexão oficial liberada para o escritório. */
+    public function officialFor(string $tenantId): bool
     {
         $release = $this->release();
 
@@ -173,6 +180,7 @@ class WhatsAppPlatform
             'release' => $this->release(),
             'tenants' => $ids === [] ? [] : Tenant::admin()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])->map(static fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(),
             'lastTest' => $this->settings->get(self::KEY.'.lastTest'),
+            'qr' => app(QrPlatform::class)->view(),
             'connections' => [
                 'active' => (clone $live)->where('status', 'ACTIVE')->count(),
                 'reconnect' => (clone $live)->where('status', 'RECONNECT_REQUIRED')->count(),

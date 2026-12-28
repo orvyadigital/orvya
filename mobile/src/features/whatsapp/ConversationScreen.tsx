@@ -164,6 +164,7 @@ function Conversation({
   const [dock, setDock] = useState(space.sm + MIC + dockSpace);
 
   const connection = summary.connections.find((one) => one.id === conversation.connectionId);
+  const qr = connection?.mode === 'QR';
   const canWrite = !perms.readOnly && perms.can('records.create');
   const blocked = blockedReason(connection, canWrite, conversation.blocked);
   const open = windowOpen(conversation.windowEndsAt, now);
@@ -564,8 +565,13 @@ function Conversation({
                     !!connection &&
                     connection.aiMode !== 'OFF'
                   }
-                  onTemplate={() => setTemplates(true)}
+                  onTemplate={qr ? undefined : () => setTemplates(true)}
                 />
+              ) : qr ? (
+                <Banner tone="gray" title="Este contato ainda não escreveu para o número">
+                  Escrever primeiro pelo Orvya pode levar a banimento. Use o WhatsApp do celular: quando a
+                  pessoa responder, a conversa segue aqui.
+                </Banner>
               ) : (
                 <Banner
                   tone="gray"

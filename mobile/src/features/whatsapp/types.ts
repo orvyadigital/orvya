@@ -2,7 +2,8 @@ import type { TagRef } from '@/features/etiquetas/api';
 
 /** WhatsApp do escritório: os mesmos tipos do web, de `backend/app/Modules/WhatsApp` e das respostas rápidas. */
 
-export type ConnectionMode = 'COEXISTENCE' | 'CLOUD';
+/** `QR`: aparelho conectado por QR Code, que só responde e não envia modelos. */
+export type ConnectionMode = 'COEXISTENCE' | 'CLOUD' | 'QR';
 export type ConnectionStatus = 'ACTIVE' | 'RECONNECT_REQUIRED' | 'DISCONNECTED';
 export type AiMode = 'OFF' | 'SUGGEST' | 'AUTO';
 

@@ -35,6 +35,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $errorCode
  * @property string|null $errorText
  * @property bool $isHistory
+ * @property string|null $authorId
+ * @property string|null $authorName
  * @property string|null $sentById
  * @property \Illuminate\Support\Carbon $sentAt
  * @property \Illuminate\Support\Carbon|null $editedAt

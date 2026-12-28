@@ -92,15 +92,15 @@ function Media({
         {/* `media`: mídia do histórico com mais de 14 dias, que a Meta não entrega. */}
         {message.type === 'media'
           ? 'Mídia antiga: disponível só no celular.'
-          : `${label}: o arquivo não está mais disponível na Meta.`}
+          : `${label}: o arquivo não está mais disponível no WhatsApp.`}
       </p>
     );
   if (media.status === 'FAILED')
     return (
       <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        Não foi possível baixar o arquivo.
+        {media.onDemand ? `${label} no celular.` : 'Não foi possível baixar o arquivo.'}
         <Button size="sm" variant="outline" loading={retry.isPending} onClick={() => retry.mutate()}>
-          Tentar de novo
+          {media.onDemand ? 'Baixar' : 'Tentar de novo'}
         </Button>
       </p>
     );
@@ -342,7 +342,7 @@ export function MessageBubble({
         ? 'Pelo celular'
         : message.origin === 'OFFICE'
           ? message.sentBy
-          : null;
+          : (message.author ?? null);
   const reactions = Object.values(message.reactions).filter(Boolean);
   const text = message.transcript ?? message.body;
   const reactable =

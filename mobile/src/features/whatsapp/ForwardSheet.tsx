@@ -12,7 +12,7 @@ import { useToast } from '@/components/Toast';
 import { colors, space } from '@/theme';
 import { useConversations } from './api';
 import { ContactAvatar } from './ContactAvatar';
-import { canStart } from './labels';
+import { canSend } from './labels';
 import { send } from './outbox';
 import type { Conversation, Message, Summary } from './types';
 
@@ -41,12 +41,15 @@ export function ForwardSheet({
   const [chosen, setChosen] = useState<Conversation[]>([]);
   const { items, query, loadMore } = useConversations({ box: 'ANY', q: q || undefined }, open);
 
-  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas. */
+  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas; por QR Code, a quem já escreveu. */
   const reasonOf = (conversation: Conversation) => {
     const connection = summary.connections.find(({ id }) => id === conversation.connectionId);
-    if (!connection || !canStart(connection)) return 'O número do escritório não está enviando';
+    if (!connection || !canSend(connection)) return 'O número do escritório não está enviando';
     if (conversation.blocked) return 'Contato bloqueado';
-    return windowOpen(conversation.windowEndsAt) ? null : 'Não escreveu nas últimas 24 horas';
+    if (windowOpen(conversation.windowEndsAt)) return null;
+    return connection.mode === 'QR'
+      ? 'Ainda não escreveu para este número'
+      : 'Não escreveu nas últimas 24 horas';
   };
   const toggle = (conversation: Conversation) => {
     if (chosen.some(({ id }) => id === conversation.id))

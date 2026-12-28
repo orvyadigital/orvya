@@ -91,6 +91,8 @@ Route::prefix('superadmin')->group(function () {
     Route::put('integrations/whatsapp', [P::class, 'saveWhatsapp']);
     Route::post('integrations/whatsapp/test', [P::class, 'testWhatsapp']);
     Route::post('integrations/whatsapp/webhook', [P::class, 'takeWhatsappWebhook']);
+    Route::put('integrations/whatsapp/qr', [P::class, 'saveWhatsappQr']);
+    Route::post('integrations/whatsapp/qr/test', [P::class, 'testWhatsappQr']);
     Route::put('integrations/google', [P::class, 'saveGoogle']);
     Route::delete('integrations/google', [P::class, 'removeGoogle']);
     Route::post('integrations/google/test', [P::class, 'testGoogle']);
