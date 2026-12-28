@@ -7,6 +7,8 @@ import type { IconName } from './Icon';
  */
 export const SYMBOLS = {
   archive: 'archivebox',
+  'arrow-left': 'arrow.left',
+  'arrow-right': 'arrow.right',
   assistant: 'Assistente',
   ban: 'nosign',
   bell: 'bell',

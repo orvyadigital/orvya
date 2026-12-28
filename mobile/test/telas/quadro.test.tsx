@@ -59,6 +59,19 @@ test('"Mover para" leva o cartão na hora e grava a coluna', async () => {
   );
 });
 
+test('outro cartão vai para a coluna enquanto o primeiro ainda é salvo', async () => {
+  const data = board();
+  data.columns[0].items.push(activity({ id: 'a2', title: 'Ligar para o cliente' }));
+  await open({ 'GET /crm/board': data, 'POST /crm/activities/:id/move': () => new Promise(() => {}) });
+  const first = await screen.findByLabelText(/Contestação/);
+  const second = screen.getByLabelText(/Ligar para o cliente/);
+  chooseFromMenus('Mover para Em revisão', 'Mover para Em revisão');
+  await fireEvent(first, 'longPress');
+  await fireEvent(second, 'longPress');
+  await waitFor(() => expect(server.sent('POST /crm/activities/a2/move')).toHaveLength(1));
+  expect(server.sent('POST /crm/activities/a1/move')).toHaveLength(1);
+});
+
 test('o status padrão não pode ser excluído, e o do escritório diz para onde vão as atividades', async () => {
   await open({ 'DELETE /crm/stages/s2': undefined });
   const menus = chooseFromMenus();

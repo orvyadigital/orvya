@@ -138,9 +138,15 @@ export function BoardScreen() {
     canManage
       ? [
           { label: 'Editar status', icon: 'edit', onPress: () => setEditing(stage) },
-          { label: 'Mover para a esquerda', disabled: index === 0 || busy, onPress: () => shift(index, -1) },
+          {
+            label: 'Mover para a esquerda',
+            icon: 'arrow-left',
+            disabled: index === 0 || busy,
+            onPress: () => shift(index, -1),
+          },
           {
             label: 'Mover para a direita',
+            icon: 'arrow-right',
             disabled: index === stages.length - 1 || busy,
             onPress: () => shift(index, 1),
           },

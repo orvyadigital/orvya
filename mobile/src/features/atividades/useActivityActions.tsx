@@ -62,6 +62,8 @@ export function useActivityActions({
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  /** Cartões do quadro que ainda estão sendo salvos na outra coluna. */
+  const moving = useRef(new Set<string>());
 
   const openSheet = (kind: SheetKind, to?: Stage) => (activity: AnyActivity) =>
     setSheet((current) => ({ kind, activity, to, open: true, opening: (current?.opening ?? 0) + 1 }));
@@ -169,16 +171,27 @@ export function useActivityActions({
       }))
     )
       return;
-    if (running.current) return;
-    await moveInBoards(client, activity.id, to);
-    await run(
-      activity,
-      reopening ? 'reopen' : 'update',
-      { loading: 'Alterando status…', done: `Status alterado para “${to.name}”.` },
-      () => place(activity.id, to),
-    );
-    // Na falha, o cartão volta ao lugar.
-    void refresh('crm');
+    // Outro cartão não espera por este; o mesmo não vai a dois lugares ao mesmo tempo.
+    if (moving.current.has(activity.id)) return;
+    moving.current.add(activity.id);
+    setBusy(true);
+    const id = toast.loading('Alterando status…');
+    try {
+      await moveInBoards(client, activity.id, to);
+      const [detail] = await Promise.all([place(activity.id, to), pause(SHEET_EXIT)]);
+      toast.success(`Status alterado para “${to.name}”.`, { id });
+      client.setQueryData(activityKey(detail.id), detail);
+      await onChange?.(reopening ? 'reopen' : 'update');
+    } catch (error) {
+      toastRefusal(toast, error, activity, id);
+    } finally {
+      moving.current.delete(activity.id);
+      // Só o último busca o quadro: antes disso, os outros voltariam à coluna antiga. Na falha, o cartão volta ao lugar.
+      if (!moving.current.size) {
+        setBusy(running.current);
+        void refresh('activities');
+      }
+    }
   };
 
   const restore = async (activityId: string) => {
