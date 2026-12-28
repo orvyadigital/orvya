@@ -4,13 +4,14 @@ import { categoryLabel } from './presentation';
 import type { AlertCounts } from './types';
 
 export type AlertTab = 'IMPORTANT' | 'ALL' | (typeof ALERT_CATEGORIES)[number];
-export type Reading = 'ALL' | 'UNREAD' | 'READ';
+export type Reading = 'ALL' | 'UNREAD' | 'READ' | 'TRASH';
 
 /** "Tudo" não existe na página do web, mas é o que o painel do sino mostra: sem ele, a linha lida sumiria da lista. */
 export const READINGS: { value: Reading; label: string }[] = [
   { value: 'ALL', label: 'Tudo' },
   { value: 'UNREAD', label: 'Não lidas' },
   { value: 'READ', label: 'Lidas' },
+  { value: 'TRASH', label: 'Lixeira' },
 ];
 
 export interface AlertFilter {
@@ -18,14 +19,21 @@ export interface AlertFilter {
   category?: string;
   unread?: true;
   read?: true;
+  /** Sem ele, o servidor só devolve as que estão fora da lixeira. */
+  trashed?: true;
 }
 
 /** Filtro da aba, também o alcance de "marcar todas". */
 export const tabFilter = (tab: AlertTab): Pick<AlertFilter, 'important' | 'category'> =>
   tab === 'IMPORTANT' ? { important: true } : tab === 'ALL' ? {} : { category: tab };
 
-export const readingFilter = (reading: Reading): Pick<AlertFilter, 'unread' | 'read'> =>
-  reading === 'UNREAD' ? { unread: true } : reading === 'READ' ? { read: true } : {};
+const READING_FILTER: Record<Reading, Pick<AlertFilter, 'unread' | 'read' | 'trashed'>> = {
+  ALL: {},
+  UNREAD: { unread: true },
+  READ: { read: true },
+  TRASH: { trashed: true },
+};
+export const readingFilter = (reading: Reading) => READING_FILTER[reading];
 
 export const unreadOf = (tab: AlertTab, counts: AlertCounts | undefined): number =>
   (tab === 'ALL' ? counts?.unread : tab === 'IMPORTANT' ? counts?.important : counts?.byCategory?.[tab]) ?? 0;
@@ -46,7 +54,12 @@ export function tabsOf(counts: AlertCounts | undefined, current: AlertTab): TabI
   ];
 }
 
-const STATUS: Record<Reading, string> = { ALL: '', UNREAD: ' não lida', READ: ' lida' };
+const STATUS: Record<Reading, string> = {
+  ALL: '',
+  UNREAD: ' não lida',
+  READ: ' lida',
+  TRASH: ' excluída',
+};
 
 export function emptyTitle(tab: AlertTab, reading: Reading): string {
   if (tab === 'ALL') return reading === 'ALL' ? 'Tudo em dia' : `Nenhuma notificação${STATUS[reading]}`;

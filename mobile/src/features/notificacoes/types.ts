@@ -11,6 +11,8 @@ export interface AlertRow {
   body: string | null;
   link: string | null;
   readAt: string | null;
+  /** Quando a pessoa a excluiu; vazio fora da lixeira. */
+  trashedAt?: string | null;
   /** Muda quando chegam novos andamentos ao mesmo aviso; por isso acompanha o pedido de marcar como lida. */
   createdAt: string;
   contextLabel?: string | null;

@@ -30,12 +30,20 @@ export function withChanges(rows: AlertRow[], changes: Changes): AlertRow[] {
   return left.length ? [...merged, ...left].sort((a, b) => b.createdAt.localeCompare(a.createdAt)) : merged;
 }
 
+/** Lixeira: a versão vista vai junto, e o aviso que ganhou um andamento depois dela fica como está. */
+const moveTo =
+  (action: 'TRASH' | 'RESTORE') =>
+  ({ id, createdAt }: AlertRow) =>
+    api.post('/alerts/bulk', { action, items: [{ id, createdAt }] });
+
 const requests = {
   // A data vista na tela vai junto: o servidor não marca como lido o andamento que chegou depois dela.
   read: ({ id, createdAt }: AlertRow) => api.post(`/alerts/${id}/read`, { createdAt }),
   unread: ({ id }: AlertRow) => api.post(`/alerts/${id}/unread`),
   important: ({ id }: AlertRow) => api.patch(`/alerts/${id}/important`, { important: true }),
   ordinary: ({ id }: AlertRow) => api.patch(`/alerts/${id}/important`, { important: false }),
+  trash: moveTo('TRASH'),
+  restore: moveTo('RESTORE'),
 };
 export type AlertAction = keyof typeof requests;
 
@@ -44,6 +52,8 @@ export const ACTION_LABELS: Record<AlertAction, { one: string; many: string }> =
   unread: { one: 'Marcar como não lida', many: 'Marcar como não lidas' },
   important: { one: 'Marcar como importante', many: 'Marcar como importantes' },
   ordinary: { one: 'Remover dos importantes', many: 'Remover dos importantes' },
+  trash: { one: 'Excluir', many: 'Excluir' },
+  restore: { one: 'Restaurar', many: 'Restaurar' },
 };
 
 /** Desenho de cada ação nos menus. */
@@ -52,14 +62,32 @@ export const ACTION_ICONS: Record<AlertAction, MenuIcon> = {
   unread: 'envelope',
   important: 'star',
   ordinary: 'times-circle',
+  trash: 'trash-alt',
+  restore: 'undo',
 };
 
 /** A ação muda alguma coisa nesta notificação. */
-export const applies = (action: AlertAction, { readAt, important }: AlertRow) =>
-  ({ read: !readAt, unread: !!readAt, important: !important, ordinary: important })[action];
+export const applies = (action: AlertAction, { readAt, important, trashedAt }: AlertRow) =>
+  // Na lixeira, a única ação é tirar de lá.
+  trashedAt
+    ? action === 'restore'
+    : {
+        read: !readAt,
+        unread: !!readAt,
+        important: !important,
+        ordinary: important,
+        trash: true,
+        restore: false,
+      }[action];
+
+/** Ações que tiram a notificação da lista aberta. */
+type Leaving = 'trash' | 'restore';
+const leaves = (action: AlertAction): action is Leaving => action === 'trash' || action === 'restore';
+/** O aviso que ganha outro andamento recebe outra data: para a lista, é outro. */
+const versionOf = ({ id, createdAt }: AlertRow) => `${id}:${createdAt}`;
 
 type Mark = Partial<Pick<AlertRow, 'readAt' | 'important'>>;
-const markOf = (action: AlertAction): Mark => {
+const markOf = (action: Exclude<AlertAction, Leaving>): Mark => {
   if (action === 'read') return { readAt: new Date().toISOString() };
   return action === 'unread' ? { readAt: null } : { important: action === 'important' };
 };
@@ -72,18 +100,58 @@ export function useAlertMarks(rows: AlertRow[], scope: string) {
   const client = useQueryClient();
   const toast = useToast();
   const [changes, setChanges] = useState(NONE);
+  /** As que saíram desta lista, para a lixeira ou dela, na hora, sem esperar o servidor. */
+  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [current, setCurrent] = useState(scope);
   const [busy, setBusy] = useState(false);
   const pending = useRef(new Set<string>());
   if (current !== scope) {
     setCurrent(scope);
     setChanges(NONE);
+    setGone(new Set());
   }
 
   const refresh = () => client.invalidateQueries({ queryKey: ['alerts'] });
   const reset = () => setChanges(NONE);
 
-  const apply = async (action: AlertAction, row: AlertRow) => {
+  const away = (targets: AlertRow[], out: boolean) =>
+    setGone((current) => {
+      const next = new Set(current);
+      for (const row of targets) {
+        if (out) next.add(versionOf(row));
+        else next.delete(versionOf(row));
+      }
+      return next;
+    });
+
+  /** Exclui ou restaura uma. Excluir se desfaz pelo próprio aviso, além da lixeira. */
+  const move = async (action: Leaving, row: AlertRow) => {
+    away([row], true);
+    try {
+      await requests[action](row);
+      if (action === 'trash') void iphone.dismiss(row.id);
+      toast.success(action === 'trash' ? 'Notificação movida para a lixeira.' : 'Notificação restaurada.', {
+        action: action === 'trash' ? { label: 'Desfazer', onPress: () => void undo(row) } : undefined,
+      });
+      void refresh();
+    } catch (error) {
+      away([row], false);
+      toast.error(error);
+    }
+  };
+  const undo = async (row: AlertRow) => {
+    try {
+      await requests.restore(row);
+      // Excluir também marca como lida: a que não estava volta a ficar por ler.
+      if (!row.readAt) await requests.unread(row);
+      away([row], false);
+      void refresh();
+    } catch (error) {
+      toast.error(error);
+    }
+  };
+
+  const apply = async (action: Exclude<AlertAction, Leaving>, row: AlertRow) => {
     const mark = markOf(action);
     // Leitura e importância são independentes: uma não espera a outra, e a recusa de uma não desfaz a outra.
     const key = `${row.id}:${Object.keys(mark)[0]}`;
@@ -119,7 +187,8 @@ export function useAlertMarks(rows: AlertRow[], scope: string) {
     const run = async (row: AlertRow) => {
       try {
         await requests[action](row);
-        if (action === 'read') void iphone.dismiss(row.id);
+        if (action === 'read' || action === 'trash') void iphone.dismiss(row.id);
+        if (leaves(action)) away([row], true);
       } catch (error) {
         failed.push(row.id);
         reason ??= error;
@@ -166,11 +235,12 @@ export function useAlertMarks(rows: AlertRow[], scope: string) {
   };
 
   return {
-    items: withChanges(rows, changes),
+    items: withChanges(rows, changes).filter((row) => !gone.has(versionOf(row))),
     busy,
     reset,
     refresh,
     apply,
+    move,
     applyAll,
     markAll,
     toggleRead: (row: AlertRow) => {

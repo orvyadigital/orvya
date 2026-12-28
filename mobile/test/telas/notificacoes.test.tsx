@@ -396,12 +396,29 @@ describe('seleção', () => {
     expect(await row(/Prazo se aproximando/)).toBeSelected();
   });
 
+  test('excluir leva para a lixeira, e "Desfazer" devolve', async () => {
+    await open(ROWS, { 'POST /alerts/bulk': { updated: 1 } });
+    chooseFromMenus('Excluir');
+    await fireEvent(await row(/Prazo se aproximando/), 'longPress');
+    await waitFor(() =>
+      expect(server.sent('POST /alerts/bulk')[0]?.body).toMatchObject({
+        action: 'TRASH',
+        items: [{ id: 'a-prazo' }],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByLabelText(/Prazo se aproximando/)).toBeNull());
+    await fireEvent.press(await screen.findByText('Desfazer'));
+    await waitFor(() =>
+      expect(server.sent('POST /alerts/bulk')[1]?.body).toMatchObject({ action: 'RESTORE' }),
+    );
+  });
+
   test('as outras ações ficam no menu, e só as que fazem sentido', async () => {
     await open();
     await select(/Prazo se aproximando/);
     chooseFromMenus('Remover dos importantes');
     await fireEvent.press(await header('Mais ações'));
-    expect(openedMenus.at(-1)?.options).toEqual(['Remover dos importantes']);
+    expect(openedMenus.at(-1)?.options).toEqual(['Remover dos importantes', 'Excluir']);
     await waitFor(() =>
       expect(server.sent('PATCH /alerts/a-prazo/important')[0]?.body).toEqual({ important: false }),
     );

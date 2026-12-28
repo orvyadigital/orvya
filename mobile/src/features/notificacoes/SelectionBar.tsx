@@ -4,7 +4,7 @@ import { Footer } from '@/components/Screen';
 import type { AlertRow } from './types';
 import { ACTION_ICONS, ACTION_LABELS, applies, type AlertAction } from './useAlertMarks';
 
-const ACTIONS: AlertAction[] = ['read', 'unread', 'important', 'ordinary'];
+const ACTIONS: AlertAction[] = ['read', 'unread', 'important', 'ordinary', 'trash', 'restore'];
 
 /** Ações nas notificações escolhidas: a de leitura à vista e as demais no menu. */
 export function SelectionBar({
@@ -36,6 +36,7 @@ export function SelectionBar({
           actions: possible.slice(1).map((action) => ({
             label: ACTION_LABELS[action].many,
             icon: ACTION_ICONS[action],
+            destructive: action === 'trash',
             onPress: () => onAction(action),
           })),
         }}

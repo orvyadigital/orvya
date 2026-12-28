@@ -11,6 +11,6 @@ Gaveta de 478 px à direita, com as abas Não lidas, Todas e Lixeira. O filtro "
 `Alert.trashedAt` é a data em que a pessoa excluiu o aviso; vazio, o aviso está fora da lixeira. Nada é apagado do banco.
 
 - Excluir também marca como lido. Por isso, contadores, push e o número do ODSign no menu, que olham só `readAt`, não contam a lixeira.
-- `GET /alerts` só devolve a lixeira com `trashed=true`; `read-all` e `unread-all` não a alcançam. O aplicativo do celular segue sem ver os excluídos.
+- `GET /alerts` só devolve a lixeira com `trashed=true`; `read-all` e `unread-all` não a alcançam. No aplicativo, a lixeira é uma das opções do filtro de leitura; as versões instaladas antes dela seguem sem ver os excluídos.
 - Restaurar devolve o aviso à lista já lido. Marcar como não lido também o tira da lixeira.
 - Um andamento novo no mesmo grupo de avisos do processo tira o grupo da lixeira.

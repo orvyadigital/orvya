@@ -21,8 +21,9 @@ import type { AlertRow } from './types';
 import { ACTION_ICONS, ACTION_LABELS, type AlertAction } from './useAlertMarks';
 
 /**
- * Uma notificação. O toque abre; arrastar para a direita troca entre lida e não lida e, para a esquerda, guarda nos
- * importantes. A bolinha e o ponto de exclamação, à direita, fazem o mesmo com um toque, como no web.
+ * Uma notificação. O toque abre; arrastar para a direita troca entre lida e não lida e, para a esquerda, mostra os botões de
+ * guardar nos importantes e de excluir. A bolinha e o ponto de exclamação, à direita, trocam a leitura e a importância com um
+ * toque, como no web. Na lixeira, arrastar restaura.
  */
 export function NotificationRow({
   alert,
@@ -31,6 +32,7 @@ export function NotificationRow({
   onOpen,
   onToggleRead,
   onToggleImportant,
+  onMove,
   onSelect,
 }: {
   alert: AlertRow;
@@ -40,6 +42,8 @@ export function NotificationRow({
   onOpen: () => void;
   onToggleRead: () => void;
   onToggleImportant: () => void;
+  /** Exclui ou, na lixeira, restaura. */
+  onMove: (action: 'trash' | 'restore') => void;
   /** Marca ou desmarca a linha; fora da seleção, começa uma. */
   onSelect: () => void;
 }) {
@@ -56,32 +60,46 @@ export function NotificationRow({
   });
   const read = actionOf(unread ? 'read' : 'unread', onToggleRead);
   const important = actionOf(alert.important ? 'ordinary' : 'important', onToggleImportant);
+  const trashed = !!alert.trashedAt;
   const actions: MenuAction[] = [
-    read,
-    important,
+    ...(trashed
+      ? [actionOf('restore', () => onMove('restore'))]
+      : [read, important, { ...actionOf('trash', () => onMove('trash')), destructive: true }]),
     { label: 'Selecionar', icon: 'check-square', onPress: onSelect },
   ];
   const suggestions = alert.matter && !selection ? (alert.hearingSuggestions ?? []) : [];
   return (
     <SwipeRow
       enabled={!selection}
-      direct="both"
+      direct={trashed ? 'both' : 'leading'}
       leading={[
-        {
-          label: unread ? 'Lida' : 'Não lida',
-          icon: unread ? 'envelope-open' : 'envelope',
-          color: colors.primary,
-          onPress: onToggleRead,
-        },
+        trashed
+          ? { label: 'Restaurar', icon: 'undo', color: colors.primary, onPress: () => onMove('restore') }
+          : {
+              label: unread ? 'Lida' : 'Não lida',
+              icon: unread ? 'envelope-open' : 'envelope',
+              color: colors.primary,
+              onPress: onToggleRead,
+            },
       ]}
-      trailing={[
-        {
-          label: alert.important ? 'Remover' : 'Importante',
-          icon: 'exclamation',
-          color: alert.important ? colors.gray : colors.danger,
-          onPress: onToggleImportant,
-        },
-      ]}
+      trailing={
+        trashed
+          ? []
+          : [
+              {
+                label: alert.important ? 'Remover' : 'Importante',
+                icon: 'exclamation',
+                color: alert.important ? colors.gray : colors.warning,
+                onPress: onToggleImportant,
+              },
+              {
+                label: 'Excluir',
+                icon: 'trash-alt',
+                color: colors.danger,
+                onPress: () => onMove('trash'),
+              },
+            ]
+      }
     >
       <View
         style={[
@@ -93,7 +111,7 @@ export function NotificationRow({
       >
         <Row
           last
-          style={[styles.row, !selection && styles.rowWithMarks]}
+          style={[styles.row, !selection && !trashed && styles.rowWithMarks]}
           selected={selection?.checked}
           onPress={selection ? onSelect : onOpen}
           menu={selection ? undefined : { actions }}
@@ -141,7 +159,7 @@ export function NotificationRow({
             </Text>
           )}
         </Row>
-        {!selection && (
+        {!selection && !trashed && (
           <View style={styles.marks}>
             <Mark label={read.label} onPress={onToggleRead}>
               <View style={[styles.dot, unread ? styles.dotUnread : styles.dotRead]} />

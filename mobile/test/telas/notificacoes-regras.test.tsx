@@ -155,6 +155,7 @@ describe('abas', () => {
     ['ALL', 'READ', 'Nenhuma notificação lida'],
     ['IMPORTANT', 'UNREAD', 'Nenhuma notificação importante não lida'],
     ['TASK', 'READ', 'Nenhuma notificação lida nesta categoria'],
+    ['ALL', 'TRASH', 'Nenhuma notificação excluída'],
   ] as const)('%s e %s, vazia: %s', (tab, reading, title) => {
     expect(emptyTitle(tab, reading)).toBe(title);
   });

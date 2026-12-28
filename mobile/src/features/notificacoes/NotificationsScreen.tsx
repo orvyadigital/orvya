@@ -71,7 +71,7 @@ export function NotificationsScreen() {
   };
 
   const open = (row: AlertRow) => {
-    if (!row.readAt) void marks.apply('read', row);
+    if (!row.readAt && !row.trashedAt) void marks.apply('read', row);
     const { href, reason } = destinationOf(row.link, perms);
     if (href) {
       openHref(href);
@@ -121,6 +121,7 @@ export function NotificationsScreen() {
                           {
                             label: 'Marcar todas como lidas',
                             icon: 'envelope-open',
+                            hidden: reading === 'TRASH',
                             disabled: marks.busy || !unread,
                             onPress: () => void marks.markAll(true, tabFilter(tab)),
                           },
@@ -128,7 +129,7 @@ export function NotificationsScreen() {
                             label: 'Marcar todas como não lidas',
                             icon: 'envelope',
                             // Como no web, só onde aparecem notificações lidas.
-                            hidden: reading === 'UNREAD',
+                            hidden: reading === 'UNREAD' || reading === 'TRASH',
                             disabled: marks.busy || (total ?? 0) <= (reading === 'ALL' ? unread : 0),
                             onPress: () => void marks.markAll(false, tabFilter(tab)),
                           },
@@ -175,7 +176,17 @@ export function NotificationsScreen() {
             </ListHeader>
           </>
         }
-        empty={<EmptyState illustration="notifications" title={emptyTitle(tab, reading)} />}
+        empty={
+          <EmptyState
+            illustration="notifications"
+            title={emptyTitle(tab, reading)}
+            description={
+              reading === 'TRASH'
+                ? 'As notificações que você excluir ficam aqui e podem ser restauradas.'
+                : undefined
+            }
+          />
+        }
         renderHeader={(section) => <GroupTitle title={section.title} />}
         renderItem={(row) => (
           <NotificationRow
@@ -185,6 +196,7 @@ export function NotificationsScreen() {
             onOpen={() => open(row)}
             onToggleRead={() => marks.toggleRead(row)}
             onToggleImportant={() => marks.toggleImportant(row)}
+            onMove={(action) => void marks.move(action, row)}
             onSelect={() => selection.toggle(row)}
           />
         )}
