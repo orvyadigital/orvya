@@ -85,12 +85,14 @@ export default function ActivityOverlayHost() {
   const navigate = useNavigate();
   const toast = useToast();
   // SSE global: atualiza contadores de alertas em tempo real e avisa sobre novos alertas. Os andamentos recebidos
-  // (o evento traz `matterId`) ficam só no sino e na página Notificações, sem aviso na tela.
+  // (o evento traz `matterId`) e as conversas do WhatsApp (28/12/2026, pedido do dono) ficam só no sino e na página
+  // Notificações, sem aviso na tela; a notificação do navegador das conversas não passa por aqui.
   useLiveEvents((type, data) => {
     if (
       type === 'alert.created' &&
       data?.title &&
       !data.matterId &&
+      !String(data.link ?? '').startsWith('/app/crm/conversas') &&
       !window.location.pathname.startsWith('/app/alerts')
     )
       toast.info(

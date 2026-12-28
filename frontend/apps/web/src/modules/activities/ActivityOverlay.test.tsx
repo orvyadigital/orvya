@@ -140,3 +140,11 @@ it('mantém o aviso na tela, com o botão Ver, para as demais notificações', a
   fireEvent.click(within(await toastOf('1 nova publicação recebida')).getByRole('button', { name: 'Ver' }));
   expect(screen.getByTestId('where').textContent).toBe('/app/publications');
 });
+
+it('a conversa do WhatsApp não aparece em aviso na tela', async () => {
+  renderHost();
+  created({ title: 'Nova mensagem de Ana no WhatsApp', link: '/app/crm/conversas/c1' });
+  created({ title: 'Tarefa delegada', link: '/app/activities' });
+  await toastOf('Tarefa delegada');
+  expect(screen.queryByText('Nova mensagem de Ana no WhatsApp')).toBeNull();
+});

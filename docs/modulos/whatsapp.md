@@ -76,6 +76,7 @@ Web Push próprio, sem serviço de terceiros além do servidor de cada navegador
 
 - As chaves nascem no `orvya:setup` e ficam em `GlobalSetting` (`push.web`), a privada cifrada. Trocá-las desliga todos os navegadores.
 - "Mostrar notificações" vale por navegador e sai com a sessão. As demais opções são da pessoa (`notificationPrefs.whatsappWeb`).
+- As conversas não abrem aviso na tela do app (toast): ficam no sino, em Notificações e no navegador.
 - Uma notificação por mensagem do cliente, em uma tentativa. Enquanto o Orvya IA responde sozinho, só a passagem para a equipe avisa. Em segredo de justiça, a prévia nunca aparece.
 
 ## Respostas rápidas
