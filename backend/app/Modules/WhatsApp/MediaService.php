@@ -42,8 +42,13 @@ class MediaService
         $c = WhatsAppConnection::query()->where('id', $conversation->connectionId)->firstOrFail();
         try {
             $file = $this->connections->client($c)->download($m->mediaId);
-        } catch (MetaException|AppError $e) {
-            if ($e instanceof MetaException && ($e->transient() || $e->network()) && $job->attemptsMade + 1 < $job->maxAttempts) {
+            $key = $this->storage->key($m->tenantId, 'whatsapp/'.$conversation->id, (string) $m->mediaName);
+            $mime = mb_substr(trim(explode(';', $file['mime'])[0]), 0, 120) ?: 'application/octet-stream';
+            $this->storage->put($key, $file['bytes'], $mime);
+        } catch (Throwable $e) {
+            // Recusa da Meta ou número desconectado não mudam ao repetir; o resto (rede, armazenamento) tenta até a última vez.
+            $final = $e instanceof MetaException ? ! $e->transient() && ! $e->network() : $e instanceof AppError;
+            if (! $final && $job->attemptsMade + 1 < $job->maxAttempts) {
                 throw $e;
             }
             Log::warning("[WhatsApp] Arquivo da mensagem {$m->id} não baixado: ".$e->getMessage());
@@ -52,9 +57,6 @@ class MediaService
 
             return;
         }
-        $key = $this->storage->key($m->tenantId, 'whatsapp/'.$conversation->id, (string) $m->mediaName);
-        $mime = mb_substr(trim(explode(';', $file['mime'])[0]), 0, 120) ?: 'application/octet-stream';
-        $this->storage->put($key, $file['bytes'], $mime);
         // Dois jobs da mesma mensagem: só um fica com o arquivo.
         $won = WhatsAppMessage::query()->where('id', $m->id)->where('mediaStatus', 'PENDING')->update(['mediaKey' => $key, 'mediaMime' => $mime, 'mediaSize' => strlen($file['bytes']), 'mediaStatus' => 'READY']);
         if (! $won) {

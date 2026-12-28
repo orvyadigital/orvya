@@ -36,6 +36,7 @@ use App\Models\Honorary;
 use App\Models\LawsuitMonitor;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\MessageTemplate;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\OfficeBillingSettings;
@@ -49,6 +50,8 @@ use App\Models\RgpsCalculation;
 use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\Transfer;
+use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppMessage;
 use App\Modules\Captain\LegalBase\OfficeProfile;
 use App\Modules\Captain\Office\OfficeChatAttachments;
 use App\Modules\Captain\Office\OfficeChatLive;
@@ -323,8 +326,9 @@ class OfficeService
             $calculations = RgpsCalculation::admin()->where('tenantId', $tenantId)->whereRaw('"pdfs" <> \'{}\'')->get(['pdfs']);
             // Arquivos da conversa: os anexados à pergunta (`parts`) e os gerados pelo Orvya IA (`proposals`).
             $messages = CaptainChatMessage::admin()->where('tenantId', $tenantId)->whereRaw('("parts"::text LIKE \'%"key"%\' OR "proposals"::text LIKE \'%"key"%\')')->get(['parts', 'proposals']);
+            $whatsapp = WhatsAppMessage::admin()->where('tenantId', $tenantId)->whereNotNull('mediaKey')->pluck('mediaKey')->all();
             $storageKeys = [
-                ...$docs, ...$attachments,
+                ...$docs, ...$attachments, ...$whatsapp,
                 ...$calculations->flatMap(static fn ($row) => RgpsCalculationsService::pdfKeys($row->pdfs))->all(),
                 ...$messages->flatMap(static fn ($row) => [...array_column(OfficeChatAttachments::of($row->parts), 'key'), ...OfficeDocuments::keys($row->proposals)])->all(),
                 ...$expenses->flatMap(static fn ($row) => $row->attachmentKeys)->all(),
@@ -352,6 +356,8 @@ class OfficeService
                 OfficeChatLive::stop($chatId, OfficeChatLive::DISCARD);
             }
             $r['captainChats'] = $where(CaptainChat::class)->delete();
+            // As mensagens saem junto; os números continuam conectados.
+            $r['whatsappConversations'] = $where(WhatsAppConversation::class)->delete();
             $where(CaptainRun::class)->delete();
             $where(CaptainContactInsight::class)->delete();
             $where(HearingSuggestionFeedback::class)->delete();
@@ -374,8 +380,9 @@ class OfficeService
             $r['contacts'] = $where(Contact::class)->delete();
             $where(Alert::class)->delete();
             OfficeBillingSettings::admin()->where('tenantId', $tenantId)->update(['nextInvoiceNumber' => 1]);
-            // Dos arquivos que contam no espaço usado, só os modelos de documento sobrevivem à limpeza.
-            $kept = (int) DocumentTemplate::admin()->where('tenantId', $tenantId)->sum('sizeBytes');
+            // Dos arquivos que contam no espaço usado, só os modelos de documento e os anexos das respostas rápidas sobrevivem à limpeza.
+            $kept = (int) DocumentTemplate::admin()->where('tenantId', $tenantId)->sum('sizeBytes')
+                + (int) MessageTemplate::admin()->where('tenantId', $tenantId)->whereNotNull('attachment')->get(['attachment'])->sum(static fn ($t) => (int) ($t->attachment['size'] ?? 0));
             Tenant::admin()->where('id', $tenantId)->update(['storageUsedBytes' => $kept]);
             $this->audit->log(['action' => 'office.maintenance.cleanupAccount', 'entity' => 'Tenant', 'entityId' => $tenantId, 'after' => $r]);
 

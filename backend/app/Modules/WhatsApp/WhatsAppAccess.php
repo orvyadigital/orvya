@@ -68,6 +68,14 @@ class WhatsAppAccess
         return $members->filter(static fn ($m) => $m->isAdmin || isset($chosen[$m->userId]))->pluck('userId')->values()->all();
     }
 
+    /** Quem recebe o aviso de uma conversa: o responsável, se ainda atende o número; senão, todos os que atendem. @return list<string> */
+    public function alertIds(WhatsAppConnection $c, WhatsAppConversation $conversation): array
+    {
+        $ids = $this->userIds($c);
+
+        return in_array($conversation->assignedToId, $ids, true) ? [$conversation->assignedToId] : $ids;
+    }
+
     /** @return list<string> */
     public static function adminIds(string $tenantId): array
     {

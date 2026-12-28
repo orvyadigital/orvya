@@ -202,4 +202,49 @@ class WhatsAppConexaoTest extends TestCase
         $this->deliver($c, 'account_update', ['event' => 'PARTNER_REMOVED', 'waba_info' => ['waba_id' => $c->wabaId]]);
         $this->assertNotSame('ACTIVE', $c->refresh()->status);
     }
+
+    public function test_o_mesmo_aviso_da_conta_em_outra_hora_e_outro_acontecimento(): void
+    {
+        $this->platform();
+        $c = $this->number($this->office());
+        $removed = static fn (int $time) => ['object' => 'whatsapp_business_account', 'entry' => [['id' => $c->wabaId, 'time' => $time, 'changes' => [['field' => 'account_update', 'value' => ['event' => 'PARTNER_REMOVED', 'waba_info' => ['waba_id' => $c->wabaId]]]]]]];
+        $this->webhook($removed(1798000000))->assertOk();
+        $this->webhook($removed(1798000000))->assertOk();
+        $this->processEvents($c);
+        $this->assertSame(1, WebhookEvent::admin()->where('externalId', 'like', $c->id.':%')->count());
+        $this->assertSame('RECONNECT_REQUIRED', $c->refresh()->status);
+
+        // Conectado de novo e removido outra vez, semanas depois.
+        $c->update(['status' => 'ACTIVE']);
+        $this->webhook($removed(1799000000))->assertOk();
+        $this->processEvents($c);
+        $this->assertSame('RECONNECT_REQUIRED', $c->refresh()->status);
+    }
+
+    public function test_refazer_a_conexao_que_falha_nao_derruba_o_numero_que_funciona(): void
+    {
+        $this->platform();
+        $t = $this->office();
+        $waba = self::digits();
+        $phone = self::phone();
+        $n = $this->number($t, ['phoneNumberId' => $phone['id'], 'wabaId' => $waba]);
+        Http::fake(['*/subscribed_apps*' => static fn (Request $r) => $r->method() === 'GET' ? Http::response(['data' => []]) : Http::response(['error' => ['code' => 100, 'message' => 'recusado']], 400)]);
+        $this->meta($waba, $phone);
+        $this->assertGreaterThanOrEqual(400, $t['client']->post('/whatsapp/connections', self::CODE)->getStatusCode());
+        $n->refresh();
+        $this->assertSame(['ACTIVE', 'token-de-teste', null], [$n->status, Crypto::decrypt($n->tokenEnc), $n->disconnectedAt]);
+    }
+
+    public function test_numero_que_perdeu_o_registro_na_meta_e_ativado_de_novo_com_o_mesmo_pin(): void
+    {
+        $this->platform();
+        $t = $this->office();
+        $waba = self::digits();
+        $phone = self::phone(false);
+        $n = $this->number($t, ['phoneNumberId' => $phone['id'], 'wabaId' => $waba, 'mode' => 'CLOUD', 'status' => 'RECONNECT_REQUIRED', 'pinEnc' => Crypto::encrypt('123456')]);
+        $this->meta($waba, $phone);
+        $t['client']->post('/whatsapp/connections', self::CODE)->assertSuccessful()->assertJsonPath('status', 'ACTIVE')->assertJsonPath('needsPin', false);
+        Http::assertSent(static fn (Request $q) => str_contains($q->url(), "/{$phone['id']}/register") && $q['pin'] === '123456');
+        $this->assertSame('123456', Crypto::decrypt($n->refresh()->pinEnc));
+    }
 }

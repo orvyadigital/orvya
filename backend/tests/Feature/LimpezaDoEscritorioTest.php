@@ -16,6 +16,7 @@ use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
 use App\Models\HearingSuggestionFeedback;
 use App\Models\Matter;
+use App\Models\MessageTemplate;
 use App\Models\OdsignConnection;
 use App\Models\OdsignEnvelope;
 use App\Models\ProcessMonitoring;
@@ -25,6 +26,10 @@ use App\Models\ProviderStatementLine;
 use App\Models\Publication;
 use App\Models\PublicationSearch;
 use App\Models\RgpsCalculation;
+use App\Models\Tenant;
+use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppMessage;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -131,6 +136,25 @@ class LimpezaDoEscritorioTest extends TestCase
         $this->assertSame([null, null, null], [$conta->chargeSyncedAt, $conta->chargeSyncFrom, $conta->statementSyncedAt]);
         // A conferência do ODSign continua de agora: o que já existia lá não volta sozinho.
         $this->assertTrue(OdsignConnection::admin()->where('tenantId', $tenant->id)->firstOrFail()->syncedUntil->isFuture());
+    }
+
+    public function test_limpeza_de_conta_leva_as_conversas_do_whatsapp_e_mantem_o_numero_e_as_respostas_rapidas(): void
+    {
+        ['agent' => $client, 'tenant' => $tenant] = $this->escritorio();
+        $storage = app(StorageService::class);
+        $key = $storage->key($tenant->id, 'whatsapp', 'rg.pdf');
+        $storage->put($key, 'pdf', 'application/pdf');
+        $base = ['tenantId' => $tenant->id];
+        $numero = WhatsAppConnection::admin()->create($base + ['name' => 'Recepção', 'mode' => 'COEXISTENCE', 'wabaId' => '1'.self::uid(), 'phoneNumberId' => '1'.self::uid(), 'displayPhone' => '+55 11 4000-0000', 'connectedAt' => Carbon::now()]);
+        $conversa = WhatsAppConversation::admin()->create($base + ['connectionId' => $numero->id, 'waId' => '5511987654321', 'profileName' => 'Ana']);
+        WhatsAppMessage::admin()->create($base + ['conversationId' => $conversa->id, 'direction' => 'IN', 'origin' => 'CUSTOMER', 'type' => 'document', 'mediaStatus' => 'READY', 'mediaKey' => $key, 'mediaSize' => 3, 'status' => 'RECEIVED', 'sentAt' => Carbon::now()]);
+        MessageTemplate::admin()->create($base + ['kind' => 'QUICK', 'name' => 'contrato', 'shortcut' => 'contrato', 'body' => '', 'attachment' => ['key' => 'mantido', 'name' => 'c.pdf', 'mime' => 'application/pdf', 'size' => 70]]);
+
+        $client->post('/office/maintenance/cleanup-account', ['confirm' => $tenant->name])->assertOk()->assertJson(['whatsappConversations' => 1]);
+
+        $this->assertSame([0, 0, 1], [WhatsAppConversation::admin()->where($base)->count(), WhatsAppMessage::admin()->where($base)->count(), WhatsAppConnection::admin()->where($base)->count()]);
+        $this->assertNull($storage->size($key));
+        $this->assertSame(70, (int) Tenant::admin()->where('id', $tenant->id)->value('storageUsedBytes'));
     }
 
     /** A captura relê os últimos dias e grava pelo id: sem o registro mínimo, as publicações apagadas voltariam com aviso novo. */

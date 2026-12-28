@@ -2,19 +2,29 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Jobs\JobHandle;
+use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
+use App\Core\Support\MemberRemoval;
+use App\Models\Alert;
 use App\Models\Contact;
+use App\Models\Matter;
+use App\Models\Membership;
 use App\Models\MessageTemplate;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConnectionAccess;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
+use App\Modules\WhatsApp\MediaService;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-/** CRM › Conversas: recebimento, ordem dos eventos, acesso por número, envio, janela de 24 horas, vínculos e respostas rápidas. */
+/** CRM › WhatsApp: recebimento, ordem dos eventos, acesso por número, envio, janela de 24 horas, vínculos e respostas rápidas. */
 class WhatsAppConversasTest extends TestCase
 {
     use WhatsAppFixtures;
@@ -220,5 +230,74 @@ class WhatsAppConversasTest extends TestCase
         WhatsAppConnection::admin()->where('id', $n->id)->update(['status' => 'DISCONNECTED']);
         $t['client']->get("/whatsapp/conversations/{$c->id}/messages")->assertOk()->assertJsonCount(1, 'items');
         $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-fora0', 'body' => 'Oi'])->assertStatus(409)->assertJsonPath('error.code', 'WHATSAPP_RECONNECT_REQUIRED');
+    }
+
+    public function test_quem_deixou_de_atender_nao_segura_o_aviso_e_quem_sai_libera_as_conversas(): void
+    {
+        $t = $this->office();
+        $member = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $n = $this->number($t, ['accessMode' => 'SELECTED']);
+        $c = $this->conversation($n);
+        $c->update(['assignedToId' => $member['user']->id, 'unreadCount' => 0]);
+        Alert::admin()->where('tenantId', $t['tenant']->id)->delete();
+        $this->deliver($n, 'messages', ['messages' => [self::textMessage('5511987654321', 'Alguém aí?')]]);
+        $this->assertSame([$t['user']->id], Alert::admin()->where('link', '/app/crm/conversas/'.$c->id)->pluck('userId')->all());
+
+        $membership = Membership::admin()->where('tenantId', $t['tenant']->id)->where('userId', $member['user']->id)->firstOrFail();
+        Db::adminTx(static fn () => MemberRemoval::removeOfficeMembership($t['tenant']->id, $membership->id));
+        $this->assertNull($c->refresh()->assignedToId);
+    }
+
+    public function test_so_quem_ve_o_processo_sigiloso_tira_o_vinculo(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        $member = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Sigiloso', 'judicialSecrecy' => true, 'visibility' => 'PRIVATE', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $c->update(['matterId' => $matter->id]);
+        $member['client']->patch("/whatsapp/conversations/{$c->id}", ['matterId' => null])->assertStatus(403);
+        $this->assertSame($matter->id, $c->refresh()->matterId);
+        $t['client']->patch("/whatsapp/conversations/{$c->id}", ['matterId' => null])->assertOk()->assertJsonPath('matter', null);
+    }
+
+    public function test_armazenamento_fora_do_ar_na_ultima_tentativa_deixa_tentar_de_novo(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        $m = self::lastMessage($c);
+        $m->update(['type' => 'document', 'mediaId' => '123', 'mediaStatus' => 'PENDING']);
+        Http::fake(['*' => Http::response(['url' => 'https://lookaside.fbsbx.com/arquivo', 'mime_type' => 'application/pdf'])]);
+        $this->app->instance(StorageService::class, new class(app(SettingsService::class)) extends StorageService
+        {
+            public function put(string $key, string $body, string $contentType = 'application/octet-stream', ?array $to = null): array
+            {
+                throw new \RuntimeException('armazenamento fora do ar');
+            }
+        });
+        $download = static fn (int $attempt) => Ctx::runAsTenant($t['tenant']->id, static fn () => app(MediaService::class)->download($m->id, new JobHandle('t', MediaService::JOB, [], $attempt, 5)));
+        try {
+            $download(0);
+            $this->fail('A primeira falha volta para a fila.');
+        } catch (\RuntimeException) {
+            $this->assertSame('PENDING', $m->refresh()->mediaStatus);
+        }
+        $download(4);
+        $this->assertSame('FAILED', $m->refresh()->mediaStatus);
+    }
+
+    public function test_evento_retomado_avisa_uma_vez_da_mensagem_que_ja_estava_gravada(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $wamid = self::lastMessage($c)->wamid;
+        $alerts = static fn () => Alert::admin()->where('link', '/app/crm/conversas/'.$c->id)->count();
+        // O processo caiu entre gravar a mensagem e avisar.
+        Alert::admin()->where('tenantId', $t['tenant']->id)->delete();
+        foreach (['primeira', 'segunda'] as $n2) {
+            $this->deliver($n, 'messages', ['messages' => [self::textMessage('5511987654321', $n2, $wamid)]]);
+            $this->assertSame(1, $alerts());
+        }
+        $this->assertSame(1, $c->refresh()->unreadCount);
     }
 }

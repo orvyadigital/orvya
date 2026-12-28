@@ -226,7 +226,11 @@ class ConversationsService
             }
             $patch['contactId'] = $b['contactId'];
         }
-        if (array_key_exists('matterId', $b)) {
+        if (array_key_exists('matterId', $b) && $b['matterId'] !== $c->matterId) {
+            // O vínculo é o que mantém a conversa fora do Orvya IA e da transcrição: só o tira quem vê o processo.
+            if (Transcriber::secret($c) && ! Matter::query()->where('id', $c->matterId)->where($this->matters->visibilityWhere())->exists()) {
+                throw Errors::forbidden('A conversa está ligada a um processo em segredo de justiça a que você não tem acesso. Peça a quem acompanha o processo para trocar o vínculo.');
+            }
             $patch['matterId'] = $b['matterId'] !== null ? $this->matters->getVisible($b['matterId'])->id : null;
         }
         if ($patch !== []) {

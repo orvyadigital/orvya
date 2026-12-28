@@ -142,4 +142,46 @@ class WhatsAppOrvyaIaTest extends TestCase
         $this->assertSame('HUMAN', $c->refresh()->aiState);
         Http::assertNotSent(static fn (Request $r) => str_contains($r->url(), '/messages'));
     }
+
+    public function test_modulo_desligado_pela_plataforma_cala_a_resposta_automatica(): void
+    {
+        [, $c] = $this->scenario('AUTO');
+        $this->platform('OFF');
+        $this->answer($c);
+        $this->assertSame([], $this->llm->calls);
+        $this->assertSame([], self::sent($c));
+    }
+
+    public function test_numero_sem_autorizacao_da_meta_avisa_a_equipe_em_vez_da_ia(): void
+    {
+        [$t, $c] = $this->scenario('AUTO');
+        $n = WhatsAppConnection::admin()->findOrFail($c->connectionId);
+        $n->update(['status' => 'RECONNECT_REQUIRED']);
+        $c->update(['unreadCount' => 0]);
+        $this->conversation($n, body: 'Alguém aí?');
+        $this->assertTrue(Alert::admin()->where('userId', $t['user']->id)->where('link', '/app/crm/conversas/'.$c->id)->exists());
+    }
+
+    public function test_audio_sem_transcricao_antes_do_texto_passa_para_a_equipe(): void
+    {
+        [, $c] = $this->scenario('AUTO', 'Tenho audiência amanhã');
+        self::lastMessage($c)->update(['type' => 'voice', 'body' => null, 'mediaStatus' => 'READY', 'transcriptStatus' => 'FAILED']);
+        $this->conversation(WhatsAppConnection::admin()->findOrFail($c->connectionId), body: 'Pode me ajudar?');
+        $this->answer($c);
+        $this->assertSame([], $this->llm->calls);
+        $this->assertSame(['HUMAN', 'O áudio não foi entendido.'], [$c->refresh()->aiState, $c->handoffReason]);
+    }
+
+    public function test_resposta_automatica_que_a_meta_nao_entregou_passa_para_a_equipe(): void
+    {
+        [$t, $c] = $this->scenario('AUTO');
+        $this->llm->script = [['text' => 'Leve RG e comprovante.']];
+        $this->answer($c);
+        $sent = self::lastMessage($c);
+        $this->assertSame('AI', $sent->origin);
+        $this->deliver(WhatsAppConnection::admin()->findOrFail($c->connectionId), 'messages', ['statuses' => [['id' => $sent->wamid, 'status' => 'failed', 'timestamp' => (string) time(), 'errors' => [['code' => 131042]]]]]);
+        $c->refresh();
+        $this->assertSame(['HUMAN', 1], [$c->aiState, $c->unreadCount]);
+        $this->assertTrue(Alert::admin()->where('userId', $t['user']->id)->where('link', '/app/crm/conversas/'.$c->id)->where('important', true)->exists());
+    }
 }

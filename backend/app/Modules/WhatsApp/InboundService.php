@@ -4,6 +4,7 @@ namespace App\Modules\WhatsApp;
 
 use App\Core\Database\Db;
 use App\Core\Jobs\JobsService;
+use App\Models\Alert;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
@@ -159,8 +160,11 @@ class InboundService
         }
         $created = Db::tx(function () use ($c, $waId, $bsuid, $name, $direction, $origin, $status, $data) {
             $conversation = $this->conversations->resolve($c, $waId, $bsuid, $name);
-            if (! $conversation || $this->byWamid($data['wamid'])) {
+            if (! $conversation) {
                 return null;
+            }
+            if ($known = $this->byWamid($data['wamid'])) {
+                return $known->isHistory || $known->direction !== $direction ? null : [WhatsAppConversation::query()->where('id', $known->conversationId)->firstOrFail(), $known, null];
             }
             $message = WhatsAppMessage::query()->create($data + ['tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'direction' => $direction, 'origin' => $origin, 'status' => $status]);
             $first = $conversation->unreadCount === 0;
@@ -181,6 +185,8 @@ class InboundService
         if (! $created) {
             return;
         }
+        // Mensagem já gravada (`$first` nulo): o evento falhou depois de gravá-la, e o que faltou é retomado. Arquivo e resposta
+        // automática têm `jobId` próprio e não entram duas vezes na fila; o aviso é conferido em `unannounced`.
         [$conversation, $message, $first] = $created;
         if ($message->mediaStatus === 'PENDING') {
             $this->jobs->enqueue(MediaService::JOB, ['id' => $message->id], ['jobId' => 'wa-media-'.$message->id, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
@@ -189,10 +195,11 @@ class InboundService
         if ($direction !== 'IN') {
             return;
         }
-        $auto = $c->aiMode === 'AUTO' && ! $c->suspended && $conversation->aiState !== 'HUMAN';
+        // Número sem autorização da Meta não envia: a IA não responderia, e a equipe precisa saber.
+        $auto = $c->aiMode === 'AUTO' && $c->status === 'ACTIVE' && ! $c->suspended && $conversation->aiState !== 'HUMAN';
         if ($auto) {
             ReplyAssistant::schedule($this->jobs, $conversation->id, $message);
-        } elseif ($first) {
+        } elseif ($first ?? $this->unannounced($conversation)) {
             $this->notifyNew($c, $conversation);
         }
     }
@@ -204,14 +211,31 @@ class InboundService
             : ['lastMessageAt' => $m->sentAt, 'lastPreview' => MessageParser::preview($m->type, $m->body), 'lastDirection' => $m->direction];
     }
 
+    /** A conversa tem mensagem não lida e ninguém foi avisado desde a primeira delas. */
+    private function unannounced(WhatsAppConversation $conversation): bool
+    {
+        if ($conversation->unreadCount === 0) {
+            return false;
+        }
+        $since = WhatsAppMessage::query()->where('conversationId', $conversation->id)->where('direction', 'IN')->where('isHistory', false)
+            ->orderByDesc('seq')->limit($conversation->unreadCount)->pluck('createdAt')->last();
+
+        return $since !== null && ! Alert::admin()->where('tenantId', $conversation->tenantId)->where('link', self::link($conversation))->where('createdAt', '>=', $since)->exists();
+    }
+
+    private static function link(WhatsAppConversation $conversation): string
+    {
+        return '/app/crm/conversas/'.$conversation->id;
+    }
+
     /** Um aviso no sino por conversa que passa a ter mensagem não lida, sem o conteúdo dela. */
     private function notifyNew(WhatsAppConnection $c, WhatsAppConversation $conversation): void
     {
         try {
             $who = $conversation->contactId ? $conversation->contact?->name : null;
-            $this->alerts->notify($conversation->assignedToId ? [$conversation->assignedToId] : $this->access->userIds($c), [
+            $this->alerts->notify($this->access->alertIds($c, $conversation), [
                 'tenantId' => $c->tenantId, 'category' => 'OTHER', 'title' => 'Nova mensagem de '.($who ?? $conversation->profileName ?? Numbers::display($conversation->waId) ?? 'um cliente').' no WhatsApp',
-                'link' => '/app/crm/conversas/'.$conversation->id, 'prefKey' => 'whatsapp',
+                'link' => self::link($conversation), 'prefKey' => 'whatsapp',
             ]);
         } catch (Throwable $e) {
             Log::warning('[WhatsApp] Aviso de mensagem nova não criado: '.$e->getMessage());
@@ -228,7 +252,7 @@ class InboundService
         if ($wamid === '' || (! isset(self::RANK[$status]) && $status !== 'FAILED')) {
             return true;
         }
-        $conversationId = Db::tx(function () use ($wamid, $status, $s) {
+        $message = Db::tx(function () use ($wamid, $status, $s) {
             $m = WhatsAppMessage::query()->where('wamid', $wamid)->lockForUpdate()->first();
             if (! $m) {
                 return null;
@@ -243,9 +267,9 @@ class InboundService
                 $m->update(['status' => $status]);
             }
 
-            return $m->conversationId;
+            return $m;
         });
-        if ($conversationId === null) {
+        if ($message === null) {
             return false;
         }
         if ($status === 'FAILED') {
@@ -253,7 +277,10 @@ class InboundService
         } elseif ($c->paymentIssueAt !== null && self::RANK[$status] >= self::RANK['DELIVERED'] && isset($s['timestamp']) && (int) $s['timestamp'] > $c->paymentIssueAt->getTimestamp()) {
             WhatsAppConnection::query()->where('id', $c->id)->update(['paymentIssueAt' => null]);
         }
-        $this->access->changed($c, $conversationId);
+        if ($status === 'FAILED' && $message->status === 'FAILED' && $message->origin === 'AI') {
+            app(ReplyAssistant::class)->undelivered($c, $message->conversationId);
+        }
+        $this->access->changed($c, $message->conversationId);
 
         return true;
     }

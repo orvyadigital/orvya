@@ -37,6 +37,10 @@ class ConnectionService
     /** Prazo da Meta para pedir os contatos e o histórico do celular. */
     private const SYNC_HOURS = 24;
 
+    /** O que `store` grava ao conectar, devolvido se a Meta não concluir. */
+    private const CONNECTION_COLUMNS = ['mode', 'wabaId', 'businessId', 'displayPhone', 'verifiedName', 'qualityRating', 'tokenEnc', 'pinEnc', 'status', 'statusReason', 'paymentIssueAt',
+        'disconnectedAt', 'connectedById', 'connectedAt', 'contactsSync', 'historySync', 'historyProgress', 'syncDeadlineAt'];
+
     public function __construct(
         private WhatsAppPlatform $platform,
         private WhatsAppAccess $access,
@@ -119,16 +123,19 @@ class ConnectionService
             Log::warning('[WhatsApp] Conexão recusada pela Meta: '.$e->getMessage());
             throw $e->toAppError();
         }
+        $before = WhatsAppConnection::query()->where('phoneNumberId', (string) $phone['id'])->where('status', '<>', 'DISCONNECTED')->first();
         $connection = $this->store($wabaId, $phone, $token, $input['businessId'] ?? null);
         try {
             // A linha existe antes da assinatura: o primeiro evento já encontra o número.
             $meta->subscribe($wabaId, WhatsAppPlatform::callbackUrl(), $p['verifyToken']);
             if ($connection->mode === 'CLOUD') {
-                $this->activate($connection, $meta, null);
+                $this->activate($connection, $meta, null, $before?->pinEnc);
             }
         } catch (MetaException $e) {
             Log::warning('[WhatsApp] Conexão não concluída: '.$e->getMessage());
-            WhatsAppConnection::query()->where('id', $connection->id)->update(['status' => 'DISCONNECTED', 'tokenEnc' => null, 'disconnectedAt' => Carbon::now(), 'statusReason' => 'A Meta não concluiu a conexão.']);
+            // O número que já estava ligado volta a ser o que era: refazer a conexão não pode derrubá-lo.
+            WhatsAppConnection::query()->where('id', $connection->id)->update($before ? array_intersect_key($before->getAttributes(), array_flip(self::CONNECTION_COLUMNS))
+                : ['status' => 'DISCONNECTED', 'tokenEnc' => null, 'disconnectedAt' => Carbon::now(), 'statusReason' => 'A Meta não concluiu a conexão.']);
             throw $e->toAppError();
         }
         $this->audit->log(['action' => 'whatsapp.connect', 'entity' => 'WhatsAppConnection', 'entityId' => $connection->id, 'after' => ['phone' => $connection->displayPhone, 'mode' => $connection->mode]]);
@@ -199,8 +206,8 @@ class ConnectionService
                     'connectedById' => Ctx::userId(), 'connectedAt' => $now,
                     'contactsSync' => $coexistence ? 'REQUESTED' : 'NONE', 'historySync' => $coexistence ? 'REQUESTED' : 'NONE', 'historyProgress' => 0,
                     'syncDeadlineAt' => $coexistence ? $now->copy()->addHours(self::SYNC_HOURS) : null,
-                    // Já ativo na Cloud API: não há PIN a pedir.
-                    'pinEnc' => ($phone['platform_type'] ?? null) === 'CLOUD_API' && ! $coexistence ? Crypto::encrypt('') : ($row?->pinEnc),
+                    // Já ativo na Cloud API: não há PIN a pedir. Fora dela, o número precisa ser ativado de novo, mesmo que já tenha sido.
+                    'pinEnc' => ($phone['platform_type'] ?? null) === 'CLOUD_API' && ! $coexistence ? Crypto::encrypt('') : null,
                 ];
                 if ($row) {
                     $row->update($data);
@@ -215,13 +222,14 @@ class ConnectionService
         }
     }
 
-    /** Ativa na Cloud API o número que não está no celular. Com PIN antigo na Meta, a tela pede o dele. */
-    private function activate(WhatsAppConnection $c, MetaClient $meta, ?string $pin): void
+    /** Ativa na Cloud API o número que não está no celular, com o PIN que o Orvya já usou nele, se houver. Com outro PIN na Meta, a tela pede o dele. */
+    private function activate(WhatsAppConnection $c, MetaClient $meta, #[\SensitiveParameter] ?string $pin, #[\SensitiveParameter] ?string $usedPinEnc = null): void
     {
         if ($c->mode !== 'CLOUD' || $c->pinEnc !== null) {
             return;
         }
-        $new = $pin ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $used = $usedPinEnc !== null ? Crypto::decrypt($usedPinEnc) : '';
+        $new = $pin ?? ($used !== '' ? $used : str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT));
         try {
             $meta->register($c->phoneNumberId, $new);
         } catch (MetaException $e) {

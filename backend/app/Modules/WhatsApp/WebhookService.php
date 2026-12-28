@@ -60,7 +60,7 @@ class WebhookService
         foreach ((array) ($payload['entry'] ?? []) as $entry) {
             foreach ((array) ($entry['changes'] ?? []) as $change) {
                 if (is_array($change) && is_array($change['value'] ?? null)) {
-                    $this->accept((string) ($entry['id'] ?? ''), (string) ($change['field'] ?? ''), $change['value']);
+                    $this->accept((string) ($entry['id'] ?? ''), (string) ($change['field'] ?? ''), $change['value'], (string) ($entry['time'] ?? ''));
                 }
             }
         }
@@ -69,13 +69,16 @@ class WebhookService
     }
 
     /** @param array<string, mixed> $value */
-    private function accept(string $wabaId, string $field, array $value): void
+    private function accept(string $wabaId, string $field, array $value, string $time): void
     {
+        $occurrence = '';
         if (in_array($field, self::PHONE_FIELDS, true)) {
             $phoneId = (string) ($value['metadata']['phone_number_id'] ?? $value['history'][0]['metadata']['phone_number_id'] ?? '');
             $connections = $phoneId === '' ? collect() : WhatsAppConnection::admin()->where('phoneNumberId', $phoneId)->where('status', '<>', 'DISCONNECTED')->get();
         } elseif (in_array($field, self::ACCOUNT_FIELDS, true)) {
             $waba = (string) ($value['waba_info']['waba_id'] ?? $wabaId);
+            // Aviso da conta não tem id nem data no corpo: o mesmo conteúdo em outra hora é outro acontecimento. O reenvio repete a hora.
+            $occurrence = $time;
             $connections = WhatsAppConnection::admin()->where('wabaId', $waba)->where('status', '<>', 'DISCONNECTED')->get();
         } else {
             return;
@@ -87,7 +90,7 @@ class WebhookService
             }
             $json = (string) json_encode(['field' => $field, 'value' => $value], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             // O número vai no começo do externalId: "accountId" é só de conta financeira.
-            $id = $connection->id.':'.Crypto::sha256($json);
+            $id = $connection->id.':'.Crypto::sha256($json.$occurrence);
             WhatsAppConnection::admin()->where('id', $connection->id)->update(['lastWebhookAt' => Carbon::now()]);
             try {
                 $event = WebhookEvent::admin()->create([

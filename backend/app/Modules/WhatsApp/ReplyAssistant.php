@@ -16,6 +16,7 @@ use App\Modules\Captain\Knowledge\AssistantService;
 use App\Modules\Captain\Knowledge\KnowledgeSearch;
 use App\Modules\Captain\Office\OfficeAccountService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -50,6 +51,7 @@ class ReplyAssistant
         private KnowledgeSearch $knowledge,
         private SendService $sender,
         private WhatsAppAccess $access,
+        private WhatsAppPlatform $platform,
         private JobsService $jobs,
         private AlertsService $alerts,
     ) {}
@@ -93,8 +95,8 @@ class ReplyAssistant
             return;
         }
         $last = WhatsAppMessage::query()->where('id', $messageId)->firstOrFail();
-        $audio = in_array($last->type, ['audio', 'voice'], true);
-        if ($audio && ($last->mediaStatus === 'PENDING' || $last->transcriptStatus === 'PENDING')) {
+        $audios = $this->unansweredAudios($conversation);
+        if ($audios->contains(static fn (WhatsAppMessage $m) => $m->mediaStatus === 'PENDING' || $m->transcriptStatus === 'PENDING')) {
             if ($tries < self::AUDIO_TRIES) {
                 self::schedule($this->jobs, $conversationId, $last, $tries + 1);
 
@@ -106,7 +108,7 @@ class ReplyAssistant
         }
         $reason = match (true) {
             Transcriber::secret($conversation) => 'O processo ligado à conversa corre em segredo de justiça.',
-            $audio && $last->transcriptStatus !== 'DONE' => 'O áudio não foi entendido.',
+            $audios->contains(static fn (WhatsAppMessage $m) => $m->transcriptStatus !== 'DONE') => 'O áudio não foi entendido.',
             $this->answeredToday($conversation) >= self::MAX_PER_DAY => 'A conversa passou do limite de respostas automáticas do dia.',
             ($assistant = $this->assistant($connection)) === null => 'O assistente escolhido para o número está desligado.',
             default => null,
@@ -150,11 +152,20 @@ class ReplyAssistant
         }
     }
 
+    /** Áudios que o cliente mandou desde a última resposta do escritório, e não só o da última mensagem. @return Collection<int, WhatsAppMessage> */
+    private function unansweredAudios(WhatsAppConversation $c): Collection
+    {
+        return WhatsAppMessage::query()->where('conversationId', $c->id)->where('isHistory', false)->whereNull('revokedAt')->where('status', '<>', 'FAILED')
+            ->orderByDesc('sentAt')->orderByDesc('seq')->limit(self::HISTORY)->get()
+            ->takeWhile(static fn (WhatsAppMessage $m) => $m->direction === 'IN')->filter(static fn (WhatsAppMessage $m) => in_array($m->type, ['audio', 'voice'], true));
+    }
+
     /** Ainda é a vez da IA e a mensagem continua sendo a última do cliente? */
     private function mayAnswer(WhatsAppConnection $connection, WhatsAppConversation $c, string $messageId): bool
     {
         $connection = WhatsAppConnection::query()->where('id', $connection->id)->first();
-        if (! $connection || $connection->aiMode !== 'AUTO' || $connection->suspended || $connection->status !== 'ACTIVE' || $c->aiState === 'HUMAN') {
+        // Módulo desligado pela plataforma ou fora do plano: a equipe não vê a conversa, e a IA também para.
+        if (! $connection || ! $this->platform->availableFor($connection->tenantId) || $connection->aiMode !== 'AUTO' || $connection->suspended || $connection->status !== 'ACTIVE' || $c->aiState === 'HUMAN') {
             return false;
         }
 
@@ -166,18 +177,27 @@ class ReplyAssistant
         return WhatsAppMessage::query()->where('conversationId', $c->id)->where('origin', 'AI')->where('sentAt', '>', Carbon::now()->subDay())->count();
     }
 
+    /** A Meta aceitou a resposta automática e depois avisou que não a entregou. */
+    public function undelivered(WhatsAppConnection $connection, string $conversationId): void
+    {
+        $conversation = WhatsAppConversation::query()->where('id', $conversationId)->first();
+        if ($conversation) {
+            $this->handoff($connection, $conversation, 'A resposta automática não foi entregue ao cliente.');
+        }
+    }
+
     /** A equipe assume: a IA para nesta conversa e quem atende recebe um aviso. */
     private function handoff(WhatsAppConnection $connection, WhatsAppConversation $conversation, string $reason): void
     {
         $done = WhatsAppConversation::query()->where('id', $conversation->id)->where('aiState', '<>', 'HUMAN')
-            ->update(['aiState' => 'HUMAN', 'handoffReason' => $reason, 'handoffAt' => Carbon::now(), 'unreadCount' => max(1, $conversation->unreadCount)]);
+            ->update(['status' => 'OPEN', 'aiState' => 'HUMAN', 'handoffReason' => $reason, 'handoffAt' => Carbon::now(), 'unreadCount' => max(1, $conversation->unreadCount)]);
         if (! $done) {
             return;
         }
         $this->access->changed($connection, $conversation->id);
         try {
             $who = $conversation->contactId ? $conversation->contact?->name : null;
-            $this->alerts->notify($conversation->assignedToId ? [$conversation->assignedToId] : $this->access->userIds($connection), [
+            $this->alerts->notify($this->access->alertIds($connection, $conversation), [
                 'tenantId' => $connection->tenantId, 'category' => 'OTHER', 'important' => true, 'prefKey' => 'whatsapp', 'link' => '/app/crm/conversas/'.$conversation->id,
                 'title' => ($who ?? $conversation->profileName ?? Numbers::display($conversation->waId) ?? 'Um cliente').' espera atendimento no WhatsApp', 'body' => $reason,
             ]);

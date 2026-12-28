@@ -17,7 +17,7 @@ Route::get('whatsapp/connections/{id}/templates', [C::class, 'templates']);
 Route::post('whatsapp/connections/{id}/templates', [C::class, 'createTemplate']);
 Route::delete('whatsapp/connections/{id}/templates/{templateId}', [C::class, 'deleteTemplate']);
 
-// Conversas (CRM › Conversas).
+// Conversas (CRM › WhatsApp).
 Route::get('whatsapp/summary', [C::class, 'summary']);
 Route::get('whatsapp/conversations', [C::class, 'list']);
 Route::post('whatsapp/conversations', [C::class, 'start']);
