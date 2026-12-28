@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.4.4] — 28/12/2026
+
+- WhatsApp: conversas, balões e dados do contato com novo visual, no formato do WhatsApp Web
+- WhatsApp: reaja às mensagens, responda pelo botão direito e encaminhe para outras conversas
+- WhatsApp: recebimento de mensagens, avisos e resposta automática mais confiáveis
+- CRM: mova vários cartões do quadro sem esperar o anterior ser salvo
+
 ## [3.4.3] — 28/12/2026
 
 - WhatsApp: conexão do número mais confiável, com opção de cancelar enquanto a janela da Meta está aberta
