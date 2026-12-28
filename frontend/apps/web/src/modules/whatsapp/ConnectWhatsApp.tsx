@@ -12,17 +12,16 @@ const COST =
   'A Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês, enviados pelo Orvya.';
 
 /**
- * Glifo oficial do WhatsApp (centro de marca da Meta), sem mudança na cor nem no desenho. Na coexistência leva o "+" ao
- * lado (28/12/2026, pedido do dono).
+ * Glifo oficial do WhatsApp (centro de marca da Meta) e, na coexistência, o quadrado verde com o balão aberto para o "+"
+ * (28/12/2026, desenho pedido pelo dono).
  */
 export function WhatsAppLogo({ mode, className }: { mode: ConnectionMode; className?: string }) {
   return (
-    <span className={cn('flex shrink-0 items-start gap-0.5', className)}>
-      <img src="/brand/integrations/whatsapp.svg" alt="" className="size-9" />
-      {mode === 'COEXISTENCE' && (
-        <Icon name="plus" className="-mt-0.5 size-4! text-success" data-coexistence="" aria-hidden />
-      )}
-    </span>
+    <img
+      src={`/brand/integrations/${mode === 'COEXISTENCE' ? 'whatsapp-coexistence' : 'whatsapp'}.svg`}
+      alt=""
+      className={cn('size-9 shrink-0', className)}
+    />
   );
 }
 
@@ -149,7 +148,7 @@ export function ConnectModal({
   const phone = mode === 'COEXISTENCE';
   const steps = [
     'Entre com o Facebook de quem administra a empresa.',
-    'Confirme o acesso do ODSign, o nome do nosso aplicativo na Meta.',
+    'Confirme o acesso do Orvya, o nosso aplicativo na Meta.',
     ...(phone
       ? [
           'No celular, abra o WhatsApp Business atualizado e leia o código.',

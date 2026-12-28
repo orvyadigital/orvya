@@ -10,7 +10,7 @@ Só administradores conectam.
 2. Clique em **Conectar** no cartão da forma de uso:
    - **WhatsApp Business API**: para um número novo ou que não está em um aplicativo. A equipe atende só pelo Orvya.
    - **WhatsApp Business APP Coexistência**: para o número que já está no aplicativo. Ele continua no celular, e os contatos e as conversas vêm para o Orvya.
-3. Siga a janela da Meta até a última tela. Ela mostra o nome **ODSign**, o nosso aplicativo.
+3. Siga a janela da Meta até a última tela. Ela mostra o nome **Orvya**, o nosso aplicativo.
 4. Na volta, escolha quem atende o número e como o Orvya IA participa.
 
 As conversas e os contatos do celular chegam aos poucos. Das conversas antigas, as fotos, os áudios e os documentos vêm só dos últimos 14 dias; os anteriores continuam no celular. Quantos números cabem depende do plano.

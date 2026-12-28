@@ -274,8 +274,11 @@ it('sem nenhum número, mostra os dois cartões e cada um abre a própria conex�
   ).toBeTruthy();
   expect(screen.getByText('Só no Orvya')).toBeTruthy();
   expect(screen.getByText('Celular + Orvya')).toBeTruthy();
-  // Só a coexistência leva o "+" ao lado do logo.
-  expect(document.querySelectorAll('[data-coexistence]')).toHaveLength(1);
+  // Só a coexistência usa o ícone com o "+".
+  expect([...document.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+    '/brand/integrations/whatsapp.svg',
+    '/brand/integrations/whatsapp-coexistence.svg',
+  ]);
   fireEvent.click(screen.getByRole('button', { name: 'Conectar WhatsApp Business API' }));
   const cloud = await screen.findByRole('dialog', { name: 'WhatsApp Business API' });
   expect(within(cloud).getByText(/não pode estar em uso/)).toBeTruthy();
