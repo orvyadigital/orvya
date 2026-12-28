@@ -54,6 +54,10 @@ on:
         description: Passar pelo simulador antes. Desligue só para um código que já passou por ele no PR
         type: boolean
         default: true
+      testes:
+        description: Passar pelos tipos, lint e testes antes. Desligue só quando o dono pedir o envio direto
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -72,6 +76,7 @@ env:
 jobs:
   verificacoes:
     name: Tipos, lint e testes
+    if: github.event_name != 'workflow_dispatch' || inputs.testes
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -189,9 +194,10 @@ jobs:
     name: TestFlight (teste interno)
     needs: [verificacoes, simulador]
     # Sem um Mac livre, o simulador acaba "cancelado", o que o GitHub não conta como falha: ele precisa ter passado, ou não ter
-    # sido pedido (numa tag ou à mão).
+    # sido pedido (numa tag ou à mão). Os testes, só à mão se dispensam.
     if: >-
-      !cancelled() && needs.verificacoes.result == 'success'
+      !cancelled()
+      && (needs.verificacoes.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.testes))
       && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
         startsWith(github.ref, 'refs/tags/ios-v')
         || (github.event_name == 'workflow_dispatch' && inputs.testflight)
