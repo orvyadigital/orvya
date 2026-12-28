@@ -38,7 +38,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $teamId
  * @property bool $isImportant
  * @property bool $judicialSecrecy
- * @property bool $debtorHasLawyer
  * @property bool $isMonitored
  * @property string|null $monitorStatus
  * @property \Illuminate\Support\Carbon|null $lastMovementAt
@@ -71,7 +70,6 @@ class Matter extends Model
         'distributedAt' => 'date',
         'isImportant' => 'boolean',
         'judicialSecrecy' => 'boolean',
-        'debtorHasLawyer' => 'boolean',
         'isMonitored' => 'boolean',
         'lastMovementAt' => 'datetime',
         'closedAt' => 'datetime',
@@ -186,16 +184,6 @@ class Matter extends Model
     public function odsignEnvelopes(): HasMany
     {
         return $this->hasMany(OdsignEnvelope::class, 'matterId', 'id');
-    }
-
-    public function agreements(): HasMany
-    {
-        return $this->hasMany(Agreement::class, 'matterId', 'id');
-    }
-
-    public function agreementAuthorizations(): HasMany
-    {
-        return $this->hasMany(AgreementAuthorization::class, 'matterId', 'id');
     }
 
     public function whatsappConversations(): HasMany

@@ -30,7 +30,6 @@ use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
-use App\Modules\Agreements\AgreementSteps;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Documents\DocumentEngine;
 use App\Modules\Documents\DocumentsService;
@@ -1570,9 +1569,6 @@ class OdsignEnvelopesService
     private function notifyAll(OdsignEnvelope $e, string $status, ?string $body = null): void
     {
         $prefix = self::STATUS_NOTICE[$status] ?? null;
-        if ($prefix !== null) {
-            AgreementSteps::envelopeClosed($e);
-        }
         if ($prefix === null || $e->deletedAt !== null) {
             return;
         }

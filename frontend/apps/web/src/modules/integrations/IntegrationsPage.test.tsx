@@ -1,17 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { useAdminTabItems } from '@/modules/admin/AdminTabs';
 import IntegrationsPage from './IntegrationsPage';
 
 const access = vi.hoisted(() => ({
   financial: false,
   odsign: false,
   admin: true,
-  agreements: false,
   whatsapp: false,
 }));
 
@@ -28,7 +26,7 @@ vi.mock('@/lib/auth', async (original) => ({
     user: { id: 'u1', name: 'Pessoa', platformRole: 'NONE' },
     tenant: { id: 't1', name: 'Escritório' },
     membership: { profile: 'COLLABORATOR', isAdmin: access.admin },
-    features: { odsign: access.odsign, agreements: access.agreements, whatsapp: access.whatsapp },
+    features: { odsign: access.odsign, whatsapp: access.whatsapp },
   }),
 }));
 
@@ -78,7 +76,6 @@ afterEach(() => {
   access.financial = false;
   access.odsign = false;
   access.admin = true;
-  access.agreements = false;
   access.whatsapp = false;
 });
 
@@ -115,28 +112,6 @@ describe('integrações do escritório', () => {
     await waitFor(() =>
       expect(get.mock.calls.map(([path]) => path)).toContain('/financial/accounts/a1/charge-provider'),
     );
-  });
-
-  it('o menu da aba de Configurações traz os acordos só no escritório preparado', () => {
-    vi.spyOn(api, 'get').mockResolvedValue({} as never);
-    const Probe = () => {
-      const tab = useAdminTabItems().find((item) => item.key === 'integrations');
-      return <p>{tab?.sectionMenu?.filter((item) => !item.hidden).map((item) => item.to).join(' ')}</p>;
-    };
-    const show = () =>
-      render(
-        <QueryClientProvider client={new QueryClient()}>
-          <MemoryRouter>
-            <Probe />
-          </MemoryRouter>
-        </QueryClientProvider>,
-      );
-    show();
-    expect(screen.queryByText(/integrations\/acordos/)).toBeNull();
-    cleanup();
-    access.agreements = true;
-    show();
-    expect(screen.getByText(/integrations\/acordos/)).toBeTruthy();
   });
 
   it('WhatsApp só aparece com o módulo liberado e para administradores', async () => {

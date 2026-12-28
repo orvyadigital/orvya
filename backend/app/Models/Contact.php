@@ -131,11 +131,6 @@ class Contact extends Model
         return $this->hasMany(OdsignEnvelope::class, 'contactId', 'id');
     }
 
-    public function agreements(): HasMany
-    {
-        return $this->hasMany(Agreement::class, 'contactId', 'id');
-    }
-
     public function whatsappConversations(): HasMany
     {
         return $this->hasMany(WhatsAppConversation::class, 'contactId', 'id');

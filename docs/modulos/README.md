@@ -19,7 +19,6 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Documents` | Documentos, links e modelos com variáveis |
 | `DocEditor` | Edição de .docx no visualizador, pelo ONLYOFFICE |
 | `Odsign` | Assinatura digital pela conta ODSign do escritório ([detalhes](odsign.md)) |
-| `Agreements` | Acordos de pagamento pelo assistente de WhatsApp do escritório: consulta, prévia, assinatura, tarefa e boletos ([detalhes](acordos.md)) |
 | `Calculations` | Atualização de débitos e índices econômicos |
 | `Rgps` | Cálculos previdenciários e a lista Meus cálculos ([detalhes](calculos-previdenciarios.md)) |
 | `Billing` | Honorários, despesas reembolsáveis e o resumo deles |

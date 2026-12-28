@@ -33,7 +33,6 @@ use App\Models\Session;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\UserPreference;
-use App\Modules\Agreements\AgreementSettingsService;
 use App\Modules\Marketing\AttributionService;
 use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Odsign\OdsignProvisioningService;
@@ -417,10 +416,6 @@ class AuthService
             $plan = $session?->kind === 'PORTAL' ? null : $this->limits->summaries([$office])[$office->id];
         }
         $features = FeatureAccess::forPlan((array) ($office?->subscription?->plan?->features ?? []));
-        // Acordos pelo WhatsApp: só no escritório preparado para eles.
-        if ($office && $session?->kind !== 'PORTAL' && AgreementSettingsService::forTenant($office->id)) {
-            $features['agreements'] = true;
-        }
         // Conversas do WhatsApp no CRM: além do plano, dependem do aplicativo da Meta e da liberação (Super Admin › Integrações).
         if (($features['whatsapp'] ?? false) && ($session?->kind === 'PORTAL' || ! $office || ! app(WhatsAppPlatform::class)->releasedFor($office->id))) {
             unset($features['whatsapp']);

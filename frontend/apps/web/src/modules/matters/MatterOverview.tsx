@@ -15,7 +15,6 @@ import {
 } from './MatterDataSections';
 import { MatterConsultations } from './MatterConsultations';
 import { MovementList, useMovementHearings } from './MatterHistoryTab';
-import { MatterAgreementsCard } from '@/modules/agreements/MatterAgreementsCard';
 import { MatterCaptainCard } from '@/modules/captain/CaptainCards';
 import { useMediaQuery } from './useMediaQuery';
 import { instanceLabel, type Overview } from './types';
@@ -225,7 +224,6 @@ export function MatterOverview({
           {/* O Orvya IA abre a lateral, acima da agenda e do responsável. */}
           <MatterCaptainCard matterId={m.id} title={m.title} secret={!!m.judicialSecrecy} />
           {wide && upcoming}
-          <MatterAgreementsCard matterId={m.id} />
           <MatterAccessCard matter={m} onEdit={onEdit} />
           <MatterRelationships data={data} onAdd={onAdd} />
           <MatterConsultations matterId={m.id} />

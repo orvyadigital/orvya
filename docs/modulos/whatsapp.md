@@ -1,6 +1,6 @@
 # WhatsApp no CRM
 
-Cada escritório conecta os próprios números pela API oficial da Meta e atende em **CRM › Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`. Não confundir com os [acordos pelo WhatsApp](acordos.md), que usam o assistente do próprio escritório.
+Cada escritório conecta os próprios números pela API oficial da Meta e atende em **CRM › Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
 
 ## Quem vê
 

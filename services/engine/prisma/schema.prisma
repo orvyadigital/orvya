@@ -1029,8 +1029,6 @@ model Matter {
   isImportant     Boolean          @default(false)
   /// Processo em segredo de justiça.
   judicialSecrecy Boolean          @default(false)
-  /// Marcação da equipe: a parte cobrada tem advogado, e o assistente de acordos não negocia direto com ela.
-  debtorHasLawyer Boolean          @default(false)
   isMonitored     Boolean          @default(false)
   monitorStatus   String?
   lastMovementAt  DateTime?

@@ -14,8 +14,6 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
-import { AgreementsPanel } from '@/modules/agreements/AgreementsPanel';
-import { useAgreementsEnabled, useCanDecide } from '@/modules/agreements/api';
 import { useAccounts, type Account } from '@/modules/financial/api';
 import { ChargeProviderSettings } from '@/modules/financial/charge-provider/ChargeProviderPage';
 import { AdminTabs } from '@/modules/admin/AdminTabs';
@@ -25,7 +23,7 @@ import { CalendarTab } from '@/modules/profile/ProfilePage';
 import { useConnections, useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { WhatsAppSettings } from '@/modules/whatsapp/WhatsAppSettings';
 
-type Item = 'whatsapp' | 'odsign' | 'cobrancas' | 'acordos' | 'agenda';
+type Item = 'whatsapp' | 'odsign' | 'cobrancas' | 'agenda';
 type Status = { tone: StatusTone; label: string } | null;
 
 /** Título da integração escolhida (e uma frase, quando ajuda), acima das configurações dela. */
@@ -131,8 +129,6 @@ export default function IntegrationsPage() {
   // ODSign: conta de assinatura eletrônica do escritório (o módulo só existe com a funcionalidade ligada pela API).
   const odsignEnabled = useOdsignEnabled();
   const odsign = useOdsignConnection(odsignEnabled);
-  const decides = useCanDecide();
-  const agreements = useAgreementsEnabled() && decides;
 
   // WhatsApp do CRM: só administradores conectam números.
   const whatsappEnabled = useWhatsAppEnabled() && perms.can('admin.access');
@@ -158,7 +154,6 @@ export default function IntegrationsPage() {
       : pending
         ? { tone: 'warning', label: 'Credenciamento pendente' }
         : null,
-    acordos: null,
     agenda: null,
   };
   // A situação de cada conexão ao lado do nome: a mesma bolinha das abas (`status`), com o texto para leitores de tela.
@@ -183,13 +178,6 @@ export default function IntegrationsPage() {
       icon: <Icon name="hand-holding-usd" />,
       hidden: !canFinance,
       status: status.cobrancas,
-    },
-    {
-      key: 'acordos',
-      label: 'Acordos pelo WhatsApp',
-      icon: <Icon name="whatsapp" />,
-      hidden: !agreements,
-      status: status.acordos,
     },
     { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar-alt" /> },
   ];
@@ -229,11 +217,6 @@ export default function IntegrationsPage() {
         {active === 'cobrancas' && (
           <Panel title="Cobranças (Asaas ou Efí Bank)">
             <ChargesPanel />
-          </Panel>
-        )}
-        {active === 'acordos' && (
-          <Panel title="Acordos pelo WhatsApp">
-            <AgreementsPanel />
           </Panel>
         )}
         {active === 'agenda' && (

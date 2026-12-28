@@ -40,7 +40,7 @@ use Throwable;
 /** A2: cobrança dos escritórios aos seus clientes pelo provedor da conta (Asaas ou Efí; doc 06 §A.11), sempre sob RLS do escritório. */
 class TenantAsaasService
 {
-    public const DEFAULT_SETTINGS = ['finePct' => 2, 'interestPct' => 1, 'discount' => null, 'instructions' => null, 'notifyPayer' => false, 'registerFees' => true];
+    private const DEFAULT_SETTINGS = ['finePct' => 2, 'interestPct' => 1, 'discount' => null, 'instructions' => null, 'notifyPayer' => false, 'registerFees' => true];
 
     private const PAID = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED'];
 

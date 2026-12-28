@@ -28,5 +28,4 @@ O [README](../README.md) explica como instalar, rodar e testar. Aqui fica o que 
 Contam como uma decisão foi tomada ou o que se pretendia fazer; não descrevem o sistema de hoje.
 
 - [Migração do Orvya IA](captain-migracao.md) e o [plano](plano.md) dela (dezembro de 2026).
-- [Acordos com IA](acordos/fluxo-acordos-ia.md): proposta de fluxo.
 - [Login pelo Firebase](autenticacao/prompt-migracao-firebase.md): roteiro de uma migração que não foi feita.

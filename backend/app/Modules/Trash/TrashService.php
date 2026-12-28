@@ -12,7 +12,6 @@ use App\Core\Shared\Validators;
 use App\Core\Support\Pagination;
 use App\Models\Activity;
 use App\Models\ActivityAttachment;
-use App\Models\Agreement;
 use App\Models\AuditLog;
 use App\Models\Comment;
 use App\Models\Consultation;
@@ -265,8 +264,7 @@ class TrashService
                     if ($type === 'MATTER') {
                         // Cálculos salvos no processo saem de vez com ele? Não: são trabalho de alguém e, soltos
                         // (`matterId` nulo), ficariam visíveis a todo o escritório. O processo fica, oculto e com os dados.
-                        // O mesmo para o que tem acordo assinado ou em assinatura pelo assistente de WhatsApp.
-                        if (DebtCalculation::admin()->where('matterId', $row->id)->exists() || RgpsCalculation::admin()->where('matterId', $row->id)->exists() || Agreement::admin()->where('matterId', $row->id)->exists()) {
+                        if (DebtCalculation::admin()->where('matterId', $row->id)->exists() || RgpsCalculation::admin()->where('matterId', $row->id)->exists()) {
                             $kept++;
 
                             continue;
@@ -424,7 +422,7 @@ class TrashService
     }
 
     /**
-     * Lançamento, cálculo, envelope de assinatura, documento, conta financeira (gestor), acesso ao Portal, cobrança, acordo ou
+     * Lançamento, cálculo, envelope de assinatura, documento, conta financeira (gestor), acesso ao Portal, cobrança ou
      * conversa do WhatsApp com o contato: o banco apagaria só o vínculo (fica nulo), e o
      * recebimento ou o cálculo perderiam de quem são. O contato fica, oculto, enquanto houver um deles.
      */
@@ -440,7 +438,6 @@ class TrashService
             || FinancialAccount::admin()->where('tenantId', $tenantId)->where('managerContactId', $contactId)->exists()
             || Membership::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             || ProviderCharge::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
-            || Agreement::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             || WhatsAppConversation::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
     }
 

@@ -11,14 +11,13 @@ use PHPUnit\Framework\TestCase;
  */
 class SchemasPrismaTest extends TestCase
 {
-    /** Models que o engine não lê: a integração com o ODSign, o Orvya IA, os aparelhos do push, o e-mail, o Libredesk, os acordos e o WhatsApp. */
+    /** Models que o engine não lê: a integração com o ODSign, o Orvya IA, os aparelhos do push, o e-mail, o Libredesk e o WhatsApp. */
     private const ENGINE_OMITS = [
         'OdsignConnection', 'OdsignOauthAttempt', 'OdsignEnvelope', 'LibredeskAgent',
         'PushDevice', 'WebPushSubscription', 'EmailSuppression', 'EmailInbound', 'CaptainAccount', 'CaptainUsage',
         'CaptainChat', 'CaptainChatMessage',
         'CaptainAssistant', 'CaptainDocument', 'CaptainResponse', 'CaptainScenario',
         'CaptainCustomTool', 'CaptainMcpServer', 'CaptainMcpTool', 'CaptainRun', 'CaptainToolCall', 'CaptainPublicationTriage', 'CaptainContactInsight',
-        'AgreementSettings', 'Agreement', 'AgreementInstallment', 'AgreementAuthorization', 'AgreementEvent',
         'WhatsAppConnection', 'WhatsAppConnectionAccess', 'WhatsAppConversation', 'WhatsAppConversationState', 'WhatsAppMessage', 'WhatsAppTemplate',
     ];
 
