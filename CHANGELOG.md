@@ -1,5 +1,27 @@
 # Histórico de versões
 
+## [3.4.2] — 28/12/2026
+
+- CRM e integrações: melhorias internas para as próximas novidades
+
+## [3.4.1] — 27/12/2026
+
+- Orvya IA: logo e textos da tela inicial, da caixa de mensagem e das conversas no mesmo tamanho do restante do sistema
+
+## [3.4.0] — 27/12/2026
+
+- Orvya IA no lugar do Assistente: nome, logo e cores novos em todas as telas
+- Orvya IA mostra o que está fazendo enquanto prepara a resposta
+- Notificações: painel do sino com abas e seleção de várias de uma vez
+- Notificações: Lixeira, com opção de restaurar
+
+## [3.3.1] — 27/12/2026
+
+- Assistente: sugestões acima da caixa de mensagem, que fica sempre no pé da tela
+- Assistente com layout novo na barra lateral, na janela flutuante e na tela cheia
+- CRM: barra de rolagem à vista quando os status não cabem na largura da tela
+- CRM: sem a linha com o total de atividades
+
 ## [3.3.0] — 27/12/2026
 
 - CRM no menu: quadro das atividades por status, com busca, filtros e arraste entre colunas
