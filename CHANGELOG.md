@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [3.10.0] — 28/12/2026
+
+- Chat do atendimento dentro do Orvya, com um assistente que responde na hora e já sabe quem você é
+- O administrador resolve pelo chat o plano, as cobranças, a segunda via, a forma de pagamento, os dados do escritório e os usuários, sempre com uma confirmação antes
+- Monitoramento: a lista diária do CNJ aceita arquivos maiores
+
 ## [3.9.0] — 28/12/2026
 
 - WhatsApp: conecte um número também por QR Code, com avisos sobre o risco de banimento e limites de envio para reduzi-lo
