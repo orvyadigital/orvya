@@ -18,10 +18,15 @@ export interface SwipeAction {
   icon: IconName;
   /** Preenchimento da pílula; o ícone fica em branco, e o nome, embaixo. */
   color: Color;
-  onPress?: () => void;
-  /** Abre este menu, no lugar de `onPress`: o "Mais", com o que não coube na linha. */
-  menu?: MenuContent;
+  onPress: () => void;
 }
+
+/** No lugar de uma ação, um menu que sai da própria pílula: o "Mais", com o que não coube na linha. */
+export interface SwipeMenu extends Omit<SwipeAction, 'onPress'> {
+  menu: MenuContent;
+}
+
+export type SwipeItem = SwipeAction | SwipeMenu;
 
 /** Só uma linha fica com as ações à mostra: abrir outra fecha a anterior, como no Mail. */
 let opened: SwipeableMethods | null = null;
@@ -38,8 +43,8 @@ export function SwipeRow({
   enabled = true,
   children,
 }: {
-  leading?: SwipeAction[];
-  trailing?: SwipeAction[];
+  leading?: SwipeItem[];
+  trailing?: SwipeItem[];
   /** De que lado soltar já é a ação: só no `leading` ou nos dois. */
   direct?: 'leading' | 'both';
   enabled?: boolean;
@@ -63,7 +68,8 @@ export function SwipeRow({
         const toTheRight = direction === SwipeDirection.RIGHT;
         if (toTheRight ? !direct : direct !== 'both') return;
         row.current?.close();
-        (toTheRight ? leading : trailing)[0]?.onPress?.();
+        const [action] = toTheRight ? leading : trailing;
+        if (action && 'onPress' in action) action.onPress();
       }}
       onSwipeableWillClose={() => {
         if (opened === row.current) opened = null;
@@ -74,7 +80,7 @@ export function SwipeRow({
   );
 }
 
-const panelOf = (actions: SwipeAction[]) =>
+const panelOf = (actions: SwipeItem[]) =>
   actions.length
     ? (progress: SharedValue<number>, _translation: SharedValue<number>, { close }: SwipeableMethods) => (
         <Panel actions={actions} progress={progress} close={close} />
@@ -86,7 +92,7 @@ function Panel({
   progress,
   close,
 }: {
-  actions: SwipeAction[];
+  actions: SwipeItem[];
   progress: SharedValue<number>;
   close: () => void;
 }) {
@@ -98,10 +104,11 @@ function Panel({
       importantForAccessibility="no-hide-descendants"
       style={[styles.panel, visible]}
     >
-      {actions.map(({ label, icon, color, onPress, menu }) => {
-        const closing = (act?: () => void) => () => {
+      {actions.map((action) => {
+        const { label, icon, color } = action;
+        const closing = (act: () => void) => () => {
           close();
-          act?.();
+          act();
         };
         const face = (
           <>
@@ -113,12 +120,12 @@ function Panel({
             </Text>
           </>
         );
-        return menu ? (
+        return 'menu' in action ? (
           <Menu
             key={label}
             menu={{
-              ...menu,
-              actions: menu.actions.map((action) => ({ ...action, onPress: closing(action.onPress) })),
+              ...action.menu,
+              actions: action.menu.actions.map((item) => ({ ...item, onPress: closing(item.onPress) })),
             }}
             style={styles.action}
           >
@@ -127,7 +134,7 @@ function Panel({
         ) : (
           <Pressable
             key={label}
-            onPress={closing(onPress)}
+            onPress={closing(action.onPress)}
             style={({ pressed }) => [styles.action, pressed && styles.pressed]}
           >
             {face}

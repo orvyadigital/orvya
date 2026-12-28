@@ -13,7 +13,7 @@ import { PagedList, TabHeader } from '@/components/Screen';
 import { optionsMenu } from '@/components/Select';
 import { EmptyState, QueryView } from '@/components/States';
 import { Page } from '@/components/Surface';
-import type { SwipeAction } from '@/components/SwipeRow';
+import type { SwipeAction, SwipeItem } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';
@@ -234,7 +234,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
           },
         ]),
   ];
-  const trailingOf = (conversation: Conversation): SwipeAction[] => [
+  const trailingOf = (conversation: Conversation): SwipeItem[] => [
     {
       label: 'Mais',
       icon: 'ellipsis-h',

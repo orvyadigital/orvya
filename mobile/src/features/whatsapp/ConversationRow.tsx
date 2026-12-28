@@ -4,7 +4,7 @@ import { Counter } from '@/components/Badge';
 import { Icon, type IconName } from '@/components/Icon';
 import { Menu, spokenActions, type MenuAction } from '@/components/Menu';
 import { RowLine, useBackdrop } from '@/components/Surface';
-import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
+import { SwipeRow, type SwipeAction, type SwipeItem } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
 import { colors, space } from '@/theme';
 import { ContactAvatar } from './ContactAvatar';
@@ -45,7 +45,7 @@ export function ConversationRow({
   selecting?: boolean;
   actions: MenuAction[];
   leading: SwipeAction[];
-  trailing: SwipeAction[];
+  trailing: SwipeItem[];
   onPress: () => void;
   onHold: () => void;
 }) {

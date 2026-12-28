@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { colors } from '@/theme';
-import { SwipeRow, type SwipeAction } from './SwipeRow';
+import { SwipeRow, type SwipeAction, type SwipeMenu } from './SwipeRow';
 import { Text } from './Text';
 
 const mockClose = jest.fn();
@@ -48,7 +48,7 @@ test('os botões fecham a linha e fazem a ação', async () => {
 
 test('o "Mais" abre um menu, e a escolha fecha a linha', async () => {
   const read = jest.fn();
-  const more: SwipeAction = {
+  const more: SwipeMenu = {
     label: 'Mais',
     icon: 'ellipsis-h',
     color: colors.gray,
