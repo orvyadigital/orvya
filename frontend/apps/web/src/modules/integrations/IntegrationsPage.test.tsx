@@ -45,6 +45,7 @@ function renderPage(path = '/app/integrations', accounts: unknown[] = []) {
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/financial/accounts') return accounts as never;
     if (url === '/odsign/connection') return { connected: true, status: 'ACTIVE', canManage: false } as never;
+    if (url === '/whatsapp/connections') return { limit: 1, used: 0, signup: null, items: [] } as never;
     if (url === '/me/preferences') return { timezone: 'America/Sao_Paulo' } as never;
     if (url === '/me/ical-url')
       return {
@@ -141,11 +142,11 @@ describe('integrações do escritório', () => {
   it('WhatsApp só aparece com o módulo liberado e para administradores', async () => {
     access.whatsapp = true;
     renderPage('/app/integrations/whatsapp');
-    expect(await screen.findByRole('heading', { name: 'WhatsApp' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Números de WhatsApp' })).toBeTruthy();
     cleanup();
     access.admin = false;
     renderPage('/app/integrations/whatsapp');
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'WhatsApp' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Números de WhatsApp' })).toBeNull());
   });
 
   it('lista as integrações sem títulos de grupo e o endereço de cada item abre as configurações dele', async () => {

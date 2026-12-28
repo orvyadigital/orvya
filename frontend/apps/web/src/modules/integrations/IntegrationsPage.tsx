@@ -215,7 +215,7 @@ export default function IntegrationsPage() {
       >
         {active === 'whatsapp' && (
           <Panel
-            title="WhatsApp"
+            title="Números de WhatsApp"
             description="Os clientes conversam pelo WhatsApp e a equipe responde no CRM."
           >
             <WhatsAppSettings />
