@@ -43,6 +43,7 @@ export interface PlanAdmin {
   maxUsers: number;
   monitoredLawsuits: number;
   publicationNames: number;
+  whatsappNumbers?: number;
   features: Record<string, boolean>;
   prices: {
     cycle: 'MONTHLY' | 'YEARLY';

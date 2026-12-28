@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -15,6 +16,9 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { useWhatsAppSummary } from '@/modules/whatsapp/api';
+import { setDraft } from '@/modules/whatsapp/drafts';
+import { canStart, startConversation } from '@/modules/whatsapp/NewConversationModal';
 import { useMessageContext, useMessageTemplates, type ContactMessage, type MessageChannel } from './api';
 
 const MAX_BODY: Record<MessageChannel, number> = { EMAIL: 5000, WHATSAPP: 2000 };
@@ -58,6 +62,12 @@ export function SendMessageModal({
   const [body, setBody] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [waLink, setWaLink] = useState<string | null>(null);
+  // Com um número conectado, o WhatsApp abre a conversa do CRM; sem ele, o aplicativo, pelo link.
+  const navigate = useNavigate();
+  const numbers = (useWhatsAppSummary().data?.connections ?? []).filter(canStart);
+  const [numberId, setNumberId] = useState('');
+  const number = numbers.find((n) => n.id === numberId) ?? numbers[0];
+  const inCrm = channel === 'WHATSAPP' && !!number;
 
   const data = ctx.data;
   const emails = data?.emails ?? [];
@@ -138,6 +148,34 @@ export function SendMessageModal({
     },
   });
 
+  const openConversation = useMutation({
+    mutationFn: async () => {
+      const text = body.includes('{{')
+        ? (
+            await api.post<{ body: string }>('/messages/render', {
+              contactId,
+              matterId: matterId || null,
+              subject: null,
+              body,
+            })
+          ).body
+        : body;
+      const conversation = await startConversation({ connectionId: number!.id, phone: to, contactId });
+      if (matterId && !conversation.matter)
+        await api.patch(`/whatsapp/conversations/${conversation.id}`, { matterId });
+      return { id: conversation.id, text };
+    },
+    onSuccess: ({ id, text }) => {
+      if (text.trim()) setDraft(id, text);
+      onClose();
+      navigate(`/app/crm/conversas/${id}`);
+    },
+    onError: (e) => {
+      if (e instanceof ApiError) setErrors(e.fieldErrors);
+      toast.error(errorMessage(e));
+    },
+  });
+
   const optIn = useMutation({
     mutationFn: () => api.post('/messages/opt-in', { contactId }),
     onSuccess: () => {
@@ -148,13 +186,14 @@ export function SendMessageModal({
   });
 
   const submit = () => {
-    if (send.isPending) return;
+    if (send.isPending || openConversation.isPending) return;
     const next: Record<string, string> = {};
     if (!to) next.to = channel === 'EMAIL' ? 'Escolha o e-mail' : 'Escolha o telefone';
     if (channel === 'EMAIL' && !subject.trim()) next.subject = 'Obrigatório';
-    if (!body.trim()) next.body = 'Obrigatório';
+    // Na conversa do CRM a pessoa ainda revisa e envia: dá para abrir sem texto.
+    if (!body.trim() && !inCrm) next.body = 'Obrigatório';
     setErrors(next);
-    if (Object.keys(next).length === 0) send.mutate();
+    if (Object.keys(next).length === 0) (inCrm ? openConversation : send).mutate();
   };
 
   const max = MAX_BODY[channel];
@@ -179,10 +218,12 @@ export function SendMessageModal({
       footer={
         <ModalActions
           onCancel={onClose}
-          cancelDisabled={send.isPending}
-          confirmLabel={channel === 'EMAIL' ? 'Enviar e-mail' : 'Abrir no WhatsApp'}
+          cancelDisabled={send.isPending || openConversation.isPending}
+          confirmLabel={
+            channel === 'EMAIL' ? 'Enviar e-mail' : inCrm ? 'Abrir conversa' : 'Abrir no WhatsApp'
+          }
           onConfirm={submit}
-          loading={send.isPending}
+          loading={send.isPending || openConversation.isPending}
           disabled={!!noAddress || !!blockedAll || applyTemplate.isPending}
         />
       }
@@ -261,6 +302,16 @@ export function SendMessageModal({
             }
           />
         </Field>
+        {inCrm && numbers.length > 1 && (
+          <Field label="Pelo número" required htmlFor="msg-number">
+            <Select
+              id="msg-number"
+              value={number.id}
+              onChange={(e) => setNumberId(e.target.value)}
+              options={numbers.map((n) => ({ value: n.id, label: n.name }))}
+            />
+          </Field>
+        )}
         {!fixedMatter && (data?.matters.length ?? 0) > 0 && (
           <Field
             label="Processo"
@@ -330,11 +381,15 @@ export function SendMessageModal({
         )}
         <Field
           label="Mensagem"
-          required
+          required={!inCrm}
           htmlFor="msg-body"
           error={errors.body}
           counter={{ value: body.length, max }}
-          hint="Variáveis como {{cliente.nome}} são trocadas no envio."
+          hint={
+            inCrm
+              ? 'O texto vai para a conversa do CRM, para você revisar e enviar.'
+              : 'Variáveis como {{cliente.nome}} são trocadas no envio.'
+          }
         >
           <Textarea
             id="msg-body"

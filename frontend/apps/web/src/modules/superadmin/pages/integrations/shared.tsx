@@ -69,6 +69,22 @@ export interface Integrations {
     events: { lastReceivedAt: string | null; failed24h: number };
     connections: { active: number; reconnect: number };
   };
+  /** Ausente numa API anterior ao WhatsApp do CRM. */
+  whatsapp?: WhatsAppPlatformView;
+}
+
+/** Aplicativo da Meta das conversas do CRM: credenciais, liberação e números conectados. */
+export interface WhatsAppPlatformView {
+  configured: boolean;
+  appId: string | null;
+  configId: string | null;
+  secretMasked: string | null;
+  transcriptionMasked: string | null;
+  callbackUrl: string;
+  release: 'OFF' | 'SELECTED' | 'ALL';
+  tenants: { id: string; name: string }[];
+  lastTest: { ok: boolean; at: string; error?: string } | null;
+  connections: { active: number; reconnect: number; lastEventAt: string | null };
 }
 /** Destino dos arquivos: MinIO da instalação (.env) ou a conexão Amazon S3 salva no Super Admin. */
 export interface StorageView {

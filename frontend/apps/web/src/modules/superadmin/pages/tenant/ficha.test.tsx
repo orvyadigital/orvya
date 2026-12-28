@@ -228,8 +228,8 @@ const today = todayIso();
 /** Escritório do plano de 1.500 processos com 1.200 monitorados. */
 const busy = (over: Partial<TenantDetail> = {}) =>
   office('A', {
-    planLimits: { maxUsers: 10, monitoredLawsuits: 1500, publicationNames: 5 },
-    limits: { maxUsers: 10, monitoredLawsuits: 1500, publicationNames: 5 },
+    planLimits: { maxUsers: 10, monitoredLawsuits: 1500, publicationNames: 5, whatsappNumbers: 2 },
+    limits: { maxUsers: 10, monitoredLawsuits: 1500, publicationNames: 5, whatsappNumbers: 2 },
     usage: {
       users: 4,
       maxUsers: 4,
@@ -279,6 +279,7 @@ it.each([
         maxUsers: null,
         monitoredLawsuits: { value, expiresAt: null },
         publicationNames: null,
+        whatsappNumbers: null,
       },
       reason: null,
     },
@@ -354,7 +355,7 @@ it('pede confirmação antes de gravar um limite abaixo do uso atual', async () 
 it('confirma também a volta ao plano quando ela fica abaixo do uso', async () => {
   const limits = await openLimits(
     busy({
-      planLimits: { maxUsers: 10, monitoredLawsuits: 100, publicationNames: 5 },
+      planLimits: { maxUsers: 10, monitoredLawsuits: 100, publicationNames: 5, whatsappNumbers: 2 },
       customLimits: { monitoredLawsuits: { value: 1500, expiresAt: null } },
     }),
   );

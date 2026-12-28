@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMe } from '@/lib/auth';
+import { whatsappChanged } from '@/modules/whatsapp/live';
 
 type Listener = (type: string, data: unknown) => void;
 type Connection = { listeners: Set<Listener>; close: () => void };
@@ -29,7 +30,7 @@ function openConnection(): Connection {
   const open = () => {
     const opened = new EventSource('/api/v1/events/stream', { withCredentials: true });
     source = opened;
-    for (const t of ['ready', 'alert.created', 'alert.read', 'alert.updated'])
+    for (const t of ['ready', 'alert.created', 'alert.read', 'alert.updated', 'whatsapp.changed'])
       opened.addEventListener(t, dispatch(t) as EventListener);
     opened.addEventListener('error', () => {
       if (opened.readyState !== 2) return;
@@ -57,6 +58,8 @@ export function useLiveEvents(onEvent?: (type: string, data: any) => void) {
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
     const handler = (type: string, data: unknown) => {
+      // `ready` é a conexão que (re)abriu: o que mudou no intervalo não chega em evento.
+      if (type === 'whatsapp.changed' || type === 'ready') whatsappChanged(qc, data);
       if (type.startsWith('alert.') || type === 'ready') {
         qc.invalidateQueries({ queryKey: ['alerts'] });
         // O contador do item ODSign do menu são avisos de envelopes não lidos: muda com cada aviso criado ou lido.

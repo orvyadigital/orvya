@@ -42,6 +42,7 @@ import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { useOdsignEnabled } from '@/modules/odsign/api';
+import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { AppleCalendarIcon, GoogleCalendarIcon, OutlookIcon } from '@/components/CalendarBrandIcons';
 import { AccessRow } from './AccessRow';
 import { AdMeasurementCard } from './AdMeasurementCard';
@@ -493,6 +494,13 @@ const PREFS: Pref[] = [
     hint: 'Atendimento seu sem retorno do cliente depois do prazo do escritório.',
     ...toggle('consultationWaiting'),
   },
+  {
+    key: 'whatsapp',
+    icon: 'whatsapp',
+    label: 'Conversas do WhatsApp',
+    hint: 'Quando o Orvya IA passar uma conversa para a equipe ou um número do escritório perder a conexão.',
+    ...toggle('whatsapp'),
+  },
   // Campanhas do Orvya pelo Hostinger Reach: vem ligada; desligar descadastra o contato no Reach na sincronização seguinte.
   {
     key: 'news',
@@ -572,7 +580,10 @@ function NotificationsTab() {
   const toast = useToast();
   const qc = useQueryClient();
   const odsignEnabled = useOdsignEnabled();
-  const prefs = PREFS.filter((p) => p.key !== 'odsign' || odsignEnabled);
+  const whatsappEnabled = useWhatsAppEnabled();
+  const prefs = PREFS.filter(
+    (p) => (p.key !== 'odsign' || odsignEnabled) && (p.key !== 'whatsapp' || whatsappEnabled),
+  );
   const q = useQuery({
     queryKey: ['me', 'preferences'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>

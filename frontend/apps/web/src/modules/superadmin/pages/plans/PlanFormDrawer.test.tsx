@@ -34,6 +34,7 @@ const created = {
   maxUsers: 1,
   monitoredLawsuits: 0,
   publicationNames: 0,
+  whatsappNumbers: 0,
   sortOrder: 0,
   everSubscribed: false,
   features: {},

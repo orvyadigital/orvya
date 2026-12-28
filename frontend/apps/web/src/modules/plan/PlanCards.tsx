@@ -29,6 +29,7 @@ export interface PlanCardData {
   maxUsers: number;
   monitoredLawsuits: number;
   publicationNames: number;
+  whatsappNumbers?: number;
   features?: Record<string, boolean>;
   prices: {
     MONTHLY?: { value: string; promoValue?: string | null; promoEndsAt?: string | null } | null;
@@ -77,6 +78,14 @@ export function limitItems(p: PlanCardData): { value?: string; text: string }[] 
                 text: p.publicationNames === 1 ? 'nome no DJEN' : 'nomes no DJEN',
               }
             : { text: 'Sem busca de publicações' },
+        ]),
+    ...(p.features?.whatsapp === false || !p.whatsappNumbers
+      ? []
+      : [
+          {
+            value: String(p.whatsappNumbers),
+            text: p.whatsappNumbers === 1 ? 'número de WhatsApp no CRM' : 'números de WhatsApp no CRM',
+          },
         ]),
     { text: 'Armazenamento ilimitado' },
   ];

@@ -21,6 +21,7 @@ import { EmailIntegration } from './EmailPanels';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
 import { FabricaCalculosPanel } from './FabricaCalculosPanel';
+import { WhatsAppPanel } from './WhatsAppPanel';
 
 function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const me = useMe();
@@ -36,6 +37,7 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const smtpTest = useIntegrationTest('/superadmin/integrations/smtp/test', 'Enviando e-mail de teste…');
   const googleTest = useIntegrationTest('/superadmin/integrations/google/test');
   const odsignTest = useIntegrationTest('/superadmin/integrations/odsign/test');
+  const whatsappTest = useIntegrationTest('/superadmin/integrations/whatsapp/test');
   const [copyTracking, setCopyTracking] = useState<OperationTracking | null>(null);
   const storageCopy = useMutation({
     mutationFn: () => api.post('/superadmin/integrations/storage/copy'),
@@ -99,6 +101,7 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
       )}
       {k === 'google' && <GoogleTab google={d.google} test={googleTest} />}
       {k === 'odsign' && <OdsignTab odsign={d.odsign} test={odsignTest} />}
+      {k === 'whatsapp' && d.whatsapp && <WhatsAppPanel view={d.whatsapp} test={whatsappTest} />}
     </div>
   );
 }
@@ -167,7 +170,7 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
             )}
             {item.testable &&
               perms.canWrite &&
-              !['asaas', 'smtp', 'storage', 'google', 'odsign'].includes(k) && (
+              !['asaas', 'smtp', 'storage', 'google', 'odsign', 'whatsapp'].includes(k) && (
                 <Button variant="outline" loading={test.isPending} onClick={() => test.mutate(k)}>
                   Testar conexão
                 </Button>
@@ -175,7 +178,7 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
           </>
         }
       />
-      {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign'].includes(k) && (
+      {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign', 'whatsapp'].includes(k) && (
         <LegacyIntegration k={k} />
       )}
       {k === 'ads-conversions' && <AdsConversionsPanel />}

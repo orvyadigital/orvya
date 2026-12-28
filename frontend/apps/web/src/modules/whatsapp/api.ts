@@ -1,0 +1,297 @@
+import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { api } from '@/lib/api';
+import { useMe } from '@/lib/auth';
+
+/** WhatsApp no CRM: tipos e consultas de `backend/app/Modules/WhatsApp` e das respostas rápidas (`Modules/Messages`). */
+
+export type ConnectionMode = 'COEXISTENCE' | 'CLOUD';
+export type ConnectionStatus = 'ACTIVE' | 'RECONNECT_REQUIRED' | 'DISCONNECTED';
+export type AiMode = 'OFF' | 'SUGGEST' | 'AUTO';
+
+export interface Connection {
+  id: string;
+  name: string;
+  mode: ConnectionMode;
+  displayPhone: string | null;
+  verifiedName: string | null;
+  qualityRating: string | null;
+  status: ConnectionStatus;
+  statusReason: string | null;
+  suspended: boolean;
+  needsPin: boolean;
+  paymentIssue: boolean;
+  paymentUrl: string | null;
+  accessMode: 'ALL' | 'SELECTED';
+  userIds: string[];
+  teamIds: string[];
+  aiMode: AiMode;
+  aiAssistantId: string | null;
+  aiAssistantName: string | null;
+  contactsSync: string | null;
+  historySync: string | null;
+  historyProgress: number | null;
+  lastEventAt: string | null;
+  connectedAt: string | null;
+  disconnectedAt: string | null;
+}
+
+export interface ConnectionsOverview {
+  limit: number;
+  used: number;
+  signup: { appId: string; configId: string; version: string } | null;
+  items: Connection[];
+}
+
+/** Número como a pessoa que atende o vê (`GET whatsapp/summary`). */
+export interface ConnectionLite {
+  id: string;
+  name: string;
+  displayPhone: string | null;
+  mode: ConnectionMode;
+  status: ConnectionStatus;
+  suspended: boolean;
+  aiMode: AiMode;
+  needsPin: boolean;
+  historySync: string | null;
+  historyProgress: number | null;
+}
+
+export interface Summary {
+  connections: ConnectionLite[];
+  unread: number;
+  mine: number;
+  unassigned: number;
+  transcription: boolean;
+  ai: boolean;
+}
+
+export type Box = 'MINE' | 'UNASSIGNED' | 'ALL' | 'CLOSED';
+
+export interface Conversation {
+  id: string;
+  connectionId: string;
+  phone: string | null;
+  profileName: string | null;
+  name: string;
+  contact: { id: string; name: string; isClient: boolean } | null;
+  assignedTo: { id: string; name: string } | null;
+  status: 'OPEN' | 'CLOSED';
+  aiState: string;
+  handoffReason: string | null;
+  unread: number;
+  lastMessageAt: string | null;
+  lastPreview: string | null;
+  lastDirection: 'IN' | 'OUT' | null;
+  windowEndsAt: string | null;
+}
+
+export interface ConversationDetail extends Conversation {
+  matter: { id: string | null; title: string } | null;
+  secrecy: boolean;
+  suggestions: { id: string; name: string }[];
+}
+
+export type MessageStatus = 'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED' | 'UNCONFIRMED' | 'RECEIVED';
+
+export interface Message {
+  id: string;
+  clientId: string | null;
+  direction: 'IN' | 'OUT';
+  origin: 'CUSTOMER' | 'OFFICE' | 'PHONE' | 'AI';
+  type: string;
+  body: string | null;
+  payload: {
+    latitude?: number;
+    longitude?: number;
+    contacts?: { name: string; phones: string[] }[];
+  } | null;
+  media: {
+    status: 'PENDING' | 'READY' | 'FAILED' | 'EXPIRED';
+    mime: string | null;
+    name: string | null;
+    size: number | null;
+  } | null;
+  transcript: string | null;
+  transcriptStatus: 'PENDING' | 'DONE' | 'FAILED' | 'OFF' | null;
+  replyTo: { id: string; direction: 'IN' | 'OUT'; preview: string } | null;
+  reactions: Partial<Record<'in' | 'out', string>>;
+  status: MessageStatus;
+  error: string | null;
+  sentBy: string | null;
+  sentAt: string;
+  edited: boolean;
+  revoked: boolean;
+}
+
+export interface MessagesPage {
+  items: Message[];
+  hasMore: boolean;
+}
+
+export interface MetaTemplate {
+  id: string;
+  name: string;
+  title: string;
+  language: string;
+  category: string;
+  status: 'APPROVED' | 'PENDING' | 'REJECTED' | 'PAUSED' | 'DISABLED';
+  rejectedReason: string | null;
+  header: string | null;
+  body: string;
+  footer: string | null;
+  buttons: string[];
+  variables: string[];
+  sendable: boolean;
+}
+
+export interface QuickReply {
+  id: string;
+  shortcut: string | null;
+  name: string;
+  body: string;
+  attachment: { name: string; mime: string | null; type: string; size: number | null } | null;
+  canEdit: boolean;
+  updatedAt: string;
+}
+
+const KEY = ['whatsapp'] as const;
+export const keys = {
+  all: KEY,
+  summary: [...KEY, 'summary'] as const,
+  connections: [...KEY, 'connections'] as const,
+  lists: [...KEY, 'list'] as const,
+  conversation: (id: string) => [...KEY, 'conversation', id] as const,
+  detail: (id: string) => [...KEY, 'conversation', id, 'detail'] as const,
+  messages: (id: string) => [...KEY, 'conversation', id, 'messages'] as const,
+  people: (id: string) => [...KEY, 'people', id] as const,
+  templates: (connectionId: string) => [...KEY, 'templates', connectionId] as const,
+  quickReplies: ['messages', 'quick-replies'] as const,
+};
+
+/** Só com a função no plano e liberada: uma API anterior não manda `whatsapp`, e então o módulo não aparece. */
+export function useWhatsAppEnabled(): boolean {
+  return useMe().features?.whatsapp === true;
+}
+
+export function useWhatsAppSummary(enabled = true) {
+  const on = useWhatsAppEnabled();
+  return useQuery({
+    queryKey: keys.summary,
+    queryFn: ({ signal }) => api.get<Summary>('/whatsapp/summary', undefined, { signal }),
+    enabled: on && enabled,
+    staleTime: 60_000,
+    refetchInterval: 5 * 60_000,
+  });
+}
+
+/** Números, limite do plano e dados da janela de conexão: só administradores. */
+export function useConnections(enabled = true) {
+  return useQuery({
+    queryKey: keys.connections,
+    queryFn: ({ signal }) => api.get<ConnectionsOverview>('/whatsapp/connections', undefined, { signal }),
+    enabled,
+    // A importação das conversas avança sozinha: a tela acompanha enquanto ela não termina.
+    refetchInterval: (query) =>
+      query.state.data?.items.some((c) => c.status === 'ACTIVE' && isImporting(c)) ? 10_000 : false,
+  });
+}
+
+/** Importação das conversas do celular em andamento. */
+export const isImporting = (c: Pick<Connection, 'historySync'>) =>
+  c.historySync === 'REQUESTED' || c.historySync === 'RUNNING';
+
+export interface ListFilters {
+  box: Box;
+  q?: string;
+  connectionId?: string;
+}
+
+export function useConversations(filters: ListFilters) {
+  return useInfiniteQuery({
+    queryKey: [...keys.lists, filters],
+    queryFn: ({ pageParam, signal }) =>
+      api.get<{ items: Conversation[]; nextCursor: string | null }>(
+        '/whatsapp/conversations',
+        { ...filters, cursor: pageParam },
+        { signal },
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+}
+
+export function useConversation(id: string | undefined) {
+  return useQuery({
+    queryKey: keys.detail(id ?? ''),
+    queryFn: ({ signal }) =>
+      api.get<ConversationDetail>(`/whatsapp/conversations/${id}`, undefined, { signal }),
+    enabled: !!id,
+  });
+}
+
+/** Da mais nova para trás: cada página traz as anteriores à primeira mensagem da página que já está na tela. */
+export function useMessagesOf(id: string) {
+  return useInfiniteQuery({
+    queryKey: keys.messages(id),
+    queryFn: ({ pageParam, signal }) =>
+      api.get<MessagesPage>(`/whatsapp/conversations/${id}/messages`, { before: pageParam }, { signal }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => (last.hasMore ? last.items[0]?.id : undefined),
+  });
+}
+
+/** Mensagens na ordem de leitura, sem repetir a que mudou de página entre duas buscas. */
+export function flatten(data: InfiniteData<MessagesPage, unknown> | undefined): Message[] {
+  const seen = new Set<string>();
+  return [...(data?.pages ?? [])]
+    .reverse()
+    .flatMap((page) => page.items)
+    .filter((m) => !seen.has(m.id) && !!seen.add(m.id));
+}
+
+/** Põe na tela a mensagem que o envio devolveu, sem esperar a próxima busca. */
+export function putMessage(qc: QueryClient, conversationId: string, message: Message) {
+  qc.setQueryData<InfiniteData<MessagesPage, string | undefined>>(keys.messages(conversationId), (data) => {
+    if (!data?.pages.length) return data;
+    const known = data.pages.some((page) => page.items.some((m) => m.id === message.id));
+    return {
+      ...data,
+      pages: data.pages.map((page, n) =>
+        known
+          ? { ...page, items: page.items.map((m) => (m.id === message.id ? message : m)) }
+          : n === 0
+            ? { ...page, items: [...page.items, message] }
+            : page,
+      ),
+    };
+  });
+}
+
+export function useQuickReplies(enabled = true) {
+  return useQuery({
+    queryKey: keys.quickReplies,
+    queryFn: ({ signal }) => api.get<QuickReply[]>('/quick-replies', undefined, { signal }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useMetaTemplates(connectionId: string | undefined) {
+  return useQuery({
+    queryKey: keys.templates(connectionId ?? ''),
+    queryFn: ({ signal }) =>
+      api.get<{ items: MetaTemplate[]; syncedAt: string | null }>(
+        `/whatsapp/connections/${connectionId}/templates`,
+        undefined,
+        { signal },
+      ),
+    enabled: !!connectionId,
+    staleTime: 60_000,
+  });
+}
+
+/** Identificador do envio, criado na tela: repetir com o mesmo valor não manda a mensagem duas vezes. */
+export const newClientId = () =>
+  typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');

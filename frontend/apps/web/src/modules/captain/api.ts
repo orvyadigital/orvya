@@ -3,7 +3,7 @@ import type { PublicationSuggestion } from '@orvya/shared';
 import { api } from '@/lib/api';
 
 export type CaptainFeature =
-  'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage';
+  'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage' | 'whatsapp';
 
 /**
  * Créditos do Orvya IA no mês: os do plano (ou o teto do escritório, se for menor), os gastos e o que sobra. `low` a
@@ -53,7 +53,9 @@ export interface CaptainAccountView {
 export interface CaptainUsageView {
   month: string;
   /** Créditos gastos por funcionalidade. */
-  byFeature: Partial<Record<'EDITOR' | 'PUBLICATIONS' | 'MATTERS' | 'COPILOT' | 'KNOWLEDGE', number>>;
+  byFeature: Partial<
+    Record<'EDITOR' | 'PUBLICATIONS' | 'MATTERS' | 'COPILOT' | 'KNOWLEDGE' | 'WHATSAPP', number>
+  >;
   byUser: { userId: string; name: string; credits: number; actions: number }[];
   failed: number;
 }

@@ -63,7 +63,7 @@ interface AuditFull extends AuditItem {
   requestId: string | null;
 }
 
-export const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames'] as const;
+export const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames', 'whatsappNumbers'] as const;
 export type LimitKey = (typeof LIMIT_KEYS)[number];
 export type Limits = Record<LimitKey, number>;
 

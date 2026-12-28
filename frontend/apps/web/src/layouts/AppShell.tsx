@@ -81,6 +81,7 @@ import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
 import { NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
 import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
+import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { NavigationBreadcrumb } from '@/components/NavigationBreadcrumb';
@@ -203,6 +204,7 @@ function MainNavigation() {
     enabled: perms.feature('publications') && perms.can('publications.access'),
     refetchInterval: 5 * 60_000,
   });
+  const whatsapp = useWhatsAppSummary();
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
   // Assinatura digital (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
@@ -222,12 +224,29 @@ function MainNavigation() {
           countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade',
         }),
   };
+  // CRM: só o quadro, até o escritório ter WhatsApp; com ele, vira grupo, e as não lidas aparecem no grupo e em Conversas.
+  const conversations =
+    whatsapp.data && (whatsapp.data.connections.length > 0 || perms.can('admin.access'))
+      ? { count: whatsapp.data.unread, countLabel: 'não lidas' }
+      : null;
+  const crm: NavItem = {
+    to: '/app/crm',
+    label: 'CRM',
+    icon: <Icon name={APP_NAV_ICONS.crm} />,
+    ...(conversations && {
+      ...conversations,
+      children: [
+        { to: '/app/crm', label: 'Quadro', exclude: '/app/crm/conversas' },
+        { to: '/app/crm/conversas', label: 'Conversas', ...conversations },
+      ],
+    }),
+  };
   const items: NavItem[] = [
     { to: '/app/workspace', label: 'Início', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
     odsign,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
-    { to: '/app/crm', label: 'CRM', icon: <Icon name={APP_NAV_ICONS.crm} /> },
+    crm,
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
     // De volta ao menu, logo abaixo de Processos (24/12/2026, pedido do dono).
@@ -314,6 +333,8 @@ function MainNavigation() {
             <SidebarMenuButton tooltip={i.label} className={navItemClass} isActive={active}>
               {i.icon}
               <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
+              {/* Aberto, o contador fica só no subitem. */}
+              {expandedGroup !== i.to && <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />}
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </CollapsibleTrigger>
@@ -333,6 +354,7 @@ function MainNavigation() {
                       aria-current={isActive(child, true) ? 'page' : 'false'}
                     >
                       <span>{child.label}</span>
+                      <ShellNavCount count={child.count} label={child.countLabel ?? 'a tratar'} />
                     </NavLink>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>

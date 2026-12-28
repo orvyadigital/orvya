@@ -60,12 +60,14 @@ export interface Me {
       maxUsers: number;
       monitoredLawsuits: number;
       publicationNames: number;
+      whatsappNumbers?: number;
     };
     usage: {
       suspendedMonitorings?: number;
       users: number;
       monitoredLawsuits: number;
       publicationNames: number;
+      whatsappNumbers?: number;
     };
   } | null;
   /** Chaves do servidor que ligam telas e recursos. */

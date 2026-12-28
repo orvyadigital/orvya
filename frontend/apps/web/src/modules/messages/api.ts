@@ -9,6 +9,8 @@ export interface MessageTemplate {
   id: string;
   kind: MessageTemplateKind;
   name: string;
+  /** Atalho da resposta rápida nas conversas do WhatsApp, sem a barra. Ausente numa API anterior. */
+  shortcut?: string | null;
   subject: string | null;
   body: string;
 }

@@ -7,15 +7,19 @@ import { api } from '@/lib/api';
 import type { MessageContext, MessageTemplate } from './api';
 import { SendMessageModal } from './SendMessageModal';
 import { MessagesTab } from './MessagesTab';
+import { getDraft } from '@/modules/whatsapp/drafts';
 
+const access = vi.hoisted(() => ({ whatsapp: false }));
 vi.mock('@/lib/auth', () => ({
   usePerms: () => ({ can: () => false, readOnly: false }),
+  useMe: () => ({ user: { id: 'u1' }, tenant: { id: 't1' }, features: { whatsapp: access.whatsapp } }),
 }));
 
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
+  access.whatsapp = false;
   vi.restoreAllMocks();
 });
 
@@ -129,6 +133,36 @@ it('WhatsApp abre a conversa pelo link wa.me devolvido', async () => {
     expect.objectContaining({ to: '11987654321', body: 'Oi' }),
   );
   expect(win.opener).toBeNull();
+});
+
+it('com um número conectado, o WhatsApp abre a conversa do CRM com o texto para revisar', async () => {
+  access.whatsapp = true;
+  mockGet({
+    '/whatsapp/summary': {
+      connections: [{ id: 'n1', name: 'Recepção', status: 'ACTIVE', suspended: false, needsPin: false }],
+      unread: 0,
+    },
+  });
+  const open = vi.spyOn(window, 'open');
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'conv1', matter: null } as never);
+  const onClose = vi.fn();
+  mount(<SendMessageModal contactId="c1" onClose={onClose} />);
+  const dialog = await screen.findByRole('dialog', { name: 'Enviar mensagem' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'WhatsApp' }));
+  const confirm = await within(dialog).findByRole('button', { name: 'Abrir conversa' });
+  await waitFor(() =>
+    expect((within(dialog).getByLabelText(/Para/) as HTMLSelectElement).value).toBe('11987654321'),
+  );
+  fireEvent.change(within(dialog).getByLabelText(/Mensagem/), { target: { value: 'Oi, Ana' } });
+  fireEvent.click(confirm);
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+  expect(post).toHaveBeenCalledOnce();
+  expect(post).toHaveBeenCalledWith(
+    '/whatsapp/conversations',
+    expect.objectContaining({ connectionId: 'n1', phone: '11987654321', contactId: 'c1' }),
+  );
+  expect(getDraft('conv1')).toBe('Oi, Ana');
+  expect(open).not.toHaveBeenCalled();
 });
 
 it('histórico do contato lista as mensagens com canal, processo e situação', async () => {

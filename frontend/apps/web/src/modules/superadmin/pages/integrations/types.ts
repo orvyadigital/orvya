@@ -6,6 +6,7 @@ export type IntegrationKey =
   | 'storage'
   | 'google'
   | 'odsign'
+  | 'whatsapp'
   | 'ads-conversions'
   | 'fabrica-calculos'
   | 'courts'

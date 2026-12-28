@@ -7,7 +7,13 @@ import { api } from '@/lib/api';
 import { useAdminTabItems } from '@/modules/admin/AdminTabs';
 import IntegrationsPage from './IntegrationsPage';
 
-const access = vi.hoisted(() => ({ financial: false, odsign: false, admin: true, agreements: false }));
+const access = vi.hoisted(() => ({
+  financial: false,
+  odsign: false,
+  admin: true,
+  agreements: false,
+  whatsapp: false,
+}));
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
@@ -22,7 +28,7 @@ vi.mock('@/lib/auth', async (original) => ({
     user: { id: 'u1', name: 'Pessoa', platformRole: 'NONE' },
     tenant: { id: 't1', name: 'Escritório' },
     membership: { profile: 'COLLABORATOR', isAdmin: access.admin },
-    features: { odsign: access.odsign, agreements: access.agreements },
+    features: { odsign: access.odsign, agreements: access.agreements, whatsapp: access.whatsapp },
   }),
 }));
 
@@ -72,6 +78,7 @@ afterEach(() => {
   access.odsign = false;
   access.admin = true;
   access.agreements = false;
+  access.whatsapp = false;
 });
 
 /**
@@ -129,6 +136,16 @@ describe('integrações do escritório', () => {
     access.agreements = true;
     show();
     expect(screen.getByText(/integrations\/acordos/)).toBeTruthy();
+  });
+
+  it('WhatsApp só aparece com o módulo liberado e para administradores', async () => {
+    access.whatsapp = true;
+    renderPage('/app/integrations/whatsapp');
+    expect(await screen.findByRole('heading', { name: 'WhatsApp' })).toBeTruthy();
+    cleanup();
+    access.admin = false;
+    renderPage('/app/integrations/whatsapp');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'WhatsApp' })).toBeNull());
   });
 
   it('lista as integrações sem títulos de grupo e o endereço de cada item abre as configurações dele', async () => {

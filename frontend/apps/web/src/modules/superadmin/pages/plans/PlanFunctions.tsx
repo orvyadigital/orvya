@@ -83,6 +83,7 @@ const FUNCTION_ICON: Record<string, IconName> = {
   billing: 'receipt',
   financial: 'wallet',
   odsign: 'file-signature',
+  whatsapp: 'whatsapp',
 };
 
 /**

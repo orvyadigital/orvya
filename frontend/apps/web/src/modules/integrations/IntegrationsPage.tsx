@@ -22,8 +22,10 @@ import { AdminTabs } from '@/modules/admin/AdminTabs';
 import { OdsignSettings } from '@/modules/odsign/OdsignSettingsPage';
 import { useOdsignConnection, useOdsignEnabled } from '@/modules/odsign/api';
 import { CalendarTab } from '@/modules/profile/ProfilePage';
+import { useConnections, useWhatsAppEnabled } from '@/modules/whatsapp/api';
+import { WhatsAppSettings } from '@/modules/whatsapp/WhatsAppSettings';
 
-type Item = 'odsign' | 'cobrancas' | 'acordos' | 'agenda';
+type Item = 'whatsapp' | 'odsign' | 'cobrancas' | 'acordos' | 'agenda';
 type Status = { tone: StatusTone; label: string } | null;
 
 /** Título da integração escolhida (e uma frase, quando ajuda), acima das configurações dela. */
@@ -132,9 +134,18 @@ export default function IntegrationsPage() {
   const decides = useCanDecide();
   const agreements = useAgreementsEnabled() && decides;
 
+  // WhatsApp do CRM: só administradores conectam números.
+  const whatsappEnabled = useWhatsAppEnabled() && perms.can('admin.access');
+  const numbers = useConnections(whatsappEnabled).data?.items.filter((c) => c.status !== 'DISCONNECTED');
+
   const credentialed = (accounts.data ?? []).some((a) => a.chargeEnabled);
   const pending = (accounts.data ?? []).some((a) => !a.chargeEnabled && a.chargeStatus === 'WEBHOOK_PENDING');
   const status: Record<Item, Status> = {
+    whatsapp: !numbers?.length
+      ? null
+      : numbers.some((c) => c.status === 'RECONNECT_REQUIRED')
+        ? { tone: 'danger', label: 'Reconexão necessária' }
+        : { tone: 'success', label: 'Conectado' },
     odsign: !odsign.data?.status
       ? null
       : odsign.data.status === 'ACTIVE'
@@ -152,6 +163,13 @@ export default function IntegrationsPage() {
   };
   // A situação de cada conexão ao lado do nome: a mesma bolinha das abas (`status`), com o texto para leitores de tela.
   const items: TabItem<Item>[] = [
+    {
+      key: 'whatsapp',
+      label: 'WhatsApp',
+      icon: <Icon name="whatsapp" />,
+      hidden: !whatsappEnabled,
+      status: status.whatsapp,
+    },
     {
       key: 'odsign',
       label: 'ODSign',
@@ -195,6 +213,14 @@ export default function IntegrationsPage() {
           </Link>
         )}
       >
+        {active === 'whatsapp' && (
+          <Panel
+            title="WhatsApp"
+            description="Os clientes conversam pelo WhatsApp e a equipe responde no CRM."
+          >
+            <WhatsAppSettings />
+          </Panel>
+        )}
         {active === 'odsign' && (
           <Panel title="ODSign (assinatura eletrônica)">
             <OdsignSettings />

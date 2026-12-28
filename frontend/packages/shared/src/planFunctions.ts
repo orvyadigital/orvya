@@ -89,6 +89,17 @@ export const PLAN_FUNCTION_GROUPS: PlanFunctionGroup[] = [
     ],
   },
   {
+    key: 'whatsapp',
+    label: 'WhatsApp',
+    functions: [
+      {
+        key: 'whatsapp',
+        label: 'WhatsApp no CRM',
+        description: 'Conversas do WhatsApp do escritório no CRM, com o limite de números do plano.',
+      },
+    ],
+  },
+  {
     key: 'signature',
     label: 'Assinatura eletrônica',
     functions: [

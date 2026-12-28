@@ -20,6 +20,8 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { keys, useWhatsAppEnabled } from '@/modules/whatsapp/api';
+import { cleanShortcut, SHORTCUT_MAX } from '@/modules/whatsapp/shortcut';
 import {
   messageTemplatesKey,
   useMessageTemplates,
@@ -41,6 +43,7 @@ export default function MessageTemplatesTab() {
     onMutate: () => toast.loading('Excluindo modelo…'),
     onSuccess: (_r, _v, id) => {
       void qc.invalidateQueries({ queryKey: messageTemplatesKey });
+      void qc.invalidateQueries({ queryKey: keys.quickReplies });
       toast.success('Modelo excluído.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
@@ -70,7 +73,14 @@ export default function MessageTemplatesTab() {
               key: 'name',
               header: 'Nome',
               width: COLUMN_WIDTH.secondary,
-              render: (t) => <span className="list-title">{t.name}</span>,
+              render: (t) => (
+                <>
+                  <span className="list-title">{t.name}</span>
+                  {t.shortcut && t.shortcut !== t.name && (
+                    <span className="block text-xs text-muted-foreground">/{t.shortcut}</span>
+                  )}
+                </>
+              ),
             },
             {
               key: 'kind',
@@ -142,11 +152,20 @@ function MessageTemplateModal({ template, onClose }: { template?: MessageTemplat
   const [kind, setKind] = useState<MessageTemplateKind>(template?.kind ?? 'TEMPLATE');
   const [name, setName] = useState(template?.name ?? '');
   const [subject, setSubject] = useState(template?.subject ?? '');
+  const whatsapp = useWhatsAppEnabled();
+  const [shortcut, setShortcut] = useState(template?.shortcut ?? '');
   const [body, setBody] = useState(template?.body ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => {
-      const payload = { kind, name, subject: kind === 'QUICK' ? null : subject || null, body };
+      const payload = {
+        kind,
+        name,
+        subject: kind === 'QUICK' ? null : subject || null,
+        body,
+        // Só com o campo na tela: sem ele, o atalho salvo fica como está.
+        ...(kind === 'QUICK' && whatsapp ? { shortcut: shortcut || null } : {}),
+      };
       return template
         ? api.put<MessageTemplate>(`/message-templates/${template.id}`, payload)
         : api.post<MessageTemplate>('/message-templates', payload);
@@ -154,6 +173,7 @@ function MessageTemplateModal({ template, onClose }: { template?: MessageTemplat
     onMutate: () => toast.loading('Salvando modelo…'),
     onSuccess: (_r, _v, id) => {
       void qc.invalidateQueries({ queryKey: messageTemplatesKey });
+      void qc.invalidateQueries({ queryKey: keys.quickReplies });
       toast.success('Modelo salvo.', { id });
       onClose();
     },
@@ -204,6 +224,23 @@ function MessageTemplateModal({ template, onClose }: { template?: MessageTemplat
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
+        {kind === 'QUICK' && whatsapp && (
+          <Field
+            label="Atalho no WhatsApp"
+            htmlFor="mt-shortcut"
+            error={errors.shortcut}
+            hint="Nas conversas do CRM, digite / e o atalho."
+          >
+            <TextInput
+              id="mt-shortcut"
+              value={shortcut}
+              maxLength={SHORTCUT_MAX}
+              autoComplete="off"
+              invalid={!!errors.shortcut}
+              onChange={(e) => setShortcut(cleanShortcut(e.target.value))}
+            />
+          </Field>
+        )}
         {kind === 'TEMPLATE' && (
           <Field label="Assunto" htmlFor="mt-subject" error={errors.subject} hint="Usado no e-mail.">
             <TextInput

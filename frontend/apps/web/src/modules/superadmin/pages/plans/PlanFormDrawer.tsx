@@ -56,6 +56,7 @@ interface FormValues {
   maxUsers: string;
   monitoredLawsuits: string;
   publicationNames: string;
+  whatsappNumbers: string;
   features: Record<string, boolean>;
   monthly: string | null;
   monthlyPromo: string | null;
@@ -77,6 +78,7 @@ const EMPTY: FormValues = {
   maxUsers: '1',
   monitoredLawsuits: '0',
   publicationNames: '0',
+  whatsappNumbers: '0',
   features: {},
   monthly: null,
   monthlyPromo: null,
@@ -107,6 +109,7 @@ function fromPlan(p: PlanAdmin): FormValues {
     maxUsers: String(p.maxUsers),
     monitoredLawsuits: String(p.monitoredLawsuits),
     publicationNames: String(p.publicationNames),
+    whatsappNumbers: String(p.whatsappNumbers ?? 0),
     features: { ...(p.features ?? {}) },
     monthly: m?.value ?? null,
     monthlyPromo: m?.promoValue ?? null,
@@ -155,6 +158,7 @@ function toPayload(v: FormValues) {
     maxUsers: v.maxUsers,
     monitoredLawsuits: v.monitoredLawsuits,
     publicationNames: v.publicationNames,
+    whatsappNumbers: v.whatsappNumbers,
     features: v.features,
     prices,
     addons: v.addons.map((a) => ({ ...a, unitPrice: a.unitPrice ?? '' })),
@@ -536,10 +540,11 @@ export function PlanFormDrawer({
         </div>
       </Card>
       <Card title="Limites">
-        <div className="grid gap-4 sm:grid-cols-[repeat(3,minmax(0,11rem))]">
+        <div className="grid gap-4 sm:grid-cols-[repeat(4,minmax(0,11rem))]">
           {num('maxUsers', 'Usuários', { min: 1 })}
           {num('monitoredLawsuits', 'Processos monitorados')}
           {num('publicationNames', 'Nomes de publicação')}
+          {num('whatsappNumbers', 'Números de WhatsApp')}
         </div>
       </Card>
       <Card title="Preços">

@@ -28,6 +28,7 @@ export const LIMIT_LABEL: Record<string, string> = {
   maxUsers: 'Usuários',
   monitoredLawsuits: 'Processos monitorados',
   publicationNames: 'Nomes de publicação',
+  whatsappNumbers: 'Números de WhatsApp',
 };
 
 export const tenantCreateSchema = z
@@ -110,6 +111,7 @@ export const planInputSchema = z.object({
   maxUsers: z.coerce.number().int().min(1, 'Mínimo 1.'),
   monitoredLawsuits: z.coerce.number().int().min(0),
   publicationNames: z.coerce.number().int().min(0),
+  whatsappNumbers: z.coerce.number().int().min(0).max(100).default(0),
   features: z.record(z.string(), z.boolean()).default({}),
   prices: z.array(planPriceSchema).min(1, 'Informe ao menos um preço.'),
   addons: z.array(planAddonSchema).default([]),

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, EmptyState, PageHeader, Skeleton, type MenuItem } from '@orvya/ui';
+import { Badge, EmptyState, Icon, PageHeader, Skeleton, type MenuItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ChartColumnIcon, GithubIcon, LandmarkIcon } from './icons';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
@@ -44,6 +44,7 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   storage: <Logo src={`${BRAND}/amazon-s3.svg`} />,
   google: <Logo src="/google.svg" />,
   odsign: <OdsignSymbol className="size-5" />,
+  whatsapp: <Icon name="whatsapp" />,
   'ads-conversions': <ChartColumnIcon />,
   'fabrica-calculos': <LandmarkIcon />,
   courts: <Logo src={`${BRAND}/jusbr.ico`} />,

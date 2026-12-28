@@ -3,6 +3,13 @@ import type { RouteObject } from 'react-router-dom';
 import { PageLoading } from '@orvya/ui';
 
 const CrmPage = lazy(() => import('./CrmPage'));
+const ConversationsPage = lazy(() => import('../whatsapp/ConversationsPage'));
+
+const conversations = (
+  <Suspense fallback={<PageLoading />}>
+    <ConversationsPage />
+  </Suspense>
+);
 
 export const routes: RouteObject[] = [
   {
@@ -13,4 +20,6 @@ export const routes: RouteObject[] = [
       </Suspense>
     ),
   },
+  { path: 'crm/conversas', element: conversations },
+  { path: 'crm/conversas/:id', element: conversations },
 ];

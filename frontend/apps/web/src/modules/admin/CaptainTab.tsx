@@ -68,6 +68,11 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
     label: 'Base de conhecimento',
     hint: 'O Orvya IA aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
   },
+  {
+    key: 'whatsapp',
+    label: 'Conversas do WhatsApp',
+    hint: 'Sugere respostas ou responde sozinho, como cada número escolher em Integrações. Sozinho, o cliente recebe o que está na base do assistente do número: use um assistente só com o que pode ser dito a qualquer pessoa.',
+  },
 ];
 
 const FEATURE_USAGE: Record<string, string> = {
@@ -76,6 +81,7 @@ const FEATURE_USAGE: Record<string, string> = {
   MATTERS: 'Processos',
   COPILOT: 'Perguntas',
   KNOWLEDGE: 'Base de conhecimento',
+  WHATSAPP: 'WhatsApp',
 };
 
 const TriagePaused = () => (

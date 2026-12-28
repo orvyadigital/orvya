@@ -9,6 +9,7 @@ import ContactDetailPage from './ContactDetailPage';
 vi.mock('@/lib/auth', () => ({ usePerms: () => ({ readOnly: false, can: () => true }) }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
 vi.mock('@/modules/odsign/api', () => ({ useOdsignEnabled: () => false }));
+vi.mock('@/modules/messages/SendMessageModal', () => ({ SendMessageModal: () => null }));
 vi.mock('@/modules/odsign/ContactSignaturesTab', () => ({ ContactSignaturesTab: () => null }));
 vi.mock('@/modules/charges/api', () => ({ useContactChargesEnabled: () => false }));
 vi.mock('@/modules/charges/ContactChargesTab', () => ({ ContactChargesTab: () => null }));

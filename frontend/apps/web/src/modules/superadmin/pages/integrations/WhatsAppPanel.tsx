@@ -1,0 +1,223 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Button,
+  Card,
+  Field,
+  FormModal,
+  MultiAutocomplete,
+  RadioGroup,
+  TextInput,
+  useToast,
+  type AcOption,
+} from '@orvya/ui';
+import { api, ApiError, errorMessage } from '@/lib/api';
+import { dateTime } from '@/lib/format';
+import { useSaPerms, type AdminPage } from '../../ui';
+import type { IntegrationTest, WhatsAppPlatformView } from './shared';
+
+const RELEASE: Record<WhatsAppPlatformView['release'], string> = {
+  OFF: 'Desligado para todos',
+  SELECTED: 'Só os escritórios escolhidos',
+  ALL: 'Todos os escritórios com a função no plano',
+};
+
+const code = (value: string | null) => (value ? <code className="text-xs break-all">{value}</code> : '—');
+
+/** Aplicativo da Meta das conversas do CRM: credenciais, liberação por escritório e números conectados. */
+export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test: IntegrationTest }) {
+  const perms = useSaPerms();
+  const [editing, setEditing] = useState(false);
+  return (
+    <>
+      <Card
+        title="Configuração"
+        rows={[
+          ['Situação', view.configured ? 'Configurado' : 'Não configurado'],
+          ['Liberação', RELEASE[view.release]],
+          ...(view.release === 'SELECTED'
+            ? [['Escritórios', view.tenants.map((t) => t.name).join(', ') || 'Nenhum'] as [string, string]]
+            : []),
+          ['ID do aplicativo', code(view.appId)],
+          ['ID da configuração de login', code(view.configId)],
+          ['Chave secreta do aplicativo', view.secretMasked ?? '—'],
+          [
+            'Chave da transcrição de áudio',
+            view.transcriptionMasked ?? 'Não configurada: os áudios só tocam',
+          ],
+          ['URL dos eventos', code(view.callbackUrl)],
+          [
+            'Último teste',
+            view.lastTest
+              ? `${view.lastTest.ok ? 'Aprovado' : (view.lastTest.error ?? 'Falhou')} · ${dateTime(view.lastTest.at)}`
+              : 'Nunca testado',
+          ],
+        ]}
+        footer={
+          perms.canWrite && (
+            <>
+              <Button onClick={() => setEditing(true)}>Configurar</Button>
+              {view.configured && (
+                <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
+                  Testar credenciais
+                </Button>
+              )}
+            </>
+          )
+        }
+      />
+      <Card
+        title="Números dos escritórios"
+        rows={[
+          ['Conectados', String(view.connections.active)],
+          ['Para reconectar', String(view.connections.reconnect)],
+          [
+            'Último evento recebido',
+            view.connections.lastEventAt ? dateTime(view.connections.lastEventAt) : 'Nenhum ainda',
+          ],
+        ]}
+      />
+      {editing && <WhatsAppModal view={view} onClose={() => setEditing(false)} />}
+    </>
+  );
+}
+
+const loadOffices = async (q: string): Promise<AcOption[]> =>
+  (await api.get<AdminPage<{ id: string; name: string }>>('/superadmin/tenants', { q, limit: 10 })).items.map(
+    (t) => ({ id: t.id, label: t.name }),
+  );
+
+function WhatsAppModal({ view, onClose }: { view: WhatsAppPlatformView; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [appId, setAppId] = useState(view.appId ?? '');
+  const [configId, setConfigId] = useState(view.configId ?? '');
+  const [appSecret, setAppSecret] = useState('');
+  const [transcriptionKey, setTranscriptionKey] = useState('');
+  const [release, setRelease] = useState(view.release);
+  const [tenants, setTenants] = useState<AcOption[]>(view.tenants.map((t) => ({ id: t.id, label: t.name })));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const save = useMutation({
+    mutationFn: () =>
+      api.put('/superadmin/integrations/whatsapp', {
+        appId: appId.trim(),
+        configId: configId.trim(),
+        appSecret: appSecret.trim() || null,
+        transcriptionKey: transcriptionKey.trim() || null,
+        release,
+        tenantIds: tenants.map((t) => t.id),
+      }),
+    onMutate: () => toast.loading('Salvando…'),
+    onSuccess: (_r, _v, id) => {
+      toast.success('Configuração salva.', { id });
+      void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      onClose();
+    },
+    onError: (e, _v, id) => {
+      if (e instanceof ApiError) setErrors(e.fieldErrors);
+      toast.error(errorMessage(e), { id });
+    },
+  });
+  return (
+    <FormModal
+      open
+      onClose={onClose}
+      title="Configurar o WhatsApp dos escritórios"
+      confirmLabel="Salvar"
+      loading={save.isPending}
+      disabled={!appId.trim() || !configId.trim() || (!view.secretMasked && !appSecret.trim())}
+      onConfirm={() => save.mutate()}
+    >
+      <Field
+        label="ID do aplicativo"
+        required
+        htmlFor="wa-app"
+        error={errors.appId}
+        hint="No painel da Meta, no topo da página do aplicativo."
+      >
+        <TextInput
+          id="wa-app"
+          inputMode="numeric"
+          autoComplete="off"
+          value={appId}
+          invalid={!!errors.appId}
+          onChange={(e) => setAppId(e.target.value)}
+        />
+      </Field>
+      <Field
+        label="ID da configuração de login"
+        required
+        htmlFor="wa-config"
+        error={errors.configId}
+        hint="Login do Facebook para empresas › Configurações. Use uma só do Orvya."
+      >
+        <TextInput
+          id="wa-config"
+          inputMode="numeric"
+          autoComplete="off"
+          value={configId}
+          invalid={!!errors.configId}
+          onChange={(e) => setConfigId(e.target.value)}
+        />
+      </Field>
+      <Field
+        label="Chave secreta do aplicativo"
+        required={!view.secretMasked}
+        htmlFor="wa-secret"
+        error={errors.appSecret}
+        hint={
+          view.secretMasked
+            ? 'Deixe em branco para manter a atual.'
+            : 'Guardada cifrada; nunca é exibida novamente.'
+        }
+      >
+        <TextInput
+          id="wa-secret"
+          type="password"
+          autoComplete="new-password"
+          value={appSecret}
+          invalid={!!errors.appSecret}
+          onChange={(e) => setAppSecret(e.target.value)}
+        />
+      </Field>
+      <Field
+        label="Chave da transcrição de áudio (OpenAI)"
+        htmlFor="wa-speech"
+        error={errors.transcriptionKey}
+        hint={
+          view.transcriptionMasked
+            ? 'Deixe em branco para manter a atual.'
+            : 'Sem ela, os áudios só tocam, e o Orvya IA passa para a equipe quem manda áudio.'
+        }
+      >
+        <TextInput
+          id="wa-speech"
+          type="password"
+          autoComplete="new-password"
+          value={transcriptionKey}
+          invalid={!!errors.transcriptionKey}
+          onChange={(e) => setTranscriptionKey(e.target.value)}
+        />
+      </Field>
+      <Field label="Quem pode usar">
+        <RadioGroup<WhatsAppPlatformView['release']>
+          vertical
+          value={release}
+          onChange={setRelease}
+          options={(['OFF', 'SELECTED', 'ALL'] as const).map((value) => ({ value, label: RELEASE[value] }))}
+        />
+      </Field>
+      {release === 'SELECTED' && (
+        <Field label="Escritórios" error={errors.tenantIds}>
+          <MultiAutocomplete
+            aria-label="Escritórios liberados"
+            values={tenants}
+            onChange={setTenants}
+            load={loadOffices}
+            placeholder="Digite para procurar"
+          />
+        </Field>
+      )}
+    </FormModal>
+  );
+}

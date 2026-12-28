@@ -7,6 +7,7 @@ import { useAgreementsEnabled, useCanDecide } from '@/modules/agreements/api';
 import { useCaptainStatus } from '@/modules/captain/api';
 import { CAPTAIN_CONFIG_SECTIONS, KNOWLEDGE_SECTIONS } from '@/modules/captain/configLinks';
 import { useOdsignEnabled } from '@/modules/odsign/api';
+import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 
 /** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
 export const TABLE_SECTIONS: { type: (typeof ACTIVITY_TITLE_TYPES)[number]; slug: string; label: string; icon: IconName }[] = [
@@ -25,6 +26,7 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
   const me = useMe();
   const perms = usePerms();
   const odsign = useOdsignEnabled();
+  const whatsapp = useWhatsAppEnabled();
   const decides = useCanDecide();
   const agreements = useAgreementsEnabled() && decides;
   const portal = me.features?.customerPortal !== false;
@@ -49,6 +51,14 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
       },
     ],
     integrations: [
+      {
+        key: 'whatsapp',
+        label: 'WhatsApp',
+        icon: <Icon name="whatsapp" />,
+        to: '/app/integrations/whatsapp',
+        hidden: !whatsapp || !perms.can('admin.access'),
+        active: at('/app/integrations/whatsapp'),
+      },
       {
         key: 'odsign',
         label: 'ODSign',
