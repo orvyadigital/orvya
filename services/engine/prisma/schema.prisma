@@ -882,7 +882,7 @@ model MessageTemplate {
   subject     String?
   body        String
   /// Resposta rápida: o atalho depois da barra, sem ela (único no escritório, sem diferenciar maiúsculas; índice parcial
-  /// na migração 20261228120000).
+  /// na migração 2026_12_28_120000).
   shortcut    String?
   /// Anexo da resposta rápida: {"key", "name", "mime", "size"}.
   attachment  Json?

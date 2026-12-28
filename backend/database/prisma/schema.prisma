@@ -912,7 +912,7 @@ model MessageTemplate {
   subject     String?
   body        String
   /// Resposta rápida: o atalho depois da barra, sem ela (único no escritório, sem diferenciar maiúsculas; índice parcial
-  /// na migração 20261228120000).
+  /// na migração 2026_12_28_120000).
   shortcut    String?
   /// Anexo da resposta rápida: {"key", "name", "mime", "size"}.
   attachment  Json?
@@ -3559,7 +3559,7 @@ model AgreementEvent {
 }
 
 /// Número de WhatsApp do escritório, ligado pela API oficial da Meta (docs/modulos/whatsapp.md). Na Meta, um número só
-/// pode estar ativo num escritório (índice parcial na migração 20261228120000); desconectar guarda as conversas.
+/// pode estar ativo num escritório (índice parcial na migração 2026_12_28_120000); desconectar guarda as conversas.
 model WhatsAppConnection {
   id                String    @id @default(cuid())
   tenantId          String

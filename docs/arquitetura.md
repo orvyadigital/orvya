@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | API | Laravel 13 e PHP 8.4 em PHP-FPM (pool comum e pool de conexões longas) | `backend/` |
 | Acesso a dados | Eloquent e SQL, com models gerados do `schema.prisma` | `backend/app/Models`, `backend/database/prisma/schema.prisma` |
-| Banco | PostgreSQL 16 com RLS por escritório e pgvector | `backend/database/sql/rls.sql`, `backend/database/sql/migrations` e, as mais antigas, `backend/database/migrations` |
+| Banco | PostgreSQL 16 com RLS por escritório e pgvector | `backend/database/sql/rls.sql`, `backend/database/sql/migrations` e `backend/database/migrations` (as mais antigas e as que dependem delas: numa instalação nova, o SQL roda primeiro) |
 | Filas e rotinas | Laravel Queue com Horizon; o Scheduler despacha cada rotina uma vez por ocorrência | `backend/app/Core/Jobs`, contêineres `horizon` e `scheduler` |
 | Validação | `App\Core\Validation\Z`, com valores padrão e transformações, como o zod | `backend/app/Core/Validation` e o `Schemas.php` de cada módulo |
 | Interface | React 19 e Vite; uma SPA para app, portal e Super Admin | `frontend/apps/web`, `frontend/packages/*` |
