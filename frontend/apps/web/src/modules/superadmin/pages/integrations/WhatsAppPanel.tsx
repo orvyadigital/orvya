@@ -83,9 +83,9 @@ export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test
 }
 
 const loadOffices = async (q: string): Promise<AcOption[]> =>
-  (await api.get<AdminPage<{ id: string; name: string }>>('/superadmin/tenants', { q, limit: 10 })).items.map(
-    (t) => ({ id: t.id, label: t.name }),
-  );
+  (
+    await api.get<AdminPage<{ id: string; name: string }>>('/superadmin/tenants', { q, pageSize: 20 })
+  ).data.map((t) => ({ id: t.id, label: t.name }));
 
 function WhatsAppModal({ view, onClose }: { view: WhatsAppPlatformView; onClose: () => void }) {
   const qc = useQueryClient();
