@@ -3,6 +3,8 @@ import { useRef, useState, type ReactElement } from 'react';
 import type { MenuAction, MenuContent } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
 import { openForm } from '@/features/comum/context';
+import { moveInBoards } from '@/features/quadro/queries';
+import type { Stage } from '@/features/quadro/stages';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { ask, confirm } from '@/lib/dialogs';
@@ -52,6 +54,8 @@ export function useActivityActions({
   const [sheet, setSheet] = useState<{
     kind: SheetKind;
     activity: AnyActivity;
+    /** Status do quadro para onde a atividade vai depois de encerrada. */
+    to?: Stage;
     open: boolean;
     /** Cada abertura começa do zero, sem o texto nem a data da anterior. */
     opening: number;
@@ -59,8 +63,8 @@ export function useActivityActions({
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
 
-  const openSheet = (kind: SheetKind) => (activity: AnyActivity) =>
-    setSheet((current) => ({ kind, activity, open: true, opening: (current?.opening ?? 0) + 1 }));
+  const openSheet = (kind: SheetKind, to?: Stage) => (activity: AnyActivity) =>
+    setSheet((current) => ({ kind, activity, to, open: true, opening: (current?.opening ?? 0) + 1 }));
   const closeSheet = () => setSheet((current) => current && { ...current, open: false });
 
   const settle = async (change: ActivityChange, detail?: ActivityDetail) => {
@@ -134,6 +138,47 @@ export function useActivityActions({
       await run(activity, 'reopen', { loading: 'Reabrindo atividade…', done: 'Atividade reaberta.' }, () =>
         api.post<ActivityDetail>(`/activities/${activity.id}/reopen`),
       );
+  };
+
+  const place = (id: string, to: Stage) =>
+    api.post<ActivityDetail>(`/crm/activities/${id}/move`, { stageId: to.id });
+  /** A folha já encerrou a atividade: aqui só se escolhe a coluna, e uma falha não desfaz o encerramento. */
+  const placeClosed = async (detail: ActivityDetail, to?: Stage) => {
+    if (!to) return detail;
+    try {
+      return await place(detail.id, to);
+    } catch (error) {
+      toast.error(error);
+      return detail;
+    }
+  };
+  /**
+   * Leva a atividade a outro status do quadro. Concluir e cancelar abrem a folha de sempre (resultado, motivo e documentos), e
+   * reabrir pede confirmação.
+   */
+  const move = async (activity: AnyActivity, to: Stage) => {
+    const reopening = activity.status !== 'OPEN' && to.status === 'OPEN';
+    if (to.status !== activity.status && to.status !== 'OPEN')
+      return openSheet(to.status === 'DONE' ? 'complete' : 'cancel', to)(activity);
+    if (
+      reopening &&
+      !(await confirm({
+        title: `Deseja reabrir est${endingOf(activity.type) === 'a' ? 'a' : 'e'} ${nounOf(activity.type)}?`,
+        message: `"${activity.title}" voltará para as atividades em aberto.`,
+        confirmLabel: 'Reabrir',
+      }))
+    )
+      return;
+    if (running.current) return;
+    await moveInBoards(client, activity.id, to);
+    await run(
+      activity,
+      reopening ? 'reopen' : 'update',
+      { loading: 'Alterando status…', done: `Status alterado para “${to.name}”.` },
+      () => place(activity.id, to),
+    );
+    // Na falha, o cartão volta ao lugar.
+    void refresh('crm');
   };
 
   const restore = async (activityId: string) => {
@@ -250,7 +295,7 @@ export function useActivityActions({
 
   let sheets: ReactElement | null = null;
   if (sheet) {
-    const { kind, activity, open, opening } = sheet;
+    const { kind, activity, to, open, opening } = sheet;
     if (kind === 'complete' || kind === 'cancel')
       sheets = (
         <CompletionSheet
@@ -262,7 +307,9 @@ export function useActivityActions({
           onDone={(detail) => {
             closeSheet();
             toast.success(kind === 'complete' ? 'Atividade concluída.' : 'Atividade cancelada.');
-            void pause(SHEET_EXIT).then(() => settle(kind, detail));
+            void Promise.all([placeClosed(detail, to), pause(SHEET_EXIT)]).then(([placed]) =>
+              settle(kind, placed),
+            );
           }}
           // A tela fica na atividade: é onde a pessoa pode guardar o texto que não foi salvo.
           onUnsaved={(detail) => {
@@ -307,6 +354,8 @@ export function useActivityActions({
     complete: openSheet('complete'),
     cancel: openSheet('cancel'),
     reopen,
+    /** Muda o status do quadro. */
+    move,
     /** Conclui a que está em aberto e reabre a encerrada. */
     toggle,
     reschedule: openSheet('reschedule'),

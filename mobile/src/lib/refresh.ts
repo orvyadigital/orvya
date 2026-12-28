@@ -13,6 +13,7 @@ export type Area =
   | 'comments'
   | 'consultations'
   | 'contacts'
+  | 'crm'
   | 'dashboards'
   | 'documents'
   | 'financial'
@@ -40,6 +41,7 @@ const RELATED: Partial<Record<Area, Area[]>> = {
     'publications',
     'dashboards',
     'task-lists',
+    'crm',
     'alerts',
   ],
   billing: ['financial', 'matters', 'contacts'],

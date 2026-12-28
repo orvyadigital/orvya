@@ -88,6 +88,8 @@ export function useActivityDraft() {
         } satisfies Responsible)
       : null,
     movementId: params.andamento ?? null,
+    /** Status do quadro em que a atividade nasce; vazio, o padrão. */
+    stageId: params.fase ?? null,
     /** Nome da audiência lida do andamento; preenchido, o formulário avisa que os dados vieram do tribunal. */
     suggestion: params.sugestao ?? null,
     modality: (MODALITIES as readonly string[]).includes(params.modalidade ?? '')

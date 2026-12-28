@@ -9,6 +9,7 @@ const open = (me = ME, answers: Record<string, unknown> = {}) =>
     {
       me,
       others: [
+        'quadro',
         'conversas',
         'agenda',
         'processos',
@@ -47,6 +48,7 @@ test('os itens vêm em sequência, sem o que mora na barra de baixo e no rodapé
     'Agenda',
     'Processos',
     'Publicações',
+    'Quadro de atividades',
     'Contatos',
     'Atendimentos',
     'Documentos',

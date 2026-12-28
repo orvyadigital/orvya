@@ -153,8 +153,9 @@ export function hrefFor(link: string | null | undefined): Href | null {
         : '/atendimentos';
     case 'contacts':
       return contactHref(parts);
-    // Do CRM, o app tem as conversas do WhatsApp.
+    // O quadro das atividades por status e as conversas do WhatsApp.
     case 'crm':
+      if (!id) return '/quadro';
       if (id !== 'conversas') return null;
       return isId(section) ? `/conversas/${section}` : '/conversas';
     case 'publications':

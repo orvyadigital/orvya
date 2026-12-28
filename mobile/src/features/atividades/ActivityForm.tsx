@@ -186,6 +186,7 @@ export function ActivityForm({
         ...payload,
         sourcePublicationId: context.publication?.id,
         sourceMovementId: draft.movementId ?? undefined,
+        stageId: draft.stageId ?? undefined,
       },
       {
         matches: (activity, sent) =>

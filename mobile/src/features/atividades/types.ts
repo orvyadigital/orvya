@@ -1,4 +1,5 @@
 import type { ActivityType, MODALITIES, RecurrenceRule } from '@orvya/shared';
+import type { Stage } from '@/features/quadro/stages';
 
 export type { RecurrenceRule };
 export type ActivityStatus = 'OPEN' | 'DONE' | 'CANCELED';
@@ -98,6 +99,8 @@ export interface ActivityDetail extends Omit<Activity, 'matter'> {
   attachments: ActivityAttachment[];
   documents: ActivityDocument[];
   permissions: ActivityPermissions;
+  /** Status do quadro, criado pelo escritório. Um registro não tem. */
+  stage?: Stage | null;
   seriesId: string | null;
 }
 

@@ -42,6 +42,7 @@ interface Entry {
 const ONLY_BELOW = new Set(['assistente', 'perfil']);
 /** O que se abre pelo menu: a primeira parte do endereço de cada área. */
 export const MENU_AREAS = [
+  'quadro',
   'conversas',
   'contatos',
   'atendimentos',
@@ -106,6 +107,7 @@ export function SideMenu({ docked }: { docked?: boolean }) {
     onPress: go(`/${name}`),
   });
   const work: Entry[] = [
+    areaOf('quadro', { icon: 'kanban', label: 'Quadro de atividades' }),
     areaOf('conversas', {
       icon: 'whatsapp-line',
       label: 'WhatsApp',

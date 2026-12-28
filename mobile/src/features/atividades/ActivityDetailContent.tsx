@@ -227,6 +227,7 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
           onResponsible={() => void delegate()}
           onQuick={(body) => void actions.quick(activity, body)}
           onEdit={(body) => void actions.update(activity, body)}
+          onMove={(to) => void leaving(() => void actions.move(activity, to))()}
         />
         {record ? (
           <Block padded>

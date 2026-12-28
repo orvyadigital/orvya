@@ -22,6 +22,7 @@ const DRAFT: FormDraft = {
   description: '',
   responsible: null,
   movementId: null,
+  stageId: null,
   suggestion: null,
   modality: null,
   location: null,

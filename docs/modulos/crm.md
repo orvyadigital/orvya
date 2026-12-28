@@ -33,3 +33,7 @@ Entre status da mesma situação, só o status muda, e o Histórico registra. Pa
 | `POST crm/activities/{id}/move` | Leva a atividade a outro status |
 
 O quadro e a coluna aceitam `types`, `people`, `roles`, `q`, `priority`, `due` (`TODAY`, `OVERDUE` ou `UPCOMING`), `sort` e `limit`.
+
+## No aplicativo
+
+`mobile/src/features/quadro`, em `/quadro`: as mesmas colunas, lado a lado, com pesquisa e filtros. Não há arrastar entre colunas: segurar o cartão mostra "Mover para…". O status também muda na tela da atividade.

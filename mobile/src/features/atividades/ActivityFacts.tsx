@@ -17,7 +17,10 @@ import { RowLine } from '@/components/Surface';
 import { Text, type TextTone } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useMembers } from '@/features/comum/lookups';
+import { useStages } from '@/features/quadro/queries';
+import { canMoveTo, type Stage } from '@/features/quadro/stages';
 import { LETTER_WIDTH } from '@/lib/device';
+import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { dateTime } from '@/lib/format';
 import { colors, size, space } from '@/theme';
@@ -50,20 +53,26 @@ export function ActivityFacts({
   onResponsible,
   onQuick,
   onEdit,
+  onMove,
 }: {
   activity: ActivityDetail;
   canEdit: boolean;
   onReschedule: () => void;
   onResponsible: () => void;
   onQuick: (body: { priority: number }) => void;
+  onMove: (to: Stage) => void;
   onEdit: (body: Partial<Pick<ActivityDetail, 'modality' | 'alertAmount' | 'alertUnit'>>) => void;
 }) {
   const { nameOf } = useMembers();
   const toast = useToast();
+  const { readOnly } = usePerms();
   const { matter, consultation, type } = activity;
   const placed = type === 'EVENT' || type === 'HEARING';
   const when = whenLabel(activity) || 'Sem data';
   const responsible = responsibleName(activity, nameOf);
+  const { stage, permissions } = activity;
+  const canMove = !!stage && (permissions.canEdit || permissions.canComplete) && !readOnly;
+  const stages = useStages(canMove);
 
   /** Pelo sistema, e não no navegador do app: o aplicativo da reunião abre quando está instalado. */
   const openRoom = (url: string) =>
@@ -95,6 +104,19 @@ export function ActivityFacts({
       options: PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] })),
       onSelect: (level) => {
         if (level !== String(activity.priority)) onQuick({ priority: Number(level) });
+      },
+    });
+  const stageMenu = (all: Stage[]) =>
+    optionsMenu({
+      value: stage?.id ?? null,
+      options: all.map((to) => ({
+        value: to.id,
+        label: to.name,
+        disabled: to.id !== stage?.id && !canMoveTo(activity, permissions, to),
+      })),
+      onSelect: (id) => {
+        const to = all.find((one) => one.id === id);
+        if (to && to.id !== stage?.id) onMove(to);
       },
     });
   const modalityMenu = () =>
@@ -150,7 +172,9 @@ export function ActivityFacts({
           { label: 'Responsável', value: responsible, onPress: canEdit ? onResponsible : undefined },
           {
             label: 'Status',
-            value: activity.overdue ? 'Atrasada' : ACTIVITY_STATUS_LABEL[activity.status],
+            // O nome criado pelo escritório; que está atrasada, o selo do alto já diz.
+            value: stage?.name ?? (activity.overdue ? 'Atrasada' : ACTIVITY_STATUS_LABEL[activity.status]),
+            menu: canMove && stages.data?.length ? stageMenu(stages.data) : undefined,
           },
           {
             label: 'Prioridade',
