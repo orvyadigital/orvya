@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## [3.6.0] — 28/12/2026
+
+- Orvya IA: novo símbolo e novo logo em todas as telas
+- WhatsApp: negrito, itálico, riscado, código, listas e citação na caixa de mensagem
+- WhatsApp: envie documentos do Orvya direto da conversa
+- WhatsApp: largura da lista ajustável e escolha da forma de conexão em cartões
+- WhatsApp: fotos, áudios e documentos do histórico importados em qualquer ordem
+- WhatsApp: as conversas não abrem mais aviso sobre a tela
+- Menu: itens que não cabem na tela ficam em "Mais"
+
 ## [3.5.0] — 28/12/2026
 
 - WhatsApp: notificações das mensagens pelo navegador, com sons, prévia e reações à sua escolha
