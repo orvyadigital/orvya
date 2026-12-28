@@ -25,6 +25,8 @@ Com o menu aberto, a página atrás dele escurece (`dim`); fixo ao lado da tela,
   e cinza sozinho numa tela sem blocos (no iPhone, toda tela é em blocos), e dentro de outro bloco se inverte. No escuro, cada camada é um degrau mais clara que a de trás.
 - Quem sabe a camada são `Page`, `Block` e `Sheet`: `useBackdrop()` dá a cor do que está atrás, para uma barra ou linha se
   confundir com ela, e `useFill()`, a de um campo. Não pinte um fundo com `colors.background` fora do começo de uma tela.
+- A lista de conversas do WhatsApp é a exceção: branca também no iPhone, com `<Page white>`, sem blocos. A aba dela leva `white`,
+  para o esmaecido atrás da barra ter a mesma cor.
 - Financeiro e Cobranças vão direto à lista, sem cartões de valores no alto.
 - As listas (`PagedList`, `GroupedList`) montam os blocos sozinhas numa tela em blocos: um só no iPhone, um por item no
   Android. Se o próprio item já é um `Block`, use `blocks`.
@@ -94,7 +96,11 @@ O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plat
 - Botão só de ícone: 40; dentro de um bloco ou de uma linha, `small` (32).
 - Editar é sempre `edit`, o quadrado com o lápis; selecionar, `check-square`; excluir, `trash-alt`; mais ações, `ellipsis-h`;
   anexar, `paperclip`.
-- Na barra do iPhone, os botões ficam em pílulas de vidro: do iOS 26 em diante, quem as desenha é o sistema; antes, o app.
+- Botão do alto de uma tela, de uma folha ou do menu fica no vidro do iOS 26 (Liquid Glass). Na barra das telas, quem o desenha é
+  o sistema; onde a barra é do app (abas, conversa, visualizador, entrada, menu lateral e ação do título de uma folha), é
+  `LiquidGlass`. Antes do iOS 26 e no Android, os dois viram a pílula branca de sempre.
+- Sobre uma foto, `LiquidGlass dark`, com o ícone branco. Quando no alto só há a ação principal da tela, `tint` pinta o vidro de
+  azul, com `inverse` no botão. Em volta do que se move ou de um menu, `still`: o vidro não reage ao toque.
 
 ## Menus
 
@@ -108,18 +114,34 @@ O mesmo arranjo, as mesmas cores, ícones, pílulas e cantos. O que segue a plat
 
 ## Letra
 
-Sete tamanhos: 34 (`greeting`, só a saudação do Orvya IA), 22 (`title`), 20 (`section`), 17 (`heading`, `input`, `reading`), 15 (`body`, `medium`, `strong`), 13 (`small`,
-`smallStrong`) e 11 (`tiny`). Três pesos: 400, 500 e 600. Texto de apoio é `body` ou `small` com `tone="muted"`.
+Sete tamanhos: 34 (`greeting`, a saudação do Orvya IA e o título da lista de conversas), 22 (`title`), 20 (`section`), 17
+(`heading`, `input`, `reading`), 15 (`body`, `medium`, `strong`), 13 (`small`, `smallStrong`) e 11 (`tiny`). Três pesos: 400, 500 e 600. Texto de apoio é `body` ou `small` com `tone="muted"`.
 
 ## Folhas
 
 - `Sheet` sobe do fim da tela, encostada nas laterais e embaixo, com o fundo das telas; no iPad, é um cartão. Não tem botão de
   fechar no cabeçalho: fecha arrastando ou tocando fora.
-- À direita do título só cabe uma ação da própria folha, como "Limpar" ou copiar.
+- À direita do título só cabe uma ação da própria folha, como "Limpar" ou copiar. No iOS 26, a folha já a põe no vidro.
 
 ## Abas, pesquisa e o que flutua
 
 - Abas de uma tela: `Tabs`, com `fixed` quando ficam presas no alto. Escolha entre duas a quatro visões: `Segmented`.
-- Pesquisa: `SearchField` ou `SearchToolbar`, na mesma pílula branca dos botões. Ela rola junto com a lista.
-- Um branco só: no iPhone, botões, abas, filtros, pesquisa e barra de abas têm o branco sólido dos blocos, sem o vidro do iOS
-  26, que no aparelho não fica no mesmo tom deles. O vidro que resta é o da barra das telas, que o próprio sistema desenha.
+- Pesquisa: `SearchField` ou `SearchToolbar`, na mesma pílula branca dos botões. Ela rola junto com a lista. Sobre o branco, em que
+  a pílula sumiria, ela fica cinza e com a lupa.
+- Um branco só: no iPhone, botões do conteúdo, abas, filtros, pesquisa e barra de abas têm o branco sólido dos blocos, sem o vidro
+  do iOS 26, que no aparelho não fica no mesmo tom deles. O vidro fica nos botões do alto e na conversa do WhatsApp.
+
+## Conversas do WhatsApp
+
+O arranjo é o do WhatsApp de cada aparelho (no iPhone, o do WhatsApp Business no iOS 26), e as cores são as do Orvya: azul claro nos
+balões da equipe, azul da marca nos selos e nas ações, nada de verde nem de bege.
+
+- **Lista:** título grande, pesquisa e pílulas de filtro que rolam juntos, arquivadas numa linha própria, foto de 58, nome em 17,
+  prévia em até duas linhas e a hora em cima do selo. Arrastar para a direita marca como não lida ou fixa; para a esquerda, "Mais"
+  e arquivar.
+- **Conversa:** o alto flutua sobre as mensagens, com a foto e o nome entre botões de vidro. Balões sem contorno, com a ponta só no
+  último de cada sequência. A foto preenche o balão, com a hora sobre ela.
+- **Caixa:** no iPhone, "+", campo de vidro sem dica escrita, com o adesivo dentro, câmera e microfone; com texto, o botão azul de
+  enviar toma o lugar dos dois. O "+" e os emojis abrem em folhas. No Android, emoji, clipe e câmera ficam dentro do campo.
+- **O que flutua** (caixa, reações, menu da mensagem, ir ao fim) é de vidro, e a conversa continua visível atrás.
+- O fundo desenhado (`Wallpaper`) usa ícones do catálogo do Orvya. Mudou um deles? Rode `node scripts/gerar-fundo-da-conversa.mjs`.

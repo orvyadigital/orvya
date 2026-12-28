@@ -123,9 +123,9 @@ Disparo em massa, status e ligações. Grupos, só nos números por [QR Code](wh
 
 ## No aplicativo
 
-As telas ficam em `mobile/src/features/whatsapp`, em `/conversas`, com as mesmas rotas da API. O que é regra (texto formatado, atalho da `/`, emojis, datas) vem de `frontend/packages/shared/src/whatsapp`, comum ao computador e ao celular.
+As telas ficam em `mobile/src/features/whatsapp`, com as mesmas rotas da API. A lista é a aba Conversas, na barra de baixo, e as arquivadas têm a própria tela. A aba aparece com um número conectado ou para quem pode conectar um. O que é regra (texto formatado, atalho da `/`, emojis, datas) vem de `frontend/packages/shared/src/whatsapp`, comum ao computador e ao celular.
 
-- Cada sistema segue o costume do WhatsApp dele: no iPhone, o "+" à esquerda da caixa e as opções da mensagem em destaque; no Android, emoji, clipe e câmera dentro da caixa e a barra de seleção no alto.
+- Cada sistema segue o arranjo do WhatsApp dele, com as cores do Orvya: no iPhone, o do WhatsApp Business no iOS 26, com o "+" à esquerda da caixa e as opções da mensagem em destaque; no Android, emoji, clipe e câmera dentro da caixa e a barra de seleção no alto. As regras do desenho estão em `mobile/VISUAL.md`.
 - Arrastar a mensagem responde; segurar abre reações e opções. Segurar o microfone grava, arrastar para o lado cancela e para cima trava.
 - O que se envia aparece na hora e espera a internet voltar. Rascunho, por conversa, só no aparelho.
 - A voz sai em AAC. O iPhone não toca Ogg: `caf.ts` troca só a embalagem do áudio recebido, sem converter o som.
