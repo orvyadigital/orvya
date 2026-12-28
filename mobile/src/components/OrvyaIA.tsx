@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -8,137 +8,107 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { ORVYA_IA } from '@orvya/ui/orvya-ia-paths';
+import { ORVYA_IA, arcosDoOrvyaIA, type OrvyaIAForma } from '@orvya/ui/orvya-ia-paths';
 import { colors, useShade } from '@/theme';
 
-export type OrvyaIAForm = keyof typeof ORVYA_IA;
-/** Parado, do envio até a resposta começar, uma vez quando ela começa e na entrada da tela. */
-export type OrvyaIAMotion = 'still' | 'thinking' | 'answered' | 'opening';
+/** Parado, do envio até a resposta começar e uma vez quando ela começa. */
+export type OrvyaIAMotion = 'still' | 'thinking' | 'answered';
 
-/** Momento (de 0 a 1), largura e altura da peça. */
-type Key = readonly [at: number, x: number, y: number];
+/** Momento (de 0 a 1) e valor: quanto o arco se afasta do meio, na grade de 100, ou quanto do azul aparece. */
+type Key = readonly [at: number, value: number];
 interface Move {
   ms: number;
   loop?: true;
-  curve: readonly [number, number, number, number];
-  spark: readonly Key[];
-  bar: readonly Key[];
+  curve: (part: number) => number;
+  away: readonly Key[];
+  blue: readonly Key[];
 }
 
-const HIDDEN = [0.62, 0] as const;
-/** Os mesmos movimentos do web (styles/orvya-ia.css): a faísca se fecha numa travessa, que completa a letra, e volta a abrir. */
+const linear = (part: number) => {
+  'worklet';
+  return part;
+};
+/** Os mesmos movimentos do web (styles/orvya-ia.css): o azul dá a volta nos arcos, e a faísca acende, fecha e abre. */
 const MOVES: Record<Exclude<OrvyaIAMotion, 'still'>, Move> = {
   thinking: {
-    ms: 1800,
+    ms: 2000,
     loop: true,
-    curve: [0.65, 0, 0.35, 1],
-    spark: [
-      [0, 1, 1],
-      [0.14, 1, 1],
-      [0.46, 1.1, 0.2],
-      [0.56, 1.1, 0.2],
-      [0.86, 1, 1],
-      [1, 1, 1],
+    curve: linear,
+    away: [
+      [0, 0],
+      [1, 0],
     ],
-    bar: [
-      [0, ...HIDDEN],
-      [0.14, ...HIDDEN],
-      [0.46, 1, 1],
-      [0.56, 1, 1],
-      [0.86, ...HIDDEN],
-      [1, ...HIDDEN],
+    blue: [
+      [0, 1],
+      [0.1, 1],
+      [0.27, 0],
+      [0.83, 0],
+      [1, 1],
     ],
   },
   answered: {
-    ms: 800,
-    curve: [0.3, 0, 0.2, 1],
-    spark: [
-      [0, 1.1, 0.2],
-      [0.55, 1.24, 1.24],
-      [1, 1, 1],
+    ms: 900,
+    curve: Easing.bezierFn(0.4, 0, 0.2, 1),
+    away: [
+      [0, 0],
+      [0.3, -7.17],
+      [0.64, 4.4],
+      [1, 0],
     ],
-    bar: [
-      [0, 1, 1],
-      [0.45, ...HIDDEN],
-      [1, ...HIDDEN],
-    ],
-  },
-  opening: {
-    ms: 1400,
-    curve: [0.5, 0, 0.2, 1],
-    spark: [
-      [0, 1.1, 0.2],
-      [0.25, 1.1, 0.2],
-      [0.68, 1.2, 1.2],
-      [1, 1, 1],
-    ],
-    bar: [
-      [0, 1, 1],
-      [0.25, 1, 1],
-      [0.62, ...HIDDEN],
-      [1, ...HIDDEN],
+    blue: [
+      [0, 1],
+      [0.56, 1],
+      [1, 0],
     ],
   },
 };
-/** Instante de cada ciclo de "thinking" em que a travessa está fechada: só dali ela se abre na faísca. */
-const CLOSED_AT = MOVES.thinking.ms / 2;
 
-const CURVES = {
-  thinking: Easing.bezierFn(...MOVES.thinking.curve),
-  answered: Easing.bezierFn(...MOVES.answered.curve),
-  opening: Easing.bezierFn(...MOVES.opening.curve),
-};
+/** Para que lado cada arco se afasta do meio, em sentido horário a partir do azul, no alto à direita. */
+const SIDES = [
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+] as const;
+/** Folga em volta do símbolo, na grade de 100: as pontas dos arcos passam um pouco dela. */
+const SLACK = 2;
+const BOX = 100 + 2 * SLACK;
 
-function sizeAt(keys: readonly Key[], at: number, curve: (part: number) => number) {
+function valueAt(keys: readonly Key[], at: number, curve: (part: number) => number) {
   'worklet';
   let next = 1;
   while (next < keys.length - 1 && at > keys[next][0]) next += 1;
-  const [from, x, y] = keys[next - 1];
-  const [to, nextX, nextY] = keys[next];
-  const part = curve(Math.min(1, Math.max(0, (at - from) / (to - from))));
-  return [{ scaleX: x + (nextX - x) * part }, { scaleY: y + (nextY - y) * part }];
+  const [from, value] = keys[next - 1];
+  const [to, nextValue] = keys[next];
+  return value + (nextValue - value) * curve(Math.min(1, Math.max(0, (at - from) / (to - from))));
 }
 
 /**
- * Logo do Orvya IA (docs/identidade-visual/orvya-ia.md). A forma segue a largura: `horizontal` a partir de 96, `sigla` de
- * 32 a 95 e `letra` de 16 a 31. Fica parado para quem reduz o movimento no aparelho. Sem `label`, fica fora da leitura do
- * VoiceOver: é o caso de quando o nome já está escrito ao lado.
+ * Logo do Orvya IA (docs/identidade-visual/orvya-ia.md). A forma segue a largura: `horizontal` a partir de 144, `vertical` a
+ * partir de 96 e `simbolo` a partir de 16, com o traço reforçado abaixo de 24. Fica parado para quem reduz o movimento no
+ * aparelho. Sem `label`, fica fora da leitura do VoiceOver: é o caso de quando o nome já está escrito ao lado.
  */
 export function OrvyaIA({
-  form = 'letra',
+  form = 'simbolo',
   motion = 'still',
   width,
   label,
 }: {
-  form?: OrvyaIAForm;
+  form?: OrvyaIAForma;
   motion?: OrvyaIAMotion;
   width: number;
   label?: string;
 }) {
   const shade = useShade();
-  const quiet = useReducedMotion();
-  const wanted = quiet ? 'still' : motion;
-  const [playing, setPlaying] = useState(wanted);
-  const started = useRef(0);
+  const playing = useReducedMotion() ? 'still' : motion;
   const time = useSharedValue(0);
-
-  useEffect(() => {
-    if (wanted === playing) return;
-    const cycle = MOVES.thinking.ms;
-    const past = (Date.now() - started.current) % cycle;
-    // Do pensar para a resposta, espera a travessa fechar.
-    const wait = playing === 'thinking' && wanted === 'answered' ? (CLOSED_AT - past + cycle) % cycle : 0;
-    const timer = setTimeout(() => setPlaying(wanted), wait);
-    return () => clearTimeout(timer);
-  }, [wanted, playing]);
-
   const move = playing === 'still' ? null : MOVES[playing];
-  const curve = playing === 'still' ? null : CURVES[playing];
+
   useEffect(() => {
     if (!move) return;
-    started.current = Date.now();
     time.set(0);
     const run = withTiming(1, {
       duration: move.ms,
@@ -148,43 +118,90 @@ export function OrvyaIA({
     time.set(move.loop ? withRepeat(run, -1) : run);
   }, [move, time]);
 
-  const spark = useAnimatedStyle(() => ({
-    transform: move && curve ? sizeAt(move.spark, time.get(), curve) : [{ scaleX: 1 }, { scaleY: 1 }],
-  }));
-  const bar = useAnimatedStyle(() => ({
-    transform: move && curve ? sizeAt(move.bar, time.get(), curve) : [{ scaleX: 1 }, { scaleY: 0 }],
-  }));
-
-  const { largura, altura, caixa, travessa, desenhoFaisca, letras } = ORVYA_IA[form];
+  const { largura, altura, simbolo, nome } = ORVYA_IA[form];
   const unit = width / largura;
-  const place = (box: { x: number; y: number; width: number; height: number }) => ({
-    left: box.x * unit,
-    top: box.y * unit,
-    width: box.width * unit,
-    height: box.height * unit,
-  });
+  const height = altura * unit;
+  const arcs = arcosDoOrvyaIA(form, width);
+  const ink = shade(colors.iaInk);
+  const blue = shade(colors.iaSpark);
+  const grid = simbolo.escala * unit;
+  const place = {
+    left: simbolo.x * unit - SLACK * grid,
+    top: simbolo.y * unit - SLACK * grid,
+    width: BOX * grid,
+    height: BOX * grid,
+  };
+  const drawing = (paths: ReactNode) => (
+    <Svg width={place.width} height={place.height} viewBox={`${-SLACK} ${-SLACK} ${BOX} ${BOX}`}>
+      {paths}
+    </Svg>
+  );
   return (
     <View
-      style={{ width, height: altura * unit }}
+      style={{ width, height }}
       pointerEvents="none"
       {...(label
         ? { accessible: true, accessibilityRole: 'image', accessibilityLabel: label }
         : { 'aria-hidden': true })}
     >
-      <Animated.View style={[styles.part, place(travessa), { backgroundColor: colors.iaSpark }, bar]} />
-      <Animated.View style={[styles.part, place(caixa), spark]}>
-        <Svg
-          width={caixa.width * unit}
-          height={caixa.height * unit}
-          viewBox={`${caixa.x} ${caixa.y} ${caixa.width} ${caixa.height}`}
-        >
-          <Path d={desenhoFaisca} fill={shade(colors.iaSpark)} />
+      <View style={[styles.part, place]}>
+        {move
+          ? arcs.map((d, index) => (
+              <Arc
+                key={d}
+                index={index}
+                move={move}
+                time={time}
+                grid={grid}
+                blue={drawing(<Path d={d} fill={blue} />)}
+              >
+                {drawing(<Path d={d} fill={ink} />)}
+              </Arc>
+            ))
+          : drawing(arcs.map((d, index) => <Path key={d} d={d} fill={index ? ink : blue} />))}
+      </View>
+      {nome && (
+        <Svg width={width} height={height} viewBox={`${-nome.x} ${-nome.y} ${largura} ${altura}`}>
+          <Path d={nome.d} fill={ink} />
         </Svg>
-      </Animated.View>
-      <Svg width={width} height={altura * unit} viewBox={`0 0 ${largura} ${altura}`}>
-        <Path d={letras} fill={shade(colors.iaInk)} />
-      </Svg>
+      )}
     </View>
+  );
+}
+
+/** Um arco em movimento: o desenho em Tinta e, por cima, o mesmo em azul, que aparece e some. */
+function Arc({
+  index,
+  move,
+  time,
+  grid,
+  blue,
+  children,
+}: {
+  index: number;
+  move: Move;
+  time: SharedValue<number>;
+  /** Quantos pontos vale uma unidade da grade de 100. */
+  grid: number;
+  blue: ReactNode;
+  children: ReactNode;
+}) {
+  const [x, y] = SIDES[index];
+  const { away, blue: light, curve, loop } = move;
+  const shift = useAnimatedStyle(() => {
+    const distance = valueAt(away, time.get(), curve) * grid;
+    return { transform: [{ translateX: x * distance }, { translateY: y * distance }] };
+  });
+  const glow = useAnimatedStyle(() => {
+    // Pensando, cada arco está um quarto de volta atrás do anterior; na resposta, o primeiro continua azul.
+    if (!loop) return { opacity: index ? valueAt(light, time.get(), curve) : 1 };
+    return { opacity: valueAt(light, (time.get() + (4 - index) / 4) % 1, curve) };
+  });
+  return (
+    <Animated.View style={[styles.part, shift]}>
+      {children}
+      <Animated.View style={[styles.part, glow]}>{blue}</Animated.View>
+    </Animated.View>
   );
 }
 

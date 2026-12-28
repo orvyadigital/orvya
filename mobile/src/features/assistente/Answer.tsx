@@ -51,11 +51,11 @@ export interface AnswerProps {
   onAsk?: (question: string) => void;
 }
 
-/** Largura da letra da marca, à esquerda da resposta: a altura da primeira linha. */
-const LETTER = 24;
+/** Largura do símbolo da marca, à esquerda da resposta: a altura da primeira linha. */
+const MARK = 24;
 
 /**
- * Resposta do Orvya IA: a letra da marca, as etapas, o texto, as alterações que esperam a pessoa, o que ele propõe criar, os documentos,
+ * Resposta do Orvya IA: o símbolo da marca, as etapas, o texto, as alterações que esperam a pessoa, o que ele propõe criar, os documentos,
  * as fontes, as ações e, na última, as continuações.
  */
 export const Answer = memo(function Answer({
@@ -113,7 +113,7 @@ export const Answer = memo(function Answer({
         accessibilityRole="header"
         accessibilityLabel={`Resposta do Orvya IA, ${time(message.createdAt)}`}
       >
-        <OrvyaIA width={LETTER} motion={motion} />
+        <OrvyaIA width={MARK} motion={motion} />
       </View>
       <View style={styles.column}>
         {!!skill && firstTools < 0 && <Steps steps={[]} skill={skill} live={live} />}

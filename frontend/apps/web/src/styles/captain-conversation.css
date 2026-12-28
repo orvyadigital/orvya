@@ -65,7 +65,7 @@
   width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: var(--oia-faisca);
+  background: var(--oia-destaque);
 }
 .captain-act-note {
   font-size: 12px;
@@ -91,7 +91,7 @@
 
 /* ---------- resposta ---------- */
 
-/* Sem balão: a letra de 24 px à esquerda, 12 px até o texto, e tudo o que vem depois na mesma coluna. */
+/* Sem balão: o símbolo de 24 px à esquerda, 12 px até o texto, e tudo o que vem depois na mesma coluna. */
 .captain-reply.captain-reply {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
@@ -333,18 +333,18 @@
   color: var(--captain-ink);
 }
 
-/* Nome completo no topo; no cabeçalho estreito com o título da conversa, só a letra, para os botões e o fechar caberem. */
+/* Nome completo no topo; no cabeçalho estreito com o título da conversa, só o símbolo, para os botões e o fechar caberem. */
 .captain-breeze-head {
   container: captain-head / inline-size;
 }
-.captain-brand-letter.captain-brand-letter {
+.captain-brand-symbol.captain-brand-symbol {
   display: none;
 }
-@container captain-head (max-width: 400px) {
+@container captain-head (max-width: 448px) {
   .captain-breeze-head[data-titled] .captain-brand-full {
     display: none;
   }
-  .captain-breeze-head[data-titled] .captain-brand-letter {
+  .captain-breeze-head[data-titled] .captain-brand-symbol {
     display: inline-block;
   }
 }

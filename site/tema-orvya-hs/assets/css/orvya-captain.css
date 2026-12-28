@@ -7,9 +7,9 @@
   --cpt-200:#B9D6FC;
   --cpt-soft:#EEF4FD;
   --cpt-line:#D5E5FB;
-  /* Marca: letras e botões em Tinta, azul só na faísca, links no azul de leitura; o resto, em cinza neutro. */
-  --oia-letras:#0D1220;
-  --oia-faisca:#2781F6;
+  /* Marca: nome, arcos e botões em Tinta, azul só num arco, links no azul de leitura; o resto, em cinza neutro. */
+  --oia-marca:#0D1220;
+  --oia-destaque:#2781F6;
   --cpt-ind:#1763CF;
   --cpt-ind-700:#0D1220;
   --cpt-ind-soft:#F1F1F4;
@@ -23,15 +23,15 @@
 }
 .oia{display:inline-block;flex:none;line-height:0;vertical-align:middle}
 .oia>svg{display:block;width:100%;height:auto;overflow:visible}
-.oia-letras{fill:var(--oia-letras)}
-.oia-faisca,.oia-travessa{fill:var(--oia-faisca);transform-box:fill-box;transform-origin:center}
-.oia-travessa{transform:scale(.62,0)}
-/* Pensando: a faísca se fecha na travessa, que completa a letra, e volta a abrir (1,8 s, como no app). */
-.oia[data-estado=pensando] .oia-faisca{animation:oia-pensando-faisca 1.8s cubic-bezier(.65,0,.35,1) infinite}
-.oia[data-estado=pensando] .oia-travessa{animation:oia-pensando-travessa 1.8s cubic-bezier(.65,0,.35,1) infinite}
-@keyframes oia-pensando-faisca{0%,14%,86%,100%{transform:scale(1)}46%,56%{transform:scale(1.1,.2)}}
-@keyframes oia-pensando-travessa{0%,14%,86%,100%{transform:scale(.62,0)}46%,56%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.oia .oia-faisca,.oia .oia-travessa{animation:none}}
+.oia-arco,.oia-nome{fill:var(--oia-marca)}
+.oia-a1{fill:var(--oia-destaque)}
+/* Pensando: o azul dá a volta, de arco em arco (2 s, como no app). */
+.oia[data-estado=pensando] .oia-arco{animation:oia-pensando 2s linear infinite}
+.oia[data-estado=pensando] .oia-a2{animation-delay:-1.5s}
+.oia[data-estado=pensando] .oia-a3{animation-delay:-1s}
+.oia[data-estado=pensando] .oia-a4{animation-delay:-.5s}
+@keyframes oia-pensando{0%,10%,100%{fill:var(--oia-destaque)}27%,83%{fill:var(--oia-marca)}}
+@media (prefers-reduced-motion:reduce){.oia .oia-arco{animation:none!important}}
 
 /* ---------- Anúncio acima do título do hero ---------- */
 .cpt-announce{display:inline-flex;align-items:center;gap:10px;margin:0 auto 22px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;box-shadow:0 10px 28px -16px rgba(10,26,51,.35),0 0 0 1px var(--cpt-line);color:var(--tr-navy,#0A1A33);font-size:15px;font-weight:500;line-height:1.3;text-decoration:none;transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s}
@@ -46,8 +46,8 @@
 .cpt-asks a:hover{background:#fff;box-shadow:0 0 0 1px var(--cpt-300)}
 .cpt-asks a b{color:var(--cpt-500);font-weight:700}
 
-/* ---------- Chat desenhado (igual ao do app: balão cinza, habilidade em etiqueta, a letra da marca, o nome e a hora,
-   barra de progresso com a letra pensando, "consultas ao Orvya", cartão de item com rótulos e a caixa de mensagem) ---------- */
+/* ---------- Chat desenhado (igual ao do app: balão cinza, habilidade em etiqueta, o símbolo da marca, o nome e a hora,
+   barra de progresso com o símbolo pensando, "consultas ao Orvya", cartão de item com rótulos e a caixa de mensagem) ---------- */
 .cpt-panel{display:flex;flex-direction:column;gap:9px;padding:14px;border-radius:18px;background:#fff;box-shadow:0 28px 60px -24px rgba(10,26,51,.45),0 0 0 1px var(--cpt-border);color:var(--cpt-ink);font-family:var(--tr-body,Inter,system-ui,sans-serif);font-size:12.5px;line-height:1.5;text-align:left}
 .cpt-panel__head{display:flex;align-items:center;gap:8px;padding:0 2px 10px;border-bottom:1px solid #EEEEF2}
 .cpt-panel__head small{margin-left:auto;padding:2px 9px;border-radius:999px;background:var(--cpt-ind-soft);color:var(--cpt-ind-700);font-size:11px;font-weight:500}
@@ -109,7 +109,7 @@
 .cpt-empty strong{color:var(--cpt-ink);font-size:15px;font-weight:600}
 .cpt-empty p{margin:0;color:var(--cpt-muted);font-size:12.5px}
 .cpt-typing{display:inline-flex;gap:3px;padding:4px 0}
-.cpt-typing i{width:5px;height:5px;border-radius:50%;background:var(--oia-faisca);animation:cpt-dot 1s infinite ease-in-out}
+.cpt-typing i{width:5px;height:5px;border-radius:50%;background:var(--oia-destaque);animation:cpt-dot 1s infinite ease-in-out}
 .cpt-typing i:nth-child(2){animation-delay:.15s}.cpt-typing i:nth-child(3){animation-delay:.3s}
 @keyframes cpt-dot{0%,80%,100%{opacity:.35;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 
@@ -252,8 +252,8 @@ html.tr-js .tr-hero .cpt-panel--dock.tr-reveal.is-visible{transform:none}
 
 /* Orvya IA nos cartões de planos (home e /planos/) */
 .cpt-plan-item{display:flex!important;align-items:flex-start;gap:5px;font-weight:500}
-.cpt-plan-item>svg{flex:none;margin-top:.2em}
+.cpt-plan-item>svg,.cpt-plan-item>.oia{flex:none;margin-top:.2em}
 .cpt-plan-item a{color:inherit;text-decoration:underline;text-decoration-color:#C9CCD6;text-underline-offset:3px}
 .cpt-plan-item a:hover{text-decoration-color:var(--cpt-ind)}
-.cpt-plan-item .cpt-plan-mark,.cpt-plan-item>svg.icon{color:var(--cpt-ind)!important}
+.cpt-plan-item>svg.icon{color:var(--cpt-ind)!important}
 .cpt-plan-beta{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;background:#0D1220;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.04em;line-height:1.7;text-transform:uppercase;vertical-align:1px}

@@ -5,6 +5,7 @@
  * Dados: tela (home, search, author, category), busca, posts [{id, tipo, titulo, resumo}].
  */
 define('ABSPATH', '/');
+define('ORVYA_TR_VERSION', 'teste');
 $dados = json_decode($argv[1], true);
 $tela = $dados['tela'] ?? '';
 $fila = array_map(fn ($p) => new WP_Post($p), $dados['posts'] ?? []);

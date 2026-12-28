@@ -910,7 +910,7 @@ export function AssistantMessage({
         : 'Analisando os resultados'
       : null;
   const firstTools = parts[0]?.kind === 'tools' ? 0 : -1;
-  // A marca pensa do envio até o texto começar (e a cada nova consulta) e abre a faísca uma vez quando ele começa. Só na
+  // A marca pensa do envio até o texto começar (e a cada nova consulta) e acende a faísca uma vez quando ele começa. Só na
   // última resposta, e só se ela chegou nesta tela: a que já estava pronta fica parada.
   const arrived = useRef(live);
   if (live) arrived.current = true;

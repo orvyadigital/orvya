@@ -27,7 +27,7 @@ export default function CaptainPage() {
   return (
     <>
       <PageHeader
-        title={<OrvyaIA forma="horizontal" tamanho={120} className="my-1" />}
+        title={<OrvyaIA forma="horizontal" tamanho={160} className="my-1" />}
         subtitle="O assistente de IA do app dos escritórios: como ele responde e o que cada plano pode usar."
       />
       <Tabs items={TABS} value={tab} onChange={setTab} ariaLabel="Seções do Orvya IA" className="mb-4" />

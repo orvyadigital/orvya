@@ -19,6 +19,7 @@ import { cleanCpfCnpj, formatCpfCnpj } from '@orvya/shared';
 import { SectionAction } from '@/components/SectionAction';
 import { api, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
+import { CaptainMark } from '@/modules/captain/icons';
 
 export interface LegalSigner {
   name: string;
@@ -88,9 +89,7 @@ export function OfficeLegalCard({ office }: { office: OfficeLegal }) {
       <Card
         title="Peças e assinaturas (Orvya IA)"
         // Marca do Orvya IA em 24 px (12/12/2026): o cartão põe os ícones do título em 20 px.
-        icon={
-          <Icon name="captain" className="size-6! [&>svg]:size-full!" />
-        }
+        icon={<CaptainMark size={24} />}
         meta="O Orvya IA usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
         className="h-full"
         action={<SectionAction label="Editar peças e assinaturas" onClick={() => setEdit(true)} />}

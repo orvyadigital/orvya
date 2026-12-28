@@ -1,6 +1,7 @@
 <?php
 /*
- * Troca o nome e a marca do Assistente pelos do Orvya IA nas páginas, nos artigos e no menu do WordPress
+ * Troca as marcas anteriores da IA (a letra A com a faísca e o emblema do Assistente) e o nome antigo pelos do Orvya IA nas
+ * páginas, nos artigos e no menu do WordPress
  * (docs/identidade-visual/orvya-ia.md). Os endereços continuam os mesmos.
  *
  *   wp eval-file orvya-ia.php                          só simula: mostra o que muda, sem gravar
@@ -36,25 +37,45 @@ function orvya_ia_nome(string $t): string
     return (string) preg_replace('/\bAssistente\b(?! do escrit)/u', 'Orvya IA', $t);
 }
 
-/** Desenho da marca num HTML: `letra` de 16 a 31 px e o logo horizontal a partir de 96 px. */
-function orvya_ia_marca(string $forma, int $largura, bool $pensando = false): string
+/** Os desenhos da marca, os mesmos do app (frontend/packages/ui/src/components/orvyaIaPaths.ts). */
+function orvya_ia_desenhos(): array
 {
     static $desenhos = null;
-    $desenhos ??= json_decode((string) file_get_contents(__DIR__ . '/orvya-ia.json'), true);
-    $d = $desenhos[$forma];
+    return $desenhos ??= json_decode((string) file_get_contents(__DIR__ . '/orvya-ia.json'), true);
+}
+
+/** Marca num HTML: o logo `horizontal` a partir de 144 px e o `simbolo` a partir de 16, com o traço reforçado abaixo de 24. */
+function orvya_ia_marca(string $forma, int $largura, bool $pensando = false): string
+{
+    $d = orvya_ia_desenhos()[$forma === 'simbolo' && $largura < 24 ? 'reforcado' : $forma];
+    $arcos = '';
+    foreach ($d['arcos'] as $i => $arco) {
+        $arcos .= '<path class="oia-arco oia-a' . ($i + 1) . '" d="' . $arco . '"/>';
+    }
+    if (isset($d['nome'])) {
+        $arcos = '<g transform="' . $d['simbolo'] . '">' . $arcos . '</g>'
+            . '<path class="oia-nome" transform="' . $d['nome']['posicao'] . '" d="' . $d['nome']['d'] . '"/>';
+    }
     return '<span class="oia"' . ($pensando ? ' data-estado="pensando"' : '') . ' style="width:' . $largura . 'px" aria-hidden="true">'
-        . '<svg viewBox="0 0 ' . $d['caixa'] . '" focusable="false"><rect class="oia-travessa" ' . $d['travessa'] . '/>'
-        . '<path class="oia-faisca" d="' . $d['faisca'] . '"/><path class="oia-letras" d="' . $d['letras'] . '"/></svg></span>';
+        . '<svg viewBox="0 0 ' . $d['caixa'] . '" focusable="false">' . $arcos . '</svg></span>';
 }
 
 function orvya_ia_conteudo(string $h): string
 {
+    // A marca anterior: o logo com a faísca dentro do A e a letra sozinha.
+    $h = (string) preg_replace_callback(
+        '/<span class="oia"( data-estado="pensando")? style="width:(\d+)px" aria-hidden="true"><svg viewBox="0 0 (\S+) [^"]*" focusable="false"><rect class="oia-travessa"(?:(?!<\/svg>).)*<\/svg><\/span>/su',
+        fn (array $m) => $m[3] === '100' ? orvya_ia_marca('simbolo', max(16, (int) $m[2]), $m[1] !== '') : orvya_ia_marca('horizontal', max(144, (int) $m[2]), $m[1] !== ''),
+        $h,
+    );
+    // O emblema de antes dela, que ainda está nos cartões da página de planos.
+    $h = (string) preg_replace('/<svg [^>]*\bcpt-plan-mark\b.*?<\/svg>/su', orvya_ia_marca('simbolo', 16), $h);
     $emblema = '<span class="cpt-emblem[^>]*>(?:(?!<\/svg>).)*<\/svg><\/span>';
     // No alto do chat desenhado, o logo já é o nome.
-    $h = (string) preg_replace("/$emblema\s*<strong class=\"cpt-name\">Assistente<\/strong>/su", orvya_ia_marca('horizontal', 96), $h);
-    $h = (string) preg_replace("/(<div class=\"cpt-progress\">)\s*$emblema/su", '$1' . orvya_ia_marca('letra', 20, true), $h);
-    $h = (string) preg_replace("/$emblema/su", orvya_ia_marca('letra', 24), $h);
-    $h = (string) preg_replace('/<svg class="cpt-mark".*?<\/svg>/su', orvya_ia_marca('letra', 18), $h);
+    $h = (string) preg_replace("/$emblema\s*<strong class=\"cpt-name\">Assistente<\/strong>/su", orvya_ia_marca('horizontal', 144), $h);
+    $h = (string) preg_replace("/(<div class=\"cpt-progress\">)\s*$emblema/su", '$1' . orvya_ia_marca('simbolo', 20, true), $h);
+    $h = (string) preg_replace("/$emblema/su", orvya_ia_marca('simbolo', 24), $h);
+    $h = (string) preg_replace('/<svg class="cpt-mark".*?<\/svg>/su', orvya_ia_marca('simbolo', 18), $h);
     return orvya_ia_nome($h);
 }
 

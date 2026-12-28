@@ -1,10 +1,11 @@
 import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { ORVYA_IA } from '@orvya/ui/orvya-ia-paths';
+import { arcosDoOrvyaIA } from '@orvya/ui/orvya-ia-paths';
 import { colors, illustrationColors, useScheme, useShade } from '@/theme';
 import { useBackdrop } from './Surface';
 
 const LINE = 'fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"';
+const [IA_ACCENT, ...IA_ARCS] = arcosDoOrvyaIA('simbolo', 56);
 const DOT = 'fill="none" stroke-width="14" stroke-linecap="round"';
 
 /**
@@ -39,7 +40,7 @@ const SCENES = {
   assistant: `
     <path d="M22 158v-16a32 32 0 0 1 32-32h56a32 32 0 0 1 32 32v32a32 32 0 0 1-32 32H82" ${LINE} stroke="$primary"/>
     <path d="M22 158v16a32 32 0 0 0 32 32h28" ${LINE} stroke="$ink"/>
-    <g transform="translate(54 129) scale(0.56)"><path d="${ORVYA_IA.letra.letras}" fill="$ia"/><path d="${ORVYA_IA.letra.desenhoFaisca}" fill="$spark"/></g>
+    <g transform="translate(54 129) scale(0.56)"><path d="${IA_ARCS.join('')}" fill="$ia"/><path d="${IA_ACCENT}" fill="$spark"/></g>
     <path d="M104 62V48a20 20 0 0 1 20-20h38" ${LINE} stroke="$ink"/>
     <path d="M162 28h36a20 20 0 0 1 20 20v26a20 20 0 0 1-20 20h-14l-24 22V94h-36a20 20 0 0 1-20-20V62" ${LINE} stroke="$primary"/>
     <path d="M130 52h62M130 72h38" ${LINE} stroke="$accent"/>`,

@@ -235,8 +235,9 @@ describe('catálogo de ícones do app', () => {
         expect(viewBox).toBe('0 128 1536 1536');
         expect(stroke).toBe(false);
       } else if (name === 'captain') {
-        // A letra com a faísca, na grade de 100 do arquivo da marca (docs/identidade-visual/orvya-ia.md).
-        expect(viewBox).toBe('0 0 100 100');
+        // Os quatro arcos, na grade de 100 do arquivo da marca com 2 de margem (docs/identidade-visual/orvya-ia.md).
+        expect(viewBox).toBe('-2 -2 104 104');
+        expect(d.match(/M/g)).toHaveLength(4);
         expect(stroke).toBe(false);
       } else {
         expect(viewBox, name).toBe('1 1 22 22');

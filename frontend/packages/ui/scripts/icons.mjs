@@ -244,10 +244,11 @@ const SYMBOLS = {
 
 // Marcas que o Lucide não tem: o logo segue o do Font Awesome 4.7 (SIL OFL 1.1), na grade de antes.
 const BRANDS = {
-  // Marca do Orvya IA: a letra A e, no segundo traço, a faísca (packages/ui/src/icons.tsx pinta cada um com a cor dele).
+  // Marca do Orvya IA no traço reforçado, de 16 a 23 px (components/orvyaIaPaths.ts): o primeiro arco é o azul, e
+  // packages/ui/src/icons.tsx pinta cada um com a cor dele.
   captain: {
-    viewBox: '0 0 100 100',
-    d: 'M41.5 8.5H58.5L98 91.5H84L50 20.06L16 91.5H2L41.5 8.5ZM48.5 51.09C48.5 50.26 49.17 49.59 50 49.59C50.83 49.59 51.5 50.26 51.5 51.09Q53.66 66.26 68.83 68.42C69.66 68.42 70.33 69.09 70.33 69.92C70.33 70.75 69.66 71.42 68.83 71.42Q53.66 73.58 51.5 88.75C51.5 89.58 50.83 90.25 50 90.25C49.17 90.25 48.5 89.58 48.5 88.75Q46.34 73.58 31.17 71.42C30.34 71.42 29.67 70.75 29.67 69.92C29.67 69.09 30.34 68.42 31.17 68.42Q46.34 66.26 48.5 51.09Z',
+    viewBox: '-2 -2 104 104',
+    d: 'M91.54 46.43C73.21 41.12 58.88 26.79 53.57 8.46C52.59 4.96 54.61 1.33 58.1 0.32C61.59 -0.69 65.24 1.3 66.28 4.77C70.33 18.75 81.25 29.67 95.23 33.72C98.7 34.76 100.69 38.41 99.68 41.9C98.67 45.39 95.04 47.41 91.54 46.43ZM53.57 91.54C58.88 73.21 73.21 58.88 91.54 53.57C95.04 52.59 98.67 54.61 99.68 58.1C100.69 61.59 98.7 65.24 95.23 66.28C81.25 70.33 70.33 81.25 66.28 95.23C65.24 98.7 61.59 100.69 58.1 99.68C54.61 98.67 52.59 95.04 53.57 91.54ZM8.46 53.57C26.79 58.88 41.12 73.21 46.43 91.54C47.41 95.04 45.39 98.67 41.9 99.68C38.41 100.69 34.76 98.7 33.72 95.23C29.67 81.25 18.75 70.33 4.77 66.28C1.3 65.24 -0.69 61.59 0.32 58.1C1.33 54.61 4.96 52.59 8.46 53.57ZM46.43 8.46C41.12 26.79 26.79 41.12 8.46 46.43C4.96 47.41 1.33 45.39 0.32 41.9C-0.69 38.41 1.3 34.76 4.77 33.72C18.75 29.67 29.67 18.75 33.72 4.77C34.76 1.3 38.41 -0.69 41.9 0.32C45.39 1.33 47.41 4.96 46.43 8.46Z',
   },
   // Marca do ODSign (item Assinatura digital do menu), desenho próprio no traço do Lucide, na grade de 24.
   odsign: {
@@ -314,7 +315,7 @@ writeFileSync(
     '/*! Logo do WhatsApp: Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/ - License: SIL OFL 1.1 */',
     '/*! WhatsApp em traço (whatsapp-line e whatsapp-plus): desenho próprio do Orvya, com o telefone do Lucide */',
     '/*! Marca do ODSign: desenho próprio do Orvya, no traço do Lucide */',
-    '/*! Marca do Orvya IA: a letra A com a faísca (docs/identidade-visual/orvya-ia.md) */',
+    '/*! Marca do Orvya IA: a faísca de quatro arcos (docs/identidade-visual/orvya-ia.md) */',
     'export const ICON_PATHS = {',
     ...entries.map(
       ([name, { viewBox, d, stroke }]) =>

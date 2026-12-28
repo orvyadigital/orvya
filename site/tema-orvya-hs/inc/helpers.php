@@ -7,10 +7,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-/** Endereço do sprite de ícones do Orvya empacotado no tema. */
+/** Endereço do sprite de ícones do Orvya empacotado no tema, com a versão: o navegador o guarda por um dia. */
 function orvya_tr_sprite(): string
 {
-    return get_template_directory_uri() . '/assets/img/hs-icons.svg';
+    return get_template_directory_uri() . '/assets/img/hs-icons.svg?v=' . ORVYA_TR_VERSION;
 }
 
 /** Ícone do sprite do Orvya (ids "oi-*"). */

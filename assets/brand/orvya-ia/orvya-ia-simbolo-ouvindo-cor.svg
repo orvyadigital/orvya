@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 118 118" width="200" height="200" role="img" aria-label="Orvya IA ouvindo">
+<title>Orvya IA ouvindo</title>
+<style>
+.a1 { --x: 1; --y: -1 }
+.a2 { --x: 1; --y: 1 }
+.a3 { --x: -1; --y: 1 }
+.a4 { --x: -1; --y: -1 }
+.arco { animation: ouvindo 1.6s cubic-bezier(.42, 0, .58, 1) infinite }
+@keyframes ouvindo { 0%, 100% { transform: none } 18% { transform: translate(calc(var(--x) * 5.2px), calc(var(--y) * 5.2px)) } 36% { transform: translate(calc(var(--x) * -1.4px), calc(var(--y) * -1.4px)) } 54% { transform: translate(calc(var(--x) * 7px), calc(var(--y) * 7px)) } 76% { transform: translate(calc(var(--x) * 1.8px), calc(var(--y) * 1.8px)) } }
+@media (prefers-reduced-motion: reduce) { .arco, .nome { animation: none !important } }
+</style>
+<g transform="translate(9 9)">
+<path class="arco a1" fill="#2781F6" d="M94.45 47.55C72.88 44.04 55.96 27.12 52.45 5.55C52.03 2.94 53.8 0.49 56.41 0.06C59.01 -0.36 61.47 1.41 61.9 4.01C64.75 21.53 78.47 35.25 95.99 38.1C98.59 38.53 100.36 40.99 99.94 43.59C99.51 46.2 97.06 47.97 94.45 47.55Z"/>
+<path class="arco a2" fill="#0D1220" d="M52.45 94.45C55.96 72.88 72.88 55.96 94.45 52.45C97.06 52.03 99.51 53.8 99.94 56.41C100.36 59.01 98.59 61.47 95.99 61.9C78.47 64.75 64.75 78.47 61.9 95.99C61.47 98.59 59.01 100.36 56.41 99.94C53.8 99.51 52.03 97.06 52.45 94.45Z"/>
+<path class="arco a3" fill="#0D1220" d="M5.55 52.45C27.12 55.96 44.04 72.88 47.55 94.45C47.97 97.06 46.2 99.51 43.59 99.94C40.99 100.36 38.53 98.59 38.1 95.99C35.25 78.47 21.53 64.75 4.02 61.9C1.41 61.47 -0.36 59.01 0.06 56.41C0.49 53.8 2.94 52.03 5.55 52.45Z"/>
+<path class="arco a4" fill="#0D1220" d="M47.55 5.55C44.04 27.12 27.12 44.04 5.55 47.55C2.94 47.97 0.49 46.2 0.06 43.59C-0.36 40.99 1.41 38.53 4.01 38.1C21.53 35.25 35.25 21.53 38.1 4.02C38.53 1.41 40.99 -0.36 43.59 0.06C46.2 0.49 47.97 2.94 47.55 5.55Z"/>
+</g>
+</svg>

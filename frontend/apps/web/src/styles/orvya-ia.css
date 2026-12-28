@@ -1,17 +1,17 @@
 /*
  * Marca do Orvya IA (docs/identidade-visual/orvya-ia.md): as cores e o movimento do logo (modules/captain/OrvyaIA.tsx) e do
- * ícone `captain` do catálogo. Letras em Tinta e faísca em Azul Orvya no claro; no escuro, a versão negativa. Para outra cor, mude
- * `--oia-letras` e `--oia-faisca` no elemento ou em um pai.
+ * ícone `captain` do catálogo. Nome e três arcos em Tinta e um arco em Azul Orvya no claro; no escuro, a versão negativa. Para
+ * outra cor, mude `--oia-marca` e `--oia-destaque` no elemento ou em um pai.
  *
  * Estados (`data-estado`): ouvindo, pensando, respondeu e abertura; sem o atributo, parado.
  */
 :root {
-  --oia-letras: var(--identity-ia-ink);
-  --oia-faisca: var(--identity-ia-spark);
+  --oia-marca: var(--identity-ia-ink);
+  --oia-destaque: var(--identity-ia-spark);
 }
 :root.dark {
-  --oia-letras: var(--identity-primary-foreground);
-  --oia-faisca: var(--identity-ia-spark-dark);
+  --oia-marca: var(--identity-primary-foreground);
+  --oia-destaque: var(--identity-ia-spark-dark);
 }
 .oia {
   display: inline-block;
@@ -26,145 +26,182 @@
   height: auto !important;
   overflow: visible;
 }
-.oia-letras {
-  fill: var(--oia-letras);
+.oia-arco,
+.oia-nome {
+  fill: var(--oia-marca);
 }
-.oia-faisca,
-.oia-travessa {
-  fill: var(--oia-faisca);
-  transform-box: fill-box;
-  transform-origin: center;
+/* Os arcos em sentido horário, e para que lado cada um se afasta do meio. */
+.oia-a1 {
+  --oia-x: 1;
+  --oia-y: -1;
+  fill: var(--oia-destaque);
 }
-.oia-travessa {
-  transform: scale(0.62, 0);
+.oia-a2 {
+  --oia-x: 1;
+  --oia-y: 1;
+}
+.oia-a3 {
+  --oia-x: -1;
+  --oia-y: 1;
+}
+.oia-a4 {
+  --oia-x: -1;
+  --oia-y: -1;
 }
 .oia[data-tom='cor'] {
-  --oia-letras: var(--identity-ia-ink);
-  --oia-faisca: var(--identity-ia-spark);
+  --oia-marca: var(--identity-ia-ink);
+  --oia-destaque: var(--identity-ia-spark);
 }
 .oia[data-tom='negativo'] {
-  --oia-letras: var(--identity-primary-foreground);
-  --oia-faisca: var(--identity-ia-spark-dark);
+  --oia-marca: var(--identity-primary-foreground);
+  --oia-destaque: var(--identity-ia-spark-dark);
 }
 .oia[data-tom='tinta'] {
-  --oia-letras: var(--identity-ia-ink);
-  --oia-faisca: var(--identity-ia-ink);
+  --oia-marca: var(--identity-ia-ink);
+  --oia-destaque: var(--identity-ia-ink);
 }
 .oia[data-tom='branco'] {
-  --oia-letras: var(--identity-primary-foreground);
-  --oia-faisca: var(--identity-primary-foreground);
+  --oia-marca: var(--identity-primary-foreground);
+  --oia-destaque: var(--identity-primary-foreground);
 }
 
-.oia[data-estado='pensando'] .oia-faisca {
-  animation: oia-pensando-faisca 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+.oia[data-estado='ouvindo'] .oia-arco {
+  animation: oia-ouvindo 1.6s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
-.oia[data-estado='pensando'] .oia-travessa {
-  animation: oia-pensando-travessa 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+/* O azul dá a volta, de arco em arco. */
+.oia[data-estado='pensando'] .oia-arco {
+  animation: oia-pensando 2s linear infinite;
 }
-.oia[data-estado='ouvindo'] .oia-faisca {
-  animation: oia-ouvindo-faisca 1.6s cubic-bezier(0.42, 0, 0.58, 1) infinite;
+.oia[data-estado='pensando'] .oia-a2 {
+  animation-delay: -1.5s;
 }
-.oia[data-estado='respondeu'] .oia-faisca {
-  animation: oia-respondeu-faisca 0.8s cubic-bezier(0.3, 0, 0.2, 1) both;
+.oia[data-estado='pensando'] .oia-a3 {
+  animation-delay: -1s;
 }
-.oia[data-estado='respondeu'] .oia-travessa {
-  animation: oia-respondeu-travessa 0.8s cubic-bezier(0.3, 0, 0.2, 1) both;
+.oia[data-estado='pensando'] .oia-a4 {
+  animation-delay: -0.5s;
 }
-.oia[data-estado='abertura'] .oia-faisca {
-  animation: oia-abertura-faisca 1.4s cubic-bezier(0.5, 0, 0.2, 1) both;
+.oia[data-estado='respondeu'] .oia-arco {
+  animation: oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
-.oia[data-estado='abertura'] .oia-travessa {
-  animation: oia-abertura-travessa 1.4s cubic-bezier(0.5, 0, 0.2, 1) both;
+.oia[data-estado='respondeu'] .oia-arco:not(.oia-a1) {
+  animation:
+    oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-respondeu-cor 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.oia[data-estado='abertura'] .oia-arco {
+  animation:
+    oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.oia[data-estado='abertura'] .oia-arco:not(.oia-a1) {
+  animation:
+    oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-abertura-cor 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.oia[data-estado='abertura'] .oia-nome {
+  animation: oia-abertura-nome 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
-@keyframes oia-pensando-faisca {
-  0%,
-  14%,
-  86%,
-  100% {
-    transform: scale(1);
-  }
-  46%,
-  56% {
-    transform: scale(1.1, 0.2);
-  }
-}
-@keyframes oia-pensando-travessa {
-  0%,
-  14%,
-  86%,
-  100% {
-    transform: scale(0.62, 0);
-  }
-  46%,
-  56% {
-    transform: scale(1);
-  }
-}
-@keyframes oia-ouvindo-faisca {
+@keyframes oia-ouvindo {
   0%,
   100% {
-    transform: scale(1);
+    transform: none;
   }
   18% {
-    transform: scale(0.78, 1.18);
+    transform: translate(calc(var(--oia-x) * 5.2px), calc(var(--oia-y) * 5.2px));
   }
   36% {
-    transform: scale(1.04, 0.72);
+    transform: translate(calc(var(--oia-x) * -1.4px), calc(var(--oia-y) * -1.4px));
   }
   54% {
-    transform: scale(0.7, 1.3);
+    transform: translate(calc(var(--oia-x) * 7px), calc(var(--oia-y) * 7px));
   }
   76% {
-    transform: scale(0.96, 0.9);
+    transform: translate(calc(var(--oia-x) * 1.8px), calc(var(--oia-y) * 1.8px));
   }
 }
-@keyframes oia-respondeu-faisca {
-  0% {
-    transform: scale(1.1, 0.2);
-  }
-  55% {
-    transform: scale(1.24);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes oia-respondeu-travessa {
-  0% {
-    transform: scale(1);
-  }
-  45%,
-  100% {
-    transform: scale(0.62, 0);
-  }
-}
-@keyframes oia-abertura-faisca {
+@keyframes oia-pensando {
   0%,
-  25% {
-    transform: scale(1.1, 0.2);
-  }
-  68% {
-    transform: scale(1.2);
-  }
+  10%,
   100% {
-    transform: scale(1);
+    fill: var(--oia-destaque);
+  }
+  27%,
+  83% {
+    fill: var(--oia-marca);
   }
 }
-@keyframes oia-abertura-travessa {
+@keyframes oia-respondeu {
   0%,
-  25% {
-    transform: scale(1);
-  }
-  62%,
   100% {
-    transform: scale(0.62, 0);
+    transform: none;
+  }
+  30% {
+    transform: translate(calc(var(--oia-x) * -7.17px), calc(var(--oia-y) * -7.17px));
+  }
+  64% {
+    transform: translate(calc(var(--oia-x) * 4.4px), calc(var(--oia-y) * 4.4px));
+  }
+}
+@keyframes oia-respondeu-cor {
+  0%,
+  56% {
+    fill: var(--oia-destaque);
+  }
+  100% {
+    fill: var(--oia-marca);
+  }
+}
+@keyframes oia-abertura {
+  0%,
+  22% {
+    transform: translate(calc(var(--oia-x) * -7.17px), calc(var(--oia-y) * -7.17px));
+  }
+  52% {
+    transform: translate(calc(var(--oia-x) * 4.4px), calc(var(--oia-y) * 4.4px));
+  }
+  78%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes oia-abertura-luz {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes oia-abertura-cor {
+  0%,
+  44% {
+    fill: var(--oia-destaque);
+  }
+  82%,
+  100% {
+    fill: var(--oia-marca);
+  }
+}
+@keyframes oia-abertura-nome {
+  0%,
+  44% {
+    opacity: 0;
+    transform: translateX(-7px);
+  }
+  88%,
+  100% {
+    opacity: 1;
+    transform: none;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .oia .oia-faisca,
-  .oia .oia-travessa {
-    animation: none;
+  .oia .oia-arco,
+  .oia .oia-nome {
+    animation: none !important;
   }
 }

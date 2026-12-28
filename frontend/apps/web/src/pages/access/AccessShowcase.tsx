@@ -23,7 +23,7 @@ function CaptainShowcase() {
   return (
     <>
       <div className="access-showcase-copy">
-        <OrvyaIA forma="horizontal" estado="abertura" tom="negativo" tamanho={240} className="access-showcase-logo" />
+        <OrvyaIA forma="horizontal" estado="abertura" tom="negativo" tamanho={300} className="access-showcase-logo" />
         <span className="access-showcase-badge">
           Assistente jurídico
           <span className="access-showcase-beta">Beta</span>

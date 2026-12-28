@@ -2,7 +2,7 @@ import type { IconName } from './Icon';
 
 /**
  * Símbolo do sistema de cada ícone usado nos menus: ali o iPhone desenha o ícone, na cor e no tamanho dele. Todos existem
- * desde o iOS 17. Um ícone sem símbolo não entra num menu. O do Orvya IA (`Assistente`) é a letra da marca, numa cor só, em
+ * desde o iOS 17. Um ícone sem símbolo não entra num menu. O do Orvya IA (`Assistente`) é o símbolo da marca, numa cor só, em
  * assets/menus.
  */
 export const SYMBOLS = {

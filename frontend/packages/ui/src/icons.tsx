@@ -85,12 +85,12 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
           : style
       }
     >
-      {/* A marca do Orvya IA tem duas cores: a letra e, no segundo traço, a faísca (styles/orvya-ia.css). */}
+      {/* A marca do Orvya IA tem duas cores: o primeiro arco é o azul (styles/orvya-ia.css). */}
       <svg viewBox={viewBox} {...drawing} aria-hidden="true" focusable="false">
         {symbol === 'captain' && !swapped ? (
           d
             .split(/(?=M)/)
-            .map((path, n) => <path key={path} d={path} className={n ? 'oia-faisca' : 'oia-letras'} />)
+            .map((path, n) => <path key={path} d={path} className={n ? 'oia-arco' : 'oia-arco oia-a1'} />)
         ) : (
           <path d={d} />
         )}

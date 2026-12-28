@@ -69,7 +69,7 @@ export const colors = {
   /** Texto e ícone por cima de `strong`. */
   onStrong: themed(white, navy),
 
-  /** Orvya IA: a Tinta das letras do logo e do botão de enviar, branca no escuro, e o azul da faísca. */
+  /** Orvya IA: a Tinta do logo e do botão de enviar, branca no escuro, e o azul do arco. */
   iaInk: themed(token['identity-ia-ink'], white),
   onIaInk: themed(white, token['identity-ia-ink']),
   iaSpark: themed(token['identity-primary-600'], token['identity-ia-spark-dark']),

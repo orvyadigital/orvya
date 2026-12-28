@@ -1191,7 +1191,7 @@ export default function CaptainChat({
           )}
         >
           <div className="captain-start-hello">
-            <OrvyaIA forma="sigla" estado="abertura" tamanho={36} rotulo="" className="captain-start-mark" />
+            <OrvyaIA estado="abertura" tamanho={40} rotulo="" className="captain-start-mark" />
             <h2 className="captain-start-title">Por onde começamos{first ? `, ${first}` : ''}?</h2>
           </div>
           {feature.usable && pageSuggestions.length > 0 && (
@@ -1397,8 +1397,8 @@ export default function CaptainChat({
                   align="start"
                   trigger={(p) => (
                     <button {...p} type="button" aria-label="Orvya IA" className="captain-breeze-brand">
-                      <OrvyaIA forma="horizontal" tamanho={96} rotulo="" className="captain-brand-full" />
-                      <OrvyaIA tamanho={24} rotulo="" className="captain-brand-letter" />
+                      <OrvyaIA forma="horizontal" tamanho={144} rotulo="" className="captain-brand-full" />
+                      <OrvyaIA tamanho={24} rotulo="" className="captain-brand-symbol" />
                       <Glyph name="chevron" className="text-muted-foreground" />
                     </button>
                   )}
@@ -1579,7 +1579,7 @@ function FullNav({
     <nav aria-label="Menu do Orvya IA" className="captain-breeze-nav">
       <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
         <span className="captain-brand">
-          <OrvyaIA forma="horizontal" tamanho={96} />
+          <OrvyaIA forma="horizontal" tamanho={144} />
           <Badge
             tone="neutral"
             className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] text-foreground! [text-box:trim-both_cap_alphabetic]"

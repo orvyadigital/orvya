@@ -6,7 +6,7 @@ import { OrvyaIA } from '@/components/OrvyaIA';
 import { TabHeader } from '@/components/Screen';
 
 /** A marca no meio da barra, enquanto a conversa não tem título. */
-export const Brand = () => <OrvyaIA form="horizontal" width={112} label="Orvya IA" />;
+export const Brand = () => <OrvyaIA form="horizontal" width={144} label="Orvya IA" />;
 
 /**
  * Título e botões da barra do alto. Fica fora da conversa para a barra do iPhone não ser refeita a cada trecho de resposta

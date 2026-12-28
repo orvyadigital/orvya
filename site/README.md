@@ -11,8 +11,8 @@ permissão do titular; os arquivos `assets/fonts/HubSpot*.woff2` ficam só no se
 repositório público), com Onest e Literata (OFL) como alternativas, ícones Lucide (ISC) em
 `assets/img/hs-icons.svg` com os mesmos ids `oi-*` do conjunto anterior, ícones das lojas de aplicativos do Simple Icons (CC0),
 fundo creme, cartões com borda fina, faixa final escura e rodapé em colunas. Mantém a cor primária (`#2781F6`)
-e os logotipos do Orvya. O Orvya IA tem marca própria, com letras e botões em Tinta e azul só na faísca
-(`orvya-captain.css`; ver `docs/identidade-visual/orvya-ia.md`).
+e os logotipos do Orvya. O Orvya IA tem marca própria, com o nome e os botões em Tinta e azul só num arco do
+símbolo (`orvya-captain.css`; ver `docs/identidade-visual/orvya-ia.md`).
 
 - `tema-orvya-hs/inc/hs-nav.php`: estrutura do menu (Recursos, Soluções, Planos, Conteúdos), barra utilitária e rodapé.
 - `tema-orvya-hs/header.php`, `footer.php`: cabeçalho e rodapé novos.
@@ -53,7 +53,12 @@ Recursos e soluções (25 páginas e os 2 índices, exceto a do Orvya IA) são c
 `conteudo/gerado/recursos-solucoes/`, nomeado pelo ID da página.
 
 A troca do nome e da marca da IA em todas as páginas, artigos e no menu é `conteudo/orvya-ia.php` (só simula; com `aplicar`, guarda
-a cópia e grava); os desenhos vêm de `conteudo/orvya-ia.json`. Os dois arquivos vão juntos para o servidor.
+a cópia e grava); os desenhos vêm de `conteudo/orvya-ia.json`. Os dois arquivos vão juntos para o servidor. Publique o tema e
+troque o conteúdo em seguida: as cores do logo nas páginas vêm do CSS do tema.
+
+A central de ajuda são páginas prontas, fora deste repositório: `php conteudo/central-ajuda.php <pasta das páginas>` mostra as que
+têm a marca anterior do Orvya IA e, com `aplicar`, troca o ícone. Leve junto `orvya-ia.php` e `orvya-ia.json`, copie a pasta para o
+S3 antes e limpe o cache da hospedagem depois. As capturas de tela dos artigos (`/telas/ia-*.webp`) são refeitas à parte.
 
 Correções de trecho nas páginas e nos artigos ficam em `conteudo/textos/<data>.json`, com o antes, o depois e quantas vezes
 o trecho aparece. `conteudo/textos.php` confere e só simula por padrão; com `aplicar`, guarda a cópia do que muda e grava
