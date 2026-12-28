@@ -28,8 +28,6 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property array $platformAreas
  * @property \Illuminate\Support\Carbon|null $platformRoleGrantedAt
  * @property string|null $platformRoleGrantedById
- * @property bool $libredeskAccess
- * @property string|null $libredeskRole
  * @property bool $cliAccess
  * @property bool $isActive
  * @property int $failedLoginCount
@@ -65,7 +63,6 @@ class User extends Model
         'welcomeOabPending' => 'boolean',
         'platformAreas' => PgArray::class,
         'platformRoleGrantedAt' => 'datetime',
-        'libredeskAccess' => 'boolean',
         'cliAccess' => 'boolean',
         'isActive' => 'boolean',
         'failedLoginCount' => 'integer',

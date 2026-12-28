@@ -14,8 +14,7 @@ use Throwable;
  *
  * O Chatwoot usa o cliente MCP do RubyLLM. Em PHP não há cliente MCP mantido que valha a dependência, e o que se
  * precisa aqui é pequeno: JSON-RPC 2.0 por HTTP (o transporte "streamable HTTP"), três chamadas (`initialize`,
- * `tools/list`, `tools/call`) e o cabeçalho de sessão. É protocolo que o Orvya já fala do outro lado, em
- * `App\Modules\SupportMcp`.
+ * `tools/list`, `tools/call`) e o cabeçalho de sessão.
  *
  * Fora desta primeira entrega: OAuth. Um servidor com OAuth precisa do fluxo de autorização e da rota de retorno, e a
  * Etapa 2 tirou os fluxos OAuth do Orvya IA de propósito. Servidor com token ou sem autenticação funciona.

@@ -43,7 +43,6 @@ class AuditLabelsTest extends TestCase
             'Modules/Repository/Tasks/AdminTaskService.php' => [...AdminTaskService::WRITES, ...$each(AdminTaskService::WRITES, '', '.request'), ...$each(AdminTaskService::WRITES, '', '.failed')],
             'Modules/Subscription/BillingEventsService.php' => $each($statuses, 'billing.invoice.'),
             'Modules/Subscription/PlanChange.php' => ['tenant.plan.change', 'subscription.plan.change'],
-            'Modules/Superadmin/Libredesk/LibredeskSyncService.php' => $each(['ADOPT', 'CREATE', 'UPDATE'], 'libredesk.agent.'),
             'Modules/Superadmin/System/CliGateway.php' => ['cli.opened', 'cli.denied', 'cli.blocked', 'cli.closed', 'cli.expired'],
             // `retry-failed` grava `system.queue.retry`.
             'Modules/Superadmin/System/SystemController.php' => $each(array_diff(array_keys(SystemController::ACTIONS), ['retry-failed']), 'system.action.'),

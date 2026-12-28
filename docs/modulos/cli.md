@@ -66,7 +66,7 @@ do app que alcançariam a CLI não valem nela: o foco (`revert-layer`, no fim do
   sozinhos (10 minutos a 24 horas; 8 horas de início). O que foi deixado com `nohup` ou `tmux` continua.
 - **Registro:** entradas, senhas erradas, pausas e saídas ficam em Atividades (`superadmin.cli.*`); a entrada nova avisa por e-mail
   os outros Super Admins, e a pausa, todos eles. Voltar aos mesmos terminais fica só em Atividades.
-- **A página** só roda o JavaScript do próprio app (a CSP dela, em `infra/nginx/default.conf`, não aceita nenhum endereço de fora; o chat do suporte não abre ali) e abre sempre numa carga completa, porque a política vale para o
+- **A página** só roda o JavaScript do próprio app (a CSP dela, em `infra/nginx/default.conf`, não aceita nenhum endereço de fora) e abre sempre numa carga completa, porque a política vale para o
   documento inteiro.
 - **Só um endereço vai ao serviço:** `/superadmin/cli/servidor`, exato, sem cookies e sem registro no nginx.
 

@@ -688,8 +688,6 @@ function FloatingHost() {
       role="dialog"
       aria-label="Orvya IA"
       data-floating=""
-      // Sobre o canto do balão do suporte: ele sai enquanto a janela estiver ali (captain-conversation.css).
-      data-over-support={left + w > vw - 84 && top + h > vh - 84 ? '' : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

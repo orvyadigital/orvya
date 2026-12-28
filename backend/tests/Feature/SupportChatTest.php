@@ -2,47 +2,28 @@
 
 namespace Tests\Feature;
 
-use App\Modules\SupportMcp\AtendeIdentity;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Suporte pelo Libredesk (`supportChat` do /auth/me, desde 10/12/2026) e o Atendimento próprio removido (08/12/2026). */
+/** O chat do suporte e as ferramentas do sistema de atendimento (12/2026) e o Atendimento próprio (08/12/2026), removidos. */
 class SupportChatTest extends TestCase
 {
-    public function test_chat_do_app_e_do_super_admin_pelo_libredesk_com_o_jwt_do_usuario(): void
+    public function test_sem_chat_de_suporte_nem_ferramentas_do_atendimento(): void
     {
-        $owner = $this->createTenantWithOwner();
-        $admin = $this->createSuperAdmin();
-        $this->assertNull($owner['client']->get('/auth/me')->assertOk()->json('supportChat'), 'sem configuração: sem chat');
-
-        config(['orvya.support_libredesk' => ['url' => 'https://atende.exemplo.com', 'inbox_id' => 'caixa-1', 'secret' => null]]);
-        $this->assertSame(
-            ['baseUrl' => 'https://atende.exemplo.com', 'inboxId' => 'caixa-1', 'userJwt' => null],
-            $owner['client']->get('/auth/me')->assertOk()->json('supportChat'),
-            'sem o segredo: visitante',
-        );
-
-        config(['orvya.support_libredesk.secret' => 'segredo']);
-        foreach ([$owner, $admin] as $account) {
-            $chat = $account['client']->get('/auth/me')->assertOk()->json('supportChat');
-            [$header, $payload, $signature] = explode('.', $chat['userJwt']);
-            $decode = static fn (string $part) => base64_decode(strtr($part, '-_', '+/'));
-            $this->assertSame(hash_hmac('sha256', "$header.$payload", 'segredo', true), $decode($signature));
-            $this->assertSame(['alg' => 'HS256', 'typ' => 'JWT'], json_decode($decode($header), true));
-            $claims = json_decode($decode($payload), true);
-            $this->assertSame(AtendeIdentity::externalIdFor($account['user']->id), $claims['external_user_id']);
-            $this->assertSame($account['user']->email, $claims['email']);
-            $this->assertGreaterThan(time(), $claims['exp']);
+        foreach ([$this->createTenantWithOwner(), $this->createSuperAdmin()] as $account) {
+            $body = $account['client']->get('/auth/me')->assertOk()->json();
+            $this->assertArrayHasKey('supportChat', $body, 'o campo continua na resposta da API');
+            $this->assertNull($body['supportChat']);
         }
-
-        config(['orvya.support_libredesk.inbox_id' => null]);
-        $this->assertNull($owner['client']->get('/auth/me')->assertOk()->json('supportChat'), 'configuração incompleta: sem chat');
+        $this->call('GET', '/api/atende/ferramentas')->assertNotFound();
+        $this->call('POST', '/api/atende/ferramentas/orvya_confirmar')->assertNotFound();
+        $this->call('POST', '/api/v1/mcp/atendimento')->assertNotFound();
     }
 
     public function test_rotas_e_tabelas_do_atendimento_removidas(): void
     {
         $admin = $this->createSuperAdmin();
-        foreach (['/superadmin/support/conversations', '/superadmin/support/inboxes', '/superadmin/integrations/whatsapp', '/superadmin/captain/assistants', '/me/whatsapp', '/widget/messages'] as $path) {
+        foreach (['/superadmin/support/conversations', '/superadmin/support/inboxes', '/superadmin/libredesk', '/superadmin/integrations/whatsapp', '/superadmin/captain/assistants', '/me/whatsapp', '/widget/messages'] as $path) {
             $this->assertSame(404, $admin['client']->get($path)->status(), $path);
         }
         // `CaptainAssistant` saiu desta lista: o nome voltou, com outro dono, na base de conhecimento do Orvya IA

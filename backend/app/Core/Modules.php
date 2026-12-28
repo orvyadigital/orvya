@@ -10,7 +10,7 @@ final class Modules
         'Matters', 'Consultations', 'Tags', 'SavedViews', 'History', 'Trash', 'Messages', 'Comments', 'Activities', 'Crm', 'Workflows', 'Alerts', 'Ical', 'Workspace', 'Documents', 'Billing',
         'Financial', 'Superadmin', 'Plans', 'Coupons', 'Subscription', 'Asaas', 'Efi', 'Charges', 'Publications', 'Monitors',
         'SearchApi', 'Dashboards', 'Portal', 'Repository', 'Odsign', 'Email', 'Marketing', 'PublicTools',
-        'PublicSite', 'Rgps', 'Captain', 'SupportMcp', 'DocEditor', 'WhatsApp',
+        'PublicSite', 'Rgps', 'Captain', 'DocEditor', 'WhatsApp',
     ];
 
     /** @return list<string> */

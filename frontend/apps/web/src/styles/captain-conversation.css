@@ -704,15 +704,3 @@
 .captain-breeze[data-mode='full'][data-panel] > section {
   min-width: 340px;
 }
-
-/* O balão do suporte (Libredesk) cobria o botão de enviar: sai no celular com o Orvya IA aberto e na flutuante parada
-   sobre o canto dele. O suporte continua no menu do perfil. */
-body:has([data-over-support]) > div:has(+ iframe[id^='libredesk-widget-']) {
-  display: none !important;
-}
-@media (max-width: 767px) {
-  body:has(:is([data-full-bleed] .captain-breeze, .captain-breeze-dock, .captain-breeze-floating))
-    > div:has(+ iframe[id^='libredesk-widget-']) {
-    display: none !important;
-  }
-}

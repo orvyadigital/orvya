@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Avatar,
   Badge,
-  Banner,
   Button,
   Checkbox,
   Disclosure,
@@ -44,29 +43,9 @@ interface AdminRow {
   lastLoginAt: string | null;
   grantedAt: string | null;
   grantedBy: { id: string; name: string } | null;
-  libredesk?: LibredeskInfo;
   /** A CLI do servidor (docs/modulos/cli.md): nem o acesso total a traz. */
   cliAccess?: boolean;
 }
-
-/** Situação do membro no atende.orvya.net (Libredesk), sincronizada pelo backend (LibredeskSyncService). */
-interface LibredeskInfo {
-  access: boolean;
-  role: string | null;
-  status: 'OFF' | 'PENDING' | 'ACTIVE' | 'DISABLED' | 'ERROR';
-  agentId: number | null;
-  error: string | null;
-  syncedAt: string | null;
-}
-
-interface LibredeskOptions {
-  configured: boolean;
-  roles: string[];
-  defaultRole: string;
-  error: string | null;
-}
-
-const NO_LIBREDESK: LibredeskOptions = { configured: false, roles: [], defaultRole: 'Agent', error: null };
 
 const lastAdminMsg = (e: unknown) =>
   e instanceof ApiError && e.code === 'LAST_SUPER_ADMIN'
@@ -82,19 +61,12 @@ export default function TeamPanel() {
   const qc = useQueryClient();
   const [add, setAdd] = useState(false);
   const [edit, setEdit] = useState<AdminRow | null>(null);
-  const [libredeskOf, setLibredeskOf] = useState<AdminRow | null>(null);
   const [cliOf, setCliOf] = useState<AdminRow | null>(null);
   const q = useQuery({
     queryKey: ['sa', 'admins'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<AdminRow[]>('/superadmin/admins', undefined, { signal }),
   });
-  const ld = useQuery({
-    queryKey: ['sa', 'libredesk'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<LibredeskOptions>('/superadmin/libredesk', undefined, { signal }),
-  });
-  const libredesk = ld.data ?? NO_LIBREDESK;
   const after = async (msg: string, toastId: ToastId, userId?: string) => {
     toast.success(msg, { id: toastId });
     qc.invalidateQueries({ queryKey: ['sa', 'admins'] });
@@ -166,15 +138,6 @@ export default function TeamPanel() {
         );
       },
     },
-    ...(libredesk.configured
-      ? [
-          {
-            key: 'libredesk',
-            header: 'Libredesk',
-            render: (a: AdminRow) => <LibredeskBadge info={a.libredesk} />,
-          } satisfies Column<AdminRow>,
-        ]
-      : []),
     {
       key: 'last',
       header: 'Último acesso',
@@ -207,14 +170,6 @@ export default function TeamPanel() {
         <p className="m-0 text-sm text-muted-foreground">Quem entra neste painel e o que pode fazer.</p>
         {perms.canManageAdmins && <AddButton label="Adicionar membro" onClick={() => setAdd(true)} />}
       </div>
-      {libredesk.configured && libredesk.error && (
-        <div className="mb-4">
-          <Banner tone="warning">
-            Os acessos e as senhas da equipe não estão chegando ao Libredesk. Quem perdeu o acesso de Super
-            Admin pode continuar ativo no atendimento: desative o agente lá. Motivo: {libredesk.error}
-          </Banner>
-        </div>
-      )}
       <Table
         caption="Equipe Superadmin"
         columns={columns}
@@ -231,11 +186,6 @@ export default function TeamPanel() {
                   CLI
                 </Button>
               )}
-              {libredesk.configured && a.platformRole === 'SUPER_ADMIN' && (
-                <Button size="sm" variant="outline" onClick={() => setLibredeskOf(a)}>
-                  Libredesk
-                </Button>
-              )}
               {!a.isPrimary && (
                 <Button size="sm" variant="outline" onClick={() => setEdit(a)}>
                   Permissões
@@ -248,7 +198,6 @@ export default function TeamPanel() {
       />
       {add && (
         <AddAdminModal
-          libredesk={libredesk}
           onClose={() => setAdd(false)}
           onDone={(toastId) => {
             setAdd(false);
@@ -278,17 +227,6 @@ export default function TeamPanel() {
             const id = cliOf.id;
             setCliOf(null);
             after(access ? 'CLI ligada.' : 'CLI desligada.', toastId, id);
-          }}
-        />
-      )}
-      {libredeskOf && (
-        <LibredeskModal
-          a={libredeskOf}
-          options={libredesk}
-          onClose={() => setLibredeskOf(null)}
-          onDone={(toastId) => {
-            setLibredeskOf(null);
-            after('Acesso ao Libredesk salvo. A sincronização roda em instantes.', toastId);
           }}
         />
       )}
@@ -341,132 +279,14 @@ function CliModal({
   );
 }
 
-const LIBREDESK_STATUS: Record<
-  LibredeskInfo['status'],
-  { tone: 'success' | 'caution' | 'danger' | 'neutral'; label: string }
-> = {
-  ACTIVE: { tone: 'success', label: 'Ativo' },
-  PENDING: { tone: 'caution', label: 'Sincronizando' },
-  ERROR: { tone: 'danger', label: 'Erro' },
-  DISABLED: { tone: 'neutral', label: 'Desativado' },
-  OFF: { tone: 'neutral', label: 'Sem acesso' },
-};
-
-function LibredeskBadge({ info }: { info?: LibredeskInfo }) {
-  if (!info || (info.status === 'OFF' && !info.access))
-    return <span className="text-sm text-muted-foreground">Sem acesso</span>;
-  const s = LIBREDESK_STATUS[info.status];
-  return (
-    <span className="block">
-      <Badge tone={s.tone} title={info.error ?? undefined}>
-        {s.label}
-      </Badge>
-      {info.access && info.role && <span className="block text-xs text-muted-foreground">{info.role}</span>}
-    </span>
-  );
-}
-
-/** Opções de função do Libredesk, sem perder a atual se ela tiver sumido de lá. */
-function roleOptions(options: LibredeskOptions, current: string) {
-  const names = options.roles.includes(current) || !current ? options.roles : [current, ...options.roles];
-  return (names.length ? names : [current || options.defaultRole]).map((r) => ({ value: r, label: r }));
-}
-
-function LibredeskFields({
-  options,
-  access,
-  role,
-  onAccess,
-  onRole,
-}: {
-  options: LibredeskOptions;
-  access: boolean;
-  role: string;
-  onAccess: (on: boolean) => void;
-  onRole: (role: string) => void;
-}) {
-  return (
-    <fieldset className="stack-sm m-0 border-0 p-0">
-      <legend>Libredesk (atende.orvya.net)</legend>
-      <Checkbox
-        label="Acesso ao Libredesk"
-        checked={access}
-        onCheckedChange={(checked) => onAccess(checked === true)}
-      />
-      <Field
-        label="Função Libredesk"
-        htmlFor="ld-role"
-        hint={
-          options.error
-            ? `Não foi possível consultar as funções do Libredesk: ${options.error}`
-            : 'A pessoa vira agente do Libredesk com o mesmo nome e e-mail. Sem acesso, o agente é desativado e o histórico das conversas fica.'
-        }
-      >
-        <Select
-          id="ld-role"
-          value={role}
-          disabled={!access}
-          options={roleOptions(options, role)}
-          onChange={(e) => onRole(e.target.value)}
-        />
-      </Field>
-    </fieldset>
-  );
-}
-
-function LibredeskModal({
-  a,
-  options,
-  onClose,
-  onDone,
-}: {
-  a: AdminRow;
-  options: LibredeskOptions;
-  onClose: () => void;
-  onDone: (toastId: ToastId) => void;
-}) {
-  const toast = useToast();
-  const initialRole = a.libredesk?.role ?? options.defaultRole;
-  const [access, setAccess] = useState(a.libredesk?.access ?? false);
-  const [role, setRole] = useState(initialRole);
-  const unchanged = access === (a.libredesk?.access ?? false) && (!access || role === initialRole);
-  const m = useMutation({
-    mutationFn: () => api.put(`/superadmin/admins/${a.id}/libredesk`, { access, role: access ? role : null }),
-    onMutate: () => toast.loading('Salvando acesso ao Libredesk…'),
-    onSuccess: (_r, _v, id) => onDone(id),
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
-  return (
-    <FormModal
-      open
-      size="narrow"
-      onClose={onClose}
-      title={`Libredesk · ${a.name}`}
-      confirmLabel="Salvar"
-      loading={m.isPending}
-      disabled={unchanged}
-      onConfirm={() => m.mutate()}
-    >
-      <LibredeskFields options={options} access={access} role={role} onAccess={setAccess} onRole={setRole} />
-      {a.libredesk?.error && (
-        <p className="m-0 text-sm text-destructive">Última sincronização falhou: {a.libredesk.error}</p>
-      )}
-    </FormModal>
-  );
-}
-
 function AddAdminModal({
-  libredesk,
   onClose,
   onDone,
 }: {
-  libredesk: LibredeskOptions;
   onClose: () => void;
   onDone: (toastId: ToastId) => void;
 }) {
   const toast = useToast();
-  const [ldAccess, setLdAccess] = useState(false);
-  const [ldRole, setLdRole] = useState(libredesk.defaultRole);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [role, setRole] = useState<'SUPER_ADMIN' | 'SUPPORT'>('SUPPORT');
@@ -496,9 +316,6 @@ function AddAdminModal({
         name: found === 'none' ? name : null,
         role,
         platformAreas,
-        ...(libredesk.configured && role === 'SUPER_ADMIN' && ldAccess
-          ? { libredeskAccess: true, libredeskRole: ldRole }
-          : {}),
       }),
     onMutate: () => toast.loading('Concedendo acesso de plataforma…'),
     onSuccess: (_r, _v, id) => onDone(id),
@@ -572,15 +389,6 @@ function AddAdminModal({
         </Field>
         <AreaFields value={platformAreas} onChange={setPlatformAreas} />
       </Disclosure>
-      {libredesk.configured && role === 'SUPER_ADMIN' && (
-        <LibredeskFields
-          options={libredesk}
-          access={ldAccess}
-          role={ldRole}
-          onAccess={setLdAccess}
-          onRole={setLdRole}
-        />
-      )}
     </FormModal>
   );
 }

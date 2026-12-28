@@ -1343,23 +1343,6 @@ html:has(
   background-color: color-mix(in srgb, var(--modal-overlay) 40%, var(--background));
 }
 
-/* Chat do suporte (Chatwoot, lib/supportChat.ts): o botão flutuante some enquanto um modal, uma gaveta
-   ou um painel lateral está aberto — no canto inferior direito ele cobriria o rodapé das gavetas com o botão principal, e
-   com o modal aberto nem receberia o clique. A janela do chat, se aberta, continua. */
-body:has(
-    :is(
-      [data-slot='dialog-content'],
-      [data-slot='alert-dialog-content'],
-      [data-slot='drawer-content'],
-      [data-slot='sheet-content']
-    )
-  )
-  .woot-widget-holder.woot--hide
-  ~ .woot--bubble-holder
-  .woot-widget-bubble {
-  visibility: hidden;
-}
-
 /* Botões só de ícone (05/12/2026): todos no cinza claro do botão secundário, com o hover um pouco mais escuro e o mesmo
    raio dos controles — inclusive os de ação das listagens, os do cabeçalho e os que abrem menu. Ficam de fora o primário,
    o destrutivo, o ícone-link (`icon-link`) os dias e setas dos calendários (seletores de data)

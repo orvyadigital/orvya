@@ -38,7 +38,6 @@ use App\Modules\Marketing\MarketingEvents;
 use App\Modules\Odsign\OdsignProvisioningService;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
-use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
@@ -247,7 +246,6 @@ class AuthService
             $upgraded = User::admin()->where('id', $user->id)->where('passwordHash', $user->passwordHash)->update(['passwordHash' => $passwordHash]);
             if ($upgraded) {
                 $user->passwordHash = $passwordHash;
-                LibredeskSyncService::passwordChanged($user->id);
             } else {
                 // Outra requisição regravou o hash antes: confere a senha contra o hash vigente para não recusar o login certo.
                 $stored = (string) User::admin()->where('id', $user->id)->value('passwordHash');
@@ -458,9 +456,8 @@ class AuthService
             'preferences' => $preferences,
             // A versão em execução, e não a gravada no banco: publicações feitas fora do Super Admin não atualizam o registro.
             'appVersion' => config('orvya.app_version'),
-            // Chat do suporte (Libredesk desde 10/12/2026; antes o Chatwoot): no app dos escritórios e no Super Admin
-            // (desde 04/12/2026), na própria sessão — nunca no portal do cliente nem em impersonação.
-            'supportChat' => ($session?->kind ?? 'APP') === 'APP' && ! $c->impersonatedBy ? SupportChat::for($user) : null,
+            // O chat do suporte saiu em 12/2026. O campo continua, sempre nulo, porque faz parte da resposta da API.
+            'supportChat' => null,
         ];
     }
 
@@ -646,7 +643,6 @@ class AuthService
             Session::admin()->where('userId', $user->id)->whereNull('revokedAt')->update(['revokedAt' => $now]);
             $this->rotateIcalToken($user->id);
         });
-        LibredeskSyncService::passwordChanged($user->id);
         // Quem comprovou o e-mail não fica preso à trava do próprio IP.
         $this->clearLoginAttempts($req, $user->email);
         Ctx::get()->userId = $user->id;
@@ -795,7 +791,6 @@ class AuthService
             $this->rotateIcalToken($user->id);
         });
         $this->audit->log(['action' => 'auth.password.change', 'entity' => 'User', 'entityId' => $user->id]);
-        LibredeskSyncService::passwordChanged($user->id);
     }
 
     /**

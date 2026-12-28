@@ -15,6 +15,7 @@ O que saiu do Orvya, o que ficou guardado e como apagar. Todas as migrations est
 | Análise com IA e créditos da análise | 12/2026, `2026_12_01_100000` | Nada: as tabelas foram apagadas. O segredo de justiça do processo e as faturas emitidas continuam |
 | Assistente do atendimento e chat do site | 12/2026, `2026_12_01_110000` | Nada |
 | Atendimento e WhatsApp da plataforma no Super Admin | 12/2026, `2026_12_08_190000` | O suporte passou para um sistema à parte |
+| Vínculo com o sistema de atendimento à parte: chat do suporte no app, ferramentas do assistente (`orvya_*` e MCP) e Super Admins como agentes | 12/2026 | A tabela `LibredeskAgent` e as colunas `User.libredeskAccess` e `User.libredeskRole`, sem uso, até a migração que as apaga. A auditoria continua, e o campo `supportChat` da API vem sempre nulo |
 | Acordos pelo WhatsApp (ferramentas `fl_*` do assistente) | 12/2026 | As tabelas `Agreement*` e a coluna `Matter.debtorHasLawyer`, sem uso, até a migração que as apaga. Os documentos assinados, as tarefas e as cobranças dos acordos feitos continuam, assim como a auditoria e o usuário técnico inativo que assina o histórico |
 
 A IA de hoje é o **Orvya IA** (módulo `Captain`), com tabelas e código próprios.
