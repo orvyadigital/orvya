@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.5.0] — 28/12/2026
+
+- WhatsApp: notificações das mensagens pelo navegador, com sons, prévia e reações à sua escolha
+- WhatsApp: menu da conversa para arquivar, silenciar, fixar, favoritar, bloquear, limpar ou apagar
+- WhatsApp: modelos numa lista ao lado da caixa de mensagem, como as respostas rápidas
+- WhatsApp: respostas, fotos, vídeos, áudios e documentos com novo visual, e lista de conversas mais compacta
+
 ## [3.4.4] — 28/12/2026
 
 - WhatsApp: conversas, balões e dados do contato com novo visual, no formato do WhatsApp Web
