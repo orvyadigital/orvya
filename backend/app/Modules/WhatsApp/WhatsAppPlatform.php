@@ -24,8 +24,9 @@ use Throwable;
  * - `SELECTED`: só os escritórios escolhidos;
  * - `ALL`: todos os planos com a função.
  *
- * O aplicativo é o mesmo do ODSign, e o endereço de eventos dele é o do ODSign. Por isso cada conta conectada aponta o
- * webhook para o Orvya (`override_callback_uri`), e o que a Meta só manda ao endereço do aplicativo chega repassado.
+ * O endereço geral do aplicativo é o do Orvya (`takeWebhook`): a Meta manda a ele os avisos de conta e de modelos, que não
+ * aceitam endereço por conta. Cada conta conectada também aponta para o Orvya (`override_callback_uri`). O ODSign usa o
+ * mesmo aplicativo e, por decisão do dono (28/12/2026), fica sem os eventos: nada é repassado.
  */
 class WhatsAppPlatform
 {
@@ -38,6 +39,54 @@ class WhatsAppPlatform
     public static function callbackUrl(): string
     {
         return rtrim((string) config('orvya.app_url'), '/').'/api/v1/webhooks/whatsapp';
+    }
+
+    /** Situação do endereço geral na última leitura: `callbackUrl`, o de outro sistema ou null (nunca lido). @return array{url: string, at: string}|null */
+    private function webhookSeen(): ?array
+    {
+        $v = $this->settings->get(self::KEY.'.webhook');
+
+        return is_array($v) && isset($v['url'], $v['at']) ? ['url' => (string) $v['url'], 'at' => (string) $v['at']] : null;
+    }
+
+    /** @return array{url: string, fields: list<string>}|null */
+    private function readWebhook(MetaClient $meta): ?array
+    {
+        $current = $meta->appWebhook();
+        $this->settings->set(self::KEY.'.webhook', ['url' => $current['url'] ?? '', 'at' => Carbon::now()->toIso8601String()]);
+
+        return $current;
+    }
+
+    /**
+     * Faz do Orvya o endereço geral dos eventos do aplicativo. O endereço de antes deixa de receber tudo. Os campos que o
+     * aplicativo já assinava continuam.
+     *
+     * @return array<string, mixed>
+     */
+    public function takeWebhook(): array
+    {
+        app(RateLimitService::class)->hit('sa:sensitive:'.Ctx::get()->userId, 10, 600);
+        $c = $this->required();
+        $meta = new MetaClient($c['appId'], $c['appSecret']);
+        try {
+            $before = $this->readWebhook($meta);
+            $missing = array_diff(WebhookService::APP_FIELDS, $before['fields'] ?? []);
+            if (($before['url'] ?? null) !== self::callbackUrl() || $missing !== []) {
+                $meta->setAppWebhook(self::callbackUrl(), $c['verifyToken'], array_values(array_unique([...($before['fields'] ?? []), ...WebhookService::APP_FIELDS])));
+                app(AuditService::class)->log(['action' => 'integration.whatsapp.webhook', 'entity' => 'GlobalSetting', 'entityId' => self::KEY, 'tenantId' => null,
+                    'before' => ['url' => $before['url'] ?? null], 'after' => ['url' => self::callbackUrl()]]);
+                $after = $this->readWebhook($meta);
+                if (($after['url'] ?? null) !== self::callbackUrl()) {
+                    throw Errors::rule('WHATSAPP_WEBHOOK_NOT_CHANGED', 'A Meta aceitou o pedido, mas ainda mostra o endereço anterior. Teste as credenciais em alguns minutos para conferir.');
+                }
+            }
+        } catch (MetaException $e) {
+            Log::warning('[WhatsApp] Endereço dos eventos do aplicativo não trocado: '.$e->getMessage());
+            throw Errors::rule('WHATSAPP_WEBHOOK_FAILED', $e->network() ? 'Não foi possível falar com a Meta. Tente de novo em instantes.' : 'A Meta não aceitou o endereço do Orvya. Teste as credenciais e tente de novo.');
+        }
+
+        return $this->view();
     }
 
     /** @return array<string, mixed> */
@@ -120,6 +169,7 @@ class WhatsAppPlatform
             'secretMasked' => ! empty($s['appSecretEnc']) ? '••••'.($s['secretLast4'] ?? '') : null,
             'transcriptionMasked' => ! empty($s['transcriptionKeyEnc']) ? '••••'.($s['transcriptionLast4'] ?? '') : null,
             'callbackUrl' => self::callbackUrl(),
+            'appWebhook' => $this->webhookSeen(),
             'release' => $this->release(),
             'tenants' => $ids === [] ? [] : Tenant::admin()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])->map(static fn ($t) => ['id' => $t->id, 'name' => $t->name])->all(),
             'lastTest' => $this->settings->get(self::KEY.'.lastTest'),
@@ -168,6 +218,10 @@ class WhatsAppPlatform
             'tenantIds' => array_values(array_unique($input['tenantIds'])),
         ];
         $this->settings->set(self::KEY, $value, Ctx::get()->userId);
+        if (($cur['appId'] ?? null) !== $value['appId']) {
+            // O endereço lido era o do aplicativo anterior.
+            $this->settings->remove(self::KEY.'.webhook');
+        }
         app(AuditService::class)->log(['action' => 'integration.update', 'entity' => 'GlobalSetting', 'entityId' => self::KEY, 'tenantId' => null,
             'before' => ['appId' => $cur['appId'] ?? null, 'release' => $cur['release'] ?? 'OFF', 'tenantIds' => $cur['tenantIds'] ?? []],
             'after' => ['appId' => $value['appId'], 'release' => $value['release'], 'tenantIds' => $value['tenantIds']]
@@ -182,6 +236,14 @@ class WhatsAppPlatform
         $c = $this->credentials();
         $r = $c === null ? ['ok' => false, 'error' => 'Aplicativo da Meta não configurado.'] : $this->check($c['appId'], $c['appSecret']);
         $this->settings->set(self::KEY.'.lastTest', $r + ['at' => Carbon::now()->toIso8601String()]);
+        if ($r['ok']) {
+            try {
+                // Outro sistema do mesmo aplicativo pode ter tomado o endereço.
+                $this->readWebhook(new MetaClient($c['appId'], $c['appSecret']));
+            } catch (MetaException $e) {
+                Log::warning('[WhatsApp] Endereço dos eventos do aplicativo não lido: '.$e->getMessage());
+            }
+        }
 
         return $r;
     }

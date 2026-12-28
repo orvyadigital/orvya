@@ -33,6 +33,7 @@ trait WhatsAppFixtures
     {
         app(SettingsService::class)->remove(WhatsAppPlatform::KEY);
         app(SettingsService::class)->remove(WhatsAppPlatform::KEY.'.lastTest');
+        app(SettingsService::class)->remove(WhatsAppPlatform::KEY.'.webhook');
         parent::tearDown();
     }
 

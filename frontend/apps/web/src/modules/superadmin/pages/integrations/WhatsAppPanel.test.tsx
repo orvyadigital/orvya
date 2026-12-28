@@ -26,6 +26,7 @@ const VIEW: WhatsAppPlatformView = {
   secretMasked: '••••1234',
   transcriptionMasked: null,
   callbackUrl: 'https://app.exemplo.com.br/api/v1/webhooks/whatsapp',
+  appWebhook: { url: 'https://outro.exemplo.com.br/webhooks/whatsapp', at: '2026-12-28T12:00:00.000Z' },
   release: 'SELECTED',
   tenants: [],
   lastTest: null,
@@ -58,5 +59,27 @@ it('libera o WhatsApp para um escritório escolhido na busca', async () => {
       '/superadmin/integrations/whatsapp',
       expect.objectContaining({ release: 'SELECTED', tenantIds: ['t1'] }),
     ),
+  );
+});
+
+it('passa os eventos do aplicativo para o Orvya e esconde o botão depois', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue(VIEW);
+  const test = { pending: false, run: vi.fn() } as unknown as IntegrationTest;
+  const page = (view: WhatsAppPlatformView) => (
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <WhatsAppPanel view={view} test={test} />
+      </FeedbackProvider>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(page(VIEW));
+  expect(screen.getByText('https://outro.exemplo.com.br/webhooks/whatsapp')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Receber eventos no Orvya' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Receber no Orvya' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('/superadmin/integrations/whatsapp/webhook'));
+
+  rerender(page({ ...VIEW, appWebhook: { url: VIEW.callbackUrl, at: '2026-12-28T12:00:00.000Z' } }));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Receber eventos no Orvya', hidden: true })).toBeNull(),
   );
 });

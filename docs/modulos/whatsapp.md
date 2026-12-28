@@ -35,7 +35,9 @@ O aplicativo da Meta atende outros sistemas. Se a conta ou o número já aponta 
 
 `POST /api/v1/webhooks/whatsapp` confere a assinatura do aplicativo, guarda o evento cifrado em `WebhookEvent` e responde; a fila processa e apaga o conteúdo. O mesmo corpo repetido vale uma vez. O corpo pode ter até 4 MB (`ParseRequest`): os blocos do histórico passam dos 256 KB dos outros webhooks.
 
-`account_update` e a situação dos modelos não aceitam endereço próprio: a Meta os manda ao endereço geral do aplicativo, que os repassa com o corpo e a assinatura originais. Sem o repasse, a desconexão feita no celular só é percebida no próximo envio.
+`account_update` e a situação dos modelos não aceitam endereço próprio: a Meta os manda ao endereço geral do aplicativo, que precisa ser o do Orvya: **Super Admin › Integrações › WhatsApp dos escritórios › Receber eventos no Orvya** (`WhatsAppPlatform::takeWebhook`) faz a troca com o token de verificação guardado e mantém os campos já assinados. **Testar credenciais** relê o endereço e mostra se outro sistema o tomou. Com o endereço em outro sistema, a desconexão feita no celular só é percebida no próximo envio.
+
+O ODSign usa o mesmo aplicativo e, por decisão do dono (28/12/2026), fica sem os eventos: o Orvya não repassa nada e descarta o que não é de um número dos escritórios. O botão do ODSign que configura o webhook devolve o endereço a ele.
 
 - O `wamid` é único por escritório, e uma situação atrasada não volta atrás.
 - **Mídia do histórico:** a mensagem vem sem o arquivo (`media_placeholder`), e a Meta manda o arquivo à parte, só dos últimos 14 dias: em `messages`, o do cliente; em `message_echoes`, o do escritório. Os dois chegam em qualquer ordem: o arquivo espera a mensagem no cache, cifrado, por 7 dias (o prazo do ID na Meta). Refazer a importação exige desconectar e conectar de novo.

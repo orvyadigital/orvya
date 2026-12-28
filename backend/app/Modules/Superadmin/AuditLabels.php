@@ -161,6 +161,7 @@ final class AuditLabels
         'integration.remove' => 'Integração removida',
         'integration.toggle' => 'Integração ligada ou desligada',
         'integration.asaas.webhook' => 'Notificações de pagamento configuradas no provedor',
+        'integration.whatsapp.webhook' => 'Eventos do WhatsApp apontados para o Orvya',
         'integration.storage.copy' => 'Arquivos copiados para o novo armazenamento',
         'integration.ads-conversions.save' => 'Medição de anúncios configurada',
         'integration.ads-conversions.test' => 'Medição de anúncios testada',

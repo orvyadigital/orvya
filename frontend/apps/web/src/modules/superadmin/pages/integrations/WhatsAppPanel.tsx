@@ -8,6 +8,7 @@ import {
   MultiAutocomplete,
   RadioGroup,
   TextInput,
+  useConfirm,
   useToast,
   type AcOption,
 } from '@orvya/ui';
@@ -28,6 +29,19 @@ const code = (value: string | null) => (value ? <code className="text-xs break-a
 export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test: IntegrationTest }) {
   const perms = useSaPerms();
   const [editing, setEditing] = useState(false);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const seen = view.appWebhook;
+  const own = seen?.url === view.callbackUrl;
+  const take = useMutation({
+    mutationFn: () => api.post('/superadmin/integrations/whatsapp/webhook'),
+    onMutate: () => toast.loading('Trocando o endereço na Meta…'),
+    onSuccess: (_r, _v, id) => toast.success('O Orvya recebe todos os eventos do aplicativo.', { id }),
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    // Na falha, a API pode ter lido o endereço atual.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['sa', 'integrations'] }),
+  });
   return (
     <>
       <Card
@@ -47,6 +61,18 @@ export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test
           ],
           ['URL dos eventos', code(view.callbackUrl)],
           [
+            'Quem recebe os eventos do aplicativo',
+            !seen ? (
+              'Ainda não conferido: teste as credenciais'
+            ) : own ? (
+              `Orvya · conferido em ${dateTime(seen.at)}`
+            ) : seen.url ? (
+              <>Outro sistema: {code(seen.url)}</>
+            ) : (
+              'Ninguém'
+            ),
+          ],
+          [
             'Último teste',
             view.lastTest
               ? `${view.lastTest.ok ? 'Aprovado' : (view.lastTest.error ?? 'Falhou')} · ${dateTime(view.lastTest.at)}`
@@ -60,6 +86,28 @@ export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test
               {view.configured && (
                 <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
                   Testar credenciais
+                </Button>
+              )}
+              {view.configured && !own && (
+                <Button
+                  variant="outline"
+                  loading={take.isPending}
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: 'Receber todos os eventos no Orvya?',
+                        message:
+                          'O endereço geral do aplicativo na Meta passa a ser o do Orvya. Os números já conectados continuam funcionando.',
+                        warning:
+                          'O endereço usado hoje deixa de receber os eventos. Outro sistema no mesmo aplicativo, como o ODSign, fica sem as confirmações de entrega e as respostas do WhatsApp dele.',
+                        confirmLabel: 'Receber no Orvya',
+                        danger: true,
+                      })
+                    )
+                      take.mutate();
+                  }}
+                >
+                  Receber eventos no Orvya
                 </Button>
               )}
             </>

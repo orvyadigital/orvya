@@ -19,7 +19,7 @@ use Throwable;
 /**
  * Recepção dos eventos da Meta. Cada mudança vira um `WebhookEvent` do escritório dono do número, com o conteúdo cifrado
  * e apagado depois de processado; a resposta 200 sai antes do processamento. Evento de número desconhecido é descartado
- * sem ser guardado. O mesmo corpo pode chegar duas vezes (a Meta reenvia, e o ODSign repassa): só vale uma.
+ * sem ser guardado. O mesmo corpo pode chegar duas vezes (a Meta reenvia): só vale uma.
  */
 class WebhookService
 {
@@ -33,6 +33,9 @@ class WebhookService
     private const ACCOUNT_FIELDS = ['account_update', 'account_review_update', 'account_alerts', 'message_template_status_update', 'message_template_quality_update', 'template_category_update'];
 
     private const PHONE_FIELDS = ['messages', 'message_echoes', 'smb_message_echoes', 'history', 'smb_app_state_sync'];
+
+    /** O que o endereço geral do aplicativo precisa assinar. */
+    public const APP_FIELDS = [...self::ACCOUNT_FIELDS, 'messages', 'smb_message_echoes', 'history', 'smb_app_state_sync'];
 
     public function __construct(private WhatsAppPlatform $platform, private JobsService $jobs, private InboundService $inbound) {}
 

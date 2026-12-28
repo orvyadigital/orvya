@@ -81,6 +81,8 @@ export interface WhatsAppPlatformView {
   secretMasked: string | null;
   transcriptionMasked: string | null;
   callbackUrl: string;
+  /** Endereço geral dos eventos no aplicativo, na última leitura. Ausente numa API anterior. */
+  appWebhook?: { url: string; at: string } | null;
   release: 'OFF' | 'SELECTED' | 'ALL';
   tenants: { id: string; name: string }[];
   lastTest: { ok: boolean; at: string; error?: string } | null;

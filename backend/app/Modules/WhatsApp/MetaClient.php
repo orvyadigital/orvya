@@ -82,6 +82,29 @@ class MetaClient
         return (string) ($this->send(fn () => $this->http()->asForm()->post('/oauth/access_token', ['client_id' => $this->appId, 'client_secret' => $this->appSecret, 'grant_type' => 'client_credentials']))['access_token'] ?? '');
     }
 
+    /** Endereço geral dos eventos do WhatsApp no aplicativo e os campos assinados, ou null sem assinatura. @return array{url: string, fields: list<string>}|null */
+    public function appWebhook(): ?array
+    {
+        foreach ((array) ($this->send(fn () => $this->http()->withQueryParameters(['access_token' => $this->appId.'|'.$this->appSecret])->get("/{$this->appId}/subscriptions"))['data'] ?? []) as $s) {
+            if (is_array($s) && ($s['object'] ?? null) === 'whatsapp_business_account' && ($s['active'] ?? true)) {
+                $fields = array_map(static fn ($f) => is_array($f) ? (string) ($f['name'] ?? '') : (string) $f, (array) ($s['fields'] ?? []));
+
+                return ['url' => (string) ($s['callback_url'] ?? ''), 'fields' => array_values(array_filter($fields))];
+            }
+        }
+
+        return null;
+    }
+
+    /** Troca o endereço geral. A Meta confere o novo na hora, com o token de verificação, e a lista de campos substitui a anterior. @param list<string> $fields */
+    public function setAppWebhook(string $callbackUrl, #[\SensitiveParameter] string $verifyToken, array $fields): void
+    {
+        $this->send(fn () => $this->http(40)->asForm()->post("/{$this->appId}/subscriptions", [
+            'object' => 'whatsapp_business_account', 'callback_url' => $callbackUrl, 'verify_token' => $verifyToken,
+            'fields' => implode(',', $fields), 'access_token' => $this->appId.'|'.$this->appSecret,
+        ]));
+    }
+
     /** Troca o código da janela da Meta (vale poucos minutos, uma vez) pelo token do escritório. */
     public function exchange(#[\SensitiveParameter] string $code): string
     {

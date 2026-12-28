@@ -115,6 +115,13 @@ class PlatformAdminController extends Controller
     }
 
     #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function takeWhatsappWebhook()
+    {
+        return app(WhatsAppPlatform::class)->takeWebhook();
+    }
+
+    #[RequirePlatform('platform.write')]
     public function saveOdsign()
     {
         return app(OdsignPlatform::class)->save($this->body(Schemas::odsignSettings()));

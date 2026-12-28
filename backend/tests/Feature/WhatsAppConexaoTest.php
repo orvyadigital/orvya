@@ -61,6 +61,33 @@ class WhatsAppConexaoTest extends TestCase
         $this->createSuperAdmin('SUPPORT')['client']->put('/superadmin/integrations/whatsapp', $body)->assertStatus(403);
     }
 
+    public function test_o_aplicativo_passa_a_mandar_os_eventos_ao_orvya(): void
+    {
+        $this->platform();
+        $url = 'https://outro.exemplo.com.br/webhooks/whatsapp';
+        $sent = [];
+        Http::fake(['*/subscriptions*' => static function (Request $r) use (&$url, &$sent) {
+            if ($r->method() === 'POST') {
+                $sent = $r->data();
+                $url = $sent['callback_url'];
+
+                return Http::response(['success' => true]);
+            }
+
+            return Http::response(['data' => [['object' => 'whatsapp_business_account', 'callback_url' => $url, 'active' => true, 'fields' => [['name' => 'messages', 'version' => 'v27.0'], ['name' => 'flows', 'version' => 'v27.0']]]]]);
+        }]);
+        $this->createSuperAdmin('SUPPORT')['client']->post('/superadmin/integrations/whatsapp/webhook')->assertStatus(403);
+        $this->assertSame([], $sent);
+
+        $r = $this->createSuperAdmin()['client']->post('/superadmin/integrations/whatsapp/webhook')->assertOk()->assertJsonPath('appWebhook.url', WhatsAppPlatform::callbackUrl());
+        $this->assertStringNotContainsString('verificacao-de-teste', (string) $r->getContent());
+        $this->assertSame([WhatsAppPlatform::callbackUrl(), 'verificacao-de-teste'], [$sent['callback_url'], $sent['verify_token']]);
+        // O que o aplicativo já assinava continua, junto do que o Orvya precisa.
+        foreach (['flows', 'messages', 'history', 'account_update', 'message_template_status_update'] as $field) {
+            $this->assertContains($field, explode(',', $sent['fields']));
+        }
+    }
+
     public function test_so_aparece_para_quem_tem_a_funcao_no_plano_e_foi_liberado(): void
     {
         $a = $this->office();
