@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.7.1] — 28/12/2026
+
+- Configurações: menu lateral no lugar das abas
+- WhatsApp: tela de conexão reorganizada, com o ícone oficial e "+" ao lado do logo nos números em Coexistência
+- Orvya IA: "Peças e assinaturas" agora fica em Configurações › Orvya IA
+- Acordos pelo WhatsApp: os dados do recurso removido na 3.7.0 foram apagados; documentos, tarefas e cobranças continuam
+
 ## [3.7.0] — 28/12/2026
 
 - Suporte: o atendimento passa a ser pelo e-mail suporte@orvya.net, na tela Suporte; o chat dentro do app foi removido
