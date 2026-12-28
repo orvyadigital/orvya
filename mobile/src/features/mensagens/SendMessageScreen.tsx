@@ -1,4 +1,5 @@
-import { useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { TextArea, TextField } from '@/components/Field';
 import { FormScreen, useForm, type FormScrollRef } from '@/components/FormScreen';
@@ -9,6 +10,11 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useRecordContext } from '@/features/comum/context';
 import { ReadOnlyForm } from '@/features/contatos/ReadOnlyForm';
+import { keys, useWhatsAppSummary } from '@/features/whatsapp/api';
+import { setDraft } from '@/features/whatsapp/drafts';
+import { canStart } from '@/features/whatsapp/labels';
+import { startConversation } from '@/features/whatsapp/NewConversationSheet';
+import type { ConversationDetail } from '@/features/whatsapp/types';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { ApiError, isOffline } from '@/lib/errors';
@@ -29,6 +35,8 @@ import { openConversation } from './whatsapp';
 const LABELS: Record<string, string> = {
   contactId: 'Contato',
   to: 'Para',
+  phone: 'Para',
+  connectionId: 'Pelo número',
   matterId: 'Processo',
   templateId: 'Modelo',
   subject: 'Assunto',
@@ -42,7 +50,8 @@ const lostAnswer = (error: unknown) => isOffline(error) || (error instanceof Api
 
 /**
  * "Enviar mensagem": e-mail, que sai pelo Orvya em nome do escritório, ou WhatsApp, que abre a conversa com o texto
- * pronto. Um contato por vez; tudo fica no histórico dele e do processo.
+ * pronto: a do Orvya, quando o escritório tem um número conectado, ou a do aplicativo. Um contato por vez; tudo fica no
+ * histórico dele e do processo.
  */
 export function SendMessageScreen() {
   const { readOnly } = usePerms();
@@ -53,6 +62,7 @@ function MessageForm() {
   const { contact, matter } = useRecordContext();
   // `canal` e `para` já vêm escolhidos quando a pessoa partiu de um atalho ou de um dos telefones da ficha.
   const { canal, para } = useLocalSearchParams<{ canal?: string; para?: string }>();
+  const client = useQueryClient();
   const toast = useToast();
   const perms = usePerms();
   const refresh = useRefreshAreas();
@@ -77,6 +87,13 @@ function MessageForm() {
   const email = channel === 'EMAIL';
   const to = values.to ?? addressFor(channel, context.data);
   const matters = matter ? [] : (context.data?.matters ?? []);
+
+  const summary = useWhatsAppSummary();
+  const numbers = (summary.data?.connections ?? []).filter(canStart);
+  const [numberId, setNumberId] = useState<string | null>(null);
+  const number = numbers.find(({ id }) => id === numberId) ?? numbers[0];
+  /** O texto vai para a conversa do Orvya, onde a pessoa ainda revisa e envia. */
+  const inOrvya = !email && !!number;
 
   const [filling, setFilling] = useState(false);
   const [reactivating, setReactivating] = useState(false);
@@ -134,10 +151,26 @@ function MessageForm() {
     const found: Record<string, string> = {};
     if (!to) found.to = email ? 'Escolha o e-mail' : 'Escolha o telefone';
     if (email && !values.subject.trim()) found.subject = 'Obrigatório';
-    if (!values.body.trim()) found.body = 'Obrigatório';
+    if (!values.body.trim() && !inOrvya) found.body = 'Obrigatório';
     else if (values.body.trim().length > MAX_BODY[channel])
       found.body = `Máximo de ${MAX_BODY[channel]} caracteres`;
     return found;
+  };
+
+  const openInOrvya = async () => {
+    const { matterId, body } = values;
+    const text = body.includes('{{')
+      ? (await api.post<{ body: string }>('/messages/render', { contactId, matterId, subject: null, body }))
+          .body
+      : body;
+    let conversation = await startConversation({ connectionId: number.id, phone: to!, contactId });
+    const { id } = conversation;
+    if (matterId && !conversation.matter)
+      conversation = await api.patch<ConversationDetail>(`/whatsapp/conversations/${id}`, { matterId });
+    if (text.trim()) setDraft(id, text);
+    client.setQueryData(keys.detail(id), conversation);
+    void client.invalidateQueries({ queryKey: keys.lists });
+    return () => router.replace(`/conversas/${id}` as Href);
   };
 
   const send = async () => {
@@ -180,11 +213,11 @@ function MessageForm() {
   return (
     <FormScreen
       title="Enviar mensagem"
-      submitLabel={email ? 'Enviar e-mail' : 'Abrir no WhatsApp'}
-      onSubmit={() => form.submit(validate, send)}
+      submitLabel={email ? 'Enviar e-mail' : inOrvya ? 'Abrir conversa' : 'Abrir no WhatsApp'}
+      onSubmit={() => form.submit(validate, inOrvya ? openInOrvya : send)}
       submitting={form.submitting}
       dirty={!!(values.subject.trim() || values.body.trim())}
-      disabled={!context.data || noAddress || allBlocked || filling}
+      disabled={!context.data || noAddress || allBlocked || filling || (!email && summary.isLoading)}
       invalid={Object.keys(errors).map((field) => LABELS[field] ?? field)}
       scrollRef={scroll}
     >
@@ -240,7 +273,7 @@ function MessageForm() {
           <SelectField
             label="Para"
             required
-            error={errors.to}
+            error={errors.to ?? errors.phone}
             value={to}
             onChange={(next) => set({ to: next })}
             options={
@@ -255,6 +288,19 @@ function MessageForm() {
             placeholder={context.isLoading ? 'Carregando…' : 'Escolha'}
             disabled={!context.data || noAddress}
           />
+          {inOrvya && numbers.length > 1 && (
+            <SelectField
+              label="Pelo número"
+              required
+              error={errors.connectionId}
+              value={number.id}
+              onChange={setNumberId}
+              options={numbers.map(({ id, name, displayPhone }) => ({
+                value: id,
+                label: [name, displayPhone].filter(Boolean).join(' · '),
+              }))}
+            />
+          )}
           {matters.length > 0 && (
             <SelectField
               label="Processo"
@@ -304,7 +350,7 @@ function MessageForm() {
           )}
           <TextArea
             label="Mensagem"
-            required
+            required={!inOrvya}
             error={errors.body}
             hint={
               left < 0
@@ -318,7 +364,9 @@ function MessageForm() {
             disabled={filling}
           />
           <Text variant="small" tone="muted">
-            {`Mensagem individual, só para este contato. Fica no histórico do contato${values.matterId ? ' e do processo' : ''}.`}
+            {inOrvya
+              ? 'O texto vai para a conversa, para você revisar e enviar.'
+              : `Mensagem individual, só para este contato. Fica no histórico do contato${values.matterId ? ' e do processo' : ''}.`}
           </Text>
         </>
       )}

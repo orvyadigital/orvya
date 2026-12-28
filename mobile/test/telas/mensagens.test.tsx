@@ -5,6 +5,7 @@ import { CONTEXT, MESSAGES, TEMPLATES } from '../dados/contatos';
 import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { MessagesPanel } from '@/features/mensagens/MessagesPanel';
 import { SendMessageScreen } from '@/features/mensagens/SendMessageScreen';
+import { getDraft } from '@/features/whatsapp/drafts';
 import { confirmDiscard } from '@/lib/dialogs';
 
 jest.mock('@/lib/dialogs', () => ({
@@ -228,6 +229,34 @@ describe('enviar mensagem', () => {
       body: 'Oi',
     });
     expect(await screen.findByText('Mensagem registrada no histórico.')).toBeTruthy();
+  });
+
+  test('WhatsApp com número conectado: abre a conversa do Orvya com o texto para revisar', async () => {
+    const connection = { status: 'ACTIVE', suspended: false, needsPin: false, mode: 'CLOUD' };
+    await openForm(
+      {
+        'GET /whatsapp/summary': {
+          connections: [
+            { ...connection, id: 'n-1', name: 'Recepção', displayPhone: '(11) 3333-0001' },
+            { ...connection, id: 'n-2', name: 'Cível', displayPhone: '(11) 3333-0002' },
+          ],
+        },
+        'POST /whatsapp/conversations': { id: 'w-1', connectionId: 'n-2', matter: null },
+      },
+      `${FORM}&canal=whatsapp`,
+      { me: person({ features: { whatsapp: true } }), others: ['conversas/[id]'] },
+    );
+    await choose('Pelo número', 'Cível · (11) 3333-0002');
+    await write('Mensagem', 'Oi, {{cliente.nome}}');
+    await fireEvent.press(screen.getByRole('button', { name: 'Abrir conversa' }));
+    await waitFor(() => expect(screen).toHavePathname('/conversas/w-1'));
+    expect(server.sent('POST /whatsapp/conversations')[0].body).toEqual({
+      connectionId: 'n-2',
+      phone: '(11) 91234-5678',
+      contactId: 'c-ana',
+    });
+    expect(getDraft('w-1')).toBe('Oi, Ana Souza Lima');
+    expect(server.sent('POST /messages/whatsapp')).toHaveLength(0);
   });
 
   test('quem partiu de um dos telefones da ficha já o encontra escolhido', async () => {
