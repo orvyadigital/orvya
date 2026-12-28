@@ -17,18 +17,18 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Button } from '@/components/Button';
+import { LiquidGlass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { authenticatedSource } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
 import { localFile, shareFile } from '@/lib/files';
-import { alpha, colors, size, space } from '@/theme';
+import { alpha, colors, gradient, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { mediaLabel, mediaPath, mediaRequest } from './media';
 import type { Message } from './types';
 
-const BLACK = '#000000';
 const MAX_ZOOM = 5;
 
 /**
@@ -116,10 +116,10 @@ export function MediaViewer({
           <View style={[styles.top, { paddingTop: insets.top + space.xs }]}>
             <Bar icon="times" label="Fechar" onPress={onClose} />
             <View style={styles.titles}>
-              <Text variant="strong" tone="inverse" numberOfLines={1}>
+              <Text variant="strong" tone="inverse" align="center" numberOfLines={1}>
                 {authorOf(current)}
               </Text>
-              <Text variant="small" tone="inverse" numberOfLines={1}>
+              <Text variant="small" tone="inverse" align="center" numberOfLines={1}>
                 {`${new Date(current.sentAt).toLocaleDateString('pt-BR')}, ${hour(current.sentAt)}`}
               </Text>
             </View>
@@ -143,6 +143,7 @@ export function MediaViewer({
   );
 }
 
+/** Botão redondo de vidro escuro, por cima da foto. */
 function Bar({
   icon,
   label,
@@ -155,20 +156,22 @@ function Bar({
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ busy: !!busy }}
-      disabled={busy}
-      onPress={onPress}
-      style={styles.button}
-    >
-      {busy ? (
-        <ActivityIndicator color={colors.inverse} />
-      ) : (
-        <Icon name={icon} size="button" color={colors.inverse} />
-      )}
-    </Pressable>
+    <LiquidGlass dark style={styles.button}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ busy: !!busy }}
+        disabled={busy}
+        onPress={onPress}
+        style={styles.press}
+      >
+        {busy ? (
+          <ActivityIndicator color={colors.inverse} />
+        ) : (
+          <Icon name={icon} size="button" color={colors.inverse} />
+        )}
+      </Pressable>
+    </LiquidGlass>
   );
 }
 
@@ -308,7 +311,7 @@ function Player({ uri, label }: { uri: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: BLACK },
+  screen: { flex: 1, backgroundColor: colors.media },
   top: {
     position: 'absolute',
     top: 0,
@@ -317,19 +320,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingHorizontal: space.sm,
-    paddingBottom: space.sm,
-    backgroundColor: alpha(BLACK, 0.55),
+    paddingHorizontal: space.lg,
+    paddingBottom: space.xxl,
+    // Só o bastante para o nome e a data se lerem sobre uma foto clara: o vidro dos botões mostra a foto por baixo.
+    ...gradient('to bottom', alpha(colors.media, 0.6), alpha(colors.media, 0)),
   },
   titles: { flex: 1, minWidth: 0 },
-  button: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
+  button: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
+  press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   caption: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
     padding: space.lg,
-    backgroundColor: alpha(BLACK, 0.55),
+    backgroundColor: alpha(colors.media, 0.55),
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xxl },
   video: { flex: 1, marginVertical: 96 },

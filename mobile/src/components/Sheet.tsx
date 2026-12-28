@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { colors, radius, size, space, useLayout } from '@/theme';
 import { motion } from '@/theme/motion';
-import { GlassBackdrop } from './Glass';
+import { GlassBackdrop, LIQUID_GLASS, LiquidGlass } from './Glass';
 import { ModalKeyboard } from './ModalKeyboard';
 import { OnSheet } from './Surface';
 import { Text } from './Text';
@@ -161,7 +161,11 @@ export function Sheet({
                     </Text>
                     {!!description && <Text tone="muted">{description}</Text>}
                   </View>
-                  {action}
+                  {LIQUID_GLASS && action ? (
+                    <LiquidGlass style={styles.action}>{action}</LiquidGlass>
+                  ) : (
+                    action
+                  )}
                 </View>
               )}
               <View style={[styles.body, tall && styles.fill]}>{children}</View>
@@ -250,6 +254,14 @@ const styles = StyleSheet.create({
     paddingBottom: space.md,
   },
   titles: { flex: 1, gap: space.xs },
+  // Do tamanho dos botões da barra das telas, também em volta de um que é só o ícone.
+  action: {
+    minWidth: size.touch,
+    minHeight: size.touch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: size.touch / 2,
+  },
   body: { flexShrink: 1 },
   footer: {
     flexDirection: 'row',

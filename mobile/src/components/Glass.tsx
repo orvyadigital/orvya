@@ -1,4 +1,4 @@
-import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { createContext, use, type ReactNode } from 'react';
 import {
   StyleSheet,
@@ -23,10 +23,7 @@ import { Menu, type MenuContent } from './Menu';
 import { PressScale } from './PressScale';
 import { useOnBlock } from './Surface';
 
-/**
- * Do iOS 26 em diante, o próprio sistema põe os botões da barra das telas num vidro. É o único vidro de verdade do app: o que o
- * app desenha é branco sólido, porque o vidro branco do sistema não fica, no aparelho, no mesmo branco dos blocos.
- */
+/** O vidro do próprio sistema (Liquid Glass) existe do iOS 26 em diante. */
 export const LIQUID_GLASS = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
 
 /** Já em cima de um vidro, um botão não desenha outro. */
@@ -39,8 +36,8 @@ export const SystemGlass = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * Superfície que flutua sobre a tela: a barra de abas, as seções, a pesquisa, a caixa de mensagem e os grupos de botões do
- * cabeçalho. Tem o mesmo branco dos blocos; no escuro do Android, um degrau mais claro que eles.
+ * Superfície que flutua sobre a tela: a barra de abas, as seções, a pesquisa e a caixa do Orvya IA. Tem o mesmo branco sólido
+ * dos blocos, porque o vidro do sistema não fica, no aparelho, no tom deles; no escuro do Android, um degrau mais claro.
  */
 export function Glass({
   inline,
@@ -57,6 +54,50 @@ export function Glass({
     <View {...props} style={[styles.surface, inline && styles.inline, style]}>
       <SystemGlass>{children}</SystemGlass>
     </View>
+  );
+}
+
+/**
+ * O vidro do sistema, como ele próprio o põe nos botões da barra das telas. É o de todo botão do alto que o app desenha
+ * (abas, menu lateral, folhas, entrada, visualizador) e o da conversa do WhatsApp, que flutua sobre as mensagens. Antes do iOS
+ * 26 e no Android, vira a superfície branca de `Glass`.
+ */
+export function LiquidGlass({
+  dark,
+  still,
+  tint,
+  style,
+  children,
+  ...props
+}: Omit<ViewProps, 'style'> & {
+  /** Sobre fotos e vídeos: o vidro escurece, para os ícones brancos. */
+  dark?: boolean;
+  /** Não cede ao toque: em volta de um campo, e não de um botão. */
+  still?: boolean;
+  /** Vidro colorido, o da ação principal da tela: os ícones dele são brancos. */
+  tint?: Color;
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+}) {
+  if (!LIQUID_GLASS)
+    return (
+      <Glass
+        {...props}
+        style={[style, dark && styles.dark, !!tint && { borderWidth: 0, backgroundColor: tint }]}
+      >
+        {children}
+      </Glass>
+    );
+  return (
+    <GlassView
+      {...props}
+      isInteractive={!still}
+      colorScheme={dark ? 'dark' : 'light'}
+      tintColor={tint}
+      style={style}
+    >
+      <SystemGlass>{children}</SystemGlass>
+    </GlassView>
   );
 }
 
@@ -168,6 +209,7 @@ const styles = StyleSheet.create({
     ...glassShadow,
   },
   inline: { borderWidth: SETTINGS_LOOK ? 0 : hairline, ...pillShadow },
+  dark: { borderWidth: 0, backgroundColor: alpha(colors.inverse, 0.18), boxShadow: [] },
   content: { alignItems: 'center', justifyContent: 'center' },
   centered: { justifyContent: 'center' },
   plain: SETTINGS_LOOK

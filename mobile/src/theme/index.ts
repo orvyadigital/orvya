@@ -97,6 +97,8 @@ export const colors = {
   control: token['identity-neutral-500'],
   /** Escurece a tela atrás de uma folha: pouco no claro, para o vidro dela continuar branco. */
   overlay: themed(fade(black, 0.08), fade(black, 0.5)),
+  /** Atrás e por cima de fotos e vídeos, igual nos dois temas: o visualizador e o que escurece uma foto para o texto branco. */
+  media: black,
   /** Cobre a tela ao lado do menu aberto. */
   dim: themed(fade(black, 0.36), fade(black, 0.6)),
 
@@ -298,7 +300,7 @@ export const fonts = {
  * tela o lint recusa.
  */
 export const typography = {
-  /** Saudação do Orvya IA, o título grande do iPhone. */
+  /** O título grande do iPhone: a saudação do Orvya IA e o nome da lista de conversas. */
   greeting: { ...fonts.semibold, fontSize: 34, lineHeight: 41 },
   /** Título das telas das abas, da entrada e do registro aberto (nome do processo, da pessoa). */
   title: { ...fonts.semibold, fontSize: 22, lineHeight: 28 },

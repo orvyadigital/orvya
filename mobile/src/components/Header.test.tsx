@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { fireEvent, openScreen, screen, testRouter } from '../../test/telas';
-import { HeaderButton, headerIcons, modalOptions, stackHeaderOptions } from './Header';
+import { floatingIcons, HeaderButton, headerIcons, modalOptions, stackHeaderOptions } from './Header';
 import { Text } from './Text';
 
 // Um iPhone de antes do iOS 26: o sistema não põe os botões da barra no vidro.
@@ -50,6 +50,21 @@ test('o app desenha a pílula dos botões da barra, também no de voltar', async
 
 test('sem nenhum botão à mostra, a barra não ganha uma pílula vazia', () => {
   expect(headerIcons([{ icon: 'plus', label: 'Adicionar', hidden: true }])).toBeNull();
+});
+
+test('numa barra que é do app, os ícones ficam numa pílula só, e sem nenhum à mostra ela não aparece', async () => {
+  const search = jest.fn();
+  await openScreen('/agenda', {
+    agenda: () => (
+      <>
+        {floatingIcons([{ icon: 'search', label: 'Pesquisar', onPress: search }])}
+        {floatingIcons([{ icon: 'plus', label: 'Adicionar', hidden: true }])}
+      </>
+    ),
+  });
+  expect(screen.getAllByTestId('pilula', { includeHiddenElements: true })).toHaveLength(1);
+  await fireEvent.press(screen.getByLabelText('Pesquisar'));
+  expect(search).toHaveBeenCalledTimes(1);
 });
 
 test('a folha de um formulário não tem botão na barra', async () => {

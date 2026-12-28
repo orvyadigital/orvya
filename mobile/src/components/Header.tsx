@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { goBack } from '@/lib/navigation';
 import { colors, layers, size, space, typography } from '@/theme';
 import { IconButton, type IconButtonProps } from './Button';
-import { Glass, LIQUID_GLASS, SystemGlass, useOnGlass } from './Glass';
+import { Glass, LIQUID_GLASS, LiquidGlass, SystemGlass, useOnGlass } from './Glass';
 import { nativeBar, nativeModal } from './nativeBar';
 import { barOf } from './Surface';
 import { Text } from './Text';
@@ -83,6 +83,7 @@ export function HeaderButton({
   disabled?: boolean;
   loading?: boolean;
 }) {
+  const grouped = useOnGlass();
   return (
     <Pill text>
       <Pressable
@@ -92,7 +93,11 @@ export function HeaderButton({
         disabled={disabled || loading}
         hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
         onPress={onPress}
-        style={({ pressed }) => [styles.button, (pressed || disabled) && styles.faded]}
+        style={({ pressed }) => [
+          styles.button,
+          grouped && styles.grouped,
+          (pressed || disabled) && styles.faded,
+        ]}
       >
         {loading ? (
           <ActivityIndicator size="small" color={colors.action} />
@@ -124,10 +129,24 @@ export function headerIcons(items: (IconButtonProps & { hidden?: boolean })[]) {
   );
 }
 
+/** Os mesmos ícones numa barra que é do app, e não do sistema: nela, quem põe o vidro é o app. */
+export function floatingIcons(items: (IconButtonProps & { hidden?: boolean })[]) {
+  const icons = headerIcons(items);
+  return (
+    icons && (
+      <LiquidGlass testID="pilula" style={styles.pill}>
+        {icons}
+      </LiquidGlass>
+    )
+  );
+}
+
 const styles = StyleSheet.create({
   pill: { minHeight: size.touch, justifyContent: 'center', borderRadius: size.touch / 2 },
   textPill: { paddingHorizontal: space.md },
   button: { minHeight: 32, justifyContent: 'center', paddingHorizontal: space.xs },
+  // No vidro do cabeçalho das abas, que não tem o respiro da barra do sistema.
+  grouped: { minHeight: size.touch, paddingHorizontal: space.md + 2 },
   title: { color: colors.action },
   faded: { opacity: 0.5 },
   icons: { flexDirection: 'row', alignItems: 'center' },

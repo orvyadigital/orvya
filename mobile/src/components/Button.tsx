@@ -117,6 +117,8 @@ export interface IconButtonProps {
   /** Nome da ação, lido pelo VoiceOver: o botão só tem o ícone. */
   label: string;
   onPress?: () => void;
+  /** Atalho de quem segura o botão; o toque continua sendo `onPress`. */
+  onLongPress?: () => void;
   /** Abre este menu do iPhone, no lugar de `onPress`. */
   menu?: MenuContent;
   /** `plain`, sem vidro: para o que faz parte de um campo ou de um texto, como o X que limpa e o copiar de uma resposta. */
@@ -125,6 +127,8 @@ export interface IconButtonProps {
   small?: boolean;
   /** Resposta de um instante ao toque, como o "copiado" em verde. */
   done?: boolean;
+  /** Ícone branco, em cima de um vidro colorido. */
+  inverse?: boolean;
   disabled?: boolean;
   loading?: boolean;
   selected?: boolean;
@@ -140,10 +144,12 @@ export function IconButton({
   icon,
   label,
   onPress,
+  onLongPress,
   menu,
   variant = 'glass',
   small,
   done,
+  inverse,
   disabled,
   loading,
   selected,
@@ -151,7 +157,7 @@ export function IconButton({
   style,
 }: IconButtonProps) {
   const onGlass = useOnGlass();
-  const color = done ? colors.done : colors.action;
+  const color = done ? colors.done : inverse ? colors.inverse : colors.action;
   const side = small ? sizes.small : onGlass && variant === 'glass' ? sizes.touch : sizes.control;
   const square = { width: side, height: side };
   const off = !!(disabled || loading);
@@ -162,6 +168,7 @@ export function IconButton({
     accessibilityState: { disabled: off, busy: !!loading, selected },
     disabled: off,
     onPress,
+    onLongPress,
     children: loading ? (
       <ActivityIndicator size="small" color={color} />
     ) : (

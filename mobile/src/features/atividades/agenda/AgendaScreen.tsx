@@ -46,6 +46,7 @@ export function AgendaScreen() {
   const activities = addActions(perms, ACTIVITIES, {}, { data: day });
   const adding = { actions: [...activities, ...addActions(perms, RECORDS)] };
   const away = day !== today || !!range || overdue;
+  const back = away && !unused;
   const count = filterCount(filters);
   // Na tela estreita ou com letra grande, o texto do filtro cortaria os nomes das visões; os filtros seguem nas etiquetas.
   const { width, fontScale } = useWindowDimensions();
@@ -55,10 +56,12 @@ export function AgendaScreen() {
     <TabHeader
       title="Agenda"
       actions={
-        <>
-          {away && !unused && <HeaderButton title="Hoje" onPress={() => leave({ day: today })} />}
-          {adding.actions.length > 0 && <IconButton icon="plus" label="Adicionar" menu={adding} />}
-        </>
+        (back || adding.actions.length > 0) && (
+          <>
+            {back && <HeaderButton title="Hoje" onPress={() => leave({ day: today })} />}
+            {adding.actions.length > 0 && <IconButton icon="plus" label="Adicionar" menu={adding} />}
+          </>
+        )
       }
     />
   );

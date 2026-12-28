@@ -2,7 +2,7 @@ import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { colors, layers, SETTINGS_LOOK, shadesOf, type Color } from '@/theme';
 import { Button, IconButton } from './Button';
-import { Glass } from './Glass';
+import { Glass, LiquidGlass } from './Glass';
 import { HeaderButton, headerIcons, stackHeaderOptions } from './Header';
 import { Block, Page } from './Surface';
 
@@ -11,6 +11,8 @@ jest.mock('expo-router', () => ({ ...jest.requireActual('expo-router'), Stack: {
 jest.mock('expo-glass-effect', () => ({
   isLiquidGlassAvailable: () => true,
   isGlassEffectAPIAvailable: () => true,
+  // Guarda o que o app pede ao vidro do sistema.
+  GlassView: jest.requireActual('react-native').View,
 }));
 
 const styleOf = (node: { props: { style?: StyleProp<ViewStyle> } }) =>
@@ -103,6 +105,25 @@ test('na barra do iPhone, quem desenha a pílula é o sistema, e o botão de vol
   expect(button('Adicionar')).toBeTruthy();
   expect(screen.queryByTestId('pilula')).toBeNull();
   expect(stackHeaderOptions.headerLeft).toBeUndefined();
+});
+
+test('na barra que é do app, o botão é só o ícone sobre o vidro do sistema, que escurece numa foto e se pinta na ação principal', async () => {
+  await render(
+    <>
+      <LiquidGlass testID="barra">
+        <IconButton icon="back" label="Voltar" onPress={jest.fn()} />
+      </LiquidGlass>
+      <LiquidGlass dark testID="foto" />
+      <LiquidGlass tint={colors.primary} testID="principal" />
+      <LiquidGlass still testID="campo" />
+    </>,
+  );
+  const glass = (id: string) => screen.getByTestId(id).props;
+  expect(glass('barra')).toMatchObject({ isInteractive: true, colorScheme: 'light' });
+  expect(fillOf(button('Voltar'))).toBeUndefined();
+  expect(glass('foto')).toMatchObject({ colorScheme: 'dark' });
+  expect(glass('principal')).toMatchObject({ tintColor: colors.primary });
+  expect(glass('campo')).toMatchObject({ isInteractive: false });
 });
 
 test('com um menu, o toque é do menu do iPhone, que sai do próprio botão', async () => {

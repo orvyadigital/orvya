@@ -7,7 +7,7 @@ import { loginSchema } from '@orvya/shared';
 import { Avatar } from '@/components/Avatar';
 import { Button, IconButton } from '@/components/Button';
 import { Checkbox, PasswordField, TextField, type TextInputRef } from '@/components/Field';
-import { GlassPressable } from '@/components/Glass';
+import { GlassPressable, LiquidGlass } from '@/components/Glass';
 import { KeyboardScroll, MainAction } from '@/components/KeyboardScroll';
 import { GoogleMark, Logo } from '@/components/Logo';
 import { StatusBarCover } from '@/components/Screen';
@@ -352,13 +352,9 @@ export default function SignInScreen() {
       </KeyboardScroll>
       <StatusBarCover />
       {back && (
-        <IconButton
-          icon="back"
-          label="Voltar"
-          onPress={goBack}
-          testID="voltar-da-entrada"
-          style={[styles.back, { top: insets.top + space.xs }]}
-        />
+        <LiquidGlass style={[styles.back, { top: insets.top + space.xs }]}>
+          <IconButton icon="back" label="Voltar" onPress={goBack} testID="voltar-da-entrada" />
+        </LiquidGlass>
       )}
     </>
   );
@@ -378,7 +374,7 @@ const styles = StyleSheet.create({
   centered: { justifyContent: 'center' },
   brand: { alignItems: 'center', gap: space.xxl, paddingBottom: space.sm },
   words: { gap: space.xs },
-  back: { position: 'absolute', left: space.lg },
+  back: { position: 'absolute', left: space.lg, borderRadius: size.touch / 2 },
   providers: { gap: space.sm },
   apple: { height: size.large },
   google: { flexDirection: 'row', gap: space.sm },

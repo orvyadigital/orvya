@@ -24,10 +24,11 @@ import {
   space,
   useLayout,
   useWindowControls,
+  type Color,
 } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
-import { Glass } from './Glass';
+import { LiquidGlass } from './Glass';
 import { KeyboardScroll } from './KeyboardScroll';
 import { SkeletonRows } from './Loading';
 import { LastRow } from './Row';
@@ -43,6 +44,7 @@ export function TabHeader({
   subtitle,
   leading,
   actions,
+  tint,
 }: {
   title: string;
   /** Marca no meio do cabeçalho, no lugar do título, que ela própria diz ao VoiceOver. */
@@ -50,6 +52,8 @@ export function TabHeader({
   subtitle?: string;
   leading?: ReactNode;
   actions?: ReactNode;
+  /** Cor do vidro das ações, quando ali só há a principal da tela. */
+  tint?: Color;
 }) {
   const insets = useSafeAreaInsets();
   const drawer = useSideDrawer();
@@ -62,9 +66,9 @@ export function TabHeader({
       <Fade edge="bottom" height={space.md} />
       <View style={[styles.headerRow, !docked && !!controls && { paddingLeft: controls }]}>
         {drawer && !leading && (
-          <Glass style={styles.headerMenu}>
+          <LiquidGlass style={styles.headerMenu}>
             <IconButton icon="menu" label="Abrir o menu" onPress={drawer.open} />
-          </Glass>
+          </LiquidGlass>
         )}
         {leading}
         <View style={styles.headerTitles}>
@@ -85,7 +89,11 @@ export function TabHeader({
             </Text>
           )}
         </View>
-        {actions && <Glass style={styles.headerActions}>{actions}</Glass>}
+        {actions && (
+          <LiquidGlass tint={tint} style={styles.headerActions}>
+            {actions}
+          </LiquidGlass>
+        )}
         {brand && (
           <View pointerEvents="none" style={styles.headerBrand}>
             {brand}
@@ -266,7 +274,12 @@ export function PagedList<T extends { id: string }>({
   renderItem: (item: T, index: number) => ReactElement;
   /** No lugar de recarregar só a lista, quando o cabeçalho também mostra dados (totais, contagens). */
   onRefresh?: () => Promise<unknown>;
-} & Pick<FlatListProps<T>, 'extraData' | 'ItemSeparatorComponent' | 'onScrollToIndexFailed'>) {
+  /** Para rolar a lista de fora (`useScrollToTop`, na abertura de uma aba). */
+  ref?: Ref<FlatList<T>>;
+} & Pick<
+    FlatListProps<T>,
+    'extraData' | 'ItemSeparatorComponent' | 'onScrollToIndexFailed' | 'onScroll' | 'scrollEventThrottle'
+  >) {
   const bottom = useBottomSpace();
   const grouped = useGrouped();
   const { items, query, loadMore } = list;
