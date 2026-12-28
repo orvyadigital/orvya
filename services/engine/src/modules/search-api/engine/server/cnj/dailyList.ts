@@ -24,8 +24,9 @@ import { applyChangeSignals, invalidateListHealth } from '../matters/changeSigna
  *   arquivo nem montar o JSON inteiro em memória;
  * - casamento contra os números dos processos monitorados (só eles: decisão de 14/10/2026), gravado
  *   em `ProcessChangeSignal` (30 dias) e aplicado em `changeSignals.ts`, no mesmo commit do DONE;
- * - com o dia anterior em dia (ou ainda não publicado), recupera por rodada um dos 6 dias antes dele que
- *   falhou, parou no meio ou nem foi tentado, sem baixar de novo arquivos concluídos e sem aumentar a
+ * - arquivo acima do teto é recusado pelo tamanho anunciado, sem baixar, e não é pedido de novo a cada hora;
+ * - com o dia anterior em dia (recusado pelo tamanho ou ainda não publicado), recupera por rodada um dos 6 dias
+ *   antes dele que falhou, parou no meio ou nem foi tentado, sem baixar de novo arquivos concluídos e sem aumentar a
  *   frequência horária da rotina.
  * Os nomes dos campos são lidos com tolerância (número com máscara; operação, tribunal, instância,
  * órgão, classe, assunto, fase e situação em formatos observados na amostra de 14/10/2026); um
@@ -37,8 +38,12 @@ export const DAILY_LIST_ENDPOINT =
   'https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/api/v1/processos:modificados-no-dia-anterior';
 /** Bucket público retornado pela listagem oficial (conferido em 18/10/2026); não libera outros buckets S3. */
 const DAILY_LIST_FILE_HOSTS: readonly string[] = ['cnj-public.s3-sa-east-1.amazonaws.com'];
-/** Teto do arquivo compactado (o de 12/10/2026 tinha 68,8 MB). */
-const MAX_COMPRESSED_BYTES = 400 * 1024 * 1024;
+/**
+ * Teto do arquivo compactado. O arquivo passa em fluxo, sem ir para o disco nem ficar inteiro na memória: o que o teto
+ * protege é o prazo de 30 minutos da rodada. O arquivo de um dia útil tinha uns 80 MB em novembro de 2026 e passou de
+ * 540 MB no fim de dezembro.
+ */
+const MAX_COMPRESSED_BYTES = 1024 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 30 * 60_000;
 const RETENTION_DAYS = 30;
 const START_HOUR = 0;
@@ -170,6 +175,18 @@ export function allowedHost(url: URL, extraHosts: string[]): boolean {
   );
 }
 
+const megabytes = (bytes: number) => Math.ceil(bytes / 1_048_576).toLocaleString('pt-BR');
+const oversizedFile = (bytes: number) =>
+  new Error(`O arquivo do dia tem ${megabytes(bytes)} MB, acima do teto de ${megabytes(MAX_COMPRESSED_BYTES)} MB.`);
+
+/**
+ * Arquivo recusado pelo tamanho: `bytes` guarda o tamanho que passou do teto. Baixar de novo daria na mesma; se uma versão
+ * nova aumentar o teto, o dia volta a ser lido.
+ */
+function refusedBySize(run: { status: string; bytes: bigint } | null | undefined): boolean {
+  return run?.status === 'FAILED' && Number(run.bytes) > MAX_COMPRESSED_BYTES;
+}
+
 function getStream(url: URL, onBytes: (bytes: number) => void): Promise<Readable> {
   return new Promise((resolve, reject) => {
     const request = https.get(
@@ -182,12 +199,20 @@ function getStream(url: URL, onBytes: (bytes: number) => void): Promise<Readable
           reject(new Error(`HTTP ${response.statusCode ?? 0}`));
           return;
         }
+        // O tamanho anunciado já basta para recusar; sem ele, a contagem abaixo para no teto.
+        const announced = Number(response.headers['content-length'] ?? 0);
+        if (announced > MAX_COMPRESSED_BYTES) {
+          onBytes(announced);
+          response.destroy();
+          reject(oversizedFile(announced));
+          return;
+        }
         let total = 0;
         const counted = new Transform({
           transform(chunk: Buffer, _encoding, callback) {
             total += chunk.length;
             onBytes(chunk.length);
-            callback(total > MAX_COMPRESSED_BYTES ? new Error('Arquivo acima do teto.') : null, chunk);
+            callback(total > MAX_COMPRESSED_BYTES ? oversizedFile(total) : null, chunk);
           },
         });
         // pipeline propaga também truncamento e fechamento antecipado pelo consumidor.
@@ -248,7 +273,7 @@ function awaitingPublication(day: string, now: Date): boolean {
  * Dia a recuperar entre os 6 anteriores a `day`: falho, parado no meio ou sem execução nenhuma (serviço fora do ar,
  * integração desligada), desde que o arquivo dele ainda esteja publicado. Primeiro os que nem terminaram, depois os que
  * falharam há mais tempo: um arquivo que sempre falha não prende os outros. Dia anterior à primeira lista lida aqui não
- * é falta.
+ * é falta, nem o arquivo recusado pelo tamanho.
  */
 async function missedDay(day: string, now: Date, files: string[]): Promise<string | null> {
   const first = await db.dailyListRun.findFirst({ orderBy: { day: 'asc' } });
@@ -259,7 +284,8 @@ async function missedDay(day: string, now: Date, files: string[]): Promise<strin
   const missed: string[] = [];
   for (let key = from; key < day; key = addDaysToKey(key, 1)) {
     const run = runs.get(key);
-    if (run?.status === 'DONE' || (run && runningNow(run, now)) || keyToDbDate(key) < first.day) continue;
+    if (run?.status === 'DONE' || (run && runningNow(run, now)) || refusedBySize(run) || keyToDbDate(key) < first.day)
+      continue;
     if (fileForDay(files, key)) missed.push(key);
   }
   const triedAt = (key: string) => runs.get(key)?.finishedAt?.getTime() ?? 0;
@@ -289,7 +315,7 @@ export async function dailyListConfig(): Promise<{ enabled: boolean; extraHosts:
 
 /**
  * Lê a lista de `day` e grava os sinais dos processos monitorados. Devolve o resumo; `null` quando
- * já lida, desligada, ainda cedo ou com o arquivo ainda não publicado (antes de `PUBLISH_DEADLINE`).
+ * já lida, recusada pelo tamanho, desligada, ainda cedo ou com o arquivo ainda não publicado (antes de `PUBLISH_DEADLINE`).
  */
 export async function runDailyList(
   options: { now?: Date; day?: string; transport?: DailyListTransport; force?: boolean } = {},
@@ -305,7 +331,8 @@ export async function runDailyList(
     return null;
   let day = options.day ?? addDaysToKey(formatInTimeZone(now, APP_TIMEZONE, 'yyyy-MM-dd'), -1);
   const previous = await db.dailyListRun.findUnique({ where: { day: keyToDbDate(day) } });
-  if (options.day && previous?.status === 'DONE') return null;
+  const settled = previous?.status === 'DONE' || (!options.force && refusedBySize(previous));
+  if (options.day && settled) return null;
   if (previous && runningNow(previous, now)) return null;
   const interest = new Set(
     (
@@ -328,7 +355,7 @@ export async function runDailyList(
   } catch {
     listed = undefined;
   }
-  if (previous?.status === 'DONE' || (listed === null && !options.force && awaitingPublication(day, now))) {
+  if (settled || (listed === null && !options.force && awaitingPublication(day, now))) {
     const missed = files && !options.day ? await missedDay(day, now, files) : null;
     if (!files || !missed) return null;
     day = missed;

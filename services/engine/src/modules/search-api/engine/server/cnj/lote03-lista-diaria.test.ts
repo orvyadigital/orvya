@@ -1,9 +1,10 @@
-import { Readable } from 'node:stream';
+import https from 'node:https';
+import { PassThrough, Readable } from 'node:stream';
 import { execFileSync } from 'node:child_process';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { DailyListTransport } from './dailyList';
 
-type Run = { day: Date; status: string; startedAt: Date; finishedAt: Date | null; error?: string | null };
+type Run = { day: Date; status: string; startedAt: Date; finishedAt: Date | null; error?: string | null; bytes?: bigint };
 const fake = vi.hoisted(() => ({ runs: new Map<string, unknown>(), signals: [] as string[] }));
 const reportService = vi.hoisted(() => vi.fn(async () => undefined));
 const runs = fake.runs as Map<string, Run>;
@@ -67,6 +68,8 @@ const run = (day: string, status: string, startedAt = `${day}T15:35:00Z`): Run =
 const NOW = new Date('2026-12-23T16:35:00Z');
 
 beforeEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   runs.clear();
   fake.signals.length = 0;
   reportService.mockClear();
@@ -138,4 +141,58 @@ it('dia anterior que o CNJ não publicou não vira falha nova a cada hora', asyn
   runs.set('2026-12-22', run('2026-12-22', 'DONE'));
   expect(await runDailyList({ now: NOW, transport: transport(['2026-12-20', '2026-12-22']) })).toBeNull();
   expect(reportService).not.toHaveBeenCalled();
+});
+
+/** Transporte de verdade, com a listagem e o download simulados. Devolve os arquivos pedidos e quantos bytes foram lidos deles. */
+function network(files: Record<string, { length?: number; body: Buffer }>) {
+  const asked: string[] = [];
+  const read = { bytes: 0 };
+  const paths = Object.keys(files).map((day) => `lista.jus.br/processos_${day.replace(/-/g, '')}.json.bz2`);
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify(paths), { headers: { 'content-type': 'application/json' } }));
+  vi.spyOn(https, 'get').mockImplementation(((url: URL, _options: unknown, onResponse: (response: unknown) => void) => {
+    const day = Object.keys(files).find((item) => url.pathname.includes(item.replace(/-/g, '')))!;
+    const { length, body } = files[day];
+    asked.push(day);
+    const response = Object.assign(new PassThrough(), { statusCode: 200, headers: length ? { 'content-length': String(length) } : {} });
+    response.on('data', (chunk: Buffer) => (read.bytes += chunk.length));
+    response.pause();
+    response.end(body);
+    setImmediate(() => onResponse(response));
+    return { on: () => undefined, destroy: () => undefined };
+  }) as unknown as typeof https.get);
+  return { asked, read };
+}
+const bz2 = (...digits: string[]) => execFileSync('bzip2', ['-c'], { input: `[\n${digits.map(row).join(',\n')}\n]\n` });
+const MB = 1024 * 1024;
+
+it('arquivo de 543 MB, como os do fim de dezembro de 2026, é lido', async () => {
+  network({ '2026-12-22': { length: 543 * MB, body: bz2('1'.repeat(20)) } });
+  expect(await runDailyList({ now: NOW })).toEqual({ day: '2026-12-22', records: 1, matched: 1 });
+});
+
+it('arquivo acima do teto é recusado sem baixar, não é pedido de novo e não prende os outros dias', async () => {
+  runs.set('2026-12-20', run('2026-12-20', 'DONE'));
+  const { asked, read } = network({
+    '2026-12-21': { body: bz2('3'.repeat(20)) },
+    '2026-12-22': { length: 1500 * MB, body: Buffer.alloc(1024) },
+  });
+  expect(await runDailyList({ now: NOW })).toBeNull();
+  expect(read.bytes).toBe(0);
+  expect(runs.get('2026-12-22')).toMatchObject({
+    status: 'FAILED', bytes: BigInt(1500 * MB), error: 'O arquivo do dia tem 1.500 MB, acima do teto de 1.024 MB.',
+  });
+  // Na hora seguinte, a vez é do dia que faltava; depois, não há o que baixar nem falha nova.
+  reportService.mockClear();
+  expect(await runDailyList({ now: new Date(NOW.getTime() + 3_600_000) })).toMatchObject({ day: '2026-12-21' });
+  expect(await runDailyList({ now: new Date(NOW.getTime() + 7_200_000) })).toBeNull();
+  expect(asked).toEqual(['2026-12-22', '2026-12-21']);
+  expect(reportService).toHaveBeenCalledTimes(1);
+  expect(reportService).toHaveBeenCalledWith('CNJ_DAILY_LIST', true, null, { force: true });
+});
+
+it('dia recusado pelo teto antigo volta a ser lido com o teto novo', async () => {
+  runs.set('2026-12-21', { ...run('2026-12-21', 'FAILED'), bytes: BigInt(400 * MB + 1), error: 'Arquivo acima do teto.' });
+  runs.set('2026-12-22', run('2026-12-22', 'DONE'));
+  network({ '2026-12-21': { length: 471 * MB, body: bz2('1'.repeat(20)) }, '2026-12-22': { body: bz2('1'.repeat(20)) } });
+  expect(await runDailyList({ now: NOW })).toMatchObject({ day: '2026-12-21', matched: 1 });
 });
