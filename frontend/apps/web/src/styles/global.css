@@ -1343,6 +1343,28 @@ html:has(
   background-color: color-mix(in srgb, var(--modal-overlay) 40%, var(--background));
 }
 
+/* Chat do atendimento (Libredesk, lib/supportChat.ts): botão sem sombra, com o símbolo branco, fora do caminho das janelas. */
+[aria-controls^='libredesk-widget-'] {
+  filter: none !important;
+  box-shadow: none !important;
+}
+body:has(
+    :is(
+      [data-slot='dialog-content'],
+      [data-slot='alert-dialog-content'],
+      [data-slot='drawer-content'],
+      [data-slot='sheet-content']
+    )
+  )
+  [aria-controls^='libredesk-widget-'][aria-expanded='false'] {
+  visibility: hidden;
+}
+@media print {
+  :is([aria-controls^='libredesk-widget-'], iframe[id^='libredesk-widget-']) {
+    display: none !important;
+  }
+}
+
 /* Botões só de ícone (05/12/2026): todos no cinza claro do botão secundário, com o hover um pouco mais escuro e o mesmo
    raio dos controles — inclusive os de ação das listagens, os do cabeçalho e os que abrem menu. Ficam de fora o primário,
    o destrutivo, o ícone-link (`icon-link`) os dias e setas dos calendários (seletores de data)

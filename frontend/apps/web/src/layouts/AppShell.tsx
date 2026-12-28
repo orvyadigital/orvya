@@ -4,6 +4,7 @@ import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/ass
 import { CaptainCreditsBadge } from '@/modules/captain/CaptainCreditsBadge';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
+import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
@@ -19,6 +20,7 @@ import {
   SearchIcon,
   SupportIcon,
   LogOutIcon,
+  MessagesSquare,
   PlusIcon,
   ShieldIcon,
   UserIcon,
@@ -495,6 +497,8 @@ function Header() {
   const toast = useToast();
   const refresh = useRefreshMe();
   const unread = useAlertCounts().data?.unread ?? 0;
+  useSupportChat(me.supportChat, me.user);
+  const chat = useSupportChatState();
   // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const hearing = useHearingSuggestionAction();
@@ -682,6 +686,12 @@ function Header() {
               <SupportIcon />
               Suporte
             </DropdownMenuItem>
+            {chat.available && (
+              <DropdownMenuItem onSelect={() => supportChat.open()}>
+                <MessagesSquare />
+                Conversar com o suporte {chat.unread > 0 && <Counter value={chat.unread} />}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}
             >

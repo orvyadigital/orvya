@@ -2,22 +2,33 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Atende\AtendeIdentity;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** O chat do suporte e as ferramentas do sistema de atendimento (12/2026) e o Atendimento próprio (08/12/2026), removidos. */
+/** O chat do atendimento no app (`supportChat` do /auth/me) e o Atendimento próprio, removido em 08/12/2026. */
 class SupportChatTest extends TestCase
 {
-    public function test_sem_chat_de_suporte_nem_ferramentas_do_atendimento(): void
+    public function test_chat_do_app_com_o_login_assinado(): void
     {
-        foreach ([$this->createTenantWithOwner(), $this->createSuperAdmin()] as $account) {
-            $body = $account['client']->get('/auth/me')->assertOk()->json();
-            $this->assertArrayHasKey('supportChat', $body, 'o campo continua na resposta da API');
-            $this->assertNull($body['supportChat']);
-        }
-        $this->call('GET', '/api/atende/ferramentas')->assertNotFound();
-        $this->call('POST', '/api/atende/ferramentas/orvya_confirmar')->assertNotFound();
-        $this->call('POST', '/api/v1/mcp/atendimento')->assertNotFound();
+        $owner = $this->createTenantWithOwner();
+        $chat = static fn () => $owner['client']->get('/auth/me')->assertOk()->json('supportChat');
+        $this->assertNull($chat(), 'sem configuração: sem chat');
+
+        config(['orvya.atende.url' => 'https://atende.exemplo.com', 'orvya.atende.inbox_id' => 'caixa-1']);
+        $this->assertNull($chat(), 'sem o segredo, ninguém seria identificado: sem chat');
+
+        config(['orvya.atende.secret' => 'segredo']);
+        $this->assertSame(['https://atende.exemplo.com', 'caixa-1'], [$chat()['baseUrl'], $chat()['inboxId']]);
+        [$header, $payload, $signature] = explode('.', $chat()['userJwt']);
+        $decode = static fn (string $part) => base64_decode(strtr($part, '-_', '+/'));
+        $this->assertSame(hash_hmac('sha256', "$header.$payload", 'segredo', true), $decode($signature));
+        $claims = json_decode($decode($payload), true);
+        $this->assertSame(AtendeIdentity::externalIdFor($owner['user']->id), $claims['external_user_id']);
+        $this->assertSame($owner['email'], $claims['email']);
+        $this->assertGreaterThan(time(), $claims['exp']);
+
+        $this->assertNull($this->createSuperAdmin()['client']->get('/auth/me')->assertOk()->json('supportChat'), 'a equipe da plataforma não usa o chat');
     }
 
     public function test_rotas_e_tabelas_do_atendimento_removidas(): void

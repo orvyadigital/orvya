@@ -704,3 +704,15 @@
 .captain-breeze[data-mode='full'][data-panel] > section {
   min-width: 340px;
 }
+
+/* O botão do chat cobria o de enviar: sai no celular com o Orvya IA aberto e na flutuante parada sobre o canto dele. O chat
+   continua no menu do perfil. */
+body:has([data-over-support]) [aria-controls^='libredesk-widget-'] {
+  display: none !important;
+}
+@media (max-width: 767px) {
+  body:has(:is([data-full-bleed] .captain-breeze, .captain-breeze-dock, .captain-breeze-floating))
+    [aria-controls^='libredesk-widget-'] {
+    display: none !important;
+  }
+}

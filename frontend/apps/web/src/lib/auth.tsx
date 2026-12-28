@@ -74,6 +74,8 @@ export interface Me {
   features: Record<string, boolean>;
   /** Versão do app exibida no rodapé (Super Admin › Visão geral). */
   appVersion?: string;
+  /** Chat do atendimento (widget do Libredesk), com o login assinado pelo servidor; null sem a configuração. */
+  supportChat?: { baseUrl: string; inboxId: string; userJwt: string | null } | null;
   preferences: {
     timezone: string;
     notificationPrefs: any;

@@ -37,6 +37,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Trash` | Lixeira: restauração e expurgo depois do prazo |
 | `Ical` | Agenda em formato iCal, por endereço com token |
 | `Portal` | Portal do cliente |
+| `Atende` | Chat do atendimento no app e as ferramentas de conta e cobrança do assistente dele ([detalhes](atendimento.md)) |
 | `Captain` | Orvya IA: conversa, base de conhecimento, triagem de publicações, ferramentas e [base jurídica](../captain-base-juridica.md) |
 
 ## Conta, equipe e plano
