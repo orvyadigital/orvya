@@ -20,6 +20,8 @@ class MediaService
 {
     public const JOB = 'whatsapp.media.download';
 
+    public const JOB_REMOVE = 'whatsapp.media.remove';
+
     /** Abrem na própria conversa; o resto só baixa. */
     private const INLINE = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/3gpp', 'audio/ogg', 'audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/amr', 'application/pdf'];
 
@@ -69,6 +71,23 @@ class MediaService
             $this->transcriber->queue($m->refresh(), $conversation);
         }
         $this->access->changed($c, $conversation->id);
+    }
+
+    /** Apaga os arquivos de uma caixa de entrada excluída. Repetir não faz mal: arquivo que já saiu não dá erro. @param list<string> $keys */
+    public function remove(array $keys): void
+    {
+        $failed = null;
+        foreach ($keys as $key) {
+            try {
+                $this->storage->remove($key);
+            } catch (Throwable $e) {
+                $failed = $e;
+            }
+        }
+        if ($failed) {
+            // A fila tenta de novo.
+            throw $failed;
+        }
     }
 
     /** Tenta baixar de novo um arquivo que falhou. */

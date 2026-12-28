@@ -11,6 +11,7 @@ Route::post('whatsapp/connections', [N::class, 'connect']);
 Route::patch('whatsapp/connections/{id}', [N::class, 'update']);
 Route::post('whatsapp/connections/{id}/register', [N::class, 'register']);
 Route::delete('whatsapp/connections/{id}', [N::class, 'disconnect']);
+Route::delete('whatsapp/connections/{id}/inbox', [N::class, 'destroy']);
 
 // Modelos aprovados pela Meta, por número.
 Route::get('whatsapp/connections/{id}/templates', [C::class, 'templates']);

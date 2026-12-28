@@ -46,4 +46,9 @@ class ConnectionsController extends Controller
     {
         return $this->svc->disconnect($id);
     }
+
+    public function destroy(string $id)
+    {
+        return $this->svc->destroy($id);
+    }
 }

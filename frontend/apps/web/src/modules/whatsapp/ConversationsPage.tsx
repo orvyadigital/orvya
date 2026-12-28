@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge,
@@ -245,6 +245,12 @@ function OpenConversation({
   const [replies, setReplies] = useState<{ draft: ReplyDraft | null } | null>(null);
   const c = detail.data;
   const connection = summary.connections.find((x) => x.id === c?.connectionId);
+  // O número saiu da lista (caixa excluída ou acesso retirado): confere de novo, e a conversa aberta deixa a tela.
+  const orphan = !!c && !connection;
+  const { refetch } = detail;
+  useEffect(() => {
+    if (orphan) void refetch();
+  }, [orphan, refetch]);
 
   if (detail.isError)
     return (

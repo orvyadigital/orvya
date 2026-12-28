@@ -10,11 +10,14 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 use App\Core\Support\Crypto;
+use App\Models\Alert;
 use App\Models\CaptainAssistant;
 use App\Models\Membership;
 use App\Models\Team;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConnectionAccess;
+use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppMessage;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -342,6 +345,67 @@ class ConnectionService
         }
 
         return $this->overview();
+    }
+
+    /**
+     * Exclui a caixa de entrada de um número desconectado: conversas, mensagens, arquivos, avisos, modelos e o próprio
+     * número. Contatos, processos e o que já virou documento continuam. Não dá para desfazer.
+     */
+    public function destroy(string $id): array
+    {
+        $c = $this->fresh($id);
+        $people = $this->access->userIds($c);
+        [$conversations, $messages, $files] = Db::tx(function () use ($c) {
+            // A mesma trava de quem conecta: reconectar o número reaproveita esta linha.
+            $this->limits->whatsappLock($c->tenantId);
+            $row = WhatsAppConnection::query()->where('id', $c->id)->lockForUpdate()->first(['id', 'status']) ?? throw Errors::notFound('Número não encontrado.');
+            if ($row->status !== 'DISCONNECTED') {
+                throw Errors::conflict('WHATSAPP_CONNECTED', 'Desconecte o número antes de excluir a caixa de entrada.');
+            }
+            $conversations = WhatsAppConversation::query()->where('connectionId', $c->id)->pluck('id')->all();
+            $q = WhatsAppMessage::query()->whereIn('conversationId', WhatsAppConversation::query()->where('connectionId', $c->id)->select('id'));
+            $files = (clone $q)->whereNotNull('mediaKey')->pluck('mediaSize', 'mediaKey')->map(static fn ($size) => (int) $size)->all();
+            $messages = $q->count();
+            // Conversas, mensagens, o que cada pessoa marcou, acessos e modelos saem em cascata.
+            WhatsAppConnection::query()->where('id', $c->id)->delete();
+
+            return [$conversations, $messages, $files];
+        });
+        $this->audit->log(['action' => 'whatsapp.inbox.delete', 'entity' => 'WhatsAppConnection', 'entityId' => $id,
+            'before' => ['name' => $c->name, 'phone' => $c->displayPhone, 'conversations' => count($conversations), 'messages' => $messages, 'files' => count($files)]]);
+        $this->discard($c->tenantId, $conversations, $files);
+        $this->access->changed($c, null, $people);
+
+        return $this->overview();
+    }
+
+    /**
+     * O que a cascata do banco não leva. Falha aqui não desfaz a exclusão: fica no registro.
+     *
+     * @param  list<string>  $conversations
+     * @param  array<string, int>  $files  chave do arquivo e o tamanho dele
+     */
+    private function discard(string $tenantId, array $conversations, array $files): void
+    {
+        try {
+            // Os avisos do sino levam o nome do cliente e abririam uma conversa que não existe mais.
+            foreach (array_chunk($conversations, 500) as $ids) {
+                Alert::admin()->where('tenantId', $tenantId)->whereIn('link', array_map(static fn ($c) => '/app/crm/conversas/'.$c, $ids))->delete();
+            }
+            if (array_sum($files) > 0) {
+                $this->limits->addStorage(-array_sum($files), $tenantId);
+            }
+        } catch (Throwable $e) {
+            Log::error('[WhatsApp] Avisos ou espaço usado da caixa excluída não conferidos: '.$e->getMessage());
+        }
+        // Meses de histórico têm milhares de arquivos: saem pela fila, sem prender a tela.
+        foreach (array_chunk(array_keys($files), 200) as $keys) {
+            try {
+                $this->jobs->enqueue(MediaService::JOB_REMOVE, ['keys' => $keys], ['attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 30000]]);
+            } catch (Throwable $e) {
+                Log::error('[WhatsApp] '.count($keys).' arquivos da caixa excluída não foram removidos: '.$e->getMessage());
+            }
+        }
     }
 
     /** A Meta encerrou a conexão (pelo celular, por inatividade ou token vencido): avisa os administradores uma vez. */

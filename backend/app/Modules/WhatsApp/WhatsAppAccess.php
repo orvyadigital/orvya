@@ -98,10 +98,10 @@ class WhatsAppAccess
         $this->events->publish($userId, 'whatsapp.changed', ['connectionId' => $conversation->connectionId, 'conversationId' => $conversation->id], $conversation->tenantId);
     }
 
-    /** Avisa as telas abertas de quem atende o número. */
-    public function changed(WhatsAppConnection $c, ?string $conversationId = null): void
+    /** Avisa as telas abertas de quem atende o número. @param ?list<string> $userIds quem atendia, quando o número já saiu do banco */
+    public function changed(WhatsAppConnection $c, ?string $conversationId = null, ?array $userIds = null): void
     {
-        foreach ($this->userIds($c) as $userId) {
+        foreach ($userIds ?? $this->userIds($c) as $userId) {
             $this->events->publish($userId, 'whatsapp.changed', array_filter(['connectionId' => $c->id, 'conversationId' => $conversationId]), $c->tenantId);
         }
     }

@@ -20,6 +20,7 @@ class WhatsAppModule extends ServiceProvider
         $jobs->register(WebhookService::JOB, static fn (array $d, JobHandle $job) => $make(WebhookService::class)->process((string) $d['id'], $job));
         $jobs->register(ConnectionService::JOB_START, static fn (array $d) => $make(ConnectionService::class)->start((string) $d['id']));
         $jobs->register(MediaService::JOB, static fn (array $d, JobHandle $job) => $make(MediaService::class)->download((string) $d['id'], $job));
+        $jobs->register(MediaService::JOB_REMOVE, static fn (array $d) => $make(MediaService::class)->remove((array) $d['keys']));
         $jobs->register(Transcriber::JOB, static fn (array $d, JobHandle $job) => $make(Transcriber::class)->run((string) $d['id'], $job));
         $jobs->register(ReplyAssistant::JOB, static fn (array $d) => $make(ReplyAssistant::class)->run((string) $d['id'], (string) $d['messageId'], (int) ($d['tries'] ?? 0)));
         $jobs->register(BrowserPush::JOB, static fn (array $d) => $make(BrowserPush::class)->run($d));

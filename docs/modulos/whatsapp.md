@@ -74,6 +74,15 @@ A seta e o botão direito em cada conversa da lista abrem o mesmo menu (`useConv
 | Bloquear | todos, na Meta | Só quem escreveu nas últimas 24 horas. Bloqueada, não envia nem pode ser apagada |
 | Limpar, apagar | todo o escritório | Só administradores e coordenadores. Apaga também os arquivos e fica na auditoria |
 
+## Excluir a caixa de entrada
+
+Em Integrações › WhatsApp, o cartão de um número **desconectado** tem **Excluir caixa de entrada** (`DELETE whatsapp/connections/{id}/inbox`, `ConnectionService::destroy`). Só administradores, com a palavra EXCLUIR digitada. Número conectado responde `WHATSAPP_CONNECTED`.
+
+- Saem o número, os acessos, os modelos guardados e todas as conversas, inclusive as bloqueadas, com as mensagens, os arquivos e os avisos do sino. Não há lixeira.
+- Ficam os contatos, os processos, o que está na Meta e no celular e uma linha na auditoria, com as quantidades.
+- Os arquivos saem do armazenamento pela fila (`whatsapp.media.remove`), em grupos de 200 e com novas tentativas.
+- Conectar o mesmo número depois cria outra caixa, vazia. Na Coexistência, o histórico do celular pode ser importado de novo.
+
 ## Notificações do navegador
 
 Web Push próprio, sem serviço de terceiros além do servidor de cada navegador, que recebe o conteúdo cifrado (`Alerts/WebPushClient.php`, `BrowserPush.php` e `frontend/apps/web/public/push-sw.js`).

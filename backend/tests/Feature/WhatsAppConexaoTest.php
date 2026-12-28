@@ -2,11 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Core\Jobs\JobsService;
+use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Core\Support\Crypto;
+use App\Models\Alert;
+use App\Models\Tenant;
 use App\Models\WebhookEvent;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppMessage;
 use App\Modules\Tenants\PlanLimitsService;
+use App\Modules\WhatsApp\MediaService;
 use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -219,6 +226,61 @@ class WhatsAppConexaoTest extends TestCase
         $this->webhook($removed(1799000000))->assertOk();
         $this->processEvents($c);
         $this->assertSame('RECONNECT_REQUIRED', $c->refresh()->status);
+    }
+
+    public function test_excluir_a_caixa_apaga_as_conversas_so_de_um_numero_desconectado(): void
+    {
+        $this->platform();
+        $t = $this->office();
+        $tenantId = $t['tenant']->id;
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $key = "tenants/$tenantId/whatsapp/{$c->id}/foto.jpg";
+        self::lastMessage($c)->update(['mediaKey' => $key, 'mediaSize' => 1000, 'mediaStatus' => 'READY']);
+        Tenant::admin()->where('id', $tenantId)->update(['storageUsedBytes' => 1500]);
+        Alert::admin()->create(['tenantId' => $tenantId, 'userId' => $t['user']->id, 'category' => 'OTHER', 'title' => 'Nova mensagem de Ana', 'link' => '/app/crm/conversas/'.$c->id]);
+        $other = $this->conversation($this->number($t), '5511912345678');
+
+        $t['client']->del("/whatsapp/connections/{$n->id}/inbox")->assertStatus(409)->assertJsonPath('error.code', 'WHATSAPP_CONNECTED');
+        $this->assertNotNull(WhatsAppConversation::admin()->find($c->id));
+        $n->update(['status' => 'DISCONNECTED', 'tokenEnc' => null]);
+        $this->addMember($tenantId, 'AUTONOMOUS_LAWYER')['client']->del("/whatsapp/connections/{$n->id}/inbox")->assertStatus(403);
+        $this->office()['client']->del("/whatsapp/connections/{$n->id}/inbox")->assertStatus(404);
+
+        $t['client']->del("/whatsapp/connections/{$n->id}/inbox")->assertOk()->assertJsonCount(1, 'items');
+        $this->assertNull(WhatsAppConnection::admin()->find($n->id));
+        $this->assertNull(WhatsAppConversation::admin()->find($c->id));
+        $this->assertSame(0, WhatsAppMessage::admin()->where('conversationId', $c->id)->count());
+        $this->assertSame(0, Alert::admin()->where('tenantId', $tenantId)->where('link', '/app/crm/conversas/'.$c->id)->count());
+        $this->assertSame(500, (int) Tenant::admin()->where('id', $tenantId)->value('storageUsedBytes'));
+        $queued = array_filter(app(JobsService::class)->records(), static fn (array $j) => ($j['name'] ?? '') === MediaService::JOB_REMOVE && in_array($key, $j['data']['keys'] ?? [], true));
+        $this->assertCount(1, $queued);
+        // O outro número não muda.
+        $this->assertSame(1, WhatsAppMessage::admin()->where('conversationId', $other->id)->count());
+    }
+
+    public function test_arquivo_que_nao_sai_nao_impede_os_outros_e_volta_para_a_fila(): void
+    {
+        $storage = new class(app(SettingsService::class)) extends StorageService
+        {
+            /** @var list<string> */
+            public array $removed = [];
+
+            public function remove(string $key, ?array $at = null): void
+            {
+                if ($key === 'a') {
+                    throw new \RuntimeException('Falha simulada no armazenamento');
+                }
+                $this->removed[] = $key;
+            }
+        };
+        $this->app->instance(StorageService::class, $storage);
+        try {
+            $this->app->make(MediaService::class)->remove(['a', 'b']);
+            $this->fail('A fila precisa saber da falha.');
+        } catch (\RuntimeException) {
+            $this->assertSame(['b'], $storage->removed);
+        }
     }
 
     public function test_refazer_a_conexao_que_falha_nao_derruba_o_numero_que_funciona(): void

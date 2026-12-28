@@ -15,6 +15,8 @@ Só administradores conectam.
 
 As conversas e os contatos do celular chegam aos poucos. Das conversas antigas, as fotos, os áudios e os documentos vêm só dos últimos 14 dias; os anteriores continuam no celular. Quantos números cabem depende do plano.
 
+**Excluir a caixa de entrada.** Primeiro, desconecte o número em **Opções › Desconectar**. Depois, no cartão dele, clique em **Excluir caixa de entrada** e digite EXCLUIR. Todas as conversas daquele número são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos, e não há como recuperar. Os contatos e os processos continuam. Só administradores podem excluir.
+
 ## Quanto custa
 
 A Meta cobra as mensagens direto do escritório, com o cartão cadastrado na conta dela. O que você envia pelo celular continua grátis. Os valores e a franquia estão na página de preços do WhatsApp Business.
