@@ -13,6 +13,7 @@
     "paths": {
       "@/*": ["src/*"],
       "@orvya/shared/calc/*": ["../../packages/shared/src/calc/*"],
+      "@orvya/shared/whatsapp": ["../../packages/shared/src/whatsapp/index.ts"],
       "@orvya/shared": ["../../packages/shared/src/index.ts"],
       "@orvya/ui/shadcn/*": ["../../packages/ui/src/shadcn/*"],
       "@orvya/ui/lib/*": ["../../packages/ui/src/lib/*"],

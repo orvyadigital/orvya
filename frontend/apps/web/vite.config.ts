@@ -94,6 +94,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@orvya/shared/calc': r('../../packages/shared/src/calc'),
+      '@orvya/shared/whatsapp': r('../../packages/shared/src/whatsapp/index.ts'),
       '@orvya/shared': r('../../packages/shared/src/index.ts'),
       '@orvya/ui/shadcn': r('../../packages/ui/src/shadcn'),
       '@orvya/ui/lib': r('../../packages/ui/src/lib'),

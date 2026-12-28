@@ -31,6 +31,10 @@
       "types": "./dist/format.d.ts",
       "default": "./dist/format.js"
     },
+    "./whatsapp": {
+      "types": "./dist/whatsapp/index.d.ts",
+      "default": "./dist/whatsapp/index.js"
+    },
     "./calc/*": {
       "types": "./dist/calc/*.d.ts",
       "default": "./dist/calc/*.js"
@@ -40,6 +44,9 @@
     "*": {
       "format": [
         "dist/format"
+      ],
+      "whatsapp": [
+        "dist/whatsapp/index"
       ],
       "calc/*": [
         "dist/calc/*"

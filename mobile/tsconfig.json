@@ -10,6 +10,7 @@
       "@/*": ["./src/*"],
       "@orvya/shared": ["../frontend/packages/shared/src/index.ts"],
       "@orvya/shared/format": ["../frontend/packages/shared/src/format.ts"],
+      "@orvya/shared/whatsapp": ["../frontend/packages/shared/src/whatsapp/index.ts"],
       "@orvya/tokens": ["../frontend/packages/tokens/dist/tokens.ts"],
       "@orvya/ui/icon-paths": ["../frontend/packages/ui/src/icon-paths.ts"],
       "@orvya/ui/masks": ["../frontend/packages/ui/src/masks.ts"],
