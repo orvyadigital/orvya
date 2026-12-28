@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { isMetaOrigin, openSignup, readSession } from './embeddedSignup';
+import { isMetaOrigin, loadSdk, openSignup, readSession } from './embeddedSignup';
 
 const APP = { appId: '1', configId: '2', version: 'v27.0' };
 const FINISH = JSON.stringify({
@@ -63,4 +63,30 @@ it('aviso de outra origem não vale, e sem aviso segue só com o código', async
 it('fechar a janela é desistência, não erro', async () => {
   const login = vi.fn<Login>((done) => done({ authResponse: null }));
   await expect(openSignup({ init: vi.fn(), login }, APP, true)).resolves.toBeNull();
+});
+
+it('desistir pelo Orvya encerra a espera quando a janela não abriu', async () => {
+  const abort = new AbortController();
+  const result = openSignup({ init: vi.fn(), login: vi.fn<Login>() }, APP, true, abort.signal);
+  abort.abort();
+  await expect(result).resolves.toBeNull();
+});
+
+it('espera o componente completo e não usa o objeto provisório do carregador', async () => {
+  const script = () => document.head.querySelector<HTMLScriptElement>('script[src*="connect.facebook.net"]')!;
+  const failed = loadSdk(APP);
+  window.FB = { init: vi.fn(), login: vi.fn<Login>() };
+  script().onload?.(new Event('load'));
+  const refused = expect(failed).rejects.toThrow('SDK não respondeu');
+  await vi.advanceTimersByTimeAsync(15_000);
+  await refused;
+  // A tentativa seguinte recomeça sem o provisório, que impediria o carregador de baixar de novo.
+  expect(window.FB).toBeUndefined();
+
+  const ready = loadSdk(APP);
+  const full = { init: vi.fn(), login: vi.fn<Login>() };
+  window.FB = full;
+  window.fbAsyncInit?.();
+  await expect(ready).resolves.toBe(full);
+  expect(full.init).toHaveBeenCalledWith(expect.objectContaining({ appId: '1', version: 'v27.0' }));
 });

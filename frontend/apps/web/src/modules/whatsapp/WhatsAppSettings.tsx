@@ -149,10 +149,18 @@ function ConnectModal({
     staleTime: Infinity,
     retry: false,
   });
+  // Enquanto a janela da Meta está aberta, dá para desistir; depois dela, o Orvya está gravando o número.
+  const [waiting, setWaiting] = useState<AbortController | null>(null);
   const connect = useMutation({
     mutationFn: async () => {
-      const result = await openSignup(sdk.data!, signup, mode === 'phone');
-      return result ? api.post<Connection>('/whatsapp/connections', result) : null;
+      const abort = new AbortController();
+      setWaiting(abort);
+      const result = await openSignup(sdk.data!, signup, mode === 'phone', abort.signal).finally(() =>
+        setWaiting(null),
+      );
+      return result && !abort.signal.aborted
+        ? api.post<Connection>('/whatsapp/connections', result)
+        : null;
     },
     onSuccess: (connection) => {
       if (!connection) return;
@@ -161,17 +169,22 @@ function ConnectModal({
       onConnected(connection);
     },
   });
+  const saving = connect.isPending && !waiting;
+  const close = () => {
+    waiting?.abort();
+    onClose();
+  };
   return (
     <Modal
       open
       size="medium"
-      onClose={onClose}
-      dismissible={!connect.isPending}
+      onClose={close}
+      dismissible={!saving}
       title="Conectar WhatsApp"
       footer={
         <ModalActions
-          onCancel={onClose}
-          cancelDisabled={connect.isPending}
+          onCancel={close}
+          cancelDisabled={saving}
           confirmLabel="Continuar na Meta"
           loading={connect.isPending}
           disabled={!sdk.data}
@@ -227,6 +240,11 @@ function ConnectModal({
             }
           >
             Um bloqueador de anúncios pode estar impedindo. Libere o Orvya e tente de novo.
+          </Banner>
+        )}
+        {waiting && (
+          <Banner tone="gray" title="Continue na janela da Meta.">
+            Se ela não abriu, libere as janelas pop-up do Orvya no navegador, cancele e tente de novo.
           </Banner>
         )}
         {connect.isError && (

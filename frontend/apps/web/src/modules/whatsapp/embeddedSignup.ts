@@ -13,6 +13,7 @@ interface FacebookSdk {
 declare global {
   interface Window {
     FB?: FacebookSdk;
+    fbAsyncInit?: () => void;
   }
 }
 
@@ -32,17 +33,33 @@ export interface SignupResult {
 const SDK = 'https://connect.facebook.net/pt_BR/sdk.js';
 /** Tempo para o aviso da janela chegar depois do código: os dois vêm por caminhos diferentes. */
 const DATA_WAIT_MS = 2500;
+/** Prazo para o componente completo chegar; depois dele a tela oferece tentar de novo. */
+const SDK_WAIT_MS = 15_000;
 let loading: Promise<FacebookSdk> | null = null;
 
-/** Baixa o componente da Meta só na tela de conexão, antes do clique: o navegador bloqueia a janela que abre com atraso. */
+/**
+ * Baixa o componente da Meta só na tela de conexão, antes do clique: o navegador bloqueia a janela que abre com atraso.
+ *
+ * O arquivo é um carregador: quando ele termina, `window.FB` ainda é um objeto provisório, trocado por outro assim que o
+ * componente completo chega. Um `login` no provisório se perde, sem janela e sem erro. Por isso a espera é pelo aviso
+ * `fbAsyncInit`, e não pelo `onload`.
+ */
 export function loadSdk(app: SignupApp): Promise<FacebookSdk> {
   loading ??= new Promise<FacebookSdk>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('SDK não respondeu')), SDK_WAIT_MS);
+    window.fbAsyncInit = () => {
+      clearTimeout(timer);
+      if (window.FB) resolve(window.FB);
+      else reject(new Error('SDK vazio'));
+    };
     const script = document.createElement('script');
     script.src = SDK;
     script.async = true;
     script.crossOrigin = 'anonymous';
-    script.onload = () => (window.FB ? resolve(window.FB) : reject(new Error('SDK vazio')));
-    script.onerror = () => reject(new Error('SDK bloqueado'));
+    script.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('SDK bloqueado'));
+    };
     document.head.appendChild(script);
   })
     .then((fb) => {
@@ -56,8 +73,10 @@ export function loadSdk(app: SignupApp): Promise<FacebookSdk> {
       return fb;
     })
     .catch((e: unknown) => {
-      // Bloqueador de anúncios ou rede: a próxima tentativa baixa de novo.
+      // Bloqueador de anúncios ou rede: a próxima tentativa baixa de novo. O carregador não faz nada se `FB` já existir.
       loading = null;
+      delete window.FB;
+      delete window.fbAsyncInit;
       throw e;
     });
   return loading;
@@ -103,11 +122,15 @@ export function readSession(raw: unknown): { info: SessionInfo } | { failed: str
   };
 }
 
-/** Abre a janela da Meta. Devolve `null` quando a pessoa desiste. Precisa ser chamada direto no clique. */
+/**
+ * Abre a janela da Meta. Devolve `null` quando a pessoa desiste, na janela ou pelo `signal`: se o navegador não abrir a
+ * janela, a Meta não avisa, e a tela precisa de uma saída. Precisa ser chamada direto no clique.
+ */
 export function openSignup(
   fb: FacebookSdk,
   app: SignupApp,
   coexistence: boolean,
+  signal?: AbortSignal,
 ): Promise<SignupResult | null> {
   return new Promise((resolve, reject) => {
     let info: SessionInfo | null = null;
@@ -122,6 +145,10 @@ export function openSignup(
       arrived?.();
     };
     window.addEventListener('message', listen);
+    signal?.addEventListener('abort', () => {
+      window.removeEventListener('message', listen);
+      resolve(null);
+    });
     const finish = (code: string) => {
       const done = () => {
         clearTimeout(timer);
