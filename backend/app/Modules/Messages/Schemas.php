@@ -22,6 +22,21 @@ final class Schemas
     /** O texto vai no endereço do wa.me: longo demais, o aplicativo corta. */
     public const MAX_WHATSAPP_BODY = 2000;
 
+    private static function shortcut(): Schema
+    {
+        return Z::string('Obrigatório')->trim()->max(25, 'Máximo de 25 caracteres')->regex('/^[\p{L}\p{N}_.-]+$/uD', 'Use letras, números, hífen, ponto ou sublinhado, sem espaço.');
+    }
+
+    /** Resposta rápida cadastrada pela conversa. `removeAttachment` = "1" tira o anexo guardado. */
+    public static function quickReply(): Schema
+    {
+        return Z::object([
+            'shortcut' => self::shortcut(),
+            'body' => Z::string()->trim()->max(4000, 'Máximo de 4.000 caracteres')->default(''),
+            'removeAttachment' => Z::string()->max(1)->optional()->nullable(),
+        ]);
+    }
+
     public static function template(): Schema
     {
         return Z::object([
@@ -29,6 +44,8 @@ final class Schemas
             'name' => Z::string('Obrigatório')->trim()->min(1, 'Obrigatório')->max(80, 'Máximo de 80 caracteres'),
             'subject' => Z::string()->trim()->max(self::MAX_SUBJECT, 'Máximo de '.self::MAX_SUBJECT.' caracteres')->optional()->nullable(),
             'body' => Z::string('Obrigatório')->trim()->min(1, 'Obrigatório')->max(self::MAX_EMAIL_BODY, 'Máximo de '.self::MAX_EMAIL_BODY.' caracteres'),
+            // Só na resposta rápida. Quem não o envia (apps e telas anteriores) não apaga o que está salvo.
+            'shortcut' => self::shortcut()->optional()->nullable(),
         ]);
     }
 

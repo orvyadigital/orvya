@@ -1,0 +1,149 @@
+<?php
+
+namespace App\Modules\WhatsApp;
+
+use App\Core\Validation\Schema;
+use App\Core\Validation\Z;
+
+/** Validação do WhatsApp no CRM e da configuração da plataforma. */
+final class Schemas
+{
+    private static function id(string $message = 'Obrigatório'): Schema
+    {
+        return Z::string($message)->trim()->min(1, $message)->max(60, $message);
+    }
+
+    /** Identificador numérico da Meta. */
+    private static function metaId(): Schema
+    {
+        return Z::string()->trim()->regex('/^\d{5,25}$/D', 'Identificador inválido.');
+    }
+
+    /** Criado na tela, um por mensagem: o mesmo valor não envia duas vezes. */
+    private static function clientId(): Schema
+    {
+        return Z::string('Obrigatório')->regex('/^[A-Za-z0-9-]{8,64}$/D', 'Identificador inválido.');
+    }
+
+    public static function connect(): Schema
+    {
+        return Z::object([
+            'code' => Z::string('Obrigatório')->trim()->min(10, 'Autorização inválida.')->max(4000, 'Autorização inválida.'),
+            'phoneNumberId' => self::metaId()->optional()->nullable(),
+            'wabaId' => self::metaId()->optional()->nullable(),
+            'businessId' => self::metaId()->optional()->nullable(),
+        ]);
+    }
+
+    public static function pin(): Schema
+    {
+        return Z::object(['pin' => Z::string('Informe o PIN.')->trim()->regex('/^\d{6}$/D', 'O PIN tem 6 números.')]);
+    }
+
+    public static function connection(): Schema
+    {
+        return Z::object([
+            'name' => Z::string()->trim()->min(1, 'Obrigatório')->max(60, 'Máximo de 60 caracteres')->optional(),
+            'accessMode' => Z::enum(['ALL', 'SELECTED'])->optional(),
+            'userIds' => Z::array(self::id())->max(500)->optional(),
+            'teamIds' => Z::array(self::id())->max(200)->optional(),
+            'aiMode' => Z::enum(['OFF', 'SUGGEST', 'AUTO'])->optional(),
+            'aiAssistantId' => self::id()->optional()->nullable(),
+        ]);
+    }
+
+    public static function listQuery(): Schema
+    {
+        return Z::object([
+            'box' => Z::enum(['MINE', 'UNASSIGNED', 'ALL', 'CLOSED'])->default('ALL'),
+            'q' => Z::string()->trim()->max(100)->optional(),
+            'connectionId' => self::id()->optional(),
+            'contactId' => self::id()->optional(),
+            'cursor' => Z::string()->optional(),
+        ]);
+    }
+
+    public static function messagesQuery(): Schema
+    {
+        return Z::object(['before' => self::id()->optional()]);
+    }
+
+    public static function start(): Schema
+    {
+        return Z::object([
+            'connectionId' => self::id('Escolha o número do escritório'),
+            'phone' => Z::string('Informe o celular com DDD.')->trim()->min(8, 'Informe o celular com DDD.')->max(40, 'Informe o celular com DDD.'),
+            'contactId' => self::id()->optional()->nullable(),
+        ]);
+    }
+
+    public static function conversation(): Schema
+    {
+        return Z::object([
+            'assignedToId' => self::id()->optional()->nullable(),
+            'status' => Z::enum(['OPEN', 'CLOSED'])->optional(),
+            'contactId' => self::id()->optional()->nullable(),
+            'matterId' => self::id()->optional()->nullable(),
+            'ai' => Z::boolean()->optional(),
+        ]);
+    }
+
+    public static function text(): Schema
+    {
+        return Z::object([
+            'clientId' => self::clientId(),
+            'body' => Z::string()->max(SendService::MAX_TEXT + 1000)->default(''),
+            'replyToId' => self::id()->optional()->nullable(),
+            // Resposta rápida com anexo: o arquivo sai do cadastro, com o texto da caixa como legenda.
+            'quickReplyId' => self::id()->optional()->nullable(),
+        ]);
+    }
+
+    public static function file(): Schema
+    {
+        return Z::object([
+            'clientId' => self::clientId(),
+            'body' => Z::string()->max(5000)->optional()->nullable(),
+            'replyToId' => Z::string()->max(60)->optional()->nullable(),
+        ]);
+    }
+
+    public static function sendTemplate(): Schema
+    {
+        return Z::object([
+            'clientId' => self::clientId(),
+            'templateId' => self::id('Escolha o modelo'),
+            'values' => Z::record(Z::string(), Z::string()->max(1000))->default([]),
+        ]);
+    }
+
+    public static function fill(): Schema
+    {
+        return Z::object(['body' => Z::string()->max(5000)->default('')]);
+    }
+
+    public static function template(): Schema
+    {
+        return Z::object([
+            'title' => Z::string('Obrigatório')->trim()->min(3, 'Use pelo menos 3 letras.')->max(60, 'Máximo de 60 caracteres'),
+            'category' => Z::enum(['UTILITY', 'MARKETING'], 'Escolha o tipo.'),
+            'body' => Z::string('Obrigatório')->trim()->min(1, 'Obrigatório')->max(1024, 'Máximo de 1.024 caracteres'),
+            'footer' => Z::string()->trim()->max(60, 'Máximo de 60 caracteres')->optional()->nullable(),
+            'examples' => Z::record(Z::string(), Z::string()->max(200))->default([]),
+        ]);
+    }
+
+    public static function platform(): Schema
+    {
+        return Z::object([
+            'appId' => self::metaId(),
+            'configId' => self::metaId(),
+            'appSecret' => Z::string()->trim()->max(100)->optional()->nullable()
+                ->refine(static fn ($v) => $v === null || $v === '' || preg_match('/^[a-f0-9]{32}$/D', $v), 'A chave secreta do aplicativo tem 32 caracteres, de 0 a 9 e de a a f.'),
+            'transcriptionKey' => Z::string()->trim()->max(300)->optional()->nullable()
+                ->refine(static fn ($v) => $v === null || $v === '' || str_starts_with($v, 'sk-'), 'A chave da transcrição começa com "sk-".'),
+            'release' => Z::enum(WhatsAppPlatform::RELEASES),
+            'tenantIds' => Z::array(self::id())->max(200)->default([]),
+        ]);
+    }
+}

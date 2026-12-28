@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Tabela "CaptainAssistant". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -41,4 +42,9 @@ class CaptainAssistant extends Model
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];
+
+    public function whatsappConnections(): HasMany
+    {
+        return $this->hasMany(WhatsAppConnection::class, 'aiAssistantId', 'id');
+    }
 }

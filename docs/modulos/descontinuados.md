@@ -9,7 +9,7 @@ O que saiu do Orvya, o que ficou guardado e como apagar. Todas as migrations est
 | Assinatura digital própria (envelopes, evidências, selo) | 11/2026, `2026_11_11_100000` | Tabelas no esquema `arquivo_descontinuado`; as vias assinadas continuam em Documentos. Hoje a assinatura é pelo [ODSign](odsign.md) |
 | Certificado A1 do escritório | 11/2026, `2026_11_11_100000` | Registros no arquivo |
 | Intimações eletrônicas individuais | 11/2026, `2026_11_11_100000` | Pesquisas no arquivo; as publicações recebidas continuam |
-| WhatsApp por escritório | 11/2026 | Nada: nunca houve conexão |
+| WhatsApp por escritório (a primeira versão) | 11/2026 | Nada: nunca houve conexão. O [WhatsApp de hoje](whatsapp.md) é outro módulo, com tabelas próprias |
 | Módulo Ops (agente e terminal do servidor) | 11/2026, `2026_11_22_140000` | Tabelas no arquivo, sem os segredos |
 | Código por SMS no cadastro, no login e na senha | 11/2026, `2026_11_22_160000` | Tabelas sem uso novo |
 | Análise com IA e créditos da análise | 12/2026, `2026_12_01_100000` | Nada: as tabelas foram apagadas. O segredo de justiça do processo e as faturas emitidas continuam |

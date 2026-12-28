@@ -52,6 +52,7 @@ final class Schemas
             'maxUsers' => Z::coerceNumber()->int()->min(1, 'Mínimo 1.'),
             'monitoredLawsuits' => Z::coerceNumber()->int()->min(0),
             'publicationNames' => Z::coerceNumber()->int()->min(0),
+            'whatsappNumbers' => Z::coerceNumber()->int()->min(0)->max(100)->default(0),
             'features' => Z::record(Z::string(), Z::boolean())->default([]),
             'prices' => Z::array(self::planPrice())->min(1, 'Informe ao menos um preço.'),
             'addons' => Z::array(self::planAddon())->default([]),

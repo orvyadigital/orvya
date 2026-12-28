@@ -1,0 +1,95 @@
+<?php
+
+namespace App\Modules\WhatsApp;
+
+use App\Core\Database\Db;
+use App\Models\Contact;
+use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppConversation;
+use Illuminate\Support\Facades\Cache;
+
+/** Encontra ou cria a conversa de um número com uma pessoa e a liga ao contato do cadastro. */
+class ConversationStore
+{
+    /**
+     * Chamar dentro de `Db::tx`: a trava faz duas mensagens da mesma pessoa, ao mesmo tempo, caírem na mesma conversa.
+     * O BSUID identifica a pessoa mesmo sem o telefone; o telefone vale com e sem o nono dígito.
+     */
+    public function resolve(WhatsAppConnection $c, ?string $waId, ?string $bsuid, ?string $name): ?WhatsAppConversation
+    {
+        if ($waId === null && $bsuid === null) {
+            return null;
+        }
+        // Uma trava por número conectado: a mesma pessoa pode chegar ora pelo telefone, ora só pelo BSUID.
+        Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['whatsapp-conversation:'.$c->id]);
+        $row = $bsuid !== null ? WhatsAppConversation::query()->where('connectionId', $c->id)->where('bsuid', $bsuid)->first() : null;
+        $byPhone = $waId !== null ? WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))->first() : null;
+        $row ??= $byPhone;
+        $name = $name !== null && trim($name) !== '' ? mb_substr(trim($name), 0, 200) : ($waId !== null ? Cache::get(self::nameKey($c->id, $waId)) : null);
+        if ($row) {
+            $patch = array_filter([
+                'waId' => $row->waId === null && $byPhone === null ? $waId : null,
+                'bsuid' => $row->bsuid === null ? $bsuid : null,
+                'profileName' => $name !== $row->profileName ? $name : null,
+            ], static fn ($v) => $v !== null);
+            if ($patch !== []) {
+                $row->update($patch);
+            }
+
+            return $row;
+        }
+
+        return WhatsAppConversation::query()->create([
+            'tenantId' => $c->tenantId, 'connectionId' => $c->id, 'waId' => $waId, 'bsuid' => $bsuid, 'profileName' => $name,
+            'contactId' => $waId !== null ? self::onlyMatch($waId) : null,
+        ]);
+    }
+
+    /** Contatos do cadastro com este telefone. @return list<array{id: string, name: string, isClient: bool}> */
+    public static function matches(string $waId, int $limit = 5): array
+    {
+        $key = Numbers::key($waId);
+        $rows = Contact::query()->whereNull('deletedAt')
+            ->whereRaw('EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(phones) = \'array\' THEN phones ELSE \'[]\'::jsonb END) p WHERE right(regexp_replace(coalesce(p->>\'number\', \'\'), \'\D\', \'\', \'g\'), 8) = ?)', [substr($waId, -8)])
+            ->orderBy('createdAt')->limit(50)->get(['id', 'name', 'isClient', 'phones']);
+        $out = [];
+        foreach ($rows as $r) {
+            foreach ((array) $r->phones as $p) {
+                $digits = Numbers::fromContact(is_array($p) ? (string) ($p['number'] ?? '') : '');
+                if ($digits !== null && Numbers::key($digits) === $key) {
+                    $out[] = ['id' => $r->id, 'name' => $r->name, 'isClient' => $r->isClient];
+                    break;
+                }
+            }
+        }
+
+        return array_slice($out, 0, $limit);
+    }
+
+    /** Dois contatos com o mesmo telefone: quem atende escolhe. */
+    public static function onlyMatch(string $waId): ?string
+    {
+        $found = self::matches($waId, 2);
+
+        return count($found) === 1 ? $found[0]['id'] : null;
+    }
+
+    /**
+     * Nome da agenda do celular: só fica por 30 dias, à espera da conversa. Quem está na agenda e nunca conversou com o
+     * escritório não vira registro no Orvya.
+     */
+    public static function rememberName(string $connectionId, string $waId, string $name): void
+    {
+        Cache::put(self::nameKey($connectionId, $waId), mb_substr($name, 0, 200), 30 * 86400);
+    }
+
+    public static function forgetName(string $connectionId, string $waId): void
+    {
+        Cache::forget(self::nameKey($connectionId, $waId));
+    }
+
+    private static function nameKey(string $connectionId, string $waId): string
+    {
+        return 'whatsapp:name:'.$connectionId.':'.Numbers::key($waId);
+    }
+}

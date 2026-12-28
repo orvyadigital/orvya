@@ -43,4 +43,9 @@ class Team extends Model
     {
         return $this->hasMany(Matter::class, 'responsibleTeamId', 'id');
     }
+
+    public function whatsappAccess(): HasMany
+    {
+        return $this->hasMany(WhatsAppConnectionAccess::class, 'teamId', 'id');
+    }
 }

@@ -34,6 +34,7 @@ use App\Modules\Odsign\OdsignPlatform;
 use App\Modules\Plans\CommercialOffer;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\TenantLifecycleService;
+use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -588,6 +589,7 @@ class PlatformConfigService
             'storage' => array_merge($this->storageView(), ['usedBytes' => (string) (Tenant::admin()->sum('storageUsedBytes') ?: 0)]),
             'google' => $this->googleView(),
             'odsign' => app(OdsignPlatform::class)->view(),
+            'whatsapp' => app(WhatsAppPlatform::class)->view(),
         ];
     }
 

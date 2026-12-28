@@ -1,0 +1,33 @@
+# Rascunho da central de ajuda: WhatsApp no CRM
+
+Texto para virar artigo quando o módulo for liberado. Conferir as telas antes de publicar.
+
+## Conectar um número
+
+Só administradores conectam.
+
+1. Abra **Configurações › Integrações › WhatsApp** e clique em **Conectar WhatsApp**.
+2. Escolha **Continuar usando no celular**, para manter o WhatsApp Business no aparelho, ou **Usar só no Orvya**.
+3. Siga a janela da Meta até a última tela. Ela mostra o nome **ODSign**, o nosso aplicativo.
+4. Na volta, escolha quem atende o número e como o Orvya IA participa.
+
+As conversas e os contatos do celular chegam aos poucos. Quantos números cabem depende do plano.
+
+## Quanto custa
+
+A Meta cobra as mensagens direto do escritório, com o cartão cadastrado na conta dela. O que você envia pelo celular continua grátis. Os valores e a franquia estão na página de preços do WhatsApp Business.
+
+## Atender
+
+As conversas ficam em **CRM › Conversas**. Quem responde primeiro assume a conversa. No painel ao lado, vincule o contato e o processo.
+
+**Passou de 24 horas?** O WhatsApp só deixa escrever livremente até 24 horas depois da última mensagem do cliente. Depois disso, use **Enviar modelo**.
+
+## Respostas rápidas
+
+Digite `/` na caixa de mensagem e escolha. O texto entra na caixa para você revisar; nada é enviado sozinho. Para cadastrar, use **Nova resposta rápida**, no pé da lista. As que já existem no WhatsApp do celular não vêm para o Orvya.
+
+## Orvya IA nas conversas
+
+- **Sugerir:** você clica em **Sugerir resposta**, revisa e envia.
+- **Automática:** o Orvya IA responde sozinho com a base de conhecimento do escritório, avisa que é um assistente virtual e chama a equipe quando não sabe ou quando o cliente pede uma pessoa. Quando alguém do escritório responde, ele para.

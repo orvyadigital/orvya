@@ -1,6 +1,6 @@
 # CRM
 
-Quadro das atividades do escritório, uma coluna por status. O código fica em `backend/app/Modules/Crm` e `frontend/apps/web/src/modules/crm`; a tela, em `/app/crm`.
+Quadro das atividades do escritório, uma coluna por status. O código fica em `backend/app/Modules/Crm` e `frontend/apps/web/src/modules/crm`; a tela, em `/app/crm`. As conversas do WhatsApp, no mesmo item do menu, são de [outro módulo](whatsapp.md).
 
 ## Status e situação
 

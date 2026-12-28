@@ -12,6 +12,7 @@ use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Repository\GitHubSettingsService;
 use App\Modules\Rgps\FabricaSettings;
 use App\Modules\SearchApi\SearchApiService;
+use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Support\Carbon;
 use Throwable;
 
@@ -25,7 +26,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'odsign' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -51,6 +52,7 @@ class IntegrationsOverviewService
                 'storage' => $this->storage($platform),
                 'google' => $this->google($platform),
                 'odsign' => $this->odsign($platform),
+                'whatsapp' => $this->whatsapp(),
                 'courts' => $this->courts(),
                 'indices' => $this->indices(),
                 'github' => $this->github(),
@@ -70,6 +72,7 @@ class IntegrationsOverviewService
         'storage' => ['Armazenamento', 'Bucket S3 compatível dos arquivos e documentos.'],
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
+        'whatsapp' => ['WhatsApp dos escritórios', 'Aplicativo da Meta que conecta os números dos escritórios às conversas do CRM.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
         'indices' => ['Índices de cálculo', 'Banco Central, IBGE, IPEA e B3 para os cálculos jurídicos.'],
         'github' => ['GitHub', 'Estado do repositório, commit e envio, por ação explícita de um administrador.'],
@@ -133,6 +136,21 @@ class IntegrationsOverviewService
         };
 
         return self::item('asaas', ...self::NAMES['asaas'], state: $state, stateLabel: $label, detail: $detail, source: $source, sourceLabel: $sourceLabel, lastTest: $lastTest, testable: $a['mode'] !== 'DISCONNECTED', toggle: null);
+    }
+
+    private function whatsapp(): array
+    {
+        $v = app(WhatsAppPlatform::class)->view();
+        [$state, $label] = $v['configured'] ? self::byTest($v['lastTest']) : ['off', 'Não configurado'];
+        $release = match ($v['release']) {
+            'ALL' => 'Liberado para todos os planos com a função',
+            'SELECTED' => 'Liberado para '.count($v['tenants']).(count($v['tenants']) === 1 ? ' escritório' : ' escritórios'),
+            default => 'Desligado para todos os escritórios',
+        };
+        $active = $v['connections']['active'];
+
+        return self::item('whatsapp', ...self::NAMES['whatsapp'], state: $state, stateLabel: $label, detail: $release.($active ? " · $active ".($active === 1 ? 'número conectado' : 'números conectados') : ''),
+            source: $v['configured'] ? 'db' : null, sourceLabel: $v['configured'] ? 'Painel' : 'Não configurada', lastTest: $v['lastTest'], testable: $v['configured'], toggle: null);
     }
 
     private function officeCharges(?array $p): ?array

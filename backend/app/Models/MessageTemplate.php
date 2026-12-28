@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Database\Casts\JsonValue;
 use App\Core\Database\Model;
 
 /**
@@ -13,6 +14,8 @@ use App\Core\Database\Model;
  * @property string $name
  * @property string|null $subject
  * @property string $body
+ * @property string|null $shortcut
+ * @property mixed|null $attachment
  * @property string|null $createdById
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
@@ -30,6 +33,7 @@ class MessageTemplate extends Model
     const UPDATED_AT = 'updatedAt';
 
     protected $casts = [
+        'attachment' => JsonValue::class,
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];

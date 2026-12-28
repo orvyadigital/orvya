@@ -197,4 +197,9 @@ class Matter extends Model
     {
         return $this->hasMany(AgreementAuthorization::class, 'matterId', 'id');
     }
+
+    public function whatsappConversations(): HasMany
+    {
+        return $this->hasMany(WhatsAppConversation::class, 'matterId', 'id');
+    }
 }

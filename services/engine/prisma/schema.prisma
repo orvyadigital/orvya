@@ -279,6 +279,8 @@ model Plan {
   maxUsers          Int
   monitoredLawsuits Int
   publicationNames  Int
+  /// Números de WhatsApp que o escritório pode conectar ao CRM.
+  whatsappNumbers   Int            @default(0)
   features          Json
   prices            PlanPrice[]
   addons            PlanAddon[]
@@ -879,6 +881,11 @@ model MessageTemplate {
   name        String
   subject     String?
   body        String
+  /// Resposta rápida: o atalho depois da barra, sem ela (único no escritório, sem diferenciar maiúsculas; índice parcial
+  /// na migração 20261228120000).
+  shortcut    String?
+  /// Anexo da resposta rápida: {"key", "name", "mime", "size"}.
+  attachment  Json?
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

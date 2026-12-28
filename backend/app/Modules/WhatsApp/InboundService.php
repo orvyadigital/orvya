@@ -1,0 +1,391 @@
+<?php
+
+namespace App\Modules\WhatsApp;
+
+use App\Core\Database\Db;
+use App\Core\Jobs\JobsService;
+use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppMessage;
+use App\Models\WhatsAppTemplate;
+use App\Modules\Alerts\AlertsService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
+
+/**
+ * O que chega da Meta para um número: mensagens ao vivo, o que a equipe mandou pelo celular (eco), histórico, agenda,
+ * situação dos envios e avisos da conta. Roda no contexto do escritório.
+ */
+class InboundService
+{
+    /** Situações em ordem: a Meta entrega fora de ordem, e uma atrasada não volta atrás. */
+    private const RANK = ['SENDING' => 0, 'UNCONFIRMED' => 1, 'SENT' => 2, 'DELIVERED' => 3, 'READ' => 4, 'PLAYED' => 5];
+
+    private const HISTORY_DECLINED = 2593109;
+
+    public function __construct(
+        private ConversationStore $conversations,
+        private WhatsAppAccess $access,
+        private ConnectionService $connections,
+        private JobsService $jobs,
+        private AlertsService $alerts,
+    ) {}
+
+    /** @param array<string, mixed> $value @param bool $last não espera mais pela mensagem que ainda não chegou */
+    public function handle(WhatsAppConnection $c, string $field, array $value, bool $last): void
+    {
+        match ($field) {
+            'messages' => $this->messages($c, $value, $last),
+            'smb_message_echoes', 'message_echoes' => $this->echoes($c, $value),
+            'history' => $this->history($c, $value),
+            'smb_app_state_sync' => $this->agenda($c, $value),
+            'account_update' => $this->account($c, $value),
+            'message_template_status_update', 'template_category_update' => $this->template($c, $value),
+            default => null,
+        };
+    }
+
+    // ---------------------------------------------------------------- mensagens ao vivo
+
+    /** @param array<string, mixed> $value */
+    private function messages(WhatsAppConnection $c, array $value, bool $last): void
+    {
+        $names = self::names($value);
+        foreach (array_filter((array) ($value['messages'] ?? []), 'is_array') as $m) {
+            $waId = Numbers::digits(isset($m['from']) ? (string) $m['from'] : null);
+            $bsuid = isset($m['from_user_id']) ? (string) $m['from_user_id'] : null;
+            if ($this->special($c, $m, 'in', $waId, $bsuid)) {
+                continue;
+            }
+            $this->store($c, $m, $waId, $bsuid, $names[$bsuid ?? ''] ?? $names[$waId ?? ''] ?? null, 'IN', 'CUSTOMER', 'RECEIVED');
+        }
+        $missing = false;
+        foreach (array_filter((array) ($value['statuses'] ?? []), 'is_array') as $s) {
+            $missing = ! $this->status($c, $s) || $missing;
+        }
+        if ($missing && ! $last) {
+            throw new RuntimeException('Situação de uma mensagem que ainda não chegou.');
+        }
+    }
+
+    /** O que saiu pelo celular do escritório. @param array<string, mixed> $value */
+    private function echoes(WhatsAppConnection $c, array $value): void
+    {
+        foreach (array_filter((array) ($value['message_echoes'] ?? []), 'is_array') as $m) {
+            $waId = Numbers::digits(isset($m['to']) ? (string) $m['to'] : null);
+            $bsuid = isset($m['to_user_id']) ? (string) $m['to_user_id'] : null;
+            if ($this->special($c, $m, 'out', $waId, $bsuid)) {
+                continue;
+            }
+            $this->store($c, $m, $waId, $bsuid, null, 'OUT', 'PHONE', 'SENT');
+        }
+    }
+
+    /** @param array<string, mixed> $value @return array<string, string> nome do perfil pelo telefone e pelo BSUID */
+    private static function names(array $value): array
+    {
+        $out = [];
+        foreach (array_filter((array) ($value['contacts'] ?? []), 'is_array') as $p) {
+            $name = $p['profile']['name'] ?? null;
+            if (is_string($name) && $name !== '') {
+                foreach (['wa_id', 'user_id'] as $k) {
+                    if (isset($p[$k])) {
+                        $out[(string) $p[$k]] = $name;
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Reação, edição, exclusão e troca de número mudam o que já existe, sem criar mensagem. @param array<string, mixed> $m */
+    private function special(WhatsAppConnection $c, array $m, string $side, ?string $waId, ?string $bsuid): bool
+    {
+        $type = $m['type'] ?? null;
+        if ($type === 'reaction') {
+            $target = $this->byWamid((string) ($m['reaction']['message_id'] ?? ''));
+            if ($target) {
+                $emoji = trim((string) ($m['reaction']['emoji'] ?? ''));
+                $reactions = array_filter(array_merge((array) $target->reactions, [$side => mb_substr($emoji, 0, 16)]));
+                $target->update(['reactions' => $reactions === [] ? new \stdClass : $reactions]);
+                $this->access->changed($c, $target->conversationId);
+            }
+
+            return true;
+        }
+        if ($type === 'edit' || $type === 'revoke') {
+            $target = $this->byWamid((string) ($m[$type]['original_message_id'] ?? ''));
+            if ($target && $target->direction === ($side === 'in' ? 'IN' : 'OUT')) {
+                $target->update($type === 'revoke' ? ['revokedAt' => Carbon::now()] : [
+                    'body' => mb_substr((string) ($m['edit']['message']['text']['body'] ?? $m['edit']['message']['image']['caption'] ?? $target->body), 0, 65536), 'editedAt' => Carbon::now(),
+                ]);
+                $this->access->changed($c, $target->conversationId);
+            }
+
+            return true;
+        }
+        if ($type === 'system') {
+            $new = Numbers::digits(isset($m['system']['wa_id']) ? (string) $m['system']['wa_id'] : null);
+            $newUser = isset($m['system']['user_id']) ? (string) $m['system']['user_id'] : null;
+            Db::tx(function () use ($c, $waId, $bsuid, $new, $newUser) {
+                $row = $this->conversations->resolve($c, $waId, $bsuid, null);
+                $taken = static fn (string $column, array $values) => WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn($column, $values)->where('id', '<>', $row?->id)->exists();
+                $patch = array_filter(['waId' => $new !== null && ! $taken('waId', Numbers::variants($new)) ? $new : null, 'bsuid' => $newUser !== null && ! $taken('bsuid', [$newUser]) ? $newUser : null]);
+                if ($row && $patch !== []) {
+                    $row->update($patch);
+                }
+            });
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function byWamid(string $wamid): ?WhatsAppMessage
+    {
+        return $wamid === '' ? null : WhatsAppMessage::query()->where('wamid', $wamid)->first();
+    }
+
+    /** @param array<string, mixed> $m */
+    private function store(WhatsAppConnection $c, array $m, ?string $waId, ?string $bsuid, ?string $name, string $direction, string $origin, string $status): void
+    {
+        $data = MessageParser::parse($m);
+        if ($data['wamid'] === null) {
+            return;
+        }
+        $created = Db::tx(function () use ($c, $waId, $bsuid, $name, $direction, $origin, $status, $data) {
+            $conversation = $this->conversations->resolve($c, $waId, $bsuid, $name);
+            if (! $conversation || $this->byWamid($data['wamid'])) {
+                return null;
+            }
+            $message = WhatsAppMessage::query()->create($data + ['tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'direction' => $direction, 'origin' => $origin, 'status' => $status]);
+            $first = $conversation->unreadCount === 0;
+            $patch = self::touch($conversation, $message);
+            if ($direction === 'IN') {
+                $patch += ['unreadCount' => $conversation->unreadCount + 1, 'status' => 'OPEN'];
+                if (! $conversation->lastInboundAt || $data['sentAt']->gt($conversation->lastInboundAt)) {
+                    $patch['lastInboundAt'] = $data['sentAt'];
+                }
+            } else {
+                // Alguém respondeu pelo celular: a conversa foi lida e o Orvya IA para.
+                $patch += ['unreadCount' => 0, 'aiState' => 'HUMAN'];
+            }
+            $conversation->update($patch);
+
+            return [$conversation, $message, $first];
+        });
+        if (! $created) {
+            return;
+        }
+        [$conversation, $message, $first] = $created;
+        if ($message->mediaStatus === 'PENDING') {
+            $this->jobs->enqueue(MediaService::JOB, ['id' => $message->id], ['jobId' => 'wa-media-'.$message->id, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
+        }
+        $this->access->changed($c, $conversation->id);
+        if ($direction !== 'IN') {
+            return;
+        }
+        $auto = $c->aiMode === 'AUTO' && ! $c->suspended && $conversation->aiState !== 'HUMAN';
+        if ($auto) {
+            ReplyAssistant::schedule($this->jobs, $conversation->id, $message);
+        } elseif ($first) {
+            $this->notifyNew($c, $conversation);
+        }
+    }
+
+    /** Prévia da lista, se a mensagem for a mais recente. @return array<string, mixed> */
+    public static function touch(WhatsAppConversation $conversation, WhatsAppMessage $m): array
+    {
+        return $conversation->lastMessageAt && $m->sentAt->lt($conversation->lastMessageAt) ? []
+            : ['lastMessageAt' => $m->sentAt, 'lastPreview' => MessageParser::preview($m->type, $m->body), 'lastDirection' => $m->direction];
+    }
+
+    /** Um aviso no sino por conversa que passa a ter mensagem não lida, sem o conteúdo dela. */
+    private function notifyNew(WhatsAppConnection $c, WhatsAppConversation $conversation): void
+    {
+        try {
+            $who = $conversation->contactId ? $conversation->contact?->name : null;
+            $this->alerts->notify($conversation->assignedToId ? [$conversation->assignedToId] : $this->access->userIds($c), [
+                'tenantId' => $c->tenantId, 'category' => 'OTHER', 'title' => 'Nova mensagem de '.($who ?? $conversation->profileName ?? Numbers::display($conversation->waId) ?? 'um cliente').' no WhatsApp',
+                'link' => '/app/crm/conversas/'.$conversation->id, 'prefKey' => 'whatsapp',
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('[WhatsApp] Aviso de mensagem nova não criado: '.$e->getMessage());
+        }
+    }
+
+    // ---------------------------------------------------------------- situação dos envios
+
+    /** @param array<string, mixed> $s @return bool a mensagem existe */
+    private function status(WhatsAppConnection $c, array $s): bool
+    {
+        $wamid = (string) ($s['id'] ?? '');
+        $status = strtoupper((string) ($s['status'] ?? ''));
+        if ($wamid === '' || (! isset(self::RANK[$status]) && $status !== 'FAILED')) {
+            return true;
+        }
+        $conversationId = Db::tx(function () use ($wamid, $status, $s) {
+            $m = WhatsAppMessage::query()->where('wamid', $wamid)->lockForUpdate()->first();
+            if (! $m) {
+                return null;
+            }
+            $now = self::RANK[$m->status] ?? null;
+            if ($status === 'FAILED') {
+                if ($m->direction === 'OUT' && $now !== null && $now < self::RANK['DELIVERED']) {
+                    $code = isset($s['errors'][0]['code']) ? (int) $s['errors'][0]['code'] : null;
+                    $m->update(['status' => 'FAILED', 'errorCode' => $code, 'errorText' => MetaException::describe($code) ?? 'O WhatsApp não entregou a mensagem.']);
+                }
+            } elseif ($now !== null && self::RANK[$status] > $now) {
+                $m->update(['status' => $status]);
+            }
+
+            return $m->conversationId;
+        });
+        if ($conversationId === null) {
+            return false;
+        }
+        if ($status === 'FAILED') {
+            $this->connections->observe($c, isset($s['errors'][0]['code']) ? (int) $s['errors'][0]['code'] : null);
+        } elseif ($c->paymentIssueAt !== null && self::RANK[$status] >= self::RANK['DELIVERED'] && isset($s['timestamp']) && (int) $s['timestamp'] > $c->paymentIssueAt->getTimestamp()) {
+            WhatsAppConnection::query()->where('id', $c->id)->update(['paymentIssueAt' => null]);
+        }
+        $this->access->changed($c, $conversationId);
+
+        return true;
+    }
+
+    // ---------------------------------------------------------------- importação do celular
+
+    /** @param array<string, mixed> $value */
+    private function history(WhatsAppConnection $c, array $value): void
+    {
+        foreach (array_filter((array) ($value['history'] ?? []), 'is_array') as $chunk) {
+            foreach ((array) ($chunk['errors'] ?? []) as $e) {
+                WhatsAppConnection::query()->where('id', $c->id)->update(['historySync' => (int) ($e['code'] ?? 0) === self::HISTORY_DECLINED ? 'DECLINED' : 'FAILED']);
+            }
+            foreach (array_filter((array) ($chunk['threads'] ?? []), 'is_array') as $thread) {
+                $this->thread($c, $thread);
+            }
+            $progress = isset($chunk['metadata']['progress']) ? max(0, min(100, (int) $chunk['metadata']['progress'])) : null;
+            if ($progress !== null) {
+                WhatsAppConnection::query()->where('id', $c->id)->where('historyProgress', '<=', $progress)->update(['historyProgress' => $progress, 'historySync' => $progress >= 100 ? 'DONE' : 'RUNNING']);
+            }
+        }
+        // As mídias dos últimos 14 dias chegam depois, em mensagens avulsas com o mesmo ID.
+        foreach (array_filter((array) ($value['messages'] ?? []), 'is_array') as $m) {
+            $data = MessageParser::parse($m);
+            $row = $data['wamid'] !== null ? $this->byWamid($data['wamid']) : null;
+            if ($row && isset($data['mediaId']) && $row->mediaKey === null) {
+                $row->update(array_intersect_key($data, ['type' => 1, 'body' => 1, 'mediaId' => 1, 'mediaStatus' => 1, 'mediaMime' => 1, 'mediaName' => 1]));
+                $this->jobs->enqueue(MediaService::JOB, ['id' => $row->id], ['jobId' => 'wa-media-'.$row->id, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
+            }
+        }
+        $this->access->changed($c);
+    }
+
+    /** @param array<string, mixed> $thread */
+    private function thread(WhatsAppConnection $c, array $thread): void
+    {
+        $waId = Numbers::digits(isset($thread['id']) ? (string) $thread['id'] : null);
+        $bsuid = isset($thread['context']['user_id']) ? (string) $thread['context']['user_id'] : null;
+        $messages = array_values(array_filter((array) ($thread['messages'] ?? []), 'is_array'));
+        if ($messages === [] || ($waId === null && $bsuid === null)) {
+            return;
+        }
+        Db::tx(function () use ($c, $waId, $bsuid, $messages) {
+            $conversation = $this->conversations->resolve($c, $waId, $bsuid, null);
+            if (! $conversation) {
+                return;
+            }
+            $known = WhatsAppMessage::query()->whereIn('wamid', array_values(array_filter(array_map(static fn ($m) => isset($m['id']) ? (string) $m['id'] : null, $messages))))->pluck('wamid')->flip();
+            $newest = null;
+            foreach ($messages as $m) {
+                $data = MessageParser::parse($m);
+                if ($data['wamid'] === null || isset($known[$data['wamid']]) || in_array($m['type'] ?? null, ['reaction', 'edit', 'revoke', 'system'], true)) {
+                    continue;
+                }
+                $known[$data['wamid']] = true;
+                $from = Numbers::digits(isset($m['from']) ? (string) $m['from'] : null);
+                $in = $from !== null && $waId !== null ? Numbers::key($from) === Numbers::key($waId) : isset($m['from_user_id']) && (string) $m['from_user_id'] === $bsuid;
+                $state = strtoupper((string) ($m['history_context']['status'] ?? ''));
+                $row = WhatsAppMessage::query()->create($data + [
+                    'tenantId' => $c->tenantId, 'conversationId' => $conversation->id, 'isHistory' => true, 'direction' => $in ? 'IN' : 'OUT', 'origin' => $in ? 'CUSTOMER' : 'PHONE',
+                    'status' => $in ? 'RECEIVED' : (in_array($state, ['DELIVERED', 'READ', 'PLAYED'], true) ? $state : ($state === 'ERROR' ? 'FAILED' : 'SENT')),
+                ]);
+                if ($row->mediaStatus === 'PENDING') {
+                    $this->jobs->enqueue(MediaService::JOB, ['id' => $row->id], ['jobId' => 'wa-media-'.$row->id, 'attempts' => 5, 'delay' => 5000, 'backoff' => ['type' => 'exponential', 'delay' => 10000]]);
+                }
+                $newest = ! $newest || $row->sentAt->gt($newest->sentAt) ? $row : $newest;
+            }
+            if ($newest && ($patch = self::touch($conversation, $newest)) !== []) {
+                $conversation->update($patch);
+            }
+        });
+    }
+
+    /** Agenda do celular: só dá nome às conversas. @param array<string, mixed> $value */
+    private function agenda(WhatsAppConnection $c, array $value): void
+    {
+        foreach (array_filter((array) ($value['state_sync'] ?? []), 'is_array') as $s) {
+            $waId = Numbers::digits(isset($s['contact']['phone_number']) ? (string) $s['contact']['phone_number'] : null);
+            if (($s['type'] ?? null) !== 'contact' || $waId === null) {
+                continue;
+            }
+            $name = trim((string) ($s['contact']['full_name'] ?? $s['contact']['first_name'] ?? ''));
+            if (($s['action'] ?? null) === 'remove' || $name === '') {
+                ConversationStore::forgetName($c->id, $waId);
+
+                continue;
+            }
+            ConversationStore::rememberName($c->id, $waId, $name);
+            WhatsAppConversation::query()->where('connectionId', $c->id)->whereIn('waId', Numbers::variants($waId))->update(['profileName' => mb_substr($name, 0, 200)]);
+        }
+        WhatsAppConnection::query()->where('id', $c->id)->whereIn('contactsSync', ['REQUESTED', 'RUNNING'])->update(['contactsSync' => 'DONE']);
+        $this->access->changed($c);
+    }
+
+    // ---------------------------------------------------------------- avisos da conta
+
+    /** @param array<string, mixed> $value */
+    private function account(WhatsAppConnection $c, array $value): void
+    {
+        $event = (string) ($value['event'] ?? '');
+        $phone = Numbers::digits(isset($value['phone_number']) ? (string) $value['phone_number'] : null);
+        if ($phone !== null && Numbers::key($phone) !== Numbers::key((string) Numbers::digits($c->displayPhone))) {
+            return;
+        }
+        $reason = match ($event) {
+            'PARTNER_REMOVED', 'ACCOUNT_OFFBOARDED' => match ($value['disconnection_info']['reason'] ?? null) {
+                'PRIMARY_INACTIVITY' => 'O celular ficou muitos dias sem abrir o WhatsApp Business.',
+                'COMPANION_INACTIVITY' => 'A conexão ficou muitos dias sem uso.',
+                'CHANGE_NUMBER' => 'O número foi trocado no celular.',
+                default => 'A conexão foi desfeita no celular ou na conta da Meta.',
+            },
+            'ACCOUNT_DELETED' => 'A conta do WhatsApp Business foi excluída na Meta.',
+            'DISABLED_UPDATE' => 'A Meta desativou a conta do WhatsApp Business.',
+            default => null,
+        };
+        if ($reason !== null) {
+            $this->connections->lost($c, $reason);
+        }
+    }
+
+    /** @param array<string, mixed> $value */
+    private function template(WhatsAppConnection $c, array $value): void
+    {
+        $id = (string) ($value['message_template_id'] ?? '');
+        $patch = array_filter([
+            'status' => isset($value['event']) ? TemplatesService::status((string) $value['event']) : null,
+            'rejectedReason' => isset($value['reason']) && $value['reason'] !== 'NONE' ? mb_substr((string) $value['reason'], 0, 200) : null,
+            'category' => isset($value['new_category']) ? (string) $value['new_category'] : null,
+        ]);
+        if ($id !== '' && $patch !== []) {
+            WhatsAppTemplate::query()->where('connectionId', $c->id)->where('metaId', $id)->update($patch);
+            $this->access->changed($c);
+        }
+    }
+}

@@ -110,7 +110,7 @@ class SuperadminPanelTest extends TestCase
         $r = $platform['client']->get('/superadmin/integrations/overview');
         $this->assertSame(200, $r->status(), $r->getContent());
         $keys = array_column($r->json('items'), 'key');
-        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign', 'ads-conversions', 'fabrica-calculos'], $keys);
+        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign', 'whatsapp', 'ads-conversions', 'fabrica-calculos'], $keys);
         // Conversões de anúncios: desligadas por padrão, sem pixel.
         $this->assertSame('off', collect($r->json('items'))->firstWhere('key', 'ads-conversions')['state']);
         // Fábrica de Cálculos: nasce desligada e sem chave.

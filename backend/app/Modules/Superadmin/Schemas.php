@@ -17,9 +17,9 @@ final class Schemas
 
     public const SUSPEND_REASONS = ['DELINQUENCY', 'ABUSE', 'CUSTOMER_REQUEST', 'OTHER'];
 
-    public const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames'];
+    public const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames', 'whatsappNumbers'];
 
-    public const LIMIT_LABEL = ['maxUsers' => 'Usuários', 'monitoredLawsuits' => 'Processos monitorados', 'publicationNames' => 'Nomes de publicação'];
+    public const LIMIT_LABEL = ['maxUsers' => 'Usuários', 'monitoredLawsuits' => 'Processos monitorados', 'publicationNames' => 'Nomes de publicação', 'whatsappNumbers' => 'Números de WhatsApp'];
 
     private const PROFILES = ['COLLABORATOR', 'SUPERVISED_LAWYER', 'AUTONOMOUS_LAWYER', 'COORDINATOR'];
 

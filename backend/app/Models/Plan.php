@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $maxUsers
  * @property int $monitoredLawsuits
  * @property int $publicationNames
+ * @property int $whatsappNumbers
  * @property mixed $features
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
@@ -44,6 +45,7 @@ class Plan extends Model
         'maxUsers' => 'integer',
         'monitoredLawsuits' => 'integer',
         'publicationNames' => 'integer',
+        'whatsappNumbers' => 'integer',
         'features' => JsonValue::class,
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',

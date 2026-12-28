@@ -19,6 +19,7 @@ final class FeatureAccess
         'billing',
         'financial',
         'odsign',
+        'whatsapp',
     ];
 
     /** Ausência de marcação inclui a função em planos novos e existentes. */

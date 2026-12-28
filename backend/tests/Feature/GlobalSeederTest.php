@@ -81,13 +81,13 @@ class GlobalSeederTest extends TestCase
         $this->assertSame(0, PlanAddon::admin()->whereIn('type', ['WHATSAPP_INTEGRATION', 'EXTRA_STORAGE'])->count());
         // Armazenamento ilimitado em todos os planos: o plano não guarda mais cota de espaço.
         $this->assertArrayNotHasKey('storageBytes', $plans['ESSENCIAL']->getAttributes());
-        $limits = $plans->map(static fn (Plan $p) => [$p->isPublic, $p->maxUsers, $p->monitoredLawsuits, $p->publicationNames, $p->trialDays])->all();
+        $limits = $plans->map(static fn (Plan $p) => [$p->isPublic, $p->maxUsers, $p->monitoredLawsuits, $p->publicationNames, $p->trialDays, $p->whatsappNumbers])->all();
         $this->assertSame([
-            'ESSENCIAL' => [true, 1, 150, 1, 7],
-            'PROFISSIONAL' => [true, 3, 400, 2, 7],
-            'BUSINESS' => [true, 10, 1500, 5, 7],
-            'ENTERPRISE' => [true, 20, 3000, 10, 7],
-            'INTERNO' => [false, 30, 3000, 15, 10],
+            'ESSENCIAL' => [true, 1, 150, 1, 7, 1],
+            'PROFISSIONAL' => [true, 3, 400, 2, 7, 1],
+            'BUSINESS' => [true, 10, 1500, 5, 7, 2],
+            'ENTERPRISE' => [true, 20, 3000, 10, 7, 5],
+            'INTERNO' => [false, 30, 3000, 15, 10, 5],
         ], $limits);
         $this->assertSame([], $plans->filter(static fn (Plan $p) => $p->highlightTag !== null)->keys()->all());
         $this->assertSame('Para advogados autônomos e profissionais que estão começando.', $plans['ESSENCIAL']->audience);

@@ -10,6 +10,7 @@ use App\Models\FinancialAccount;
 use App\Models\FinancialCategory;
 use App\Models\Matter;
 use App\Models\ProcessMonitoring;
+use App\Models\WhatsAppConnection;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Trash\TrashService;
 use Illuminate\Support\Carbon;
@@ -34,9 +35,9 @@ class VinculosDosCadastrosTest extends TestCase
 
     /**
      * Ficam sem o vínculo e não revelam o processo: a publicação é do escritório todo com ou sem processo, e o apenso e
-     * o processo convertido têm a própria visibilidade.
+     * o processo convertido têm a própria visibilidade. A conversa do WhatsApp segue o acesso do número, não o do processo.
      */
-    private const SOLTOS_DE_PROPOSITO = ['Publication.matterId', 'Matter.parentMatterId', 'Matter.fromConsultationId'];
+    private const SOLTOS_DE_PROPOSITO = ['Publication.matterId', 'Matter.parentMatterId', 'Matter.fromConsultationId', 'WhatsAppConversation.matterId'];
 
     /** @return array<string, list<string>> alvo (Contact, Matter, Consultation) => colunas "Model.coluna" */
     private static function colunas(): array
@@ -109,6 +110,9 @@ class VinculosDosCadastrosTest extends TestCase
             'Publication' => ['source' => 'DJEN', 'publishedAt' => '2026-12-01', 'content' => 'Intimação'],
             'RecordFollower' => ['userId' => $u],
             'RgpsCalculation' => ['createdById' => $u, 'kind' => 'BENEFICIOS'],
+            'WhatsAppConversation' => ['waId' => '55119'.random_int(10000000, 99999999), 'connectionId' => WhatsAppConnection::admin()->create([
+                'tenantId' => $tenantId, 'name' => 'Recepção', 'mode' => 'COEXISTENCE', 'wabaId' => self::uid(8), 'phoneNumberId' => self::uid(8), 'displayPhone' => '+55 11 4000-0000',
+            ])->id],
             default => $this->fail("Coluna nova em $model: trate-a na mescla, exclusão, restauração e expurgo, e acrescente-a aqui."),
         };
     }

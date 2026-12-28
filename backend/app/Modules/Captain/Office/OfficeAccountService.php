@@ -30,11 +30,12 @@ class OfficeAccountService
 {
     /**
      * `research`: a pesquisa em sites oficiais no chat. `triage`: a triagem automática das publicações que chegam
-     * ({@see OfficeTriage}), que usa só a franquia do plano.
+     * ({@see OfficeTriage}), que usa só a franquia do plano. `whatsapp`: as respostas nas conversas do CRM, sugeridas ou
+     * automáticas, conforme cada número.
      */
-    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge', 'research', 'triage'];
+    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge', 'research', 'triage', 'whatsapp'];
 
-    public const FEATURE_KIND = ['editor' => 'EDITOR', 'publications' => 'PUBLICATIONS', 'matters' => 'MATTERS', 'copilot' => 'COPILOT', 'knowledge' => 'KNOWLEDGE'];
+    public const FEATURE_KIND = ['editor' => 'EDITOR', 'publications' => 'PUBLICATIONS', 'matters' => 'MATTERS', 'copilot' => 'COPILOT', 'knowledge' => 'KNOWLEDGE', 'whatsapp' => 'WHATSAPP'];
 
     public const TZ = 'America/Sao_Paulo';
 
@@ -73,7 +74,7 @@ class OfficeAccountService
         return $a === null || self::features($a)[$feature];
     }
 
-    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool} */
+    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool, whatsapp: bool} */
     public static function features(CaptainAccount $a): array
     {
         $f = is_array($a->features) ? $a->features : [];
@@ -82,7 +83,7 @@ class OfficeAccountService
             $out[$k] = ($f[$k] ?? true) !== false;
         }
 
-        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool} $out */
+        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool, whatsapp: bool} $out */
         return $out;
     }
 
@@ -249,7 +250,8 @@ class OfficeAccountService
     /**
      * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
      * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Orvya IA trabalhando sozinho (a triagem
-     * automática), sem pessoa: não confere quem usa e fica dentro de {@see triageRoom()}.
+     * automática das publicações ou a resposta automática do WhatsApp), sem pessoa: não confere quem usa. A triagem fica
+     * dentro de {@see triageRoom()}; a resposta a um cliente, dentro do saldo do mês, como a de quem pergunta.
      */
     public function assertCanUse(string $feature, bool $credits = true, bool $system = false): CaptainAccount
     {
@@ -263,10 +265,11 @@ class OfficeAccountService
         if (! $system && ! $job && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
             throw Errors::forbidden('Só os administradores do escritório usam o Orvya IA.');
         }
-        if (! self::features($a)[$feature] || ($system && ! self::features($a)['triage'])) {
+        $triage = $system && $feature !== 'whatsapp';
+        if (! self::features($a)[$feature] || ($triage && ! self::features($a)['triage'])) {
             throw Errors::rule('CAPTAIN_FEATURE_OFF', 'Esta funcionalidade do Orvya IA está desligada em Configurações › Orvya IA.');
         }
-        if ($system) {
+        if ($triage) {
             if ($this->triageRoom($a) < 1) {
                 throw Errors::planLimit('A triagem automática usou a parte dos créditos do mês reservada a ela.');
             }

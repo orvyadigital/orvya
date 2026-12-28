@@ -16,6 +16,7 @@ O [README](../README.md) explica como instalar, rodar e testar. Aqui fica o que 
 ## Assuntos com página própria
 
 - [ODSign](modulos/odsign.md): assinatura digital pela conta do escritório.
+- [WhatsApp no CRM](modulos/whatsapp.md): números pela API oficial da Meta, conversas, respostas rápidas e Orvya IA. Há um [rascunho da ajuda](modulos/whatsapp-ajuda.md).
 - [CLI do Super Admin](modulos/cli.md): o terminal do servidor no navegador, como root.
 - [Cálculos previdenciários](modulos/calculos-previdenciarios.md): integração com a Fábrica de Cálculos.
 - [Site e central de ajuda](modulos/site-externo.md): o que fica fora do app e a API que o site usa. O tema do site está em [site](../site/README.md).

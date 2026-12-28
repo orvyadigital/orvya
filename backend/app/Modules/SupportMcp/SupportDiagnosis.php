@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 /** Verificação geral da conta: cada problema sai com a solução que o assistente pode aplicar ou ensinar. */
 class SupportDiagnosis
 {
-    private const LIMIT_LABELS = ['users' => ['maxUsers', 'usuários'], 'monitoredLawsuits' => ['monitoredLawsuits', 'processos monitorados'], 'publicationNames' => ['publicationNames', 'nomes de publicações']];
+    private const LIMIT_LABELS = ['users' => ['maxUsers', 'usuários'], 'monitoredLawsuits' => ['monitoredLawsuits', 'processos monitorados'], 'publicationNames' => ['publicationNames', 'nomes de publicações'], 'whatsappNumbers' => ['whatsappNumbers', 'números de WhatsApp']];
 
     /** @var list<array{problema: string, solucao: string}> */
     private array $problems = [];

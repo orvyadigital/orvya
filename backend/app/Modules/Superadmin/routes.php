@@ -90,6 +90,8 @@ Route::prefix('superadmin')->group(function () {
     Route::put('integrations/odsign', [P::class, 'saveOdsign']);
     Route::delete('integrations/odsign', [P::class, 'removeOdsign']);
     Route::post('integrations/odsign/test', [P::class, 'testOdsign']);
+    Route::put('integrations/whatsapp', [P::class, 'saveWhatsapp']);
+    Route::post('integrations/whatsapp/test', [P::class, 'testWhatsapp']);
     Route::put('integrations/google', [P::class, 'saveGoogle']);
     Route::delete('integrations/google', [P::class, 'removeGoogle']);
     Route::post('integrations/google/test', [P::class, 'testGoogle']);

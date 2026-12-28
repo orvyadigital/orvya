@@ -18,6 +18,7 @@ use App\Models\MonitoringTarget;
 use App\Models\ProcessMonitoring;
 use App\Models\PublicationSearch;
 use App\Models\Tenant;
+use App\Models\WhatsAppConnection;
 use App\Modules\Monitors\MonitoringSchedule;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
@@ -40,7 +41,7 @@ class PlanLimitsService
         return gmdate('Y-m');
     }
 
-    /** @return array{planCode: ?string, planName: ?string, features: mixed, maxUsers: int|float, monitoredLawsuits: int|float, publicationNames: int|float} */
+    /** @return array{planCode: ?string, planName: ?string, features: mixed, maxUsers: int|float, monitoredLawsuits: int|float, publicationNames: int|float, whatsappNumbers: int} */
     public function limits(?string $tenantId = null): array
     {
         $tenantId ??= Ctx::tenantId();
@@ -69,6 +70,7 @@ class PlanLimitsService
             'maxUsers' => $pick('maxUsers', $plan?->maxUsers ?? 1),
             'monitoredLawsuits' => (int) max(0, floor($pick('monitoredLawsuits', $plan?->monitoredLawsuits ?? 0))),
             'publicationNames' => $pick('publicationNames', $plan?->publicationNames ?? 0),
+            'whatsappNumbers' => (int) max(0, floor($pick('whatsappNumbers', $plan?->whatsappNumbers ?? 0))),
         ];
     }
 
@@ -117,7 +119,7 @@ class PlanLimitsService
         return $out;
     }
 
-    /** @return array{users: int, monitoredLawsuits: int, suspendedMonitorings: int, publicationNames: int} */
+    /** @return array{users: int, monitoredLawsuits: int, suspendedMonitorings: int, publicationNames: int, whatsappNumbers: int} */
     public function usage(?string $tenantId = null, ?int $knownLimit = null): array
     {
         $tenantId ??= Ctx::tenantId();
@@ -132,6 +134,7 @@ class PlanLimitsService
             'monitoredLawsuits' => min($requested, $limit),
             'suspendedMonitorings' => max(0, $requested - $limit),
             'publicationNames' => $publicationNames,
+            'whatsappNumbers' => WhatsAppConnection::admin()->where('tenantId', $tenantId)->where('status', '<>', 'DISCONNECTED')->count(),
         ];
     }
 
@@ -145,7 +148,7 @@ class PlanLimitsService
     }
 
     /**
-     * Três consultas agregadas por lote; a leitura nunca altera o estado do monitoramento.
+     * Quatro consultas agregadas por lote; a leitura nunca altera o estado do monitoramento.
      *
      * @param  iterable<Tenant>  $tenants  com subscription.plan carregado
      * @return array<string, array{limits: array<string, mixed>, usage: array<string, mixed>}> por id do escritório
@@ -159,6 +162,7 @@ class PlanLimitsService
             $users = Membership::admin()->select('tenantId', Database::raw('count(*) as n'))->whereIn('tenantId', $ids)->where('isCustomerPortal', false)->whereIn('status', ['ACTIVE', 'INVITED'])->groupBy('tenantId')->pluck('n', 'tenantId')->all();
             $monitors = $this->requestedMonitorCounts($ids);
             $publicationNames = PublicationSearch::admin()->select('tenantId', Database::raw('count(*) as n'))->whereIn('tenantId', $ids)->where('isActive', true)->groupBy('tenantId')->pluck('n', 'tenantId')->all();
+            $whatsapp = WhatsAppConnection::admin()->select('tenantId', Database::raw('count(*) as n'))->whereIn('tenantId', $ids)->where('status', '<>', 'DISCONNECTED')->groupBy('tenantId')->pluck('n', 'tenantId')->all();
             foreach ($batch as $tenant) {
                 $limits = $this->limitsFor($tenant);
                 $requested = $monitors[$tenant->id] ?? 0;
@@ -169,6 +173,7 @@ class PlanLimitsService
                         'monitoredLawsuits' => min($requested, $limits['monitoredLawsuits']),
                         'suspendedMonitorings' => max(0, $requested - $limits['monitoredLawsuits']),
                         'publicationNames' => (int) ($publicationNames[$tenant->id] ?? 0),
+                        'whatsappNumbers' => (int) ($whatsapp[$tenant->id] ?? 0),
                     ],
                 ];
             }
@@ -190,6 +195,39 @@ class PlanLimitsService
         }
 
         return ['used' => $used, 'max' => $max, 'remaining' => $max - $used - $amount];
+    }
+
+    /** Fila única das conexões do escritório: duas ao mesmo tempo não passam do limite. Chamar dentro de `Db::tx`. */
+    public function whatsappLock(string $tenantId): void
+    {
+        Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$tenantId.':whatsapp-quota']);
+    }
+
+    /**
+     * Números de WhatsApp acima do limite do plano ficam suspensos (recebem e mostram, mas não enviam), do mais novo para
+     * o mais antigo, e voltam sozinhos quando sobra vaga. Nada é apagado.
+     *
+     * @return array{limit: int, active: int, suspended: int}
+     */
+    public function reconcileWhatsapp(string $tenantId): array
+    {
+        $limit = $this->limits($tenantId)['whatsappNumbers'];
+
+        return Ctx::runAsTenant($tenantId, fn () => Db::tx(function () use ($tenantId, $limit) {
+            $this->whatsappLock($tenantId);
+            $ids = WhatsAppConnection::query()->where('status', '<>', 'DISCONNECTED')->orderBy('connectedAt')->orderBy('id')->pluck('id')->all();
+            $keep = array_slice($ids, 0, $limit);
+            $resumed = WhatsAppConnection::query()->whereIn('id', $keep)->where('suspended', true)->update(['suspended' => false]);
+            $suspended = WhatsAppConnection::query()->whereIn('id', array_slice($ids, $limit))->where('suspended', false)->update(['suspended' => true]);
+            if ($suspended || $resumed) {
+                $this->audit->log([
+                    'action' => 'whatsapp.capacity', 'entity' => 'Tenant', 'entityId' => $tenantId, 'tenantId' => $tenantId,
+                    'after' => ['limit' => $limit, 'suspended' => $suspended, 'resumed' => $resumed],
+                ], 'pgsql');
+            }
+
+            return ['limit' => $limit, 'active' => count($keep), 'suspended' => max(0, count($ids) - $limit)];
+        }));
     }
 
     /** Debita contadores mensais de uso (TenantUsageCounter). */

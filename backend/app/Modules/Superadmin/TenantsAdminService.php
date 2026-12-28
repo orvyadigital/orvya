@@ -350,7 +350,7 @@ class TenantsAdminService
                 'overdueValue' => number_format($overdueCents / 100, 2, '.', ''),
             ],
             'subscription' => $s ? $this->subs->subscriptionView($this->subs->load($id)) : null,
-            'planLimits' => $s ? ['maxUsers' => $s->plan->maxUsers, 'monitoredLawsuits' => $s->plan->monitoredLawsuits, 'publicationNames' => $s->plan->publicationNames] : null,
+            'planLimits' => $s ? ['maxUsers' => $s->plan->maxUsers, 'monitoredLawsuits' => $s->plan->monitoredLawsuits, 'publicationNames' => $s->plan->publicationNames, 'whatsappNumbers' => $s->plan->whatsappNumbers] : null,
             'limits' => $summary['limits'],
             'usage' => array_merge($summary['usage'], ['maxUsers' => $summary['usage']['users']]),
             'limitSources' => $sources,
@@ -635,6 +635,11 @@ class TenantsAdminService
             $this->limits->monitoringQuota($id);
         } catch (Throwable $e) {
             Log::warning("Cota de monitoramento de $id será reconciliada depois: {$e->getMessage()}");
+        }
+        try {
+            $this->limits->reconcileWhatsapp($id);
+        } catch (Throwable $e) {
+            Log::warning("Limite de números de WhatsApp de $id será conferido depois: {$e->getMessage()}");
         }
 
         return ['effectiveLimits' => $this->limits->limits($id)];

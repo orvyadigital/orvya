@@ -54,7 +54,7 @@ final class Schemas
 
     /** Rótulos dos limites do plano (schemas/superadmin.ts). */
     public const LIMIT_LABEL = [
-        'maxUsers' => 'Usuários', 'monitoredLawsuits' => 'Processos monitorados', 'publicationNames' => 'Nomes de publicação',
+        'maxUsers' => 'Usuários', 'monitoredLawsuits' => 'Processos monitorados', 'publicationNames' => 'Nomes de publicação', 'whatsappNumbers' => 'Números de WhatsApp',
     ];
 
     private const BILLING_TYPE_ERROR = 'Selecione PIX, boleto ou cartão de crédito.';

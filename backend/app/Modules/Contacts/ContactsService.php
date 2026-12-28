@@ -42,6 +42,7 @@ use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\RgpsCalculation;
 use App\Models\User;
+use App\Models\WhatsAppConversation;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Billing\BillingService;
 use App\Modules\Matters\MatterHistory;
@@ -459,6 +460,7 @@ class ContactsService
         $r['documents'] = Document::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $r['notifications'] = self::moveNotifications($keepId, $mergeIds);
         $r['messages'] = ContactMessage::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['whatsapp'] = WhatsAppConversation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $r['comments'] = Comment::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         FinancialAccount::query()->whereIn('managerContactId', $mergeIds)->update(['managerContactId' => $keepId]);
         Membership::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);

@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Modules\Documents\TemplatesService;
 use App\Modules\Email\Suppressions;
 use App\Modules\Matters\MatterAccess;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 
 /**
@@ -51,7 +52,7 @@ class MessagesService
     public function listTemplates(): array
     {
         return MessageTemplate::query()->orderByRaw("kind = 'QUICK'")->orderByRaw('lower(name)')->orderBy('id')
-            ->get(['id', 'kind', 'name', 'subject', 'body', 'updatedAt'])->map(static fn (MessageTemplate $t) => $t->toArray())->all();
+            ->get(['id', 'kind', 'name', 'shortcut', 'subject', 'body', 'updatedAt'])->map(static fn (MessageTemplate $t) => $t->toArray())->all();
     }
 
     /** @param array{kind: string, name: string, subject?: string|null, body: string} $b */
@@ -60,7 +61,7 @@ class MessagesService
         if (MessageTemplate::query()->count() >= Schemas::MAX_TEMPLATES) {
             throw Errors::rule('MESSAGE_TEMPLATE_LIMIT', 'O escritório pode ter até '.Schemas::MAX_TEMPLATES.' modelos de mensagem.');
         }
-        $t = MessageTemplate::query()->create(['tenantId' => Ctx::tenantId(), 'createdById' => Ctx::userId()] + self::templateData($b));
+        $t = self::uniqueShortcut(static fn () => MessageTemplate::query()->create(['tenantId' => Ctx::tenantId(), 'createdById' => Ctx::userId()] + self::templateData($b)));
         $this->audit->log(['action' => 'message.template.create', 'entity' => 'MessageTemplate', 'entityId' => $t->id, 'after' => self::templateData($b)]);
 
         return $t;
@@ -71,7 +72,11 @@ class MessagesService
     {
         $t = $this->template($id);
         $before = ['kind' => $t->kind, 'name' => $t->name, 'subject' => $t->subject, 'body' => $t->body];
-        $t->update(self::templateData($b));
+        $attachment = $t->attachment;
+        self::uniqueShortcut(static fn () => $t->update(self::templateData($b) + ($b['kind'] === 'QUICK' ? [] : ['attachment' => null])));
+        if ($b['kind'] !== 'QUICK') {
+            app(QuickRepliesService::class)->discard($attachment);
+        }
         $this->audit->log(['action' => 'message.template.update', 'entity' => 'MessageTemplate', 'entityId' => $id, 'before' => $before, 'after' => self::templateData($b)]);
 
         return $t;
@@ -81,15 +86,27 @@ class MessagesService
     {
         $t = $this->template($id);
         $t->delete();
+        app(QuickRepliesService::class)->discard($t->attachment);
         $this->audit->log(['action' => 'message.template.delete', 'entity' => 'MessageTemplate', 'entityId' => $id, 'before' => ['name' => $t->name, 'kind' => $t->kind]]);
     }
 
-    /** @param array<string, mixed> $b @return array{kind: string, name: string, subject: string|null, body: string} */
+    /** @template T @param callable(): T $save @return T */
+    private static function uniqueShortcut(callable $save): mixed
+    {
+        try {
+            return $save();
+        } catch (UniqueConstraintViolationException) {
+            throw Errors::field('shortcut', 'Já existe uma resposta rápida com este atalho.');
+        }
+    }
+
+    /** @param array<string, mixed> $b @return array{kind: string, name: string, subject: string|null, body: string, shortcut?: string|null} */
     private static function templateData(array $b): array
     {
         $subject = isset($b['subject']) && is_string($b['subject']) && trim($b['subject']) !== '' ? $b['subject'] : null;
 
-        return ['kind' => $b['kind'], 'name' => $b['name'], 'subject' => $b['kind'] === 'QUICK' ? null : $subject, 'body' => $b['body']];
+        return ['kind' => $b['kind'], 'name' => $b['name'], 'subject' => $b['kind'] === 'QUICK' ? null : $subject, 'body' => $b['body']]
+            + ($b['kind'] !== 'QUICK' ? ['shortcut' => null] : (array_key_exists('shortcut', $b) ? ['shortcut' => $b['shortcut']] : []));
     }
 
     private function template(string $id): MessageTemplate

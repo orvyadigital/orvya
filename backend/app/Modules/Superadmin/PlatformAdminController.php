@@ -9,6 +9,8 @@ use App\Core\Http\Controller;
 use App\Core\Http\Http;
 use App\Core\Shared\Schemas\Common;
 use App\Modules\Odsign\OdsignPlatform;
+use App\Modules\WhatsApp\Schemas as WhatsAppSchemas;
+use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Http\Request;
 
 /** Dashboard, configurações, integrações, flags, limites, auditoria e sistema. */
@@ -97,6 +99,19 @@ class PlatformAdminController extends Controller
     public function integrationsOverview()
     {
         return app(IntegrationsOverviewService::class)->overview();
+    }
+
+    #[RequirePlatform('platform.write')]
+    public function saveWhatsapp()
+    {
+        return app(WhatsAppPlatform::class)->save($this->body(WhatsAppSchemas::platform()));
+    }
+
+    #[RequirePlatform('platform.write')]
+    #[HttpCode(200)]
+    public function testWhatsapp()
+    {
+        return app(WhatsAppPlatform::class)->test();
     }
 
     #[RequirePlatform('platform.write')]

@@ -37,6 +37,7 @@ use App\Models\Publication;
 use App\Models\RecordFollower;
 use App\Models\RgpsCalculation;
 use App\Models\User;
+use App\Models\WhatsAppConversation;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Matters\MatterRows;
@@ -396,8 +397,8 @@ class TrashService
     }
 
     /**
-     * Processo em segredo de justiça com publicação ou envelope de assinatura: o registro fica, oculto e sem os dados,
-     * porque é ele que diz que os dois são sigilosos e os mantém fora do Orvya IA.
+     * Processo em segredo de justiça com publicação, envelope de assinatura ou conversa do WhatsApp: o registro fica, oculto
+     * e sem os dados, porque é ele que diz que os três são sigilosos e os mantém fora do Orvya IA.
      */
     private static function secrecyKeptBy(string $tenantId, string $matterId): bool
     {
@@ -410,6 +411,8 @@ class TrashService
         $numbers = array_values(array_filter(array_map(Validators::onlyDigits(...), $numbers)));
 
         return OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->exists()
+            // Sem o vínculo, a conversa do WhatsApp voltaria a ser lida pelo Orvya IA e transcrita.
+            || WhatsAppConversation::admin()->where('tenantId', $tenantId)->where('matterId', $matterId)->exists()
             || Publication::admin()->where('tenantId', $tenantId)->where('status', '!=', 'EXCLUDED')
                 ->where(static fn ($q) => $q->where('matterId', $matterId)->orWhereIn('cnjNumber', $numbers))->exists();
     }
@@ -421,8 +424,8 @@ class TrashService
     }
 
     /**
-     * Lançamento, cálculo, envelope de assinatura, documento, conta financeira (gestor), acesso ao Portal, cobrança ou acordo
-     * com o contato: o banco apagaria só o vínculo (fica nulo), e o
+     * Lançamento, cálculo, envelope de assinatura, documento, conta financeira (gestor), acesso ao Portal, cobrança, acordo ou
+     * conversa do WhatsApp com o contato: o banco apagaria só o vínculo (fica nulo), e o
      * recebimento ou o cálculo perderiam de quem são. O contato fica, oculto, enquanto houver um deles.
      */
     private static function contactKeptBy(string $tenantId, string $contactId): bool
@@ -437,7 +440,8 @@ class TrashService
             || FinancialAccount::admin()->where('tenantId', $tenantId)->where('managerContactId', $contactId)->exists()
             || Membership::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             || ProviderCharge::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
-            || Agreement::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
+            || Agreement::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
+            || WhatsAppConversation::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists();
     }
 
     /**

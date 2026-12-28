@@ -1,0 +1,41 @@
+<?php
+
+use App\Modules\WhatsApp\ConnectionsController as N;
+use App\Modules\WhatsApp\ConversationsController as C;
+use App\Modules\WhatsApp\WebhookController as W;
+use Illuminate\Support\Facades\Route;
+
+// Números do escritório (administradores).
+Route::get('whatsapp/connections', [N::class, 'overview']);
+Route::post('whatsapp/connections', [N::class, 'connect']);
+Route::patch('whatsapp/connections/{id}', [N::class, 'update']);
+Route::post('whatsapp/connections/{id}/register', [N::class, 'register']);
+Route::delete('whatsapp/connections/{id}', [N::class, 'disconnect']);
+
+// Modelos aprovados pela Meta, por número.
+Route::get('whatsapp/connections/{id}/templates', [C::class, 'templates']);
+Route::post('whatsapp/connections/{id}/templates', [C::class, 'createTemplate']);
+Route::delete('whatsapp/connections/{id}/templates/{templateId}', [C::class, 'deleteTemplate']);
+
+// Conversas (CRM › Conversas).
+Route::get('whatsapp/summary', [C::class, 'summary']);
+Route::get('whatsapp/conversations', [C::class, 'list']);
+Route::post('whatsapp/conversations', [C::class, 'start']);
+Route::get('whatsapp/conversations/{id}', [C::class, 'get']);
+Route::patch('whatsapp/conversations/{id}', [C::class, 'update']);
+Route::post('whatsapp/conversations/{id}/read', [C::class, 'read']);
+Route::get('whatsapp/conversations/{id}/people', [C::class, 'people']);
+Route::get('whatsapp/conversations/{id}/messages', [C::class, 'messages']);
+Route::post('whatsapp/conversations/{id}/messages', [C::class, 'text']);
+Route::post('whatsapp/conversations/{id}/files', [C::class, 'file']);
+Route::post('whatsapp/conversations/{id}/voice', [C::class, 'voice']);
+Route::post('whatsapp/conversations/{id}/template', [C::class, 'template']);
+Route::post('whatsapp/conversations/{id}/suggest', [C::class, 'suggest']);
+Route::post('whatsapp/conversations/{id}/fill', [C::class, 'fill']);
+Route::get('whatsapp/messages/{id}/media', [C::class, 'media']);
+Route::post('whatsapp/messages/{id}/media/retry', [C::class, 'retryMedia']);
+Route::post('whatsapp/messages/{id}/transcribe', [C::class, 'transcribe']);
+
+// Eventos da Meta (todos os escritórios no mesmo endereço).
+Route::get('webhooks/whatsapp', [W::class, 'verify']);
+Route::post('webhooks/whatsapp', [W::class, 'receive']);

@@ -16,6 +16,7 @@ use App\Models\PlanPrice;
 use App\Models\Subscription;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\SubscriptionService;
+use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use stdClass;
@@ -46,6 +47,13 @@ class PlansService
             }
         }
 
+        $features = FeatureAccess::forPlan((array) $p->features) + (array) $p->features;
+        // Só anuncia o WhatsApp no CRM depois da liberação para todos (Super Admin › Integrações).
+        $whatsapp = app(WhatsAppPlatform::class)->release() === 'ALL';
+        if (! $whatsapp) {
+            unset($features['whatsapp']);
+        }
+
         return [
             'id' => $p->id,
             'code' => $p->code,
@@ -57,7 +65,8 @@ class PlansService
             'maxUsers' => $p->maxUsers,
             'monitoredLawsuits' => $p->monitoredLawsuits,
             'publicationNames' => $p->publicationNames,
-            'features' => FeatureAccess::forPlan((array) $p->features) + (array) $p->features,
+            'whatsappNumbers' => $whatsapp ? $p->whatsappNumbers : 0,
+            'features' => $features,
             'prices' => $prices === [] ? new stdClass : $prices,
             'addons' => $p->addons->map(static fn (PlanAddon $a) => ['type' => $a->type, 'included' => $a->included, 'maxQuantity' => $a->maxQuantity, 'unitPrice' => self::m2($a->unitPrice)])->values()->all(),
         ];
@@ -169,7 +178,7 @@ class PlansService
     private function data(array $input): array
     {
         $d = [];
-        foreach (['code', 'name', 'description', 'audience', 'isPublic', 'isActive', 'trialDays', 'maxUsers', 'monitoredLawsuits', 'publicationNames'] as $k) {
+        foreach (['code', 'name', 'description', 'audience', 'isPublic', 'isActive', 'trialDays', 'maxUsers', 'monitoredLawsuits', 'publicationNames', 'whatsappNumbers'] as $k) {
             if (array_key_exists($k, $input)) {
                 $d[$k] = $input[$k];
             }
@@ -213,6 +222,7 @@ class PlansService
                 'maxUsers' => $input['maxUsers'],
                 'monitoredLawsuits' => $input['monitoredLawsuits'],
                 'publicationNames' => $input['publicationNames'],
+                'whatsappNumbers' => $input['whatsappNumbers'],
                 'features' => Js::obj($input['features']),
                 'sortOrder' => ((int) ($max ?? 0)) + 1,
             ]));
@@ -337,6 +347,7 @@ class PlansService
             'maxUsers' => $p->maxUsers,
             'monitoredLawsuits' => $p->monitoredLawsuits,
             'publicationNames' => $p->publicationNames,
+            'whatsappNumbers' => $p->whatsappNumbers,
             'features' => is_array($features) ? $features : [],
             'prices' => $p->prices->map(static fn (PlanPrice $x) => [
                 'cycle' => $x->cycle, 'value' => (string) $x->value, 'promoValue' => $x->promoValue !== null ? (string) $x->promoValue : null,

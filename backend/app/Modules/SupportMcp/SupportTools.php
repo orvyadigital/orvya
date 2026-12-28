@@ -109,8 +109,8 @@ class SupportTools
             'administradores' => $person->administratorNames(),
             'plano' => $summary['limits']['planName'] ?? null,
             'funcoes_do_plano' => array_keys(array_filter((array) ($summary['limits']['features'] ?? []))),
-            'limites' => ['usuarios' => $summary['limits']['maxUsers'], 'processos_monitorados' => $summary['limits']['monitoredLawsuits'], 'nomes_de_publicacoes' => $summary['limits']['publicationNames']],
-            'uso' => ['usuarios' => $summary['usage']['users'], 'processos_monitorados' => $summary['usage']['monitoredLawsuits'], 'monitoramentos_suspensos' => $summary['usage']['suspendedMonitorings'], 'nomes_de_publicacoes' => $summary['usage']['publicationNames']],
+            'limites' => ['usuarios' => $summary['limits']['maxUsers'], 'processos_monitorados' => $summary['limits']['monitoredLawsuits'], 'nomes_de_publicacoes' => $summary['limits']['publicationNames'], 'numeros_de_whatsapp' => $summary['limits']['whatsappNumbers']],
+            'uso' => ['usuarios' => $summary['usage']['users'], 'processos_monitorados' => $summary['usage']['monitoredLawsuits'], 'monitoramentos_suspensos' => $summary['usage']['suspendedMonitorings'], 'nomes_de_publicacoes' => $summary['usage']['publicationNames'], 'numeros_de_whatsapp' => $summary['usage']['whatsappNumbers']],
         ];
     }
 

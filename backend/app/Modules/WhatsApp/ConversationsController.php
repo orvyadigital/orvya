@@ -1,0 +1,161 @@
+<?php
+
+namespace App\Modules\WhatsApp;
+
+use App\Core\Http\Attributes\AllowReadOnly;
+use App\Core\Http\Attributes\HttpCode;
+use App\Core\Http\Attributes\RequireOffice;
+use App\Core\Http\Attributes\RequirePlanFunction;
+use App\Core\Http\Controller;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+
+/** Conversas do WhatsApp no CRM. Quem vê cada número é conferido no serviço ({@see WhatsAppAccess}). */
+#[RequirePlanFunction('whatsapp')]
+class ConversationsController extends Controller
+{
+    public function __construct(
+        private ConversationsService $svc,
+        private SendService $sender,
+        private MediaService $media,
+        private TemplatesService $templates,
+        private ReplyAssistant $assistant,
+        private Transcriber $transcriber,
+        private WhatsAppAccess $access,
+    ) {}
+
+    public function callAction($method, $parameters)
+    {
+        $this->access->assertAvailable();
+
+        return parent::callAction($method, $parameters);
+    }
+
+    public function summary()
+    {
+        return $this->svc->summary();
+    }
+
+    public function list()
+    {
+        return $this->svc->list($this->query(Schemas::listQuery()));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function start()
+    {
+        return $this->svc->start($this->body(Schemas::start()));
+    }
+
+    public function get(string $id)
+    {
+        return $this->svc->get($id);
+    }
+
+    #[RequireOffice('records.create')]
+    public function update(string $id)
+    {
+        return $this->svc->update($id, $this->body(Schemas::conversation()));
+    }
+
+    #[AllowReadOnly]
+    #[HttpCode(204)]
+    public function read(string $id)
+    {
+        $this->svc->read($id);
+    }
+
+    public function people(string $id)
+    {
+        return $this->svc->people($id);
+    }
+
+    public function messages(string $id)
+    {
+        return $this->svc->messages($id, $this->query(Schemas::messagesQuery())['before'] ?? null);
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function text(string $id)
+    {
+        return $this->svc->message($this->sender->text($id, $this->body(Schemas::text())));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function file(string $id)
+    {
+        $b = $this->body(Schemas::file());
+        $file = $this->uploaded('file', OutgoingFile::MAX_BYTES) ?? throw new HttpException(400, 'Envie um arquivo.');
+
+        return $this->svc->message($this->sender->attachment($id, $b, $file->buffer, $file->originalname));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function voice(string $id)
+    {
+        $b = $this->body(Schemas::file());
+        $file = $this->uploaded('file', 10 * 1024 * 1024) ?? throw new HttpException(400, 'Envie a gravação.');
+
+        return $this->svc->message($this->sender->voice($id, $b, $file->buffer));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function template(string $id)
+    {
+        return $this->svc->message($this->sender->template($id, $this->body(Schemas::sendTemplate())));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function suggest(string $id)
+    {
+        return $this->assistant->suggest($id);
+    }
+
+    #[HttpCode(200)]
+    public function fill(string $id)
+    {
+        return $this->svc->fill($id, $this->body(Schemas::fill())['body']);
+    }
+
+    public function media(string $id)
+    {
+        return $this->media->response($id, request()->query('download') === '1');
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(204)]
+    public function retryMedia(string $id)
+    {
+        $this->media->retry($id);
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(204)]
+    public function transcribe(string $id)
+    {
+        $this->transcriber->request($this->media->visible($id));
+    }
+
+    public function templates(string $id)
+    {
+        return $this->templates->list($id, request()->query('refresh') === '1');
+    }
+
+    #[RequireOffice('admin.access')]
+    public function createTemplate(string $id)
+    {
+        return $this->templates->create($id, $this->body(Schemas::template()));
+    }
+
+    #[RequireOffice('admin.access')]
+    #[HttpCode(204)]
+    public function deleteTemplate(string $id, string $templateId)
+    {
+        $this->templates->delete($id, $templateId);
+    }
+}

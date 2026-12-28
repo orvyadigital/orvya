@@ -1,0 +1,291 @@
+<?php
+
+namespace App\Modules\WhatsApp;
+
+use App\Core\Context\Ctx;
+use App\Core\Database\Db;
+use App\Core\Errors\Errors;
+use App\Core\Jobs\JobsService;
+use App\Core\Support\Pagination;
+use App\Models\Contact;
+use App\Models\Matter;
+use App\Models\User;
+use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppMessage;
+use App\Modules\Captain\Office\OfficeAccountService;
+use App\Modules\Documents\TemplatesService;
+use App\Modules\Matters\MatterAccess;
+use App\Modules\Messages\MessagesService;
+
+/** Conversas do CRM: lista, mensagens, responsável, vínculo com o contato e o processo. */
+class ConversationsService
+{
+    public const JOB_READ = 'whatsapp.read';
+
+    private const PAGE = 30;
+
+    private const MESSAGES = 50;
+
+    public function __construct(private WhatsAppAccess $access, private WhatsAppPlatform $platform, private MatterAccess $matters, private JobsService $jobs, private TemplatesService $documents) {}
+
+    /** Números que a pessoa atende e as conversas não lidas (contador do menu). @return array<string, mixed> */
+    public function summary(): array
+    {
+        $ids = $this->access->connectionIds();
+        $rows = WhatsAppConnection::query()->whereIn('id', $ids)->orderByRaw("status = 'DISCONNECTED'")->orderBy('connectedAt')->get();
+        // Número desconectado só aparece no filtro se deixou conversa.
+        $used = WhatsAppConversation::query()->whereIn('connectionId', $ids)->distinct()->pluck('connectionId')->flip();
+        $q = fn () => $this->base($ids)->where('status', 'OPEN')->where('unreadCount', '>', 0);
+
+        return [
+            'connections' => $rows->filter(static fn ($c) => $c->status !== 'DISCONNECTED' || isset($used[$c->id]))->map(static fn (WhatsAppConnection $c) => [
+                'id' => $c->id, 'name' => $c->name, 'displayPhone' => $c->displayPhone, 'mode' => $c->mode, 'status' => $c->status, 'suspended' => $c->suspended, 'aiMode' => $c->aiMode,
+                'needsPin' => $c->status === 'ACTIVE' && $c->mode === 'CLOUD' && $c->pinEnc === null, 'historySync' => $c->historySync, 'historyProgress' => $c->historyProgress,
+            ])->values()->all(),
+            'unread' => $q()->count(),
+            'mine' => $q()->where('assignedToId', Ctx::userId())->count(),
+            'unassigned' => $q()->whereNull('assignedToId')->count(),
+            'transcription' => $this->platform->transcriptionKey() !== null,
+            'ai' => OfficeAccountService::featureOn('whatsapp'),
+        ];
+    }
+
+    /** @param list<string> $ids */
+    private function base(array $ids)
+    {
+        // Conversa sem nenhuma mensagem é a que alguém abriu e ainda não escreveu: só aparece para quem a abriu.
+        return WhatsAppConversation::query()->whereIn('connectionId', $ids)->where(static fn ($q) => $q->whereNotNull('lastMessageAt')->orWhere('assignedToId', Ctx::userId()));
+    }
+
+    /** @param array{box: string, q?: string, connectionId?: string, contactId?: string, cursor?: string} $f @return array<string, mixed> */
+    public function list(array $f): array
+    {
+        $ids = $this->access->connectionIds();
+        $q = $this->base(isset($f['connectionId']) ? array_values(array_intersect($ids, [$f['connectionId']])) : $ids);
+        match ($f['box']) {
+            'MINE' => $q->where('status', 'OPEN')->where('assignedToId', Ctx::userId()),
+            'UNASSIGNED' => $q->where('status', 'OPEN')->whereNull('assignedToId'),
+            'CLOSED' => $q->where('status', 'CLOSED'),
+            default => isset($f['contactId']) ? null : $q->where('status', 'OPEN'),
+        };
+        if (! empty($f['contactId'])) {
+            $q->where('contactId', $f['contactId']);
+        }
+        $term = trim((string) ($f['q'] ?? ''));
+        if ($term !== '') {
+            $like = '%'.Db::likeEscape($term).'%';
+            $digits = (string) preg_replace('/\D+/', '', $term);
+            $q->where(static function ($w) use ($like, $digits) {
+                $w->whereRaw('f_unaccent(lower(coalesce("profileName", \'\'))) LIKE f_unaccent(lower(?))', [$like])
+                    ->orWhereIn('contactId', Contact::query()->whereNull('deletedAt')->whereRaw('f_unaccent(lower(name)) LIKE f_unaccent(lower(?))', [$like])->select('id'));
+                if (strlen($digits) >= 4) {
+                    $w->orWhere('waId', 'like', "%$digits%");
+                }
+            });
+        }
+        $offset = Pagination::decodeCursor($f['cursor'] ?? null);
+        $rows = $q->orderByRaw('"lastMessageAt" DESC NULLS FIRST')->orderBy('id')->offset($offset)->limit(self::PAGE + 1)->get()->all();
+
+        return Pagination::toPage($this->present($rows), $offset, self::PAGE);
+    }
+
+    /** @param list<WhatsAppConversation> $rows @return list<array<string, mixed>> */
+    private function present(array $rows): array
+    {
+        $pluck = static fn (string $k) => array_values(array_unique(array_filter(array_map(static fn ($r) => $r->{$k}, $rows))));
+        $contacts = Contact::query()->whereIn('id', $pluck('contactId'))->whereNull('deletedAt')->get(['id', 'name', 'isClient'])->keyBy('id');
+        $users = User::admin()->whereIn('id', $pluck('assignedToId'))->pluck('name', 'id');
+
+        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users) {
+            $contact = $r->contactId ? $contacts->get($r->contactId) : null;
+
+            return [
+                'id' => $r->id, 'connectionId' => $r->connectionId, 'phone' => Numbers::display($r->waId), 'profileName' => $r->profileName,
+                'name' => $contact->name ?? $r->profileName ?? Numbers::display($r->waId) ?? 'Contato sem número',
+                'contact' => $contact ? ['id' => $contact->id, 'name' => $contact->name, 'isClient' => $contact->isClient] : null,
+                'assignedTo' => $r->assignedToId ? ['id' => $r->assignedToId, 'name' => $users[$r->assignedToId] ?? 'Usuário'] : null,
+                'status' => $r->status, 'aiState' => $r->aiState, 'handoffReason' => $r->handoffReason, 'unread' => $r->unreadCount,
+                'lastMessageAt' => $r->lastMessageAt?->toIso8601String(), 'lastPreview' => $r->lastPreview, 'lastDirection' => $r->lastDirection,
+                'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(),
+            ];
+        }, $rows);
+    }
+
+    /** @return array<string, mixed> */
+    public function get(string $id): array
+    {
+        $c = $this->access->conversation($id);
+        $view = $this->present([$c])[0];
+        $matter = $c->matterId ? Matter::query()->where('id', $c->matterId)->whereNull('deletedAt')->first(['id', 'title']) : null;
+        $visible = $matter && Matter::query()->where('id', $matter->id)->where($this->matters->visibilityWhere())->exists();
+
+        return $view + [
+            // Processo que a pessoa não vê: sabe que existe um vínculo, sem o nome.
+            'matter' => $matter ? ['id' => $visible ? $matter->id : null, 'title' => $visible ? $matter->title : 'Processo restrito'] : null,
+            'secrecy' => Transcriber::secret($c),
+            'suggestions' => $view['contact'] === null && $c->waId !== null ? ConversationStore::matches($c->waId) : [],
+        ];
+    }
+
+    // ---------------------------------------------------------------- mensagens
+
+    /** As mais recentes, ou as anteriores a `before`. @return array{items: list<array<string, mixed>>, hasMore: bool} */
+    public function messages(string $id, ?string $before): array
+    {
+        $c = $this->access->conversation($id);
+        $q = WhatsAppMessage::query()->where('conversationId', $c->id);
+        if ($before !== null) {
+            $m = WhatsAppMessage::query()->where('id', $before)->where('conversationId', $c->id)->first() ?? throw Errors::notFound('Mensagem não encontrada.');
+            $q->where(static fn ($w) => $w->where('sentAt', '<', $m->sentAt)->orWhere(static fn ($s) => $s->where('sentAt', $m->sentAt)->where('seq', '<', $m->seq)));
+        }
+        $rows = $q->orderByDesc('sentAt')->orderByDesc('seq')->limit(self::MESSAGES + 1)->get();
+        $page = $rows->take(self::MESSAGES)->reverse()->values()->all();
+
+        return ['items' => $this->presentMessages($c->id, $page), 'hasMore' => $rows->count() > self::MESSAGES];
+    }
+
+    /** @param list<WhatsAppMessage> $rows @return list<array<string, mixed>> */
+    public function presentMessages(string $conversationId, array $rows): array
+    {
+        $users = User::admin()->whereIn('id', array_values(array_unique(array_filter(array_map(static fn ($m) => $m->sentById, $rows)))))->pluck('name', 'id');
+        $quoted = WhatsAppMessage::query()->where('conversationId', $conversationId)->whereIn('wamid', array_values(array_unique(array_filter(array_map(static fn ($m) => $m->replyToWamid, $rows)))))->get()->keyBy('wamid');
+
+        return array_map(static function (WhatsAppMessage $m) use ($users, $quoted) {
+            $q = $m->replyToWamid ? $quoted->get($m->replyToWamid) : null;
+            $gone = $m->revokedAt !== null;
+
+            return [
+                'id' => $m->id, 'clientId' => $m->clientId, 'direction' => $m->direction, 'origin' => $m->origin, 'type' => $m->type,
+                'body' => $gone ? null : $m->body, 'payload' => $gone ? null : $m->payload,
+                'media' => $m->mediaStatus && ! $gone ? ['status' => $m->mediaStatus, 'mime' => $m->mediaMime, 'name' => $m->mediaName, 'size' => $m->mediaSize] : null,
+                'transcript' => $gone ? null : $m->transcript, 'transcriptStatus' => $m->transcriptStatus,
+                'replyTo' => $q ? ['id' => $q->id, 'direction' => $q->direction, 'preview' => $q->revokedAt ? 'Mensagem apagada' : MessageParser::preview($q->type, $q->body)] : null,
+                'reactions' => (object) (array) $m->reactions, 'status' => $m->status, 'error' => $m->errorText,
+                'sentBy' => $m->sentById ? ($users[$m->sentById] ?? 'Usuário') : null, 'sentAt' => $m->sentAt->toIso8601String(), 'edited' => $m->editedAt !== null, 'revoked' => $gone,
+            ];
+        }, $rows);
+    }
+
+    /** @return array<string, mixed> */
+    public function message(WhatsAppMessage $m): array
+    {
+        return $this->presentMessages($m->conversationId, [$m])[0];
+    }
+
+    /** Lida no Orvya e, para o cliente, com os dois riscos azuis. */
+    public function read(string $id): void
+    {
+        $c = $this->access->conversation($id);
+        if ($c->unreadCount === 0) {
+            return;
+        }
+        WhatsAppConversation::query()->where('id', $id)->update(['unreadCount' => 0]);
+        $this->jobs->enqueue(self::JOB_READ, ['id' => $id], ['attempts' => 2]);
+        $this->access->changed(WhatsAppConnection::query()->where('id', $c->connectionId)->firstOrFail(), $id);
+    }
+
+    public function markReadOnMeta(string $id): void
+    {
+        $c = WhatsAppConversation::query()->where('id', $id)->first();
+        $connection = $c ? WhatsAppConnection::query()->where('id', $c->connectionId)->where('status', 'ACTIVE')->first() : null;
+        $wamid = $c ? WhatsAppMessage::query()->where('conversationId', $id)->where('direction', 'IN')->where('isHistory', false)->orderByDesc('sentAt')->orderByDesc('seq')->value('wamid') : null;
+        if ($connection && $wamid) {
+            try {
+                app(ConnectionService::class)->client($connection)->markRead($connection->phoneNumberId, $wamid);
+            } catch (MetaException) {
+                // Sem consequência no Orvya: o cliente só não vê a confirmação de leitura.
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- mudanças
+
+    /** @param array{assignedToId?: ?string, status?: string, contactId?: ?string, matterId?: ?string, ai?: bool} $b @return array<string, mixed> */
+    public function update(string $id, array $b): array
+    {
+        $c = $this->access->conversation($id);
+        $connection = WhatsAppConnection::query()->where('id', $c->connectionId)->firstOrFail();
+        $patch = [];
+        if (array_key_exists('assignedToId', $b)) {
+            if ($b['assignedToId'] !== null && ! in_array($b['assignedToId'], $this->access->userIds($connection), true)) {
+                throw Errors::field('assignedToId', 'Escolha alguém que atende este número.');
+            }
+            $patch['assignedToId'] = $b['assignedToId'];
+        }
+        if (isset($b['status'])) {
+            // Concluída: na próxima mensagem, a conversa recomeça e o Orvya IA pode atender de novo.
+            $patch += $b['status'] === 'CLOSED' ? ['status' => 'CLOSED', 'aiState' => 'IDLE', 'handoffReason' => null, 'handoffAt' => null, 'unreadCount' => 0] : ['status' => 'OPEN'];
+        }
+        if (isset($b['ai'])) {
+            $patch = array_merge($patch, ['aiState' => $b['ai'] ? 'IDLE' : 'HUMAN', 'handoffReason' => null, 'handoffAt' => null]);
+        }
+        if (array_key_exists('contactId', $b)) {
+            if ($b['contactId'] !== null && ! Contact::query()->where('id', $b['contactId'])->whereNull('deletedAt')->exists()) {
+                throw Errors::notFound('Contato não encontrado.');
+            }
+            $patch['contactId'] = $b['contactId'];
+        }
+        if (array_key_exists('matterId', $b)) {
+            $patch['matterId'] = $b['matterId'] !== null ? $this->matters->getVisible($b['matterId'])->id : null;
+        }
+        if ($patch !== []) {
+            $c->update($patch);
+            $this->access->changed($connection, $id);
+        }
+
+        return $this->get($id);
+    }
+
+    /** Abre (ou acha) a conversa com um telefone, para o escritório escrever primeiro. @param array{connectionId: string, phone: string, contactId?: ?string} $b @return array<string, mixed> */
+    public function start(array $b): array
+    {
+        $connection = $this->access->connection($b['connectionId']);
+        if ($connection->status !== 'ACTIVE') {
+            throw Errors::conflict('WHATSAPP_RECONNECT_REQUIRED', 'Este número está desconectado.');
+        }
+        $waId = Numbers::fromContact($b['phone']) ?? throw Errors::field('phone', 'Informe o celular com DDD.');
+        $contactId = $b['contactId'] ?? null;
+        if ($contactId !== null && ! Contact::query()->where('id', $contactId)->whereNull('deletedAt')->exists()) {
+            throw Errors::notFound('Contato não encontrado.');
+        }
+        $row = Db::tx(function () use ($connection, $waId, $contactId) {
+            $row = app(ConversationStore::class)->resolve($connection, $waId, null, null);
+            $row->update(array_filter(['contactId' => $row->contactId ?? $contactId, 'assignedToId' => $row->assignedToId ?? Ctx::userId()]));
+
+            return $row;
+        });
+
+        return $this->get($row->id);
+    }
+
+    /**
+     * Texto de uma resposta rápida com os dados do cliente e do processo. O que não tem valor fica como está e volta em
+     * `missing`, para a pessoa completar antes de enviar. Sem contato vinculado, só o nome do perfil é conhecido.
+     *
+     * @return array{body: string, missing: list<string>}
+     */
+    public function fill(string $id, string $body): array
+    {
+        $c = $this->access->conversation($id);
+        $contactId = $c->contactId && Contact::query()->where('id', $c->contactId)->whereNull('deletedAt')->exists() ? $c->contactId : null;
+        $matterId = $c->matterId && Matter::query()->where('id', $c->matterId)->whereNull('deletedAt')->where($this->matters->visibilityWhere())->exists() ? $c->matterId : null;
+        $values = array_filter($this->documents->values(['clientId' => $contactId, 'matterId' => $matterId]), static fn ($v) => $v !== '');
+        if ($contactId === null && $c->profileName) {
+            $values['cliente.nome'] = $c->profileName;
+        }
+        $body = MessagesService::fill($body, $values);
+        preg_match_all('/\{\{\s*[a-z_]+\.[a-z_]+\s*\}\}/iu', $body, $m);
+
+        return ['body' => $body, 'missing' => array_values(array_unique($m[0]))];
+    }
+
+    /** Quem pode ser responsável pela conversa. @return list<array{id: string, name: string}> */
+    public function people(string $id): array
+    {
+        $c = $this->access->conversation($id);
+        $ids = $this->access->userIds(WhatsAppConnection::query()->where('id', $c->connectionId)->firstOrFail());
+
+        return User::admin()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])->map(static fn ($u) => ['id' => $u->id, 'name' => $u->name])->all();
+    }
+}

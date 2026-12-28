@@ -22,5 +22,10 @@ class SubscriptionQuota
         } catch (Throwable $e) {
             Log::warning("Cota de monitoramento de $tenantId será reconciliada depois: ".$e->getMessage());
         }
+        try {
+            $this->limits->reconcileWhatsapp($tenantId);
+        } catch (Throwable $e) {
+            Log::warning("Limite de números de WhatsApp de $tenantId será conferido depois: ".$e->getMessage());
+        }
     }
 }

@@ -1,0 +1,224 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Contact;
+use App\Models\MessageTemplate;
+use App\Models\WhatsAppConnection;
+use App\Models\WhatsAppConnectionAccess;
+use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppMessage;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** CRM › Conversas: recebimento, ordem dos eventos, acesso por número, envio, janela de 24 horas, vínculos e respostas rápidas. */
+class WhatsAppConversasTest extends TestCase
+{
+    use WhatsAppFixtures;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->platform();
+    }
+
+    private function meta(string $wamid = 'wamid.enviada'): void
+    {
+        Http::fake(['graph.facebook.com/*' => Http::response(['contacts' => [['wa_id' => '5511987654321']], 'messages' => [['id' => $wamid]]])]);
+    }
+
+    private function contact(array $t, string $name, string $phone = '(11) 98765-4321'): Contact
+    {
+        return Contact::admin()->create(['tenantId' => $t['tenant']->id, 'name' => $name, 'kind' => 'PERSON', 'isClient' => true, 'createdById' => $t['user']->id, 'phones' => [['type' => 'MOBILE', 'number' => $phone]]]);
+    }
+
+    public function test_mensagem_encontra_o_contato_pelo_telefone_e_conta_como_nao_lida(): void
+    {
+        $t = $this->office();
+        $contact = $this->contact($t, 'Ana Cliente');
+        $c = $this->conversation($this->number($t));
+        $this->assertSame($contact->id, $c->contactId);
+        $t['client']->get('/whatsapp/summary')->assertOk()->assertJsonPath('unread', 1);
+        $t['client']->get('/whatsapp/conversations')->assertOk()->assertJsonPath('items.0.name', 'Ana Cliente')->assertJsonPath('items.0.lastPreview', 'Bom dia');
+        $t['client']->post("/whatsapp/conversations/{$c->id}/read")->assertSuccessful();
+        $t['client']->get('/whatsapp/summary')->assertJsonPath('unread', 0);
+    }
+
+    public function test_dois_contatos_com_o_mesmo_telefone_quem_atende_escolhe(): void
+    {
+        $t = $this->office();
+        $a = $this->contact($t, 'Ana');
+        $this->contact($t, 'Bia');
+        // Sem o nono dígito, como a Meta às vezes manda.
+        $c = $this->conversation($this->number($t), '551187654321');
+        $this->assertNull($c->contactId);
+        $this->assertCount(2, $t['client']->get("/whatsapp/conversations/{$c->id}")->assertOk()->json('suggestions'));
+        $t['client']->patch("/whatsapp/conversations/{$c->id}", ['contactId' => $a->id])->assertOk()->assertJsonPath('contact.name', 'Ana');
+    }
+
+    public function test_situacao_atrasada_nao_volta_atras_e_a_adiantada_espera_a_mensagem(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $this->meta('wamid.ordem');
+        $id = $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-ordem', 'body' => 'Olá'])->assertSuccessful()->assertJsonPath('status', 'SENT')->json('id');
+        $status = static fn (string $s, string $wamid = 'wamid.ordem') => ['statuses' => [['id' => $wamid, 'status' => $s, 'timestamp' => (string) time()]]];
+        $this->deliver($n, 'messages', $status('read'));
+        $this->deliver($n, 'messages', $status('delivered'));
+        $this->assertSame('READ', WhatsAppMessage::admin()->findOrFail($id)->status);
+
+        $this->expectException(\RuntimeException::class);
+        $this->deliver($n, 'messages', $status('sent', 'wamid.ainda-nao-chegou'));
+    }
+
+    public function test_eco_do_celular_entra_na_conversa_e_nao_abre_a_janela(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $this->deliver($n, 'smb_message_echoes', ['message_echoes' => [['to' => '5511987654321'] + self::textMessage('551140000000', 'Falei pelo celular')]]);
+        $c = WhatsAppConversation::admin()->where('connectionId', $n->id)->sole();
+        $this->assertSame(['OUT', 'PHONE'], [self::lastMessage($c)->direction, self::lastMessage($c)->origin]);
+        $this->assertNull($c->lastInboundAt);
+        Http::fake();
+        $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-janela', 'body' => 'Oi'])->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_WINDOW_CLOSED');
+        Http::assertNothingSent();
+    }
+
+    public function test_janela_fecha_24_horas_depois_da_ultima_mensagem_do_cliente(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        WhatsAppConversation::admin()->where('id', $c->id)->update(['lastInboundAt' => Carbon::now()->subHours(24)->subMinute()]);
+        Http::fake();
+        $t['client']->get("/whatsapp/conversations/{$c->id}")->assertOk()->assertJsonPath('windowEndsAt', null);
+        $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-24h0', 'body' => 'Oi'])->assertStatus(422);
+        Http::assertNothingSent();
+    }
+
+    public function test_dois_cliques_enviam_uma_vez_e_quem_responde_assume(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        $this->meta();
+        $body = ['clientId' => 'tela-duplo', 'body' => 'Bom dia, Ana'];
+        $first = $t['client']->post("/whatsapp/conversations/{$c->id}/messages", $body)->assertSuccessful()->json('id');
+        $this->assertSame($first, $t['client']->post("/whatsapp/conversations/{$c->id}/messages", $body)->assertSuccessful()->json('id'));
+        Http::assertSentCount(1);
+        Http::assertSent(static fn (Request $r) => $r['to'] === '5511987654321' && $r['text']['body'] === 'Bom dia, Ana');
+        $this->assertSame([$t['user']->id, 'HUMAN', 0], [$c->refresh()->assignedToId, $c->aiState, $c->unreadCount]);
+    }
+
+    public function test_sem_resposta_da_meta_fica_nao_confirmada_e_nao_repete(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        $calls = 0;
+        Http::fake(static function () use (&$calls) {
+            $calls++;
+            throw new ConnectionException('cURL error 28: Operation timed out');
+        });
+        $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-queda', 'body' => 'Oi'])->assertSuccessful()->assertJsonPath('status', 'UNCONFIRMED');
+        $this->assertSame(1, $calls);
+    }
+
+    public function test_acesso_por_numero_e_isolamento_entre_escritorios(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t, ['accessMode' => 'SELECTED']);
+        $c = $this->conversation($n);
+        $member = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $member['client']->get('/whatsapp/summary')->assertOk()->assertJsonPath('connections', []);
+        foreach (['', '/messages'] as $path) {
+            $member['client']->get("/whatsapp/conversations/{$c->id}$path")->assertStatus(404);
+        }
+        $t['client']->patch("/whatsapp/conversations/{$c->id}", ['assignedToId' => $member['user']->id])->assertStatus(422);
+
+        WhatsAppConnectionAccess::admin()->create(['tenantId' => $t['tenant']->id, 'connectionId' => $n->id, 'userId' => $member['user']->id]);
+        $member['client']->get("/whatsapp/conversations/{$c->id}/messages")->assertOk()->assertJsonPath('items.0.body', 'Bom dia');
+
+        $other = $this->office();
+        $this->number($other);
+        $other['client']->get("/whatsapp/conversations/{$c->id}")->assertStatus(404);
+        $other['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-alheia', 'body' => 'Oi'])->assertStatus(404);
+        $this->assertSame([], $other['client']->get('/whatsapp/conversations')->assertOk()->json('items'));
+    }
+
+    public function test_mesclar_contatos_leva_as_conversas(): void
+    {
+        $t = $this->office();
+        $keep = $this->contact($t, 'Ana Souza', '(11) 91111-1111');
+        $gone = $this->contact($t, 'Ana S.');
+        $c = $this->conversation($this->number($t));
+        $this->assertSame($gone->id, $c->contactId);
+        $t['client']->post('/contacts/merge', ['keepId' => $keep->id, 'mergeIds' => [$gone->id], 'fieldChoices' => (object) []])->assertSuccessful();
+        $this->assertSame($keep->id, $c->refresh()->contactId);
+    }
+
+    public function test_mensagem_apagada_pelo_cliente_some_da_tela(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n, body: 'Mandei errado');
+        $wamid = self::lastMessage($c)->wamid;
+        $this->deliver($n, 'messages', ['messages' => [['from' => '5511987654321', 'id' => 'wamid.'.self::uid(8), 'timestamp' => (string) time(), 'type' => 'revoke', 'revoke' => ['original_message_id' => $wamid]]]]);
+        $t['client']->get("/whatsapp/conversations/{$c->id}/messages")->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.revoked', true)->assertJsonPath('items.0.body', null);
+    }
+
+    // ---------------------------------------------------------------- respostas rápidas
+
+    public function test_resposta_rapida_atalho_unico_e_quem_edita(): void
+    {
+        $t = $this->office();
+        $this->number($t);
+        $member = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $id = $member['client']->post('/quick-replies', ['shortcut' => 'bomdia', 'body' => 'Bom dia, {{cliente.nome}}'])->assertOk()->assertJsonPath('canEdit', true)->json('id');
+        $t['client']->post('/quick-replies', ['shortcut' => 'BomDia', 'body' => 'Outra'])->assertStatus(422);
+        $t['client']->post('/quick-replies', ['shortcut' => 'com espaço', 'body' => 'Outra'])->assertStatus(422);
+
+        $other = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $other['client']->get('/quick-replies')->assertOk()->assertJsonPath('0.canEdit', false);
+        $other['client']->post("/quick-replies/$id", ['shortcut' => 'bomdia', 'body' => 'Mudei'])->assertStatus(403);
+        $other['client']->del("/quick-replies/$id")->assertStatus(403);
+        $t['client']->post("/quick-replies/$id", ['shortcut' => 'ola', 'body' => 'Olá'])->assertOk()->assertJsonPath('shortcut', 'ola');
+        $member['client']->del("/quick-replies/$id")->assertStatus(204);
+    }
+
+    public function test_quem_nao_atende_nenhum_numero_nao_usa_respostas_rapidas(): void
+    {
+        $t = $this->office();
+        $this->number($t, ['accessMode' => 'SELECTED']);
+        $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER')['client']->get('/quick-replies')->assertStatus(403);
+    }
+
+    public function test_salvar_pela_tela_antiga_nao_apaga_o_atalho(): void
+    {
+        $t = $this->office();
+        $this->number($t);
+        $id = $t['client']->post('/quick-replies', ['shortcut' => 'endereco', 'body' => 'Rua A'])->assertOk()->json('id');
+        $t['client']->put("/message-templates/$id", ['kind' => 'QUICK', 'name' => 'Endereço', 'subject' => null, 'body' => 'Rua B'])->assertOk();
+        $row = MessageTemplate::admin()->findOrFail($id);
+        $this->assertSame(['endereco', 'Endereço', 'Rua B'], [$row->shortcut, $row->name, $row->body]);
+    }
+
+    public function test_preenche_a_resposta_com_o_contato_ou_so_com_o_nome_do_perfil(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $this->assertStringContainsString('Ana do WhatsApp', (string) $t['client']->post("/whatsapp/conversations/{$c->id}/fill", ['body' => 'Olá, {{cliente.nome}}'])->assertSuccessful()->json('body'));
+    }
+
+    public function test_desconectado_guarda_as_conversas_mas_nao_envia(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        WhatsAppConnection::admin()->where('id', $n->id)->update(['status' => 'DISCONNECTED']);
+        $t['client']->get("/whatsapp/conversations/{$c->id}/messages")->assertOk()->assertJsonCount(1, 'items');
+        $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-fora0', 'body' => 'Oi'])->assertStatus(409)->assertJsonPath('error.code', 'WHATSAPP_RECONNECT_REQUIRED');
+    }
+}

@@ -5,11 +5,12 @@ namespace App\Modules\Messages;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
+use App\Modules\WhatsApp\OutgoingFile;
 
 /** Mensagens ao cliente (ficha do contato e do processo) e modelos do escritório (Configurações). */
 class MessagesController extends Controller
 {
-    public function __construct(private MessagesService $svc) {}
+    public function __construct(private MessagesService $svc, private QuickRepliesService $quick) {}
 
     public function templates()
     {
@@ -33,6 +34,39 @@ class MessagesController extends Controller
     public function removeTemplate(string $id)
     {
         $this->svc->removeTemplate($id);
+    }
+
+    // Respostas rápidas das conversas do WhatsApp: a permissão de quem atende é conferida no serviço.
+
+    public function quickReplies()
+    {
+        return $this->quick->list();
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function createQuickReply()
+    {
+        return $this->quick->save(null, $this->body(Schemas::quickReply()), $this->uploaded('file', OutgoingFile::MAX_BYTES));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function updateQuickReply(string $id)
+    {
+        return $this->quick->save($id, $this->body(Schemas::quickReply()), $this->uploaded('file', OutgoingFile::MAX_BYTES));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(204)]
+    public function removeQuickReply(string $id)
+    {
+        $this->quick->remove($id);
+    }
+
+    public function quickReplyFile(string $id)
+    {
+        return $this->quick->file($id);
     }
 
     public function list()

@@ -19,6 +19,7 @@ final class Schemas
                 'knowledge' => Z::boolean()->optional(),
                 'research' => Z::boolean()->optional(),
                 'triage' => Z::boolean()->optional(),
+                'whatsapp' => Z::boolean()->optional(),
             ])->optional(),
             'members' => Z::enum(['ALL', 'ADMINS'], 'Opção inválida.')->optional(),
             'monthlyCreditLimit' => Z::coerceNumber()->int()->min(1, 'Use pelo menos 1 crédito.')->max(10_000_000)->optional()->nullable(),

@@ -43,6 +43,7 @@ use App\Modules\Superadmin\Libredesk\LibredeskSyncService;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Tenants\TenantsService;
+use App\Modules\WhatsApp\WhatsAppPlatform;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -419,6 +420,10 @@ class AuthService
         // Acordos pelo WhatsApp: só no escritório preparado para eles.
         if ($office && $session?->kind !== 'PORTAL' && AgreementSettingsService::forTenant($office->id)) {
             $features['agreements'] = true;
+        }
+        // Conversas do WhatsApp no CRM: além do plano, dependem do aplicativo da Meta e da liberação (Super Admin › Integrações).
+        if (($features['whatsapp'] ?? false) && ($session?->kind === 'PORTAL' || ! $office || ! app(WhatsAppPlatform::class)->releasedFor($office->id))) {
+            unset($features['whatsapp']);
         }
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.

@@ -1,0 +1,71 @@
+# WhatsApp no CRM
+
+Cada escritório conecta os próprios números pela API oficial da Meta e atende em **CRM › Conversas**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`. Não confundir com os [acordos pelo WhatsApp](acordos.md), que usam o assistente do próprio escritório.
+
+## Quem vê
+
+O módulo aparece quando as três condições valem:
+
+1. o plano tem a função `whatsapp`;
+2. o aplicativo da Meta está configurado em **Super Admin › Integrações › WhatsApp dos escritórios**;
+3. a liberação ali é "Só os escritórios escolhidos", com o escritório na lista, ou "Todos". O padrão é desligado.
+
+Conectar, configurar e desconectar números é só para administradores. As conversas de cada número são de todo o escritório ou das pessoas e equipes marcadas; administradores veem todas.
+
+## Limite de números
+
+`Plan.whatsappNumbers`, com exceção por escritório em Super Admin › escritório › Plano e limites. Acima do limite (plano menor, exceção vencida), os números mais novos ficam **suspensos**: recebem e mostram, mas não enviam. Nada é apagado, e eles voltam sozinhos quando sobra vaga (`PlanLimitsService::reconcileWhatsapp`).
+
+## Conexão
+
+A janela da Meta (cadastro incorporado) devolve ao navegador um código de uso único; o servidor o troca pelo token, confere a conta e o número por ele e assina os eventos da conta com endereço próprio (`override_callback_uri`).
+
+| Modo | O que muda |
+| --- | --- |
+| `COEXISTENCE` | O número continua no WhatsApp Business do celular. O Orvya pede contatos e histórico uma vez, em até 24 horas. Nunca chamar `/register`: desligaria o aplicativo do celular |
+| `CLOUD` | O número fica só no Orvya e precisa ser ativado com PIN |
+
+O aplicativo da Meta atende outros sistemas. Se a conta ou o número já aponta para outro endereço, a conexão é recusada em vez de tomá-lo. Um número ativo pertence a um só escritório.
+
+## Eventos
+
+`POST /api/v1/webhooks/whatsapp` confere a assinatura do aplicativo, guarda o evento cifrado em `WebhookEvent` e responde; a fila processa e apaga o conteúdo. O mesmo corpo repetido vale uma vez.
+
+`account_update` e a situação dos modelos não aceitam endereço próprio: a Meta os manda ao endereço geral do aplicativo, que os repassa com o corpo e a assinatura originais. Sem o repasse, a desconexão feita no celular só é percebida no próximo envio.
+
+- O `wamid` é único por escritório, e uma situação atrasada não volta atrás.
+- Só mensagem do cliente recebida ao vivo abre a janela de 24 horas. O que saiu pelo celular e o histórico não abrem.
+- O telefone acha o contato sozinho. Com dois contatos iguais, quem atende escolhe.
+- A Meta pode omitir o telefone: a conversa também guarda o identificador da pessoa (`bsuid`).
+
+## Envio
+
+A mensagem é gravada antes de falar com a Meta, com o `clientId` criado na tela: dois cliques não enviam duas. Sem resposta da Meta, fica `UNCONFIRMED` e **não é repetida sozinha**, porque o cliente pode tê-la recebido. Fora da janela de 24 horas, só modelo aprovado.
+
+A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`, com ffmpeg).
+
+## Respostas rápidas
+
+São os `MessageTemplate` do tipo `QUICK`, os mesmos de Configurações › Modelos de mensagem, com `shortcut` (único no escritório, sem diferenciar maiúsculas) e `attachment`. Quem atende algum número cria, e edita as próprias; administradores, todas. A tela e os aplicativos que não mandam o atalho não o apagam.
+
+A `/` abre a lista no começo da mensagem ou depois de um espaço. O texto entra na caixa já preenchido; variável sem dado segura o envio.
+
+## Orvya IA
+
+Por número: desligada, **sugerir** (padrão: o texto vai para a caixa) ou **automática**.
+
+A automática só tem duas ferramentas: consultar a base do assistente escolhido e passar para a equipe. Quem escreve é alguém de fora, então ela não lê nem altera dados do escritório. Ela para quando alguém responde, no Orvya ou no celular, e passa para a equipe quando o cliente pede uma pessoa, cita urgência, a base não responde, os créditos acabam, o áudio não é entendido ou o processo ligado está em segredo de justiça.
+
+O cliente recebe o que está na base do assistente do número: use um assistente só com o que pode ser dito a qualquer pessoa.
+
+## Áudio
+
+Com a chave da transcrição no Super Admin, o áudio do cliente vira texto por um serviço externo. Sem ela, o áudio só toca, e a IA automática passa a conversa para a equipe. Conversa ligada a processo em segredo de justiça nunca é transcrita.
+
+## Vínculos
+
+A conversa segue o contato na mescla. O contato com conversa não é apagado de vez pela lixeira, e o processo em segredo de justiça com conversa fica oculto, sem os dados: sem ele, a conversa voltaria a ser lida pela IA.
+
+## Ainda fora
+
+Disparo em massa, grupos, status, ligações e a tela nos aplicativos das lojas (funciona pelo navegador do celular).

@@ -37,31 +37,31 @@ class GlobalSeeder extends Seeder
     private const PLANS = [
         [
             'code' => 'ESSENCIAL', 'name' => 'Essencial', 'audience' => 'Para advogados autônomos e profissionais que estão começando.',
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 1, 'monitoredLawsuits' => 150, 'publicationNames' => 1,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 1, 'monitoredLawsuits' => 150, 'publicationNames' => 1, 'whatsappNumbers' => 1,
             'features' => self::FEATURES + ['billing' => true, 'financial' => true],
             'prices' => ['MONTHLY' => ['119.00', '95.20'], 'YEARLY' => ['1428.00', '714.00']], 'addons' => [],
         ],
         [
             'code' => 'PROFISSIONAL', 'name' => 'Profissional', 'audience' => 'Para profissionais e pequenos escritórios que precisam de mais recursos.',
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 3, 'monitoredLawsuits' => 400, 'publicationNames' => 2,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 3, 'monitoredLawsuits' => 400, 'publicationNames' => 2, 'whatsappNumbers' => 1,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['219.00', '175.20'], 'YEARLY' => ['2628.00', '1314.00']], 'addons' => [],
         ],
         [
             'code' => 'BUSINESS', 'name' => 'Business', 'audience' => 'Para escritórios em crescimento, com equipes e operações mais complexas.',
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 10, 'monitoredLawsuits' => 1500, 'publicationNames' => 5,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 10, 'monitoredLawsuits' => 1500, 'publicationNames' => 5, 'whatsappNumbers' => 2,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['419.00', '335.20'], 'YEARLY' => ['5028.00', '2514.00']], 'addons' => [],
         ],
         [
             'code' => 'ENTERPRISE', 'name' => 'Enterprise', 'audience' => 'Para grandes escritórios e operações jurídicas de maior porte.',
-            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 20, 'monitoredLawsuits' => 3000, 'publicationNames' => 10,
+            'isPublic' => true, 'trialDays' => 7, 'maxUsers' => 20, 'monitoredLawsuits' => 3000, 'publicationNames' => 10, 'whatsappNumbers' => 5,
             'features' => self::FEATURES,
             'prices' => ['MONTHLY' => ['1098.00', '878.40'], 'YEARLY' => ['13176.00', '6588.00']], 'addons' => [],
         ],
         [
             'code' => 'INTERNO', 'name' => 'Interno', 'audience' => null,
-            'isPublic' => false, 'trialDays' => 10, 'maxUsers' => 30, 'monitoredLawsuits' => 3000, 'publicationNames' => 15,
+            'isPublic' => false, 'trialDays' => 10, 'maxUsers' => 30, 'monitoredLawsuits' => 3000, 'publicationNames' => 15, 'whatsappNumbers' => 5,
             'features' => ['financial' => true, 'workflows' => true, 'publications' => true, 'customerPortal' => true, 'billing' => true],
             'prices' => ['MONTHLY' => ['1989.00', null], 'YEARLY' => ['21468.00', null]],
             'addons' => [['type' => 'EXTRA_USER', 'included' => 0, 'maxQuantity' => 20, 'unitPrice' => '59.00']],
@@ -197,7 +197,7 @@ class GlobalSeeder extends Seeder
             $plan = Plan::upsertOne(['code' => $p['code']], [
                 'name' => $p['name'], 'audience' => $p['audience'], 'isPublic' => $p['isPublic'], 'sortOrder' => $i,
                 'trialDays' => $p['trialDays'], 'maxUsers' => $p['maxUsers'],
-                'monitoredLawsuits' => $p['monitoredLawsuits'], 'publicationNames' => $p['publicationNames'], 'features' => $p['features'],
+                'monitoredLawsuits' => $p['monitoredLawsuits'], 'publicationNames' => $p['publicationNames'], 'whatsappNumbers' => $p['whatsappNumbers'], 'features' => $p['features'],
             ], [], 'admin');
             $prices = [];
             foreach ($p['prices'] as $cycle => [$value, $promo]) {

@@ -45,7 +45,7 @@ class AtendePlan
             return [
                 'codigo' => $plan['code'], 'nome' => $plan['name'], 'descricao' => $plan['description'], 'precos' => $prices === [] ? 'sob consulta com a equipe' : $prices,
                 'teste_gratis_dias' => $plan['trialDays'],
-                'limites' => ['usuarios' => $plan['maxUsers'], 'processos_monitorados' => $plan['monitoredLawsuits'], 'nomes_de_publicacoes' => $plan['publicationNames']],
+                'limites' => ['usuarios' => $plan['maxUsers'], 'processos_monitorados' => $plan['monitoredLawsuits'], 'nomes_de_publicacoes' => $plan['publicationNames'], 'numeros_de_whatsapp' => $plan['whatsappNumbers']],
                 'funcoes' => array_keys(array_filter((array) $plan['features'], static fn ($on) => $on === true)),
             ];
         }, $this->plans->publicList())];

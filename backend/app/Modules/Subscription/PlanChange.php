@@ -62,6 +62,7 @@ class PlanChange
         $checks = [
             ['maxUsers', $usage['users'], $eff('maxUsers', $plan->maxUsers)],
             ['publicationNames', $usage['publicationNames'], $eff('publicationNames', $plan->publicationNames)],
+            ['whatsappNumbers', $usage['whatsappNumbers'] ?? 0, $eff('whatsappNumbers', $plan->whatsappNumbers)],
             ['monitoredLawsuits', $usage['monitoredLawsuits'] + ($usage['suspendedMonitorings'] ?? 0), $eff('monitoredLawsuits', $plan->monitoredLawsuits)],
         ];
         $out = [];

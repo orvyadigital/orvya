@@ -305,6 +305,8 @@ model Plan {
   maxUsers          Int
   monitoredLawsuits Int
   publicationNames  Int
+  /// Números de WhatsApp que o escritório pode conectar ao CRM.
+  whatsappNumbers   Int            @default(0)
   features          Json
   prices            PlanPrice[]
   addons            PlanAddon[]
@@ -778,6 +780,7 @@ model Team {
   members    TeamMember[]
   activities Activity[]
   matters    Matter[]
+  whatsappAccess WhatsAppConnectionAccess[]
   createdAt  DateTime     @default(now())
 
   @@index([tenantId])
@@ -876,6 +879,7 @@ model Contact {
   entries           FinancialEntry[]
   odsignEnvelopes   OdsignEnvelope[]
   agreements              Agreement[]
+  whatsappConversations   WhatsAppConversation[]
 
   @@index([tenantId, name])
 }
@@ -907,6 +911,11 @@ model MessageTemplate {
   name        String
   subject     String?
   body        String
+  /// Resposta rápida: o atalho depois da barra, sem ela (único no escritório, sem diferenciar maiúsculas; índice parcial
+  /// na migração 20261228120000).
+  shortcut    String?
+  /// Anexo da resposta rápida: {"key", "name", "mime", "size"}.
+  attachment  Json?
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -1085,6 +1094,7 @@ model Matter {
   odsignEnvelopes         OdsignEnvelope[]
   agreements              Agreement[]
   agreementAuthorizations AgreementAuthorization[]
+  whatsappConversations   WhatsAppConversation[]
 
   @@index([tenantId, status])
   @@unique([tenantId, recordNumber])
@@ -3097,6 +3107,7 @@ model CaptainAssistant {
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  whatsappConnections WhatsAppConnection[]
 
   @@unique([tenantId, name])
   @@index([tenantId, enabled])
@@ -3545,4 +3556,178 @@ model AgreementEvent {
 
   @@unique([tenantId, dedupeKey])
   @@index([status, nextAttemptAt])
+}
+
+/// Número de WhatsApp do escritório, ligado pela API oficial da Meta (docs/modulos/whatsapp.md). Na Meta, um número só
+/// pode estar ativo num escritório (índice parcial na migração 20261228120000); desconectar guarda as conversas.
+model WhatsAppConnection {
+  id                String    @id @default(cuid())
+  tenantId          String
+  name              String
+  /// COEXISTENCE (o celular continua em uso) ou CLOUD (só no Orvya).
+  mode              String
+  wabaId            String
+  phoneNumberId     String
+  businessId        String?
+  displayPhone      String
+  verifiedName      String?
+  /// GREEN, YELLOW, RED ou UNKNOWN, como a Meta informa.
+  qualityRating     String?
+  /// Token da Meta e PIN das duas etapas do número (modo CLOUD), cifrados com Crypto.
+  tokenEnc          String?
+  pinEnc            String?
+  /// ACTIVE, RECONNECT_REQUIRED ou DISCONNECTED.
+  status            String    @default("ACTIVE")
+  statusReason      String?
+  /// Acima do limite do plano: recebe e mostra, mas não envia.
+  suspended         Boolean   @default(false)
+  /// A Meta recusou um envio por falta de forma de pagamento.
+  paymentIssueAt    DateTime?
+  /// ALL (todo o escritório) ou SELECTED (WhatsAppConnectionAccess). Administradores sempre veem.
+  accessMode        String    @default("ALL")
+  /// OFF, SUGGEST ou AUTO.
+  aiMode            String    @default("SUGGEST")
+  aiAssistantId     String?
+  /// Importação do celular: NONE, REQUESTED, RUNNING, DONE, DECLINED ou FAILED.
+  contactsSync      String    @default("NONE")
+  historySync       String    @default("NONE")
+  historyProgress   Int       @default(0)
+  /// A Meta só aceita o pedido de importação até 24 h depois da conexão.
+  syncDeadlineAt    DateTime?
+  templatesSyncedAt DateTime?
+  lastWebhookAt     DateTime?
+  connectedById     String?
+  connectedAt       DateTime  @default(now())
+  disconnectedAt    DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  aiAssistant       CaptainAssistant? @relation(fields: [aiAssistantId], references: [id], onDelete: SetNull)
+  access            WhatsAppConnectionAccess[]
+  conversations     WhatsAppConversation[]
+  templates         WhatsAppTemplate[]
+
+  @@unique([tenantId, phoneNumberId])
+  @@index([wabaId])
+}
+
+/// Quem atende o número: uma pessoa ou uma equipe por linha.
+model WhatsAppConnectionAccess {
+  id           String  @id @default(cuid())
+  tenantId     String
+  connectionId String
+  userId       String?
+  teamId       String?
+  connection   WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  team         Team?   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, userId])
+  @@unique([connectionId, teamId])
+  @@index([tenantId, userId])
+}
+
+/// Conversa de um número com uma pessoa. A Meta pode omitir o telefone: `bsuid` é a identidade dela na conta.
+model WhatsAppConversation {
+  id            String    @id @default(cuid())
+  tenantId      String
+  connectionId  String
+  waId          String?
+  bsuid         String?
+  profileName   String?
+  contactId     String?
+  matterId      String?
+  assignedToId  String?
+  /// OPEN ou CLOSED.
+  status        String    @default("OPEN")
+  /// Orvya IA automático: IDLE (pode responder) ou HUMAN (a equipe assumiu).
+  aiState       String    @default("IDLE")
+  handoffReason String?
+  handoffAt     DateTime?
+  unreadCount   Int       @default(0)
+  /// Última mensagem do cliente recebida ao vivo: abre a janela de 24 h (eco do celular e histórico não contam).
+  lastInboundAt DateTime?
+  lastMessageAt DateTime?
+  lastPreview   String?
+  lastDirection String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  connection    WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  contact       Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  matter        Matter?   @relation(fields: [matterId], references: [id], onDelete: SetNull)
+  messages      WhatsAppMessage[]
+
+  @@unique([connectionId, waId])
+  @@unique([connectionId, bsuid])
+  @@index([tenantId, lastMessageAt])
+  @@index([tenantId, contactId])
+  @@index([tenantId, assignedToId])
+}
+
+model WhatsAppMessage {
+  id               String    @id @default(cuid())
+  tenantId         String
+  conversationId   String
+  seq              BigInt    @default(autoincrement())
+  /// ID da mensagem na Meta.
+  wamid            String?
+  /// ID criado na tela: o mesmo envio repetido não vira outra mensagem.
+  clientId         String?
+  /// IN ou OUT.
+  direction        String
+  /// CUSTOMER, OFFICE (Orvya), PHONE (celular do escritório) ou AI.
+  origin           String
+  type             String
+  body             String?
+  payload          Json?
+  replyToWamid     String?
+  /// {"in": "👍", "out": "❤️"}
+  reactions        Json      @default("{}")
+  mediaId          String?
+  /// PENDING, READY, FAILED ou EXPIRED.
+  mediaStatus      String?
+  mediaKey         String?
+  mediaMime        String?
+  mediaName        String?
+  mediaSize        Int?
+  transcript       String?
+  /// PENDING, DONE, FAILED ou OFF.
+  transcriptStatus String?
+  /// RECEIVED, SENDING, UNCONFIRMED, SENT, DELIVERED, READ, PLAYED ou FAILED.
+  status           String
+  errorCode        Int?
+  errorText        String?
+  isHistory        Boolean   @default(false)
+  sentById         String?
+  sentAt           DateTime
+  editedAt         DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  conversation     WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, wamid])
+  @@unique([conversationId, clientId])
+  @@index([conversationId, sentAt, seq])
+  @@index([tenantId, mediaStatus])
+}
+
+/// Modelo de mensagem da conta na Meta (a única forma de escrever com a janela de 24 h fechada).
+model WhatsAppTemplate {
+  id              String   @id @default(cuid())
+  tenantId        String
+  connectionId    String
+  metaId          String
+  name            String
+  language        String
+  category        String
+  /// APPROVED, PENDING, REJECTED, PAUSED ou DISABLED.
+  status          String
+  parameterFormat String   @default("POSITIONAL")
+  components      Json     @default("[]")
+  rejectedReason  String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  connection      WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@unique([connectionId, metaId])
+  @@index([tenantId, status])
 }

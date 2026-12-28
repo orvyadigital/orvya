@@ -168,7 +168,7 @@ class TenantsTest extends TestCase
         ['tenant' => $tenant] = $this->escritorio();
         $service = app(PlanLimitsService::class);
         $usage = $service->usage($tenant->id);
-        $this->assertSame(['users' => 1, 'monitoredLawsuits' => 0, 'suspendedMonitorings' => 0, 'publicationNames' => 0], $usage);
+        $this->assertSame(['users' => 1, 'monitoredLawsuits' => 0, 'suspendedMonitorings' => 0, 'publicationNames' => 0, 'whatsappNumbers' => 0], $usage);
         $this->assertSame(['used' => 1, 'max' => 30, 'remaining' => 28], $service->assert('maxUsers', 1, $tenant->id));
         $tenant->update(['customLimits' => ['maxUsers' => ['value' => 1]]]);
         try {

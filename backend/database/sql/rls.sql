@@ -541,6 +541,7 @@ BEGIN
     ('DocumentTemplate', 'storageKey', false, 'tenants'),
     ('Contact', 'photoKey', false, 'tenants'),
     ('Expense', 'attachmentKeys', true, 'tenants'),
+    ('WhatsAppMessage', 'mediaKey', false, 'tenants'),
     ('TenantExport', 'fileKey', false, 'exports')
   ) AS refs(source, field, is_array, namespace)
   LOOP
@@ -778,6 +779,28 @@ ALTER TABLE "AgreementEvent" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "AgreementEvent" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "AgreementEvent";
 CREATE POLICY tenant_isolation ON "AgreementEvent" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+-- WhatsApp do escritório no CRM.
+ALTER TABLE "WhatsAppConnection" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WhatsAppConnection" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppConnection";
+CREATE POLICY tenant_isolation ON "WhatsAppConnection" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "WhatsAppConnectionAccess" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WhatsAppConnectionAccess" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppConnectionAccess";
+CREATE POLICY tenant_isolation ON "WhatsAppConnectionAccess" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "WhatsAppConversation" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WhatsAppConversation" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppConversation";
+CREATE POLICY tenant_isolation ON "WhatsAppConversation" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "WhatsAppMessage" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WhatsAppMessage" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppMessage";
+CREATE POLICY tenant_isolation ON "WhatsAppMessage" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "WhatsAppTemplate" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WhatsAppTemplate" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppTemplate";
+CREATE POLICY tenant_isolation ON "WhatsAppTemplate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 -- Última etapa: o GRANT geral do início alcança qualquer tabela criada por migração. Tudo no schema sem RLS
 -- fecha para o runtime, exceto os dados de referência somente leitura abaixo. Tabela nova de leitura global

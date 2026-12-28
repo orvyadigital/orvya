@@ -135,4 +135,9 @@ class Contact extends Model
     {
         return $this->hasMany(Agreement::class, 'contactId', 'id');
     }
+
+    public function whatsappConversations(): HasMany
+    {
+        return $this->hasMany(WhatsAppConversation::class, 'contactId', 'id');
+    }
 }
