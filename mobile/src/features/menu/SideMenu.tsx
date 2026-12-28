@@ -1,12 +1,12 @@
 import { Link, router, usePathname, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Counter } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { releaseUnsaved } from '@/components/FormScreen';
-import { Glass } from '@/components/Glass';
+import { Glass, LiquidGlass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
 import { PressScale } from '@/components/PressScale';
@@ -17,7 +17,6 @@ import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
-import { useWhatsAppSummary } from '@/features/whatsapp/api';
 import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
@@ -27,8 +26,6 @@ import { useTabs, type Tab } from './useTabs';
 
 interface Entry {
   icon: IconName;
-  /** No lugar do ícone: a foto da pessoa. */
-  leading?: ReactNode;
   label: string;
   onPress: () => void;
   hidden?: boolean;
@@ -39,11 +36,10 @@ interface Entry {
 }
 
 /** Abas que ficam só na barra de baixo. No menu fixo, que toma o lugar dela, aparecem todas. */
-const ONLY_BELOW = new Set(['assistente', 'perfil']);
+const ONLY_BELOW = new Set(['assistente', 'conversas']);
 /** O que se abre pelo menu: a primeira parte do endereço de cada área. */
 export const MENU_AREAS = [
   'quadro',
-  'conversas',
   'contatos',
   'atendimentos',
   'documentos',
@@ -52,12 +48,14 @@ export const MENU_AREAS = [
   'cobrancas',
   'configuracoes',
   'notificacoes',
+  'perfil',
   'busca',
 ] as const;
 
 /**
- * Menu lateral: as áreas do escritório numa lista só, com as regras de permissão do web. O rodapé é como o do app do Claude:
- * ajustes, pesquisa e notificações sempre à mão. Sair da conta fica em Meu perfil.
+ * Menu lateral: no alto, a marca e a foto da pessoa, que abre Meu perfil, onde também fica a saída da conta; embaixo, as áreas
+ * do escritório numa lista só, com as regras de permissão do web. O rodapé é como o do app do Claude: ajustes, pesquisa e
+ * notificações sempre à mão.
  *
  * No iPad deitado (`docked`), ele fica fixo ao lado da tela e toma o lugar da barra de abas: marca a área aberta, e escolher
  * outra troca a tela, em vez de empilhar mais uma.
@@ -72,8 +70,6 @@ export function SideMenu({ docked }: { docked?: boolean }) {
   const area = useArea();
   const office = useOfficeSwitch();
   const financial = perms.can('financial.access');
-  const whatsapp = useWhatsAppSummary().data;
-  const waiting = whatsapp?.unread ?? 0;
   const bottom = Math.max(insets.bottom - space.xs, space.md);
 
   /** Com o menu fixo, a tela ao lado pode ter algo por salvar: a pergunta de sempre vem antes da troca. */
@@ -91,11 +87,11 @@ export function SideMenu({ docked }: { docked?: boolean }) {
   const isHere = (name: string) => (docked ? area === name : pathname === `/${name}`);
 
   const tabs = useTabs();
-  const entryOf = ({ name, label, icon, badge }: Tab): Entry => ({
+  const entryOf = ({ name, label, icon, badge, waiting }: Tab): Entry => ({
     icon,
     label,
     current: isHere(name),
-    badge: badge ? { text: badge, spoken: `${badge} a tratar` } : undefined,
+    badge: badge && waiting ? { text: badge, spoken: waiting } : undefined,
     onPress: choose(() => {
       openHref(`/${name}` as Href);
       chooseTab(name);
@@ -107,22 +103,7 @@ export function SideMenu({ docked }: { docked?: boolean }) {
     onPress: go(`/${name}`),
   });
   const work: Entry[] = [
-    areaOf('quadro', { icon: 'kanban', label: 'Quadro de atividades' }),
-    areaOf('conversas', {
-      icon: 'whatsapp-line',
-      label: 'WhatsApp',
-      // Sem número conectado, só interessa a quem pode conectar um.
-      hidden:
-        !perms.feature('whatsapp') ||
-        !whatsapp ||
-        !(whatsapp.connections.length || perms.can('admin.access')),
-      badge: waiting
-        ? {
-            text: waiting > 99 ? '99+' : String(waiting),
-            spoken: plural(waiting, 'conversa não lida', 'conversas não lidas'),
-          }
-        : undefined,
-    }),
+    areaOf('quadro', { icon: 'kanban', label: 'CRM' }),
     areaOf('contatos', { icon: 'user', label: 'Contatos' }),
     areaOf('atendimentos', { icon: 'user-sound', label: 'Atendimentos' }),
     areaOf('documentos', { icon: 'file-alt', label: 'Documentos' }),
@@ -149,24 +130,33 @@ export function SideMenu({ docked }: { docked?: boolean }) {
     <View style={[styles.fill, { paddingTop: insets.top + space.sm }]}>
       <View style={[styles.brand, !!controls && { paddingLeft: controls }]}>
         <Logo width={92} />
+        <LiquidGlass style={styles.round}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Meu perfil"
+            accessibilityState={{ selected: isHere('perfil') }}
+            onPress={go('/perfil')}
+            style={({ pressed }) => [
+              styles.me,
+              isHere('perfil') && styles.current,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Avatar
+              name={me.user.name}
+              photo={me.user.hasPhoto ? '/me/photo' : null}
+              size={size.touch - space.xs * 2}
+              tone="soft"
+            />
+          </Pressable>
+        </LiquidGlass>
       </View>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.entries, { paddingBottom: bottom + size.touch + space.xxl }]}
       >
         <Entries
-          entries={[
-            ...tabs.filter(({ name }) => (docked ? name !== 'perfil' : !ONLY_BELOW.has(name))).map(entryOf),
-            ...work,
-            ...tabs
-              .filter(({ name }) => docked && name === 'perfil')
-              .map((tab) => ({
-                ...entryOf(tab),
-                leading: (
-                  <Avatar name={me.user.name} photo={me.user.hasPhoto ? '/me/photo' : null} tone="soft" />
-                ),
-              })),
-          ]}
+          entries={[...tabs.filter(({ name }) => docked || !ONLY_BELOW.has(name)).map(entryOf), ...work]}
         />
       </ScrollView>
       <MenuFooter
@@ -247,7 +237,7 @@ function MenuFooter({
 function Entries({ entries }: { entries: Entry[] }) {
   return entries
     .filter((entry) => !entry.hidden)
-    .map(({ icon, leading, label, onPress, badge, current }) => (
+    .map(({ icon, label, onPress, badge, current }) => (
       <PressScale
         key={label}
         to={0.98}
@@ -258,7 +248,7 @@ function Entries({ entries }: { entries: Entry[] }) {
         style={[styles.entry, current && styles.current]}
         pressedStyle={{ backgroundColor: colors.neutral }}
       >
-        {leading ?? <Icon name={icon} size="button" />}
+        <Icon name={icon} size="button" />
         <Text variant="input" numberOfLines={1} style={[styles.fill, current && fonts.semibold]}>
           {label}
         </Text>
@@ -267,7 +257,14 @@ function Entries({ entries }: { entries: Entry[] }) {
     ));
 }
 
-const AREAS = new Set<string>([...MENU_AREAS, 'agenda', 'processos', 'publicacoes', 'assistente', 'perfil']);
+const AREAS = new Set<string>([
+  ...MENU_AREAS,
+  'agenda',
+  'processos',
+  'publicacoes',
+  'assistente',
+  'conversas',
+]);
 
 /** Área à vista. Uma tela que não é de nenhuma, como uma atividade, continua na área de onde ela foi aberta. */
 function useArea() {
@@ -309,7 +306,22 @@ function useOfficeSwitch() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  brand: { height: size.touch, justifyContent: 'center', paddingHorizontal: space.xl },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    height: size.touch,
+    paddingLeft: space.xl,
+    paddingRight: space.md,
+  },
+  me: {
+    width: size.touch,
+    height: size.touch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: size.touch / 2,
+  },
+  pressed: { opacity: 0.6 },
   entries: { paddingHorizontal: space.md, paddingTop: space.xs },
   entry: {
     flexDirection: 'row',

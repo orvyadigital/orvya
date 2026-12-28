@@ -17,7 +17,7 @@ import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Menu, type MenuContent } from './Menu';
 import { Pop } from './Pop';
-import { useBlockLift, useFill, useGrouped } from './Surface';
+import { useBlockLift, useFill, useGrouped, useOnBlock } from './Surface';
 import { Text } from './Text';
 
 export interface FieldProps {
@@ -356,8 +356,15 @@ export function SearchField({
   useEffect(() => {
     latest.current = commit;
   });
+  // Sobre o branco, em que uma pílula branca sumiria, ela é a do iOS: cinza, com a lupa.
+  const onWhite = useOnBlock();
+  const fill = useFill();
   return (
-    <Glass inline style={[styles.search, style]}>
+    <Glass
+      inline
+      style={[styles.search, onWhite && [styles.searchOnWhite, { backgroundColor: fill }], style]}
+    >
+      {onWhite && <Icon name="search-field" color={colors.muted} />}
       <TextInput
         testID="pesquisa"
         accessibilityLabel={label}
@@ -551,6 +558,7 @@ const styles = StyleSheet.create({
     paddingLeft: space.lg,
     borderRadius: sizes.control / 2,
   },
+  searchOnWhite: { paddingLeft: space.md },
   searchInput: {
     flex: 1,
     minWidth: 0,

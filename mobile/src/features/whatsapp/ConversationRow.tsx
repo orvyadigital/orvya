@@ -11,9 +11,12 @@ import { ContactAvatar } from './ContactAvatar';
 import { isUnread } from './labels';
 import type { Conversation } from './types';
 
-const PHOTO = 52;
+const ANDROID = Platform.OS === 'android';
+/** A foto da lista e a distância até o nome, as do WhatsApp de cada plataforma: as arquivadas, em cima, se alinham com elas. */
+export const PHOTO = ANDROID ? 52 : 58;
+export const PHOTO_GAP = ANDROID ? space.md : space.md + 2;
 /** No Android, segurar a linha seleciona, como no WhatsApp de lá; no iPhone, abre o menu com a linha em destaque. */
-export const HOLD_SELECTS = Platform.OS === 'android';
+const HOLD_SELECTS = ANDROID;
 
 export const previewOf = ({ lastDirection, lastPreview, lastMessageAt }: Conversation) =>
   `${lastDirection === 'OUT' ? 'Escritório: ' : ''}${lastPreview ?? (lastMessageAt ? '' : 'Conversa nova')}`;
@@ -102,12 +105,16 @@ export function ConversationRow({
             {name}
           </Text>
           {time && (
-            <Text variant="small" tone={pending ? 'primary' : 'muted'} maxFontSizeMultiplier={1.3}>
+            <Text
+              variant={ANDROID ? 'small' : 'body'}
+              tone={pending ? 'primary' : 'muted'}
+              maxFontSizeMultiplier={1.3}
+            >
               {time}
             </Text>
           )}
         </View>
-        <View style={styles.line}>
+        <View style={[styles.line, styles.preview]}>
           <Text
             tone={pending ? 'default' : 'muted'}
             numberOfLines={details || handoffReason ? 1 : 2}
@@ -153,19 +160,22 @@ export function ConversationRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: PHOTO_GAP, paddingLeft: space.lg },
+  // No iPhone, toda linha tem a altura de duas de prévia, com o texto no alto, na direção da foto.
   body: {
     flex: 1,
     minWidth: 0,
-    minHeight: 76,
-    justifyContent: 'center',
+    minHeight: ANDROID ? 76 : 84,
+    justifyContent: ANDROID ? 'center' : 'flex-start',
     gap: 2,
-    paddingVertical: space.sm,
+    paddingVertical: ANDROID ? space.sm : space.sm + 2,
     paddingRight: space.lg,
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // As marcas e o contador ficam na primeira linha da prévia, embaixo da hora.
+  preview: { alignItems: 'flex-start' },
   grow: { flex: 1, minWidth: 0 },
-  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
+  dot: { width: 12, height: 12, marginTop: space.xs, borderRadius: 6, backgroundColor: colors.primary },
   handoff: { color: colors.warningText },
   check: {
     position: 'absolute',

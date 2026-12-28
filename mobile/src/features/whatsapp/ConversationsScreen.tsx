@@ -1,83 +1,114 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router, Stack, type Href } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, Stack, useScrollToTop, type Href } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Platform, StyleSheet, View, type FlatList } from 'react-native';
+import { useBottomSpace } from '@/components/BottomSpace';
+import { IconButton } from '@/components/Button';
 import { SearchField } from '@/components/Field';
-import { headerIcons, useHeaderLeft } from '@/components/Header';
+import { floatingIcons, headerIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
 import { PressScale } from '@/components/PressScale';
-import { ListHeader, PagedList } from '@/components/Screen';
-import { SelectField } from '@/components/Select';
+import { PagedList, TabHeader } from '@/components/Screen';
+import { optionsMenu } from '@/components/Select';
 import { EmptyState, QueryView } from '@/components/States';
 import { Page } from '@/components/Surface';
 import type { SwipeAction } from '@/components/SwipeRow';
-import { Tabs } from '@/components/Tabs';
+import { Text } from '@/components/Text';
 import { usePerms } from '@/lib/auth';
 import { haptics } from '@/lib/haptics';
 import { useRefetchOnFocus } from '@/lib/lists';
+import { goBack } from '@/lib/navigation';
 import { useBackClose } from '@/lib/useBackClose';
 import { colors, floatingShadow, space } from '@/theme';
 import { refreshConversations, useConversations, useWhatsAppSummary } from './api';
-import { ConversationRow, HOLD_SELECTS } from './ConversationRow';
+import { ConversationRow } from './ConversationRow';
+import { ArchivedRow, FilterPills, LargeTitle, SmallTitle } from './ConversationsTop';
 import { boxCount, BOXES, canStart, isUnread, type ListBox } from './labels';
 import { NewConversationSheet } from './NewConversationSheet';
 import type { Conversation, Summary } from './types';
 import { useConversationActions } from './useConversationActions';
 
-const TITLE = 'WhatsApp';
+const ANDROID = Platform.OS === 'android';
+const TITLE = 'Conversas';
+const ARCHIVED = 'Arquivadas';
+/** Quanto a lista rola até o título grande passar por baixo da barra. */
+const TITLE_GONE = 36;
 const FAB = 56;
+const ALL_NUMBERS = 'Todos os números';
 const open = (id: string) => router.push(`/conversas/${id}` as Href);
+const back = () => floatingIcons([{ icon: 'back', label: 'Voltar', onPress: goBack }]);
 
-/** As conversas de WhatsApp do escritório que a pessoa atende. */
-export function ConversationsScreen() {
+/** Aba Conversas: as do WhatsApp do escritório que a pessoa atende. */
+export const ConversationsScreen = () => <Conversations />;
+
+/** As arquivadas, numa tela por cima da aba. */
+export const ArchivedScreen = () => <Conversations archived />;
+
+function Conversations({ archived }: { archived?: boolean }) {
   const perms = usePerms();
   const summary = useWhatsAppSummary();
-  if (!perms.feature('whatsapp'))
-    return (
-      <Page>
-        <Stack.Screen options={{ title: TITLE }} />
-        <EmptyState
-          title="O WhatsApp não está disponível"
-          description="Este recurso não faz parte do plano do escritório."
-        />
-      </Page>
-    );
+  const admin = perms.can('admin.access');
   return (
-    <Page>
-      <Stack.Screen options={{ title: TITLE }} />
-      <QueryView query={summary} loading={<SkeletonRows avatar />}>
-        {(data) =>
-          data.connections.length ? (
-            <Inbox summary={data} />
+    <Page tab white>
+      {archived && <Stack.Screen options={{ headerShown: false, title: ARCHIVED }} />}
+      {summary.data?.connections.length ? (
+        <Inbox summary={summary.data} archived={archived} />
+      ) : (
+        <>
+          <TabHeader
+            title={archived ? ARCHIVED : TITLE}
+            brand={brandOf(archived, false)}
+            leading={archived && back()}
+          />
+          {!ANDROID && !archived && <LargeTitle>{TITLE}</LargeTitle>}
+          {perms.feature('whatsapp') ? (
+            <QueryView query={summary} loading={<SkeletonRows avatar />}>
+              {() => (
+                <EmptyState
+                  title={admin ? 'Conecte o WhatsApp do escritório' : 'Nenhum número liberado para você'}
+                  description={
+                    admin
+                      ? 'A conexão é feita no Orvya pelo computador, em Configurações › Integrações. Depois, as conversas aparecem aqui.'
+                      : 'Peça a um administrador para incluir você em um número de WhatsApp.'
+                  }
+                />
+              )}
+            </QueryView>
           ) : (
             <EmptyState
-              title={
-                perms.can('admin.access')
-                  ? 'Conecte o WhatsApp do escritório'
-                  : 'Nenhum número liberado para você'
-              }
-              description={
-                perms.can('admin.access')
-                  ? 'A conexão é feita no Orvya pelo computador, em Configurações › Integrações. Depois, as conversas aparecem aqui.'
-                  : 'Peça a um administrador para incluir você em um número de WhatsApp.'
-              }
+              title="O WhatsApp não está disponível"
+              description="Este recurso não faz parte do plano do escritório."
             />
-          )
-        }
-      </QueryView>
+          )}
+        </>
+      )}
     </Page>
   );
 }
 
-function Inbox({ summary }: { summary: Summary }) {
+/**
+ * O título da barra no iPhone, sempre no meio: o das arquivadas fica à vista, e o da aba espera o título grande sair. No
+ * Android, ele é o das outras abas, ao lado do botão do menu.
+ */
+const brandOf = (archived: boolean | undefined, scrolled: boolean) =>
+  ANDROID ? null : archived ? (
+    <Text variant="heading" accessibilityRole="header">
+      {ARCHIVED}
+    </Text>
+  ) : (
+    <SmallTitle shown={scrolled}>{TITLE}</SmallTitle>
+  );
+
+function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) {
   const client = useQueryClient();
   const perms = usePerms();
-  const insets = useSafeAreaInsets();
-  const headerLeft = useHeaderLeft();
+  const bottom = useBottomSpace();
   const actions = useConversationActions(summary);
-  const [box, setBox] = useState<ListBox>('ALL');
+  const rows = useRef<FlatList<Conversation>>(null);
+  useScrollToTop(rows);
+  const [scrolled, setScrolled] = useState(false);
+  const [box, setBox] = useState<ListBox>(archived ? 'CLOSED' : 'ALL');
   /** Lista (etiqueta) escolhida; vale no lugar da caixa. */
   const [tagId, setTagId] = useState<string>();
   const [q, setQ] = useState('');
@@ -103,13 +134,20 @@ function Inbox({ summary }: { summary: Summary }) {
     setMarked((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]));
 
   const many = summary.connections.length > 1;
-  const canCreate = !perms.readOnly && perms.can('records.create') && summary.connections.some(canStart);
+  const canCreate =
+    !archived && !perms.readOnly && perms.can('records.create') && summary.connections.some(canStart);
   // Uma API anterior não manda as listas.
   const lists = summary.lists ?? [];
-  const tabs = [
-    ...BOXES.map(({ value, label }) => ({ value: value as string, label, count: boxCount(summary, value) })),
-    ...lists.map(({ id, name }) => ({ value: `lista:${id}`, label: name, description: 'lista' })),
-  ];
+  const filters = archived
+    ? []
+    : [
+        ...BOXES.filter(({ value }) => value !== 'CLOSED').map(({ value, label }) => ({
+          value: value as string,
+          label,
+          count: boxCount(summary, value),
+        })),
+        ...lists.map(({ id, name }) => ({ value: `lista:${id}`, label: name, description: 'lista' })),
+      ];
   const choose = (value: string) => {
     stop();
     if (value.startsWith('lista:')) return setTagId(value.slice(6));
@@ -123,14 +161,13 @@ function Inbox({ summary }: { summary: Summary }) {
   };
   const selectionBar = () => {
     const [only] = selected;
-    const archived = selected.every(({ status }) => status === 'CLOSED');
     const pinned = selected.every((conversation) => conversation.pinned);
     const muted = selected.every((conversation) => conversation.muted);
     return headerIcons([
       {
         icon: 'pin',
         label: pinned ? 'Desafixar' : 'Fixar',
-        hidden: selected.some(({ status }) => status === 'CLOSED'),
+        hidden: archived,
         onPress: each((conversation) => conversation.pinned === pinned && actions.togglePin(conversation)),
       },
       {
@@ -199,10 +236,10 @@ function Inbox({ summary }: { summary: Summary }) {
   ];
   const trailingOf = (conversation: Conversation): SwipeAction[] => [
     {
-      label: conversation.muted ? 'Reativar' : 'Silenciar',
-      icon: conversation.muted ? 'bell' : 'bell-slash',
+      label: 'Mais',
+      icon: 'ellipsis-h',
       color: colors.gray,
-      onPress: () => void actions.toggleMute(conversation),
+      menu: { actions: actions.menuOf(conversation) },
     },
     ...(actions.canEdit
       ? [
@@ -218,55 +255,63 @@ function Inbox({ summary }: { summary: Summary }) {
 
   return (
     <View style={styles.fill}>
-      <Stack.Screen
-        options={
+      <TabHeader
+        title={selecting ? String(selected.length) : archived ? ARCHIVED : TITLE}
+        brand={brandOf(archived, scrolled)}
+        leading={
           selecting
-            ? {
-                title: String(selected.length),
-                headerLeft: () => headerIcons([{ icon: 'times', label: 'Cancelar seleção', onPress: stop }]),
-                headerRight: selectionBar,
-              }
-            : {
-                title: TITLE,
-                headerLeft,
-                headerRight: () =>
-                  headerIcons([
-                    {
-                      icon: 'plus',
-                      label: 'Nova conversa',
-                      // No Android, o botão fica embaixo, ao alcance do dedo.
-                      hidden: !canCreate || HOLD_SELECTS,
-                      onPress: () => setStarting(true),
-                    },
-                  ]),
-              }
+            ? floatingIcons([{ icon: 'times', label: 'Cancelar seleção', onPress: stop }])
+            : archived && back()
+        }
+        // No Android, o botão fica embaixo, ao alcance do dedo.
+        tint={ANDROID ? undefined : colors.primary}
+        actions={
+          selecting
+            ? selectionBar()
+            : canCreate &&
+              !ANDROID && (
+                <IconButton icon="plus" inverse label="Nova conversa" onPress={() => setStarting(true)} />
+              )
         }
       />
       <PagedList
+        ref={rows}
         testID="conversas-whatsapp"
         list={list}
         extraData={[marked, summary]}
         onRefresh={() => refreshConversations(client)}
+        onScroll={({ nativeEvent }) => setScrolled(nativeEvent.contentOffset.y > TITLE_GONE)}
+        scrollEventThrottle={32}
         skeleton={<SkeletonRows avatar />}
-        contentStyle={canCreate && HOLD_SELECTS ? styles.aboveFab : undefined}
+        contentStyle={canCreate && ANDROID && { paddingBottom: bottom + FAB + space.xxl * 2 }}
         header={
           <View>
-            <ListHeader>
+            {!ANDROID && !archived && <LargeTitle>{TITLE}</LargeTitle>}
+            <View style={styles.search}>
               <SearchField value={q} onSearch={setQ} label="Pesquisar nome ou telefone" />
-            </ListHeader>
-            <Tabs items={tabs} value={tagId ? `lista:${tagId}` : box} onChange={choose} />
-            {many && (
-              <ListHeader>
-                <SelectField
-                  value={connectionId}
-                  onChange={setConnectionId}
-                  clearLabel="Todos os números"
-                  placeholder="Todos os números"
-                  sheetTitle="Número do escritório"
-                  options={summary.connections.map(({ id, name }) => ({ value: id, label: name }))}
-                />
-              </ListHeader>
+            </View>
+            {(many || filters.length > 0) && (
+              <FilterPills
+                items={filters}
+                value={tagId ? `lista:${tagId}` : box}
+                onChange={choose}
+                number={
+                  many
+                    ? {
+                        label: summary.connections.find(({ id }) => id === connectionId)?.name ?? ALL_NUMBERS,
+                        chosen: !!connectionId,
+                        menu: optionsMenu({
+                          options: summary.connections.map(({ id, name }) => ({ value: id, label: name })),
+                          value: connectionId,
+                          onSelect: setConnectionId,
+                          clearLabel: ALL_NUMBERS,
+                        }),
+                      }
+                    : undefined
+                }
+              />
             )}
+            {box === 'ALL' && !tagId && !q && <ArchivedRow />}
           </View>
         }
         renderItem={(conversation, index) => (
@@ -302,8 +347,8 @@ function Inbox({ summary }: { summary: Summary }) {
           )
         }
       />
-      {canCreate && HOLD_SELECTS && !selecting && (
-        <View style={[styles.fab, { bottom: insets.bottom + space.lg }]}>
+      {canCreate && ANDROID && !selecting && (
+        <View style={[styles.fab, { bottom: bottom + space.lg }]}>
           <PressScale
             accessibilityRole="button"
             accessibilityLabel="Nova conversa"
@@ -327,7 +372,7 @@ function Inbox({ summary }: { summary: Summary }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  aboveFab: { paddingBottom: FAB + space.xxl * 2 },
+  search: { paddingHorizontal: space.lg, paddingVertical: space.md },
   fab: { position: 'absolute', right: space.lg },
   fabButton: {
     ...floatingShadow,

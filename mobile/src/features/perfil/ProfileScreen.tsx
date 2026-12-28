@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { MenuGroup, MenuRow } from '@/components/Row';
-import { ScrollScreen, TabHeader } from '@/components/Screen';
+import { ScrollScreen } from '@/components/Screen';
 import { Page } from '@/components/Surface';
 import { useAuth } from '@/lib/auth';
 import { useSignOut } from '@/lib/useSignOut';
@@ -12,15 +12,18 @@ import { PrivacyGroup } from './PrivacyGroup';
 import { ProfileHeader } from './ProfileHeader';
 import { SecurityGroup } from './SecurityGroup';
 
-/** Aba Meu perfil: tudo sobre a pessoa numa tela só, até a saída da conta. Nada aqui depende do escritório nem do modo de consulta. */
+/**
+ * Meu perfil, que abre pela foto no alto do menu lateral: tudo sobre a pessoa numa tela só, até a saída da conta. Nada aqui
+ * depende do escritório nem do modo de consulta.
+ */
 export function ProfileScreen() {
   const { refresh } = useAuth();
   const client = useQueryClient();
   const signOut = useSignOut();
   const reload = () => Promise.all([refresh(), client.invalidateQueries({ queryKey: ['me'] })]);
   return (
-    <Page grouped tab>
-      <TabHeader title="Meu perfil" />
+    <Page grouped>
+      <Stack.Screen options={{ title: 'Meu perfil' }} />
       <ScrollScreen onRefresh={reload} gap={space.xxl}>
         <ProfileHeader />
         <AccessGroup />

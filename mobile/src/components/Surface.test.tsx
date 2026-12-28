@@ -53,6 +53,19 @@ test('no claro, o bloco é branco, e o que fica dentro dele alterna com o cinza;
   });
 });
 
+test('a lista de conversas é branca também no iPhone, com a pesquisa cinza e sem blocos', async () => {
+  await render(
+    <Page white>
+      <Probe id="lista" />
+    </Page>,
+  );
+  expect(at('lista')).toEqual({
+    backdrop: shadesOf(layers.white[0]),
+    fill: shadesOf(layers.fill[1]),
+    grouped: false,
+  });
+});
+
 test('no iPhone, nenhum bloco nem campo tem sombra: o fundo dos Ajustes já os separa', async () => {
   await render(
     <Page grouped>

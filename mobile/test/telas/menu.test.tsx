@@ -1,4 +1,4 @@
-import { fireEvent, ME, openScreen, person, screen, server } from '../telas';
+import { fireEvent, ME, openScreen, person, screen, server, waitFor } from '../telas';
 import { SideMenu } from '@/features/menu/SideMenu';
 
 const open = (me = ME, answers: Record<string, unknown> = {}) =>
@@ -18,6 +18,7 @@ const open = (me = ME, answers: Record<string, unknown> = {}) =>
         'busca',
         'notificacoes',
         'configuracoes',
+        'perfil',
       ],
     },
   );
@@ -41,14 +42,15 @@ test('mostra só as áreas liberadas para a pessoa', async () => {
   expect(server.missing).toEqual([]);
 });
 
-test('os itens vêm em sequência, sem o que mora na barra de baixo e no rodapé', async () => {
+test('a foto vem no alto, e os itens, em sequência, sem o que mora na barra de baixo', async () => {
   await open();
   const names = (await screen.findAllByRole('button')).map(({ props }) => props.accessibilityLabel);
   expect(names).toEqual([
+    'Meu perfil',
     'Agenda',
     'Processos',
     'Publicações',
-    'Quadro de atividades',
+    'CRM',
     'Contatos',
     'Atendimentos',
     'Documentos',
@@ -60,17 +62,19 @@ test('os itens vêm em sequência, sem o que mora na barra de baixo e no rodapé
   ]);
 });
 
-test('o WhatsApp mostra as não lidas, e sem número conectado só aparece para quem administra', async () => {
-  const features = { ...ME.features, whatsapp: true };
-  const summary = { connections: [{ id: 'n1' }], unread: 3, mine: 0, unassigned: 0, lists: [] };
-  const lawyer = { features, membership: { profile: 'SUPERVISED_LAWYER', isAdmin: false } as never };
-  const first = await open(person(lawyer), { 'GET /whatsapp/summary': summary });
-  await fireEvent.press(await screen.findByLabelText('WhatsApp, 3 conversas não lidas'));
-  expect(screen).toHavePathname('/conversas');
-  await first.unmount();
-  await open(person(lawyer), { 'GET /whatsapp/summary': { ...summary, connections: [], unread: 0 } });
-  expect(await screen.findByText('Contatos')).toBeTruthy();
-  expect(screen.queryByText('WhatsApp')).toBeNull();
+test('a foto no alto abre Meu perfil', async () => {
+  await open();
+  await fireEvent.press(await screen.findByLabelText('Meu perfil'));
+  expect(screen).toHavePathname('/perfil');
+});
+
+test('as conversas do WhatsApp ficam só na barra de baixo', async () => {
+  await open(person({ features: { ...ME.features, whatsapp: true } }), {
+    'GET /whatsapp/summary': { connections: [{ id: 'n1' }], unread: 3, mine: 0, unassigned: 0, lists: [] },
+  });
+  await waitFor(() => expect(server.sent('GET /whatsapp/summary')).toHaveLength(1));
+  expect(await screen.findByText('CRM')).toBeTruthy();
+  for (const name of [/WhatsApp/, /Conversas/]) expect(screen.queryByLabelText(name)).toBeNull();
 });
 
 test('o rodapé leva aos ajustes, à pesquisa e às notificações, com o que falta ler', async () => {

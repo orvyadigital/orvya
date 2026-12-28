@@ -15,7 +15,7 @@ name: Tablet deitado
 - setOrientation: LANDSCAPE_LEFT
 # Só o menu fixo tem este nome: na barra de baixo, ele vem com a posição da aba.
 - extendedWaitUntil:
-    visible: 'Meu perfil'
+    visible: 'Orvya IA'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 86-tablet-deitado-agenda

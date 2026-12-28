@@ -23,7 +23,12 @@ name: Escuro, as outras abas
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 69-escuro-assistente
-- tapOn: 'Meu perfil, aba.*'
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: 'Meu perfil'
 - extendedWaitUntil:
     visible: 'Celular.*'
     timeout: 60000

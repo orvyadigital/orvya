@@ -10,6 +10,7 @@ import { haptics } from '@/lib/haptics';
 import { colors, space, type Color } from '@/theme';
 import { gloss } from './Glass';
 import { Icon, type IconName } from './Icon';
+import { Menu, type MenuContent } from './Menu';
 import { Text } from './Text';
 
 export interface SwipeAction {
@@ -17,7 +18,9 @@ export interface SwipeAction {
   icon: IconName;
   /** Preenchimento da pílula; o ícone fica em branco, e o nome, embaixo. */
   color: Color;
-  onPress: () => void;
+  onPress?: () => void;
+  /** Abre este menu, no lugar de `onPress`: o "Mais", com o que não coube na linha. */
+  menu?: MenuContent;
 }
 
 /** Só uma linha fica com as ações à mostra: abrir outra fecha a anterior, como no Mail. */
@@ -60,7 +63,7 @@ export function SwipeRow({
         const toTheRight = direction === SwipeDirection.RIGHT;
         if (toTheRight ? !direct : direct !== 'both') return;
         row.current?.close();
-        (toTheRight ? leading : trailing)[0]?.onPress();
+        (toTheRight ? leading : trailing)[0]?.onPress?.();
       }}
       onSwipeableWillClose={() => {
         if (opened === row.current) opened = null;
@@ -95,23 +98,42 @@ function Panel({
       importantForAccessibility="no-hide-descendants"
       style={[styles.panel, visible]}
     >
-      {actions.map(({ label, icon, color, onPress }) => (
-        <Pressable
-          key={label}
-          onPress={() => {
-            close();
-            onPress();
-          }}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-        >
-          <View style={[styles.pill, gloss(color)]}>
-            <Icon name={icon} color={colors.inverse} />
-          </View>
-          <Text variant="tiny" align="center" numberOfLines={2} maxFontSizeMultiplier={1.1}>
-            {label}
-          </Text>
-        </Pressable>
-      ))}
+      {actions.map(({ label, icon, color, onPress, menu }) => {
+        const closing = (act?: () => void) => () => {
+          close();
+          act?.();
+        };
+        const face = (
+          <>
+            <View style={[styles.pill, gloss(color)]}>
+              <Icon name={icon} color={colors.inverse} />
+            </View>
+            <Text variant="tiny" align="center" numberOfLines={2} maxFontSizeMultiplier={1.1}>
+              {label}
+            </Text>
+          </>
+        );
+        return menu ? (
+          <Menu
+            key={label}
+            menu={{
+              ...menu,
+              actions: menu.actions.map((action) => ({ ...action, onPress: closing(action.onPress) })),
+            }}
+            style={styles.action}
+          >
+            {face}
+          </Menu>
+        ) : (
+          <Pressable
+            key={label}
+            onPress={closing(onPress)}
+            style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+          >
+            {face}
+          </Pressable>
+        );
+      })}
     </Animated.View>
   );
 }

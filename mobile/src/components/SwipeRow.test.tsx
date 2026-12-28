@@ -46,6 +46,23 @@ test('os botões fecham a linha e fazem a ação', async () => {
   expect(remove.onPress).toHaveBeenCalledTimes(1);
 });
 
+test('o "Mais" abre um menu, e a escolha fecha a linha', async () => {
+  const read = jest.fn();
+  const more: SwipeAction = {
+    label: 'Mais',
+    icon: 'ellipsis-h',
+    color: colors.gray,
+    menu: { actions: [{ label: 'Marcar como lida', onPress: read }] },
+  };
+  await show({ trailing: [more] });
+  await render(mockRow.props.renderRightActions(progress, progress, { close: mockClose }));
+  await fireEvent.press(screen.getByText('Mais', { includeHiddenElements: true }));
+  expect(mockClose).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByText('Marcar como lida', { includeHiddenElements: true }));
+  expect(mockClose).toHaveBeenCalledTimes(1);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
 test('do lado direto, soltar já faz a ação e a linha volta', async () => {
   const [complete, remove] = [action('Concluir'), action('Excluir')];
   await show({ leading: [complete], trailing: [remove], direct: 'leading' });

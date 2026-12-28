@@ -15,7 +15,7 @@ const SCREENS = {
   processos: 'Processos',
   publicacoes: 'Publicações',
   assistente: 'Orvya IA',
-  perfil: 'Meu perfil',
+  conversas: 'Conversas',
 };
 
 /**
@@ -28,9 +28,7 @@ export default function TabsLayout() {
   const items = tabs.map((tab, index) => ({
     ...tab,
     // Sem isto, o VoiceOver leria a posição da aba em inglês.
-    spoken: [tab.label, tab.badge && `${tab.badge} a tratar`, `aba ${index + 1} de ${tabs.length}`]
-      .filter(Boolean)
-      .join(', '),
+    spoken: [tab.label, tab.waiting, `aba ${index + 1} de ${tabs.length}`].filter(Boolean).join(', '),
   }));
   return (
     <SideDrawer menu={<SideMenu />} docked={docked}>

@@ -155,7 +155,7 @@ const NOTICE_GROUPS: { title: string; notices: Notice[] }[] = [
       },
       {
         key: 'whatsapp',
-        icon: 'whatsapp-line',
+        icon: 'chats',
         label: 'Conversas do WhatsApp',
         hint: 'Quando o Orvya IA passar uma conversa para a equipe ou um número do escritório perder a conexão.',
         ...toggle('whatsapp'),

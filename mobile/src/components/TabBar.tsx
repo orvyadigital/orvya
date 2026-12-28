@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { alpha, colors, fonts, gradient, radius, space } from '@/theme';
+import { alpha, colors, fonts, gradient, layers, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { BottomSpace } from './BottomSpace';
 import { Glass } from './Glass';
@@ -57,6 +57,8 @@ export interface TabBarItem {
   label: string;
   icon: IconName;
   badge?: string;
+  /** A tela da aba é branca também no iPhone, e o esmaecido atrás da barra a acompanha. */
+  white?: boolean;
   /** O que o VoiceOver diz, com a posição. */
   spoken: string;
 }
@@ -79,6 +81,7 @@ export function TabBar({
   const step = width ? (width - INSET * 2) / items.length : 0;
   const current = state.routes[state.index].name;
   const index = items.findIndex((item) => item.name === current);
+  const backdrop = items[index]?.white ? layers.white[0] : colors.background;
 
   const offset = useSharedValue(-1);
   useEffect(() => {
@@ -107,10 +110,7 @@ export function TabBar({
       {/* O conteúdo clareia ao passar por trás da barra, para os nomes das abas continuarem legíveis. */}
       <View
         pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          gradient('to bottom', alpha(colors.background, 0), alpha(colors.background, 0.92)),
-        ]}
+        style={[StyleSheet.absoluteFill, gradient('to bottom', alpha(backdrop, 0), alpha(backdrop, 0.92))]}
       />
       <Glass
         accessibilityRole="tablist"

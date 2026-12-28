@@ -5,7 +5,12 @@ name: Meu perfil
 - extendedWaitUntil:
     visible: 'Hoje, .*'
     timeout: 120000
-- tapOn: 'Meu perfil, aba.*'
+- tapOn: 'Abrir o menu'
+- extendedWaitUntil:
+    visible: 'Contatos'
+    timeout: 60000
+- waitForAnimationToEnd
+- tapOn: 'Meu perfil'
 - extendedWaitUntil:
     visible: 'Celular.*'
     timeout: 60000

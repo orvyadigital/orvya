@@ -89,23 +89,27 @@ export const barOf = (backgroundColor: Color) => ({
 
 /**
  * Fundo da tela. `grouped` nas que mostram blocos (o registro aberto, ajustes, perfil, painéis, financeiro,
- * processos). No iPhone, todas são assim; no Android, as outras listas, os formulários e a conversa não têm blocos.
+ * processos). No iPhone, todas são assim, menos a lista de conversas (`white`); no Android, as outras listas, os formulários e
+ * a conversa não têm blocos.
  */
 export function Page({
   grouped,
+  white,
   tab,
   children,
   style,
   testID,
 }: {
   grouped?: boolean;
+  /** Branca também no iPhone, com as linhas de ponta a ponta, como a lista do WhatsApp. */
+  white?: boolean;
   /** Abertura de uma aba, que tem o próprio cabeçalho no lugar da barra do iPhone. */
   tab?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
-  const surface: Surface = { tone: grouped ? 'page' : PLAIN, depth: use(BaseContext) };
+  const surface: Surface = { tone: grouped ? 'page' : white ? 'white' : PLAIN, depth: use(BaseContext) };
   const backgroundColor = colorOf(surface);
   return (
     <SurfaceContext value={surface}>

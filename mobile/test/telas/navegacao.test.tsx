@@ -94,6 +94,10 @@ const drag = (x: number, velocityX: number) =>
     ]),
   );
 
+/** Um escritório com o WhatsApp no plano e um número conectado. */
+const WITH_WHATSAPP = person({ features: { ...ME.features, whatsapp: true } });
+const summary = { connections: [{ id: 'n1' }], unread: 3, mine: 0, unassigned: 0, lists: [] };
+
 /** O app com a raiz, a pilha e as abas de verdade, e as telas das abas em branco. */
 async function openTabs(received: number, me = ME, answers: Record<string, unknown> = {}) {
   server.on({
@@ -120,12 +124,13 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
       '(app)/(abas)/processos': Blank,
       '(app)/(abas)/publicacoes': Publications,
       '(app)/(abas)/assistente': AssistantTab,
-      '(app)/(abas)/perfil': Blank,
+      '(app)/(abas)/conversas': Blank,
       '(app)/assistente/conversas': Blank,
       '(app)/(cheia)/prazos': Blank,
       '(app)/busca': Search,
       '(app)/configuracoes': Blank,
       '(app)/notificacoes': Blank,
+      '(app)/perfil/index': Blank,
       '(app)/contatos/index': Contacts,
       '(app)/contatos/(folha)/novo': Blank,
       '(app)/processos/[id]': Matter,
@@ -138,43 +143,66 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
 test('o app abre na Agenda, e as abas têm nome e posição em português', async () => {
   await openTabs(12);
   await showBar();
-  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 3 de 4')).toBeTruthy();
+  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 3 de 3')).toBeTruthy();
   expect(screen.getByText('12')).toBeTruthy();
-  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeSelected();
-  await fireEvent.press(screen.getByLabelText('Processos, aba 2 de 4'));
+  expect(screen.getByLabelText('Agenda, aba 1 de 3')).toBeSelected();
+  await fireEvent.press(screen.getByLabelText('Processos, aba 2 de 3'));
   expect(screen).toHavePathname('/processos');
   expect(server.missing).toEqual([]);
-});
-
-test('a última aba é a da pessoa', async () => {
-  await openTabs(0);
-  await showBar();
-  await fireEvent.press(screen.getByLabelText('Meu perfil, aba 4 de 4'));
-  expect(screen).toHavePathname('/perfil');
 });
 
 test('a barra de abas dá lugar à barra da seleção e volta depois', async () => {
   await openTabs(0);
   await testRouter.push('/publicacoes');
-  expect(await screen.findByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
+  expect(await screen.findByLabelText('Agenda, aba 1 de 3')).toBeTruthy();
   await fireEvent.press(screen.getByText('Selecionar'));
-  expect(screen.queryByLabelText('Agenda, aba 1 de 4')).toBeNull();
+  expect(screen.queryByLabelText('Agenda, aba 1 de 3')).toBeNull();
   await fireEvent.press(screen.getByText('Cancelar'));
-  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
+  expect(screen.getByLabelText('Agenda, aba 1 de 3')).toBeTruthy();
 });
 
 test('sem publicações no plano, a aba some e nada é pedido ao servidor', async () => {
   await openTabs(12, person({ features: { ...ME.features, publications: false } }));
-  expect(await screen.findByLabelText('Processos, aba 2 de 3')).toBeTruthy();
+  expect(await screen.findByLabelText('Processos, aba 2 de 2')).toBeTruthy();
   expect(screen.queryByText('Publicações')).toBeNull();
   expect(server.sent('GET /publications/counts')).toEqual([]);
+});
+
+describe('Conversas do WhatsApp na barra', () => {
+  test('é a última aba e mostra as não lidas', async () => {
+    await openTabs(0, WITH_WHATSAPP, { 'GET /whatsapp/summary': summary });
+    await showBar();
+    await fireEvent.press(await screen.findByLabelText('Conversas, 3 conversas não lidas, aba 4 de 4'));
+    expect(screen).toHavePathname('/conversas');
+    expect(server.missing).toEqual([]);
+  });
+
+  test.each([
+    ['aparece para quem pode conectar um', true],
+    ['não aparece para o resto da equipe', false],
+  ])('sem número conectado, %s', async (_, isAdmin) => {
+    await openTabs(0, person({ features: WITH_WHATSAPP.features, membership: { isAdmin } }), {
+      'GET /whatsapp/summary': { ...summary, connections: [], unread: 0 },
+    });
+    await showBar();
+    // O aparelho guarda a resposta assim que ela chega: antes disso, ainda valeria a do teste anterior.
+    await waitFor(() => expect(storage.get('conversas-do-escritorio')).toBe(isAdmin ? ME.tenant!.id : null));
+    expect(screen.queryAllByLabelText(/^Conversas, aba/)).toHaveLength(isAdmin ? 1 : 0);
+  });
+
+  test('até o servidor responder, vale a última resposta para este escritório', async () => {
+    storage.set('conversas-do-escritorio', ME.tenant!.id);
+    await openTabs(0, WITH_WHATSAPP, { 'GET /whatsapp/summary': () => new Promise(() => undefined) });
+    await showBar();
+    expect(screen.getByLabelText('Conversas, aba 4 de 4')).toBeTruthy();
+  });
 });
 
 describe('Orvya IA na barra', () => {
   const HAS_IT = { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG };
 
-  test('vem antes do Perfil, com a conversa na própria aba', async () => {
-    await openTabs(0, ME, HAS_IT);
+  test('vem antes das Conversas do WhatsApp, com a conversa na própria aba', async () => {
+    await openTabs(0, WITH_WHATSAPP, { ...HAS_IT, 'GET /whatsapp/summary': summary });
     await showBar();
     await fireEvent.press(await screen.findByLabelText('Orvya IA, aba 4 de 5'));
     expect(screen).toHavePathname('/assistente');
@@ -192,7 +220,7 @@ describe('Orvya IA na barra', () => {
     storage.set('assistente-do-escritorio', ME.tenant!.id);
     await openTabs(0, ME, { 'GET /captain/status': () => new Promise(() => undefined) });
     await showBar();
-    expect(screen.getByLabelText('Orvya IA, aba 4 de 5')).toBeTruthy();
+    expect(screen.getByLabelText('Orvya IA, aba 4 de 4')).toBeTruthy();
   });
 });
 
@@ -263,17 +291,18 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
         .getAllByRole('button')
         .map(({ props }) => props.accessibilityLabel),
     ).toEqual([
+      'Meu perfil',
       'Agenda',
       'Processos',
       'Publicações, 12 a tratar',
       'Orvya IA',
+      'CRM',
       'Contatos',
       'Atendimentos',
       'Documentos',
       'Assinatura digital',
       'Financeiro',
       'Cobranças',
-      'Meu perfil',
       'Configurações',
       'Notificações',
     ]);
@@ -351,7 +380,7 @@ test('no iPad em pé, valem a barra de baixo e o menu que se abre', async () => 
   await openTabs(0);
   expect(screen.queryByTestId('menu-fixo')).toBeNull();
   expect(await screen.findByLabelText('Abrir o menu')).toBeTruthy();
-  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
+  expect(screen.getByLabelText('Agenda, aba 1 de 3')).toBeTruthy();
 });
 
 test('o formulário não tem botão na barra: fecha arrastando e, com o VoiceOver, pelo gesto de sair', async () => {
