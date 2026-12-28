@@ -193,7 +193,9 @@ export function SendMessageModal({
     // Na conversa do CRM a pessoa ainda revisa e envia: dá para abrir sem texto.
     if (!body.trim() && !inCrm) next.body = 'Obrigatório';
     setErrors(next);
-    if (Object.keys(next).length === 0) (inCrm ? openConversation : send).mutate();
+    if (Object.keys(next).length > 0) return;
+    if (inCrm) openConversation.mutate();
+    else send.mutate();
   };
 
   const max = MAX_BODY[channel];

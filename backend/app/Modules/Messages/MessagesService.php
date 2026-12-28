@@ -90,7 +90,12 @@ class MessagesService
         $this->audit->log(['action' => 'message.template.delete', 'entity' => 'MessageTemplate', 'entityId' => $id, 'before' => ['name' => $t->name, 'kind' => $t->kind]]);
     }
 
-    /** @template T @param callable(): T $save @return T */
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $save
+     * @return T
+     */
     private static function uniqueShortcut(callable $save): mixed
     {
         try {

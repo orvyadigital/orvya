@@ -9,14 +9,22 @@ import { keys, type Message } from './api';
 import { fileSize, formatText, hour } from './format';
 import { useMedia, useSeen } from './useMedia';
 
-const STATUS: Record<Message['status'], { label: string; icon: IconName; className?: string } | null> = {
-  SENDING: { label: 'Enviando', icon: 'clock' },
-  SENT: { label: 'Enviada', icon: 'check' },
-  DELIVERED: { label: 'Entregue', icon: 'check-double' },
-  READ: { label: 'Lida', icon: 'check-double', className: 'text-primary' },
-  FAILED: { label: 'Não enviada', icon: 'exclamation-circle', className: 'text-destructive' },
-  UNCONFIRMED: { label: 'Envio não confirmado', icon: 'question-circle', className: 'text-warning' },
-  RECEIVED: null,
+type SentStatus = Exclude<Message['status'], 'RECEIVED'>;
+const STATUS_ICON: Record<SentStatus, IconName> = {
+  SENDING: 'clock',
+  SENT: 'check',
+  DELIVERED: 'check-double',
+  READ: 'check-double',
+  FAILED: 'exclamation-circle',
+  UNCONFIRMED: 'question-circle',
+};
+const STATUS: Record<SentStatus, { label: string; className?: string }> = {
+  SENDING: { label: 'Enviando' },
+  SENT: { label: 'Enviada' },
+  DELIVERED: { label: 'Entregue' },
+  READ: { label: 'Lida', className: 'text-primary' },
+  FAILED: { label: 'Não enviada', className: 'text-destructive' },
+  UNCONFIRMED: { label: 'Envio não confirmado', className: 'text-warning' },
 };
 
 function FormattedText({ text }: { text: string }) {
@@ -264,7 +272,8 @@ export function MessageBubble({
 }) {
   const toast = useToast();
   const mine = message.direction === 'OUT';
-  const status = mine && !message.revoked ? STATUS[message.status] : null;
+  const sent = mine && !message.revoked && message.status !== 'RECEIVED' ? message.status : null;
+  const status = sent && STATUS[sent];
   const from =
     message.origin === 'AI'
       ? 'Orvya IA'
@@ -383,10 +392,10 @@ export function MessageBubble({
         {reactions.length > 0 && <span aria-label="Reações">{reactions.join(' ')}</span>}
         {message.edited && <span>Editada</span>}
         <time dateTime={message.sentAt}>{hour(message.sentAt)}</time>
-        {status && (
+        {sent && status && (
           <span className={cn('flex items-center gap-1', status.className)} title={status.label}>
-            <Icon name={status.icon} size="xs" aria-hidden />
-            {message.status === 'FAILED' || message.status === 'UNCONFIRMED' ? (
+            <Icon name={STATUS_ICON[sent]} size="xs" aria-hidden />
+            {sent === 'FAILED' || sent === 'UNCONFIRMED' ? (
               status.label
             ) : (
               <span className="sr-only">{status.label}</span>

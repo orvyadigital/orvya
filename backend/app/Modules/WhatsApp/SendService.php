@@ -208,7 +208,12 @@ class SendService
         return $message;
     }
 
-    /** @template T @param callable(): T $call @return T */
+    /**
+     * @template T
+     *
+     * @param  callable(): T  $call
+     * @return T
+     */
     private function guarded(WhatsAppConnection $connection, callable $call): mixed
     {
         try {

@@ -10,11 +10,9 @@ const pending = new WeakMap<QueryClient, Set<string>>();
  */
 export function whatsappChanged(qc: QueryClient, data: unknown) {
   const id =
-    data &&
-    typeof data === 'object' &&
-    'conversationId' in data &&
-    typeof data.conversationId === 'string' &&
-    data.conversationId;
+    data && typeof data === 'object' && 'conversationId' in data && typeof data.conversationId === 'string'
+      ? data.conversationId
+      : null;
   const waiting = pending.get(qc);
   if (waiting) {
     if (id) waiting.add(id);
