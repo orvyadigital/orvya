@@ -223,7 +223,7 @@ class SuperadminFichaTest extends TestCase
     {
         ['id' => $id] = $this->escritorio();
         $this->addMember($id, 'COLLABORATOR');
-        $plano = new Plan(['maxUsers' => 1, 'publicationNames' => 9, 'monitoredLawsuits' => 9]);
+        $plano = new Plan(['maxUsers' => 1, 'publicationNames' => 9, 'monitoredLawsuits' => 9, 'whatsappNumbers' => 1]);
         $excede = function (string $ate, ?Carbon $em) use ($id, $plano): bool {
             Tenant::admin()->findOrFail($id)->update(['customLimits' => ['maxUsers' => ['value' => 5, 'expiresAt' => $ate]]]);
 

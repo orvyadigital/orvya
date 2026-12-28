@@ -129,9 +129,9 @@ class SuperadminPanelTest extends TestCase
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'github'], $opsKeys);
-        // As 8 da área Plataforma (com a Fábrica de Cálculos) e as 3 da Operação (a Anthropic, a OpenAI e a IA dos
+        // As 9 da área Plataforma (com a Fábrica de Cálculos e o WhatsApp dos escritórios) e as 3 da Operação (a Anthropic, a OpenAI e a IA dos
         // escritórios saíram com a remoção da IA em 01/12/2026).
-        $this->assertSame(11, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        $this->assertSame(12, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

@@ -39,6 +39,9 @@ class VinculosDosCadastrosTest extends TestCase
      */
     private const SOLTOS_DE_PROPOSITO = ['Publication.matterId', 'Matter.parentMatterId', 'Matter.fromConsultationId', 'WhatsAppConversation.matterId'];
 
+    /** Têm nome de cliente e não apontam para ele: o ID que a tela cria para o mesmo envio não sair duas vezes. */
+    private const NAO_SAO_VINCULO = ['WhatsAppMessage.clientId'];
+
     /** @return array<string, list<string>> alvo (Contact, Matter, Consultation) => colunas "Model.coluna" */
     private static function colunas(): array
     {
@@ -54,7 +57,7 @@ class VinculosDosCadastrosTest extends TestCase
                     preg_match('/consultationIds?$/i', $field) => 'Consultation',
                     default => null,
                 };
-                if ($target) {
+                if ($target && ! in_array("$model.$field", self::NAO_SAO_VINCULO, true)) {
                     $out[$target]["$model.$field"] = true;
                 }
             }
