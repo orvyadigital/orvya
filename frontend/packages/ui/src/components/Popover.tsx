@@ -20,7 +20,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuPortal,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { Button } from '@orvya/ui/shadcn/button';
@@ -188,12 +192,14 @@ export interface MenuItem {
   separator?: boolean;
   group?: string;
   hidden?: boolean;
+  /** Submenu: o item só o abre, sem ação própria. */
+  items?: MenuItem[];
 }
 
 const ENABLED_ITEM = '[role="menuitem"]:not([data-disabled])';
 
 /** Itens de um menu, iguais no `Dropdown` e no menu do botão direito. */
-const menuItems = (items: MenuItem[]) =>
+const menuItems = (items: MenuItem[]): ReactNode =>
   items
     .filter((i) => !i.hidden)
     // Grupos sem título: o início de cada grupo vira uma divisória simples, só entre grupos (nunca no topo, no fim
@@ -206,6 +212,16 @@ const menuItems = (items: MenuItem[]) =>
     .map((i, idx) =>
       i.separator || i.group ? (
         <DropdownMenuSeparator key={idx} aria-label={i.group} />
+      ) : i.items ? (
+        <DropdownMenuSub key={idx}>
+          <DropdownMenuSubTrigger disabled={i.disabled}>
+            {i.icon}
+            {i.label}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuSubContent>{menuItems(i.items)}</DropdownMenuSubContent>
+          </DropdownMenuPortal>
+        </DropdownMenuSub>
       ) : i.href ? (
         <DropdownMenuItem
           key={idx}
@@ -385,7 +401,9 @@ export function Dropdown({
         onKeyDownCapture={(e) => {
           if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
           e.preventDefault();
-          const enabled = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(ENABLED_ITEM));
+          // O submenu fica em outro lugar da página, mas as teclas dele também passam por aqui.
+          const menu = (e.target as Element).closest('[role="menu"]') ?? e.currentTarget;
+          const enabled = Array.from(menu.querySelectorAll<HTMLElement>(ENABLED_ITEM));
           if (!enabled.length) return;
           const current = enabled.indexOf(document.activeElement as HTMLElement);
           const index =
