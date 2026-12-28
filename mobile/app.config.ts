@@ -111,7 +111,8 @@ const config: ExpoConfig = {
         imageWidth: 96,
         resizeMode: 'contain',
         backgroundColor: '#FFFFFF',
-        dark: { backgroundColor: '#000000' },
+        // Só no Android: no iPhone, uma abertura escura faria o app inteiro acompanhar o tema do aparelho.
+        android: { dark: { backgroundColor: '#000000' } },
       },
     ],
     [
