@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [3.9.0] — 28/12/2026
+
+- WhatsApp: conecte um número também por QR Code, com avisos sobre o risco de banimento e limites de envio para reduzi-lo
+- WhatsApp: no número por QR Code, entram as conversas dos últimos 6 meses, os nomes, as fotos de perfil, os arquivos e, se você quiser, os grupos
+- Super Admin: libere a conexão por QR Code para todos os escritórios ou só para alguns
+
 ## [3.8.0] — 28/12/2026
 
 - WhatsApp: novo ícone para os números em Coexistência
