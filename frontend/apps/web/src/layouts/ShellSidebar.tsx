@@ -201,7 +201,9 @@ export function ShellSidebar({
   const content = (
     <>
       {/* Sem respiro acima do primeiro item (desde 09/12/2026; antes, 4 px): o menu começa mais perto da logo. */}
-      <SidebarContent className="gap-3 px-0 pt-0 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">
+      {/* Encolhe até o espaço livre, para o menu saber quantos itens cabem e juntar os demais em "Mais" (navOverflow.ts), em
+          vez de rolar. A altura mínima, de 4 itens, só faz o menu rolar em telas baixas demais. */}
+      <SidebarContent className="min-h-41 shrink! gap-3 overflow-clip [overflow-clip-margin:4px] px-0 pt-0 pb-4 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">
         {children}
       </SidebarContent>
       {isMobile && DARK_MODE_ENABLED && (

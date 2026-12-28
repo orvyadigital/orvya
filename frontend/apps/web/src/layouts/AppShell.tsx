@@ -15,6 +15,7 @@ import {
   BriefcaseIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   CreditCardIcon,
   SearchIcon,
   SupportIcon,
@@ -50,6 +51,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -87,6 +89,7 @@ import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './
 import { ShellProfileButton } from './ShellUser';
 import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { APP_NAV_ICONS } from './navIcons';
+import { fittingCount, useNavSpace } from './navOverflow';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
 
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
@@ -185,12 +188,18 @@ function SearchMonitorButton({ className }: { className?: string }) {
   );
 }
 
+/** Item da lista do "Mais": a altura, o ícone e o fundo do item do menu lateral. */
+const overflowItemClass =
+  "min-h-9 text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4";
+
 function MainNavigation() {
   const perms = usePerms();
   useLiveEvents();
   useBrowserPush();
   const loc = useLocation();
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const { isMobile, state } = useSidebar();
+  const { ref: listRef, space } = useNavSpace();
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
   const publicationCounts = useQuery({
     queryKey: ['publications', 'counts'],
@@ -218,7 +227,7 @@ function MainNavigation() {
           countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade',
         }),
   };
-  // CRM: só o quadro, até o escritório ter WhatsApp; com ele, vira grupo, e as não lidas aparecem no grupo e em WhatsApp.
+  // CRM: só o quadro, até o escritório ter WhatsApp; com ele, vira grupo, e as não lidas aparecem no grupo e na Caixa de entrada.
   const conversations =
     whatsapp.data && (whatsapp.data.connections.length > 0 || perms.can('admin.access'))
       ? { count: whatsapp.data.unread, countLabel: 'não lidas' }
@@ -231,7 +240,7 @@ function MainNavigation() {
       ...conversations,
       children: [
         { to: '/app/crm', label: 'Atividades', exclude: '/app/crm/conversas' },
-        { to: '/app/crm/conversas', label: 'WhatsApp', ...conversations },
+        { to: '/app/crm/conversas', label: 'Caixa de entrada', ...conversations },
       ],
     }),
   };
@@ -310,10 +319,11 @@ function MainNavigation() {
   // espaço lateral (16 px até 29/11/2026; no menu recuado o botão centraliza o ícone, sem espaço lateral).
   // Itens de 36 px (17/12/2026, pedido do dono; no mesmo dia, 32 e depois 38 px; antes, 38 px).
   const navItemClass = cn(sidebarNavigationItemClass, 'h-9 px-3');
+  const childrenOf = (i: NavItem) => i.children?.filter((child) => !child.hidden) ?? [];
+  const isCurrent = (i: NavItem) => isActive(i) || childrenOf(i).some((child) => isActive(child, true));
   const renderGroup = (i: NavItem) => {
-    const children = i.children!.filter((child) => !child.hidden);
-    if (!children.length) return null;
-    const active = isActive(i) || children.some((child) => isActive(child, true));
+    const children = childrenOf(i);
+    const active = isCurrent(i);
     return (
       <Collapsible
         key={i.to}
@@ -360,7 +370,7 @@ function MainNavigation() {
     );
   };
   const render = (i: NavItem) =>
-    i.hidden ? null : i.children ? (
+    i.children ? (
       renderGroup(i)
     ) : (
       <SidebarMenuItem key={i.to}>
@@ -387,12 +397,87 @@ function MainNavigation() {
         </SidebarMenuButton>
       </SidebarMenuItem>
     );
+  // Os itens que não cabem na altura da tela ficam em "Mais", no fim do menu, que assim não rola (28/12/2026, pedido do dono).
+  const all = [...items, ...secondary].filter((i) => !i.hidden && (!i.children || childrenOf(i).length > 0));
+  const heights = all.map((i) => {
+    const row = space?.row ?? 0;
+    // Grupo aberto: cada subitem tem 32 px para os 36 px do item, mais 1 px entre eles e 4 px da lista. Recuado, não abre.
+    const open = expandedGroup === i.to && (isMobile || state === 'expanded');
+    return open ? row + childrenOf(i).length * ((row * 32) / 36 + 1) + 4 : row;
+  });
+  const visible = space ? fittingCount(heights, space.available, space.row) : all.length;
+  const overflow = all.slice(visible);
+  const overflowCount = overflow.reduce((sum, i) => sum + (i.count ?? 0), 0);
+  const overflowLink = (i: NavItem, child = false) => {
+    const active = isActive(i, child);
+    return (
+      <DropdownMenuItem key={i.to} asChild className={overflowItemClass} data-active={active}>
+        <NavLink
+          to={i.to}
+          aria-current={active ? 'page' : 'false'}
+          onClick={(event) => {
+            setExpandedGroup(null);
+            i.onClick?.(event);
+          }}
+        >
+          {i.icon}
+          <span className="min-w-0 truncate">{i.label}</span>
+          <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+        </NavLink>
+      </DropdownMenuItem>
+    );
+  };
   return (
     <ShellSidebar id="main-navigation" label="Menu principal" className="px-1.5" notice={<OfficeNotices />}>
       {/* Itens a 8 px das bordas do menu (6 px da navegação + 2 px do grupo; 17/12/2026, antes 14 px). */}
       <SidebarGroup className="px-0.5 py-0">
         {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
-        <SidebarMenu className="gap-px">{[...items, ...secondary].map(render)}</SidebarMenu>
+        <SidebarMenu ref={listRef} className="gap-px">
+          {all.slice(0, visible).map(render)}
+          {overflow.length > 0 && (
+            <SidebarMenuItem>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <SidebarMenuButton
+                    tooltip="Mais"
+                    className={cn(navItemClass, 'aria-expanded:bg-sidebar-accent')}
+                    isActive={overflow.some(isCurrent)}
+                  >
+                    <Icon name="ellipsis-h" />
+                    <span className="min-w-0 flex-1 truncate text-sm">Mais</span>
+                    <ShellNavCount count={overflowCount} label="a tratar" />
+                    <ChevronRightIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
+                  </SidebarMenuButton>
+                </DropdownMenuTrigger>
+                {/* No celular o menu ocupa a tela inteira: a lista abre para cima. */}
+                <DropdownMenuContent
+                  side={isMobile ? 'top' : 'right'}
+                  align={isMobile ? 'start' : 'end'}
+                  className="min-w-52"
+                >
+                  {overflow.map((i) =>
+                    i.children ? (
+                      <DropdownMenuSub key={i.to}>
+                        <DropdownMenuSubTrigger className={overflowItemClass} data-active={isCurrent(i)}>
+                          {i.icon}
+                          <span className="min-w-0 truncate">{i.label}</span>
+                          <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuPortal>
+                          <DropdownMenuSubContent>
+                            {childrenOf(i).map((child) => overflowLink(child, true))}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuPortal>
+                      </DropdownMenuSub>
+                    ) : (
+                      overflowLink(i)
+                    ),
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+          )}
+        </SidebarMenu>
         {/* "Experimente o Orvya IA" saiu do menu em 17/12/2026, a pedido do dono: o Orvya IA abre pelo botão ao lado da
             pesquisa. */}
       </SidebarGroup>

@@ -83,6 +83,8 @@ export function MobileNavigation({
     menu.focus({ preventScroll: true });
     const outside = (event: Event) => {
       const target = event.target;
+      // O "Mais" abre num portal, mas faz parte da navegação: enquanto está aberto, o toque fora fecha só ele.
+      if (document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]')) return;
       if (target instanceof Node && !menu.contains(target) && !trigger?.contains(target)) close.current();
     };
     const escape = (event: KeyboardEvent) => {
