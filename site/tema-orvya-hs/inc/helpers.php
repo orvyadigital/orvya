@@ -170,17 +170,24 @@ function orvya_tr_category_art(string $slug): string
 function orvya_tr_post_card(WP_Post $post, string $heading = 'h3'): string
 {
     $page = $post->post_type !== 'post';
-    $cats = get_the_category($post->ID);
+    $cats = $page ? [] : get_the_category($post->ID);
     $cat = $cats ? $cats[0] : null;
-    $excerpt = $page ? orvya_tr_meta('orvya_lede', $post->ID) : '';
-    $excerpt = $excerpt !== '' ? $excerpt : (has_excerpt($post) ? get_the_excerpt($post) : wp_trim_words(wp_strip_all_tags($post->post_content), 26));
+    /* Etiqueta do cartão: o tema do artigo ou, nas páginas, a seção em que ela está (Recursos, Soluções, Guias…). */
+    $label = $cat ? $cat->name : '';
+    if ($page) {
+        $parent = (int) wp_get_post_parent_id($post);
+        $label = $parent ? get_the_title($parent) : 'Página';
+    }
+    /* Páginas (na busca): a linha de apoio ou a descrição da página; o conteúdo bruto começa pelo caminho "Início › …". */
+    $lede = $page ? (orvya_tr_meta('orvya_lede', $post->ID) ?: orvya_tr_meta('orvya_seo_desc', $post->ID)) : '';
+    $excerpt = has_excerpt($post) ? get_the_excerpt($post) : wp_trim_words(wp_strip_all_tags($lede !== '' ? $lede : $post->post_content), 26);
     $date = get_the_date('j \d\e F \d\e Y', $post);
     ob_start();
     ?>
     <a class="tr-post-card tr-reveal" href="<?php echo esc_url(get_permalink($post)); ?>">
         <?php if (!$page) : ?><span class="tr-post-card__art" aria-hidden="true"><img src="<?php echo esc_url(orvya_tr_category_art($cat ? $cat->slug : '')); ?>" alt="" width="200" height="150" loading="lazy" decoding="async"></span><?php endif; ?>
         <span class="tr-post-card__body">
-            <?php if ($page) : ?><span class="tr-post-card__cat">Página</span><?php elseif ($cat) : ?><span class="tr-post-card__cat"><?php echo esc_html($cat->name); ?></span><?php endif; ?>
+            <?php if ($label !== '') : ?><span class="tr-post-card__cat"><?php echo esc_html($label); ?></span><?php endif; ?>
             <<?php echo $heading; ?> class="tr-post-card__title"><?php echo esc_html(get_the_title($post)); ?></<?php echo $heading; ?>>
             <span class="tr-post-card__excerpt"><?php echo esc_html($excerpt); ?></span>
             <span class="tr-post-card__foot"><?php if (!$page) : ?><time datetime="<?php echo esc_attr(get_the_date('c', $post)); ?>"><?php echo esc_html($date); ?></time><?php endif; ?><span class="tr-post-card__more"><?php echo $page ? 'Abrir página' : 'Ler artigo'; ?> <?php echo orvya_tr_arrow(16); ?></span></span>

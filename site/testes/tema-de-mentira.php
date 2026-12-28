@@ -2,7 +2,7 @@
 /*
  * WordPress mínimo para desenhar modelos do tema nos testes, sem rede e sem banco.
  *   php tema-de-mentira.php '<dados em JSON>' header.php parts/listing.php footer.php
- * Dados: tela (home, search, author, category), busca, posts [{id, tipo, titulo, resumo}].
+ * Dados: tela (home, search, author, category), busca, posts [{id, tipo, titulo, resumo, pai}].
  */
 define('ABSPATH', '/');
 define('ORVYA_TR_VERSION', 'teste');
@@ -16,10 +16,11 @@ class WP_Post
     public string $post_type;
     public string $post_title;
     public string $post_content;
+    public int $post_parent;
 
     public function __construct(array $p)
     {
-        [$this->ID, $this->post_type, $this->post_title, $this->post_content] = [$p['id'], $p['tipo'], $p['titulo'], $p['resumo'] ?? ''];
+        [$this->ID, $this->post_type, $this->post_title, $this->post_content, $this->post_parent] = [$p['id'], $p['tipo'], $p['titulo'], $p['resumo'] ?? '', $p['pai'] ?? 0];
     }
 }
 $wp_query = (object) ['max_num_pages' => 1];
@@ -47,7 +48,8 @@ function wp_trim_words(string $v, int $n): string { return implode(' ', array_sl
 function wp_make_link_relative(string $u): string { return (string) parse_url($u, PHP_URL_PATH); }
 function do_shortcode(string $v): string { return $v; }
 function get_option(string $k): mixed { return $k === 'page_for_posts' ? 11 : ''; }
-function get_the_title(WP_Post|int $p): string { return $p instanceof WP_Post ? $p->post_title : 'Blog'; }
+function get_the_title(WP_Post|int $p): string { return $p instanceof WP_Post ? $p->post_title : ($p === 3 ? 'Recursos' : 'Blog'); }
+function wp_get_post_parent_id(WP_Post $p): int { return $p->post_parent; }
 function get_permalink(WP_Post|int $p): string { return 'https://orvya.net/' . ($p instanceof WP_Post ? $p->ID : 'blog') . '/'; }
 function get_post_meta(int $id, string $k, bool $um = false): string { return ''; }
 function get_term_meta(int $id, string $k, bool $um = false): string { return ''; }

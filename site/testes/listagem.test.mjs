@@ -21,10 +21,15 @@ test('no resultado da busca, página não é apresentada como artigo do blog', (
   assert.ok(artigo.querySelector('img'));
 });
 
+test('na busca, a etiqueta da página é a seção em que ela está', () => {
+  const d = lista('index.php', { tela: 'search', busca: 'prazos', posts: [{ id: 30, tipo: 'page', titulo: 'Prazos', pai: 3 }] });
+  assert.equal(d.querySelector('.tr-post-card__cat').textContent, 'Recursos');
+});
+
 test('busca sem termo ou sem resultado diz o que aconteceu', () => {
-  assert.equal(lista('index.php', { tela: 'search', busca: '' }).querySelector('h1').textContent, 'Busca');
+  assert.equal(lista('index.php', { tela: 'search', busca: '' }).querySelector('h1').textContent, 'Busca no Orvya');
   const vazio = lista('index.php', { tela: 'search', busca: 'xyz', posts: [] });
-  assert.match(vazio.body.textContent, /Nenhum resultado encontrado\. Tente outras palavras\./);
+  assert.match(vazio.body.textContent, /Nada encontrado para essa busca\. Tente outra palavra ou escolha um tema acima\./);
   assert.match(lista('archive.php', { tela: 'author', posts: [] }).body.textContent, /Nenhum artigo encontrado\./);
 });
 

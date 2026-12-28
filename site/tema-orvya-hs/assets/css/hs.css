@@ -5,14 +5,10 @@
    cabeçalho, rodapé e os componentes do conteúdo das páginas.
    ===================================================================== */
 
-/* ---------- Fontes da referência (HubSpot Sans e HubSpot Serif), usadas com permissão do titular do site ---------- */
-@font-face{font-family:"HubSpot Sans";font-style:normal;font-weight:300 400;font-display:swap;src:url(../fonts/HubSpotSans-Book.woff2) format("woff2")}
-@font-face{font-family:"HubSpot Sans";font-style:normal;font-weight:500 600;font-display:swap;src:url(../fonts/HubSpotSans-Medium.woff2) format("woff2")}
+/* ---------- Fontes: títulos em HubSpot Serif (com permissão do titular do site); textos em Inter (OFL, 23/12/2026), declarada em orvya-base.css ---------- */
 @font-face{font-family:"HubSpot Serif";font-style:normal;font-weight:300;font-display:swap;src:url(../fonts/HubSpotSerif-Book.woff2) format("woff2")}
 @font-face{font-family:"HubSpot Serif";font-style:normal;font-weight:400 600;font-display:swap;src:url(../fonts/HubSpotSerif-Medium.woff2) format("woff2")}
-/* Alternativas livres (OFL), usadas só se as fontes acima não carregarem */
-@font-face{font-family:"Onest";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/onest-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
-@font-face{font-family:"Onest";font-style:normal;font-weight:300 700;font-display:swap;src:url(../fonts/onest-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+/* Alternativa livre (OFL) dos títulos, usada só se a fonte acima não carregar */
 @font-face{font-family:"Literata";font-style:normal;font-weight:300 600;font-display:swap;src:url(../fonts/literata-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Literata";font-style:normal;font-weight:300 600;font-display:swap;src:url(../fonts/literata-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
@@ -37,7 +33,7 @@
   --hs-on-dark:#F8F5EE;
   --hs-on-dark-muted:rgba(255,255,255,.62);
   --hs-focus:#2781F6;
-  --hs-sans:"HubSpot Sans","Onest",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --hs-sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --hs-serif:"HubSpot Serif","Literata",Georgia,"Times New Roman",serif;
   --hs-max:1220px;
   --hs-narrow:1080px;
@@ -1068,7 +1064,6 @@ body.hs-site .cookie-prefs dialog .solid{background:var(--hs-blue);border-color:
 /* telas do aplicativo nos artigos: a faixa sangra até a borda com a margem deste layout */
 body.hs-site .prose .app-telas{--gutter:var(--hs-gutter);scroll-padding-inline:var(--hs-gutter)}
 @media (max-width:720px){body.hs-site .prose .app-telas-6{grid-template-columns:none}} /* no celular, uma tela por vez, com rolagem */
-@media (max-width:359px){.hs-bar__actions{gap:6px}}
 
 /* =====================================================================
    PÁGINAS DE RECURSOS E SOLUÇÕES NO LAYOUT NOVO
@@ -1155,3 +1150,155 @@ body.hs-site .prose .app-telas{--gutter:var(--hs-gutter);scroll-padding-inline:v
 .hs-anchors__inner>a:first-child{margin-left:auto}
 .hs-anchors__inner>a:last-child{margin-right:auto}
 .hs-anchors a{padding:12px 14px 8px;font-size:15px}
+
+/* =====================================================================
+   REVISÃO DE 23/12/2026
+   ===================================================================== */
+
+/* ---------- Cabeçalho em celulares de até 359 px: logo, chamada e menu cabem na linha ---------- */
+@media (max-width:359px){
+  .hs-bar__inner{gap:8px}
+  .hs-brand__logo{width:92px}
+  .hs-bar__actions{gap:8px}
+  .hs-bar__actions .hs-btn--sm{padding:8px 10px;font-size:13px}
+  .hs-h1,.hs-hero--split .hs-h1,body.hs-site :is(.index-title,.article-title,.detail-hero) h1{font-size:33px;line-height:36px}
+}
+
+/* ---------- Capa: cartões com contorno, sem cortar o topo da tela, e com margem no celular ---------- */
+.hs-photo::before{content:"";position:absolute;inset:0;z-index:1;border:1px solid var(--hs-line);border-radius:inherit;pointer-events:none}
+.hs-photo img{transform:none;transform-origin:left top}
+@media (hover:hover) and (min-width:900px){.hs-photo:hover img{transform:scale(1.04)}}
+@media (max-width:899px){.hs-photos{scroll-padding-inline:var(--hs-gutter)}}
+
+/* ---------- Cabeçalho de seção: botão longo desce para a linha de baixo no celular ---------- */
+@media (max-width:767px){
+  .hs-head__rule{flex-wrap:wrap;gap:12px 16px}
+  .hs-head__rule .hs-btn{min-height:46px;padding:7px 16px;font-size:15px;line-height:28px}
+}
+
+/* ---------- Planos: cada linha do cartão alinhada com a dos vizinhos ---------- */
+body.hs-site .plan-offer:not([hidden]){align-self:start;justify-content:flex-start;flex-direction:row}
+body.hs-site .pricing-controls{margin-bottom:56px}
+@supports (grid-template-rows:subgrid){
+  @media (min-width:600px){
+    body.hs-site .plan-grid{row-gap:0!important}
+    body.hs-site .plan-card{display:grid;grid-row:span 9;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:0}
+    body.hs-site .plan-card>.plan-title{grid-row:1;margin-bottom:10px}
+    body.hs-site .plan-card>.plan-audience{grid-row:2;margin-bottom:10px}
+    body.hs-site .plan-card>.plan-offer{grid-row:3;margin-bottom:10px}
+    body.hs-site .plan-card>.plan-price{grid-row:4;margin-bottom:10px}
+    body.hs-site .plan-card>.plan-total{grid-row:5;margin-bottom:10px}
+    body.hs-site .plan-card>.plan-benefit{grid-row:6}
+    body.hs-site .plan-card>.button{grid-row:7;margin-bottom:12px!important}
+    body.hs-site .plan-card>.plan-checkout{grid-row:8;justify-self:center}
+    body.hs-site .plan-card>.plan-limits{grid-row:9}
+    .hs-plan{display:grid;grid-row:span 5;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:0}
+    .hs-plan>*{margin-bottom:12px!important}
+    .hs-plan>.hs-plan__tag{margin:0!important}
+    .hs-plan>h3{grid-row:1}
+    .hs-plan>.hs-plan__desc{grid-row:2}
+    .hs-plan>.hs-plan__price{grid-row:3}
+    .hs-plan>.hs-btn{grid-row:4;margin-top:8px}
+    .hs-plan>.hs-checks{grid-row:5}
+  }
+  @media (min-width:600px) and (max-width:1079px){
+    body.hs-site .plan-grid{margin-bottom:-40px}
+    body.hs-site .plan-card{margin-bottom:40px!important}
+  }
+}
+/* Preço com algarismos de largura natural (os de largura fixa deixavam vãos em 175 e 311). */
+body.hs-site .plan-price strong{font-variant-numeric:normal}
+/* Link do Assistente na lista do plano: sublinhado no azul da marca (era pêssego). */
+body.hs-site .cpt-plan-item a{text-decoration-color:var(--hs-blue)}
+/* O número e o que ele conta ficam juntos na lista do plano. */
+body.hs-site .plan-limits li>strong{margin-right:-5px}
+/* Cartões separados (tablet e celular): a aba "Recomendado" encaixa no topo reto do cartão. */
+@media (max-width:1079px){
+  body.hs-site .plan-card.featured{border-radius:0 0 var(--hs-r) var(--hs-r)!important}
+}
+@media (max-width:599px){
+  body.hs-site .plan-card.featured,.hs-plan--featured{margin-top:16px!important}
+  .hs-plan{border:1px solid var(--hs-line-mid)!important}
+  .hs-plan--featured{border-radius:0 0 var(--hs-r) var(--hs-r)}
+}
+/* Tabela de comparação: cabe no tablet e, no celular, a coluna dos recursos fica presa e deixa ver os planos. */
+@media (max-width:1199px){
+  body.hs-site .plan-table :is(th,td){padding:14px 10px;white-space:normal}
+}
+@media (max-width:899px){
+  body.hs-site .plan-table :is(tbody th,thead th:first-child){position:sticky;top:auto;left:0;z-index:1;min-width:128px;max-width:128px;box-shadow:1px 0 0 var(--hs-line);white-space:normal;line-height:1.4}
+  body.hs-site .plan-table table{width:max-content;min-width:100%}
+  body.hs-site .plan-table :is(tbody td,thead th:not(:first-child)){min-width:112px}
+  body.hs-site .plan-table thead th{font-size:14px}
+}
+/* Perguntas de "Contratação e assinatura": o sinal de mais à direita, como nas outras páginas. */
+body.hs-site .pricing-info summary{display:flex;align-items:center;justify-content:space-between;gap:24px}
+body.hs-site .pricing-info details+ul{margin-top:20px}
+
+/* ---------- Assistente: painel escuro com texto claro e respiro depois dos títulos ---------- */
+body.hs-site .cpt-plan h2{color:#fff}
+body.hs-site .cpt-plan .eyebrow{color:var(--cpt-300)}
+body.hs-site .cpt-plan .text-link{color:#fff!important}
+.cpt-plan h2+p{margin-top:14px}
+body.hs-site .tr-sections .section>h2+.lede{margin-top:16px}
+.cpt-skills li b::before{line-height:1}
+.cpt-panel code{font-family:inherit;font-variant-numeric:tabular-nums}
+.cpt-stack>*{min-width:0;max-width:100%}
+@media (max-width:359px){.cpt-composer{flex-wrap:wrap}}
+
+/* ---------- Grades de três colunas sem buraco na última fileira ---------- */
+@media (min-width:900px){
+  .hs-catalog>:last-child:nth-child(3n+1):not(:first-child){grid-column:1/-1}
+  body.hs-site .benefit-list:has(>:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}
+  body.hs-site .benefit-list:has(>:nth-child(5):last-child)>*{grid-column:span 2}
+  body.hs-site .benefit-list:has(>:nth-child(5):last-child)>:nth-last-child(-n+2){grid-column:span 3}
+}
+
+/* ---------- Contato: formulário de uma etapa só não mostra barra de etapas ---------- */
+body.hs-site .contact-form .contact-steps{display:none}
+body.hs-site .contact-consent a{text-decoration:underline;text-underline-offset:3px}
+body.hs-site .contact-form [data-contact-result]:empty{display:none}
+
+/* ---------- Ferramentas: campos com a mesma altura e verificação em uma linha ---------- */
+.tool-fields :is(input,select){box-sizing:border-box;height:50px}
+.public-tool [data-challenge]{--altcha-max-width:340px;font-size:15px;line-height:1.4}
+
+/* ---------- Blog no celular: os temas rolam de lado em uma linha ---------- */
+@media (max-width:767px){
+  .tr-topic-tabs{flex-wrap:nowrap;margin-inline:calc(-1 * var(--hs-gutter));padding:3px var(--hs-gutter);overflow-x:auto;scroll-padding-inline:var(--hs-gutter);scrollbar-width:none}
+  .tr-topic-tabs::-webkit-scrollbar{display:none}
+  .tr-topic-tabs a{flex:none;white-space:nowrap}
+}
+/* Telas do aplicativo nos artigos: a mesma margem da página (a antiga passava 4 px da borda). */
+@media (max-width:720px){
+  .prose .app-telas{margin-inline:calc(-1 * var(--hs-gutter));padding-inline:var(--hs-gutter);scroll-padding-inline:var(--hs-gutter)}
+}
+
+/* ---------- Diretórios de software: rótulo em duas linhas no computador ---------- */
+@media (min-width:900px){.hs-logos__label{max-width:284px}}
+
+/* ---------- Diretórios de software no celular ---------- */
+@media (max-width:599px){
+  .hs-badges__list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .hs-badge{width:auto}
+  .hs-badge:last-child:nth-child(odd){grid-column:1/-1}
+}
+
+/* ---------- Textos pequenos em azul: tom com contraste de leitura (4,5:1) ---------- */
+.hs-case__kicker,.hs-tile,.hs-tile:nth-child(3n),.hs-tile:nth-child(4n),.cpt-link{color:var(--hs-blue-hover)}
+
+/* ---------- Rodapé ---------- */
+.hs-foot__apps .store-buttons{margin:0}
+.hs-foot__apps p{line-height:1.5}
+@media (max-width:599px){
+  .hs-foot__legal>*+*{border-left:0!important}
+  .hs-foot__legal :is(a,button){padding:6px 12px}
+}
+
+/* ---------- Preferências de cookies ---------- */
+body.hs-site .cookie-prefs .cookie-head button{display:grid;place-items:center;flex:none;width:44px;min-height:44px;padding:0}
+body.hs-site .cookie-prefs .cookie-head{margin-bottom:8px}
+@media (max-width:599px){
+  body.hs-site .cookie-prefs dialog .cookie-actions{display:flex;flex-wrap:wrap;gap:12px}
+  body.hs-site .cookie-prefs dialog .cookie-actions button{flex:1 1 auto}
+}

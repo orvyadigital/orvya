@@ -6,9 +6,9 @@ e os geradores do conteúdo das páginas reestruturadas, para revisão e histór
 ## Tema `orvya-hs` (ativo desde 16/12/2026)
 
 Layout no padrão de sites de software B2B de referência (HubSpot): barra utilitária, menu principal com painéis
-abertos no clique, barra fixa com o ícone da marca ao rolar, fontes HubSpot Sans e HubSpot Serif (usadas com
-permissão do titular; os arquivos `assets/fonts/HubSpot*.woff2` ficam só no servidor e não entram neste
-repositório público), com Onest e Literata (OFL) como alternativas, ícones Lucide (ISC) em
+abertos no clique, barra fixa com o ícone da marca ao rolar, títulos em HubSpot Serif (usada com permissão do
+titular) e textos em Inter (OFL), com os arquivos das duas só no servidor, fora deste repositório público, Literata
+(OFL) como alternativa dos títulos, ícones Lucide (ISC) em
 `assets/img/hs-icons.svg` com os mesmos ids `oi-*` do conjunto anterior, ícones das lojas de aplicativos do Simple Icons (CC0),
 fundo creme, cartões com borda fina, faixa final escura e rodapé em colunas. Mantém a cor primária (`#2781F6`)
 e os logotipos do Orvya. O Orvya IA tem marca própria, com o nome e os botões em Tinta e azul só num arco do

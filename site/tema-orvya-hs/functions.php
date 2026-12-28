@@ -10,7 +10,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('ORVYA_TR_VERSION', '2.3.12');
+define('ORVYA_TR_VERSION', '2.3.13');
 define('ORVYA_TR_DIR', __DIR__);
 
 require_once ORVYA_TR_DIR . '/inc/helpers.php';
@@ -44,7 +44,7 @@ add_action('wp_head', function () {
     $fonts = get_template_directory_uri() . '/assets/fonts/';
     echo '<meta name="theme-color" content="#ffffff">' . "\n";
     echo '<link rel="icon" href="' . esc_url(get_template_directory_uri() . '/assets/img/orvya-icone-app-azul.svg') . '" type="image/svg+xml">' . "\n";
-    echo '<link rel="preload" href="' . esc_url($fonts . 'HubSpotSans-Book.woff2') . '" as="font" type="font/woff2" crossorigin="anonymous">' . "\n";
+    echo '<link rel="preload" href="' . esc_url($fonts . 'inter-normal-latin.woff2') . '" as="font" type="font/woff2" crossorigin="anonymous">' . "\n";
     echo '<link rel="preload" href="' . esc_url($fonts . 'HubSpotSerif-Book.woff2') . '" as="font" type="font/woff2" crossorigin="anonymous">' . "\n";
     if (is_front_page()) {
         echo '<link rel="preload" as="image" href="/telas/publicacoes.webp" fetchpriority="high">' . "\n";
@@ -141,10 +141,25 @@ add_filter('body_class', function (array $classes) {
     return $classes;
 });
 
-/* Listagens do blog com 10 artigos por página, como no orvya.net. */
+/* Listagens do blog e busca com 12 itens por página: fileiras de três sempre completas (o sitemap usa a mesma conta, em orvya-site/inc/seo.php). */
 add_action('pre_get_posts', function (WP_Query $q) {
-    if (!is_admin() && $q->is_main_query() && ($q->is_home() || $q->is_category() || $q->is_author() || $q->is_tag())) {
-        $q->set('posts_per_page', 10);
+    if (is_admin() || !$q->is_main_query()) {
+        return;
+    }
+    if ($q->is_home() || $q->is_category() || $q->is_author() || $q->is_tag() || $q->is_search()) {
+        $q->set('posts_per_page', 12);
+    }
+    /* A busca não mostra as páginas de campanha (chegada dos anúncios) nem as que ficam fora do Google (noindex). */
+    if ($q->is_search()) {
+        $campanhas = get_page_by_path('campanhas');
+        if ($campanhas) {
+            $q->set('post_parent__not_in', [$campanhas->ID]);
+        }
+        $q->set('meta_query', [
+            'relation' => 'OR',
+            ['key' => 'orvya_robots', 'compare' => 'NOT EXISTS'],
+            ['key' => 'orvya_robots', 'value' => 'noindex', 'compare' => 'NOT LIKE'],
+        ]);
     }
 });
 

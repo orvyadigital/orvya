@@ -18,18 +18,23 @@ test('no celular, o botão ao lado do selo da seção passa para a linha de baix
 test('em 320 px, a barra do cabeçalho cabe na tela', () => {
   const acoes = pagina(doTema('header.php')).querySelector('.hs-bar__actions');
   assert.equal(estilo(acoes, 'gap', { largura: 375 }), '14px');
-  assert.equal(estilo(acoes, 'gap', { largura: 320 }), '6px', 'com 14px, o menu passa 1 px da tela');
+  assert.equal(estilo(acoes, 'gap', { largura: 320 }), '8px', 'com 14px, o menu passa 1 px da tela');
+  assert.equal(estilo(acoes.closest('.hs-bar').querySelector('.hs-brand__logo'), 'width', { largura: 320 }), '92px');
 });
 
-const TABELA = '<details class="plan-compare" open><div class="plan-table"><table><thead><tr><th>Recurso</th></tr></thead></table></div></details>';
+const TABELA = '<details class="plan-compare" open><div class="plan-table"><table><thead><tr><th>Recurso</th><th>Essencial</th></tr></thead></table></div></details>';
 
 test('a comparação dos planos rola dentro dela enquanto não cabe na tela', () => {
   const doc = pagina(TABELA);
   doc.body.className = 'hs-site';
-  const [caixa, titulo] = [doc.querySelector('.plan-table'), doc.querySelector('th')];
+  const [caixa, recurso, titulo] = [doc.querySelector('.plan-table'), ...doc.querySelectorAll('th')];
   for (const largura of [320, 768, 900, 1024, 1091, 1199]) {
     assert.equal(estilo(caixa, ['overflow-x', 'overflow'], { largura }), 'auto', `${largura} px`);
     assert.equal(estilo(titulo, 'position', { largura }), 'static', `${largura} px`);
+  }
+  for (const largura of [320, 768, 899]) {
+    assert.equal(estilo(recurso, 'position', { largura }), 'sticky', `${largura} px: a coluna dos recursos fica presa ao rolar de lado`);
+    assert.equal(estilo(recurso, 'top', { largura }), 'auto', `${largura} px: presa só de lado, senão desce sobre a primeira linha`);
   }
   assert.equal(estilo(caixa, ['overflow-x', 'overflow'], { largura: 1280 }), 'visible', 'com a tabela inteira na tela, o título das colunas acompanha a página');
   assert.equal(estilo(titulo, 'position', { largura: 1280 }), 'sticky');
