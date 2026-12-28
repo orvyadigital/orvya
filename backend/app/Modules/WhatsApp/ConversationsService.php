@@ -12,11 +12,13 @@ use App\Models\Matter;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppConversationState;
 use App\Models\WhatsAppMessage;
 use App\Modules\Captain\Office\OfficeAccountService;
 use App\Modules\Documents\TemplatesService;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Messages\MessagesService;
+use App\Modules\Tags\TagsService;
 
 /** Conversas do CRM: lista, mensagens, responsável, vínculo com o contato e o processo. */
 class ConversationsService
@@ -36,7 +38,8 @@ class ConversationsService
         $rows = WhatsAppConnection::query()->whereIn('id', $ids)->orderByRaw("status = 'DISCONNECTED'")->orderBy('connectedAt')->get();
         // Número desconectado só aparece no filtro se deixou conversa.
         $used = WhatsAppConversation::query()->whereIn('connectionId', $ids)->distinct()->pluck('connectionId')->flip();
-        $q = fn () => $this->base($ids)->where('status', 'OPEN')->where('unreadCount', '>', 0);
+        $q = fn () => $this->base($ids)->where('status', 'OPEN')->where(self::unread(...));
+        $tagIds = $ids === [] ? [] : array_column(Db::tx(static fn () => Db::app()->select('SELECT DISTINCT unnest("tagIds") AS id FROM "WhatsAppConversation" WHERE "tenantId" = ? AND "connectionId" = ANY(?::text[])', [Ctx::tenantId(), Db::arrayParam($ids)])), 'id');
 
         return [
             'connections' => $rows->filter(static fn ($c) => $c->status !== 'DISCONNECTED' || isset($used[$c->id]))->map(static fn (WhatsAppConnection $c) => [
@@ -46,9 +49,22 @@ class ConversationsService
             'unread' => $q()->count(),
             'mine' => $q()->where('assignedToId', Ctx::userId())->count(),
             'unassigned' => $q()->whereNull('assignedToId')->count(),
+            // Listas com alguma conversa: viram filtros.
+            'lists' => collect(TagsService::lookup([$tagIds]))->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all(),
             'transcription' => $this->platform->transcriptionKey() !== null,
             'ai' => OfficeAccountService::featureOn('whatsapp'),
         ];
+    }
+
+    /** Mensagem não lida pela equipe ou conversa que a própria pessoa marcou. */
+    private static function unread($q): void
+    {
+        $q->where('unreadCount', '>', 0)->orWhereIn('id', self::mine()->where('markedUnread', true)->select('conversationId'));
+    }
+
+    private static function mine()
+    {
+        return WhatsAppConversationState::query()->where('userId', Ctx::userId());
     }
 
     /** @param list<string> $ids */
@@ -58,7 +74,7 @@ class ConversationsService
         return WhatsAppConversation::query()->whereIn('connectionId', $ids)->where(static fn ($q) => $q->whereNotNull('lastMessageAt')->orWhere('assignedToId', Ctx::userId()));
     }
 
-    /** @param array{box: string, q?: string, connectionId?: string, contactId?: string, cursor?: string} $f @return array<string, mixed> */
+    /** @param array{box: string, tagId?: string, q?: string, connectionId?: string, contactId?: string, cursor?: string} $f @return array<string, mixed> */
     public function list(array $f): array
     {
         $ids = $this->access->connectionIds();
@@ -66,6 +82,8 @@ class ConversationsService
         match ($f['box']) {
             'MINE' => $q->where('status', 'OPEN')->where('assignedToId', Ctx::userId()),
             'UNASSIGNED' => $q->where('status', 'OPEN')->whereNull('assignedToId'),
+            'UNREAD' => $q->where('status', 'OPEN')->where(self::unread(...)),
+            'FAVORITES' => $q->where('status', 'OPEN')->whereIn('id', self::mine()->whereNotNull('favoriteAt')->select('conversationId')),
             'CLOSED' => $q->where('status', 'CLOSED'),
             // Para escolher o destino de um encaminhamento: abertas e concluídas.
             'ANY' => null,
@@ -73,6 +91,9 @@ class ConversationsService
         };
         if (! empty($f['contactId'])) {
             $q->where('contactId', $f['contactId']);
+        }
+        if (! empty($f['tagId'])) {
+            TagsService::filter($q, [$f['tagId']]);
         }
         $term = trim((string) ($f['q'] ?? ''));
         if ($term !== '') {
@@ -87,6 +108,9 @@ class ConversationsService
             });
         }
         $offset = Pagination::decodeCursor($f['cursor'] ?? null);
+        if ($f['box'] !== 'ANY') {
+            $q->orderByRaw('(SELECT s."pinnedAt" FROM "WhatsAppConversationState" s WHERE s."conversationId" = "WhatsAppConversation"."id" AND s."userId" = ?) DESC NULLS LAST', [Ctx::userId()]);
+        }
         $rows = $q->orderByRaw('"lastMessageAt" DESC NULLS FIRST')->orderBy('id')->offset($offset)->limit(self::PAGE + 1)->get()->all();
 
         return Pagination::toPage($this->present($rows), $offset, self::PAGE);
@@ -99,7 +123,11 @@ class ConversationsService
         $contacts = Contact::query()->whereIn('id', $pluck('contactId'))->whereNull('deletedAt')->get(['id', 'name', 'isClient'])->keyBy('id');
         $users = User::admin()->whereIn('id', $pluck('assignedToId'))->pluck('name', 'id');
 
-        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users) {
+        $states = self::mine()->whereIn('conversationId', $pluck('id'))->get()->keyBy('conversationId');
+        $tags = TagsService::lookup(array_map(static fn ($r) => $r->tagIds, $rows));
+
+        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users, $states, $tags) {
+            $state = $states->get($r->id);
             $contact = $r->contactId ? $contacts->get($r->contactId) : null;
 
             return [
@@ -109,7 +137,8 @@ class ConversationsService
                 'assignedTo' => $r->assignedToId ? ['id' => $r->assignedToId, 'name' => $users[$r->assignedToId] ?? 'Usuário'] : null,
                 'status' => $r->status, 'aiState' => $r->aiState, 'handoffReason' => $r->handoffReason, 'unread' => $r->unreadCount,
                 'lastMessageAt' => $r->lastMessageAt?->toIso8601String(), 'lastPreview' => $r->lastPreview, 'lastDirection' => $r->lastDirection,
-                'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(),
+                'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(), 'blocked' => $r->blockedAt !== null, 'lists' => TagsService::present($r->tagIds, $tags),
+                'pinned' => $state?->pinnedAt !== null, 'favorite' => $state?->favoriteAt !== null, 'muted' => $state?->mutedUntil?->isFuture() ?? false, 'markedUnread' => $state->markedUnread ?? false,
             ];
         }, $rows);
     }
@@ -162,11 +191,23 @@ class ConversationsService
                 'body' => $gone ? null : $m->body, 'payload' => $gone ? null : $m->payload,
                 'media' => $m->mediaStatus && ! $gone ? ['status' => $m->mediaStatus, 'mime' => $m->mediaMime, 'name' => $m->mediaName, 'size' => $m->mediaSize] : null,
                 'transcript' => $gone ? null : $m->transcript, 'transcriptStatus' => $m->transcriptStatus,
-                'replyTo' => $q ? ['id' => $q->id, 'direction' => $q->direction, 'preview' => $q->revokedAt ? 'Mensagem apagada' : MessageParser::preview($q->type, $q->body)] : null,
+                'replyTo' => $q ? self::quoted($q) : null,
                 'reactions' => (object) (array) $m->reactions, 'status' => $m->status, 'error' => $m->errorText,
                 'sentBy' => $m->sentById ? ($users[$m->sentById] ?? 'Usuário') : null, 'sentAt' => $m->sentAt->toIso8601String(), 'edited' => $m->editedAt !== null, 'revoked' => $gone,
             ];
         }, $rows);
+    }
+
+    /** A mensagem citada: `preview` é o texto pronto dos aplicativos; o resto monta o ícone, a legenda e a miniatura. @return array<string, mixed> */
+    private static function quoted(WhatsAppMessage $q): array
+    {
+        $gone = $q->revokedAt !== null;
+
+        return [
+            'id' => $q->id, 'direction' => $q->direction, 'preview' => $gone ? 'Mensagem apagada' : MessageParser::preview($q->type, $q->body),
+            'type' => $gone ? 'revoked' : $q->type, 'text' => $gone || $q->body === null ? null : mb_substr($q->body, 0, 300),
+            'mediaName' => $gone ? null : $q->mediaName, 'mediaReady' => ! $gone && $q->mediaStatus === 'READY',
+        ];
     }
 
     /** @return array<string, mixed> */
@@ -179,7 +220,12 @@ class ConversationsService
     public function read(string $id): void
     {
         $c = $this->access->conversation($id);
+        $marked = self::mine()->where('conversationId', $id)->where('markedUnread', true)->update(['markedUnread' => false]);
         if ($c->unreadCount === 0) {
+            if ($marked) {
+                $this->access->changedFor(Ctx::userId(), $c);
+            }
+
             return;
         }
         WhatsAppConversation::query()->where('id', $id)->update(['unreadCount' => 0]);
@@ -237,6 +283,10 @@ class ConversationsService
         }
         if ($patch !== []) {
             $c->update($patch);
+            if (($patch['status'] ?? null) === 'CLOSED') {
+                // Como no WhatsApp: a conversa arquivada deixa de ficar fixada.
+                WhatsAppConversationState::query()->where('conversationId', $id)->update(['pinnedAt' => null, 'markedUnread' => false]);
+            }
             $this->access->changed($connection, $id);
         }
 

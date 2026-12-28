@@ -14,11 +14,12 @@ const COLORS = [
 const colorOf = (id: string) =>
   COLORS[[...id].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 0) % COLORS.length];
 
-/** As medidas do WhatsApp Web: cabeçalho e áudio, lista e o painel do contato. */
+/** Cabeçalho, áudio, lista e o painel do contato: as proporções do WhatsApp Web, mais compactas. */
 const SIZE = {
-  header: { box: 'size-10', text: '', icon: 'size-5!' },
-  list: { box: 'size-[49px]', text: 'text-base', icon: 'size-6!' },
-  profile: { box: 'size-[120px]', text: 'text-4xl', icon: 'size-14!' },
+  header: { box: 'size-9', text: 'text-[13px]', icon: 'size-4.5!' },
+  audio: { box: 'size-[55px]', text: 'text-lg', icon: 'size-7!' },
+  list: { box: 'size-10', text: 'text-sm', icon: 'size-5!' },
+  profile: { box: 'size-20', text: 'text-2xl', icon: 'size-9!' },
 };
 
 export type AvatarOf = Pick<Conversation, 'id' | 'contact' | 'profileName'>;

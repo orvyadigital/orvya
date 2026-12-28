@@ -22,6 +22,7 @@ class WhatsAppModule extends ServiceProvider
         $jobs->register(MediaService::JOB, static fn (array $d, JobHandle $job) => $make(MediaService::class)->download((string) $d['id'], $job));
         $jobs->register(Transcriber::JOB, static fn (array $d, JobHandle $job) => $make(Transcriber::class)->run((string) $d['id'], $job));
         $jobs->register(ReplyAssistant::JOB, static fn (array $d) => $make(ReplyAssistant::class)->run((string) $d['id'], (string) $d['messageId'], (int) ($d['tries'] ?? 0)));
+        $jobs->register(BrowserPush::JOB, static fn (array $d) => $make(BrowserPush::class)->run($d));
         $jobs->register(ConversationsService::JOB_READ, static fn (array $d) => $make(ConversationsService::class)->markReadOnMeta((string) $d['id']));
         $jobs->cron('whatsapp.retry', '*/10 * * * *', static function () use ($make) {
             $make(WebhookService::class)->retryStuck();

@@ -92,6 +92,7 @@ model User {
   memberships             Membership[]
   sessions                Session[]
   pushDevices             PushDevice[]
+  webPushSubscriptions    WebPushSubscription[]
   loginChallenges         LoginChallenge[]
   preferences             UserPreference?
   adminTasks              AdminTask[]
@@ -171,9 +172,28 @@ model Session {
   parentSessionId     String?
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   pushDevices         PushDevice[]
+  webPushSubscriptions WebPushSubscription[]
 
   @@index([userId])
   @@index([tenantId])
+}
+
+/// Navegador que recebe as notificações push das conversas. Global, como a sessão que o registrou, e sai com ela.
+model WebPushSubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  sessionId  String
+  /// Endereço no servidor de push do navegador.
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session    Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionId])
 }
 
 /// Aparelho que recebe as notificações push (APNs) do app do iPhone. Global, como a sessão: segue o usuário em todos
@@ -3648,18 +3668,40 @@ model WhatsAppConversation {
   lastMessageAt DateTime?
   lastPreview   String?
   lastDirection String?
+  /// Listas da conversa: etiquetas do escritório.
+  tagIds        String[]  @default([])
+  blockedAt     DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   connection    WhatsAppConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
   contact       Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
   matter        Matter?   @relation(fields: [matterId], references: [id], onDelete: SetNull)
   messages      WhatsAppMessage[]
+  states        WhatsAppConversationState[]
 
   @@unique([connectionId, waId])
   @@unique([connectionId, bsuid])
   @@index([tenantId, lastMessageAt])
   @@index([tenantId, contactId])
   @@index([tenantId, assignedToId])
+}
+
+/// O que cada pessoa marcou na conversa: fixada, favorita, silenciada ou não lida.
+model WhatsAppConversationState {
+  id             String    @id @default(cuid())
+  tenantId       String
+  conversationId String
+  userId         String
+  pinnedAt       DateTime?
+  favoriteAt     DateTime?
+  mutedUntil     DateTime?
+  markedUnread   Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  conversation   WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([tenantId, userId])
 }
 
 model WhatsAppMessage {

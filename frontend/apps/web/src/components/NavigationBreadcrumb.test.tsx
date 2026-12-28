@@ -88,3 +88,19 @@ it('os detalhes do envelope ficam direto sob Assinatura digital, sem o elo que s
     'Acordo extrajudicial',
   ]);
 });
+
+it('o chat do WhatsApp não tem trilha, e as outras páginas do CRM continuam com ela', async () => {
+  for (const path of ['/app/crm/conversas', '/app/crm/conversas/c1']) {
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <NavigationBreadcrumb />
+        <div data-page-content>
+          <h1>Conversas</h1>
+        </div>
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('navigation')).toBeNull();
+    cleanup();
+  }
+  await expectTrail('/app/crm/negocio-1', <h1>Negócio</h1>, ['Início', 'CRM', 'Negócio']);
+});

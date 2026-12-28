@@ -1,6 +1,16 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, EmptyState, Icon, IconButton, Skeleton, useContextMenu, useToast } from '@orvya/ui';
+import {
+  Banner,
+  Button,
+  EmptyState,
+  Icon,
+  IconButton,
+  Skeleton,
+  useContextMenu,
+  useToast,
+  Tooltip,
+} from '@orvya/ui';
 import {
   Conversation as Scroll,
   ConversationContent,
@@ -19,24 +29,31 @@ import {
   type QuickReply,
   type Summary,
 } from './api';
-import { Bubble, Quote } from './Bubble';
+import { closeNotifications } from './browserPush';
+import { Bubble } from './Bubble';
 import { Composer } from './Composer';
 import { ForwardModal, MAX_FORWARD } from './ForwardModal';
 import { canForward, closingSoon, dayTitle, duration, hour, startsTurn, windowOpen } from './format';
+import { boxStyle, FileCard, photoBox } from './MediaCards';
 import { MessageBubble } from './MessageBubble';
+import { Quote } from './Quote';
+import { TEMPLATE_TRIGGER, TemplateList } from './TemplateList';
 import { dismiss, resend, useOutbox, type Outgoing } from './outbox';
 
 /** Mensagens e caixa de uma conversa. A chave é o id: trocar de conversa recomeça a rolagem e a resposta citada. */
 export function Thread({
   conversation,
   summary,
-  onTemplate,
+  templates,
+  onTemplates,
   onOpen,
   onManageReplies,
 }: {
   conversation: ConversationDetail;
   summary: Summary;
-  onTemplate: () => void;
+  /** Lista de modelos aberta. */
+  templates: boolean;
+  onTemplates: (open: boolean) => void;
   /** Abre outra conversa (a que recebeu o encaminhamento). */
   onOpen: (id: string) => void;
   onManageReplies: (open: { create?: string; edit?: QuickReply; body?: string } | null) => void;
@@ -55,6 +72,7 @@ export function Thread({
   const [forwarding, setForwarding] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const scroll = useRef<ConversationContext>(null);
+  const foot = useRef<HTMLDivElement>(null);
   const known = new Set(messages.map((m) => m.clientId));
   const pending = outbox.filter((o) => !known.has(o.clientId));
   const canWrite = !perms.readOnly && perms.can('records.create');
@@ -70,15 +88,20 @@ export function Thread({
   const read = useMutation({ mutationFn: () => api.post(`/whatsapp/conversations/${id}/read`) });
   const markRead = read.mutate;
   const unread = conversation.unread > 0;
+  // Marcada como não lida: abrir tira a marca, e marcar com ela aberta vale até a próxima vez.
+  const marked = useRef(conversation.markedUnread);
   useEffect(() => {
-    if (!unread) return;
+    if (!unread && !marked.current) return;
     const mark = () => {
-      if (document.visibilityState === 'visible') markRead();
+      if (document.visibilityState !== 'visible') return;
+      marked.current = false;
+      markRead();
+      void closeNotifications(id);
     };
     mark();
     document.addEventListener('visibilitychange', mark);
     return () => document.removeEventListener('visibilitychange', mark);
-  }, [unread, conversation.lastMessageAt, markRead]);
+  }, [id, unread, conversation.lastMessageAt, markRead]);
 
   // Mensagens anteriores entram por cima sem tirar do lugar o que a pessoa está lendo.
   const anchor = useRef<{ height: number; top: number } | null>(null);
@@ -118,7 +141,7 @@ export function Thread({
   // Na ordem da conversa, e não na dos cliques.
   const chosen = messages.filter((m) => picked?.includes(m.id) && canForward(m));
 
-  const blocked = blockedReason(connection, canWrite);
+  const blocked = blockedReason(connection, canWrite, conversation.blocked);
   const open = windowOpen(conversation.windowEndsAt, now);
   const closing = open ? closingSoon(conversation.windowEndsAt, now) : null;
 
@@ -200,13 +223,16 @@ export function Thread({
             />
           ))}
         </ConversationContent>
-        <ConversationScrollButton
-          variant="outline"
-          size="icon-lg"
-          className="right-4 left-auto translate-x-0 rounded-full!"
-        >
-          <Icon name="angle-down" />
-        </ConversationScrollButton>
+        <Tooltip content="Ir para o fim da conversa">
+          <ConversationScrollButton
+            title={undefined}
+            variant="outline"
+            size="icon-lg"
+            className="right-4 left-auto translate-x-0 rounded-full!"
+          >
+            <Icon name="angle-down" />
+          </ConversationScrollButton>
+        </Tooltip>
       </Scroll>
       {picked && (
         <div
@@ -236,28 +262,43 @@ export function Thread({
           </IconButton>
         </div>
       )}
-      {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
-      <div className="px-3 pb-3" hidden={picking}>
-        {closing && canWrite && (
-          <p role="status" className="m-0 pb-1.5 text-center text-xs text-muted-foreground">
-            Dá para escrever livremente por mais {closing}. Depois, só com modelo.
-          </p>
-        )}
-        <Foot
-          blocked={blocked}
-          open={open}
-          onTemplate={onTemplate}
-          never={!messages.some((m) => m.direction === 'IN')}
-        >
-          <Composer
+      <div ref={foot} className="relative">
+        {templates && !blocked && (
+          <TemplateList
             conversation={conversation}
-            replyTo={replyTo}
-            onReplyDone={() => setReplyTo(null)}
-            canSuggest={summary.ai && !conversation.secrecy && !!connection && connection.aiMode !== 'OFF'}
-            onTemplate={onTemplate}
-            onManageReplies={onManageReplies}
+            onClose={(refocus) => {
+              onTemplates(false);
+              if (refocus)
+                requestAnimationFrame(() =>
+                  foot.current?.querySelector<HTMLElement>(`[${TEMPLATE_TRIGGER}], textarea`)?.focus(),
+                );
+            }}
           />
-        </Foot>
+        )}
+        {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
+        <div className="px-3 pb-3" hidden={picking}>
+          {closing && canWrite && (
+            <p role="status" className="m-0 pb-1.5 text-center text-xs text-muted-foreground">
+              Dá para escrever livremente por mais {closing}. Depois, só com modelo.
+            </p>
+          )}
+          <Foot
+            blocked={blocked}
+            open={open}
+            onTemplate={() => onTemplates(!templates)}
+            expanded={templates}
+            never={!messages.some((m) => m.direction === 'IN')}
+          >
+            <Composer
+              conversation={conversation}
+              replyTo={replyTo}
+              onReplyDone={() => setReplyTo(null)}
+              canSuggest={summary.ai && !conversation.secrecy && !!connection && connection.aiMode !== 'OFF'}
+              onTemplate={() => onTemplates(true)}
+              onManageReplies={onManageReplies}
+            />
+          </Foot>
+        </div>
       </div>
       {forwarding && (
         <ForwardModal
@@ -276,8 +317,14 @@ export function Thread({
   );
 }
 
-function blockedReason(connection: Summary['connections'][number] | undefined, canWrite: boolean) {
+function blockedReason(
+  connection: Summary['connections'][number] | undefined,
+  canWrite: boolean,
+  contactBlocked: boolean,
+) {
   if (!canWrite) return 'Seu acesso é só de leitura.';
+  if (contactBlocked)
+    return 'Este contato está bloqueado. Para voltar a conversar, use Desbloquear no menu da conversa, na lista.';
   if (!connection || connection.status === 'DISCONNECTED')
     return 'Este número foi desconectado do Orvya. As mensagens ficam guardadas aqui.';
   if (connection.status === 'RECONNECT_REQUIRED')
@@ -292,12 +339,14 @@ function Foot({
   blocked,
   open,
   never,
+  expanded,
   onTemplate,
   children,
 }: {
   blocked: string | null;
   open: boolean;
   never: boolean;
+  expanded: boolean;
   onTemplate: () => void;
   children: ReactNode;
 }) {
@@ -308,7 +357,7 @@ function Foot({
       tone="gray"
       title={never ? 'Comece com um modelo' : 'A conversa está parada há mais de 24 horas'}
       action={
-        <Button size="sm" onClick={onTemplate}>
+        <Button size="sm" aria-expanded={expanded} {...{ [TEMPLATE_TRIGGER]: '' }} onClick={onTemplate}>
           Enviar modelo
         </Button>
       }
@@ -317,6 +366,35 @@ function Foot({
         ? 'A Meta só libera a escrita livre depois que o cliente responde.'
         : 'A Meta só libera a escrita livre quando o cliente manda uma nova mensagem.'}
     </Banner>
+  );
+}
+
+/** O arquivo a caminho, já no desenho final: a foto ou o cartão do documento. */
+function PendingFile({ file, picture }: { file: File; picture: boolean }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [box, setBox] = useState(() => photoBox(0, 0));
+  useEffect(() => {
+    if (!picture) return;
+    const created = URL.createObjectURL(file);
+    setUrl(created);
+    return () => URL.revokeObjectURL(created);
+  }, [file, picture]);
+  if (!picture)
+    return (
+      <span className="wa-file">
+        <FileCard name={file.name} size={file.size} />
+      </span>
+    );
+  return (
+    <span className="wa-photo" style={boxStyle(box)}>
+      {url && (
+        <img
+          src={url}
+          alt={file.name}
+          onLoad={(e) => setBox(photoBox(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
+        />
+      )}
+    </span>
   );
 }
 
@@ -337,13 +415,13 @@ function PendingBubble({
   const label =
     item.kind === 'voice'
       ? `Mensagem de voz (${duration(item.seconds)})`
-      : item.kind === 'file'
-        ? item.file.name
-        : item.kind === 'text'
-          ? item.attachmentName
-          : item.kind === 'forward'
-            ? item.label
-            : null;
+      : item.kind === 'text'
+        ? item.attachmentName
+        : item.kind === 'forward'
+          ? item.label
+          : null;
+  const file = item.kind === 'file' ? item.file : null;
+  const picture = !!file?.type.startsWith('image/');
   const body = item.kind === 'voice' ? '' : item.body;
   const meta = (
     <>
@@ -353,7 +431,15 @@ function PendingBubble({
   );
   return (
     <div className="wa-row" data-side="out" data-first={first || undefined}>
-      <Bubble mine first={first} line={!body} sending={!failed}>
+      <Bubble
+        mine
+        first={first}
+        media={!!file}
+        photo={picture}
+        over={picture && !body}
+        line={!body && !picture}
+        sending={!failed}
+      >
         {item.kind === 'forward' && (
           <span className="wa-from italic">
             <Icon name="undo" size="xs" className="-scale-x-100" aria-hidden />
@@ -361,13 +447,11 @@ function PendingBubble({
           </span>
         )}
         {item.replyTo && (
-          <span className="wa-quote mb-1">
-            <Quote
-              author={item.replyTo.direction === 'OUT' ? 'Escritório' : contactName}
-              text={item.replyTo.preview}
-            />
+          <span className="wa-quote">
+            <Quote quoted={item.replyTo} contactName={contactName} />
           </span>
         )}
+        {file && <PendingFile file={file} picture={picture} />}
         {label && (
           <span className="flex min-w-0 items-center gap-2 py-1 [overflow-wrap:anywhere]">
             <Icon name={item.kind === 'voice' ? 'microphone' : 'paperclip'} size="sm" aria-hidden />

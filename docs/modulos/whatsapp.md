@@ -44,11 +44,32 @@ A mensagem é gravada antes de falar com a Meta, com o `clientId` criado na tela
 
 A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`, com ffmpeg).
 
+**Resposta:** em `replyTo`, `preview` é o texto pronto dos aplicativos instalados; `type`, `text`, `mediaName` e `mediaReady` montam na tela o ícone, a legenda e a miniatura da mensagem citada.
+
 **Reação** (`POST whatsapp/messages/{id}/reaction`): uma por mensagem, dentro da janela de 24 horas e só em mensagens dos últimos 30 dias. Não é mensagem nem conta como resposta: não assume a conversa nem para o Orvya IA. A situação que a Meta manda depois é da reação, e só a recusa a tira da tela.
 
 **Encaminhar** (`POST whatsapp/conversations/{id}/forward`): copia uma mensagem de uma conversa que a pessoa atende para outra com a janela aberta. O arquivo é enviado de novo, com cópia própria. A API da Meta não tem a marca "Encaminhada" para quem recebe: ela fica só em `payload.forwarded`.
 
 A tela segue o layout do WhatsApp Web com as cores do app; as medidas estão em `frontend/apps/web/src/styles/whatsapp.css`.
+
+## Menu da conversa
+
+A seta e o botão direito em cada conversa da lista abrem o mesmo menu (`useConversationActions.tsx` e `ConversationActions.php`).
+
+| Ação | Vale para | Observação |
+| --- | --- | --- |
+| Fixar (até 3), favoritar, silenciar, marcar como não lida | a própria pessoa | `WhatsAppConversationState`. Silenciar cala o sino e o navegador, menos quando o Orvya IA passa a conversa para a equipe |
+| Arquivar, listas | todos que atendem o número | Arquivada é `status = CLOSED`: a próxima mensagem do cliente a traz de volta. As listas são as etiquetas do escritório (`tagIds`) |
+| Bloquear | todos, na Meta | Só quem escreveu nas últimas 24 horas. Bloqueada, não envia nem pode ser apagada |
+| Limpar, apagar | todo o escritório | Só administradores e coordenadores. Apaga também os arquivos e fica na auditoria |
+
+## Notificações do navegador
+
+Web Push próprio, sem serviço de terceiros além do servidor de cada navegador, que recebe o conteúdo cifrado (`Alerts/WebPushClient.php`, `BrowserPush.php` e `frontend/apps/web/public/push-sw.js`).
+
+- As chaves nascem no `orvya:setup` e ficam em `GlobalSetting` (`push.web`), a privada cifrada. Trocá-las desliga todos os navegadores.
+- "Mostrar notificações" vale por navegador e sai com a sessão. As demais opções são da pessoa (`notificationPrefs.whatsappWeb`).
+- Uma notificação por mensagem do cliente, em uma tentativa. Enquanto o Orvya IA responde sozinho, só a passagem para a equipe avisa. Em segredo de justiça, a prévia nunca aparece.
 
 ## Respostas rápidas
 

@@ -54,4 +54,9 @@ class Session extends Model
     {
         return $this->hasMany(PushDevice::class, 'sessionId', 'id');
     }
+
+    public function webPushSubscriptions(): HasMany
+    {
+        return $this->hasMany(WebPushSubscription::class, 'sessionId', 'id');
+    }
 }

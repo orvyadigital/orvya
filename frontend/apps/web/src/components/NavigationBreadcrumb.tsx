@@ -155,6 +155,8 @@ export function NavigationBreadcrumb() {
   const section = parts[0];
   // O chat do Orvya IA ocupa a tela inteira, com o próprio cabeçalho (título da conversa).
   if (!section || section === 'captain') return null;
+  // O chat do WhatsApp também, com a lista ao lado.
+  if (section === 'crm' && parts[1] === 'conversas') return null;
   // Nas páginas abertas pelo menu ou por abas, a trilha só repetiria o título; ela aparece a partir do registro aberto.
   const place = parts.join('/');
   if (

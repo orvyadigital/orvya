@@ -1,8 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
+import { ME_KEY, type Me } from '@/lib/auth';
 import { sessionContext } from '@/lib/sessionContext';
 import { keys, newClientId, putMessage, type Message } from './api';
+import { chatPrefs } from './browserPush';
+import { playSent } from './sendSound';
 
 type Content =
   | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string }
@@ -79,6 +82,8 @@ function run(qc: QueryClient, conversationId: string, key: string, item: Outgoin
     try {
       const message = await request(conversationId, item);
       sent = message.status !== 'FAILED';
+      if (sent && chatPrefs(qc.getQueryData<Me>(ME_KEY)?.preferences?.notificationPrefs).sendSound)
+        playSent();
       putMessage(qc, conversationId, message);
       change(key, (list) => list.filter((x) => x.clientId !== item.clientId));
     } catch (e) {

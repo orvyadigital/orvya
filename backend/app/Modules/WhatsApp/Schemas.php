@@ -4,6 +4,7 @@ namespace App\Modules\WhatsApp;
 
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
+use App\Modules\Tags\Schemas as TagSchemas;
 
 /** Validação do WhatsApp no CRM e da configuração da plataforma. */
 final class Schemas
@@ -55,7 +56,8 @@ final class Schemas
     public static function listQuery(): Schema
     {
         return Z::object([
-            'box' => Z::enum(['MINE', 'UNASSIGNED', 'ALL', 'CLOSED', 'ANY'])->default('ALL'),
+            'box' => Z::enum(['MINE', 'UNASSIGNED', 'UNREAD', 'FAVORITES', 'ALL', 'CLOSED', 'ANY'])->default('ALL'),
+            'tagId' => self::id()->optional(),
             'q' => Z::string()->trim()->max(100)->optional(),
             'connectionId' => self::id()->optional(),
             'contactId' => self::id()->optional(),
@@ -86,6 +88,40 @@ final class Schemas
             'matterId' => self::id()->optional()->nullable(),
             'ai' => Z::boolean()->optional(),
         ]);
+    }
+
+    /** O que cada pessoa marca na conversa. `mute` nulo volta a notificar. */
+    public static function state(): Schema
+    {
+        return Z::object([
+            'pinned' => Z::boolean()->optional(),
+            'favorite' => Z::boolean()->optional(),
+            'unread' => Z::boolean()->optional(),
+            'mute' => Z::enum(['HOURS_8', 'WEEK', 'ALWAYS'])->optional()->nullable(),
+        ]);
+    }
+
+    public static function lists(): Schema
+    {
+        return Z::object(['tagIds' => Z::array(self::id())->max(TagSchemas::MAX_PER_RECORD, 'Máximo de '.TagSchemas::MAX_PER_RECORD.' listas por conversa')]);
+    }
+
+    public static function block(): Schema
+    {
+        return Z::object(['blocked' => Z::boolean()]);
+    }
+
+    public static function push(): Schema
+    {
+        return Z::object([
+            'endpoint' => Z::string()->min(1)->max(2000),
+            'keys' => Z::object(['p256dh' => Z::string()->regex('/^[A-Za-z0-9_-]{80,100}$/D', 'Chave inválida.'), 'auth' => Z::string()->regex('/^[A-Za-z0-9_-]{16,40}$/D', 'Chave inválida.')]),
+        ]);
+    }
+
+    public static function pushEndpoint(): Schema
+    {
+        return Z::object(['endpoint' => Z::string()->min(1)->max(2000)]);
     }
 
     public static function text(): Schema

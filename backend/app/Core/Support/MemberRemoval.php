@@ -27,6 +27,7 @@ use App\Models\TeamMember;
 use App\Models\Tenant;
 use App\Models\Transfer;
 use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppConversationState;
 use App\Models\WorkflowStep;
 use App\Modules\Activities\ActivityJobsService;
 use App\Modules\Activities\ActivityUtils;
@@ -115,6 +116,7 @@ final class MemberRemoval
         }
         // Sem responsável, a conversa volta para a fila de quem atende o número.
         WhatsAppConversation::admin()->where('tenantId', $tenantId)->where('assignedToId', $member->userId)->update(['assignedToId' => null]);
+        WhatsAppConversationState::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         ActivityParticipant::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         Alert::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();

@@ -174,6 +174,18 @@ class MetaClient
         $this->post("/$phoneNumberId/messages", ['messaging_product' => 'whatsapp', 'status' => 'read', 'message_id' => $wamid]);
     }
 
+    /** Bloqueia ou desbloqueia quem escreve ao número. A Meta responde por pessoa: a recusa vem dentro de uma resposta 200. */
+    public function block(string $phoneNumberId, ?string $waId, ?string $bsuid, bool $blocked): void
+    {
+        $data = ['messaging_product' => 'whatsapp', 'block_users' => [$waId !== null ? ['user' => $waId] : ['user_id' => $bsuid]]];
+        $r = $this->send(fn () => $blocked ? $this->http()->asJson()->post("/$phoneNumberId/block_users", $data) : $this->http()->asJson()->delete("/$phoneNumberId/block_users", $data));
+        $failed = $r['block_users']['failed_users'][0] ?? null;
+        if (is_array($failed)) {
+            $e = (array) ($failed['errors'][0] ?? []);
+            throw new MetaException(mb_substr((string) ($e['message'] ?? 'A Meta recusou o bloqueio.'), 0, 500), isset($e['code']) ? (int) $e['code'] : null, httpStatus: 400);
+        }
+    }
+
     /** @return string ID do arquivo na Meta */
     public function upload(string $phoneNumberId, string $bytes, string $mime, string $name): string
     {

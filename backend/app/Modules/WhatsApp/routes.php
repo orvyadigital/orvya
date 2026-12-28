@@ -24,6 +24,11 @@ Route::post('whatsapp/conversations', [C::class, 'start']);
 Route::get('whatsapp/conversations/{id}', [C::class, 'get']);
 Route::patch('whatsapp/conversations/{id}', [C::class, 'update']);
 Route::post('whatsapp/conversations/{id}/read', [C::class, 'read']);
+Route::patch('whatsapp/conversations/{id}/state', [C::class, 'state']);
+Route::put('whatsapp/conversations/{id}/lists', [C::class, 'lists']);
+Route::post('whatsapp/conversations/{id}/block', [C::class, 'block']);
+Route::post('whatsapp/conversations/{id}/clear', [C::class, 'clear']);
+Route::delete('whatsapp/conversations/{id}', [C::class, 'destroy']);
 Route::get('whatsapp/conversations/{id}/people', [C::class, 'people']);
 Route::get('whatsapp/conversations/{id}/messages', [C::class, 'messages']);
 Route::post('whatsapp/conversations/{id}/messages', [C::class, 'text']);
@@ -37,6 +42,12 @@ Route::get('whatsapp/messages/{id}/media', [C::class, 'media']);
 Route::post('whatsapp/messages/{id}/media/retry', [C::class, 'retryMedia']);
 Route::post('whatsapp/messages/{id}/reaction', [C::class, 'react']);
 Route::post('whatsapp/messages/{id}/transcribe', [C::class, 'transcribe']);
+
+// Notificações do navegador.
+Route::get('whatsapp/push', [C::class, 'pushKey']);
+Route::post('whatsapp/push', [C::class, 'pushSubscribe']);
+Route::post('whatsapp/push/remove', [C::class, 'pushRemove']);
+Route::post('whatsapp/push/test', [C::class, 'pushTest']);
 
 // Eventos da Meta (todos os escritórios no mesmo endereço).
 Route::get('webhooks/whatsapp', [W::class, 'verify']);

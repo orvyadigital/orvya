@@ -11,6 +11,7 @@ import {
   Modal,
   PageLoading,
   Skeleton,
+  Tooltip,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -23,8 +24,8 @@ import { ContactAvatar } from './ContactAvatar';
 import { ContactPanel, useUpdateConversation } from './ContactPanel';
 import { BOXES, ConversationList, type ListState } from './ConversationList';
 import { canStart, NewConversationModal } from './NewConversationModal';
+import { NotificationsPanel } from './NotificationsPanel';
 import { QuickRepliesPanel, type ReplyDraft } from './QuickRepliesPanel';
-import { TemplateModal } from './TemplateModal';
 import { Thread } from './Thread';
 
 const WIDE = '(min-width: 1280px)';
@@ -66,9 +67,12 @@ function Inbox({ summary }: { summary: Summary }) {
   const perms = usePerms();
   const [params, setParams] = useSearchParams();
   const [starting, setStarting] = useState(false);
+  const [notifications, setNotifications] = useState(false);
+  const menu = useRef<HTMLButtonElement | null>(null);
   const box = BOXES.find((b) => b.value === params.get('caixa'))?.value ?? 'ALL';
   const state: ListState = {
     box,
+    tagId: params.get('lista') ?? '',
     q: params.get('q') ?? '',
     connectionId: params.get('numero') ?? '',
   };
@@ -76,7 +80,7 @@ function Inbox({ summary }: { summary: Summary }) {
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
-        const names = { box: 'caixa', q: 'q', connectionId: 'numero' } as const;
+        const names = { box: 'caixa', tagId: 'lista', q: 'q', connectionId: 'numero' } as const;
         for (const [key, value] of Object.entries(patch)) {
           const name = names[key as keyof ListState];
           if (value && value !== 'ALL') next.set(name, value);
@@ -97,12 +101,20 @@ function Inbox({ summary }: { summary: Summary }) {
       <aside
         aria-label="Lista de conversas"
         className={cn(
-          'flex min-h-0 w-full shrink-0 flex-col border-border lg:w-80 lg:border-r 2xl:w-[380px]',
+          'flex min-h-0 w-full shrink-0 flex-col border-border lg:w-[300px] lg:border-r 2xl:w-[340px]',
           id && 'max-lg:hidden',
         )}
       >
-        <div className="flex min-h-16 items-center gap-1 pr-3 pl-5">
-          <h1 className="m-0 min-w-0 flex-1 truncate font-heading text-[22px]">Conversas</h1>
+        {notifications && (
+          <NotificationsPanel
+            onBack={() => {
+              setNotifications(false);
+              requestAnimationFrame(() => menu.current?.focus());
+            }}
+          />
+        )}
+        <div className={cn('flex min-h-14 items-center gap-0.5 pr-2 pl-4', notifications && 'hidden')}>
+          <h1 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">Conversas</h1>
           {canCreate && (
             <IconButton
               label="Nova conversa"
@@ -113,18 +125,49 @@ function Inbox({ summary }: { summary: Summary }) {
               <Icon name="pen-to-square" />
             </IconButton>
           )}
-          {perms.can('admin.access') && (
-            <IconButton
-              label="Números de WhatsApp"
-              variant="ghost"
-              className="no-fill rounded-full!"
-              onClick={() => navigate('/app/integrations/whatsapp')}
-            >
-              <Icon name="cog" />
-            </IconButton>
-          )}
+          <Dropdown
+            align="end"
+            trigger={(p) => (
+              <IconButton
+                {...p}
+                ref={(node) => {
+                  p.ref.current = node;
+                  menu.current = node;
+                }}
+                label="Menu das conversas"
+                variant="ghost"
+                className="no-fill rounded-full!"
+              >
+                <Icon name="ellipsis-v" />
+              </IconButton>
+            )}
+            items={[
+              {
+                label: 'Notificações',
+                icon: <Icon name="bell" />,
+                onClick: () => setNotifications(true),
+              },
+              {
+                label: 'Números de WhatsApp',
+                icon: <Icon name="cog" />,
+                hidden: !perms.can('admin.access'),
+                onClick: () => navigate('/app/integrations/whatsapp'),
+              },
+            ]}
+          />
         </div>
-        <ConversationList summary={summary} state={state} onState={onState} current={id} linkTo={linkTo} />
+        {!notifications && (
+          <ConversationList
+            summary={summary}
+            state={state}
+            onState={onState}
+            current={id}
+            linkTo={linkTo}
+            onDeleted={(deleted) => {
+              if (deleted === id) navigate(`/app/crm/conversas${search}`);
+            }}
+          />
+        )}
       </aside>
       {id ? (
         <OpenConversation
@@ -172,7 +215,7 @@ function OpenConversation({
   const [panel, setPanel] = useState(false);
   const panelId = useId();
   const opener = useRef<HTMLButtonElement>(null);
-  const [template, setTemplate] = useState(false);
+  const [templates, setTemplates] = useState(false);
   const [replies, setReplies] = useState<{ draft: ReplyDraft | null } | null>(null);
   const c = detail.data;
   const connection = summary.connections.find((x) => x.id === c?.connectionId);
@@ -202,7 +245,7 @@ function OpenConversation({
   return (
     <>
       <section aria-label={`Conversa com ${c.name}`} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex min-h-16 items-center gap-2 border-b border-border px-3">
+        <header className="flex min-h-14 items-center gap-2 border-b border-border px-3">
           <IconButton
             label="Voltar para a lista"
             variant="ghost"
@@ -213,23 +256,24 @@ function OpenConversation({
             <Icon name="arrow-left" />
           </IconButton>
           {/* O botão é o nome, e a área de clique dele cobre o avatar e a linha de baixo. */}
-          <div className="relative flex min-w-0 flex-1 items-center gap-[15px] rounded-lg px-1.5 py-1 hover:bg-action-hover">
+          <div className="relative flex min-w-0 flex-1 items-center gap-2.5 px-1.5 py-1">
             <ContactAvatar conversation={c} />
             <div className="min-w-0 flex-1">
-              <h2 className="m-0 flex min-w-0 text-base font-medium">
-                <button
-                  ref={opener}
-                  type="button"
-                  title="Dados do contato"
-                  aria-expanded={panel}
-                  aria-controls={panel && wide ? panelId : undefined}
-                  onClick={() => setPanel(!panel)}
-                  className="no-fill min-w-0 cursor-pointer truncate bg-transparent p-0 text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                >
-                  {c.name}
-                </button>
+              <h2 className="m-0 flex min-w-0 text-sm font-medium">
+                <Tooltip content="Dados do contato">
+                  <button
+                    ref={opener}
+                    type="button"
+                    aria-expanded={panel}
+                    aria-controls={panel && wide ? panelId : undefined}
+                    onClick={() => setPanel(!panel)}
+                    className="no-fill min-w-0 cursor-pointer truncate bg-transparent p-0 text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                  >
+                    {c.name}
+                  </button>
+                </Tooltip>
               </h2>
-              <p className="m-0 truncate text-[13px] text-muted-foreground">
+              <p className="m-0 truncate text-xs text-muted-foreground">
                 {[
                   c.phone !== c.name && c.phone,
                   summary.connections.length > 1 && connection?.name,
@@ -240,7 +284,7 @@ function OpenConversation({
               </p>
             </div>
           </div>
-          {c.status === 'CLOSED' && <Badge tone="neutral">Concluída</Badge>}
+          {c.status === 'CLOSED' && <Badge tone="neutral">Arquivada</Badge>}
           {canEdit && (
             <Button
               size="sm"
@@ -248,7 +292,7 @@ function OpenConversation({
               loading={update.isPending}
               onClick={() => update.mutate({ status: c.status === 'OPEN' ? 'CLOSED' : 'OPEN' })}
             >
-              {c.status === 'OPEN' ? 'Concluir' : 'Reabrir'}
+              {c.status === 'OPEN' ? 'Arquivar' : 'Desarquivar'}
             </Button>
           )}
           <IconButton
@@ -272,8 +316,8 @@ function OpenConversation({
                 {
                   label: 'Enviar modelo',
                   icon: <Icon name="file-alt" />,
-                  disabled: !connection || !canStart(connection),
-                  onClick: () => setTemplate(true),
+                  disabled: c.blocked || !connection || !canStart(connection),
+                  onClick: () => setTemplates(true),
                 },
                 {
                   label: 'Respostas rápidas',
@@ -292,7 +336,8 @@ function OpenConversation({
         <Thread
           conversation={c}
           summary={summary}
-          onTemplate={() => setTemplate(true)}
+          templates={templates}
+          onTemplates={setTemplates}
           onOpen={openOther}
           onManageReplies={(open) => {
             if (!open) return setReplies(null);
@@ -312,9 +357,9 @@ function OpenConversation({
           <aside
             id={panelId}
             aria-label="Dados do contato"
-            className="flex min-h-0 w-80 shrink-0 flex-col border-l border-border 2xl:w-[380px]"
+            className="flex min-h-0 w-[300px] shrink-0 flex-col border-l border-border 2xl:w-[340px]"
           >
-            <div className="flex min-h-16 shrink-0 items-center gap-4 border-b border-border px-4">
+            <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-2">
               <IconButton
                 label="Fechar dados do contato"
                 variant="ghost"
@@ -326,7 +371,7 @@ function OpenConversation({
               >
                 <Icon name="times" />
               </IconButton>
-              <h2 className="m-0 min-w-0 flex-1 truncate text-base font-medium">Dados do contato</h2>
+              <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-medium">Dados do contato</h2>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">{contactPanel}</div>
           </aside>
@@ -342,7 +387,6 @@ function OpenConversation({
             {contactPanel}
           </Modal>
         ))}
-      {template && <TemplateModal conversation={c} onClose={() => setTemplate(false)} />}
       {replies && <QuickRepliesPanel initial={replies.draft} onClose={() => setReplies(null)} />}
     </>
   );

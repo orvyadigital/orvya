@@ -195,6 +195,7 @@ class ReplyAssistant
             return;
         }
         $this->access->changed($connection, $conversation->id);
+        app(BrowserPush::class)->queue(BrowserPush::HANDOFF, $conversation);
         try {
             $who = $conversation->contactId ? $conversation->contact?->name : null;
             $this->alerts->notify($this->access->alertIds($connection, $conversation), [

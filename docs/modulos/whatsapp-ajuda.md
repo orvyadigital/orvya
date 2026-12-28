@@ -21,9 +21,17 @@ A Meta cobra as mensagens direto do escritório, com o cartão cadastrado na con
 
 As conversas ficam em **CRM › WhatsApp**. Quem responde primeiro assume a conversa. Clique no nome ou no avatar do contato, no alto da conversa, para abrir o painel dele e vincule o contato e o processo.
 
-**Passou de 24 horas?** O WhatsApp só deixa escrever livremente até 24 horas depois da última mensagem do cliente. Depois disso, use **Enviar modelo**.
+**Passou de 24 horas?** O WhatsApp só deixa escrever livremente até 24 horas depois da última mensagem do cliente. Depois disso, use **Enviar modelo**, no aviso que aparece no lugar da caixa: a lista abre ali mesmo, você escolhe, confere o texto e envia. Com a conversa aberta, os modelos também ficam no botão **+** da caixa.
 
-**Responder, reagir e encaminhar.** Clique com o botão direito na mensagem, ou na seta que aparece no canto do balão. Para reagir, há também o botão ao lado do balão. Ao encaminhar, escolha até 10 mensagens e até 5 conversas. Só recebe quem escreveu ao escritório nas últimas 24 horas, e a mensagem chega sem a marca "Encaminhada".
+**Responder, reagir e encaminhar.** Clique com o botão direito na mensagem, ou na seta que aparece no canto do balão. Para reagir, há também o botão ao lado do balão. Na resposta, clique na mensagem citada para ir até ela. Ao encaminhar, escolha até 10 mensagens e até 5 conversas. Só recebe quem escreveu ao escritório nas últimas 24 horas, e a mensagem chega sem a marca "Encaminhada".
+
+**Organizar a lista.** Clique com o botão direito na conversa, ou na seta que aparece ao passar o mouse. Fixar, favoritar, silenciar e marcar como não lida valem só para você. Arquivar, colocar em uma lista e bloquear valem para todos que atendem o número. Limpar e apagar tiram as mensagens de todo o escritório, não têm volta e são só para administradores e coordenadores. Dá para bloquear quem escreveu nas últimas 24 horas.
+
+## Notificações no navegador
+
+Em **CRM › WhatsApp**, abra o menu no alto da lista, escolha **Notificações** e ligue **Mostrar notificações**. O navegador pede a sua autorização. A partir daí, as mensagens aparecem na tela do computador mesmo com o Orvya fechado, desde que o navegador esteja em execução. Repita em cada navegador que você usa.
+
+Na mesma tela você escolhe se recebe as reações, se toca som e se a mensagem aparece na prévia, e pode enviar uma notificação de teste.
 
 ## Respostas rápidas
 

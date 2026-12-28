@@ -351,6 +351,9 @@ class SendService
 
     private function sendable(WhatsAppConversation $conversation): WhatsAppConnection
     {
+        if ($conversation->blockedAt !== null) {
+            throw Errors::rule('WHATSAPP_BLOCKED', 'Este contato está bloqueado. Desbloqueie para enviar mensagens.');
+        }
         $c = WhatsAppConnection::query()->where('id', $conversation->connectionId)->firstOrFail();
         if ($c->suspended) {
             throw Errors::planLimit('Este número passou do limite do plano: ele continua recebendo, mas não envia. Um administrador pode mudar de plano ou desconectar outro número.', ['limit' => 'whatsappNumbers']);

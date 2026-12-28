@@ -1,6 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Icon, Popover, useToast } from '@orvya/ui';
+import { Icon, Popover, Tooltip, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { putMessage, type Message } from './api';
@@ -87,15 +87,16 @@ export function ReactionBar({
             {emoji}
           </button>
         ))}
-        <button
-          type="button"
-          aria-label="Mais emojis"
-          title="Mais emojis"
-          className="ml-1 flex size-8 cursor-pointer items-center justify-center rounded-full bg-secondary text-secondary-foreground hover:bg-action-hover"
-          onClick={onMore}
-        >
-          <Icon name="plus" size="sm" aria-hidden />
-        </button>
+        <Tooltip content="Mais emojis">
+          <button
+            type="button"
+            aria-label="Mais emojis"
+            className="ml-1 flex size-8 cursor-pointer items-center justify-center rounded-full bg-secondary text-secondary-foreground hover:bg-action-hover"
+            onClick={onMore}
+          >
+            <Icon name="plus" size="sm" aria-hidden />
+          </button>
+        </Tooltip>
       </div>
     </Popover>
   );

@@ -38,8 +38,8 @@
   padding: 6px 7px 8px 9px;
   border: 1px solid transparent;
   border-radius: 7.5px;
-  font-size: 14.2px;
-  line-height: 19px;
+  font-size: 14px;
+  line-height: 20px;
 }
 @media (max-width: 767px) {
   .wa-bubble {
@@ -63,6 +63,17 @@
 .wa-bubble[data-media] {
   width: 336px;
   padding: 3px;
+}
+/* Foto: o balão tem a largura dela, e a legenda e a citação quebram dentro dessa largura. */
+.wa-bubble[data-photo] {
+  width: min-content;
+}
+.wa-bubble[data-photo] > .wa-quote {
+  contain: inline-size;
+}
+.wa-bubble[data-sound] {
+  width: 336px;
+  padding: 6px;
 }
 .wa-bubble[data-bare] {
   border-color: transparent;
@@ -106,7 +117,8 @@
   padding-top: 3px;
 }
 .wa-bubble[data-media] .wa-text {
-  padding-block: 4px 5px;
+  padding-block: 6px 5px;
+  line-height: 19px;
 }
 .wa-text {
   margin: 0;
@@ -120,9 +132,13 @@
 .wa-meta-space {
   align-items: center;
   gap: 3px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 15px;
   white-space: nowrap;
+}
+:is(.wa-meta, .wa-meta-space) .app-icon {
+  width: 16px;
+  height: 16px;
 }
 .wa-meta {
   position: absolute;
@@ -140,10 +156,14 @@
   visibility: hidden;
 }
 /* Balão que não termina em texto: a hora ganha a linha dela. */
-.wa-bubble[data-line] {
-  padding-bottom: 21px;
+/* Com o vídeo tocando, também: por cima, ela cobriria os botões dele. */
+.wa-bubble:is([data-line], [data-over]:not(:has(.wa-photo))) {
+  padding-bottom: 22px;
 }
-/* Foto sem legenda: a hora por cima, sobre um escurecido. */
+.wa-bubble[data-media][data-line] {
+  padding-bottom: 25px;
+}
+/* Foto ou vídeo sem legenda: a hora por cima, sobre um escurecido. */
 .wa-bubble[data-over]:has(.wa-photo) > .wa-meta {
   right: 10px;
   bottom: 8px;
@@ -152,9 +172,62 @@
 .wa-photo {
   position: relative;
   display: block;
+  max-width: 100%;
   overflow: hidden;
   border-radius: 6px;
+  background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
+.wa-photo > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wa-video {
+  display: block;
+  width: 330px;
+  max-width: 100%;
+  max-height: 338px;
+  border-radius: 6px;
+}
+.wa-video-play {
+  position: absolute;
+  top: calc(50% - 25px);
+  left: calc(50% - 25px);
+  display: flex;
+  width: 50px;
+  height: 50px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: color-mix(in srgb, black 45%, transparent);
+  color: white;
+}
+.wa-video-play > .app-icon {
+  width: 24px;
+  height: 24px;
+}
+.wa-video-play > .app-icon > svg {
+  fill: currentColor;
+}
+.wa-video-info {
+  position: absolute;
+  bottom: 5px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: white;
+  font-size: 12px;
+  line-height: 15px;
+}
+.wa-video-info > .app-icon {
+  width: 16px;
+  height: 16px;
+}
+/* Vídeo com legenda não leva a hora por cima, mas leva o tamanho: o mesmo escurecido. */
+.wa-photo:has(> .wa-video-info)::after,
 .wa-bubble[data-over] .wa-photo::after {
   position: absolute;
   inset: auto 0 0;
@@ -276,41 +349,55 @@ button.wa-reactions:not(:disabled) {
   font-size: 12px;
 }
 
-/* Mensagem citada */
+/* Mensagem citada: quase encosta na borda do balão. A faixa tem a cor do nome. */
 .wa-quote {
   position: relative;
   display: flex;
   width: 100%;
   min-width: 0;
-  flex-direction: column;
   overflow: hidden;
-  padding: 5px 12px 5px 14px;
-  border-radius: 6px;
+  border-radius: 7.5px;
   background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
-  font-size: 13px;
-  line-height: 19px;
   text-align: left;
 }
 .wa-quote::before {
-  position: absolute;
-  inset: 0 auto 0 0;
   width: 4px;
-  background-color: var(--primary);
+  flex: none;
+  background-color: var(--primary-text);
   content: '';
 }
 button.wa-quote {
-  margin-bottom: 5px;
   cursor: pointer;
 }
-.wa-bubble:not([data-media]) > button.wa-quote {
+.wa-bubble > .wa-quote {
+  width: calc(100% + 10px);
+  margin: -3px -4px 6px -6px;
+}
+.wa-bubble > .wa-from ~ .wa-quote {
+  margin-top: 2px;
+}
+.wa-bubble[data-media] > .wa-quote {
+  width: 100%;
+  margin: 0 0 3px;
+}
+.wa-bubble[data-sound] > .wa-quote {
   width: calc(100% + 6px);
-  margin-inline: -4px -2px;
+  margin: -3px -3px 6px;
+}
+.wa-quote-body {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px 12px 8px 8px;
 }
 .wa-quote-author {
   overflow: hidden;
   color: var(--primary-text);
   font-size: 12.8px;
   font-weight: 500;
+  line-height: 22px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -318,10 +405,56 @@ button.wa-quote {
   display: -webkit-box;
   overflow: hidden;
   color: var(--muted-foreground);
+  font-size: 13.2px;
+  line-height: 20px;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.wa-quote-text > .app-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  vertical-align: -3px;
+}
+/* Miniatura da foto citada, na altura toda da citação. */
+.wa-quote-thumb {
+  position: relative;
+  width: 58px;
+  min-height: 58px;
+  flex: none;
+}
+.wa-quote-thumb > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Respondendo: a citação no alto da caixa, com o X dentro dela. */
+.wa-replying {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.wa-replying > .wa-quote {
+  width: auto;
+  flex: 1;
+  border-radius: 0;
+  background-color: transparent;
+}
+.wa-replying .wa-quote-body {
+  padding: 7px 12px 10px 11px;
+}
+.wa-replying .wa-quote-thumb {
+  width: 83px;
+  min-height: 83px;
 }
 
 /* Documento e vídeo */
@@ -329,16 +462,44 @@ button.wa-quote {
   display: flex;
   width: 100%;
   min-width: 0;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
-  padding: 13px 14px 13px 12px;
+  padding: 13px 19px;
   border-radius: 6px;
   background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+  line-height: 19px;
   text-align: left;
+}
+:is(a, button).wa-file {
+  color: inherit;
+  text-decoration: none;
   cursor: pointer;
 }
-.wa-file:hover {
+:is(a, button).wa-file:hover {
   background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.wa-file-details {
+  display: block;
+  padding-block: 3px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 15px;
+}
+.wa-file-icon {
+  position: relative;
+  flex: none;
+}
+.wa-file-icon > span {
+  position: absolute;
+  inset: auto 0 6px;
+  color: white;
+  font-size: 8px;
+  font-weight: 600;
+  line-height: 8px;
+  text-align: center;
+}
+.wa-file-fold {
+  fill: color-mix(in srgb, white 45%, transparent);
 }
 .wa-round {
   display: flex;
@@ -352,29 +513,73 @@ button.wa-quote {
   color: var(--muted-foreground);
 }
 
+/* Contato */
+.wa-contact {
+  display: flex;
+  width: 306px;
+  max-width: 100%;
+  min-height: 60px;
+  align-items: center;
+  gap: 15px;
+  padding-inline: 6px 8px;
+}
+
 /* Áudio */
 .wa-audio {
-  width: 300px;
-  max-width: 100%;
-  padding: 3px 0 14px;
+  position: relative;
+  height: 55px;
+  padding-inline: 4px 8px;
+}
+.wa-audio[data-side='in'] {
+  padding-inline: 8px 4px;
+}
+.wa-audio > [role='group'] {
+  height: 100%;
+}
+.wa-audio :is(.wa-play, .wa-track) {
+  margin-bottom: 6px;
+}
+/* A hora termina onde terminam as ondas: no áudio do cliente, antes do avatar. */
+.wa-audio > .wa-meta {
+  right: 8px;
+  bottom: -2px;
+}
+.wa-audio[data-side='in'] > .wa-meta {
+  right: 78px;
+}
+.wa-audio-side {
+  display: flex;
+  width: 55px;
+  flex: none;
+  justify-content: center;
+  margin-right: 11px;
+}
+.wa-audio-side[data-end] {
+  margin: 0 0 0 19px;
 }
 .wa-audio-mic.app-icon {
   position: absolute;
-  right: -5px;
+  right: 1px;
   bottom: -2px;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   padding: 2px;
   border-radius: 50%;
-  background-color: var(--card);
+  background-color: var(--muted);
   color: var(--muted-foreground);
 }
+/* O microfone fica do lado das ondas, no fundo do próprio balão. */
+.wa-audio-side[data-end] .wa-audio-mic.app-icon {
+  right: auto;
+  left: 1px;
+  background-color: var(--card);
+}
 .wa-rate {
-  min-width: 42px;
-  padding: 3px 8px;
-  border-radius: 12px;
+  min-width: 48px;
+  padding: 2px 5px;
+  border-radius: 10px;
   background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   line-height: 16px;
   cursor: pointer;
@@ -386,6 +591,7 @@ button.wa-quote {
   flex: none;
   align-items: center;
   justify-content: center;
+  margin-right: 12px;
   border-radius: 50%;
   color: var(--muted-foreground);
   cursor: pointer;
@@ -403,7 +609,7 @@ button.wa-quote {
 .wa-track {
   position: relative;
   display: block;
-  height: 28px;
+  height: 24px;
   min-width: 0;
   flex: 1;
 }
@@ -424,7 +630,7 @@ button.wa-quote {
 }
 .wa-wave[data-line] {
   height: 3px;
-  margin-top: 12.5px;
+  margin-top: 10.5px;
   border-radius: 2px;
   background-color: color-mix(in srgb, var(--foreground) 25%, transparent);
 }
@@ -434,7 +640,7 @@ button.wa-quote {
 }
 .wa-knob {
   position: absolute;
-  top: 8px;
+  top: 6px;
   width: 12px;
   height: 12px;
   margin-left: -6px;
@@ -456,7 +662,7 @@ button.wa-quote {
 }
 .wa-audio-time {
   position: absolute;
-  top: 100%;
+  top: calc(100% + 6px);
   left: 0;
   color: var(--muted-foreground);
   font-size: 11px;
@@ -484,6 +690,9 @@ button.wa-quote {
   align-items: end;
   padding: 5px;
   border-radius: 24px;
+}
+.wa-composer:has(.wa-replying) > [data-slot='input-group'] {
+  border-radius: 14px 14px 24px 24px;
 }
 .wa-composer textarea {
   font-size: 15px;

@@ -23,6 +23,12 @@ const conversation: ConversationDetail = {
   lastPreview: null,
   lastDirection: null,
   windowEndsAt: null,
+  blocked: false,
+  lists: [],
+  pinned: false,
+  favorite: false,
+  muted: false,
+  markedUnread: false,
   matter: null,
   secrecy: false,
   suggestions: [],
@@ -173,8 +179,17 @@ it('a sugestão não apaga o que a pessoa escreveu enquanto esperava', async () 
   post.mockImplementationOnce((() => new Promise((resolve) => (finish = resolve))) as never);
   fireEvent.click(screen.getByRole('button', { name: /Sugerir resposta/ }));
   type('Já estou vendo');
+  await waitFor(() => expect(post).toHaveBeenCalled());
   await act(async () => finish({ text: 'Olá! Como posso ajudar?' }));
   expect(box.value).toBe('Já estou vendo');
   fireEvent.click(await screen.findByRole('button', { name: 'Usar a sugestão' }));
   await waitFor(() => expect(box.value).toBe('Olá! Como posso ajudar?'));
+});
+
+it('as dicas dos botões são as do app, não as do navegador', async () => {
+  await setup(true);
+  for (const name of ['Anexar e mais opções', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
+    expect(screen.getByRole('button', { name }).hasAttribute('title')).toBe(false);
+  fireEvent.focus(screen.getByRole('button', { name: 'Emojis' }));
+  expect((await screen.findByRole('tooltip')).textContent).toContain('Emojis');
 });

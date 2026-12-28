@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { Popover, SearchBox } from '@orvya/ui';
+import { Popover, SearchBox, Tooltip } from '@orvya/ui';
 import { EMOJI_GROUPS } from './emojis';
 import { fold } from './format';
 
@@ -41,16 +41,16 @@ export function EmojiPicker({
             <p className="m-0 px-1 py-1 text-xs text-muted-foreground">{g.label}</p>
             <div className="grid grid-cols-8">
               {g.items.map(([emoji, name]) => (
-                <button
-                  key={emoji}
-                  type="button"
-                  aria-label={name}
-                  title={name}
-                  className="flex size-9 cursor-pointer items-center justify-center rounded-control-md text-xl hover:bg-action-hover"
-                  onClick={() => onPick(emoji)}
-                >
-                  {emoji}
-                </button>
+                <Tooltip key={emoji} content={name}>
+                  <button
+                    type="button"
+                    aria-label={name}
+                    className="flex size-9 cursor-pointer items-center justify-center rounded-control-md text-xl hover:bg-action-hover"
+                    onClick={() => onPick(emoji)}
+                  >
+                    {emoji}
+                  </button>
+                </Tooltip>
               ))}
             </div>
           </section>

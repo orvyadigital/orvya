@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property \Illuminate\Support\Carbon|null $lastMessageAt
  * @property string|null $lastPreview
  * @property string|null $lastDirection
+ * @property array $tagIds
+ * @property \Illuminate\Support\Carbon|null $blockedAt
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -47,6 +50,8 @@ class WhatsAppConversation extends Model
         'unreadCount' => 'integer',
         'lastInboundAt' => 'datetime',
         'lastMessageAt' => 'datetime',
+        'tagIds' => PgArray::class,
+        'blockedAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];
@@ -69,5 +74,10 @@ class WhatsAppConversation extends Model
     public function messages(): HasMany
     {
         return $this->hasMany(WhatsAppMessage::class, 'conversationId', 'id');
+    }
+
+    public function states(): HasMany
+    {
+        return $this->hasMany(WhatsAppConversationState::class, 'conversationId', 'id');
     }
 }

@@ -105,3 +105,40 @@ it('mensagem de voz ouvida e mensagem apagada não quebram a tela', () => {
   expect(screen.getByText('Mensagem apagada')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Reagir' })).toBeNull();
 });
+
+it('a resposta mostra quem escreveu, a legenda e a miniatura da foto citada', async () => {
+  URL.createObjectURL = vi.fn(() => 'blob:foto');
+  URL.revokeObjectURL = vi.fn();
+  const file = vi.spyOn(api, 'file').mockResolvedValue({ blob: new Blob(['x']), name: 'foto.jpg' } as never);
+  const replyTo = {
+    id: 'm0',
+    direction: 'OUT' as const,
+    preview: 'Foto: O recibo',
+    type: 'image',
+    text: 'O recibo',
+    mediaReady: true,
+  };
+  const { container } = setup(message({ replyTo }));
+  const quote = container.querySelector('.wa-quote')!;
+  expect(quote.textContent).toBe('EscritórioO recibo');
+  await waitFor(() => expect(quote.querySelector('img')).toBeTruthy());
+  expect(file.mock.calls[0][0]).toBe('/whatsapp/messages/m0/media');
+});
+
+it('a resposta de uma API anterior usa o texto pronto, e a mensagem apagada não pede a foto', () => {
+  const file = vi.spyOn(api, 'file');
+  const { container } = setup(message({ replyTo: { id: 'm0', direction: 'IN', preview: 'Áudio' } }));
+  expect(container.querySelector('.wa-quote')!.textContent).toBe('AnaÁudio');
+  cleanup();
+  const gone = { id: 'm0', direction: 'IN' as const, preview: 'Mensagem apagada', type: 'revoked' };
+  const again = setup(message({ replyTo: { ...gone, text: null, mediaReady: false } }));
+  expect(again.container.querySelector('.wa-quote')!.textContent).toBe('AnaMensagem apagada');
+  expect(file).not.toHaveBeenCalled();
+});
+
+it('o documento mostra o tipo e o tamanho', () => {
+  const media = { status: 'READY' as const, mime: 'application/pdf', name: 'contrato.pdf', size: 370_000 };
+  const { container } = setup(message({ type: 'document', body: null, media }));
+  expect(container.querySelector('.wa-file')!.textContent).toContain('contrato.pdf');
+  expect(container.querySelector('.wa-file-details')!.textContent).toBe('PDF • 361 KB');
+});

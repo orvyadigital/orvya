@@ -17,6 +17,12 @@ const conversation = (id: string, name: string, open: boolean) => ({
   name,
   contact: null,
   windowEndsAt: open ? new Date(Date.now() + 3_600_000).toISOString() : null,
+  blocked: false,
+  lists: [],
+  pinned: false,
+  favorite: false,
+  muted: false,
+  markedUnread: false,
 });
 const message = { id: 'm1', type: 'text', body: 'Segue', media: null, revoked: false } as unknown as Message;
 const clients: QueryClient[] = [];

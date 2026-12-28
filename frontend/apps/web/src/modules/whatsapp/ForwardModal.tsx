@@ -126,7 +126,7 @@ export function ForwardModal({
                 <li key={c.id}>
                   <label
                     className={cn(
-                      'flex min-h-16 min-w-0 items-center gap-3 rounded-xl px-2.5 py-1.5',
+                      'flex min-h-14 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5',
                       reason ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-action-hover',
                     )}
                   >
@@ -138,8 +138,8 @@ export function ForwardModal({
                     />
                     <ContactAvatar conversation={c} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base">{c.name}</span>
-                      <span className="block truncate text-[13px] text-muted-foreground">
+                      <span className="block truncate text-sm">{c.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
                         {reason ?? (c.phone !== c.name ? c.phone : null)}
                       </span>
                     </span>

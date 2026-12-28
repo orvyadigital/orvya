@@ -7,6 +7,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Attributes\RequirePlanFunction;
 use App\Core\Http\Controller;
+use App\Modules\Alerts\WebPushClient;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /** Conversas do WhatsApp no CRM. Quem vê cada número é conferido no serviço ({@see WhatsAppAccess}). */
@@ -21,6 +22,8 @@ class ConversationsController extends Controller
         private ReplyAssistant $assistant,
         private Transcriber $transcriber,
         private WhatsAppAccess $access,
+        private ConversationActions $actions,
+        private BrowserPush $push,
     ) {}
 
     public function callAction($method, $parameters)
@@ -63,6 +66,73 @@ class ConversationsController extends Controller
     public function read(string $id)
     {
         $this->svc->read($id);
+    }
+
+    /** Só da própria pessoa: vale também para quem tem acesso só de leitura. */
+    #[AllowReadOnly]
+    public function state(string $id)
+    {
+        $this->actions->state($id, $this->body(Schemas::state()));
+
+        return $this->svc->get($id);
+    }
+
+    #[RequireOffice('records.create')]
+    public function lists(string $id)
+    {
+        $this->actions->lists($id, $this->body(Schemas::lists())['tagIds']);
+
+        return $this->svc->get($id);
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function block(string $id)
+    {
+        $this->actions->block($id, $this->body(Schemas::block())['blocked']);
+
+        return $this->svc->get($id);
+    }
+
+    /** Limpar e apagar tiram o histórico de todo o escritório: só administradores e coordenadores. */
+    #[RequireOffice('records.editOthers')]
+    #[HttpCode(204)]
+    public function clear(string $id)
+    {
+        $this->actions->clear($id);
+    }
+
+    #[RequireOffice('records.editOthers')]
+    #[HttpCode(204)]
+    public function destroy(string $id)
+    {
+        $this->actions->delete($id);
+    }
+
+    public function pushKey()
+    {
+        return ['publicKey' => app(WebPushClient::class)->publicKey()];
+    }
+
+    #[AllowReadOnly]
+    #[HttpCode(204)]
+    public function pushSubscribe()
+    {
+        $this->push->subscribe($this->body(Schemas::push()));
+    }
+
+    #[AllowReadOnly]
+    #[HttpCode(204)]
+    public function pushRemove()
+    {
+        $this->push->unsubscribe($this->body(Schemas::pushEndpoint())['endpoint']);
+    }
+
+    #[AllowReadOnly]
+    #[HttpCode(204)]
+    public function pushTest()
+    {
+        $this->push->test($this->body(Schemas::pushEndpoint())['endpoint']);
     }
 
     public function people(string $id)

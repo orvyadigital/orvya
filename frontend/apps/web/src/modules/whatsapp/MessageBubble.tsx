@@ -10,6 +10,7 @@ import {
   Modal,
   useToast,
   type MenuItem,
+  Tooltip,
 } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
@@ -17,10 +18,12 @@ import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { api, errorMessage } from '@/lib/api';
 import { keys, type Message } from './api';
 import { AudioPlayer } from './AudioPlayer';
-import { Bubble, Quote } from './Bubble';
+import { Bubble } from './Bubble';
 import { ContactAvatar, type AvatarOf } from './ContactAvatar';
 import { EmojiPicker } from './EmojiPicker';
 import { fileSize, formatText, hour, MEDIA_LABEL } from './format';
+import { boxStyle, FileCard, photoBox } from './MediaCards';
+import { Quote } from './Quote';
 import { ReactionBar, useReaction } from './Reactions';
 import { useMedia, useSeen } from './useMedia';
 
@@ -74,10 +77,13 @@ function Media({
   message,
   conversationId,
   avatar,
+  meta,
 }: {
   message: Message;
   conversationId: string;
   avatar: ReactNode;
+  /** No áudio, a hora fica sob as ondas, ao lado da duração. */
+  meta: ReactNode;
 }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -85,6 +91,7 @@ function Media({
   const { ref, seen } = useSeen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [wanted, setWanted] = useState(false);
+  const [box, setBox] = useState(() => photoBox(0, 0));
   const label = MEDIA_LABEL[message.type] ?? 'Arquivo';
   const picture = message.type === 'image' || message.type === 'sticker';
   const sound = message.type === 'voice' || message.type === 'audio';
@@ -132,6 +139,7 @@ function Media({
         <Button size="sm" variant="outline" onClick={() => void file.refetch()}>
           Tentar de novo
         </Button>
+        {meta && <span className="wa-meta static! ml-auto">{meta}</span>}
       </p>
     );
 
@@ -142,22 +150,19 @@ function Media({
           <button
             type="button"
             className={cn('cursor-zoom-in', message.type === 'sticker' ? 'block' : 'wa-photo')}
+            style={message.type === 'sticker' ? undefined : boxStyle(box)}
             aria-label={`Ampliar ${label.toLowerCase()}`}
             onClick={() => setOpen(true)}
           >
             <img
               src={file.url}
               alt={message.body || label}
-              className={cn(
-                'block',
-                message.type === 'sticker'
-                  ? 'size-[190px] object-contain'
-                  : 'max-h-[440px] min-h-20 w-full object-cover',
-              )}
+              className={message.type === 'sticker' ? 'block size-[190px] object-contain' : undefined}
+              onLoad={(e) => setBox(photoBox(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))}
             />
           </button>
         ) : (
-          <div className="wa-photo flex! h-44 w-full items-center justify-center bg-muted">
+          <div className="wa-photo flex! items-center justify-center" style={boxStyle(box)}>
             <Spinner />
           </div>
         )}
@@ -185,7 +190,7 @@ function Media({
 
   if (sound)
     return (
-      <div ref={ref} className="wa-audio">
+      <div ref={ref} className="wa-audio" data-side={message.direction === 'IN' ? 'in' : 'out'}>
         {file.url ? (
           <AudioPlayer
             url={file.url}
@@ -195,56 +200,52 @@ function Media({
             avatarEnd={message.direction === 'IN'}
           />
         ) : (
-          <div className="flex h-12 items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex h-full items-center gap-2 text-sm text-muted-foreground">
             <Spinner className="size-3.5" /> {label}
           </div>
         )}
+        {meta && <span className="wa-meta">{meta}</span>}
       </div>
     );
 
   if (message.type === 'video')
     return file.url ? (
-      <video controls autoPlay src={file.url} className="wa-photo max-h-[340px] w-full" aria-label={label} />
+      <video controls autoPlay src={file.url} className="wa-video" aria-label={label} />
     ) : (
       <button
         type="button"
         disabled={file.loading}
         onClick={() => setWanted(true)}
-        className="wa-file h-44 flex-col justify-center"
+        aria-label={`Ver vídeo${media.size ? ` (${fileSize(media.size)})` : ''}`}
+        className="wa-photo cursor-pointer"
+        style={boxStyle(box)}
       >
-        <span className="wa-round size-12! bg-card">
-          {file.loading ? <Spinner /> : <Icon name="play" aria-hidden />}
+        <span className="wa-video-play">{file.loading ? <Spinner /> : <Icon name="play" aria-hidden />}</span>
+        <span aria-hidden className="wa-video-info">
+          <Icon name="video" />
+          {media.size ? fileSize(media.size) : ''}
         </span>
-        <span>Ver vídeo{media.size ? ` (${fileSize(media.size)})` : ''}</span>
       </button>
     );
 
   return (
     <button type="button" disabled={download.isPending} onClick={() => download.mutate()} className="wa-file">
-      <Icon
-        name={media.mime === 'application/pdf' ? 'file-pdf' : 'file-alt'}
-        className="size-8! shrink-0 text-muted-foreground"
-        aria-hidden
+      <FileCard
+        name={media.name ?? label}
+        size={media.size}
+        end={
+          <span className="wa-round">
+            {download.isPending ? (
+              <Spinner className="size-3.5" />
+            ) : (
+              <Icon name="download" size="sm" aria-label="Baixar" />
+            )}
+          </span>
+        }
       />
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 [overflow-wrap:anywhere]">{media.name ?? label}</span>
-        <span className="block text-xs text-muted-foreground">
-          {[fileKind(media.name), media.size !== null && fileSize(media.size)].filter(Boolean).join(' · ')}
-        </span>
-      </span>
-      <span className="wa-round">
-        {download.isPending ? (
-          <Spinner className="size-3.5" />
-        ) : (
-          <Icon name="download" size="sm" aria-label="Baixar" />
-        )}
-      </span>
     </button>
   );
 }
-
-/** Extensão do arquivo, como o WhatsApp mostra ("PDF"). */
-const fileKind = (name: string | null) => /\.([a-z0-9]{2,5})$/i.exec(name ?? '')?.[1].toUpperCase();
 
 function Transcript({
   message,
@@ -295,13 +296,27 @@ function Meta({ message, status }: { message: Message; status: SentStatus | null
       {message.edited && <span>Editada</span>}
       <time dateTime={message.sentAt}>{hour(message.sentAt)}</time>
       {status && (
-        <span className={cn('flex', STATUS[status].className)} title={STATUS[status].label}>
-          <Icon name={STATUS_ICON[status]} size="xs" aria-hidden />
+        <>
+          <Tooltip content={STATUS[status].label}>
+            <span aria-hidden className={cn('flex', STATUS[status].className)}>
+              <Icon name={STATUS_ICON[status]} size="xs" />
+            </span>
+          </Tooltip>
           <span className="sr-only">{STATUS[status].label}</span>
-        </span>
+        </>
       )}
     </>
   );
+}
+
+/** Leva à mensagem citada e a destaca por um instante. */
+function showMessage(id: string) {
+  const row = document.getElementById(`wa-${id}`);
+  row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  row?.animate?.([{ backgroundColor: 'var(--accent)' }, { backgroundColor: 'transparent' }], {
+    duration: 1800,
+    easing: 'ease-in',
+  });
 }
 
 /** Uma mensagem, no layout do WhatsApp Web: a do cliente à esquerda, a do escritório à direita. */
@@ -398,7 +413,11 @@ export function MessageBubble({
   const body = message.type !== 'contacts' && message.body ? message.body : null;
   // Onde a hora entra: na última linha do texto, por cima da foto sem legenda, ao lado da duração do áudio ou numa linha dela.
   const inText = !!body || message.revoked || unsupported || (sound && !!message.transcript);
-  const over = photo && !body;
+  const video = message.type === 'video' && ready;
+  const over = (photo || video) && !body;
+  const place = message.type === 'location' && !message.revoked && message.payload?.latitude !== undefined;
+  // Sem transcrição, a hora do áudio fica no tocador.
+  const audioMeta = sound && ready && !message.transcript;
   const meta = <Meta message={message} status={status} />;
   const end = (
     <span aria-hidden className="wa-meta-space">
@@ -406,11 +425,12 @@ export function MessageBubble({
     </span>
   );
   const avatar = !mine ? (
-    <ContactAvatar conversation={contact} />
+    <ContactAvatar conversation={contact} size="audio" />
   ) : (
     <Avatar
       decorative
-      className="size-10"
+      className="size-[55px]"
+      fallbackClassName="text-lg"
       name={message.sentBy}
       icon={
         message.origin === 'AI' ? (
@@ -446,7 +466,9 @@ export function MessageBubble({
       <Bubble
         mine={mine}
         first={first}
-        media={filled}
+        media={filled || place}
+        photo={photo}
+        sound={sound && ready}
         bare={sticker}
         over={over}
         line={!inText && !over && !(sound && ready)}
@@ -467,19 +489,8 @@ export function MessageBubble({
           </span>
         )}
         {message.replyTo && (
-          <button
-            type="button"
-            className="wa-quote"
-            onClick={() =>
-              document
-                .getElementById(`wa-${message.replyTo!.id}`)
-                ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-            }
-          >
-            <Quote
-              author={message.replyTo.direction === 'OUT' ? 'Escritório' : contactName}
-              text={message.replyTo.preview}
-            />
+          <button type="button" className="wa-quote" onClick={() => showMessage(message.replyTo!.id)}>
+            <Quote quoted={message.replyTo} contactName={contactName} />
           </button>
         )}
         {message.revoked && (
@@ -489,13 +500,15 @@ export function MessageBubble({
             {end}
           </p>
         )}
-        {message.media && <Media message={message} conversationId={conversationId} avatar={avatar} />}
-        {message.type === 'location' && message.payload?.latitude !== undefined && (
+        {message.media && (
+          <Media message={message} conversationId={conversationId} avatar={avatar} meta={audioMeta && meta} />
+        )}
+        {place && (
           <a
-            href={`https://www.google.com/maps?q=${message.payload.latitude},${message.payload.longitude}`}
+            href={`https://www.google.com/maps?q=${message.payload!.latitude},${message.payload!.longitude}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 py-1"
+            className="wa-file items-center!"
           >
             <span className="wa-round">
               <Icon name="map-marker-alt" aria-hidden />
@@ -505,10 +518,10 @@ export function MessageBubble({
         )}
         {message.type === 'contacts' &&
           message.payload?.contacts?.map((c, n) => (
-            <div key={n} className="flex min-w-60 items-center gap-3 py-1">
-              <Avatar decorative className="size-10" name={c.name || null} />
+            <div key={n} className="wa-contact">
+              <Avatar decorative className="size-12" name={c.name || null} />
               <span className="min-w-0 [overflow-wrap:anywhere]">
-                <span className="block font-medium">{c.name || 'Contato'}</span>
+                <span className="block font-semibold">{c.name || 'Contato'}</span>
                 {c.phones.length > 0 && (
                   <span className="block text-muted-foreground">{c.phones.join(', ')}</span>
                 )}
@@ -530,7 +543,7 @@ export function MessageBubble({
             end={end}
           />
         )}
-        <span className="wa-meta">{meta}</span>
+        {!audioMeta && <span className="wa-meta">{meta}</span>}
         {hasMenu && (
           <Dropdown
             align={mine ? 'end' : 'start'}
@@ -550,15 +563,16 @@ export function MessageBubble({
         )}
         {reactable && !picking && (
           <span ref={anchor} className="wa-react">
-            <button
-              type="button"
-              aria-label="Reagir"
-              title="Reagir"
-              aria-expanded={!!reacting}
-              onClick={() => setReacting(reacting ? null : 'bar')}
-            >
-              <Icon name="smile" aria-hidden />
-            </button>
+            <Tooltip content="Reagir">
+              <button
+                type="button"
+                aria-label="Reagir"
+                aria-expanded={!!reacting}
+                onClick={() => setReacting(reacting ? null : 'bar')}
+              >
+                <Icon name="smile" aria-hidden />
+              </button>
+            </Tooltip>
           </span>
         )}
       </Bubble>

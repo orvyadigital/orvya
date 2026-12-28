@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import type { TagRef } from '@/modules/tags/api';
 
 /** WhatsApp no CRM: tipos e consultas de `backend/app/Modules/WhatsApp` e das respostas rápidas (`Modules/Messages`). */
 
@@ -61,12 +62,14 @@ export interface Summary {
   unread: number;
   mine: number;
   unassigned: number;
+  /** Listas (etiquetas) com alguma conversa. */
+  lists: TagRef[];
   transcription: boolean;
   ai: boolean;
 }
 
-/** `ANY`: abertas e concluídas, para escolher o destino de um encaminhamento. */
-export type Box = 'MINE' | 'UNASSIGNED' | 'ALL' | 'CLOSED' | 'ANY';
+/** `CLOSED`: arquivadas. `ANY`: todas, para escolher o destino de um encaminhamento. */
+export type Box = 'MINE' | 'UNASSIGNED' | 'UNREAD' | 'FAVORITES' | 'ALL' | 'CLOSED' | 'ANY';
 
 export interface Conversation {
   id: string;
@@ -84,6 +87,13 @@ export interface Conversation {
   lastPreview: string | null;
   lastDirection: 'IN' | 'OUT' | null;
   windowEndsAt: string | null;
+  blocked: boolean;
+  lists: TagRef[];
+  /** Só da própria pessoa. */
+  pinned: boolean;
+  favorite: boolean;
+  muted: boolean;
+  markedUnread: boolean;
 }
 
 export interface ConversationDetail extends Conversation {
@@ -94,6 +104,19 @@ export interface ConversationDetail extends Conversation {
 
 export type MessageStatus =
   'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'PLAYED' | 'FAILED' | 'UNCONFIRMED' | 'RECEIVED';
+
+/** Mensagem citada numa resposta. */
+export interface Quoted {
+  id: string;
+  direction: 'IN' | 'OUT';
+  /** Texto pronto, com o nome do tipo na mídia. */
+  preview: string;
+  /** Tipo da mensagem, ou `revoked` quando foi apagada. */
+  type?: string;
+  text?: string | null;
+  mediaName?: string | null;
+  mediaReady?: boolean;
+}
 
 export interface Message {
   id: string;
@@ -116,7 +139,7 @@ export interface Message {
   } | null;
   transcript: string | null;
   transcriptStatus: 'PENDING' | 'DONE' | 'FAILED' | 'OFF' | null;
-  replyTo: { id: string; direction: 'IN' | 'OUT'; preview: string } | null;
+  replyTo: Quoted | null;
   reactions: Partial<Record<'in' | 'out', string>>;
   status: MessageStatus;
   error: string | null;
@@ -205,6 +228,7 @@ export const isImporting = (c: Pick<Connection, 'historySync'>) =>
 
 export interface ListFilters {
   box: Box;
+  tagId?: string;
   q?: string;
   connectionId?: string;
 }

@@ -9,7 +9,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * Push dos avisos (job `push.alert.send`) e, ao fim de cada `orvya:setup`, a atualização dos avisos anteriores à
- * separação de audiências (o original a fazia ao iniciar a API).
+ * separação de audiências (o original a fazia ao iniciar a API) e as chaves do push do navegador.
  */
 class AlertsModule extends ServiceProvider
 {
@@ -29,6 +29,7 @@ class AlertsModule extends ServiceProvider
         Event::listen(CommandFinished::class, function (CommandFinished $event) {
             if ($event->command === 'orvya:setup' && $event->exitCode === 0) {
                 $this->app->make(AlertsService::class)->onModuleInit();
+                $this->app->make(WebPushClient::class)->ensureKeys();
             }
         });
     }

@@ -1,27 +1,53 @@
 import { Link } from 'react-router-dom';
-import { Button, Counter, EmptyState, SearchBox, Select, Skeleton } from '@orvya/ui';
+import { useState, type MouseEvent, type ReactNode } from 'react';
+import {
+  Banner,
+  Button,
+  Counter,
+  Dropdown,
+  EmptyState,
+  Icon,
+  IconButton,
+  SearchBox,
+  Select,
+  Skeleton,
+  useContextMenu,
+  type MenuItem,
+  Tooltip,
+} from '@orvya/ui';
+import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
+import { TagDot } from '@/modules/tags/TagChips';
 import { useConversations, type Box, type Conversation, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { listTime } from './format';
+import { usePushState } from './browserPush';
+import { usePushToggle } from './NotificationsPanel';
+import { useConversationActions } from './useConversationActions';
 
 export const BOXES: { value: Exclude<Box, 'ANY'>; label: string }[] = [
+  { value: 'ALL', label: 'Todas' },
+  { value: 'UNREAD', label: 'Não lidas' },
+  { value: 'FAVORITES', label: 'Favoritas' },
   { value: 'MINE', label: 'Minhas' },
   { value: 'UNASSIGNED', label: 'Sem responsável' },
-  { value: 'ALL', label: 'Todas' },
-  { value: 'CLOSED', label: 'Concluídas' },
+  { value: 'CLOSED', label: 'Arquivadas' },
 ];
 
 const EMPTY: Record<Exclude<Box, 'ANY'>, string> = {
   MINE: 'Nenhuma conversa com você',
   UNASSIGNED: 'Nenhuma conversa sem responsável',
   ALL: 'Nenhuma conversa em aberto',
-  CLOSED: 'Nenhuma conversa concluída',
+  UNREAD: 'Nenhuma conversa não lida',
+  FAVORITES: 'Nenhuma conversa favorita',
+  CLOSED: 'Nenhuma conversa arquivada',
 };
 
 export interface ListState {
   box: Exclude<Box, 'ANY'>;
+  /** Lista (etiqueta) escolhida; vale no lugar da caixa. */
+  tagId: string;
   q: string;
   connectionId: string;
 }
@@ -33,15 +59,20 @@ export function ConversationList({
   onState,
   current,
   linkTo,
+  onDeleted,
 }: {
   summary: Summary;
   state: ListState;
   onState: (patch: Partial<ListState>) => void;
   current: string | undefined;
   linkTo: (id: string) => string;
+  onDeleted: (id: string) => void;
 }) {
+  const context = useContextMenu();
+  const actions = useConversationActions(summary, onDeleted);
   const list = useConversations({
     box: state.box,
+    tagId: state.tagId || undefined,
     q: state.q || undefined,
     connectionId: state.connectionId || undefined,
   });
@@ -50,36 +81,48 @@ export function ConversationList({
   const items = rows.filter((c) => !seen.has(c.id) && !!seen.add(c.id));
   const many = summary.connections.length > 1;
   const numberName = (id: string) => summary.connections.find((c) => c.id === id)?.name;
-  const unread: Partial<Record<Box, number>> = { MINE: summary.mine, UNASSIGNED: summary.unassigned };
+  const unread: Partial<Record<Box, number>> = {
+    UNREAD: summary.unread,
+    MINE: summary.mine,
+    UNASSIGNED: summary.unassigned,
+  };
+  // Uma API anterior não manda as listas.
+  const lists = summary.lists ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-2.5 px-4 pb-2.5">
+      <div className="flex flex-col gap-2 px-3 pb-2">
         <SearchBox
           value={state.q}
           onCommit={(q) => onState({ q })}
           inputLabel="Procurar conversa"
           placeholder="Nome ou telefone"
-          className="h-10 w-full [&_[data-field-frame]]:h-10 [&_[data-field-frame]]:rounded-full"
+          className="h-9 w-full [&_[data-field-frame]]:h-9 [&_[data-field-frame]]:rounded-full [&_input]:text-[13px]"
         />
-        <div role="group" aria-label="Conversas" className="flex gap-2 overflow-x-auto p-0.5">
+        <div role="group" aria-label="Conversas" className="flex gap-1.5 overflow-x-auto p-0.5">
           {BOXES.map((b) => (
-            <button
+            <Pill
               key={b.value}
-              type="button"
-              aria-pressed={b.value === state.box}
-              onClick={() => onState({ box: b.value })}
-              className={cn(
-                'flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-sm whitespace-nowrap',
-                b.value === state.box
-                  ? 'bg-accent font-medium text-accent-foreground'
-                  : 'text-muted-foreground hover:bg-action-hover',
-              )}
+              pressed={!state.tagId && b.value === state.box}
+              onClick={() => onState({ box: b.value, tagId: '' })}
             >
               {b.label}
-              {!!unread[b.value] && <Counter value={unread[b.value]!} tone="neutral" />}
-            </button>
+              {!!unread[b.value] && (
+                <Counter value={unread[b.value]!} tone="neutral" className="h-4 min-w-4 px-1 text-[10px]" />
+              )}
+            </Pill>
+          ))}
+          {lists.map((tag) => (
+            <Pill
+              key={tag.id}
+              pressed={tag.id === state.tagId}
+              onClick={() => onState({ box: 'ALL', tagId: tag.id === state.tagId ? '' : tag.id })}
+            >
+              <TagDot color={tag.color} />
+              {tag.name}
+            </Pill>
           ))}
         </div>
+        <PushInvite />
         {many && (
           <Select
             aria-label="Número do escritório"
@@ -90,18 +133,24 @@ export function ConversationList({
           />
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {list.isError ? (
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
           <div className="px-2">
-            <Skeleton count={6} height={72} />
+            <Skeleton count={8} height={56} />
           </div>
         ) : !items.length ? (
           <EmptyState
             compact
             filtered={!!state.q}
-            title={state.q ? 'Nenhuma conversa encontrada' : EMPTY[state.box]}
+            title={
+              state.q
+                ? 'Nenhuma conversa encontrada'
+                : state.tagId
+                  ? 'Nenhuma conversa nesta lista'
+                  : EMPTY[state.box]
+            }
             description={state.q ? 'Procure pelo nome ou pelo telefone.' : undefined}
           />
         ) : (
@@ -113,6 +162,9 @@ export function ConversationList({
                 to={linkTo(c.id)}
                 current={c.id === current}
                 number={many ? numberName(c.connectionId) : undefined}
+                items={actions.items}
+                menuOpen={context.openKey === c.id}
+                onContextMenu={(event) => context.open(event, c.id, () => actions.items(c))}
               />
             ))}
           </ul>
@@ -130,7 +182,82 @@ export function ConversationList({
           </div>
         )}
       </div>
+      {context.menu}
+      {actions.dialog}
     </div>
+  );
+}
+
+function Pill({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        'flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-border px-2.5 text-xs whitespace-nowrap',
+        pressed
+          ? 'bg-accent font-medium text-accent-foreground'
+          : 'text-muted-foreground hover:bg-action-hover',
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+const DISMISSED = 'orvya.whatsapp.push.dismissed';
+
+/** Convite para ligar as notificações, enquanto a pessoa não liga nem o fecha. */
+function PushInvite() {
+  const push = usePushState();
+  const toggle = usePushToggle();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(DISMISSED) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (hidden || push !== 'off') return null;
+  const dismiss = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(DISMISSED, '1');
+    } catch {
+      /* volta a aparecer na próxima vez */
+    }
+  };
+  return (
+    <Banner
+      tone="gray"
+      icon={<Icon name="bell" className="size-5 text-muted-foreground" />}
+      title="Receba notificações de novas mensagens"
+      action={
+        <span className="flex items-center gap-1">
+          <Button size="sm" variant="outline" loading={toggle.isPending} onClick={() => toggle.mutate(true)}>
+            Ativar
+          </Button>
+          <IconButton
+            label="Dispensar"
+            variant="ghost"
+            size="icon-sm"
+            className="no-fill rounded-full!"
+            onClick={dismiss}
+          >
+            <Icon name="times" />
+          </IconButton>
+        </span>
+      }
+    />
   );
 }
 
@@ -139,50 +266,67 @@ function Row({
   to,
   current,
   number,
+  items,
+  menuOpen,
+  onContextMenu,
 }: {
   conversation: Conversation;
   to: string;
   current: boolean;
   number?: string;
+  items: (c: Conversation) => MenuItem[];
+  menuOpen: boolean;
+  onContextMenu: (event: MouseEvent<HTMLLIElement>) => void;
 }) {
   const details = [number, c.assignedTo?.name].filter(Boolean).join(' · ');
+  const unread = c.unread > 0 || c.markedUnread;
+  // Abre espaço para a seta, que aparece ao passar o mouse e fica sempre à vista no toque.
+  const room =
+    'transition-[padding] group-hover/row:pr-7 group-has-[[aria-expanded=true]]/row:pr-7 group-has-[button:focus-visible]/row:pr-7 pointer-coarse:pr-7';
   return (
-    <li>
+    <li className="group/row relative" onContextMenu={onContextMenu}>
       <Link
         to={to}
         aria-current={current ? 'page' : undefined}
         className={cn(
-          'flex min-h-[72px] min-w-0 items-center gap-[15px] rounded-xl px-2.5 py-2 text-foreground no-underline hover:bg-action-hover hover:no-underline',
+          'flex min-h-14 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-foreground no-underline hover:bg-action-hover hover:no-underline',
+          menuOpen && 'bg-action-hover',
           current && 'bg-accent',
         )}
       >
         <ContactAvatar conversation={c} size="list" />
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
-            <span
-              className={cn('min-w-0 flex-1 truncate text-base', c.unread ? 'font-semibold' : 'font-medium')}
-            >
+            <span className={cn('min-w-0 flex-1 truncate text-sm', unread ? 'font-semibold' : 'font-medium')}>
               {c.name}
             </span>
             {c.lastMessageAt && (
-              <time dateTime={c.lastMessageAt} className="shrink-0 text-xs text-muted-foreground">
+              <time dateTime={c.lastMessageAt} className="shrink-0 text-[11px] text-muted-foreground">
                 {listTime(c.lastMessageAt)}
               </time>
             )}
           </span>
-          <span className="flex min-w-0 items-center gap-2">
+          <span className={cn('flex min-h-5 min-w-0 items-center gap-1.5', room)}>
             <span
               className={cn(
-                'min-w-0 flex-1 truncate text-sm',
-                c.unread ? 'text-foreground' : 'text-muted-foreground',
+                'min-w-0 flex-1 truncate text-[13px]',
+                unread ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
               {c.lastDirection === 'OUT' && 'Escritório: '}
-              {c.lastPreview ?? 'Conversa nova'}
+              {c.lastPreview ?? (c.lastMessageAt ? '' : 'Conversa nova')}
             </span>
+            {c.blocked && <Mark icon="ban" label="Contato bloqueado" />}
+            {c.muted && <Mark icon="bell-slash" label="Notificações silenciadas" />}
+            {c.pinned && <Mark icon="pin" label="Conversa fixada" />}
+            {c.unread === 0 && c.markedUnread && (
+              <span className="size-2.5 shrink-0 rounded-full bg-primary">
+                <span className="sr-only">Marcada como não lida</span>
+              </span>
+            )}
             {c.unread > 0 && (
               <>
-                <Counter value={c.unread} tone="neutral" />
+                <Counter value={c.unread} tone="neutral" className="h-4 min-w-4 px-1 text-[10px]" />
                 <span className="sr-only">
                   {c.unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}
                 </span>
@@ -190,7 +334,7 @@ function Row({
             )}
           </span>
           {(details || c.handoffReason) && (
-            <span className="truncate text-xs text-muted-foreground">
+            <span className={cn('truncate text-[11px] leading-4 text-muted-foreground', room)}>
               {c.handoffReason && <span className="text-warning">Precisa da equipe</span>}
               {c.handoffReason && details && ' · '}
               {details}
@@ -198,6 +342,32 @@ function Row({
           )}
         </span>
       </Link>
+      <Dropdown
+        align="end"
+        trigger={(p) => (
+          <IconButton
+            {...p}
+            label={`Opções da conversa com ${c.name}`}
+            variant="ghost"
+            size="icon-sm"
+            className="no-fill absolute! right-1 bottom-1 size-7! opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+          >
+            <Icon name="angle-down" />
+          </IconButton>
+        )}
+        items={items(c)}
+      />
     </li>
   );
 }
+
+const Mark = ({ icon, label }: { icon: IconName; label: string }) => (
+  <>
+    <Tooltip content={label}>
+      <span aria-hidden className="flex shrink-0 text-muted-foreground">
+        <Icon name={icon} className="size-3.5!" />
+      </span>
+    </Tooltip>
+    <span className="sr-only">{label}</span>
+  </>
+);

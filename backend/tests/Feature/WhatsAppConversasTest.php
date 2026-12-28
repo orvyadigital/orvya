@@ -374,4 +374,20 @@ class WhatsAppConversasTest extends TestCase
         // Cópia própria: apagar uma conversa não tira a foto da outra.
         $this->assertNotSame($key, WhatsAppMessage::admin()->findOrFail($id)->mediaKey);
     }
+
+    public function test_resposta_traz_o_tipo_a_legenda_e_a_foto_da_mensagem_citada(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $quoted = self::lastMessage($c);
+        $quoted->update(['type' => 'image', 'body' => 'O recibo', 'mediaStatus' => 'READY']);
+        $this->deliver($n, 'messages', ['messages' => [self::textMessage('5511987654321', 'Recebeu?', extra: ['context' => ['id' => $quoted->wamid]])]]);
+        $read = static fn () => $t['client']->get("/whatsapp/conversations/{$c->id}/messages")->assertOk();
+        // `preview` continua igual para os aplicativos instalados.
+        $read()->assertJsonPath('items.1.replyTo', ['id' => $quoted->id, 'direction' => 'IN', 'preview' => 'Foto: O recibo', 'type' => 'image', 'text' => 'O recibo', 'mediaName' => null, 'mediaReady' => true]);
+
+        $quoted->update(['revokedAt' => Carbon::now()]);
+        $read()->assertJsonPath('items.1.replyTo.type', 'revoked')->assertJsonPath('items.1.replyTo.text', null)->assertJsonPath('items.1.replyTo.mediaReady', false);
+    }
 }

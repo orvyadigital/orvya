@@ -110,8 +110,12 @@ class InboundService
         if ($type === 'reaction') {
             $target = $this->byWamid((string) ($m['reaction']['message_id'] ?? ''));
             if ($target) {
-                SendService::setReaction($target->id, $side, trim((string) ($m['reaction']['emoji'] ?? '')));
+                $emoji = trim((string) ($m['reaction']['emoji'] ?? ''));
+                SendService::setReaction($target->id, $side, $emoji);
                 $this->access->changed($c, $target->conversationId);
+                if ($side === 'in' && $emoji !== '') {
+                    app(BrowserPush::class)->queue(BrowserPush::REACTION, WhatsAppConversation::query()->where('id', $target->conversationId)->firstOrFail(), $target->id, mb_substr($emoji, 0, 16));
+                }
             }
 
             return true;
@@ -198,7 +202,12 @@ class InboundService
         $auto = $c->aiMode === 'AUTO' && $c->status === 'ACTIVE' && ! $c->suspended && $conversation->aiState !== 'HUMAN';
         if ($auto) {
             ReplyAssistant::schedule($this->jobs, $conversation->id, $message);
-        } elseif ($first ?? $this->unannounced($conversation)) {
+
+            return;
+        }
+        // No navegador, uma notificação por mensagem; no sino, uma por conversa.
+        app(BrowserPush::class)->queue(BrowserPush::MESSAGE, $conversation, $message->id);
+        if ($first ?? $this->unannounced($conversation)) {
             $this->notifyNew($c, $conversation);
         }
     }
@@ -216,8 +225,9 @@ class InboundService
         if ($conversation->unreadCount === 0) {
             return false;
         }
-        $since = WhatsAppMessage::query()->where('conversationId', $conversation->id)->where('direction', 'IN')->where('isHistory', false)
-            ->orderByDesc('seq')->limit($conversation->unreadCount)->pluck('createdAt')->last();
+        $unread = WhatsAppMessage::query()->where('conversationId', $conversation->id)->where('direction', 'IN')->where('isHistory', false)
+            ->orderByDesc('seq')->limit($conversation->unreadCount)->select('id');
+        $since = WhatsAppMessage::query()->whereIn('id', $unread)->min('createdAt');
 
         return $since !== null && ! Alert::admin()->where('tenantId', $conversation->tenantId)->where('link', self::link($conversation))->where('createdAt', '>=', $since)->exists();
     }
@@ -232,7 +242,7 @@ class InboundService
     {
         try {
             $who = $conversation->contactId ? $conversation->contact?->name : null;
-            $this->alerts->notify($this->access->alertIds($c, $conversation), [
+            $this->alerts->notify($this->access->listenerIds($c, $conversation), [
                 'tenantId' => $c->tenantId, 'category' => 'OTHER', 'title' => 'Nova mensagem de '.($who ?? $conversation->profileName ?? Numbers::display($conversation->waId) ?? 'um cliente').' no WhatsApp',
                 'link' => self::link($conversation), 'prefKey' => 'whatsapp',
             ]);

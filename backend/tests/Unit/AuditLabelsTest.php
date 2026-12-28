@@ -49,6 +49,7 @@ class AuditLabelsTest extends TestCase
             'Modules/Superadmin/System/SystemController.php' => $each(array_diff(array_keys(SystemController::ACTIONS), ['retry-failed']), 'system.action.'),
             'Modules/Superadmin/UsersAdminService.php' => ['user.update', 'user.deactivate', 'user.reactivate'],
             'Modules/Trash/TrashService.php' => ['contact.restore', 'matter.restore', 'consultation.restore', 'document.restore'],
+            'Modules/WhatsApp/ConversationActions.php' => ['whatsapp.conversation.clear', 'whatsapp.conversation.delete'],
         ];
     }
 

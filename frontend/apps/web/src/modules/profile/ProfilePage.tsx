@@ -515,7 +515,8 @@ const PREFS: Pref[] = [
 
 // O push no celular (`push.<chave>`) é configurado só nos apps de iPhone e Android (22/12/2026). A tela não o mostra nem o
 // envia: o backend mescla o que recebe e mantém o que foi escolhido no aparelho.
-const withoutPush = ({ push: _push, ...rest }: Prefs): Prefs => rest;
+// As notificações do navegador (`whatsappWeb`) são configuradas na tela das conversas, pelo mesmo motivo.
+const withoutPush = ({ push: _push, whatsappWeb: _web, ...rest }: Prefs): Prefs => rest;
 
 const deepMerge = (a: Prefs, b: Prefs): Prefs => {
   const out: Prefs = { ...a };

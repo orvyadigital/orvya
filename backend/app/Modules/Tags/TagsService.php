@@ -19,7 +19,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 /**
  * Etiquetas do escritório. O cadastro (nome e cor) é das Configurações; a aplicação vale para quem vê o registro: a
  * etiqueta organiza a lista e não muda o conteúdo do contato, do processo ou do atendimento. As etiquetas aplicadas
- * ficam em `tagIds` no próprio registro.
+ * ficam em `tagIds` no próprio registro. Nas conversas do WhatsApp elas são as listas (`WhatsApp\ConversationActions`).
  */
 class TagsService
 {
@@ -87,7 +87,7 @@ class TagsService
         $tenantId = Ctx::tenantId();
         Db::tx(static function () use ($id, $tenantId) {
             Tag::query()->where('id', $id)->lockForUpdate()->first(['id']);
-            foreach (self::TABLES as $table) {
+            foreach ([...self::TABLES, 'WhatsAppConversation'] as $table) {
                 Db::app()->update("UPDATE \"$table\" SET \"tagIds\" = array_remove(\"tagIds\", ?) WHERE \"tenantId\" = ? AND ? = ANY(\"tagIds\")", [$id, $tenantId, $id]);
             }
             Tag::query()->where('id', $id)->delete();
@@ -207,7 +207,7 @@ class TagsService
     }
 
     /** @param list<string> $tagIds @return list<string> */
-    private function validTags(array $tagIds): array
+    public function validTags(array $tagIds): array
     {
         $tagIds = array_values(array_unique($tagIds));
         // Chamada dentro da transação de gravação: `FOR SHARE` segura as etiquetas até o fim dela, e a exclusão

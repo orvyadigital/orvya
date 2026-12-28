@@ -24,6 +24,8 @@ export function Bubble({
   mine,
   first,
   media,
+  photo,
+  sound,
   bare,
   over,
   line,
@@ -36,6 +38,10 @@ export function Bubble({
   first: boolean;
   /** Foto, vídeo ou documento: o arquivo quase encosta na borda do balão. */
   media?: boolean;
+  /** Foto: o balão tem a largura dela. */
+  photo?: boolean;
+  /** Áudio: a largura e as margens do tocador. */
+  sound?: boolean;
   /** Figurinha: sem balão em volta. */
   bare?: boolean;
   /** A hora fica por cima da foto. */
@@ -55,6 +61,8 @@ export function Bubble({
       data-side={mine ? 'out' : 'in'}
       data-first={first || undefined}
       data-media={media || undefined}
+      data-photo={photo || undefined}
+      data-sound={sound || undefined}
       data-bare={bare || undefined}
       data-over={over || undefined}
       data-line={line || undefined}
@@ -64,15 +72,5 @@ export function Bubble({
       {first && !bare && <Tail mine={mine} />}
       {children}
     </div>
-  );
-}
-
-/** Mensagem citada, no balão e na caixa: a faixa ao lado, quem escreveu e o começo do texto. */
-export function Quote({ author, text }: { author: string; text: string }) {
-  return (
-    <>
-      <span className="wa-quote-author">{author}</span>
-      <span className="wa-quote-text">{text}</span>
-    </>
   );
 }

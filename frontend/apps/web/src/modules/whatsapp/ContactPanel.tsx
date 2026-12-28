@@ -47,18 +47,18 @@ export function useUpdateConversation(id: string) {
   });
 }
 
-/** Bloco do painel, no layout do WhatsApp Web: o título em cinza e as linhas de ponta a ponta. */
+/** Bloco do painel, no layout do WhatsApp Web: o título em cinza e as linhas com a margem dos cartões da lista. */
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col border-t border-border py-2.5">
-      <h3 className="m-0 px-6 py-1.5 text-sm font-normal text-muted-foreground">{title}</h3>
+    <section aria-label={title} className="flex min-w-0 flex-col border-t border-border py-2">
+      <h3 className="m-0 px-5 py-1 text-xs font-normal text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
 }
 
 const ROW =
-  'flex min-h-12 w-full min-w-0 items-center gap-4 px-6 py-2 text-left text-[15px] text-foreground no-underline';
+  'mx-2 flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-foreground no-underline';
 
 /** Linha com ícone que leva a outra tela ou faz uma ação. */
 function Row({
@@ -76,7 +76,7 @@ function Row({
 }) {
   const inside = (
     <>
-      <Icon name={icon} className="size-5! shrink-0 text-muted-foreground" aria-hidden />
+      <Icon name={icon} className="size-4.5! shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</span>
       {to && <Icon name="angle-right" className="size-4! shrink-0 text-muted-foreground" aria-hidden />}
     </>
@@ -103,7 +103,7 @@ function Tile({ icon, onClick, children }: { icon: IconName; onClick: () => void
     <button
       type="button"
       onClick={onClick}
-      className="flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-border px-2 py-3 text-sm hover:bg-action-hover"
+      className="flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1 rounded-lg border border-border px-2 py-2 text-xs hover:bg-action-hover"
     >
       <Icon name={icon} className="size-5!" aria-hidden />
       {children}
@@ -111,7 +111,7 @@ function Tile({ icon, onClick, children }: { icon: IconName; onClick: () => void
   );
 }
 
-const muted = 'm-0 px-6 py-1.5 text-sm text-muted-foreground';
+const muted = 'm-0 px-5 py-1 text-[13px] text-muted-foreground';
 
 /** Quem está do outro lado: ficha, responsável, processo da conversa, processos e atendimentos do cliente. */
 export function ContactPanel({
@@ -155,17 +155,17 @@ export function ContactPanel({
   const options = people.data ?? (c.assignedTo ? [c.assignedTo] : []);
   return (
     <div className="flex flex-col pb-4">
-      <div className="flex flex-col items-center gap-1 px-6 pt-7 pb-5 text-center">
+      <div className="flex flex-col items-center gap-0.5 px-5 pt-5 pb-4 text-center">
         <ContactAvatar conversation={c} size="profile" />
-        <p className="m-0 mt-3 text-[22px] leading-7 [overflow-wrap:anywhere]">{c.name}</p>
-        <p className="m-0 text-base text-muted-foreground">
+        <p className="m-0 mt-2.5 text-lg leading-6 font-medium [overflow-wrap:anywhere]">{c.name}</p>
+        <p className="m-0 text-[13px] text-muted-foreground">
           {[c.phone !== c.name && c.phone, c.contact?.isClient && 'Cliente'].filter(Boolean).join(' · ')}
         </p>
         {!c.contact && c.profileName && (
-          <p className="m-0 text-sm text-muted-foreground">Nome no perfil do WhatsApp</p>
+          <p className="m-0 text-xs text-muted-foreground">Nome no perfil do WhatsApp</p>
         )}
         {canEdit && (
-          <div className="mt-4 flex w-full gap-2">
+          <div className="mt-3 flex w-full gap-2">
             {!contactId && (
               <Tile icon="user-plus" onClick={() => setCreating(true)}>
                 Criar contato
@@ -230,7 +230,7 @@ export function ContactPanel({
       </Block>
 
       <Block title="Atendimento da conversa">
-        <div className="px-6 py-1.5">
+        <div className="px-5 py-1.5">
           <Field label="Responsável" htmlFor="wa-assigned">
             <Select
               id="wa-assigned"
@@ -243,7 +243,7 @@ export function ContactPanel({
           </Field>
         </div>
         {aiMode === 'AUTO' && !c.secrecy && c.status === 'OPEN' && (
-          <div className="px-6 py-2">
+          <div className="px-5 py-2">
             <Switch
               checked={c.aiState !== 'HUMAN'}
               disabled={!canEdit || update.isPending}
@@ -263,7 +263,7 @@ export function ContactPanel({
           <p className={muted}>{c.matter?.title ?? 'Nenhum processo vinculado.'}</p>
         )}
         {c.secrecy && (
-          <div className="px-6 py-1.5">
+          <div className="px-5 py-1.5">
             <Banner tone="info">Segredo de justiça: o Orvya IA e a transcrição ficam desligados aqui.</Banner>
           </div>
         )}

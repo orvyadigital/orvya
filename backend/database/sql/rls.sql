@@ -19,7 +19,7 @@ REVOKE INSERT, UPDATE, DELETE ON "LegalKnowledgeVersion", "LegalKnowledgeSection
 REVOKE ALL ON "ReconciliationRun", "ReconciliationItem", "PlatformMetricSnapshot", "WebhookEvent" FROM orvya_app;
 -- Identidade, autenticação, auditoria e cobrança de plataforma usam caminhos administrativos
 -- autorizados. Não são dados globais públicos e não devem ser acessíveis pelo pool de escritório.
-REVOKE ALL ON "Session", "PushDevice", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
+REVOKE ALL ON "Session", "PushDevice", "WebPushSubscription", "PasswordResetToken", "LoginChallenge", "PendingSignup", "PhoneVerification", "SmsMessage", "UserPreference", "Subscription", "PlatformInvoice", "OutboundMessage", "GlobalSetting", "FeatureFlag", "InstallationState", "_prisma_migrations" FROM orvya_app;
 REVOKE ALL ON "PlatformNews", "PlatformNotice", "PlatformNoticeDismissal" FROM orvya_app;
 -- Cupons são geridos pela plataforma; o pool de runtime do escritório não tem acesso.
 REVOKE ALL ON "Coupon", "CouponRedemption" FROM orvya_app;
@@ -793,6 +793,10 @@ ALTER TABLE "WhatsAppConversation" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "WhatsAppConversation" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppConversation";
 CREATE POLICY tenant_isolation ON "WhatsAppConversation" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "WhatsAppConversationState" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "WhatsAppConversationState" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppConversationState";
+CREATE POLICY tenant_isolation ON "WhatsAppConversationState" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 ALTER TABLE "WhatsAppMessage" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "WhatsAppMessage" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppMessage";

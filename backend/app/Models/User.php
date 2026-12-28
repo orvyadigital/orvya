@@ -104,6 +104,11 @@ class User extends Model
         return $this->hasMany(PushDevice::class, 'userId', 'id');
     }
 
+    public function webPushSubscriptions(): HasMany
+    {
+        return $this->hasMany(WebPushSubscription::class, 'userId', 'id');
+    }
+
     public function loginChallenges(): HasMany
     {
         return $this->hasMany(LoginChallenge::class, 'userId', 'id');

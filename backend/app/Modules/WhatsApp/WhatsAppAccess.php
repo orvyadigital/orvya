@@ -11,6 +11,8 @@ use App\Models\TeamMember;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConnectionAccess;
 use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppConversationState;
+use Illuminate\Support\Carbon;
 
 /**
  * Quem vê as conversas de cada número: administradores sempre; os demais, conforme a escolha do número (todo o
@@ -76,10 +78,24 @@ class WhatsAppAccess
         return in_array($conversation->assignedToId, $ids, true) ? [$conversation->assignedToId] : $ids;
     }
 
+    /** Como `alertIds`, sem quem silenciou a conversa. @return list<string> */
+    public function listenerIds(WhatsAppConnection $c, WhatsAppConversation $conversation): array
+    {
+        $muted = WhatsAppConversationState::admin()->where('tenantId', $c->tenantId)->where('conversationId', $conversation->id)->where('mutedUntil', '>', Carbon::now())->pluck('userId')->all();
+
+        return array_values(array_diff($this->alertIds($c, $conversation), $muted));
+    }
+
     /** @return list<string> */
     public static function adminIds(string $tenantId): array
     {
         return Membership::admin()->where('tenantId', $tenantId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)->where('isAdmin', true)->pluck('userId')->all();
+    }
+
+    /** Avisa só as telas da própria pessoa: o que ela fixou, silenciou ou marcou. */
+    public function changedFor(string $userId, WhatsAppConversation $conversation): void
+    {
+        $this->events->publish($userId, 'whatsapp.changed', ['connectionId' => $conversation->connectionId, 'conversationId' => $conversation->id], $conversation->tenantId);
     }
 
     /** Avisa as telas abertas de quem atende o número. */

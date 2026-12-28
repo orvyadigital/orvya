@@ -90,7 +90,7 @@ export function AudioPlayer({
     if (audio.current) audio.current.playbackRate = next;
   };
   const side = avatar && (
-    <span className="flex w-12 shrink-0 justify-center">
+    <span className="wa-audio-side" data-end={avatarEnd || undefined}>
       {on ? (
         <button
           type="button"
@@ -110,7 +110,7 @@ export function AudioPlayer({
   );
 
   return (
-    <div role="group" aria-label={label} className={cn('flex min-w-0 items-center gap-2', className)}>
+    <div role="group" aria-label={label} className={cn('flex min-w-0 items-center', className)}>
       <audio
         ref={audio}
         src={url}

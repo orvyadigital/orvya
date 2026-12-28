@@ -74,6 +74,7 @@ import { NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
 import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
+import { useBrowserPush } from '@/modules/whatsapp/browserPush';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { NavigationBreadcrumb } from '@/components/NavigationBreadcrumb';
@@ -187,6 +188,7 @@ function SearchMonitorButton({ className }: { className?: string }) {
 function MainNavigation() {
   const perms = usePerms();
   useLiveEvents();
+  useBrowserPush();
   const loc = useLocation();
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
