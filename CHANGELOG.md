@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## [3.7.0] — 28/12/2026
+
+- Suporte: o atendimento passa a ser pelo e-mail suporte@orvya.net, na tela Suporte; o chat dentro do app foi removido
+- Acordos pelo WhatsApp: recurso removido; os documentos, as tarefas e as cobranças dos acordos já feitos continuam
+
 ## [3.6.0] — 28/12/2026
 
 - Orvya IA: novo símbolo e novo logo em todas as telas
