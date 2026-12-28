@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [3.4.3] — 28/12/2026
+
+- WhatsApp: conexão do número mais confiável, com opção de cancelar enquanto a janela da Meta está aberta
+- CRM: "Quadro" agora se chama "Atividades" no menu, que recolhe ao abrir outro item
+- Notificações: abas do painel com o mesmo traço das demais telas
+
 ## [3.4.2] — 28/12/2026
 
 - CRM e integrações: melhorias internas para as próximas novidades
