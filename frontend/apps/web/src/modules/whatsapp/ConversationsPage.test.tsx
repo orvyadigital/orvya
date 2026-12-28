@@ -230,10 +230,18 @@ it('a largura da lista respeita os limites, fica guardada e volta ao padrão', a
   grip.setPointerCapture = vi.fn();
   const width = () =>
     screen.getByRole('complementary', { name: 'Lista de conversas' }).style.getPropertyValue('--wa-list-w');
+  // O jsdom não tem PointerEvent: a posição só chega por um evento de mouse com o nome do de ponteiro.
+  const pointer = (type: string, clientX: number) =>
+    fireEvent(
+      grip,
+      Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX }), {
+        pointerId: 1,
+      }),
+    );
   const drag = (to: number) => {
-    fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientX: 300 });
-    fireEvent.pointerMove(grip, { pointerId: 1, clientX: to });
-    fireEvent.pointerUp(grip, { pointerId: 1 });
+    pointer('pointerdown', 300);
+    pointer('pointermove', to);
+    pointer('pointerup', to);
   };
   expect(width()).toBe('');
   drag(2000);

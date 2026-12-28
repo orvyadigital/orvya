@@ -86,7 +86,7 @@ class WhatsAppAcoesTest extends TestCase
         $t = $this->office();
         $n = $this->number($t);
         $c = $this->conversation($n);
-        Http::fake(['*/block_users' => Http::response(['messaging_product' => 'whatsapp', 'block_users' => ['added_users' => [['input' => $c->waId]]]])]);
+        Http::fake(['*/block_users*' => Http::response(['messaging_product' => 'whatsapp', 'block_users' => ['added_users' => [['input' => $c->waId]]]])]);
         $t['client']->post("/whatsapp/conversations/{$c->id}/block", ['blocked' => true])->assertOk()->assertJsonPath('blocked', true);
         Http::assertSent(static fn (Request $r) => $r->method() === 'POST' && $r['block_users'] === [['user' => $c->waId]]);
         $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'cliente-12345', 'body' => 'Oi'])->assertStatus(422);
@@ -98,7 +98,7 @@ class WhatsAppAcoesTest extends TestCase
     {
         $t = $this->office();
         $c = $this->conversation($this->number($t));
-        Http::fake(['*/block_users' => Http::response(['block_users' => ['failed_users' => [['input' => $c->waId, 'errors' => [['code' => 131047, 'message' => 'Re-engagement message']]]]]])]);
+        Http::fake(['*/block_users*' => Http::response(['block_users' => ['failed_users' => [['input' => $c->waId, 'errors' => [['code' => 131047, 'message' => 'Re-engagement message']]]]]])]);
         $t['client']->post("/whatsapp/conversations/{$c->id}/block", ['blocked' => true])->assertStatus(422);
         $this->assertNull($c->refresh()->blockedAt);
     }

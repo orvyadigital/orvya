@@ -88,12 +88,14 @@ it('converte o texto formatado que foi colado', () => {
   expect(fromHtml('<ul><li>RG</li><li><b>CPF</b></li></ul>')).toBe('- RG\n- *CPF*');
   expect(fromHtml('<ol><li>RG</li><li>CPF</li></ol>')).toBe('1. RG\n2. CPF');
   // Sem formatação, no meio de uma palavra ou em tabela, vale o texto simples.
+  const table = document.createElement('table');
+  table.insertRow().insertCell().innerHTML = '<b>a</b>';
   for (const html of [
     '',
     '<p>Texto</p>',
     '<b style="font-weight:normal"><p>Texto</p></b>',
     '<p>pa<b>la</b>vra</p>',
-    '<table><tr><td><b>a</b></td></tr></table>',
+    table.outerHTML,
   ])
     expect(fromHtml(html)).toBeNull();
 });
