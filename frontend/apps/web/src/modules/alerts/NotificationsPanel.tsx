@@ -88,7 +88,7 @@ const ACTION: Record<Action, { label: string; icon: IconName; done: (count: numb
 /** O aviso que muda (novo andamento no mesmo grupo) recebe outro `createdAt`: para a lista, é outro. */
 const versionOf = (a: AlertRow) => `${a.id}:${a.createdAt}`;
 
-/** Abas do painel: 48 px de altura e a faixa arredondada de 5 px sob a aba aberta. As setas trocam de aba. */
+/** Abas do painel: 48 px de altura e, sob a aba aberta, o traço de 2 px das abas do app (tabs.css), sobre a linha de 1 px. As setas trocam de aba. */
 function PanelTabs({
   value,
   unread,
@@ -135,7 +135,7 @@ function PanelTabs({
             <span
               aria-hidden
               className={cn(
-                'absolute inset-x-0 -bottom-px h-[5px] rounded-full',
+                'absolute inset-x-0.5 -bottom-px h-0.5 rounded-full',
                 active ? 'bg-primary-action' : 'bg-border opacity-0 group-hover/tab:opacity-100',
               )}
             />
