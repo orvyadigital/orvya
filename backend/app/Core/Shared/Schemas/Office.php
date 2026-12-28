@@ -70,7 +70,7 @@ class Office
         ]);
     }
 
-    /** Configurações › Escritório › Peças e assinaturas: os dados que a base jurídica do Orvya IA usa nas peças. */
+    /** Configurações › Orvya IA › Peças e assinaturas: os dados que a base jurídica do Orvya IA usa nas peças. */
     public static function officeLegal(): Schema
     {
         return Z::object([

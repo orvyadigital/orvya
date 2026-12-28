@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   Card,
@@ -12,14 +12,15 @@ import {
   Modal,
   ModalActions,
   Select,
+  Skeleton,
   TextInput,
   useToast,
 } from '@orvya/ui';
 import { cleanCpfCnpj, formatCpfCnpj } from '@orvya/shared';
+import { ErrorCard } from '@/components/ErrorCard';
 import { SectionAction } from '@/components/SectionAction';
 import { api, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { CaptainMark } from '@/modules/captain/icons';
 
 export interface LegalSigner {
   name: string;
@@ -35,7 +36,7 @@ export interface LegalProfile {
   payoutAccount: { bank: string; agency: string; account: string; beneficiary: string; document: string };
 }
 
-/** Os campos do escritório que a base jurídica do Orvya IA usa nas peças (Configurações › Escritório). */
+/** Os campos do escritório que a base jurídica do Orvya IA usa nas peças. */
 export interface OfficeLegal {
   name: string;
   address: { city?: string } | null;
@@ -67,11 +68,22 @@ const SIGNS = [
 
 const orDash = (v: string | null | undefined) => (v && v.trim() ? v : null);
 
+/** Configurações › Orvya IA › Peças e assinaturas (28/12/2026, pedido do dono; antes, um cartão em Escritório). */
+export function OfficeLegalSection() {
+  const office = useQuery({
+    queryKey: ['office'],
+    queryFn: ({ signal }) => api.get<OfficeLegal>('/office', undefined, { signal }),
+  });
+  if (office.isError && !office.data)
+    return <ErrorCard error={office.error} onRetry={() => office.refetch()} />;
+  return office.data ? <OfficeLegalCard office={office.data} /> : <Skeleton height={240} />;
+}
+
 /**
  * Peças e assinaturas: razão social, cidade das peças, signatários, regra de assinatura, preposto padrão e conta para
  * alvará. O Orvya IA usa esses dados nas peças; campo vazio, ele pergunta.
  */
-export function OfficeLegalCard({ office }: { office: OfficeLegal }) {
+function OfficeLegalCard({ office }: { office: OfficeLegal }) {
   const [edit, setEdit] = useState(false);
   const p = profileOf(office.legalProfile);
   const account = p.payoutAccount;
@@ -87,11 +99,9 @@ export function OfficeLegalCard({ office }: { office: OfficeLegal }) {
   return (
     <>
       <Card
-        title="Peças e assinaturas (Orvya IA)"
-        // Marca do Orvya IA em 24 px (12/12/2026): o cartão põe os ícones do título em 20 px.
-        icon={<CaptainMark size={24} />}
+        title="Dados usados nas peças"
+        icon={<Icon name="file-signature" />}
         meta="O Orvya IA usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
-        className="h-full"
         action={<SectionAction label="Editar peças e assinaturas" onClick={() => setEdit(true)} />}
       >
         <DescriptionList

@@ -5,6 +5,7 @@ export const CAPTAIN_CONFIG_SECTIONS = [
   { key: 'features', label: 'Funcionalidades', icon: 'sliders-h' },
   { key: 'access', label: 'Utilização', icon: 'users' },
   { key: 'usage', label: 'Uso e consumo', icon: 'chart-bar' },
+  { key: 'pieces', label: 'Peças e assinaturas', icon: 'file-signature' },
   { key: 'assistant', label: 'Assistente do escritório', icon: 'captain' },
 ] as const satisfies readonly { key: string; label: string; icon: IconName }[];
 

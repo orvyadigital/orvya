@@ -14,7 +14,7 @@ Implantado em 11/12/2026 (versão 2.8.0). Arquivo da versão 1: `backend/resourc
 | Dados do escritório (bloco 0.1) e troca dos `{{...}}` | `backend/app/Modules/Captain/LegalBase/OfficeProfile.php` |
 | Super Admin › Orvya IA › Base jurídica | `LegalBaseAdmin.php`, `LegalBaseController.php`, `frontend/.../superadmin/pages/captain/LegalBaseTab.tsx` |
 | Documento limpo e metadados do .docx | `backend/app/Modules/Documents/CleanDocument.php` |
-| Configurações › Escritório › Peças e assinaturas | `PUT /office/legal`, `frontend/.../admin/OfficeLegalCard.tsx` |
+| Configurações › Orvya IA › Peças e assinaturas | `PUT /office/legal`, `frontend/.../admin/OfficeLegalCard.tsx` |
 
 ## Hierarquia no prompt
 

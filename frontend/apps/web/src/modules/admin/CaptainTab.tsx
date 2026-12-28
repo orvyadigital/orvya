@@ -31,6 +31,8 @@ import {
   captainConfigHref,
 } from '@/modules/captain/configLinks';
 
+import { OfficeLegalSection } from './OfficeLegalCard';
+
 // A base de conhecimento é uma área por si: carrega só quando o escritório a tem ligada.
 const KnowledgePage = lazy(() => import('@/modules/captain/knowledge/KnowledgePage'));
 
@@ -111,16 +113,16 @@ function LegalBaseCard() {
         {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
       </p>
       <p className="mb-0 text-xs text-muted-foreground">
-        Os dados usados nas peças (razão social, signatários, preposto e conta para alvará) ficam em
-        Configurações › Escritório › Peças e assinaturas.
+        Os dados usados nas peças (razão social, signatários, preposto e conta para alvará) ficam em{' '}
+        <Link to={captainConfigHref('pieces')}>Peças e assinaturas</Link>.
       </p>
     </Card>
   );
 }
 
 /**
- * Configurações › Orvya IA: um menu lateral com uma página para cada parte — o que o Orvya IA faz no escritório, quem pode
- * usar e o teto de créditos, os créditos do mês e o assistente do escritório (a base de conhecimento). É tela de
+ * Configurações › Orvya IA: uma página para cada parte — o que o Orvya IA faz no escritório, quem pode usar e o teto de
+ * créditos, os créditos do mês, os dados das peças e o assistente do escritório (a base de conhecimento). É tela de
  * administrador.
  */
 export default function CaptainTab() {
@@ -392,6 +394,7 @@ export default function CaptainTab() {
             </Card>
           </div>
         )}
+        {section === 'pieces' && <OfficeLegalSection />}
         {section === 'assistant' &&
           (a.features.knowledge ? (
             <Suspense fallback={<Skeleton height={240} />}>

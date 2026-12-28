@@ -29,7 +29,6 @@ import type { z } from 'zod';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
-import { OfficeLegalCard, type LegalProfile } from './OfficeLegalCard';
 
 interface Office {
   id: string;
@@ -58,10 +57,6 @@ interface Office {
   deadlineRecessSuspension?: boolean;
   /** Dias "Aguardando o cliente" no atendimento até avisar o responsável. Uma API anterior não envia o campo. */
   consultationWaitDays?: number;
-  /** Peças e assinaturas (base jurídica do Orvya IA). Uma API anterior não envia os campos. */
-  legalName?: string | null;
-  piecesCity?: string | null;
-  legalProfile?: Partial<LegalProfile> | null;
 }
 const addressText = (a: Office['address']) =>
   a && a.street
@@ -238,8 +233,8 @@ export default function OfficeTab() {
   const o = office.data;
   return (
     <>
-      {/* Blocos em duas colunas (12/12/2026), como no Meu perfil: dados e peças em cima, logotipo e zona de perigo
-          embaixo, com a mesma altura na linha; abaixo de 768 px, um embaixo do outro. */}
+      {/* Blocos em duas colunas (12/12/2026), como no Meu perfil: dados e logotipo em cima, com a mesma altura, e
+          a zona de perigo na largura toda embaixo; abaixo de 768 px, um embaixo do outro. */}
       <div className="grid gap-6 md:grid-cols-2">
         <Card
           title="Dados do escritório"
@@ -287,9 +282,12 @@ export default function OfficeTab() {
             />
           )}
         </Card>
-        {o && 'legalProfile' in o && <OfficeLegalCard office={o} />}
         {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
-        <Card title="Zona de perigo" icon={<Icon name="exclamation-triangle" />} className="h-full">
+        <Card
+          title="Zona de perigo"
+          icon={<Icon name="exclamation-triangle" />}
+          wrapperClassName="md:col-span-2"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
             <div>
               <div className="text-sm font-normal">Financeiro</div>

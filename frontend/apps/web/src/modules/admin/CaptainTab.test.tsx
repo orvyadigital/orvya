@@ -97,6 +97,25 @@ it('mostra quem usa em Utilização e o uso do mês em Uso e consumo', async () 
   expect(await screen.findByText('Ana Souza')).toBeTruthy();
 });
 
+it('os dados das peças ficam em Peças e assinaturas, com a edição no mesmo cartão', async () => {
+  open({}, '/app/config/captain/pieces');
+  vi.mocked(api.get).mockImplementation(async (path: string) =>
+    path === '/office'
+      ? ({
+          name: 'Escritório Teste',
+          address: { city: 'Curitiba' },
+          legalName: 'Escritório Teste Advogados',
+          legalProfile: { signers: [{ name: 'Ana Souza', oab: 'OAB/PR 1', signs: 'ALL' }] },
+        } as never)
+      : (ACCOUNT as never),
+  );
+  expect(await screen.findByText('Escritório Teste Advogados')).toBeTruthy();
+  expect(screen.getByText('Curitiba (cidade da sede)')).toBeTruthy();
+  expect(screen.getByText('Ana Souza — OAB/PR 1')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Editar peças e assinaturas' }));
+  expect(await screen.findByRole('dialog', { name: 'Peças e assinaturas' })).toBeTruthy();
+});
+
 it('liga uma funcionalidade desligada', async () => {
   open();
   const put = vi

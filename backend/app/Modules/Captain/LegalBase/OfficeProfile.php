@@ -179,7 +179,7 @@ final class OfficeProfile
         }
         $missing = self::missing($values);
         if ($missing !== []) {
-            $lines[] = 'Campos vazios: '.implode(', ', $missing).'. Se a peça ou o documento precisar de algum deles, pergunte à pessoa antes de redigir (o escritório pode preenchê-los em Configurações › Escritório). Não invente e não deixe o campo em branco na peça.';
+            $lines[] = 'Campos vazios: '.implode(', ', $missing).'. Se a peça ou o documento precisar de algum deles, pergunte à pessoa antes de redigir (o escritório pode preenchê-los em Configurações › Escritório e em Configurações › Orvya IA › Peças e assinaturas). Não invente e não deixe o campo em branco na peça.';
         }
 
         return implode("\n", $lines);
