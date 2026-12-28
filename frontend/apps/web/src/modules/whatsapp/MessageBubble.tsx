@@ -1,12 +1,27 @@
-import { useState } from 'react';
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, Icon, IconButton, Modal, useToast, type MenuItem } from '@orvya/ui';
+import {
+  Avatar,
+  Button,
+  Checkbox,
+  Dropdown,
+  Icon,
+  IconButton,
+  Modal,
+  useToast,
+  type MenuItem,
+} from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { api, errorMessage } from '@/lib/api';
 import { keys, type Message } from './api';
-import { fileSize, formatText, hour } from './format';
+import { AudioPlayer } from './AudioPlayer';
+import { Bubble, Quote } from './Bubble';
+import { ContactAvatar, type AvatarOf } from './ContactAvatar';
+import { EmojiPicker } from './EmojiPicker';
+import { fileSize, formatText, hour, MEDIA_LABEL } from './format';
+import { ReactionBar, useReaction } from './Reactions';
 import { useMedia, useSeen } from './useMedia';
 
 type SentStatus = Exclude<Message['status'], 'RECEIVED'>;
@@ -15,6 +30,7 @@ const STATUS_ICON: Record<SentStatus, IconName> = {
   SENT: 'check',
   DELIVERED: 'check-double',
   READ: 'check-double',
+  PLAYED: 'check-double',
   FAILED: 'exclamation-circle',
   UNCONFIRMED: 'question-circle',
 };
@@ -23,13 +39,15 @@ const STATUS: Record<SentStatus, { label: string; className?: string }> = {
   SENT: { label: 'Enviada' },
   DELIVERED: { label: 'Entregue' },
   READ: { label: 'Lida', className: 'text-primary' },
+  PLAYED: { label: 'Ouvida', className: 'text-primary' },
   FAILED: { label: 'Não enviada', className: 'text-destructive' },
   UNCONFIRMED: { label: 'Envio não confirmado', className: 'text-warning' },
 };
 
-function FormattedText({ text }: { text: string }) {
+/** `end`: a cópia invisível da hora, que guarda o lugar dela na última linha. */
+function FormattedText({ text, end }: { text: string; end?: ReactNode }) {
   return (
-    <p className="m-0 [overflow-wrap:anywhere] whitespace-pre-wrap">
+    <p className="wa-text">
       {formatText(text).map((part, n) =>
         part.href ? (
           <a key={n} href={part.href} target="_blank" rel="noopener noreferrer">
@@ -47,20 +65,20 @@ function FormattedText({ text }: { text: string }) {
           part.text
         ),
       )}
+      {end}
     </p>
   );
 }
 
-const MEDIA_LABEL: Record<string, string> = {
-  image: 'Foto',
-  sticker: 'Figurinha',
-  video: 'Vídeo',
-  audio: 'Áudio',
-  voice: 'Mensagem de voz',
-  document: 'Documento',
-};
-
-function Media({ message, conversationId }: { message: Message; conversationId: string }) {
+function Media({
+  message,
+  conversationId,
+  avatar,
+}: {
+  message: Message;
+  conversationId: string;
+  avatar: ReactNode;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const media = message.media!;
@@ -123,7 +141,7 @@ function Media({ message, conversationId }: { message: Message; conversationId: 
         {file.url ? (
           <button
             type="button"
-            className="block cursor-zoom-in"
+            className={cn('cursor-zoom-in', message.type === 'sticker' ? 'block' : 'wa-photo')}
             aria-label={`Ampliar ${label.toLowerCase()}`}
             onClick={() => setOpen(true)}
           >
@@ -131,13 +149,15 @@ function Media({ message, conversationId }: { message: Message; conversationId: 
               src={file.url}
               alt={message.body || label}
               className={cn(
-                'block rounded-lg object-contain',
-                message.type === 'sticker' ? 'max-h-36' : 'max-h-72 max-w-full',
+                'block',
+                message.type === 'sticker'
+                  ? 'size-[190px] object-contain'
+                  : 'max-h-[440px] min-h-20 w-full object-cover',
               )}
             />
           </button>
         ) : (
-          <div className="flex h-40 w-56 max-w-full items-center justify-center rounded-lg bg-muted">
+          <div className="wa-photo flex! h-44 w-full items-center justify-center bg-muted">
             <Spinner />
           </div>
         )}
@@ -165,11 +185,17 @@ function Media({ message, conversationId }: { message: Message; conversationId: 
 
   if (sound)
     return (
-      <div ref={ref} className="w-72 max-w-full">
+      <div ref={ref} className="wa-audio">
         {file.url ? (
-          <audio controls src={file.url} className="block h-10 w-full" aria-label={label} />
+          <AudioPlayer
+            url={file.url}
+            blob={file.blob}
+            label={label}
+            avatar={avatar}
+            avatarEnd={message.direction === 'IN'}
+          />
         ) : (
-          <div className="flex h-10 items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex h-12 items-center gap-2 text-sm text-muted-foreground">
             <Spinner className="size-3.5" /> {label}
           </div>
         )}
@@ -178,50 +204,58 @@ function Media({ message, conversationId }: { message: Message; conversationId: 
 
   if (message.type === 'video')
     return file.url ? (
-      <video controls src={file.url} className="block max-h-72 max-w-full rounded-lg" aria-label={label} />
+      <video controls autoPlay src={file.url} className="wa-photo max-h-[340px] w-full" aria-label={label} />
     ) : (
-      <Button
-        variant="outline"
-        size="sm"
-        icon={<Icon name="play" />}
-        loading={file.loading}
+      <button
+        type="button"
+        disabled={file.loading}
         onClick={() => setWanted(true)}
+        className="wa-file h-44 flex-col justify-center"
       >
-        Ver vídeo{media.size ? ` (${fileSize(media.size)})` : ''}
-      </Button>
+        <span className="wa-round size-12! bg-card">
+          {file.loading ? <Spinner /> : <Icon name="play" aria-hidden />}
+        </span>
+        <span>Ver vídeo{media.size ? ` (${fileSize(media.size)})` : ''}</span>
+      </button>
     );
 
   return (
-    <button
-      type="button"
-      disabled={download.isPending}
-      onClick={() => download.mutate()}
-      className="flex w-full max-w-80 min-w-0 cursor-pointer items-center gap-3 rounded-lg border border-border bg-background px-3 py-2 text-left hover:bg-action-hover"
-    >
-      <Icon name={media.mime === 'application/pdf' ? 'file-pdf' : 'file-alt'} aria-hidden />
+    <button type="button" disabled={download.isPending} onClick={() => download.mutate()} className="wa-file">
+      <Icon
+        name={media.mime === 'application/pdf' ? 'file-pdf' : 'file-alt'}
+        className="size-8! shrink-0 text-muted-foreground"
+        aria-hidden
+      />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{media.name ?? label}</span>
-        {media.size !== null && (
-          <span className="block text-xs text-muted-foreground">{fileSize(media.size)}</span>
+        <span className="line-clamp-2 [overflow-wrap:anywhere]">{media.name ?? label}</span>
+        <span className="block text-xs text-muted-foreground">
+          {[fileKind(media.name), media.size !== null && fileSize(media.size)].filter(Boolean).join(' · ')}
+        </span>
+      </span>
+      <span className="wa-round">
+        {download.isPending ? (
+          <Spinner className="size-3.5" />
+        ) : (
+          <Icon name="download" size="sm" aria-label="Baixar" />
         )}
       </span>
-      {download.isPending ? (
-        <Spinner className="size-3.5" />
-      ) : (
-        <Icon name="download" size="sm" aria-label="Baixar" />
-      )}
     </button>
   );
 }
+
+/** Extensão do arquivo, como o WhatsApp mostra ("PDF"). */
+const fileKind = (name: string | null) => /\.([a-z0-9]{2,5})$/i.exec(name ?? '')?.[1].toUpperCase();
 
 function Transcript({
   message,
   conversationId,
   available,
+  end,
 }: {
   message: Message;
   conversationId: string;
   available: boolean;
+  end: ReactNode;
 }) {
   const qc = useQueryClient();
   const toast = useToast();
@@ -232,9 +266,10 @@ function Transcript({
   });
   if (message.transcript)
     return (
-      <p className="m-0 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground">
+      <p className="wa-text text-muted-foreground">
         <span className="sr-only">Transcrição: </span>
         {message.transcript}
+        {end}
       </p>
     );
   if (message.media?.status !== 'READY') return null;
@@ -253,27 +288,63 @@ function Transcript({
   );
 }
 
-/** Balão da conversa: o do cliente à esquerda, com borda; o do escritório à direita, no tom da pergunta do Orvya IA. */
+/** Hora e situação, no canto de baixo do balão. */
+function Meta({ message, status }: { message: Message; status: SentStatus | null }) {
+  return (
+    <>
+      {message.edited && <span>Editada</span>}
+      <time dateTime={message.sentAt}>{hour(message.sentAt)}</time>
+      {status && (
+        <span className={cn('flex', STATUS[status].className)} title={STATUS[status].label}>
+          <Icon name={STATUS_ICON[status]} size="xs" aria-hidden />
+          <span className="sr-only">{STATUS[status].label}</span>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Uma mensagem, no layout do WhatsApp Web: a do cliente à esquerda, a do escritório à direita. */
 export function MessageBubble({
   message,
   conversationId,
+  contact,
+  contactName,
+  first,
   transcription,
   secrecy,
+  canReact,
+  picking,
   onReply,
+  onForward,
+  onContextMenu,
   onSaveQuickReply,
 }: {
   message: Message;
   conversationId: string;
+  contact: AvatarOf;
+  contactName: string;
+  /** Começa uma sequência: leva a ponta do balão e o nome de quem respondeu. */
+  first: boolean;
   transcription: boolean;
   /** Processo em segredo de justiça: o áudio não sai para a transcrição. */
   secrecy: boolean;
+  /** Conversa em que dá para enviar agora: a reação segue a mesma regra. */
+  canReact: boolean;
+  /** Escolhendo mensagens para encaminhar: a linha inteira marca. */
+  picking?: { on: boolean; disabled: boolean; onToggle: () => void };
   onReply?: (message: Message) => void;
+  onForward?: (message: Message) => void;
+  /** Botão direito no balão: as mesmas opções da seta, no ponto do clique. */
+  onContextMenu: (event: MouseEvent<HTMLElement>, key: string, items: () => MenuItem[]) => void;
   onSaveQuickReply?: (body: string) => void;
 }) {
   const toast = useToast();
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [reacting, setReacting] = useState<'bar' | 'all' | null>(null);
+  const react = useReaction(message, conversationId);
   const mine = message.direction === 'OUT';
-  const sent = mine && !message.revoked && message.status !== 'RECEIVED' ? message.status : null;
-  const status = sent && STATUS[sent];
+  const status = mine && !message.revoked && message.status !== 'RECEIVED' ? message.status : null;
   const from =
     message.origin === 'AI'
       ? 'Orvya IA'
@@ -284,8 +355,15 @@ export function MessageBubble({
           : null;
   const reactions = Object.values(message.reactions).filter(Boolean);
   const text = message.transcript ?? message.body;
+  const reactable =
+    canReact && !message.revoked && !['SENDING', 'FAILED', 'UNCONFIRMED'].includes(message.status);
+  const pick = (emoji: string) => {
+    setReacting(null);
+    react(emoji);
+  };
   const menu: MenuItem[] = [
     { label: 'Responder', icon: <Icon name="undo" />, hidden: !onReply, onClick: () => onReply?.(message) },
+    { label: 'Reagir', icon: <Icon name="smile" />, hidden: !reactable, onClick: () => setReacting('bar') },
     {
       label: 'Copiar texto',
       icon: <Icon name="copy" />,
@@ -297,80 +375,163 @@ export function MessageBubble({
           .catch(() => toast.error('Não foi possível copiar o texto.')),
     },
     {
+      label: 'Encaminhar',
+      icon: <Icon name="undo" className="-scale-x-100" />,
+      hidden: !onForward,
+      onClick: () => onForward?.(message),
+    },
+    {
       label: 'Salvar como resposta rápida',
       icon: <Icon name="bolt" />,
       hidden: !mine || !message.body || !onSaveQuickReply,
       onClick: () => onSaveQuickReply?.(message.body ?? ''),
     },
   ];
+  const hasMenu = !picking && !message.revoked && menu.some((i) => !i.hidden);
+
+  const ready = message.media?.status === 'READY';
+  const sound = message.type === 'voice' || message.type === 'audio';
+  const sticker = message.type === 'sticker' && ready;
+  const photo = message.type === 'image' && ready;
+  const filled = photo || (ready && !sound && !sticker);
+  const unsupported = message.type === 'unsupported' && !message.revoked;
+  const body = message.type !== 'contacts' && message.body ? message.body : null;
+  // Onde a hora entra: na última linha do texto, por cima da foto sem legenda, ao lado da duração do áudio ou numa linha dela.
+  const inText = !!body || message.revoked || unsupported || (sound && !!message.transcript);
+  const over = photo && !body;
+  const meta = <Meta message={message} status={status} />;
+  const end = (
+    <span aria-hidden className="wa-meta-space">
+      {meta}
+    </span>
+  );
+  const avatar = !mine ? (
+    <ContactAvatar conversation={contact} />
+  ) : (
+    <Avatar
+      decorative
+      className="size-10"
+      name={message.sentBy}
+      icon={
+        message.origin === 'AI' ? (
+          <Icon name="sparkles" />
+        ) : message.sentBy ? undefined : (
+          <Icon name="mobile" />
+        )
+      }
+    />
+  );
   return (
     <div
       id={`wa-${message.id}`}
-      className={cn(
-        'group/message flex max-w-[min(85%,42rem)] flex-col gap-1',
-        mine ? 'items-end self-end' : 'items-start self-start',
-      )}
+      className="wa-row"
+      data-side={mine ? 'out' : 'in'}
+      data-first={first || undefined}
+      data-picking={!!picking || undefined}
+      data-picked={picking?.on || undefined}
+      data-open={!!reacting || undefined}
+      // Dois cliques ao lado do balão respondem, como no WhatsApp; no texto, selecionam a palavra.
+      onDoubleClick={(e) => e.target === e.currentTarget && !picking && onReply?.(message)}
     >
-      {from && (
-        <span className="flex items-center gap-1 px-1 text-xs text-muted-foreground">
-          {message.origin === 'AI' && <Icon name="sparkles" size="xs" aria-hidden />}
-          {message.origin === 'PHONE' && <Icon name="mobile" size="xs" aria-hidden />}
-          {from}
-        </span>
+      {picking && (
+        <label className="wa-pick">
+          <Checkbox
+            checked={picking.on}
+            disabled={picking.disabled}
+            onCheckedChange={picking.onToggle}
+            aria-label={`Escolher mensagem das ${hour(message.sentAt)}`}
+          />
+        </label>
       )}
-      <div className={cn('flex max-w-full items-center gap-1', mine && 'flex-row-reverse')}>
-        <div
-          className={cn(
-            'flex min-w-0 flex-col gap-2 rounded-2xl px-3.5 py-2.5 text-sm',
-            mine ? 'bg-muted' : 'border border-border bg-card',
-          )}
-        >
-          {message.replyTo && (
-            <button
-              type="button"
-              className="block max-w-full cursor-pointer truncate border-l-2 border-primary pl-2 text-left text-xs text-muted-foreground"
-              onClick={() =>
-                document
-                  .getElementById(`wa-${message.replyTo!.id}`)
-                  ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-              }
-            >
-              {message.replyTo.direction === 'OUT' ? 'Escritório: ' : 'Cliente: '}
-              {message.replyTo.preview}
-            </button>
-          )}
-          {message.revoked && <p className="m-0 text-muted-foreground italic">Mensagem apagada</p>}
-          {message.media && <Media message={message} conversationId={conversationId} />}
-          {message.type === 'location' && message.payload?.latitude !== undefined && (
-            <a
-              href={`https://www.google.com/maps?q=${message.payload.latitude},${message.payload.longitude}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2"
-            >
-              <Icon name="map-marker-alt" aria-hidden /> Ver no mapa
-            </a>
-          )}
-          {message.type === 'contacts' &&
-            message.payload?.contacts?.map((c, n) => (
-              <p key={n} className="m-0">
-                <strong>{c.name || 'Contato'}</strong>
-                {c.phones.length > 0 && ` · ${c.phones.join(', ')}`}
-              </p>
-            ))}
-          {message.type === 'unsupported' && !message.revoked && (
-            <p className="m-0 text-muted-foreground">Esta mensagem só abre no WhatsApp do celular.</p>
-          )}
-          {message.body && message.type !== 'contacts' && <FormattedText text={message.body} />}
-          {(message.type === 'voice' || message.type === 'audio') && (
-            <Transcript
-              message={message}
-              conversationId={conversationId}
-              available={transcription && !secrecy}
+      <Bubble
+        mine={mine}
+        first={first}
+        media={filled}
+        bare={sticker}
+        over={over}
+        line={!inText && !over && !(sound && ready)}
+        menu={hasMenu}
+        onContextMenu={hasMenu ? (e) => onContextMenu(e, message.id, () => menu) : undefined}
+      >
+        {from && first && (
+          <span className="wa-from">
+            {message.origin === 'AI' && <Icon name="sparkles" size="xs" aria-hidden />}
+            {message.origin === 'PHONE' && <Icon name="mobile" size="xs" aria-hidden />}
+            {from}
+          </span>
+        )}
+        {message.payload?.forwarded && !message.revoked && (
+          <span className="wa-from italic">
+            <Icon name="undo" size="xs" className="-scale-x-100" aria-hidden />
+            Encaminhada
+          </span>
+        )}
+        {message.replyTo && (
+          <button
+            type="button"
+            className="wa-quote"
+            onClick={() =>
+              document
+                .getElementById(`wa-${message.replyTo!.id}`)
+                ?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+            }
+          >
+            <Quote
+              author={message.replyTo.direction === 'OUT' ? 'Escritório' : contactName}
+              text={message.replyTo.preview}
             />
-          )}
-        </div>
-        {!message.revoked && menu.some((i) => !i.hidden) && (
+          </button>
+        )}
+        {message.revoked && (
+          <p className="wa-text text-muted-foreground italic">
+            <Icon name="ban" size="sm" className="mr-1 inline-flex align-[-2px]" aria-hidden />
+            Mensagem apagada
+            {end}
+          </p>
+        )}
+        {message.media && <Media message={message} conversationId={conversationId} avatar={avatar} />}
+        {message.type === 'location' && message.payload?.latitude !== undefined && (
+          <a
+            href={`https://www.google.com/maps?q=${message.payload.latitude},${message.payload.longitude}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 py-1"
+          >
+            <span className="wa-round">
+              <Icon name="map-marker-alt" aria-hidden />
+            </span>
+            Ver no mapa
+          </a>
+        )}
+        {message.type === 'contacts' &&
+          message.payload?.contacts?.map((c, n) => (
+            <div key={n} className="flex min-w-60 items-center gap-3 py-1">
+              <Avatar decorative className="size-10" name={c.name || null} />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="block font-medium">{c.name || 'Contato'}</span>
+                {c.phones.length > 0 && (
+                  <span className="block text-muted-foreground">{c.phones.join(', ')}</span>
+                )}
+              </span>
+            </div>
+          ))}
+        {unsupported && (
+          <p className="wa-text text-muted-foreground italic">
+            Esta mensagem só abre no WhatsApp do celular.
+            {!body && end}
+          </p>
+        )}
+        {body && <FormattedText text={body} end={end} />}
+        {sound && (
+          <Transcript
+            message={message}
+            conversationId={conversationId}
+            available={transcription && !secrecy}
+            end={end}
+          />
+        )}
+        <span className="wa-meta">{meta}</span>
+        {hasMenu && (
           <Dropdown
             align={mine ? 'end' : 'start'}
             trigger={(p) => (
@@ -379,30 +540,69 @@ export function MessageBubble({
                 label="Opções da mensagem"
                 variant="ghost"
                 size="icon-xs"
-                className="opacity-0 group-focus-within/message:opacity-100 group-hover/message:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+                className="no-fill wa-menu"
               >
-                <Icon name="ellipsis-v" />
+                <Icon name="angle-down" />
               </IconButton>
             )}
             items={menu}
           />
         )}
-      </div>
-      <span className="flex flex-wrap items-center gap-1.5 px-1 text-xs text-muted-foreground">
-        {reactions.length > 0 && <span aria-label="Reações">{reactions.join(' ')}</span>}
-        {message.edited && <span>Editada</span>}
-        <time dateTime={message.sentAt}>{hour(message.sentAt)}</time>
-        {sent && status && (
-          <span className={cn('flex items-center gap-1', status.className)} title={status.label}>
-            <Icon name={STATUS_ICON[sent]} size="xs" aria-hidden />
-            {sent === 'FAILED' || sent === 'UNCONFIRMED' ? (
-              status.label
-            ) : (
-              <span className="sr-only">{status.label}</span>
-            )}
+        {reactable && !picking && (
+          <span ref={anchor} className="wa-react">
+            <button
+              type="button"
+              aria-label="Reagir"
+              title="Reagir"
+              aria-expanded={!!reacting}
+              onClick={() => setReacting(reacting ? null : 'bar')}
+            >
+              <Icon name="smile" aria-hidden />
+            </button>
           </span>
         )}
-      </span>
+      </Bubble>
+      {reactions.length > 0 && (
+        <button
+          type="button"
+          disabled={!reactable || !!picking}
+          aria-label={`Reações: ${[
+            message.reactions.in && `${contactName} ${message.reactions.in}`,
+            message.reactions.out && `escritório ${message.reactions.out}`,
+          ]
+            .filter(Boolean)
+            .join(', ')}`}
+          className="wa-reactions"
+          onClick={() => setReacting('bar')}
+        >
+          {[...new Set(reactions)].join('')}
+          {reactions.length > new Set(reactions).size && <span className="wa-count">{reactions.length}</span>}
+        </button>
+      )}
+      {reacting === 'bar' && (
+        <ReactionBar
+          anchor={anchor}
+          open
+          current={message.reactions.out}
+          align={mine ? 'end' : 'start'}
+          onClose={() => setReacting((now) => (now === 'bar' ? null : now))}
+          onPick={pick}
+          onMore={() => setReacting('all')}
+        />
+      )}
+      {reacting === 'all' && (
+        <EmojiPicker
+          anchor={anchor}
+          open={reacting === 'all'}
+          onClose={() => setReacting(null)}
+          onPick={pick}
+        />
+      )}
+      {status && (status === 'FAILED' || status === 'UNCONFIRMED') && (
+        <p className={cn('m-0 max-w-80 px-1 pt-1 text-right text-xs', STATUS[status].className)}>
+          {STATUS[status].label}
+        </p>
+      )}
       {mine && message.error && (
         <p className="m-0 max-w-80 px-1 text-right text-xs text-muted-foreground">{message.error}</p>
       )}

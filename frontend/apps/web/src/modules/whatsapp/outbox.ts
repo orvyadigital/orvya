@@ -8,7 +8,8 @@ type Content =
   | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string }
   | { kind: 'file'; body: string; file: File }
   | { kind: 'voice'; file: File; seconds: number }
-  | { kind: 'template'; body: string; templateId: string; values: Record<string, string> };
+  | { kind: 'template'; body: string; templateId: string; values: Record<string, string> }
+  | { kind: 'forward'; body: string; messageId: string; label?: string };
 
 export type Outgoing = Content & {
   clientId: string;
@@ -50,6 +51,8 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
         replyToId,
         quickReplyId: item.quickReplyId,
       });
+    case 'forward':
+      return api.post<Message>(`${base}/forward`, { clientId, messageId: item.messageId });
     case 'template':
       return api.post<Message>(`${base}/template`, {
         clientId,
@@ -67,12 +70,15 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
   }
 }
 
-function run(qc: QueryClient, conversationId: string, key: string, item: Outgoing) {
+/** Verdadeiro se a mensagem saiu. */
+function run(qc: QueryClient, conversationId: string, key: string, item: Outgoing): Promise<boolean> {
   const task = (queues.get(key) ?? Promise.resolve()).then(async () => {
     // Descartada enquanto esperava a vez.
-    if (!items.get(key)?.some((x) => x.clientId === item.clientId)) return;
+    if (!items.get(key)?.some((x) => x.clientId === item.clientId)) return false;
+    let sent = false;
     try {
       const message = await request(conversationId, item);
+      sent = message.status !== 'FAILED';
       putMessage(qc, conversationId, message);
       change(key, (list) => list.filter((x) => x.clientId !== item.clientId));
     } catch (e) {
@@ -84,11 +90,13 @@ function run(qc: QueryClient, conversationId: string, key: string, item: Outgoin
     }
     void qc.invalidateQueries({ queryKey: keys.conversation(conversationId) });
     void qc.invalidateQueries({ queryKey: keys.lists });
+    return sent;
   });
   queues.set(key, task);
   void task.finally(() => {
     if (queues.get(key) === task) queues.delete(key);
   });
+  return task;
 }
 
 export function send(
@@ -96,7 +104,7 @@ export function send(
   conversationId: string,
   content: Content,
   replyTo: Message['replyTo'] = null,
-) {
+): Promise<boolean> {
   const key = scope(conversationId);
   const item: Outgoing = {
     ...content,
@@ -107,7 +115,7 @@ export function send(
     error: null,
   };
   change(key, (list) => [...list, item]);
-  run(qc, conversationId, key, item);
+  return run(qc, conversationId, key, item);
 }
 
 export function resend(qc: QueryClient, conversationId: string, item: Outgoing) {
@@ -115,7 +123,7 @@ export function resend(qc: QueryClient, conversationId: string, item: Outgoing) 
   change(key, (list) =>
     list.map((x) => (x.clientId === item.clientId ? { ...x, state: 'sending', error: null } : x)),
   );
-  run(qc, conversationId, key, item);
+  void run(qc, conversationId, key, item);
 }
 
 export function dismiss(conversationId: string, clientId: string) {

@@ -1,0 +1,512 @@
+/*
+ * Conversas do WhatsApp (CRM › WhatsApp, `.wa-chat` na raiz da página): o layout do WhatsApp Web, com as cores do app
+ * (28/12/2026, pedido do dono). Só entram aqui as medidas que não existem na escala do app (balão, ponta, áudio) e o que
+ * precisa vencer as regras gerais dos botões e da caixa do Orvya IA (captain.css); o resto fica nos componentes.
+ */
+
+/* Coluna das mensagens: a conversa inteira, com 63 px de cada lado; na tela estreita, só o espaço da ponta do balão. */
+.wa-messages {
+  padding-inline: 20px;
+}
+@media (min-width: 1024px) {
+  .wa-messages {
+    padding-inline: 63px;
+  }
+}
+
+/* Uma mensagem: 2 px entre as da mesma sequência e 12 px quando muda quem escreve. */
+.wa-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 2px;
+}
+.wa-row[data-first] {
+  margin-top: 12px;
+}
+.wa-row[data-side='out'] {
+  align-items: flex-end;
+}
+
+/* Balão */
+.wa-bubble {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  max-width: 65%;
+  flex-direction: column;
+  padding: 6px 7px 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 7.5px;
+  font-size: 14.2px;
+  line-height: 19px;
+}
+@media (max-width: 767px) {
+  .wa-bubble {
+    max-width: 85%;
+  }
+}
+.wa-bubble[data-side='in'] {
+  border-color: var(--border);
+  background-color: var(--card);
+}
+.wa-bubble[data-side='out'] {
+  background-color: var(--muted);
+  background-clip: border-box;
+}
+.wa-bubble[data-side='in'][data-first] {
+  border-top-left-radius: 0;
+}
+.wa-bubble[data-side='out'][data-first] {
+  border-top-right-radius: 0;
+}
+.wa-bubble[data-media] {
+  width: 336px;
+  padding: 3px;
+}
+.wa-bubble[data-bare] {
+  border-color: transparent;
+  background-color: transparent;
+}
+.wa-bubble[data-sending] {
+  opacity: 0.7;
+}
+/* A ponta cobre a borda do balão no ponto em que se encontram. */
+.wa-tail {
+  position: absolute;
+  top: -1px;
+}
+.wa-bubble[data-side='in'] > .wa-tail {
+  left: -8px;
+  color: var(--card);
+}
+.wa-bubble[data-side='out'] > .wa-tail {
+  right: -8px;
+  color: var(--muted);
+}
+.wa-tail-line {
+  stroke: var(--border);
+}
+
+/* Quem respondeu pelo escritório, na primeira mensagem da sequência. */
+.wa-from {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 2px;
+  color: var(--muted-foreground);
+  font-size: 12.8px;
+  font-weight: 500;
+  line-height: 18px;
+}
+.wa-bubble[data-media] :is(.wa-from, .wa-text) {
+  padding-inline: 6px 4px;
+}
+.wa-bubble[data-media] .wa-from {
+  padding-top: 3px;
+}
+.wa-bubble[data-media] .wa-text {
+  padding-block: 4px 5px;
+}
+.wa-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Hora e situação no canto de baixo. O texto termina com uma cópia invisível delas, que guarda o lugar: a hora fica na
+   última linha quando cabe e desce sozinha quando não cabe. */
+.wa-meta,
+.wa-meta-space {
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.wa-meta {
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  display: flex;
+  color: var(--muted-foreground);
+}
+.wa-meta-space {
+  display: inline-flex;
+  height: 1px;
+  margin-left: 8px;
+  overflow: hidden;
+  vertical-align: bottom;
+  visibility: hidden;
+}
+/* Balão que não termina em texto: a hora ganha a linha dela. */
+.wa-bubble[data-line] {
+  padding-bottom: 21px;
+}
+/* Foto sem legenda: a hora por cima, sobre um escurecido. */
+.wa-bubble[data-over]:has(.wa-photo) > .wa-meta {
+  right: 10px;
+  bottom: 8px;
+  color: white;
+}
+.wa-photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.wa-bubble[data-over] .wa-photo::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 28px;
+  background-image: linear-gradient(to top, color-mix(in srgb, black 55%, transparent), transparent);
+  content: '';
+  pointer-events: none;
+}
+
+/* Opções da mensagem: a seta no canto de cima, por cima do texto, no fundo do próprio balão. */
+.wa-chat .wa-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: 30px;
+  height: 26px;
+  border-radius: 0 7.5px 0 12px;
+  background-color: inherit;
+  color: var(--muted-foreground);
+  opacity: 0;
+}
+.wa-chat .wa-bubble[data-side='out'][data-first] .wa-menu {
+  border-top-right-radius: 0;
+}
+.wa-chat .wa-bubble:is(:hover, :focus-within) .wa-menu,
+.wa-chat .wa-menu[aria-expanded='true'] {
+  opacity: 1;
+}
+/* No toque não há hover: a seta fica à vista, com lugar próprio. */
+@media (pointer: coarse) {
+  .wa-chat .wa-menu {
+    opacity: 1;
+  }
+  .wa-bubble[data-menu]:not([data-media]) {
+    padding-right: 32px;
+  }
+}
+
+/* Reagir: o botão aparece ao lado do balão com o mouse na linha. Sem mouse ou sem espaço, fica nas opções da mensagem. */
+.wa-react {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  transform: translateY(-50%);
+}
+.wa-bubble[data-side='in'] > .wa-react {
+  left: calc(100% + 10px);
+}
+.wa-bubble[data-side='out'] > .wa-react {
+  right: calc(100% + 10px);
+}
+.wa-react > button {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+  cursor: pointer;
+  opacity: 0;
+}
+.wa-react > button > .app-icon {
+  width: 18px;
+  height: 18px;
+}
+.wa-row:is(:hover, [data-open]) .wa-react > button,
+.wa-react > button:focus-visible {
+  opacity: 1;
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .wa-react > button {
+    display: none;
+  }
+}
+
+/* Escolhendo mensagens para encaminhar: a caixa à esquerda, e a linha inteira marca. */
+.wa-row[data-picking] {
+  position: relative;
+}
+.wa-row[data-picking][data-side='in'] {
+  padding-left: 34px;
+}
+.wa-row[data-picked] {
+  background-color: var(--accent);
+}
+.wa-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.wa-pick:has(:disabled) {
+  cursor: not-allowed;
+}
+
+/* Reações: a pílula encosta na borda de baixo do balão. */
+.wa-reactions {
+  position: relative;
+  z-index: 1;
+  margin: -5px 8px 2px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background-color: var(--card);
+  font-size: 14px;
+  line-height: 20px;
+}
+button.wa-reactions:not(:disabled) {
+  cursor: pointer;
+}
+.wa-count {
+  margin-left: 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+/* Mensagem citada */
+.wa-quote {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 5px 12px 5px 14px;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: 13px;
+  line-height: 19px;
+  text-align: left;
+}
+.wa-quote::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background-color: var(--primary);
+  content: '';
+}
+button.wa-quote {
+  margin-bottom: 5px;
+  cursor: pointer;
+}
+.wa-bubble:not([data-media]) > button.wa-quote {
+  width: calc(100% + 6px);
+  margin-inline: -4px -2px;
+}
+.wa-quote-author {
+  overflow: hidden;
+  color: var(--primary-text);
+  font-size: 12.8px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wa-quote-text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+/* Documento e vídeo */
+.wa-file {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px 13px 12px;
+  border-radius: 6px;
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+  text-align: left;
+  cursor: pointer;
+}
+.wa-file:hover {
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.wa-round {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted-foreground);
+}
+
+/* Áudio */
+.wa-audio {
+  width: 300px;
+  max-width: 100%;
+  padding: 3px 0 14px;
+}
+.wa-audio-mic.app-icon {
+  position: absolute;
+  right: -5px;
+  bottom: -2px;
+  width: 18px;
+  height: 18px;
+  padding: 2px;
+  border-radius: 50%;
+  background-color: var(--card);
+  color: var(--muted-foreground);
+}
+.wa-rate {
+  min-width: 42px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  cursor: pointer;
+}
+.wa-play {
+  display: flex;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.wa-play:hover {
+  color: var(--foreground);
+}
+.wa-play > .app-icon {
+  width: 22px;
+  height: 22px;
+}
+.wa-play > .app-icon > svg {
+  fill: currentColor;
+}
+.wa-track {
+  position: relative;
+  display: block;
+  height: 28px;
+  min-width: 0;
+  flex: 1;
+}
+.wa-wave {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: space-between;
+}
+.wa-wave > span {
+  width: 2.5px;
+  flex: none;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+.wa-wave > span[data-done] {
+  background-color: var(--foreground);
+}
+.wa-wave[data-line] {
+  height: 3px;
+  margin-top: 12.5px;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--foreground) 25%, transparent);
+}
+.wa-wave[data-line] > span {
+  height: 100%;
+  background-color: var(--foreground);
+}
+.wa-knob {
+  position: absolute;
+  top: 8px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background-color: var(--foreground);
+}
+.wa-track > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.wa-track:has(> input:focus-visible) > .wa-knob {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.wa-audio-time {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 15px;
+}
+
+/* Separador de dia e avisos no meio da conversa: a etiqueta centralizada. */
+.wa-chip {
+  align-self: center;
+  max-width: 85%;
+  margin: 12px 0 0;
+  padding: 5px 12px 6px;
+  border: 1px solid var(--border);
+  border-radius: 7.5px;
+  background-color: var(--card);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* Caixa de mensagem: uma linha só, em pílula, com os botões redondos de 40 px alinhados embaixo quando o texto cresce. */
+.wa-composer > [data-slot='input-group'] {
+  align-items: end;
+  padding: 5px;
+  border-radius: 24px;
+}
+.wa-composer textarea {
+  font-size: 15px;
+  line-height: 20px;
+}
+/* No toque, 16 px: abaixo disso o Safari do iPhone aproxima a tela ao focar o campo (global.css). */
+@media (max-width: 767px), (pointer: coarse) {
+  .wa-composer textarea {
+    font-size: 16px;
+  }
+}
+.wa-composer
+  [data-composer-area]:is([data-composer-area='tools'], [data-composer-area='submit'])
+  button[data-slot] {
+  width: 40px;
+  height: 40px;
+  border-radius: 50% !important;
+}
+/* Dentro de @layer base: a regra dos botões dentro de campos (global.css) tira o fundo com !important na mesma camada, e
+   um !important em camada só perde para outro igual e mais específico. */
+@layer base {
+  .wa-composer [data-field-frame] button[data-slot][aria-label='Enviar'] {
+    background-color: var(--button-primary) !important;
+    color: var(--captain-on-button) !important;
+  }
+}

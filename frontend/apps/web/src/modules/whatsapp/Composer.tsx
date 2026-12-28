@@ -1,7 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Icon, IconButton, useToast } from '@orvya/ui';
+import { Button, Dropdown, Icon, IconButton, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
 import {
   PromptInput,
   PromptInputAttachment,
@@ -19,6 +20,8 @@ import {
 } from '@/components/ai-elements/prompt-input';
 import { api, errorMessage } from '@/lib/api';
 import { useQuickReplies, type ConversationDetail, type Message, type QuickReply } from './api';
+import { AudioPlayer } from './AudioPlayer';
+import { Quote } from './Bubble';
 import { getDraft, setDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { duration, fileProblem, missingVariables, variableLabel } from './format';
@@ -41,7 +44,7 @@ export interface ComposerProps {
   onManageReplies: (open: { create?: string; edit?: QuickReply } | null) => void;
 }
 
-/** Caixa da conversa, no desenho da caixa do Orvya IA: texto, emoji, anexo, resposta rápida (/), modelo e voz. */
+/** Caixa da conversa, no layout do WhatsApp Web: o + (arquivo, resposta rápida e modelo), emoji, texto e voz ou enviar. */
 export function Composer(props: ComposerProps) {
   const toast = useToast();
   const filter = (incoming: File[], current: PromptInputFile[]) => {
@@ -158,10 +161,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
       const gap = missingVariables(body)[0];
       const from = gap ? next.indexOf(gap, at.start) : at.start + body.length;
       focusAt(from, gap ? from + gap.length : from);
-      if (reply.attachment) {
-        attachments.clear();
-        setWithFile(reply);
-      }
+      if (reply.attachment) setWithFile(reply);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -174,6 +174,14 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   const suggest = useMutation({
     mutationFn: (_before: string) => api.post<{ text: string }>(`/whatsapp/conversations/${id}/suggest`),
     onSuccess: ({ text: suggested }, before) => {
+      // A pessoa escreveu enquanto a sugestão era gerada: o texto dela fica, e a sugestão espera a escolha.
+      if (input.current && input.current.value !== before) {
+        toast.info('A sugestão ficou pronta. Seu texto foi mantido.', {
+          label: 'Usar a sugestão',
+          onClick: () => textInput.setInput(suggested),
+        });
+        return;
+      }
       textInput.setInput(suggested);
       focusAt(suggested.length);
       if (before.trim())
@@ -184,6 +192,17 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
+
+  /** Pelo menu: põe a barra no lugar do cursor e abre a lista. */
+  const openReplies = () => {
+    const el = input.current;
+    const at = el?.selectionStart ?? text.length;
+    const lead = at > 0 && !/\s/.test(text[at - 1]) ? ' /' : '/';
+    const next = replaceRange(at, el?.selectionEnd ?? at, lead);
+    dismissed.current = null;
+    detect(next, at + lead.length);
+    focusAt(at + lead.length);
+  };
 
   const canSend =
     !insert.isPending &&
@@ -200,7 +219,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
       ? { id: replyTo.id, direction: replyTo.direction, preview: replyTo.body ?? 'Mensagem' }
       : null;
     if (withFile)
-      send(
+      void send(
         qc,
         id,
         {
@@ -211,13 +230,13 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
         },
         quoted,
       );
-    else if (message.files.length)
-      // Um arquivo por mensagem, como no aplicativo: o texto acompanha o primeiro.
-      message.files.forEach((f, n) => {
-        if (f.file)
-          send(qc, id, { kind: 'file', body: n === 0 ? body : '', file: f.file }, n ? null : quoted);
-      });
-    else send(qc, id, { kind: 'text', body }, quoted);
+    // Um arquivo por mensagem, como no aplicativo: o texto acompanha o primeiro, que é o da resposta rápida, se houver.
+    message.files.forEach((f, n) => {
+      const first = n === 0 && !withFile;
+      if (f.file)
+        void send(qc, id, { kind: 'file', body: first ? body : '', file: f.file }, first ? quoted : null);
+    });
+    if (!withFile && !message.files.length) void send(qc, id, { kind: 'text', body }, quoted);
     setWithFile(null);
     setSlash(null);
     setDraft(id, '');
@@ -227,7 +246,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   const sendVoice = () => {
     if (!recorder.recording) return;
     const { file, seconds } = recorder.recording;
-    send(
+    void send(
       qc,
       id,
       { kind: 'voice', file, seconds },
@@ -269,20 +288,26 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
       <div
         role="group"
         aria-label="Mensagem de voz"
-        className="flex min-h-12 flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 px-2 py-1.5"
+        className="flex min-h-[52px] items-center gap-2 rounded-3xl border border-border bg-muted/50 px-2 py-1.5"
       >
-        <IconButton label="Descartar gravação" variant="ghost" size="icon-sm" onClick={recorder.discard}>
+        <IconButton
+          label="Descartar gravação"
+          variant="ghost"
+          className="no-fill size-10 rounded-full!"
+          onClick={recorder.discard}
+        >
           <Icon name="trash-alt" />
         </IconButton>
         {recorder.state === 'ready' && recorder.recording ? (
-          <audio
-            controls
-            src={recorder.recording.url}
-            className="h-9 min-w-0 flex-1"
-            aria-label="Ouvir a gravação"
+          <AudioPlayer
+            url={recorder.recording.url}
+            blob={recorder.recording.file}
+            seconds={recorder.recording.seconds}
+            label="Ouvir a gravação"
+            className="ml-auto w-72 max-w-full flex-initial pb-3"
           />
         ) : (
-          <p className="m-0 flex min-w-0 flex-1 items-center gap-2 text-sm">
+          <p className="m-0 flex min-w-0 flex-1 items-center justify-end gap-2 text-sm">
             <span aria-hidden className="size-2.5 rounded-full bg-destructive motion-safe:animate-pulse" />
             {recorder.state === 'asking' ? (
               'Aguardando o microfone…'
@@ -299,14 +324,19 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
           </p>
         )}
         {recorder.state === 'recording' && (
-          <Button size="sm" variant="outline" icon={<Icon name="stop-circle" />} onClick={recorder.stop}>
-            Parar
-          </Button>
+          <IconButton
+            label="Parar"
+            variant="ghost"
+            className="no-fill size-10 rounded-full! text-destructive"
+            onClick={recorder.stop}
+          >
+            <Icon name="stop-circle" />
+          </IconButton>
         )}
         {recorder.state === 'ready' && (
-          <Button size="sm" icon={<Icon name="paper-plane" />} onClick={sendVoice}>
-            Enviar
-          </Button>
+          <IconButton label="Enviar" variant="default" className="size-10 rounded-full!" onClick={sendVoice}>
+            <Icon name="paper-plane" />
+          </IconButton>
         )}
       </div>
     );
@@ -432,19 +462,21 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
       <PromptInput
         multiple
         onSubmit={submit}
-        className="captain-composer"
+        className="captain-composer wa-composer"
         data-dragging={dragging || undefined}
-        data-expanded
       >
         {(files.length > 0 || withFile || replyTo) && (
           <PromptInputHeader
             data-composer-area="header"
-            className="flex-col items-stretch gap-1.5 px-3 pt-2.5 pb-0"
+            className="flex-col items-stretch gap-1.5 px-1 pt-1 pb-1.5"
           >
             {replyTo && (
-              <div className="flex w-full min-w-0 items-center gap-2 border-l-2 border-primary pl-2 text-xs text-muted-foreground">
-                <span className="min-w-0 flex-1 truncate">
-                  Respondendo: {replyTo.body ?? replyTo.transcript ?? 'mensagem'}
+              <div role="group" aria-label="Respondendo" className="flex w-full min-w-0 items-center gap-1">
+                <span className="wa-quote flex-1">
+                  <Quote
+                    author={replyTo.direction === 'OUT' ? 'Escritório' : conversation.name}
+                    text={replyTo.body ?? replyTo.transcript ?? 'Mensagem'}
+                  />
                 </span>
                 <IconButton label="Cancelar resposta" variant="ghost" size="icon-xs" onClick={onReplyDone}>
                   <Icon name="times" />
@@ -479,9 +511,9 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
             aria-controls={slash ? listId : undefined}
             aria-activedescendant={slash && options.length ? optionId(activeIndex) : undefined}
             aria-invalid={tooLong || missing.length > 0 || undefined}
-            placeholder="Escreva uma mensagem ou digite / para as respostas rápidas"
+            placeholder="Digite uma mensagem ou / para respostas rápidas"
             data-composer-area="input"
-            className="max-h-48 min-h-10 px-3.5 pt-2.5 pb-1 text-sm leading-normal"
+            className="max-h-36 min-h-10 px-2 py-2.5"
             onChange={(e) => detect(e.target.value, e.target.selectionStart ?? e.target.value.length)}
             onSelect={(e) => {
               const el = e.currentTarget;
@@ -493,81 +525,68 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
             onKeyDown={onKeyDown}
           />
         </PromptInputBody>
-        <PromptInputTools data-composer-area="tools" className="h-10 px-1.5">
+        <PromptInputTools data-composer-area="tools" className="gap-0">
+          <Dropdown
+            trigger={(p) => (
+              <PromptInputButton {...p} aria-label="Anexar e mais opções" title="Anexar e mais opções">
+                <Icon name="plus" className="size-6!" aria-hidden />
+              </PromptInputButton>
+            )}
+            items={[
+              {
+                label: 'Fotos, vídeos e documentos',
+                icon: <Icon name="paperclip" />,
+                disabled: files.length >= MAX_FILES,
+                onClick: attachments.openFileDialog,
+              },
+              { label: 'Respostas rápidas', icon: <Icon name="bolt" />, onClick: openReplies },
+              { label: 'Enviar modelo', icon: <Icon name="file-alt" />, onClick: onTemplate },
+            ]}
+          />
           <span ref={emojiButton} className="inline-flex">
             <PromptInputButton
               aria-label="Emojis"
               title="Emojis"
-              size="icon-xs"
               aria-expanded={emoji}
               onClick={() => setEmoji((v) => !v)}
             >
-              <Icon name="smile" className="size-[18px]!" aria-hidden />
+              <Icon name="smile" className="size-6!" aria-hidden />
             </PromptInputButton>
           </span>
-          <PromptInputButton
-            aria-label="Anexar arquivo"
-            title="Anexar arquivo"
-            size="icon-xs"
-            disabled={!!withFile || files.length >= MAX_FILES}
-            onClick={attachments.openFileDialog}
-          >
-            <Icon name="paperclip" className="size-[18px]!" aria-hidden />
-          </PromptInputButton>
-          <PromptInputButton
-            aria-label="Respostas rápidas"
-            title="Respostas rápidas"
-            size="icon-xs"
-            aria-expanded={!!slash}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              if (slash) return closeList();
-              const el = input.current;
-              const at = el?.selectionStart ?? text.length;
-              const lead = at > 0 && !/\s/.test(text[at - 1]) ? ' /' : '/';
-              const next = replaceRange(at, el?.selectionEnd ?? at, lead);
-              dismissed.current = null;
-              detect(next, at + lead.length);
-              focusAt(at + lead.length);
-            }}
-          >
-            <Icon name="bolt" className="size-[18px]!" aria-hidden />
-          </PromptInputButton>
-          <PromptInputButton
-            aria-label="Enviar modelo"
-            title="Enviar modelo"
-            size="icon-xs"
-            onClick={onTemplate}
-          >
-            <Icon name="file-alt" className="size-[18px]!" aria-hidden />
-          </PromptInputButton>
+        </PromptInputTools>
+        <div data-composer-area="submit" className="flex items-center">
           {canSuggest && (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<Icon name="sparkles" />}
-              loading={suggest.isPending}
+            <PromptInputButton
+              aria-label="Sugerir resposta"
+              title="Sugerir resposta"
+              disabled={suggest.isPending}
+              aria-busy={suggest.isPending || undefined}
               onClick={() => suggest.mutate(text)}
             >
-              Sugerir resposta
-            </Button>
+              {suggest.isPending ? (
+                <Spinner className="size-5" />
+              ) : (
+                <Icon name="sparkles" className="size-[22px]!" aria-hidden />
+              )}
+            </PromptInputButton>
           )}
-        </PromptInputTools>
-        <div data-composer-area="submit" className="flex h-10 items-center gap-1 px-1.5">
-          {!text.trim() && !files.length && !withFile && (
+          {/* Como no WhatsApp: o microfone com a caixa vazia e, havendo o que enviar, o botão de enviar no lugar dele. */}
+          {!text.trim() && !files.length && !withFile ? (
             <PromptInputButton
               aria-label="Gravar mensagem de voz"
               title="Gravar mensagem de voz"
-              size="icon-xs"
               onClick={() => {
                 setEmoji(false);
                 void recorder.start();
               }}
             >
-              <Icon name="microphone" className="size-[18px]!" aria-hidden />
+              <Icon name="microphone" className="size-6!" aria-hidden />
             </PromptInputButton>
+          ) : (
+            <PromptInputSubmit disabled={!canSend}>
+              <Icon name="paper-plane" className="size-5!" aria-hidden />
+            </PromptInputSubmit>
           )}
-          <PromptInputSubmit disabled={!canSend} size="icon-xs" />
         </div>
       </PromptInput>
       {(missing.length > 0 || tooLong) && (

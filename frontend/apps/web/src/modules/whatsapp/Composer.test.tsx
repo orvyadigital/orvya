@@ -55,7 +55,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setup() {
+async function setup(canSuggest = false) {
   const post = vi
     .spyOn(api, 'post')
     .mockImplementation((async (path: string, body: { body?: string }) =>
@@ -72,7 +72,7 @@ async function setup() {
           conversation={conversation}
           replyTo={null}
           onReplyDone={vi.fn()}
-          canSuggest={false}
+          canSuggest={canSuggest}
           onTemplate={vi.fn()}
           onManageReplies={onManageReplies}
         />
@@ -144,4 +144,37 @@ it('envia o texto uma vez e limpa a caixa', async () => {
   await waitFor(() => expect(sent()).toHaveLength(1));
   expect(sent()[0][1]).toMatchObject({ body: 'Olá, Ana', clientId: expect.any(String) });
   await waitFor(() => expect(box.value).toBe(''));
+});
+
+it('a resposta rápida com anexo não descarta os arquivos da pessoa', async () => {
+  const attachment = { name: 'contrato.pdf', mime: 'application/pdf', type: 'document', size: 10 };
+  vi.mocked(api.get).mockResolvedValue([
+    { ...reply('r4', 'contrato', 'Segue o contrato.'), attachment },
+  ] as never);
+  const upload = vi
+    .spyOn(api, 'upload')
+    .mockResolvedValue({ id: 'm2', clientId: 'y', sentAt: '2026-12-28T12:00:00Z' } as never);
+  const { box, type, sent } = await setup();
+  const file = new File(['pdf'], 'rg.pdf', { type: 'application/pdf' });
+  fireEvent.drop(box.closest('form')!, { dataTransfer: { files: [file], types: ['Files'] } });
+  type('/contrato');
+  await screen.findAllByRole('option');
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() => expect(box.value).toBe('Segue o contrato.'));
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  expect(sent()[0][1]).toMatchObject({ body: 'Segue o contrato.', quickReplyId: 'r4' });
+  expect((upload.mock.calls[0][1] as FormData).get('body')).toBeNull();
+});
+
+it('a sugestão não apaga o que a pessoa escreveu enquanto esperava', async () => {
+  const { box, type, post } = await setup(true);
+  let finish = (_: unknown) => {};
+  post.mockImplementationOnce((() => new Promise((resolve) => (finish = resolve))) as never);
+  fireEvent.click(screen.getByRole('button', { name: /Sugerir resposta/ }));
+  type('Já estou vendo');
+  await act(async () => finish({ text: 'Olá! Como posso ajudar?' }));
+  expect(box.value).toBe('Já estou vendo');
+  fireEvent.click(await screen.findByRole('button', { name: 'Usar a sugestão' }));
+  await waitFor(() => expect(box.value).toBe('Olá! Como posso ajudar?'));
 });

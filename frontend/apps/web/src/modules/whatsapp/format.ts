@@ -18,6 +18,53 @@ export function listTime(iso: string, now = new Date()): string {
   return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 
+/**
+ * Iniciais do contato: a primeira letra do primeiro e do último nome, ou uma só quando há um nome. Emoji, número e símbolo,
+ * comuns no nome do perfil do WhatsApp, não contam; sem nenhuma letra, `null`.
+ */
+export function contactInitials(name: string | null | undefined): string | null {
+  const letters = (name ?? '')
+    .normalize('NFC')
+    .split(/\s+/)
+    .flatMap((word) => word.match(/\p{L}/u) ?? []);
+  if (!letters.length) return null;
+  return (letters[0] + (letters.length > 1 ? letters[letters.length - 1] : '')).toLocaleUpperCase('pt-BR');
+}
+
+/** Nome de cada tipo de mensagem que não é texto. */
+export const MEDIA_LABEL: Record<string, string> = {
+  image: 'Foto',
+  sticker: 'Figurinha',
+  video: 'Vídeo',
+  audio: 'Áudio',
+  voice: 'Mensagem de voz',
+  document: 'Documento',
+  location: 'Localização',
+};
+
+/** O que dá para encaminhar: texto, arquivo já recebido, localização e contato. */
+export const canForward = (m: {
+  type: string;
+  body: string | null;
+  media: { status: string } | null;
+  revoked: boolean;
+}): boolean =>
+  !m.revoked &&
+  (m.media
+    ? m.media.status === 'READY'
+    : ['location', 'contacts'].includes(m.type) ||
+      (['text', 'template'].includes(m.type) && !!m.body?.trim()));
+
+type Turn = { direction: string; origin: string; sentBy: string | null; sentAt: string };
+
+/** A mensagem começa uma sequência (ponta do balão e nome de quem escreveu): mudou o lado, a pessoa ou o dia. */
+export const startsTurn = (m: Turn, before: Turn | undefined): boolean =>
+  !before ||
+  before.direction !== m.direction ||
+  before.origin !== m.origin ||
+  before.sentBy !== m.sentBy ||
+  dayTitle(before.sentAt) !== dayTitle(m.sentAt);
+
 /** Separador de dia na conversa. */
 export function dayTitle(iso: string, now = new Date()): string {
   const d = new Date(iso);

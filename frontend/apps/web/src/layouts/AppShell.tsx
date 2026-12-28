@@ -7,15 +7,7 @@ import { siteUrl } from '@/lib/siteLinks';
 import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon,
@@ -224,7 +216,7 @@ function MainNavigation() {
           countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade',
         }),
   };
-  // CRM: só o quadro, até o escritório ter WhatsApp; com ele, vira grupo, e as não lidas aparecem no grupo e em Conversas.
+  // CRM: só o quadro, até o escritório ter WhatsApp; com ele, vira grupo, e as não lidas aparecem no grupo e em WhatsApp.
   const conversations =
     whatsapp.data && (whatsapp.data.connections.length > 0 || perms.can('admin.access'))
       ? { count: whatsapp.data.unread, countLabel: 'não lidas' }
@@ -237,7 +229,7 @@ function MainNavigation() {
       ...conversations,
       children: [
         { to: '/app/crm', label: 'Atividades', exclude: '/app/crm/conversas' },
-        { to: '/app/crm/conversas', label: 'Conversas', ...conversations },
+        { to: '/app/crm/conversas', label: 'WhatsApp', ...conversations },
       ],
     }),
   };

@@ -82,7 +82,7 @@ export function TemplateModal({
             confirmLabel="Enviar"
             disabled={!ready}
             onConfirm={() => {
-              send(qc, conversation.id, {
+              void send(qc, conversation.id, {
                 kind: 'template',
                 body: fillTemplate(chosen.body, values),
                 templateId: chosen.id,

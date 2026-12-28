@@ -4,11 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
   Banner,
-  Button,
   Field,
   FormStack,
   Icon,
-  IconButton,
   Modal,
   ModalActions,
   Select,
@@ -16,6 +14,8 @@ import {
   TextInput,
   useToast,
 } from '@orvya/ui';
+import type { IconName } from '@orvya/ui/icons';
+import { cn } from '@orvya/ui/lib/utils';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -23,6 +23,7 @@ import { suggest } from '@/lib/lookups';
 import type { ConsultationsPage } from '@/modules/consultations/types';
 import { useMessageContext } from '@/modules/messages/api';
 import { keys, type AiMode, type ConversationDetail } from './api';
+import { ContactAvatar } from './ContactAvatar';
 
 type Patch = {
   assignedToId?: string | null;
@@ -46,22 +47,71 @@ export function useUpdateConversation(id: string) {
   });
 }
 
-function Block({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+/** Bloco do painel, no layout do WhatsApp Web: o título em cinza e as linhas de ponta a ponta. */
+function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section
-      aria-label={title}
-      className="flex min-w-0 flex-col gap-2 border-b border-border pb-4 last:border-b-0"
-    >
-      <div className="flex min-h-8 items-center justify-between gap-2">
-        <h3 className="m-0 text-sm font-semibold">{title}</h3>
-        {action}
-      </div>
+    <section aria-label={title} className="flex min-w-0 flex-col border-t border-border py-2.5">
+      <h3 className="m-0 px-6 py-1.5 text-sm font-normal text-muted-foreground">{title}</h3>
       {children}
     </section>
   );
 }
 
-const muted = 'm-0 text-sm text-muted-foreground';
+const ROW =
+  'flex min-h-12 w-full min-w-0 items-center gap-4 px-6 py-2 text-left text-[15px] text-foreground no-underline';
+
+/** Linha com ícone que leva a outra tela ou faz uma ação. */
+function Row({
+  icon,
+  to,
+  disabled,
+  onClick,
+  children,
+}: {
+  icon: IconName;
+  to?: string;
+  disabled?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  const inside = (
+    <>
+      <Icon name={icon} className="size-5! shrink-0 text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</span>
+      {to && <Icon name="angle-right" className="size-4! shrink-0 text-muted-foreground" aria-hidden />}
+    </>
+  );
+  return to ? (
+    <Link to={to} className={cn(ROW, 'hover:bg-action-hover hover:no-underline')}>
+      {inside}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(ROW, 'cursor-pointer hover:bg-action-hover disabled:cursor-default disabled:opacity-50')}
+    >
+      {inside}
+    </button>
+  );
+}
+
+/** Ação em destaque sob o nome: o ícone em cima e o texto embaixo. */
+function Tile({ icon, onClick, children }: { icon: IconName; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1.5 rounded-xl border border-border px-2 py-3 text-sm hover:bg-action-hover"
+    >
+      <Icon name={icon} className="size-5!" aria-hidden />
+      {children}
+    </button>
+  );
+}
+
+const muted = 'm-0 px-6 py-1.5 text-sm text-muted-foreground';
 
 /** Quem está do outro lado: ficha, responsável, processo da conversa, processos e atendimentos do cliente. */
 export function ContactPanel({
@@ -94,6 +144,8 @@ export function ContactPanel({
     enabled: !!contactId,
   });
   const matters = context.data?.matters ?? [];
+  // Processo em segredo de justiça que a pessoa não vê: só quem o acompanha troca o vínculo.
+  const canEditMatter = canEdit && !(c.secrecy && c.matter && !c.matter.id);
   const contextForAdd = {
     contactId: contactId ?? undefined,
     contactLabel: c.contact?.name,
@@ -102,186 +154,160 @@ export function ContactPanel({
   };
   const options = people.data ?? (c.assignedTo ? [c.assignedTo] : []);
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="flex flex-col pb-4">
+      <div className="flex flex-col items-center gap-1 px-6 pt-7 pb-5 text-center">
+        <ContactAvatar conversation={c} size="profile" />
+        <p className="m-0 mt-3 text-[22px] leading-7 [overflow-wrap:anywhere]">{c.name}</p>
+        <p className="m-0 text-base text-muted-foreground">
+          {[c.phone !== c.name && c.phone, c.contact?.isClient && 'Cliente'].filter(Boolean).join(' · ')}
+        </p>
+        {!c.contact && c.profileName && (
+          <p className="m-0 text-sm text-muted-foreground">Nome no perfil do WhatsApp</p>
+        )}
+        {canEdit && (
+          <div className="mt-4 flex w-full gap-2">
+            {!contactId && (
+              <Tile icon="user-plus" onClick={() => setCreating(true)}>
+                Criar contato
+              </Tile>
+            )}
+            {perms.canCreateActivity('TASK') && (
+              <Tile icon="check-square" onClick={() => quickAdd('TASK', contextForAdd)}>
+                Criar atividade
+              </Tile>
+            )}
+            {contactId && (
+              <Tile icon="comments" onClick={() => quickAdd('CONSULTATION', contextForAdd)}>
+                Criar atendimento
+              </Tile>
+            )}
+          </div>
+        )}
+      </div>
+
       <Block title="Contato">
         {c.contact ? (
           <>
-            <Link to={`/app/contacts/${c.contact.id}`} className="text-sm font-medium">
+            <Row icon="user" to={`/app/contacts/${c.contact.id}`}>
               {c.contact.name}
-            </Link>
-            <p className={muted}>
-              {[c.phone, c.contact.isClient ? 'Cliente' : null].filter(Boolean).join(' · ')}
-            </p>
+            </Row>
             {canEdit && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="self-start"
-                onClick={() => setLinking('contact')}
-              >
+              <Row icon="exchange" onClick={() => setLinking('contact')}>
                 Trocar contato
-              </Button>
+              </Row>
             )}
           </>
         ) : (
           <>
-            <p className="m-0 text-sm font-medium">Contato novo</p>
-            <p className={muted}>
-              {[c.profileName && `No WhatsApp: ${c.profileName}`, c.phone].filter(Boolean).join(' · ')}
-            </p>
             {c.suggestions.length > 0 && (
-              <div className="flex flex-col gap-1">
+              <>
                 <p className={muted}>
                   {c.suggestions.length > 1
                     ? 'Mais de um contato tem este telefone. Escolha:'
                     : 'Este contato tem o mesmo telefone:'}
                 </p>
                 {c.suggestions.map((s) => (
-                  <Button
+                  <Row
                     key={s.id}
-                    size="sm"
-                    variant="outline"
-                    className="self-start"
+                    icon="user"
                     disabled={!canEdit || update.isPending}
                     onClick={() => update.mutate({ contactId: s.id })}
                   >
                     {s.name}
-                  </Button>
+                  </Row>
                 ))}
-              </div>
+              </>
             )}
-            {canEdit && (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" icon={<Icon name="user-plus" />} onClick={() => setCreating(true)}>
-                  Criar contato
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => setLinking('contact')}>
-                  Já é contato
-                </Button>
-              </div>
+            {canEdit ? (
+              <Row icon="link" onClick={() => setLinking('contact')}>
+                Já é contato
+              </Row>
+            ) : (
+              <p className={muted}>Ainda não está nos contatos.</p>
             )}
           </>
         )}
       </Block>
 
       <Block title="Atendimento da conversa">
-        <Field label="Responsável" htmlFor="wa-assigned">
-          <Select
-            id="wa-assigned"
-            value={c.assignedTo?.id ?? ''}
-            disabled={!canEdit || update.isPending}
-            placeholder="Sem responsável"
-            onChange={(e) => update.mutate({ assignedToId: e.target.value || null })}
-            options={options.map((p) => ({ value: p.id, label: p.name }))}
-          />
-        </Field>
+        <div className="px-6 py-1.5">
+          <Field label="Responsável" htmlFor="wa-assigned">
+            <Select
+              id="wa-assigned"
+              value={c.assignedTo?.id ?? ''}
+              disabled={!canEdit || update.isPending}
+              placeholder="Sem responsável"
+              onChange={(e) => update.mutate({ assignedToId: e.target.value || null })}
+              options={options.map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </Field>
+        </div>
         {aiMode === 'AUTO' && !c.secrecy && c.status === 'OPEN' && (
-          <Switch
-            checked={c.aiState !== 'HUMAN'}
-            disabled={!canEdit || update.isPending}
-            onChange={(ai) => update.mutate({ ai })}
-            label="Orvya IA responde esta conversa"
-          />
+          <div className="px-6 py-2">
+            <Switch
+              checked={c.aiState !== 'HUMAN'}
+              disabled={!canEdit || update.isPending}
+              onChange={(ai) => update.mutate({ ai })}
+              label="Orvya IA responde esta conversa"
+            />
+          </div>
         )}
       </Block>
 
-      <Block
-        title="Processo da conversa"
-        action={
-          canEdit &&
-          c.matter && (
-            <IconButton
-              label="Desvincular processo"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => update.mutate({ matterId: null })}
-            >
-              <Icon name="times" />
-            </IconButton>
-          )
-        }
-      >
+      <Block title="Processo da conversa">
         {c.matter?.id ? (
-          <Link to={`/app/matters/${c.matter.id}`} className="text-sm">
+          <Row icon="gavel" to={`/app/matters/${c.matter.id}`}>
             {c.matter.title}
-          </Link>
+          </Row>
         ) : (
           <p className={muted}>{c.matter?.title ?? 'Nenhum processo vinculado.'}</p>
         )}
         {c.secrecy && (
-          <Banner tone="info">Segredo de justiça: o Orvya IA e a transcrição ficam desligados aqui.</Banner>
+          <div className="px-6 py-1.5">
+            <Banner tone="info">Segredo de justiça: o Orvya IA e a transcrição ficam desligados aqui.</Banner>
+          </div>
         )}
-        {canEdit && (
-          <Button size="sm" variant="outline" className="self-start" onClick={() => setLinking('matter')}>
+        {canEditMatter && (
+          <Row icon={c.matter ? 'exchange' : 'link'} onClick={() => setLinking('matter')}>
             {c.matter ? 'Trocar processo' : 'Vincular processo'}
-          </Button>
+          </Row>
+        )}
+        {canEditMatter && c.matter && (
+          <Row icon="times" disabled={update.isPending} onClick={() => update.mutate({ matterId: null })}>
+            Desvincular processo
+          </Row>
         )}
       </Block>
 
       {contactId && (
         <Block title="Processos do cliente">
-          {matters.length ? (
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {matters.slice(0, 5).map((m) => (
-                <li key={m.id} className="min-w-0">
-                  <Link to={`/app/matters/${m.id}`} className="block truncate text-sm">
-                    {m.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
+          {matters.slice(0, 5).map((m) => (
+            <Row key={m.id} icon="gavel" to={`/app/matters/${m.id}`}>
+              {m.title}
+            </Row>
+          ))}
+          {!matters.length && (
             <p className={muted}>{context.isLoading ? 'Carregando…' : 'Nenhum processo.'}</p>
           )}
           {(context.data?.mattersTotal ?? matters.length) > 5 && (
-            <Link to={`/app/contacts/${contactId}`} className="text-sm">
+            <Row icon="user" to={`/app/contacts/${contactId}`}>
               Ver todos na ficha
-            </Link>
+            </Row>
           )}
         </Block>
       )}
 
       {contactId && (
         <Block title="Atendimentos">
-          {consultations.data?.items.length ? (
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {consultations.data.items.map((x) => (
-                <li key={x.id} className="min-w-0">
-                  <Link to={`/app/consultations/${x.id}`} className="block truncate text-sm">
-                    {x.subject}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
+          {consultations.data?.items.map((x) => (
+            <Row key={x.id} icon="comments" to={`/app/consultations/${x.id}`}>
+              {x.subject}
+            </Row>
+          ))}
+          {!consultations.data?.items.length && (
             <p className={muted}>{consultations.isLoading ? 'Carregando…' : 'Nenhum atendimento.'}</p>
           )}
         </Block>
-      )}
-
-      {canEdit && (
-        <div className="flex flex-wrap gap-2">
-          {perms.canCreateActivity('TASK') && (
-            <Button
-              size="sm"
-              variant="outline"
-              icon={<Icon name="plus" />}
-              onClick={() => quickAdd('TASK', contextForAdd)}
-            >
-              Criar atividade
-            </Button>
-          )}
-          {contactId && (
-            <Button
-              size="sm"
-              variant="outline"
-              icon={<Icon name="plus" />}
-              onClick={() => quickAdd('CONSULTATION', contextForAdd)}
-            >
-              Criar atendimento
-            </Button>
-          )}
-        </div>
       )}
 
       {linking && (

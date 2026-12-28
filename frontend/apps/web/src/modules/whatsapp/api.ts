@@ -65,7 +65,8 @@ export interface Summary {
   ai: boolean;
 }
 
-export type Box = 'MINE' | 'UNASSIGNED' | 'ALL' | 'CLOSED';
+/** `ANY`: abertas e concluídas, para escolher o destino de um encaminhamento. */
+export type Box = 'MINE' | 'UNASSIGNED' | 'ALL' | 'CLOSED' | 'ANY';
 
 export interface Conversation {
   id: string;
@@ -91,7 +92,8 @@ export interface ConversationDetail extends Conversation {
   suggestions: { id: string; name: string }[];
 }
 
-export type MessageStatus = 'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'FAILED' | 'UNCONFIRMED' | 'RECEIVED';
+export type MessageStatus =
+  'SENDING' | 'SENT' | 'DELIVERED' | 'READ' | 'PLAYED' | 'FAILED' | 'UNCONFIRMED' | 'RECEIVED';
 
 export interface Message {
   id: string;
@@ -104,6 +106,7 @@ export interface Message {
     latitude?: number;
     longitude?: number;
     contacts?: { name: string; phones: string[] }[];
+    forwarded?: boolean;
   } | null;
   media: {
     status: 'PENDING' | 'READY' | 'FAILED' | 'EXPIRED';

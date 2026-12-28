@@ -19,9 +19,11 @@ A Meta cobra as mensagens direto do escritório, com o cartão cadastrado na con
 
 ## Atender
 
-As conversas ficam em **CRM › Conversas**. Quem responde primeiro assume a conversa. No painel ao lado, vincule o contato e o processo.
+As conversas ficam em **CRM › WhatsApp**. Quem responde primeiro assume a conversa. Clique no nome ou no avatar do contato, no alto da conversa, para abrir o painel dele e vincule o contato e o processo.
 
 **Passou de 24 horas?** O WhatsApp só deixa escrever livremente até 24 horas depois da última mensagem do cliente. Depois disso, use **Enviar modelo**.
+
+**Responder, reagir e encaminhar.** Clique com o botão direito na mensagem, ou na seta que aparece no canto do balão. Para reagir, há também o botão ao lado do balão. Ao encaminhar, escolha até 10 mensagens e até 5 conversas. Só recebe quem escreveu ao escritório nas últimas 24 horas, e a mensagem chega sem a marca "Encaminhada".
 
 ## Respostas rápidas
 

@@ -1,18 +1,19 @@
 import { Link } from 'react-router-dom';
-import { Button, Counter, EmptyState, SearchBox, Segmented, Select, Skeleton } from '@orvya/ui';
+import { Button, Counter, EmptyState, SearchBox, Select, Skeleton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useConversations, type Box, type Conversation, type Summary } from './api';
+import { ContactAvatar } from './ContactAvatar';
 import { listTime } from './format';
 
-export const BOXES: { value: Box; label: string }[] = [
+export const BOXES: { value: Exclude<Box, 'ANY'>; label: string }[] = [
   { value: 'MINE', label: 'Minhas' },
   { value: 'UNASSIGNED', label: 'Sem responsável' },
   { value: 'ALL', label: 'Todas' },
   { value: 'CLOSED', label: 'Concluídas' },
 ];
 
-const EMPTY: Record<Box, string> = {
+const EMPTY: Record<Exclude<Box, 'ANY'>, string> = {
   MINE: 'Nenhuma conversa com você',
   UNASSIGNED: 'Nenhuma conversa sem responsável',
   ALL: 'Nenhuma conversa em aberto',
@@ -20,7 +21,7 @@ const EMPTY: Record<Box, string> = {
 };
 
 export interface ListState {
-  box: Box;
+  box: Exclude<Box, 'ANY'>;
   q: string;
   connectionId: string;
 }
@@ -52,29 +53,32 @@ export function ConversationList({
   const unread: Partial<Record<Box, number>> = { MINE: summary.mine, UNASSIGNED: summary.unassigned };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-col gap-2 px-3 pb-3">
+      <div className="flex flex-col gap-2.5 px-4 pb-2.5">
         <SearchBox
           value={state.q}
           onCommit={(q) => onState({ q })}
           inputLabel="Procurar conversa"
           placeholder="Nome ou telefone"
-          className="w-full"
+          className="h-10 w-full [&_[data-field-frame]]:h-10 [&_[data-field-frame]]:rounded-full"
         />
-        <div className="overflow-x-auto">
-          <Segmented<Box>
-            ariaLabel="Conversas"
-            value={state.box}
-            onChange={(box) => onState({ box })}
-            options={BOXES.map((b) => ({
-              value: b.value,
-              label: (
-                <span className="flex items-center gap-1.5 whitespace-nowrap">
-                  {b.label}
-                  {!!unread[b.value] && <Counter value={unread[b.value]!} tone="neutral" />}
-                </span>
-              ),
-            }))}
-          />
+        <div role="group" aria-label="Conversas" className="flex gap-2 overflow-x-auto p-0.5">
+          {BOXES.map((b) => (
+            <button
+              key={b.value}
+              type="button"
+              aria-pressed={b.value === state.box}
+              onClick={() => onState({ box: b.value })}
+              className={cn(
+                'flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-sm whitespace-nowrap',
+                b.value === state.box
+                  ? 'bg-accent font-medium text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-action-hover',
+              )}
+            >
+              {b.label}
+              {!!unread[b.value] && <Counter value={unread[b.value]!} tone="neutral" />}
+            </button>
+          ))}
         </div>
         {many && (
           <Select
@@ -86,12 +90,12 @@ export function ConversationList({
           />
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
         {list.isError ? (
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
           <div className="px-2">
-            <Skeleton count={6} height={56} />
+            <Skeleton count={6} height={72} />
           </div>
         ) : !items.length ? (
           <EmptyState
@@ -148,44 +152,51 @@ function Row({
         to={to}
         aria-current={current ? 'page' : undefined}
         className={cn(
-          'flex min-w-0 flex-col gap-0.5 rounded-lg px-3 py-2 text-foreground no-underline hover:bg-action-hover hover:no-underline',
+          'flex min-h-[72px] min-w-0 items-center gap-[15px] rounded-xl px-2.5 py-2 text-foreground no-underline hover:bg-action-hover hover:no-underline',
           current && 'bg-accent',
         )}
       >
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className={cn('min-w-0 flex-1 truncate text-sm', c.unread ? 'font-semibold' : 'font-medium')}>
-            {c.name}
-          </span>
-          {c.lastMessageAt && (
-            <time dateTime={c.lastMessageAt} className="shrink-0 text-xs text-muted-foreground">
-              {listTime(c.lastMessageAt)}
-            </time>
-          )}
-        </span>
-        <span className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              'min-w-0 flex-1 truncate text-sm',
-              c.unread ? 'text-foreground' : 'text-muted-foreground',
+        <ContactAvatar conversation={c} size="list" />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span
+              className={cn('min-w-0 flex-1 truncate text-base', c.unread ? 'font-semibold' : 'font-medium')}
+            >
+              {c.name}
+            </span>
+            {c.lastMessageAt && (
+              <time dateTime={c.lastMessageAt} className="shrink-0 text-xs text-muted-foreground">
+                {listTime(c.lastMessageAt)}
+              </time>
             )}
-          >
-            {c.lastDirection === 'OUT' && 'Escritório: '}
-            {c.lastPreview ?? 'Conversa nova'}
           </span>
-          {c.unread > 0 && (
-            <>
-              <Counter value={c.unread} tone="neutral" />
-              <span className="sr-only">{c.unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}</span>
-            </>
+          <span className="flex min-w-0 items-center gap-2">
+            <span
+              className={cn(
+                'min-w-0 flex-1 truncate text-sm',
+                c.unread ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {c.lastDirection === 'OUT' && 'Escritório: '}
+              {c.lastPreview ?? 'Conversa nova'}
+            </span>
+            {c.unread > 0 && (
+              <>
+                <Counter value={c.unread} tone="neutral" />
+                <span className="sr-only">
+                  {c.unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}
+                </span>
+              </>
+            )}
+          </span>
+          {(details || c.handoffReason) && (
+            <span className="truncate text-xs text-muted-foreground">
+              {c.handoffReason && <span className="text-warning">Precisa da equipe</span>}
+              {c.handoffReason && details && ' · '}
+              {details}
+            </span>
           )}
         </span>
-        {(details || c.handoffReason) && (
-          <span className="truncate text-xs text-muted-foreground">
-            {c.handoffReason && <span className="text-warning">Precisa da equipe</span>}
-            {c.handoffReason && details && ' · '}
-            {details}
-          </span>
-        )}
       </Link>
     </li>
   );

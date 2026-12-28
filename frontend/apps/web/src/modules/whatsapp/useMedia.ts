@@ -23,7 +23,14 @@ export function useMedia(path: string | null, enabled = true) {
     setUrl(created);
     return () => URL.revokeObjectURL(created);
   }, [blob]);
-  return { url, name: q.data?.name, loading: q.isFetching, error: q.error, refetch: q.refetch };
+  return {
+    url,
+    blob: blob ?? null,
+    name: q.data?.name,
+    loading: q.isFetching,
+    error: q.error,
+    refetch: q.refetch,
+  };
 }
 
 /** Verdadeiro desde a primeira vez que o elemento chega perto da área visível: a foto só é buscada quando vai aparecer. */
