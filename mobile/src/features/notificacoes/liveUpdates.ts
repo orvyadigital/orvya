@@ -1,6 +1,7 @@
 import { onlineManager, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
+import { whatsappUpdates } from '@/features/whatsapp/live';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import type { Area } from '@/lib/refresh';
@@ -12,6 +13,8 @@ interface LivePayload {
   category?: string;
   link?: string | null;
   matterId?: string;
+  /** Só em `whatsapp.changed`. */
+  conversationId?: string;
 }
 
 /** O que mais muda quando chega uma notificação de cada assunto. */
@@ -30,6 +33,8 @@ const BY_CATEGORY: Record<string, Area[] | undefined> = {
 /** Áreas a buscar de novo depois de um evento. O canal só avisa que algo mudou; os dados vêm sempre da API. */
 export function areasOf(event: string, payload: LivePayload | null): Area[] {
   if (event !== 'ready' && !event.startsWith('alert.')) return [];
+  // Ao reconectar, o que mudou nas conversas também pode ter se perdido.
+  if (event === 'ready') return ['alerts', 'whatsapp'];
   if (event !== 'alert.created') return ['alerts'];
   return [
     ...new Set<Area>([
@@ -82,13 +87,19 @@ export function useLiveUpdates() {
   const identity = identityOf(useMe());
   useEffect(() => {
     const refresh = groupedRefresh(client);
+    const chats = whatsappUpdates(client);
     const channel = eventChannel({
       open: (signal) =>
         api.response('GET', '/events/stream', undefined, {
           signal,
           headers: { Accept: 'text/event-stream' },
         }),
-      onEvent: (event, data) => refresh.add(areasOf(event, payloadOf(data))),
+      onEvent: (event, data) => {
+        const payload = payloadOf(data);
+        // Uma conversa pede resposta mais rápida que os avisos, e só o que mudou nela.
+        if (event === 'whatsapp.changed') chats.changed(payload?.conversationId);
+        else refresh.add(areasOf(event, payload));
+      },
     });
     // `inactive` é passageiro (Central de Controle, lista de apps): só o segundo plano fecha a conexão.
     const follow = (state: string) => {
@@ -105,6 +116,7 @@ export function useLiveUpdates() {
       online();
       channel.stop();
       refresh.cancel();
+      chats.cancel();
     };
     // Mudou a pessoa ou o escritório, muda o canal.
   }, [client, identity]);

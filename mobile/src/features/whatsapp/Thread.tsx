@@ -1,0 +1,237 @@
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewProps,
+} from 'react-native';
+import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import { Counter } from '@/components/Badge';
+import { IconButton } from '@/components/Button';
+import { EmptyState, ErrorState } from '@/components/States';
+import { useKeyboardGap } from '@/features/assistente/useKeyboardGap';
+import { colors, column, space } from '@/theme';
+import { flatten, type useMessagesOf } from './api';
+import { Chip, UnreadMark } from './MessageRow';
+import type { Entry } from './timeline';
+
+/** Até esta distância do fim, a pessoa está no fim. */
+const NEAR_END = 120;
+/** Páginas buscadas atrás de uma mensagem citada antes de desistir. */
+const SEARCH_PAGES = 15;
+
+export interface ThreadRef {
+  toEnd: () => void;
+  /** Mostra uma mensagem, buscando as páginas anteriores se for preciso. Devolve se a achou. */
+  show: (id: string) => Promise<boolean>;
+}
+
+/**
+ * As mensagens, da mais nova para a mais antiga numa lista de ponta-cabeça: a conversa já abre no fim, as anteriores entram por
+ * cima ao rolar, e nada se move embaixo do dedo de quem lê quando chega uma nova.
+ */
+export function Thread({
+  ref,
+  entries,
+  query,
+  bottom,
+  notice,
+  renderEntry,
+  onScroll,
+}: {
+  ref?: Ref<ThreadRef>;
+  entries: Entry[];
+  query: ReturnType<typeof useMessagesOf>['query'];
+  /** Altura da caixa, que flutua sobre o fim da conversa. */
+  bottom: number;
+  /** Aviso acima da primeira mensagem. */
+  notice?: string | null;
+  renderEntry: (entry: Entry) => ReactNode;
+  onScroll?: () => void;
+}) {
+  const keyboardGap = useKeyboardGap();
+  const list = useRef<FlatList<Entry>>(null);
+  const [away, setAway] = useState(false);
+  /** A mais nova que a pessoa viu no fim: as que chegam depois contam no botão de descer. */
+  const [seen, setSeen] = useState<string>();
+  const newest = entries[0]?.key;
+  if (!away && newest && seen !== newest) setSeen(newest);
+  const at = entries.findIndex(({ key }) => key === seen);
+  const fresh =
+    away && at > 0 ? entries.slice(0, at).filter(({ message }) => message?.direction === 'IN').length : 0;
+
+  const latest = useRef(entries);
+  useEffect(() => {
+    latest.current = entries;
+  });
+  const toEnd = () => list.current?.scrollToOffset({ offset: 0, animated: true });
+  useImperativeHandle(ref, () => ({
+    toEnd,
+    show: async (id) => {
+      let page = query;
+      for (let count = 0; count < SEARCH_PAGES; count++) {
+        const loaded = latest.current.some(({ message }) => message?.id === id);
+        if (loaded || !page.hasNextPage || flatten(page.data).some((message) => message.id === id)) break;
+        // Durante uma atualização, espera por ela em vez de cancelá-la.
+        page = await page.fetchNextPage({ cancelRefetch: false });
+      }
+      // A página que acabou de chegar entra na lista no próximo desenho.
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      const index = latest.current.findIndex(({ message }) => message?.id === id);
+      if (index < 0) return false;
+      list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+      return true;
+    },
+  }));
+
+  // Quem envia quer ver a própria mensagem, mesmo que estivesse lendo mais acima.
+  const sending = entries.filter(({ pending }) => pending).length;
+  const before = useRef(sending);
+  useEffect(() => {
+    if (sending > before.current) list.current?.scrollToOffset({ offset: 0, animated: true });
+    before.current = sending;
+  }, [sending]);
+
+  const renderScroll = useCallback(
+    // A rolagem sobe junto com o teclado, no mesmo passo da caixa.
+    (props: ScrollViewProps) => (
+      <KeyboardChatScrollView {...props} inverted offset={keyboardGap} keyboardLiftBehavior="always" />
+    ),
+    [keyboardGap],
+  );
+  const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // Com o teclado aberto, o fim fica num ponto negativo.
+    const next = nativeEvent.contentOffset.y > NEAR_END;
+    if (next !== away) setAway(next);
+  };
+  const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
+  const canLoad = hasNextPage && !isFetchNextPageError;
+  // Pedir as antigas durante uma atualização a cancelaria, e a mensagem que acabou de chegar não apareceria.
+  const waiting = useRef(false);
+  const older = () => {
+    if (!canLoad || isFetchingNextPage) return;
+    if (isFetching) waiting.current = true;
+    else void fetchNextPage();
+  };
+  useEffect(() => {
+    if (isFetching || !waiting.current) return;
+    waiting.current = false;
+    if (canLoad) void fetchNextPage();
+  }, [canLoad, isFetching, fetchNextPage]);
+  const maintain = useMemo(() => ({ minIndexForVisible: 0, autoscrollToTopThreshold: NEAR_END }), []);
+
+  if (query.error && !entries.length)
+    return (
+      <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
+        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+      </View>
+    );
+  if (query.isPending && !entries.length)
+    return (
+      <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
+        <ActivityIndicator color={colors.muted} />
+      </View>
+    );
+  if (!entries.length)
+    return (
+      <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
+        <EmptyState
+          compact
+          title="Nenhuma mensagem ainda"
+          description={notice ?? 'Envie um modelo para começar.'}
+        />
+      </View>
+    );
+  return (
+    <View style={styles.fill}>
+      <FlatList
+        ref={list}
+        testID="mensagens"
+        inverted
+        data={entries}
+        keyExtractor={({ key }) => key}
+        renderItem={({ item }) => (
+          <View style={item.first ? styles.turn : undefined}>
+            {!!item.day && <Chip header>{item.day}</Chip>}
+            {item.unread > 0 && <UnreadMark count={item.unread} />}
+            {renderEntry(item)}
+          </View>
+        )}
+        renderScrollComponent={renderScroll}
+        maintainVisibleContentPosition={maintain}
+        initialNumToRender={18}
+        maxToRenderPerBatch={12}
+        windowSize={11}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        scrollEventThrottle={32}
+        onScroll={scrolled}
+        onScrollBeginDrag={onScroll}
+        onEndReached={older}
+        onEndReachedThreshold={1.2}
+        onScrollToIndexFailed={({ index, averageItemLength }) => {
+          // Longe do que já foi medido: chega perto pela média e acerta depois que as linhas aparecerem.
+          list.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+          setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true }), 120);
+        }}
+        // De ponta-cabeça, o começo do conteúdo é o fim da conversa.
+        contentContainerStyle={[styles.content, { paddingTop: bottom + space.sm }]}
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <ActivityIndicator color={colors.muted} style={styles.loading} />
+          ) : isFetchNextPageError ? (
+            <ErrorState compact error={query.error} onRetry={() => void fetchNextPage()} />
+          ) : notice && !hasNextPage ? (
+            <Chip>{notice}</Chip>
+          ) : undefined
+        }
+      />
+      {away && (
+        <KeyboardStickyView
+          offset={{ closed: 0, opened: keyboardGap }}
+          pointerEvents="box-none"
+          style={[styles.latest, { bottom: bottom + space.sm }]}
+        >
+          <View>
+            <IconButton
+              icon="angle-down"
+              label={
+                fresh
+                  ? `Ir para o fim da conversa, ${fresh === 1 ? '1 mensagem nova' : `${fresh} mensagens novas`}`
+                  : 'Ir para o fim da conversa'
+              }
+              onPress={toEnd}
+            />
+            {fresh > 0 && (
+              <View pointerEvents="none" style={styles.fresh}>
+                <Counter value={fresh} tone="primary" />
+              </View>
+            )}
+          </View>
+        </KeyboardStickyView>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  center: { justifyContent: 'center' },
+  content: { ...column, paddingBottom: space.md },
+  turn: { paddingTop: 10 },
+  loading: { padding: space.lg },
+  latest: { position: 'absolute', right: space.md },
+  fresh: { position: 'absolute', top: -8, left: 0, right: 0, alignItems: 'center' },
+});

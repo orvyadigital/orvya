@@ -13,7 +13,8 @@ jest.mock('@/lib/transport', () => jest.requireActual('./servidor'));
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 // O dublê que o expo-router usa nas telas devolve um número em `bezierFn`, que no aparelho devolve a curva.
 jest.requireActual<{ Easing: Record<string, unknown> }>('react-native-reanimated/mock').Easing.bezierFn =
-  () => (part: number) => part;
+  () => (part: number) =>
+    part;
 jest.mock('react-native-keyboard-controller', () =>
   jest.requireActual('react-native-keyboard-controller/jest'),
 );
@@ -68,6 +69,36 @@ jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(async () => undefined),
   ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Soft: 'soft' },
   NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+}));
+
+// Som e vídeo são do aparelho: nos testes, um tocador parado e um microfone sem permissão.
+jest.mock('expo-audio', () => ({
+  createAudioPlayer: jest.fn(() => ({
+    play: jest.fn(),
+    pause: jest.fn(),
+    seekTo: jest.fn(async () => undefined),
+    setPlaybackRate: jest.fn(),
+    replace: jest.fn(),
+    remove: jest.fn(),
+    addListener: jest.fn(() => ({ remove: jest.fn() })),
+  })),
+  setAudioModeAsync: jest.fn(async () => undefined),
+  getRecordingPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: true })),
+  requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false })),
+  useAudioRecorder: jest.fn(() => ({
+    prepareToRecordAsync: jest.fn(async () => undefined),
+    record: jest.fn(),
+    pause: jest.fn(),
+    stop: jest.fn(async () => undefined),
+    getStatus: jest.fn(() => ({ metering: -60, durationMillis: 0 })),
+    uri: null,
+  })),
+  useAudioRecorderState: jest.fn(() => ({ isRecording: false, metering: -60, durationMillis: 0 })),
+  RecordingPresets: { HIGH_QUALITY: {}, LOW_QUALITY: {} },
+}));
+jest.mock('expo-video', () => ({
+  useVideoPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn() })),
+  VideoView: () => null,
 }));
 
 beforeEach(() => {

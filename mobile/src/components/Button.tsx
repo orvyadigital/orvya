@@ -3,7 +3,7 @@ import { haptics } from '@/lib/haptics';
 import { colors, radius, size as sizes, space, type Color } from '@/theme';
 import { GlassPressable, useOnGlass, type GlassTone } from './Glass';
 import { Icon, type IconName } from './Icon';
-import type { MenuContent } from './Menu';
+import { Menu, type MenuContent } from './Menu';
 import { PressScale } from './PressScale';
 import { Text } from './Text';
 
@@ -168,6 +168,20 @@ export function IconButton({
       <Icon name={icon} size={small || variant === 'plain' ? 'text' : 'button'} color={color} />
     ),
   } as const;
+  if (variant === 'plain' && menu)
+    return (
+      <Menu
+        menu={menu}
+        disabled={off}
+        busy={loading}
+        slop={(sizes.touch - side) / 2}
+        testID={testID}
+        accessibilityLabel={label}
+        style={[styles.icon, square, disabled && styles.disabled, style]}
+      >
+        {common.children}
+      </Menu>
+    );
   if (variant === 'plain')
     return (
       <PressScale

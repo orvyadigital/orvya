@@ -1,0 +1,233 @@
+import { windowOpen } from '@orvya/shared/whatsapp';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, type ReactNode } from 'react';
+import type { MenuAction } from '@/components/Menu';
+import { useToast } from '@/components/Toast';
+import { api } from '@/lib/api';
+import { usePerms } from '@/lib/auth';
+import { ask, confirm } from '@/lib/dialogs';
+import { haptics } from '@/lib/haptics';
+import { changeConversation, keys, refreshConversations } from './api';
+import { isUnread } from './labels';
+import { ListsSheet } from './ListsSheet';
+import type { Conversation, ConversationDetail, Summary } from './types';
+
+type Mute = 'HOURS_8' | 'WEEK' | 'ALWAYS';
+
+const pathOf = ({ id }: Conversation) => `/whatsapp/conversations/${id}`;
+
+/** O que se faz com uma conversa, na lista e dentro dela. A tela muda na hora e volta atrás se o servidor recusar. */
+export function useConversationActions(summary: Summary | undefined, onDeleted?: (id: string) => void) {
+  const client = useQueryClient();
+  const toast = useToast();
+  const perms = usePerms();
+  const [listing, setListing] = useState<Conversation | null>(null);
+  const canEdit = !perms.readOnly && perms.can('records.create');
+  const canErase = !perms.readOnly && perms.can('records.editOthers');
+
+  /** Devolve se deu certo. */
+  const run = async (
+    conversation: Conversation,
+    change: Partial<Conversation>,
+    request: () => Promise<ConversationDetail | void>,
+    done?: string,
+  ): Promise<boolean> => {
+    const before = Object.fromEntries(
+      Object.keys(change).map((key) => [key, conversation[key as keyof Conversation]]),
+    ) as Partial<Conversation>;
+    changeConversation(client, conversation.id, change);
+    try {
+      const detail = await request();
+      if (detail) client.setQueryData(keys.detail(conversation.id), detail);
+      if (done) toast.success(done);
+      return true;
+    } catch (error) {
+      changeConversation(client, conversation.id, before);
+      toast.error(error);
+      return false;
+    } finally {
+      void refreshConversations(client);
+    }
+  };
+  const state = (
+    conversation: Conversation,
+    change: Partial<Conversation>,
+    patch: { pinned?: boolean; favorite?: boolean; unread?: boolean; mute?: Mute | null },
+  ) => {
+    haptics.selection();
+    return run(conversation, change, () =>
+      api.patch<ConversationDetail>(`${pathOf(conversation)}/state`, patch),
+    );
+  };
+
+  const archive = (conversation: Conversation) => {
+    const open = conversation.status === 'OPEN';
+    return run(
+      conversation,
+      { status: open ? 'CLOSED' : 'OPEN' },
+      () => api.patch<ConversationDetail>(pathOf(conversation), { status: open ? 'CLOSED' : 'OPEN' }),
+      open ? 'Conversa arquivada.' : 'Conversa desarquivada.',
+    );
+  };
+  const togglePin = (conversation: Conversation) =>
+    void state(conversation, { pinned: !conversation.pinned }, { pinned: !conversation.pinned });
+  const toggleFavorite = (conversation: Conversation) =>
+    void state(conversation, { favorite: !conversation.favorite }, { favorite: !conversation.favorite });
+  const toggleRead = (conversation: Conversation) => {
+    if (!isUnread(conversation)) return void state(conversation, { markedUnread: true }, { unread: true });
+    haptics.selection();
+    void run(conversation, { unread: 0, markedUnread: false }, async () => {
+      await api.post(`${pathOf(conversation)}/read`);
+    });
+  };
+  const toggleMute = async (conversation: Conversation) => {
+    if (conversation.muted) return void state(conversation, { muted: false }, { mute: null });
+    const mute = await ask<Mute>({
+      title: 'Silenciar notificações',
+      message: 'Só para você. As mensagens continuam chegando.',
+      answers: [
+        { value: 'HOURS_8', label: '8 horas' },
+        { value: 'WEEK', label: '1 semana' },
+        { value: 'ALWAYS', label: 'Sempre' },
+      ],
+    });
+    if (mute) void state(conversation, { muted: true }, { mute });
+  };
+  const toggleBlock = async (conversation: Conversation) => {
+    const { blocked, name } = conversation;
+    const confirmed = await confirm(
+      blocked
+        ? {
+            title: `Desbloquear ${name}?`,
+            message: 'A pessoa volta a poder escrever para este número do escritório.',
+            confirmLabel: 'Desbloquear',
+          }
+        : {
+            title: `Bloquear ${name}?`,
+            message:
+              'A pessoa não consegue mais escrever para este número do escritório, e ninguém do escritório envia mensagens a ela até desbloquear.',
+            confirmLabel: 'Bloquear',
+            destructive: true,
+          },
+    );
+    if (confirmed)
+      void run(
+        conversation,
+        {},
+        () => api.post<ConversationDetail>(`${pathOf(conversation)}/block`, { blocked: !blocked }),
+        blocked ? 'Contato desbloqueado.' : 'Contato bloqueado.',
+      );
+  };
+  const clear = async (conversation: Conversation) => {
+    const confirmed = await confirm({
+      title: 'Limpar esta conversa?',
+      message: `As mensagens e os arquivos da conversa com ${conversation.name} são apagados do Orvya para todo o escritório. No celular do cliente nada muda. Não dá para desfazer.`,
+      confirmLabel: 'Limpar conversa',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    const cleared = await run(
+      conversation,
+      {},
+      () => api.post<void>(`${pathOf(conversation)}/clear`),
+      'Conversa limpa.',
+    );
+    if (cleared) void client.invalidateQueries({ queryKey: keys.conversation(conversation.id) });
+  };
+  const erase = async (conversation: Conversation) => {
+    const confirmed = await confirm({
+      title: 'Apagar esta conversa?',
+      message: `A conversa com ${conversation.name} sai do Orvya para todo o escritório, com as mensagens e os arquivos. O contato e o processo continuam. Se a pessoa escrever de novo, começa outra conversa. Não dá para desfazer.`,
+      confirmLabel: 'Apagar conversa',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    const erased = await run(
+      conversation,
+      {},
+      () => api.del<void>(pathOf(conversation)),
+      'Conversa apagada.',
+    );
+    if (!erased) return;
+    onDeleted?.(conversation.id);
+    client.removeQueries({ queryKey: keys.conversation(conversation.id) });
+  };
+
+  const isConnected = ({ connectionId }: Conversation) =>
+    summary?.connections.find(({ id }) => id === connectionId)?.status === 'ACTIVE';
+
+  /** As opções da conversa, na ordem do WhatsApp. */
+  const menuOf = (conversation: Conversation): MenuAction[] => {
+    const { status, muted, pinned, favorite, lists, blocked, windowEndsAt, lastMessageAt } = conversation;
+    const archived = status === 'CLOSED';
+    const unread = isUnread(conversation);
+    return [
+      {
+        label: unread ? 'Marcar como lida' : 'Marcar como não lida',
+        icon: unread ? 'envelope-open' : 'envelope',
+        onPress: () => toggleRead(conversation),
+      },
+      {
+        label: pinned ? 'Desafixar conversa' : 'Fixar conversa',
+        icon: 'pin',
+        hidden: archived,
+        onPress: () => togglePin(conversation),
+      },
+      {
+        label: muted ? 'Reativar notificações' : 'Silenciar notificações',
+        icon: muted ? 'bell' : 'bell-slash',
+        onPress: () => void toggleMute(conversation),
+      },
+      {
+        label: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+        icon: 'star',
+        onPress: () => toggleFavorite(conversation),
+      },
+      {
+        label: lists.length ? 'Alterar listas' : 'Adicionar à lista',
+        icon: 'tag',
+        hidden: !canEdit,
+        onPress: () => setListing(conversation),
+      },
+      {
+        label: archived ? 'Desarquivar conversa' : 'Arquivar conversa',
+        icon: 'archive',
+        hidden: !canEdit,
+        onPress: () => void archive(conversation),
+      },
+      {
+        // A Meta só aceita bloquear quem escreveu nas últimas 24 horas.
+        label: blocked ? 'Desbloquear' : 'Bloquear',
+        icon: 'ban',
+        divided: true,
+        hidden: !canEdit || !isConnected(conversation) || (!blocked && !windowOpen(windowEndsAt)),
+        onPress: () => void toggleBlock(conversation),
+      },
+      {
+        label: 'Limpar conversa',
+        icon: 'times-circle',
+        destructive: true,
+        hidden: !canErase || !lastMessageAt,
+        onPress: () => void clear(conversation),
+      },
+      {
+        label: 'Apagar conversa',
+        icon: 'trash-alt',
+        destructive: true,
+        hidden: !canErase || blocked,
+        onPress: () => void erase(conversation),
+      },
+    ];
+  };
+
+  const sheet: ReactNode = (
+    <ListsSheet
+      conversation={listing}
+      onClose={() => setListing(null)}
+      onSave={(conversation, tagIds) =>
+        run(conversation, {}, () => api.put<ConversationDetail>(`${pathOf(conversation)}/lists`, { tagIds }))
+      }
+    />
+  );
+  return { menuOf, archive, togglePin, toggleRead, toggleMute, canEdit, sheet };
+}

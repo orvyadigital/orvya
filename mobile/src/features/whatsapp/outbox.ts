@@ -1,0 +1,188 @@
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useSyncExternalStore } from 'react';
+import { api } from '@/lib/api';
+import { errorMessage, NetworkError } from '@/lib/errors';
+import { appendFile, type PickedFile } from '@/lib/files';
+import { session } from '@/lib/session';
+import { keys, newClientId, putMessage } from './api';
+import type { Message } from './types';
+
+export type Content =
+  | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string }
+  | { kind: 'file'; body: string; file: PickedFile }
+  | { kind: 'document'; body: string; documentId: string; name: string; size: number | null }
+  | { kind: 'voice'; file: PickedFile; seconds: number }
+  | { kind: 'template'; body: string; templateId: string; values: Record<string, string> }
+  | { kind: 'forward'; body: string; messageId: string; label?: string };
+
+export type Outgoing = Content & {
+  clientId: string;
+  replyTo: Message['replyTo'];
+  createdAt: string;
+  state: 'sending' | 'failed';
+  error: string | null;
+};
+
+/*
+ * Envios em andamento, fora dos componentes: sair da conversa no meio não perde a mensagem nem o aviso de falha. Cada
+ * conversa envia uma por vez, na ordem em que a pessoa escreveu. O `clientId` é o mesmo ao tentar de novo, e o servidor
+ * não envia duas vezes o mesmo.
+ */
+const items = new Map<string, Outgoing[]>();
+const queues = new Map<string, Promise<unknown>>();
+const listeners = new Set<() => void>();
+const NONE: Outgoing[] = [];
+
+/** Conversa na sessão atual: outra pessoa no mesmo aparelho não vê o que ficou desta. */
+const scope = (conversationId: string) => `${session.context() ?? ''}:${conversationId}`;
+
+function change(key: string, update: (list: Outgoing[]) => Outgoing[]) {
+  const next = update(items.get(key) ?? NONE);
+  if (next.length) items.set(key, next);
+  else items.delete(key);
+  listeners.forEach((listener) => listener());
+}
+
+/** Nestes, o servidor ainda leva o arquivo até a Meta antes de responder. */
+const WITH_FILE = { timeout: 180_000 };
+
+function request(conversationId: string, item: Outgoing): Promise<Message> {
+  const base = `/whatsapp/conversations/${conversationId}`;
+  const { clientId } = item;
+  const replyToId = item.replyTo?.id;
+  switch (item.kind) {
+    case 'text':
+      return api.post<Message>(
+        `${base}/messages`,
+        { clientId, body: item.body, replyToId, quickReplyId: item.quickReplyId },
+        item.quickReplyId ? WITH_FILE : undefined,
+      );
+    case 'document':
+      return api.post<Message>(
+        `${base}/document`,
+        { clientId, documentId: item.documentId, body: item.body || undefined, replyToId },
+        WITH_FILE,
+      );
+    case 'forward':
+      return api.post<Message>(`${base}/forward`, { clientId, messageId: item.messageId }, WITH_FILE);
+    case 'template':
+      return api.post<Message>(`${base}/template`, {
+        clientId,
+        templateId: item.templateId,
+        values: item.values,
+      });
+    default: {
+      const form = new FormData();
+      appendFile(form, 'file', item.file);
+      form.append('clientId', clientId);
+      if (item.kind === 'file' && item.body) form.append('body', item.body);
+      if (replyToId) form.append('replyToId', replyToId);
+      return api.upload<Message>(
+        `${base}/${item.kind === 'voice' ? 'voice' : 'files'}`,
+        form,
+        item.file.size,
+      );
+    }
+  }
+}
+
+/** Termina quando a internet volta; com ela, na hora. */
+const online = () =>
+  new Promise<void>((resolve) => {
+    if (onlineManager.isOnline()) return resolve();
+    const stop = onlineManager.subscribe((back) => {
+      if (!back) return;
+      stop();
+      resolve();
+    });
+  });
+
+/** Verdadeiro se a mensagem saiu. */
+function run(client: QueryClient, conversationId: string, key: string, item: Outgoing): Promise<boolean> {
+  const task = (queues.get(key) ?? Promise.resolve()).then(async () => {
+    // Descartada enquanto esperava a vez, ou a pessoa saiu da conta.
+    const gone = () =>
+      scope(conversationId) !== key || !items.get(key)?.some(({ clientId }) => clientId === item.clientId);
+    /** Sem internet, a mensagem fica com o relógio e sai quando ela voltar, como no WhatsApp. */
+    const deliver = async (): Promise<Message | null> => {
+      for (;;) {
+        await online();
+        if (gone()) return null;
+        try {
+          return await request(conversationId, item);
+        } catch (error) {
+          // Caiu no meio: o mesmo `clientId` não duplica o que já tinha chegado.
+          if (!(error instanceof NetworkError) || onlineManager.isOnline()) throw error;
+        }
+      }
+    };
+    let sent = false;
+    try {
+      const message = await deliver();
+      if (!message) return false;
+      sent = message.status !== 'FAILED';
+      putMessage(client, conversationId, message);
+      change(key, (list) => list.filter(({ clientId }) => clientId !== item.clientId));
+    } catch (error) {
+      change(key, (list) =>
+        list.map((other) =>
+          other.clientId === item.clientId
+            ? { ...other, state: 'failed', error: errorMessage(error) }
+            : other,
+        ),
+      );
+    }
+    void client.invalidateQueries({ queryKey: keys.conversation(conversationId) });
+    void client.invalidateQueries({ queryKey: keys.lists });
+    return sent;
+  });
+  queues.set(key, task);
+  void task.finally(() => {
+    if (queues.get(key) === task) queues.delete(key);
+  });
+  return task;
+}
+
+export function send(
+  client: QueryClient,
+  conversationId: string,
+  content: Content,
+  replyTo: Message['replyTo'] = null,
+): Promise<boolean> {
+  const key = scope(conversationId);
+  const item: Outgoing = {
+    ...content,
+    clientId: newClientId(),
+    replyTo,
+    createdAt: new Date().toISOString(),
+    state: 'sending',
+    error: null,
+  };
+  change(key, (list) => [...list, item]);
+  return run(client, conversationId, key, item);
+}
+
+export function resend(client: QueryClient, conversationId: string, item: Outgoing) {
+  const key = scope(conversationId);
+  change(key, (list) =>
+    list.map((other) =>
+      other.clientId === item.clientId ? { ...other, state: 'sending', error: null } : other,
+    ),
+  );
+  void run(client, conversationId, key, item);
+}
+
+export function dismiss(conversationId: string, clientId: string) {
+  change(scope(conversationId), (list) => list.filter((other) => other.clientId !== clientId));
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+export const useOutbox = (conversationId: string) =>
+  useSyncExternalStore(
+    subscribe,
+    useCallback(() => items.get(scope(conversationId)) ?? NONE, [conversationId]),
+  );

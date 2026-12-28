@@ -17,6 +17,14 @@ const APP_ICONS = {
   },
   /** Segue para uma pergunta pronta. */
   ask: { d: 'M7 17 17 7M8.5 7H17v8.5', stroke: true },
+  /** Responder e encaminhar uma mensagem, a mesma seta para cada lado. */
+  reply: { d: 'M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5', stroke: true },
+  forward: { d: 'M4 18v-2a4 4 0 0 1 4-4h12M15 17l5-5-5-5', stroke: true },
+  /** Volta do quadro de emojis para o teclado. */
+  keyboard: {
+    d: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M6.5 9h.01M10.2 9h.01M13.8 9h.01M17.5 9h.01M6.5 12h.01M10.2 12h.01M13.8 12h.01M17.5 12h.01M8 15.5h8',
+    stroke: true,
+  },
 } satisfies Record<string, Drawing>;
 
 export type IconName = keyof typeof ICON_PATHS | keyof typeof APP_ICONS;

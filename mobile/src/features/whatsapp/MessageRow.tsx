@@ -1,0 +1,236 @@
+import { memo, useRef, type ComponentRef, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { hour, MEDIA_LABEL } from '@orvya/shared/whatsapp';
+import { Icon } from '@/components/Icon';
+import type { MenuAction } from '@/components/Menu';
+import { Text } from '@/components/Text';
+import { DRAWER_EDGE } from '@/lib/device';
+import { haptics } from '@/lib/haptics';
+import { colors, space } from '@/theme';
+import { motion } from '@/theme/motion';
+import { Failure, MessageBubble, Reactions, type BubbleProps } from './MessageBubble';
+import type { Rect } from './MessageFocus';
+import { quotedText } from './Quote';
+import { senderOf, STATUS, statusOf } from './status';
+import type { Message } from './types';
+
+/** Até onde o balão acompanha o dedo e a partir de onde soltar responde. */
+const REACH = 72;
+const REPLY_AT = 48;
+
+/** O que o leitor de tela diz de uma mensagem inteira. */
+export function spokenMessage(message: Message, contactName: string): string {
+  const status = statusOf(message);
+  const kind = message.type === 'text' ? null : (MEDIA_LABEL[message.type] ?? null);
+  return [
+    message.direction === 'IN' ? contactName : (senderOf(message) ?? 'Escritório'),
+    message.payload?.forwarded && 'encaminhada',
+    message.replyTo && `em resposta a ${quotedText(message.replyTo)}`,
+    message.revoked ? 'mensagem apagada' : kind,
+    !message.revoked && (message.transcript ?? message.body),
+    hour(message.sentAt),
+    message.edited && 'editada',
+    status && STATUS[status].label.toLowerCase(),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Uma mensagem na conversa: arrastar para a direita responde, segurar abre as opções e, na seleção, o toque marca. */
+export const MessageRow = memo(function MessageRow({
+  message,
+  bubble,
+  canReply,
+  selecting,
+  selected,
+  disabled,
+  highlighted,
+  actions,
+  onReply,
+  onHold,
+  onToggle,
+  onReactions,
+}: {
+  message: Message;
+  bubble: Omit<BubbleProps, 'message'>;
+  canReply: boolean;
+  /** Escolhendo mensagens: o balão não responde a mais nada. */
+  selecting: boolean;
+  selected: boolean;
+  /** Não pode ser escolhida. */
+  disabled: boolean;
+  /** A que a pessoa foi procurar a partir de uma citação. */
+  highlighted: boolean;
+  /** As opções da mensagem, para o leitor de tela. */
+  actions: MenuAction[];
+  onReply: (message: Message) => void;
+  onHold: (message: Message, rect: Rect) => void;
+  onToggle: (id: string) => void;
+  onReactions?: (message: Message, rect: Rect) => void;
+}) {
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const x = useSharedValue(0);
+  const armed = useSharedValue(false);
+  const mine = message.direction === 'OUT';
+  const measure = (then: (rect: Rect) => void) =>
+    box.current?.measureInWindow((left, top, width, height) => then({ x: left, y: top, width, height }));
+  const hold = () => {
+    haptics.tap();
+    measure((rect) => onHold(message, rect));
+  };
+  const reply = () => onReply(message);
+  const swipe = Gesture.Pan()
+    .enabled(canReply && !selecting)
+    // Só para a direita: para cima e para baixo, quem anda é a conversa. A borda da tela é do gesto de voltar.
+    .activeOffsetX(14)
+    .failOffsetX(-8)
+    .failOffsetY([-10, 10])
+    .hitSlop({ left: -DRAWER_EDGE / 2 })
+    .onUpdate(({ translationX }) => {
+      const to = Math.max(0, translationX - 14);
+      x.set(to < REPLY_AT ? to : Math.min(REACH, REPLY_AT + (to - REPLY_AT) * 0.35));
+      const ready = to >= REPLY_AT;
+      if (ready !== armed.get()) {
+        armed.set(ready);
+        if (ready) scheduleOnRN(haptics.selection);
+      }
+    })
+    .onEnd(() => {
+      if (armed.get()) scheduleOnRN(reply);
+    })
+    .onFinalize(() => {
+      armed.set(false);
+      x.set(withSpring(0, motion.slide));
+    });
+  const press = Gesture.LongPress()
+    .enabled(!selecting)
+    .minDuration(300)
+    .maxDistance(12)
+    .runOnJS(true)
+    .onStart(hold);
+  const moved = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
+  const arrow = useAnimatedStyle(() => ({
+    opacity: interpolate(x.get(), [8, REPLY_AT], [0, 1], 'clamp'),
+    transform: [{ scale: interpolate(x.get(), [8, REPLY_AT], [0.5, 1], 'clamp') }],
+  }));
+  const spoken = actions.filter(({ hidden, disabled: off }) => !hidden && !off);
+  const content = (
+    <View
+      style={[styles.row, mine ? styles.mine : styles.theirs, (selected || highlighted) && styles.marked]}
+    >
+      {canReply && (
+        <Animated.View pointerEvents="none" style={[styles.arrow, arrow]}>
+          <Icon name="reply" size="text" color={colors.muted} />
+        </Animated.View>
+      )}
+      {selecting && Platform.OS !== 'android' && (
+        <View style={[styles.check, selected && styles.checked, disabled && styles.off]}>
+          {selected && <Icon name="check" size="small" color={colors.inverse} />}
+        </View>
+      )}
+      <Animated.View
+        pointerEvents={selecting ? 'none' : 'auto'}
+        style={[styles.side, mine && styles.end, moved]}
+      >
+        <View
+          ref={box}
+          collapsable={false}
+          accessibilityActions={spoken.map(({ label }) => ({ name: label, label }))}
+          onAccessibilityAction={({ nativeEvent }) =>
+            spoken.find(({ label }) => label === nativeEvent.actionName)?.onPress()
+          }
+          // A mídia e os endereços têm os próprios botões: ali, o leitor passa por cada parte.
+          accessible={!message.media && message.type !== 'contacts' && message.type !== 'location'}
+          accessibilityLabel={spokenMessage(message, bubble.contactName)}
+        >
+          <MessageBubble message={message} {...bubble} />
+        </View>
+        <Reactions
+          message={message}
+          contactName={bubble.contactName}
+          onPress={onReactions && (() => measure((rect) => onReactions(message, rect)))}
+        />
+        <Failure message={message} />
+      </Animated.View>
+    </View>
+  );
+  if (selecting)
+    return (
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: selected, disabled }}
+        accessibilityLabel={spokenMessage(message, bubble.contactName)}
+        disabled={disabled}
+        onPress={() => {
+          haptics.selection();
+          onToggle(message.id);
+        }}
+        style={disabled && styles.off}
+      >
+        {content}
+      </Pressable>
+    );
+  return <GestureDetector gesture={Gesture.Race(swipe, press)}>{content}</GestureDetector>;
+});
+
+/** Dia e avisos no meio da conversa. */
+export const Chip = ({ children, header }: { children: string; header?: boolean }) => (
+  <View style={styles.chip}>
+    <Text variant="smallStrong" tone="muted" align="center" accessibilityRole={header ? 'header' : undefined}>
+      {children}
+    </Text>
+  </View>
+);
+
+/** "3 mensagens não lidas", de ponta a ponta. */
+export const UnreadMark = ({ count }: { count: number }): ReactNode => (
+  <View style={styles.unread}>
+    <Text variant="smallStrong" align="center" accessibilityRole="header" style={styles.unreadText}>
+      {count === 1 ? '1 mensagem não lida' : `${count} mensagens não lidas`}
+    </Text>
+  </View>
+);
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md + 2, paddingVertical: 1 },
+  mine: { justifyContent: 'flex-end' },
+  theirs: { justifyContent: 'flex-start' },
+  marked: { backgroundColor: colors.primarySoft },
+  side: { flex: 1, alignItems: 'flex-start' },
+  end: { alignItems: 'flex-end' },
+  arrow: {
+    position: 'absolute',
+    left: space.md,
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    backgroundColor: colors.neutral,
+  },
+  check: {
+    width: 24,
+    height: 24,
+    marginRight: space.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.control,
+  },
+  checked: { borderColor: colors.primary, backgroundColor: colors.primary },
+  off: { opacity: 0.4 },
+  chip: {
+    alignSelf: 'center',
+    marginVertical: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: colors.neutral,
+  },
+  unread: { marginVertical: space.sm, paddingVertical: 6, backgroundColor: colors.primarySoft },
+  unreadText: { color: colors.primaryText },
+});

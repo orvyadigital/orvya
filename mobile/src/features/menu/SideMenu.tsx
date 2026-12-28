@@ -17,6 +17,7 @@ import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
+import { useWhatsAppSummary } from '@/features/whatsapp/api';
 import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
@@ -41,6 +42,7 @@ interface Entry {
 const ONLY_BELOW = new Set(['assistente', 'perfil']);
 /** O que se abre pelo menu: a primeira parte do endereço de cada área. */
 export const MENU_AREAS = [
+  'conversas',
   'contatos',
   'atendimentos',
   'documentos',
@@ -69,6 +71,8 @@ export function SideMenu({ docked }: { docked?: boolean }) {
   const area = useArea();
   const office = useOfficeSwitch();
   const financial = perms.can('financial.access');
+  const whatsapp = useWhatsAppSummary().data;
+  const waiting = whatsapp?.unread ?? 0;
   const bottom = Math.max(insets.bottom - space.xs, space.md);
 
   /** Com o menu fixo, a tela ao lado pode ter algo por salvar: a pergunta de sempre vem antes da troca. */
@@ -102,6 +106,21 @@ export function SideMenu({ docked }: { docked?: boolean }) {
     onPress: go(`/${name}`),
   });
   const work: Entry[] = [
+    areaOf('conversas', {
+      icon: 'whatsapp-line',
+      label: 'WhatsApp',
+      // Sem número conectado, só interessa a quem pode conectar um.
+      hidden:
+        !perms.feature('whatsapp') ||
+        !whatsapp ||
+        !(whatsapp.connections.length || perms.can('admin.access')),
+      badge: waiting
+        ? {
+            text: waiting > 99 ? '99+' : String(waiting),
+            spoken: plural(waiting, 'conversa não lida', 'conversas não lidas'),
+          }
+        : undefined,
+    }),
     areaOf('contatos', { icon: 'user', label: 'Contatos' }),
     areaOf('atendimentos', { icon: 'user-sound', label: 'Atendimentos' }),
     areaOf('documentos', { icon: 'file-alt', label: 'Documentos' }),

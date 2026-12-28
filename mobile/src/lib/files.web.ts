@@ -34,6 +34,12 @@ async function download(request: FileRequest) {
   return { url, name: downloadName(response.headers.get('Content-Disposition'), type, request.name) };
 }
 
+export const localFile = async (request: FileRequest): Promise<string> => (await download(request)).url;
+
+/** No navegador, o áudio toca como veio. */
+export const derivedFile = (_name: string, _content: Uint8Array): Promise<string> =>
+  Promise.reject(new Error('Sem arquivos no navegador.'));
+
 export async function openFile(request: FileRequest): Promise<void> {
   window.open((await download(request)).url, '_blank');
 }
@@ -73,7 +79,13 @@ function choose(multiple: boolean, accept?: string): Promise<PickedFile[]> {
 export const pickDocuments = ({ multiple = true, accept }: PickOptions = {}) => choose(multiple, accept);
 export const pickPhotos = ({ multiple = true }: Pick<PickOptions, 'multiple'> = {}) =>
   choose(multiple, 'image/*');
-export const takePhoto = () => choose(false, 'image/*');
+export const pickMedia = (_options: { limit: number }) => choose(true, 'image/*,video/*');
+export const takePhoto = (_options?: { square?: boolean; purpose?: string }) => choose(false, 'image/*');
+export const ownFile = async (uri: string, name: string, mime: string): Promise<PickedFile> => {
+  const file = new File([await (await fetch(uri)).blob()], name, { type: mime });
+  picked.set(uri, file);
+  return { uri, name, mime, size: file.size };
+};
 
 export function appendFile(form: FormData, field: string, file: PickedFile): void {
   const content = picked.get(file.uri);

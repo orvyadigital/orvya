@@ -15,6 +15,8 @@ function allowed(path: string, perms: Perms): boolean {
       return perms.can('financial.access');
     case 'assinaturas':
       return perms.feature('odsign');
+    case 'conversas':
+      return perms.feature('whatsapp');
     case 'paineis':
       return perms.feature('reports');
     case 'configuracoes':

@@ -27,6 +27,7 @@ export type Area =
   | 'saved-views'
   | 'tags'
   | 'task-lists'
+  | 'whatsapp'
   | 'workspace';
 
 /** O que muda junto quando algo de uma área é gravado. */
@@ -43,13 +44,13 @@ const RELATED: Partial<Record<Area, Area[]>> = {
   ],
   billing: ['financial', 'matters', 'contacts'],
   consultations: ['matters', 'contacts', 'history'],
-  contacts: ['lookups', 'history'],
+  contacts: ['lookups', 'history', 'whatsapp'],
   documents: ['matters', 'contacts', 'consultations', 'activities'],
   financial: ['billing', 'workspace', 'contacts', 'history'],
   matters: ['consultations', 'contacts', 'publications', 'workspace', 'alerts', 'history'],
   odsign: ['documents', 'contacts', 'alerts'],
   publications: ['matters', 'workspace', 'alerts'],
-  tags: ['matters', 'contacts', 'consultations'],
+  tags: ['matters', 'contacts', 'consultations', 'whatsapp'],
 };
 
 /** Atualiza tudo o que mostra dados das áreas gravadas. As telas abertas buscam já; as outras, quando voltarem. */

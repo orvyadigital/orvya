@@ -61,11 +61,13 @@
       <true/>
     </dict>
     <key>NSCameraUsageDescription</key>
-    <string>O Orvya usa a câmera para fotografar documentos dos processos e das atividades e a foto do seu perfil.</string>
+    <string>O Orvya usa a câmera para fotografar documentos das conversas, dos processos e das atividades e a foto do seu perfil.</string>
     <key>NSFaceIDUsageDescription</key>
     <string>O Orvya usa o Face ID para proteger o acesso aos dados do escritório.</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>O Orvya usa o microfone para gravar as mensagens de voz que você envia nas conversas.</string>
     <key>NSPhotoLibraryUsageDescription</key>
-    <string>O Orvya usa suas fotos para anexar imagens a processos e atividades e para a foto do seu perfil.</string>
+    <string>O Orvya usa suas fotos para enviá-las nas conversas, anexá-las a processos e atividades e para a foto do seu perfil.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

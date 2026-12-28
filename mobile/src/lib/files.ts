@@ -100,6 +100,18 @@ async function fetchToCache(request: FileRequest): Promise<File> {
 
 const download = (request: FileRequest) => once(downloads, keyOf(request), () => fetchToCache(request));
 
+/** Baixa o arquivo para o app mesmo mostrar ou tocar (vídeo e áudio das conversas) e devolve onde ele ficou. */
+export const localFile = async (request: FileRequest): Promise<string> => (await download(request)).uri;
+
+/** Guarda no cache uma versão feita no aparelho (o áudio noutra embalagem), que também sai na limpeza da conta. */
+export async function derivedFile(name: string, content: Uint8Array): Promise<string> {
+  const folder = new Directory(Paths.cache, ROOT, 'derivados');
+  folder.create({ intermediates: true, idempotent: true });
+  const file = new File(folder, sanitizeFileName(name));
+  await file.write(content);
+  return file.uri;
+}
+
 /** Baixa o arquivo e mostra no visualizador do iPhone. O que ele não abre (ex.: .zip) vai para o compartilhamento. */
 export const openFile = (request: FileRequest): Promise<void> =>
   once(presentations, `abrir ${keyOf(request)}`, async () => {
@@ -171,16 +183,17 @@ export async function pickDocuments({ multiple = true, accept }: PickOptions = {
   );
 }
 
-const photoName = (now = new Date()) =>
-  `Foto ${date(now).replace(/\//g, '-')} ${time(now).replace(':', '.')}.${String(now.getSeconds()).padStart(2, '0')}`;
+const mediaName = (kind: 'Foto' | 'Vídeo', now = new Date()) =>
+  `${kind} ${date(now).replace(/\//g, '-')} ${time(now).replace(':', '.')}.${String(now.getSeconds()).padStart(2, '0')}`;
 
 const fromPhotos = (result: ImagePicker.ImagePickerResult): Promise<PickedFile[]> =>
   Promise.all(
     (result.assets ?? []).map((asset, index) =>
       toPicked(
         asset.uri,
-        asset.fileName || `${photoName()}${index ? ` (${index + 1})` : ''}`,
-        asset.mimeType ?? 'image/jpeg',
+        asset.fileName ||
+          `${mediaName(asset.type === 'video' ? 'Vídeo' : 'Foto')}${index ? ` (${index + 1})` : ''}`,
+        asset.mimeType ?? (asset.type === 'video' ? 'video/mp4' : 'image/jpeg'),
         asset.fileSize,
       ),
     ),
@@ -211,13 +224,40 @@ export async function pickPhotos({
   );
 }
 
+/**
+ * Fotos e vídeos do aparelho, para uma conversa. O iPhone grava em `.mov`, que o WhatsApp não aceita: pedindo a conversão, ele
+ * entrega MP4 em 720p, que também cabe melhor no limite de tamanho.
+ */
+export async function pickMedia({ limit }: { limit: number }): Promise<PickedFile[]> {
+  return fromPhotos(
+    await ImagePicker.launchImageLibraryAsync({
+      ...PHOTO,
+      mediaTypes: ['images', 'videos'],
+      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
+      allowsMultipleSelection: true,
+      orderedSelection: true,
+      selectionLimit: limit,
+    }),
+  );
+}
+
+/** Um arquivo feito pelo próprio app, como a gravação de voz, na pasta que é apagada na saída da conta. */
+export const ownFile = (uri: string, name: string, mime: string): Promise<PickedFile> =>
+  toPicked(uri, name, mime);
+
 /** Abre a câmera. Sem permissão, explica e leva aos Ajustes. */
-export async function takePhoto({ square = false }: Pick<PickOptions, 'square'> = {}): Promise<PickedFile[]> {
+export async function takePhoto({
+  square = false,
+  purpose = square ? 'tirar a sua foto' : 'fotografar um documento',
+}: Pick<PickOptions, 'square'> & {
+  /** Completa "Para …, permita o uso da câmera", quando a permissão falta. */
+  purpose?: string;
+} = {}): Promise<PickedFile[]> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
   if (!permission.granted) {
     Alert.alert(
       'Câmera sem permissão',
-      `Para ${square ? 'tirar a sua foto' : 'fotografar um documento'}, permita o uso da câmera pelo Orvya ${SETTINGS.inside} do ${THIS_DEVICE}.`,
+      `Para ${purpose}, permita o uso da câmera pelo Orvya ${SETTINGS.inside} do ${THIS_DEVICE}.`,
       [
         { text: 'Cancelar', style: 'cancel' },
         { text: SETTINGS.open, onPress: () => void Linking.openSettings().catch(() => undefined) },

@@ -75,24 +75,24 @@ export function Badge({
   );
 }
 
-/** Quantidade num selo: cinza, ou vermelho cheio para o que pede atenção. */
+/** Quantidade num selo: cinza, vermelho cheio para o que pede atenção ou azul cheio para as mensagens por ler. */
 export function Counter({
   value,
   tone = 'neutral',
   label,
 }: {
   value: number | string;
-  tone?: 'neutral' | 'danger';
+  tone?: 'neutral' | 'danger' | 'primary';
   label?: string;
 }) {
-  const alert = tone === 'danger';
+  const filled = tone !== 'neutral';
   return (
     <View
       accessible
       accessibilityLabel={label ?? String(value)}
-      style={[styles.counter, alert && { backgroundColor: colors.danger }]}
+      style={[styles.counter, filled && { backgroundColor: colors[tone] }]}
     >
-      <Text variant="tiny" tone={alert ? 'inverse' : 'default'} maxFontSizeMultiplier={1.1}>
+      <Text variant="tiny" tone={filled ? 'inverse' : 'default'} maxFontSizeMultiplier={1.1}>
         {typeof value === 'number' && value > 99 ? '99+' : String(value)}
       </Text>
     </View>

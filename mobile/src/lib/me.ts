@@ -12,7 +12,8 @@ export type Feature =
   | 'documents'
   | 'billing'
   | 'financial'
-  | 'odsign';
+  | 'odsign'
+  | 'whatsapp';
 
 export interface LinkedAccount {
   email: string | null;

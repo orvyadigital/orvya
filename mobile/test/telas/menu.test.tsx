@@ -8,7 +8,16 @@ const open = (me = ME, answers: Record<string, unknown> = {}) =>
     { 'GET /publications/counts': { RECEIVED: 0 }, 'GET /alerts/counts': { unread: 0 }, ...answers },
     {
       me,
-      others: ['agenda', 'processos', 'publicacoes', 'contatos', 'busca', 'notificacoes', 'configuracoes'],
+      others: [
+        'conversas',
+        'agenda',
+        'processos',
+        'publicacoes',
+        'contatos',
+        'busca',
+        'notificacoes',
+        'configuracoes',
+      ],
     },
   );
 
@@ -47,6 +56,19 @@ test('os itens vêm em sequência, sem o que mora na barra de baixo e no rodapé
     'Configurações',
     'Notificações',
   ]);
+});
+
+test('o WhatsApp mostra as não lidas, e sem número conectado só aparece para quem administra', async () => {
+  const features = { ...ME.features, whatsapp: true };
+  const summary = { connections: [{ id: 'n1' }], unread: 3, mine: 0, unassigned: 0, lists: [] };
+  const lawyer = { features, membership: { profile: 'SUPERVISED_LAWYER', isAdmin: false } as never };
+  const first = await open(person(lawyer), { 'GET /whatsapp/summary': summary });
+  await fireEvent.press(await screen.findByLabelText('WhatsApp, 3 conversas não lidas'));
+  expect(screen).toHavePathname('/conversas');
+  await first.unmount();
+  await open(person(lawyer), { 'GET /whatsapp/summary': { ...summary, connections: [], unread: 0 } });
+  expect(await screen.findByText('Contatos')).toBeTruthy();
+  expect(screen.queryByText('WhatsApp')).toBeNull();
 });
 
 test('o rodapé leva aos ajustes, à pesquisa e às notificações, com o que falta ler', async () => {

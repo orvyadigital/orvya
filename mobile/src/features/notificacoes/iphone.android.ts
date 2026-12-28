@@ -78,5 +78,15 @@ export const iphone: typeof contract = {
   // O ponto no ícone é do próprio Android, pelas notificações que ainda estão na barra.
   badge: nothing,
   dismiss: (alertId) => quiet(Notifications.dismissNotificationAsync(alertId)),
+  dismissLink: (link) =>
+    quiet(
+      Notifications.getPresentedNotificationsAsync().then((shown) =>
+        Promise.all(
+          shown
+            .filter((notification) => readNotice(notification.request.content.data)?.link === link)
+            .map(({ request }) => Notifications.dismissNotificationAsync(request.identifier)),
+        ),
+      ),
+    ),
   dismissAll: () => quiet(Notifications.dismissAllNotificationsAsync()),
 };

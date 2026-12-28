@@ -79,5 +79,16 @@ export const iphone = {
     ),
   /** Tira da Central de Notificações o aviso já lido no app: o servidor usa o id da notificação como o do aviso. */
   dismiss: (alertId: string) => quiet(Notifications.dismissNotificationAsync(alertId)),
+  /** Tira os avisos que levam a um endereço: os de uma conversa que a pessoa acabou de abrir. */
+  dismissLink: (link: string) =>
+    quiet(
+      Notifications.getPresentedNotificationsAsync().then((shown) =>
+        Promise.all(
+          shown
+            .filter((notification) => readPush(notification)?.link === link)
+            .map(({ request }) => Notifications.dismissNotificationAsync(request.identifier)),
+        ),
+      ),
+    ),
   dismissAll: () => quiet(Notifications.dismissAllNotificationsAsync()),
 };

@@ -276,7 +276,7 @@ describe('número no ícone', () => {
 
 describe('tempo real', () => {
   test('cada evento atualiza só o que mudou', () => {
-    expect(areasOf('ready', null)).toEqual(['alerts']);
+    expect(areasOf('ready', null)).toEqual(['alerts', 'whatsapp']);
     expect(areasOf('alert.read', { category: 'TASK' })).toEqual(['alerts']);
     expect(areasOf('alert.created', { category: 'TASK' })).toEqual([
       'alerts',

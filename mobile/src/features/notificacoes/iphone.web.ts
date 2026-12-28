@@ -25,5 +25,6 @@ export const iphone: typeof native = {
   whileOpen: () => undefined,
   badge: nothing,
   dismiss: nothing,
+  dismissLink: nothing,
   dismissAll: nothing,
 };

@@ -107,4 +107,14 @@ A conversa segue o contato na mescla. O contato com conversa não é apagado de 
 
 ## Ainda fora
 
-Disparo em massa, grupos, status, ligações e a tela nos aplicativos das lojas (funciona pelo navegador do celular).
+Disparo em massa, grupos, status e ligações.
+
+## No aplicativo
+
+As telas ficam em `mobile/src/features/whatsapp`, em `/conversas`, com as mesmas rotas da API. O que é regra (texto formatado, atalho da `/`, emojis, datas) vem de `frontend/packages/shared/src/whatsapp`, comum ao computador e ao celular.
+
+- Cada sistema segue o costume do WhatsApp dele: no iPhone, o "+" à esquerda da caixa e as opções da mensagem em destaque; no Android, emoji, clipe e câmera dentro da caixa e a barra de seleção no alto.
+- Arrastar a mensagem responde; segurar abre reações e opções. Segurar o microfone grava, arrastar para o lado cancela e para cima trava.
+- O que se envia aparece na hora e espera a internet voltar. Rascunho, por conversa, só no aparelho.
+- A voz sai em AAC. O iPhone não toca Ogg: `caf.ts` troca só a embalagem do áudio recebido, sem converter o som.
+- Números conectados, regras da IA e modelos da Meta se configuram no computador.

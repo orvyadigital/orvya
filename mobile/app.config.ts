@@ -20,9 +20,10 @@ const ALL_ORIENTATIONS = [
 
 const FACE_ID = 'O Orvya usa o Face ID para proteger o acesso aos dados do escritório.';
 const PHOTOS =
-  'O Orvya usa suas fotos para anexar imagens a processos e atividades e para a foto do seu perfil.';
+  'O Orvya usa suas fotos para enviá-las nas conversas, anexá-las a processos e atividades e para a foto do seu perfil.';
 const CAMERA =
-  'O Orvya usa a câmera para fotografar documentos dos processos e das atividades e a foto do seu perfil.';
+  'O Orvya usa a câmera para fotografar documentos das conversas, dos processos e das atividades e a foto do seu perfil.';
+const MICROPHONE = 'O Orvya usa o microfone para gravar as mensagens de voz que você envia nas conversas.';
 
 /** A fonte do app web, com os três pesos do tema. O iPhone usa a dele. */
 const INTER = {
@@ -80,14 +81,17 @@ const config: ExpoConfig = {
     allowBackup: false,
     predictiveBackGestureEnabled: false,
     softwareKeyboardLayoutMode: 'resize',
-    permissions: ['android.permission.POST_NOTIFICATIONS', 'android.permission.CAMERA'],
+    permissions: [
+      'android.permission.POST_NOTIFICATIONS',
+      'android.permission.CAMERA',
+      'android.permission.RECORD_AUDIO',
+    ],
     // Vêm das bibliotecas, e o app não usa: as fotos e os arquivos chegam pelos seletores do sistema.
     blockedPermissions: [
       'android.permission.READ_EXTERNAL_STORAGE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.READ_MEDIA_IMAGES',
       'android.permission.READ_MEDIA_VIDEO',
-      'android.permission.RECORD_AUDIO',
       'android.permission.SYSTEM_ALERT_WINDOW',
     ],
     // Links do Orvya abertos no aparelho: infra/nginx/well-known/assetlinks.json confirma o app da loja.
@@ -125,8 +129,19 @@ const config: ExpoConfig = {
     ['expo-local-authentication', { faceIDPermission: FACE_ID }],
     [
       'expo-image-picker',
-      { photosPermission: PHOTOS, cameraPermission: CAMERA, microphonePermission: false },
+      // `false` aqui tiraria também o microfone das mensagens de voz.
+      { photosPermission: PHOTOS, cameraPermission: CAMERA, microphonePermission: MICROPHONE },
     ],
+    // As mensagens de voz e os vídeos tocam só com o app aberto.
+    [
+      'expo-audio',
+      {
+        microphonePermission: MICROPHONE,
+        enableBackgroundPlayback: false,
+        enableBackgroundRecording: false,
+      },
+    ],
+    'expo-video',
     'expo-apple-authentication',
     ['expo-notifications', { icon: './assets/imagens/android/aviso.png', color: '#2781F6' }],
     'expo-web-browser',

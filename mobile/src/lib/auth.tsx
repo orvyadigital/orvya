@@ -272,7 +272,8 @@ export function usePerms() {
       /** Escritório só para consulta: nenhuma tela oferece criar, editar ou excluir. */
       readOnly: !!me.tenant?.readOnly || me.impersonation?.mode === 'READ_ONLY',
       feature: (key: Feature) =>
-        key === 'odsign' ? me.features.odsign === true : me.features[key] !== false,
+        // Recursos à parte do plano: uma API anterior não fala deles, e então eles não aparecem.
+        key === 'odsign' || key === 'whatsapp' ? me.features[key] === true : me.features[key] !== false,
     };
   }, [me]);
 }

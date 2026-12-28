@@ -1,0 +1,58 @@
+import { formatBlocks, type TextStyle as Mark } from '@orvya/shared/whatsapp';
+import type { ReactNode } from 'react';
+import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
+import { Text } from '@/components/Text';
+import { openExternalLink } from '@/lib/links';
+import { colors, fonts, space } from '@/theme';
+
+const MARKS: Record<Mark, TextStyle> = {
+  bold: fonts.semibold,
+  italic: { fontStyle: 'italic' },
+  strike: { textDecorationLine: 'line-through' },
+  code: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
+};
+
+/** O texto de uma mensagem com a formatação do WhatsApp: *negrito*, _itálico_, listas, citações e endereços. */
+export function FormattedText({
+  text,
+  end,
+  muted,
+}: {
+  text: string;
+  /** Depois da última palavra: guarda o lugar da hora na última linha. */
+  end?: ReactNode;
+  muted?: boolean;
+}) {
+  const blocks = formatBlocks(text);
+  return blocks.map(({ quote, parts }, index) => {
+    const content = (
+      <Text variant="input" tone={quote || muted ? 'muted' : 'default'}>
+        {parts.map((part, n) => (
+          <Text
+            key={n}
+            variant="input"
+            tone={part.href ? 'primary' : quote || muted ? 'muted' : 'default'}
+            style={[part.styles?.map((mark) => MARKS[mark]), !!part.href && styles.link]}
+            onPress={part.href ? () => void openExternalLink(part.href!) : undefined}
+            suppressHighlighting={!part.href}
+          >
+            {part.text}
+          </Text>
+        ))}
+        {index === blocks.length - 1 && end}
+      </Text>
+    );
+    return quote ? (
+      <View key={index} style={styles.quote}>
+        {content}
+      </View>
+    ) : (
+      <View key={index}>{content}</View>
+    );
+  });
+}
+
+const styles = StyleSheet.create({
+  link: { textDecorationLine: 'underline' },
+  quote: { paddingLeft: space.sm, borderLeftWidth: 3, borderLeftColor: colors.inactive },
+});
