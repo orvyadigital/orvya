@@ -33,7 +33,7 @@ O aplicativo da Meta atende outros sistemas. Se a conta ou o número já aponta 
 
 ## Eventos
 
-`POST /api/v1/webhooks/whatsapp` confere a assinatura do aplicativo, guarda o evento cifrado em `WebhookEvent` e responde; a fila processa e apaga o conteúdo. O mesmo corpo repetido vale uma vez.
+`POST /api/v1/webhooks/whatsapp` confere a assinatura do aplicativo, guarda o evento cifrado em `WebhookEvent` e responde; a fila processa e apaga o conteúdo. O mesmo corpo repetido vale uma vez. O corpo pode ter até 4 MB (`ParseRequest`): os blocos do histórico passam dos 256 KB dos outros webhooks.
 
 `account_update` e a situação dos modelos não aceitam endereço próprio: a Meta os manda ao endereço geral do aplicativo, que os repassa com o corpo e a assinatura originais. Sem o repasse, a desconexão feita no celular só é percebida no próximo envio.
 

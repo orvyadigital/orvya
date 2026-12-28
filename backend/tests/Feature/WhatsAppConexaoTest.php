@@ -202,6 +202,16 @@ class WhatsAppConexaoTest extends TestCase
         $this->assertSame($before, WebhookEvent::admin()->where('provider', 'WHATSAPP')->count());
     }
 
+    public function test_bloco_grande_do_historico_e_aceito(): void
+    {
+        $this->platform();
+        $c = $this->number($this->office());
+        // Maior que o limite dos outros webhooks (256 KB).
+        $this->webhook(self::change($c, 'history', ['history' => [['threads' => [], 'enchimento' => str_repeat('a', 2_900_000)]]]))->assertOk();
+        $this->assertSame(1, WebhookEvent::admin()->where('externalId', 'like', $c->id.':%')->where('eventType', 'history')->count());
+        WebhookEvent::admin()->where('externalId', 'like', $c->id.':%')->delete();
+    }
+
     public function test_remocao_pelo_celular_pede_nova_conexao(): void
     {
         $this->platform();

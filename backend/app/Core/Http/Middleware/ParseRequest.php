@@ -18,6 +18,9 @@ class ParseRequest
 {
     private const MAX_DEFAULT = 2 * 1024 * 1024;
 
+    /** A Meta envia até 3 MB por evento: a importação do histórico do celular vem em blocos grandes. */
+    private const MAX_WHATSAPP = 4 * 1024 * 1024;
+
     public function handle(Request $request, Closure $next): Response
     {
         $request->query->replace(Qs::parse((string) $request->server->get('QUERY_STRING', '')));
@@ -85,6 +88,7 @@ class ParseRequest
     {
         $path = $request->getPathInfo();
         $limit = match (true) {
+            $path === '/api/v1/webhooks/whatsapp' => self::MAX_WHATSAPP,
             str_starts_with($path, '/api/v1/webhooks') => 256 * 1024,
             default => self::MAX_DEFAULT,
         };
