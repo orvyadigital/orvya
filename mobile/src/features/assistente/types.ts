@@ -72,6 +72,8 @@ export interface Approval {
   runId?: string;
   /** Chega só com a resposta gravada: antes dela não há como responder. */
   callId?: string;
+  /** Alterações pedidas juntas têm o mesmo grupo: um bloco só, com uma autorização para todas. */
+  group?: string;
   title: string;
   item?: string | null;
   changes: Change[];

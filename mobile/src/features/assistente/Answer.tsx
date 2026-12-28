@@ -8,6 +8,7 @@ import { time } from '@/lib/format';
 import { space } from '@/theme';
 import { ActivityCard } from './ActivityCard';
 import { ApprovalCard } from './ApprovalCard';
+import { BatchCard } from './BatchCard';
 import { cleanAssistantText } from './cleanText';
 import { CopyButton } from './CopyButton';
 import { DocumentCard } from './DocumentCard';
@@ -82,8 +83,8 @@ export const Answer = memo(function Answer({
     if (!live) setChoices({});
   }
   /** Com mais de uma alteração, as escolhas seguem juntas quando todas tiverem resposta. */
-  const choose = (callId: string, approved: boolean) => {
-    const next = { ...choices, [callId]: approved };
+  const choose = (answers: Record<string, boolean>) => {
+    const next = { ...choices, ...answers };
     setChoices(next);
     if (pending.every((approval) => approval.callId in next))
       onDecide?.(
@@ -132,16 +133,31 @@ export const Answer = memo(function Answer({
                 partial={partial && index === segments.length - 1}
               />
             )}
-            {segment.kind === 'approval' && (
-              <ApprovalCard
-                tool={segment.name}
-                approval={segment.approval}
-                choice={choices[segment.approval.callId ?? '']}
-                sending={live}
-                disabled={live || offline || !segment.approval.callId}
-                onChoose={onDecide && ((approved) => choose(segment.approval.callId ?? '', approved))}
+            {segment.kind === 'approvals' && segment.items.length > 1 && (
+              <BatchCard
+                items={segment.items}
+                saving={live && segment.items.some(({ approval }) => (approval.callId ?? '') in choices)}
+                disabled={
+                  live ||
+                  offline ||
+                  segment.items.some(({ approval }) => approval.state === 'requested' && !approval.callId)
+                }
+                onDecide={onDecide && choose}
               />
             )}
+            {segment.kind === 'approvals' &&
+              segment.items.length === 1 &&
+              segment.items.map(({ name, approval }) => (
+                <ApprovalCard
+                  key={name}
+                  tool={name}
+                  approval={approval}
+                  choice={choices[approval.callId ?? '']}
+                  sending={live}
+                  disabled={live || offline || !approval.callId}
+                  onChoose={onDecide && ((approved) => choose({ [approval.callId ?? '']: approved }))}
+                />
+              ))}
           </Fragment>
         ))}
         {live && <Working activity={activityOf(message, resuming)} progress={text.length} />}

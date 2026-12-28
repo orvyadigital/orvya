@@ -16,11 +16,14 @@ import type {
 export type Segment =
   | { kind: 'text'; text: string }
   | { kind: 'tools'; tools: ToolPart[] }
-  | { kind: 'approval'; name: string; approval: Approval };
+  | { kind: 'approvals'; group: string | null; items: ApprovalItem[] };
+
+/** Uma alteração pedida: a ferramenta, que dá o ícone, e o cartão dela. */
+export type ApprovalItem = { name: string; approval: Approval };
 
 /**
- * A resposta na ordem em que chegou: texto, consultas seguidas num bloco só de etapas e cada alteração pedida num cartão
- * de confirmação.
+ * A resposta na ordem em que chegou: texto, consultas seguidas num bloco só de etapas e as alterações pedidas juntas
+ * (`group`) num bloco só de confirmação. Sem grupo, enquanto a resposta chega ou nas antigas, juntam-se as seguidas.
  */
 export function toSegments(parts: Part[]): Segment[] {
   const segments: Segment[] = [];
@@ -29,8 +32,15 @@ export function toSegments(parts: Part[]): Segment[] {
       if (part.text.trim()) segments.push({ kind: 'text', text: part.text });
     } else if (part.type === 'tool') {
       const last = segments.at(-1);
-      if (part.approval) segments.push({ kind: 'approval', name: part.name, approval: part.approval });
-      else if (last?.kind === 'tools') last.tools.push(part);
+      if (part.approval) {
+        const group = part.approval.group ?? null;
+        const item = { name: part.name, approval: part.approval };
+        const same = group
+          ? segments.find((segment) => segment.kind === 'approvals' && segment.group === group)
+          : last;
+        if (same?.kind === 'approvals' && same.group === group) same.items.push(item);
+        else segments.push({ kind: 'approvals', group, items: [item] });
+      } else if (last?.kind === 'tools') last.tools.push(part);
       else segments.push({ kind: 'tools', tools: [part] });
     }
   }

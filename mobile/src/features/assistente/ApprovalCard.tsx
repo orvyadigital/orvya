@@ -11,7 +11,7 @@ import { openAnswerLink, safeHref } from './links';
 import type { Approval, Change } from './types';
 
 /** Ícone pelo que a alteração mexe. */
-function iconOf(tool: string): IconName {
+export function iconOf(tool: string): IconName {
   if (tool.startsWith('excluir_')) return 'trash-alt';
   if (tool.endsWith('_processo')) return 'folder';
   if (tool.endsWith('_contato')) return tool.startsWith('criar_') ? 'user-plus' : 'user';
@@ -60,6 +60,31 @@ function NewValue({ change: { before, after } }: { change: Change }) {
   );
 }
 
+/** O que muda: cada campo com o valor novo. */
+export function ChangeRows({ changes }: { changes: Change[] }) {
+  const width = labelWidth(changes.map((change) => change.label));
+  return changes.map((change, index) => (
+    <LabeledRow key={index} label={change.label} width={width}>
+      <NewValue change={change} />
+    </LabeledRow>
+  ));
+}
+
+/** Aviso de uma alteração ("Vai para a lixeira…"), em vermelho nas exclusões. */
+export const Warning = ({ danger, children }: { danger?: boolean; children: string }) => (
+  <View style={styles.note}>
+    <Icon
+      name="exclamation-triangle"
+      size="small"
+      color={danger ? colors.alert : colors.muted}
+      style={styles.noteIcon}
+    />
+    <Text variant="small" tone={danger ? 'danger' : 'muted'} style={styles.fill}>
+      {cleanNotice(children)}
+    </Text>
+  </View>
+);
+
 /**
  * Alteração que o Orvya IA quer fazer: o que muda, o aviso e os botões. Nada é gravado sem o "Pode fazer"; depois da
  * decisão, o cartão mostra como terminou.
@@ -84,7 +109,6 @@ export function ApprovalCard({
   const { state, danger, item, changes } = approval;
   const title = cleanNotice(approval.title);
   const asking = state === 'requested';
-  const width = labelWidth(changes.map((change) => change.label));
   return (
     <Block padded style={[styles.card, asking && danger && styles.dangerous]}>
       <View style={styles.head}>
@@ -99,24 +123,8 @@ export function ApprovalCard({
           {!!item && <Text variant="medium">{` · ${item}`}</Text>}
         </Text>
       </View>
-      {changes.map((change, index) => (
-        <LabeledRow key={index} label={change.label} width={width}>
-          <NewValue change={change} />
-        </LabeledRow>
-      ))}
-      {asking && !!approval.warning && (
-        <View style={styles.note}>
-          <Icon
-            name="exclamation-triangle"
-            size="small"
-            color={danger ? colors.alert : colors.muted}
-            style={styles.noteIcon}
-          />
-          <Text variant="small" tone={danger ? 'danger' : 'muted'} style={styles.fill}>
-            {cleanNotice(approval.warning)}
-          </Text>
-        </View>
-      )}
+      <ChangeRows changes={changes} />
+      {asking && !!approval.warning && <Warning danger={danger}>{approval.warning}</Warning>}
       {asking && onChoose && choice === undefined && (
         <View style={styles.buttons}>
           <Button

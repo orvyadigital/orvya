@@ -310,7 +310,7 @@ describe('registros dentro da resposta', () => {
 });
 
 describe('partes da resposta', () => {
-  test('consultas seguidas formam um bloco, e cada alteração é um cartão', () => {
+  test('consultas seguidas formam um bloco, e as alterações pedidas, outro', () => {
     const parts = [
       { type: 'text' as const, text: 'Vou conferir.' },
       tool('buscar_processos', 'Buscando processos', '1 resultado'),
@@ -318,7 +318,7 @@ describe('partes da resposta', () => {
       tool('criar_atividade', 'Preparando', 'Aguardando a sua confirmação', approval()),
       { type: 'text' as const, text: '  ' },
     ];
-    expect(toSegments(parts).map((segment) => segment.kind)).toEqual(['text', 'tools', 'approval']);
+    expect(toSegments(parts).map((segment) => segment.kind)).toEqual(['text', 'tools', 'approvals']);
   });
 
   test('os cartões sem resposta são descartados quando a pessoa segue a conversa', () => {

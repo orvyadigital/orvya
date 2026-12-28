@@ -38,10 +38,11 @@ afterEach(() => {
 });
 
 describe('o que a resposta traz', () => {
-  test('dois cartões: a decisão só segue quando os dois têm resposta, e pode mudar antes', async () => {
+  test('dois cartões separados: a decisão só segue quando os dois têm resposta, e pode mudar antes', async () => {
     const waiting = answer('', {
       parts: [
         tool('criar_atividade', 'Preparando', 'Aguardando', approval()),
+        { type: 'text', text: 'E também esta.' },
         tool(
           'excluir_atividade',
           'Preparando',
@@ -82,13 +83,14 @@ describe('o que a resposta traz', () => {
     const kept = approval({ callId: 'chamada-2', state: 'denied', title: 'Excluir tarefa', danger: true });
     live.push(
       { type: 'approval', index: 0, summary: 'Feito', approval: made },
-      { type: 'approval', index: 1, summary: 'Você recusou', approval: kept },
+      { type: 'approval', index: 2, summary: 'Você recusou', approval: kept },
       {
         type: 'done',
         chat: chat(),
         message: answer('Pronto.', {
           parts: [
             tool('criar_atividade', 'Preparando', 'Feito', made),
+            { type: 'text', text: 'E também esta.' },
             tool('excluir_atividade', 'Preparando', 'Você recusou', kept),
             { type: 'text', text: 'Pronto.' },
           ],
@@ -104,6 +106,57 @@ describe('o que a resposta traz', () => {
     expect(screen).toHavePathname('/atividades/a1');
   });
 
+  const batch = () =>
+    answer('', {
+      parts: [1, 2, 3].map((n) =>
+        tool(
+          'atualizar_atividade',
+          'Preparando',
+          'Aguardando',
+          approval({
+            callId: `lote#${n}`,
+            group: 'execucao-1',
+            title: 'Editar tarefa',
+            item: `Tarefa ${n}`,
+            changes: [{ label: 'Data', before: '10/12/2026', after: '15/01/2027' }],
+          }),
+        ),
+      ),
+    });
+
+  test('alterações pedidas juntas: um bloco só, e as desmarcadas seguem recusadas', async () => {
+    const live = new LiveAnswer();
+    await openSaved([ASKED, batch()], { 'POST /captain/chat/messages/r1/decide': () => live.stream });
+    expect(await screen.findByText('3 itens')).toBeTruthy();
+    expect(screen.getAllByText('Data: 15/01/2027')).toHaveLength(3);
+    expect(screen.getByText('Autorizar tudo (3)')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Fazer: Editar tarefa, Tarefa 2'));
+    await fireEvent.press(screen.getByText('Autorizar 2 de 3'));
+    await waitFor(() =>
+      expect(lastBody('POST /captain/chat/messages/r1/decide')).toEqual({
+        decisions: [
+          { callId: 'lote#1', approved: true },
+          { callId: 'lote#2', approved: false },
+          { callId: 'lote#3', approved: true },
+        ],
+      }),
+    );
+    expect(await screen.findByText('Gravando… 0 de 3')).toBeTruthy();
+    live.end();
+  });
+
+  test('"Não fazer nenhuma" recusa o bloco inteiro de uma vez', async () => {
+    const live = new LiveAnswer();
+    await openSaved([ASKED, batch()], { 'POST /captain/chat/messages/r1/decide': () => live.stream });
+    await fireEvent.press(await screen.findByText('Não fazer nenhuma'));
+    await waitFor(() =>
+      expect(lastBody('POST /captain/chat/messages/r1/decide')).toEqual({
+        decisions: [1, 2, 3].map((n) => ({ callId: `lote#${n}`, approved: false })),
+      }),
+    );
+    live.end();
+  });
+
   test('os cartões já respondidos dizem como terminaram, sem nomes técnicos', async () => {
     const ended = (state: 'failed' | 'skipped' | 'expired', error?: string) =>
       tool('emitir_cobranca', 'x', 'x', approval({ state, error, title: 'Emitir cobrança' }));
@@ -115,7 +168,8 @@ describe('o que a resposta traz', () => {
           ended('failed', 'Mande o id com buscar_contatos.'),
           ended('skipped'),
           ended('expired'),
-        ],
+          // Com um texto entre eles, cada um é um cartão, e não um bloco só.
+        ].flatMap((part) => [part, { type: 'text' as const, text: 'Segue.' }]),
       }),
     ]);
     expect(

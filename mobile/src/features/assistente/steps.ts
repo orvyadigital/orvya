@@ -47,6 +47,7 @@ const DONE: Record<string, Done> = {
   ver_modelo: { one: 'Leu o modelo do escritório', many: 'Leu modelos do escritório', unit: READ },
   web_search: { one: 'Pesquisou em fontes oficiais', unit: SEARCH },
   web_fetch: { one: 'Leu a fonte oficial', many: 'Leu fontes oficiais', unit: READ },
+  fazer_em_lote: { one: 'Preparou as alterações', unit: 'lotes' },
   baixar_boletos: { one: 'Gerou o PDF dos boletos', unit: 'arquivos' },
   baixar_envelope: { one: 'Baixou o documento assinado', unit: 'arquivos' },
 };
