@@ -81,7 +81,9 @@ function Inbox({ summary }: { summary: Summary }) {
   /** Lista (etiqueta) escolhida; vale no lugar da caixa. */
   const [tagId, setTagId] = useState<string>();
   const [q, setQ] = useState('');
-  const [connectionId, setConnectionId] = useState<string | null>(null);
+  const [number, setConnectionId] = useState<string | null>(null);
+  // O número escolhido pode ter sido excluído: a lista volta a mostrar todos.
+  const connectionId = summary.connections.some(({ id }) => id === number) ? number : null;
   const [starting, setStarting] = useState(false);
   const [marked, setMarked] = useState<string[]>([]);
   const list = useConversations({

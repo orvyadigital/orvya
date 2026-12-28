@@ -79,9 +79,19 @@ export function ConversationScreen() {
   const [known] = useState(() => knownConversation(client, id));
   const conversation: ConversationDetail | undefined =
     detail.data ?? (known && { ...known, matter: null, secrecy: true, suggestions: [] });
+  const { refetch } = detail;
+  const connectionId = detail.data?.connectionId;
+  // O número saiu da lista: ou a pessoa deixou de atender, ou a caixa de entrada foi excluída com as conversas.
+  const orphan =
+    !!connectionId && !!summary.data && !summary.data.connections.some((one) => one.id === connectionId);
+  useEffect(() => {
+    if (orphan) void refetch();
+  }, [orphan, refetch]);
+  // A conversa que não existe mais não continua na tela com o que ficou guardado.
+  const gone = detail.error instanceof ApiError && detail.error.status === 404;
   const error = !perms.feature('whatsapp')
     ? null
-    : ((detail.data ? null : detail.error) ?? (summary.data ? null : summary.error));
+    : ((detail.data && !gone ? null : detail.error) ?? (summary.data ? null : summary.error));
 
   if (conversation && summary.data && !error)
     return (
@@ -98,7 +108,7 @@ export function ConversationScreen() {
       ) : error instanceof ApiError && error.status === 404 ? (
         <EmptyState
           title="Conversa não encontrada"
-          description="Ela pode ser de um número que você não atende."
+          description="Ela pode ter sido excluída ou ser de um número que você não atende."
           action={{ label: 'Ver conversas', onPress: () => router.replace('/conversas' as Href) }}
         />
       ) : error ? (
