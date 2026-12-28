@@ -111,6 +111,20 @@ class ConversationsController extends Controller
 
     #[RequireOffice('records.create')]
     #[HttpCode(200)]
+    public function forward(string $id)
+    {
+        return $this->svc->message($this->sender->forward($id, $this->body(Schemas::forward())));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function react(string $id)
+    {
+        return $this->svc->message($this->sender->react($id, $this->body(Schemas::reaction())['emoji']));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
     public function suggest(string $id)
     {
         return $this->assistant->suggest($id);

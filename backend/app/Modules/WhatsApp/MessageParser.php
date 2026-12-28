@@ -28,11 +28,12 @@ final class MessageParser
     {
         $type = (string) ($m['type'] ?? 'unsupported');
         $part = is_array($m[$type] ?? null) ? $m[$type] : [];
+        $forwarded = ($m['context']['forwarded'] ?? false) === true || ($m['context']['frequently_forwarded'] ?? false) === true ? ['forwarded' => true] : [];
         $out = [
             'wamid' => isset($m['id']) ? (string) $m['id'] : null,
             'sentAt' => is_numeric($m['timestamp'] ?? null) ? Carbon::createFromTimestampUTC((int) $m['timestamp']) : Carbon::now(),
             'replyToWamid' => isset($m['context']['id']) && is_string($m['context']['id']) ? $m['context']['id'] : null,
-            'type' => 'text', 'body' => null, 'payload' => null,
+            'type' => 'text', 'body' => null, 'payload' => $forwarded === [] ? null : $forwarded,
         ];
         $text = static fn (mixed $v) => is_string($v) && $v !== '' ? mb_substr($v, 0, 65536) : null;
         if (in_array($type, ['image', 'video', 'audio', 'document', 'sticker'], true)) {
@@ -50,9 +51,9 @@ final class MessageParser
             'text' => ['body' => $text($part['body'] ?? null) ?? ''],
             'button' => ['body' => $text($part['text'] ?? null) ?? ''],
             'interactive' => ['body' => $text($part['button_reply']['title'] ?? $part['list_reply']['title'] ?? $part['nfm_reply']['body'] ?? $part['body']['text'] ?? null) ?? ''],
-            'location' => ['type' => 'location', 'body' => $text(trim(($part['name'] ?? '').' '.($part['address'] ?? ''))), 'payload' => ['latitude' => (float) ($part['latitude'] ?? 0), 'longitude' => (float) ($part['longitude'] ?? 0)]],
+            'location' => ['type' => 'location', 'body' => $text(trim(($part['name'] ?? '').' '.($part['address'] ?? ''))), 'payload' => $forwarded + ['latitude' => (float) ($part['latitude'] ?? 0), 'longitude' => (float) ($part['longitude'] ?? 0)]],
             'contacts' => ['type' => 'contacts', 'body' => $text(implode(', ', array_filter(array_map(static fn ($c) => $c['name']['formatted_name'] ?? null, array_filter($part, 'is_array'))))),
-                'payload' => ['contacts' => array_slice(array_values(array_map(static fn ($c) => ['name' => mb_substr((string) ($c['name']['formatted_name'] ?? ''), 0, 200), 'phones' => array_values(array_map(static fn ($p) => mb_substr((string) ($p['phone'] ?? ''), 0, 40), array_filter((array) ($c['phones'] ?? []), 'is_array')))], array_filter($part, 'is_array'))), 0, 20)]],
+                'payload' => $forwarded + ['contacts' => array_slice(array_values(array_map(static fn ($c) => ['name' => mb_substr((string) ($c['name']['formatted_name'] ?? ''), 0, 200), 'phones' => array_values(array_map(static fn ($p) => mb_substr((string) ($p['phone'] ?? ''), 0, 40), array_filter((array) ($c['phones'] ?? []), 'is_array')))], array_filter($part, 'is_array'))), 0, 20)]],
             'template' => ['type' => 'template', 'body' => $text($part['name'] ?? null)],
             'media_placeholder' => ['type' => 'media', 'mediaStatus' => 'EXPIRED'],
             default => ['type' => 'unsupported'],

@@ -67,6 +67,8 @@ class ConversationsService
             'MINE' => $q->where('status', 'OPEN')->where('assignedToId', Ctx::userId()),
             'UNASSIGNED' => $q->where('status', 'OPEN')->whereNull('assignedToId'),
             'CLOSED' => $q->where('status', 'CLOSED'),
+            // Para escolher o destino de um encaminhamento: abertas e concluídas.
+            'ANY' => null,
             default => isset($f['contactId']) ? null : $q->where('status', 'OPEN'),
         };
         if (! empty($f['contactId'])) {

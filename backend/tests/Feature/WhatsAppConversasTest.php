@@ -300,4 +300,78 @@ class WhatsAppConversasTest extends TestCase
         }
         $this->assertSame(1, $c->refresh()->unreadCount);
     }
+
+    // ---------------------------------------------------------------- reações e encaminhamento
+
+    public function test_reage_troca_e_tira_a_reacao_sem_contar_como_resposta(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $m = self::lastMessage($c);
+        $this->deliver($n, 'messages', ['messages' => [['from' => '5511987654321', 'id' => 'wamid.'.self::uid(8), 'timestamp' => (string) time(), 'type' => 'reaction', 'reaction' => ['message_id' => $m->wamid, 'emoji' => '😂']]]]);
+        $this->meta('wamid.reacao');
+        $react = static fn (string $emoji) => $t['client']->post("/whatsapp/messages/{$m->id}/reaction", ['emoji' => $emoji]);
+        $react('👍')->assertOk()->assertJsonPath('reactions', ['in' => '😂', 'out' => '👍']);
+        Http::assertSent(static fn (Request $r) => $r['type'] === 'reaction' && $r['reaction'] === ['message_id' => $m->wamid, 'emoji' => '👍']);
+        $this->assertSame([null, 1, 1], [$c->refresh()->assignedToId, $c->unreadCount, WhatsAppMessage::admin()->where('conversationId', $c->id)->count()]);
+
+        // A situação da reação não é de uma mensagem; a recusa a tira da tela.
+        $status = static fn (string $s) => ['statuses' => [['id' => 'wamid.reacao', 'status' => $s, 'timestamp' => (string) time()]]];
+        $this->deliver($n, 'messages', $status('sent'));
+        $this->assertSame('👍', ((array) $m->refresh()->reactions)['out']);
+        $this->deliver($n, 'messages', $status('failed'));
+        $this->assertSame(['in' => '😂'], (array) $m->refresh()->reactions);
+
+        $react('❤️')->assertOk();
+        $react('')->assertOk()->assertJsonPath('reactions', ['in' => '😂']);
+        foreach (['ok', '1', '<b>'] as $wrong) {
+            $react($wrong)->assertStatus(422);
+        }
+        $m->update(['sentAt' => Carbon::now()->subDays(31)]);
+        $react('👍')->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_REACTION_UNAVAILABLE');
+    }
+
+    public function test_encaminha_para_outra_conversa_uma_vez_e_so_o_que_a_pessoa_ve(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $from = $this->conversation($n, body: 'Segue o endereço');
+        $to = $this->conversation($n, '5511912345678');
+        $m = self::lastMessage($from);
+        $this->meta('wamid.encaminhada');
+        $body = ['clientId' => 'tela-encaminha', 'messageId' => $m->id];
+        $id = $t['client']->post("/whatsapp/conversations/{$to->id}/forward", $body)->assertOk()
+            ->assertJsonPath('body', 'Segue o endereço')->assertJsonPath('payload.forwarded', true)->json('id');
+        $this->assertSame($id, $t['client']->post("/whatsapp/conversations/{$to->id}/forward", $body)->assertOk()->json('id'));
+        Http::assertSentCount(1);
+        Http::assertSent(static fn (Request $r) => $r['to'] === '5511912345678' && $r['text']['body'] === 'Segue o endereço');
+
+        // Mensagem de um número que a pessoa não atende.
+        $other = $this->conversation($this->number($t, ['accessMode' => 'SELECTED']), '5511955554444', 'Reservado');
+        $member = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $member['client']->post("/whatsapp/conversations/{$to->id}/forward", ['clientId' => 'tela-alheia1', 'messageId' => self::lastMessage($other)->id])->assertStatus(404);
+
+        $m->update(['revokedAt' => Carbon::now()]);
+        $t['client']->post("/whatsapp/conversations/{$to->id}/forward", ['clientId' => 'tela-apagada', 'messageId' => $m->id])->assertStatus(422);
+        $to->update(['lastInboundAt' => Carbon::now()->subHours(25)]);
+        $t['client']->post("/whatsapp/conversations/{$to->id}/forward", ['clientId' => 'tela-fechada', 'messageId' => $id])->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_WINDOW_CLOSED');
+        Http::assertSentCount(1);
+    }
+
+    public function test_encaminha_a_foto_com_a_legenda(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $from = $this->conversation($n);
+        $to = $this->conversation($n, '5511912345678');
+        $key = app(StorageService::class)->key($t['tenant']->id, 'whatsapp/'.$from->id, 'foto.jpg');
+        app(StorageService::class)->put($key, 'conteudo-da-foto', 'image/jpeg');
+        self::lastMessage($from)->update(['type' => 'image', 'body' => 'O documento', 'mediaKey' => $key, 'mediaMime' => 'image/jpeg', 'mediaSize' => 16, 'mediaStatus' => 'READY']);
+        Http::fake(['*/media*' => Http::response(['id' => '777']), '*/messages*' => Http::response(['messages' => [['id' => 'wamid.foto']]])]);
+        $id = $t['client']->post("/whatsapp/conversations/{$to->id}/forward", ['clientId' => 'tela-comfoto', 'messageId' => self::lastMessage($from)->id])->assertOk()->assertJsonPath('media.status', 'READY')->json('id');
+        Http::assertSent(static fn (Request $r) => str_contains($r->url(), '/messages') && $r['image'] === ['id' => '777', 'caption' => 'O documento']);
+        // Cópia própria: apagar uma conversa não tira a foto da outra.
+        $this->assertNotSame($key, WhatsAppMessage::admin()->findOrFail($id)->mediaKey);
+    }
 }

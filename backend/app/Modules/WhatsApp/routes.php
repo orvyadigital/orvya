@@ -30,10 +30,12 @@ Route::post('whatsapp/conversations/{id}/messages', [C::class, 'text']);
 Route::post('whatsapp/conversations/{id}/files', [C::class, 'file']);
 Route::post('whatsapp/conversations/{id}/voice', [C::class, 'voice']);
 Route::post('whatsapp/conversations/{id}/template', [C::class, 'template']);
+Route::post('whatsapp/conversations/{id}/forward', [C::class, 'forward']);
 Route::post('whatsapp/conversations/{id}/suggest', [C::class, 'suggest']);
 Route::post('whatsapp/conversations/{id}/fill', [C::class, 'fill']);
 Route::get('whatsapp/messages/{id}/media', [C::class, 'media']);
 Route::post('whatsapp/messages/{id}/media/retry', [C::class, 'retryMedia']);
+Route::post('whatsapp/messages/{id}/reaction', [C::class, 'react']);
 Route::post('whatsapp/messages/{id}/transcribe', [C::class, 'transcribe']);
 
 // Eventos da Meta (todos os escritórios no mesmo endereço).

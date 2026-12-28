@@ -15,6 +15,7 @@ use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -29,6 +30,12 @@ class SendService
 
     /** Legenda de foto, vídeo e documento. */
     public const MAX_CAPTION = 1024;
+
+    /** Reação enviada, pelo ID que a Meta deu a ela: a situação que chega depois não é de uma mensagem. */
+    public const REACTION = 'whatsapp:reaction:';
+
+    /** A Meta recusa reação a mensagem mais antiga. */
+    private const REACTION_DAYS = 30;
 
     public function __construct(
         private ConnectionService $connections,
@@ -102,6 +109,104 @@ class SendService
         [$text, $payload] = $this->templates->compose($t, $b['values']);
 
         return $this->deliver($conversation, $b['clientId'], ['type' => 'template', 'body' => $text, 'payload' => ['template' => $t->name]], static fn () => ['type' => 'template', 'template' => $payload], window: false);
+    }
+
+    /**
+     * Encaminha uma mensagem de uma conversa que a pessoa atende para outra. Sai como mensagem nova: a API da Meta não tem a
+     * marca "Encaminhada" para quem recebe, então ela só aparece no Orvya.
+     *
+     * @param  array{clientId: string, messageId: string}  $b
+     */
+    public function forward(string $conversationId, array $b): WhatsAppMessage
+    {
+        $conversation = $this->open($conversationId);
+        if ($existing = $this->existing($conversation->id, $b['clientId'])) {
+            return $existing;
+        }
+        $m = WhatsAppMessage::query()->where('id', $b['messageId'])->first() ?? throw Errors::notFound('Mensagem não encontrada.');
+        $this->access->conversation($m->conversationId);
+        $refused = static fn () => Errors::rule('WHATSAPP_FORWARD_UNAVAILABLE', 'Esta mensagem não pode ser encaminhada.');
+        if ($m->revokedAt !== null) {
+            throw $refused();
+        }
+        $payload = (array) $m->payload;
+        $mark = ['forwarded' => true];
+        if (in_array($m->type, MessageParser::MEDIA, true)) {
+            if ($m->mediaStatus !== 'READY' || ! $m->mediaKey) {
+                throw Errors::rule('WHATSAPP_FORWARD_UNAVAILABLE', 'O arquivo desta mensagem não está disponível para encaminhar.');
+            }
+            if ((int) $m->mediaSize > OutgoingFile::MAX_BYTES) {
+                throw Errors::field('messageId', 'O arquivo passa de 25 MB.');
+            }
+            $bytes = $this->storage->getBuffer($m->mediaKey);
+            $name = $m->mediaName ?? MediaService::fallbackName($m);
+            [$type, $mime] = [$m->type, (string) $m->mediaMime];
+            if ($type === 'document') {
+                // O cliente pode ter mandado um tipo que a Meta não aceita de volta: a conferência é a do envio comum.
+                $file = OutgoingFile::from($bytes, $name, 'messageId');
+                [$type, $mime, $name] = [$file->type, $file->mime, $file->name];
+            }
+            $caption = in_array($type, ['image', 'video', 'document'], true) ? mb_substr(trim((string) $m->body), 0, self::MAX_CAPTION) : '';
+
+            return $this->media($conversation, $b['clientId'], $type, $bytes, $mime, $name, $caption !== '' ? $caption : null, ['payload' => $mark]);
+        }
+        if ($m->type === 'location' && isset($payload['latitude'], $payload['longitude'])) {
+            $place = ['latitude' => $payload['latitude'], 'longitude' => $payload['longitude']] + ($m->body ? ['name' => mb_substr($m->body, 0, 1000)] : []);
+
+            return $this->deliver($conversation, $b['clientId'], ['type' => 'location', 'body' => $m->body, 'payload' => $mark + $payload], static fn () => ['type' => 'location', 'location' => $place]);
+        }
+        if ($m->type === 'contacts') {
+            $cards = array_values(array_map(static fn ($c) => [
+                'name' => ['formatted_name' => $c['name'], 'first_name' => $c['name']],
+                'phones' => array_map(static fn ($p) => ['phone' => $p, 'type' => 'CELL'], (array) ($c['phones'] ?? [])),
+            ], array_filter((array) ($payload['contacts'] ?? []), static fn ($c) => is_array($c) && ($c['name'] ?? '') !== '')));
+            if ($cards === []) {
+                throw $refused();
+            }
+
+            return $this->deliver($conversation, $b['clientId'], ['type' => 'contacts', 'body' => $m->body, 'payload' => $mark + $payload], static fn () => ['type' => 'contacts', 'contacts' => $cards]);
+        }
+        if (! in_array($m->type, ['text', 'template'], true) || trim((string) $m->body) === '') {
+            throw $refused();
+        }
+        $body = self::required((string) $m->body, self::MAX_TEXT);
+
+        return $this->deliver($conversation, $b['clientId'], ['type' => 'text', 'body' => $body, 'payload' => $mark], static fn () => ['type' => 'text', 'text' => ['body' => $body, 'preview_url' => true]]);
+    }
+
+    /** Reação do escritório a uma mensagem: uma por mensagem, e o emoji vazio a tira. Não conta como resposta. */
+    public function react(string $messageId, string $emoji): WhatsAppMessage
+    {
+        $m = WhatsAppMessage::query()->where('id', $messageId)->first() ?? throw Errors::notFound('Mensagem não encontrada.');
+        $conversation = $this->open($m->conversationId);
+        if ($m->wamid === null || $m->revokedAt !== null || $m->status === 'FAILED') {
+            throw Errors::rule('WHATSAPP_REACTION_UNAVAILABLE', 'Não dá para reagir a esta mensagem.');
+        }
+        if ($m->sentAt->lt(Carbon::now()->subDays(self::REACTION_DAYS))) {
+            throw Errors::rule('WHATSAPP_REACTION_UNAVAILABLE', 'O WhatsApp só aceita reação a mensagens dos últimos '.self::REACTION_DAYS.' dias.');
+        }
+        $connection = $this->sendable($conversation);
+        $to = $conversation->waId !== null ? ['to' => $conversation->waId] : ['recipient' => $conversation->bsuid];
+        $sent = $this->guarded($connection, fn () => $this->connections->client($connection)->message($connection->phoneNumberId, $to + ['type' => 'reaction', 'reaction' => ['message_id' => $m->wamid, 'emoji' => $emoji]]));
+        Cache::put(self::REACTION.$sent['wamid'], $m->id, 3 * 86400);
+        $m = self::setReaction($m->id, 'out', $emoji) ?? $m;
+        $this->access->changed($connection, $conversation->id);
+
+        return $m;
+    }
+
+    /** Grava a reação de um lado (`in`, o cliente; `out`, o escritório) sem perder a do outro, que pode chegar junto. */
+    public static function setReaction(string $messageId, string $side, string $emoji): ?WhatsAppMessage
+    {
+        return Db::tx(static function () use ($messageId, $side, $emoji) {
+            $m = WhatsAppMessage::query()->where('id', $messageId)->lockForUpdate()->first();
+            if ($m) {
+                $reactions = array_filter(array_merge((array) $m->reactions, [$side => mb_substr($emoji, 0, 16)]));
+                $m->update(['reactions' => $reactions === [] ? new \stdClass : $reactions]);
+            }
+
+            return $m;
+        });
     }
 
     /** Resposta automática do Orvya IA. `$stillValid` é conferido com a conversa travada: se alguém respondeu, não sai. */

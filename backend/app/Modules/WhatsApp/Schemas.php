@@ -55,7 +55,7 @@ final class Schemas
     public static function listQuery(): Schema
     {
         return Z::object([
-            'box' => Z::enum(['MINE', 'UNASSIGNED', 'ALL', 'CLOSED'])->default('ALL'),
+            'box' => Z::enum(['MINE', 'UNASSIGNED', 'ALL', 'CLOSED', 'ANY'])->default('ALL'),
             'q' => Z::string()->trim()->max(100)->optional(),
             'connectionId' => self::id()->optional(),
             'contactId' => self::id()->optional(),
@@ -97,6 +97,18 @@ final class Schemas
             // Resposta rápida com anexo: o arquivo sai do cadastro, com o texto da caixa como legenda.
             'quickReplyId' => self::id()->optional()->nullable(),
         ]);
+    }
+
+    public static function forward(): Schema
+    {
+        return Z::object(['clientId' => self::clientId(), 'messageId' => self::id('Escolha a mensagem')]);
+    }
+
+    /** Um emoji, ou vazio para tirar a reação. */
+    public static function reaction(): Schema
+    {
+        return Z::object(['emoji' => Z::string()->trim()->max(40, 'Escolha um emoji.')
+            ->refine(static fn ($v) => preg_match('/^[^\p{L}\s<>]*$/Du', (string) $v) === 1 && ! ctype_digit((string) $v), 'Escolha um emoji.')]);
     }
 
     public static function file(): Schema

@@ -124,7 +124,7 @@ class MediaService
         ]));
     }
 
-    private static function fallbackName(WhatsAppMessage $m): string
+    public static function fallbackName(WhatsAppMessage $m): string
     {
         $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'video/mp4' => 'mp4', 'audio/ogg' => 'ogg', 'audio/mpeg' => 'mp3', 'audio/mp4' => 'm4a', 'application/pdf' => 'pdf'][$m->mediaMime] ?? 'bin';
 

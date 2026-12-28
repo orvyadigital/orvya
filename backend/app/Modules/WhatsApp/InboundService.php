@@ -11,6 +11,7 @@ use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Alerts\AlertsService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
@@ -109,9 +110,7 @@ class InboundService
         if ($type === 'reaction') {
             $target = $this->byWamid((string) ($m['reaction']['message_id'] ?? ''));
             if ($target) {
-                $emoji = trim((string) ($m['reaction']['emoji'] ?? ''));
-                $reactions = array_filter(array_merge((array) $target->reactions, [$side => mb_substr($emoji, 0, 16)]));
-                $target->update(['reactions' => $reactions === [] ? new \stdClass : $reactions]);
+                SendService::setReaction($target->id, $side, trim((string) ($m['reaction']['emoji'] ?? '')));
                 $this->access->changed($c, $target->conversationId);
             }
 
@@ -250,6 +249,15 @@ class InboundService
         $wamid = (string) ($s['id'] ?? '');
         $status = strtoupper((string) ($s['status'] ?? ''));
         if ($wamid === '' || (! isset(self::RANK[$status]) && $status !== 'FAILED')) {
+            return true;
+        }
+        // Situação de uma reação do escritório: não é mensagem, e só a recusa muda a tela.
+        if ($reacted = Cache::get(SendService::REACTION.$wamid)) {
+            if ($status === 'FAILED' && ($target = SendService::setReaction((string) $reacted, 'out', ''))) {
+                $this->connections->observe($c, isset($s['errors'][0]['code']) ? (int) $s['errors'][0]['code'] : null);
+                $this->access->changed($c, $target->conversationId);
+            }
+
             return true;
         }
         $message = Db::tx(function () use ($wamid, $status, $s) {
