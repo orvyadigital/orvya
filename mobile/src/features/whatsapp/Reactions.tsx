@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { LiquidGlass } from '@/components/Glass';
 import { Glyph } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { colors, floatingShadow, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { putMessage } from './api';
 import type { Message } from './types';
 
@@ -60,7 +61,7 @@ export function ReactionBar({
   // A que foi escolhida na lista completa também aparece, para dar para tirar.
   const extra = current && !QUICK.some(([emoji]) => emoji === current) ? current : null;
   return (
-    <View style={[styles.bar, style]}>
+    <LiquidGlass still style={[styles.bar, style]}>
       {QUICK.map(([emoji, name]) => (
         <Pressable
           key={emoji}
@@ -89,7 +90,7 @@ export function ReactionBar({
           <Glyph name="plus" size={20} color={colors.muted} />
         )}
       </Pressable>
-    </View>
+    </LiquidGlass>
   );
 }
 
@@ -97,14 +98,12 @@ export const REACTION_BAR_HEIGHT = 52;
 
 const styles = StyleSheet.create({
   bar: {
-    ...floatingShadow,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
     height: REACTION_BAR_HEIGHT,
     paddingHorizontal: space.xs + 2,
     borderRadius: REACTION_BAR_HEIGHT / 2,
-    backgroundColor: colors.raised,
   },
   item: {
     width: size.control,

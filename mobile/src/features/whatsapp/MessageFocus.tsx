@@ -10,12 +10,14 @@ import Animated, {
   ZoomIn,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LIQUID_GLASS, LiquidGlass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import type { MenuAction } from '@/components/Menu';
 import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, floatingShadow, size, space } from '@/theme';
+import { alpha, colors, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
+import { CORNER } from './MessageBubble';
 import { REACTION_BAR_HEIGHT, ReactionBar } from './Reactions';
 
 /** Onde o balão está na janela. */
@@ -27,12 +29,14 @@ export interface Rect {
 }
 
 const ROW = size.touch;
-const MENU_WIDTH = 250;
 const GAP = space.sm;
+/** Respiro do menu de vidro, em que a opção tocada tem os próprios cantos. */
+const PAD = LIQUID_GLASS ? 6 : 0;
 
 /**
- * Mensagem em destaque no iPhone, como no WhatsApp: a conversa escurece, o balão fica à frente com a barra de reações em cima e
- * as opções embaixo. Perto das bordas, tudo anda até caber na tela.
+ * Mensagem em destaque no iPhone, como no WhatsApp: a conversa escurece só um pouco e continua visível, e o balão fica à frente
+ * com a barra de reações em cima e as opções embaixo, as duas de vidro. Perto das bordas, tudo anda até caber na tela. O menu
+ * imita o do sistema: do iOS 26 em diante, com o ícone antes do nome e sem divisórias.
  */
 export function MessageFocus({
   rect,
@@ -58,7 +62,7 @@ export function MessageFocus({
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const above = onReact ? REACTION_BAR_HEIGHT + GAP : 0;
-  const menu = actions.length * ROW;
+  const menu = actions.length ? actions.length * ROW + PAD * 2 : 0;
   const top = insets.top + space.sm + above;
   const bottom = height - insets.bottom - space.lg - menu - GAP;
   // Uma mensagem maior que a tela aparece cortada: o que importa são as opções dela.
@@ -136,57 +140,69 @@ export function MessageFocus({
         >
           {children}
         </View>
-        <Animated.View
-          entering={ZoomIn.springify().dampingRatio(0.8).duration(320).reduceMotion(ReduceMotion.System)}
-          style={[
-            styles.at,
-            styles.menu,
-            { top: target + shown + GAP },
-            mine ? { right: space.md } : { left: space.md },
-          ]}
-        >
-          {actions.map((action, index) => (
-            <Pressable
-              key={action.label}
-              accessibilityRole="menuitem"
-              accessibilityLabel={action.label}
-              onPress={run(action.onPress)}
-              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-            >
-              <Text variant="input" tone={action.destructive ? 'danger' : 'default'} style={styles.label}>
-                {action.label}
-              </Text>
-              {action.icon && (
-                <Icon name={action.icon} color={action.destructive ? colors.alert : colors.action} />
-              )}
-              {index < actions.length - 1 && <RowLine inset={0} />}
-            </Pressable>
-          ))}
-        </Animated.View>
+        {actions.length > 0 && (
+          <Animated.View
+            entering={ZoomIn.springify().dampingRatio(0.8).duration(320).reduceMotion(ReduceMotion.System)}
+            style={[
+              styles.at,
+              { top: target + shown + GAP },
+              mine ? { right: space.md } : { left: space.md },
+            ]}
+          >
+            <LiquidGlass still style={styles.menu}>
+              {actions.map((action, index) => {
+                const icon = action.icon && (
+                  <Icon name={action.icon} color={action.destructive ? colors.alert : colors.action} />
+                );
+                return (
+                  <Pressable
+                    key={action.label}
+                    accessibilityRole="menuitem"
+                    accessibilityLabel={action.label}
+                    onPress={run(action.onPress)}
+                    style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+                  >
+                    {LIQUID_GLASS && icon}
+                    <Text
+                      variant="input"
+                      tone={action.destructive ? 'danger' : 'default'}
+                      style={styles.label}
+                    >
+                      {action.label}
+                    </Text>
+                    {!LIQUID_GLASS && icon}
+                    {!LIQUID_GLASS && index < actions.length - 1 && <RowLine inset={0} />}
+                  </Pressable>
+                );
+              })}
+            </LiquidGlass>
+          </Animated.View>
+        )}
       </Animated.View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  dim: { backgroundColor: colors.dim },
+  dim: { backgroundColor: LIQUID_GLASS ? alpha(colors.dim, 0.45) : colors.dim },
   at: { position: 'absolute' },
-  cut: { overflow: 'hidden', borderRadius: 17 },
+  cut: { overflow: 'hidden', borderRadius: CORNER },
   menu: {
-    ...floatingShadow,
-    width: MENU_WIDTH,
-    overflow: 'hidden',
-    borderRadius: 16,
+    minWidth: 250,
+    maxWidth: 320,
+    padding: PAD,
+    overflow: LIQUID_GLASS ? 'visible' : 'hidden',
+    borderRadius: LIQUID_GLASS ? ROW / 2 + PAD : 16,
     borderCurve: 'continuous',
-    backgroundColor: colors.raised,
   },
   action: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: ROW,
     gap: space.md,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: LIQUID_GLASS ? space.md : space.lg,
+    borderRadius: LIQUID_GLASS ? ROW / 2 : 0,
   },
-  label: { flex: 1 },
+  label: { flexGrow: 1, flexShrink: 1 },
   pressed: { backgroundColor: colors.pressed },
 });

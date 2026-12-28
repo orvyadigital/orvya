@@ -2,7 +2,15 @@ import { duration, hour } from '@orvya/shared/whatsapp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Avatar } from '@/components/Avatar';
 import { Button, IconButton } from '@/components/Button';
@@ -12,19 +20,39 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { openExternalLink } from '@/lib/links';
-import { alpha, colors, size, space, useLayout, useShade, type Color } from '@/theme';
+import { colors, hairline, size, space, useLayout, useShade, type Color } from '@/theme';
 import { keys } from './api';
 import type { AvatarOf } from './ContactAvatar';
 import { FormattedText } from './FormattedText';
-import { isSound, photoBox } from './media';
-import { FileCard, MessageMedia, PlayMark } from './MessageMedia';
+import { isSound, knownSize, photoBox } from './media';
+import { FileCard, MessageMedia, PhotoFoot, PlayMark } from './MessageMedia';
 import type { Outgoing } from './outbox';
 import { Quote } from './Quote';
 import { senderOf, STATUS, statusOf } from './status';
 import type { Message } from './types';
 
-/** Fundo do que o escritório escreve; o que o cliente escreve fica no fundo dos blocos. */
-const MINE = colors.primary100;
+const ANDROID = Platform.OS === 'android';
+/** Canto do balão, mais redondo no iPhone. */
+export const CORNER = ANDROID ? 17 : 20;
+/** Moldura em volta da foto. No iPhone não há: ela vai até a borda do balão. */
+const FRAME = ANDROID ? space.xs : 0;
+
+/** Cantos da foto: no iPhone, os do balão onde ela encosta na borda dele, e retos onde há texto em cima ou embaixo. */
+const cornersOf = (head: boolean, caption: boolean): ViewStyle =>
+  ANDROID
+    ? { borderRadius: 14 }
+    : {
+        borderTopLeftRadius: head ? 0 : CORNER,
+        borderTopRightRadius: head ? 0 : CORNER,
+        borderBottomLeftRadius: caption ? 0 : CORNER,
+        borderBottomRightRadius: caption ? 0 : CORNER,
+      };
+
+/** O que o escritório escreve fica no azul claro; o que o cliente escreve, na cor dos blocos. */
+function useBubbleColor(mine: boolean): Color {
+  const fill = useFill();
+  return mine ? colors.primary100 : fill;
+}
 
 /** Largura do maior balão, com uma folga do outro lado para se ver quem escreveu. */
 export function useBubbleRoom(): number {
@@ -34,16 +62,23 @@ export function useBubbleRoom(): number {
   return Math.min(Math.round((screen - space.md * 2) * 0.84), 460);
 }
 
-/** A ponta do balão, na primeira mensagem de cada sequência. */
+/** A ponta do balão, a de cada WhatsApp: no iPhone, uma curva que sai do canto de baixo; no Android, um bico no alto. */
+const TAIL = ANDROID
+  ? { width: 9, height: 13, d: 'M0 0h6.8c1.8 0 2.6 1.6 1.5 3L0 13z' }
+  : {
+      width: 26,
+      height: 20,
+      d: 'M21 0V10C21 14.6 22.9 17.9 25.6 19.4C26.2 19.7 26 20 25.4 20C22.6 20.1 19.6 19.2 17.6 17.6C15 19.2 11.5 20 8 20H0V0z',
+    };
+
+/** Desenhada para a direita, a do escritório; a do cliente é a mesma no espelho. */
 function Tail({ mine, color }: { mine: boolean; color: Color }) {
   const shade = useShade();
+  const { width, height, d } = TAIL;
   return (
     <View pointerEvents="none" style={[styles.tail, mine ? styles.tailMine : styles.tailTheirs]}>
-      <Svg width={9} height={13} viewBox="0 0 9 13">
-        <Path
-          d={mine ? 'M0 0h6.8c1.8 0 2.6 1.6 1.5 3L0 13z' : 'M9 0H2.2C.4 0-.4 1.6.7 3L9 13z'}
-          fill={shade(color)}
-        />
+      <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        <Path d={d} fill={shade(color)} />
       </Svg>
     </View>
   );
@@ -53,21 +88,23 @@ function Tail({ mine, color }: { mine: boolean; color: Color }) {
 function Shell({
   mine,
   first,
+  last,
   bare,
   media,
   children,
 }: {
   mine: boolean;
   first: boolean;
-  /** Figurinha: sem fundo. */
+  last: boolean;
+  /** Sem fundo nem ponta: a figurinha e, no iPhone, a foto sem texto nenhum. */
   bare?: boolean;
-  /** Foto ou vídeo: o respiro é menor. */
+  /** Foto ou vídeo: o respiro é o da moldura. */
   media?: boolean;
   children: ReactNode;
 }) {
-  const fill = useFill();
   const room = useBubbleRoom();
-  const color = mine ? MINE : fill;
+  const color = useBubbleColor(mine);
+  const pointed = !bare && (ANDROID ? first : last);
   return (
     <View
       style={[
@@ -75,10 +112,10 @@ function Shell({
         { maxWidth: room },
         media && styles.withMedia,
         bare ? styles.bare : { backgroundColor: color },
-        first && !bare && (mine ? styles.firstMine : styles.firstTheirs),
+        ANDROID && pointed && (mine ? styles.firstMine : styles.firstTheirs),
       ]}
     >
-      {first && !bare && <Tail mine={mine} color={color} />}
+      {pointed && <Tail mine={mine} color={color} />}
       {children}
     </View>
   );
@@ -148,8 +185,10 @@ export interface BubbleProps {
   conversationId: string;
   contact: AvatarOf;
   contactName: string;
-  /** Começa uma sequência: leva a ponta do balão e o nome de quem respondeu. */
+  /** Começa uma sequência: leva o nome de quem respondeu e, no Android, a ponta do balão. */
   first: boolean;
+  /** Termina a sequência: no iPhone, leva a ponta do balão. */
+  last: boolean;
   /** Dá para transcrever: há o recurso, a pessoa pode escrever e o processo não corre em segredo. */
   transcription: boolean;
   onOpenMedia: (message: Message) => void;
@@ -163,14 +202,18 @@ export function MessageBubble({
   contact,
   contactName,
   first,
+  last,
   transcription,
   onOpenMedia,
   onOpenQuote,
 }: BubbleProps) {
   const room = useBubbleRoom();
+  const [photo, setPhoto] = useState(() => knownSize(message.id));
+  const box = photoBox(photo, Math.min(room - FRAME * 2, 320));
   const mine = message.direction === 'OUT';
+  const color = useBubbleColor(mine);
   const sender = senderOf(message);
-  const ready = message.media?.status === 'READY';
+  const ready = message.media?.status === 'READY' && !message.revoked;
   const sound = isSound(message.type);
   const sticker = message.type === 'sticker' && ready;
   const visual = (message.type === 'image' || message.type === 'video') && ready;
@@ -183,30 +226,49 @@ export function MessageBubble({
   const over = visual && !body;
   const audioMeta = sound && ready && !message.transcript;
   const end = <MetaSpace text={metaText(message)} />;
+  const signed = !!sender && first && !sticker;
+  const relayed = !!forwarded && !message.revoked;
+  const headed = signed || relayed || !!message.replyTo;
   return (
-    <Shell mine={mine} first={first} bare={sticker} media={visual}>
-      {sender && first && !sticker && (
-        <Above
-          icon={message.origin === 'AI' ? 'assistant' : message.origin === 'PHONE' ? 'mobile' : undefined}
+    <Shell
+      mine={mine}
+      first={first}
+      last={last}
+      bare={sticker || (!ANDROID && over && !headed)}
+      media={visual}
+    >
+      {headed && (
+        <View
+          style={[
+            styles.head,
+            visual && [styles.headOnPhoto, { width: box.width }],
+            sticker && [styles.plate, { backgroundColor: color }],
+          ]}
         >
-          {sender}
-        </Above>
-      )}
-      {forwarded && !message.revoked && (
-        <Above icon="forward" forwarded>
-          Encaminhada
-        </Above>
-      )}
-      {message.replyTo && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint="Mostra a mensagem citada"
-          disabled={!onOpenQuote}
-          onPress={() => onOpenQuote?.(message.replyTo!.id)}
-          style={styles.quote}
-        >
-          <Quote quoted={message.replyTo} contactName={contactName} />
-        </Pressable>
+          {signed && (
+            <Above
+              icon={message.origin === 'AI' ? 'assistant' : message.origin === 'PHONE' ? 'mobile' : undefined}
+            >
+              {sender}
+            </Above>
+          )}
+          {relayed && (
+            <Above icon="forward" forwarded>
+              Encaminhada
+            </Above>
+          )}
+          {message.replyTo && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Mostra a mensagem citada"
+              disabled={!onOpenQuote}
+              onPress={() => onOpenQuote?.(message.replyTo!.id)}
+              style={styles.quote}
+            >
+              <Quote quoted={message.replyTo} contactName={contactName} />
+            </Pressable>
+          )}
+        </View>
       )}
       {message.revoked && (
         <View style={styles.revoked}>
@@ -223,8 +285,10 @@ export function MessageBubble({
             message={message}
             conversationId={conversationId}
             contact={contact}
-            room={Math.min(room - space.xs * 2, 320)}
+            box={box}
+            corners={cornersOf(headed, !!body)}
             meta={audioMeta && <Meta message={message} />}
+            onMeasure={setPhoto}
             onOpen={() => onOpenMedia(message)}
           />
         </View>
@@ -268,7 +332,7 @@ export function MessageBubble({
         </Text>
       )}
       {body && (
-        <View style={visual && styles.caption}>
+        <View style={visual && [styles.caption, { width: box.width }]}>
           <FormattedText text={body} end={end} />
         </View>
       )}
@@ -278,7 +342,10 @@ export function MessageBubble({
       {!audioMeta && (
         <View
           pointerEvents="none"
-          style={over ? styles.metaOver : inText ? styles.metaCorner : styles.metaLine}
+          style={[
+            over ? styles.metaOver : inText ? styles.metaCorner : styles.metaLine,
+            sticker && [styles.timePlate, { backgroundColor: color }],
+          ]}
         >
           <Meta message={message} light={over} />
         </View>
@@ -383,18 +450,21 @@ export function Failure({ message }: { message: Message }) {
 export function PendingBubble({
   item,
   first,
+  last,
   contactName,
   onRetry,
   onDismiss,
 }: {
   item: Outgoing;
   first: boolean;
+  last: boolean;
   contactName: string;
   onRetry: () => void;
   onDismiss: () => void;
 }) {
-  const room = Math.min(useBubbleRoom() - space.xs * 2, 320);
+  const room = useBubbleRoom();
   const [photo, setPhoto] = useState<{ width: number; height: number }>();
+  const box = photoBox(photo, Math.min(room - FRAME * 2, 320));
   const failed = item.state === 'failed';
   const label =
     item.kind === 'voice'
@@ -409,23 +479,29 @@ export function PendingBubble({
   const video = !!file?.mime.startsWith('video/');
   const visual = picture || video;
   const body = item.kind === 'voice' ? '' : item.body;
+  const over = visual && !body;
   const time = hour(item.createdAt);
+  const headed = item.kind === 'forward' || !!item.replyTo;
   return (
     <View style={styles.pending}>
       <View style={!failed && styles.sending}>
-        <Shell mine first={first} media={visual}>
-          {item.kind === 'forward' && (
-            <Above icon="forward" forwarded>
-              Encaminhada
-            </Above>
-          )}
-          {item.replyTo && (
-            <View style={styles.quote}>
-              <Quote quoted={item.replyTo} contactName={contactName} />
+        <Shell mine first={first} last={last} bare={!ANDROID && over && !headed} media={visual}>
+          {headed && (
+            <View style={[styles.head, visual && [styles.headOnPhoto, { width: box.width }]]}>
+              {item.kind === 'forward' && (
+                <Above icon="forward" forwarded>
+                  Encaminhada
+                </Above>
+              )}
+              {item.replyTo && (
+                <View style={styles.quote}>
+                  <Quote quoted={item.replyTo} contactName={contactName} />
+                </View>
+              )}
             </View>
           )}
           {file && visual && (
-            <View style={[styles.outgoing, photoBox(photo, room)]}>
+            <View style={[styles.outgoing, box, cornersOf(headed, !!body)]}>
               {picture ? (
                 <Image
                   source={file.uri}
@@ -438,6 +514,7 @@ export function PendingBubble({
               ) : (
                 <PlayMark />
               )}
+              {over && picture && <PhotoFoot />}
               {!failed && !video && <ActivityIndicator color={colors.inverse} />}
             </View>
           )}
@@ -454,7 +531,7 @@ export function PendingBubble({
             </View>
           )}
           {!!body && (
-            <View style={visual && styles.caption}>
+            <View style={visual && [styles.caption, { width: box.width }]}>
               <FormattedText
                 text={body}
                 end={<MetaSpace text={`\u00A0\u00A0${time}${'\u00A0'.repeat(8)}`} />}
@@ -463,16 +540,16 @@ export function PendingBubble({
           )}
           <View
             pointerEvents="none"
-            style={visual && !body ? styles.metaOver : body ? styles.metaCorner : styles.metaLine}
+            style={over ? styles.metaOver : body ? styles.metaCorner : styles.metaLine}
           >
             <View style={styles.meta}>
-              <Text variant="tiny" tone={visual && !body ? 'inverse' : 'muted'} maxFontSizeMultiplier={1.2}>
+              <Text variant="tiny" tone={over ? 'inverse' : 'muted'} maxFontSizeMultiplier={1.2}>
                 {time}
               </Text>
               <Icon
                 name={failed ? 'exclamation-circle' : 'clock'}
                 size="small"
-                color={failed ? colors.alert : visual && !body ? colors.inverse : colors.muted}
+                color={failed ? colors.alert : over ? colors.inverse : colors.muted}
                 label={failed ? 'Não enviada' : 'Enviando'}
               />
             </View>
@@ -497,48 +574,53 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: 7,
     gap: space.xs,
-    borderRadius: 17,
+    borderRadius: CORNER,
     borderCurve: 'continuous',
   },
-  withMedia: { padding: space.xs },
+  // Os mesmos nomes do balão de texto: um `padding` só não venceria os dois de lá.
+  withMedia: { paddingHorizontal: FRAME, paddingVertical: FRAME },
   bare: { paddingHorizontal: 0 },
   firstMine: { borderTopRightRadius: 0 },
   firstTheirs: { borderTopLeftRadius: 0 },
-  tail: { position: 'absolute', top: 0 },
-  tailMine: { right: -7 },
-  tailTheirs: { left: -7 },
+  tail: { position: 'absolute', ...(ANDROID ? { top: 0 } : { bottom: 0 }) },
+  tailMine: { right: ANDROID ? -7 : -5 },
+  tailTheirs: { left: ANDROID ? -7 : -5, transform: [{ scaleX: -1 }] },
   above: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   shrink: { flexShrink: 1 },
   italic: { fontStyle: 'italic' },
+  head: { gap: space.xs },
+  // O respiro do balão de texto, que o da foto não tem.
+  headOnPhoto: { paddingHorizontal: space.md - FRAME, paddingTop: 7 - FRAME },
+  // A figurinha não tem balão: o que vem junto dela ganha um fundo, para se ler sobre o da conversa.
+  plate: {
+    paddingHorizontal: space.md,
+    paddingVertical: 7,
+    borderRadius: CORNER,
+    borderCurve: 'continuous',
+  },
+  timePlate: { paddingHorizontal: space.sm, paddingVertical: 3, borderRadius: 11 },
   quote: { marginHorizontal: -space.xs, marginTop: -1 },
   revoked: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   place: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
   contact: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 200 },
-  caption: { paddingHorizontal: space.sm, paddingBottom: 3 },
+  caption: { paddingHorizontal: space.md - FRAME, paddingBottom: 7 - FRAME },
   transcript: { paddingTop: 2 },
   start: { alignSelf: 'flex-start' },
   invisible: { color: 'transparent' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   metaCorner: { position: 'absolute', right: 10, bottom: 5 },
   metaLine: { alignSelf: 'flex-end' },
-  metaOver: {
-    position: 'absolute',
-    right: space.sm + 2,
-    bottom: space.sm + 2,
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 9,
-    backgroundColor: alpha('#000000', 0.42),
-  },
+  metaOver: { position: 'absolute', right: FRAME + space.md, bottom: FRAME + 6 },
   reactions: {
     minHeight: 26,
     justifyContent: 'center',
     marginTop: -7,
-    marginHorizontal: space.sm,
+    // Livre da ponta do balão, que no iPhone fica embaixo.
+    marginHorizontal: ANDROID ? space.sm : space.lg,
     paddingHorizontal: 7,
     borderRadius: 13,
-    borderWidth: 2,
-    borderColor: colors.background,
+    borderWidth: hairline,
+    borderColor: colors.border,
     backgroundColor: colors.raised,
   },
   failure: { maxWidth: 320, paddingTop: 2, paddingHorizontal: space.xs },
@@ -548,7 +630,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderRadius: 14,
     borderCurve: 'continuous',
     backgroundColor: colors.gray,
   },

@@ -2,7 +2,7 @@ import { fileSize } from '@orvya/shared/whatsapp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
@@ -11,18 +11,16 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api, authenticatedSource } from '@/lib/api';
 import { openFile } from '@/lib/files';
-import { alpha, colors, space } from '@/theme';
+import { alpha, colors, gradient, radius, space } from '@/theme';
 import { keys } from './api';
-import { AudioStrip } from './AudioStrip';
+import { AudioStrip, SPEAKER } from './AudioStrip';
 import { ContactAvatar, type AvatarOf } from './ContactAvatar';
 import {
   isPicture,
   isSound,
-  knownSize,
   mediaLabel,
   mediaPath,
   mediaRequest,
-  photoBox,
   rememberSize,
   soundQuery,
   useSound,
@@ -65,22 +63,29 @@ export const PlayMark = ({ side = 52 }: { side?: number }) => (
   </View>
 );
 
-/** Quem falou, ao lado do áudio: a foto do contato, as iniciais da pessoa do grupo ou do escritório ou o ícone de onde veio. */
+/** O pé escurecido da foto sem legenda, para a hora em branco se ler sobre qualquer imagem. */
+export const PhotoFoot = () => <View pointerEvents="none" style={styles.foot} />;
+
+/**
+ * Quem falou, ao lado do áudio: a foto do contato, as iniciais da pessoa do grupo ou do escritório ou o ícone de onde veio. O
+ * microfone fica do lado das ondas, que no áudio recebido vêm antes da foto.
+ */
 function Speaker({ message, contact }: { message: Message; contact: AvatarOf }) {
+  const received = message.direction === 'IN';
   return (
     <View>
-      {message.direction === 'IN' && message.author ? (
-        <Avatar size={42} name={message.author} />
-      ) : message.direction === 'IN' ? (
-        <ContactAvatar conversation={contact} size={42} />
+      {received && message.author ? (
+        <Avatar size={SPEAKER} name={message.author} />
+      ) : received ? (
+        <ContactAvatar conversation={contact} size={SPEAKER} />
       ) : (
         <Avatar
-          size={42}
+          size={SPEAKER}
           name={message.sentBy}
           icon={message.origin === 'AI' ? 'assistant' : message.sentBy ? undefined : 'mobile'}
         />
       )}
-      <View style={styles.mic}>
+      <View style={[styles.mic, received ? styles.micBefore : styles.micAfter]}>
         <Icon
           name="microphone"
           size="small"
@@ -91,25 +96,31 @@ function Speaker({ message, contact }: { message: Message; contact: AvatarOf }) 
   );
 }
 
-/** Foto, figurinha, vídeo, áudio ou documento de uma mensagem, com o que falta para ele chegar. */
-export function MessageMedia({
-  message,
-  conversationId,
-  contact,
-  room,
-  meta,
-  onOpen,
-}: {
+interface PictureProps {
   message: Message;
-  conversationId: string;
-  contact: AvatarOf;
-  /** Largura para a foto. */
-  room: number;
-  /** No áudio, a hora fica na linha da duração. */
-  meta?: ReactNode;
+  /** Medida da foto ou do vídeo no balão. */
+  box: { width: number; height: number };
+  /** Cantos da foto ou do vídeo, que dependem do que mais há no balão. */
+  corners: ViewStyle;
+  /** A medida verdadeira da foto, que só se sabe quando ela chega. */
+  onMeasure: (size: { width: number; height: number }) => void;
   /** Abre a foto ou o vídeo na tela inteira. */
   onOpen: () => void;
+}
+
+/** Foto, figurinha, vídeo, áudio ou documento de uma mensagem, com o que falta para ele chegar. */
+export function MessageMedia({
+  conversationId,
+  contact,
+  meta,
+  ...picture
+}: PictureProps & {
+  conversationId: string;
+  contact: AvatarOf;
+  /** No áudio, a hora fica na linha da duração. */
+  meta?: ReactNode;
 }) {
+  const { message, box, corners, onOpen } = picture;
   const client = useQueryClient();
   const toast = useToast();
   const media = message.media!;
@@ -155,7 +166,7 @@ export function MessageMedia({
         <Text tone="muted">{`Recebendo ${label.toLowerCase()}…`}</Text>
       </View>
     );
-  if (isPicture(message.type)) return <Photo message={message} room={room} onOpen={onOpen} />;
+  if (isPicture(message.type)) return <Photo {...picture} />;
   if (isSound(message.type)) return <Voice message={message} contact={contact} meta={meta} />;
   if (message.type === 'video')
     return (
@@ -163,7 +174,7 @@ export function MessageMedia({
         accessibilityRole="button"
         accessibilityLabel={`Ver vídeo${media.size ? ` (${fileSize(media.size)})` : ''}`}
         onPress={onOpen}
-        style={[styles.video, photoBox(undefined, room)]}
+        style={[styles.video, box, corners]}
       >
         <PlayMark />
         <View style={styles.videoInfo}>
@@ -195,16 +206,15 @@ export function MessageMedia({
   );
 }
 
-function Photo({ message, room, onOpen }: { message: Message; room: number; onOpen: () => void }) {
+function Photo({ message, box, corners, onMeasure, onOpen }: PictureProps) {
   const sticker = message.type === 'sticker';
   const label = mediaLabel(message.type);
-  const [size, setSize] = useState(() => knownSize(message.id));
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const box = sticker ? { width: 150, height: 150 } : photoBox(size, room);
+  const shape = sticker ? styles.sticker : [styles.photo, box, corners];
   if (state === 'failed')
     return (
-      <View style={styles.problem}>
-        <Text tone="muted">{`${label} não carregou.`}</Text>
+      <View style={[shape, styles.broken]}>
+        <Text tone="muted" align="center">{`${label} não carregou.`}</Text>
         <Button size="sm" variant="neutral" title="Tentar de novo" onPress={() => setState('loading')} />
       </View>
     );
@@ -213,7 +223,7 @@ function Photo({ message, room, onOpen }: { message: Message; room: number; onOp
       accessibilityRole="imagebutton"
       accessibilityLabel={message.body ? `${label}: ${message.body}` : label}
       onPress={onOpen}
-      style={[box, !sticker && styles.photo]}
+      style={shape}
     >
       <Image
         source={authenticatedSource(mediaPath(message.id))}
@@ -225,11 +235,12 @@ function Photo({ message, room, onOpen }: { message: Message; room: number; onOp
         transition={120}
         onLoad={({ source: { width, height } }) => {
           rememberSize(message.id, width, height);
-          setSize({ width, height });
+          onMeasure({ width, height });
           setState('ready');
         }}
         onError={() => setState('failed')}
       />
+      {!sticker && !message.body && <PhotoFoot />}
       {state === 'loading' && <ActivityIndicator color={colors.muted} style={StyleSheet.absoluteFill} />}
     </Pressable>
   );
@@ -259,7 +270,7 @@ const styles = StyleSheet.create({
     minHeight: 56,
     paddingHorizontal: space.sm,
     paddingVertical: space.sm,
-    borderRadius: 10,
+    borderRadius: radius.control,
     borderCurve: 'continuous',
     backgroundColor: colors.neutral,
   },
@@ -267,32 +278,39 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.6 },
   problem: { gap: space.sm, alignItems: 'flex-start', paddingVertical: space.xs },
   waiting: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
-  photo: {
-    overflow: 'hidden',
-    borderRadius: 14,
-    borderCurve: 'continuous',
-    backgroundColor: colors.neutral,
+  // Opaco: no iPhone, a foto sozinha fica direto no fundo desenhado da conversa.
+  photo: { overflow: 'hidden', borderCurve: 'continuous', backgroundColor: colors.avatar },
+  foot: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 52,
+    ...gradient('to top', alpha(colors.media, 0.55), alpha(colors.media, 0)),
   },
+  sticker: { width: 150, height: 150 },
+  broken: { alignItems: 'center', justifyContent: 'center', gap: space.sm, padding: space.sm },
   video: {
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderRadius: 14,
     borderCurve: 'continuous',
     backgroundColor: colors.gray,
   },
   playMark: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: alpha('#000000', 0.45),
+    backgroundColor: alpha(colors.media, 0.45),
   },
   videoInfo: {
     position: 'absolute',
-    left: space.sm,
+    left: space.md,
     bottom: space.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.xs,
   },
-  mic: { position: 'absolute', right: -6, bottom: -4 },
+  mic: { position: 'absolute', bottom: -4 },
+  micBefore: { left: -6 },
+  micAfter: { right: -6 },
 });

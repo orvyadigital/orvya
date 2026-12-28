@@ -6,10 +6,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { hour, MEDIA_LABEL } from '@orvya/shared/whatsapp';
 import { Icon } from '@/components/Icon';
 import type { MenuAction } from '@/components/Menu';
+import { useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { DRAWER_EDGE } from '@/lib/device';
 import { haptics } from '@/lib/haptics';
-import { colors, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { Failure, MessageBubble, Reactions, type BubbleProps } from './MessageBubble';
 import type { Rect } from './MessageFocus';
@@ -178,7 +179,7 @@ export const MessageRow = memo(function MessageRow({
 
 /** Dia e avisos no meio da conversa. */
 export const Chip = ({ children, header }: { children: string; header?: boolean }) => (
-  <View style={styles.chip}>
+  <View style={[styles.chip, { backgroundColor: useFill() }]}>
     <Text variant="smallStrong" tone="muted" align="center" accessibilityRole={header ? 'header' : undefined}>
       {children}
     </Text>
@@ -228,8 +229,7 @@ const styles = StyleSheet.create({
     marginVertical: space.sm,
     paddingHorizontal: space.md,
     paddingVertical: 5,
-    borderRadius: 10,
-    backgroundColor: colors.neutral,
+    borderRadius: radius.pill,
   },
   unread: { marginVertical: space.sm, paddingVertical: 6, backgroundColor: colors.primarySoft },
   unreadText: { color: colors.primaryText },

@@ -64,6 +64,20 @@ it('num grupo, outra pessoa começa outra sequência', () => {
   expect(list.map(({ first }) => first)).toEqual([true, false, true]);
 });
 
+it('a sequência termina antes de outra pessoa, de outro dia e do aviso de não lidas', () => {
+  const messages = [
+    message('a', { sentAt: '2026-12-20T09:00:00-03:00' }),
+    message('b'),
+    message('c'),
+    message('d', { direction: 'OUT', origin: 'OFFICE' }),
+    message('e'),
+    message('f'),
+    message('g'),
+  ];
+  const list = timeline(messages, [], { id: 'f', count: 2 });
+  expect(list.filter(({ last }) => last).map(({ key }) => key)).toEqual(['g', 'e', 'd', 'c', 'a']);
+});
+
 it('conta as não lidas só entre as recebidas', () => {
   const messages = [message('a'), message('b'), message('c', { direction: 'OUT' }), message('d')];
   expect(firstUnread(messages, 2)).toEqual({ id: 'b', count: 2 });

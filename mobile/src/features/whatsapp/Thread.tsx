@@ -20,9 +20,11 @@ import {
 import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
 import { Counter } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
+import { LiquidGlass } from '@/components/Glass';
 import { EmptyState, ErrorState } from '@/components/States';
+import { Block } from '@/components/Surface';
 import { useKeyboardGap } from '@/features/assistente/useKeyboardGap';
-import { colors, column, space } from '@/theme';
+import { colors, column, size, space } from '@/theme';
 import { flatten, type useMessagesOf } from './api';
 import { Chip, UnreadMark } from './MessageRow';
 import type { Entry } from './timeline';
@@ -46,6 +48,7 @@ export function Thread({
   ref,
   entries,
   query,
+  top = 0,
   bottom,
   notice,
   empty,
@@ -55,6 +58,8 @@ export function Thread({
   ref?: Ref<ThreadRef>;
   entries: Entry[];
   query: ReturnType<typeof useMessagesOf>['query'];
+  /** Altura da barra do alto, quando ela flutua sobre o começo da conversa. */
+  top?: number;
   /** Altura da caixa, que flutua sobre o fim da conversa. */
   bottom: number;
   /** Aviso acima da primeira mensagem. */
@@ -135,22 +140,21 @@ export function Thread({
   }, [canLoad, isFetching, fetchNextPage]);
   const maintain = useMemo(() => ({ minIndexForVisible: 0, autoscrollToTopThreshold: NEAR_END }), []);
 
-  if (query.error && !entries.length)
-    return (
-      <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
-        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-      </View>
-    );
-  if (query.isPending && !entries.length)
-    return (
-      <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
-        <ActivityIndicator color={colors.muted} />
-      </View>
-    );
   if (!entries.length)
     return (
-      <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
-        <EmptyState compact title="Nenhuma mensagem ainda" description={notice ?? empty} />
+      <View style={[styles.fill, styles.center, { paddingTop: top, paddingBottom: bottom }]}>
+        {!query.error && query.isPending ? (
+          <ActivityIndicator color={colors.muted} />
+        ) : (
+          // Num bloco: escrito direto no fundo da conversa, o texto se misturaria com o desenho dele.
+          <Block style={styles.card}>
+            {query.error ? (
+              <ErrorState compact error={query.error} onRetry={() => void query.refetch()} />
+            ) : (
+              <EmptyState compact title="Nenhuma mensagem ainda" description={notice ?? empty} />
+            )}
+          </Block>
+        )}
       </View>
     );
   return (
@@ -186,7 +190,11 @@ export function Thread({
           setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true }), 120);
         }}
         // De ponta-cabeça, o começo do conteúdo é o fim da conversa.
-        contentContainerStyle={[styles.content, { paddingTop: bottom + space.sm }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: bottom + space.sm, paddingBottom: top + space.md },
+        ]}
+        scrollIndicatorInsets={{ top: bottom, bottom: top }}
         ListFooterComponent={
           isFetchingNextPage ? (
             <ActivityIndicator color={colors.muted} style={styles.loading} />
@@ -204,15 +212,17 @@ export function Thread({
           style={[styles.latest, { bottom: bottom + space.sm }]}
         >
           <View>
-            <IconButton
-              icon="angle-down"
-              label={
-                fresh
-                  ? `Ir para o fim da conversa, ${fresh === 1 ? '1 mensagem nova' : `${fresh} mensagens novas`}`
-                  : 'Ir para o fim da conversa'
-              }
-              onPress={toEnd}
-            />
+            <LiquidGlass style={styles.round}>
+              <IconButton
+                icon="angle-down"
+                label={
+                  fresh
+                    ? `Ir para o fim da conversa, ${fresh === 1 ? '1 mensagem nova' : `${fresh} mensagens novas`}`
+                    : 'Ir para o fim da conversa'
+                }
+                onPress={toEnd}
+              />
+            </LiquidGlass>
             {fresh > 0 && (
               <View pointerEvents="none" style={styles.fresh}>
                 <Counter value={fresh} tone="primary" />
@@ -228,9 +238,11 @@ export function Thread({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   center: { justifyContent: 'center' },
-  content: { ...column, paddingBottom: space.md },
+  card: { alignSelf: 'center', maxWidth: 340, marginHorizontal: space.xl },
+  content: column,
   turn: { paddingTop: 10 },
   loading: { padding: space.lg },
   latest: { position: 'absolute', right: space.md },
+  round: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   fresh: { position: 'absolute', top: -8, left: 0, right: 0, alignItems: 'center' },
 });

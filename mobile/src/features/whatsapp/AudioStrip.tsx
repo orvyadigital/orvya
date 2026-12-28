@@ -11,6 +11,8 @@ import { colors, space } from '@/theme';
 import type { Sound } from './media';
 import { isTurn, newTurn, nextRate, pause, play, seek, usePlayback, usePlaybackRate } from './playback';
 
+/** A foto de quem falou, na altura da linha das ondas com a da duração. */
+export const SPEAKER = 50;
 const WAVE = 28;
 const KNOB = 12;
 /** Sem o desenho do áudio (um MP3, por exemplo), as barras ficam baixas e iguais. */
@@ -180,7 +182,7 @@ export function AudioStrip({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  side: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  side: { width: SPEAKER, height: SPEAKER, alignItems: 'center', justifyContent: 'center' },
   rate: {
     minWidth: 40,
     alignItems: 'center',

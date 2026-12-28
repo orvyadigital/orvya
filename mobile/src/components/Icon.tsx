@@ -3,7 +3,10 @@ import Svg, { Path } from 'react-native-svg';
 import { ICON_PATHS } from '@orvya/ui/icon-paths';
 import { colors, iconSize, iconStroke, useShade, type Color, type IconRole } from '@/theme';
 
-/** Desenhos que só existem no app, na grade de 24: os de traço, com o traço do catálogo do web, e a marca do Orvya IA. */
+/**
+ * Desenhos que só existem no app, na grade de 24: os de traço, com o traço do catálogo do web, e as marcas do Orvya IA e do
+ * WhatsApp.
+ */
 const APP_ICONS = {
   /** Dois traços, o de baixo mais curto: o sinal de menu lateral dos apps de iPhone. */
   menu: { d: 'M4 8.5h16M4 15.5h10', stroke: true },
@@ -14,6 +17,21 @@ const APP_ICONS = {
     d: 'M12.71 20.31C13.78 16.64 16.64 13.78 20.31 12.71C21.01 12.52 21.73 12.92 21.94 13.62C22.14 14.32 21.74 15.05 21.05 15.26C18.25 16.07 16.07 18.25 15.26 21.05C15.05 21.74 14.32 22.14 13.62 21.94C12.92 21.73 12.52 21.01 12.71 20.31ZM3.69 12.71C7.36 13.78 10.22 16.64 11.29 20.31C11.48 21.01 11.08 21.73 10.38 21.94C9.68 22.14 8.95 21.74 8.74 21.05C7.93 18.25 5.75 16.07 2.95 15.26C2.26 15.05 1.86 14.32 2.06 13.62C2.27 12.92 2.99 12.52 3.69 12.71ZM11.29 3.69C10.22 7.36 7.36 10.22 3.69 11.29C2.99 11.48 2.27 11.08 2.06 10.38C1.86 9.68 2.26 8.95 2.95 8.74C5.75 7.93 7.93 5.75 8.74 2.95C8.95 2.26 9.68 1.86 10.38 2.06C11.08 2.27 11.48 2.99 11.29 3.69Z',
     spark:
       'M20.31 11.29C16.64 10.22 13.78 7.36 12.71 3.69C12.52 2.99 12.92 2.27 13.62 2.06C14.32 1.86 15.05 2.26 15.26 2.95C16.07 5.75 18.25 7.93 21.05 8.74C21.74 8.95 22.14 9.68 21.94 10.38C21.73 11.08 21.01 11.48 20.31 11.29Z',
+  },
+  /**
+   * O WhatsApp na barra de abas: o balão no traço dos outros ícones, na mesma altura deles, e o telefone cheio da marca, que em
+   * traço se fecharia num borrão.
+   */
+  chats: {
+    d: 'M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9z',
+    stroke: true,
+    solid:
+      'M14.647 13.278q.17 0 1.271.574t1.167.691q.026.065.026.196q0 .43-.222.991q-.209.509-.926.854t-1.33.346q-.743 0-2.478-.808q-1.278-.587-2.217-1.539t-1.93-2.412q-.939-1.395-.926-2.53v-.104q.039-1.187.965-2.06q.313-.287.678-.287q.078 0 .235.02t.248.02q.248 0 .346.085t.202.359q.104.261.43 1.148t.326.978q0 .274-.45.75t-.45.606q0 .091.065.196q.443.952 1.33 1.786q.73.691 1.969 1.317q.156.091.287.091q.196 0 .704-.632t.678-.632z',
+  },
+  /** O adesivo de canto dobrado, que abre os emojis de dentro do campo de mensagem. */
+  sticker: {
+    d: 'M21 14.8V5.5A2.5 2.5 0 0 0 18.5 3h-13A2.5 2.5 0 0 0 3 5.5v13A2.5 2.5 0 0 0 5.5 21h9.3a2.5 2.5 0 0 0 1.77-.73l3.7-3.7A2.5 2.5 0 0 0 21 14.8zM15 21v-3.5a2.5 2.5 0 0 1 2.5-2.5H21',
+    stroke: true,
   },
   /** Segue para uma pergunta pronta. */
   ask: { d: 'M7 17 17 7M8.5 7H17v8.5', stroke: true },
@@ -36,6 +54,8 @@ interface Drawing {
   stroke?: true;
   /** Só na marca do Orvya IA: a parte azul. */
   spark?: string;
+  /** Num desenho de traço, a parte cheia. */
+  solid?: string;
 }
 
 /** O desenho de um ícone, para quem o entrega ao sistema em vez de pôr na tela. */
@@ -93,6 +113,7 @@ export function Glyph({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {!!icon.solid && <Path d={icon.solid} fill={paint} />}
         {!!icon.spark && <Path d={icon.spark} fill={own ? shade(colors.iaSpark) : paint} />}
       </Svg>
     </View>

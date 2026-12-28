@@ -1,10 +1,10 @@
 import { MEDIA_LABEL } from '@orvya/shared/whatsapp';
 import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Icon, type IconName } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { authenticatedSource } from '@/lib/api';
-import { colors, space, type Color } from '@/theme';
+import { colors, radius, space, type Color } from '@/theme';
 import { mediaPath } from './media';
 import type { Message, Quoted } from './types';
 
@@ -80,7 +80,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     minHeight: 44,
     overflow: 'hidden',
-    borderRadius: 8,
+    // O canto acompanha, por dentro, o do balão de cada plataforma.
+    borderRadius: Platform.OS === 'android' ? 8 : radius.control,
     borderCurve: 'continuous',
     backgroundColor: colors.neutral,
   },

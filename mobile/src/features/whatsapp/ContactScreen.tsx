@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
+import { LiquidGlass } from '@/components/Glass';
+import { Icon, type IconName } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
 import { MenuGroup, MenuRow, SwitchRow } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
@@ -17,7 +19,7 @@ import { suggest } from '@/features/comum/lookups';
 import { useMessageContext } from '@/features/mensagens/queries';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { colors, space } from '@/theme';
+import { colors, radius, space } from '@/theme';
 import {
   refreshConversations,
   useConversation,
@@ -102,26 +104,21 @@ function Details({ conversation }: { conversation: ConversationDetail }) {
       {canEdit && (
         <View style={styles.tools}>
           {!contact && (
-            <Button
-              title="Criar contato"
-              icon="user-plus"
-              variant="neutral"
-              onPress={() => setCreating(true)}
-            />
+            <Tool icon="user-plus" label="Contato" spoken="Criar contato" onPress={() => setCreating(true)} />
           )}
           {perms.canCreateActivity('TASK') && (
-            <Button
-              title="Criar atividade"
+            <Tool
               icon="check-square"
-              variant="neutral"
+              label="Atividade"
+              spoken="Criar atividade"
               onPress={() => openForm('/atividades/nova', origin, { tipo: 'TASK' })}
             />
           )}
           {contact && (
-            <Button
-              title="Criar atendimento"
+            <Tool
               icon="comments"
-              variant="neutral"
+              label="Atendimento"
+              spoken="Criar atendimento"
               onPress={() => openForm('/atendimentos/novo', origin)}
             />
           )}
@@ -288,6 +285,36 @@ function Details({ conversation }: { conversation: ConversationDetail }) {
   );
 }
 
+/** O que se cria a partir da conversa: botões de vidro lado a lado, com o ícone em cima do nome, como os do WhatsApp. */
+function Tool({
+  icon,
+  label,
+  spoken,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  /** O nome inteiro, para o leitor de tela. */
+  spoken: string;
+  onPress: () => void;
+}) {
+  return (
+    <LiquidGlass style={styles.tool}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={spoken}
+        onPress={onPress}
+        style={({ pressed }) => [styles.toolPress, pressed && styles.toolPressed]}
+      >
+        <Icon name={icon} size="button" color={colors.link} />
+        <Text variant="small" numberOfLines={1} maxFontSizeMultiplier={1.2}>
+          {label}
+        </Text>
+      </Pressable>
+    </LiquidGlass>
+  );
+}
+
 const Note = ({ children }: { children: string }) => (
   <Text tone="muted" style={styles.note}>
     {children}
@@ -370,7 +397,16 @@ function CreateContactSheet({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   head: { alignItems: 'center', gap: space.xs, paddingVertical: space.md },
-  tools: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm },
+  tools: { flexDirection: 'row', gap: space.sm },
+  tool: { flex: 1, borderRadius: radius.card, borderCurve: 'continuous' },
+  toolPress: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    minHeight: 68,
+    paddingHorizontal: space.xs,
+  },
+  toolPressed: { opacity: 0.6 },
   note: { padding: space.lg, color: colors.muted },
   fields: { gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md },
 });

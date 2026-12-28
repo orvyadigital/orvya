@@ -67,20 +67,34 @@ export function EmojiGrid({
   );
 }
 
-/** Folha com todos os emojis, para reagir com um que não está na barra. */
+/** Folha com todos os emojis: para reagir com um que não está na barra e, no iPhone, para pôr um na mensagem. */
 export function EmojiSheet({
   open,
+  title = 'Reagir',
   onClose,
+  onClosed,
   onPick,
 }: {
   open: boolean;
+  title?: string;
   onClose: () => void;
+  /** Depois que a folha saiu da tela. */
+  onClosed?: () => void;
   onPick: (emoji: string) => void;
 }) {
   const { width } = useWindowDimensions();
   const [term, setTerm] = useState('');
   return (
-    <Sheet open={open} onClose={onClose} onClosed={() => setTerm('')} title="Reagir" tall>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      onClosed={() => {
+        setTerm('');
+        onClosed?.();
+      }}
+      title={title}
+      tall
+    >
       <SearchField value={term} onSearch={setTerm} label="Pesquisar emojis" style={styles.search} />
       <EmojiGrid
         term={term}
