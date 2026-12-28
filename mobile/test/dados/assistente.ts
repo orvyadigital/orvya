@@ -29,6 +29,7 @@ const FEATURES = {
   knowledge: true,
   research: true,
   triage: true,
+  whatsapp: true,
 };
 
 export const status = (changes: Partial<StatusResponse> = {}): StatusResponse => ({

@@ -94,6 +94,11 @@ export const FEATURES: { key: AssistantFeature; label: string; hint: string }[] 
     label: 'Base de conhecimento',
     hint: 'O Orvya IA aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
   },
+  {
+    key: 'whatsapp',
+    label: 'Conversas do WhatsApp',
+    hint: 'Sugere respostas ou responde sozinho, como cada número escolher em Integrações. Sozinho, o cliente recebe o que está na base do assistente do número: use um assistente só com o que pode ser dito a qualquer pessoa.',
+  },
 ];
 
 /** Onde os créditos foram gastos, na ordem do web. */
@@ -103,6 +108,7 @@ export const USAGE_FEATURES = [
   { key: 'MATTERS', label: 'Processos' },
   { key: 'COPILOT', label: 'Perguntas' },
   { key: 'KNOWLEDGE', label: 'Base de conhecimento' },
+  { key: 'WHATSAPP', label: 'WhatsApp' },
 ];
 
 /** '2026-12' → '12/2026' */

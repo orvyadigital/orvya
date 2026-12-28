@@ -153,6 +153,14 @@ const NOTICE_GROUPS: { title: string; notices: Notice[] }[] = [
         hint: 'Atendimento seu sem retorno do cliente depois do prazo do escritório.',
         ...toggle('consultationWaiting'),
       },
+      {
+        key: 'whatsapp',
+        icon: 'whatsapp-line',
+        label: 'Conversas do WhatsApp',
+        hint: 'Quando o Orvya IA passar uma conversa para a equipe ou um número do escritório perder a conexão.',
+        ...toggle('whatsapp'),
+        visible: (perms) => perms.feature('whatsapp'),
+      },
     ],
   },
   {

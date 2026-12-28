@@ -1,7 +1,7 @@
 /** Formato das respostas do servidor para o Orvya IA. No código da API ele se chama `captain`. */
 
 export type AssistantFeature =
-  'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage';
+  'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage' | 'whatsapp';
 
 /** Créditos do escritório no mês. `low` a partir de 20% do total; `blocked` quando acabaram. */
 export interface AssistantCredits {

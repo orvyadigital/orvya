@@ -67,6 +67,7 @@ test('lista cada aviso com a escolha atual', async () => {
   expect(screen.getAllByText('Por e-mail, em dias úteis')).toHaveLength(2);
   expect(screen.getByText('Assinatura digital')).toBeTruthy();
   expect(screen.getByText('Pagamentos de boletos')).toBeTruthy();
+  expect(screen.queryByText('Conversas do WhatsApp')).toBeNull();
   expect(server.missing).toEqual([]);
 });
 
@@ -82,6 +83,13 @@ test('outro perfil não vê os avisos que nunca recebe', async () => {
   expect(screen.queryByText('Pagamentos de boletos')).toBeNull();
   expect(screen.queryByText('Assinatura digital')).toBeNull();
   expect(screen.getByText('Cliente visualizou')).toBeTruthy();
+});
+
+test('as conversas do WhatsApp só aparecem com o recurso no plano', async () => {
+  await openNotices({}, person({ features: { whatsapp: true } }));
+  await openNotice('Conversas do WhatsApp');
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Não receber' }));
+  await waitFor(() => expect(sent()).toEqual([{ inApp: { whatsapp: false } }]));
 });
 
 test('cada toque grava só o que mudou, no e-mail, na área de notificações e no celular', async () => {

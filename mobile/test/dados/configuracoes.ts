@@ -158,6 +158,7 @@ export const ACCOUNT: AssistantAccount = {
     knowledge: false,
     research: true,
     triage: true,
+    whatsapp: false,
   },
   members: 'ALL',
   monthlyCreditLimit: null,
