@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.8.0] — 28/12/2026
+
+- WhatsApp: novo ícone para os números em Coexistência
+- WhatsApp: exclua a caixa de entrada de um número desconectado, com todas as conversas e os arquivos
+- WhatsApp: a importação do histórico do celular aceita blocos maiores
+- Super Admin: um botão faz do Orvya o destino de todos os eventos do aplicativo da Meta
+
 ## [3.7.1] — 28/12/2026
 
 - Configurações: menu lateral no lugar das abas
