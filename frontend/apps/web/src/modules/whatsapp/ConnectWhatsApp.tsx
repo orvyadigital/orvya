@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Banner, Button, FormStack, Icon, Modal, ModalActions } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type ConnectionMode, type ConnectionsOverview } from './api';
 import { loadSdk, openSignup } from './embeddedSignup';
@@ -10,9 +11,19 @@ import { loadSdk, openSignup } from './embeddedSignup';
 const COST =
   'A Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês, enviados pelo Orvya.';
 
-/** Glifo oficial do WhatsApp (centro de marca da Meta). As regras da marca proíbem mudar a cor, o desenho ou juntá-lo a outro sinal. */
-export function WhatsAppLogo({ className }: { className?: string }) {
-  return <img src="/brand/integrations/whatsapp.svg" alt="" className={className} />;
+/**
+ * Glifo oficial do WhatsApp (centro de marca da Meta), sem mudança na cor nem no desenho. Na coexistência leva o "+" ao
+ * lado (28/12/2026, pedido do dono).
+ */
+export function WhatsAppLogo({ mode, className }: { mode: ConnectionMode; className?: string }) {
+  return (
+    <span className={cn('flex shrink-0 items-start gap-0.5', className)}>
+      <img src="/brand/integrations/whatsapp.svg" alt="" className="size-9" />
+      {mode === 'COEXISTENCE' && (
+        <Icon name="plus" className="-mt-0.5 size-4! text-success" data-coexistence="" aria-hidden />
+      )}
+    </span>
+  );
 }
 
 /** As duas formas de conectar um número: onde a equipe atende, para quem serve e o que muda. */
@@ -78,7 +89,7 @@ export function ConnectOptions({
                 className="flex flex-col rounded-lg border border-border bg-card p-5 text-left"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <WhatsAppLogo className="size-9 shrink-0" />
+                  <WhatsAppLogo mode={kind.mode} />
                   <Badge tone="neutral">{kind.where}</Badge>
                 </div>
                 <Heading className="m-0 mt-4 text-base font-semibold text-foreground">{kind.title}</Heading>

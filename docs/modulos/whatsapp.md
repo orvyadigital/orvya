@@ -22,7 +22,7 @@ A janela da Meta (cadastro incorporado) devolve ao navegador um código de uso �
 
 Os dois modos são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e em CRM › Caixa de entrada enquanto não há número: **WhatsApp Business APP Coexistência** (`COEXISTENCE`) e **WhatsApp Business API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
 
-O ícone é o glifo oficial (`public/brand/integrations/whatsapp.svg`), do [centro de marca da Meta](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/). A Meta não tem ícone próprio para a API nem para a Coexistência e proíbe mudar a cor ou o desenho ou juntar outro sinal, como um "+": a diferença entre os modos fica no texto ("Só no Orvya" e "Celular + Orvya").
+O ícone é o glifo oficial (`public/brand/integrations/whatsapp.svg`), do [centro de marca da Meta](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/), que não tem ícone próprio para a API nem para a Coexistência. Na Coexistência, a tela põe um "+" ao lado do glifo, por decisão do dono (28/12/2026), sem mudar o arquivo.
 
 | Modo | O que muda |
 | --- | --- |

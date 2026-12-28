@@ -168,7 +168,7 @@ function ConnectionCard({
     <Card>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          <WhatsAppLogo className={cn('mr-1 size-9 shrink-0', !live && 'opacity-50')} />
+          <WhatsAppLogo mode={c.mode} className={cn('mr-1', !live && 'opacity-50')} />
           <div className="min-w-0 flex-1">
             <h4 className="m-0 truncate text-base font-semibold">{c.name}</h4>
             <p className="m-0 text-sm text-muted-foreground">
