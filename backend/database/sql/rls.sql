@@ -758,22 +758,6 @@ CREATE POLICY platform_admin_access ON "ProcessMonitoring" TO orvya_admin USING 
 DROP POLICY IF EXISTS platform_admin_access ON "MonitoringTarget";
 CREATE POLICY platform_admin_access ON "MonitoringTarget" TO orvya_admin USING (true) WITH CHECK (true);
 
--- Acordos pelo WhatsApp, descontinuados: o código saiu e as tabelas ficam fechadas por escritório até a migração que as
--- apaga. Só valem se a tabela existir, para a volta de versão funcionar depois dela.
-DO $$
-DECLARE name text;
-BEGIN
-  FOREACH name IN ARRAY ARRAY['AgreementSettings','Agreement','AgreementInstallment','AgreementAuthorization','AgreementEvent']
-  LOOP
-    CONTINUE WHEN to_regclass(format('public.%I', name)) IS NULL;
-    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', name);
-    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', name);
-    EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON public.%I', name);
-    EXECUTE format('CREATE POLICY tenant_isolation ON public.%I USING ("tenantId" = current_setting(''app.tenant_id'', true)) WITH CHECK ("tenantId" = current_setting(''app.tenant_id'', true))', name);
-  END LOOP;
-END
-$$;
-
 -- WhatsApp do escritório no CRM.
 ALTER TABLE "WhatsAppConnection" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "WhatsAppConnection" FORCE ROW LEVEL SECURITY;

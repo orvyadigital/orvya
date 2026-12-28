@@ -46,6 +46,9 @@ class RecursosDescontinuadosTest extends TestCase
         $this->assertSame([], array_column($owner->select("SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND (relname LIKE 'Signature%' OR relname = 'DigitalCertificate')"), 'relname'));
         $this->assertSame([], array_column($owner->select("SELECT typname FROM pg_type WHERE typnamespace = 'public'::regnamespace AND typname LIKE 'Signature%'"), 'typname'));
         $this->assertSame([], array_column($owner->select("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND ((table_name = 'Plan' AND column_name IN ('maxSignatureSends', 'whatsappEnabled')) OR (table_name = 'PublicationSearch' AND column_name = 'courtCodes'))"), 'column_name'));
+        // Acordos pelo WhatsApp e vínculo com o sistema de atendimento (migration 2026_12_28_200000).
+        $this->assertSame([], array_column($owner->select("SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND (relname LIKE 'Agreement%' OR relname = 'LibredeskAgent')"), 'relname'));
+        $this->assertSame([], array_column($owner->select("SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('debtorHasLawyer', 'libredeskAccess', 'libredeskRole')"), 'column_name'));
         $this->assertSame(0, (int) $owner->selectOne("SELECT count(*) AS n FROM \"FeatureFlag\" WHERE key IN ('whatsapp', 'signatures')")->n);
         // O runtime dos escritórios não enxerga o arquivo.
         $this->assertFalse((bool) $owner->selectOne("SELECT has_schema_privilege('orvya_app', 'arquivo_descontinuado', 'USAGE') AS ok")->ok);
