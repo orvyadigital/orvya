@@ -1,12 +1,12 @@
-// Chat de atendimento do site (Libredesk, atende.orvya.net).
+// Chat de atendimento do site (Libredesk, atende.orvyadigital.com.br).
 // O serviço de atendimento grava cookies e recebe o endereço da página assim que carrega. Por isso o site mostra só o
 // botão, igual ao do atendimento, e busca o serviço no clique; quem já conversou neste navegador volta à conversa.
 (() => {
   if (window.__orvyaChatLoaded) return;
   window.__orvyaChatLoaded = true;
 
-  const BASE = 'https://atende.orvya.net';
-  const INBOX = '914bdb19-bffc-411f-9a63-10e20dcc1746';
+  const BASE = 'https://atende.orvyadigital.com.br';
+  const INBOX = '4d9ee677-bf63-4e00-99ca-019bd1c1aea0';
 
   // O aviso de cookies informa a própria altura em --notice-space, e a barra fixa das campanhas, em --cta-space: o botão
   // do chat (e a janela, no computador) fica acima do que estiver na tela. Sem eles, vale a posição padrão do widget (20px).
@@ -15,6 +15,11 @@
   style.textContent =
     `div:has(> [aria-controls^="libredesk-widget-"]){bottom:${lift}!important}` +
     `@media (min-width:601px){iframe[id^="libredesk-widget-"]{bottom:calc(${lift} + 72px)!important}}` +
+    // Botão sem sombra e com o ícone sempre branco; a janela, no computador, com uma sombra bem leve.
+    '[aria-controls^="libredesk-widget-"]{filter:none!important;box-shadow:none!important}' +
+    '[aria-controls^="libredesk-widget-"] svg path{stroke:#fff!important}' +
+    '[aria-controls^="libredesk-widget-"] img{filter:brightness(0) invert(1)}' +
+    '@media (min-width:601px){iframe[id^="libredesk-widget-"]{box-shadow:0 0 0 1px rgba(9,14,21,.05),0 4px 20px rgba(9,14,21,.06)!important}}' +
     `.orvya-chat{position:fixed;right:20px;bottom:${lift};z-index:9998;display:flex;align-items:center;gap:12px}` +
     '.orvya-chat__button{width:48px;height:48px;padding:0;border:0;border-radius:50%;background:#2781f6;color:#fff;' +
     'display:grid;place-items:center;cursor:pointer}' +

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { abrir, TEMA } from './apoio.mjs';
 
-const CAIXA = '914bdb19-bffc-411f-9a63-10e20dcc1746';
+const CAIXA = '4d9ee677-bf63-4e00-99ca-019bd1c1aea0';
 const CHAT = `${TEMA}assets/js/orvya/chat.js`;
 const deFora = (p) => [...p.document.querySelectorAll('script[src], iframe')].map((e) => e.src);
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +24,7 @@ test('o chat só busca o serviço de atendimento depois que a pessoa clica', asy
   const botao = p.document.querySelector('[data-chat-open]');
   assert.equal(botao.getAttribute('aria-label'), 'Abrir o chat de atendimento');
   botao.click();
-  assert.deepEqual(deFora(p), ['https://atende.orvya.net/widget.js']);
+  assert.deepEqual(deFora(p), ['https://atende.orvyadigital.com.br/widget.js']);
   assert.equal(botao.getAttribute('aria-busy'), 'true');
   botao.click();
   assert.equal(deFora(p).length, 1, 'clicar de novo não carrega duas vezes');
@@ -44,7 +44,7 @@ test('quem já conversou reencontra a conversa ao voltar, sem abrir a janela', a
   const p = abrir('https://orvya.net/');
   p.document.cookie = `libredesk-session-${CAIXA}=teste`;
   p.rodar(CHAT);
-  assert.deepEqual(deFora(p), ['https://atende.orvya.net/widget.js']);
+  assert.deepEqual(deFora(p), ['https://atende.orvyadigital.com.br/widget.js']);
   const widget = widgetDeMentira(p);
   widget.widgetLoaded = true;
   await espera(250);
@@ -76,7 +76,7 @@ test('na volta de quem já conversou, a falha do atendimento não vira aviso e o
   const botao = p.document.querySelector('[data-chat-open]');
   assert.equal(botao.hasAttribute('aria-busy'), false);
   botao.click();
-  assert.deepEqual(deFora(p), ['https://atende.orvya.net/widget.js']);
+  assert.deepEqual(deFora(p), ['https://atende.orvyadigital.com.br/widget.js']);
   falhar();
   assert.ok(p.document.querySelector('[data-chat-error]'), 'quem clicou é avisado');
   p.window.close();
