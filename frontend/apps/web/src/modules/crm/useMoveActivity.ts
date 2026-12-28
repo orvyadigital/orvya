@@ -1,7 +1,7 @@
+import { useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { useSingleFlight } from '@/lib/useSingleFlight';
 import {
   completeActivity,
   useCancellationPrompt,
@@ -20,7 +20,9 @@ export function useMoveActivity() {
   const confirm = useConfirm();
   const askCompletion = useCompletionPrompt();
   const askCancellation = useCancellationPrompt();
-  const flight = useSingleFlight();
+  /** Atividades a caminho de outro status: a mesma não entra duas vezes, e as outras seguem ao mesmo tempo. */
+  const moving = useRef(new Set<string>());
+  const saving = useRef(0);
   const place = (id: string, to: Stage) => api.post(`/crm/activities/${id}/move`, { stageId: to.id });
   /** A atividade já foi encerrada pelo diálogo: aqui só se escolhe a coluna, e uma falha não desfaz o encerramento. */
   const placeClosed = async (id: string, to: Stage) => {
@@ -47,6 +49,7 @@ export function useMoveActivity() {
       return true;
     }
     if (to.status !== activity.status && !(await confirm(reopenConfirm(activity)))) return false;
+    saving.current++;
     try {
       await moveInBoards(qc, activity.id, to);
       await place(activity.id, to);
@@ -55,10 +58,18 @@ export function useMoveActivity() {
       toast.error(errorMessage(error));
       return false;
     } finally {
-      // Confirma a posição do cartão ou, na falha, devolve-o ao lugar.
-      invalidateActivities(qc);
+      // Confirma a posição do cartão ou, na falha, devolve-o ao lugar. Com outro ainda sendo salvo, espera por ele: o quadro
+      // lido agora o mostraria de volta na coluna antiga.
+      if (--saving.current === 0) invalidateActivities(qc);
     }
   };
-  return (activity: Pick<Activity, 'id' | 'type' | 'title' | 'status'>, to: Stage) =>
-    flight(() => move(activity, to));
+  return async (activity: Pick<Activity, 'id' | 'type' | 'title' | 'status'>, to: Stage) => {
+    if (moving.current.has(activity.id)) return;
+    moving.current.add(activity.id);
+    try {
+      return await move(activity, to);
+    } finally {
+      moving.current.delete(activity.id);
+    }
+  };
 }

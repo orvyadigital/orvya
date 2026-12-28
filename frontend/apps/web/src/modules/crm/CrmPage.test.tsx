@@ -125,6 +125,19 @@ describe('quadro do CRM', () => {
     );
   });
 
+  it('move outro cartão enquanto o primeiro ainda é salvo', async () => {
+    const post = vi.spyOn(api, 'post').mockReturnValue(new Promise(() => {}));
+    const data = board();
+    data.columns[0].items.push({ ...task, id: 'task-2', title: 'Ligar para o cliente' });
+    open('', data);
+    for (const title of ['Redigir petição', 'Ligar para o cliente']) {
+      fireEvent.click(await screen.findByRole('button', { name: `Ações de ${title}` }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Mover para Em andamento' }));
+    }
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(post).toHaveBeenLastCalledWith('/crm/activities/task-2/move', { stageId: 'doing' });
+  });
+
   it('adiciona a atividade já no status da coluna, só nas em aberto', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Adicionar atividade em Em andamento' }));
