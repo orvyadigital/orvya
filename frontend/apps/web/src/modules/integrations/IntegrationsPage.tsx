@@ -16,7 +16,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
 import { useAccounts, type Account } from '@/modules/financial/api';
 import { ChargeProviderSettings } from '@/modules/financial/charge-provider/ChargeProviderPage';
-import { AdminTabs } from '@/modules/admin/AdminTabs';
+import { AdminLayout } from '@/modules/admin/AdminLayout';
 import { OdsignSettings } from '@/modules/odsign/OdsignSettingsPage';
 import { useOdsignConnection, useOdsignEnabled } from '@/modules/odsign/api';
 import { CalendarTab } from '@/modules/profile/ProfilePage';
@@ -187,9 +187,8 @@ export default function IntegrationsPage() {
   if (item === 'google') return <Navigate to="/app/profile/identification" replace />;
 
   return (
-    <>
-      <AdminTabs active="integrations" />
-      {/* Abaixo das abas de Configurações o nome da aba não se repete; quem não as vê (sem acesso às configurações) fica com o título. */}
+    <AdminLayout active="integrations">
+      {/* Em Configurações o menu já nomeia a página; quem não o vê (sem acesso às configurações) fica com o título. */}
       {!perms.can('admin.access') && <PageHeader title="Integrações" />}
       <SecondarySidebar<Item>
         ariaLabel="Integrações"
@@ -234,6 +233,6 @@ export default function IntegrationsPage() {
           </span>
         </p>
       </SecondarySidebar>
-    </>
+    </AdminLayout>
   );
 }

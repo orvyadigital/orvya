@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { EmptyState, PageHeader, PageLoading } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
-import { ADMIN_TAB_LINKS, AdminTabs, useAdminTabItems, type AdminTabKey as TabKey } from './AdminTabs';
+import { ADMIN_TAB_LINKS, AdminLayout, useAdminTabItems, type AdminTabKey as TabKey } from './AdminLayout';
 
 const OfficeTab = lazy(() => import('./OfficeTab'));
 const TeamsTab = lazy(() => import('./TeamsTab'));
@@ -32,8 +32,7 @@ export default function AdminPage() {
   if (ADMIN_TAB_LINKS[tab as TabKey]) return <Navigate to={ADMIN_TAB_LINKS[tab as TabKey]!} replace />;
   if (!items.some((i) => i.key === tab)) return <Navigate to="/app/config/office" replace />;
   return (
-    <>
-      <AdminTabs active={tab as TabKey} />
+    <AdminLayout active={tab as TabKey}>
       <div className="flex flex-col gap-5">
         <Suspense fallback={<PageLoading />}>
           {tab === 'office' && <OfficeTab />}
@@ -47,6 +46,6 @@ export default function AdminPage() {
           {tab === 'captain' && <CaptainTab />}
         </Suspense>
       </div>
-    </>
+    </AdminLayout>
   );
 }

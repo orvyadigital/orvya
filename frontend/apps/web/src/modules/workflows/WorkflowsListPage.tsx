@@ -14,7 +14,7 @@ import {
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { AdminTabs } from '@/modules/admin/AdminTabs';
+import { AdminLayout } from '@/modules/admin/AdminLayout';
 
 interface WorkflowRow {
   id: string;
@@ -41,13 +41,9 @@ export default function WorkflowsListPage() {
       Criar workflow
     </Button>
   );
-  // Nas abas das Configurações (administradores), a aba já nomeia a tela: sem o título repetido logo abaixo. Quem não
-  // administra o escritório não vê as abas e fica com o título da página.
-  const header = perms.can('admin.access') ? (
-    <AdminTabs active="workflows" />
-  ) : (
-    <PageHeader title="Workflows" />
-  );
+  // Em Configurações (administradores), o menu já nomeia a tela: sem o título repetido. Quem não administra o escritório
+  // não vê o menu e fica com o título da página.
+  const header = !perms.can('admin.access') && <PageHeader title="Workflows" />;
   const remove = async (w: WorkflowRow) => {
     if (
       !(await confirm({
@@ -69,7 +65,7 @@ export default function WorkflowsListPage() {
   };
   if (q.data && !q.data.length)
     return (
-      <>
+      <AdminLayout active="workflows">
         {header}
         <EmptyState
           illustration="workflow"
@@ -81,12 +77,12 @@ export default function WorkflowsListPage() {
           }
           action={create}
         />
-      </>
+      </AdminLayout>
     );
   return (
-    <>
+    <AdminLayout active="workflows">
       {header}
-      {/* A ação fica acima da tabela, à direita, como nas outras abas das Configurações (ex.: Tabelas). */}
+      {/* A ação fica acima da tabela, à direita, como nas outras páginas das Configurações (ex.: Tabelas). */}
       {create && <div className="mb-4 flex justify-end">{create}</div>}
       <Table<WorkflowRow>
         onBulkComplete={() => qc.invalidateQueries({ queryKey: ['workflows'] })}
@@ -149,6 +145,6 @@ export default function WorkflowsListPage() {
             : undefined
         }
       />
-    </>
+    </AdminLayout>
   );
 }

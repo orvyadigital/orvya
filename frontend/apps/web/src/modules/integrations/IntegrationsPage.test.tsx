@@ -80,7 +80,7 @@ afterEach(() => {
 });
 
 /**
- * Sem acesso às configurações (sem as abas acima), o próprio título da seção abre o menu das integrações (desde
+ * Sem acesso às configurações (sem o menu lateral delas), o próprio título da seção abre o menu das integrações (desde
  * 17/12/2026 o menu secundário é suspenso, no lugar da coluna de navegação).
  */
 async function openMenu(current: string) {
@@ -112,6 +112,39 @@ describe('integrações do escritório', () => {
     await waitFor(() =>
       expect(get.mock.calls.map(([path]) => path)).toContain('/financial/accounts/a1/charge-provider'),
     );
+  });
+
+  it('em Configurações, o menu lateral traz as integrações como subitens, sem o menu no título', async () => {
+    access.odsign = true;
+    renderPage('/app/integrations');
+    const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
+    const link = (name: string) => within(nav).getByRole('link', { name });
+    expect(link('Escritório').getAttribute('href')).toBe('/app/config/office');
+    // Sem integração no endereço, a primeira está aberta; o item de cima não conta como página atual.
+    expect(link('ODSign').getAttribute('aria-current')).toBe('page');
+    expect(link('Integrações').getAttribute('aria-current')).toBeNull();
+    // As seções das outras partes só aparecem quando elas estão abertas.
+    expect(within(nav).queryByRole('link', { name: 'Prazos' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Integrações:/ })).toBeNull();
+    fireEvent.click(link('Agenda no calendário'));
+    expect(await screen.findByRole('heading', { name: 'Agenda no seu calendário' })).toBeTruthy();
+    expect(link('Agenda no calendário').getAttribute('aria-current')).toBe('page');
+  });
+
+  it('em tela estreita, as seções das configurações ficam em abas', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (media) =>
+        ({
+          matches: false,
+          media,
+          addEventListener() {},
+          removeEventListener() {},
+        }) as unknown as MediaQueryList,
+    );
+    renderPage('/app/integrations/agenda');
+    const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
+    expect(nav.querySelector('.orvya-tab')).toBeTruthy();
+    expect(nav.querySelector('.sidebar-nav-item')).toBeNull();
   });
 
   it('WhatsApp só aparece com o módulo liberado e para administradores', async () => {

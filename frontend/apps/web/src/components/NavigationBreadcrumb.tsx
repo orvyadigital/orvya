@@ -26,11 +26,9 @@ const SECTIONS: Record<string, string> = {
   alerts: 'Notificações',
   search: 'Pesquisa',
   support: 'Suporte',
-  config: 'Configurações',
   profile: 'Meu perfil',
   plan: 'Plano e uso',
   workflows: 'Workflows',
-  integrations: 'Integrações',
   odsign: 'Assinatura digital',
   trash: 'Lixeira',
 };
@@ -54,14 +52,6 @@ const PAGES: Record<string, string> = {
   'financial/honoraries': 'Honorários',
   'financial/cash-flow': 'Fluxo de caixa',
   'financial/settings': 'Configurações',
-  'config/access': 'Acesso',
-  'config/office': 'Escritório',
-  'config/teams': 'Equipe',
-  'config/tables': 'Tabelas',
-  'config/integrations': 'Integrações',
-  'config/plan': 'Plano e uso',
-  'config/templates': 'Modelos de documento',
-  'config/workflows': 'Workflows',
   'profile/identification': 'Identificação',
   'profile/preferences': 'Preferências',
   'profile/notifications': 'Notificações',
@@ -74,9 +64,6 @@ const PAGES: Record<string, string> = {
   'lawsuit-search/results': 'Resultados de buscas',
   'odsign/new': 'Configurar envelope',
   'odsign/settings': 'Configurações',
-  'integrations/odsign': 'ODSign',
-  'integrations/cobrancas': 'Cobranças',
-  'integrations/agenda': 'Agenda no calendário',
 };
 // Abas no caminho (ficha do contato, financeiro): o nome é o da aba, para não repetir o h1 (o nome do contato).
 const TABS: Record<string, string> = {
@@ -107,8 +94,8 @@ const TABS: Record<string, string> = {
   signatures: 'Assinaturas',
 };
 /** Seções com abas no topo: a aba marcada já diz onde a pessoa está. */
-const TABBED_SECTIONS = new Set(['financial', 'config', 'profile', 'dashboards']);
-/** Listas de segundo nível abertas direto pelo menu ou pelas abas de Configurações. */
+const TABBED_SECTIONS = new Set(['financial', 'profile', 'dashboards']);
+/** Listas de segundo nível abertas direto pelo menu principal ou pelo de Configurações. */
 const TOP_PAGES = new Set(['documents/templates', 'lawsuit-search/results']);
 type Crumb = { path: string; title: string };
 const normalize = (title: string) => title.trim();
@@ -123,7 +110,7 @@ export function NavigationBreadcrumb() {
     let frame = 0;
     const read = () => {
       frame = 0;
-      // `data-breadcrumb-skip`: cabeçalho repetido de uma seção (o "Configurações" das abas de outros módulos), que não
+      // `data-breadcrumb-skip`: cabeçalho repetido de uma seção (o "Configurações" do menu lateral), que não
       // nomeia a página atual.
       const title = [...root.querySelectorAll('h1')]
         .find((node) => !node.closest('[role="dialog"], [role="alertdialog"], [data-breadcrumb-skip]'))
@@ -156,6 +143,8 @@ export function NavigationBreadcrumb() {
   if (!section || section === 'captain') return null;
   // O chat do WhatsApp também, com a lista ao lado.
   if (section === 'crm' && parts[1] === 'conversas') return null;
+  // Nas Configurações, o menu lateral já mostra a página e a seção abertas.
+  if (section === 'config' || section === 'integrations') return null;
   // Nas páginas abertas pelo menu ou por abas, a trilha só repetiria o título; ela aparece a partir do registro aberto.
   const place = parts.join('/');
   if (
@@ -172,8 +161,7 @@ export function NavigationBreadcrumb() {
     if (!items.some((item) => item.path === path)) items.push({ path, title: normalize(title) });
   };
   // Abas de Configurações que moram em outros módulos ficam sob Configurações na trilha.
-  const standaloneAdminPage =
-    section === 'workflows' || section === 'integrations' || pathname === '/app/documents/templates';
+  const standaloneAdminPage = section === 'workflows' || pathname === '/app/documents/templates';
   if (standaloneAdminPage) add('/app/config', 'Configurações');
   if (section !== 'workspace' && pathname !== '/app/documents/templates')
     add(`/app/${section}`, sectionTitle);

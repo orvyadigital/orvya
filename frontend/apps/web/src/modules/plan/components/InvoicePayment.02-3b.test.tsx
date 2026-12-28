@@ -13,7 +13,7 @@ vi.mock('@/lib/auth', async (original) => ({
   usePerms: () => ({ can: () => true }),
   useRefreshMe: () => vi.fn(),
 }));
-vi.mock('../../admin/AdminTabs', () => ({ AdminTabs: () => null }));
+vi.mock('../../admin/AdminLayout', () => ({ AdminLayout: ({ children }: { children: unknown }) => children }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

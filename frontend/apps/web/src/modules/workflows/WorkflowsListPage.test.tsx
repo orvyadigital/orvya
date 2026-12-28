@@ -15,7 +15,7 @@ const permissions = vi.hoisted(() => ({
     return action === 'admin.access' && this.admin;
   },
 }));
-// Para o administrador, as abas das configurações (AdminTabs) também leem a sessão (useMe).
+// Para o administrador, o menu das configurações (AdminLayout) também lê a sessão (useMe).
 vi.mock('@/lib/auth', () => ({
   usePerms: () => permissions,
   useMe: () => ({

@@ -297,7 +297,8 @@
     }
   }
 }
-@media (width <= 1080px) {
+/* 1320 px, e não os 1080 da vitrine: o menu lateral das Configurações divide a largura com os cards. */
+@media (width <= 1320px) {
   .plan-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

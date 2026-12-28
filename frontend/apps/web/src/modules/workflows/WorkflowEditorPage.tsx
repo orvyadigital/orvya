@@ -56,7 +56,7 @@ import { usePerms } from '@/lib/auth';
 import { todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { cn } from '@orvya/ui/lib/utils';
-import { AdminTabs } from '@/modules/admin/AdminTabs';
+import { AdminLayout } from '@/modules/admin/AdminLayout';
 
 /** Caixa da atividade em edição (destaque azul claro). */
 const editorItem = 'mt-2 list-none rounded-md border border-primary bg-accent p-4';
@@ -218,10 +218,9 @@ export default function WorkflowEditorPage() {
   if (!isNew && q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
 
   return (
-    <div className="w-full">
-      <AdminTabs active="workflows" />
+    <AdminLayout active="workflows">
       <PageHeader title={isNew ? 'Novo workflow' : 'Editar workflow'} />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="stack">
           <Card title="Dados do workflow">
             <FormStack>
@@ -343,7 +342,7 @@ export default function WorkflowEditorPage() {
         </div>
         <Card
           title="Simular datas"
-          className="static lg:sticky lg:top-[calc(var(--size-header-h)+var(--space-5))]"
+          className="static xl:sticky xl:top-[calc(var(--size-header-h)+var(--space-5))]"
         >
           {previewError != null && (
             <ErrorCard error={previewError} onRetry={() => setPreviewAttempt((attempt) => attempt + 1)} />
@@ -359,7 +358,7 @@ export default function WorkflowEditorPage() {
           </Field>
         </Card>
       </div>
-    </div>
+    </AdminLayout>
   );
 }
 

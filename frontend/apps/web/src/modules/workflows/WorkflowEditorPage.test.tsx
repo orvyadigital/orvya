@@ -7,7 +7,9 @@ import { api, ApiError } from '@/lib/api';
 import WorkflowEditorPage from './WorkflowEditorPage';
 
 vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => true, feature: () => true }) }));
-vi.mock('@/modules/admin/AdminTabs', () => ({ AdminTabs: () => null }));
+vi.mock('@/modules/admin/AdminLayout', () => ({
+  AdminLayout: ({ children }: { children: unknown }) => children,
+}));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

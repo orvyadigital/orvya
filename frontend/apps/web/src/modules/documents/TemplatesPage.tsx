@@ -26,7 +26,7 @@ import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import { useFormErrors } from '@/lib/forms';
 import type { DocumentTemplate, TemplateVariableGroup } from './types';
-import { AdminTabs } from '@/modules/admin/AdminTabs';
+import { AdminLayout } from '@/modules/admin/AdminLayout';
 
 import { AddButton } from '@/components/AddButton';
 /** Insere `{{variavel}}` na posição do cursor do editor (ou copia para a área de transferência). */
@@ -189,10 +189,9 @@ export default function TemplatesPage() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <>
-      <AdminTabs active="templates" />
-      {/* Nas abas de Configurações (administradores), a aba já nomeia a página: só o botão, à direita, como em Equipe.
-          Quem chega por Documentos, sem as abas, vê o título. */}
+    <AdminLayout active="templates">
+      {/* Em Configurações (administradores), o menu já nomeia a página: só o botão, à direita, como em Equipe.
+          Quem chega por Documentos, sem o menu, vê o título. */}
       {isAdmin ? (
         <div className="mb-4 flex justify-end">
           <AddButton label="Adicionar modelo" onClick={() => setEditing(null)} />
@@ -287,6 +286,6 @@ export default function TemplatesPage() {
         ) : (
           <DocxTemplateEditor template={editing} onClose={() => setEditing(undefined)} />
         ))}
-    </>
+    </AdminLayout>
   );
 }

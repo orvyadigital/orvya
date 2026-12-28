@@ -180,8 +180,8 @@ export default function CaptainTab() {
 
   const u = a.usage;
   return (
-    // Seções no menu da aba Orvya IA (SecondarySidebar, 17/12/2026; antes, um menu lateral próprio com subitens): as
-    // partes da configuração e, depois de uma linha, os subitens da base de conhecimento.
+    // As seções são subitens do menu das configurações (AdminLayout, 28/12/2026): as partes da configuração e, depois de
+    // uma linha, os subitens da base de conhecimento.
     <SecondarySidebar<string>
       ariaLabel="Configurações do Orvya IA"
       value={section === 'assistant' ? `assistant/${sub}` : section}
