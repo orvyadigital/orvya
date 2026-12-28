@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
   Banner,
@@ -15,22 +15,15 @@ import {
   IconButton,
   Modal,
   ModalActions,
-  MultiAutocomplete,
   ProgressBar,
-  RadioGroup,
-  Select,
   Skeleton,
   TextInput,
   useConfirm,
   useToast,
-  type AcOption,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
-import { useMembers, useTeams } from '@/lib/lookups';
-import { ASSISTANTS_KEY, knowledgeApi } from '@/modules/captain/knowledge/api';
 import {
   isImporting,
   keys,
@@ -38,10 +31,10 @@ import {
   useMetaTemplates,
   type AiMode,
   type Connection,
-  type ConnectionsOverview,
+  type ConnectionMode,
 } from './api';
-import { loadSdk, openSignup } from './embeddedSignup';
-import { fold } from './format';
+import { ConnectionModal } from './ConnectionModal';
+import { ConnectModal, ConnectOptions } from './ConnectWhatsApp';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
 
 const STATUS: Record<
@@ -63,60 +56,41 @@ const QUALITY: Record<string, string> = { GREEN: 'Alta', YELLOW: 'Média', RED: 
 /** Configurações › Integrações › WhatsApp: números do escritório, quem atende cada um, Orvya IA e modelos. */
 export function WhatsAppSettings() {
   const overview = useConnections();
-  const [connecting, setConnecting] = useState(false);
+  const [reconnecting, setReconnecting] = useState<ConnectionMode | null>(null);
   const [editing, setEditing] = useState<{ connection: Connection; fresh: boolean } | null>(null);
   if (overview.isError) return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
   if (!overview.data) return <Skeleton count={4} height={64} />;
   const { limit, used, signup, items } = overview.data;
-  const full = used >= limit;
+  const connected = (connection: Connection) => setEditing({ connection, fresh: true });
+  const options = <ConnectOptions overview={overview.data} onConnected={connected} />;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {limit > 0 && (
         <p className="m-0 text-sm text-muted-foreground">
-          {limit === 0
-            ? 'O plano atual não inclui números de WhatsApp.'
-            : `${used} de ${limit} ${limit === 1 ? 'número em uso' : 'números em uso'}`}
-        </p>
-        {/* Reconectar um número que já conta no limite segue possível com o limite cheio: é o botão do próprio número. */}
-        <Button
-          icon={<Icon name="whatsapp" />}
-          disabled={!signup || full}
-          onClick={() => setConnecting(true)}
-        >
-          Conectar WhatsApp
-        </Button>
-      </div>
-      {!signup && (
-        <Banner tone="info">A conexão com a Meta ainda não está disponível. Tente mais tarde.</Banner>
-      )}
-      {full && limit > 0 && (
-        <p className="m-0 text-sm text-muted-foreground">
-          O limite do plano foi atingido. <Link to="/app/plan">Ver planos</Link>
+          {`${used} de ${limit} ${limit === 1 ? 'número em uso' : 'números em uso'}`}
         </p>
       )}
-      {!items.length && (
-        <EmptyState
-          compact
-          title="Nenhum número conectado"
-          description="Conecte o WhatsApp Business do escritório para atender os clientes pelo CRM."
-        />
-      )}
+      {/* Sem nenhum número conectado, conectar vem antes dos números antigos; depois, vai para o fim. */}
+      {!used && options}
       {items.map((c) => (
         <ConnectionCard
           key={c.id}
           connection={c}
           canReconnect={!!signup}
           onEdit={() => setEditing({ connection: c, fresh: false })}
-          onReconnect={() => setConnecting(true)}
+          // Um número que já conta no limite pode ser reconectado mesmo com o limite cheio.
+          onReconnect={() => setReconnecting(c.mode)}
         />
       ))}
-      {connecting && signup && (
+      {used > 0 && options}
+      {reconnecting && signup && (
         <ConnectModal
+          mode={reconnecting}
           signup={signup}
-          onClose={() => setConnecting(false)}
+          onClose={() => setReconnecting(null)}
           onConnected={(connection) => {
-            setConnecting(false);
-            setEditing({ connection, fresh: true });
+            setReconnecting(null);
+            connected(connection);
           }}
         />
       )}
@@ -128,137 +102,6 @@ export function WhatsAppSettings() {
         />
       )}
     </div>
-  );
-}
-
-function ConnectModal({
-  signup,
-  onClose,
-  onConnected,
-}: {
-  signup: NonNullable<ConnectionsOverview['signup']>;
-  onClose: () => void;
-  onConnected: (connection: Connection) => void;
-}) {
-  const qc = useQueryClient();
-  const [mode, setMode] = useState<'phone' | 'orvya'>('phone');
-  // Carrega antes do clique: a janela da Meta tem de abrir na hora, ou o navegador a bloqueia.
-  const sdk = useQuery({
-    queryKey: ['whatsapp', 'sdk', signup.appId],
-    queryFn: () => loadSdk(signup),
-    staleTime: Infinity,
-    retry: false,
-  });
-  // Enquanto a janela da Meta está aberta, dá para desistir; depois dela, o Orvya está gravando o número.
-  const [waiting, setWaiting] = useState<AbortController | null>(null);
-  const connect = useMutation({
-    mutationFn: async () => {
-      const abort = new AbortController();
-      setWaiting(abort);
-      const result = await openSignup(sdk.data!, signup, mode === 'phone', abort.signal).finally(() =>
-        setWaiting(null),
-      );
-      return result && !abort.signal.aborted
-        ? api.post<Connection>('/whatsapp/connections', result)
-        : null;
-    },
-    onSuccess: (connection) => {
-      if (!connection) return;
-      void qc.invalidateQueries({ queryKey: keys.connections });
-      void qc.invalidateQueries({ queryKey: keys.summary });
-      onConnected(connection);
-    },
-  });
-  const saving = connect.isPending && !waiting;
-  const close = () => {
-    waiting?.abort();
-    onClose();
-  };
-  return (
-    <Modal
-      open
-      size="medium"
-      onClose={close}
-      dismissible={!saving}
-      title="Conectar WhatsApp"
-      footer={
-        <ModalActions
-          onCancel={close}
-          cancelDisabled={saving}
-          confirmLabel="Continuar na Meta"
-          loading={connect.isPending}
-          disabled={!sdk.data}
-          onConfirm={() => connect.mutate()}
-        />
-      }
-    >
-      <FormStack>
-        <RadioGroup<'phone' | 'orvya'>
-          variant="cards"
-          ariaLabel="Como usar o número"
-          value={mode}
-          onChange={setMode}
-          disabled={connect.isPending}
-          options={[
-            {
-              value: 'phone',
-              label: 'Continuar usando no celular (recomendado)',
-              description:
-                'O mesmo número funciona no aplicativo WhatsApp Business e no Orvya. Traz contatos e até 6 meses de conversas.',
-            },
-            {
-              value: 'orvya',
-              label: 'Usar só no Orvya',
-              description: 'Para um número novo ou que não esteja em nenhum aplicativo do WhatsApp.',
-            },
-          ]}
-        />
-        <Banner tone="info" title="O que esperar da janela da Meta">
-          <ul className="m-0 pl-4">
-            <li>Entre com o Facebook de quem administra a empresa.</li>
-            <li>A Meta mostra o nome ODSign, nosso aplicativo.</li>
-            {mode === 'phone' && (
-              <li>
-                No celular, abra o WhatsApp Business atualizado e leia o código. Aceite compartilhar o
-                histórico para trazer as conversas.
-              </li>
-            )}
-            <li>
-              A Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês. O que sai
-              pelo celular não é cobrado.
-            </li>
-          </ul>
-        </Banner>
-        {sdk.isError && (
-          <Banner
-            tone="warning"
-            title="A janela da Meta não carregou."
-            action={
-              <Button size="sm" variant="outline" onClick={() => void sdk.refetch()}>
-                Tentar de novo
-              </Button>
-            }
-          >
-            Um bloqueador de anúncios pode estar impedindo. Libere o Orvya e tente de novo.
-          </Banner>
-        )}
-        {waiting && (
-          <Banner tone="gray" title="Continue na janela da Meta.">
-            Se ela não abriu, libere as janelas pop-up do Orvya no navegador, cancele e tente de novo.
-          </Banner>
-        )}
-        {connect.isError && (
-          <Banner tone="danger" title="Não foi possível conectar.">
-            {connect.error instanceof ApiError
-              ? errorMessage(connect.error)
-              : 'A Meta não concluiu a conexão. Tente de novo.'}
-          </Banner>
-        )}
-        {connect.isSuccess && !connect.data && (
-          <Banner tone="gray">A janela foi fechada antes do fim. Nada foi conectado.</Banner>
-        )}
-      </FormStack>
-    </Modal>
   );
 }
 
@@ -584,207 +427,6 @@ function TemplatesModal({ connection, onClose }: { connection: Connection; onClo
           ))}
         </ul>
       </div>
-    </Modal>
-  );
-}
-
-/** Quem atende o número e o papel do Orvya IA nele. Abre sozinho logo depois de conectar. */
-function ConnectionModal({
-  connection: c,
-  fresh,
-  onClose,
-}: {
-  connection: Connection;
-  fresh: boolean;
-  onClose: () => void;
-}) {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const perms = usePerms();
-  const { members, name: memberName, isSuccess: membersReady } = useMembers();
-  const { teams, isSuccess: teamsReady } = useTeams();
-  const assistants = useQuery({
-    queryKey: ASSISTANTS_KEY,
-    queryFn: ({ signal }) => knowledgeApi.assistants(signal),
-    enabled: perms.can('admin.access'),
-    retry: false,
-  });
-  const [name, setName] = useState(c.name);
-  const [accessMode, setAccessMode] = useState(c.accessMode);
-  const [users, setUsers] = useState<AcOption[]>(() => c.userIds.map((id) => ({ id, label: '…' })));
-  const [groups, setGroups] = useState<AcOption[]>(() => c.teamIds.map((id) => ({ id, label: '…' })));
-  const [aiMode, setAiMode] = useState<AiMode>(c.aiMode);
-  const [assistant, setAssistant] = useState(c.aiAssistantId ?? '');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // Os nomes chegam depois dos ids.
-  useEffect(() => {
-    if (membersReady) setUsers((list) => list.map((u) => ({ ...u, label: memberName(u.id) })));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [membersReady]);
-  useEffect(() => {
-    if (teamsReady)
-      setGroups((list) =>
-        list.map((g) => ({ ...g, label: teams.find((t) => t.id === g.id)?.name ?? 'Equipe' })),
-      );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamsReady]);
-
-  const find = (options: AcOption[]) => async (q: string) =>
-    options.filter((o) => fold(o.label).includes(fold(q)));
-  const save = useMutation({
-    mutationFn: () =>
-      api.patch<Connection>(`/whatsapp/connections/${c.id}`, {
-        name: name.trim(),
-        accessMode,
-        userIds: accessMode === 'SELECTED' ? users.map((u) => u.id) : [],
-        teamIds: accessMode === 'SELECTED' ? groups.map((g) => g.id) : [],
-        aiMode,
-        aiAssistantId: assistant || null,
-      }),
-    onSuccess: () => {
-      for (const queryKey of [keys.connections, keys.summary, keys.lists])
-        void qc.invalidateQueries({ queryKey });
-      toast.success('Configurações salvas.');
-      onClose();
-    },
-    onError: (e) => {
-      if (e instanceof ApiError) setErrors(e.fieldErrors);
-      toast.error(errorMessage(e));
-    },
-  });
-  const submit = () => {
-    const next: Record<string, string> = {};
-    if (!name.trim()) next.name = 'Obrigatório';
-    if (aiMode === 'AUTO' && !assistant) next.aiAssistantId = 'Escolha o assistente';
-    setErrors(next);
-    if (!Object.keys(next).length) save.mutate();
-  };
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={fresh ? 'WhatsApp conectado' : c.name}
-      description={
-        fresh
-          ? 'Falta só dizer quem atende este número e como o Orvya IA ajuda. Dá para mudar depois.'
-          : undefined
-      }
-      footer={
-        <ModalActions
-          onCancel={onClose}
-          cancelLabel={fresh ? 'Agora não' : undefined}
-          cancelDisabled={save.isPending}
-          confirmLabel="Salvar"
-          loading={save.isPending}
-          onConfirm={submit}
-        />
-      }
-    >
-      <FormStack>
-        {fresh && isImporting(c) && (
-          <Banner tone="progress" title="Importando as conversas do celular">
-            Pode levar algumas horas. Mantenha o WhatsApp Business aberto no celular por alguns minutos.
-          </Banner>
-        )}
-        <Field label="Nome no Orvya" required htmlFor="wc-name" error={errors.name}>
-          <TextInput
-            id="wc-name"
-            value={name}
-            maxLength={60}
-            invalid={!!errors.name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <Field label="Quem atende" error={errors.userIds}>
-          <RadioGroup<'ALL' | 'SELECTED'>
-            vertical
-            value={accessMode}
-            onChange={setAccessMode}
-            options={[
-              { value: 'ALL', label: 'Todo o escritório' },
-              { value: 'SELECTED', label: 'Só as pessoas e equipes escolhidas' },
-            ]}
-          />
-        </Field>
-        {accessMode === 'SELECTED' && (
-          <>
-            <Field label="Pessoas">
-              <MultiAutocomplete
-                aria-label="Pessoas que atendem"
-                values={users}
-                onChange={setUsers}
-                load={find(
-                  members
-                    .filter((m) => m.status === 'ACTIVE')
-                    .map((m) => ({ id: m.userId, label: m.name, sublabel: m.email })),
-                )}
-                placeholder="Digite para procurar"
-              />
-            </Field>
-            {(teams.length > 0 || groups.length > 0) && (
-              <Field label="Equipes">
-                <MultiAutocomplete
-                  aria-label="Equipes que atendem"
-                  values={groups}
-                  onChange={setGroups}
-                  load={find(teams.map((t) => ({ id: t.id, label: t.name })))}
-                  placeholder="Digite para procurar"
-                />
-              </Field>
-            )}
-            <p className="m-0 text-sm text-muted-foreground">
-              Administradores sempre veem as conversas de todos os números.
-            </p>
-          </>
-        )}
-        <Field label="Orvya IA neste número">
-          <RadioGroup<AiMode>
-            variant="cards"
-            value={aiMode}
-            onChange={setAiMode}
-            options={[
-              { value: 'OFF', label: 'Desligado', description: 'Só a equipe escreve.' },
-              {
-                value: 'SUGGEST',
-                label: 'Sugerir',
-                description: 'Escreve um rascunho quando a pessoa pede. Quem envia é ela.',
-              },
-              {
-                value: 'AUTO',
-                label: 'Responder sozinho',
-                description:
-                  'Responde com a base de conhecimento e passa para a equipe quando não souber ou o cliente pedir.',
-              },
-            ]}
-          />
-        </Field>
-        {aiMode !== 'OFF' && (
-          <Field
-            label="Assistente"
-            required={aiMode === 'AUTO'}
-            htmlFor="wc-assistant"
-            error={errors.aiAssistantId}
-          >
-            <Select
-              id="wc-assistant"
-              value={assistant}
-              invalid={!!errors.aiAssistantId}
-              placeholder={aiMode === 'AUTO' ? 'Escolha' : 'Nenhum: só o texto da conversa'}
-              onChange={(e) => setAssistant(e.target.value)}
-              options={(assistants.data?.items ?? [])
-                .filter((a) => a.enabled || a.id === assistant)
-                .map((a) => ({ value: a.id, label: a.name }))}
-            />
-          </Field>
-        )}
-        {aiMode === 'AUTO' && (
-          <Banner tone="warning" title="O cliente recebe o que está na base deste assistente">
-            Use um assistente só com o que pode ser dito a qualquer pessoa: endereço, horário, documentos e
-            serviços. Ele não vê processos nem dados de clientes. Cada resposta usa créditos do Orvya IA.
-          </Banner>
-        )}
-      </FormStack>
     </Modal>
   );
 }

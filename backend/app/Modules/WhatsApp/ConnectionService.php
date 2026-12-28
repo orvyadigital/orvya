@@ -111,7 +111,7 @@ class ConnectionService
             $token = $app->exchange($input['code']);
             $info = $app->inspect($token);
             if ($token === '' || ! $info['valid'] || $info['appId'] !== $p['appId']) {
-                throw Errors::rule('WHATSAPP_NOT_AUTHORIZED', 'A Meta não confirmou a autorização. Comece de novo pelo botão Conectar WhatsApp.');
+                throw Errors::rule('WHATSAPP_NOT_AUTHORIZED', 'A Meta não confirmou a autorização. Clique em Conectar e comece de novo.');
             }
             if (array_diff(['whatsapp_business_management', 'whatsapp_business_messaging'], $info['scopes']) !== []) {
                 throw Errors::rule('WHATSAPP_SCOPES', 'Faltou autorizar o acesso às mensagens na janela da Meta. Conecte de novo e aceite tudo o que ela pede.');
