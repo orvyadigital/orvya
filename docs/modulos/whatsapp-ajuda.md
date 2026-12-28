@@ -8,7 +8,7 @@ Só administradores conectam.
 
 1. Abra **Configurações › Integrações › WhatsApp** ou, sem nenhum número conectado, **CRM › Caixa de entrada**.
 2. Clique em **Conectar** no cartão da forma de uso:
-   - **WhatsApp Business API**: para um número novo ou fora do aplicativo. A equipe atende só pelo Orvya.
+   - **WhatsApp Business API**: para um número novo ou que não está em um aplicativo. A equipe atende só pelo Orvya.
    - **WhatsApp Business APP Coexistência**: para o número que já está no aplicativo. Ele continua no celular, e os contatos e as conversas vêm para o Orvya.
 3. Siga a janela da Meta até a última tela. Ela mostra o nome **ODSign**, o nosso aplicativo.
 4. Na volta, escolha quem atende o número e como o Orvya IA participa.

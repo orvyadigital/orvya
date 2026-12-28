@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,6 +21,7 @@ import {
   useConfirm,
   useToast,
 } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -34,7 +35,7 @@ import {
   type ConnectionMode,
 } from './api';
 import { ConnectionModal } from './ConnectionModal';
-import { ConnectModal, ConnectOptions } from './ConnectWhatsApp';
+import { ConnectModal, ConnectOptions, WhatsAppLogo } from './ConnectWhatsApp';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
 
 const STATUS: Record<
@@ -53,6 +54,19 @@ const AI_LABEL: Record<AiMode, string> = {
 /** Qualidade que a Meta dá ao número, pelas reações dos clientes. */
 const QUALITY: Record<string, string> = { GREEN: 'Alta', YELLOW: 'Média', RED: 'Baixa' };
 
+/** Parte da página, com título e, à direita, um dado curto. */
+function Section({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="m-0 text-base font-semibold">{title}</h3>
+        {aside && <span className="text-sm text-muted-foreground">{aside}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /** Configurações › Integrações › WhatsApp: números do escritório, quem atende cada um, Orvya IA e modelos. */
 export function WhatsAppSettings() {
   const overview = useConnections();
@@ -62,27 +76,37 @@ export function WhatsAppSettings() {
   if (!overview.data) return <Skeleton count={4} height={64} />;
   const { limit, used, signup, items } = overview.data;
   const connected = (connection: Connection) => setEditing({ connection, fresh: true });
-  const options = <ConnectOptions overview={overview.data} onConnected={connected} />;
+  // Sem nenhum número conectado, conectar vem antes dos números antigos; depois, vai para o fim.
+  const connect = (
+    <Section title={used ? 'Conectar outro número' : 'Escolha como conectar'}>
+      <ConnectOptions heading="h4" overview={overview.data} onConnected={connected} />
+    </Section>
+  );
   return (
-    <div className="flex flex-col gap-4">
-      {limit > 0 && (
-        <p className="m-0 text-sm text-muted-foreground">
-          {`${used} de ${limit} ${limit === 1 ? 'número em uso' : 'números em uso'}`}
-        </p>
+    <div className="flex flex-col gap-8">
+      {!used && connect}
+      {items.length > 0 && (
+        <Section
+          title={used ? 'Números do escritório' : 'Números desconectados'}
+          aside={
+            used && limit
+              ? `${used} de ${limit} ${limit === 1 ? 'número em uso' : 'números em uso'}`
+              : undefined
+          }
+        >
+          {items.map((c) => (
+            <ConnectionCard
+              key={c.id}
+              connection={c}
+              canReconnect={!!signup}
+              onEdit={() => setEditing({ connection: c, fresh: false })}
+              // Um número que já conta no limite pode ser reconectado mesmo com o limite cheio.
+              onReconnect={() => setReconnecting(c.mode)}
+            />
+          ))}
+        </Section>
       )}
-      {/* Sem nenhum número conectado, conectar vem antes dos números antigos; depois, vai para o fim. */}
-      {!used && options}
-      {items.map((c) => (
-        <ConnectionCard
-          key={c.id}
-          connection={c}
-          canReconnect={!!signup}
-          onEdit={() => setEditing({ connection: c, fresh: false })}
-          // Um número que já conta no limite pode ser reconectado mesmo com o limite cheio.
-          onReconnect={() => setReconnecting(c.mode)}
-        />
-      ))}
-      {used > 0 && options}
+      {used > 0 && connect}
       {reconnecting && signup && (
         <ConnectModal
           mode={reconnecting}
@@ -144,8 +168,9 @@ function ConnectionCard({
     <Card>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
+          <WhatsAppLogo className={cn('mr-1 size-9 shrink-0', !live && 'opacity-50')} />
           <div className="min-w-0 flex-1">
-            <h3 className="m-0 truncate text-base font-semibold">{c.name}</h3>
+            <h4 className="m-0 truncate text-base font-semibold">{c.name}</h4>
             <p className="m-0 text-sm text-muted-foreground">
               {[c.displayPhone, c.verifiedName !== c.name && c.verifiedName].filter(Boolean).join(' · ')}
             </p>
@@ -265,7 +290,7 @@ function ConnectionCard({
         {live && (
           <DescriptionList
             items={[
-              ['Uso', c.mode === 'COEXISTENCE' ? 'No celular e no Orvya' : 'Só no Orvya'],
+              ['Uso', c.mode === 'COEXISTENCE' ? 'Celular + Orvya' : 'Só no Orvya'],
               ['Quem atende', people],
               [
                 'Orvya IA',

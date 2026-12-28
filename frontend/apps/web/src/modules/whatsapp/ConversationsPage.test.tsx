@@ -272,6 +272,8 @@ it('sem nenhum número, mostra os dois cartões e cada um abre a própria conex�
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Conecte o WhatsApp do escritório' }),
   ).toBeTruthy();
+  expect(screen.getByText('Só no Orvya')).toBeTruthy();
+  expect(screen.getByText('Celular + Orvya')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Conectar WhatsApp Business API' }));
   const cloud = await screen.findByRole('dialog', { name: 'WhatsApp Business API' });
   expect(within(cloud).getByText(/não pode estar em uso/)).toBeTruthy();

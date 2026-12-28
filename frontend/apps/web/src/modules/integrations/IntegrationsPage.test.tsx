@@ -94,12 +94,12 @@ describe('integrações do escritório', () => {
   it('sem acesso ao financeiro, não pede as contas (evita o 403), esconde Cobranças e abre a agenda', async () => {
     access.admin = false;
     const get = renderPage();
-    expect(await screen.findByRole('heading', { name: 'Agenda no seu calendário' })).toBeTruthy();
+    expect(await screen.findByText('Eventos, audiências e prazos. As tarefas não entram.')).toBeTruthy();
     const nav = await openMenu('Agenda no calendário');
     expect(within(nav).queryByRole('menuitem', { name: /Cobranças/ })).toBeNull();
-    expect(within(nav).getByRole('menuitem', { name: 'Agenda no calendário' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+    expect(
+      within(nav).getByRole('menuitem', { name: 'Agenda no calendário' }).getAttribute('aria-current'),
+    ).toBe('page');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(get.mock.calls.map(([path]) => path)).not.toContain('/financial/accounts');
   });
@@ -107,7 +107,7 @@ describe('integrações do escritório', () => {
   it('com acesso ao financeiro, Cobranças abre direto o credenciamento da conta, sem passar por um card', async () => {
     access.financial = true;
     const get = renderPage('/app/integrations', [account]);
-    expect(await screen.findByRole('heading', { name: 'Cobranças (Asaas ou Efí Bank)' })).toBeTruthy();
+    expect(await screen.findByText('Boletos e Pix dos clientes, pelo Asaas ou pelo Efí Bank.')).toBeTruthy();
     expect((await screen.findAllByText('Conta principal')).length).toBeGreaterThan(0);
     await waitFor(() =>
       expect(get.mock.calls.map(([path]) => path)).toContain('/financial/accounts/a1/charge-provider'),
@@ -127,7 +127,7 @@ describe('integrações do escritório', () => {
     expect(within(nav).queryByRole('link', { name: 'Prazos' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Integrações:/ })).toBeNull();
     fireEvent.click(link('Agenda no calendário'));
-    expect(await screen.findByRole('heading', { name: 'Agenda no seu calendário' })).toBeTruthy();
+    expect(await screen.findByText('Eventos, audiências e prazos. As tarefas não entram.')).toBeTruthy();
     expect(link('Agenda no calendário').getAttribute('aria-current')).toBe('page');
   });
 
@@ -150,11 +150,13 @@ describe('integrações do escritório', () => {
   it('WhatsApp só aparece com o módulo liberado e para administradores', async () => {
     access.whatsapp = true;
     renderPage('/app/integrations/whatsapp');
-    expect(await screen.findByRole('heading', { name: 'Números de WhatsApp' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Escolha como conectar' })).toBeTruthy();
+    // O nome da integração aparece uma vez só, no título da seção.
+    expect(screen.getAllByRole('heading', { name: 'WhatsApp' })).toHaveLength(1);
     cleanup();
     access.admin = false;
     renderPage('/app/integrations/whatsapp');
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Números de WhatsApp' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Escolha como conectar' })).toBeNull());
   });
 
   it('lista as integrações sem títulos de grupo e o endereço de cada item abre as configurações dele', async () => {
@@ -162,7 +164,7 @@ describe('integrações do escritório', () => {
     access.odsign = true;
     access.admin = false;
     renderPage('/app/integrations/odsign');
-    expect(await screen.findByRole('heading', { name: 'ODSign (assinatura eletrônica)' })).toBeTruthy();
+    expect(await screen.findByText('Assinatura eletrônica dos documentos do escritório.')).toBeTruthy();
     expect(await screen.findByText('Só administradores do escritório configuram a integração')).toBeTruthy();
     const nav = await openMenu('ODSign');
     expect(within(nav).queryByText('Do escritório')).toBeNull();

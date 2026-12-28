@@ -26,28 +26,15 @@ import { WhatsAppSettings } from '@/modules/whatsapp/WhatsAppSettings';
 type Item = 'whatsapp' | 'odsign' | 'cobrancas' | 'agenda';
 type Status = { tone: StatusTone; label: string } | null;
 
-/** Título da integração escolhida (e uma frase, quando ajuda), acima das configurações dela. */
-function Panel({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
+/** Uma frase sobre a integração escolhida, acima das configurações dela. O nome já é o título da seção (SecondarySidebar). */
+function Panel({ description, children }: { description: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-4">
-      <header className="flex min-w-0 flex-col gap-1">
-        <h2 className="m-0 font-heading text-xl">{title}</h2>
-        {description && (
-          <p className="m-0 max-w-[960px] text-sm [overflow-wrap:anywhere] text-muted-foreground">
-            {description}
-          </p>
-        )}
-      </header>
+    <div className="flex min-w-0 flex-col gap-6">
+      <p className="m-0 -mt-3 max-w-[960px] text-sm [overflow-wrap:anywhere] text-muted-foreground">
+        {description}
+      </p>
       {children}
-    </section>
+    </div>
   );
 }
 
@@ -201,28 +188,22 @@ export default function IntegrationsPage() {
         )}
       >
         {active === 'whatsapp' && (
-          <Panel
-            title="Números de WhatsApp"
-            description="Os clientes conversam pelo WhatsApp e a equipe responde no CRM."
-          >
+          <Panel description="Os clientes conversam pelo WhatsApp e a equipe responde no CRM.">
             <WhatsAppSettings />
           </Panel>
         )}
         {active === 'odsign' && (
-          <Panel title="ODSign (assinatura eletrônica)">
+          <Panel description="Assinatura eletrônica dos documentos do escritório.">
             <OdsignSettings />
           </Panel>
         )}
         {active === 'cobrancas' && (
-          <Panel title="Cobranças (Asaas ou Efí Bank)">
+          <Panel description="Boletos e Pix dos clientes, pelo Asaas ou pelo Efí Bank.">
             <ChargesPanel />
           </Panel>
         )}
         {active === 'agenda' && (
-          <Panel
-            title="Agenda no seu calendário"
-            description="Eventos, audiências e prazos. As tarefas não entram."
-          >
+          <Panel description="Eventos, audiências e prazos. As tarefas não entram.">
             <CalendarTab />
           </Panel>
         )}

@@ -2,7 +2,7 @@
 /*! Lucide - https://lucide.dev - License: ISC */
 // `stroke`: desenho de traço (Lucide); sem ele, preenchido (marcas).
 /*! Logo do WhatsApp: Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/ - License: SIL OFL 1.1 */
-/*! WhatsApp em traço (whatsapp-line e whatsapp-plus): desenho próprio do Orvya, com o telefone do Lucide */
+/*! WhatsApp em traço (whatsapp-line): desenho próprio do Orvya, com o telefone do Lucide */
 /*! Marca do ODSign: desenho próprio do Orvya, no traço do Lucide */
 /*! Marca do Orvya IA: a faísca de quatro arcos (docs/identidade-visual/orvya-ia.md) */
 export const ICON_PATHS = {
@@ -1011,11 +1011,6 @@ export const ICON_PATHS = {
   'whatsapp-line': {
     viewBox: '1 1 22 22',
     d: 'M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9zM12.769 13.919a.42 .42 0 0 0 .51-.127l.149-.196A.84 .84 0 0 1 14.1 13.26h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.84 .84A7.56 7.56 0 0 1 7.8 8.64a.84 .84 0 0 1 .84-.84h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.336 .672l-.197 .147a.42 .42 0 0 0-.122 .518a5.88 5.88 0 0 0 2.684 2.682',
-    stroke: true,
-  },
-  'whatsapp-plus': {
-    viewBox: '1 1 22 22',
-    d: 'M20.94 11a9 9 0 0 1-12.89 9.1L3 21l1.65-3.8A9 9 0 0 1 13 3.06M12.769 13.919a.42 .42 0 0 0 .51-.127l.149-.196A.84 .84 0 0 1 14.1 13.26h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.84 .84A7.56 7.56 0 0 1 7.8 8.64a.84 .84 0 0 1 .84-.84h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.336 .672l-.197 .147a.42 .42 0 0 0-.122 .518a5.88 5.88 0 0 0 2.684 2.682M19 2.75v4.5M16.75 5h4.5',
     stroke: true,
   },
   wifi: {

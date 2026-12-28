@@ -1,27 +1,46 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, FormStack, Icon, Modal, ModalActions, type IconName } from '@orvya/ui';
+import { Badge, Banner, Button, FormStack, Icon, Modal, ModalActions } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type ConnectionMode, type ConnectionsOverview } from './api';
 import { loadSdk, openSignup } from './embeddedSignup';
 
-/** As duas formas de conectar um número, com o nome que a Meta dá a cada uma. */
-const KINDS: { mode: ConnectionMode; icon: IconName; title: string; description: string }[] = [
-  {
-    mode: 'CLOUD',
-    icon: 'whatsapp-line',
-    title: 'WhatsApp Business API',
-    description: 'Para um número novo ou fora do aplicativo. A equipe atende só pelo Orvya.',
-  },
-  {
-    mode: 'COEXISTENCE',
-    icon: 'whatsapp-plus',
-    title: 'WhatsApp Business APP Coexistência',
-    description:
-      'Para o número que já está no aplicativo. Atenda pelo celular e pelo Orvya, com os contatos e as conversas.',
-  },
-];
+/** Vale para as duas formas de conexão. */
+const COST =
+  'A Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês, enviados pelo Orvya.';
+
+/** Glifo oficial do WhatsApp (centro de marca da Meta). As regras da marca proíbem mudar a cor, o desenho ou juntá-lo a outro sinal. */
+export function WhatsAppLogo({ className }: { className?: string }) {
+  return <img src="/brand/integrations/whatsapp.svg" alt="" className={className} />;
+}
+
+/** As duas formas de conectar um número: onde a equipe atende, para quem serve e o que muda. */
+const KINDS: { mode: ConnectionMode; title: string; where: string; description: string; facts: string[] }[] =
+  [
+    {
+      mode: 'CLOUD',
+      title: 'WhatsApp Business API',
+      where: 'Só no Orvya',
+      description: 'Para um número novo ou que não está em um aplicativo.',
+      facts: [
+        'Várias pessoas atendem pelo Orvya',
+        'O número não pode estar em uso em um aplicativo do WhatsApp',
+        'As conversas começam da data da conexão',
+      ],
+    },
+    {
+      mode: 'COEXISTENCE',
+      title: 'WhatsApp Business APP Coexistência',
+      where: 'Celular + Orvya',
+      description: 'Para o número que já está no WhatsApp Business do celular.',
+      facts: [
+        'O aplicativo do celular continua funcionando',
+        'Traz os contatos e até 6 meses de conversas',
+        'O que sai pelo celular não é cobrado pela Meta',
+      ],
+    },
+  ];
 
 /**
  * Cartões para conectar um número, em Integrações › WhatsApp e no CRM sem nenhum número. Com o limite do plano cheio, os
@@ -34,7 +53,7 @@ export function ConnectOptions({
 }: {
   overview: ConnectionsOverview;
   /** Nível do nome do cartão, conforme o título que vem antes dele na tela. */
-  heading?: 'h2' | 'h3';
+  heading?: 'h2' | 'h3' | 'h4';
   onConnected: (connection: Connection) => void;
 }) {
   const [mode, setMode] = useState<ConnectionMode | null>(null);
@@ -51,30 +70,42 @@ export function ConnectOptions({
         </p>
       )}
       {(!full || !used) && (
-        <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2">
-          {KINDS.map((kind) => (
-            <li
-              key={kind.mode}
-              className="flex flex-col items-start rounded-lg border border-border bg-card p-5 text-left"
-            >
-              <span className="flex size-12 items-center justify-center rounded-lg bg-success-soft text-success">
-                <Icon name={kind.icon} className="size-6" />
-              </span>
-              <Heading className="m-0 mt-4 text-base font-semibold text-foreground">{kind.title}</Heading>
-              <p className="m-0 mt-1 text-sm text-muted-foreground">{kind.description}</p>
-              <div className="mt-auto pt-6">
-                <Button
-                  aria-label={`Conectar ${kind.title}`}
-                  disabled={!signup || full}
-                  onClick={() => setMode(kind.mode)}
-                >
-                  Conectar
-                  <Icon name="arrow-right" />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
+            {KINDS.map((kind) => (
+              <li
+                key={kind.mode}
+                className="flex flex-col rounded-lg border border-border bg-card p-5 text-left"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <WhatsAppLogo className="size-9 shrink-0" />
+                  <Badge tone="neutral">{kind.where}</Badge>
+                </div>
+                <Heading className="m-0 mt-4 text-base font-semibold text-foreground">{kind.title}</Heading>
+                <p className="m-0 mt-1 text-sm text-muted-foreground">{kind.description}</p>
+                <ul className="m-0 mt-4 flex list-none flex-col gap-2 border-t border-border p-0 pt-4 text-sm">
+                  {kind.facts.map((fact) => (
+                    <li key={fact} className="flex items-start gap-2">
+                      <Icon name="check" className="mt-0.5 size-4! shrink-0 text-success" aria-hidden />
+                      <span className="min-w-0">{fact}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto pt-5">
+                  <Button
+                    className="w-full"
+                    aria-label={`Conectar ${kind.title}`}
+                    disabled={!signup || full}
+                    onClick={() => setMode(kind.mode)}
+                  >
+                    Conectar
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 text-xs text-muted-foreground">{COST}</p>
+        </>
       )}
       {mode && signup && (
         <ConnectModal
@@ -91,7 +122,7 @@ export function ConnectOptions({
   );
 }
 
-/** O que esperar da janela da Meta e o botão que a abre, já na forma escolhida no cartão. */
+/** Os passos da janela da Meta e o botão que a abre, já na forma escolhida no cartão. */
 export function ConnectModal({
   mode,
   signup,
@@ -105,6 +136,16 @@ export function ConnectModal({
 }) {
   const qc = useQueryClient();
   const phone = mode === 'COEXISTENCE';
+  const steps = [
+    'Entre com o Facebook de quem administra a empresa.',
+    'Confirme o acesso do ODSign, o nome do nosso aplicativo na Meta.',
+    ...(phone
+      ? [
+          'No celular, abra o WhatsApp Business atualizado e leia o código.',
+          'Aceite compartilhar o histórico para trazer até 6 meses de conversas.',
+        ]
+      : ['Informe o número. Ele não pode estar em uso em um aplicativo do WhatsApp.']),
+  ];
   // Carrega antes do clique: a janela da Meta tem de abrir na hora, ou o navegador a bloqueia.
   const sdk = useQuery({
     queryKey: ['whatsapp', 'sdk', signup.appId],
@@ -140,6 +181,7 @@ export function ConnectModal({
       onClose={close}
       dismissible={!saving}
       title={KINDS.find((kind) => kind.mode === mode)!.title}
+      description="A conexão é feita em uma janela da Meta. Siga estes passos:"
       footer={
         <ModalActions
           onCancel={close}
@@ -152,21 +194,20 @@ export function ConnectModal({
       }
     >
       <FormStack>
-        <Banner tone="info" title="O que esperar da janela da Meta">
-          <ul className="m-0 pl-4">
-            <li>Entre com o Facebook de quem administra a empresa.</li>
-            <li>A Meta mostra o nome ODSign, nosso aplicativo.</li>
-            <li>
-              {phone
-                ? 'No celular, abra o WhatsApp Business atualizado e leia o código. Aceite compartilhar o histórico para trazer até 6 meses de conversas.'
-                : 'O número não pode estar em uso em um aplicativo do WhatsApp.'}
+        <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Passos na janela da Meta">
+          {steps.map((step, n) => (
+            <li key={step} className="flex items-start gap-3 text-sm">
+              <span
+                aria-hidden
+                className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums"
+              >
+                {n + 1}
+              </span>
+              <span className="min-w-0 pt-0.5">{step}</span>
             </li>
-            <li>
-              A Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês.
-              {phone && ' O que sai pelo celular não é cobrado.'}
-            </li>
-          </ul>
-        </Banner>
+          ))}
+        </ol>
+        <p className="m-0 text-xs text-muted-foreground">{COST}</p>
         {sdk.isError && (
           <Banner
             tone="warning"

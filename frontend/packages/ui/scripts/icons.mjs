@@ -283,15 +283,10 @@ const BRANDS = {
     viewBox: '0 128 1536 1536',
     d: 'M985 974q13 0 97.5 44t89.5 53q2 5 2 15q0 33-17 76q-16 39-71 65.5t-102 26.5q-57 0-190-62q-98-45-170-118t-148-185q-72-107-71-194v-8q3-91 74-158q24-22 52-22q6 0 18 1.5t19 1.5q19 0 26.5 6.5t15.5 27.5q8 20 33 88t25 75q0 21-34.5 57.5t-34.5 46.5q0 7 5 15q34 73 102 137q56 53 151 101q12 7 22 7q15 0 54-48.5t52-48.5zM782 1504q127 0 243.5-50t200.5-134t134-200.5t50-243.5t-50-243.5t-134-200.5t-200.5-134t-243.5-50t-243.5 50t-200.5 134t-134 200.5t-50 243.5q0 203 120 368l-79 233l242-77q158 104 345 104zM782 122q153 0 292.5 60t240.5 161t161 240.5t60 292.5t-60 292.5t-161 240.5t-240.5 161t-292.5 60q-195 0-365-94l-417 134l136-405q-108-178-108-389q0-153 60-292.5t161-240.5t240.5-161t292.5-60z',
   },
-  // Cartões de conexão: o balão do WhatsApp em traço e, na coexistência, aberto no canto para o "+".
+  // O balão do WhatsApp em traço, para menus (celular).
   'whatsapp-line': {
     viewBox: '1 1 22 22',
     d: 'M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9zM12.769 13.919a.42 .42 0 0 0 .51-.127l.149-.196A.84 .84 0 0 1 14.1 13.26h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.84 .84A7.56 7.56 0 0 1 7.8 8.64a.84 .84 0 0 1 .84-.84h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.336 .672l-.197 .147a.42 .42 0 0 0-.122 .518a5.88 5.88 0 0 0 2.684 2.682',
-    stroke: true,
-  },
-  'whatsapp-plus': {
-    viewBox: '1 1 22 22',
-    d: 'M20.94 11a9 9 0 0 1-12.89 9.1L3 21l1.65-3.8A9 9 0 0 1 13 3.06M12.769 13.919a.42 .42 0 0 0 .51-.127l.149-.196A.84 .84 0 0 1 14.1 13.26h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.84 .84A7.56 7.56 0 0 1 7.8 8.64a.84 .84 0 0 1 .84-.84h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.336 .672l-.197 .147a.42 .42 0 0 0-.122 .518a5.88 5.88 0 0 0 2.684 2.682M19 2.75v4.5M16.75 5h4.5',
     stroke: true,
   },
 };
@@ -316,7 +311,7 @@ writeFileSync(
     '/*! Lucide - https://lucide.dev - License: ISC */',
     '// `stroke`: desenho de traço (Lucide); sem ele, preenchido (marcas).',
     '/*! Logo do WhatsApp: Font Awesome 4.7.0 by @davegandy - https://fontawesome.com/v4/ - License: SIL OFL 1.1 */',
-    '/*! WhatsApp em traço (whatsapp-line e whatsapp-plus): desenho próprio do Orvya, com o telefone do Lucide */',
+    '/*! WhatsApp em traço (whatsapp-line): desenho próprio do Orvya, com o telefone do Lucide */',
     '/*! Marca do ODSign: desenho próprio do Orvya, no traço do Lucide */',
     '/*! Marca do Orvya IA: a faísca de quatro arcos (docs/identidade-visual/orvya-ia.md) */',
     'export const ICON_PATHS = {',
