@@ -236,7 +236,7 @@ function MainNavigation() {
     ...(conversations && {
       ...conversations,
       children: [
-        { to: '/app/crm', label: 'Quadro', exclude: '/app/crm/conversas' },
+        { to: '/app/crm', label: 'Atividades', exclude: '/app/crm/conversas' },
         { to: '/app/crm/conversas', label: 'Conversas', ...conversations },
       ],
     }),
@@ -376,7 +376,15 @@ function MainNavigation() {
           className={cn(navItemClass, i.className)}
           isActive={isActive(i)}
         >
-          <NavLink to={i.to} aria-current={isActive(i) ? 'page' : 'false'} onClick={i.onClick}>
+          <NavLink
+            to={i.to}
+            aria-current={isActive(i) ? 'page' : 'false'}
+            onClick={(event) => {
+              // Ir para outro item recolhe o grupo aberto (CRM).
+              setExpandedGroup(null);
+              i.onClick?.(event);
+            }}
+          >
             {i.icon}
             {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
             <span className={cn('min-w-0 truncate text-sm', i.labelClassName)}>{i.label}</span>
