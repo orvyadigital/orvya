@@ -5,8 +5,6 @@ export const LIST_PANEL =
   'absolute bottom-full z-30 mb-2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-md';
 export const LIST_OPTIONS = 'm-0 max-h-[min(20rem,42dvh)] list-none overflow-y-auto p-2';
 export const LIST_FOOT = 'flex flex-wrap items-center gap-1 border-t border-border p-2';
+/** A linha inteira, com o que houver à direita (o editar): um fundo só, cinza-claro, na opção sob o ponteiro ou o teclado. */
 export const optionClass = (active: boolean) =>
-  cn(
-    'flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-3 py-2',
-    active ? 'bg-accent text-accent-foreground' : 'hover:bg-action-hover',
-  );
+  cn('flex min-w-0 cursor-pointer items-center gap-3 rounded-lg px-3 py-2', active && 'bg-action-hover');

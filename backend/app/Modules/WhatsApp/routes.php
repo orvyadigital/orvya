@@ -33,6 +33,7 @@ Route::get('whatsapp/conversations/{id}/people', [C::class, 'people']);
 Route::get('whatsapp/conversations/{id}/messages', [C::class, 'messages']);
 Route::post('whatsapp/conversations/{id}/messages', [C::class, 'text']);
 Route::post('whatsapp/conversations/{id}/files', [C::class, 'file']);
+Route::post('whatsapp/conversations/{id}/document', [C::class, 'document']);
 Route::post('whatsapp/conversations/{id}/voice', [C::class, 'voice']);
 Route::post('whatsapp/conversations/{id}/template', [C::class, 'template']);
 Route::post('whatsapp/conversations/{id}/forward', [C::class, 'forward']);

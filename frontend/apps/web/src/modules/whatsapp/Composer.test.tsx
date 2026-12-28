@@ -94,6 +94,19 @@ async function setup(canSuggest = false) {
   return { box, type, post, sent, onManageReplies };
 }
 
+it('segue o layout da caixa do Orvya IA: botões à esquerda e o enviar sempre à direita', async () => {
+  const { type } = await setup(true);
+  const area = (name: string) =>
+    screen.getByRole('button', { name }).closest('[data-composer-area]')?.getAttribute('data-composer-area');
+  for (const name of ['Anexar e mais opções', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
+    expect(area(name)).toBe('tools');
+  expect(area('Enviar')).toBe('submit');
+  expect(screen.getByRole('button', { name: 'Enviar' }).hasAttribute('disabled')).toBe(true);
+  type('Olá');
+  expect(screen.getByRole('button', { name: 'Enviar' }).hasAttribute('disabled')).toBe(false);
+  expect(screen.queryByRole('button', { name: 'Gravar mensagem de voz' })).toBeNull();
+});
+
 it('a barra abre a lista, filtra, e Enter preenche sem enviar', async () => {
   const { box, type, sent } = await setup();
   type('/');
@@ -192,4 +205,57 @@ it('as dicas dos botões são as do app, não as do navegador', async () => {
     expect(screen.getByRole('button', { name }).hasAttribute('title')).toBe(false);
   fireEvent.focus(screen.getByRole('button', { name: 'Emojis' }));
   expect((await screen.findByRole('tooltip')).textContent).toContain('Emojis');
+});
+
+it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arquivo pelo navegador', async () => {
+  const doc = (id: string, description: string, extra = {}) => ({
+    id,
+    description,
+    kind: 'FILE',
+    fileName: `${description}.pdf`,
+    sizeBytes: 2048,
+    ...extra,
+  });
+  vi.mocked(api.get).mockImplementation((async (path: string) =>
+    path === '/documents'
+      ? {
+          items: [
+            doc('d1', 'Procuração'),
+            doc('d2', 'Pasta na nuvem', { kind: 'LINK', fileName: null, sizeBytes: null }),
+          ],
+        }
+      : REPLIES) as never);
+  const { box, type, post, sent } = await setup();
+  fireEvent.click(screen.getByRole('button', { name: 'Anexar e mais opções' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Documento do Orvya' }));
+  // O link não tem arquivo para enviar.
+  const link = await screen.findByRole('checkbox', { name: 'Selecionar Pasta na nuvem' });
+  expect(link.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Procuração' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar selecionados (1)' }));
+  await screen.findByRole('button', { name: 'Tirar Procuração.pdf' });
+  type('Segue a procuração');
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/whatsapp/conversations/conv1/document',
+      expect.objectContaining({ documentId: 'd1', body: 'Segue a procuração' }),
+    ),
+  );
+  expect(sent()).toHaveLength(0);
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Tirar Procuração.pdf' })).toBeNull());
+});
+
+it('editar uma resposta rápida fica na linha dela e não a escolhe', async () => {
+  vi.mocked(api.get).mockResolvedValue([{ ...REPLIES[1], canEdit: true }] as never);
+  const { box, type, onManageReplies } = await setup();
+  type('/');
+  const edit = await screen.findByRole('button', { name: 'Editar /endereco' });
+  // Um fundo só, na linha inteira.
+  expect(edit.closest('li')!.contains(screen.getByRole('option'))).toBe(true);
+  expect(edit.closest('li')!.className).toContain('bg-action-hover');
+  expect(screen.getByRole('option').className).not.toContain('bg-');
+  fireEvent.click(edit);
+  expect(onManageReplies).toHaveBeenCalledWith({ edit: expect.objectContaining({ id: 'r2' }) });
+  expect(box.value).toBe('/');
 });

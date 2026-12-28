@@ -1,6 +1,6 @@
 # WhatsApp no CRM
 
-Cada escritório conecta os próprios números pela API oficial da Meta e atende em **CRM › WhatsApp**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`. Não confundir com os [acordos pelo WhatsApp](acordos.md), que usam o assistente do próprio escritório.
+Cada escritório conecta os próprios números pela API oficial da Meta e atende em **CRM › Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`. Não confundir com os [acordos pelo WhatsApp](acordos.md), que usam o assistente do próprio escritório.
 
 ## Quem vê
 
@@ -20,6 +20,8 @@ Conectar, configurar e desconectar números é só para administradores. As conv
 
 A janela da Meta (cadastro incorporado) devolve ao navegador um código de uso único; o servidor o troca pelo token, confere a conta e o número por ele e assina os eventos da conta com endereço próprio (`override_callback_uri`).
 
+Os dois modos são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e em CRM › Caixa de entrada enquanto não há número: **WhatsApp Business APP Coexistência** (`COEXISTENCE`) e **WhatsApp Business API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
+
 | Modo | O que muda |
 | --- | --- |
 | `COEXISTENCE` | O número continua no WhatsApp Business do celular. O Orvya pede contatos e histórico uma vez, em até 24 horas. Nunca chamar `/register`: desligaria o aplicativo do celular |
@@ -34,6 +36,7 @@ O aplicativo da Meta atende outros sistemas. Se a conta ou o número já aponta 
 `account_update` e a situação dos modelos não aceitam endereço próprio: a Meta os manda ao endereço geral do aplicativo, que os repassa com o corpo e a assinatura originais. Sem o repasse, a desconexão feita no celular só é percebida no próximo envio.
 
 - O `wamid` é único por escritório, e uma situação atrasada não volta atrás.
+- **Mídia do histórico:** a mensagem vem sem o arquivo (`media_placeholder`), e a Meta manda o arquivo à parte, só dos últimos 14 dias: em `messages`, o do cliente; em `message_echoes`, o do escritório. Os dois chegam em qualquer ordem: o arquivo espera a mensagem no cache, cifrado, por 7 dias (o prazo do ID na Meta). Refazer a importação exige desconectar e conectar de novo.
 - Só mensagem do cliente recebida ao vivo abre a janela de 24 horas. O que saiu pelo celular e o histórico não abrem.
 - O telefone acha o contato sozinho. Com dois contatos iguais, quem atende escolhe.
 - A Meta pode omitir o telefone: a conversa também guarda o identificador da pessoa (`bsuid`).
@@ -49,6 +52,10 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 **Reação** (`POST whatsapp/messages/{id}/reaction`): uma por mensagem, dentro da janela de 24 horas e só em mensagens dos últimos 30 dias. Não é mensagem nem conta como resposta: não assume a conversa nem para o Orvya IA. A situação que a Meta manda depois é da reação, e só a recusa a tira da tela.
 
 **Encaminhar** (`POST whatsapp/conversations/{id}/forward`): copia uma mensagem de uma conversa que a pessoa atende para outra com a janela aberta. O arquivo é enviado de novo, com cópia própria. A API da Meta não tem a marca "Encaminhada" para quem recebe: ela fica só em `payload.forwarded`.
+
+**Documento do Orvya** (`POST whatsapp/conversations/{id}/document`): só o que a pessoa vê em Documentos (`DocumentsService::fileToSend`). Vai uma cópia do arquivo; o documento padrão sai em PDF, e o link não é enviado.
+
+**Largura da lista:** de 260 a 480 px, guardada no navegador (`ListResizer.tsx`). Sem espaço, a lista encolhe antes da conversa.
 
 A tela segue o layout do WhatsApp Web com as cores do app; as medidas estão em `frontend/apps/web/src/styles/whatsapp.css`.
 

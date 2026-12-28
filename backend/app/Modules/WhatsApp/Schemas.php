@@ -156,6 +156,17 @@ final class Schemas
         ]);
     }
 
+    /** Documento do Orvya, com o texto da caixa como legenda. */
+    public static function document(): Schema
+    {
+        return Z::object([
+            'clientId' => self::clientId(),
+            'documentId' => self::id('Escolha o documento'),
+            'body' => Z::string()->max(5000)->optional()->nullable(),
+            'replyToId' => self::id()->optional()->nullable(),
+        ]);
+    }
+
     public static function sendTemplate(): Schema
     {
         return Z::object([

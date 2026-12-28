@@ -4,6 +4,28 @@
  * precisa vencer as regras gerais dos botões e da caixa do Orvya IA (captain.css); o resto fica nos componentes.
  */
 
+/*
+ * Largura da lista de conversas, ajustável no computador (ListResizer.tsx, de 260 a 480 px). Quando falta espaço (janela
+ * menor, dados do contato ou Orvya IA abertos), a lista encolhe até 260 px antes de a conversa perder os 380 px dela.
+ */
+@media (min-width: 1024px) {
+  .wa-list {
+    flex: 0 1000 var(--wa-list-w, 300px);
+    min-width: 260px;
+  }
+  .wa-thread {
+    flex: 1 1 380px;
+  }
+}
+@media (min-width: 1536px) {
+  .wa-list {
+    flex-basis: var(--wa-list-w, 340px);
+  }
+}
+.wa-list:hover + .captain-breeze-nav-resizer .captain-breeze-nav-grip::after {
+  opacity: 1;
+}
+
 /* Coluna das mensagens: a conversa inteira, com 63 px de cada lado; na tela estreita, só o espaço da ponta do balão. */
 .wa-messages {
   padding-inline: 20px;
@@ -683,39 +705,4 @@ button.wa-quote {
   font-size: 12.5px;
   line-height: 20px;
   text-align: center;
-}
-
-/* Caixa de mensagem: uma linha só, em pílula, com os botões redondos de 40 px alinhados embaixo quando o texto cresce. */
-.wa-composer > [data-slot='input-group'] {
-  align-items: end;
-  padding: 5px;
-  border-radius: 24px;
-}
-.wa-composer:has(.wa-replying) > [data-slot='input-group'] {
-  border-radius: 14px 14px 24px 24px;
-}
-.wa-composer textarea {
-  font-size: 15px;
-  line-height: 20px;
-}
-/* No toque, 16 px: abaixo disso o Safari do iPhone aproxima a tela ao focar o campo (global.css). */
-@media (max-width: 767px), (pointer: coarse) {
-  .wa-composer textarea {
-    font-size: 16px;
-  }
-}
-.wa-composer
-  [data-composer-area]:is([data-composer-area='tools'], [data-composer-area='submit'])
-  button[data-slot] {
-  width: 40px;
-  height: 40px;
-  border-radius: 50% !important;
-}
-/* Dentro de @layer base: a regra dos botões dentro de campos (global.css) tira o fundo com !important na mesma camada, e
-   um !important em camada só perde para outro igual e mais específico. */
-@layer base {
-  .wa-composer [data-field-frame] button[data-slot][aria-label='Enviar'] {
-    background-color: var(--button-primary) !important;
-    color: var(--captain-on-button) !important;
-  }
 }

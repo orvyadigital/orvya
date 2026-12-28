@@ -421,6 +421,7 @@ function PendingBubble({
           ? item.label
           : null;
   const file = item.kind === 'file' ? item.file : null;
+  const doc = item.kind === 'document' ? item : null;
   const picture = !!file?.type.startsWith('image/');
   const body = item.kind === 'voice' ? '' : item.body;
   const meta = (
@@ -434,7 +435,7 @@ function PendingBubble({
       <Bubble
         mine
         first={first}
-        media={!!file}
+        media={!!file || !!doc}
         photo={picture}
         over={picture && !body}
         line={!body && !picture}
@@ -452,6 +453,11 @@ function PendingBubble({
           </span>
         )}
         {file && <PendingFile file={file} picture={picture} />}
+        {doc && (
+          <span className="wa-file">
+            <FileCard name={doc.name} size={doc.size} />
+          </span>
+        )}
         {label && (
           <span className="flex min-w-0 items-center gap-2 py-1 [overflow-wrap:anywhere]">
             <Icon name={item.kind === 'voice' ? 'microphone' : 'paperclip'} size="sm" aria-hidden />

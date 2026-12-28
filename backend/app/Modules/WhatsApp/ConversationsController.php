@@ -164,6 +164,13 @@ class ConversationsController extends Controller
 
     #[RequireOffice('records.create')]
     #[HttpCode(200)]
+    public function document(string $id)
+    {
+        return $this->svc->message($this->sender->document($id, $this->body(Schemas::document())));
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
     public function voice(string $id)
     {
         $b = $this->body(Schemas::file());

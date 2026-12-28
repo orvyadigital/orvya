@@ -21,6 +21,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { TagDot } from '@/modules/tags/TagChips';
 import { useConversations, type Box, type Conversation, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
+import { FilterStrip } from './FilterStrip';
 import { listTime } from './format';
 import { usePushState } from './browserPush';
 import { usePushToggle } from './NotificationsPanel';
@@ -96,9 +97,9 @@ export function ConversationList({
           onCommit={(q) => onState({ q })}
           inputLabel="Procurar conversa"
           placeholder="Nome ou telefone"
-          className="h-9 w-full [&_[data-field-frame]]:h-9 [&_[data-field-frame]]:rounded-full [&_input]:text-[13px]"
+          className="h-9 w-full [&_[data-field-frame]]:h-9 [&_input]:text-[13px]"
         />
-        <div role="group" aria-label="Conversas" className="flex gap-1.5 overflow-x-auto p-0.5">
+        <FilterStrip label="Conversas" selected={state.tagId || state.box}>
           {BOXES.map((b) => (
             <Pill
               key={b.value}
@@ -121,7 +122,7 @@ export function ConversationList({
               {tag.name}
             </Pill>
           ))}
-        </div>
+        </FilterStrip>
         <PushInvite />
         {many && (
           <Select
@@ -334,7 +335,7 @@ function Row({
             )}
           </span>
           {(details || c.handoffReason) && (
-            <span className={cn('truncate text-[11px] leading-4 text-muted-foreground', room)}>
+            <span className="truncate text-[11px] leading-4 text-muted-foreground">
               {c.handoffReason && <span className="text-warning">Precisa da equipe</span>}
               {c.handoffReason && details && ' · '}
               {details}
@@ -350,7 +351,11 @@ function Row({
             label={`Opções da conversa com ${c.name}`}
             variant="ghost"
             size="icon-sm"
-            className="no-fill absolute! right-1 bottom-1 size-7! opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+            // Na linha da prévia, centralizada com os ícones de fixada e silenciada; sem fundo, só o ícone escurece.
+            className={cn(
+              'no-fill absolute! right-1 size-7! bg-transparent! text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-transparent! hover:text-foreground focus-visible:opacity-100 active:bg-transparent! aria-expanded:bg-transparent! aria-expanded:opacity-100 pointer-coarse:opacity-100',
+              details || c.handoffReason ? 'top-[22px]' : 'top-6',
+            )}
           >
             <Icon name="angle-down" />
           </IconButton>

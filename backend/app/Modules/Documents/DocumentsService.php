@@ -722,6 +722,37 @@ class DocumentsService
         return Files::streamDownload($file, $document->fileName ?? 'arquivo', $document->mimeType);
     }
 
+    /**
+     * Arquivo do documento para sair do Orvya em uma mensagem (WhatsApp): o guardado ou, no documento padrão, o PDF dele.
+     *
+     * @return array{bytes: string, name: string}
+     */
+    public function fileToSend(string $id, int $maxBytes): array
+    {
+        $document = $this->find($id);
+        if ($document->kind === 'LINK') {
+            throw Errors::field('documentId', 'Este documento é um link, sem arquivo para enviar.');
+        }
+        if ($document->kind === 'STANDARD' && ! Js::truthy($document->storageKey)) {
+            self::assertClean($document);
+
+            return ['bytes' => $this->engine->htmlToPdf($document->contentHtml ?? '', ''), 'name' => self::fileBase($document->description).'.pdf'];
+        }
+        if (! Js::truthy($document->storageKey)) {
+            throw Errors::notFound('Arquivo não encontrado.');
+        }
+        if ((int) $document->sizeBytes > $maxBytes) {
+            throw Errors::field('documentId', 'O arquivo passa de '.intdiv($maxBytes, 1024 * 1024).' MB.');
+        }
+        try {
+            $bytes = $this->storage->getBuffer((string) $document->storageKey);
+        } catch (Throwable) {
+            throw Errors::notFound('Arquivo não encontrado no armazenamento.');
+        }
+
+        return ['bytes' => $bytes, 'name' => (string) ($document->fileName ?: $document->description)];
+    }
+
     public function export(string $id, string $format): Response
     {
         $document = $this->find($id);

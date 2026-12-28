@@ -15,6 +15,8 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
 // As mensagens e a caixa têm os próprios testes.
 vi.mock('./Thread', () => ({ Thread: () => null }));
+// A janela da Meta não abre no teste.
+vi.mock('./embeddedSignup', () => ({ loadSdk: async () => ({}), openSignup: vi.fn() }));
 
 const conversation = (id: string, profileName: string | null): ConversationDetail => ({
   id,
@@ -74,6 +76,7 @@ const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -213,4 +216,91 @@ it('as notificações abrem no lugar da lista, com os padrões do WhatsApp', asy
   );
   fireEvent.click(screen.getByRole('button', { name: 'Fechar notificações' }));
   expect(await row(/Ana/)).not.toBeNull();
+});
+
+it('o cabeçalho da conversa não tem mais o menu de modelo e respostas rápidas', async () => {
+  open('c1');
+  await screen.findByRole('button', { name: 'Maria da Silva' });
+  expect(screen.queryByRole('button', { name: 'Mais opções' })).toBeNull();
+});
+
+it('a largura da lista respeita os limites, fica guardada e volta ao padrão', async () => {
+  open('c1');
+  const grip = await screen.findByRole('separator', { name: 'Largura da lista de conversas' });
+  grip.setPointerCapture = vi.fn();
+  const width = () =>
+    screen.getByRole('complementary', { name: 'Lista de conversas' }).style.getPropertyValue('--wa-list-w');
+  const drag = (to: number) => {
+    fireEvent.pointerDown(grip, { button: 0, pointerId: 1, clientX: 300 });
+    fireEvent.pointerMove(grip, { pointerId: 1, clientX: to });
+    fireEvent.pointerUp(grip, { pointerId: 1 });
+  };
+  expect(width()).toBe('');
+  drag(2000);
+  expect(width()).toBe('480px');
+  expect(localStorage.getItem('orvya.whatsapp.list.width')).toBe('480');
+  drag(-2000);
+  expect(width()).toBe('260px');
+  fireEvent.keyDown(grip, { key: 'ArrowRight' });
+  expect(width()).toBe('276px');
+  fireEvent.doubleClick(grip);
+  expect(width()).toBe('');
+  expect(localStorage.getItem('orvya.whatsapp.list.width')).toBeNull();
+});
+
+function openWithoutNumbers(connections: object) {
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+    if (path === '/whatsapp/summary') return { ...summary, connections: [] };
+    return path === '/whatsapp/connections' ? connections : [];
+  }) as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MemoryRouter>
+          <ConversationsPage />
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+}
+const signup = { appId: 'a', configId: 'c', version: 'v1' };
+
+it('sem nenhum número, mostra os dois cartões e cada um abre a própria conexão', async () => {
+  openWithoutNumbers({ limit: 2, used: 0, signup, items: [] });
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'Conecte o WhatsApp do escritório' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar WhatsApp Business API' }));
+  const cloud = await screen.findByRole('dialog', { name: 'WhatsApp Business API' });
+  expect(within(cloud).getByText(/não pode estar em uso/)).toBeTruthy();
+  fireEvent.click(within(cloud).getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Conectar WhatsApp Business APP Coexistência' }));
+  const phone = await screen.findByRole('dialog', { name: 'WhatsApp Business APP Coexistência' });
+  expect(within(phone).getByText(/leia o código/)).toBeTruthy();
+});
+
+it('com um plano sem números, os cartões aparecem desligados e levam aos planos', async () => {
+  openWithoutNumbers({ limit: 0, used: 0, signup, items: [] });
+  const button = await screen.findByRole('button', { name: 'Conectar WhatsApp Business API' });
+  expect((button as HTMLButtonElement).disabled || button.getAttribute('aria-disabled') === 'true').toBe(
+    true,
+  );
+  expect(screen.getByRole('link', { name: 'Ver planos' }).getAttribute('href')).toBe('/app/plan');
+});
+
+it('os filtros que não cabem ganham uma seta na ponta que tem mais', async () => {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300);
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(600);
+  open('c1');
+  const strip = await screen.findByRole('group', { name: 'Conversas' });
+  strip.scrollBy = vi.fn();
+  expect(screen.queryByRole('button', { name: 'Filtros anteriores' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Mais filtros' }));
+  expect(strip.scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 210 }));
+  strip.scrollLeft = 300;
+  fireEvent.scroll(strip);
+  expect(screen.getByRole('button', { name: 'Filtros anteriores' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Mais filtros' })).toBeNull();
 });

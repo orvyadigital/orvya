@@ -10,6 +10,7 @@ use App\Core\Services\StorageService;
 use App\Core\Support\MemberRemoval;
 use App\Models\Alert;
 use App\Models\Contact;
+use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\MessageTemplate;
@@ -389,5 +390,59 @@ class WhatsAppConversasTest extends TestCase
 
         $quoted->update(['revokedAt' => Carbon::now()]);
         $read()->assertJsonPath('items.1.replyTo.type', 'revoked')->assertJsonPath('items.1.replyTo.text', null)->assertJsonPath('items.1.replyTo.mediaReady', false);
+    }
+
+    public function test_midia_do_historico_encontra_a_mensagem_em_qualquer_ordem(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $at = (string) Carbon::now()->subDay()->getTimestamp();
+        $image = static fn (string $wamid, string $mediaId, array $who) => $who + ['id' => $wamid, 'timestamp' => $at, 'type' => 'image', 'image' => ['id' => $mediaId, 'mime_type' => 'image/jpeg', 'caption' => 'O recibo']];
+        $old = static fn (string $wamid, string $from) => ['from' => $from, 'id' => $wamid, 'timestamp' => $at, 'type' => 'media_placeholder', 'history_context' => ['status' => 'READ']];
+        // A do cliente e a do escritório chegam antes das mensagens; a terceira, depois.
+        $this->deliver($n, 'history', ['messages' => [$image('wamid.cliente', '101', ['from' => '5511987654321'])]]);
+        $this->deliver($n, 'history', ['message_echoes' => [$image('wamid.escritorio', '102', ['from' => '551140000000', 'to' => '5511987654321'])]]);
+        $this->assertSame(0, WhatsAppConversation::admin()->where('connectionId', $n->id)->count());
+        $this->deliver($n, 'history', ['history' => [['metadata' => ['phase' => 0, 'chunk_order' => 1, 'progress' => 100], 'threads' => [['id' => '5511987654321', 'messages' => [
+            $old('wamid.cliente', '5511987654321'), $old('wamid.escritorio', '551140000000'), $old('wamid.depois', '5511987654321'), $old('wamid.antiga', '5511987654321'),
+        ]]]]]]);
+        $this->deliver($n, 'history', ['messages' => [$image('wamid.depois', '103', ['from' => '5511987654321'])]]);
+
+        $row = static fn (string $wamid) => WhatsAppMessage::admin()->where('tenantId', $t['tenant']->id)->where('wamid', $wamid)->sole();
+        foreach (['cliente' => ['101', 'IN'], 'escritorio' => ['102', 'OUT'], 'depois' => ['103', 'IN']] as $wamid => [$mediaId, $direction]) {
+            $m = $row("wamid.$wamid");
+            $this->assertSame([$mediaId, $direction, 'image', 'O recibo', true], [$m->mediaId, $m->direction, $m->type, $m->body, $m->isHistory]);
+            $this->assertNotSame('EXPIRED', $m->mediaStatus);
+        }
+        $this->assertSame(['media', 'EXPIRED', null], [$row('wamid.antiga')->type, $row('wamid.antiga')->mediaStatus, $row('wamid.antiga')->mediaId]);
+        $this->assertNull(WhatsAppConversation::admin()->where('connectionId', $n->id)->sole()->lastInboundAt);
+    }
+
+    public function test_envia_um_documento_do_orvya_uma_vez_e_so_o_que_a_pessoa_ve(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        $key = app(StorageService::class)->key($t['tenant']->id, 'documents', 'procuracao.pdf');
+        app(StorageService::class)->put($key, "%PDF-1.4\n%%EOF", 'application/pdf');
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Sigiloso', 'judicialSecrecy' => true, 'visibility' => 'PRIVATE', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $document = static fn (array $extra) => Document::admin()->create($extra + ['tenantId' => $t['tenant']->id, 'kind' => 'FILE', 'description' => 'Procuração', 'matterId' => $matter->id, 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $file = $document(['storageKey' => $key, 'fileName' => 'procuracao.pdf', 'mimeType' => 'application/pdf', 'sizeBytes' => 14]);
+        $link = $document(['kind' => 'LINK', 'url' => 'https://exemplo.com.br/doc']);
+        Http::fake(['*/media*' => Http::response(['id' => '888']), '*/messages*' => Http::response(['messages' => [['id' => 'wamid.documento']]])]);
+        $url = "/whatsapp/conversations/{$c->id}/document";
+
+        // Quem não vê o processo em segredo não envia o documento dele.
+        $member = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $member['client']->post($url, ['clientId' => 'tela-alheio1', 'documentId' => $file->id])->assertStatus(404);
+        $t['client']->post($url, ['clientId' => 'tela-dolink1', 'documentId' => $link->id])->assertStatus(422);
+        Http::assertNothingSent();
+
+        $body = ['clientId' => 'tela-documento', 'documentId' => $file->id, 'body' => 'Segue a procuração'];
+        $id = $t['client']->post($url, $body)->assertOk()->assertJsonPath('type', 'document')->assertJsonPath('media.name', 'procuracao.pdf')->json('id');
+        $this->assertSame($id, $t['client']->post($url, $body)->assertOk()->json('id'));
+        Http::assertSentCount(2);
+        Http::assertSent(static fn (Request $r) => str_contains($r->url(), '/messages') && $r['document'] === ['id' => '888', 'caption' => 'Segue a procuração', 'filename' => 'procuracao.pdf']);
+        // Cópia própria: apagar a conversa não tira o arquivo do documento.
+        $this->assertNotSame($key, WhatsAppMessage::admin()->findOrFail($id)->mediaKey);
     }
 }

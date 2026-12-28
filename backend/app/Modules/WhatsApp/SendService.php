@@ -13,6 +13,7 @@ use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
+use App\Modules\Documents\DocumentsService;
 use App\Modules\Tenants\PlanLimitsService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -45,6 +46,7 @@ class SendService
         private EngineClient $engine,
         private RateLimitService $rate,
         private TemplatesService $templates,
+        private DocumentsService $documents,
     ) {}
 
     /** Só mensagem do cliente recebida ao vivo abre as 24 horas para escrever livremente. */
@@ -75,6 +77,22 @@ class SendService
     public function attachment(string $conversationId, array $b, string $bytes, string $name): WhatsAppMessage
     {
         return $this->file($this->open($conversationId), $b, OutgoingFile::from($bytes, $name));
+    }
+
+    /**
+     * Documento do Orvya que a pessoa vê. Vai uma cópia: mudar ou excluir o documento depois não muda a conversa.
+     *
+     * @param  array{clientId: string, documentId: string, body?: ?string, replyToId?: ?string}  $b
+     */
+    public function document(string $conversationId, array $b): WhatsAppMessage
+    {
+        $conversation = $this->open($conversationId);
+        if ($existing = $this->existing($conversation->id, $b['clientId'])) {
+            return $existing;
+        }
+        $file = $this->documents->fileToSend($b['documentId'], OutgoingFile::MAX_BYTES);
+
+        return $this->file($conversation, $b, OutgoingFile::from($file['bytes'], $file['name'], 'documentId'));
     }
 
     /** @param array<string, mixed> $b */

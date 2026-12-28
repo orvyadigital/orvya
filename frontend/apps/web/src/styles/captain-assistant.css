@@ -152,21 +152,22 @@
 }
 
 /* A caixa do chat (Composer): branca, borda fina e raio de 16 px, sem sombra; o campo em cima e, embaixo, anexar, citar (@) e
-   comandos (/) à esquerda e o enviar em Tinta à direita. */
-.captain-breeze .captain-composer > [data-slot='input-group'] {
+   comandos (/) à esquerda e o enviar em Tinta à direita. A caixa do WhatsApp (.wa-foot) é a mesma (28/12/2026, pedido do
+   dono). */
+:is(.captain-breeze, .wa-foot) .captain-composer > [data-slot='input-group'] {
   border-color: color-mix(in srgb, var(--foreground) 26%, var(--background));
   border-radius: 16px;
   background-color: var(--background);
   box-shadow: none;
 }
-.captain-breeze .captain-composer > [data-slot='input-group']:focus-within {
+:is(.captain-breeze, .wa-foot) .captain-composer > [data-slot='input-group']:focus-within {
   border-color: color-mix(in srgb, var(--foreground) 60%, var(--background)) !important;
   box-shadow: none !important;
 }
 /* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
    ícone com !important, e um !important em camada só perde para outro de camada anterior. */
 @layer base {
-  .captain-breeze
+  :is(.captain-breeze, .wa-foot)
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']) {
@@ -178,14 +179,14 @@
     box-shadow: none !important;
     color: var(--captain-on-button) !important;
   }
-  .captain-breeze
+  :is(.captain-breeze, .wa-foot)
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']):hover:not(:disabled) {
     background: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
   }
   /* Sem o que enviar: a mesma Tinta, mais clara. */
-  .captain-breeze
+  :is(.captain-breeze, .wa-foot)
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button'][aria-label='Enviar']:disabled {
@@ -193,37 +194,37 @@
     cursor: default;
   }
 }
-.captain-breeze .captain-composer[data-expanded] > [data-slot='input-group'] {
+:is(.captain-breeze, .wa-foot) .captain-composer[data-expanded] > [data-slot='input-group'] {
   grid-template-areas:
     'header header header'
     'input input input'
     'tools . submit';
   padding: 0;
 }
-.captain-breeze .captain-composer textarea {
+:is(.captain-breeze, .wa-foot) .captain-composer textarea {
   font-size: 14px !important;
   line-height: 24px !important;
 }
 /* No toque, 16 px: abaixo disso o Safari do iPhone aproxima a tela ao focar o campo (styles/global.css). */
 @media (max-width: 767px), (pointer: coarse) {
-  .captain-breeze .captain-composer textarea {
+  :is(.captain-breeze, .wa-foot) .captain-composer textarea {
     font-size: 16px !important;
   }
 }
-.captain-breeze .captain-composer[data-expanded] textarea {
+:is(.captain-breeze, .wa-foot) .captain-composer[data-expanded] textarea {
   min-height: 44px !important;
   padding: 14px 16px 6px !important;
 }
-.captain-breeze .captain-composer textarea::placeholder {
+:is(.captain-breeze, .wa-foot) .captain-composer textarea::placeholder {
   color: var(--muted-foreground);
 }
-.captain-breeze .captain-composer[data-expanded] [data-composer-area='tools'],
-.captain-breeze .captain-composer[data-expanded] [data-composer-area='submit'] {
+:is(.captain-breeze, .wa-foot) .captain-composer[data-expanded] [data-composer-area='tools'],
+:is(.captain-breeze, .wa-foot) .captain-composer[data-expanded] [data-composer-area='submit'] {
   height: auto !important;
   min-width: 0;
   padding: 4px 10px 10px 12px !important;
 }
-.captain-breeze
+:is(.captain-breeze, .wa-foot)
   .captain-composer
   [data-slot='input-group']
   [data-composer-area='tools']
@@ -236,7 +237,7 @@
   /* O cinza dos botões só de ícone do app. */
   color: var(--secondary-foreground);
 }
-.captain-breeze
+:is(.captain-breeze, .wa-foot)
   .captain-composer
   [data-slot='input-group']
   [data-composer-area='tools']

@@ -23,18 +23,21 @@ export const orvyaDocumentFileName = (d: Pick<OrvyaDocumentRef, 'kind' | 'fileNa
 /**
  * Documentos do Orvya para anexar sem novo envio (no padrão do seletor do envelope do ODSign): a busca vai a
  * `/documents`, que só devolve o que quem está na tela vê; Adicionar inclui um, as caixas de seleção juntam vários,
- * mesmo de buscas diferentes. Os já anexados (`excludeIds`) aparecem travados.
+ * mesmo de buscas diferentes. Os já anexados (`excludeIds`) aparecem travados, e os que não servem para quem abriu
+ * (`refuse` devolve o motivo), também.
  */
 export function OrvyaDocumentPicker({
   open,
   onClose,
   onPick,
   excludeIds = [],
+  refuse,
 }: {
   open: boolean;
   onClose: () => void;
   onPick: (docs: OrvyaDocumentRef[]) => void;
   excludeIds?: string[];
+  refuse?: (doc: OrvyaDocumentRef) => string | null;
 }) {
   const [rows, setRows] = useState<OrvyaDocumentRef[]>([]);
   const [q, setQ] = useState('');
@@ -108,12 +111,13 @@ export function OrvyaDocumentPicker({
             {rows.map((d) => {
               const name = orvyaDocumentFileName(d);
               const attached = excludeIds.includes(d.id);
+              const refused = attached ? 'já anexado' : refuse?.(d);
               return (
                 <li key={d.id} className="flex items-center gap-3 py-2">
                   <Checkbox
                     aria-label={`Selecionar ${d.description}`}
                     checked={attached || picked.has(d.id)}
-                    disabled={attached}
+                    disabled={!!refused}
                     onCheckedChange={(c) => toggle(d, c === true)}
                   />
                   <FileTypeIcon fileName={name} />
@@ -122,10 +126,10 @@ export function OrvyaDocumentPicker({
                     <span className="truncate text-xs text-muted-foreground">
                       {name}
                       {d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}
-                      {attached ? ' · já anexado' : ''}
+                      {refused ? ` · ${refused}` : ''}
                     </span>
                   </span>
-                  <Button variant="outline" size="xs" disabled={attached} onClick={() => pick([d])}>
+                  <Button variant="outline" size="xs" disabled={!!refused} onClick={() => pick([d])}>
                     Adicionar
                   </Button>
                 </li>

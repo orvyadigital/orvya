@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Badge,
@@ -10,6 +10,7 @@ import {
   IconButton,
   Modal,
   PageLoading,
+  PageTitle,
   Skeleton,
   Tooltip,
 } from '@orvya/ui';
@@ -19,10 +20,20 @@ import { ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 import NotFoundPage from '@/pages/NotFoundPage';
-import { useConversation, useWhatsAppEnabled, useWhatsAppSummary, type Summary } from './api';
+import {
+  useConnections,
+  useConversation,
+  useWhatsAppEnabled,
+  useWhatsAppSummary,
+  type Connection,
+  type Summary,
+} from './api';
+import { ConnectionModal } from './ConnectionModal';
+import { ConnectOptions } from './ConnectWhatsApp';
 import { ContactAvatar } from './ContactAvatar';
 import { ContactPanel, useUpdateConversation } from './ContactPanel';
 import { BOXES, ConversationList, type ListState } from './ConversationList';
+import { ListResizer, readListWidth } from './ListResizer';
 import { canStart, NewConversationModal } from './NewConversationModal';
 import { NotificationsPanel } from './NotificationsPanel';
 import { QuickRepliesPanel, type ReplyDraft } from './QuickRepliesPanel';
@@ -30,34 +41,52 @@ import { Thread } from './Thread';
 
 const WIDE = '(min-width: 1280px)';
 
-/** CRM › WhatsApp: a lista à esquerda, a conversa no meio e, quando a pessoa abre, os dados do contato à direita. */
+/** CRM › Caixa de entrada: a lista à esquerda, a conversa no meio e, quando a pessoa abre, os dados do contato à direita. */
 export default function ConversationsPage() {
   const enabled = useWhatsAppEnabled();
   const summary = useWhatsAppSummary();
+  // Fica aqui, e não em `NoNumbers`: com o primeiro número conectado, a tela já vira a caixa de entrada.
+  const [connected, setConnected] = useState<Connection | null>(null);
   if (!enabled) return <NotFoundPage />;
   if (summary.isError) return <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />;
   if (!summary.data) return <PageLoading label="Carregando conversas" />;
-  if (!summary.data.connections.length) return <NoNumbers />;
-  return <Inbox summary={summary.data} />;
+  return (
+    <>
+      {summary.data.connections.length ? (
+        <Inbox summary={summary.data} />
+      ) : (
+        <NoNumbers onConnected={setConnected} />
+      )}
+      {connected && <ConnectionModal connection={connected} fresh onClose={() => setConnected(null)} />}
+    </>
+  );
 }
 
-function NoNumbers() {
-  const perms = usePerms();
-  const navigate = useNavigate();
-  const admin = perms.can('admin.access');
+function NoNumbers({ onConnected }: { onConnected: (connection: Connection) => void }) {
+  const admin = usePerms().can('admin.access');
+  const overview = useConnections(admin);
+  if (!admin)
+    return (
+      <EmptyState
+        level={1}
+        title="Nenhum número liberado para você"
+        description="Peça a um administrador para incluir você em um número de WhatsApp."
+      />
+    );
+  if (overview.isError) return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
+  if (!overview.data) return <PageLoading label="Carregando conexões" />;
   return (
-    <EmptyState
-      level={1}
-      title={admin ? 'Conecte o WhatsApp do escritório' : 'Nenhum número liberado para você'}
-      description={
-        admin
-          ? 'As conversas com os clientes ficam aqui, ligadas aos contatos e aos processos.'
-          : 'Peça a um administrador para incluir você em um número de WhatsApp.'
-      }
-      action={
-        admin && <Button onClick={() => navigate('/app/integrations/whatsapp')}>Conectar WhatsApp</Button>
-      }
-    />
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-6 md:py-12">
+      <div className="text-center">
+        <PageTitle className="m-0 text-xl leading-7 font-semibold">
+          Conecte o WhatsApp do escritório
+        </PageTitle>
+        <p className="m-0 mt-1 text-sm text-muted-foreground">
+          As conversas com os clientes ficam aqui, ligadas aos contatos e aos processos.
+        </p>
+      </div>
+      <ConnectOptions heading="h2" overview={overview.data} onConnected={onConnected} />
+    </div>
   );
 }
 
@@ -68,6 +97,7 @@ function Inbox({ summary }: { summary: Summary }) {
   const [params, setParams] = useSearchParams();
   const [starting, setStarting] = useState(false);
   const [notifications, setNotifications] = useState(false);
+  const [listWidth, setListWidth] = useState(readListWidth);
   const menu = useRef<HTMLButtonElement | null>(null);
   const box = BOXES.find((b) => b.value === params.get('caixa'))?.value ?? 'ALL';
   const state: ListState = {
@@ -101,9 +131,10 @@ function Inbox({ summary }: { summary: Summary }) {
       <aside
         aria-label="Lista de conversas"
         className={cn(
-          'flex min-h-0 w-full shrink-0 flex-col border-border lg:w-[300px] lg:border-r 2xl:w-[340px]',
+          'wa-list flex min-h-0 w-full flex-col border-border lg:border-r',
           id && 'max-lg:hidden',
         )}
+        style={listWidth === null ? undefined : ({ '--wa-list-w': `${listWidth}px` } as CSSProperties)}
       >
         {notifications && (
           <NotificationsPanel
@@ -169,6 +200,7 @@ function Inbox({ summary }: { summary: Summary }) {
           />
         )}
       </aside>
+      <ListResizer width={listWidth} onWidth={setListWidth} />
       {id ? (
         <OpenConversation
           key={id}
@@ -244,7 +276,10 @@ function OpenConversation({
   const contactPanel = <ContactPanel conversation={c} aiMode={connection?.aiMode ?? 'OFF'} />;
   return (
     <>
-      <section aria-label={`Conversa com ${c.name}`} className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <section
+        aria-label={`Conversa com ${c.name}`}
+        className="wa-thread flex min-h-0 min-w-0 flex-1 flex-col"
+      >
         <header className="flex min-h-14 items-center gap-2 border-b border-border px-3">
           <IconButton
             label="Voltar para a lista"
@@ -304,29 +339,6 @@ function OpenConversation({
           >
             <Icon name="user" />
           </IconButton>
-          {canEdit && (
-            <Dropdown
-              align="end"
-              trigger={(p) => (
-                <IconButton {...p} label="Mais opções" variant="ghost" className="no-fill rounded-full!">
-                  <Icon name="ellipsis-v" />
-                </IconButton>
-              )}
-              items={[
-                {
-                  label: 'Enviar modelo',
-                  icon: <Icon name="file-alt" />,
-                  disabled: c.blocked || !connection || !canStart(connection),
-                  onClick: () => setTemplates(true),
-                },
-                {
-                  label: 'Respostas rápidas',
-                  icon: <Icon name="bolt" />,
-                  onClick: () => setReplies({ draft: null }),
-                },
-              ]}
-            />
-          )}
         </header>
         {c.handoffReason && (
           <Banner tone="warning" className="m-3 mb-0" title="O Orvya IA passou esta conversa para a equipe">

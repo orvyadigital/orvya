@@ -18,6 +18,11 @@ import {
   type PromptInputFile,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input';
+import {
+  OrvyaDocumentPicker,
+  orvyaDocumentFileName,
+  type OrvyaDocumentRef,
+} from '@/components/OrvyaDocumentPicker';
 import { api, errorMessage } from '@/lib/api';
 import { useQuickReplies, type ConversationDetail, type Message, type QuickReply } from './api';
 import { AudioPlayer } from './AudioPlayer';
@@ -34,6 +39,15 @@ const MAX_FILES = 10;
 const MAX_TEXT = 4096;
 /** Texto que acompanha foto, vídeo ou documento: a Meta aceita menos que numa mensagem comum. */
 const MAX_CAPTION = 1024;
+const MAX_DOCUMENT_BYTES = 25 * 1_048_576;
+
+/** Documento do Orvya que o WhatsApp não recebe; o tipo do arquivo quem confere é o servidor. */
+const refuseDocument = (doc: OrvyaDocumentRef) =>
+  doc.kind === 'LINK'
+    ? 'link, sem arquivo para enviar'
+    : (doc.sizeBytes ?? 0) > MAX_DOCUMENT_BYTES
+      ? 'passa de 25 MB'
+      : null;
 
 export interface ComposerProps {
   conversation: ConversationDetail;
@@ -45,7 +59,10 @@ export interface ComposerProps {
   onManageReplies: (open: { create?: string; edit?: QuickReply } | null) => void;
 }
 
-/** Caixa da conversa, no layout do WhatsApp Web: o + (arquivo, resposta rápida e modelo), emoji, texto e voz ou enviar. */
+/**
+ * Caixa da conversa, no layout da do Orvya IA (captain-assistant.css): o campo em cima e, embaixo, o + (arquivos, respostas e
+ * modelos), emojis, sugestão e voz à esquerda e o enviar à direita.
+ */
 export function Composer(props: ComposerProps) {
   const toast = useToast();
   const filter = (incoming: File[], current: PromptInputFile[]) => {
@@ -73,8 +90,21 @@ export function Composer(props: ComposerProps) {
 function ToolButton({ label, ...props }: PromptInputButtonProps & { label: string }) {
   return (
     <Tooltip content={label}>
-      <PromptInputButton aria-label={label} {...props} />
+      <PromptInputButton aria-label={label} size="icon-xs" {...props} />
     </Tooltip>
+  );
+}
+
+/** Arquivo que sai do cadastro (resposta rápida ou documento do Orvya), anexado à mensagem. */
+function Attached({ name, onRemove }: { name: string; onRemove: () => void }) {
+  return (
+    <div className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-control-sm border border-border bg-muted py-0.5 pr-1 pl-2 text-xs">
+      <Icon name="paperclip" size="xs" aria-hidden />
+      <span className="truncate">{name}</span>
+      <IconButton label={`Tirar ${name}`} variant="ghost" size="icon-xs" onClick={onRemove}>
+        <Icon name="times" />
+      </IconButton>
+    </div>
   );
 }
 
@@ -95,6 +125,9 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   const [emoji, setEmoji] = useState(false);
   /** Resposta rápida com anexo escolhida: o arquivo sai do cadastro, com o texto da caixa junto. */
   const [withFile, setWithFile] = useState<QuickReply | null>(null);
+  /** Documentos do Orvya anexados: o arquivo sai do cadastro, sem passar pelo navegador. */
+  const [documents, setDocuments] = useState<OrvyaDocumentRef[]>([]);
+  const [pickingDocuments, setPickingDocuments] = useState(false);
   const [dragging, setDragging] = useState(false);
   const recorder = useRecorder((message) => toast.error(message));
   const replies = useQuickReplies();
@@ -104,7 +137,8 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   const options = slash ? matchReplies(replies.data ?? [], slash.query) : [];
   const activeIndex = Math.min(active, Math.max(0, options.length - 1));
   const missing = missingVariables(text);
-  const limit = files.length || withFile ? MAX_CAPTION : MAX_TEXT;
+  const attached = files.length + documents.length;
+  const limit = attached || withFile ? MAX_CAPTION : MAX_TEXT;
   const tooLong = text.trim().length > limit;
 
   useEffect(() => setDraft(id, text), [id, text]);
@@ -220,7 +254,15 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
     !missing.length &&
     !tooLong &&
     text.trim() !== '/' &&
-    (!!text.trim() || files.length > 0 || !!withFile);
+    (!!text.trim() || attached > 0 || !!withFile);
+
+  const addDocuments = (picked: OrvyaDocumentRef[]) => {
+    const fresh = picked.filter((p) => !documents.some((d) => d.id === p.id));
+    const room = Math.max(0, MAX_FILES - attached);
+    if (fresh.length > room) toast.warning(`Envie até ${MAX_FILES} arquivos por vez.`);
+    setDocuments([...documents, ...fresh.slice(0, room)]);
+    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+  };
 
   const submit = (message: PromptInputMessage) => {
     if (!canSend) return false;
@@ -239,13 +281,29 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
         quoted,
       );
     // Um arquivo por mensagem, como no aplicativo: o texto acompanha o primeiro, que é o da resposta rápida, se houver.
-    message.files.forEach((f, n) => {
+    documents.forEach((d, n) => {
       const first = n === 0 && !withFile;
+      void send(
+        qc,
+        id,
+        {
+          kind: 'document',
+          body: first ? body : '',
+          documentId: d.id,
+          name: orvyaDocumentFileName(d),
+          size: d.sizeBytes,
+        },
+        first ? quoted : null,
+      );
+    });
+    message.files.forEach((f, n) => {
+      const first = n === 0 && !withFile && !documents.length;
       if (f.file)
         void send(qc, id, { kind: 'file', body: first ? body : '', file: f.file }, first ? quoted : null);
     });
-    if (!withFile && !message.files.length) void send(qc, id, { kind: 'text', body }, quoted);
+    if (!withFile && !attached) void send(qc, id, { kind: 'text', body }, quoted);
     setWithFile(null);
+    setDocuments([]);
     setSlash(null);
     setDraft(id, '');
     onReplyDone();
@@ -291,12 +349,12 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
       <div
         role="group"
         aria-label="Mensagem de voz"
-        className="flex min-h-[52px] items-center gap-2 rounded-3xl border border-border bg-muted/50 px-2 py-1.5"
+        className="flex min-h-[52px] items-center gap-2 rounded-2xl border border-border bg-background px-2.5 py-1.5"
       >
         <IconButton
           label="Descartar gravação"
           variant="ghost"
-          className="no-fill size-10 rounded-full!"
+          className="no-fill size-8 rounded-[10px]!"
           onClick={recorder.discard}
         >
           <Icon name="trash-alt" />
@@ -330,15 +388,20 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
           <IconButton
             label="Parar"
             variant="ghost"
-            className="no-fill size-10 rounded-full! text-destructive"
+            className="no-fill size-8 rounded-[10px]! text-destructive"
             onClick={recorder.stop}
           >
             <Icon name="stop-circle" />
           </IconButton>
         )}
         {recorder.state === 'ready' && (
-          <IconButton label="Enviar" variant="default" className="size-10 rounded-full!" onClick={sendVoice}>
-            <Icon name="paper-plane" />
+          <IconButton
+            label="Enviar"
+            variant="default"
+            className="size-8 rounded-[10px]! bg-(--captain-button)! text-(--captain-on-button)!"
+            onClick={sendVoice}
+          >
+            <Icon name="arrow-up" />
           </IconButton>
         )}
       </div>
@@ -347,7 +410,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
   return (
     <div
       ref={root}
-      className="relative"
+      className="wa-foot relative"
       onDragOver={(e) => {
         if (Array.from(e.dataTransfer?.types ?? []).includes('Files')) setDragging(true);
       }}
@@ -360,17 +423,21 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
         <div className={`${LIST_PANEL} inset-x-0`}>
           <ul id={listId} role="listbox" aria-label="Respostas rápidas" className={LIST_OPTIONS}>
             {options.map((r, n) => (
-              <li key={r.id} role="presentation" className="group/reply flex items-center">
+              <li
+                key={r.id}
+                role="presentation"
+                className={optionClass(n === activeIndex)}
+                // O foco fica no campo de texto: o clique escolhe sem tirá-lo de lá.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseMove={() => n !== activeIndex && setActive(n)}
+                onClick={() => choose(r)}
+              >
                 <div
                   id={optionId(n)}
                   role="option"
                   aria-selected={n === activeIndex}
                   tabIndex={-1}
-                  className={optionClass(n === activeIndex)}
-                  // O foco fica no campo de texto: o clique escolhe sem tirá-lo de lá.
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseMove={() => n !== activeIndex && setActive(n)}
-                  onClick={() => choose(r)}
+                  className="flex min-w-0 flex-1 items-center gap-3"
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">
@@ -400,8 +467,9 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
                     variant="ghost"
                     size="icon-xs"
                     tabIndex={-1}
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => {
+                    className="no-fill hover:bg-transparent"
+                    onClick={(e) => {
+                      e.stopPropagation();
                       closeList();
                       onManageReplies({ edit: r });
                     }}
@@ -455,11 +523,15 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
       <PromptInput
         multiple
         onSubmit={submit}
-        className="captain-composer wa-composer"
+        className="captain-composer"
         data-dragging={dragging || undefined}
+        data-expanded
       >
-        {(files.length > 0 || withFile || replyTo) && (
-          <PromptInputHeader data-composer-area="header" className="flex-col items-stretch gap-1.5 p-[3px]">
+        {(attached > 0 || withFile || replyTo) && (
+          <PromptInputHeader
+            data-composer-area="header"
+            className="flex-col items-stretch gap-1.5 px-3 pt-2.5 pb-0"
+          >
             {replyTo && (
               <div role="group" aria-label="Respondendo" className="wa-replying">
                 <span className="wa-quote">
@@ -468,7 +540,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
                 <IconButton
                   label="Cancelar resposta"
                   variant="ghost"
-                  className="no-fill mx-3 size-10 self-center rounded-full!"
+                  className="no-fill mx-2 size-8 self-center rounded-[10px]!"
                   onClick={onReplyDone}
                 >
                   <Icon name="times" className="size-5!" />
@@ -476,18 +548,22 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
               </div>
             )}
             {withFile?.attachment && (
-              <div className="flex w-fit max-w-full items-center gap-1.5 rounded-control-sm border border-border bg-muted py-0.5 pr-1 pl-2 text-xs">
-                <Icon name="paperclip" size="xs" aria-hidden />
-                <span className="truncate">{withFile.attachment.name}</span>
-                <IconButton
-                  label={`Tirar ${withFile.attachment.name}`}
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setWithFile(null)}
-                >
-                  <Icon name="times" />
-                </IconButton>
-              </div>
+              <Attached name={withFile.attachment.name} onRemove={() => setWithFile(null)} />
+            )}
+            {documents.length > 0 && (
+              <ul
+                aria-label="Documentos do Orvya anexados"
+                className="m-0 flex list-none flex-wrap gap-1.5 p-0"
+              >
+                {documents.map((d) => (
+                  <li key={d.id} className="flex max-w-full min-w-0">
+                    <Attached
+                      name={orvyaDocumentFileName(d)}
+                      onRemove={() => setDocuments(documents.filter((x) => x.id !== d.id))}
+                    />
+                  </li>
+                ))}
+              </ul>
             )}
             <PromptInputAttachments role="list" aria-label="Arquivos anexados" className="gap-1.5 p-0">
               {(file) => <PromptInputAttachment role="listitem" data={file} />}
@@ -505,7 +581,7 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
             aria-invalid={tooLong || missing.length > 0 || undefined}
             placeholder="Digite uma mensagem ou / para respostas rápidas"
             data-composer-area="input"
-            className="max-h-36 min-h-10 px-2 py-2.5"
+            className="max-h-60 min-h-10 px-3.5 pt-2.5 pb-1 text-[13px] leading-normal"
             onChange={(e) => detect(e.target.value, e.target.selectionStart ?? e.target.value.length)}
             onSelect={(e) => {
               const el = e.currentTarget;
@@ -517,19 +593,25 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
             onKeyDown={onKeyDown}
           />
         </PromptInputBody>
-        <PromptInputTools data-composer-area="tools" className="gap-0">
+        <PromptInputTools data-composer-area="tools" className="h-9 px-1.5">
           <Dropdown
             trigger={(p) => (
               <ToolButton {...p} label="Anexar e mais opções">
-                <Icon name="plus" className="size-6!" aria-hidden />
+                <Icon name="plus" className="size-[18px]!" aria-hidden />
               </ToolButton>
             )}
             items={[
               {
                 label: 'Fotos, vídeos e documentos',
                 icon: <Icon name="paperclip" />,
-                disabled: files.length >= MAX_FILES,
+                disabled: attached >= MAX_FILES,
                 onClick: attachments.openFileDialog,
+              },
+              {
+                label: 'Documento do Orvya',
+                icon: <Icon name="folder-open" />,
+                disabled: attached >= MAX_FILES,
+                onClick: () => setPickingDocuments(true),
               },
               { label: 'Respostas rápidas', icon: <Icon name="bolt" />, onClick: openReplies },
               { label: 'Enviar modelo', icon: <Icon name="file-alt" />, onClick: onTemplate },
@@ -537,11 +619,9 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
           />
           <span ref={emojiButton} className="inline-flex">
             <ToolButton label="Emojis" aria-expanded={emoji} onClick={() => setEmoji((v) => !v)}>
-              <Icon name="smile" className="size-6!" aria-hidden />
+              <Icon name="smile" className="size-[18px]!" aria-hidden />
             </ToolButton>
           </span>
-        </PromptInputTools>
-        <div data-composer-area="submit" className="flex items-center">
           {canSuggest && (
             <ToolButton
               label="Sugerir resposta"
@@ -550,14 +630,14 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
               onClick={() => suggest.mutate(text)}
             >
               {suggest.isPending ? (
-                <Spinner className="size-5" />
+                <Spinner className="size-[18px]" />
               ) : (
-                <Icon name="sparkles" className="size-[22px]!" aria-hidden />
+                <Icon name="sparkles" className="size-[18px]!" aria-hidden />
               )}
             </ToolButton>
           )}
-          {/* Como no WhatsApp: o microfone com a caixa vazia e, havendo o que enviar, o botão de enviar no lugar dele. */}
-          {!text.trim() && !files.length && !withFile ? (
+          {/* A voz vai sozinha: o microfone só aparece com a caixa vazia. */}
+          {!text.trim() && !attached && !withFile && (
             <ToolButton
               label="Gravar mensagem de voz"
               onClick={() => {
@@ -565,15 +645,14 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
                 void recorder.start();
               }}
             >
-              <Icon name="microphone" className="size-6!" aria-hidden />
+              <Icon name="microphone" className="size-[18px]!" aria-hidden />
             </ToolButton>
-          ) : (
-            <Tooltip key="enviar" content="Enviar">
-              <PromptInputSubmit title={undefined} disabled={!canSend}>
-                <Icon name="paper-plane" className="size-5!" aria-hidden />
-              </PromptInputSubmit>
-            </Tooltip>
           )}
+        </PromptInputTools>
+        <div data-composer-area="submit" className="flex h-9 items-center px-1.5">
+          <Tooltip content="Enviar">
+            <PromptInputSubmit title={undefined} disabled={!canSend} size="icon-xs" />
+          </Tooltip>
         </div>
       </PromptInput>
       {(missing.length > 0 || tooLong) && (
@@ -584,6 +663,13 @@ function Box({ conversation, replyTo, onReplyDone, canSuggest, onTemplate, onMan
         </p>
       )}
       <EmojiPicker anchor={emojiButton} open={emoji} onClose={() => setEmoji(false)} onPick={insertAtCaret} />
+      <OrvyaDocumentPicker
+        open={pickingDocuments}
+        onClose={() => setPickingDocuments(false)}
+        excludeIds={documents.map((d) => d.id)}
+        refuse={refuseDocument}
+        onPick={addDocuments}
+      />
     </div>
   );
 }

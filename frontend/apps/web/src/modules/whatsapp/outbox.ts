@@ -10,6 +10,7 @@ import { playSent } from './sendSound';
 type Content =
   | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string }
   | { kind: 'file'; body: string; file: File }
+  | { kind: 'document'; body: string; documentId: string; name: string; size: number | null }
   | { kind: 'voice'; file: File; seconds: number }
   | { kind: 'template'; body: string; templateId: string; values: Record<string, string> }
   | { kind: 'forward'; body: string; messageId: string; label?: string };
@@ -53,6 +54,13 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
         body: item.body,
         replyToId,
         quickReplyId: item.quickReplyId,
+      });
+    case 'document':
+      return api.post<Message>(`${base}/document`, {
+        clientId,
+        documentId: item.documentId,
+        body: item.body || undefined,
+        replyToId,
       });
     case 'forward':
       return api.post<Message>(`${base}/forward`, { clientId, messageId: item.messageId });
