@@ -86,12 +86,13 @@ class WebhookService
                 continue;
             }
             $json = (string) json_encode(['field' => $field, 'value' => $value], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            // O número vai no começo do externalId: "accountId" é só de conta financeira.
             $id = $connection->id.':'.Crypto::sha256($json);
             WhatsAppConnection::admin()->where('id', $connection->id)->update(['lastWebhookAt' => Carbon::now()]);
             try {
                 $event = WebhookEvent::admin()->create([
                     'provider' => self::PROVIDER, 'externalId' => $id, 'eventType' => mb_substr($field, 0, 60), 'payload' => ['enc' => Crypto::encrypt($json)],
-                    'scope' => 'TENANT', 'tenantId' => $connection->tenantId, 'accountId' => $connection->id, 'status' => 'RECEIVED',
+                    'scope' => 'TENANT', 'tenantId' => $connection->tenantId, 'status' => 'RECEIVED',
                 ]);
             } catch (UniqueConstraintViolationException) {
                 continue;
@@ -117,7 +118,7 @@ class WebhookService
             return 'SKIPPED';
         }
         WebhookEvent::admin()->where('id', $id)->update(['status' => 'PROCESSING', 'attempts' => $event->attempts + 1, 'lastAttemptAt' => Carbon::now()]);
-        $connection = WhatsAppConnection::admin()->where('id', $event->accountId)->where('tenantId', $event->tenantId)->first();
+        $connection = WhatsAppConnection::admin()->where('id', strstr($event->externalId, ':', true))->where('tenantId', $event->tenantId)->first();
         $enc = $event->payload['enc'] ?? null;
         if (! $connection || ! is_string($enc)) {
             return $this->finish($id, 'IGNORED');

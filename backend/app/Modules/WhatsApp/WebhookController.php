@@ -16,10 +16,11 @@ class WebhookController extends Controller
 {
     public function __construct(private WebhookService $webhooks) {}
 
-    /** Conferência do endereço. O PHP troca "." por "_" nos parâmetros: hub.mode chega como hub_mode. */
+    /** Conferência do endereço. O PHP troca "." por "_" nos parâmetros (hub.mode chega como hub_mode), mas nem todo servidor. */
     public function verify(Request $request)
     {
-        $challenge = $this->webhooks->challenge((string) $request->query('hub_mode'), (string) $request->query('hub_verify_token'), (string) $request->query('hub_challenge'));
+        $hub = static fn (string $name): string => (string) ($request->query("hub_$name") ?? $request->query("hub.$name"));
+        $challenge = $this->webhooks->challenge($hub('mode'), $hub('verify_token'), $hub('challenge'));
 
         return new Response($challenge, 200, ['Content-Type' => 'text/plain']);
     }

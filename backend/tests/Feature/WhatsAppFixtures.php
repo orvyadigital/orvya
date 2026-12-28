@@ -101,7 +101,7 @@ trait WhatsAppFixtures
 
     protected function processEvents(WhatsAppConnection $c, int $attempt = 0): void
     {
-        foreach (WebhookEvent::admin()->where('provider', WebhookService::PROVIDER)->where('accountId', $c->id)->where('status', 'RECEIVED')->orderBy('createdAt')->pluck('id') as $id) {
+        foreach (WebhookEvent::admin()->where('provider', WebhookService::PROVIDER)->where('externalId', 'like', $c->id.':%')->where('status', 'RECEIVED')->orderBy('receivedAt')->pluck('id') as $id) {
             app(WebhookService::class)->process($id, new JobHandle('t', WebhookService::JOB, ['id' => $id], $attempt, WebhookService::ATTEMPTS));
         }
         Ctx::enter(new RequestCtx('test'));

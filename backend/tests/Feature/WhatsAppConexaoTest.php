@@ -168,7 +168,7 @@ class WhatsAppConexaoTest extends TestCase
         $body = self::change($c, 'messages', ['messages' => [self::textMessage('5511987654321', 'Oi')]]);
         $this->webhook($body, 'sha256='.str_repeat('0', 64))->assertStatus(401);
         $this->webhook($body, '')->assertStatus(401);
-        $this->assertSame(0, WebhookEvent::admin()->where('accountId', $c->id)->count());
+        $this->assertSame(0, WebhookEvent::admin()->where('externalId', 'like', $c->id.':%')->count());
     }
 
     public function test_evento_repetido_vale_uma_vez_e_o_conteudo_nao_fica_guardado(): void
@@ -178,7 +178,7 @@ class WhatsAppConexaoTest extends TestCase
         $body = self::change($c, 'messages', ['messages' => [self::textMessage('5511987654321', 'Assunto reservado')]]);
         $this->webhook($body)->assertOk();
         $this->webhook($body)->assertOk();
-        $event = WebhookEvent::admin()->where('accountId', $c->id)->sole();
+        $event = WebhookEvent::admin()->where('externalId', 'like', $c->id.':%')->sole();
         $this->assertStringNotContainsString('reservado', (string) json_encode($event->payload));
         $this->processEvents($c);
         $this->assertSame('PROCESSED', $event->refresh()->status);
