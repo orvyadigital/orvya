@@ -8,8 +8,8 @@
 /* ---------- pergunta ---------- */
 
 .captain-chat :is(.captain-response, [data-slot='user-bubble']) {
-  font-size: 16px;
-  line-height: 26px;
+  font-size: 14px;
+  line-height: 24px;
 }
 .captain-files {
   display: flex;
@@ -91,11 +91,11 @@
 
 /* ---------- resposta ---------- */
 
-/* Sem balão: a letra de 28 px à esquerda, 18 px até o texto, e tudo o que vem depois na mesma coluna. */
+/* Sem balão: a letra de 24 px à esquerda, 12 px até o texto, e tudo o que vem depois na mesma coluna. */
 .captain-reply.captain-reply {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  column-gap: 18px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: 12px;
 }
 .captain-reply > * {
   grid-column: 2;
@@ -104,25 +104,6 @@
   grid-column: 1;
   grid-row: 1;
   align-self: start;
-}
-/* Barra lateral, janela e celular: letra de 24 px, mais perto do texto. */
-.captain-breeze[data-mode]:not([data-mode='full']) .captain-reply {
-  grid-template-columns: 24px minmax(0, 1fr);
-  column-gap: 12px;
-}
-.captain-breeze[data-mode]:not([data-mode='full']) .captain-reply > .captain-reply-mark {
-  width: 24px !important;
-  margin-top: 2px;
-}
-@media (max-width: 767px) {
-  .captain-chat .captain-reply {
-    grid-template-columns: 24px minmax(0, 1fr);
-    column-gap: 12px;
-  }
-  .captain-chat .captain-reply > .captain-reply-mark {
-    width: 24px !important;
-    margin-top: 2px;
-  }
 }
 
 /* Listas com recuo: o marcador fora do texto e 8 px entre os itens. */
@@ -384,48 +365,39 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
   margin-top: auto;
-  padding-top: 24px;
-  padding-bottom: 24px;
+  padding-top: 16px;
+  padding-bottom: 16px;
 }
 .captain-start-hello {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 24px;
+  gap: 12px;
 }
+/* O tamanho dos títulos de página do app, igual em todas as molduras. */
 .captain-start-title {
   margin: 0;
   font-family: var(--identity-font-family);
-  font-size: 36px;
-  letter-spacing: -0.035em;
-  line-height: 44px;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  line-height: 28px;
   color: var(--captain-ink);
   text-wrap: balance;
 }
 .captain-chat .captain-start-title {
   font-weight: 600;
 }
-.captain-breeze[data-mode]:not([data-mode='full']) .captain-start-title {
-  font-size: 30px;
-  line-height: 38px;
-}
-@media (max-width: 767px) {
-  .captain-chat .captain-start-title {
-    font-size: 30px;
-    line-height: 38px;
-  }
-}
 .captain-suggested > div,
 .captain-tiles {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
 }
 /* Na tela cheia, os atalhos continuam a mesma grade de botões. */
 .captain-breeze[data-mode='full'] .captain-suggested + .captain-tiles {
-  margin-top: -14px;
+  margin-top: -8px;
 }
 .captain-suggested > div > div {
   display: flex;
@@ -434,17 +406,17 @@
 :is(.captain-suggestion, .captain-tile) {
   display: inline-flex;
   max-width: 100%;
-  min-height: 44px;
+  min-height: 36px;
   align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
+  gap: 8px;
+  padding: 7px 12px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 10px;
   background: var(--background);
   color: var(--captain-ink);
-  font-size: 15px !important;
+  font-size: 14px !important;
   font-weight: 500 !important;
-  line-height: 22px;
+  line-height: 20px;
   text-align: left;
   cursor: pointer;
   transition: background-color 0.15s ease;
@@ -470,7 +442,7 @@
 }
 .captain-breeze[data-mode]:not([data-mode='full']) .captain-suggestion {
   width: 100%;
-  min-height: 48px;
+  min-height: 40px;
   padding: 8px 2px;
   border: 0;
   border-radius: 0;
@@ -486,8 +458,8 @@
 .captain-caution {
   margin: 0;
   padding-top: 8px;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
   text-align: center;
   color: var(--muted-foreground);
 }

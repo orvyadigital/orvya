@@ -151,11 +151,11 @@
   cursor: default;
 }
 
-/* A caixa do chat (Composer): branca, borda fina e raio de 22 px, sem sombra; o campo em cima e, embaixo, anexar, citar (@) e
+/* A caixa do chat (Composer): branca, borda fina e raio de 16 px, sem sombra; o campo em cima e, embaixo, anexar, citar (@) e
    comandos (/) à esquerda e o enviar em Tinta à direita. */
 .captain-breeze .captain-composer > [data-slot='input-group'] {
   border-color: color-mix(in srgb, var(--foreground) 26%, var(--background));
-  border-radius: 22px;
+  border-radius: 16px;
   background-color: var(--background);
   box-shadow: none;
 }
@@ -170,10 +170,10 @@
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']) {
-    width: 44px !important;
-    height: 44px !important;
+    width: 32px !important;
+    height: 32px !important;
     border-color: transparent !important;
-    border-radius: 14px !important;
+    border-radius: 10px !important;
     background: var(--captain-button) !important;
     box-shadow: none !important;
     color: var(--captain-on-button) !important;
@@ -201,12 +201,18 @@
   padding: 0;
 }
 .captain-breeze .captain-composer textarea {
-  font-size: 17px !important;
-  line-height: 26px !important;
+  font-size: 14px !important;
+  line-height: 24px !important;
+}
+/* No toque, 16 px: abaixo disso o Safari do iPhone aproxima a tela ao focar o campo (styles/global.css). */
+@media (max-width: 767px), (pointer: coarse) {
+  .captain-breeze .captain-composer textarea {
+    font-size: 16px !important;
+  }
 }
 .captain-breeze .captain-composer[data-expanded] textarea {
-  min-height: 50px !important;
-  padding: 18px 20px 6px !important;
+  min-height: 44px !important;
+  padding: 14px 16px 6px !important;
 }
 .captain-breeze .captain-composer textarea::placeholder {
   color: var(--muted-foreground);
@@ -222,10 +228,10 @@
   [data-slot='input-group']
   [data-composer-area='tools']
   :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
   border: 0 !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
   background-color: transparent !important;
   /* O cinza dos botões só de ícone do app. */
   color: var(--secondary-foreground);

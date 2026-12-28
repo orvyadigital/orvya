@@ -1191,7 +1191,7 @@ export default function CaptainChat({
           )}
         >
           <div className="captain-start-hello">
-            <OrvyaIA forma="sigla" estado="abertura" tamanho={76} rotulo="" className="captain-start-mark" />
+            <OrvyaIA forma="sigla" estado="abertura" tamanho={36} rotulo="" className="captain-start-mark" />
             <h2 className="captain-start-title">Por onde começamos{first ? `, ${first}` : ''}?</h2>
           </div>
           {feature.usable && pageSuggestions.length > 0 && (

@@ -937,7 +937,7 @@ export function AssistantMessage({
       aria-busy={live || undefined}
       className="captain-reply max-w-full gap-3"
     >
-      <OrvyaIA tamanho={28} estado={mark} rotulo="" className="captain-reply-mark" />
+      <OrvyaIA tamanho={24} estado={mark} rotulo="" className="captain-reply-mark" />
       <MessageContent
         title={time || undefined}
         className="captain-response w-full gap-3 overflow-visible"
