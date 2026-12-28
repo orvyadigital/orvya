@@ -85,6 +85,12 @@ Corpo: `{ sheet, user }`. `user` é o nome em "Gerado por". `sheet` é o `Sheet`
 
 Em `/v1/pdf/boletos`, o Laravel consulta o provedor e baixa os PDFs; item que falhar ao baixar entra no `failed` do Laravel, e o que falhar ao ser lido volta no `failed` da resposta.
 
+## Áudio
+
+| Rota | Corpo | Resposta | Erros |
+| --- | --- | --- | --- |
+| `POST /v1/audio/voice` | `{ fileBase64 }`: gravação do navegador em WebM, MP4 ou Ogg | `audio/ogg` (Opus, um canal, até 4 minutos), o formato da mensagem de voz do WhatsApp | 422 `INVALID_AUDIO`, `AUDIO_UNAVAILABLE`, `AUDIO_CONVERSION_FAILED`; 429 `RATE_LIMITED` (quatro conversões em andamento) |
+
 ## Conectores judiciais
 
 Código de `modules/search-api` rodando aqui, com o Prisma administrativo (`DATABASE_ADMIN_URL`) e a mesma chave e formato de criptografia (`v1:`). O esquema pertence ao Laravel (sem migrations). Sem credenciais, nenhuma fonte produz resultado fictício.

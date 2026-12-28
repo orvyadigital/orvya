@@ -294,7 +294,7 @@ class DocumentacaoTest extends TestCase
         $readme = self::read('services/engine/README.md');
         $court = self::read('services/engine/src/routes/court.ts');
         $names = [];
-        foreach (['calculations', 'documents', 'pdf', 'reports'] as $file) {
+        foreach (['audio', 'calculations', 'documents', 'pdf', 'reports'] as $file) {
             preg_match_all("/^  '(\\/v1\\/[^']+)':/m", self::read("services/engine/src/routes/$file.ts"), $m);
             array_push($names, ...$m[1]);
         }
