@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Monta o app assinado para a App Store e o envia ao TestFlight, só para teste interno: sem LOJA=sim, o build sai marcado
-# para não poder ir à revisão nem à loja. Roda no macOS, depois de `npm ci` e `pod install`.
+# para não poder ir à revisão nem à loja. Roda no macOS, depois de `npm ci`.
 #
 # Uso: enviar-testflight.sh <versão> <build>
 #   ENVIAR=nao monta e assina, sem enviar (ensaio).
+#   NATIVO=<pasta> reaproveita o app guardado ali, trocando só as telas; vazia, guarda nela o que montar (nativo-ios.sh).
+#   ANTES_DE_ENVIAR=<comando> roda com o app pronto e, se falhar, nada é enviado.
 #   LOJA=sim deixa o build poder ir à revisão; quem a pede é `app-store-connect.mjs revisao`.
 #   Segredos no ambiente: IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD, ASC_KEY_ID, ASC_ISSUER_ID e
 #   ASC_KEY_P8_BASE64. O perfil vem da Apple; IOS_APPSTORE_PROFILE_BASE64 só vale quando a chave não responde.
@@ -61,8 +63,12 @@ EXPO_PUBLIC_APPLE_SIGN_IN=$(scripts/entrar-com-apple.sh "$work/app.mobileprovisi
 export EXPO_PUBLIC_APPLE_SIGN_IN
 scripts/conferir-assinatura.sh ios/Orvya/Orvya.entitlements
 
-# A assinatura manual vale só para o app: as bibliotecas do CocoaPods não aceitam perfil.
-TEAM="$team" PROFILE="$profile_name" python3 -I - <<'PY'
+# Monta tudo, do zero.
+build_all() {
+  echo "== Montagem completa"
+  [ -f ios/Pods/Manifest.lock ] || (cd ios && pod install)
+  # A assinatura manual vale só para o app: as bibliotecas do CocoaPods não aceitam perfil.
+  TEAM="$team" PROFILE="$profile_name" python3 -I - <<'PY'
 import os
 path = 'ios/Orvya.xcodeproj/project.pbxproj'
 text = open(path).read()
@@ -76,11 +82,26 @@ signing = (
 open(path, 'w').write(text.replace(line, signing))
 PY
 
-echo "== Build"
-xcodebuild archive -workspace ios/Orvya.xcworkspace -scheme Orvya -configuration Release \
-  -destination 'generic/platform=iOS' -archivePath "$work/Orvya.xcarchive" -derivedDataPath build/distribuicao \
-  OTHER_CODE_SIGN_FLAGS="--keychain $keychain" > archive.log 2>&1 \
-  || { grep -nE "error:|fatal|\*\* ARCHIVE" archive.log | head -40; tail -40 archive.log; exit 1; }
+  xcodebuild archive -workspace ios/Orvya.xcworkspace -scheme Orvya -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath "$work/Orvya.xcarchive" -derivedDataPath build/distribuicao \
+    OTHER_CODE_SIGN_FLAGS="--keychain $keychain" > archive.log 2>&1 \
+    || { grep -nE "error:|fatal|\*\* ARCHIVE" archive.log | head -40; tail -40 archive.log; exit 1; }
+}
+
+archive="$work/Orvya.xcarchive"
+saved="${NATIVO:-}"
+reused=
+if [ -n "$saved" ] && [ -d "$saved/Orvya.xcarchive" ]; then
+  echo "== Parte nativa reaproveitada, telas novas"
+  if scripts/nativo-ios.sh trocar "$saved" "$archive" "$version" "$build" "$work/app.mobileprovision" "$keychain" > troca.log 2>&1; then
+    reused=sim
+  else
+    tail -30 troca.log
+    echo "::warning::Não deu para reaproveitar a parte nativa: o app será montado por inteiro."
+    rm -rf "$archive"
+  fi
+fi
+[ -n "$reused" ] || build_all
 
 app="$work/Orvya.xcarchive/Products/Applications/Orvya.app"
 codesign --verify --deep --strict "$app"
@@ -89,7 +110,18 @@ found() { $plist -c "Print $1" "$app/Info.plist"; }
 [ "$(found CFBundleIdentifier)" = "$bundle" ]
 [ "$(found CFBundleShortVersionString) $(found CFBundleVersion)" = "$version $build" ]
 $plist -c 'Print aps-environment' "$work/assinado.plist" | grep -qx production
+[ -s "$app/main.jsbundle" ]
 echo "App assinado: $bundle $version ($build), avisos em produção."
+
+# Antes do envio: se a Apple recusar por outro motivo, a próxima tentativa já aproveita esta montagem.
+if [ -n "$saved" ] && [ -z "$reused" ]; then
+  if scripts/nativo-ios.sh guardar "$archive" "$work/assinado.plist" "$saved"; then
+    [ -z "${GITHUB_OUTPUT:-}" ] || echo 'guardar=sim' >> "$GITHUB_OUTPUT"
+  else
+    echo "::warning::A parte nativa não foi guardada: o próximo envio monta tudo de novo."
+    rm -rf "$saved"
+  fi
+fi
 
 cat > "$work/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -120,6 +152,8 @@ if [ "${ENVIAR:-sim}" = nao ]; then
   ls -lh "$work/saida"/*.ipa | awk '{print "Ensaio pronto, sem envio: " $5}'
   exit 0
 fi
+
+[ -z "${ANTES_DE_ENVIAR:-}" ] || "$ANTES_DE_ENVIAR"
 
 echo "== Envio"
 node scripts/app-store-connect.mjs chave "$work/AuthKey_$ASC_KEY_ID.p8"

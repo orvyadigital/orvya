@@ -100,9 +100,19 @@ descrito abaixo. A versão e o build são sempre maiores que os últimos do App 
 - em **Actions › App móvel › Run workflow**, marcar "Enviar ao TestFlight" (disponível com o arquivo na `main`). Se o código já
   passou pelo simulador no PR, desmarque "Passar pelo simulador antes": ele leva meia hora.
 
-Os Macs com chip Apple às vezes não saem da fila, e o GitHub desiste em 15 minutos. Por isso a variável `IOS_MACOS_RUNNER` do
-repositório aponta para `macos-26-intel` (27/12/2026), que leva três vezes o tempo, mas começa na hora. Ela vale também nas tags e
-nos PRs; em **Run workflow**, o campo **Mac** troca só naquele disparo.
+O que deixa o envio rápido:
+
+- **Mac com chip Apple, com o Intel de reserva.** O de chip Apple é três vezes mais rápido, mas às vezes não sai da fila, e o
+  GitHub desiste em 15 minutos. Aí o trabalho **TestFlight pelo Mac Intel (reserva)** faz os mesmos passos, e a execução pode
+  aparecer como cancelada mesmo com o envio feito: vale o resultado desse trabalho. O campo **Mac** escolhe um só. O simulador
+  segue a variável `IOS_MACOS_RUNNER` do repositório, hoje `macos-26-intel`.
+- **Testes ao mesmo tempo que a montagem.** Com o app pronto, `scripts/esperar-testes.sh` segura o envio até eles passarem.
+- **Parte nativa reaproveitada.** Se nada nativo mudou desde o último envio (biblioteca, plugin, ícone, permissão ou `ios/`),
+  `scripts/nativo-ios.sh` pega o app guardado, troca as telas, a versão e o build e o assina de novo. Se algo der errado, o app é
+  montado por inteiro. **Montar tudo de novo**, em **Run workflow**, dispensa o que foi guardado; a revisão da App Store
+  sempre monta tudo. O GitHub apaga o que passa 7 dias sem uso.
+
+Antes de disparar, `npm run doctor` mostra em um minuto uma biblioteca faltando ou fora da versão, que barraria o envio.
 
 A etiqueta `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar. Segredos, em **Settings › Secrets
 and variables › Actions**:

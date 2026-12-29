@@ -16,7 +16,12 @@
 #   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD    certificado de distribuição (.p12 em base64) e a senha
 #   IOS_APPSTORE_PROFILE_BASE64                         perfil da App Store, só para quando a Apple não o entrega pela chave
 #
-# Variável do repositório: IOS_MACOS_RUNNER, o Mac de todos os disparos (macos-26 ou macos-26-intel; sem ela, macos-26).
+# Variável do repositório: IOS_MACOS_RUNNER, o Mac do simulador (macos-26 ou macos-26-intel; sem ela, macos-26).
+#
+# Para o envio ser rápido:
+#   - tenta primeiro o Mac com chip Apple, três vezes mais rápido; se nenhum sair da fila em 15 minutos, vai para o Intel;
+#   - o app é montado enquanto os testes rodam, e só segue para a Apple depois que eles passam;
+#   - com a parte nativa igual à do último envio, só as telas são montadas (mobile/scripts/nativo-ios.sh).
 name: App móvel
 
 on:
@@ -47,7 +52,7 @@ on:
         type: string
         default: ''
       mac:
-        description: Mac. O automático usa a variável IOS_MACOS_RUNNER. O com chip Intel leva três vezes o tempo, mas sai da fila na hora
+        description: Mac. O automático envia pelo de chip Apple e, se ele não sair da fila em 15 minutos, pelo Intel, que leva três vezes o tempo
         type: choice
         options: [automático, macos-26, macos-26-intel]
         default: automático
@@ -64,6 +69,10 @@ on:
         description: Passar pelos tipos, lint e testes antes. Desligue só quando o dono pedir o envio direto
         type: boolean
         default: true
+      completa:
+        description: Montar tudo de novo, sem reaproveitar a parte nativa do último envio. A revisão da App Store sempre monta tudo
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -198,28 +207,50 @@ jobs:
 
   testflight:
     name: TestFlight (teste interno)
-    needs: [verificacoes, simulador]
+    needs: simulador
     # Sem um Mac livre, o simulador acaba "cancelado", o que o GitHub não conta como falha: ele precisa ter passado, ou não ter
-    # sido pedido (numa tag ou à mão). Os testes, só à mão se dispensam.
+    # sido pedido (numa tag ou à mão). Os testes rodam ao mesmo tempo, e o envio espera por eles.
     if: >-
       !cancelled()
-      && (needs.verificacoes.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.testes))
       && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
         startsWith(github.ref, 'refs/tags/ios-v')
         || (github.event_name == 'workflow_dispatch' && inputs.testflight)
         || contains(github.event.pull_request.labels.*.name, 'ensaio-testflight')
       )
-    runs-on: *mac
-    timeout-minutes: *prazo
-    concurrency: { group: testflight, cancel-in-progress: false }
-    env:
+      && inputs.mac != 'macos-26-intel'
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions: &permissoes { contents: read, actions: read }
+    concurrency: &fila { group: testflight, cancel-in-progress: false }
+    env: &envio
       ENVIAR: ${{ github.event_name == 'pull_request' && 'nao' || 'sim' }}
       LOJA: ${{ github.event_name == 'workflow_dispatch' && inputs.loja && 'sim' || 'nao' }}
-    steps:
+      TESTES_DISPENSADOS: ${{ github.event_name == 'workflow_dispatch' && !inputs.testes && 'sim' || 'nao' }}
+      COMPLETA: ${{ github.event_name == 'workflow_dispatch' && (inputs.completa || inputs.loja) && 'sim' || 'nao' }}
+    outputs:
+      comecou: ${{ steps.comeco.outputs.comecou }}
+    steps: &passos
+      # Diz ao trabalho de reserva que um Mac pegou este: daqui em diante, uma falha é do envio, e não da fila.
+      - name: Começo
+        id: comeco
+        working-directory: .
+        run: echo comecou=sim >> "$GITHUB_OUTPUT"
       - *codigo
       - *node
       - *dependencias
       - *xcode
+      # Antes de a versão e a assinatura mexerem no projeto. O app é sempre para o chip do iPhone: serve de um Mac para o outro.
+      - name: Impressão digital da parte nativa
+        id: digital
+        run: |
+          hash=$(npx @expo/fingerprint fingerprint:generate --platform ios 2> /dev/null \
+            | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).hash")
+          echo "chave=app-iphone-v1-xcode$XCODE-$hash" >> "$GITHUB_OUTPUT"
+      - name: Parte nativa do último envio
+        id: nativo
+        if: env.COMPLETA != 'sim'
+        uses: actions/cache/restore@v4
+        with: { path: mobile/build/nativo, key: '${{ steps.digital.outputs.chave }}' }
       - name: Versão e build
         id: envio
         env:
@@ -234,15 +265,22 @@ jobs:
             [ "$GITHUB_REF_TYPE" != tag ] || PEDIDA=${GITHUB_REF_NAME#ios-v}
             node scripts/app-store-connect.mjs proxima "$PEDIDA"
           fi
+      - name: Testes, antes de mexer na loja
+        if: env.LOJA == 'sim'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: scripts/esperar-testes.sh
       - name: Versão na App Store
         if: env.LOJA == 'sim'
         env: *apple
         run: node scripts/app-store-connect.mjs preparar '${{ steps.envio.outputs.version }}' loja/novidades-ios.txt
       - uses: actions/cache@v4
+        if: steps.nativo.outputs.cache-hit != 'true'
         with: *pods
       - name: Dependências nativas
+        if: steps.nativo.outputs.cache-hit != 'true'
         run: cd ios && pod install
       - name: Build assinado e envio
+        id: app
         env:
           IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
           IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
@@ -250,7 +288,16 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          GH_TOKEN: ${{ github.token }}
+          NATIVO: build/nativo
+          ANTES_DE_ENVIAR: scripts/esperar-testes.sh
         run: scripts/enviar-testflight.sh '${{ steps.envio.outputs.version }}' '${{ steps.envio.outputs.build }}'
+      # Também quando o envio falha: a montagem já estava pronta, e a próxima tentativa a aproveita.
+      - name: Guarda a parte nativa
+        if: ${{ !cancelled() && steps.app.outputs.guardar == 'sim' && steps.nativo.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with: { path: mobile/build/nativo, key: '${{ steps.digital.outputs.chave }}' }
       - name: Processamento no TestFlight
         if: env.ENVIAR == 'sim'
         env: *apple
@@ -263,3 +310,21 @@ jobs:
         run: |
           node scripts/app-store-connect.mjs revisao '${{ steps.envio.outputs.version }}' '${{ steps.envio.outputs.build }}'
           echo 'App Store: versão ${{ steps.envio.outputs.version }} enviada à revisão, com saída automática.' >> "$GITHUB_STEP_SUMMARY"
+
+  # Os mesmos passos no Mac com chip Intel, que quase sempre está livre: só quando nenhum Mac com chip Apple pegou o trabalho
+  # acima (o GitHub o dá por "cancelado"), ou quando ele foi escolhido no disparo.
+  testflight-intel:
+    name: TestFlight pelo Mac Intel (reserva)
+    needs: [simulador, testflight]
+    if: >-
+      !cancelled()
+      && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
+        (needs.testflight.result == 'cancelled' && needs.testflight.outputs.comecou != 'sim' && inputs.mac != 'macos-26')
+        || (github.event_name == 'workflow_dispatch' && inputs.testflight && inputs.mac == 'macos-26-intel')
+      )
+    runs-on: macos-26-intel
+    timeout-minutes: 200
+    permissions: *permissoes
+    concurrency: *fila
+    env: *envio
+    steps: *passos
