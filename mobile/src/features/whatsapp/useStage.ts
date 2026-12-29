@@ -1,0 +1,124 @@
+import { fileProblem } from '@orvya/shared/whatsapp';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
+import { useToast } from '@/components/Toast';
+import { shrinkPhoto } from '@/features/assistente/readFile';
+import type { PickedDocument } from '@/features/documentos/DocumentPicker';
+import { documentFileName } from '@/features/documentos/rules';
+import { pickDocuments, pickMedia, takePhoto, type PickedFile } from '@/lib/files';
+import { getDraft } from './drafts';
+
+const MAX_FILES = 10;
+/** Texto que acompanha foto, vídeo ou documento: a Meta aceita menos que numa mensagem comum. */
+export const MAX_CAPTION = 1024;
+const MEGA = 1_048_576;
+const MAX_DOCUMENT_BYTES = 25 * MEGA;
+const MAX_PHOTO_BYTES = 5 * MEGA;
+
+/** Um arquivo a conferir: do aparelho (`file`) ou do cadastro do Orvya (`document`), que não passa pelo aparelho. */
+export interface StageItem {
+  id: string;
+  name: string;
+  size: number | null;
+  file?: PickedFile;
+  document?: PickedDocument;
+}
+
+const ofFile = (file: PickedFile): StageItem => ({ id: file.uri, name: file.name, size: file.size, file });
+const ofDocument = (document: PickedDocument): StageItem => ({
+  id: document.id,
+  name: documentFileName(document) ?? document.description,
+  size: document.sizeBytes,
+  document,
+});
+
+/**
+ * Os arquivos escolhidos para uma conversa e a legenda de cada um. Com algum, a tela de conferência cobre a conversa
+ * (SendStage.tsx), e nada sai antes de a pessoa tocar em enviar.
+ */
+export function useStage(conversationId: string) {
+  const toast = useToast();
+  const [items, setItems] = useState<StageItem[]>([]);
+  const [captions, setCaptions] = useState<Record<string, string>>({});
+  const [browsing, setBrowsing] = useState(false);
+  /** O que há agora, para quem termina depois de uma espera (as fotos são reduzidas antes de entrar). */
+  const latest = useRef(items);
+  useEffect(() => {
+    latest.current = items;
+  }, [items]);
+
+  const put = (fresh: StageItem[]) => {
+    const now = latest.current;
+    const novel = fresh.filter(({ id }) => !now.some((other) => other.id === id));
+    const room = MAX_FILES - now.length;
+    if (novel.length > room) toast.warning(`Envie até ${MAX_FILES} arquivos por vez.`);
+    const added = novel.slice(0, Math.max(0, room));
+    if (!added.length) return;
+    Keyboard.dismiss();
+    // O que já estava escrito na caixa vira a legenda do primeiro, como no WhatsApp.
+    if (!now.length) setCaptions({ [added[0].id]: getDraft(conversationId) });
+    latest.current = [...now, ...added];
+    setItems(latest.current);
+  };
+  const add = async (pick: () => Promise<PickedFile[]>) => {
+    try {
+      const picked = await pick();
+      const ready = await Promise.all(
+        picked.map((file) =>
+          /^image\/(jpeg|png)$/.test(file.mime) ? shrinkPhoto(file, MAX_PHOTO_BYTES) : file,
+        ),
+      );
+      put(
+        ready
+          .filter(({ name, size, mime }) => {
+            const problem = fileProblem({ name, size, type: mime });
+            if (problem) toast.error(problem);
+            return !problem;
+          })
+          .map(ofFile),
+      );
+    } catch (error) {
+      toast.error(error);
+    }
+  };
+  const close = () => {
+    latest.current = [];
+    setItems([]);
+    setCaptions({});
+  };
+  return {
+    items,
+    full: items.length >= MAX_FILES,
+    captionOf: (id: string) => captions[id] ?? '',
+    write: (id: string, caption: string) => setCaptions((now) => ({ ...now, [id]: caption })),
+    gallery: () => void add(() => pickMedia({ limit: Math.max(1, MAX_FILES - latest.current.length) })),
+    camera: () => void add(() => takePhoto({ purpose: 'enviar uma foto na conversa' })),
+    files: () => void add(() => pickDocuments()),
+    /** Documentos já guardados no Orvya. */
+    browsing,
+    browse: () => setBrowsing(true),
+    stopBrowsing: () => setBrowsing(false),
+    addDocuments: (picked: PickedDocument[]) =>
+      put(
+        picked
+          .filter((one) => {
+            const problem =
+              one.kind === 'LINK'
+                ? 'é um link, sem arquivo para enviar'
+                : (one.sizeBytes ?? 0) > MAX_DOCUMENT_BYTES
+                  ? 'passa de 25 MB'
+                  : null;
+            if (problem) toast.error(`“${one.description}” ${problem}.`);
+            return !problem;
+          })
+          .map(ofDocument),
+      ),
+    remove: (id: string) => {
+      latest.current = latest.current.filter((item) => item.id !== id);
+      setItems(latest.current);
+    },
+    close,
+  };
+}
+
+export type Stage = ReturnType<typeof useStage>;

@@ -8,7 +8,7 @@ import expo.modules.kotlin.functions.Queues
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
-/** O que o app do Android pede ao sistema e nenhuma biblioteca oferece: o menu suspenso e a capa na lista de apps recentes. */
+/** O que o app do Android pede ao sistema e nenhuma biblioteca oferece: o menu suspenso, a capa na lista de apps recentes e a dos PDFs. */
 class OrvyaModule : Module() {
   private var menu: OrvyaMenu? = null
 
@@ -41,6 +41,11 @@ class OrvyaModule : Module() {
         activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
       }
     }.runOnQueue(Queues.MAIN)
+
+    /** Desenha a primeira página do PDF [source] em [target], com [width] pontos de largura. Devolve quantas páginas ele tem. */
+    AsyncFunction("pdfCover") { source: String, target: String, width: Int ->
+      writePdfCover(source, target, width)
+    }
 
     OnActivityDestroys { menu?.dismiss() }
   }

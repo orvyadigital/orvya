@@ -10,6 +10,7 @@ import { useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { DRAWER_EDGE } from '@/lib/device';
 import { haptics } from '@/lib/haptics';
+import { useHandler } from '@/lib/useHandler';
 import { colors, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { Failure, MessageBubble, Reactions, type BubbleProps } from './MessageBubble';
@@ -78,10 +79,10 @@ export const MessageRow = memo(function MessageRow({
   const mine = message.direction === 'OUT';
   const measure = (then: (rect: Rect) => void) =>
     box.current?.measureInWindow((left, top, width, height) => then({ x: left, y: top, width, height }));
-  const hold = () => {
+  const hold = useHandler(() => {
     haptics.tap();
     measure((rect) => onHold(message, rect));
-  };
+  });
   const reply = () => onReply(message);
   const swipe = Gesture.Pan()
     .enabled(canReply && !selecting)
@@ -111,7 +112,7 @@ export const MessageRow = memo(function MessageRow({
     .minDuration(300)
     .maxDistance(12)
     .runOnJS(true)
-    .onStart(hold);
+    .onStart(() => hold());
   const moved = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }));
   const arrow = useAnimatedStyle(() => ({
     opacity: interpolate(x.get(), [8, REPLY_AT], [0, 1], 'clamp'),
@@ -177,7 +178,7 @@ export const MessageRow = memo(function MessageRow({
   return <GestureDetector gesture={Gesture.Race(swipe, press)}>{content}</GestureDetector>;
 });
 
-/** Dia e avisos no meio da conversa. */
+/** Dia e avisos no meio da conversa e a data que flutua no alto dela ao rolar. */
 export const Chip = ({ children, header }: { children: string; header?: boolean }) => (
   <View style={[styles.chip, { backgroundColor: useFill() }]}>
     <Text variant="smallStrong" tone="muted" align="center" accessibilityRole={header ? 'header' : undefined}>

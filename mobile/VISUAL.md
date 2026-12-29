@@ -62,7 +62,7 @@ Com o menu aberto, a página atrás dele escurece (`dim`); fixo ao lado da tela,
 - O que não encosta nas laterais usa `column`: cabeçalho, abas, listas, blocos e formulários começam e terminam no mesmo lugar.
 - Em janela larga, a folha é um cartão no meio da tela, os dados de uma ficha (`Details`) ficam em duas colunas, a semana da Agenda
   mostra os sete dias, e o mês, a lista ao lado do calendário.
-- Com `docked`, o menu lateral fica fixo ao lado da tela, com todas as abas, e a barra de baixo não aparece. A área escolhida nele
+- O menu lateral segue a ordem do menu do web. Com `docked`, ele fica fixo ao lado da tela, com todas as abas e o Orvya IA, e a barra de baixo não aparece. A área escolhida nele
   é uma tela principal, sem botão de voltar.
 - Texto que fala do aparelho usa `THIS_DEVICE`.
 
@@ -128,6 +128,14 @@ Sete tamanhos: 34 (`greeting`, a saudação do Orvya IA e o título da lista de 
 - Abas de uma tela: `Tabs`, com `fixed` quando ficam presas no alto. Escolha entre duas a quatro visões: `Segmented`.
 - Pesquisa: `SearchField` ou `SearchToolbar`, na mesma pílula branca dos botões. Ela rola junto com a lista. Sobre o branco, em que
   a pílula sumiria, ela fica cinza e com a lupa.
+- Barra de baixo: Agenda, Contatos, Processos, Publicações e Conversas, nesta ordem. O Orvya IA não é aba.
+- **Orvya IA:** `AssistantButton`, o botão flutuante no canto de baixo, acima da barra: emblema, nome e microfone em fundo escuro.
+  Assim que a tela rola, sobra o emblema; no começo dela, ele abre de novo. Vem pronto em toda tela da pilha e das abas, menos na
+  conversa do WhatsApp, no Orvya IA, na pesquisa e nas folhas. `PagedList`, `GroupedList` e `ScrollScreen` já avisam a rolagem e
+  guardam o espaço dele; outra lista usa `useFloatingScroll` e `useFloatingRoom`. `Footer` o levanta, e quem põe outra coisa no
+  lugar chama `useFloatingHidden`.
+- **Quadro do CRM:** no celular, uma coluna por vez, na largura da tela, com setas semitransparentes do lado em que há mais. A
+  partir de 700, colunas lado a lado.
 - Um branco só: no iPhone, botões do conteúdo, abas, filtros, pesquisa e barra de abas têm o branco sólido dos blocos, sem o vidro
   do iOS 26, que no aparelho não fica no mesmo tom deles. O vidro fica nos botões do alto e na conversa do WhatsApp.
 
@@ -137,12 +145,20 @@ O arranjo é o do WhatsApp de cada aparelho (no iPhone, o do WhatsApp Business n
 balões da equipe, azul da marca nos selos e nas ações, nada de verde nem de bege.
 
 - **Lista:** título grande, pesquisa e pílulas de filtro que rolam juntos, arquivadas numa linha própria, foto de 58, nome em 17,
-  prévia em até duas linhas e a hora em cima do selo. Arrastar para a direita marca como não lida ou fixa; para a esquerda, "Mais"
-  e arquivar.
+  prévia em até duas linhas, com o visto da última enviada e o ícone do tipo, e a hora em cima do selo. Arrastar para a direita
+  marca como não lida ou fixa; para a esquerda, "Mais" e arquivar; até o fim, faz a ação da ponta. A linha segue o dedo e só
+  uma fica aberta (`SwipeRow`): rolar a fecha.
+- **Vistos:** os mesmos desenhos do web (`icons.ts` de lá), em `APP_ICONS`, na lista e nos balões.
+- **Datas:** um separador por dia (Hoje, Ontem, o dia da semana, a data curta), e a do que está no alto flutua ao rolar.
 - **Conversa:** o alto flutua sobre as mensagens, com a foto e o nome entre botões de vidro. Balões sem contorno, com a ponta só no
   último de cada sequência. A foto preenche o balão, com a hora sobre ela.
 - **Caixa:** no iPhone, "+", campo de vidro sem dica escrita, com o adesivo dentro, câmera e microfone; com texto, o botão azul de
-  enviar toma o lugar dos dois. O "+" e os emojis abrem em folhas. No Android, emoji, clipe e câmera ficam dentro do campo.
+  enviar toma o lugar dos dois. O "+" e os emojis abrem em folhas. A mensagem respondida fica por fora do campo, numa faixa
+  acima dele. No Android, emoji, clipe, câmera e a mensagem respondida ficam dentro do campo.
+- **Enviar arquivos:** a conferência (`SendStage`) cobre a conversa, com o arquivo grande, a legenda de cada um, as miniaturas e
+  o enviar. Cada arquivo sai numa mensagem.
+- **Abrir:** foto e vídeo, no visualizador, com miniaturas, responder, encaminhar e compartilhar; PDF e documento, no
+  visualizador do aparelho. O PDF mostra o alto da primeira página no balão.
 - **O que flutua** (caixa, reações, menu da mensagem, ir ao fim) é de vidro, e a conversa continua visível atrás.
 - O fundo desenhado (`Wallpaper`) usa ícones do catálogo do Orvya. Mudou um deles? Rode `node scripts/gerar-fundo-da-conversa.mjs`,
   que também gera o do web.

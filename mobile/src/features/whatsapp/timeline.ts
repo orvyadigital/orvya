@@ -1,6 +1,28 @@
-import { dayTitle, startsTurn } from '@orvya/shared/whatsapp';
+import { startsTurn } from '@orvya/shared/whatsapp';
 import type { Outgoing } from './outbox';
 import type { Message } from './types';
+
+const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/**
+ * O dia no separador, como no WhatsApp do iPhone: "Hoje", "Ontem", o dia da semana nos últimos sete dias e, antes disso, a
+ * data curta, com o ano quando é outro.
+ */
+export function dayLabel(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const ago = Math.round((midnight(now) - midnight(date)) / 86_400_000);
+  if (ago <= 0) return 'Hoje';
+  if (ago === 1) return 'Ontem';
+  if (ago < 7) return date.toLocaleDateString('pt-BR', { weekday: 'long' });
+  return date.toLocaleDateString(
+    'pt-BR',
+    date.getFullYear() === now.getFullYear()
+      ? { weekday: 'short', day: 'numeric', month: 'short' }
+      : { day: 'numeric', month: 'short', year: 'numeric' },
+  );
+}
+
+const sameDay = (one: string, other: string) => midnight(new Date(one)) === midnight(new Date(other));
 
 /** Uma linha da conversa: a mensagem, ou o envio a caminho, com o que aparece em volta dela. */
 export type Entry = {
@@ -25,14 +47,13 @@ export function timeline(
   const known = new Set(messages.map(({ clientId }) => clientId));
   const entries: Entry[] = messages.map((message, index) => {
     const before = messages[index - 1];
-    const day = dayTitle(message.sentAt);
     return {
       key: message.clientId ?? message.id,
       message,
       // Num grupo, cada pessoa que escreve começa a própria sequência.
       first: startsTurn(message, before) || (message.author ?? null) !== (before?.author ?? null),
       last: true,
-      day: !before || dayTitle(before.sentAt) !== day ? day : null,
+      day: !before || !sameDay(before.sentAt, message.sentAt) ? dayLabel(message.sentAt) : null,
       unread: unreadFrom?.id === message.id ? unreadFrom.count : 0,
     };
   });
@@ -40,13 +61,15 @@ export function timeline(
     .filter(({ clientId }) => !known.has(clientId))
     .forEach((pending, index) => {
       const last = messages.at(-1);
-      const day = dayTitle(pending.createdAt);
       entries.push({
         key: pending.clientId,
         pending,
         first: index === 0 && last?.origin !== 'OFFICE',
         last: true,
-        day: index === 0 && (!last || dayTitle(last.sentAt) !== day) ? day : null,
+        day:
+          index === 0 && (!last || !sameDay(last.sentAt, pending.createdAt))
+            ? dayLabel(pending.createdAt)
+            : null,
         unread: 0,
       });
     });
@@ -70,4 +93,36 @@ export function firstUnread(messages: Message[], count: number): { id: string; c
       left--;
     }
   return found ? { id: found, count } : null;
+}
+
+/** O separador na linha: o respiro da sequência e o dele em cima, e a altura. */
+const CHIP_TOP = 18;
+const CHIP = 28;
+/** Folga entre a data que flutua e a que chega embaixo dela. */
+const CHIP_GAP = 4;
+
+/**
+ * A data que flutua no alto da conversa enquanto ela rola: a do que está ali. Quando o separador do dia seguinte chega, ele a
+ * empurra para cima (`shift`, em pontos). `null` no começo da conversa, onde o primeiro separador já está à vista. `edge` é a
+ * distância, a partir do fim da conversa, da linha em que a data flutua; `heightOf`, a altura de cada linha já desenhada.
+ */
+export function floatingDay(
+  entries: Entry[],
+  edge: number,
+  heightOf: (key: string) => number,
+): { day: string; shift: number } | null {
+  let end = 0;
+  /** O separador mais próximo abaixo da linha, que é o do dia seguinte. */
+  let below: number | null = null;
+  for (const entry of entries) {
+    end += heightOf(entry.key);
+    if (!entry.day) continue;
+    const chip = end - CHIP_TOP;
+    if (chip >= edge) {
+      const room = below === null ? CHIP + CHIP_GAP : edge - below;
+      return { day: entry.day, shift: Math.min(0, room - CHIP - CHIP_GAP) };
+    }
+    below = chip;
+  }
+  return null;
 }

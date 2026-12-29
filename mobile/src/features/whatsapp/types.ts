@@ -50,6 +50,8 @@ export interface Conversation {
   lastMessageAt: string | null;
   lastPreview: string | null;
   lastDirection: 'IN' | 'OUT' | null;
+  /** A última mensagem, com o tipo e a situação do envio. Ausente numa API anterior, que só manda a prévia pronta. */
+  lastMessage?: (Quoted & { status: MessageStatus }) | null;
   windowEndsAt: string | null;
   blocked: boolean;
   lists: TagRef[];

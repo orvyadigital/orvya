@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View, type FlatList } from 'react-native';
 import { useBottomSpace } from '@/components/BottomSpace';
 import { IconButton } from '@/components/Button';
 import { SearchField } from '@/components/Field';
+import { useFloatingRoom } from '@/components/FloatingSpace';
 import { floatingIcons, headerIcons } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
@@ -104,6 +105,8 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
   const client = useQueryClient();
   const perms = usePerms();
   const bottom = useBottomSpace();
+  /** O botão do Orvya IA fica embaixo, no mesmo canto. */
+  const room = useFloatingRoom();
   const actions = useConversationActions(summary);
   const rows = useRef<FlatList<Conversation>>(null);
   useScrollToTop(rows);
@@ -283,7 +286,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
         onScroll={({ nativeEvent }) => setScrolled(nativeEvent.contentOffset.y > TITLE_GONE)}
         scrollEventThrottle={32}
         skeleton={<SkeletonRows avatar />}
-        contentStyle={canCreate && ANDROID && { paddingBottom: bottom + FAB + space.xxl * 2 }}
+        contentStyle={canCreate && ANDROID && { paddingBottom: bottom + room + FAB + space.xxl * 2 }}
         header={
           <View>
             {!ANDROID && !archived && <LargeTitle>{TITLE}</LargeTitle>}
@@ -348,7 +351,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
         }
       />
       {canCreate && ANDROID && !selecting && (
-        <View style={[styles.fab, { bottom: bottom + space.lg }]}>
+        <View style={[styles.fab, { bottom: bottom + space.md + room }]}>
           <PressScale
             accessibilityRole="button"
             accessibilityLabel="Nova conversa"

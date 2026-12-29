@@ -11,6 +11,7 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api, authenticatedSource } from '@/lib/api';
 import { openFile } from '@/lib/files';
+import { plural } from '@/lib/format';
 import { alpha, colors, gradient, radius, space } from '@/theme';
 import { keys } from './api';
 import { AudioStrip, SPEAKER } from './AudioStrip';
@@ -26,6 +27,7 @@ import {
   useSound,
 } from './media';
 import type { Message } from './types';
+import { hasCover, usePdfCover } from './usePdfCover';
 
 /** Extensão do arquivo, como o WhatsApp mostra ("PDF"). */
 const kindOf = (name: string | null | undefined) => /\.([a-z0-9]{2,5})$/i.exec(name ?? '')?.[1].toUpperCase();
@@ -35,11 +37,14 @@ export function FileCard({
   name,
   mime,
   size,
+  pages,
   end,
 }: {
   name: string;
   mime?: string | null;
   size: number | null | undefined;
+  /** Quantas páginas tem, quando se sabe. */
+  pages?: number | null;
   end?: ReactNode;
 }) {
   return (
@@ -48,7 +53,9 @@ export function FileCard({
       <View style={styles.fileText}>
         <Text numberOfLines={2}>{name}</Text>
         <Text variant="small" tone="muted">
-          {[kindOf(name), size != null && fileSize(size)].filter(Boolean).join(' • ')}
+          {[!!pages && plural(pages, 'página', 'páginas'), size != null && fileSize(size), kindOf(name)]
+            .filter(Boolean)
+            .join(' • ')}
         </Text>
       </View>
       {end}
@@ -188,19 +195,61 @@ export function MessageMedia({
       </Pressable>
     );
   return (
+    <DocumentCard
+      message={message}
+      width={box.width - space.md * 2}
+      busy={open.isPending}
+      onPress={() => open.mutate()}
+    />
+  );
+}
+/** Documento no balão, como no WhatsApp: o PDF mostra o alto da primeira página em cima do nome. */
+function DocumentCard({
+  message,
+  width,
+  busy,
+  onPress,
+}: {
+  message: Message;
+  width: number;
+  busy: boolean;
+  onPress: () => void;
+}) {
+  const media = message.media!;
+  const name = media.name ?? mediaLabel(message.type);
+  const covered = hasCover(media.name, media.mime, media.size);
+  const cover = usePdfCover(message.id, covered ? { request: mediaRequest(message) } : null);
+  const [broken, setBroken] = useState(false);
+  const pages = cover.data?.pages;
+  return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Abrir ${media.name ?? label}`}
-      accessibilityState={{ busy: open.isPending }}
-      disabled={open.isPending}
-      onPress={() => open.mutate()}
-      style={({ pressed }) => pressed && styles.pressed}
+      accessibilityLabel={`Abrir ${name}`}
+      accessibilityState={{ busy }}
+      disabled={busy}
+      onPress={onPress}
+      style={({ pressed }) => [covered && [styles.document, { width }], pressed && styles.pressed]}
     >
+      {covered && !broken && !cover.error && (
+        <View style={styles.cover}>
+          {cover.data && (
+            <Image
+              source={cover.data.uri}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              contentPosition="top"
+              cachePolicy="memory"
+              onError={() => setBroken(true)}
+            />
+          )}
+        </View>
+      )}
       <FileCard
-        name={media.name ?? label}
+        name={name}
         mime={media.mime}
         size={media.size}
-        end={open.isPending && <ActivityIndicator size="small" color={colors.muted} />}
+        pages={pages}
+        end={busy && <ActivityIndicator size="small" color={colors.muted} />}
       />
     </Pressable>
   );
@@ -275,6 +324,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.neutral,
   },
   fileText: { flex: 1, minWidth: 0 },
+  document: {
+    overflow: 'hidden',
+    borderRadius: radius.control,
+    borderCurve: 'continuous',
+  },
+  // O papel é branco nos dois temas.
+  cover: { height: 132, overflow: 'hidden', backgroundColor: colors.inverse },
   pressed: { opacity: 0.6 },
   problem: { gap: space.sm, alignItems: 'flex-start', paddingVertical: space.xs },
   waiting: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },

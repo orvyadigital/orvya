@@ -18,6 +18,12 @@ import {
   type ScrollViewProps,
 } from 'react-native';
 import { KeyboardChatScrollView, KeyboardStickyView } from 'react-native-keyboard-controller';
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Counter } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
 import { LiquidGlass } from '@/components/Glass';
@@ -27,10 +33,14 @@ import { useKeyboardGap } from '@/features/assistente/useKeyboardGap';
 import { colors, column, size, space } from '@/theme';
 import { flatten, type useMessagesOf } from './api';
 import { Chip, UnreadMark } from './MessageRow';
-import type { Entry } from './timeline';
+import { floatingDay, type Entry } from './timeline';
 
 /** Até esta distância do fim, a pessoa está no fim. */
 const NEAR_END = 120;
+/** Quanto a data fica no alto depois que a conversa para de rolar. */
+const DAY_LINGERS = 1100;
+/** Altura suposta de uma linha que ainda não foi desenhada. */
+const USUAL_HEIGHT = 64;
 /** Páginas buscadas atrás de uma mensagem citada antes de desistir. */
 const SEARCH_PAGES = 15;
 
@@ -119,7 +129,37 @@ export function Thread({
     ),
     [keyboardGap],
   );
+  /** A altura de cada linha já desenhada: dela sai a mensagem que está no alto, e a data dela flutua ali. */
+  const heights = useRef(new Map<string, number>());
+  const [day, setDay] = useState<string | null>(null);
+  const dayShown = useSharedValue(0);
+  const dayShift = useSharedValue(0);
+  const dragged = useRef(false);
+  const settled = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(settled.current), []);
+  const fade = (to: 0 | 1) =>
+    dayShown.set(withTiming(to, { duration: to ? 140 : 260, reduceMotion: ReduceMotion.System }));
+  const floatDay = ({ contentOffset, layoutMeasurement }: NativeScrollEvent) => {
+    // Só quando é a pessoa que rola: descer para a própria mensagem não acende a data.
+    if (!dragged.current) return;
+    // De ponta-cabeça, a distância conta do fim da conversa, depois do espaço da caixa.
+    const edge = contentOffset.y + layoutMeasurement.height - (top + space.sm) - (bottom + space.sm);
+    const found = floatingDay(entries, edge, (key) => heights.current.get(key) ?? USUAL_HEIGHT);
+    dayShift.set(found?.shift ?? 0);
+    if (found && found.day !== day) setDay(found.day);
+    fade(found ? 1 : 0);
+    clearTimeout(settled.current);
+    settled.current = setTimeout(() => {
+      dragged.current = false;
+      fade(0);
+    }, DAY_LINGERS);
+  };
+  const dayStyle = useAnimatedStyle(() => ({
+    opacity: dayShown.get(),
+    transform: [{ translateY: dayShift.get() }],
+  }));
   const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    floatDay(nativeEvent);
     // Com o teclado aberto, o fim fica num ponto negativo.
     const next = nativeEvent.contentOffset.y > NEAR_END;
     if (next !== away) setAway(next);
@@ -166,7 +206,12 @@ export function Thread({
         data={entries}
         keyExtractor={({ key }) => key}
         renderItem={({ item }) => (
-          <View style={item.first ? styles.turn : undefined}>
+          <View
+            onLayout={({ nativeEvent }) => {
+              heights.current.set(item.key, nativeEvent.layout.height);
+            }}
+            style={item.first ? styles.turn : undefined}
+          >
             {!!item.day && <Chip header>{item.day}</Chip>}
             {item.unread > 0 && <UnreadMark count={item.unread} />}
             {renderEntry(item)}
@@ -179,9 +224,12 @@ export function Thread({
         windowSize={11}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        scrollEventThrottle={32}
+        scrollEventThrottle={16}
         onScroll={scrolled}
-        onScrollBeginDrag={onScroll}
+        onScrollBeginDrag={() => {
+          dragged.current = true;
+          onScroll?.();
+        }}
         onEndReached={older}
         onEndReachedThreshold={1.2}
         onScrollToIndexFailed={({ index, averageItemLength }) => {
@@ -205,6 +253,17 @@ export function Thread({
           ) : undefined
         }
       />
+      {/* O separador na conversa já diz o mesmo ao leitor de tela. */}
+      {!!day && (
+        <Animated.View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.day, { top }, dayStyle]}
+        >
+          <Chip>{day}</Chip>
+        </Animated.View>
+      )}
       {away && (
         <KeyboardStickyView
           offset={{ closed: 0, opened: keyboardGap }}
@@ -242,6 +301,7 @@ const styles = StyleSheet.create({
   content: column,
   turn: { paddingTop: 10 },
   loading: { padding: space.lg },
+  day: { position: 'absolute', left: 0, right: 0 },
   latest: { position: 'absolute', right: space.md },
   round: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   fresh: { position: 'absolute', top: -8, left: 0, right: 0, alignItems: 'center' },

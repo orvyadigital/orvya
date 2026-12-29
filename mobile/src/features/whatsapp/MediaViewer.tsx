@@ -2,15 +2,19 @@ import { hour } from '@orvya/shared/whatsapp';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Modal,
+  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
@@ -27,17 +31,27 @@ import { localFile, shareFile } from '@/lib/files';
 import { alpha, colors, gradient, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { mediaLabel, mediaPath, mediaRequest } from './media';
+import { PlayMark } from './MessageMedia';
 import type { Message } from './types';
 
+const ANDROID = Platform.OS === 'android';
 const MAX_ZOOM = 5;
+/** A miniatura embaixo da foto; a do que está na tela é mais larga, com um respiro dos lados. */
+const THUMB = { width: 32, height: 44, current: 44 };
 
 /**
- * Fotos e vídeos da conversa na tela inteira: passa de um para outro com o dedo, amplia com dois e fecha arrastando para baixo.
+ * Fotos e vídeos da conversa na tela inteira: passa de um para outro com o dedo ou pelas
+ * miniaturas, amplia com dois dedos e fecha arrastando para baixo. Dali se responde, encaminha e compartilha, com os botões no
+ * lugar de cada WhatsApp: embaixo no iPhone; no Android, no alto, com o responder embaixo.
  */
 export function MediaViewer({
   items,
   start,
   authorOf,
+  canReply,
+  canForward,
+  onReply,
+  onForward,
   onClose,
 }: {
   /** Todas as fotos e os vídeos já recebidos, na ordem da conversa. */
@@ -45,11 +59,17 @@ export function MediaViewer({
   /** O que a pessoa tocou. */
   start: string;
   authorOf: (message: Message) => string;
+  canReply: (message: Message) => boolean;
+  canForward: (message: Message) => boolean;
+  onReply: (message: Message) => void;
+  onForward: (message: Message) => void;
   onClose: () => void;
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const toast = useToast();
+  const pages = useRef<FlatList<Message>>(null);
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
   const [index, setIndex] = useState(() =>
     Math.max(
       0,
@@ -61,6 +81,13 @@ export function MediaViewer({
   const [sharing, setSharing] = useState(false);
   const current = items[Math.min(index, items.length - 1)];
   if (!current) return null;
+  const show = (at: number) => {
+    setIndex(at);
+    pages.current?.scrollToOffset({ offset: at * width, animated: false });
+  };
+  /** A miniatura do que está na tela fica no meio da faixa. */
+  const follow = (at: number, animated = true) =>
+    strip.current?.scrollTo({ x: at * (THUMB.width + space.xs), animated });
   const share = async () => {
     setSharing(true);
     try {
@@ -71,6 +98,12 @@ export function MediaViewer({
       setSharing(false);
     }
   };
+  const shareButton = (
+    <Bar icon="share-alt" label="Compartilhar ou salvar" busy={sharing} onPress={() => void share()} />
+  );
+  const forwardButton = canForward(current) && (
+    <Bar icon="forward" label="Encaminhar" onPress={() => onForward(current)} />
+  );
   return (
     <Modal
       visible
@@ -83,6 +116,7 @@ export function MediaViewer({
     >
       <GestureHandlerRootView style={styles.screen}>
         <FlatList
+          ref={pages}
           data={items}
           horizontal
           pagingEnabled
@@ -93,7 +127,11 @@ export function MediaViewer({
           getItemLayout={(_data, at) => ({ length: width, offset: width * at, index: at })}
           initialNumToRender={1}
           windowSize={3}
-          onMomentumScrollEnd={({ nativeEvent }) => setIndex(Math.round(nativeEvent.contentOffset.x / width))}
+          onMomentumScrollEnd={({ nativeEvent }) => {
+            const at = Math.max(0, Math.round(nativeEvent.contentOffset.x / width));
+            setIndex(at);
+            follow(at);
+          }}
           renderItem={({ item, index: at }) => (
             <View style={{ width, height }}>
               {item.type === 'video' ? (
@@ -123,19 +161,80 @@ export function MediaViewer({
                 {`${new Date(current.sentAt).toLocaleDateString('pt-BR')}, ${hour(current.sentAt)}`}
               </Text>
             </View>
-            <Bar
-              icon="share-alt"
-              label="Compartilhar ou salvar"
-              busy={sharing}
-              onPress={() => void share()}
-            />
+            {ANDROID ? (
+              <>
+                {forwardButton}
+                {shareButton}
+              </>
+            ) : (
+              // O nome fica no meio da tela, com o mesmo espaço dos dois lados.
+              <View style={styles.button} />
+            )}
           </View>
         )}
-        {bars && !!current.body && current.type !== 'video' && (
-          <View style={[styles.caption, { paddingBottom: insets.bottom + space.md }]}>
-            <Text variant="input" tone="inverse" align="center" numberOfLines={6}>
-              {current.body}
-            </Text>
+        {bars && (
+          <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+            {!!current.body && (
+              <Text variant="input" tone="inverse" align="center" numberOfLines={4} style={styles.caption}>
+                {current.body}
+              </Text>
+            )}
+            {items.length > 1 && (
+              <ScrollView
+                ref={strip}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                onLayout={() => follow(index, false)}
+                contentContainerStyle={[styles.strip, { paddingHorizontal: (width - THUMB.current) / 2 }]}
+              >
+                {items.map((item, at) => (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${mediaLabel(item.type)} ${at + 1} de ${items.length}`}
+                    accessibilityState={{ selected: at === index }}
+                    onPress={() => {
+                      show(at);
+                      follow(at);
+                    }}
+                    style={[styles.thumb, at === index && styles.chosen]}
+                  >
+                    {item.type === 'video' ? (
+                      <PlayMark side={20} />
+                    ) : (
+                      <Image
+                        source={authenticatedSource(mediaPath(item.id))}
+                        style={StyleSheet.absoluteFill}
+                        contentFit="cover"
+                        cachePolicy="memory"
+                        recyclingKey={item.id}
+                      />
+                    )}
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+            {ANDROID ? (
+              canReply(current) && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => onReply(current)}
+                  style={({ pressed }) => [styles.reply, pressed && styles.pressed]}
+                >
+                  <Icon name="reply" color={colors.inverse} />
+                  <Text variant="medium" tone="inverse">
+                    Responder
+                  </Text>
+                </Pressable>
+              )
+            ) : (
+              <View style={styles.actions}>
+                {shareButton}
+                <View style={styles.titles} />
+                {canReply(current) && <Bar icon="reply" label="Responder" onPress={() => onReply(current)} />}
+                {forwardButton}
+              </View>
+            )}
           </View>
         )}
       </GestureHandlerRootView>
@@ -144,7 +243,7 @@ export function MediaViewer({
 }
 
 /** Botão redondo de vidro escuro, por cima da foto. */
-function Bar({
+export function Bar({
   icon,
   label,
   busy,
@@ -291,17 +390,28 @@ function Video({ message, active }: { message: Message; active: boolean }) {
         <ActivityIndicator size="large" color={colors.inverse} />
       </View>
     );
-  return <Player uri={file.data} label={message.body || 'Vídeo'} />;
+  return <Player uri={file.data} label={message.body || 'Vídeo'} style={styles.video} />;
 }
 
-function Player({ uri, label }: { uri: string; label: string }) {
+export function Player({
+  uri,
+  label,
+  paused,
+  style,
+}: {
+  uri: string;
+  label: string;
+  /** Espera a pessoa tocar. */
+  paused?: boolean;
+  style: StyleProp<ViewStyle>;
+}) {
   const player = useVideoPlayer(uri, (created) => {
-    created.play();
+    if (!paused) created.play();
   });
   return (
     <VideoView
       player={player}
-      style={styles.video}
+      style={style}
       contentFit="contain"
       nativeControls
       allowsPictureInPicture={false}
@@ -328,14 +438,41 @@ const styles = StyleSheet.create({
   titles: { flex: 1, minWidth: 0 },
   button: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  caption: {
+  foot: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    padding: space.lg,
+    gap: space.md,
+    paddingTop: space.md,
     backgroundColor: alpha(colors.media, 0.55),
   },
+  caption: { paddingHorizontal: space.lg },
+  strip: { alignItems: 'center', gap: space.xs },
+  thumb: {
+    width: THUMB.width,
+    height: THUMB.height,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    borderRadius: 4,
+    borderCurve: 'continuous',
+    backgroundColor: alpha(colors.inverse, 0.16),
+  },
+  chosen: { width: THUMB.current, borderWidth: 2, borderColor: colors.inverse },
+  actions: { flexDirection: 'row', gap: space.sm, paddingHorizontal: space.lg },
+  reply: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: size.touch,
+    paddingHorizontal: space.xl,
+    borderRadius: size.touch / 2,
+    backgroundColor: alpha(colors.inverse, 0.18),
+  },
+  pressed: { opacity: 0.6 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg, padding: space.xxl },
-  video: { flex: 1, marginVertical: 96 },
+  // Os controles do sistema ficam entre a barra do alto e as miniaturas.
+  video: { flex: 1, marginTop: 96, marginBottom: 168 },
 });

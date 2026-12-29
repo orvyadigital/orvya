@@ -4,8 +4,8 @@ import { ICON_PATHS } from '@orvya/ui/icon-paths';
 import { colors, iconSize, iconStroke, useShade, type Color, type IconRole } from '@/theme';
 
 /**
- * Desenhos que só existem no app, na grade de 24: os de traço, com o traço do catálogo do web, e as marcas do Orvya IA e do
- * WhatsApp.
+ * Desenhos que só existem no app, na grade de 24: os de traço, com o traço do catálogo do web, as marcas do Orvya IA e do
+ * WhatsApp e os sinais de entrega das conversas.
  */
 const APP_ICONS = {
   /** Dois traços, o de baixo mais curto: o sinal de menu lateral dos apps de iPhone. */
@@ -32,6 +32,25 @@ const APP_ICONS = {
   sticker: {
     d: 'M21 14.8V5.5A2.5 2.5 0 0 0 18.5 3h-13A2.5 2.5 0 0 0 3 5.5v13A2.5 2.5 0 0 0 5.5 21h9.3a2.5 2.5 0 0 0 1.77-.73l3.7-3.7A2.5 2.5 0 0 0 21 14.8zM15 21v-3.5a2.5 2.5 0 0 1 2.5-2.5H21',
     stroke: true,
+  },
+  /**
+   * A situação de uma mensagem do WhatsApp, nos desenhos do app web (modules/whatsapp/icons.ts): os sinais são do Orvya, na
+   * proporção dos do WhatsApp, e o relógio e os avisos, do Material (Apache 2.0).
+   */
+  sending: {
+    d: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
+  },
+  sent: {
+    d: 'M5.08 14A1 1 0 0 1 6.52 12.6L10.32 16.5A1 1 0 0 1 8.88 17.9ZM10.38 17.83A1 1 0 0 1 8.82 16.57L17.32 6.07A1 1 0 0 1 18.88 7.33Z',
+  },
+  delivered: {
+    d: 'M2.33 14A1 1 0 0 1 3.77 12.6L7.57 16.5A1 1 0 0 1 6.13 17.9ZM7.63 17.83A1 1 0 0 1 6.07 16.57L14.57 6.07A1 1 0 0 1 16.13 7.33ZM10.49 16.51A1 1 0 0 1 11.91 15.09L13.31 16.49A1 1 0 0 1 11.89 17.91ZM13.38 17.83A1 1 0 0 1 11.82 16.57L20.32 6.07A1 1 0 0 1 21.88 7.33Z',
+  },
+  unsent: {
+    d: 'M11 15h2v2h-2zm0-8h2v6h-2zm.99-5C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z',
+  },
+  unsure: {
+    d: 'M11 18h2v-2h-2v2zm1-16C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-2.21 0-4 1.79-4 4h2c0-1.1.9-2 2-2s2 .9 2 2c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5 0-2.21-1.79-4-4-4z',
   },
   /** Segue para uma pergunta pronta. */
   ask: { d: 'M7 17 17 7M8.5 7H17v8.5', stroke: true },

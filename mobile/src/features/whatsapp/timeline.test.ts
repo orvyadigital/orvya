@@ -1,5 +1,5 @@
 import type { Outgoing } from './outbox';
-import { firstUnread, timeline } from './timeline';
+import { dayLabel, firstUnread, floatingDay, timeline } from './timeline';
 import type { Message } from './types';
 
 const message = (id: string, patch: Partial<Message> = {}): Message => ({
@@ -83,4 +83,43 @@ it('conta as não lidas só entre as recebidas', () => {
   expect(firstUnread(messages, 2)).toEqual({ id: 'b', count: 2 });
   expect(firstUnread(messages, 0)).toBeNull();
   expect(firstUnread([], 3)).toBeNull();
+});
+
+it('diz o dia como o WhatsApp do iPhone', () => {
+  const now = new Date('2026-12-28T12:00:00-03:00');
+  const label = (iso: string) => dayLabel(iso, now);
+  expect(label('2026-12-28T08:00:00-03:00')).toBe('Hoje');
+  expect(label('2026-12-27T12:00:00-03:00')).toBe('Ontem');
+  expect(label('2026-12-24T12:00:00-03:00')).toBe('quinta-feira');
+  expect(label('2026-12-03T12:00:00-03:00')).toMatch(/^qui\.,? 3 de dez/);
+  expect(label('2025-12-03T12:00:00-03:00')).toMatch(/3 de dez\.? de 2025/);
+});
+
+describe('a data que flutua', () => {
+  const list = timeline(
+    [
+      message('a', { sentAt: '2026-12-20T09:00:00-03:00' }),
+      message('b', { sentAt: '2026-12-20T09:01:00-03:00' }),
+      message('c'),
+      message('d'),
+    ],
+    [],
+    null,
+  );
+  // De baixo para cima: "d" vai de 0 a 100; "c", com o separador do dia dela, até 200; "b", até 300; "a", até 400.
+  const at = (edge: number) => floatingDay(list, edge, () => 100);
+  const [newer, older] = [list[1].day, list[3].day];
+
+  it('é a do que está no alto', () => {
+    expect(at(120)).toEqual({ day: newer, shift: 0 });
+    expect(at(300)).toEqual({ day: older, shift: 0 });
+  });
+
+  it('é empurrada pelo separador do dia seguinte', () => {
+    expect(at(190)).toEqual({ day: older, shift: -24 });
+  });
+
+  it('some no começo da conversa, onde o primeiro separador já aparece', () => {
+    expect(at(390)).toBeNull();
+  });
 });

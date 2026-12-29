@@ -1,7 +1,6 @@
 import {
   activeBlock,
   activeStyles,
-  fileProblem,
   findSlash,
   matchReplies,
   missingVariables,
@@ -14,7 +13,6 @@ import {
   type TextStyle as Mark,
 } from '@orvya/shared/whatsapp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import {
   Keyboard,
@@ -26,43 +24,32 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import { Button, IconButton } from '@/components/Button';
+import { IconButton } from '@/components/Button';
 import type { TextInputRef } from '@/components/Field';
 import { Glass, LiquidGlass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
-import { Row, RowText } from '@/components/Row';
-import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { shrinkPhoto } from '@/features/assistente/readFile';
-import { DocumentPicker, type PickedDocument } from '@/features/documentos/DocumentPicker';
-import { documentFileName } from '@/features/documentos/rules';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { pickDocuments, pickMedia, takePhoto, type PickedFile } from '@/lib/files';
 import { useBackClose } from '@/lib/useBackClose';
-import { alpha, colors, floatingShadow, radius, size, space, typography } from '@/theme';
+import { colors, floatingShadow, radius, size, space, typography } from '@/theme';
 import { useQuickReplies } from './api';
 import { AttachSheet, type AttachAction } from './AttachSheet';
 import { getDraft, setDraft } from './drafts';
 import { EmojiGrid, EmojiSheet } from './EmojiPanel';
-import { PlayMark } from './MessageMedia';
 import { send } from './outbox';
-import { QuickRepliesSheet, QuickReplyForm, replyName, type ReplyDraft } from './QuickReplies';
+import { QuickRepliesSheet, QuickReplyForm, type ReplyDraft } from './QuickReplies';
 import { Quote, quoteOf } from './Quote';
+import { ReplyList } from './ReplyList';
+import { MAX_CAPTION, type Stage } from './useStage';
 import { applyEdit, caretAfter, continueList, type Selection } from './textInput';
 import type { ConversationDetail, Message, QuickReply } from './types';
 import { useVoice } from './useVoice';
 import { isHandsFree, MIC, MicButton, SendButton, useVoiceDrag, VoiceBar, VoicePanel } from './VoiceBar';
 
 const ANDROID = Platform.OS === 'android';
-const MAX_FILES = 10;
 const MAX_TEXT = 4096;
-/** Texto que acompanha foto, vídeo ou documento: a Meta aceita menos que numa mensagem comum. */
-const MAX_CAPTION = 1024;
-const MEGA = 1_048_576;
-const MAX_DOCUMENT_BYTES = 25 * MEGA;
-const MAX_PHOTO_BYTES = 5 * MEGA;
 /** Altura do quadro de emojis, perto da do teclado que ele substitui. */
 const EMOJI_HEIGHT = 280;
 
@@ -78,13 +65,11 @@ const BLOCKS: { kind: BlockStyle; icon: IconName; label: string }[] = [
   { kind: 'quote', icon: 'quote', label: 'Citação' },
 ];
 
-/** A lista das respostas rápidas: um bloco solto sobre a conversa no iPhone; no Android, parte da barra da caixa. */
-const ListBox = ANDROID ? View : Block;
-
 /**
  * Caixa da conversa. No iPhone, tudo flutua em vidro sobre as mensagens: o "+" à esquerda, o campo no meio, com o adesivo que
  * abre os emojis, e a câmera e o microfone à direita. No Android, tudo dentro da pílula, com os emojis à esquerda, e o botão
- * redondo fora dela: como em cada WhatsApp. Com texto ou arquivo, a câmera sai e o microfone vira o enviar.
+ * redondo fora dela: como em cada WhatsApp. Com texto, a câmera sai e o microfone vira o enviar. As fotos e os arquivos
+ * escolhidos aqui vão para a conferência (SendStage.tsx), que cobre a conversa.
  */
 export function Composer({
   conversation,
@@ -92,6 +77,7 @@ export function Composer({
   onReplyDone,
   canSuggest,
   onTemplate,
+  stage,
 }: {
   conversation: ConversationDetail;
   replyTo: Message | null;
@@ -100,6 +86,8 @@ export function Composer({
   canSuggest: boolean;
   /** Ausente no número por QR Code, que não envia modelos. */
   onTemplate?: () => void;
+  /** Escolhe os arquivos que vão para a conferência. */
+  stage: Stage;
 }) {
   const { id } = conversation;
   const client = useQueryClient();
@@ -111,12 +99,8 @@ export function Composer({
   const [slash, setSlash] = useState<Slash | null>(null);
   /** Lista fechada pela pessoa: não reabre enquanto a mesma "/" continuar no texto. */
   const dismissed = useRef<number | null>(null);
-  const [files, setFiles] = useState<PickedFile[]>([]);
-  /** Documentos do Orvya anexados: o arquivo sai do cadastro, sem passar pelo aparelho. */
-  const [documents, setDocuments] = useState<PickedDocument[]>([]);
   /** Resposta rápida com anexo escolhida: o arquivo sai do cadastro, com o texto da caixa junto. */
   const [withFile, setWithFile] = useState<QuickReply | null>(null);
-  const [picking, setPicking] = useState(false);
   const [attaching, setAttaching] = useState(false);
   const [emojis, setEmojis] = useState(false);
   const [managing, setManaging] = useState(false);
@@ -149,11 +133,10 @@ export function Composer({
   const recording = voice.phase !== 'idle';
   const handsFree = isHandsFree(voice.phase);
 
-  const attached = files.length + documents.length;
   const missing = missingVariables(text);
-  const limit = attached || withFile ? MAX_CAPTION : MAX_TEXT;
+  const limit = withFile ? MAX_CAPTION : MAX_TEXT;
   const length = text.trim().length;
-  const hasContent = length > 0 || attached > 0 || !!withFile;
+  const hasContent = length > 0 || !!withFile;
 
   // Quem responde já quer escrever: o teclado sobe com a citação na caixa.
   const quotedId = replyTo?.id;
@@ -188,52 +171,6 @@ export function Composer({
     detect(next, caretAfter(text, next));
   };
 
-  const problemOf = ({ name, size: bytes, mime }: PickedFile) =>
-    fileProblem({ name, size: bytes, type: mime });
-  const add = async (pick: () => Promise<PickedFile[]>) => {
-    try {
-      const picked = await pick();
-      const ready = await Promise.all(
-        picked.map((file) =>
-          /^image\/(jpeg|png)$/.test(file.mime) ? shrinkPhoto(file, MAX_PHOTO_BYTES) : file,
-        ),
-      );
-      const accepted = ready.filter((file) => {
-        const problem = problemOf(file);
-        if (problem) toast.error(problem);
-        return !problem;
-      });
-      const room = Math.max(0, MAX_FILES - attached);
-      if (accepted.length > room) toast.warning(`Envie até ${MAX_FILES} arquivos por vez.`);
-      // A conta vale na hora de juntar: a bandeja pode ter mudado enquanto as fotos eram reduzidas.
-      if (accepted.length)
-        setFiles((now) => [
-          ...now,
-          ...accepted.slice(0, Math.max(0, MAX_FILES - documents.length - now.length)),
-        ]);
-    } catch (error) {
-      toast.error(error);
-    }
-  };
-  const addDocuments = (picked: PickedDocument[]) => {
-    const fresh = picked.filter((one) => {
-      if (documents.some((other) => other.id === one.id)) return false;
-      const problem =
-        one.kind === 'LINK'
-          ? 'é um link, sem arquivo para enviar'
-          : (one.sizeBytes ?? 0) > MAX_DOCUMENT_BYTES
-            ? 'passa de 25 MB'
-            : null;
-      if (problem) toast.error(`“${one.description}” ${problem}.`);
-      return !problem;
-    });
-    const room = Math.max(0, MAX_FILES - attached);
-    if (fresh.length > room) toast.warning(`Envie até ${MAX_FILES} arquivos por vez.`);
-    setDocuments([...documents, ...fresh.slice(0, room)]);
-  };
-  const gallery = () => void add(() => pickMedia({ limit: Math.max(1, MAX_FILES - attached) }));
-  const camera = () => void add(() => takePhoto({ purpose: 'enviar uma foto na conversa' }));
-
   // Entra na caixa com os dados do cliente e do processo; quem envia é a pessoa.
   const insert = useMutation({
     mutationFn: async ({ reply }: { reply: QuickReply; at: Selection; before: string }) =>
@@ -261,19 +198,19 @@ export function Composer({
     mutationFn: (_before: string) =>
       api.post<{ text: string }>(`/whatsapp/conversations/${id}/suggest`, undefined, { timeout: 0 }),
     onSuccess: ({ text: suggested }, before) => {
-      const use = (value: string) => place(value, { start: value.length, end: value.length });
+      const fill = (value: string) => place(value, { start: value.length, end: value.length });
       // A pessoa escreveu enquanto a sugestão era gerada: o texto dela fica, e a sugestão espera a escolha.
       if (latest.current !== before) {
         toast.info('A sugestão ficou pronta. Seu texto foi mantido.', {
-          action: { label: 'Usar a sugestão', onPress: () => use(suggested) },
+          action: { label: 'Usar a sugestão', onPress: () => fill(suggested) },
         });
         return;
       }
-      use(suggested);
+      fill(suggested);
       input.current?.focus();
       if (before.trim())
         toast.info('A sugestão entrou no lugar do seu texto.', {
-          action: { label: 'Desfazer', onPress: () => use(before) },
+          action: { label: 'Desfazer', onPress: () => fill(before) },
         });
     },
     onError: (error) => void toast.error(error),
@@ -298,46 +235,31 @@ export function Composer({
         { kind: 'text', body, quickReplyId: withFile.id, attachmentName: withFile.attachment?.name },
         quoted,
       );
-    // Um arquivo por mensagem, como no aplicativo: o texto acompanha o primeiro, que é o da resposta rápida, se houver.
-    documents.forEach((document, index) => {
-      const first = index === 0 && !withFile;
-      void send(
-        client,
-        id,
-        {
-          kind: 'document',
-          body: first ? body : '',
-          documentId: document.id,
-          name: documentFileName(document) ?? document.description,
-          size: document.sizeBytes,
-        },
-        first ? quoted : null,
-      );
-    });
-    files.forEach((file, index) => {
-      const first = index === 0 && !withFile && !documents.length;
-      void send(client, id, { kind: 'file', body: first ? body : '', file }, first ? quoted : null);
-    });
-    if (!withFile && !attached) void send(client, id, { kind: 'text', body }, quoted);
+    else void send(client, id, { kind: 'text', body }, quoted);
     setText('');
     setSelection({ start: 0, end: 0 });
-    setFiles([]);
-    setDocuments([]);
     setWithFile(null);
     setSlash(null);
     onReplyDone();
   };
 
   const attachments: AttachAction[] = [
-    { label: 'Fotos e vídeos', short: 'Fotos', icon: 'image', onPress: gallery },
-    { label: 'Câmera', icon: 'camera', onPress: camera },
-    { label: 'Arquivo', icon: 'paperclip', onPress: () => void add(() => pickDocuments()) },
-    { label: 'Documento do Orvya', icon: 'folder', onPress: () => setPicking(true) },
-    { label: 'Respostas rápidas', icon: 'bolt', divided: true, onPress: () => setManaging(true) },
+    { label: 'Fotos e vídeos', short: 'Fotos', icon: 'image', tint: colors.link, onPress: stage.gallery },
+    { label: 'Câmera', icon: 'camera', tint: colors.muted, onPress: stage.camera },
+    { label: 'Arquivo', icon: 'file-alt', tint: colors.primaryText, onPress: stage.files },
+    { label: 'Documento do Orvya', icon: 'folder', tint: colors.muted, onPress: stage.browse },
+    {
+      label: 'Respostas rápidas',
+      icon: 'bolt',
+      tint: colors.attention,
+      divided: true,
+      onPress: () => setManaging(true),
+    },
     {
       label: 'Enviar modelo',
       short: 'Modelo',
-      icon: 'file-alt',
+      icon: 'message-dots',
+      tint: colors.done,
       hidden: !onTemplate,
       onPress: () => onTemplate?.(),
     },
@@ -385,28 +307,17 @@ export function Composer({
       onPress={() => suggest.mutate(text)}
     />
   );
-  /** O que fica acima do texto, dentro do campo: a mensagem respondida e os arquivos. */
-  const above = (
-    <>
-      {replyTo && (
-        <View style={styles.above}>
-          <View style={styles.quoted}>
-            <Quote quoted={quoteOf(replyTo)} contactName={conversation.name} />
-          </View>
-          <IconButton small variant="plain" icon="times" label="Cancelar resposta" onPress={onReplyDone} />
-        </View>
-      )}
-      {(attached > 0 || withFile) && (
-        <Tray
-          files={files}
-          documents={documents}
-          reply={withFile}
-          onFile={(file) => setFiles(files.filter((other) => other !== file))}
-          onDocument={(document) => setDocuments(documents.filter(({ id: other }) => other !== document.id))}
-          onReply={() => setWithFile(null)}
-        />
-      )}
-    </>
+  const quoted = replyTo && (
+    <View style={styles.above}>
+      <View style={styles.quoted}>
+        <Quote bare={!ANDROID} quoted={quoteOf(replyTo)} contactName={conversation.name} />
+      </View>
+      <IconButton small variant="plain" icon="times" label="Cancelar resposta" onPress={onReplyDone} />
+    </View>
+  );
+  /** O anexo da resposta rápida escolhida, que vai junto do texto. */
+  const attachment = withFile?.attachment && (
+    <Attached name={withFile.attachment.name} onRemove={() => setWithFile(null)} />
   );
 
   return (
@@ -439,6 +350,12 @@ export function Composer({
           {problem}
         </Text>
       )}
+      {/* No iPhone, a mensagem respondida fica por fora do campo, numa faixa da largura da tela, como no WhatsApp de lá. */}
+      {!ANDROID && quoted && (
+        <LiquidGlass still style={styles.replying}>
+          {quoted}
+        </LiquidGlass>
+      )}
       {!ANDROID && handsFree && <VoicePanel voice={voice} />}
       {/* Recolhida, e não desmontada, durante a gravação: o campo guarda o foco e o teclado. */}
       <View style={[styles.row, !ANDROID && handsFree && styles.folded]}>
@@ -450,7 +367,8 @@ export function Composer({
           >
             {ANDROID ? (
               <Glass style={styles.box}>
-                {above}
+                {quoted}
+                {attachment}
                 <View style={styles.line}>
                   <IconButton
                     variant="plain"
@@ -471,7 +389,7 @@ export function Composer({
                     menu={{ actions: attachments }}
                   />
                   {!hasContent && (
-                    <IconButton icon="camera" variant="plain" label="Câmera" onPress={camera} />
+                    <IconButton icon="camera" variant="plain" label="Câmera" onPress={stage.camera} />
                   )}
                 </View>
               </Glass>
@@ -485,11 +403,11 @@ export function Composer({
                       Keyboard.dismiss();
                       setAttaching(true);
                     }}
-                    onLongPress={gallery}
+                    onLongPress={stage.gallery}
                   />
                 </LiquidGlass>
                 <LiquidGlass still style={styles.box}>
-                  {above}
+                  {attachment}
                   <View style={styles.line}>
                     {field}
                     <IconButton
@@ -506,7 +424,7 @@ export function Composer({
                 </LiquidGlass>
                 {!hasContent && (
                   <LiquidGlass style={styles.round}>
-                    <IconButton icon="camera" label="Câmera" onPress={camera} />
+                    <IconButton icon="camera" label="Câmera" onPress={stage.camera} />
                   </LiquidGlass>
                 )}
               </>
@@ -543,12 +461,6 @@ export function Composer({
           />
         </>
       )}
-      <DocumentPicker
-        open={picking}
-        onClose={() => setPicking(false)}
-        onPick={addDocuments}
-        excludeIds={documents.map((document) => document.id)}
-      />
       <QuickRepliesSheet
         open={managing}
         onClose={() => setManaging(false)}
@@ -603,153 +515,19 @@ function FormatBar({
   );
 }
 
-/** Respostas rápidas que combinam com o que vem depois da barra. */
-function ReplyList({
-  query,
-  options,
-  empty,
-  maxHeight,
-  onChoose,
-  onCreate,
-  onManage,
-  onClose,
-}: {
-  query: string;
-  options: QuickReply[];
-  /** O escritório ainda não tem nenhuma. */
-  empty: boolean;
-  maxHeight: number;
-  onChoose: (reply: QuickReply) => void;
-  onCreate: (shortcut: string) => void;
-  onManage: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <ListBox style={styles.list}>
-      <View style={styles.listHead}>
-        <Text variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.fill}>
-          Respostas rápidas
-        </Text>
-        <Button title="Gerenciar" size="sm" variant="neutral" onPress={onManage} />
-        <IconButton icon="times" label="Fechar a lista" small onPress={onClose} />
-      </View>
-      <ScrollView style={{ maxHeight }} keyboardShouldPersistTaps="always">
-        {options.map((reply, index) => (
-          <Row
-            key={reply.id}
-            last={index === options.length - 1}
-            onPress={() => onChoose(reply)}
-            trailing={
-              reply.attachment && (
-                <Icon name="paperclip" size="small" color={colors.muted} label="Com anexo" />
-              )
-            }
-          >
-            <Text variant="strong" numberOfLines={1}>
-              {replyName(reply)}
-            </Text>
-            <RowText muted>{reply.body || (reply.attachment?.name ?? '')}</RowText>
-          </Row>
-        ))}
-        {!options.length && (
-          <View style={styles.none}>
-            <Text tone="muted">
-              {empty
-                ? 'Nenhuma resposta rápida ainda. Crie a primeira e use com a barra.'
-                : `Nenhuma resposta rápida com “${query}”.`}
-            </Text>
-            <Button
-              title={query ? `Criar /${query}` : 'Nova resposta rápida'}
-              icon="plus"
-              size="sm"
-              variant="neutral"
-              hug
-              onPress={() => onCreate(query)}
-            />
-          </View>
-        )}
-      </ScrollView>
-    </ListBox>
-  );
-}
-
-/** O que vai junto do texto. */
-function Tray({
-  files,
-  documents,
-  reply,
-  onFile,
-  onDocument,
-  onReply,
-}: {
-  files: PickedFile[];
-  documents: PickedDocument[];
-  reply: QuickReply | null;
-  onFile: (file: PickedFile) => void;
-  onDocument: (document: PickedDocument) => void;
-  onReply: () => void;
-}) {
-  return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      keyboardShouldPersistTaps="always"
-      contentContainerStyle={styles.tray}
-    >
-      {reply?.attachment && <Attached name={reply.attachment.name} onRemove={onReply} />}
-      {documents.map((document) => (
-        <Attached
-          key={document.id}
-          name={documentFileName(document) ?? document.description}
-          onRemove={() => onDocument(document)}
-        />
-      ))}
-      {files.map((file) => (
-        <Attached key={file.uri} name={file.name} file={file} onRemove={() => onFile(file)} />
-      ))}
-    </ScrollView>
-  );
-}
-
-function Attached({ name, file, onRemove }: { name: string; file?: PickedFile; onRemove: () => void }) {
-  const picture = file?.mime.startsWith('image/');
-  const video = file?.mime.startsWith('video/');
+/** Arquivo que vai junto do texto. */
+function Attached({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
     <View style={styles.attached}>
-      {picture ? (
-        <Image
-          source={file!.uri}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          cachePolicy="memory"
-          accessibilityLabel={name}
-        />
-      ) : video ? (
-        <View accessible accessibilityLabel={name} style={styles.attachedVideo}>
-          <PlayMark side={28} />
-        </View>
-      ) : (
-        <View style={styles.attachedFile}>
-          <Icon name="paperclip" size="small" color={colors.muted} />
-          <Text variant="tiny" numberOfLines={2} align="center">
-            {name}
-          </Text>
-        </View>
-      )}
-      <View style={styles.remove}>
-        <IconButton
-          small
-          icon="times"
-          label={`Tirar ${name}`}
-          onPress={onRemove}
-          style={styles.removeButton}
-        />
-      </View>
+      <Icon name="paperclip" size="small" color={colors.muted} />
+      <Text variant="small" numberOfLines={1} style={styles.fill}>
+        {name}
+      </Text>
+      <IconButton small variant="plain" icon="times" label={`Tirar ${name}`} onPress={onRemove} />
     </View>
   );
 }
 
-const THUMB = 76;
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: ANDROID ? space.sm : 6 },
@@ -779,7 +557,19 @@ const styles = StyleSheet.create({
     paddingRight: ANDROID ? space.sm : 0,
     paddingVertical: ((ANDROID ? size.control : MIC) - typography.input.lineHeight) / 2,
   },
-  above: { flexDirection: 'row', alignItems: 'center', padding: space.sm, paddingBottom: 0, gap: space.xs },
+  above: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    padding: space.sm,
+    paddingBottom: ANDROID ? 0 : space.sm,
+  },
+  replying: {
+    marginBottom: 6,
+    overflow: 'hidden',
+    borderRadius: MIC / 2,
+    borderCurve: 'continuous',
+  },
   // O canto acompanha o da caixa, por dentro.
   quoted: { flex: 1, minWidth: 0, overflow: 'hidden', borderRadius: MIC / 2 - space.sm },
   // No iPhone, o que não é botão nem campo tem fundo próprio: a caixa flutua, e atrás dela passam as mensagens.
@@ -804,34 +594,15 @@ const styles = StyleSheet.create({
   },
   formatOn: { backgroundColor: colors.primary100 },
   emojis: { height: EMOJI_HEIGHT, marginHorizontal: -space.md, paddingTop: space.sm },
-  list: {
-    ...(!ANDROID && { ...floatingShadow, paddingTop: space.sm }),
-    marginBottom: space.sm,
-    overflow: 'hidden',
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
-  listHead: {
+  attached: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingLeft: ANDROID ? space.sm : space.lg,
-    paddingRight: space.sm,
-    paddingBottom: space.xs,
-  },
-  none: { gap: space.md, padding: space.lg },
-  tray: { gap: space.sm, padding: space.sm, paddingBottom: 0 },
-  attached: {
-    width: THUMB,
-    height: THUMB,
-    overflow: 'hidden',
+    margin: space.sm,
+    marginBottom: 0,
+    paddingLeft: space.md,
     borderRadius: radius.control,
     borderCurve: 'continuous',
     backgroundColor: colors.neutral,
   },
-  attachedVideo: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.gray },
-  attachedFile: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xs, padding: space.xs },
-  remove: { position: 'absolute', top: 0, right: 0 },
-  // Sobre a miniatura, o ícone sozinho não se lê.
-  removeButton: { backgroundColor: alpha(colors.raised, 0.86) },
 });

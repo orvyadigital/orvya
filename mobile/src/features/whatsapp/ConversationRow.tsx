@@ -6,9 +6,11 @@ import { Menu, spokenActions, type MenuAction } from '@/components/Menu';
 import { RowLine, useBackdrop } from '@/components/Surface';
 import { SwipeRow, type SwipeAction, type SwipeItem } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
-import { colors, space } from '@/theme';
+import { colors, space, typography } from '@/theme';
 import { ContactAvatar } from './ContactAvatar';
 import { isUnread } from './labels';
+import { quotedText, TYPE_ICON } from './Quote';
+import { lastStatusOf, STATUS } from './status';
 import type { Conversation } from './types';
 
 const ANDROID = Platform.OS === 'android';
@@ -18,8 +20,11 @@ export const PHOTO_GAP = ANDROID ? space.md : space.md + 2;
 /** No Android, segurar a linha seleciona, como no WhatsApp de lá; no iPhone, abre o menu com a linha em destaque. */
 const HOLD_SELECTS = ANDROID;
 
-export const previewOf = ({ lastDirection, lastPreview, lastMessageAt }: Conversation) =>
-  `${lastDirection === 'OUT' ? 'Escritório: ' : ''}${lastPreview ?? (lastMessageAt ? '' : 'Conversa nova')}`;
+/** A última mensagem em texto. Com os sinais de entrega ao lado, não é preciso dizer que foi o escritório. */
+export const previewOf = ({ lastDirection, lastPreview, lastMessageAt, lastMessage }: Conversation) =>
+  lastMessage
+    ? quotedText(lastMessage)
+    : `${lastDirection === 'OUT' ? 'Escritório: ' : ''}${lastPreview ?? (lastMessageAt ? '' : 'Conversa nova')}`;
 
 const Mark = ({ icon }: { icon: IconName }) => <Icon name={icon} size="small" color={colors.muted} />;
 
@@ -54,6 +59,8 @@ export function ConversationRow({
   const backdrop = useBackdrop();
   const pending = isUnread(conversation);
   const preview = previewOf(conversation);
+  const status = lastStatusOf(conversation);
+  const kind = TYPE_ICON[conversation.lastMessage?.type ?? ''];
   const time = lastMessageAt && listTime(lastMessageAt);
   const details = [number, assignedTo?.name].filter(Boolean).join(' · ');
   const menu = { actions };
@@ -67,6 +74,7 @@ export function ConversationRow({
           ? `${unread} ${unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`
           : markedUnread && 'marcada como não lida',
         preview,
+        status && STATUS[status].label.toLowerCase(),
         time,
         handoffReason && 'precisa da equipe',
         details,
@@ -115,6 +123,12 @@ export function ConversationRow({
           )}
         </View>
         <View style={[styles.line, styles.preview]}>
+          {(status || kind) && (
+            <View style={styles.signs}>
+              {status && <Icon name={STATUS[status].icon} size="small" color={STATUS[status].color} />}
+              {kind && <Icon name={kind} size="small" color={colors.muted} />}
+            </View>
+          )}
           <Text
             tone={pending ? 'default' : 'muted'}
             numberOfLines={details || handoffReason ? 1 : 2}
@@ -147,7 +161,7 @@ export function ConversationRow({
     </Pressable>
   );
   return (
-    <SwipeRow leading={leading} trailing={trailing} enabled={!selecting}>
+    <SwipeRow full leading={leading} trailing={trailing} enabled={!selecting}>
       {HOLD_SELECTS ? (
         row
       ) : (
@@ -174,6 +188,14 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   // As marcas e o contador ficam na primeira linha da prévia, embaixo da hora.
   preview: { alignItems: 'flex-start' },
+  // Na altura da primeira linha da prévia e perto dela, como no WhatsApp.
+  signs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    height: typography.body.lineHeight,
+    marginRight: -space.xs + 2,
+  },
   grow: { flex: 1, minWidth: 0 },
   dot: { width: 12, height: 12, marginTop: space.xs, borderRadius: 6, backgroundColor: colors.primary },
   handoff: { color: colors.warningText },

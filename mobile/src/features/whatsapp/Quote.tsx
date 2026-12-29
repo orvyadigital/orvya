@@ -8,7 +8,8 @@ import { colors, radius, space, type Color } from '@/theme';
 import { mediaPath } from './media';
 import type { Message, Quoted } from './types';
 
-const ICONS: Record<string, IconName> = {
+/** Ícone de cada tipo de mensagem que não é texto. */
+export const TYPE_ICON: Record<string, IconName> = {
   image: 'image',
   sticker: 'smile',
   video: 'video',
@@ -17,6 +18,7 @@ const ICONS: Record<string, IconName> = {
   document: 'file-alt',
   location: 'map-marker-alt',
   contacts: 'user',
+  revoked: 'ban',
 };
 
 /** A mensagem que está sendo respondida, no mesmo formato em que a API devolve a citada. */
@@ -42,15 +44,24 @@ export const quotedAuthor = ({ direction }: Quoted, contactName: string) =>
   direction === 'OUT' ? 'Escritório' : contactName;
 
 /**
- * Mensagem citada, no balão e na caixa: a faixa ao lado, quem escreveu e o texto; na mídia, o ícone do tipo com a legenda ou o
+ * Mensagem citada, no balão e junto da caixa: a faixa ao lado, quem escreveu e o texto; na mídia, o ícone do tipo com a legenda ou o
  * nome do arquivo e, na foto, a miniatura no canto.
  */
-export function Quote({ quoted, contactName }: { quoted: Quoted; contactName: string }) {
-  const icon = quoted.type ? ICONS[quoted.type] : undefined;
+export function Quote({
+  quoted,
+  contactName,
+  bare,
+}: {
+  quoted: Quoted;
+  contactName: string;
+  /** Já dentro de uma superfície só dela: sem o fundo cinza. */
+  bare?: boolean;
+}) {
+  const icon = quoted.type ? TYPE_ICON[quoted.type] : undefined;
   const picture = (quoted.type === 'image' || quoted.type === 'sticker') && quoted.mediaReady;
   const color: Color = quoted.direction === 'OUT' ? colors.link : colors.done;
   return (
-    <View style={styles.quote}>
+    <View style={[styles.quote, bare && styles.bare]}>
       <View style={[styles.edge, { backgroundColor: color }]} />
       <View style={styles.body}>
         <Text variant="smallStrong" numberOfLines={1} style={{ color }}>
@@ -85,6 +96,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: colors.neutral,
   },
+  bare: { backgroundColor: undefined },
   edge: { width: 4 },
   body: { flexShrink: 1, flexGrow: 1, paddingHorizontal: space.sm, paddingVertical: 6 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 4 },

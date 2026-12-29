@@ -5,12 +5,14 @@ import type { MenuAction } from '@/components/Menu';
 import { PressScale } from '@/components/PressScale';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
-import { colors, space } from '@/theme';
+import { colors, space, type Color } from '@/theme';
 
 /** Uma opção do "+". */
 export interface AttachAction extends MenuAction {
   /** O nome embaixo do ícone, quando o do menu é comprido demais para o lugar. */
   short?: string;
+  /** Cor do ícone na folha, uma por opção, como no WhatsApp. */
+  tint?: Color;
 }
 
 const ROUND = 60;
@@ -43,7 +45,7 @@ export function AttachSheet({
       <View style={styles.grid}>
         {actions
           .filter(({ hidden }) => !hidden)
-          .map(({ label, short, icon, disabled, onPress }) => (
+          .map(({ label, short, tint = colors.link, icon, disabled, onPress }) => (
             <PressScale
               key={label}
               accessibilityRole="button"
@@ -56,9 +58,7 @@ export function AttachSheet({
               }}
               style={[styles.option, disabled && styles.off]}
             >
-              <View style={styles.round}>
-                {icon && <Icon name={icon} size="button" color={colors.link} />}
-              </View>
+              <View style={styles.round}>{icon && <Icon name={icon} size="button" color={tint} />}</View>
               <Text variant="small" align="center" numberOfLines={2} maxFontSizeMultiplier={1.3}>
                 {short ?? label}
               </Text>

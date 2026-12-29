@@ -25,6 +25,7 @@ import { Page, useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useDockSpace, useKeyboardGap } from '@/features/assistente/useKeyboardGap';
+import { DocumentPicker } from '@/features/documentos/DocumentPicker';
 import { iphone } from '@/features/notificacoes/iphone';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -46,6 +47,7 @@ import {
 } from './api';
 import { Composer } from './Composer';
 import { ContactAvatar } from './ContactAvatar';
+import { setDraft } from './drafts';
 import { EmojiSheet } from './EmojiPanel';
 import { ForwardSheet, MAX_FORWARD } from './ForwardSheet';
 import { blockedReason, isUnread } from './labels';
@@ -54,16 +56,19 @@ import { MediaViewer } from './MediaViewer';
 import { MessageBubble, PendingBubble } from './MessageBubble';
 import { MessageFocus, type Rect } from './MessageFocus';
 import { MessageRow } from './MessageRow';
-import { dismiss, resend, useOutbox } from './outbox';
+import { dismiss, resend, send, useOutbox } from './outbox';
 import { isTurn, newTurn, onPlaybackEnd, pause, play, stopPlayback } from './playback';
 import { QuickReplyForm, type ReplyDraft } from './QuickReplies';
+import { quoteOf } from './Quote';
 import { REACTION_BAR_HEIGHT, ReactionBar, useReact } from './Reactions';
+import { SendStage } from './SendStage';
 import { isReactable, senderOf } from './status';
 import { TemplateSheet } from './TemplateSheet';
 import { Thread, type ThreadRef } from './Thread';
 import { firstUnread, timeline, type Entry } from './timeline';
 import type { ConversationDetail, Message, Summary } from './types';
 import { useConversationActions } from './useConversationActions';
+import { useStage } from './useStage';
 import { MIC } from './VoiceBar';
 import { Wallpaper } from './Wallpaper';
 
@@ -74,6 +79,8 @@ const BAR = size.touch + space.xs * 3;
 const TOAST_GAP = 56;
 /** Quanto tempo a mensagem citada fica marcada depois de aparecer. */
 const HIGHLIGHT_MS = 1600;
+/** O iPhone só abre uma folha depois que a tela inteira de antes terminou de sair. */
+const AFTER_VIEWER = ANDROID ? 0 : 350;
 
 /** Uma conversa de WhatsApp: as mensagens e a caixa. O nome no alto abre os dados do contato. */
 export function ConversationScreen() {
@@ -166,6 +173,11 @@ function Conversation({
   const [viewing, setViewing] = useState<string | null>(null);
   const [templates, setTemplates] = useState(false);
   const [saving, setSaving] = useState<ReplyDraft | null>(null);
+  /** Fotos e arquivos escolhidos: com algum, a conferência cobre a conversa. */
+  const stage = useStage(id);
+  const checking = stage.items.length > 0;
+  /** Quantas vezes a conferência enviou: a caixa recomeça vazia, porque o texto dela foi na legenda. */
+  const [staged, setStaged] = useState(0);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [bar, setBar] = useState(insets.top + BAR);
@@ -272,6 +284,24 @@ function Conversation({
   const reply = (message: Message) => {
     stop();
     setReplyTo(message);
+  };
+  /** Cada arquivo numa mensagem, com a própria legenda; a citação vai na primeira. */
+  const sendStage = () => {
+    stage.items.forEach(({ id: itemId, name: fileName, size: bytes, file }, index) => {
+      const body = stage.captionOf(itemId).trim();
+      void send(
+        client,
+        id,
+        file
+          ? { kind: 'file', body, file }
+          : { kind: 'document', body, documentId: itemId, name: fileName, size: bytes },
+        index === 0 && replyTo ? quoteOf(replyTo) : null,
+      );
+    });
+    setDraft(id, '');
+    setStaged(staged + 1);
+    setReplyTo(null);
+    stage.close();
   };
   const actionsOf = (message: Message): MenuAction[] => {
     const text = message.revoked ? null : (message.transcript ?? message.body);
@@ -417,9 +447,15 @@ function Conversation({
 
   return (
     <Page tab>
-      <Stack.Screen options={{ headerShown: false, title: name }} />
+      <Stack.Screen options={{ headerShown: false, title: name, gestureEnabled: !checking }} />
       <Wallpaper />
-      <View ref={root} collapsable={false} style={styles.fill}>
+      <View
+        ref={root}
+        collapsable={false}
+        accessibilityElementsHidden={checking}
+        importantForAccessibility={checking ? 'no-hide-descendants' : 'auto'}
+        style={styles.fill}
+      >
         <Bar
           top={insets.top}
           onHeight={setBar}
@@ -589,6 +625,8 @@ function Conversation({
                 </Notice>
               ) : open ? (
                 <Composer
+                  key={staged}
+                  stage={stage}
                   conversation={conversation}
                   replyTo={replyTo}
                   onReplyDone={() => setReplyTo(null)}
@@ -623,6 +661,15 @@ function Conversation({
         </KeyboardStickyView>
       </View>
 
+      {checking && (
+        <SendStage
+          conversationId={id}
+          contactName={name}
+          stage={stage}
+          onCreateReply={setSaving}
+          onSend={sendStage}
+        />
+      )}
       {!ANDROID && focus && entryInFocus && inFocus && (
         <MessageFocus
           rect={focus.rect}
@@ -649,6 +696,17 @@ function Conversation({
           items={seeing.type === 'sticker' ? [seeing] : gallery}
           start={seeing.id}
           authorOf={(message) => senderOf(message) ?? (message.direction === 'IN' ? name : 'Escritório')}
+          canReply={canReact}
+          canForward={(message) => canWrite && canForward(message)}
+          onReply={(message) => {
+            setViewing(null);
+            reply(message);
+          }}
+          onForward={(message) => {
+            setViewing(null);
+            setPicked([message.id]);
+            setTimeout(() => setForwarding(true), AFTER_VIEWER);
+          }}
           onClose={() => setViewing(null)}
         />
       )}
@@ -665,6 +723,13 @@ function Conversation({
       />
       <TemplateSheet open={templates} conversation={conversation} onClose={() => setTemplates(false)} />
       <QuickReplyForm draft={saving} onClose={() => setSaving(null)} />
+      <DocumentPicker
+        multiple
+        open={stage.browsing}
+        onClose={stage.stopBrowsing}
+        onPick={stage.addDocuments}
+        excludeIds={stage.items.flatMap(({ document }) => document?.id ?? [])}
+      />
       {actions.sheet}
     </Page>
   );

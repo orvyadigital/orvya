@@ -547,7 +547,7 @@ export function PendingBubble({
                 {time}
               </Text>
               <Icon
-                name={failed ? 'exclamation-circle' : 'clock'}
+                name={failed ? 'unsent' : 'sending'}
                 size="small"
                 color={failed ? colors.alert : over ? colors.inverse : colors.muted}
                 label={failed ? 'Não enviada' : 'Enviando'}

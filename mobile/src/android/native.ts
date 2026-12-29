@@ -22,4 +22,6 @@ export interface NativeMenuContent {
 export const orvya = requireNativeModule<{
   showMenu: (anchor: number, content: NativeMenuContent) => Promise<number>;
   hideFromRecents: (hidden: boolean) => Promise<void>;
+  /** Desenha a primeira página do PDF em `target`, em JPEG, e devolve quantas páginas ele tem. */
+  pdfCover: (source: string, target: string, width: number) => Promise<number>;
 }>('Orvya');
