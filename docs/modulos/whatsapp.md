@@ -64,7 +64,15 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Largura da lista:** de 260 a 480 px, guardada no navegador (`ListResizer.tsx`). Sem espaço, a lista encolhe antes da conversa.
 
-A tela segue o layout do WhatsApp Web com as cores do app; as medidas estão em `frontend/apps/web/src/styles/whatsapp.css`.
+A tela segue o layout do WhatsApp Web com as cores do app; nas mensagens, as do app do iPhone (fundo cinza, enviada em azul claro, recebida em branco sem contorno, e os ícones do Orvya ao fundo, em `whatsapp-fundo.svg`, gerado por `mobile/scripts/gerar-fundo-da-conversa.mjs`). As cores e as medidas estão em `frontend/apps/web/src/styles/whatsapp.css`.
+
+**Ícones** (`icons.ts`): só na caixa de entrada, os do Material (Apache 2.0), a mesma família do WhatsApp Web. Os que a Meta desenhou entram pelo equivalente do Material: nenhum arquivo dela é copiado.
+
+**Lista:** a última mensagem vem em `lastMessage` (tipo, texto, nome do arquivo e situação), que monta os sinais de entrega e o ícone do tipo; `lastPreview` é o texto pronto dos aplicativos instalados.
+
+**Visualizador** (`MediaViewer.tsx`): foto, vídeo, PDF e Word abrem na tela inteira, com responder, encaminhar, ir para a mensagem e baixar. As setas passam pelas fotos e vídeos já carregados na conversa. O que não tem prévia é baixado. O PDF de até 5 MB mostra o alto da primeira página no balão.
+
+**Enviar arquivos** (`SendStage.tsx`): anexar, colar ou arrastar para qualquer ponto da conversa abre a tela que a cobre abaixo do cabeçalho. Cada arquivo sai em uma mensagem, com a própria legenda; o texto que estava na caixa vira a do primeiro. Descartar pede confirmação e mantém esse texto.
 
 ## Menu da conversa
 

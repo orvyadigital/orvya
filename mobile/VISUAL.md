@@ -144,4 +144,5 @@ balões da equipe, azul da marca nos selos e nas ações, nada de verde nem de b
 - **Caixa:** no iPhone, "+", campo de vidro sem dica escrita, com o adesivo dentro, câmera e microfone; com texto, o botão azul de
   enviar toma o lugar dos dois. O "+" e os emojis abrem em folhas. No Android, emoji, clipe e câmera ficam dentro do campo.
 - **O que flutua** (caixa, reações, menu da mensagem, ir ao fim) é de vidro, e a conversa continua visível atrás.
-- O fundo desenhado (`Wallpaper`) usa ícones do catálogo do Orvya. Mudou um deles? Rode `node scripts/gerar-fundo-da-conversa.mjs`.
+- O fundo desenhado (`Wallpaper`) usa ícones do catálogo do Orvya. Mudou um deles? Rode `node scripts/gerar-fundo-da-conversa.mjs`,
+  que também gera o do web.

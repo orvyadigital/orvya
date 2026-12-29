@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useToast } from '@orvya/ui';
+import { api, errorMessage } from '@/lib/api';
+import type { Message } from './api';
 
 /**
  * Arquivo da API como endereço local (`blob:`): a rota exige o contexto do escritório no cabeçalho, que uma `<img>` não
@@ -15,7 +17,19 @@ export function useMedia(path: string | null, enabled = true) {
     gcTime: 5 * 60_000,
     retry: 1,
   });
-  const blob = q.data?.blob;
+  const blob = q.data?.blob ?? null;
+  return {
+    url: useBlobUrl(blob),
+    blob,
+    name: q.data?.name,
+    loading: q.isFetching,
+    error: q.error,
+    refetch: q.refetch,
+  };
+}
+
+/** Endereço local do arquivo, liberado quando ele muda ou o componente sai da tela. */
+export function useBlobUrl(blob: Blob | null): string | null {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!blob) return setUrl(null);
@@ -23,14 +37,21 @@ export function useMedia(path: string | null, enabled = true) {
     setUrl(created);
     return () => URL.revokeObjectURL(created);
   }, [blob]);
-  return {
-    url,
-    blob: blob ?? null,
-    name: q.data?.name,
-    loading: q.isFetching,
-    error: q.error,
-    refetch: q.refetch,
-  };
+  return url;
+}
+
+/** Baixa o arquivo da mensagem para o computador. */
+export function useDownload(message: Pick<Message, 'id' | 'media'>) {
+  const toast = useToast();
+  return useMutation({
+    mutationFn: () =>
+      api.download(
+        `/whatsapp/messages/${message.id}/media`,
+        { download: 1 },
+        message.media?.name ?? 'arquivo',
+      ),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
 }
 
 /** Verdadeiro desde a primeira vez que o elemento chega perto da área visível: a foto só é buscada quando vai aparecer. */

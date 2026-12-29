@@ -1,4 +1,5 @@
-// Gera src/features/whatsapp/doodles.generated.ts: o desenho que se repete atrás das mensagens do WhatsApp.
+// Gera o desenho que se repete atrás das mensagens do WhatsApp, o mesmo no app e no web:
+// src/features/whatsapp/doodles.generated.ts e frontend/apps/web/src/styles/whatsapp-fundo.svg.
 // São ícones do catálogo (packages/ui/src/icon-paths.ts), girados e juntados num traço só. Assim a tela põe um desenho por
 // quadro, e não um por ícone.
 //
@@ -10,6 +11,7 @@ import prettier from 'prettier';
 import { ICON_PATHS } from '../../frontend/packages/ui/src/icon-paths.ts';
 
 const OUTPUT = fileURLToPath(new URL('../src/features/whatsapp/doodles.generated.ts', import.meta.url));
+const WEB = fileURLToPath(new URL('../../frontend/apps/web/src/styles/whatsapp-fundo.svg', import.meta.url));
 
 /** Seis por seis, uma fileira meio passo à frente da outra; em número par, elas continuam se encaixando no quadro seguinte. */
 const ROWS = [
@@ -22,6 +24,7 @@ const ROWS = [
 ];
 const CELL = 48;
 const SCALE = 1.12;
+const SIDE = CELL * ROWS.length;
 const TURNS = [-18, 12, -8, 22, -14, 9, 16, -21, 6, -11, 19, -6];
 
 /** Quantas medidas cada passo leva. */
@@ -115,11 +118,18 @@ const drawing = ROWS.flatMap((row, line) =>
 
 const source = `// Gerado por scripts/gerar-fundo-da-conversa.mjs a partir dos ícones do catálogo. Não editar.
 /** Lado do quadro que se repete. */
-export const DOODLES_SIDE = ${CELL * ROWS.length};
+export const DOODLES_SIDE = ${SIDE};
 export const DOODLES =
   '${drawing}';
 `;
 writeFileSync(
   OUTPUT,
   await prettier.format(source, { ...(await prettier.resolveConfig(OUTPUT)), filepath: OUTPUT }),
+);
+
+// No web, o arquivo é uma máscara: a cor vem do CSS. A imagem corta o que passa da borda, e as cópias ao lado completam os
+// ícones que ficam entre um quadro e outro.
+writeFileSync(
+  WEB,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="0 0 ${SIDE} ${SIDE}" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path id="d" d="${drawing}"/><use href="#d" x="-${SIDE}"/><use href="#d" x="${SIDE}"/></svg>\n`,
 );

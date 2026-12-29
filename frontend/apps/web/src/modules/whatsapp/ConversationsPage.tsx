@@ -8,6 +8,7 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  IconSetProvider,
   Modal,
   PageLoading,
   PageTitle,
@@ -33,6 +34,7 @@ import { ConnectOptions } from './ConnectWhatsApp';
 import { ContactAvatar } from './ContactAvatar';
 import { ContactPanel, useUpdateConversation } from './ContactPanel';
 import { BOXES, ConversationList, type ListState } from './ConversationList';
+import { WHATSAPP_ICONS } from './icons';
 import { ListResizer, readListWidth } from './ListResizer';
 import { canStart, NewConversationModal } from './NewConversationModal';
 import { NotificationsPanel } from './NotificationsPanel';
@@ -53,7 +55,9 @@ export default function ConversationsPage() {
   return (
     <>
       {summary.data.connections.length ? (
-        <Inbox summary={summary.data} />
+        <IconSetProvider value={WHATSAPP_ICONS}>
+          <Inbox summary={summary.data} />
+        </IconSetProvider>
       ) : (
         <NoNumbers onConnected={setConnected} />
       )}

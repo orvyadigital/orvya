@@ -104,6 +104,8 @@ export interface Conversation {
   lastMessageAt: string | null;
   lastPreview: string | null;
   lastDirection: 'IN' | 'OUT' | null;
+  /** Ausente numa API anterior, que só manda a prévia pronta. */
+  lastMessage?: (Quoted & { status: MessageStatus }) | null;
   windowEndsAt: string | null;
   blocked: boolean;
   /** Só no modo QR. Ausentes numa API anterior. */

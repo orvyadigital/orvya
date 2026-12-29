@@ -22,6 +22,7 @@ use App\Modules\Tags\TagsService;
 use App\Modules\WhatsApp\Qr\QrConnection;
 use App\Modules\WhatsApp\Qr\QrMessage;
 use App\Modules\WhatsApp\Qr\WahaException;
+use Illuminate\Support\Collection;
 
 /** Conversas do CRM: lista, mensagens, responsável, vínculo com o contato e o processo. */
 class ConversationsService
@@ -128,9 +129,11 @@ class ConversationsService
 
         $states = self::mine()->whereIn('conversationId', $pluck('id'))->get()->keyBy('conversationId');
         $tags = TagsService::lookup(array_map(static fn ($r) => $r->tagIds, $rows));
+        $last = self::lastMessages($pluck('id'));
 
-        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users, $states, $tags) {
+        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users, $states, $tags, $last) {
             $state = $states->get($r->id);
+            $message = $last->get($r->id);
             $contact = $r->contactId ? $contacts->get($r->contactId) : null;
 
             return [
@@ -140,10 +143,20 @@ class ConversationsService
                 'assignedTo' => $r->assignedToId ? ['id' => $r->assignedToId, 'name' => $users[$r->assignedToId] ?? 'Usuário'] : null,
                 'status' => $r->status, 'aiState' => $r->aiState, 'handoffReason' => $r->handoffReason, 'unread' => $r->unreadCount,
                 'lastMessageAt' => $r->lastMessageAt?->toIso8601String(), 'lastPreview' => $r->lastPreview, 'lastDirection' => $r->lastDirection,
+                // Para a lista mostrar o ícone do tipo e a situação do envio, como no WhatsApp; `lastPreview` segue para os aplicativos.
+                'lastMessage' => $message ? self::quoted($message) + ['status' => $message->status] : null,
                 'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(), 'blocked' => $r->blockedAt !== null, 'isGroup' => $r->isGroup, 'photoAt' => $r->photoKey !== null ? $r->photoAt?->toIso8601String() : null, 'lists' => TagsService::present($r->tagIds, $tags),
                 'pinned' => $state?->pinnedAt !== null, 'favorite' => $state?->favoriteAt !== null, 'muted' => $state?->mutedUntil?->isFuture() ?? false, 'markedUnread' => $state->markedUnread ?? false,
             ];
         }, $rows);
+    }
+
+    /** A última mensagem de cada conversa, pela mesma ordem da tela. @param list<string> $ids @return Collection<string, WhatsAppMessage> */
+    private static function lastMessages(array $ids): Collection
+    {
+        return WhatsAppMessage::query()->whereIn('id', WhatsAppConversation::query()->whereIn('id', $ids)
+            ->selectRaw('(SELECT m."id" FROM "WhatsAppMessage" m WHERE m."conversationId" = "WhatsAppConversation"."id" ORDER BY m."sentAt" DESC, m."seq" DESC LIMIT 1)'))
+            ->get(['id', 'conversationId', 'type', 'body', 'mediaName', 'mediaStatus', 'direction', 'status', 'revokedAt'])->keyBy('conversationId');
     }
 
     /** @return array<string, mixed> */

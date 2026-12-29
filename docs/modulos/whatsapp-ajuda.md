@@ -37,6 +37,10 @@ As conversas ficam em **CRM › Caixa de entrada**. Quem responde primeiro assum
 
 **Enviar um documento do Orvya.** No botão **+** da caixa, escolha **Documento do Orvya**, marque os documentos e envie. O texto da caixa vai junto do primeiro. Links não podem ser enviados.
 
+**Enviar fotos, vídeos e arquivos.** Arraste para a conversa, cole ou use o botão **+**. Uma tela mostra cada arquivo antes do envio: escreva a legenda de cada um, tire o que não quiser ou adicione mais. O texto que já estava na caixa vira a legenda do primeiro.
+
+**Ver fotos e documentos.** Clique na foto, no vídeo, no PDF ou no documento do Word para abrir na tela inteira. Dali dá para baixar, responder, encaminhar e, nas fotos e vídeos, passar para o próximo com as setas. Os outros tipos de arquivo são baixados.
+
 **Formatar o texto.** Selecione um trecho e escolha na barra que aparece: negrito, itálico, riscado, código, lista ou citação. O mesmo botão tira a formatação. Também valem **Ctrl+B**, **Ctrl+I**, **Ctrl+Shift+X** e os sinais do WhatsApp, como `*negrito*`. Os sinais ficam em cinza na caixa e não aparecem para o cliente.
 
 **Responder, reagir e encaminhar.** Clique com o botão direito na mensagem, ou na seta que aparece no canto do balão. Para reagir, há também o botão ao lado do balão. Na resposta, clique na mensagem citada para ir até ela. Ao encaminhar, escolha até 10 mensagens e até 5 conversas. Só recebe quem escreveu ao escritório nas últimas 24 horas, e a mensagem chega sem a marca "Encaminhada".

@@ -7,10 +7,7 @@ function Tail({ mine }: { mine: boolean }) {
       {mine ? (
         <path d="M0 0h5.4c1.7 0 2.3 1.2 1.3 2.6L0 12z" fill="currentColor" />
       ) : (
-        <>
-          <path d="M8 0H2.6C.9 0 .3 1.2 1.3 2.6L8 12z" fill="currentColor" />
-          <path d="M8 .5H2.6C1.3.5.9 1.4 1.7 2.4L7.5 11" fill="none" className="wa-tail-line" />
-        </>
+        <path d="M8 0H2.6C.9 0 .3 1.2 1.3 2.6L8 12z" fill="currentColor" />
       )}
     </svg>
   );
@@ -18,7 +15,7 @@ function Tail({ mine }: { mine: boolean }) {
 
 /**
  * Balão no layout do WhatsApp Web: o do cliente à esquerda, o do escritório à direita, com a ponta só na primeira mensagem
- * de cada sequência. As cores são as do app; as medidas ficam em `styles/whatsapp.css`.
+ * de cada sequência. As cores são as do app do iPhone; elas e as medidas ficam em `styles/whatsapp.css`.
  */
 export function Bubble({
   mine,

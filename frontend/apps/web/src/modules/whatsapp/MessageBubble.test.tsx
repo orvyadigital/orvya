@@ -52,6 +52,7 @@ function setup(m: Message, extra: Partial<ComponentProps<typeof MessageBubble>> 
           transcription={false}
           secrecy={false}
           canReact
+          onView={vi.fn()}
           onReply={vi.fn()}
           onForward={vi.fn()}
           onContextMenu={onContextMenu}
@@ -121,6 +122,7 @@ it('a resposta mostra quem escreveu, a legenda e a miniatura da foto citada', as
   const { container } = setup(message({ replyTo }));
   const quote = container.querySelector('.wa-quote')!;
   expect(quote.textContent).toBe('EscritórioO recibo');
+  expect(quote.querySelector('.wa-quote-author')!.getAttribute('data-side')).toBe('out');
   await waitFor(() => expect(quote.querySelector('img')).toBeTruthy());
   expect(file.mock.calls[0][0]).toBe('/whatsapp/messages/m0/media');
 });
@@ -129,6 +131,7 @@ it('a resposta de uma API anterior usa o texto pronto, e a mensagem apagada não
   const file = vi.spyOn(api, 'file');
   const { container } = setup(message({ replyTo: { id: 'm0', direction: 'IN', preview: 'Áudio' } }));
   expect(container.querySelector('.wa-quote')!.textContent).toBe('AnaÁudio');
+  expect(container.querySelector('.wa-quote-author')!.getAttribute('data-side')).toBe('in');
   cleanup();
   const gone = { id: 'm0', direction: 'IN' as const, preview: 'Mensagem apagada', type: 'revoked' };
   const again = setup(message({ replyTo: { ...gone, text: null, mediaReady: false } }));
@@ -136,9 +139,36 @@ it('a resposta de uma API anterior usa o texto pronto, e a mensagem apagada não
   expect(file).not.toHaveBeenCalled();
 });
 
-it('o documento mostra o tipo e o tamanho', () => {
+it('o documento mostra o tipo e o tamanho e abre no visualizador; a planilha é baixada', async () => {
+  // O jsdom não desenha o PDF: fica o cartão, sem a prévia da página.
+  vi.spyOn(api, 'file').mockReturnValue(new Promise(() => {}) as never);
   const media = { status: 'READY' as const, mime: 'application/pdf', name: 'contrato.pdf', size: 370_000 };
-  const { container } = setup(message({ type: 'document', body: null, media }));
+  const onView = vi.fn();
+  const { container } = setup(message({ type: 'document', body: null, media }), { onView });
   expect(container.querySelector('.wa-file')!.textContent).toContain('contrato.pdf');
   expect(container.querySelector('.wa-file-details')!.textContent).toBe('PDF • 361 KB');
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir contrato.pdf' }));
+  expect(onView).toHaveBeenCalledWith(expect.objectContaining({ id: 'm1' }));
+  cleanup();
+
+  const download = vi.spyOn(api, 'download').mockResolvedValue(undefined as never);
+  const sheet = { ...media, mime: 'application/vnd.ms-excel', name: 'contas.xls' };
+  setup(message({ type: 'document', body: null, media: sheet }), { onView });
+  fireEvent.click(screen.getByRole('button', { name: 'Baixar contas.xls' }));
+  await waitFor(() => expect(download).toHaveBeenCalledOnce());
+  expect(onView).toHaveBeenCalledOnce();
+});
+
+it('a seta sobre a foto é a branca, e encaminhar fica ao lado dela', () => {
+  vi.spyOn(api, 'file').mockReturnValue(new Promise(() => {}) as never);
+  const media = { status: 'READY' as const, mime: 'image/jpeg', name: null, size: 10 };
+  const onForward = vi.fn();
+  setup(message({ type: 'image', body: null, media }), { onForward });
+  expect(screen.getByRole('button', { name: 'Opções da mensagem' }).getAttribute('data-tone')).toBe('photo');
+  fireEvent.click(screen.getByRole('button', { name: 'Encaminhar' }));
+  expect(onForward).toHaveBeenCalledOnce();
+  cleanup();
+  setup(message());
+  expect(screen.getByRole('button', { name: 'Opções da mensagem' }).getAttribute('data-tone')).toBe('text');
+  expect(screen.queryByRole('button', { name: 'Encaminhar' })).toBeNull();
 });

@@ -1,4 +1,13 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -35,10 +44,13 @@ import { Composer } from './Composer';
 import { ForwardModal, MAX_FORWARD } from './ForwardModal';
 import { canForward, closingSoon, dayTitle, duration, hour, startsTurn, windowOpen } from './format';
 import { boxStyle, FileCard, photoBox } from './MediaCards';
-import { MessageBubble } from './MessageBubble';
+import { MediaViewer } from './MediaViewer';
+import { MessageBubble, showMessage } from './MessageBubble';
+import { hasCover, usePdfCover } from './pdfCover';
 import { Quote } from './Quote';
 import { TEMPLATE_TRIGGER, TemplateList } from './TemplateList';
 import { dismiss, resend, useOutbox, type Outgoing } from './outbox';
+import { useBlobUrl } from './useMedia';
 
 /** Mensagens e caixa de uma conversa. A chave é o id: trocar de conversa recomeça a rolagem e a resposta citada. */
 export function Thread({
@@ -69,7 +81,12 @@ export function Thread({
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   /** Mensagens marcadas para encaminhar; `null` fora da escolha. */
   const [picked, setPicked] = useState<string[] | null>(null);
-  const [forwarding, setForwarding] = useState(false);
+  /** `viewer`: aberto pelo visualizador, sem passar pela escolha das mensagens. */
+  const [forwarding, setForwarding] = useState<boolean | 'viewer'>(false);
+  /** Mensagem aberta no visualizador. */
+  const [viewing, setViewing] = useState<string | null>(null);
+  /** Esta área inteira, onde se soltam os arquivos e por onde entra a tela de envio. */
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const scroll = useRef<ConversationContext>(null);
   const foot = useRef<HTMLDivElement>(null);
@@ -125,6 +142,7 @@ export function Thread({
     before.current = sent;
   }, [sent]);
 
+  const closeViewer = useCallback(() => setViewing(null), []);
   const picking = picked !== null;
   useEffect(() => {
     if (!picking || forwarding) return;
@@ -147,9 +165,9 @@ export function Thread({
   const closing = open ? closingSoon(conversation.windowEndsAt, now) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div ref={setStage} className="relative flex min-h-0 flex-1 flex-col">
       <Scroll
-        className="min-h-0"
+        className="wa-page min-h-0"
         contextRef={scroll}
         initial="instant"
         aria-label={`Mensagens com ${conversation.name}`}
@@ -213,6 +231,7 @@ export function Thread({
                         }
                       : undefined
                   }
+                  onView={(v) => setViewing(v.id)}
                   onReply={open && !blocked ? setReplyTo : undefined}
                   onForward={canWrite && canForward(m) ? () => setPicked([m.id]) : undefined}
                   onContextMenu={context.open}
@@ -261,7 +280,7 @@ export function Thread({
             disabled={!chosen.length}
             onClick={() => setForwarding(true)}
           >
-            <Icon name="undo" className="-scale-x-100" />
+            <Icon name="share-alt" />
           </IconButton>
         </div>
       )}
@@ -300,15 +319,50 @@ export function Thread({
               canSuggest={summary.ai && !conversation.secrecy && !!connection && connection.aiMode !== 'OFF'}
               onTemplate={qr ? undefined : () => onTemplates(true)}
               onManageReplies={onManageReplies}
+              stage={picking ? null : stage}
             />
           </Foot>
         </div>
       </div>
+      {viewing && (
+        <MediaViewer
+          messages={messages}
+          openId={viewing}
+          conversation={conversation}
+          contactName={conversation.name}
+          onClose={closeViewer}
+          onShow={(m) => {
+            closeViewer();
+            // Depois de o visualizador sair e a rolagem da página voltar.
+            requestAnimationFrame(() => showMessage(m.id));
+          }}
+          onReply={
+            open && !blocked
+              ? (m) => {
+                  closeViewer();
+                  setReplyTo(m);
+                }
+              : undefined
+          }
+          onForward={
+            canWrite
+              ? (m) => {
+                  closeViewer();
+                  setPicked([m.id]);
+                  setForwarding('viewer');
+                }
+              : undefined
+          }
+        />
+      )}
       {forwarding && (
         <ForwardModal
           messages={chosen}
           summary={summary}
-          onClose={() => setForwarding(false)}
+          onClose={() => {
+            if (forwarding === 'viewer') setPicked(null);
+            setForwarding(false);
+          }}
           onSent={(only) => {
             setForwarding(false);
             setPicked(null);
@@ -384,18 +438,14 @@ function Foot({
 
 /** O arquivo a caminho, já no desenho final: a foto ou o cartão do documento. */
 function PendingFile({ file, picture }: { file: File; picture: boolean }) {
-  const [url, setUrl] = useState<string | null>(null);
+  const url = useBlobUrl(picture ? file : null);
   const [box, setBox] = useState(() => photoBox(0, 0));
-  useEffect(() => {
-    if (!picture) return;
-    const created = URL.createObjectURL(file);
-    setUrl(created);
-    return () => URL.revokeObjectURL(created);
-  }, [file, picture]);
+  const covered = !picture && hasCover(file.name, file.type, file.size);
+  const cover = usePdfCover(covered ? file : null, 330);
   if (!picture)
     return (
-      <span className="wa-file">
-        <FileCard name={file.name} size={file.size} />
+      <span className="wa-doc">
+        <FileCard name={file.name} size={file.size} cover={covered && !cover.failed ? cover : undefined} />
       </span>
     );
   return (
@@ -456,7 +506,7 @@ function PendingBubble({
       >
         {item.kind === 'forward' && (
           <span className="wa-from italic">
-            <Icon name="undo" size="xs" className="-scale-x-100" aria-hidden />
+            <Icon name="share-alt" size="xs" aria-hidden />
             Encaminhada
           </span>
         )}
@@ -467,7 +517,7 @@ function PendingBubble({
         )}
         {file && <PendingFile file={file} picture={picture} />}
         {doc && (
-          <span className="wa-file">
+          <span className="wa-doc">
             <FileCard name={doc.name} size={doc.size} />
           </span>
         )}

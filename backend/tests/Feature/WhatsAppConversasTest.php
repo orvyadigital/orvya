@@ -86,6 +86,25 @@ class WhatsAppConversasTest extends TestCase
         $this->deliver($n, 'messages', $status('sent', 'wamid.ainda-nao-chegou'));
     }
 
+    public function test_lista_traz_o_tipo_e_a_situacao_da_ultima_mensagem(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $last = static fn () => $t['client']->get('/whatsapp/conversations')->assertOk()->json('items.0.lastMessage');
+        $this->assertSame(['IN', 'text', 'Bom dia', 'RECEIVED'], [$last()['direction'], $last()['type'], $last()['text'], $last()['status']]);
+
+        $this->meta('wamid.lista');
+        $id = $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-lista', 'body' => 'Olá'])->assertSuccessful()->json('id');
+        $this->assertSame([$id, 'OUT', 'SENT'], [$last()['id'], $last()['direction'], $last()['status']]);
+        $this->deliver($n, 'messages', ['statuses' => [['id' => 'wamid.lista', 'status' => 'read', 'timestamp' => (string) time()]]]);
+        $this->assertSame('READ', $last()['status']);
+
+        // Apagada: nem o texto nem o nome do arquivo saem na lista.
+        WhatsAppMessage::admin()->where('id', $id)->update(['revokedAt' => Carbon::now()]);
+        $this->assertSame(['revoked', null, 'Mensagem apagada'], [$last()['type'], $last()['text'], $last()['preview']]);
+    }
+
     public function test_eco_do_celular_entra_na_conversa_e_nao_abre_a_janela(): void
     {
         $t = $this->office();

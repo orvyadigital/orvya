@@ -3,7 +3,8 @@ import type { Message, Quoted } from './api';
 import { MEDIA_LABEL } from './format';
 import { useMedia, useSeen } from './useMedia';
 
-const ICON: Record<string, IconName> = {
+/** Ícone de cada tipo de mensagem que não é texto. */
+export const TYPE_ICON: Record<string, IconName> = {
   image: 'image',
   sticker: 'smile',
   video: 'video',
@@ -12,7 +13,14 @@ const ICON: Record<string, IconName> = {
   document: 'file-alt',
   location: 'map-marker-alt',
   contacts: 'user',
+  revoked: 'ban',
 };
+
+/** O que a mensagem diz em uma linha: o texto ou a legenda, o nome do arquivo ou o do tipo. */
+export const summaryOf = (q: Quoted) =>
+  // Uma API anterior só manda a prévia, já com o nome do tipo.
+  (q.type && (q.text || q.mediaName || (q.type === 'contacts' ? 'Contato' : MEDIA_LABEL[q.type]))) ||
+  q.preview;
 
 /** A mensagem que está sendo respondida, no mesmo formato em que a API devolve a citada. */
 export function quoteOf(m: Message): Quoted {
@@ -34,19 +42,17 @@ export function quoteOf(m: Message): Quoted {
  * ícone do tipo com a legenda ou o nome do arquivo e, na foto, a miniatura no canto.
  */
 export function Quote({ quoted: q, contactName }: { quoted: Quoted; contactName: string }) {
-  const icon = q.type ? ICON[q.type] : undefined;
-  // Uma API anterior só manda a prévia, já com o nome do tipo.
-  const text = q.type
-    ? q.text || q.mediaName || (q.type === 'contacts' ? 'Contato' : MEDIA_LABEL[q.type]) || q.preview
-    : q.preview;
+  const icon = q.type ? TYPE_ICON[q.type] : undefined;
   const picture = (q.type === 'image' || q.type === 'sticker') && q.mediaReady;
   return (
     <>
       <span className="wa-quote-body">
-        <span className="wa-quote-author">{q.direction === 'OUT' ? 'Escritório' : contactName}</span>
+        <span className="wa-quote-author" data-side={q.direction === 'OUT' ? 'out' : 'in'}>
+          {q.direction === 'OUT' ? 'Escritório' : contactName}
+        </span>
         <span className="wa-quote-text">
           {icon && <Icon name={icon} aria-hidden />}
-          {text}
+          {summaryOf(q)}
         </span>
       </span>
       {picture && <Thumb id={q.id} />}

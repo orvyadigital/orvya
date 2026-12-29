@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -61,7 +61,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setup(canSuggest = false) {
+async function setup(canSuggest = false, stage?: HTMLElement) {
   const post = vi
     .spyOn(api, 'post')
     .mockImplementation((async (path: string, body: { body?: string }) =>
@@ -81,6 +81,7 @@ async function setup(canSuggest = false) {
           canSuggest={canSuggest}
           onTemplate={vi.fn()}
           onManageReplies={onManageReplies}
+          stage={stage}
         />
       </FeedbackProvider>
     </QueryClientProvider>,
@@ -99,7 +100,7 @@ async function setup(canSuggest = false) {
   return { box, type, value, post, sent, onManageReplies };
 }
 
-it('segue o layout da caixa do Orvya IA: botões à esquerda e o enviar sempre à direita', async () => {
+it('uma linha só: botões à esquerda e o enviar sempre à direita', async () => {
   const { type } = await setup(true);
   const area = (name: string) =>
     screen.getByRole('button', { name }).closest('[data-composer-area]')?.getAttribute('data-composer-area');
@@ -170,25 +171,90 @@ it('envia o texto uma vez e limpa a caixa', async () => {
   await waitFor(() => expect(value()).toBe(''));
 });
 
-it('a resposta rápida com anexo não descarta os arquivos da pessoa', async () => {
+const PNG = (name: string) => new File(['x'], name, { type: 'image/png' });
+const drop = (box: HTMLElement, ...files: File[]) =>
+  fireEvent.drop(box.closest('form')!, { dataTransfer: { files, types: ['Files'] } });
+const uploads = () =>
+  vi
+    .spyOn(api, 'upload')
+    .mockResolvedValue({ id: 'm2', clientId: 'y', sentAt: '2026-12-28T12:00:00Z' } as never);
+/** O jsdom não tem endereço local de arquivo. */
+const withUrls = () => {
+  URL.createObjectURL = vi.fn(() => 'blob:foto');
+  URL.revokeObjectURL = vi.fn();
+};
+
+it('os arquivos abrem a tela de envio, e cada um sai com a própria legenda', async () => {
+  withUrls();
+  const upload = uploads();
+  const { box, type, value } = await setup();
+  type('Segue a frente');
+  drop(box, PNG('frente.png'), PNG('verso.png'));
+  const stage = await screen.findByRole('dialog', { name: 'Enviar arquivos' });
+  // O que estava na caixa vira a legenda do primeiro; o segundo começa vazio.
+  const caption = () => within(stage).getByRole('textbox', { name: 'Legenda' });
+  expect(caption().textContent).toBe('Segue a frente');
+  fireEvent.click(within(stage).getByRole('button', { name: 'verso.png' }));
+  await waitFor(() => expect(caption().textContent).toBe(''));
+  fireEvent.paste(caption(), { clipboardData: { getData: () => 'E o verso' } });
+  fireEvent.click(within(stage).getByRole('button', { name: 'Enviar 2 arquivos' }));
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+  expect(upload.mock.calls.map(([, form]) => (form as FormData).get('body'))).toEqual([
+    'Segue a frente',
+    'E o verso',
+  ]);
+  expect(screen.queryByRole('dialog', { name: 'Enviar arquivos' })).toBeNull();
+  await waitFor(() => expect(value()).toBe(''));
+});
+
+it('descartar os arquivos pede confirmação e mantém o texto da caixa', async () => {
+  withUrls();
+  const upload = uploads();
+  const { box, type, value } = await setup();
+  type('Veja só');
+  drop(box, PNG('foto.png'));
+  fireEvent.click(await screen.findByRole('button', { name: 'Descartar arquivos' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Enviar arquivos' })).toBeNull());
+  expect(value()).toBe('Veja só');
+  expect(upload).not.toHaveBeenCalled();
+});
+
+it('arquivos soltos em qualquer ponto da conversa entram na tela de envio', async () => {
+  withUrls();
+  const stage = document.createElement('div');
+  document.body.append(stage);
+  await setup(false, stage);
+  fireEvent.dragOver(stage, { dataTransfer: { types: ['Files'] } });
+  expect(within(stage).getByText('Solte os arquivos aqui')).toBeTruthy();
+  fireEvent.drop(stage, { dataTransfer: { files: [PNG('foto.png')], types: ['Files'] } });
+  expect(await within(stage).findByRole('dialog', { name: 'Enviar arquivos' })).toBeTruthy();
+  expect(within(stage).queryByText('Solte os arquivos aqui')).toBeNull();
+  cleanup();
+  stage.remove();
+});
+
+it('a resposta rápida com anexo espera, com o texto dela, o envio dos arquivos da pessoa', async () => {
+  withUrls();
   const attachment = { name: 'contrato.pdf', mime: 'application/pdf', type: 'document', size: 10 };
   vi.mocked(api.get).mockResolvedValue([
     { ...reply('r4', 'contrato', 'Segue o contrato.'), attachment },
   ] as never);
-  const upload = vi
-    .spyOn(api, 'upload')
-    .mockResolvedValue({ id: 'm2', clientId: 'y', sentAt: '2026-12-28T12:00:00Z' } as never);
+  const upload = uploads();
   const { box, type, sent, value } = await setup();
-  const file = new File(['pdf'], 'rg.pdf', { type: 'application/pdf' });
-  fireEvent.drop(box.closest('form')!, { dataTransfer: { files: [file], types: ['Files'] } });
   type('/contrato');
   await screen.findAllByRole('option');
   fireEvent.keyDown(box, { key: 'Enter' });
   await waitFor(() => expect(value()).toBe('Segue o contrato.'));
-  fireEvent.keyDown(box, { key: 'Enter' });
+  drop(box, PNG('rg.png'));
+  const stage = await screen.findByRole('dialog', { name: 'Enviar arquivos' });
+  fireEvent.click(within(stage).getByRole('button', { name: 'Enviar' }));
   await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
-  expect(sent()[0][1]).toMatchObject({ body: 'Segue o contrato.', quickReplyId: 'r4' });
   expect((upload.mock.calls[0][1] as FormData).get('body')).toBeNull();
+  expect(value()).toBe('Segue o contrato.');
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() => expect(sent()).toHaveLength(1));
+  expect(sent()[0][1]).toMatchObject({ body: 'Segue o contrato.', quickReplyId: 'r4' });
 });
 
 it('a sugestão não apaga o que a pessoa escreveu enquanto esperava', async () => {
@@ -230,7 +296,8 @@ it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arqui
           ],
         }
       : REPLIES) as never);
-  const { box, type, post, sent } = await setup();
+  const { type, post, sent } = await setup();
+  type('Segue a procuração');
   fireEvent.click(screen.getByRole('button', { name: 'Anexar e mais opções' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Documento do Orvya' }));
   // O link não tem arquivo para enviar.
@@ -239,8 +306,9 @@ it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arqui
   fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Procuração' }));
   fireEvent.click(screen.getByRole('button', { name: 'Adicionar selecionados (1)' }));
   await screen.findByRole('button', { name: 'Tirar Procuração.pdf' });
-  type('Segue a procuração');
-  fireEvent.keyDown(box, { key: 'Enter' });
+  const caption = screen.getByRole('textbox', { name: 'Legenda' });
+  expect(caption.textContent).toBe('Segue a procuração');
+  fireEvent.keyDown(caption, { key: 'Enter' });
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith(
       '/whatsapp/conversations/conv1/document',

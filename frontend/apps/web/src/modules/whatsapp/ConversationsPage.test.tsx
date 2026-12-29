@@ -140,6 +140,31 @@ const row = async (name: RegExp) => {
   const list = await screen.findByRole('complementary', { name: 'Lista de conversas' });
   return within(list).findByRole('link', { name });
 };
+
+it('a lista mostra a situação do que saiu do escritório e o ícone do tipo, sem "Escritório:"', async () => {
+  const sent = CONVERSATIONS[0];
+  const lastMessage = {
+    id: 'm9',
+    direction: 'OUT' as const,
+    preview: 'Documento',
+    type: 'document',
+    text: null,
+    mediaName: 'contrato.pdf',
+    status: 'READ' as const,
+  };
+  Object.assign(sent, { lastMessage, lastPreview: 'Documento', lastDirection: 'OUT' });
+  Object.assign(CONVERSATIONS[1], { lastPreview: 'Bom dia', lastDirection: 'OUT' });
+  open('c1');
+  const link = await row(/Maria da Silva/);
+  expect(link.textContent).toContain('Lida');
+  expect(link.textContent).toContain('contrato.pdf');
+  expect(link.textContent).not.toContain('Escritório');
+  expect(link.querySelector('[data-symbol="file-alt"]')).not.toBeNull();
+  // Uma API anterior só manda a prévia pronta.
+  expect((await row(/Ana/)).textContent).toContain('Bom dia');
+  Object.assign(sent, { lastMessage: undefined, lastPreview: null, lastDirection: null });
+  Object.assign(CONVERSATIONS[1], { lastPreview: null, lastDirection: null });
+});
 const labels = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
 it('o botão direito e a seta abrem o mesmo menu da conversa', async () => {

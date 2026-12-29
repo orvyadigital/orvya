@@ -24,7 +24,9 @@ import { ContactAvatar } from './ContactAvatar';
 import { FilterStrip } from './FilterStrip';
 import { listTime } from './format';
 import { usePushState } from './browserPush';
+import { MessageStatus } from './MessageStatus';
 import { usePushToggle } from './NotificationsPanel';
+import { summaryOf, TYPE_ICON } from './Quote';
 import { useConversationActions } from './useConversationActions';
 
 export const BOXES: { value: Exclude<Box, 'ANY'>; label: string }[] = [
@@ -298,15 +300,7 @@ function Row({
             )}
           </span>
           <span className={cn('flex min-h-5 min-w-0 items-center gap-1.5', room)}>
-            <span
-              className={cn(
-                'min-w-0 flex-1 truncate text-[13px]',
-                unread ? 'text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {c.lastDirection === 'OUT' && 'Escritório: '}
-              {c.lastPreview ?? (c.lastMessageAt ? '' : 'Conversa nova')}
-            </span>
+            <LastMessage conversation={c} unread={unread} />
             {c.blocked && <Mark icon="ban" label="Contato bloqueado" />}
             {c.muted && <Mark icon="bell-slash" label="Notificações silenciadas" />}
             {c.pinned && <Mark icon="pin" label="Conversa fixada" />}
@@ -353,6 +347,28 @@ function Row({
         items={items(c)}
       />
     </li>
+  );
+}
+
+/** A última mensagem, como no WhatsApp: a situação da que saiu do escritório, o ícone do tipo e o texto. */
+function LastMessage({ conversation: c, unread }: { conversation: Conversation; unread: boolean }) {
+  const last = c.lastMessage;
+  const icon = last?.type ? TYPE_ICON[last.type] : undefined;
+  return (
+    <span
+      className={cn(
+        'flex min-w-0 flex-1 items-center gap-0.5 text-[13px]',
+        unread ? 'text-foreground' : 'text-muted-foreground',
+      )}
+    >
+      {last && last.direction === 'OUT' && last.type !== 'revoked' && last.status !== 'RECEIVED' && (
+        <MessageStatus status={last.status} className="[&>.app-icon]:size-[18px]" />
+      )}
+      {icon && <Icon name={icon} aria-hidden className="size-[18px]!" />}
+      <span className="min-w-0 truncate">
+        {last ? summaryOf(last) : (c.lastPreview ?? (c.lastMessageAt ? '' : 'Conversa nova'))}
+      </span>
+    </span>
   );
 }
 

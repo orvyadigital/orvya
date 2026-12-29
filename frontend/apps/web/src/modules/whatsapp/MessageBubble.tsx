@@ -1,20 +1,9 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Avatar,
-  Button,
-  Checkbox,
-  Dropdown,
-  Icon,
-  IconButton,
-  Modal,
-  useToast,
-  type MenuItem,
-  Tooltip,
-} from '@orvya/ui';
-import type { IconName } from '@orvya/ui/icons';
+import { Avatar, Button, Checkbox, Dropdown, Icon, IconButton, useToast, type MenuItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { canViewDocument } from '@/components/document-viewer';
 import { api, errorMessage } from '@/lib/api';
 import { keys, type Message } from './api';
 import { AudioPlayer } from './AudioPlayer';
@@ -24,39 +13,26 @@ import { EmojiPicker } from './EmojiPicker';
 import { fileSize, hour, MEDIA_LABEL } from './format';
 import { FormattedText } from './FormattedText';
 import { boxStyle, FileCard, photoBox } from './MediaCards';
+import { MessageStatus, STATUS, type SentStatus } from './MessageStatus';
+import { hasCover, usePdfCover } from './pdfCover';
 import { Quote } from './Quote';
 import { ReactionBar, useReaction } from './Reactions';
-import { useMedia, useSeen } from './useMedia';
-
-type SentStatus = Exclude<Message['status'], 'RECEIVED'>;
-const STATUS_ICON: Record<SentStatus, IconName> = {
-  SENDING: 'clock',
-  SENT: 'check',
-  DELIVERED: 'check-double',
-  READ: 'check-double',
-  PLAYED: 'check-double',
-  FAILED: 'exclamation-circle',
-  UNCONFIRMED: 'question-circle',
-};
-const STATUS: Record<SentStatus, { label: string; className?: string }> = {
-  SENDING: { label: 'Enviando' },
-  SENT: { label: 'Enviada' },
-  DELIVERED: { label: 'Entregue' },
-  READ: { label: 'Lida', className: 'text-primary' },
-  PLAYED: { label: 'Ouvida', className: 'text-primary' },
-  FAILED: { label: 'Não enviada', className: 'text-destructive' },
-  UNCONFIRMED: { label: 'Envio não confirmado', className: 'text-warning' },
-};
+import { useDownload, useMedia, useSeen } from './useMedia';
 
 function Media({
   message,
   conversationId,
   avatar,
   meta,
+  download,
+  onView,
 }: {
   message: Message;
   conversationId: string;
   avatar: ReactNode;
+  download: ReturnType<typeof useDownload>;
+  /** Abre o arquivo no visualizador. */
+  onView: (message: Message) => void;
   /** No áudio, a hora fica sob as ondas, ao lado da duração. */
   meta: ReactNode;
 }) {
@@ -64,25 +40,20 @@ function Media({
   const toast = useToast();
   const media = message.media!;
   const { ref, seen } = useSeen<HTMLDivElement>();
-  const [open, setOpen] = useState(false);
-  const [wanted, setWanted] = useState(false);
   const [box, setBox] = useState(() => photoBox(0, 0));
   const label = MEDIA_LABEL[message.type] ?? 'Arquivo';
   const picture = message.type === 'image' || message.type === 'sticker';
   const sound = message.type === 'voice' || message.type === 'audio';
-  // Vídeo só é baixado no clique; foto e áudio, quando chegam perto da tela.
+  const covered = message.type === 'document' && hasCover(media.name, media.mime, media.size);
+  // Vídeo e os demais documentos só são baixados no clique; foto, áudio e PDF pequeno, quando chegam perto da tela.
   const file = useMedia(
     media.status === 'READY' ? `/whatsapp/messages/${message.id}/media` : null,
-    message.type === 'video' ? wanted : (picture || sound) && seen,
+    (picture || sound || covered) && seen,
   );
+  const cover = usePdfCover(covered ? file.blob : null, 330);
   const retry = useMutation({
     mutationFn: () => api.post(`/whatsapp/messages/${message.id}/media/retry`),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.messages(conversationId) }),
-    onError: (e) => toast.error(errorMessage(e)),
-  });
-  const download = useMutation({
-    mutationFn: () =>
-      api.download(`/whatsapp/messages/${message.id}/media`, { download: 1 }, media.name ?? 'arquivo'),
     onError: (e) => toast.error(errorMessage(e)),
   });
 
@@ -110,7 +81,7 @@ function Media({
         <Spinner className="size-3.5" /> Recebendo {label.toLowerCase()}…
       </p>
     );
-  if (file.error)
+  if (file.error && !covered)
     return (
       <p className="m-0 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {label} não carregou.
@@ -130,7 +101,7 @@ function Media({
             className={cn('cursor-zoom-in', message.type === 'sticker' ? 'block' : 'wa-photo')}
             style={message.type === 'sticker' ? undefined : boxStyle(box)}
             aria-label={`Ampliar ${label.toLowerCase()}`}
-            onClick={() => setOpen(true)}
+            onClick={() => onView(message)}
           >
             <img
               src={file.url}
@@ -143,25 +114,6 @@ function Media({
           <div className="wa-photo flex! items-center justify-center" style={boxStyle(box)}>
             <Spinner />
           </div>
-        )}
-        {open && file.url && (
-          <Modal
-            open
-            onClose={() => setOpen(false)}
-            title={label}
-            size="full"
-            headerActions={
-              <IconButton label="Baixar" variant="ghost" size="icon-sm" onClick={() => download.mutate()}>
-                <Icon name="download" />
-              </IconButton>
-            }
-          >
-            <img
-              src={file.url}
-              alt={message.body || label}
-              className="mx-auto block max-h-[75dvh] max-w-full object-contain"
-            />
-          </Modal>
         )}
       </div>
     );
@@ -187,18 +139,17 @@ function Media({
     );
 
   if (message.type === 'video')
-    return file.url ? (
-      <video controls autoPlay src={file.url} className="wa-video" aria-label={label} />
-    ) : (
+    return (
       <button
         type="button"
-        disabled={file.loading}
-        onClick={() => setWanted(true)}
+        onClick={() => onView(message)}
         aria-label={`Ver vídeo${media.size ? ` (${fileSize(media.size)})` : ''}`}
         className="wa-photo cursor-pointer"
         style={boxStyle(box)}
       >
-        <span className="wa-video-play">{file.loading ? <Spinner /> : <Icon name="play" aria-hidden />}</span>
+        <span className="wa-video-play">
+          <Icon name="play" aria-hidden />
+        </span>
         <span aria-hidden className="wa-video-info">
           <Icon name="video" />
           {media.size ? fileSize(media.size) : ''}
@@ -206,22 +157,25 @@ function Media({
       </button>
     );
 
+  // Só o que o visualizador não mostra é baixado direto.
+  const viewable = canViewDocument(media.name, media.mime);
   return (
-    <button type="button" disabled={download.isPending} onClick={() => download.mutate()} className="wa-file">
-      <FileCard
-        name={media.name ?? label}
-        size={media.size}
-        end={
-          <span className="wa-round">
-            {download.isPending ? (
-              <Spinner className="size-3.5" />
-            ) : (
-              <Icon name="download" size="sm" aria-label="Baixar" />
-            )}
-          </span>
-        }
-      />
-    </button>
+    <div ref={ref}>
+      <button
+        type="button"
+        aria-label={`${viewable ? 'Abrir' : 'Baixar'} ${media.name ?? label}`}
+        disabled={download.isPending}
+        onClick={() => (viewable ? onView(message) : download.mutate())}
+        className="wa-doc"
+      >
+        <FileCard
+          name={media.name ?? label}
+          size={media.size}
+          cover={covered && !file.error && !cover.failed ? cover : undefined}
+          loading={download.isPending}
+        />
+      </button>
+    </div>
   );
 }
 
@@ -270,22 +224,13 @@ function Meta({ message, status }: { message: Message; status: SentStatus | null
     <>
       {message.edited && <span>Editada</span>}
       <time dateTime={message.sentAt}>{hour(message.sentAt)}</time>
-      {status && (
-        <>
-          <Tooltip content={STATUS[status].label}>
-            <span aria-hidden className={cn('flex', STATUS[status].className)}>
-              <Icon name={STATUS_ICON[status]} size="xs" />
-            </span>
-          </Tooltip>
-          <span className="sr-only">{STATUS[status].label}</span>
-        </>
-      )}
+      {status && <MessageStatus status={status} />}
     </>
   );
 }
 
-/** Leva à mensagem citada e a destaca por um instante. */
-function showMessage(id: string) {
+/** Leva à mensagem e a destaca por um instante. */
+export function showMessage(id: string) {
   const row = document.getElementById(`wa-${id}`);
   row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   row?.animate?.([{ backgroundColor: 'var(--accent)' }, { backgroundColor: 'transparent' }], {
@@ -305,6 +250,7 @@ export function MessageBubble({
   secrecy,
   canReact,
   picking,
+  onView,
   onReply,
   onForward,
   onContextMenu,
@@ -323,6 +269,8 @@ export function MessageBubble({
   canReact: boolean;
   /** Escolhendo mensagens para encaminhar: a linha inteira marca. */
   picking?: { on: boolean; disabled: boolean; onToggle: () => void };
+  /** Abre a foto, o vídeo ou o documento no visualizador. */
+  onView: (message: Message) => void;
   onReply?: (message: Message) => void;
   onForward?: (message: Message) => void;
   /** Botão direito no balão: as mesmas opções da seta, no ponto do clique. */
@@ -333,6 +281,7 @@ export function MessageBubble({
   const anchor = useRef<HTMLSpanElement>(null);
   const [reacting, setReacting] = useState<'bar' | 'all' | null>(null);
   const react = useReaction(message, conversationId);
+  const download = useDownload(message);
   const mine = message.direction === 'OUT';
   const status = mine && !message.revoked && message.status !== 'RECEIVED' ? message.status : null;
   const from =
@@ -345,6 +294,7 @@ export function MessageBubble({
           : (message.author ?? null);
   const reactions = Object.values(message.reactions).filter(Boolean);
   const text = message.transcript ?? message.body;
+  const ready = message.media?.status === 'READY';
   const reactable =
     canReact && !message.revoked && !['SENDING', 'FAILED', 'UNCONFIRMED'].includes(message.status);
   const pick = (emoji: string) => {
@@ -366,9 +316,15 @@ export function MessageBubble({
     },
     {
       label: 'Encaminhar',
-      icon: <Icon name="undo" className="-scale-x-100" />,
+      icon: <Icon name="share-alt" />,
       hidden: !onForward,
       onClick: () => onForward?.(message),
+    },
+    {
+      label: 'Baixar',
+      icon: <Icon name="download" />,
+      hidden: !ready,
+      onClick: () => download.mutate(),
     },
     {
       label: 'Salvar como resposta rápida',
@@ -379,7 +335,6 @@ export function MessageBubble({
   ];
   const hasMenu = !picking && !message.revoked && menu.some((i) => !i.hidden);
 
-  const ready = message.media?.status === 'READY';
   const sound = message.type === 'voice' || message.type === 'audio';
   const sticker = message.type === 'sticker' && ready;
   const photo = message.type === 'image' && ready;
@@ -391,6 +346,20 @@ export function MessageBubble({
   const video = message.type === 'video' && ready;
   const over = (photo || video) && !body;
   const place = message.type === 'location' && !message.revoked && message.payload?.latitude !== undefined;
+  // No alto do balão há foto: a seta é branca, sobre um escurecido. No texto, ela cobre as letras com a cor do balão; sobre
+  // cartão, citação ou áudio, não cobre nada e fica sem fundo.
+  const headed = (!!from && first) || !!message.payload?.forwarded;
+  const tone = headed
+    ? 'text'
+    : message.replyTo
+      ? 'plain'
+      : photo || video
+        ? 'photo'
+        : message.type === 'document' && ready
+          ? 'file'
+          : message.media || place || message.type === 'contacts'
+            ? 'plain'
+            : 'text';
   // Sem transcrição, a hora do áudio fica no tocador.
   const audioMeta = sound && ready && !message.transcript;
   const meta = <Meta message={message} status={status} />;
@@ -459,7 +428,7 @@ export function MessageBubble({
         )}
         {message.payload?.forwarded && !message.revoked && (
           <span className="wa-from italic">
-            <Icon name="undo" size="xs" className="-scale-x-100" aria-hidden />
+            <Icon name="share-alt" size="xs" aria-hidden />
             Encaminhada
           </span>
         )}
@@ -476,7 +445,14 @@ export function MessageBubble({
           </p>
         )}
         {message.media && (
-          <Media message={message} conversationId={conversationId} avatar={avatar} meta={audioMeta && meta} />
+          <Media
+            message={message}
+            conversationId={conversationId}
+            avatar={avatar}
+            meta={audioMeta && meta}
+            download={download}
+            onView={onView}
+          />
         )}
         {place && (
           <a
@@ -535,6 +511,7 @@ export function MessageBubble({
                 variant="ghost"
                 size="icon-xs"
                 className="no-fill wa-menu"
+                data-tone={tone}
               >
                 <Icon name="angle-down" />
               </IconButton>
@@ -542,16 +519,32 @@ export function MessageBubble({
             items={menu}
           />
         )}
-        {reactable && !picking && (
-          <span ref={anchor} className="wa-react">
-            <IconButton
-              label="Reagir"
-              size="icon-xs"
-              aria-expanded={!!reacting}
-              onClick={() => setReacting(reacting ? null : 'bar')}
-            >
-              <Icon name="smile" />
-            </IconButton>
+        {/* Ao lado do balão: encaminhar, sempre à vista na foto, no vídeo e no documento, e reagir, com o mouse na linha. */}
+        {!picking && (reactable || (filled && onForward)) && (
+          <span className="wa-side">
+            {filled && onForward && (
+              <IconButton
+                label="Encaminhar"
+                size="icon-xs"
+                className="no-fill"
+                onClick={() => onForward(message)}
+              >
+                <Icon name="share-alt" />
+              </IconButton>
+            )}
+            {reactable && (
+              <span ref={anchor} className="wa-react">
+                <IconButton
+                  label="Reagir"
+                  size="icon-xs"
+                  className="no-fill"
+                  aria-expanded={!!reacting}
+                  onClick={() => setReacting(reacting ? null : 'bar')}
+                >
+                  <Icon name="smile" />
+                </IconButton>
+              </span>
+            )}
           </span>
         )}
       </Bubble>

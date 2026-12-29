@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
 import { cn } from '@orvya/ui/lib/utils';
+import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { fileSize } from './format';
+import { pageCount } from './pdfCover';
 
 /** Extensão do arquivo, como o WhatsApp mostra ("PDF"). */
 export const fileKind = (name: string | null | undefined) =>
@@ -17,7 +18,7 @@ const FILE_COLOR: Record<string, string> = {
 };
 
 /** Folha com a ponta dobrada, na cor do tipo e com a extensão embaixo. */
-function FileIcon({ kind }: { kind: string | undefined }) {
+export function FileIcon({ kind }: { kind: string | undefined }) {
   return (
     <span aria-hidden className={cn('wa-file-icon', FILE_COLOR[kind ?? ''] ?? 'text-muted-foreground')}>
       <svg viewBox="0 0 26 31" width="26" height="31">
@@ -29,27 +30,37 @@ function FileIcon({ kind }: { kind: string | undefined }) {
   );
 }
 
-/** Miolo do cartão de documento: o ícone, o nome em até duas linhas e, embaixo, o tipo e o tamanho. */
+/**
+ * Cartão de documento: no PDF, o alto da primeira página; embaixo, o ícone, o nome em até duas linhas, as páginas, o tipo e
+ * o tamanho. Com `cover` e sem o endereço ainda, o lugar da página fica guardado.
+ */
 export function FileCard({
   name,
   size,
-  end,
+  cover,
+  loading,
 }: {
   name: string;
   size: number | null | undefined;
-  end?: ReactNode;
+  cover?: { url: string | null; pages?: number };
+  loading?: boolean;
 }) {
   const kind = fileKind(name);
   return (
     <>
-      <FileIcon kind={kind} />
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 [overflow-wrap:anywhere]">{name}</span>
-        <span className="wa-file-details">
-          {[kind, size != null && fileSize(size)].filter(Boolean).join(' • ')}
+      {cover && <span className="wa-cover">{cover.url && <img src={cover.url} alt="" />}</span>}
+      <span className="wa-file">
+        <FileIcon kind={kind} />
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 [overflow-wrap:anywhere]">{name}</span>
+          <span className="wa-file-details">
+            {[cover?.pages && pageCount(cover.pages), kind, size != null && fileSize(size)]
+              .filter(Boolean)
+              .join(' • ')}
+          </span>
         </span>
+        {loading && <Spinner className="size-4 shrink-0 self-center" />}
       </span>
-      {end}
     </>
   );
 }
