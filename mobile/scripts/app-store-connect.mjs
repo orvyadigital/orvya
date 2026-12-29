@@ -1,5 +1,5 @@
-// Consultas ao App Store Connect usadas pelos workflows do app móvel. Só lê; quem envia o build é o xcodebuild ou o
-// Codemagic.
+// App Store Connect nos workflows do app móvel. Quem envia o build é o xcodebuild ou o Codemagic. Tudo aqui só lê, menos
+// `preparar` e `revisao`, que levam uma versão à revisão da App Store.
 //
 // Uso (com ASC_KEY_ID, ASC_ISSUER_ID e ASC_KEY_P8_BASE64 no ambiente, ou com as variáveis que o Codemagic já preenche):
 //   node scripts/app-store-connect.mjs situacao               resumo do app: versões, últimos builds e grupos internos
@@ -7,6 +7,8 @@
 //   node scripts/app-store-connect.mjs aguardar <versão> <build>   espera o processamento do build no TestFlight
 //   node scripts/app-store-connect.mjs perfil <arquivo>       guarda o perfil da App Store em vigor
 //   node scripts/app-store-connect.mjs chave <arquivo>        guarda a chave .p8 no formato que o xcodebuild lê
+//   node scripts/app-store-connect.mjs preparar <versão> <novidades>   cria a versão na loja, com o texto do arquivo
+//   node scripts/app-store-connect.mjs revisao <versão> <build>        pede a revisão; aprovada, a versão sai sozinha
 import { createPrivateKey, sign } from 'node:crypto';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -129,17 +131,48 @@ function readCredentials() {
   };
 }
 
-const request = (url, credentials) =>
-  fetch(url, { headers: { Authorization: `Bearer ${createToken(credentials)}` } });
+const EDITABLE = [
+  'PREPARE_FOR_SUBMISSION',
+  'DEVELOPER_REJECTED',
+  'REJECTED',
+  'METADATA_REJECTED',
+  'INVALID_BINARY',
+];
+const CLOSED = [
+  'READY_FOR_SALE',
+  'REPLACED_WITH_NEW_VERSION',
+  'REMOVED_FROM_SALE',
+  'DEVELOPER_REMOVED_FROM_SALE',
+];
+
+/**
+ * Versão da loja que recebe o envio: a que está em edição (a Apple só aceita uma por vez) ou `null`, para criar outra.
+ * Com uma versão já na revisão ou à espera de sair, recusa: enviar outra por cima a tiraria da fila.
+ */
+export function editableVersion(versions) {
+  const busy = versions.find(({ state }) => !EDITABLE.includes(state) && !CLOSED.includes(state));
+  if (busy) throw new Error(`A versão ${busy.version} já está em andamento na loja: ${busy.state}.`);
+  return versions.find(({ state }) => EDITABLE.includes(state)) ?? null;
+}
+
+const request = (url, credentials, method, body) =>
+  fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${createToken(credentials)}`,
+      ...(body && { 'Content-Type': 'application/json' }),
+    },
+    body: body && JSON.stringify(body),
+  });
 
 function client() {
   let credentials = readCredentials();
-  const get = async (path) => {
+  const send = async (method, path, body) => {
     const url = path.startsWith('http') ? path : `${API}${path}`;
-    let response = await request(url, credentials);
+    let response = await request(url, credentials, method, body);
     if (response.status === 401 && credentials.issuerId) {
       const individual = { ...credentials, issuerId: undefined };
-      const second = await request(url, individual);
+      const second = await request(url, individual, method, body);
       if (second.status === 401)
         throw new Error(
           'A Apple recusou a chave do App Store Connect, como chave de equipe e como individual. Os três segredos precisam ' +
@@ -150,15 +183,20 @@ function client() {
       response = second;
     }
     if (!response.ok) {
-      const body = await response.json().catch(() => null);
+      const answer = await response.json().catch(() => null);
+      // A recusa de uma revisão traz o que falta na ficha em `associatedErrors`.
       const reason =
-        body?.errors?.map((e) => `${e.code}: ${e.detail ?? e.title}`).join('; ') ?? response.statusText;
+        answer?.errors
+          ?.flatMap((e) => [e, ...Object.values(e.meta?.associatedErrors ?? {}).flat()])
+          .map((e) => `${e.code}: ${e.detail ?? e.title}`)
+          .join('; ') ?? response.statusText;
       throw new Error(
         `App Store Connect respondeu ${response.status} em ${new URL(url).pathname}: ${reason}`,
       );
     }
-    return response.json();
+    return response.status === 204 ? null : response.json();
   };
+  const get = (path) => send('GET', path);
   const all = async (path) => {
     const data = [];
     const included = [];
@@ -170,7 +208,7 @@ function client() {
     }
     return { data, included };
   };
-  return { get, all };
+  return { get, all, send };
 }
 
 async function loadApp({ get }) {
@@ -213,7 +251,7 @@ async function loadVersions({ all }, appId) {
     testflight: pre.data.filter((v) => v.attributes.platform === 'IOS').map((v) => v.attributes.version),
     store: store.data
       .filter((v) => v.attributes.platform === 'IOS')
-      .map((v) => ({ version: v.attributes.versionString, state: v.attributes.appStoreState })),
+      .map((v) => ({ id: v.id, version: v.attributes.versionString, state: v.attributes.appStoreState })),
   };
 }
 
@@ -321,6 +359,97 @@ async function chave(file) {
   writeFileSync(file, readCredentials().privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 });
 }
 
+const linked = (type, id) => ({ data: { type, id } });
+
+/** Envio à revisão ainda aberto. O que a Apple devolveu com pendências se resolve no site dela, com a resposta ao revisor. */
+async function openSubmission({ all }, appId) {
+  const { data } = await all(
+    `/v1/reviewSubmissions?filter[app]=${appId}&filter[platform]=IOS` +
+      '&filter[state]=READY_FOR_REVIEW,WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES',
+  );
+  const busy = data.find((item) => item.attributes.state !== 'READY_FOR_REVIEW');
+  if (busy) throw new Error(`Já há um envio em andamento na revisão da Apple: ${busy.attributes.state}.`);
+  return data[0] ?? null;
+}
+
+/** Antes do build, para uma chave sem permissão ou uma ficha incompleta aparecer em segundos, e não depois do Mac. */
+async function preparar(version, file) {
+  const notes = readFileSync(file, 'utf8').trim();
+  if (!notes || notes.length > 4000) throw new Error('As novidades precisam ter de 1 a 4.000 letras.');
+  const api = client();
+  const app = await loadApp(api);
+  await openSubmission(api, app.id);
+  const current = editableVersion((await loadVersions(api, app.id)).store);
+  // Sai sozinha assim que a Apple aprova.
+  const attributes = { versionString: version, releaseType: 'AFTER_APPROVAL' };
+  const { data: saved } = current
+    ? await api.send('PATCH', `/v1/appStoreVersions/${current.id}`, {
+        data: { type: 'appStoreVersions', id: current.id, attributes },
+      })
+    : await api.send('POST', '/v1/appStoreVersions', {
+        data: {
+          type: 'appStoreVersions',
+          attributes: { ...attributes, platform: 'IOS' },
+          relationships: { app: linked('apps', app.id) },
+        },
+      });
+  const { data: texts } = await api.all(`/v1/appStoreVersions/${saved.id}/appStoreVersionLocalizations`);
+  if (!texts.length) throw new Error('A versão da loja está sem ficha em nenhum idioma.');
+  for (const { id } of texts)
+    await api.send('PATCH', `/v1/appStoreVersionLocalizations/${id}`, {
+      data: { type: 'appStoreVersionLocalizations', id, attributes: { whatsNew: notes } },
+    });
+  // Sem uma conta para entrar, a Apple recusa o app. O registro é público: diz só se ela existe.
+  const { data: review } = await api.get(`/v1/appStoreVersions/${saved.id}/appStoreReviewDetail`);
+  if (!review?.attributes.demoAccountName)
+    throw new Error('Falta a conta de demonstração do revisor: App Store Connect › versão › Revisão do app.');
+  const languages = texts.map(({ attributes: { locale } }) => locale).join(', ');
+  console.log(`Versão ${version} pronta na loja (${languages}), com a conta do revisor e saída automática.`);
+}
+
+async function revisao(version, build) {
+  const api = client();
+  const app = await loadApp(api);
+  const target = editableVersion((await loadVersions(api, app.id)).store);
+  if (target?.version !== version) throw new Error(`A versão ${version} não está em edição na loja.`);
+  const found = (await loadBuilds(api, app.id)).find((b) => b.version === version && b.build === build);
+  if (found?.state !== 'VALID') throw new Error(`O build ${version} (${build}) não está pronto para a loja.`);
+  await api.send(
+    'PATCH',
+    `/v1/appStoreVersions/${target.id}/relationships/build`,
+    linked('builds', found.id),
+  );
+  const submission =
+    (await openSubmission(api, app.id)) ??
+    (
+      await api.send('POST', '/v1/reviewSubmissions', {
+        data: {
+          type: 'reviewSubmissions',
+          attributes: { platform: 'IOS' },
+          relationships: { app: linked('apps', app.id) },
+        },
+      })
+    ).data;
+  // Um envio que parou no meio já pode trazer a versão.
+  const { data: items } = await api.all(
+    `/v1/reviewSubmissions/${submission.id}/items?include=appStoreVersion`,
+  );
+  if (!items.some((item) => item.relationships?.appStoreVersion?.data?.id === target.id))
+    await api.send('POST', '/v1/reviewSubmissionItems', {
+      data: {
+        type: 'reviewSubmissionItems',
+        relationships: {
+          reviewSubmission: linked('reviewSubmissions', submission.id),
+          appStoreVersion: linked('appStoreVersions', target.id),
+        },
+      },
+    });
+  const { data: sent } = await api.send('PATCH', `/v1/reviewSubmissions/${submission.id}`, {
+    data: { type: 'reviewSubmissions', id: submission.id, attributes: { submitted: true } },
+  });
+  console.log(`Versão ${version} (${build}) enviada à revisão da Apple: ${sent.attributes.state}.`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [command, ...args] = process.argv.slice(2);
   const commands = {
@@ -329,11 +458,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     aguardar: () => aguardar(args[0], args[1]),
     perfil: () => perfil(args[0]),
     chave: () => chave(args[0]),
+    preparar: () => preparar(args[0], args[1]),
+    revisao: () => revisao(args[0], args[1]),
   };
   const run = commands[command];
   if (!run) {
     console.error(
-      'Uso: situacao | proxima [versão] | aguardar <versão> <build> | perfil <arquivo> | chave <arquivo>',
+      'Uso: situacao | proxima [versão] | aguardar <versão> <build> | perfil <arquivo> | chave <arquivo> | ' +
+        'preparar <versão> <novidades> | revisao <versão> <build>',
     );
     process.exit(2);
   }

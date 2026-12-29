@@ -9,6 +9,7 @@ import {
   createToken,
   currentProfile,
   describeCredentials,
+  editableVersion,
   nextRelease,
   readPrivateKey,
 } from './app-store-connect.mjs';
@@ -28,6 +29,18 @@ test('sobe a versão quando a pedida já existe, e o build nunca volta', () => {
   const next = nextRelease({ versions: ['2.0.0', '1.0.14'], builds: ['7', '120'], wanted: '2.0.0' });
   assert.deepEqual(next, { version: '2.0.1', build: '121', highestVersion: '2.0.0' });
   assert.equal(nextRelease({ versions: [], builds: [], wanted: '' }).build, '1');
+});
+
+test('o envio à loja usa a versão em edição, ou cria outra quando todas já saíram', () => {
+  const live = { id: '1', version: '1.0.14', state: 'READY_FOR_SALE' };
+  const draft = { id: '2', version: '2.0.0', state: 'PREPARE_FOR_SUBMISSION' };
+  assert.equal(editableVersion([live]), null);
+  assert.equal(editableVersion([draft, live]), draft);
+});
+
+test('não passa por cima de uma versão que já está na revisão ou à espera de sair', () => {
+  for (const state of ['WAITING_FOR_REVIEW', 'IN_REVIEW', 'PENDING_DEVELOPER_RELEASE'])
+    assert.throws(() => editableVersion([{ id: '2', version: '2.0.0', state }]), /já está em andamento/);
 });
 
 test('assina o acesso no formato que a Apple confere', () => {

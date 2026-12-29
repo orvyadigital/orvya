@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Monta o app assinado para a App Store e o envia ao TestFlight, só para teste interno: o build sai marcado para não poder
-# ir à revisão nem à loja. Roda no macOS, depois de `npm ci` e `pod install`.
+# Monta o app assinado para a App Store e o envia ao TestFlight, só para teste interno: sem LOJA=sim, o build sai marcado
+# para não poder ir à revisão nem à loja. Roda no macOS, depois de `npm ci` e `pod install`.
 #
 # Uso: enviar-testflight.sh <versão> <build>
 #   ENVIAR=nao monta e assina, sem enviar (ensaio).
+#   LOJA=sim deixa o build poder ir à revisão; quem a pede é `app-store-connect.mjs revisao`.
 #   Segredos no ambiente: IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD, ASC_KEY_ID, ASC_ISSUER_ID e
 #   ASC_KEY_P8_BASE64. O perfil vem da Apple; IOS_APPSTORE_PROFILE_BASE64 só vale quando a chave não responde.
 #
@@ -13,6 +14,8 @@ cd "$(dirname "$0")/.."
 
 version=$1
 build=$2
+internal_only=true
+[ "${LOJA:-nao}" != sim ] || internal_only=false
 bundle=net.orvya.ios
 plist=/usr/libexec/PlistBuddy
 
@@ -95,7 +98,7 @@ cat > "$work/ExportOptions.plist" <<PLIST
 <dict>
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>export</string>
-  <key>testFlightInternalTestingOnly</key><true/>
+  <key>testFlightInternalTestingOnly</key><$internal_only/>
   <key>signingStyle</key><string>manual</string>
   <key>signingCertificate</key><string>Apple Distribution</string>
   <key>teamID</key><string>$team</string>

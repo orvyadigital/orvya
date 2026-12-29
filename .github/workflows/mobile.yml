@@ -3,9 +3,11 @@
 #
 # O repositório é público: os passos escrevem nomes, datas e versões, nunca o conteúdo de um segredo.
 #
-# Envio ao TestFlight (só para teste interno; nada vai para revisão nem para a App Store), por um destes caminhos:
+# Envio ao TestFlight (só para teste interno), por um destes caminhos:
 #   - tag `ios-v<versão>` (ex.: ios-v2.0.0): envia o código da tag;
 #   - Actions › App móvel › Run workflow › "Enviar ao TestFlight", depois que este arquivo estiver na main.
+# Com "Enviar à revisão da App Store" marcado junto, o mesmo build segue para a Apple e, aprovado, sai na loja sozinho, com as
+# novidades de mobile/loja/novidades-ios.txt. É o único caminho que chega ao público.
 # O número do build é sempre o maior já enviado mais um; a versão, a pedida ou a próxima depois da maior. A etiqueta
 # `ensaio-testflight` num PR monta e assina o app do mesmo jeito, sem enviar.
 #
@@ -34,6 +36,10 @@ on:
     inputs:
       testflight:
         description: Enviar ao TestFlight (teste interno)
+        type: boolean
+        default: false
+      loja:
+        description: Enviar à revisão da App Store. Aprovada, a versão sai para todos na hora
         type: boolean
         default: false
       versao:
@@ -208,6 +214,7 @@ jobs:
     concurrency: { group: testflight, cancel-in-progress: false }
     env:
       ENVIAR: ${{ github.event_name == 'pull_request' && 'nao' || 'sim' }}
+      LOJA: ${{ github.event_name == 'workflow_dispatch' && inputs.loja && 'sim' || 'nao' }}
     steps:
       - *codigo
       - *node
@@ -227,6 +234,10 @@ jobs:
             [ "$GITHUB_REF_TYPE" != tag ] || PEDIDA=${GITHUB_REF_NAME#ios-v}
             node scripts/app-store-connect.mjs proxima "$PEDIDA"
           fi
+      - name: Versão na App Store
+        if: env.LOJA == 'sim'
+        env: *apple
+        run: node scripts/app-store-connect.mjs preparar '${{ steps.envio.outputs.version }}' loja/novidades-ios.txt
       - uses: actions/cache@v4
         with: *pods
       - name: Dependências nativas
@@ -246,3 +257,9 @@ jobs:
         run: |
           node scripts/app-store-connect.mjs aguardar '${{ steps.envio.outputs.version }}' '${{ steps.envio.outputs.build }}'
           echo 'TestFlight: versão ${{ steps.envio.outputs.version }}, build ${{ steps.envio.outputs.build }}, processado.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Revisão da App Store
+        if: env.LOJA == 'sim'
+        env: *apple
+        run: |
+          node scripts/app-store-connect.mjs revisao '${{ steps.envio.outputs.version }}' '${{ steps.envio.outputs.build }}'
+          echo 'App Store: versão ${{ steps.envio.outputs.version }} enviada à revisão, com saída automática.' >> "$GITHUB_STEP_SUMMARY"

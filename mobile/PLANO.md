@@ -92,7 +92,7 @@ Falta para a loja: o arquivo do Firebase (avisos), a chave de envio e o acesso �
   roteiros que percorrem as telas principais.
 - O workflow `App móvel` roda tipos, lint, testes e simulador só quando `mobile/` ou os pacotes compartilhados mudam.
 - O envio ao TestFlight sai pelo GitHub Actions ou pelo Codemagic, consulta a última versão e o último build e usa
-  números maiores. Vai só para teste interno: nada segue para revisão nem para a App Store.
+  números maiores. Vai só para teste interno; à revisão da App Store, só pelo envio próprio, descrito no README.
 
 ## Mudanças no servidor
 

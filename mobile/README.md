@@ -91,8 +91,8 @@ GRAVAR=simulador/dados.json node scripts/previa.mjs   # percorra as telas do rot
 
 ## Enviar ao TestFlight
 
-O envio vale só para teste interno: o build sai marcado para não poder ir à revisão nem à App Store. A versão e o build são
-sempre maiores que os últimos do App Store Connect.
+O envio vale só para teste interno: o build sai marcado para não poder ir à revisão nem à App Store, a não ser no envio à loja,
+descrito abaixo. A versão e o build são sempre maiores que os últimos do App Store Connect.
 
 **Pelo GitHub Actions** (o caminho em uso, sem custo), com os segredos abaixo:
 
@@ -115,6 +115,11 @@ and variables › Actions**:
 O perfil da App Store vem da Apple, com essa chave; o segredo `IOS_APPSTORE_PROFILE_BASE64` só vale quando ela não responde.
 Ele precisa ter **Push Notifications**. Com **Sign in with Apple** no perfil, o botão "Continuar com a Apple" aparece
 sozinho no envio seguinte; sem ela, o app sai sem o botão.
+
+**Revisão da App Store.** Em **Run workflow**, marcar também "Enviar à revisão da App Store". O texto de
+`loja/novidades-ios.txt` vira as novidades da versão: atualize-o antes. O envio cria a versão na loja, confere a conta do revisor,
+monta o app sem a marca de teste interno e pede a revisão. Aprovada pela Apple, a versão sai para todos sem outra
+confirmação. As capturas e a descrição são as da versão anterior; trocá-las é no App Store Connect.
 
 **Pelo Codemagic** (gasta minutos da conta): app `orvya_ios`, **Start new build**, a branch e o workflow **iOS – TestFlight**,
 descritos em `codemagic.yaml`. A chave da Apple fica na integração `Orvya ASC` da equipe, e a chave do certificado, no
