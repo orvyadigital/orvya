@@ -3,6 +3,11 @@ import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
 import { send } from './outbox';
 
+// O dublê do pacote devolve um identificador vazio, e aqui cada mensagem precisa do seu.
+jest.mock('expo-crypto', () => ({
+  randomUUID: () => jest.requireActual<typeof import('crypto')>('crypto').randomUUID(),
+}));
+
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const text = (body: string) => ({ kind: 'text' as const, body });
 let post: jest.SpyInstance;

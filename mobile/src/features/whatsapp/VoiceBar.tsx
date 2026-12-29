@@ -23,6 +23,7 @@ import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { colors, radius, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
+import { useHandler } from '@/lib/useHandler';
 import { AudioStrip } from './AudioStrip';
 import { MAX_SECONDS, type Voice, type VoiceNote, type VoicePhase } from './useVoice';
 
@@ -87,40 +88,43 @@ export function MicButton({ voice, drag, disabled }: { voice: Voice; drag: Drag;
     x.set(withSpring(0, motion.touch));
     y.set(withSpring(0, motion.touch));
   };
+  const press = useHandler(() => {
+    settled.current = false;
+    void voice.start('held');
+  });
+  const drift = useHandler((across: number, down: number) => {
+    if (settled.current) return;
+    // Um eixo por vez: quem vai para o lado não trava sem querer.
+    const sideways = -across > -down;
+    x.set(sideways ? Math.min(0, across) : 0);
+    y.set(sideways ? 0 : Math.min(0, down));
+    if (sideways && across < -CANCEL) {
+      settled.current = true;
+      voice.discard();
+      back();
+    } else if (!sideways && down < -LOCK) {
+      settled.current = true;
+      voice.lock();
+      back();
+    }
+  });
+  const letGo = useHandler((released: boolean) => {
+    if (settled.current) return;
+    settled.current = true;
+    back();
+    // Uma ligação ou um painel do sistema tirou o toque da tela: a pessoa não soltou para enviar, e decide depois.
+    if (released) void voice.send();
+    else if (voice.phase === 'asking') voice.discard();
+    else void voice.review();
+  });
   const hold = Gesture.Pan()
     .runOnJS(true)
     .enabled(!disabled)
     .activateAfterLongPress(HOLD_MS)
     .shouldCancelWhenOutside(false)
-    .onStart(() => {
-      settled.current = false;
-      void voice.start('held');
-    })
-    .onUpdate(({ translationX, translationY }) => {
-      if (settled.current) return;
-      // Um eixo por vez: quem vai para o lado não trava sem querer.
-      const sideways = -translationX > -translationY;
-      x.set(sideways ? Math.min(0, translationX) : 0);
-      y.set(sideways ? 0 : Math.min(0, translationY));
-      if (sideways && translationX < -CANCEL) {
-        settled.current = true;
-        voice.discard();
-        back();
-      } else if (!sideways && translationY < -LOCK) {
-        settled.current = true;
-        voice.lock();
-        back();
-      }
-    })
-    .onFinalize((_event, released) => {
-      if (settled.current) return;
-      settled.current = true;
-      back();
-      // Uma ligação ou um painel do sistema tirou o toque da tela: a pessoa não soltou para enviar, e decide depois.
-      if (released) void voice.send();
-      else if (voice.phase === 'asking') voice.discard();
-      else void voice.review();
-    });
+    .onStart(() => press())
+    .onUpdate(({ translationX, translationY }) => drift(translationX, translationY))
+    .onFinalize((_event, released) => letGo(released));
   const tap = Gesture.Tap()
     .runOnJS(true)
     .enabled(!disabled)

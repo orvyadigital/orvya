@@ -34,6 +34,7 @@ test('padrão de uma conta nova, igual ao do servidor', () => {
     billPaid: 'ON',
     clientViewed: 'ON',
     odsign: 'ON',
+    whatsapp: 'ON',
     news: 'ON',
   });
   // Sem nada gravado vale o mesmo, e a frequência antiga "nunca" também desliga.

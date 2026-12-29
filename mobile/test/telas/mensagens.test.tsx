@@ -246,7 +246,7 @@ describe('enviar mensagem', () => {
       `${FORM}&canal=whatsapp`,
       { me: person({ features: { whatsapp: true } }), others: ['conversas/[id]'] },
     );
-    await choose('Pelo número', 'Cível · (11) 3333-0002');
+    await choose('Pelo número, obrigatório', 'Cível · (11) 3333-0002');
     await write('Mensagem', 'Oi, {{cliente.nome}}');
     await fireEvent.press(screen.getByRole('button', { name: 'Abrir conversa' }));
     await waitFor(() => expect(screen).toHavePathname('/conversas/w-1'));

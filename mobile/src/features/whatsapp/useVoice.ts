@@ -12,6 +12,7 @@ import { Alert, AppState, Linking } from 'react-native';
 import { SETTINGS, THIS_DEVICE } from '@/lib/device';
 import { ownFile, type PickedFile } from '@/lib/files';
 import { haptics } from '@/lib/haptics';
+import { useHandler } from '@/lib/useHandler';
 import type { Sound } from './media';
 import { stopPlayback } from './playback';
 
@@ -205,25 +206,25 @@ export function useVoice({
   };
 
   // No limite de tempo, ou com o app fora da tela, a gravação para e espera a decisão.
-  const stop = useEffectEvent(() => void review());
+  const stop = useHandler(() => void review());
   const full = recording && seconds >= MAX_SECONDS;
   useEffect(() => {
     if (full) stop();
-  }, [full]);
+  }, [full, stop]);
   useEffect(() => {
     if (!recording) return;
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'background') stop();
     });
     return () => subscription.remove();
-  }, [recording]);
+  }, [recording, stop]);
   // Uma ligação, um alarme ou a Siri param o microfone sem tirar o app da tela.
   const heard = useRef(false);
   useEffect(() => {
     if (!recording) heard.current = false;
     else if (live.isRecording) heard.current = true;
     else if (heard.current) stop();
-  }, [recording, live.isRecording]);
+  }, [recording, live.isRecording, stop]);
   // A pessoa soltou o dedo no instante em que a gravação começava: nada fica gravando sozinho.
   const abandon = useEffectEvent(() => {
     if (!wanted.current) discard();

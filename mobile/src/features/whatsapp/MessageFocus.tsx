@@ -17,6 +17,7 @@ import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { alpha, colors, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
+import { useHandler } from '@/lib/useHandler';
 import { CORNER } from './MessageBubble';
 import { REACTION_BAR_HEIGHT, ReactionBar } from './Reactions';
 
@@ -84,13 +85,13 @@ export function MessageFocus({
     onClose();
     chosen.current?.();
   };
-  const leave = (action: (() => void) | null = null) => {
+  const leave = useHandler((action: (() => void) | null = null) => {
     if (chosen.current || !visible) return;
     chosen.current = action;
     setVisible(false);
     // O sistema avisa ao terminar; se não avisar, a escolha não se perde.
     setTimeout(finish, Platform.OS === 'ios' ? 350 : 0);
-  };
+  });
   const run = (action: () => void) => () => leave(action);
   return (
     <Modal
