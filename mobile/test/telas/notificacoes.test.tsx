@@ -6,26 +6,22 @@ import { chooseFromMenus, openedMenus } from '../menu';
 import { freezeToday } from '../relogio';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
 
-// A linha de verdade depende da camada nativa de gestos: aqui, `swipe` faz o que ela faz ao ser arrastada.
-jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
+// O arrasto tem os próprios testes: aqui, `swipe` faz a ação direta de cada lado, como a linha ao ser arrastada.
+jest.mock('@/components/SwipeRow', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  const { useImperativeHandle } = jest.requireActual<typeof import('react')>('react');
   return {
-    __esModule: true,
-    SwipeDirection: { LEFT: 'left', RIGHT: 'right' },
-    default: function Swipeable({
-      ref,
-      children,
+    closeSwipeRow: () => undefined,
+    SwipeRow: ({
       enabled,
-      onSwipeableWillOpen,
-    }: {
-      ref: React.Ref<{ close: () => void }>;
-      children: React.ReactNode;
-      enabled: boolean;
-      onSwipeableWillOpen: (direction: string) => void;
-    }) {
-      useImperativeHandle(ref, () => ({ close: () => undefined }));
-      const props = { onSwipe: enabled ? onSwipeableWillOpen : undefined };
+      leading,
+      trailing,
+      children,
+    }: Record<string, never> & { children: React.ReactNode }) => {
+      const sides = { right: leading, left: trailing } as unknown as Record<
+        string,
+        { onPress: () => void }[]
+      >;
+      const props = { onSwipe: enabled ? (side: string) => sides[side][0].onPress() : undefined };
       return <View {...props}>{children}</View>;
     },
   };
@@ -295,7 +291,7 @@ describe('uma notificação', () => {
     chooseFromMenus('Marcar como não lida');
     await open();
     const line = await row(/Novo andamento recebido/);
-    const actions = ['Marcar como não lida', 'Marcar como importante', 'Selecionar'];
+    const actions = ['Marcar como não lida', 'Marcar como importante', 'Excluir', 'Selecionar'];
     expect(line.props.accessibilityActions.map(({ name }: { name: string }) => name)).toEqual(actions);
     await fireEvent(line, 'longPress');
     expect(openedMenus.map(({ options }) => options)).toEqual([actions]);
