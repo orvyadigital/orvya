@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.11.0] — 29/12/2026
+
+- WhatsApp: conversas com novo desenho, ícones, visualizador de imagens e documentos e tela de envio de arquivos.
+- WhatsApp: a lista de conversas mostra a situação da última mensagem enviada pelo escritório.
+- WhatsApp por QR Code: o escritório inicia conversas e responde livremente, sem limite por hora ou por dia.
+- CRM: Caixa de entrada, Tarefas, Audiências, Prazos e Eventos agora têm página própria no menu.
+
 ## [3.10.0] — 28/12/2026
 
 - Chat do atendimento dentro do Orvya, com um assistente que responde na hora e já sabe quem você é
