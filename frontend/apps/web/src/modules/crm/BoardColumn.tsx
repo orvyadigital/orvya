@@ -1,19 +1,19 @@
 import { useState, type ReactNode } from 'react';
 import { useDroppable } from '@dnd-kit/core';
-import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
-import { Button, Dropdown, Icon, IconButton, useToast, type MenuItem } from '@orvya/ui';
+import { ACTIVITY_TYPE_LABEL, type ActivityType } from '@orvya/shared';
+import { Button, Dropdown, Icon, IconButton, useToast, type ButtonProps, type MenuItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { errorMessage } from '@/lib/api';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import type { BoardColumn as Column } from './api';
+import { countLabel, type CrmTypePage } from './pages';
 import { StageBadge } from './StageBadge';
-
-export const countLabel = (total: number) =>
-  `${total.toLocaleString('pt-BR')} ${total === 1 ? 'atividade' : 'atividades'}`;
 
 /** Uma coluna do quadro: o status com a contagem e as ações, os cartões com rolagem própria e o "Adicionar" no rodapé. */
 export function BoardColumn({
   column,
+  types,
+  text,
   collapsed,
   onCollapse,
   blocked,
@@ -24,6 +24,9 @@ export function BoardColumn({
   children,
 }: {
   column: Column;
+  /** O que dá para adicionar aqui: um tipo só abre direto; com mais, o botão abre a lista. */
+  types: readonly ActivityType[];
+  text: Pick<CrmTypePage, 'one' | 'many' | 'none'>;
   collapsed: boolean;
   onCollapse: (collapsed: boolean) => void;
   /** Durante o arraste: a atividade não pode vir para cá. */
@@ -43,11 +46,23 @@ export function BoardColumn({
   // A atividade nasce em aberto: só se adiciona direto nas colunas em aberto.
   const addItems: MenuItem[] =
     stage.status === 'OPEN'
-      ? ACTIVITY_TYPES.filter(canCreate).map((type) => ({
+      ? types.filter(canCreate).map((type) => ({
           label: ACTIVITY_TYPE_LABEL[type],
           onClick: () => onCreate(type),
         }))
       : [];
+  const addButton = (props: ButtonProps) => (
+    <Button
+      {...props}
+      variant="ghost"
+      size="sm"
+      className="w-full justify-start"
+      icon={<Icon name="plus" />}
+      aria-label={`Adicionar ${text.one} em ${stage.name}`}
+    >
+      Adicionar
+    </Button>
+  );
   const loadMore = () =>
     void flight(async () => {
       setLoading(true);
@@ -92,7 +107,7 @@ export function BoardColumn({
         </h2>
         <span className="text-sm font-semibold text-muted-foreground tabular-nums">
           <span aria-hidden>{total.toLocaleString('pt-BR')}</span>
-          <span className="sr-only">{countLabel(total)}</span>
+          <span className="sr-only">{countLabel(total, text)}</span>
         </span>
         <span className="ml-auto flex shrink-0 items-center opacity-0 group-focus-within/column:opacity-100 group-hover/column:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
           {manageItems.length > 0 && (
@@ -120,7 +135,7 @@ export function BoardColumn({
         {items.length > 0 ? (
           <ul className="m-0 flex flex-col gap-2 p-0">{children}</ul>
         ) : (
-          <p className="m-0 px-1 py-6 text-center text-sm text-muted-foreground">Nenhuma atividade.</p>
+          <p className="m-0 px-1 py-6 text-center text-sm text-muted-foreground">{text.none}</p>
         )}
         {nextCursor && (
           <Button variant="link" size="sm" className="mt-2 w-full" loading={loading} onClick={loadMore}>
@@ -130,21 +145,11 @@ export function BoardColumn({
       </div>
       {addItems.length > 0 && (
         <footer className="px-2 pb-2">
-          <Dropdown
-            trigger={(props) => (
-              <Button
-                {...props}
-                variant="ghost"
-                size="sm"
-                className="w-full justify-start"
-                icon={<Icon name="plus" />}
-                aria-label={`Adicionar atividade em ${stage.name}`}
-              >
-                Adicionar
-              </Button>
-            )}
-            items={addItems}
-          />
+          {types.length === 1 ? (
+            addButton({ onClick: () => onCreate(types[0]) })
+          ) : (
+            <Dropdown trigger={addButton} items={addItems} />
+          )}
         </footer>
       )}
     </section>

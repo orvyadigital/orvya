@@ -75,6 +75,7 @@ import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
 import { NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
 import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
+import { crmMenu } from '@/modules/crm/pages';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
@@ -107,8 +108,6 @@ interface NavItem {
   countLabel?: string;
   /** Ponto de situação das buscas de processos (só no Monitor de buscas). */
   children?: NavItem[];
-  /** Subcaminho que tem item próprio no menu e não deve destacar este. */
-  exclude?: string;
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
   /** Classes somadas às do rótulo (ex.: o degradê do Orvya IA). */
@@ -227,7 +226,7 @@ function MainNavigation() {
           countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade',
         }),
   };
-  // CRM: só o quadro, até o escritório ter WhatsApp; com ele, vira grupo, e as não lidas aparecem no grupo e na Caixa de entrada.
+  // CRM: um subitem por tipo de atividade (29/12/2026). Com o WhatsApp, a Caixa de entrada vem antes, e as não lidas aparecem nela e no grupo.
   const conversations =
     whatsapp.data && (whatsapp.data.connections.length > 0 || perms.can('admin.access'))
       ? { count: whatsapp.data.unread, countLabel: 'não lidas' }
@@ -236,13 +235,8 @@ function MainNavigation() {
     to: '/app/crm',
     label: 'CRM',
     icon: <Icon name={APP_NAV_ICONS.crm} />,
-    ...(conversations && {
-      ...conversations,
-      children: [
-        { to: '/app/crm', label: 'Atividades', exclude: '/app/crm/conversas' },
-        { to: '/app/crm/conversas', label: 'Caixa de entrada', ...conversations },
-      ],
-    }),
+    ...conversations,
+    children: crmMenu(conversations),
   };
   const items: NavItem[] = [
     { to: '/app/workspace', label: 'Início', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
@@ -305,11 +299,7 @@ function MainNavigation() {
   const isActive = (i: NavItem, child = false) => {
     const [to, search] = i.to.split('?');
     const paths = Array.isArray(i.match) ? i.match : [i.match ?? to];
-    if (
-      !paths.some((path) => loc.pathname === path || loc.pathname.startsWith(`${path}/`)) ||
-      (i.exclude && loc.pathname.startsWith(i.exclude))
-    )
-      return false;
+    if (!paths.some((path) => loc.pathname === path || loc.pathname.startsWith(`${path}/`))) return false;
     // A visão na consulta (`?view=`) só distingue subitens; o item simples vale para todas.
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');

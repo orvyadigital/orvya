@@ -8,6 +8,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@orvya/ui/shadcn/breadcrumb';
+import { CRM_PAGES } from '@/modules/crm/pages';
 
 const SECTIONS: Record<string, string> = {
   workspace: 'Início',
@@ -96,7 +97,11 @@ const TABS: Record<string, string> = {
 /** Seções com abas no topo: a aba marcada já diz onde a pessoa está. */
 const TABBED_SECTIONS = new Set(['financial', 'profile', 'dashboards']);
 /** Listas de segundo nível abertas direto pelo menu principal ou pelo de Configurações. */
-const TOP_PAGES = new Set(['documents/templates', 'lawsuit-search/results']);
+const TOP_PAGES = new Set([
+  'documents/templates',
+  'lawsuit-search/results',
+  ...CRM_PAGES.map(({ slug }) => `crm/${slug}`),
+]);
 type Crumb = { path: string; title: string };
 const normalize = (title: string) => title.trim();
 

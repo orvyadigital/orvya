@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import type { Activity } from '@/modules/activities/api';
 import { moveCard, type Board, type Stage } from './api';
 import CrmPage from './CrmPage';
+import { CRM_PAGES, type CrmTypePage } from './pages';
 
 const quickAdd = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/auth', () => ({
@@ -70,7 +71,7 @@ const board = (canManage = true): Board => ({
   canManage,
 });
 
-function open(query = '', data = board()) {
+function open(query = '', data = board(), page?: CrmTypePage) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
@@ -79,7 +80,7 @@ function open(query = '', data = board()) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/app/crm${query}`]}>
         <FeedbackProvider>
-          <CrmPage />
+          <CrmPage page={page} />
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -113,6 +114,23 @@ describe('quadro do CRM', () => {
       expect.objectContaining({ due: 'TODAY', people: 'owner', roles: 'RESPONSIBLE', sort: 'priority:desc' }),
       { signal: expect.any(AbortSignal) },
     );
+  });
+
+  it('na página de um tipo, só ele é pedido, contado e adicionado', async () => {
+    const hearings = CRM_PAGES.find(({ type }) => type === 'HEARING')!;
+    // O tipo do endereço não vale aqui.
+    open('?types=TASK', { ...board(), total: 1 }, hearings);
+    await screen.findByRole('region', { name: 'Quadro de audiências' });
+    expect(screen.getByRole('heading', { level: 1, name: 'Audiências' })).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith('/crm/board', expect.objectContaining({ types: 'HEARING' }), {
+      signal: expect.any(AbortSignal),
+    });
+    expect(screen.getAllByText('1 audiência').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Nenhuma audiência.').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar audiência' }));
+    expect(quickAdd).toHaveBeenLastCalledWith('HEARING');
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar audiência em Em andamento' }));
+    expect(quickAdd).toHaveBeenLastCalledWith('HEARING', { stageId: 'doing' });
   });
 
   it('move pelo menu do cartão, sem arrastar', async () => {

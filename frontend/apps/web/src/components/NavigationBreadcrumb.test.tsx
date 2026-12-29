@@ -89,8 +89,8 @@ it('os detalhes do envelope ficam direto sob Assinatura digital, sem o elo que s
   ]);
 });
 
-it('o chat do WhatsApp não tem trilha, e as outras páginas do CRM continuam com ela', async () => {
-  for (const path of ['/app/crm/conversas', '/app/crm/conversas/c1']) {
+it('o chat do WhatsApp e os quadros por tipo não têm trilha, e as outras páginas do CRM continuam com ela', async () => {
+  for (const path of ['/app/crm/conversas', '/app/crm/conversas/c1', '/app/crm/prazos']) {
     render(
       <MemoryRouter initialEntries={[path]}>
         <NavigationBreadcrumb />

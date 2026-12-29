@@ -46,17 +46,13 @@ import type { Activity } from '@/modules/activities/api';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
 import { canMoveTo, invalidateStages, useBoard, type BoardFilters, type Stage } from './api';
 import { BoardCard, CardGhost } from './BoardCard';
-import { BoardColumn, countLabel } from './BoardColumn';
+import { BoardColumn } from './BoardColumn';
+import { ALL_ACTIVITIES, countLabel, type CrmTypePage } from './pages';
 import { StageModal } from './StageModal';
 import { useMoveActivity } from './useMoveActivity';
 
 type Due = 'ALL' | 'TODAY' | 'OVERDUE' | 'UPCOMING';
-const DUE: { value: Due; label: string }[] = [
-  { value: 'ALL', label: 'Todas' },
-  { value: 'TODAY', label: 'Vencem hoje' },
-  { value: 'OVERDUE', label: 'Atrasadas' },
-  { value: 'UPCOMING', label: 'Próximas' },
-];
+const DUE: Due[] = ['ALL', 'TODAY', 'OVERDUE', 'UPCOMING'];
 /** Sem escolha, as em aberto vão pela data mais próxima e as encerradas, da última para a primeira. */
 const SORTS = [
   { value: '', label: 'Ordenar: padrão' },
@@ -70,8 +66,10 @@ const instructions = { draggable: 'Para mover pelo teclado, use “Mover para”
 const FOLD = ['collapsed', 'expanded'] as const;
 const foldName = (stage: Stage) => `crm_${stage.id}`;
 
-/** CRM: as atividades do escritório em quadro, uma coluna por status. */
-export default function CrmPage() {
+/** CRM: as atividades do escritório em quadro, uma coluna por status. Com `page`, só as de um tipo. */
+export default function CrmPage({ page }: { page?: CrmTypePage }) {
+  const text = page ?? ALL_ACTIVITIES;
+  const types = page ? [page.type] : ACTIVITY_TYPES;
   const me = useMe();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
@@ -86,9 +84,9 @@ export default function CrmPage() {
   const [dragging, setDragging] = useState<{ activity: Activity; from: Stage } | null>(null);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
 
-  const due = DUE.find(({ value }) => value === get('due'))?.value ?? 'ALL';
+  const due = DUE.find((value) => value === get('due')) ?? 'ALL';
   const sort = SORTS.some(({ value }) => value === get('sort')) ? get('sort') : '';
-  const chosen = { people: get('people'), types: get('types'), priority: get('priority') };
+  const chosen = { people: get('people'), types: page ? '' : get('types'), priority: get('priority') };
   const filters: BoardFilters = {
     due: due === 'ALL' ? undefined : due,
     sort: sort || undefined,
@@ -96,7 +94,7 @@ export default function CrmPage() {
     people: chosen.people || undefined,
     // "Responsável" é só quem responde pela atividade, por si ou pela equipe.
     roles: chosen.people ? 'RESPONSIBLE' : undefined,
-    types: chosen.types || undefined,
+    types: page?.type ?? (chosen.types || undefined),
     priority: chosen.priority || undefined,
   };
   const board = useBoard(filters);
@@ -117,12 +115,17 @@ export default function CrmPage() {
           label: member.userId === me.user.id ? `${member.name} (eu)` : member.name,
         })),
     },
-    {
-      key: 'types',
-      title: 'Tipo',
-      multiple: true,
-      options: ACTIVITY_TYPES.map((type) => ({ value: type, label: ACTIVITY_TYPE_LABEL[type] })),
-    },
+    // Na página de um tipo, não há o que escolher.
+    ...(page
+      ? []
+      : [
+          {
+            key: 'types',
+            title: 'Tipo',
+            multiple: true,
+            options: ACTIVITY_TYPES.map((type) => ({ value: type, label: ACTIVITY_TYPE_LABEL[type] })),
+          },
+        ]),
     {
       key: 'priority',
       title: 'Prioridade',
@@ -231,7 +234,7 @@ export default function CrmPage() {
   return (
     <>
       <PageHeader
-        title="CRM"
+        title={text.title}
         actions={
           <>
             {canManage && (
@@ -239,7 +242,10 @@ export default function CrmPage() {
                 Adicionar status
               </Button>
             )}
-            {headerItems.length > 0 && (
+            {page && canCreate(page.type) && (
+              <AddActionButton text={`Adicionar ${page.one}`} onClick={() => quickAdd(page.type)} />
+            )}
+            {!page && headerItems.length > 0 && (
               <Dropdown
                 align="end"
                 trigger={(props) => <AddActionButton text="Adicionar atividade" {...props} />}
@@ -253,19 +259,24 @@ export default function CrmPage() {
         <div className="page-toolbar" role="group" aria-label="Controles do quadro">
           <SearchBox
             value={get('q')}
-            inputLabel="Pesquisar atividades no quadro"
+            inputLabel={`Pesquisar ${text.many} no quadro`}
             onCommit={(q) => set({ q })}
           />
           <Segmented<Due>
             ariaLabel="Vencimento"
             value={due}
             onChange={(value) => set({ due: value === 'ALL' ? null : value })}
-            options={DUE}
+            options={[
+              { value: 'ALL', label: text.due.all },
+              { value: 'TODAY', label: text.due.today },
+              { value: 'OVERDUE', label: text.due.overdue },
+              { value: 'UPCOMING', label: text.due.upcoming },
+            ]}
           />
           <FilterButton title="Filtros do quadro" groups={groups} value={chosen} onApply={set} />
           <div className="w-48">
             <Select
-              aria-label="Ordenar atividades"
+              aria-label={`Ordenar ${text.many}`}
               value={sort}
               onChange={(event) => set({ sort: event.target.value })}
               options={SORTS}
@@ -292,7 +303,7 @@ export default function CrmPage() {
             >
               <div
                 role="region"
-                aria-label="Quadro de atividades"
+                aria-label={`Quadro de ${text.many}`}
                 aria-busy={board.isPlaceholderData || undefined}
                 tabIndex={0}
                 data-horizontal-scroll
@@ -305,6 +316,8 @@ export default function CrmPage() {
                     <BoardColumn
                       key={stage.id}
                       column={column}
+                      types={types}
+                      text={text}
                       collapsed={isFolded(stage)}
                       onCollapse={(collapsed) => fold(stage, collapsed)}
                       blocked={
@@ -336,9 +349,9 @@ export default function CrmPage() {
                 {dragging && <CardGhost activity={dragging.activity} people={people} />}
               </DragOverlay>
             </DndContext>
-            {/* Só para leitor de tela: avisa quantas atividades a busca e os filtros deixaram no quadro. */}
+            {/* Só para leitor de tela: avisa quantas a busca e os filtros deixaram no quadro. */}
             <p className="sr-only" aria-live="polite">
-              {countLabel(board.data.total)}
+              {countLabel(board.data.total, text)}
             </p>
           </>
         )}
