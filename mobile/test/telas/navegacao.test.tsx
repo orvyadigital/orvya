@@ -1,6 +1,6 @@
 import { renderRouter } from 'expo-router/testing-library';
 import { useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Alert, ScrollView, Text } from 'react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import * as AppRoot from '@/app/_layout';
@@ -10,16 +10,17 @@ import SignInScreen from '@/app/entrar';
 import * as AppStack from '@/app/(app)/_layout';
 import * as AppTabs from '@/app/(app)/(abas)/_layout';
 import { TabHeader } from '@/components/Screen';
+import { useFloatingScroll } from '@/components/FloatingSpace';
 import { useUnsavedGuard } from '@/components/FormScreen';
 import { useHeaderLeft } from '@/components/Header';
 import { useHiddenTabBar } from '@/components/TabBar';
-import { AssistantTab } from '@/features/assistente/AssistantScreen';
+import { AssistantScreen } from '@/features/assistente/AssistantScreen';
 import { api } from '@/lib/api';
 import { openHref } from '@/lib/links';
 import { goBack, useTabPress } from '@/lib/navigation';
 import { secureStore } from '@/lib/secure-store';
 import { storage } from '@/lib/storage';
-import { CONFIG, messageBox, status, type } from '../dados/assistente';
+import { CONFIG, messageBox, status } from '../dados/assistente';
 import {
   act,
   fireEvent,
@@ -45,10 +46,15 @@ function Matter() {
   return <Text onPress={() => setDirty(true)}>Escrever uma nota</Text>;
 }
 /** Diz se a tela tem, ou não, o botão de voltar. */
-const Contacts = () => {
+const Consultations = () => {
   const left = useHeaderLeft();
   return <Text>{left?.({}) === null ? 'Sem voltar' : 'Com voltar'}</Text>;
 };
+/** Uma aba que rola. */
+function Processes() {
+  const scrolled = useFloatingScroll();
+  return <ScrollView testID="lista-de-processos" onScroll={scrolled} />;
+}
 const Search = () => (
   <>
     <Text onPress={goBack}>Voltar da pesquisa</Text>
@@ -121,17 +127,18 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
       '(app)/_layout': AppStack as never,
       '(app)/(abas)/_layout': AppTabs as never,
       '(app)/(abas)/agenda': Agenda,
-      '(app)/(abas)/processos': Blank,
+      '(app)/(abas)/contatos': Blank,
+      '(app)/(abas)/processos': Processes,
       '(app)/(abas)/publicacoes': Publications,
-      '(app)/(abas)/assistente': AssistantTab,
       '(app)/(abas)/conversas': Blank,
+      '(app)/assistente/nova': AssistantScreen,
       '(app)/assistente/conversas': Blank,
       '(app)/(cheia)/prazos': Blank,
       '(app)/busca': Search,
       '(app)/configuracoes': Blank,
       '(app)/notificacoes': Blank,
       '(app)/perfil/index': Blank,
-      '(app)/contatos/index': Contacts,
+      '(app)/atendimentos/index': Consultations,
       '(app)/contatos/(folha)/novo': Blank,
       '(app)/processos/[id]': Matter,
     },
@@ -143,10 +150,10 @@ async function openTabs(received: number, me = ME, answers: Record<string, unkno
 test('o app abre na Agenda, e as abas têm nome e posição em português', async () => {
   await openTabs(12);
   await showBar();
-  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 3 de 3')).toBeTruthy();
+  expect(await screen.findByLabelText('Publicações, 12 a tratar, aba 4 de 4')).toBeTruthy();
   expect(screen.getByText('12')).toBeTruthy();
-  expect(screen.getByLabelText('Agenda, aba 1 de 3')).toBeSelected();
-  await fireEvent.press(screen.getByLabelText('Processos, aba 2 de 3'));
+  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeSelected();
+  await fireEvent.press(screen.getByLabelText('Processos, aba 3 de 4'));
   expect(screen).toHavePathname('/processos');
   expect(server.missing).toEqual([]);
 });
@@ -154,16 +161,16 @@ test('o app abre na Agenda, e as abas têm nome e posição em português', asyn
 test('a barra de abas dá lugar à barra da seleção e volta depois', async () => {
   await openTabs(0);
   await testRouter.push('/publicacoes');
-  expect(await screen.findByLabelText('Agenda, aba 1 de 3')).toBeTruthy();
+  expect(await screen.findByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
   await fireEvent.press(screen.getByText('Selecionar'));
-  expect(screen.queryByLabelText('Agenda, aba 1 de 3')).toBeNull();
+  expect(screen.queryByLabelText('Agenda, aba 1 de 4')).toBeNull();
   await fireEvent.press(screen.getByText('Cancelar'));
-  expect(screen.getByLabelText('Agenda, aba 1 de 3')).toBeTruthy();
+  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
 });
 
 test('sem publicações no plano, a aba some e nada é pedido ao servidor', async () => {
   await openTabs(12, person({ features: { ...ME.features, publications: false } }));
-  expect(await screen.findByLabelText('Processos, aba 2 de 2')).toBeTruthy();
+  expect(await screen.findByLabelText('Processos, aba 3 de 3')).toBeTruthy();
   expect(screen.queryByText('Publicações')).toBeNull();
   expect(server.sent('GET /publications/counts')).toEqual([]);
 });
@@ -172,7 +179,7 @@ describe('Conversas do WhatsApp na barra', () => {
   test('é a última aba e mostra as não lidas', async () => {
     await openTabs(0, WITH_WHATSAPP, { 'GET /whatsapp/summary': summary });
     await showBar();
-    await fireEvent.press(await screen.findByLabelText('Conversas, 3 conversas não lidas, aba 4 de 4'));
+    await fireEvent.press(await screen.findByLabelText('Conversas, 3 conversas não lidas, aba 5 de 5'));
     expect(screen).toHavePathname('/conversas');
     expect(server.missing).toEqual([]);
   });
@@ -194,33 +201,56 @@ describe('Conversas do WhatsApp na barra', () => {
     storage.set('conversas-do-escritorio', ME.tenant!.id);
     await openTabs(0, WITH_WHATSAPP, { 'GET /whatsapp/summary': () => new Promise(() => undefined) });
     await showBar();
-    expect(screen.getByLabelText('Conversas, aba 4 de 4')).toBeTruthy();
+    expect(screen.getByLabelText('Conversas, aba 5 de 5')).toBeTruthy();
   });
 });
 
-describe('Orvya IA na barra', () => {
+describe('o botão flutuante do Orvya IA', () => {
   const HAS_IT = { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG };
+  const MIC = 'Ditar para o Orvya IA';
 
-  test('vem antes das Conversas do WhatsApp, com a conversa na própria aba', async () => {
-    await openTabs(0, WITH_WHATSAPP, { ...HAS_IT, 'GET /whatsapp/summary': summary });
-    await showBar();
-    await fireEvent.press(await screen.findByLabelText('Orvya IA, aba 4 de 5'));
-    expect(screen).toHavePathname('/assistente');
-    await type('Quais prazos vencem?');
-    // O texto continua lá depois de passar por outra aba.
-    await fireEvent.press(screen.getByLabelText('Agenda, aba 1 de 5'));
-    await fireEvent.press(screen.getByLabelText('Orvya IA, aba 4 de 5'));
-    expect(messageBox().props.value).toBe('Quais prazos vencem?');
-    await fireEvent.press(screen.getByLabelText('Conversas'));
-    expect(screen).toHavePathname('/assistente/conversas');
+  test('fica fora da barra e abre uma conversa nova', async () => {
+    await openTabs(0, ME, HAS_IT);
+    await fireEvent.press(await screen.findByLabelText('Abrir o Orvya IA'));
+    expect(screen.queryByLabelText(/^Orvya IA, aba/)).toBeNull();
+    expect(screen).toHavePathname('/assistente/nova');
+    expect(messageBox()).toBeTruthy();
     expect(server.missing).toEqual([]);
+  });
+
+  test('ao rolar, sobra só o emblema; de volta ao começo, ele abre de novo', async () => {
+    await openTabs(0, ME, HAS_IT);
+    await testRouter.push('/processos');
+    expect(await screen.findByLabelText(MIC)).toBeTruthy();
+    const scroll = (y: number) =>
+      fireEvent.scroll(screen.getByTestId('lista-de-processos'), {
+        nativeEvent: { contentOffset: { x: 0, y } },
+      });
+    await scroll(80);
+    expect(screen.queryByLabelText(MIC)).toBeNull();
+    expect(screen.getByLabelText('Abrir o Orvya IA')).toBeTruthy();
+    await scroll(0);
+    expect(screen.getByLabelText(MIC)).toBeTruthy();
+  });
+
+  test('dá lugar à barra da seleção', async () => {
+    await openTabs(0, ME, HAS_IT);
+    await testRouter.push('/publicacoes');
+    expect(await screen.findByLabelText('Abrir o Orvya IA')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Selecionar'));
+    expect(screen.queryByLabelText('Abrir o Orvya IA')).toBeNull();
+  });
+
+  test('sem o Orvya IA no escritório, não aparece', async () => {
+    await openTabs(0);
+    await waitFor(() => expect(storage.get('assistente-do-escritorio')).toBeNull());
+    expect(screen.queryByLabelText('Abrir o Orvya IA')).toBeNull();
   });
 
   test('até o servidor responder, vale a última resposta para este escritório', async () => {
     storage.set('assistente-do-escritorio', ME.tenant!.id);
     await openTabs(0, ME, { 'GET /captain/status': () => new Promise(() => undefined) });
-    await showBar();
-    expect(screen.getByLabelText('Orvya IA, aba 4 de 4')).toBeTruthy();
+    expect(await screen.findByLabelText('Abrir o Orvya IA')).toBeTruthy();
   });
 });
 
@@ -232,7 +262,7 @@ describe('menu lateral', () => {
     expect(screen.getByLabelText('Publicações, 12 a tratar')).not.toBeSelected();
     await fireEvent.press(screen.getByLabelText('Processos'));
     expect(screen).toHavePathname('/processos');
-    await waitFor(() => expect(screen.queryByText('Contatos')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Atendimentos')).toBeNull());
   });
 
   test('a pesquisa cresce de dentro do menu e, na volta, ele continua aberto', async () => {
@@ -242,30 +272,30 @@ describe('menu lateral', () => {
     expect(screen).toHavePathname('/busca');
     await fireEvent.press(await screen.findByText('Voltar da pesquisa'));
     expect(screen).toHavePathname('/agenda');
-    expect(screen.getByText('Contatos')).toBeTruthy();
+    expect(screen.getByText('Atendimentos')).toBeTruthy();
     // Da pesquisa para outra aba, ele não fica aberto por cima dela.
     await fireEvent.press(screen.getByLabelText('Pesquisar no escritório'));
     await fireEvent.press(await screen.findByText('Abrir um aviso'));
     expect(screen).toHavePathname('/processos');
-    await waitFor(() => expect(screen.queryByText('Contatos')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Atendimentos')).toBeNull());
   });
 
   test('abre pelo botão, tira a tela do alcance do VoiceOver e fecha tocando nela', async () => {
     await openTabs(0);
-    expect(screen.queryByText('Contatos')).toBeNull();
+    expect(screen.queryByText('Atendimentos')).toBeNull();
     await fireEvent.press(await screen.findByLabelText('Abrir o menu'));
-    expect(await screen.findByText('Contatos')).toBeTruthy();
+    expect(await screen.findByText('Atendimentos')).toBeTruthy();
     expect(screen.queryByText('Título da Agenda')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Fechar o menu'));
-    await waitFor(() => expect(screen.queryByText('Contatos')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Atendimentos')).toBeNull());
     expect(screen.getByText('Título da Agenda')).toBeTruthy();
   });
 
   test('puxar da borda abre, e a escolha leva à tela e recolhe o menu', async () => {
     await openTabs(0);
     await drag(260, 300);
-    await fireEvent.press(await screen.findByText('Contatos'));
-    expect(screen).toHavePathname('/contatos');
+    await fireEvent.press(await screen.findByText('Atendimentos'));
+    expect(screen).toHavePathname('/atendimentos');
     await testRouter.back();
     expect(screen).toHavePathname('/agenda');
     await waitFor(() => expect(screen.queryByText('Atendimentos')).toBeNull());
@@ -274,7 +304,7 @@ describe('menu lateral', () => {
   test('puxar pouco não abre', async () => {
     await openTabs(0);
     await drag(60, 0);
-    expect(screen.queryByText('Contatos')).toBeNull();
+    expect(screen.queryByText('Atendimentos')).toBeNull();
   });
 });
 
@@ -292,17 +322,17 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
         .map(({ props }) => props.accessibilityLabel),
     ).toEqual([
       'Meu perfil',
+      'Assinatura digital',
       'Agenda',
-      'Processos',
-      'Publicações, 12 a tratar',
-      'Orvya IA',
       'CRM',
       'Contatos',
+      'Processos',
       'Atendimentos',
-      'Documentos',
-      'Assinatura digital',
       'Financeiro',
       'Cobranças',
+      'Documentos',
+      'Publicações, 12 a tratar',
+      'Orvya IA',
       'Configurações',
       'Notificações',
     ]);
@@ -316,25 +346,25 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
   test('marca a área aberta, e escolher outra troca a tela, sem empilhar', async () => {
     await openTabs(0);
     expect(menu().getByLabelText('Agenda')).toBeSelected();
-    await fireEvent.press(menu().getByLabelText('Contatos'));
-    expect(screen).toHavePathname('/contatos');
-    expect(menu().getByLabelText('Contatos')).toBeSelected();
+    await fireEvent.press(menu().getByLabelText('Atendimentos'));
+    expect(screen).toHavePathname('/atendimentos');
+    expect(menu().getByLabelText('Atendimentos')).toBeSelected();
     // Tocar na área já aberta não abre outra.
-    await fireEvent.press(menu().getByLabelText('Contatos'));
+    await fireEvent.press(menu().getByLabelText('Atendimentos'));
     await fireEvent.press(menu().getByLabelText('Configurações'));
     expect(screen).toHavePathname('/configuracoes');
-    expect(menu().getByLabelText('Contatos')).not.toBeSelected();
+    expect(menu().getByLabelText('Atendimentos')).not.toBeSelected();
     await testRouter.back();
     expect(screen).toHavePathname('/agenda');
   });
 
   test('só a área escolhida no menu fica sem o botão de voltar', async () => {
     await openTabs(0);
-    await fireEvent.press(menu().getByLabelText('Contatos'));
+    await fireEvent.press(menu().getByLabelText('Atendimentos'));
     expect(backOf()).toBeNull();
     // Aberta de dentro de um registro, a área tem para onde voltar.
     await testRouter.push('/processos/p1');
-    await testRouter.push('/contatos');
+    await testRouter.push('/atendimentos');
     expect(backOf()).toBeTruthy();
   });
 
@@ -348,11 +378,11 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
     await openTabs(0);
     await testRouter.push('/processos/p1');
     await fireEvent.press(await screen.findByText('Escrever uma nota'));
-    await fireEvent.press(menu().getByLabelText('Contatos'));
+    await fireEvent.press(menu().getByLabelText('Atendimentos'));
     expect(screen).toHavePathname('/processos/p1');
     answer = 'Descartar alterações';
-    await fireEvent.press(menu().getByLabelText('Contatos'));
-    await waitFor(() => expect(screen).toHavePathname('/contatos'));
+    await fireEvent.press(menu().getByLabelText('Atendimentos'));
+    await waitFor(() => expect(screen).toHavePathname('/atendimentos'));
     expect(answers).toEqual(['Descartar alterações?', 'Descartar alterações?']);
     jest.restoreAllMocks();
   });
@@ -380,7 +410,7 @@ test('no iPad em pé, valem a barra de baixo e o menu que se abre', async () => 
   await openTabs(0);
   expect(screen.queryByTestId('menu-fixo')).toBeNull();
   expect(await screen.findByLabelText('Abrir o menu')).toBeTruthy();
-  expect(screen.getByLabelText('Agenda, aba 1 de 3')).toBeTruthy();
+  expect(screen.getByLabelText('Agenda, aba 1 de 4')).toBeTruthy();
 });
 
 test('o formulário não tem botão na barra: fecha arrastando e, com o VoiceOver, pelo gesto de sair', async () => {

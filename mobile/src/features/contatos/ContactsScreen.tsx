@@ -1,12 +1,11 @@
-import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button } from '@/components/Button';
-import { headerIcons } from '@/components/Header';
+import { Button, IconButton } from '@/components/Button';
 import { SkeletonRows } from '@/components/Loading';
-import { ListHeader, PagedList } from '@/components/Screen';
+import { ListHeader, PagedList, TabHeader } from '@/components/Screen';
 import { SelectField } from '@/components/Select';
 import { EmptyState } from '@/components/States';
+import { Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { useAddMenu } from '@/features/comum/addActions';
@@ -27,7 +26,7 @@ import {
 } from './filters';
 import { useContacts } from './queries';
 
-/** Clientes e contatos do escritório: visões, pesquisa, filtros e as ações de cada um. */
+/** Aba Contatos, os clientes e contatos do escritório: visões, pesquisa, filtros e as ações de cada um. */
 export function ContactsScreen() {
   const add = useAddMenu(['CONTACT']);
   const tagName = useTagNames();
@@ -46,15 +45,10 @@ export function ContactsScreen() {
     setFilters(NO_FILTERS);
   };
   return (
-    <>
-      <Stack.Screen
-        options={{
-          title: 'Contatos',
-          headerRight: () =>
-            headerIcons([
-              { icon: 'plus', label: 'Adicionar contato', hidden: !add.available, ...add.button },
-            ]),
-        }}
+    <Page tab>
+      <TabHeader
+        title="Contatos"
+        actions={add.available && <IconButton icon="plus" label="Adicionar contato" {...add.button} />}
       />
       <PagedList
         list={list}
@@ -151,7 +145,7 @@ export function ContactsScreen() {
           </>
         )}
       </FilterSheet>
-    </>
+    </Page>
   );
 }
 

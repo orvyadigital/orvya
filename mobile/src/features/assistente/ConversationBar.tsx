@@ -3,7 +3,6 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import { headerIcons } from '@/components/Header';
 import { visibleActions, type MenuAction, type MenuContent } from '@/components/Menu';
 import { OrvyaIA } from '@/components/OrvyaIA';
-import { TabHeader } from '@/components/Screen';
 
 /** A marca no meio da barra, enquanto a conversa não tem título. */
 export const Brand = () => <OrvyaIA form="horizontal" width={144} label="Orvya IA" />;
@@ -16,7 +15,6 @@ export const ConversationBar = memo(function ConversationBar({
   title,
   isNew,
   readOnly,
-  tab,
   onList,
   onNew,
   menu,
@@ -25,8 +23,6 @@ export const ConversationBar = memo(function ConversationBar({
   /** Conversa ainda em branco: só a lista das outras interessa. */
   isNew: boolean;
   readOnly: boolean;
-  /** Na aba do Orvya IA, o cabeçalho é o das abas, com o menu lateral. */
-  tab?: boolean;
   onList: () => void;
   onNew: () => void;
   /** Opções da conversa aberta. */
@@ -40,7 +36,6 @@ export const ConversationBar = memo(function ConversationBar({
           { icon: 'ellipsis-h', label: 'Opções da conversa', menu },
         ],
   );
-  if (tab) return <TabHeader title={title} brand={isNew && <Brand />} actions={actions} />;
   return (
     <Stack.Screen
       options={{

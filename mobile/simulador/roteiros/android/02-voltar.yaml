@@ -8,14 +8,14 @@ name: Android, o voltar do sistema
 # Fecha o menu lateral, e não o app.
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
-    visible: 'Contatos'
+    visible: 'Atendimentos'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: a05-menu-lateral
 - back
 - waitForAnimationToEnd
 - assertVisible: 'Hoje, .*'
-- assertNotVisible: 'Contatos'
+- assertNotVisible: 'Atendimentos'
 # Uma lista suspensa.
 - tapOn: 'Adicionar'
 - extendedWaitUntil:

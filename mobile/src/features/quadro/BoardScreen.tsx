@@ -1,6 +1,14 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import {
   ACTIVITY_TYPE_LABEL,
   ACTIVITY_TYPES,
@@ -11,7 +19,9 @@ import {
 import { Counter } from '@/components/Badge';
 import { useBottomSpace } from '@/components/BottomSpace';
 import { IconButton } from '@/components/Button';
+import { useFloatingRoom, useFloatingScroll } from '@/components/FloatingSpace';
 import { headerIcons, useHeaderLeft } from '@/components/Header';
+import { Icon } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
 import type { MenuAction } from '@/components/Menu';
 import { ListHeader } from '@/components/Screen';
@@ -33,7 +43,7 @@ import { confirm } from '@/lib/dialogs';
 import { plural } from '@/lib/format';
 import { useRefetchOnFocus, useRefresh } from '@/lib/lists';
 import { useRefreshAreas } from '@/lib/refresh';
-import { colors, space } from '@/theme';
+import { alpha, colors, floatingShadow, size, space } from '@/theme';
 import { BoardCard } from './BoardCard';
 import { useBoard } from './queries';
 import { canMoveTo, type BoardColumn, type Stage } from './stages';
@@ -69,12 +79,14 @@ const TYPES = ACTIVITY_TYPES.map((type) => ({
 }));
 const PRIORITIES = PRIORITY_LEVELS.map((level) => ({ value: String(level), label: PRIORITY_LABEL[level] }));
 
-/** O pedaço da próxima coluna que aparece ao lado mostra que o quadro continua. */
-const PEEK = 44;
-const MAX_COLUMN = 340;
-const GAP = space.md;
+/** A partir desta largura, como no iPad, cabem colunas lado a lado; abaixo dela, cada uma ocupa a tela inteira. */
+const SIDE_BY_SIDE = 700;
+const COLUMN = 340;
 
-/** Quadro das atividades: uma coluna por status do escritório, lado a lado. */
+/**
+ * Quadro das atividades: uma coluna por status do escritório. No celular, uma de cada vez, na largura da tela; passa-se de uma
+ * para outra arrastando ou pelas setas, que só aparecem do lado em que há mais colunas.
+ */
 export function BoardScreen() {
   const perms = usePerms();
   const toast = useToast();
@@ -82,7 +94,12 @@ export function BoardScreen() {
   const headerLeft = useHeaderLeft();
   const { nameOf } = useMembers();
   const people = useMemberOptions();
-  const { width } = useWindowDimensions();
+  const window = useWindowDimensions();
+  /** Largura do quadro: ao lado do menu fixo, menor que a da janela. */
+  const [room, setRoom] = useState(window.width);
+  const strip = useRef<ComponentRef<typeof ScrollView>>(null);
+  /** Coluna no começo da tela. */
+  const [first, setFirst] = useState(0);
   const [term, setTerm] = useState('');
   const [filters, setFilters] = useState(CLEARED);
   const [filtering, setFiltering] = useState(false);
@@ -104,7 +121,18 @@ export function BoardScreen() {
   const board = query.data;
   const stages = board?.columns.map(({ stage }) => stage) ?? [];
   const canManage = !!board?.canManage && !perms.readOnly;
-  const columnWidth = Math.min(MAX_COLUMN, width - space.lg - GAP - PEEK);
+  const single = room < SIDE_BY_SIDE;
+  const columnWidth = single ? room - space.lg * 2 : COLUMN;
+  // Com uma coluna por vez, o respiro de uma e o da outra somam a tela inteira.
+  const gap = single ? space.lg * 2 : space.md;
+  const step = columnWidth + gap;
+  /** Última coluna que pode ficar no começo da tela. */
+  const end = Math.max(0, Math.ceil((stages.length * step - gap + space.lg * 2 - room) / step));
+  const at = Math.min(first, end);
+  const slide = (by: -1 | 1) => {
+    const next = Math.min(end, Math.max(0, at + by));
+    strip.current?.scrollTo({ x: next * step, animated: true });
+  };
 
   const change = async (run: () => Promise<unknown>, done: string) => {
     if (busy) return;
@@ -234,45 +262,56 @@ export function BoardScreen() {
           <SkeletonRows rows={6} />
         )
       ) : (
-        <ScrollView
-          horizontal
-          testID="quadro"
-          accessibilityLabel="Quadro de atividades"
-          showsHorizontalScrollIndicator={false}
-          keyboardDismissMode="on-drag"
-          decelerationRate="fast"
-          // No celular, para sempre com uma coluna inteira à vista.
-          snapToInterval={columnWidth + GAP}
-          disableIntervalMomentum
-          style={styles.fill}
-          contentContainerStyle={styles.columns}
-        >
-          {board.columns.map((column, index) => (
-            <Column
-              key={column.stage.id}
-              column={column}
-              width={columnWidth}
-              manage={manage(column.stage, index)}
-              add={add(column.stage)}
-              onRefresh={() => query.refetch()}
-              onEnd={() => void loadMore(column)}
-              menuOf={(activity) => {
-                const can = activityPermissions(activity, perms);
-                const moves: MenuAction[] = stages
-                  .filter((to) => to.id !== column.stage.id && canMoveTo(activity, can, to))
-                  .map((to) => ({
-                    label: `Mover para ${to.name}`,
-                    icon: 'exchange',
-                    onPress: () => void actions.move(activity, to),
-                  }));
-                const [first, ...rest] = actions.menuOf(activity).actions;
-                return {
-                  actions: [...moves, ...(first ? [{ ...first, divided: moves.length > 0 }] : []), ...rest],
-                };
-              }}
-            />
-          ))}
-        </ScrollView>
+        <View style={styles.fill} onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.width)}>
+          <ScrollView
+            ref={strip}
+            horizontal
+            testID="quadro"
+            accessibilityLabel="Quadro de atividades"
+            showsHorizontalScrollIndicator={false}
+            keyboardDismissMode="on-drag"
+            decelerationRate="fast"
+            // Para sempre com uma coluna inteira à vista.
+            snapToInterval={step}
+            scrollEventThrottle={32}
+            onScroll={({ nativeEvent }) =>
+              setFirst(Math.max(0, Math.round(nativeEvent.contentOffset.x / step)))
+            }
+            disableIntervalMomentum
+            style={styles.fill}
+            contentContainerStyle={[styles.columns, { gap }]}
+          >
+            {board.columns.map((column, index) => (
+              <Column
+                key={column.stage.id}
+                column={column}
+                width={columnWidth}
+                manage={manage(column.stage, index)}
+                add={add(column.stage)}
+                onRefresh={() => query.refetch()}
+                onEnd={() => void loadMore(column)}
+                menuOf={(activity) => {
+                  const can = activityPermissions(activity, perms);
+                  const moves: MenuAction[] = stages
+                    .filter((to) => to.id !== column.stage.id && canMoveTo(activity, can, to))
+                    .map((to) => ({
+                      label: `Mover para ${to.name}`,
+                      icon: 'exchange',
+                      onPress: () => void actions.move(activity, to),
+                    }));
+                  const [first, ...rest] = actions.menuOf(activity).actions;
+                  return {
+                    actions: [...moves, ...(first ? [{ ...first, divided: moves.length > 0 }] : []), ...rest],
+                  };
+                }}
+              />
+            ))}
+          </ScrollView>
+          {at > 0 && <SideArrow side="left" label={`Ver ${stages[at - 1].name}`} onPress={() => slide(-1)} />}
+          {at < end && (
+            <SideArrow side="right" label={`Ver ${stages[at + 1].name}`} onPress={() => slide(1)} />
+          )}
+        </View>
       )}
       <FilterSheet
         open={filtering}
@@ -331,6 +370,22 @@ export function BoardScreen() {
   );
 }
 
+/** Seta semitransparente sobre o quadro, do lado em que há mais colunas. */
+function SideArrow({ side, label, onPress }: { side: 'left' | 'right'; label: string; onPress: () => void }) {
+  return (
+    <View pointerEvents="box-none" style={[styles.side, { [side]: space.xs }]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onPress}
+        style={({ pressed }) => [styles.arrow, pressed && styles.arrowPressed]}
+      >
+        <Icon name={side === 'left' ? 'angle-left' : 'angle-right'} size="button" />
+      </Pressable>
+    </View>
+  );
+}
+
 function Column({
   column: { stage, items, total },
   width,
@@ -348,7 +403,8 @@ function Column({
   onRefresh: () => Promise<unknown>;
   onEnd: () => void;
 }) {
-  const bottom = useBottomSpace();
+  const bottom = useBottomSpace() + useFloatingRoom();
+  const scrolled = useFloatingScroll();
   const refresh = useRefresh(onRefresh);
   return (
     <View style={{ width }}>
@@ -393,6 +449,8 @@ function Column({
           </Block>
         )}
         nestedScrollEnabled
+        onScroll={scrolled}
+        scrollEventThrottle={32}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
@@ -411,7 +469,18 @@ function Column({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  columns: { gap: GAP, paddingHorizontal: space.lg },
+  columns: { paddingHorizontal: space.lg },
+  side: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center' },
+  arrow: {
+    ...floatingShadow,
+    width: size.touch,
+    height: size.touch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: size.touch / 2,
+    backgroundColor: alpha(colors.raised, 0.72),
+  },
+  arrowPressed: { backgroundColor: colors.raised },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.xs, minHeight: 44 },
   name: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm },
   title: { flexShrink: 1 },

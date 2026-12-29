@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { alpha, colors, fonts, gradient, layers, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { BottomSpace } from './BottomSpace';
+import { useFloatingHidden } from './FloatingSpace';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
@@ -44,6 +45,7 @@ export function TabBarSpace({
 /** Tira a barra de abas da frente enquanto a tela mostra a própria barra no lugar (seleção de vários itens). */
 export function useHiddenTabBar(hidden: boolean) {
   const hide = use(HideContext);
+  useFloatingHidden(hidden);
   useEffect(() => {
     if (!hidden) return;
     hide(true);

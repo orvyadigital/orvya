@@ -16,13 +16,14 @@ import { useSideDrawer } from '@/components/SideDrawer';
 import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
+import { useHasAssistant } from '@/features/assistente/status';
 import { useUnreadCount } from '@/features/notificacoes/useUnreadCount';
 import { useAuth, useMe, usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
 import { chooseTab } from '@/lib/navigation';
 import { colors, fonts, radius, size, space, useWindowControls } from '@/theme';
-import { useTabs, type Tab } from './useTabs';
+import { useTabs } from './useTabs';
 
 interface Entry {
   icon: IconName;
@@ -35,12 +36,9 @@ interface Entry {
   current?: boolean;
 }
 
-/** Abas que ficam só na barra de baixo. No menu fixo, que toma o lugar dela, aparecem todas. */
-const ONLY_BELOW = new Set(['assistente', 'conversas']);
 /** O que se abre pelo menu: a primeira parte do endereço de cada área. */
 export const MENU_AREAS = [
   'quadro',
-  'contatos',
   'atendimentos',
   'documentos',
   'assinaturas',
@@ -87,37 +85,54 @@ export function SideMenu({ docked }: { docked?: boolean }) {
   const isHere = (name: string) => (docked ? area === name : pathname === `/${name}`);
 
   const tabs = useTabs();
-  const entryOf = ({ name, label, icon, badge, waiting }: Tab): Entry => ({
-    icon,
-    label,
-    current: isHere(name),
-    badge: badge && waiting ? { text: badge, spoken: waiting } : undefined,
-    onPress: choose(() => {
-      openHref(`/${name}` as Href);
-      chooseTab(name);
-    }),
-  });
+  const assistant = useHasAssistant();
+  const tabOf = (name: string): Entry[] =>
+    tabs
+      .filter((tab) => tab.name === name)
+      .map(({ label, icon, badge, waiting }) => ({
+        icon,
+        label,
+        current: isHere(name),
+        badge: badge && waiting ? { text: badge, spoken: waiting } : undefined,
+        onPress: choose(() => {
+          openHref(`/${name}` as Href);
+          chooseTab(name);
+        }),
+      }));
   const areaOf = (name: (typeof MENU_AREAS)[number], entry: Omit<Entry, 'onPress' | 'current'>): Entry => ({
     ...entry,
     current: isHere(name),
     onPress: go(`/${name}`),
   });
-  const work: Entry[] = [
-    areaOf('quadro', { icon: 'kanban', label: 'CRM' }),
-    areaOf('contatos', { icon: 'user', label: 'Contatos' }),
-    areaOf('atendimentos', { icon: 'user-sound', label: 'Atendimentos' }),
-    areaOf('documentos', { icon: 'file-alt', label: 'Documentos' }),
+  /** A ordem é a do menu do web (AppShell.tsx). */
+  const entries: Entry[] = [
     areaOf('assinaturas', {
       icon: 'odsign',
       label: 'Assinatura digital',
       hidden: !perms.feature('odsign'),
     }),
+    ...tabOf('agenda'),
+    areaOf('quadro', { icon: 'kanban', label: 'CRM' }),
+    // No celular, as conversas ficam só na barra de baixo; no menu fixo, que toma o lugar dela, junto do CRM, como no web.
+    ...(docked ? tabOf('conversas') : []),
+    ...tabOf('contatos'),
+    ...tabOf('processos'),
+    areaOf('atendimentos', { icon: 'user-sound', label: 'Atendimentos' }),
     areaOf('financeiro', {
       icon: 'dollar-sign',
       label: 'Financeiro',
       hidden: !financial && !perms.can('honoraries.access'),
     }),
     areaOf('cobrancas', { icon: 'hand-holding-usd', label: 'Cobranças', hidden: !financial }),
+    areaOf('documentos', { icon: 'file-alt', label: 'Documentos' }),
+    ...tabOf('publicacoes'),
+    {
+      icon: 'assistant',
+      label: 'Orvya IA',
+      current: isHere('assistente'),
+      hidden: !docked || !assistant,
+      onPress: go('/assistente/nova'),
+    },
     {
       icon: 'briefcase',
       label: 'Trocar de escritório',
@@ -155,9 +170,7 @@ export function SideMenu({ docked }: { docked?: boolean }) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.entries, { paddingBottom: bottom + size.touch + space.xxl }]}
       >
-        <Entries
-          entries={[...tabs.filter(({ name }) => docked || !ONLY_BELOW.has(name)).map(entryOf), ...work]}
-        />
+        <Entries entries={entries} />
       </ScrollView>
       <MenuFooter
         bottom={bottom}
@@ -260,6 +273,7 @@ function Entries({ entries }: { entries: Entry[] }) {
 const AREAS = new Set<string>([
   ...MENU_AREAS,
   'agenda',
+  'contatos',
   'processos',
   'publicacoes',
   'assistente',

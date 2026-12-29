@@ -1,7 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Loading } from '@/components/Loading';
-import { TabHeader } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Page } from '@/components/Surface';
 import { Brand } from './ConversationBar';
@@ -9,20 +8,17 @@ import { ConversationView } from './ConversationView';
 import { useSubject } from './open';
 import { useAssistant } from './status';
 
-/** Aba do Orvya IA: a conversa continua ali enquanto a pessoa usa as outras. */
-export const AssistantTab = () => <Conversations id={null} tab />;
-
 /**
  * Conversa por cima das outras telas: uma nova (`/assistente/nova`, com o registro de origem quando há um) ou uma guardada
- * (`/assistente/[id]`).
+ * (`/assistente/[id]`). `ditar` vem do microfone do botão flutuante.
  */
 export function AssistantScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, ditar } = useLocalSearchParams<{ id?: string; ditar?: string }>();
   // Um aviso tocado pode pedir outra conversa com esta tela já aberta.
-  return <Conversations key={id ?? 'nova'} id={id ?? null} />;
+  return <Conversations key={id ?? 'nova'} id={id ?? null} dictate={!!ditar} />;
 }
 
-function Conversations({ id, tab }: { id: string | null; tab?: boolean }) {
+function Conversations({ id, dictate }: { id: string | null; dictate: boolean }) {
   const assistant = useAssistant();
   const subject = useSubject();
   const [session, setSession] = useState(0);
@@ -33,17 +29,13 @@ function Conversations({ id, tab }: { id: string | null; tab?: boolean }) {
         key={session}
         id={session ? null : id}
         subject={session ? null : subject}
-        tab={tab}
+        dictate={dictate && !session}
         onNew={startOver}
       />
     );
   return (
-    <Page tab={tab}>
-      {tab ? (
-        <TabHeader title="Orvya IA" brand={<Brand />} />
-      ) : (
-        <Stack.Screen options={{ title: 'Orvya IA', headerTitle: Brand, headerTitleAlign: 'center' }} />
-      )}
+    <Page>
+      <Stack.Screen options={{ title: 'Orvya IA', headerTitle: Brand, headerTitleAlign: 'center' }} />
       {assistant.loading ? (
         <Loading />
       ) : assistant.error ? (

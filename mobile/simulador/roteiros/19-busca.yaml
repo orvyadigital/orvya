@@ -7,7 +7,7 @@ name: Pesquisa
     timeout: 120000
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
-    visible: 'Contatos'
+    visible: 'Atendimentos'
     timeout: 60000
 # A pesquisa do rodapé cresce até a tela inteira.
 - tapOn: 'Pesquisar no escritório'

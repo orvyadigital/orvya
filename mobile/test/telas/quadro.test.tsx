@@ -49,6 +49,24 @@ test('uma coluna por status, com o total, e o cartão abre a atividade', async (
   expect(screen).toHavePathname('/atividades/a1');
 });
 
+test('as setas aparecem só do lado em que há mais colunas', async () => {
+  await open();
+  expect(await screen.findByLabelText('Ver Em revisão')).toBeTruthy();
+  expect(screen.queryByLabelText('Ver A concluir')).toBeNull();
+  const width = 390;
+  await fireEvent(screen.getByTestId('quadro').parent!, 'layout', {
+    nativeEvent: { layout: { width, height: 700 } },
+  });
+  const scroll = (x: number) =>
+    fireEvent.scroll(screen.getByTestId('quadro'), { nativeEvent: { contentOffset: { x, y: 0 } } });
+  await scroll(width);
+  expect(screen.getByLabelText('Ver A concluir')).toBeTruthy();
+  expect(screen.getByLabelText('Ver Concluída')).toBeTruthy();
+  await scroll(width * 2);
+  expect(screen.getByLabelText('Ver Em revisão')).toBeTruthy();
+  expect(screen.queryByLabelText('Ver Concluída')).toBeNull();
+});
+
 test('"Mover para" leva o cartão na hora e grava a coluna', async () => {
   await open({ 'POST /crm/activities/a1/move': { ...activity(), stage: STAGES[1] } });
   const card = await screen.findByLabelText(/^Prazo: Contestação/);

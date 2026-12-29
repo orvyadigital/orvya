@@ -3,8 +3,11 @@ import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AreaScreen, backOptions, HeaderButton, modalOptions, stackHeaderOptions } from '@/components/Header';
+import { FloatingSpace } from '@/components/FloatingSpace';
 import { DockedMenu } from '@/components/SideDrawer';
 import { SheetFrame } from '@/components/SheetFrame';
+import { AssistantButton } from '@/features/assistente/AssistantButton';
+import { useHasAssistant } from '@/features/assistente/status';
 import { MENU_AREAS, SideMenu } from '@/features/menu/SideMenu';
 import { AppBackground } from '@/features/notificacoes/AppBackground';
 import { useMe } from '@/lib/auth';
@@ -17,6 +20,8 @@ export const unstable_settings = { anchor: '(abas)' };
 const isSheet = (route: string) => route.includes('(folha)');
 const isFullScreen = (route: string) => route.includes('(cheia)');
 const isModal = (route: string) => isSheet(route) || isFullScreen(route);
+/** Telas com a própria caixa ou o teclado embaixo, sem o botão do Orvya IA. As abas põem o delas, acima da barra. */
+const NO_BUTTON = /^(\(abas\)|assistente\/.*|conversas\/\[id\]\/index|conversas\/\[id\]|busca)$/;
 const AREA_SCREENS = new Set<string>(MENU_AREAS.flatMap((area) => [area, `${area}/index`]));
 const isArea = (route: string) => AREA_SCREENS.has(route);
 
@@ -83,10 +88,12 @@ function Area({ route, children }: { route: { key: string; name: string }; child
   const { docked } = useLayout();
   const first = useNavigationState(({ routes }) => routes[1]?.key === route.key);
   const main = docked && first && isArea(route.name);
+  const assistant = useHasAssistant();
+  const floats = assistant && !isModal(route.name) && !NO_BUTTON.test(route.name);
   return (
     <AreaScreen value={main}>
       {isArea(route.name) && <Stack.Screen options={backOptions(main)} />}
-      {children}
+      <FloatingSpace button={floats ? AssistantButton : null}>{children}</FloatingSpace>
     </AreaScreen>
   );
 }

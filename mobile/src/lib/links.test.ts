@@ -73,6 +73,7 @@ test.each([
   ['/app/odsign/settings', '/assinaturas'],
   ['/app/odsign/envelopes', '/assinaturas'],
   ['/app/odsign/envelopes/e1', '/assinaturas/e1'],
+  ['/app/captain', '/assistente/nova'],
   ['/app/captain/q1', '/assistente/q1'],
   ['/app/crm', '/quadro'],
   ['/app/crm/conversas', '/conversas'],

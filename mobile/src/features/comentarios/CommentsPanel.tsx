@@ -14,6 +14,7 @@ import {
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFloatingHidden } from '@/components/FloatingSpace';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -110,6 +111,8 @@ export function CommentsPanel({ entity, id }: { entity: RecordEntity; id: string
   };
 
   const comments = query.data;
+  // A caixa de comentário ocupa o fim da tela.
+  useFloatingHidden(!perms.readOnly);
   return (
     <Animated.View style={[styles.fill, lift]}>
       {comments?.length ? (

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PUBLICATION_STATUS_LABEL } from '@orvya/shared';
 import { Badge } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
+import { useFloatingScroll } from '@/components/FloatingSpace';
 import { headerIcons } from '@/components/Header';
 import { Skeleton, SkeletonCards } from '@/components/Loading';
 import type { MenuAction } from '@/components/Menu';
@@ -124,6 +125,7 @@ function Detail({
   }, []);
   const [marks, setMarks] = useState(true);
   const reading = useRef<FlatList<TextBlock>>(null);
+  const scrolled = useFloatingScroll();
   /** Indo para o fim: a altura do que ainda não foi desenhado é uma estimativa, e o fim muda enquanto a lista chega lá. */
   const skipping = useRef(false);
   const skipText = () => {
@@ -219,6 +221,8 @@ function Detail({
         renderItem={({ item, index }) => <TextCardLine block={item} first={index === 0} />}
         style={styles.fill}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}
+        onScroll={scrolled}
+        scrollEventThrottle={32}
         onContentSizeChange={() => {
           if (skipping.current) reading.current?.scrollToEnd({ animated: false });
         }}

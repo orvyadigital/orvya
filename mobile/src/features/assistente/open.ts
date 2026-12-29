@@ -9,12 +9,15 @@ export interface Subject extends RecordRef {
   type: Mention['type'] | 'consultation';
 }
 
-/** Conversa nova por cima da tela atual, sem mexer na que está na aba do Orvya IA. */
+/** Conversa nova por cima da tela atual. As de antes estão na lista de conversas. */
 const NEW = '/assistente/nova';
 
-/** Abre uma conversa nova; com um registro, ela já começa com ele citado e com as perguntas prontas dele. */
-export function openAssistant(subject?: Subject) {
-  if (!subject) return openForm(NEW);
+/**
+ * Abre uma conversa nova; com um registro, ela já começa com ele citado e com as perguntas prontas dele. Com `dictate`, a caixa
+ * já abre com o teclado, para falar pelo microfone dele.
+ */
+export function openAssistant(subject?: Subject, { dictate }: { dictate?: boolean } = {}) {
+  if (!subject) return openForm(NEW, {}, { ditar: dictate ? '1' : undefined });
   const { type, id, label } = subject;
   if (type === 'activity') return openForm(NEW, {}, { atividade: id, atividadeNome: label });
   if (type === 'document') return openForm(NEW, {}, { documento: id, documentoNome: label });

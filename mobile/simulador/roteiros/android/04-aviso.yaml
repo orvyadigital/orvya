@@ -9,7 +9,7 @@ name: Android, aviso com o app encerrado
     timeout: 120000
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
-    visible: 'Contatos'
+    visible: 'Atendimentos'
     timeout: 60000
 - tapOn: 'Notificações.*'
 - extendedWaitUntil:

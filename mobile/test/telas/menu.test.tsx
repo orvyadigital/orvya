@@ -42,21 +42,21 @@ test('mostra só as áreas liberadas para a pessoa', async () => {
   expect(server.missing).toEqual([]);
 });
 
-test('a foto vem no alto, e os itens, em sequência, sem o que mora na barra de baixo', async () => {
+test('a foto vem no alto, e os itens, na ordem do menu do web, sem o que mora na barra de baixo', async () => {
   await open();
   const names = (await screen.findAllByRole('button')).map(({ props }) => props.accessibilityLabel);
   expect(names).toEqual([
     'Meu perfil',
+    'Assinatura digital',
     'Agenda',
-    'Processos',
-    'Publicações',
     'CRM',
     'Contatos',
+    'Processos',
     'Atendimentos',
-    'Documentos',
-    'Assinatura digital',
     'Financeiro',
     'Cobranças',
+    'Documentos',
+    'Publicações',
     'Configurações',
     'Notificações',
   ]);

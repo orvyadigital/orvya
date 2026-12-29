@@ -17,15 +17,17 @@ name: Escuro, as outras abas
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 68-escuro-publicacoes
-- tapOn: 'Orvya IA, aba.*'
+- tapOn: 'Abrir o Orvya IA'
 - extendedWaitUntil:
     visible: 'Mensagem para o Orvya IA.*'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 69-escuro-assistente
+- tapOn: 'Voltar'
+- waitForAnimationToEnd
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
-    visible: 'Contatos'
+    visible: 'Atendimentos'
     timeout: 60000
 - waitForAnimationToEnd
 - tapOn: 'Meu perfil'

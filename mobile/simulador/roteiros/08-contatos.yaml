@@ -10,7 +10,7 @@ name: Contatos
     start: 0%, 50%
     end: 85%, 50%
 - extendedWaitUntil:
-    visible: 'Contatos'
+    visible: 'Atendimentos'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 23-menu

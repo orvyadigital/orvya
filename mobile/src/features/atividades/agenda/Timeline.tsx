@@ -2,6 +2,7 @@ import { useRef, type ComponentRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { useBottomSpace } from '@/components/BottomSpace';
+import { useFloatingScroll } from '@/components/FloatingSpace';
 import { Menu, spokenActions, visibleActions } from '@/components/Menu';
 import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
@@ -62,6 +63,9 @@ export function Timeline({
 }) {
   const bottom = useBottomSpace();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrolled = useFloatingScroll();
+  /** A tela já abre rolada até a hora de agora: o botão flutuante só se recolhe quando é a pessoa que rola. */
+  const dragged = useRef(false);
   const placed = useRef(false);
   /** Largura das sete colunas, para saber em qual delas o dedo está. */
   const width = useRef(0);
@@ -113,6 +117,11 @@ export function Timeline({
       <ScrollView
         ref={scroll}
         testID="day-hours"
+        onScrollBeginDrag={() => {
+          dragged.current = true;
+        }}
+        onScroll={(event) => dragged.current && scrolled(event)}
+        scrollEventThrottle={32}
         style={styles.fill}
         contentContainerStyle={{ paddingBottom: bottom }}
         scrollIndicatorInsets={{ bottom }}

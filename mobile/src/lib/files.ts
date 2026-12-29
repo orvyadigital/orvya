@@ -120,6 +120,13 @@ export const openFile = (request: FileRequest): Promise<void> =>
     else await Sharing.shareAsync(file.uri);
   });
 
+/** Mostra no visualizador do sistema um arquivo que já está no aparelho, como o que ainda vai ser enviado. */
+export async function previewFile({ uri, name }: Pick<PickedFile, 'uri' | 'name'>): Promise<void> {
+  const file = new File(uri);
+  if (await file.canPreview().catch(() => false)) await file.preview({ title: name });
+  else await Sharing.shareAsync(uri);
+}
+
 /** Baixa o arquivo e abre as opções de salvar, enviar e imprimir do iPhone. Termina quando elas se fecham. */
 export const shareFile = (request: FileRequest): Promise<void> =>
   once(presentations, `compartilhar ${keyOf(request)}`, async () => {

@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useLasting } from '@/lib/lasting';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { LIMIT_REACHED, READ_ONLY } from './errors';
@@ -27,6 +28,12 @@ export interface AssistantStatus {
 }
 
 export const STATUS_KEY = ['captain', 'status'] as const;
+
+/** O escritório tem o Orvya IA: mostra o botão flutuante e a entrada do menu fixo. */
+export function useHasAssistant(): boolean {
+  const { loading, error, visible } = useAssistant();
+  return useLasting('assistente-do-escritorio', !loading && !error, visible('copilot'));
+}
 
 /** Situação do Orvya IA para a pessoa. Depois de cada uso, atualize a área `captain`. */
 export function useAssistant(): AssistantStatus {

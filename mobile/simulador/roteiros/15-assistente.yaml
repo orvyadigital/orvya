@@ -5,7 +5,7 @@ name: Orvya IA
 - extendedWaitUntil:
     visible: 'Hoje, .*'
     timeout: 120000
-- tapOn: 'Orvya IA, aba.*'
+- tapOn: 'Abrir o Orvya IA'
 - extendedWaitUntil:
     visible: 'Mensagem para o Orvya IA.*'
     timeout: 60000

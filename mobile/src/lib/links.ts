@@ -176,7 +176,7 @@ export function hrefFor(link: string | null | undefined): Href | null {
       // O aviso da conta parada aponta para as configurações, que ficam no computador: a lista explica o que fazer.
       return withParams('/assinaturas', { situacao: query.get('situacao') ?? query.get('pasta') });
     case 'captain':
-      return isId(id) ? `/assistente/${id}` : '/assistente';
+      return isId(id) ? `/assistente/${id}` : '/assistente/nova';
     case 'alerts':
       return '/notificacoes';
     case 'reports':
@@ -196,7 +196,7 @@ export function hrefFor(link: string | null | undefined): Href | null {
   }
 }
 
-const TABS = new Set(['/agenda', '/processos', '/publicacoes', '/assistente', '/conversas']);
+const TABS = new Set(['/agenda', '/contatos', '/processos', '/publicacoes', '/conversas']);
 
 /**
  * Abre uma tela do app. As das abas já estão embaixo da pilha, que fecha até elas: `push` poria outra barra de abas por

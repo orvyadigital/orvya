@@ -1,6 +1,6 @@
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { router, useIsFocused, useNavigation, type Href } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +37,8 @@ import { useDockSpace, useKeyboardGap } from './useKeyboardGap';
 
 /** Os avisos já deixam livre uma barra comum no fim da tela, menor que a caixa de mensagem. */
 const TOAST_GAP = 56;
+/** Quanto a tela leva para entrar. */
+const OPENING = 450;
 
 /** O aviso de saldo baixo aparece uma vez por sessão. */
 const LOW_SEEN = ['captain', 'low-credits-seen'];
@@ -56,14 +58,14 @@ const mentionOf = (subject: Subject | null): Mention | null =>
 export function ConversationView({
   id,
   subject,
-  tab,
+  dictate,
   onNew,
 }: {
   id: string | null;
   /** Registro de que a pessoa partiu: já vai citado. */
   subject: Subject | null;
-  /** Na aba do Orvya IA, com a barra de abas embaixo. */
-  tab?: boolean;
+  /** Abre com o teclado, para a pessoa falar pelo microfone dele. */
+  dictate?: boolean;
   /** Começa outra conversa nesta mesma tela. */
   onNew: () => void;
 }) {
@@ -81,6 +83,7 @@ export function ConversationView({
   const chat = useConversation(id, subject, cited && addMention(EMPTY, cited));
   const files = useDocumentFiles(chat.id);
   const input = useRef<TextInputRef>(null);
+  const toast = useToast();
   const [citing, setCiting] = useState<{ open: boolean; type: MentionType | null }>({
     open: false,
     type: null,
@@ -88,6 +91,17 @@ export function ConversationView({
   const [renaming, setRenaming] = useState<Chat | null>(null);
   const [reading, setReading] = useState<DraftProposal | null>(null);
   const lowSeen = useTaskResult<boolean>(LOW_SEEN);
+
+  const hint = useEffectEvent(() => {
+    input.current?.focus();
+    toast.info('Toque no microfone do teclado e fale.');
+  });
+  useEffect(() => {
+    if (!dictate) return;
+    // Depois da entrada da tela: antes disso, o teclado subiria sobre a de trás.
+    const timer = setTimeout(() => hint(), OPENING);
+    return () => clearTimeout(timer);
+  }, [dictate]);
 
   const { draft, setDraft, messages, answering, deleted } = chat;
   const skills = config.data?.skills ?? [];
@@ -183,7 +197,6 @@ export function ConversationView({
         : null;
 
   // Os avisos do app ficam acima da caixa, que ocupa o fim da tela.
-  const toast = useToast();
   const focused = useIsFocused();
   /** Altura da caixa com a margem: a conversa já abre com o lugar dela, sem um salto quando a medida chega. */
   const [dock, setDock] = useState(space.sm + BRAND_BOX_HEIGHT + dockSpace);
@@ -193,12 +206,11 @@ export function ConversationView({
   );
 
   return (
-    <Page tab={tab}>
+    <Page>
       <ConversationBar
         title={isNew ? 'Orvya IA' : (current?.title ?? 'Orvya IA')}
         isNew={isNew}
         readOnly={perms.readOnly}
-        tab={tab}
         onList={openListNow}
         onNew={onNew}
         menu={menu}

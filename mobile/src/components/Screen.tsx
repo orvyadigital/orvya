@@ -1,4 +1,4 @@
-import type { ComponentRef, ReactElement, ReactNode, Ref } from 'react';
+import { useState, type ComponentRef, type ReactElement, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -28,11 +28,13 @@ import {
 } from '@/theme';
 import { useBottomSpace } from './BottomSpace';
 import { Button, IconButton } from './Button';
+import { useFloatingLift, useFloatingRoom, useFloatingScroll } from './FloatingSpace';
 import { LiquidGlass } from './Glass';
 import { KeyboardScroll } from './KeyboardScroll';
 import { SkeletonRows } from './Loading';
 import { LastRow } from './Row';
 import { useSideDrawer } from './SideDrawer';
+import { closeSwipeRow } from './SwipeRow';
 import { ErrorState } from './States';
 import { Block, blockShape, InBlock, Page, useBackdrop, useBlockLift, useFill, useGrouped } from './Surface';
 import { Text } from './Text';
@@ -172,6 +174,8 @@ function ScrollArea({
   testID,
 }: Omit<ScrollScreenProps, 'grouped'>) {
   const bottom = useBottomSpace();
+  const room = useFloatingRoom();
+  const scrolled = useFloatingScroll();
   const refresh = useRefresh(onRefresh ?? (async () => undefined));
   return (
     <View style={[styles.fill, { backgroundColor: useBackdrop() }]}>
@@ -181,10 +185,12 @@ function ScrollArea({
         bottomOffset={(footer ? FOOTER_HEIGHT : 0) + space.xxl}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
+        onScroll={scrolled}
+        scrollEventThrottle={32}
         refreshControl={onRefresh && <RefreshControl {...refresh} tintColor={colors.muted} />}
         contentContainerStyle={[
           styles.content,
-          { gap, padding: flush ? 0 : space.lg, paddingBottom: (footer ? 0 : bottom) + space.xxl },
+          { gap, padding: flush ? 0 : space.lg, paddingBottom: (footer ? 0 : bottom) + space.xxl + room },
           contentStyle,
         ]}
       >
@@ -202,9 +208,15 @@ export const FOOTER_HEIGHT = size.large + space.md * 2;
 export function Footer({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, space.md);
+  /** Altura acima da área segura: é dela para cima que fica o botão flutuante. */
+  const [height, setHeight] = useState(FOOTER_HEIGHT);
+  useFloatingLift(height);
   return (
     <KeyboardStickyView offset={{ closed: 0, opened: bottom - space.md }}>
-      <View style={[styles.footerBar, { paddingBottom: bottom, backgroundColor: useBackdrop() }]}>
+      <View
+        onLayout={({ nativeEvent }) => setHeight(Math.round(nativeEvent.layout.height - insets.bottom))}
+        style={[styles.footerBar, { paddingBottom: bottom, backgroundColor: useBackdrop() }]}
+      >
         <Fade edge="top" height={space.lg} />
         <View style={[styles.footer, style]}>{children}</View>
       </View>
@@ -266,6 +278,8 @@ export function PagedList<T extends { id: string }>({
   testID,
   onRefresh,
   blocks,
+  onScroll,
+  scrollEventThrottle = 32,
   ...props
 }: ListBase & {
   list: Pick<CursorList<T>, 'items' | 'query' | 'loadMore'>;
@@ -282,12 +296,19 @@ export function PagedList<T extends { id: string }>({
   >) {
   const bottom = useBottomSpace();
   const grouped = useGrouped();
+  const room = useFloatingRoom();
+  const scrolled = useFloatingScroll();
   const { items, query, loadMore } = list;
   const refresh = useRefresh(onRefresh ?? (() => query.refetch()));
   const waiting = query.data === undefined;
   return (
     <FlatList
       {...props}
+      onScroll={(event) => {
+        scrolled(event);
+        onScroll?.(event);
+      }}
+      scrollEventThrottle={scrollEventThrottle}
       testID={testID}
       data={waiting ? [] : items}
       keyExtractor={(item) => item.id}
@@ -303,7 +324,7 @@ export function PagedList<T extends { id: string }>({
       style={styles.fill}
       contentContainerStyle={[
         styles.list,
-        { paddingBottom: bottom + space.xxl },
+        { paddingBottom: bottom + space.xxl + room },
         // Sem nada em cima, o bloco da lista encostaria nas abas.
         grouped && !header && styles.first,
         contentStyle,
@@ -311,6 +332,7 @@ export function PagedList<T extends { id: string }>({
       scrollIndicatorInsets={{ bottom }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      onScrollBeginDrag={closeSwipeRow}
       refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
       onEndReached={loadMore}
       onEndReachedThreshold={0.6}
@@ -384,6 +406,8 @@ export function GroupedList<T extends { id: string }>({
   ref?: Ref<ComponentRef<typeof SectionList>>;
 }) {
   const bottom = useBottomSpace();
+  const room = useFloatingRoom();
+  const scrolled = useFloatingScroll();
   const refresh = useRefresh(onRefresh);
   return (
     <SectionList<T, ListSection<T>>
@@ -406,10 +430,13 @@ export function GroupedList<T extends { id: string }>({
       }
       stickySectionHeadersEnabled
       style={styles.fill}
-      contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl }, contentStyle]}
+      contentContainerStyle={[styles.list, { paddingBottom: bottom + space.xxl + room }, contentStyle]}
       scrollIndicatorInsets={{ bottom }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      onScroll={scrolled}
+      scrollEventThrottle={32}
+      onScrollBeginDrag={closeSwipeRow}
       refreshControl={<RefreshControl {...refresh} tintColor={colors.muted} />}
       ListHeaderComponent={header}
       ListHeaderComponentStyle={styles.above}

@@ -35,7 +35,7 @@ name: Escuro, agenda, menus e folhas
 - waitForAnimationToEnd
 - tapOn: 'Abrir o menu'
 - extendedWaitUntil:
-    visible: 'Contatos'
+    visible: 'Atendimentos'
     timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 65-escuro-menu
