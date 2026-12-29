@@ -24,7 +24,7 @@ import { colors, floatingShadow, space } from '@/theme';
 import { refreshConversations, useConversations, useWhatsAppSummary } from './api';
 import { ConversationRow } from './ConversationRow';
 import { ArchivedRow, FilterPills, LargeTitle, SmallTitle } from './ConversationsTop';
-import { boxCount, BOXES, canStart, isUnread, type ListBox } from './labels';
+import { boxCount, BOXES, canSend, isUnread, type ListBox } from './labels';
 import { NewConversationSheet } from './NewConversationSheet';
 import type { Conversation, Summary } from './types';
 import { useConversationActions } from './useConversationActions';
@@ -135,7 +135,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
 
   const many = summary.connections.length > 1;
   const canCreate =
-    !archived && !perms.readOnly && perms.can('records.create') && summary.connections.some(canStart);
+    !archived && !perms.readOnly && perms.can('records.create') && summary.connections.some(canSend);
   // Uma API anterior não manda as listas.
   const lists = summary.lists ?? [];
   const filters = archived

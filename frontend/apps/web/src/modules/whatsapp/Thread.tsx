@@ -161,8 +161,9 @@ export function Thread({
   const chosen = messages.filter((m) => picked?.includes(m.id) && canForward(m));
 
   const blocked = blockedReason(connection, canWrite, conversation.blocked);
-  const open = windowOpen(conversation.windowEndsAt, now);
-  const closing = open ? closingSoon(conversation.windowEndsAt, now) : null;
+  // Por QR Code, não há janela de 24 horas.
+  const open = qr || windowOpen(conversation.windowEndsAt, now);
+  const closing = open && !qr ? closingSoon(conversation.windowEndsAt, now) : null;
 
   return (
     <div ref={setStage} className="relative flex min-h-0 flex-1 flex-col">
@@ -197,9 +198,7 @@ export function Thread({
             <EmptyState
               compact
               title="Nenhuma mensagem ainda"
-              description={
-                qr ? 'A conversa começa quando o cliente escrever.' : 'Envie um modelo para começar.'
-              }
+              description={qr ? 'Escreva a primeira mensagem.' : 'Envie um modelo para começar.'}
             />
           )}
           {messages.map((m, n) => {
@@ -307,7 +306,6 @@ export function Thread({
           <Foot
             blocked={blocked}
             open={open}
-            qr={qr}
             onTemplate={() => onTemplates(!templates)}
             expanded={templates}
             never={!messages.some((m) => m.direction === 'IN')}
@@ -396,7 +394,6 @@ function blockedReason(
 function Foot({
   blocked,
   open,
-  qr,
   never,
   expanded,
   onTemplate,
@@ -404,7 +401,6 @@ function Foot({
 }: {
   blocked: string | null;
   open: boolean;
-  qr: boolean;
   never: boolean;
   expanded: boolean;
   onTemplate: () => void;
@@ -412,13 +408,6 @@ function Foot({
 }) {
   if (blocked) return <Banner tone="gray">{blocked}</Banner>;
   if (open) return children;
-  if (qr)
-    return (
-      <Banner tone="gray" title="Este contato ainda não escreveu para o número">
-        Escrever primeiro pelo Orvya pode levar a banimento. Use o celular: quando a pessoa responder, a
-        conversa segue aqui.
-      </Banner>
-    );
   return (
     <Banner
       tone="gray"

@@ -44,13 +44,12 @@ export function ForwardModal({
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
   const items = rows.filter((c, n) => rows.findIndex((x) => x.id === c.id) === n);
 
-  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas; por QR Code, a quem já escreveu. */
+  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas; por QR Code, não há prazo. */
   const blocked = (c: Conversation) => {
     const connection = summary.connections.find((x) => x.id === c.connectionId);
     if (!connection || !canSend(connection)) return 'O número do escritório não está enviando';
-    if (windowOpen(c.windowEndsAt)) return null;
-    return connection.mode === 'QR'
-      ? 'Ainda não escreveu para este número'
+    return connection.mode === 'QR' || windowOpen(c.windowEndsAt)
+      ? null
       : 'Não escreveu nas últimas 24 horas';
   };
   const toggle = (c: Conversation) => {

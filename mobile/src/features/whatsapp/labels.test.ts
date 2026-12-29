@@ -1,4 +1,4 @@
-import { blockedReason, boxCount, canSend, canStart } from './labels';
+import { blockedReason, boxCount, canSend } from './labels';
 import type { ConnectionLite, Summary } from './types';
 
 const connection: ConnectionLite = {
@@ -27,15 +27,14 @@ it('só escreve com permissão, contato liberado e número em ordem', () => {
 });
 
 it('começa conversa só por número conectado, dentro do plano e com o PIN informado', () => {
-  expect(canStart(connection)).toBe(true);
-  expect(canStart({ ...connection, suspended: true })).toBe(false);
-  expect(canStart({ ...connection, needsPin: true })).toBe(false);
-  expect(canStart({ ...connection, status: 'DISCONNECTED' })).toBe(false);
+  expect(canSend(connection)).toBe(true);
+  expect(canSend({ ...connection, suspended: true })).toBe(false);
+  expect(canSend({ ...connection, needsPin: true })).toBe(false);
+  expect(canSend({ ...connection, status: 'DISCONNECTED' })).toBe(false);
 });
 
-it('número por QR Code responde, mas não começa conversa', () => {
+it('número por QR Code também começa conversa', () => {
   expect(canSend({ ...connection, mode: 'QR' })).toBe(true);
-  expect(canStart({ ...connection, mode: 'QR' })).toBe(false);
 });
 
 it('conta só as caixas que pedem atenção', () => {

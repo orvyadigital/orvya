@@ -55,13 +55,13 @@ class SendService
         private DocumentsService $documents,
     ) {}
 
-    /** Só mensagem do cliente recebida ao vivo abre as 24 horas para escrever livremente. */
+    /** Na conexão oficial, só mensagem do cliente recebida ao vivo abre as 24 horas para escrever livremente. */
     public static function windowEndsAt(WhatsAppConversation $c): ?Carbon
     {
         if ($c->chatId !== null) {
-            // QR Code não tem janela de 24 horas: basta a pessoa já ter escrito. O prazo à frente é para os aplicativos instalados,
-            // que leem este campo.
-            return $c->isGroup || $c->lastInboundAt !== null ? Carbon::now()->addDays(30) : null;
+            // QR Code não tem janela de 24 horas nem espera a pessoa escrever (29/12/2026). O prazo à frente é para as telas e os
+            // aplicativos instalados, que leem este campo.
+            return Carbon::now()->addDays(30);
         }
         $end = $c->lastInboundAt?->copy()->addHours(24);
 
@@ -321,7 +321,7 @@ class SendService
                 return [null, false, $row];
             }
             if ($window && ! self::windowEndsAt($row)) {
-                throw self::closed($row);
+                throw self::closed();
             }
             if ($connection->mode === 'QR') {
                 app(SendGuard::class)->check($connection, $row, (string) $data['type'], $data['body'] ?? null);
@@ -403,16 +403,15 @@ class SendService
         $this->rate->hit('whatsapp:send:'.Ctx::userId(), 60, 60);
         $conversation = $this->access->conversation($conversationId);
         if ($window && ! self::windowEndsAt($conversation)) {
-            throw self::closed($conversation);
+            throw self::closed();
         }
 
         return $conversation;
     }
 
-    private static function closed(WhatsAppConversation $c): AppError
+    private static function closed(): AppError
     {
-        return Errors::rule('WHATSAPP_WINDOW_CLOSED', $c->chatId !== null
-            ? 'Este contato ainda não escreveu para o número. Escreva pelo celular: quando ele responder, a conversa segue aqui.' : (string) MetaException::describe(131047));
+        return Errors::rule('WHATSAPP_WINDOW_CLOSED', (string) MetaException::describe(131047));
     }
 
     private function sendable(WhatsAppConversation $conversation): WhatsAppConnection

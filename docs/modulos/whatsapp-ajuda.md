@@ -15,8 +15,8 @@ Só administradores conectam.
 
 **Conectar por QR Code.** Aparece só nos escritórios em que o Orvya liberou. Serve o WhatsApp comum ou o Business e conecta o Orvya como um aparelho, igual ao WhatsApp Web. **Não é uma conexão oficial: o WhatsApp pode restringir ou banir o número, e nenhum cuidado elimina esse risco.** Se puder, use a Coexistência. Leia os riscos, marque que está ciente, clique em **Gerar QR Code** e leia o código no celular, em **Aparelhos conectados**. Para reduzir o risco:
 
-- O Orvya só responde a quem já escreveu para o número. A primeira mensagem para alguém sai pelo celular.
-- Os envios saem um por vez, com intervalo, e têm limite por hora e por dia, menor nas duas primeiras semanas.
+- Você pode escrever primeiro, em **Nova conversa**, mas só para quem espera a sua mensagem: escrever a desconhecidos é o que mais leva a banimento.
+- Os envios saem um por vez, com intervalo. Não há limite por hora nem por dia: aumente o volume aos poucos, sobretudo nas duas primeiras semanas.
 - O Orvya IA sugere respostas, mas não responde sozinho.
 - Abra o WhatsApp no celular pelo menos uma vez por semana.
 - Se o número for restrito, não desconecte nem conecte de novo: responda só a quem escreveu há pouco e espere o prazo.

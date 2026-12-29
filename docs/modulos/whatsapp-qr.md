@@ -24,11 +24,8 @@ Conta que exige chave de acesso (passkey) não conecta por aqui.
 
 | Freio | Onde |
 | --- | --- |
-| Só responde: quem nunca escreveu para o número não recebe nada do Orvya | `SendService::windowEndsAt`, `ConversationsService::start` |
 | Sem modelos, sem disparo e sem resposta automática da IA | `ConnectionService::update`, `InboundService` |
 | Uma mensagem por vez no número, com "digitando" proporcional ao texto e intervalo variado | `QrSender` |
-| Por hora e em 24 horas: 30 e 150 na primeira semana; 60 e 300 na segunda; 120 e 800 depois | `SendGuard::STAGES` |
-| Conversas paradas há mais de 30 dias retomadas por dia: 3, 6 e 15, nas mesmas faixas | `SendGuard` |
 | 15 mensagens seguidas sem resposta em uma hora | `SendGuard` |
 | Mesmo texto, de 80 caracteres ou mais, em 5 conversas na última hora | `SendGuard` |
 | Nenhum envio é repetido sozinho: sem resposta, fica `UNCONFIRMED` | `QrSender` |
@@ -36,6 +33,10 @@ Conta que exige chave de acesso (passkey) não conecta por aqui.
 | Pareamento: até 6 tentativas por hora no escritório | `QrConnection::start` |
 
 O WhatsApp não publica limites para aparelho conectado: os números são do Orvya, escolhidos com folga.
+
+**Escrever primeiro:** desde 29/12/2026, por decisão do dono, o número também inicia conversas (antes, só respondia). Não há modelos, que são da conexão oficial, nem prazo de 24 horas. Ao abrir a conversa, `ConversationsService::qrChat` pergunta ao WhatsApp se o telefone tem conta e qual é o endereço dele, com ou sem o nono dígito. É o uso que mais expõe o número.
+
+**Sem limite de volume:** na mesma data saíram os limites por hora, por dia e de conversas paradas retomadas por dia. Continuam a fila com intervalo, as travas da tabela e a espera quando o próprio WhatsApp restringe o número.
 
 ## Restrição e banimento
 

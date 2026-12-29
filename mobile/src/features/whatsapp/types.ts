@@ -2,7 +2,7 @@ import type { TagRef } from '@/features/etiquetas/api';
 
 /** WhatsApp do escritório: os mesmos tipos do web, de `backend/app/Modules/WhatsApp` e das respostas rápidas. */
 
-/** `QR`: aparelho conectado por QR Code, que só responde e não envia modelos. */
+/** `QR`: aparelho conectado por QR Code, sem modelos nem prazo de 24 horas. */
 export type ConnectionMode = 'COEXISTENCE' | 'CLOUD' | 'QR';
 export type ConnectionStatus = 'ACTIVE' | 'RECONNECT_REQUIRED' | 'DISCONNECTED';
 export type AiMode = 'OFF' | 'SUGGEST' | 'AUTO';

@@ -36,7 +36,6 @@ export interface Connection {
   groupsEnabled?: boolean;
   restriction?: 'NEW_CHATS' | 'QUOTA' | 'TEMPORARY_BAN' | 'BANNED' | null;
   restrictedUntil?: string | null;
-  limits?: { hour: number; day: number; cold: number } | null;
   lastEventAt: string | null;
   connectedAt: string | null;
   disconnectedAt: string | null;

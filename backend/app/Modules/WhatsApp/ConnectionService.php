@@ -103,7 +103,8 @@ class ConnectionService
             'aiMode' => $c->aiMode, 'aiAssistantId' => $c->aiAssistantId, 'aiAssistantName' => $c->aiAssistant?->name,
             'contactsSync' => $c->contactsSync, 'historySync' => $c->historySync, 'historyProgress' => $c->historyProgress,
             'groupsEnabled' => $c->groupsEnabled, 'restriction' => SendGuard::restricted($c) ? $c->restriction : null, 'restrictedUntil' => SendGuard::restricted($c) ? $c->restrictedUntil?->toIso8601String() : null,
-            'limits' => $c->mode === 'QR' ? SendGuard::stage($c) : null,
+            // Sem limite por hora e por dia desde 29/12/2026; o campo fica para as telas já abertas.
+            'limits' => null,
             'lastEventAt' => $c->lastWebhookAt?->toIso8601String(), 'connectedAt' => $c->connectedAt->toIso8601String(), 'disconnectedAt' => $c->disconnectedAt?->toIso8601String(),
         ];
     }

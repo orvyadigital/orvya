@@ -236,6 +236,18 @@ class WahaClient
         return is_string($pn) && $pn !== '' ? $pn : null;
     }
 
+    /** Endereço de um telefone no WhatsApp, ou null para quem não tem conta. @return array{waId: ?string, bsuid: ?string, chatId: string}|null */
+    public function find(string $phone): ?array
+    {
+        $r = $this->call('get', '/api/contacts/check-exists', ['phone' => $phone, 'session' => $this->session], 15);
+        if (($r['numberExists'] ?? false) !== true || ! is_string($r['chatId'] ?? null)) {
+            return null;
+        }
+        $chat = QrMessage::chat($r['chatId'], is_string($r['pn'] ?? null) ? $r['pn'] : null, static fn () => null);
+
+        return $chat === null || $chat['isGroup'] ? null : ['waId' => $chat['waId'] ?? $phone, 'bsuid' => $chat['bsuid'], 'chatId' => $chat['chatId']];
+    }
+
     public function groupName(string $chatId): ?string
     {
         try {

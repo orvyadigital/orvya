@@ -175,8 +175,9 @@ function Conversation({
   const qr = connection?.mode === 'QR';
   const canWrite = !perms.readOnly && perms.can('records.create');
   const blocked = blockedReason(connection, canWrite, conversation.blocked);
-  const open = windowOpen(conversation.windowEndsAt, now);
-  const closing = open && !blocked ? closingSoon(conversation.windowEndsAt, now) : null;
+  // Por QR Code, não há janela de 24 horas.
+  const open = qr || windowOpen(conversation.windowEndsAt, now);
+  const closing = open && !qr && !blocked ? closingSoon(conversation.windowEndsAt, now) : null;
   const canAnswer = open && !blocked;
 
   // A janela de 24 horas fecha com a conversa aberta na tela.
@@ -523,7 +524,7 @@ function Conversation({
           notice={
             importing ? `Importando as conversas do celular: ${connection.historyProgress ?? 0}%.` : null
           }
-          empty={qr ? 'A conversa começa quando o cliente escrever.' : 'Envie um modelo para começar.'}
+          empty={qr ? 'Escreva a primeira mensagem.' : 'Envie um modelo para começar.'}
           renderEntry={renderEntry}
           onScroll={() => ANDROID && setFocus(null)}
         />
@@ -600,13 +601,6 @@ function Conversation({
                   }
                   onTemplate={qr ? undefined : () => setTemplates(true)}
                 />
-              ) : qr ? (
-                <Notice>
-                  <Banner tone="gray" title="Este contato ainda não escreveu para o número">
-                    Escrever primeiro pelo Orvya pode levar a banimento. Use o WhatsApp do celular: quando a
-                    pessoa responder, a conversa segue aqui.
-                  </Banner>
-                </Notice>
               ) : (
                 <Notice>
                   <Banner

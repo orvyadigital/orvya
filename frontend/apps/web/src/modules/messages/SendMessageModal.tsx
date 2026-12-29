@@ -18,7 +18,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { setDraft } from '@/modules/whatsapp/drafts';
-import { canStart, startConversation } from '@/modules/whatsapp/NewConversationModal';
+import { canSend, startConversation } from '@/modules/whatsapp/NewConversationModal';
 import { useMessageContext, useMessageTemplates, type ContactMessage, type MessageChannel } from './api';
 
 const MAX_BODY: Record<MessageChannel, number> = { EMAIL: 5000, WHATSAPP: 2000 };
@@ -64,7 +64,7 @@ export function SendMessageModal({
   const [waLink, setWaLink] = useState<string | null>(null);
   // Com um número conectado, o WhatsApp abre a conversa do CRM; sem ele, o aplicativo, pelo link.
   const navigate = useNavigate();
-  const numbers = (useWhatsAppSummary().data?.connections ?? []).filter(canStart);
+  const numbers = (useWhatsAppSummary().data?.connections ?? []).filter(canSend);
   const [numberId, setNumberId] = useState('');
   const number = numbers.find((n) => n.id === numberId) ?? numbers[0];
   const inCrm = channel === 'WHATSAPP' && !!number;

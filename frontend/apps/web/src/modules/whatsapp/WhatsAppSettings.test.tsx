@@ -71,12 +71,11 @@ it('número por QR Code restrito avisa para não reconectar e não oferece model
       restriction: 'NEW_CHATS',
       restrictedUntil: '2026-12-29T15:00:00.000Z',
       groupsEnabled: false,
-      limits: { hour: 30, day: 150, cold: 3 },
     },
   ]);
   await screen.findByText('O WhatsApp restringiu este número.');
   expect(screen.getByText(/Não\s+desconecte nem conecte de novo/)).toBeTruthy();
-  expect(screen.getByText('30 por hora e 150 em 24 horas')).toBeTruthy();
+  expect(screen.queryByText('Limite de envio')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Opções de Celular' }));
   await screen.findByRole('menuitem', { name: 'Cuidados contra banimento' });
   expect(screen.queryByRole('menuitem', { name: 'Modelos' })).toBeNull();

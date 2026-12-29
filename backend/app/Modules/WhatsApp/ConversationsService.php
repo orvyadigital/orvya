@@ -334,25 +334,40 @@ class ConversationsService
             throw Errors::conflict('WHATSAPP_RECONNECT_REQUIRED', 'Este número está desconectado.');
         }
         $waId = Numbers::fromContact($b['phone']) ?? throw Errors::field('phone', 'Informe o celular com DDD.');
-        if ($connection->mode === 'QR') {
-            // Escrever para quem não espera é o que mais leva a banimento: só abre a conversa que já existe.
-            $row = WhatsAppConversation::query()->where('connectionId', $connection->id)->whereIn('waId', Numbers::variants($waId))->first();
-
-            return $row && SendService::windowEndsAt($row) ? $this->get($row->id)
-                : throw Errors::rule('WHATSAPP_QR_NO_NEW', 'Número conectado por QR Code não inicia conversa pelo Orvya, porque isso leva a banimento. Escreva a primeira mensagem pelo celular: quando o cliente responder, a conversa segue aqui.');
-        }
         $contactId = $b['contactId'] ?? null;
         if ($contactId !== null && ! Contact::query()->where('id', $contactId)->whereNull('deletedAt')->exists()) {
             throw Errors::notFound('Contato não encontrado.');
         }
-        $row = Db::tx(function () use ($connection, $waId, $contactId) {
-            $row = app(ConversationStore::class)->resolve($connection, $waId, null, null);
-            $row->update(array_filter(['contactId' => $row->contactId ?? $contactId, 'assignedToId' => $row->assignedToId ?? Ctx::userId()]));
+        $chat = $connection->mode === 'QR' ? $this->qrChat($connection, $waId) : ['waId' => $waId, 'bsuid' => null, 'chatId' => null];
+        $row = Db::tx(function () use ($connection, $chat, $contactId) {
+            $row = app(ConversationStore::class)->resolve($connection, $chat['waId'], $chat['bsuid'], null);
+            $row->update(array_filter(['contactId' => $row->contactId ?? $contactId, 'assignedToId' => $row->assignedToId ?? Ctx::userId(), 'chatId' => $row->chatId ?? $chat['chatId']]));
 
             return $row;
         });
 
         return $this->get($row->id);
+    }
+
+    /**
+     * Endereço da pessoa no WhatsApp, para o número por QR Code. Quem já conversou não é consultado de novo; para os demais, o
+     * WhatsApp diz se o telefone existe e se é com ou sem o nono dígito.
+     *
+     * @return array{waId: ?string, bsuid: ?string, chatId: ?string}
+     */
+    private function qrChat(WhatsAppConnection $connection, string $waId): array
+    {
+        $known = WhatsAppConversation::query()->where('connectionId', $connection->id)->whereIn('waId', Numbers::variants($waId))->whereNotNull('chatId')->first();
+        if ($known) {
+            return ['waId' => $known->waId, 'bsuid' => $known->bsuid, 'chatId' => $known->chatId];
+        }
+        try {
+            $found = app(QrConnection::class)->client($connection)->find($waId);
+        } catch (WahaException) {
+            throw Errors::rule('WHATSAPP_QR_FAILED', 'Não foi possível conferir este telefone no WhatsApp agora. Tente de novo em instantes.');
+        }
+
+        return $found ?? throw Errors::field('phone', 'Este telefone não tem WhatsApp.');
     }
 
     /**

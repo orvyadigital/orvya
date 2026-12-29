@@ -36,7 +36,7 @@ import { ContactPanel, useUpdateConversation } from './ContactPanel';
 import { BOXES, ConversationList, type ListState } from './ConversationList';
 import { WHATSAPP_ICONS } from './icons';
 import { ListResizer, readListWidth } from './ListResizer';
-import { canStart, NewConversationModal } from './NewConversationModal';
+import { canSend, NewConversationModal } from './NewConversationModal';
 import { NotificationsPanel } from './NotificationsPanel';
 import { QuickRepliesPanel, type ReplyDraft } from './QuickRepliesPanel';
 import { Thread } from './Thread';
@@ -126,7 +126,7 @@ function Inbox({ summary }: { summary: Summary }) {
     );
   const search = params.toString() ? `?${params}` : '';
   const linkTo = (target: string) => `/app/crm/conversas/${target}${search}`;
-  const canCreate = !perms.readOnly && perms.can('records.create') && summary.connections.some(canStart);
+  const canCreate = !perms.readOnly && perms.can('records.create') && summary.connections.some(canSend);
   return (
     <div
       data-full-bleed

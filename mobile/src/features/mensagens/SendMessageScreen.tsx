@@ -12,7 +12,7 @@ import { useRecordContext } from '@/features/comum/context';
 import { ReadOnlyForm } from '@/features/contatos/ReadOnlyForm';
 import { keys, useWhatsAppSummary } from '@/features/whatsapp/api';
 import { setDraft } from '@/features/whatsapp/drafts';
-import { canStart } from '@/features/whatsapp/labels';
+import { canSend } from '@/features/whatsapp/labels';
 import { startConversation } from '@/features/whatsapp/NewConversationSheet';
 import type { ConversationDetail } from '@/features/whatsapp/types';
 import { api } from '@/lib/api';
@@ -89,7 +89,7 @@ function MessageForm() {
   const matters = matter ? [] : (context.data?.matters ?? []);
 
   const summary = useWhatsAppSummary();
-  const numbers = (summary.data?.connections ?? []).filter(canStart);
+  const numbers = (summary.data?.connections ?? []).filter(canSend);
   const [numberId, setNumberId] = useState<string | null>(null);
   const number = numbers.find(({ id }) => id === numberId) ?? numbers[0];
   /** O texto vai para a conversa do Orvya, onde a pessoa ainda revisa e envia. */

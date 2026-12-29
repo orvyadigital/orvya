@@ -67,9 +67,9 @@ const KINDS: {
     facts: [
       'O aplicativo do celular continua funcionando',
       'Traz contatos, fotos de perfil e até 6 meses de conversas',
-      'Só responde: não inicia conversas nem envia modelos',
+      'Inicia e responde conversas livremente, sem modelos nem prazo de 24 horas',
     ],
-    risk: 'O WhatsApp pode restringir ou banir o número. Prefira a Coexistência.',
+    risk: 'Método não oficial de conexão, pode acarretar restrições em caso de uso indevido',
   },
 ];
 

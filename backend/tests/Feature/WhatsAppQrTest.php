@@ -335,32 +335,64 @@ class WhatsAppQrTest extends TestCase
         $this->assertSame('UNCONFIRMED', WhatsAppMessage::admin()->where('id', $id)->value('status'));
     }
 
-    public function test_nao_escreve_primeiro_nem_envia_modelo(): void
+    public function test_escreve_primeiro_no_endereco_que_o_whatsapp_informa(): void
     {
         $t = $this->office();
         [$c, $s] = $this->paired($t);
+        // O WhatsApp conhece este celular sem o nono dígito.
+        $this->waha = ['GET /api/contacts/check-exists$' => ['numberExists' => true, 'chatId' => '551187654321@c.us', 'pn' => '551187654321@c.us'], 'POST /api/sendText$' => ['id' => 'true_551187654321@c.us_PRIMEIRA']];
         $start = fn () => $t['client']->post('/whatsapp/conversations', ['connectionId' => $c->id, 'phone' => '(11) 98765-4321']);
-        $start()->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_QR_NO_NEW');
-        $this->receive($s, 'message.any', self::text('Boa tarde', extra: ['fromMe' => true, 'source' => 'app', 'id' => 'true_'.self::CLIENT.'@c.us_PRIMEIRA']));
-        $row = WhatsAppConversation::admin()->where('connectionId', $c->id)->firstOrFail();
-        $this->write($t, $row, 'Olá')->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_WINDOW_CLOSED');
-        $this->chat($c, $s);
-        $start()->assertSuccessful()->assertJsonPath('id', $row->id);
+        $id = $start()->assertSuccessful()->json('id');
+        $row = WhatsAppConversation::admin()->where('id', $id)->firstOrFail();
+        $this->assertSame(['551187654321@c.us', '551187654321', null], [$row->chatId, $row->waId, $row->lastInboundAt]);
+        $this->write($t, $row, 'Olá, aqui é do escritório')->assertSuccessful();
+        $this->step($c, 3);
+        $this->assertSame(1, $this->called('POST /api/sendText'));
+        // Abrir de novo não consulta outra vez, e a resposta cai na mesma conversa.
+        $start()->assertSuccessful()->assertJsonPath('id', $id);
+        $this->assertSame(1, $this->called('GET /api/contacts/check-exists'));
+        $this->receive($s, 'message.any', self::text('Boa tarde', '551187654321'));
+        $this->assertSame(1, WhatsAppConversation::admin()->where('connectionId', $c->id)->count());
+        // Os modelos são da conexão oficial.
         $t['client']->get("/whatsapp/connections/{$c->id}/templates")->assertOk()->assertJsonPath('items', []);
-        $this->write($t, $row, 'Olá')->assertSuccessful();
     }
 
-    public function test_limite_por_hora_e_menor_na_primeira_semana(): void
+    public function test_telefone_sem_whatsapp_nao_abre_conversa(): void
     {
         $t = $this->office();
+        [$c] = $this->paired($t);
+        $start = fn () => $t['client']->post('/whatsapp/conversations', ['connectionId' => $c->id, 'phone' => '(11) 98765-4321']);
+        $this->waha = ['GET /api/contacts/check-exists$' => ['numberExists' => false, 'chatId' => null]];
+        $start()->assertStatus(422)->assertJsonPath('error.code', 'VALIDATION_ERROR');
+        $this->waha = ['GET /api/contacts/check-exists$' => Http::response(['message' => 'erro'], 500)];
+        $start()->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_QR_FAILED');
+        $this->assertSame(0, WhatsAppConversation::admin()->where('connectionId', $c->id)->count());
+    }
+
+    public function test_responde_a_quem_so_recebeu_mensagem_do_celular(): void
+    {
+        $t = $this->office();
+        [$c, $s] = $this->paired($t);
+        $this->receive($s, 'message.any', self::text('Boa tarde', extra: ['fromMe' => true, 'source' => 'app', 'id' => 'true_'.self::CLIENT.'@c.us_PRIMEIRA']));
+        $this->write($t, WhatsAppConversation::admin()->where('connectionId', $c->id)->firstOrFail(), 'Olá')->assertSuccessful();
+    }
+
+    public function test_nao_ha_limite_de_mensagens_por_hora_nem_por_dia(): void
+    {
+        $t = $this->office();
+        // Na primeira semana, o limite era de 30 por hora e 150 por dia.
         [$c, $s] = $this->paired($t, 1);
         $row = $this->chat($c, $s);
-        $rows = static fn (int $n) => array_map(static fn () => WhatsAppMessage::admin()->create(['tenantId' => $c->tenantId, 'conversationId' => $row->id, 'clientId' => 'x-'.self::uid(12), 'direction' => 'OUT', 'origin' => 'OFFICE', 'type' => 'text', 'body' => 'Olá', 'status' => 'SENT', 'sentAt' => Carbon::now()->subMinutes(30)]), range(1, $n));
-        $rows(30);
+        $data = ['tenantId' => $c->tenantId, 'conversationId' => $row->id, 'direction' => 'OUT', 'origin' => 'OFFICE', 'type' => 'text', 'body' => 'Olá', 'status' => 'SENT', 'sentAt' => Carbon::now()->subMinutes(30)];
+        for ($i = 0; $i < 160; $i++) {
+            WhatsAppMessage::admin()->create($data + ['clientId' => 'x-'.self::uid(12)]);
+        }
         $row->update(['lastInboundAt' => Carbon::now()->subMinute(), 'lastMessageAt' => Carbon::now()]);
-        $this->write($t, $row, 'Mais uma')->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_QR_LIMIT');
-        WhatsAppConnection::admin()->where('id', $c->id)->update(['connectedAt' => Carbon::now()->subDays(30)]);
         $this->write($t, $row, 'Mais uma')->assertSuccessful();
+        // Conversa parada há mais de 30 dias também volta sem cota.
+        $row->update(['lastInboundAt' => Carbon::now()->subDays(40)]);
+        WhatsAppMessage::admin()->where('conversationId', $row->id)->where('direction', 'OUT')->update(['sentAt' => Carbon::now()->subHours(2)]);
+        $this->write($t, $row, 'De volta')->assertSuccessful();
     }
 
     public function test_mesmo_texto_para_muitas_conversas_e_recusado(): void

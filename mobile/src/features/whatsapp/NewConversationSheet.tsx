@@ -12,7 +12,7 @@ import { useMessageContext } from '@/features/mensagens/queries';
 import { api, ApiError } from '@/lib/api';
 import { space } from '@/theme';
 import { keys } from './api';
-import { canStart } from './labels';
+import { canSend } from './labels';
 import type { ConnectionLite, ConversationDetail } from './types';
 
 export const startConversation = (body: { connectionId: string; phone: string; contactId?: string | null }) =>
@@ -32,7 +32,7 @@ export function NewConversationSheet({
 }) {
   const client = useQueryClient();
   const toast = useToast();
-  const usable = connections.filter(canStart);
+  const usable = connections.filter(canSend);
   const [number, setNumber] = useState<string | null>(null);
   const [contact, setContact] = useState<LookupItem | null>(null);
   /** `null`: vale o telefone do cadastro do contato. */

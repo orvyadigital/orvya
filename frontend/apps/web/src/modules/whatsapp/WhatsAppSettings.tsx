@@ -364,10 +364,6 @@ function ConnectionCard({
                 ? ([
                     ['Conexão', 'QR Code (não oficial)'],
                     ['Grupos', c.groupsEnabled ? 'Aparecem no Orvya' : 'Só no celular'],
-                    [
-                      'Limite de envio',
-                      c.limits ? `${c.limits.hour} por hora e ${c.limits.day} em 24 horas` : '—',
-                    ],
                   ] as [string, string][])
                 : ([['Qualidade na Meta', QUALITY[c.qualityRating ?? ''] ?? 'Sem avaliação ainda']] as [
                     string,

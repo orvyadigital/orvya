@@ -41,14 +41,13 @@ export function ForwardSheet({
   const [chosen, setChosen] = useState<Conversation[]>([]);
   const { items, query, loadMore } = useConversations({ box: 'ANY', q: q || undefined }, open);
 
-  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas; por QR Code, a quem já escreveu. */
+  /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas; por QR Code, não há prazo. */
   const reasonOf = (conversation: Conversation) => {
     const connection = summary.connections.find(({ id }) => id === conversation.connectionId);
     if (!connection || !canSend(connection)) return 'O número do escritório não está enviando';
     if (conversation.blocked) return 'Contato bloqueado';
-    if (windowOpen(conversation.windowEndsAt)) return null;
-    return connection.mode === 'QR'
-      ? 'Ainda não escreveu para este número'
+    return connection.mode === 'QR' || windowOpen(conversation.windowEndsAt)
+      ? null
       : 'Não escreveu nas últimas 24 horas';
   };
   const toggle = (conversation: Conversation) => {

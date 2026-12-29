@@ -22,9 +22,6 @@ export const startConversation = (body: { connectionId: string; phone: string; c
 /** Número que está enviando: conectado, dentro do limite do plano e pronto. */
 export const canSend = (c: ConnectionLite) => c.status === 'ACTIVE' && !c.suspended && !c.needsPin;
 
-/** Número que pode iniciar conversa. O de QR Code só responde: escrever primeiro é o que mais leva a banimento. */
-export const canStart = (c: ConnectionLite) => canSend(c) && c.mode !== 'QR';
-
 /** O escritório escreve primeiro: escolhe o contato ou digita um telefone. */
 export function NewConversationModal({
   connections,
@@ -37,7 +34,7 @@ export function NewConversationModal({
 }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const usable = connections.filter(canStart);
+  const usable = connections.filter(canSend);
   const [connectionId, setConnectionId] = useState(usable[0]?.id ?? '');
   const [contact, setContact] = useState<AcOption | null>(null);
   const [typed, setTyped] = useState<string | null>(null);

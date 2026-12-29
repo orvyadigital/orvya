@@ -33,9 +33,9 @@ const CARE: { title: string; icon: IconName; items: string[] }[] = [
     title: 'O que o Orvya faz para reduzir o risco',
     icon: 'check',
     items: [
-      'Só responde a quem já escreveu para o número: não inicia conversas nem faz disparos.',
-      'Envia uma mensagem por vez, com intervalo variado, e limita os envios por hora e por dia.',
-      'Usa limites mais baixos nas duas primeiras semanas.',
+      'Não faz disparos: cada mensagem é escrita e enviada por uma pessoa.',
+      'Envia uma mensagem por vez, com intervalo variado.',
+      'Segura o mesmo texto para muitas conversas e a insistência com quem não responde.',
       'Não deixa a IA responder sozinha: ela sugere, e uma pessoa envia.',
       'Se o WhatsApp restringir o número, avisa os administradores e segura os envios.',
     ],
