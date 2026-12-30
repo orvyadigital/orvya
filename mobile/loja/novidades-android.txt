@@ -1,0 +1,7 @@
+O Orvya para Android foi refeito, mais rápido e completo.
+
+- WhatsApp: conversas e grupos do escritório, com áudio, arquivos e respostas.
+- Processos, atividades, atendimentos, contatos, documentos e financeiro com telas novas.
+- Orvya IA: pergunte por texto ou por voz.
+- Tema escuro, que acompanha o aparelho, e uso em tablet.
+- Bloqueio por biometria.

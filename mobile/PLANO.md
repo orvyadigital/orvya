@@ -83,7 +83,7 @@ ou link de compra) e as páginas de integração.
 | Entrada           | Senha e Google, pelo fluxo do Android que o servidor já tem. Sem a Apple, que não tem fluxo para Android no servidor                                                           |
 | Agenda do sistema | O Google Agenda só aceita um link no computador: o app copia o link e explica                                                                                                  |
 
-Falta para a loja: o arquivo do Firebase (avisos), a chave de envio e o acesso à Play Console.
+O envio à loja é pelo workflow **App Android** (README, Enviar à Google Play). Falta o arquivo do Firebase, para os avisos.
 
 ## Testes e envio
 

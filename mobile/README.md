@@ -75,7 +75,23 @@ cd mobile/android && ./gradlew :app:assembleRelease -PorvyaTeste   # precisa de 
 ```
 
 O arquivo do Firebase (`android/app/google-services.json`) nunca é versionado: no GitHub, vem do segredo
-`FIREBASE_ANDROID_JSON`. A chave de envio da Google Play também não: o envio à loja ainda não está montado.
+`FIREBASE_ANDROID_JSON`. A chave de envio da Google Play também não.
+
+### Enviar à Google Play
+
+Em **Actions › App Android › Run workflow**, na `main`, marcar "Enviar à Google Play". Antes, atualize `loja/novidades-android.txt`
+(até 500 letras). Depois dos testes e das telas no emulador, o app é montado, assinado (`scripts/assinar-android.sh`) e posto em
+produção (`scripts/google-play.mjs`). Aprovado pela Google, sai para todos, a não ser que a publicação gerenciada esteja ligada na
+Play Console. O build é sempre maior que o último da loja; a versão, a pedida ou a próxima. Descrição, capturas e declarações são
+as da loja: trocá-las é na Play Console.
+
+| Segredo                                                              | O que é                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEYSTORE_PASSWORD` | Chave de envio (`.jks` em base64, com uma chave) e a senha |
+| `PLAY_SERVICE_ACCOUNT_JSON`                                          | Conta de serviço com permissão de publicar o app           |
+
+A Google só aceita a chave de envio cadastrada na conta. O passo **Chave de envio** mostra a impressão digital dela, para comparar
+com a da Play Console; se for outra, é preciso pedir lá a redefinição da chave de envio.
 
 ## Simulador e capturas
 

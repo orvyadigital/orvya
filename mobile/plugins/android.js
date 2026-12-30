@@ -17,6 +17,7 @@ const {
  *   - celular só em pé; tablet e dobrável aberto, em qualquer posição;
  *   - nenhuma resposta do servidor em disco e nada em backup nem na passagem para um aparelho novo;
  *   - versão de teste (`-PorvyaTeste`), com outro identificador, que convive com o app da loja;
+ *   - versão da loja (`-PorvyaLoja`), que sai sem assinatura: quem a assina é scripts/assinar-android.sh;
  *   - avisos do Firebase só quando o arquivo dele está na pasta, para o app montar também sem ele.
  */
 
@@ -201,6 +202,14 @@ const withBuild = (config) =>
       `release {
             if (testVersion) sourceSets.release.res.srcDirs += 'src/teste/res'
             // Caution!`,
+    );
+    change('versionCode 1\n', "versionCode((findProperty('orvyaBuild') ?: '1').toInteger())\n");
+    change('versionName "2.0.0"', "versionName((findProperty('orvyaVersao') ?: '2.0.0').toString())");
+    change(
+      'signed-apk-android.\n            signingConfig signingConfigs.debug',
+      `signed-apk-android.
+            // A da loja sai sem assinatura, e quem a assina é scripts/assinar-android.sh.
+            signingConfig project.hasProperty('orvyaLoja') ? null : signingConfigs.debug`,
     );
     mod.modResults.contents = contents;
     return mod;
