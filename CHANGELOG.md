@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## [3.12.0] — 29/12/2026
+
+- Contatos: a ficha abre numa Visão geral, com a linha do tempo de conversas, e-mails, atendimentos, atividades, documentos, cobranças e assinaturas.
+- Contatos: a lista mostra a última interação, ordena por ela e encontra quem está há 30, 90 ou 180 dias sem contato. A prévia abre sem sair da lista.
+- Atividades: tarefas e eventos podem ser ligados direto a um contato, sem processo.
+- WhatsApp: abra a conversa do cliente a partir do contato, do processo, da atividade, da cobrança ou da assinatura, com o texto pronto para revisar e enviar.
+- WhatsApp: transforme uma mensagem em tarefa e veja, ao lado da conversa, as atividades, cobranças e assinaturas em aberto.
+
 ## [3.11.1] — 29/12/2026
 
 - Orvya IA: a triagem automática das publicações usa todos os créditos do mês, sem parar nos 80%.
