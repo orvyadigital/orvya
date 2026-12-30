@@ -475,3 +475,20 @@ test('na fila de prazos, a excluída continua à vista só enquanto a fila passa
   expect(screen.getByText('Contestação')).toBeTruthy();
   expect(await screen.findByText('Atividade não encontrada', {}, { timeout: 3000 })).toBeTruthy();
 });
+
+test('o contato aparece e abre a ficha', async () => {
+  await openScreen(
+    '/agenda',
+    { _layout: Stack, 'atividades/[id]': ActivityScreen },
+    {
+      ...LOOKUPS,
+      'GET /activities/a1': detail(
+        activity({ type: 'TASK', contactId: 'c1', contact: { id: 'c1', name: 'Marina Prates' } }),
+      ),
+    },
+    { others: ['agenda', 'contatos/[id]'] },
+  );
+  await testRouter.push('/atividades/a1');
+  await fireEvent.press(await screen.findByRole('link', { name: 'Contato: Marina Prates' }));
+  expect(screen).toHavePathname('/contatos/c1');
+});

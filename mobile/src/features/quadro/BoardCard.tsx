@@ -17,11 +17,11 @@ export function BoardCard({ activity, menu }: { activity: Activity; menu?: MenuC
   const me = useMe();
   const { nameOf } = useMembers();
   const today = useToday();
-  const { type, title, matter, consultation, priority, overdue, status } = activity;
+  const { type, title, matter, consultation, contact, priority, overdue, status } = activity;
   const when = [dayLabel(scheduleOf(activity).day, today), timeLabel(activity)].filter(Boolean).join(' · ');
   const about = matter
     ? matter.title || (matter.cnjNumber ? formatCnj(matter.cnjNumber) : '')
-    : consultation?.subject;
+    : (consultation?.subject ?? contact?.name);
   const responsible = responsibleName(activity, nameOf);
   return (
     <Row

@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Share } from 'react-native';
 import { charge, CHARGE_ACCOUNTS, chargesPage, detail, DISPUTED, PAID } from '../dados/cobrancas';
 import { answerAlert, day, entry, freezeToday, page } from '../dados/financeiro';
+import { conversation, list, summary } from '../dados/whatsapp';
 import {
   fireEvent,
   openScreen,
@@ -16,6 +17,7 @@ import {
 } from '../telas';
 import { ChargeScreen } from '@/features/cobrancas/ChargeScreen';
 import type { Charge } from '@/features/cobrancas/types';
+import { getDraft } from '@/features/whatsapp/drafts';
 import * as files from '@/lib/files';
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
@@ -403,4 +405,20 @@ test('quem não tem o financeiro não busca nada', async () => {
   );
   expect(await screen.findByText('Acesso restrito')).toBeTruthy();
   expect(server.sent('GET /financial/charges/501/detail')).toEqual([]);
+});
+
+test('com número conectado, a cobrança vai para a caixa da conversa do cliente', async () => {
+  const items = [conversation({ id: 'w-cobranca' })];
+  await open(
+    '/cobrancas/501?conta=a-2',
+    {
+      'GET /financial/charges/501/detail': detail({ contactId: 'c1' }),
+      'GET /whatsapp/summary': summary(),
+      'GET /whatsapp/conversations': list(items),
+    },
+    { me: person({ features: { whatsapp: true } }), others: ['conversas/[id]'] },
+  );
+  await press('Enviar pelo WhatsApp');
+  await waitFor(() => expect(screen).toHavePathname('/conversas/w-cobranca'));
+  expect(getDraft('w-cobranca')).toContain('http');
 });

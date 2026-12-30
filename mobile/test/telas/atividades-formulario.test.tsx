@@ -105,6 +105,7 @@ describe('nova atividade', () => {
       taskListId: null,
       matterId: 'm1',
       consultationId: null,
+      contactId: null,
       responsibleId: 'u-carla',
       responsibleTeamId: null,
       participantIds: [],
@@ -756,4 +757,19 @@ describe('edição', () => {
     await leftForm();
     expect(sent('PUT /activities/a1').body).toEqual({ priority: 1 });
   });
+});
+
+test('o contato só entra na tarefa e no evento, e só com a API que o guarda', async () => {
+  const me = person({ features: { contactOverview: true } });
+  await create({ tipo: 'TASK' }, {}, me);
+  expect(await button('Contato')).toBeTruthy();
+});
+
+test.each([
+  [{ tipo: 'DEADLINE' }, person({ features: { contactOverview: true } })],
+  [{ tipo: 'TASK' }, person({})],
+])('sem lugar para o contato, o campo não aparece', async (params, me) => {
+  await create(params, {}, me);
+  await button('Salvar');
+  expect(screen.queryByRole('button', { name: 'Contato' })).toBeNull();
 });

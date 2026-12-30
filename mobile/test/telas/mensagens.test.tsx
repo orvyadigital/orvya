@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { Linking } from 'react-native';
 import { CONTEXT, MESSAGES, TEMPLATES } from '../dados/contatos';
+import { conversation, list } from '../dados/whatsapp';
 import { fireEvent, openScreen, person, Refusal, screen, server, swipeDown, waitFor } from '../telas';
 import { MessagesPanel } from '@/features/mensagens/MessagesPanel';
 import { SendMessageScreen } from '@/features/mensagens/SendMessageScreen';
@@ -430,5 +431,33 @@ describe('enviar mensagem', () => {
     await waitFor(() => expect(server.sent('GET /messages/context')).toHaveLength(2));
     expect(server.sent('GET /messages/context')[1].query.get('contactId')).toBe('c-banco');
     expect(screen.queryByDisplayValue('Texto para a Ana.')).toBeNull();
+  });
+});
+
+describe('conversas do WhatsApp', () => {
+  const ATTENDANT = person({ features: { whatsapp: true } });
+  const chat = conversation({ unread: 2, lastPreview: 'Bom dia' });
+
+  test('no contato, aparecem com o que há de novo e abrem a conversa', async () => {
+    await openScreen(
+      '/painel',
+      { painel: ContactPanel },
+      { 'GET /messages': [], 'GET /whatsapp/conversations': list([chat]) },
+      { me: ATTENDANT, others: ['conversas/[id]'] },
+    );
+    await fireEvent.press(await screen.findByText('Marina Prates'));
+    expect(screen).toHavePathname('/conversas/w1');
+    expect(server.sent('GET /whatsapp/conversations')[0].query.get('contactId')).toBe('c-ana');
+  });
+
+  test('no processo, só com a API que conhece o filtro', async () => {
+    await openScreen(
+      '/painel',
+      { painel: MatterPanel },
+      { 'GET /messages': MESSAGES, 'GET /whatsapp/conversations': list([chat]) },
+      { me: ATTENDANT },
+    );
+    expect(await screen.findByText('Audiência confirmada')).toBeTruthy();
+    expect(server.sent('GET /whatsapp/conversations')).toHaveLength(0);
   });
 });

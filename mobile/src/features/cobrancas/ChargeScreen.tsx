@@ -5,6 +5,7 @@ import { MenuGroup, MenuRow } from '@/components/Row';
 import { ScrollScreen } from '@/components/Screen';
 import { ErrorState, QueryView } from '@/components/States';
 import { Page } from '@/components/Surface';
+import { useWhatsAppSend } from '@/features/whatsapp/useWhatsAppSend';
 import { usePerms } from '@/lib/auth';
 import { date, money } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
@@ -72,6 +73,7 @@ function ChargeContent({
   const panel = !!info && hasPanel(info);
   const actions = useChargeActions(accountId, panel);
   const copy = useSecondCopy(accountId);
+  const whatsApp = useWhatsAppSend();
   const source = useChargeSource(accountId, charge).data;
 
   const payable = isPayable(charge);
@@ -136,6 +138,20 @@ function ChargeContent({
               label: 'Abrir página de pagamento',
               hidden: !alive || !links?.view,
               onPress: () => copy.openPage(links?.view ?? ''),
+            },
+            {
+              icon: 'whatsapp',
+              label: 'Enviar pelo WhatsApp',
+              hidden: !payable || !link || !whatsApp.available,
+              loading: whatsApp.pending,
+              onPress: () =>
+                whatsApp.send({
+                  title: 'Enviar cobrança',
+                  subject: 'A cobrança',
+                  text: shareText(charge, link ?? ''),
+                  contactId: charge.contactId,
+                  contactName: charge.customerName,
+                }),
             },
             {
               icon: 'envelope',
@@ -217,6 +233,7 @@ function ChargeContent({
         <HistoryCard history={history} />
       </ScrollScreen>
       {actions.sheet}
+      {whatsApp.sheet}
     </>
   );
 }

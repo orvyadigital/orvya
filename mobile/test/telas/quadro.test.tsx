@@ -104,3 +104,17 @@ test('quem não administra os status não vê as opções deles', async () => {
   expect(await screen.findByLabelText('A concluir, 1 atividade')).toBeTruthy();
   expect(screen.queryByLabelText('Opções do status A concluir')).toBeNull();
 });
+
+test('sem processo nem atendimento, o cartão diz o contato', async () => {
+  const task = activity({
+    type: 'TASK',
+    title: 'Ligar',
+    matter: null,
+    matterId: null,
+    contactId: 'c1',
+    contact: { id: 'c1', name: 'Marina Prates' },
+  });
+  const [first, ...rest] = board().columns;
+  await open({ 'GET /crm/board': board({ columns: [{ ...first, items: [task] }, ...rest] }) });
+  expect(await screen.findByText('Marina Prates')).toBeTruthy();
+});

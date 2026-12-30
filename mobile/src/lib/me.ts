@@ -13,7 +13,9 @@ export type Feature =
   | 'billing'
   | 'financial'
   | 'odsign'
-  | 'whatsapp';
+  | 'whatsapp'
+  /** Visão geral do contato: linha do tempo, contato na atividade e "Sem interação". */
+  | 'contactOverview';
 
 export interface LinkedAccount {
   email: string | null;

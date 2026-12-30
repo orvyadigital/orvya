@@ -1,7 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Badge } from '@/components/Badge';
+import { Badge, Counter } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { MenuGroup, MenuRow, Row, RowMeta, RowText } from '@/components/Row';
@@ -11,8 +11,10 @@ import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { openForm, type RecordRef } from '@/features/comum/context';
 import { spoken } from '@/features/contatos/labels';
+import { useConversations } from '@/features/whatsapp/api';
+import type { Conversation } from '@/features/whatsapp/types';
 import { usePerms } from '@/lib/auth';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural, relative } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { colors, space } from '@/theme';
 import { useMatterRecipients, useMessages } from './queries';
@@ -26,12 +28,14 @@ export function MessagesPanel({ contact, matter }: { contact?: RecordRef; matter
   // No processo, a mensagem vai para uma das partes; sem partes, não há para quem enviar.
   const recipients = useMatterRecipients(contact ? undefined : matter?.id);
   const canSend = !perms.readOnly && (!!contact || !!recipients.data?.length);
+  const chats = useChats({ contact, matter });
   const [shown, setShown] = useState<ContactMessage | null>(null);
   const [open, setOpen] = useState(false);
   return (
     <>
       <PagedList
         list={list}
+        onRefresh={() => Promise.all([list.query.refetch(), ...(chats.enabled ? [chats.refetch()] : [])])}
         header={
           <ListHeader>
             <View style={styles.intro}>
@@ -45,6 +49,7 @@ export function MessagesPanel({ contact, matter }: { contact?: RecordRef; matter
                 />
               )}
             </View>
+            <Chats conversations={chats.items} />
           </ListHeader>
         }
         renderItem={(message) => (
@@ -69,6 +74,43 @@ export function MessagesPanel({ contact, matter }: { contact?: RecordRef; matter
       />
       <MessageSheet message={shown} open={open} inMatter={!!matter} onClose={() => setOpen(false)} />
     </>
+  );
+}
+
+/** Conversas do WhatsApp do contato ou do processo, com o que há de novo em cada uma. */
+function useChats({ contact, matter }: { contact?: RecordRef; matter?: RecordRef }) {
+  const perms = usePerms();
+  // Por processo, só com a API que conhece o filtro: a anterior devolveria as conversas de todo o escritório.
+  const enabled = perms.feature('whatsapp') && (!!contact || perms.feature('contactOverview'));
+  const { items, query } = useConversations(
+    { box: 'ANY', ...(contact ? { contactId: contact.id } : { matterId: matter?.id }) },
+    enabled,
+  );
+  return { enabled, items, refetch: query.refetch };
+}
+
+function Chats({ conversations }: { conversations: Conversation[] }) {
+  if (!conversations.length) return null;
+  return (
+    <MenuGroup title="Conversas do WhatsApp">
+      {conversations.map((one, index) => (
+        <MenuRow
+          key={one.id}
+          icon="whatsapp"
+          label={one.name}
+          description={[
+            `${one.lastDirection === 'OUT' ? 'Escritório: ' : ''}${one.lastPreview ?? 'Sem mensagens'}`,
+            one.lastMessageAt && relative(one.lastMessageAt),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          badge={one.unread > 0 ? <Counter value={one.unread} tone="primary" /> : undefined}
+          badgeLabel={one.unread > 0 ? plural(one.unread, 'não lida', 'não lidas') : undefined}
+          last={index === conversations.length - 1}
+          onPress={() => router.push(`/conversas/${one.id}` as Href)}
+        />
+      ))}
+    </MenuGroup>
   );
 }
 

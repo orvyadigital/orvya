@@ -64,6 +64,7 @@ const MATTER_SECTIONS: Record<string, string> = {
 };
 
 const CONTACT_SECTIONS: Record<string, string> = {
+  overview: 'visao',
   documents: 'documentos',
   consultations: 'atendimentos',
   matters: 'processos',

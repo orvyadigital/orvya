@@ -48,6 +48,8 @@ export interface Activity {
   taskListId: string | null;
   matterId: string | null;
   consultationId: string | null;
+  /** Cliente ou contato da atividade, com ou sem processo. Falta numa API anterior. */
+  contactId?: string | null;
   recurrenceRule: RecurrenceRule | null;
   recurrenceUntil: string | null;
   recurrenceParentId: string | null;
@@ -65,6 +67,8 @@ export interface Activity {
   overdue: boolean;
   matter: ActivityMatter | null;
   consultation: { id: string; subject: string } | null;
+  /** Vazio também quando o contato está na lixeira: o vínculo volta com ele. */
+  contact?: { id: string; name: string } | null;
 }
 
 export interface ActivityPermissions {
@@ -95,7 +99,11 @@ export interface ActivityDocument {
 
 /** GET /activities/{id} e a resposta de toda gravação, menos a exclusão. */
 export interface ActivityDetail extends Omit<Activity, 'matter'> {
-  matter: (ActivityMatter & { parties: { contactName: string; roleName: string | null }[] }) | null;
+  matter:
+    | (ActivityMatter & {
+        parties: { contactName: string; roleName: string | null; pole?: 'ACTIVE' | 'PASSIVE' | null }[];
+      })
+    | null;
   attachments: ActivityAttachment[];
   documents: ActivityDocument[];
   permissions: ActivityPermissions;

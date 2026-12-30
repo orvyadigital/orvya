@@ -30,6 +30,7 @@ export interface ActivityValues {
   location: string;
   meetingUrl: string;
   record: RecordLink | null;
+  contact: LookupItem | null;
   responsible: Responsible | null;
   participantIds: string[];
   taskListId: string | null;
@@ -45,6 +46,9 @@ export function nextHalfHour(now: Date) {
   const half = 30 * MINUTE;
   return splitDateTime(new Date(Math.floor(now.getTime() / half) * half + half).toISOString());
 }
+
+/** Tarefa e evento podem ser de um contato; o prazo e a audiência são do processo. */
+export const takesContact = (type: ActivityTitleType) => type === 'TASK' || type === 'EVENT';
 
 /** Valores de uma atividade que já existe. */
 export function storedValues(type: ActivityTitleType, existing: ActivityDetail): ActivityValues {
@@ -68,6 +72,7 @@ export function storedValues(type: ActivityTitleType, existing: ActivityDetail):
     record: matter
       ? { id: matter.id, label: matter.title, kind: 'MATTER' }
       : consultation && { id: consultation.id, label: consultation.subject, kind: 'CONSULTATION' },
+    contact: existing.contact ? { id: existing.contact.id, label: existing.contact.name } : null,
     responsible: team
       ? { id: team.id, name: team.name, kind: 'TEAM' }
       : responsibleId
@@ -96,7 +101,7 @@ export function blankValues({
 }): ActivityValues {
   const timed = type === 'EVENT' || type === 'HEARING';
   const next = nextHalfHour(now);
-  const { matter, consultation } = context;
+  const { matter, consultation, contact } = context;
   return {
     titleItemId: null,
     title: '',
@@ -116,6 +121,7 @@ export function blankValues({
       : consultation
         ? { id: consultation.id, label: consultation.label || 'Atendimento', kind: 'CONSULTATION' }
         : null,
+    contact: contact && takesContact(type) ? { id: contact.id, label: contact.label || 'Contato' } : null,
     responsible: draft.responsible ?? { id: me.id, name: me.name, kind: 'USER' },
     participantIds: [],
     taskListId: null,
@@ -179,6 +185,8 @@ export function payloadOf(type: ActivityTitleType, values: ActivityValues, exist
     taskListId: type === 'TASK' ? values.taskListId : (existing?.taskListId ?? null),
     matterId: record?.kind === 'MATTER' ? record.id : null,
     consultationId: record?.kind === 'CONSULTATION' ? record.id : null,
+    // Contato na lixeira: o servidor não manda o nome, e o vínculo continua como estava.
+    contactId: values.contact?.id ?? (existing?.contact ? null : (existing?.contactId ?? null)),
     responsibleId: responsible?.kind === 'USER' ? responsible.id : null,
     responsibleTeamId: responsible?.kind === 'TEAM' ? responsible.id : null,
     participantIds: values.participantIds,
@@ -223,6 +231,7 @@ const FIELD_OF: Record<string, keyof ActivityValues> = {
   endAt: 'startDate',
   matterId: 'record',
   consultationId: 'record',
+  contactId: 'contact',
   responsibleId: 'responsible',
   responsibleTeamId: 'responsible',
   alertUnit: 'alertAmount',
@@ -241,6 +250,7 @@ const FIELD_LABEL: Partial<Record<string, string>> = {
   modality: 'Modalidade',
   location: 'Endereço ou local',
   meetingUrl: 'Link',
+  contact: 'Contato',
   responsible: 'Responsável',
   participantIds: 'Envolver mais pessoas',
   taskListId: 'Lista de tarefas',

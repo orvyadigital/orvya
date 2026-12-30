@@ -5,6 +5,7 @@ import type { MenuAction, MenuContent, MenuIcon } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
 import type { QuickAction } from '@/components/ActionRow';
 import { useFileOpener } from '@/features/documentos/useFileOpener';
+import { useWhatsAppSend } from '@/features/whatsapp/useWhatsAppSend';
 import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
@@ -56,6 +57,7 @@ export function useEnvelopeActions({
 }) {
   const perms = usePerms();
   const toast = useToast();
+  const whatsApp = useWhatsAppSend();
   const client = useQueryClient();
   const refresh = useRefreshAreas();
   const { openingId, deliver } = useFileOpener();
@@ -123,7 +125,7 @@ export function useEnvelopeActions({
   const resend = async (envelope: EnvelopeItem) => {
     const confirmed = await confirm({
       title: 'Reenviar o convite?',
-      message: 'Quem está na vez recebe um novo link; o anterior deixa de funcionar.',
+      message: 'Quem está na vez recebe o convite de novo; o link anterior continua valendo.',
       confirmLabel: 'Reenviar',
     });
     if (!confirmed) return;
@@ -133,6 +135,16 @@ export function useEnvelopeActions({
       toast.success(withoutProvider(saved.notice) ?? 'Envelope reenviado aos destinatários.', { id });
     });
   };
+
+  /** Só avisa: o link de quem assina é pessoal e vai no convite, que o Reenviar manda de novo. */
+  const remind = ({ subject, contact }: EnvelopeItem) =>
+    whatsApp.send({
+      title: 'Lembrar da assinatura',
+      subject: 'O lembrete',
+      text: `Olá! O documento “${subject}” aguarda a sua assinatura. O convite com o link já foi enviado. Se não encontrar, avise aqui que enviamos de novo.`,
+      contactId: contact?.id,
+      contactName: contact?.name,
+    });
 
   const open = async (envelope: EnvelopeItem, request: FileRequest, how = openFile) => {
     try {
@@ -264,6 +276,12 @@ export function useEnvelopeActions({
         onPress: () => main?.run(),
       },
       {
+        label: 'Lembrar pelo WhatsApp',
+        icon: 'message-dots',
+        hidden: !active(envelope) || !inProgress(envelope.status) || !whatsApp.available,
+        onPress: () => remind(envelope),
+      },
+      {
         label: 'Visualizar documento',
         icon: 'eye',
         hidden: active(envelope) || !canOpen(envelope),
@@ -342,6 +360,7 @@ export function useEnvelopeActions({
           onConfirm={confirmVoid}
         />
         <LinkSheet envelope={linking} onClose={() => setLinking(null)} onSave={saveLinks} />
+        {whatsApp.sheet}
       </>
     ),
   };

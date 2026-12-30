@@ -41,6 +41,7 @@ test.each([
   ['/app/consultations/c1#comentarios', '/atendimentos/c1?secao=comentarios'],
   ['/app/contacts/p1', '/contatos/p1'],
   ['/app/contacts/p1/data', '/contatos/p1'],
+  ['/app/contacts/p1/overview', '/contatos/p1?secao=visao'],
   ['/app/contacts/p1/comments', '/contatos/p1?secao=comentarios'],
   ['/app/contacts/p1/documents', '/contatos/p1?secao=documentos'],
   ['/app/contacts/p1/edit', '/contatos/p1/editar'],

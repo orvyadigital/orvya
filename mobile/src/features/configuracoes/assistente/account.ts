@@ -76,7 +76,7 @@ export const FEATURES: { key: AssistantFeature; label: string; hint: string }[] 
   {
     key: 'triage',
     label: 'Triagem automática das publicações',
-    hint: 'Cada publicação que chega é lida sozinha: urgência, resumo e prazo calculado, para conferir. Usa até 80% dos créditos do mês.',
+    hint: 'Cada publicação que chega é lida sozinha: urgência, resumo e prazo calculado, para conferir. Para quando acabam os créditos do mês que ela pode usar, somando o chat e os outros usos, e volta no dia 1º. Publicação com mais de 3 dias não é lida sozinha: use o botão na página dela.',
   },
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {

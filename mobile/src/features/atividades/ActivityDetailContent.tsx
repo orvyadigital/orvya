@@ -15,6 +15,7 @@ import { Block, Page } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useAskAssistant } from '@/features/assistente/open';
 import { useMembers } from '@/features/comum/lookups';
+import { useWhatsAppSend } from '@/features/whatsapp/useWhatsAppSend';
 import { usePerms } from '@/lib/auth';
 import { confirmDiscard } from '@/lib/dialogs';
 import { isNotFound } from '@/lib/errors';
@@ -61,6 +62,7 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
   const perms = usePerms();
   const { nameOf } = useMembers();
   const askAssistant = useAskAssistant();
+  const whatsApp = useWhatsAppSend();
   const query = useActivity(id);
   const activity = query.data;
   const notes = useNotes(activity);
@@ -116,6 +118,16 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
     if (await notes.save()) actions.changeResponsible(activity);
   };
   const ask = askAssistant({ type: 'activity', id: activity.id, label: activity.title });
+  const share = () => void Share.share({ message: reminderText(activity) }).catch(() => undefined);
+  const remind = () =>
+    whatsApp.send({
+      title: 'Enviar lembrete',
+      subject: 'O lembrete',
+      text: reminderText(activity, { bold: true }),
+      contactId: activity.contact?.id,
+      contactName: activity.contact?.name,
+      matterId: activity.matter?.id,
+    });
   const more = {
     actions: [
       { ...ask, onPress: () => void leaving(ask.onPress)() },
@@ -152,7 +164,22 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
                   icon: 'share-alt',
                   label: 'Compartilhar lembrete',
                   hidden: record,
-                  onPress: () => void Share.share({ message: reminderText(activity) }).catch(() => undefined),
+                  disabled: whatsApp.pending,
+                  // Com número conectado, a conversa do Orvya vem primeiro; sem ele, as opções do aparelho.
+                  ...(whatsApp.available
+                    ? {
+                        menu: {
+                          actions: [
+                            {
+                              label: 'Lembrar pelo WhatsApp',
+                              icon: 'message-dots' as const,
+                              onPress: () => void leaving(remind)(),
+                            },
+                            { label: 'Outros aplicativos', icon: 'share-alt' as const, onPress: share },
+                          ],
+                        },
+                      }
+                    : { onPress: share }),
                 },
                 {
                   icon: 'ellipsis-h',
@@ -248,6 +275,7 @@ function Content({ id, onAdvance, header = true, onDraft }: ActivityDetailConten
         )}
       </ScrollScreen>
       {actions.sheets}
+      {whatsApp.sheet}
     </>
   );
 }

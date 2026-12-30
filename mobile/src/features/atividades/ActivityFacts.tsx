@@ -66,7 +66,7 @@ export function ActivityFacts({
   const { nameOf } = useMembers();
   const toast = useToast();
   const { readOnly } = usePerms();
-  const { matter, consultation, type } = activity;
+  const { matter, consultation, contact, type } = activity;
   const placed = type === 'EVENT' || type === 'HEARING';
   const when = whenLabel(activity) || 'Sem data';
   const responsible = responsibleName(activity, nameOf);
@@ -161,6 +161,12 @@ export function ActivityFacts({
             value: consultation.subject,
             link: true,
             onPress: () => router.push(`/atendimentos/${consultation.id}` as Href),
+          },
+          contact && {
+            label: 'Contato',
+            value: contact.name,
+            link: true,
+            onPress: () => router.push(`/contatos/${contact.id}` as Href),
           },
           {
             label: 'Data',

@@ -127,7 +127,7 @@ describe('envelope', () => {
     expect(await screen.findByText('Envelope reenviado aos destinatários.')).toBeTruthy();
     expect(alert.mock.lastCall?.slice(0, 2)).toEqual([
       'Reenviar o convite?',
-      'Quem está na vez recebe um novo link; o anterior deixa de funcionar.',
+      'Quem está na vez recebe o convite de novo; o link anterior continua valendo.',
     ]);
     expect(server.sent('POST /odsign/envelopes/e1/resend')).toHaveLength(1);
   });

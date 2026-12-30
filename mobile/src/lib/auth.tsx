@@ -273,7 +273,9 @@ export function usePerms() {
       readOnly: !!me.tenant?.readOnly || me.impersonation?.mode === 'READ_ONLY',
       feature: (key: Feature) =>
         // Recursos à parte do plano: uma API anterior não fala deles, e então eles não aparecem.
-        key === 'odsign' || key === 'whatsapp' ? me.features[key] === true : me.features[key] !== false,
+        key === 'odsign' || key === 'whatsapp' || key === 'contactOverview'
+          ? me.features[key] === true
+          : me.features[key] !== false,
     };
   }, [me]);
 }

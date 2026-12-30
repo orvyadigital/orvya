@@ -145,25 +145,46 @@ describe('textos', () => {
 });
 
 describe('lembrete para compartilhar', () => {
-  it('traz data, horário, partes, local e observações', () => {
-    const text = reminderText(
-      detail(
-        event({
-          type: 'HEARING',
-          title: 'Audiência de Conciliação',
-          matter: MATTER,
-          matterId: MATTER.id,
-          modality: 'VIRTUAL',
-          meetingUrl: 'https://meet.exemplo.com.br/sala',
-          description: 'Levar a proposta.',
-        }),
-      ),
+  const SESSION = {
+    matter: MATTER,
+    matterId: MATTER.id,
+    modality: 'VIRTUAL' as const,
+    meetingUrl: 'https://meet.exemplo.com.br/sala',
+    description: 'Levar a proposta.',
+  };
+
+  it('a audiência traz só o que o cliente precisa saber', () => {
+    const hearing = detail(event({ ...SESSION, type: 'HEARING', title: 'Audiência de Conciliação' }));
+    expect(reminderText(hearing)).toBe(
+      [
+        'Lembrete: Audiência de Conciliação',
+        'Data: 22/12/2026',
+        'Horário: 14:30',
+        'Processo: 1000001-47.2026.8.26.0100 - Marina Prates x Banco Lagoa Clara',
+        'Link: https://meet.exemplo.com.br/sala',
+      ].join('\n'),
     );
+    expect(reminderText(hearing, { bold: true }).split('\n').slice(0, 2)).toEqual([
+      '*Lembrete*: Audiência de Conciliação',
+      '*Data:* 22/12/2026',
+    ]);
+  });
+
+  it('o processo sem partes não repete o número', () => {
+    const matter = { ...MATTER, title: '1000001-47.2026.8.26.0100', parties: [] };
+    expect(reminderText(detail(event({ type: 'HEARING' }), { matter }))).toContain(
+      '\nProcesso: 1000001-47.2026.8.26.0100',
+    );
+    expect(reminderText(detail(event({ type: 'HEARING' }), { matter }))).not.toContain(' - ');
+  });
+
+  it('o evento traz data, horário, partes, local e observações', () => {
+    const text = reminderText(detail(event(SESSION)));
     expect(text).toBe(
       [
         'Lembrete',
         '',
-        'Audiência: Audiência de Conciliação',
+        'Evento: Reunião com cliente',
         'Data: 22/12/2026',
         'Horário: 14:30 às 15:30',
         'Processo: 1000001-47.2026.8.26.0100',
@@ -174,11 +195,25 @@ describe('lembrete para compartilhar', () => {
         'Polo passivo: Banco Lagoa Clara',
         'Modalidade: Virtual',
         '',
-        'Link da audiência: https://meet.exemplo.com.br/sala',
+        'Link da reunião: https://meet.exemplo.com.br/sala',
         '',
         'Observações:',
         'Levar a proposta.',
       ].join('\n'),
+    );
+    expect(reminderText(detail(event(SESSION)), { bold: true })).toMatch(/^\*Lembrete\*\n/);
+  });
+
+  it('o polo gravado na parte vale antes do que a qualificação indica', () => {
+    const matter = {
+      ...MATTER,
+      parties: [
+        { contactName: 'Marina Prates', roleName: 'Interessada', pole: 'ACTIVE' as const },
+        { contactName: 'Banco Lagoa Clara', roleName: 'Autor', pole: 'PASSIVE' as const },
+      ],
+    };
+    expect(reminderText(detail(event(), { matter }))).toContain(
+      'Polo ativo: Marina Prates\nX\nPolo passivo: Banco Lagoa Clara',
     );
   });
 

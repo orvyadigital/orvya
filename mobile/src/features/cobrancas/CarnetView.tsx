@@ -8,6 +8,7 @@ import { ScrollScreen } from '@/components/Screen';
 import { QueryView } from '@/components/States';
 import { Text } from '@/components/Text';
 import { openForm } from '@/features/comum/context';
+import { useWhatsAppSend } from '@/features/whatsapp/useWhatsAppSend';
 import { usePerms } from '@/lib/auth';
 import { date, money } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
@@ -43,11 +44,13 @@ function CarnetContent({
   const { readOnly } = usePerms();
   const actions = useChargeActions(accountId, true);
   const copy = useSecondCopy(accountId);
+  const whatsApp = useWhatsAppSend();
   const { customer, links, parcels } = carnet;
   const link = links?.view ?? links?.pdf ?? null;
   // Sem parcela em aberto não há o que cobrar, reenviar nem cancelar.
   const open = parcels.some(isPayable);
   const description = carnet.items?.[0]?.name ?? null;
+  const text = shareText({ kind: 'CARNET', value: carnet.value, dueDate: null }, link ?? '');
   const count = `${carnet.paid} de ${carnet.parcelsCount} parcelas pagas`;
 
   return (
@@ -68,9 +71,7 @@ function CarnetContent({
             icon="share-alt"
             size="lg"
             haptic
-            onPress={() =>
-              void copy.share(shareText({ kind: 'CARNET', value: carnet.value, dueDate: null }, link))
-            }
+            onPress={() => void copy.share(text)}
           />
         )}
         <ActionGroup
@@ -94,6 +95,20 @@ function CarnetContent({
               label: 'Abrir página do carnê',
               hidden: carnet.status === 'CANCELED' || !links?.view,
               onPress: () => copy.openPage(links?.view ?? ''),
+            },
+            {
+              icon: 'whatsapp',
+              label: 'Enviar pelo WhatsApp',
+              hidden: !open || !link || !whatsApp.available,
+              loading: whatsApp.pending,
+              onPress: () =>
+                whatsApp.send({
+                  title: 'Enviar cobrança',
+                  subject: 'A cobrança',
+                  text,
+                  contactId: parcels.find(({ contactId }) => contactId)?.contactId,
+                  contactName: customer?.name ?? parcels[0]?.customerName,
+                }),
             },
             {
               icon: 'envelope',
@@ -152,6 +167,7 @@ function CarnetContent({
         <HistoryCard history={carnet.history} />
       </ScrollScreen>
       {actions.sheet}
+      {whatsApp.sheet}
     </>
   );
 }

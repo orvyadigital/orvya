@@ -12,6 +12,7 @@ import { useSection } from '@/features/comum/context';
 import { DocumentsPanel } from '@/features/documentos/DocumentsPanel';
 import { MessagesPanel } from '@/features/mensagens/MessagesPanel';
 import { MatterPublicationsPanel } from '@/features/publicacoes/MatterPublicationsPanel';
+import { useWhatsAppSend } from '@/features/whatsapp/useWhatsAppSend';
 import { ApiError } from '@/lib/errors';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
@@ -83,6 +84,7 @@ function Matter({ data, onRemoved }: { data: MatterOverview; onRemoved: () => vo
   const { matter } = data;
   const [section] = useSection(SECTIONS, 'geral');
   const menus = useMatterMenus(matter, onRemoved);
+  const whatsApp = useWhatsAppSend();
   const reference = { id: matter.id, label: matter.title };
   const { open, done, canceled } = data.nextActivities;
 
@@ -113,6 +115,13 @@ function Matter({ data, onRemoved }: { data: MatterOverview; onRemoved: () => vo
                 hidden: !menus.add.length,
                 menu: { actions: menus.add },
               },
+              {
+                icon: 'whatsapp',
+                label: 'Conversar com o cliente pelo WhatsApp',
+                hidden: !whatsApp.available,
+                disabled: whatsApp.pending,
+                onPress: () => whatsApp.send({ title: 'Abrir conversa', matterId: matter.id }),
+              },
               { icon: 'ellipsis-h', label: 'Mais ações', menu: { actions: menus.more } },
             ]),
         }}
@@ -131,6 +140,7 @@ function Matter({ data, onRemoved }: { data: MatterOverview; onRemoved: () => vo
         {section === 'comentarios' && <CommentsPanel entity="MATTER" id={matter.id} />}
       </View>
       {menus.sheets}
+      {whatsApp.sheet}
     </Page>
   );
 }

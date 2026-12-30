@@ -146,6 +146,32 @@ describe('envio', () => {
   });
 });
 
+describe('contato', () => {
+  const contact = { id: 'p1', label: 'Marina Prates' };
+
+  it('tarefa e evento nascem com o contato de onde a pessoa veio; prazo e audiência, não', () => {
+    const open = (type: 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING') =>
+      blankValues({ type, draft: { ...DRAFT, type }, context: { contact }, me: ME, now: NOW }).contact;
+    expect(open('TASK')).toEqual(contact);
+    expect(open('EVENT')).toEqual(contact);
+    expect(open('DEADLINE')).toBeNull();
+    expect(open('HEARING')).toBeNull();
+  });
+
+  it('vai no envio, e o que está na lixeira continua vinculado', () => {
+    const chosen = blank('TASK', {}, { contact });
+    expect(payloadOf('TASK', chosen, null).contactId).toBe('p1');
+    const saved = detail(
+      activity({ type: 'TASK', contactId: 'p1', contact: { id: 'p1', name: 'Marina Prates' } }),
+    );
+    const values = storedValues('TASK', saved);
+    expect(values.contact).toEqual(contact);
+    expect(payloadOf('TASK', { ...values, contact: null }, saved).contactId).toBeNull();
+    const inTrash = detail(activity({ type: 'TASK', contactId: 'p1', contact: null }));
+    expect(payloadOf('TASK', storedValues('TASK', inTrash), inTrash).contactId).toBe('p1');
+  });
+});
+
 describe('edição', () => {
   const changesOf = (existing: ReturnType<typeof detail>, patch: Partial<ActivityValues>) => {
     const type = existing.type as 'DEADLINE' | 'EVENT';

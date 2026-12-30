@@ -10,14 +10,14 @@ import {
 import { DateField, TimeField } from '@/components/DateFields';
 import { Field, TextArea } from '@/components/Field';
 import { FormScreen, useForm } from '@/components/FormScreen';
-import { SelectField } from '@/components/Select';
+import { LookupField, SelectField } from '@/components/Select';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useRecordContext } from '@/features/comum/context';
 import { MembersField } from '@/features/comum/fields';
-import { useMembers } from '@/features/comum/lookups';
+import { suggest, useMembers } from '@/features/comum/lookups';
 import { api } from '@/lib/api';
-import { useMe } from '@/lib/auth';
+import { useMe, usePerms } from '@/lib/auth';
 import { capitalize } from '@/lib/calendar';
 import { ask } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
@@ -36,6 +36,7 @@ import {
   payloadOf,
   problemsOf,
   storedValues,
+  takesContact,
   withHearing,
   type ActivityValues,
 } from './form';
@@ -53,6 +54,8 @@ import { endingOf, inSeries, nounOf } from './rules';
 import { TitleField } from './TitleField';
 import type { ActivityDetail } from './types';
 import { useNewActivity } from './useNewActivity';
+
+const CONTACTS = suggest('contact');
 
 /** Alcance da edição de uma série; `null` quando a pessoa desiste, e o formulário continua como estava. */
 const askScope = () =>
@@ -74,6 +77,7 @@ export function ActivityForm({
   existing: ActivityDetail | null;
 }) {
   const me = useMe();
+  const perms = usePerms();
   const toast = useToast();
   const client = useQueryClient();
   const refresh = useRefreshAreas();
@@ -193,6 +197,7 @@ export function ActivityForm({
           activity.titleItemId === sent.titleItemId &&
           activity.matterId === sent.matterId &&
           activity.consultationId === sent.consultationId &&
+          (activity.contactId ?? null) === sent.contactId &&
           (timed ? activity.startAt === sent.startAt : activity.dueDate === sent.dueDate),
         update: (created, sent) =>
           api.put<ActivityDetail>(`/activities/${created.id}`, changedFields(sent, payload), {
@@ -277,6 +282,15 @@ export function ActivityForm({
       onChange={(record) => change({ record })}
     />
   );
+  const contactField = takesContact(type) && perms.feature('contactOverview') && (
+    <LookupField
+      label={labelOf(type, 'contact')}
+      value={values.contact}
+      error={errors.contact}
+      onChange={(contact) => change({ contact })}
+      {...CONTACTS}
+    />
+  );
   const people = values.participantIds.map(nameOf).filter((name) => name !== '—');
 
   return (
@@ -333,6 +347,7 @@ export function ActivityForm({
       )}
       {timed && <PlaceFields values={values} errors={errors} onChange={change} />}
       {timed ? recordField : responsibleField}
+      {timed && contactField}
       {type === 'TASK' && (
         <TaskListField
           value={values.taskListId}
@@ -341,6 +356,7 @@ export function ActivityForm({
         />
       )}
       {timed ? responsibleField : recordField}
+      {!timed && contactField}
       <MembersField
         label="Envolver mais pessoas"
         placeholder="Escolha as pessoas"

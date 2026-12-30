@@ -112,6 +112,8 @@ export function ActivityRow({
   const responsible = responsibleName(activity, nameOf);
   const author = nameOf(activity.createdById);
   const matter = hideRecord ? null : activity.matter;
+  // Sem processo, o contato diz de quem é a atividade.
+  const contact = hideRecord || matter || activity.consultation ? null : activity.contact;
   const result = settled ? null : resultOf(activity, nameOf);
   const locked = !!settled || actions.busy;
   const menu = locked ? undefined : actions.menuOf(activity);
@@ -163,7 +165,7 @@ export function ActivityRow({
     closed && (shown.status === 'DONE' ? 'concluída' : 'cancelada'),
     late && 'atrasada',
     hideDay ? time : when,
-    matter?.title,
+    matter?.title ?? contact?.name,
     responsible !== '—' && `responsável: ${responsible}`,
   ]
     .filter(Boolean)
@@ -212,6 +214,7 @@ export function ActivityRow({
               </Text>
             )}
             {matter && <RowText>{matter.title}</RowText>}
+            {contact && <RowText>{contact.name}</RowText>}
             {!!matterLine(matter) && (
               <Text variant="small" tone="muted" numberOfLines={1}>
                 {matterLine(matter)}
