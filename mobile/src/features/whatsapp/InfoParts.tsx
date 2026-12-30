@@ -277,6 +277,7 @@ export function PersonRow({
   disabled,
   last,
   spoken,
+  drawn,
   onPress,
 }: {
   icon?: IconName;
@@ -288,6 +289,8 @@ export function PersonRow({
   disabled?: boolean;
   last?: boolean;
   spoken?: string;
+  /** Dentro de um menu, que já diz de quem é a linha: o leitor de tela não a repete. */
+  drawn?: boolean;
   onPress?: () => void;
 }) {
   const content = (
@@ -312,9 +315,10 @@ export function PersonRow({
     </>
   );
   const said = spoken ?? [label, detail].filter(Boolean).join(', ');
+  const quiet = !!trailing || drawn;
   if (!onPress)
     return (
-      <View accessible={!trailing} accessibilityLabel={trailing ? undefined : said} style={styles.person}>
+      <View accessible={!quiet} accessibilityLabel={quiet ? undefined : said} style={styles.person}>
         {content}
       </View>
     );

@@ -116,7 +116,8 @@ it('diz o dia como o WhatsApp do iPhone', () => {
 it('na lista, os últimos dias aparecem por extenso', () => {
   const now = new Date('2026-12-28T12:00:00-03:00');
   const time = (iso: string) => rowTime(iso, now);
-  expect(time('2026-12-28T08:05:00-03:00')).toBe('08:05');
+  // A hora é a do aparelho: sem o fuso no texto, o teste vale em qualquer máquina.
+  expect(time('2026-12-28T08:05:00')).toBe('08:05');
   expect(time('2026-12-27T12:00:00-03:00')).toBe('Ontem');
   expect(time('2026-12-24T12:00:00-03:00')).toBe('quinta-feira');
   expect(time('2026-12-03T12:00:00-03:00')).toMatch(/^03\/12/);

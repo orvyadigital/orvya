@@ -547,6 +547,7 @@ function Members({
       {shown.map((person, index) => {
         const menu = { actions: person.me ? [] : actionsOf(person) };
         const admin = person.role !== 'MEMBER';
+        const acts = visibleActions(menu).length > 0;
         const row = (
           <PersonRow
             leading={
@@ -555,10 +556,11 @@ function Members({
             label={person.name}
             detail={person.phone}
             last={index === shown.length - 1 && !rest}
+            drawn={acts}
             trailing={admin ? <Badge>Administrador</Badge> : undefined}
           />
         );
-        if (!visibleActions(menu).length) return <View key={person.id}>{row}</View>;
+        if (!acts) return <View key={person.id}>{row}</View>;
         return (
           <Menu
             key={person.id}

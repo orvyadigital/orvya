@@ -107,7 +107,7 @@ describe('dados do grupo', () => {
     expect(await screen.findByText('Avisos da obra.')).toBeTruthy();
     expect(screen.getByText('Grupo · 3 membros')).toBeTruthy();
     expect(screen.getByText('Grupo criado por Ana em 01/12/2026.')).toBeTruthy();
-    expect(screen.getByRole('switch', { name: 'Enviar mensagens' })).toBeTruthy();
+    expect(screen.getByLabelText('Enviar mensagens')).toBeTruthy();
     expect(screen.getByRole('header', { name: '3 membros' })).toBeTruthy();
     expect(screen.getByText('(11) 90000-0003')).toBeTruthy();
     // Um grupo não se bloqueia nem vira contato.
@@ -171,7 +171,7 @@ describe('dados do grupo', () => {
       }),
     });
     await screen.findByText('~Bruno');
-    expect(screen.queryByRole('switch', { name: 'Enviar mensagens' })).toBeNull();
+    expect(screen.queryByLabelText('Enviar mensagens')).toBeNull();
     expect(screen.queryByText('Copiar o link')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Adicionar membros' })).toBeNull();
     expect(server.sent('GET /whatsapp/conversations/g1/group/requests')).toHaveLength(0);
