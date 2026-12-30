@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.11.1] — 29/12/2026
+
+- Orvya IA: a triagem automática das publicações usa todos os créditos do mês, sem parar nos 80%.
+- WhatsApp: nova conversa em painel próprio, respostas rápidas pela barra "/" e visualizador de imagens.
+- Interface: menus laterais abrem ao passar o mouse, e botões de ação com desenho único.
+- Documentos: o editor volta sozinho depois de uma reinicialização do servidor.
+
 ## [3.11.0] — 29/12/2026
 
 - WhatsApp: conversas com novo desenho, ícones, visualizador de imagens e documentos e tela de envio de arquivos.
