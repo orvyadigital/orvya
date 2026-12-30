@@ -10,6 +10,12 @@ import { WhatsAppSettings } from './WhatsAppSettings';
 // A janela da Meta não abre no teste.
 vi.mock('./embeddedSignup', () => ({ loadSdk: async () => ({}), openSignup: vi.fn() }));
 
+// As configurações só abrem com a pessoa conectada, com acesso às da administração.
+vi.mock('@/lib/auth', async (original) => ({
+  ...(await original<typeof import('@/lib/auth')>()),
+  usePerms: () => ({ can: () => true, readOnly: false }),
+}));
+
 const number = (id: string, name: string, status: Connection['status']) =>
   ({
     id,

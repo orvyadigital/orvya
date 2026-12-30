@@ -136,7 +136,8 @@ describe('campo de busca', () => {
     const box = container.querySelector<HTMLElement>('[data-slot="search-box"]')!;
     expect(box.classList.contains('w-(--size-search-box-w)')).toBe(true);
     const group = () => container.querySelector('[data-slot="input-group"]')!;
-    // Páginas (padrão, desde 29/11/2026): o fundo cinza claro do botão Filtrar, sem borda, que escurece no hover e no foco.
+    // Páginas (padrão, desde 29/11/2026): o fundo cinza claro do botão Filtrar, sem borda; no hover e no foco só
+    // aparece uma borda cinza, com o mesmo fundo (30/12/2026).
     expect(box.dataset.appearance).toBe('filled');
     for (const className of [
       'bg-secondary',
@@ -145,8 +146,9 @@ describe('campo de busca', () => {
       'text-secondary-foreground',
     ])
       expect(group().classList.contains(className), className).toBe(true);
-    expect([...group().classList].some((className) => /^hover:bg-/.test(className))).toBe(true);
-    expect([...group().classList].some((className) => /^focus-within:bg-/.test(className))).toBe(true);
+    expect([...group().classList].some((className) => /^hover:border-/.test(className))).toBe(true);
+    expect([...group().classList].some((className) => /^focus-within:border-/.test(className))).toBe(true);
+    expect([...group().classList].some((className) => /^(hover|focus-within):bg-/.test(className))).toBe(false);
     for (const className of ['bg-field', 'bg-background', 'border-input', 'border-search-border'])
       expect(group().classList.contains(className), className).toBe(false);
     // Cabeçalho (`outline`, desde 09/12/2026): a barra da Central de Ajuda — 38 px de altura, fundo branco em todos os
