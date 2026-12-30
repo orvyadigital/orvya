@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, formatCnj, type ActivityType } from '@orvya/shared';
-import { Badge, CircleIconButton, Icon, Skeleton } from '@orvya/ui';
+import { Badge, Button, Skeleton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { CollapsibleCard } from '@/components/CollapsibleCard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { date, dateTime, money, relative } from '@/lib/format';
@@ -108,7 +109,7 @@ const grid = 'grid gap-3 py-1 md:grid-cols-2 xl:grid-cols-3';
 
 /**
  * Um bloco do resumo: cartão com o título e a quantidade à esquerda, o resumo (total, vencidos) à direita, as linhas e,
- * quando há mais do que cabe, o "Ver todos".
+ * quando há mais do que cabe, o "Ver todos". Com `storageKey`, é o cartão recolhível das colunas laterais e da prévia.
  */
 function PeekCard({
   title,
@@ -119,9 +120,12 @@ function PeekCard({
   add,
   hideTotal,
   footer,
+  storageKey,
   children,
 }: {
   title: string;
+  /** Nome com que o navegador lembra se o cartão está aberto. */
+  storageKey?: string;
   total: number;
   hideTotal?: boolean;
   /** Embaixo das linhas, quando "Ver todos" não leva a outra página. */
@@ -129,10 +133,45 @@ function PeekCard({
   summary?: ReactNode;
   more?: { shown: number; to: string };
   empty: string;
-  /** "Adicionar" no cabeçalho, para criar já ligado ao registro. */
-  add?: { label: string; onClick: () => void };
+  /** "Adicionar" no cabeçalho do cartão recolhível, para criar já ligado ao registro. `label` diz a ação inteira. */
+  add?: { label: string; text?: string; onClick: () => void };
   children: ReactNode;
 }) {
+  const rows = (
+    <>
+      {total === 0 ? (
+        <p className="m-0 text-sm text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">{children}</ul>
+      )}
+      {more && total > more.shown && (
+        <Link to={more.to} className={cn('text-sm', linkClass)}>
+          Ver todos ({total})
+        </Link>
+      )}
+      {footer}
+    </>
+  );
+  if (storageKey)
+    return (
+      <CollapsibleCard
+        title={title}
+        storageKey={storageKey}
+        count={hideTotal ? undefined : total}
+        action={
+          add && (
+            <Button variant="ghost" size="xs" aria-label={add.label} onClick={add.onClick}>
+              {add.text ?? 'Adicionar'}
+            </Button>
+          )
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-2">
+          {summary && <div className="text-sm">{summary}</div>}
+          {rows}
+        </div>
+      </CollapsibleCard>
+    );
   return (
     <section
       aria-label={title}
@@ -145,26 +184,9 @@ function PeekCard({
             <span className="font-normal text-muted-foreground tabular-nums">{total}</span>
           )}
         </h3>
-        <div className="flex min-w-0 items-center gap-2">
-          {summary && <div className="min-w-0 text-right text-sm">{summary}</div>}
-          {add && (
-            <CircleIconButton label={add.label} onClick={add.onClick}>
-              <Icon name="plus" />
-            </CircleIconButton>
-          )}
-        </div>
+        {summary && <div className="min-w-0 text-right text-sm">{summary}</div>}
       </header>
-      {total === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">{children}</ul>
-      )}
-      {more && total > more.shown && (
-        <Link to={more.to} className={cn('text-sm', linkClass)}>
-          Ver todos ({total})
-        </Link>
-      )}
-      {footer}
+      {rows}
     </section>
   );
 }
@@ -182,13 +204,24 @@ function PeekRow({ main, detail, side }: { main: ReactNode; detail?: ReactNode; 
   );
 }
 
-function ChargesCard({ charges, to, onAdd }: { charges: Charges; to: string; onAdd?: () => void }) {
+function ChargesCard({
+  charges,
+  to,
+  onAdd,
+  storageKey,
+}: {
+  charges: Charges;
+  to: string;
+  onAdd?: () => void;
+  storageKey?: string;
+}) {
   const entryHref = useOverlayHref('entry');
   if (!charges) return null;
   const overdue = charges.overdue;
   return (
     <PeekCard
       title="Cobranças em aberto"
+      storageKey={storageKey}
       total={charges.total}
       empty="Nenhuma cobrança em aberto."
       add={onAdd && { label: 'Adicionar receita', onClick: onAdd }}
@@ -348,6 +381,7 @@ function ActivitiesCard({
   return (
     <PeekCard
       title="Atividades em aberto"
+      storageKey="contact-activities"
       total={data.total}
       empty="Nenhuma atividade em aberto."
       add={onAdd && { label: 'Adicionar tarefa', onClick: onAdd }}
@@ -398,7 +432,7 @@ export interface ContactPeekAdd {
 
 /**
  * O que está em aberto com o contato, um bloco embaixo do outro: última conversa do WhatsApp, atividades, processos,
- * atendimentos, cobranças e assinaturas. Usado na prévia da lista e na coluna da direita da Visão geral.
+ * atendimentos, cobranças e assinaturas. Usado na prévia da lista e na coluna da direita da ficha.
  */
 export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd }) {
   const q = useContactPeek(id);
@@ -411,6 +445,7 @@ export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd
       {whatsapp && (
         <PeekCard
           title="WhatsApp"
+          storageKey="contact-whatsapp"
           total={1}
           hideTotal
           empty=""
@@ -438,6 +473,7 @@ export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd
       )}
       <PeekCard
         title="Processos"
+        storageKey="contact-matters"
         total={matters.total}
         empty="Nenhum processo."
         add={add.matter && { label: 'Adicionar processo', onClick: add.matter }}
@@ -476,6 +512,7 @@ export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd
       {consultations && (
         <PeekCard
           title="Atendimentos ativos"
+          storageKey="contact-consultations"
           total={consultations.total}
           empty="Nenhum atendimento ativo."
           add={add.consultation && { label: 'Adicionar atendimento', onClick: add.consultation }}
@@ -501,13 +538,19 @@ export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd
           ))}
         </PeekCard>
       )}
-      <ChargesCard charges={charges} to={`/app/contacts/${id}/charges`} onAdd={add.charge} />
+      <ChargesCard
+        charges={charges}
+        to={`/app/contacts/${id}/charges`}
+        onAdd={add.charge}
+        storageKey="contact-charges"
+      />
       {signatures && (signatures.total > 0 || add.signature) && (
         <PeekCard
           title="Assinaturas em curso"
+          storageKey="contact-signatures"
           total={signatures.total}
           empty="Nenhum documento aguardando assinatura."
-          add={add.signature && { label: 'Enviar para assinatura', onClick: add.signature }}
+          add={add.signature && { label: 'Enviar para assinatura', text: 'Enviar', onClick: add.signature }}
           more={{ shown: signatures.items.length, to: `/app/contacts/${id}/signatures` }}
         >
           {signatures.items.map((s) => (

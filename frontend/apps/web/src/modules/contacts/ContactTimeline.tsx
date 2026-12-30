@@ -120,7 +120,7 @@ function Item({ item, contactId }: { item: TimelineItem; contactId: string }) {
     item.dueDate && `vence em ${date(item.dueDate)}`,
   ].filter(Boolean);
   return (
-    <li className="flex min-w-0 gap-3 border-b border-border py-3 last:border-b-0">
+    <li className="flex min-w-0 gap-3 rounded-lg border border-border bg-card p-4 text-card-foreground">
       <span
         aria-hidden
         className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
@@ -231,9 +231,9 @@ export function ContactTimeline({ contactId }: { contactId: string }) {
         />
       ) : (
         [...months].map(([name, rows]) => (
-          <section key={name} aria-label={name}>
-            <h3 className="m-0 text-sm font-semibold text-muted-foreground">{name}</h3>
-            <ul className="m-0 list-none p-0">
+          <section key={name} aria-label={name} className="mt-2 flex min-w-0 flex-col gap-3">
+            <h3 className="m-0 text-base font-normal text-foreground">{name}</h3>
+            <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {rows.map((item) => (
                 <Item key={item.id} item={item} contactId={contactId} />
               ))}

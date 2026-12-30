@@ -1,9 +1,8 @@
 import { TabPanel, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
-import { TagPicker } from '../tags/TagPicker';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,7 +10,6 @@ import {
   Badge,
   Button,
   DescriptionList,
-  Dropdown,
   EmptyState,
   Field,
   FormSection,
@@ -19,7 +17,6 @@ import {
   Kpi,
   KpiRow,
   Modal,
-  PageHeader,
   Select,
   PageLoading,
   Pagination,
@@ -29,7 +26,9 @@ import {
   TextInput,
   useConfirm,
   useToast,
+  type MenuItem,
 } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import {
   CONTACT_NOTIFICATION_TYPE_LABEL,
   CONTACT_TREATMENT_LABEL,
@@ -42,6 +41,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date, dateTime, money } from '@/lib/format';
 import { useQuickAdd } from '@/app/quickAdd';
+import { useStoredFlag } from '@/lib/storedFlag';
 import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
 import {
   addressLabel,
@@ -60,12 +60,12 @@ import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
 import { openDocument, viewDocument } from '@/modules/documents/openDocument';
 import { MessagesTab } from '@/modules/messages/MessagesTab';
-import { SendMessageModal } from '@/modules/messages/SendMessageModal';
 import { CommentsPanel } from '@/modules/comments/CommentsPanel';
 import { ContactCaptainCard } from '@/modules/captain/CaptainCards';
 import type { DocumentItem } from '@/modules/documents/types';
-import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
-import { ContactOverview } from './ContactOverview';
+import { ContactOpenItems } from './ContactOpenItems';
+import { ContactAboutCard, ContactIdentityCard } from './ContactSidebar';
+import { ContactTimeline } from './ContactTimeline';
 import { useContactOverview } from './useContactOverview';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? (rec[v] ?? v) : null);
@@ -100,7 +100,43 @@ function useRelated<T>(id: string, tab: string, filter?: { kind: string; keep: (
   return { ...query, rows, pagination };
 }
 
-/** Detalhe do contato: a Visão geral e uma aba por assunto (doc 01 §3.7, crawl_notas_parte8). */
+/**
+ * Com as três colunas lado a lado, as laterais ficam à vista ao rolar, cada uma com a própria rolagem. Esconder a da
+ * direita leva a largura dela a zero; quando ela está embaixo da esquerda, é a altura que vai a zero.
+ */
+const COLUMNS = {
+  // A linha do tempo cabe na coluna do meio a partir de 1152 px.
+  overview: {
+    open: '@min-[72rem]/record:grid-cols-[19rem_minmax(0,1fr)_20rem]',
+    closed: '@min-[72rem]/record:grid-cols-[19rem_minmax(0,1fr)_0rem]',
+    left: '@min-[72rem]/record:row-span-2 @min-[72rem]/record:sticky @min-[72rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[72rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[72rem]/record:overflow-y-auto [scrollbar-width:thin]',
+    // Sem a coluna da direita, o meio ocupa também o vão que ficaria antes dela.
+    middle: '@min-[72rem]/record:-mr-6',
+    panel:
+      '@min-[72rem]/record:sticky @min-[72rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[72rem]/record:col-start-3 @min-[72rem]/record:row-span-2 @min-[72rem]/record:row-start-1 @min-[72rem]/record:grid-rows-[1fr]',
+    content:
+      '@min-[72rem]/record:w-80 @min-[72rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[72rem]/record:overflow-y-auto [scrollbar-width:thin]',
+  },
+  // As outras abas têm tabelas: abaixo de 1600 px, o que está em aberto vai para baixo do cartão do contato.
+  others: {
+    open: '@min-[100rem]/record:grid-cols-[19rem_minmax(0,1fr)_20rem]',
+    closed: '@min-[100rem]/record:grid-cols-[19rem_minmax(0,1fr)_0rem]',
+    left: '@min-[100rem]/record:row-span-2 @min-[100rem]/record:sticky @min-[100rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[100rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[100rem]/record:overflow-y-auto [scrollbar-width:thin]',
+    // Sem a coluna da direita, o meio ocupa também o vão que ficaria antes dela.
+    middle: '@min-[100rem]/record:-mr-6',
+    panel:
+      '@min-[100rem]/record:sticky @min-[100rem]/record:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1rem)] @min-[100rem]/record:col-start-3 @min-[100rem]/record:row-span-2 @min-[100rem]/record:row-start-1 @min-[100rem]/record:grid-rows-[1fr]',
+    content:
+      '@min-[100rem]/record:w-80 @min-[100rem]/record:max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-2rem)] @min-[100rem]/record:overflow-y-auto [scrollbar-width:thin]',
+  },
+};
+const MOTION = 'duration-200 ease-out motion-reduce:transition-none';
+
+/**
+ * Ficha do contato em três colunas (30/12/2026, pedido do dono): quem é e o que se faz com ele à esquerda, uma aba por
+ * assunto no meio e o que está em aberto à direita. A largura que conta é a da página, não a da tela, porque o Orvya IA
+ * pode estar aberto ao lado.
+ */
 export default function ContactDetailPage() {
   const { id = '', tab = 'data' } = useParams();
   const navigate = useNavigate();
@@ -109,9 +145,11 @@ export default function ContactDetailPage() {
   const qc = useQueryClient();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
-  const [sending, setSending] = useState(false);
   const overview = useContactOverview();
-  const whatsapp = useWhatsAppSend();
+  const [panelOpen, setPanelOpen] = useStoredFlag('orvya:contact-panel', false);
+  // Começa escondida (30/12/2026, pedido do dono): a coluna só busca os dados quando for aberta; depois, fica montada para fechar com a transição.
+  const panelSeen = useRef(false);
+  if (panelOpen) panelSeen.current = true;
   const odsignEnabled = useOdsignEnabled();
   // Cobranças (Asaas e Efí) ficam com quem acessa o financeiro, como o módulo Cobranças, e só com conta credenciada.
   const canCharges = useContactChargesEnabled(perms.can('financial.access')) && perms.can('financial.access');
@@ -162,176 +200,184 @@ export default function ContactDetailPage() {
   };
   const ctx = { contactId: c.id, contactLabel: c.name, onSaved: refresh };
   const canMoney = perms.can('honoraries.access');
+  const columns = COLUMNS[tab === 'overview' ? 'overview' : 'others'];
+  const panel = overview && panelOpen;
+  // Tarefa, atendimento e receita têm botão próprio nas ações rápidas.
+  const add: MenuItem[] = [
+    {
+      label: 'Evento',
+      onClick: () => quickAdd('EVENT', ctx),
+      hidden: !overview || !perms.canCreateActivity('EVENT'),
+    },
+    { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
+    { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
+    { separator: true, hidden: !canMoney },
+    { label: 'Honorário', onClick: () => quickAdd('HONORARY', ctx), hidden: !canMoney },
+    { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
+  ];
+  const remove = async () => {
+    if (
+      await confirm({
+        title: 'Excluir contato',
+        message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`,
+        confirmLabel: 'Excluir',
+        danger: true,
+      })
+    )
+      del.mutate();
+  };
   // Contador das abas (o mesmo das demais abas do app): só aparece com itens.
   const count = (n?: number | null) => n || undefined;
 
   return (
-    <>
-      <PageHeader
-        title={c.name}
-        // O perfil é um selo ao lado do nome (Badge), como a situação nas demais páginas de detalhe.
-        badges={<Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>}
-        subtitle={
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-            <span>
-              Criado em {date(c.createdAt)}
-              {c.createdByName ? ` por ${c.createdByName}` : ''}
-            </span>
-            <span>{c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'}</span>
-            <TagPicker part="chips" entity="CONTACT" id={c.id} tags={c.tags} />
+    <div className="@container/record min-w-0">
+      <div
+        className={cn(
+          'grid min-w-0 grid-cols-1 items-start gap-6',
+          '@min-[56rem]/record:grid-cols-[19rem_minmax(0,1fr)] @min-[56rem]/record:grid-rows-[auto_1fr]',
+          'transition-[grid-template-columns]',
+          MOTION,
+          overview && (panel ? columns.open : columns.closed),
+        )}
+      >
+        <div className={cn('flex min-w-0 flex-col gap-4', overview && columns.left)}>
+          <ContactIdentityCard contact={c} context={ctx} add={add} onDelete={() => void remove()} />
+          {/* Na aba Cadastro, os mesmos dados já estão ao lado, por inteiro. */}
+          {tab !== 'data' && <ContactAboutCard contact={c} />}
+        </div>
+        <div
+          className={cn(
+            '@container/main min-w-0 transition-[margin] @min-[56rem]/record:col-start-2 @min-[56rem]/record:row-span-2 @min-[56rem]/record:row-start-1',
+            MOTION,
+            overview && !panel && columns.middle,
+          )}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <Tabs<ContactTab>
+                value={tab as ContactTab}
+                renderLink={(item, props, content) => (
+                  <Link to={`/app/contacts/${id}/${item.key}`} {...props}>
+                    {content}
+                  </Link>
+                )}
+                ariaLabel="Abas do contato"
+                items={[
+                  { key: 'overview', label: 'Visão geral', icon: <Icon name="home" />, hidden: !overview },
+                  { key: 'data', label: 'Cadastro', icon: <Icon name="id-card" /> },
+                  {
+                    key: 'documents',
+                    label: 'Documentos',
+                    icon: <Icon name="file-alt" />,
+                    count: count(sm?.counts.documents),
+                  },
+                  {
+                    key: 'consultations',
+                    label: 'Atendimentos',
+                    icon: <Icon name="user-calendar" />,
+                    count: count(sm?.counts.consultations),
+                  },
+                  {
+                    key: 'matters',
+                    label: 'Processos',
+                    icon: <Icon name="folder" />,
+                    count: count(sm?.counts.matters),
+                  },
+                  {
+                    key: 'expenses',
+                    label: 'Despesas',
+                    icon: <Icon name="wallet" />,
+                    count: count(sm?.counts.expenses),
+                    hidden: !canMoney,
+                  },
+                  {
+                    key: 'honoraries',
+                    label: 'Honorários',
+                    icon: <Icon name="money-bill" />,
+                    count: count(sm?.counts.honoraries),
+                    hidden: !canMoney,
+                  },
+                  {
+                    key: 'charges',
+                    label: 'Cobranças',
+                    icon: <Icon name="hand-holding-usd" />,
+                    hidden: !canCharges,
+                  },
+                  {
+                    key: 'notifications',
+                    label: 'Notificações',
+                    icon: <Icon name="bell" />,
+                    count: count(sm?.counts.notifications),
+                  },
+                  { key: 'messages', label: 'Mensagens', icon: <Icon name="comments" /> },
+                  { key: 'comments', label: 'Comentários', icon: <Icon name="comments" /> },
+                  {
+                    key: 'signatures',
+                    label: 'Assinaturas',
+                    icon: <Icon name="odsign" />,
+                    hidden: !odsignEnabled,
+                  },
+                  { key: 'history', label: 'Histórico', icon: <Icon name="history" /> },
+                ]}
+              />
+            </div>
+            {overview && (
+              <CircleIconButton
+                size="icon-xs"
+                label={panel ? 'Esconder o que está em aberto' : 'Mostrar o que está em aberto'}
+                aria-expanded={panel}
+                onClick={() => setPanelOpen(!panel)}
+              >
+                <Icon name="preview-panel" />
+              </CircleIconButton>
+            )}
           </div>
-        }
-        actions={
-          <>
-            <Dropdown
-              align="end"
-              // As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
-              // primeiro e mantém o azul, por ser a ação principal da página.
-              trigger={(p) => (
-                <CircleIconButton label="Adicionar ao contato" {...p}>
-                  <Icon name="plus" />
-                </CircleIconButton>
-              )}
-              items={[
-                {
-                  label: 'Tarefa',
-                  onClick: () => quickAdd('TASK', ctx),
-                  hidden: !overview || !perms.canCreateActivity('TASK'),
-                },
-                {
-                  label: 'Evento',
-                  onClick: () => quickAdd('EVENT', ctx),
-                  hidden: !overview || !perms.canCreateActivity('EVENT'),
-                },
-                { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
-                { label: 'Atendimento', onClick: () => quickAdd('CONSULTATION', ctx) },
-                { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
-                { separator: true, hidden: !canMoney },
-                { label: 'Honorário', onClick: () => quickAdd('HONORARY', ctx), hidden: !canMoney },
-                { label: 'Despesa', onClick: () => quickAdd('EXPENSE', ctx), hidden: !canMoney },
-              ]}
-            />
-            <TagPicker part="button" entity="CONTACT" id={c.id} tags={c.tags} />
-            {whatsapp.available && (
-              <CircleIconButton
-                label="Conversar pelo WhatsApp"
-                disabled={whatsapp.pending}
-                onClick={() =>
-                  whatsapp.send({ title: 'Abrir conversa', contactId: c.id, contactName: c.name })
-                }
-              >
-                <Icon name="whatsapp" />
-              </CircleIconButton>
+          <div className="flex min-w-0 flex-col gap-5 pt-5">
+            {tab === 'overview' && (
+              <>
+                <ContactCaptainCard contactId={id} />
+                <ContactTimeline key={id} contactId={id} />
+              </>
             )}
-            {!perms.readOnly && (
-              <CircleIconButton label="Enviar mensagem" onClick={() => setSending(true)}>
-                <Icon name="paper-plane" />
-              </CircleIconButton>
+            {tab === 'data' && <DataTab c={c} />}
+            {tab === 'documents' && <DocumentsTab id={id} />}
+            {tab === 'consultations' && (
+              <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />
             )}
-            {c.canEdit && (
-              <CircleIconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
-                <Icon name="edit" />
-              </CircleIconButton>
+            {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
+            {tab === 'expenses' && canMoney && (
+              <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />
             )}
-            {c.canDelete && (
-              <CircleIconButton
-                label="Excluir contato"
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: 'Excluir contato',
-                      message: `Confirma a exclusão do contato ${c.name}? Contatos vinculados a processos ativos não podem ser excluídos.`,
-                      confirmLabel: 'Excluir',
-                      danger: true,
-                    })
-                  )
-                    del.mutate();
-                }}
-              >
-                <Icon name="trash-alt" />
-              </CircleIconButton>
+            {tab === 'honoraries' && canMoney && (
+              <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />
             )}
-          </>
-        }
-      />
-      <Tabs<ContactTab>
-        value={tab as ContactTab}
-        renderLink={(item, props, content) => (
-          <Link to={`/app/contacts/${id}/${item.key}`} {...props}>
-            {content}
-          </Link>
+            {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
+            {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
+            {tab === 'messages' && <MessagesTab contactId={id} />}
+            {tab === 'comments' && <CommentsPanel entity="CONTACT" id={id} />}
+            {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
+            {tab === 'history' && <FieldHistory entity="CONTACT" id={id} />}
+          </div>
+        </div>
+        {overview && (
+          <aside
+            aria-label="Em aberto com o contato"
+            aria-hidden={!panel}
+            inert={!panel}
+            className={cn(
+              'grid min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden transition-[grid-template-rows,opacity] @min-[56rem]/record:col-start-1 @min-[56rem]/record:row-start-2',
+              MOTION,
+              panel ? 'grid-rows-[1fr]' : 'grid-rows-[0fr] opacity-0',
+              columns.panel,
+            )}
+          >
+            <div className={cn('min-h-0 min-w-0 overflow-hidden', columns.content)}>
+              {panelSeen.current && <ContactOpenItems context={ctx} />}
+            </div>
+          </aside>
         )}
-        ariaLabel="Abas do contato"
-        items={[
-          { key: 'overview', label: 'Visão geral', icon: <Icon name="home" />, hidden: !overview },
-          { key: 'data', label: 'Cadastro', icon: <Icon name="id-card" /> },
-          {
-            key: 'documents',
-            label: 'Documentos',
-            icon: <Icon name="file-alt" />,
-            count: count(sm?.counts.documents),
-          },
-          {
-            key: 'consultations',
-            label: 'Atendimentos',
-            icon: <Icon name="user-calendar" />,
-            count: count(sm?.counts.consultations),
-          },
-          {
-            key: 'matters',
-            label: 'Processos',
-            icon: <Icon name="folder" />,
-            count: count(sm?.counts.matters),
-          },
-          {
-            key: 'expenses',
-            label: 'Despesas',
-            icon: <Icon name="wallet" />,
-            count: count(sm?.counts.expenses),
-            hidden: !canMoney,
-          },
-          {
-            key: 'honoraries',
-            label: 'Honorários',
-            icon: <Icon name="money-bill" />,
-            count: count(sm?.counts.honoraries),
-            hidden: !canMoney,
-          },
-          { key: 'charges', label: 'Cobranças', icon: <Icon name="hand-holding-usd" />, hidden: !canCharges },
-          {
-            key: 'notifications',
-            label: 'Notificações',
-            icon: <Icon name="bell" />,
-            count: count(sm?.counts.notifications),
-          },
-          { key: 'messages', label: 'Mensagens', icon: <Icon name="comments" /> },
-          { key: 'comments', label: 'Comentários', icon: <Icon name="comments" /> },
-          { key: 'signatures', label: 'Assinaturas', icon: <Icon name="odsign" />, hidden: !odsignEnabled },
-          { key: 'history', label: 'Histórico', icon: <Icon name="history" /> },
-        ]}
-      />
-      <div className="flex flex-col gap-5 pt-6">
-        {tab === 'overview' && <ContactOverview key={id} context={ctx} />}
-        {tab === 'data' && <DataTab c={c} />}
-        {tab === 'documents' && <DocumentsTab id={id} />}
-        {tab === 'consultations' && <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />}
-        {tab === 'matters' && <MattersTab id={id} onAdd={() => quickAdd('MATTER', ctx)} />}
-        {tab === 'expenses' && canMoney && (
-          <ExpensesTab id={id} sm={sm} onAdd={() => quickAdd('EXPENSE', ctx)} />
-        )}
-        {tab === 'honoraries' && canMoney && (
-          <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />
-        )}
-        {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
-        {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
-        {tab === 'messages' && <MessagesTab contactId={id} />}
-        {tab === 'comments' && <CommentsPanel entity="CONTACT" id={id} />}
-        {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
-        {tab === 'history' && <FieldHistory entity="CONTACT" id={id} />}
       </div>
-      {whatsapp.dialog}
-      {sending && <SendMessageModal contactId={c.id} onClose={() => setSending(false)} />}
-    </>
+    </div>
   );
 }
 
@@ -490,9 +536,9 @@ function DataTab({ c }: { c: Contact }) {
     { title: 'Outros documentos', items: pf ? filled(otherDocs) : [] },
     { title: 'Conta bancária', items: filled(bank) },
   ].filter((s) => s.items.length > 0);
-  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Orvya IA fecha a Identificação.
+  // Seções lado a lado quando a coluna do meio tem 896 px; abaixo disso, uma embaixo da outra. O Orvya IA fecha a Identificação.
   return (
-    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 xl:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 @4xl/main:grid-cols-2">
       <FormSection title="Identificação">
         <DescriptionList items={identity} />
         <div className="mt-4 empty:hidden">

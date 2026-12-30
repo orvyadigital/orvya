@@ -278,6 +278,12 @@ const BRANDS = {
     d: 'M21.8 21.8l-5.14-5.14M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
     stroke: true,
   },
+  // Prévia ao lado da lista: um painel com a faixa da esquerda cheia (30/12/2026, pedido do dono), desenho próprio,
+  // preenchido: o traço do Lucide (`sidebar`) não tem a faixa cheia.
+  'preview-panel': {
+    viewBox: '1 1 22 22',
+    d: 'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 5.6v12.8h10a1.4 1.4 0 0 0 1.4-1.4V7a1.4 1.4 0 0 0-1.4-1.4z',
+  },
   // Documento riscado (andamento sem documentos no tribunal): o Lucide não tem; o arquivo dele cortado pela diagonal dos
   // ícones "-off".
   'file-slash': {

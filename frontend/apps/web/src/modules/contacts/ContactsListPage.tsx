@@ -29,10 +29,12 @@ import {
   Table,
   TableCount,
   useConfirm,
+  rowActionsClass,
   useToast,
   type FilterGroup,
   type MenuItem,
 } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import {
   CONTACT_NOTIFICATION_TYPE_LABEL,
   CONTACT_PHONE_TYPE_LABEL,
@@ -466,7 +468,29 @@ export default function ContactsListPage() {
           rowKey={(r) => r.id}
           getRowLabel={(r) => r.name}
           caption="Contatos do escritório"
-          renderRowLink={(row, children) => <Link to={contactHref(row)}>{children}</Link>}
+          // A prévia fica logo depois do nome e só aparece com o mouse ou o foco na linha (sempre, no toque e nos cartões).
+          renderRowLink={(row, children) => (
+            <div className="flex min-w-0 items-center gap-2">
+              <Link to={contactHref(row)} className="min-w-0">
+                {children}
+              </Link>
+              <span
+                className={cn(
+                  rowActionsClass,
+                  'shrink-0 max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100',
+                )}
+              >
+                <CircleIconButton
+                  label={`Prévia de ${row.name}`}
+                  title="Prévia"
+                  onClick={() => setPreview(row)}
+                  className="h-6! w-9! [&_:is(svg,[data-symbol])]:size-4!"
+                >
+                  <Icon name="preview-panel" />
+                </CircleIconButton>
+              </span>
+            </div>
+          )}
           linkColumnKey="name"
           rowHref={contactHref}
           loading={query.isLoading || q !== urlQuery}
@@ -483,18 +507,17 @@ export default function ContactsListPage() {
                   batch.isPending
                     ? []
                     : [
-                        { label: 'Prévia', icon: <Icon name="eye" />, onClick: () => setPreview(r) },
+                        {
+                          label: 'Prévia',
+                          icon: <Icon name="preview-panel" />,
+                          onClick: () => setPreview(r),
+                        },
                         { separator: true },
                         ...contactActions([r.id], r),
                       ]
               : undefined
           }
           onRowClick={(r) => navigate(contactHref(r))}
-          actions={(r) => (
-            <CircleIconButton label={`Prévia de ${r.name}`} onClick={() => setPreview(r)}>
-              <Icon name="eye" />
-            </CircleIconButton>
-          )}
           sort={overview ? sort : null}
           onSort={overview ? (next) => setParams({ sort: `${next.key}:${next.dir}` }) : undefined}
           columns={hideColumns(

@@ -227,7 +227,7 @@ describe('catálogo de ícones do app', () => {
     expect(missing).toEqual([]);
   });
 
-  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7 e o ícone captain a marca do Orvya IA, preenchidos)', () => {
+  it('usa só desenhos de traço do Lucide, na grade de 24 sem a margem (o WhatsApp segue o logo do FA 4.7, o ícone captain a marca do Orvya IA, e o painel da prévia tem a faixa cheia: os três, preenchidos)', () => {
     for (const [name, entry] of Object.entries(ICON_PATHS)) {
       const { viewBox, d } = entry;
       const stroke = 'stroke' in entry && entry.stroke;
@@ -238,6 +238,11 @@ describe('catálogo de ícones do app', () => {
         // Os quatro arcos, na grade de 100 do arquivo da marca com 2 de margem (docs/identidade-visual/orvya-ia.md).
         expect(viewBox).toBe('-2 -2 104 104');
         expect(d.match(/M/g)).toHaveLength(4);
+        expect(stroke).toBe(false);
+      } else if (name === 'preview-panel') {
+        // O painel com a faixa da esquerda cheia (30/12/2026, pedido do dono): o contorno e o vão, na grade do Lucide.
+        expect(viewBox).toBe('1 1 22 22');
+        expect(d.match(/M/g)).toHaveLength(2);
         expect(stroke).toBe(false);
       } else {
         expect(viewBox, name).toBe('1 1 22 22');

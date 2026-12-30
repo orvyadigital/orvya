@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -26,6 +26,7 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
   features.contactOverview = false;
+  localStorage.clear();
 });
 
 const contact = {
@@ -147,7 +148,8 @@ it('a Visão geral mostra a linha do tempo e o que está em aberto, e filtra por
   expect(screen.getByRole('link', { name: 'Consulta inicial' }).getAttribute('href')).toBe(
     '/app/consultations/k1',
   );
-  // A atividade abre por cima da ficha.
+  // O que está em aberto começa escondido; a atividade abre por cima da ficha.
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar o que está em aberto' }));
   expect((await screen.findByRole('link', { name: 'Ligar para a cliente' })).getAttribute('href')).toBe(
     '/app/contacts/c1/overview?activity=a1',
   );
@@ -161,6 +163,36 @@ it('a Visão geral mostra a linha do tempo e o que está em aberto, e filtra por
       expect.anything(),
     ),
   );
+});
+
+it('a ficha tem o cartão do contato, o essencial do cadastro e o que está em aberto, que começa escondido', async () => {
+  features.contactOverview = true;
+  const get = renderTab('matters', (url) =>
+    url === '/contacts/c1/peek'
+      ? {
+          matters: { total: 0, active: 0, items: [] },
+          charges: null,
+          activities: null,
+          whatsapp: null,
+        }
+      : { items: [], nextCursor: null, total: 0 },
+  );
+  expect(await screen.findByRole('heading', { level: 1, name: 'Ana' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ações' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Adicionar ao contato' })).toBeTruthy();
+  const about = screen.getByRole('button', { name: 'Sobre este contato' });
+  expect(about.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(about);
+  expect(about.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('region', { name: 'Processos' })).toBeNull();
+  expect(get).not.toHaveBeenCalledWith('/contacts/c1/peek', undefined, expect.anything());
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar o que está em aberto' }));
+  // O "Adicionar" de cada cartão diz o que cria; a aba Processos tem o dela.
+  const matters = await screen.findByRole('region', { name: 'Processos' });
+  expect(within(matters).getByRole('button', { name: 'Adicionar processo' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Esconder o que está em aberto' }));
+  expect(screen.queryByRole('region', { name: 'Processos' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Mostrar o que está em aberto' })).toBeTruthy();
 });
 
 it('numa API sem a Visão geral, a ficha abre no Cadastro', async () => {

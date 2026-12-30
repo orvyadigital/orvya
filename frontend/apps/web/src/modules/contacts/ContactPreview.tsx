@@ -26,14 +26,18 @@ export function ContactPreview({ contact: c, onClose }: { contact: ContactListIt
       placement="drawer"
       size="narrow"
       onClose={onClose}
-      title={c.name}
-      smallTitle
-      headerExtra={
+      // O selo vem depois do nome, na mesma linha, como na ficha; o nome acessível da gaveta é só o do contato.
+      ariaLabel={c.name}
+      title={
         <>
-          <Badge tone={c.isClient ? 'info' : 'neutral'}>{c.isClient ? 'Cliente' : 'Contato'}</Badge>
-          <TagChips tags={c.tags} max={3} />
+          {c.name}{' '}
+          <Badge tone={c.isClient ? 'info' : 'neutral'} className="ml-1 align-text-bottom">
+            {c.isClient ? 'Cliente' : 'Contato'}
+          </Badge>
         </>
       }
+      smallTitle
+      headerExtra={c.tags?.length ? <TagChips tags={c.tags} max={3} /> : undefined}
       footer={
         <Button asChild>
           <Link to={href}>Abrir ficha</Link>

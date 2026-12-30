@@ -681,6 +681,10 @@ export const ICON_PATHS = {
   },
   plus: { viewBox: '1 1 22 22', d: 'M5 12h14M12 5v14', stroke: true },
   'power-off': { viewBox: '1 1 22 22', d: 'M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04', stroke: true },
+  'preview-panel': {
+    viewBox: '1 1 22 22',
+    d: 'M5 4h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9 5.6v12.8h10a1.4 1.4 0 0 0 1.4-1.4V7a1.4 1.4 0 0 0-1.4-1.4z',
+  },
   print: {
     viewBox: '1 1 22 22',
     d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6M7 14h10a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1Z',
