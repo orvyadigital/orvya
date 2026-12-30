@@ -273,19 +273,13 @@
 
 /* ---------- topo ---------- */
 
-/* Botão do Orvya IA no cabeçalho principal (CaptainLauncher), como o do HubSpot (30/12/2026, pedido do dono): a pílula dos
-   botões do Orvya IA (.captain-ask) só com a marca. No hover e no foco do teclado ela se abre com o nome, a marca dá um
-   quarto de volta e o azul da borda corre em volta. Parado, a borda é a de sempre. No celular, um círculo só com a marca. */
-@property --captain-turn {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
+/* Botão do Orvya IA no cabeçalho principal (CaptainLauncher): a pílula dos botões do Orvya IA (.captain-ask) só com a
+   marca, de tamanho fixo. No hover e no foco do teclado, só a marca se mexe: dá um quarto de volta, e os arcos se juntam,
+   azuis, e voltam (30/12/2026, pedido do dono). No celular, um círculo. */
 .captain-ask.captain-ask.captain-launcher {
   position: relative;
   gap: 0;
   padding: 0;
-  outline-offset: 2px;
 }
 .captain-launcher-mark {
   display: inline-flex;
@@ -293,23 +287,7 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-/* A largura vai de zero à do texto pela coluna da grade. Fechado, o nome some só da vista. */
-.captain-launcher-label {
-  display: grid;
-  grid-template-columns: 0fr;
-  opacity: 0;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 18px;
-  transition:
-    grid-template-columns 0.28s cubic-bezier(0.2, 0, 0, 1),
-    opacity 0.2s ease-out;
-}
-.captain-launcher-label > span {
-  min-width: 0;
-  overflow: hidden;
+  transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 /* Ao lado da pesquisa, na altura dela. */
 @media (min-width: 768px) {
@@ -320,39 +298,18 @@
   .captain-launcher-mark {
     width: 28px;
   }
-  .captain-launcher:focus-visible .captain-launcher-label {
-    grid-template-columns: 1fr;
-    opacity: 1;
-  }
 }
-@media (min-width: 768px) and (hover: hover) {
-  .captain-launcher:hover .captain-launcher-label {
-    grid-template-columns: 1fr;
-    opacity: 1;
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .captain-launcher:is(:hover, :focus-visible) .captain-launcher-mark {
+    transform: rotate(90deg);
   }
-}
-@media (hover: hover) {
-  .captain-ask.captain-ask.captain-launcher:hover {
-    --captain-ask-bg:
-      linear-gradient(var(--captain-ask-fill), var(--captain-ask-fill)) padding-box,
-      conic-gradient(
-          from var(--captain-turn),
-          var(--oia-destaque),
-          var(--oia-marca) 30%,
-          var(--oia-destaque) 50%,
-          var(--oia-marca) 80%,
-          var(--oia-destaque)
-        )
-        border-box;
-    animation: captain-launcher-turn 2.4s linear infinite;
+  .captain-launcher:is(:hover, :focus-visible) .oia-arco {
+    animation: oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
-  .captain-launcher:hover .captain-launcher-mark {
-    transform: rotate(90deg) scale(1.12);
-  }
-}
-@keyframes captain-launcher-turn {
-  to {
-    --captain-turn: 360deg;
+  .captain-launcher:is(:hover, :focus-visible) .oia-arco:not(.oia-a1) {
+    animation:
+      oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both,
+      oia-respondeu-cor 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
 }
 /* O ponto no canto da marca: créditos do mês acabando (amarelo) ou esgotados (vermelho). */
@@ -376,19 +333,6 @@
     left: 32px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .captain-ask.captain-ask.captain-launcher:hover {
-    animation: none;
-  }
-  .captain-launcher-label,
-  .captain-launcher-mark {
-    transition: none;
-  }
-  .captain-launcher:hover .captain-launcher-mark {
-    transform: none;
-  }
-}
-
 .captain-docs-button {
   display: inline-flex;
   align-items: center;

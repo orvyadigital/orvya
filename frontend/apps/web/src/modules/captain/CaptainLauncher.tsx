@@ -9,10 +9,9 @@ const REFRESH_MS = 5 * 60_000;
 
 /**
  * Botão do Orvya IA no cabeçalho principal, ao lado da pesquisa, como o do HubSpot (30/12/2026, pedido do dono; antes, com
- * o saldo de créditos do mês): uma pílula só com a marca, que se abre com o nome no hover, enquanto o azul da borda e a
- * marca giram (`.captain-launcher`). Quando os créditos do mês estão acabando ou acabaram, um ponto no canto avisa; o
- * saldo aparece no chat. O clique abre um novo chat sempre na barra lateral, na largura padrão. Só aparece para quem usa o
- * chat do Orvya IA.
+ * o saldo de créditos do mês): uma pílula de tamanho fixo só com a marca, que se mexe no hover (`.captain-launcher`).
+ * Quando os créditos do mês estão acabando ou acabaram, um ponto no canto avisa; o saldo aparece no chat. O clique abre um
+ * novo chat sempre na barra lateral, na largura padrão. Só aparece para quem usa o chat do Orvya IA.
  */
 export function CaptainLauncher() {
   const { data: status } = useCaptainStatus(true, REFRESH_MS);
@@ -24,6 +23,7 @@ export function CaptainLauncher() {
   return (
     <Link
       to={CAPTAIN_CHAT_PATH}
+      title="Orvya IA"
       data-state={state}
       className="captain-ask captain-launcher"
       onClick={(e) => {
@@ -37,10 +37,7 @@ export function CaptainLauncher() {
       <span className="captain-launcher-mark">
         <CaptainMark size={18} />
       </span>
-      {/* O nome fica no nome acessível mesmo com a pílula fechada. */}
-      <span className="captain-launcher-label">
-        <span>Orvya IA</span>
-      </span>
+      <span className="sr-only">Orvya IA</span>
       {state && (
         <span className="sr-only">
           {state === 'blocked' ? ', créditos do mês esgotados' : ', créditos do mês acabando'}
