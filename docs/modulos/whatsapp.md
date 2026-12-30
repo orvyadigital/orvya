@@ -118,12 +118,25 @@ São os `MessageTemplate` do tipo `QUICK`, os mesmos de Configurações › Mode
 
 A `/` abre a lista no começo da mensagem ou depois de um espaço. A prévia de cada resposta já aparece formatada (`FormattedLine`). O texto entra na caixa já preenchido; variável sem dado segura o envio. Vale também na legenda dos arquivos (`useSlashReplies.tsx`, comum às duas), só com o texto da resposta, sem o anexo dela.
 
-## Lembrete da atividade
+## De outras telas para a conversa
 
-O ícone do WhatsApp no título da atividade (`ActivityReminderButton.tsx`) abre a conversa do cliente principal do processo com o lembrete na caixa. Nada é enviado: quem envia é a pessoa. O texto entra depois do que ela já escrevia (`fillDraft`).
+`useWhatsAppSend.tsx` acha ou começa a conversa do contato (ou, sem ele, do cliente principal do processo) e deixa o texto na caixa. Nada é enviado: quem envia é a pessoa. O texto entra depois do que ela já escrevia (`fillDraft`).
+
+| De onde | O que leva |
+| --- | --- |
+| Atividade (`ActivityReminderButton.tsx`) | O lembrete, para o contato da atividade ou o cliente do processo |
+| Cobrança e carnê (`EfiDetailModal.tsx`) | O link de pagamento |
+| Envelope (`useEnvelopeActions.tsx`) | O aviso de que falta assinar. O link de quem assina é pessoal e só vai no convite |
+| Ficha e prévia do contato, processo | Só abre a conversa |
 
 - Sem conversa com o cliente, começa uma pelo celular do cadastro. Sem cliente, sem celular ou com mais de um número no escritório, a pessoa escolhe (`PickConversationModal.tsx`).
 - Sem número conectado, ou sem permissão para escrever, abre a página do próprio WhatsApp com o texto.
+
+## Da conversa para as outras telas
+
+- **Criar tarefa**, no menu da mensagem: a tarefa nasce ligada ao contato e ao processo da conversa, com a mensagem (ou a transcrição do áudio) na descrição.
+- O painel do contato mostra atividades, cobranças e assinaturas em aberto (`GET /contacts/{id}/peek`). A cobrança com link vai para a caixa com um clique; atividade e lançamento abrem por cima da conversa.
+- A aba Mensagens do contato e do processo lista as conversas ligadas a eles (`contactId` e `matterId` em `/whatsapp/conversations`).
 
 ## Orvya IA
 

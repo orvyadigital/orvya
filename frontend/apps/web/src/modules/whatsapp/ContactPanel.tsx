@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
@@ -19,11 +19,16 @@ import { cn } from '@orvya/ui/lib/utils';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { date, money } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
+import { peekWhen, useContactPeek } from '@/components/RowPeek';
 import type { ConsultationsPage } from '@/modules/consultations/types';
 import { useMessageContext } from '@/modules/messages/api';
-import { keys, type AiMode, type ConversationDetail } from './api';
+import { envelopePath, useOdsignEnabled } from '@/modules/odsign/api';
+import { keys, useWhatsAppSummary, type AiMode, type ConversationDetail } from './api';
 import { ContactAvatar } from './ContactAvatar';
+import { fillDraft } from './drafts';
+import { windowOpen } from './format';
 
 type Patch = {
   assignedToId?: string | null;
@@ -109,9 +114,17 @@ function Tile({ icon, onClick, children }: { icon: IconName; onClick: () => void
   );
 }
 
+/** Duas linhas: o registro e, embaixo, quando ou quanto. */
+const Detail = ({ late, children }: { late?: boolean; children: ReactNode }) => (
+  <span className={cn('block text-xs', late ? 'text-destructive' : 'text-muted-foreground')}>{children}</span>
+);
+
 const muted = 'm-0 px-5 py-1 text-[13px] text-muted-foreground';
 
-/** Quem está do outro lado: ficha, responsável, processo da conversa, processos e atendimentos do cliente. */
+/**
+ * Quem está do outro lado: ficha, responsável, processo da conversa e o que o escritório tem em aberto com o cliente
+ * (atividades, cobranças, assinaturas, processos e atendimentos).
+ */
 export function ContactPanel({
   conversation: c,
   aiMode,
@@ -141,6 +154,35 @@ export function ContactPanel({
       api.get<ConsultationsPage>('/consultations', { clientId: contactId, limit: 5 }, { signal }),
     enabled: !!contactId,
   });
+  const toast = useToast();
+  const loc = useLocation();
+  const odsign = useOdsignEnabled();
+  const peek = useContactPeek(contactId).data;
+  const connection = useWhatsAppSummary().data?.connections.find((x) => x.id === c.connectionId);
+  // A atividade e o lançamento abrem por cima da conversa.
+  const overlay = (key: 'activity' | 'entry', id: string) => {
+    const p = new URLSearchParams(loc.search);
+    p.set(key, id);
+    return `${loc.pathname}?${p}`;
+  };
+  /** Põe a cobrança na caixa desta conversa; quem envia é a pessoa. */
+  const offerCharge = (charge: {
+    description: string;
+    value: string;
+    dueDate: string;
+    chargeUrl: string;
+  }) => {
+    fillDraft(
+      c.id,
+      `Olá! Segue o link para pagamento de ${charge.description} (${money(charge.value)}, vencimento ${date(charge.dueDate)}): ${charge.chargeUrl}`,
+    );
+    if (connection?.mode === 'QR' || windowOpen(c.windowEndsAt))
+      toast.success('A cobrança está na caixa de mensagem. Revise e envie.');
+    else
+      toast.info(
+        'Esta conversa só aceita um modelo agora. A cobrança aparece na caixa quando o cliente responder.',
+      );
+  };
   const matters = context.data?.matters ?? [];
   // Processo em segredo de justiça que a pessoa não vê: só quem o acompanha troca o vínculo.
   const canEditMatter = canEdit && !(c.secrecy && c.matter && !c.matter.id);
@@ -276,6 +318,69 @@ export function ContactPanel({
           </Row>
         )}
       </Block>
+
+      {peek?.activities && (
+        <Block title="Atividades em aberto">
+          {peek.activities.items.map((a) => (
+            <Row key={a.id} icon="check-square" to={overlay('activity', a.id)}>
+              {a.title}
+              <Detail late={a.overdue}>{peekWhen(a)}</Detail>
+            </Row>
+          ))}
+          {!peek.activities.total && <p className={muted}>Nenhuma atividade em aberto.</p>}
+          {peek.activities.total > peek.activities.items.length && (
+            <Row icon="user" to={`/app/contacts/${contactId}`}>
+              Ver todas na ficha
+            </Row>
+          )}
+        </Block>
+      )}
+
+      {peek?.charges && peek.charges.total > 0 && (
+        <Block title="Cobranças em aberto">
+          {peek.charges.items.map((charge) => {
+            const text = (
+              <>
+                {charge.description}
+                <Detail late={charge.overdue}>
+                  {money(charge.value)} · {charge.overdue ? 'venceu' : 'vence'} em {date(charge.dueDate)}
+                </Detail>
+                {charge.chargeUrl && canEdit && <Detail>Colocar o link na mensagem</Detail>}
+              </>
+            );
+            const { chargeUrl } = charge;
+            return chargeUrl && canEdit ? (
+              <Row
+                key={charge.id}
+                icon="hand-holding-usd"
+                onClick={() => offerCharge({ ...charge, chargeUrl })}
+              >
+                {text}
+              </Row>
+            ) : (
+              <Row key={charge.id} icon="hand-holding-usd" to={overlay('entry', charge.id)}>
+                {text}
+              </Row>
+            );
+          })}
+        </Block>
+      )}
+
+      {contactId && odsign && (peek?.signatures?.total || canEdit) && (
+        <Block title="Assinaturas">
+          {peek?.signatures?.items.map((s) => (
+            <Row key={s.id} icon="odsign" to={envelopePath(s.id)}>
+              {s.subject}
+              <Detail>{s.waitingFor ? `Aguarda ${s.waitingFor}` : s.statusLabel}</Detail>
+            </Row>
+          ))}
+          {canEdit && (
+            <Row icon="paper-plane" to={`/app/odsign/new?contato=${encodeURIComponent(contactId)}`}>
+              Enviar para assinatura
+            </Row>
+          )}
+        </Block>
+      )}
 
       {contactId && (
         <Block title="Processos do cliente">

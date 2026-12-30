@@ -13,6 +13,7 @@ import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
+  CircleIconButton,
   RowMenu,
   Icon,
   BulkBar,
@@ -38,6 +39,9 @@ import {
   type ContactBatchInput,
 } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
+import { dateTime, relative } from '@/lib/format';
+import { ContactPreview } from './ContactPreview';
+import { useContactOverview } from './useContactOverview';
 import { ImportModal } from './ImportModal';
 import type { ContactListItem, ContactsPage, Phone } from './types';
 
@@ -78,12 +82,28 @@ const CONTACT_COLUMNS = [
   { key: 'phone', label: 'Telefone' },
   { key: 'email', label: 'Email' },
 ];
+const LAST_COLUMN = { key: 'last', label: 'Última interação' };
 const FILTERS: FilterGroup[] = [
   { key: 'isClient', title: 'Tipo', options: CLIENT_OPTS },
   { key: 'notifications', title: 'Notificações', options: NOTIF_OPTS },
   { key: 'notificationType', title: 'Tipo de notificação', options: NOTIF_TYPE_OPTS },
 ];
-type FilterValues = Record<'isClient' | 'notifications' | 'notificationType' | 'tagIds', string>;
+/** Quem ficou sem WhatsApp, e-mail ou atendimento: a lista de quem procurar. */
+const NO_INTERACTION: FilterGroup = {
+  key: 'noInteraction',
+  title: 'Sem interação',
+  options: [
+    { value: '', label: 'Todos' },
+    { value: '30', label: 'Há 30 dias' },
+    { value: '90', label: 'Há 90 dias' },
+    { value: '180', label: 'Há 180 dias' },
+    { value: 'EVER', label: 'Nunca houve' },
+  ],
+};
+type FilterValues = Record<
+  'isClient' | 'notifications' | 'notificationType' | 'tagIds' | 'noInteraction',
+  string
+>;
 /** Só o número, numa linha: o tipo (celular, fixo…) fica na dica, para a linha da lista não crescer. */
 const PhoneCell = ({ phone }: { phone?: Phone }) =>
   phone ? (
@@ -132,16 +152,24 @@ export default function ContactsListPage() {
   const [tagging, setTagging] = useState<string[] | null>(null);
   const tags = useTags();
   const tagGroup = tagFilterGroup(tags.data);
-  const filterGroups = tagGroup ? [...FILTERS, tagGroup] : FILTERS;
+  const overview = useContactOverview();
+  const filterGroups = [...FILTERS, ...(overview ? [NO_INTERACTION] : []), ...(tagGroup ? [tagGroup] : [])];
+  const [preview, setPreview] = useState<ContactListItem | null>(null);
 
   const isClient = sp.get('isClient') ?? '';
   const notifications = sp.get('notifications') ?? '';
   const notificationType = sp.get('notificationType') ?? '';
   const tagIds = sp.get('tagIds') ?? '';
+  const noInteraction = overview ? (sp.get('noInteraction') ?? '') : '';
+  const [sortKey, sortDir] = (sp.get('sort') ?? 'name:asc').split(':');
+  const sort = {
+    key: sortKey === 'lastInteractionAt' ? sortKey : 'name',
+    dir: sortDir === 'desc' ? ('desc' as const) : ('asc' as const),
+  };
   // Aba "Meus" das visões: contatos cadastrados por mim.
   const mine = sp.get('mine') === 'true';
   const { hidden } = useHiddenColumns();
-  const filterValues: FilterValues = { isClient, notifications, notificationType, tagIds };
+  const filterValues: FilterValues = { isClient, notifications, notificationType, tagIds, noInteraction };
 
   const setParams = (patch: Partial<Record<string, string>>) => {
     const n = new URLSearchParams(sp);
@@ -156,7 +184,10 @@ export default function ContactsListPage() {
     setSp(n, { replace: true });
     setSelected([]);
   };
-  useEffect(() => setSelected([]), [dq, isClient, notifications, notificationType, tagIds, mine]);
+  useEffect(
+    () => setSelected([]),
+    [dq, isClient, notifications, notificationType, tagIds, noInteraction, mine],
+  );
   const filters = {
     q: urlQuery || undefined,
     isClient: isClient || undefined,
@@ -164,10 +195,14 @@ export default function ContactsListPage() {
     notificationType: notificationType || undefined,
     tagIds: tagIds || undefined,
     mine: mine || undefined,
+    noInteraction: noInteraction || undefined,
   };
+  // Por nome já é a ordem da API.
+  const order = overview && sp.get('sort') ? `${sort.key}:${sort.dir}` : undefined;
   const { query, rows, total, data, pagination } = usePagedQuery({
-    queryKey: ['contacts', filters],
-    queryFn: (page, signal) => api.get<ContactsPage>('/contacts', { ...filters, ...page }, { signal }),
+    queryKey: ['contacts', filters, order],
+    queryFn: (page, signal) =>
+      api.get<ContactsPage>('/contacts', { ...filters, sort: order, ...page }, { signal }),
   });
   const allResults = useAllResultsSelection({
     scope: filters,
@@ -180,7 +215,14 @@ export default function ContactsListPage() {
       ),
   });
   const totalAll = data?.totalAll ?? 0;
-  const hasFilters = !!(dq || isClient || notifications || notificationType || tagIds);
+  const hasFilters = !!(dq || isClient || notifications || notificationType || tagIds || noInteraction);
+  const exportSheet = () =>
+    void toast
+      .promise(api.download('/contacts/export', filters, 'contatos.xlsx'), {
+        loading: 'Preparando a planilha…',
+        success: 'Planilha baixada.',
+      })
+      .catch(() => undefined);
 
   const batch = useMutation({
     mutationFn: async ({ action, ids }: { action: ContactBatchInput['action']; ids: string[] }) => {
@@ -297,6 +339,7 @@ export default function ContactsListPage() {
     ];
   };
 
+  const contactHref = (r: ContactListItem) => `/app/contacts/${r.id}/${overview ? 'overview' : 'data'}`;
   return (
     <>
       <PageHeader title="Contatos" />
@@ -361,6 +404,11 @@ export default function ContactsListPage() {
               label="Mais ações dos contatos"
               items={[
                 {
+                  label: hasFilters ? 'Exportar contatos filtrados' : 'Exportar contatos',
+                  icon: <Icon name="file-excel" />,
+                  onClick: exportSheet,
+                },
+                {
                   label: 'Possíveis duplicados',
                   icon: <Icon name="clone" />,
                   onClick: () => navigate('/app/contacts/duplicates'),
@@ -373,7 +421,7 @@ export default function ContactsListPage() {
               ]}
             />
           }
-          columns={CONTACT_COLUMNS}
+          columns={overview ? [...CONTACT_COLUMNS, LAST_COLUMN] : CONTACT_COLUMNS}
         />
       </div>
       <FilterChips
@@ -418,9 +466,9 @@ export default function ContactsListPage() {
           rowKey={(r) => r.id}
           getRowLabel={(r) => r.name}
           caption="Contatos do escritório"
-          renderRowLink={(row, children) => <Link to={`/app/contacts/${row.id}/data`}>{children}</Link>}
+          renderRowLink={(row, children) => <Link to={contactHref(row)}>{children}</Link>}
           linkColumnKey="name"
-          rowHref={(r) => `/app/contacts/${r.id}/data`}
+          rowHref={contactHref}
           loading={query.isLoading || q !== urlQuery}
           error={
             query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined
@@ -431,10 +479,24 @@ export default function ContactsListPage() {
           selectingAllResults={allResults.loading}
           contextMenu={
             !perms.readOnly && q === urlQuery && !query.isLoading
-              ? (r) => (batch.isPending ? [] : contactActions([r.id], r))
+              ? (r) =>
+                  batch.isPending
+                    ? []
+                    : [
+                        { label: 'Prévia', icon: <Icon name="eye" />, onClick: () => setPreview(r) },
+                        { separator: true },
+                        ...contactActions([r.id], r),
+                      ]
               : undefined
           }
-          onRowClick={(r) => navigate(`/app/contacts/${r.id}/data`)}
+          onRowClick={(r) => navigate(contactHref(r))}
+          actions={(r) => (
+            <CircleIconButton label={`Prévia de ${r.name}`} onClick={() => setPreview(r)}>
+              <Icon name="eye" />
+            </CircleIconButton>
+          )}
+          sort={overview ? sort : null}
+          onSort={overview ? (next) => setParams({ sort: `${next.key}:${next.dir}` }) : undefined}
           columns={hideColumns(
             [
               {
@@ -467,6 +529,7 @@ export default function ContactsListPage() {
               {
                 key: 'name',
                 header: 'Nome',
+                sortable: overview,
                 render: (r) => (
                   // Nome e apelido na mesma linha, para a lista ficar compacta.
                   <div className="flex min-w-0 items-baseline gap-2">
@@ -507,6 +570,24 @@ export default function ContactsListPage() {
                   );
                 },
               },
+              ...(overview
+                ? [
+                    {
+                      key: 'last',
+                      header: 'Última interação',
+                      sortKey: 'lastInteractionAt',
+                      width: COLUMN_WIDTH.dateTime,
+                      render: (r: ContactListItem) =>
+                        r.lastInteractionAt ? (
+                          <span className="whitespace-nowrap" title={dateTime(r.lastInteractionAt)}>
+                            {relative(r.lastInteractionAt)}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Nenhuma</span>
+                        ),
+                    },
+                  ]
+                : []),
             ],
             hidden,
           )}
@@ -514,6 +595,7 @@ export default function ContactsListPage() {
         />
       )}
       <Pagination {...pagination} />
+      {preview && <ContactPreview contact={preview} onClose={() => setPreview(null)} />}
       {importOpen && <ImportModal onClose={() => setImportOpen(false)} />}
       {tagging && (
         <BulkTagModal

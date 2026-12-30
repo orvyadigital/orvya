@@ -172,3 +172,15 @@ it('a seta sobre a foto é a branca, e encaminhar fica ao lado dela', () => {
   expect(screen.getByRole('button', { name: 'Opções da mensagem' }).getAttribute('data-tone')).toBe('text');
   expect(screen.queryByRole('button', { name: 'Encaminhar' })).toBeNull();
 });
+
+it('a mensagem vira tarefa com o texto dela, inclusive o do áudio transcrito', () => {
+  const onCreateTask = vi.fn();
+  const { container, onContextMenu } = setup(
+    message({ type: 'voice', body: null, transcript: 'Pode me ligar amanhã?' }),
+    { onCreateTask },
+  );
+  fireEvent.contextMenu(container.querySelector('.wa-bubble') ?? container.querySelector('.wa-row')!);
+  const items = onContextMenu.mock.calls[0]?.[2]() as { label?: string; onClick?: () => void }[];
+  items.find((item) => item.label === 'Criar tarefa')?.onClick?.();
+  expect(onCreateTask).toHaveBeenCalledWith('Pode me ligar amanhã?');
+});

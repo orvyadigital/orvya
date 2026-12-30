@@ -64,6 +64,9 @@ import { SendMessageModal } from '@/modules/messages/SendMessageModal';
 import { CommentsPanel } from '@/modules/comments/CommentsPanel';
 import { ContactCaptainCard } from '@/modules/captain/CaptainCards';
 import type { DocumentItem } from '@/modules/documents/types';
+import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
+import { ContactOverview } from './ContactOverview';
+import { useContactOverview } from './useContactOverview';
 
 const label = (rec: Record<string, string>, v?: string | null) => (v ? (rec[v] ?? v) : null);
 const join = (...v: (string | null | undefined)[]) => v.filter(Boolean).join(' · ') || null;
@@ -97,7 +100,7 @@ function useRelated<T>(id: string, tab: string, filter?: { kind: string; keep: (
   return { ...query, rows, pagination };
 }
 
-/** Detalhe do contato com 8 abas (doc 01 §3.7, crawl_notas_parte8). */
+/** Detalhe do contato: a Visão geral e uma aba por assunto (doc 01 §3.7, crawl_notas_parte8). */
 export default function ContactDetailPage() {
   const { id = '', tab = 'data' } = useParams();
   const navigate = useNavigate();
@@ -107,6 +110,8 @@ export default function ContactDetailPage() {
   const perms = usePerms();
   const quickAdd = useQuickAdd();
   const [sending, setSending] = useState(false);
+  const overview = useContactOverview();
+  const whatsapp = useWhatsAppSend();
   const odsignEnabled = useOdsignEnabled();
   // Cobranças (Asaas e Efí) ficam com quem acessa o financeiro, como o módulo Cobranças, e só com conta credenciada.
   const canCharges = useContactChargesEnabled(perms.can('financial.access')) && perms.can('financial.access');
@@ -134,7 +139,8 @@ export default function ContactDetailPage() {
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
 
-  if (!CONTACT_TABS.includes(tab as ContactTab)) return <Navigate to={`/app/contacts/${id}/data`} replace />;
+  if (!CONTACT_TABS.includes(tab as ContactTab) || (tab === 'overview' && !overview))
+    return <Navigate to={`/app/contacts/${id}/data`} replace />;
   if (contact.isLoading) return <PageLoading />;
   if (contact.isError) return <ErrorCard error={contact.error} onRetry={() => contact.refetch()} />;
   if (!contact.data)
@@ -151,6 +157,8 @@ export default function ContactDetailPage() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['contacts', 'summary', id] });
     qc.invalidateQueries({ queryKey: ['contacts', 'related', id] });
+    qc.invalidateQueries({ queryKey: ['contacts', 'timeline', id] });
+    qc.invalidateQueries({ queryKey: ['contacts', id, 'peek'] });
   };
   const ctx = { contactId: c.id, contactLabel: c.name, onSaved: refresh };
   const canMoney = perms.can('honoraries.access');
@@ -185,6 +193,16 @@ export default function ContactDetailPage() {
                 </CircleIconButton>
               )}
               items={[
+                {
+                  label: 'Tarefa',
+                  onClick: () => quickAdd('TASK', ctx),
+                  hidden: !overview || !perms.canCreateActivity('TASK'),
+                },
+                {
+                  label: 'Evento',
+                  onClick: () => quickAdd('EVENT', ctx),
+                  hidden: !overview || !perms.canCreateActivity('EVENT'),
+                },
                 { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
                 { label: 'Atendimento', onClick: () => quickAdd('CONSULTATION', ctx) },
                 { label: 'Documento', onClick: () => quickAdd('DOCUMENT_FILE', ctx) },
@@ -194,6 +212,17 @@ export default function ContactDetailPage() {
               ]}
             />
             <TagPicker part="button" entity="CONTACT" id={c.id} tags={c.tags} />
+            {whatsapp.available && (
+              <CircleIconButton
+                label="Conversar pelo WhatsApp"
+                disabled={whatsapp.pending}
+                onClick={() =>
+                  whatsapp.send({ title: 'Abrir conversa', contactId: c.id, contactName: c.name })
+                }
+              >
+                <Icon name="whatsapp" />
+              </CircleIconButton>
+            )}
             {!perms.readOnly && (
               <CircleIconButton label="Enviar mensagem" onClick={() => setSending(true)}>
                 <Icon name="paper-plane" />
@@ -234,6 +263,7 @@ export default function ContactDetailPage() {
         )}
         ariaLabel="Abas do contato"
         items={[
+          { key: 'overview', label: 'Visão geral', icon: <Icon name="home" />, hidden: !overview },
           { key: 'data', label: 'Cadastro', icon: <Icon name="id-card" /> },
           {
             key: 'documents',
@@ -281,6 +311,7 @@ export default function ContactDetailPage() {
         ]}
       />
       <div className="flex flex-col gap-5 pt-6">
+        {tab === 'overview' && <ContactOverview key={id} context={ctx} />}
         {tab === 'data' && <DataTab c={c} />}
         {tab === 'documents' && <DocumentsTab id={id} />}
         {tab === 'consultations' && <ConsultationsTab id={id} onAdd={() => quickAdd('CONSULTATION', ctx)} />}
@@ -298,6 +329,7 @@ export default function ContactDetailPage() {
         {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
         {tab === 'history' && <FieldHistory entity="CONTACT" id={id} />}
       </div>
+      {whatsapp.dialog}
       {sending && <SendMessageModal contactId={c.id} onClose={() => setSending(false)} />}
     </>
   );

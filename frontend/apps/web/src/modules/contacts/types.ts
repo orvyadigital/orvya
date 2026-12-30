@@ -63,6 +63,8 @@ export interface ContactListItem {
   documents: ContactDocuments;
   createdAt: string;
   notificationsCount: number;
+  /** Último WhatsApp, e-mail ou atendimento que a pessoa vê. Ausente numa API anterior. */
+  lastInteractionAt?: string | null;
 }
 
 export interface Contact extends ContactListItem {
@@ -106,6 +108,8 @@ export interface ContactsPage {
   nextCursor: string | null;
   total: number;
   totalAll: number;
+  /** Campos que a API sabe ordenar. Ausente numa API anterior. */
+  sorts?: string[];
 }
 
 export interface ContactSummary {
@@ -142,6 +146,7 @@ export const addressLabel = (a: Address) =>
     .join(' · ');
 
 export const CONTACT_TABS = [
+  'overview',
   'data',
   'documents',
   'consultations',

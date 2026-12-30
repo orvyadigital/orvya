@@ -78,6 +78,7 @@ final class Schemas
             'q' => Z::string()->trim()->max(100)->optional(),
             'connectionId' => self::id()->optional(),
             'contactId' => self::id()->optional(),
+            'matterId' => self::id()->optional(),
             'cursor' => Z::string()->optional(),
         ]);
     }

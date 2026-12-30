@@ -23,6 +23,7 @@ import {
 import { formatBRL, formatCpfCnpj } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
 import { date, todayIso } from '@/lib/format';
 import { useOpenRecord } from '@/modules/captain/assistant/pageContext';
 import type { ChargeRow } from '../api';
@@ -270,6 +271,7 @@ function DetailActions({ items, label }: { items: MenuItem[]; label: string }) {
 
 /** Ações de uma cobrança/parcela (as mesmas do painel da Efí). */
 export function useChargeActions(accountId: string, onChanged?: () => void) {
+  const whatsapp = useWhatsAppSend();
   const { readOnly } = usePerms();
   const toast = useToast();
   const confirm = useConfirm();
@@ -280,6 +282,21 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
     qc.invalidateQueries({ queryKey: ['financial', 'charges'] });
     onChanged?.();
   };
+  /** Com número conectado, o texto vai para a conversa do cliente no Orvya; sem ele, para o aplicativo, pelo link. */
+  const share = (
+    text: string,
+    to: { contactId?: string | null; name?: string | null; phone?: string | null },
+  ) =>
+    whatsapp.send(
+      {
+        title: 'Enviar cobrança',
+        subject: 'A cobrança',
+        text,
+        contactId: to.contactId,
+        contactName: to.name,
+      },
+      () => openExternal(whatsAppLink(to.phone ?? null, text)),
+    );
   const settle = useMutation({
     mutationFn: (r: ChargeRow) =>
       api.post(`/financial/charges/${encodeURIComponent(r.id)}/settle`, { accountId }),
@@ -376,7 +393,12 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
         label: 'Compartilhar por WhatsApp',
         icon: <Icon name="comment-alt" />,
         disabled: !links.view && !links.pdf,
-        onClick: () => openExternal(whatsAppLink(customer?.phone ?? null, shareText)),
+        onClick: () =>
+          share(shareText, {
+            contactId: r.contactId,
+            name: customer?.name ?? r.customerName,
+            phone: customer?.phone,
+          }),
       },
     ];
   };
@@ -398,9 +420,10 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
           onClose={() => setEmailFor(null)}
         />
       )}
+      {whatsapp.dialog}
     </>
   );
-  return { items, dialogs, setEmailFor, busy: settle.isPending || cancel.isPending };
+  return { items, dialogs, setEmailFor, share, busy: settle.isPending || cancel.isPending };
 }
 
 function DueDateDialog({
@@ -597,7 +620,12 @@ export function EfiDetailModal({
       {
         label: 'Compartilhar por WhatsApp',
         disabled: !c.links.view && !c.links.pdf,
-        onClick: () => openExternal(whatsAppLink(c.customer.phone, share)),
+        onClick: () =>
+          actions.share(share, {
+            contactId: c.parcels.find((p) => p.contactId)?.contactId,
+            name: c.customer.name,
+            phone: c.customer.phone,
+          }),
       },
     ];
     body = (

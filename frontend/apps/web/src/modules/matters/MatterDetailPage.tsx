@@ -34,6 +34,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms, useRefreshMe } from '@/lib/auth';
 import { useQuickAdd, type QuickAddContext, type QuickAddKind } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
+import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
 import { FollowButton } from '@/modules/comments/FollowButton';
 import type { MatterDetail, Overview } from './types';
 
@@ -105,6 +106,7 @@ export default function MatterDetailPage() {
   const quickAdd = useQuickAdd();
   const perms = usePerms();
   const refreshMe = useRefreshMe();
+  const whatsapp = useWhatsAppSend();
   const rawTab = sp.get('tab');
   const tab = LEGACY_SECTIONS[rawTab ?? ''] ?? (SECTIONS.some((s) => s.key === rawTab) ? rawTab! : 'data');
   const navigateTab = (section: string, updates: Record<string, string> = {}) =>
@@ -524,6 +526,15 @@ export default function MatterDetailPage() {
                   items={plus}
                 />
               )}
+              {whatsapp.available && (
+                <CircleIconButton
+                  label="Conversar com o cliente pelo WhatsApp"
+                  disabled={whatsapp.pending}
+                  onClick={() => whatsapp.send({ title: 'Abrir conversa', matterId: m.id })}
+                >
+                  <Icon name="whatsapp" />
+                </CircleIconButton>
+              )}
               <FollowButton entity="MATTER" id={m.id} />
               <TagPicker part="button" entity="MATTER" id={m.id} tags={m.tags} />
               {!perms.readOnly && (
@@ -535,6 +546,7 @@ export default function MatterDetailPage() {
             </>
           }
         />
+        {whatsapp.dialog}
         {historyOpen && <FieldHistoryModal entity="MATTER" id={m.id} onClose={() => setHistoryOpen(false)} />}
       </div>
       <div className="mb-5 min-w-0 bg-background py-2">

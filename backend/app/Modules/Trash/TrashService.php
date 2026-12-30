@@ -434,6 +434,7 @@ class TrashService
             || OdsignEnvelope::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             // Documento: `contactId` sem chave estrangeira; apagar o contato deixaria o documento sem cliente.
             || Document::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
+            || Activity::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()
             // Gestor de conta financeira, usuário do Portal e cobrança: o banco também anularia o vínculo.
             || FinancialAccount::admin()->where('tenantId', $tenantId)->where('managerContactId', $contactId)->exists()
             || Membership::admin()->where('tenantId', $tenantId)->where('contactId', $contactId)->exists()

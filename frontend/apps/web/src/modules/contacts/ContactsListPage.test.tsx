@@ -6,12 +6,14 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import ContactsListPage from './ContactsListPage';
 
-const permissions = vi.hoisted(() => ({ readOnly: false, can: () => false }));
-vi.mock('@/lib/auth', () => ({ usePerms: () => permissions }));
+const permissions = vi.hoisted(() => ({ readOnly: false, can: () => false, canCreateActivity: () => false }));
+const features = vi.hoisted(() => ({ contactOverview: false }));
+vi.mock('@/lib/auth', () => ({ useMe: () => ({ features }), usePerms: () => permissions }));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
   permissions.readOnly = false;
+  features.contactOverview = false;
 });
 
 function setup(canEdit = true) {
@@ -195,5 +197,38 @@ it('a linha não tem mais a seta do resumo: o nome leva à ficha do contato, sem
   expect(screen.queryByRole('button', { name: 'Resumo de Maria' })).toBeNull();
   expect(screen.getByRole('link', { name: 'Maria' }).getAttribute('href')).toBe('/app/contacts/contact/data');
   expect(api.get).not.toHaveBeenCalledWith('/contacts/contact/peek', undefined, expect.anything());
+  client.clear();
+});
+
+it('a prévia abre numa gaveta com o que está em aberto e leva à ficha', async () => {
+  const { client } = setup();
+  await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  fireEvent.click(screen.getByRole('button', { name: 'Prévia de Maria' }));
+  const drawer = await screen.findByRole('dialog', { name: 'Maria' });
+  expect(await within(drawer).findByRole('link', { name: 'Revisão de contrato' })).toBeTruthy();
+  expect(within(drawer).getByRole('link', { name: 'Abrir ficha' }).getAttribute('href')).toBe(
+    '/app/contacts/contact',
+  );
+  client.clear();
+});
+
+it('ordena pela última interação só quando a API sabe ordenar', async () => {
+  const before = setup();
+  await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  expect(screen.queryByText('Última interação')).toBeNull();
+  before.client.clear();
+  cleanup();
+
+  features.contactOverview = true;
+  const { client } = setup();
+  await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  fireEvent.click(screen.getByRole('button', { name: /Última interação/ }));
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/contacts',
+      expect.objectContaining({ sort: 'lastInteractionAt:asc' }),
+      expect.anything(),
+    ),
+  );
   client.clear();
 });

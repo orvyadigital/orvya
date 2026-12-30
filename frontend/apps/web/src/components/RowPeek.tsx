@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, formatCnj, type ActivityType } from '@orvya/shared';
-import { Badge, Skeleton } from '@orvya/ui';
+import { Badge, CircleIconButton, Icon, Skeleton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { date, dateTime, money, relative } from '@/lib/format';
+import { useMembers } from '@/lib/lookups';
+import type { Activity } from '@/modules/activities/api';
 import { WaitingBadge } from '@/modules/consultations/WaitingBadge';
 import type { WaitingOn } from '@/modules/consultations/types';
+import { envelopePath } from '@/modules/odsign/api';
 
 interface Block<T> {
   total: number;
@@ -65,7 +68,40 @@ export interface ContactPeekData {
   matters: Block<PeekMatter> & { active?: number };
   consultations?: Block<PeekConsultation>;
   charges: Charges;
+  /** Os três abaixo faltam numa API anterior, e então o bloco não aparece. */
+  activities?: Block<PeekDeadline> & { overdue: number };
+  signatures?: Block<PeekSignature>;
+  /** Nulo sem conversa ou sem o módulo. */
+  whatsapp?: PeekConversation | null;
 }
+interface PeekSignature {
+  id: string;
+  subject: string;
+  statusLabel: string;
+  waitingFor: string | null;
+  sentAt: string | null;
+  expiresAt: string | null;
+}
+interface PeekConversation {
+  id: string;
+  lastMessageAt: string;
+  lastPreview: string | null;
+  lastDirection: 'IN' | 'OUT' | null;
+  unread: number;
+}
+
+/** O resumo do contato: a mesma consulta na prévia, na ficha e no painel da conversa do WhatsApp. */
+export function useContactPeek(id: string | null) {
+  return useQuery({
+    queryKey: ['contacts', id, 'peek'],
+    queryFn: ({ signal }) => api.get<ContactPeekData>(`/contacts/${id}/peek`, undefined, { signal }),
+    enabled: !!id,
+  });
+}
+
+/** Quando a atividade vence ou acontece. */
+export const peekWhen = (a: Pick<PeekDeadline, 'dueDate' | 'startAt' | 'allDay'>) =>
+  a.dueDate ? date(a.dueDate) : a.startAt ? (a.allDay ? date(a.startAt) : dateTime(a.startAt)) : 'Sem data';
 
 const linkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
 const grid = 'grid gap-3 py-1 md:grid-cols-2 xl:grid-cols-3';
@@ -80,13 +116,21 @@ function PeekCard({
   summary,
   more,
   empty,
+  add,
+  hideTotal,
+  footer,
   children,
 }: {
   title: string;
   total: number;
+  hideTotal?: boolean;
+  /** Embaixo das linhas, quando "Ver todos" não leva a outra página. */
+  footer?: ReactNode;
   summary?: ReactNode;
   more?: { shown: number; to: string };
   empty: string;
+  /** "Adicionar" no cabeçalho, para criar já ligado ao registro. */
+  add?: { label: string; onClick: () => void };
   children: ReactNode;
 }) {
   return (
@@ -97,9 +141,18 @@ function PeekCard({
       <header className="flex min-w-0 items-baseline justify-between gap-3">
         <h3 className="m-0 flex items-baseline gap-1.5 text-sm font-semibold text-foreground">
           {title}
-          {total > 0 && <span className="font-normal text-muted-foreground tabular-nums">{total}</span>}
+          {total > 0 && !hideTotal && (
+            <span className="font-normal text-muted-foreground tabular-nums">{total}</span>
+          )}
         </h3>
-        {summary && <div className="min-w-0 text-right text-sm">{summary}</div>}
+        <div className="flex min-w-0 items-center gap-2">
+          {summary && <div className="min-w-0 text-right text-sm">{summary}</div>}
+          {add && (
+            <CircleIconButton label={add.label} onClick={add.onClick}>
+              <Icon name="plus" />
+            </CircleIconButton>
+          )}
+        </div>
       </header>
       {total === 0 ? (
         <p className="m-0 text-sm text-muted-foreground">{empty}</p>
@@ -111,6 +164,7 @@ function PeekCard({
           Ver todos ({total})
         </Link>
       )}
+      {footer}
     </section>
   );
 }
@@ -128,7 +182,8 @@ function PeekRow({ main, detail, side }: { main: ReactNode; detail?: ReactNode; 
   );
 }
 
-function ChargesCard({ charges, to }: { charges: Charges; to: string }) {
+function ChargesCard({ charges, to, onAdd }: { charges: Charges; to: string; onAdd?: () => void }) {
+  const entryHref = useOverlayHref('entry');
   if (!charges) return null;
   const overdue = charges.overdue;
   return (
@@ -136,6 +191,7 @@ function ChargesCard({ charges, to }: { charges: Charges; to: string }) {
       title="Cobranças em aberto"
       total={charges.total}
       empty="Nenhuma cobrança em aberto."
+      add={onAdd && { label: 'Adicionar receita', onClick: onAdd }}
       more={{ shown: charges.items.length, to }}
       summary={
         charges.total > 0 && (
@@ -151,7 +207,11 @@ function ChargesCard({ charges, to }: { charges: Charges; to: string }) {
       {charges.items.map((c) => (
         <PeekRow
           key={c.id}
-          main={c.description}
+          main={
+            <Link to={entryHref(c.id)} className={linkClass}>
+              {c.description}
+            </Link>
+          }
           detail={
             <>
               <span className={c.overdue ? 'text-destructive' : undefined}>
@@ -174,9 +234,9 @@ function ChargesCard({ charges, to }: { charges: Charges; to: string }) {
   );
 }
 
-function Loading() {
+function Loading({ className = grid }: { className?: string }) {
   return (
-    <div className={grid} aria-busy>
+    <div className={className} aria-busy>
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
           <Skeleton height={16} width={120} />
@@ -188,9 +248,19 @@ function Loading() {
   );
 }
 
+/** A atividade e o lançamento abrem por cima da página (`?activity=`, `?entry=`), sem sair dela. */
+function useOverlayHref(key: 'activity' | 'entry') {
+  const loc = useLocation();
+  return (recordId: string) => {
+    const p = new URLSearchParams(loc.search);
+    p.set(key, recordId);
+    return `${loc.pathname}?${p}`;
+  };
+}
+
 /** Linha que se expande na lista de Processos: prazos e audiências em aberto, cobranças em aberto e partes. */
 export function MatterPeek({ id }: { id: string }) {
-  const loc = useLocation();
+  const activityHref = useOverlayHref('activity');
   const q = useQuery({
     queryKey: ['matters', id, 'peek'],
     queryFn: ({ signal }) => api.get<MatterPeekData>(`/matters/${id}/peek`, undefined, { signal }),
@@ -198,12 +268,6 @@ export function MatterPeek({ id }: { id: string }) {
   if (q.isLoading) return <Loading />;
   if (q.isError || !q.data) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   const { deadlines, charges, parties } = q.data;
-  // A atividade abre por cima da lista (`?activity=`), sem sair dela.
-  const activityHref = (activityId: string) => {
-    const p = new URLSearchParams(loc.search);
-    p.set('activity', activityId);
-    return `${loc.pathname}?${p}`;
-  };
   const late = deadlines.items.filter((a) => a.overdue).length;
   return (
     <div className={grid}>
@@ -227,17 +291,7 @@ export function MatterPeek({ id }: { id: string }) {
               </Link>
             }
             detail={[ACTIVITY_TYPE_LABEL[a.type], a.responsibleName].filter(Boolean).join(' · ')}
-            side={
-              <span className={a.overdue ? 'text-destructive' : 'text-foreground'}>
-                {a.dueDate
-                  ? date(a.dueDate)
-                  : a.startAt
-                    ? a.allDay
-                      ? date(a.startAt)
-                      : dateTime(a.startAt)
-                    : 'Sem data'}
-              </span>
-            }
+            side={<span className={a.overdue ? 'text-destructive' : 'text-foreground'}>{peekWhen(a)}</span>}
           />
         ))}
       </PeekCard>
@@ -265,22 +319,128 @@ export function MatterPeek({ id }: { id: string }) {
   );
 }
 
-/** Linha que se expande na lista de Contatos: processos, atendimentos ativos e cobranças em aberto. */
-export function ContactPeek({ id }: { id: string }) {
-  const q = useQuery({
-    queryKey: ['contacts', id, 'peek'],
-    queryFn: ({ signal }) => api.get<ContactPeekData>(`/contacts/${id}/peek`, undefined, { signal }),
+/** Atividades em aberto do contato: as cinco primeiras e, a pedido, as demais. */
+function ActivitiesCard({
+  contactId,
+  data,
+  onAdd,
+}: {
+  contactId: string;
+  data: NonNullable<ContactPeekData['activities']>;
+  onAdd?: () => void;
+}) {
+  const activityHref = useOverlayHref('activity');
+  const { name } = useMembers();
+  const [all, setAll] = useState(false);
+  const rest = useQuery({
+    queryKey: ['activities', 'contact', contactId, 'open'],
+    queryFn: ({ signal }) =>
+      api.get<{ items: Activity[] }>('/activities', { contactId, status: 'OPEN', limit: 100 }, { signal }),
+    enabled: all,
   });
-  if (q.isLoading) return <Loading />;
+  const items: PeekDeadline[] =
+    all && rest.data
+      ? rest.data.items.map((a) => ({
+          ...a,
+          responsibleName: a.responsibleTeam?.name ?? (a.responsibleId ? name(a.responsibleId) : null),
+        }))
+      : data.items;
+  return (
+    <PeekCard
+      title="Atividades em aberto"
+      total={data.total}
+      empty="Nenhuma atividade em aberto."
+      add={onAdd && { label: 'Adicionar tarefa', onClick: onAdd }}
+      summary={
+        data.overdue > 0 && (
+          <span className="text-destructive">
+            {data.overdue === 1 ? '1 atrasada' : `${data.overdue} atrasadas`}
+          </span>
+        )
+      }
+      footer={
+        !all &&
+        data.total > data.items.length && (
+          <button
+            type="button"
+            className={cn('cursor-pointer self-start text-left text-sm', linkClass)}
+            onClick={() => setAll(true)}
+          >
+            Ver todas ({data.total})
+          </button>
+        )
+      }
+    >
+      {items.map((a) => (
+        <PeekRow
+          key={a.id}
+          main={
+            <Link to={activityHref(a.id)} className={linkClass}>
+              {a.title}
+            </Link>
+          }
+          detail={[ACTIVITY_TYPE_LABEL[a.type], a.responsibleName].filter(Boolean).join(' · ')}
+          side={<span className={a.overdue ? 'text-destructive' : 'text-foreground'}>{peekWhen(a)}</span>}
+        />
+      ))}
+    </PeekCard>
+  );
+}
+
+/** Criar a partir de cada bloco; sem a função, o bloco só mostra. */
+export interface ContactPeekAdd {
+  activity?: () => void;
+  matter?: () => void;
+  consultation?: () => void;
+  charge?: () => void;
+  signature?: () => void;
+}
+
+/**
+ * O que está em aberto com o contato, um bloco embaixo do outro: última conversa do WhatsApp, atividades, processos,
+ * atendimentos, cobranças e assinaturas. Usado na prévia da lista e na coluna da direita da Visão geral.
+ */
+export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd }) {
+  const q = useContactPeek(id);
+  if (q.isLoading) return <Loading className="grid gap-3" />;
   if (q.isError || !q.data) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
-  const { matters, consultations, charges } = q.data;
+  const { matters, consultations, charges, activities, signatures, whatsapp } = q.data;
   const active = matters.active;
   return (
-    <div className={grid}>
+    <div className="grid min-w-0 gap-3">
+      {whatsapp && (
+        <PeekCard
+          title="WhatsApp"
+          total={1}
+          hideTotal
+          empty=""
+          summary={
+            whatsapp.unread > 0 && (
+              <Badge tone="success">
+                {whatsapp.unread === 1 ? '1 não lida' : `${whatsapp.unread} não lidas`}
+              </Badge>
+            )
+          }
+        >
+          <PeekRow
+            main={
+              <Link to={`/app/crm/conversas/${whatsapp.id}`} className={linkClass}>
+                {whatsapp.lastPreview || 'Abrir conversa'}
+              </Link>
+            }
+            detail={`${whatsapp.lastDirection === 'OUT' ? 'Enviada pelo escritório' : 'Recebida'} ${relative(whatsapp.lastMessageAt)}`}
+          />
+        </PeekCard>
+      )}
+      {activities && (
+        // A chave zera o "Ver todas" ao trocar de contato.
+        <ActivitiesCard key={id} contactId={id} data={activities} onAdd={add.activity} />
+      )}
       <PeekCard
         title="Processos"
         total={matters.total}
         empty="Nenhum processo."
+        add={add.matter && { label: 'Adicionar processo', onClick: add.matter }}
         more={{ shown: matters.items.length, to: `/app/contacts/${id}/matters` }}
         summary={
           active !== undefined &&
@@ -318,6 +478,7 @@ export function ContactPeek({ id }: { id: string }) {
           title="Atendimentos ativos"
           total={consultations.total}
           empty="Nenhum atendimento ativo."
+          add={add.consultation && { label: 'Adicionar atendimento', onClick: add.consultation }}
           more={{ shown: consultations.items.length, to: `/app/contacts/${id}/consultations` }}
         >
           {consultations.items.map((c) => (
@@ -340,7 +501,33 @@ export function ContactPeek({ id }: { id: string }) {
           ))}
         </PeekCard>
       )}
-      <ChargesCard charges={charges} to={`/app/contacts/${id}/charges`} />
+      <ChargesCard charges={charges} to={`/app/contacts/${id}/charges`} onAdd={add.charge} />
+      {signatures && (signatures.total > 0 || add.signature) && (
+        <PeekCard
+          title="Assinaturas em curso"
+          total={signatures.total}
+          empty="Nenhum documento aguardando assinatura."
+          add={add.signature && { label: 'Enviar para assinatura', onClick: add.signature }}
+          more={{ shown: signatures.items.length, to: `/app/contacts/${id}/signatures` }}
+        >
+          {signatures.items.map((s) => (
+            <PeekRow
+              key={s.id}
+              main={
+                <Link to={envelopePath(s.id)} className={linkClass}>
+                  {s.subject}
+                </Link>
+              }
+              detail={s.waitingFor ? `Aguarda ${s.waitingFor}` : s.statusLabel}
+              side={
+                s.expiresAt && (
+                  <span className="text-xs text-muted-foreground">Vence em {date(s.expiresAt)}</span>
+                )
+              }
+            />
+          ))}
+        </PeekCard>
+      )}
     </div>
   );
 }

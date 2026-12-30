@@ -18,6 +18,7 @@ Route::get('contacts/{id}/peek', [C::class, 'peek']);
 Route::put('contacts/{id}', [C::class, 'update']);
 Route::delete('contacts/{id}', [C::class, 'remove']);
 Route::get('contacts/{id}/summary', [C::class, 'summary']);
+Route::get('contacts/{id}/timeline', [C::class, 'timeline']);
 Route::get('contacts/{id}/related/{kind}', [C::class, 'related']);
 Route::get('contacts/{id}/notifications', [C::class, 'notifications']);
 Route::post('contacts/{id}/notifications', [C::class, 'addNotification']);

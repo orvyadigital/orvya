@@ -257,6 +257,7 @@ export function MessageBubble({
   onForward,
   onContextMenu,
   onSaveQuickReply,
+  onCreateTask,
 }: {
   message: Message;
   conversationId: string;
@@ -278,6 +279,8 @@ export function MessageBubble({
   /** Botão direito no balão: as mesmas opções da seta, no ponto do clique. */
   onContextMenu: (event: MouseEvent<HTMLElement>, key: string, items: () => MenuItem[]) => void;
   onSaveQuickReply?: (body: string) => void;
+  /** Tarefa nova com o texto da mensagem nas observações. */
+  onCreateTask?: (text: string) => void;
 }) {
   const toast = useToast();
   const anchor = useRef<HTMLSpanElement>(null);
@@ -333,6 +336,12 @@ export function MessageBubble({
       icon: <Icon name="bolt" />,
       hidden: !mine || !message.body || !onSaveQuickReply,
       onClick: () => onSaveQuickReply?.(message.body ?? ''),
+    },
+    {
+      label: 'Criar tarefa',
+      icon: <Icon name="check-square" />,
+      hidden: !text || !onCreateTask,
+      onClick: () => onCreateTask?.(text ?? ''),
     },
   ];
   const hasMenu = !picking && !message.revoked && menu.some((i) => !i.hidden);

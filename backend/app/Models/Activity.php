@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $matterId
  * @property string|null $restrictedMatterId
  * @property string|null $consultationId
+ * @property string|null $contactId
  * @property string|null $recurrenceRule
  * @property \Illuminate\Support\Carbon|null $recurrenceUntil
  * @property string|null $recurrenceParentId
@@ -118,6 +119,11 @@ class Activity extends Model
     public function consultation(): BelongsTo
     {
         return $this->belongsTo(Consultation::class, 'consultationId', 'id');
+    }
+
+    public function contact(): BelongsTo
+    {
+        return $this->belongsTo(Contact::class, 'contactId', 'id');
     }
 
     public function participants(): HasMany

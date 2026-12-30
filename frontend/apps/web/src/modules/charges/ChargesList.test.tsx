@@ -9,6 +9,8 @@ import { ChargesList, EMPTY_LIST_FILTERS } from './ChargesList';
 
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
+  // Sem número de WhatsApp conectado: o compartilhar segue pelo aplicativo.
+  useMe: () => ({ user: { id: 'u1' }, features: {} }),
   usePerms: () => ({
     can: () => true,
     canCreateActivity: () => true,

@@ -13,13 +13,16 @@ use App\Models\Contact;
 use App\Models\FinancialEntry;
 use App\Models\Matter;
 use App\Models\MatterParty;
+use App\Models\OdsignEnvelope;
 use App\Models\StakeholderRole;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Contacts\ContactTimeline;
+use App\Modules\Odsign\OdsignCatalog;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Resumo da linha que se expande nas listas de Processos e Contatos: o essencial para decidir sem abrir a ficha, lido
- * só quando a linha abre. Poucas consultas, cada uma com limite: não substitui as abas da ficha.
+ * O que está em aberto num processo ou contato, para decidir sem abrir cada aba: prévia da lista, associações da ficha do
+ * contato e painel da conversa do WhatsApp. Poucas consultas, cada uma com limite: não substitui as abas da ficha.
  */
 class RecordPeek
 {
@@ -66,7 +69,10 @@ class RecordPeek
         ];
     }
 
-    /** Contato: processos em que é parte e atendimentos ativos (os que o usuário vê) e cobranças em aberto. */
+    /**
+     * Contato: processos em que é parte e atendimentos ativos (os que o usuário vê), atividades e cobranças em aberto,
+     * assinaturas em curso e a conversa mais recente do WhatsApp.
+     */
     public function contact(string $id): array
     {
         if (! Contact::query()->where('id', $id)->whereNull('deletedAt')->exists()) {
@@ -102,6 +108,60 @@ class RecordPeek
                 ])->all(),
             ],
             'charges' => $this->openCharges(static fn ($q) => $q->where('counterpartId', $id)),
+            'activities' => $this->openActivities($id),
+            'signatures' => self::openSignatures($id),
+            'whatsapp' => $this->lastConversation($id),
+        ];
+    }
+
+    /** Atividades em aberto do contato, da mais atrasada para a mais distante; as sem data por último. @return array{total: int, overdue: int, items: list<array<string, mixed>>} */
+    private function openActivities(string $contactId): array
+    {
+        $today = ActivityUtils::pureDate(ActivityUtils::spToday());
+        $q = Activity::query()->whereNull('deletedAt')->where('type', '<>', 'RECORD')->where('status', 'OPEN')
+            ->where(ActivityUtils::ofContactWhere($contactId))->where(ActivityUtils::visibleActivityWhere(Ctx::member()));
+        $total = (clone $q)->count();
+        $overdue = (clone $q)->where('dueDate', '<', $today)->count();
+        $items = $q->orderByRaw('"dueDate" ASC NULLS LAST')->orderByRaw('"startAt" ASC NULLS LAST')->orderBy('id')->limit(self::LIMIT)
+            ->get(['id', 'type', 'title', 'dueDate', 'startAt', 'allDay', 'responsibleId', 'responsibleTeamId']);
+        $names = $this->access->userNames($items->pluck('responsibleId')->all());
+
+        return [
+            'total' => $total,
+            'overdue' => $overdue,
+            'items' => $items->map(static fn (Activity $a) => [
+                'id' => $a->id, 'type' => $a->type, 'title' => $a->title, 'dueDate' => ActivityUtils::isoOf($a->dueDate), 'startAt' => $a->startAt, 'allDay' => $a->allDay,
+                'overdue' => $a->dueDate !== null && $a->dueDate->lt($today),
+                'responsibleName' => Js::truthy($a->responsibleId) ? ($names[$a->responsibleId] ?? null) : null,
+            ])->all(),
+        ];
+    }
+
+    /** Envelopes que esperam assinatura, do que vence antes para o que vence depois. @return array{total: int, items: list<array<string, mixed>>} */
+    private static function openSignatures(string $contactId): array
+    {
+        $q = ContactTimeline::envelopes($contactId, Ctx::member())->whereIn('status', OdsignCatalog::IN_PROGRESS);
+        $total = (clone $q)->count();
+
+        return [
+            'total' => $total,
+            'items' => $q->orderByRaw('"expiresAt" ASC NULLS LAST')->orderByRaw('"sentAt" DESC NULLS LAST')->orderBy('id')->limit(self::LIMIT)
+                ->get(['id', 'subject', 'status', 'statusLabel', 'waitingFor', 'sentAt', 'expiresAt'])
+                ->map(static fn (OdsignEnvelope $e) => [
+                    'id' => $e->id, 'subject' => $e->subject, 'statusLabel' => OdsignCatalog::statusLabel($e->status, $e->statusLabel),
+                    // `me` é o usuário da conta conectada, e não o cliente.
+                    'waitingFor' => $e->waitingFor === 'me' ? null : $e->waitingFor, 'sentAt' => $e->sentAt, 'expiresAt' => $e->expiresAt,
+                ])->all(),
+        ];
+    }
+
+    /** A conversa com movimento mais recente nos números que a pessoa atende; nulo sem o módulo ou sem conversa. @return array<string, mixed>|null */
+    private function lastConversation(string $contactId): ?array
+    {
+        $c = app(ContactTimeline::class)->conversations($contactId)?->whereNotNull('lastMessageAt')->orderByDesc('lastMessageAt')->orderBy('id')->first();
+
+        return $c === null ? null : [
+            'id' => $c->id, 'lastMessageAt' => $c->lastMessageAt, 'lastPreview' => $c->lastPreview, 'lastDirection' => $c->lastDirection, 'unread' => $c->unreadCount, 'status' => $c->status,
         ];
     }
 

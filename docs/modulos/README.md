@@ -7,7 +7,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | Módulo | O que faz |
 | --- | --- |
 | `Workspace` | Área de trabalho: resumo, agenda e lembretes de quem entrou |
-| `Contacts` | Contatos: cadastro, importação e exportação, mescla de repetidos e avisos ao cliente |
+| `Contacts` | Contatos: cadastro, importação e exportação, mescla de repetidos, linha do tempo e avisos ao cliente ([detalhes](contatos.md)) |
 | `Matters` | Processos e casos: partes, andamentos, relatórios, ações em lote e documentos do tribunal |
 | `Consultations` | Atendimentos: cadastro, anotações, encerramento, reabertura e conversão em processo |
 | `Activities` | Agenda: prazos, tarefas, audiências, listas, filas de equipe, feriados e recorrência |

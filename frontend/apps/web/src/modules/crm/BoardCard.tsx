@@ -49,7 +49,7 @@ function Line({ icon, className, children }: { icon: ReactNode; className?: stri
 function CardLines({ activity: a, people }: { activity: Activity; people: People }) {
   const link = a.matter
     ? a.matter.title || (a.matter.cnjNumber ? formatCnj(a.matter.cnjNumber) : '')
-    : a.consultation?.subject;
+    : (a.consultation?.subject ?? a.contact?.name);
   return (
     <div className="mt-2 flex flex-col gap-1.5">
       <Line icon={<ActivityTypeIcon type={a.type} size="sm" />}>{ACTIVITY_TYPE_LABEL[a.type]}</Line>
@@ -60,7 +60,13 @@ function CardLines({ activity: a, people }: { activity: Activity; people: People
         {dueLabel(a)}
         {a.overdue && <span className="sr-only"> (atrasada)</span>}
       </Line>
-      {link && <Line icon={<Icon name={a.matter ? 'folder' : 'user-calendar'} size="sm" />}>{link}</Line>}
+      {link && (
+        <Line
+          icon={<Icon name={a.matter ? 'folder' : a.consultation ? 'user-calendar' : 'user'} size="sm" />}
+        >
+          {link}
+        </Line>
+      )}
       {a.priority > 0 && (
         <Line icon={<PriorityFlag value={a.priority} size="sm" />}>{priorityText(a.priority)}</Line>
       )}

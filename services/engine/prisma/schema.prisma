@@ -848,6 +848,7 @@ model Contact {
   expenses          Expense[]
   bills             Bill[]
   entries           FinancialEntry[]
+  activities        Activity[]
 
   @@index([tenantId, name])
 }
@@ -1284,6 +1285,8 @@ model Activity {
   /// Processo restrito excluído do qual o item foi desvinculado: só quem via o processo vê o item.
   restrictedMatterId  String?
   consultationId      String?
+  /// Contato da atividade criada na ficha dele ou na conversa do WhatsApp, com ou sem processo.
+  contactId           String?
   recurrenceRule      String?
   recurrenceUntil     DateTime?
   recurrenceParentId  String?
@@ -1309,6 +1312,7 @@ model Activity {
   matter              Matter?               @relation(fields: [matterId], references: [id], onDelete: SetNull)
   restrictedMatter    Matter?               @relation("ActivityRestriction", fields: [restrictedMatterId], references: [id], onDelete: Restrict)
   consultation        Consultation?         @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  contact             Contact?              @relation(fields: [contactId], references: [id], onDelete: SetNull)
   participants        ActivityParticipant[]
   attachments         ActivityAttachment[]
   documents           ActivityDocument[]
@@ -1324,6 +1328,7 @@ model Activity {
   @@index([tenantId, matterId])
   @@index([tenantId, restrictedMatterId])
   @@index([tenantId, seriesId])
+  @@index([tenantId, contactId])
 }
 
 /// Modelo da série recorrente, de onde a rotina tira as próximas ocorrências: não depende da primeira, que pode ser

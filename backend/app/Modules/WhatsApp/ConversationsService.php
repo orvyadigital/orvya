@@ -78,7 +78,7 @@ class ConversationsService
         return WhatsAppConversation::query()->whereIn('connectionId', $ids)->where(static fn ($q) => $q->whereNotNull('lastMessageAt')->orWhere('assignedToId', Ctx::userId()));
     }
 
-    /** @param array{box: string, tagId?: string, q?: string, connectionId?: string, contactId?: string, cursor?: string} $f @return array<string, mixed> */
+    /** @param array{box: string, tagId?: string, q?: string, connectionId?: string, contactId?: string, matterId?: string, cursor?: string} $f @return array<string, mixed> */
     public function list(array $f): array
     {
         $ids = $this->access->connectionIds();
@@ -91,10 +91,13 @@ class ConversationsService
             'CLOSED' => $q->where('status', 'CLOSED'),
             // Para escolher o destino de um encaminhamento: abertas e concluídas.
             'ANY' => null,
-            default => isset($f['contactId']) ? null : $q->where('status', 'OPEN'),
+            default => isset($f['contactId']) || isset($f['matterId']) ? null : $q->where('status', 'OPEN'),
         };
         if (! empty($f['contactId'])) {
             $q->where('contactId', $f['contactId']);
+        }
+        if (! empty($f['matterId'])) {
+            $q->where('matterId', $this->matters->getVisible($f['matterId'])->id);
         }
         if (! empty($f['tagId'])) {
             TagsService::filter($q, [$f['tagId']]);

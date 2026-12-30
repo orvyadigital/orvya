@@ -69,7 +69,6 @@ import {
   type EfiView,
   type ReplicateTemplate,
 } from './efi/EfiDetailModal';
-import { openExternal, whatsAppLink } from './efi/api';
 import { InvoiceModal } from './InvoiceModal';
 import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
@@ -651,7 +650,7 @@ export function ChargesList({
         label: 'Compartilhar por WhatsApp',
         icon: <Icon name="comment-alt" />,
         disabled: !r.invoiceUrl,
-        onClick: () => openExternal(whatsAppLink(null, share)),
+        onClick: () => rowActions.share(share, { contactId: r.contactId, name: r.customerName }),
       },
     ];
   };

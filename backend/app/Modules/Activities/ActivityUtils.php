@@ -224,6 +224,17 @@ final class ActivityUtils
         };
     }
 
+    /**
+     * Atividades do contato: as ligadas a ele, as dos atendimentos dele e as dos processos em que ele é cliente. A parte
+     * contrária não traz as atividades do processo.
+     */
+    public static function ofContactWhere(string $contactId): Closure
+    {
+        return static fn ($q) => $q->where('contactId', $contactId)
+            ->orWhereHas('consultation', static fn ($c) => $c->whereRaw('? = ANY("clientIds")', [$contactId]))
+            ->orWhereHas('matter', static fn ($m) => $m->whereHas('parties', static fn ($p) => $p->where('contactId', $contactId)->where('isClient', true)));
+    }
+
     /** Documentos visíveis: mesma regra das atividades. */
     public static function visibleDocumentWhere(MemberCtx $m): Closure
     {

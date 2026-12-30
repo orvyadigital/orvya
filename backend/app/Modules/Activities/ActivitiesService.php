@@ -24,6 +24,7 @@ use App\Models\ActivitySeries;
 use App\Models\ActivityTitleItem;
 use App\Models\Comment;
 use App\Models\Consultation;
+use App\Models\Contact;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Models\Movement;
@@ -68,13 +69,13 @@ class ActivitiesService
     /** Campos da ocorrência guardados no modelo da série; responsável e vínculos têm coluna própria (ActivitySeries). */
     private const TEMPLATE_FIELDS = [
         'type', 'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit',
-        'externalEmails', 'createdById', 'taskListId', 'descriptionUpdatedAt', 'descriptionUpdatedById',
+        'externalEmails', 'createdById', 'taskListId', 'contactId', 'descriptionUpdatedAt', 'descriptionUpdatedById',
     ];
 
     /** Campos que "esta e as próximas" leva às seguintes quando mudaram; data, vínculos e envolvidos têm regra própria. */
     private const FOLLOWING_FIELDS = [
         'title', 'titleItemId', 'description', 'priority', 'allDay', 'location', 'modality', 'meetingUrl', 'alertAmount', 'alertUnit', 'externalEmails',
-        'taskListId', 'responsibleId', 'responsibleTeamId',
+        'taskListId', 'contactId', 'responsibleId', 'responsibleTeamId',
     ];
 
     /** Campos acompanhados no Histórico de alterações, na ordem do texto. */
@@ -92,6 +93,7 @@ class ActivitiesService
         ['key' => 'meetingUrl', 'label' => 'o link da sala virtual', 'kind' => null],
         ['key' => 'matterId', 'label' => 'o processo/caso', 'kind' => 'skip'],
         ['key' => 'consultationId', 'label' => 'o atendimento', 'kind' => 'skip'],
+        ['key' => 'contactId', 'label' => 'o contato', 'kind' => 'skip'],
         ['key' => 'taskListId', 'label' => 'a lista de tarefas', 'kind' => 'skip'],
         ['key' => 'participantIds', 'label' => 'os envolvidos', 'kind' => 'list'],
         ['key' => 'alertAmount', 'label' => 'o alerta', 'kind' => 'alert'],
@@ -107,7 +109,7 @@ class ActivitiesService
 
     // ---------------------------------------------------------------- helpers
 
-    /** Relações da listagem (LIST_INCLUDE do original). @return list<string> */
+    /** Relações da listagem (LIST_INCLUDE do original). @return array<int|string, string|Closure> */
     public static function listWith(): array
     {
         return [
@@ -116,6 +118,7 @@ class ActivitiesService
             // O juízo vai para a terceira linha das listas (Área de trabalho, Agenda) e para o detalhe.
             'matter:id,title,type,cnjNumber,courtDivision',
             'consultation:id,subject',
+            'contact' => static fn ($q) => $q->whereNull('deletedAt')->select(['id', 'name']),
         ];
     }
 
@@ -338,6 +341,9 @@ class ActivitiesService
         if ($has('consultationId') && $changed('consultationId') && ! Consultation::query()->where('id', $a['consultationId'])->whereNull('deletedAt')->where(ActivityUtils::visibleConsultationWhere($m))->exists()) {
             throw Errors::field('consultationId', 'Atendimento não encontrado.');
         }
+        if ($has('contactId') && $changed('contactId') && ! Contact::query()->where('id', $a['contactId'])->whereNull('deletedAt')->exists()) {
+            throw Errors::field('contactId', 'Contato não encontrado.');
+        }
         // Vincular à publicação expõe que ela existe e conta no painel de publicações: exige o mesmo acesso.
         if ($has('sourcePublicationId') && $changed('sourcePublicationId')) {
             if (! Permissions::can($m, 'publications.access')) {
@@ -429,6 +435,7 @@ class ActivitiesService
             'taskListId' => $a['taskListId'] ?? null,
             'matterId' => $a['matterId'] ?? null,
             'consultationId' => $a['consultationId'] ?? null,
+            'contactId' => $a['contactId'] ?? null,
             'recurrenceRule' => $a['recurrenceRule'] ?? null,
             'recurrenceUntil' => $has('recurrenceUntil') ? ActivityUtils::pureDate($a['recurrenceUntil']) : null,
             'sourcePublicationId' => $a['sourcePublicationId'] ?? null,
@@ -628,6 +635,9 @@ class ActivitiesService
             }
             if ($has('consultationId')) {
                 $w->where('consultationId', $q['consultationId']);
+            }
+            if ($has('contactId')) {
+                $w->where(ActivityUtils::ofContactWhere($q['contactId']));
             }
             if ($has('taskListId')) {
                 $w->where('taskListId', $q['taskListId']);
@@ -1087,6 +1097,10 @@ class ActivitiesService
         if ($template['taskListId'] && ! TaskList::query()->where('id', $template['taskListId'])->exists()) {
             $copy['taskListId'] = null;
         }
+        // Série de antes do contato da atividade não tem a chave no modelo.
+        if (isset($template['contactId']) && ! Contact::query()->where('id', $template['contactId'])->whereNull('deletedAt')->exists()) {
+            $copy['contactId'] = null;
+        }
         if ($template['type'] === 'TASK' && $copy['taskListId'] === null) {
             $owner = $responsibleId ?? $template['createdById'];
             $copy['taskListId'] = TaskList::query()->where('ownerId', $owner)->where('isDefault', true)->value('id') ?? self::defaultTaskList($owner);
@@ -1335,6 +1349,7 @@ class ActivitiesService
             'taskListId' => $a->taskListId,
             'matterId' => $a->matterId,
             'consultationId' => $a->consultationId,
+            'contactId' => $a->contactId,
             'recurrenceRule' => $a->recurrenceRule,
             'recurrenceUntil' => ActivityUtils::isoOf($a->recurrenceUntil),
             'sourcePublicationId' => $a->sourcePublicationId,

@@ -33,6 +33,8 @@ export interface Activity {
   taskListId: string | null;
   matterId: string | null;
   consultationId: string | null;
+  /** Ausente numa API anterior. */
+  contactId?: string | null;
   recurrenceRule: string | null;
   recurrenceUntil: string | null;
   recurrenceParentId: string | null;
@@ -55,6 +57,8 @@ export interface Activity {
     courtDivision?: string | null;
   } | null;
   consultation: { id: string; subject: string } | null;
+  /** Contato ligado direto à atividade; nulo também quando ele está na lixeira. */
+  contact?: { id: string; name: string } | null;
   permissions?: Perms;
 }
 
@@ -157,6 +161,7 @@ export function invalidateActivities(qc: QueryClient) {
     ['alerts'],
     ['workspace'],
     ['matters'],
+    ['contacts'],
     ['dashboards', 'my-activities'],
     ['task-lists'],
     ['comments-recent'],

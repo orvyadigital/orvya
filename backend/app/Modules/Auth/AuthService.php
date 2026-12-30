@@ -418,6 +418,11 @@ class AuthService
         if (($features['whatsapp'] ?? false) && ($session?->kind === 'PORTAL' || ! $office || ! app(WhatsAppPlatform::class)->releasedFor($office->id))) {
             unset($features['whatsapp']);
         }
+        // Ficha do contato com a linha do tempo, contato na atividade e conversas do processo: a tela publicada antes desta
+        // API não pode oferecer o que ela não grava.
+        if ($session?->kind !== 'PORTAL' && $office) {
+            $features['contactOverview'] = true;
+        }
         // Atendimento do suporte do Orvya (Super Admin › Atendimento): a SPA só mostra o menu quando a chave vem `true`,
         // então uma API anterior ao módulo não exibe o item.
         if ($user->platformRole !== 'NONE') {

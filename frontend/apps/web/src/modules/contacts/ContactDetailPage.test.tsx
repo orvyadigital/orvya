@@ -6,7 +6,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import ContactDetailPage from './ContactDetailPage';
 
-vi.mock('@/lib/auth', () => ({ usePerms: () => ({ readOnly: false, can: () => true }) }));
+const features = vi.hoisted(() => ({ contactOverview: false }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({ user: { id: 'u1' }, features }),
+  usePerms: () => ({ readOnly: false, can: () => true, canCreateActivity: () => true }),
+}));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
 vi.mock('@/modules/odsign/api', () => ({ useOdsignEnabled: () => false }));
 vi.mock('@/modules/messages/SendMessageModal', () => ({ SendMessageModal: () => null }));
@@ -21,6 +25,7 @@ afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
+  features.contactOverview = false;
 });
 
 const contact = {
@@ -31,6 +36,7 @@ const contact = {
   phones: [],
   emails: [],
   websites: [],
+  addresses: [],
 };
 
 function renderTab(tab: string, related: (url: string, params?: Record<string, unknown>) => unknown) {
@@ -89,4 +95,77 @@ it('adiantamentos e despesas são recortados no servidor', async () => {
       expect.anything(),
     ),
   );
+});
+
+it('a Visão geral mostra a linha do tempo e o que está em aberto, e filtra por pesquisa', async () => {
+  features.contactOverview = true;
+  const get = renderTab('overview', (url) => {
+    if (url === '/contacts/c1/peek')
+      return {
+        matters: { total: 0, active: 0, items: [] },
+        charges: null,
+        activities: {
+          total: 1,
+          overdue: 0,
+          items: [
+            {
+              id: 'a1',
+              type: 'TASK',
+              title: 'Ligar para a cliente',
+              dueDate: '2099-01-10T00:00:00.000Z',
+              startAt: null,
+              allDay: false,
+              overdue: false,
+              responsibleName: 'Bruno',
+            },
+          ],
+        },
+        whatsapp: null,
+      };
+    if (url === '/contacts/c1/timeline')
+      return {
+        items: [
+          {
+            id: 'NOTE:n1',
+            kind: 'NOTE',
+            at: '2026-12-28T15:00:00.000Z',
+            dateOnly: false,
+            title: 'Consulta inicial',
+            text: 'Trouxe os documentos',
+            by: 'Bruno',
+            status: null,
+            targetId: 'k1',
+            matter: null,
+          },
+        ],
+        nextCursor: null,
+        types: ['NOTE', 'ACTIVITY'],
+      };
+    return [];
+  });
+  expect(await screen.findByText('Trouxe os documentos')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Consulta inicial' }).getAttribute('href')).toBe(
+    '/app/consultations/k1',
+  );
+  // A atividade abre por cima da ficha.
+  expect((await screen.findByRole('link', { name: 'Ligar para a cliente' })).getAttribute('href')).toBe(
+    '/app/contacts/c1/overview?activity=a1',
+  );
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar na linha do tempo' }), {
+    target: { value: 'documentos' },
+  });
+  await waitFor(() =>
+    expect(get).toHaveBeenCalledWith(
+      '/contacts/c1/timeline',
+      expect.objectContaining({ q: 'documentos' }),
+      expect.anything(),
+    ),
+  );
+});
+
+it('numa API sem a Visão geral, a ficha abre no Cadastro', async () => {
+  const get = renderTab('overview', () => []);
+  expect(await screen.findByText('Identificação')).toBeTruthy();
+  expect(screen.queryByText('Visão geral')).toBeNull();
+  expect(get).not.toHaveBeenCalledWith('/contacts/c1/timeline', expect.anything(), expect.anything());
 });

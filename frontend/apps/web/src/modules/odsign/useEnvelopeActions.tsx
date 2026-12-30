@@ -4,8 +4,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Icon, useConfirm, useToast, type IconName, type MenuItem } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
 import type { RecordBulkAction } from '@/components/BulkTable';
 import { viewApiFile } from '@/components/document-viewer';
+import { openExternal, whatsAppLink } from '@/modules/charges/efi/api';
 import {
   downloadEnvelopeFile,
   envelopePath,
@@ -94,6 +96,7 @@ export function useEnvelopeActions({
   const qc = useQueryClient();
   const navigate = useNavigate();
   const perms = usePerms();
+  const whatsapp = useWhatsAppSend();
   const [voiding, setVoiding] = useState<EnvelopeItem | null>(null);
   // Fica com o último modo ao fechar, para o título do modal não trocar durante a animação de saída.
   const [voidAndDelete, setVoidAndDelete] = useState(false);
@@ -131,6 +134,21 @@ export function useEnvelopeActions({
     } catch (error) {
       toast.error(errorMessage(error), { id });
     }
+  };
+
+  /** Só avisa: o link de quem assina é pessoal e vai no convite, que o Reenviar manda de novo. */
+  const remind = (e: EnvelopeItem) => {
+    const text = `Olá! O documento “${e.subject}” aguarda a sua assinatura. O convite com o link já foi enviado. Se não encontrar, avise aqui que enviamos de novo.`;
+    whatsapp.send(
+      {
+        title: 'Lembrar da assinatura',
+        subject: 'O lembrete',
+        text,
+        contactId: e.contact?.id,
+        contactName: e.contact?.name,
+      },
+      () => openExternal(whatsAppLink(null, text)),
+    );
   };
 
   const copy = (e: EnvelopeItem) => navigate(`/app/odsign/new?copiar=${encodeURIComponent(e.id)}`);
@@ -270,6 +288,12 @@ export function useEnvelopeActions({
         onClick: () => void resend(e),
         hidden: !writable || !inProgress(e.status) || shown === 'resend',
       },
+      {
+        label: 'Lembrar pelo WhatsApp',
+        icon: <Icon name="whatsapp" />,
+        onClick: () => remind(e),
+        hidden: perms.readOnly || !inProgress(e.status),
+      },
       downloadItem,
       {
         label: 'Copiar',
@@ -374,6 +398,7 @@ export function useEnvelopeActions({
       <LinkModal envelope={linking} onClose={() => setLinking(null)} onSaved={(data) => refresh(data)} />
       <BulkVoidModal prompt={bulkVoid} />
       <BulkLinkModal prompt={bulkLink} />
+      {whatsapp.dialog}
     </>
   );
 

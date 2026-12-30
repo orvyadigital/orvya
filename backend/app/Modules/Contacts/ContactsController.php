@@ -106,7 +106,7 @@ class ContactsController extends Controller
         return $this->svc->get($id);
     }
 
-    /** Linha que se expande na lista: processos e cobranças em aberto. */
+    /** Prévia da lista, associações da ficha e painel da conversa do WhatsApp: o que está em aberto com o contato. */
     public function peek(string $id)
     {
         return app(RecordPeek::class)->contact($id);
@@ -127,6 +127,12 @@ class ContactsController extends Controller
     public function summary(string $id)
     {
         return $this->svc->summary($id);
+    }
+
+    /** Linha do tempo da ficha: conversas, atendimentos, atividades concluídas, documentos, cobranças e assinaturas. */
+    public function timeline(ContactTimeline $timeline, string $id)
+    {
+        return $timeline->list($id, $this->query(Schemas::timeline()));
     }
 
     /** Listas das abas do detalhe: matters | consultations | documents | expenses | honoraries. */

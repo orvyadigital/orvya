@@ -19,6 +19,7 @@ use App\Core\Support\Pagination;
 use App\Core\Support\Reports;
 use App\Core\Support\RequestIntent;
 use App\Core\Support\SheetReader;
+use App\Models\Activity;
 use App\Models\AuditLog;
 use App\Models\Bill;
 use App\Models\CaptainContactInsight;
@@ -56,7 +57,10 @@ use Throwable;
 /** Contatos: lista com filtros, CRUD PF/PJ, exclusão protegida, mesclagem, resumo das abas, notificações, importação e exportação. */
 class ContactsService
 {
-    public function __construct(private AuditService $audit, private ContactDuplicates $duplicates, private MatterHistory $matters) {}
+    public function __construct(private AuditService $audit, private ContactDuplicates $duplicates, private MatterHistory $matters, private ContactTimeline $timeline) {}
+
+    /** Ordenações aceitas na lista, anunciadas na resposta: a tela só oferece as que a API conhece. */
+    public const SORTS = ['name', 'createdAt', 'lastInteractionAt'];
 
     private static function dateOrNull(?string $value): ?Carbon
     {
@@ -113,36 +117,66 @@ class ContactsService
                 $bindings[] = $q['notificationType'];
             }
         }
+        // Sem interação há tantos dias; quem nunca falou com o escritório também entra.
+        if (! empty($q['noInteraction'])) {
+            [$interactions, $values] = $this->timeline->interactions();
+            $conds[] = "NOT EXISTS (SELECT 1 FROM ($interactions) i WHERE i.cid = \"Contact\".id".($q['noInteraction'] === 'EVER' ? '' : ' AND i.at >= ?').')';
+            array_push($bindings, ...$values);
+            if ($q['noInteraction'] !== 'EVER') {
+                $bindings[] = Carbon::now()->utc()->subDays((int) $q['noInteraction'])->format('Y-m-d H:i:s');
+            }
+        }
 
         return [implode(' AND ', $conds), $bindings];
+    }
+
+    /**
+     * Ids dos contatos na ordem pedida (`campo:asc|desc`); sem ela, por nome.
+     *
+     * @return array{0: string, 1: list<mixed>} consulta sem o limite
+     */
+    private function ordered(array $q): array
+    {
+        [$where, $bindings] = $this->where($q);
+        [$field, $dir] = array_pad(explode(':', (string) ($q['sort'] ?? '')), 2, 'asc');
+        $dir = $dir === 'desc' ? 'DESC' : 'ASC';
+        if ($field === 'lastInteractionAt') {
+            [$interactions, $values] = $this->timeline->interactions();
+
+            return ["SELECT id FROM \"Contact\" LEFT JOIN (SELECT cid, max(at) AS at FROM ($interactions) x GROUP BY cid) i ON i.cid = \"Contact\".id WHERE $where ORDER BY i.at $dir NULLS LAST, name ASC, id ASC", [...$values, ...$bindings]];
+        }
+
+        return ["SELECT id FROM \"Contact\" WHERE $where ORDER BY ".($field === 'createdAt' ? "\"createdAt\" $dir, name ASC, id ASC" : "name $dir, id ASC"), $bindings];
     }
 
     public function list(array $q): array
     {
         $offset = Pagination::decodeCursor($q['cursor'] ?? null);
         [$where, $bindings] = $this->where($q);
-        ['rows' => $rows, 'total' => $total, 'all' => $all] = Db::tx(function () use ($where, $bindings, $q, $offset) {
-            $ids = array_column(Db::app()->select("SELECT id FROM \"Contact\" WHERE $where ORDER BY name ASC, id ASC LIMIT ? OFFSET ?", [...$bindings, $q['limit'] + 1, $offset]), 'id');
-            $rows = Contact::query()->whereIn('id', $ids)->orderBy('name')->orderBy('id')
+        [$select, $values] = $this->ordered($q);
+        ['rows' => $rows, 'total' => $total, 'all' => $all, 'last' => $last] = Db::tx(function () use ($where, $bindings, $select, $values, $q, $offset) {
+            $ids = array_column(Db::app()->select("$select LIMIT ? OFFSET ?", [...$values, $q['limit'] + 1, $offset]), 'id');
+            $position = array_flip($ids);
+            $rows = Contact::query()->whereIn('id', $ids)
                 ->select(['createdById', 'id', 'kind', 'isClient', 'name', 'nickname', 'phones', 'emails', 'documents', 'tagIds', 'createdAt'])
                 ->withCount(['notifications as notificationsCount' => static fn ($n) => $n->where('isActive', true)])
-                ->get();
+                ->get()->sortBy(static fn (Contact $c) => $position[$c->id])->values();
             $total = (int) Db::app()->selectOne("SELECT count(*) AS total FROM \"Contact\" WHERE $where", $bindings)->total;
             $all = Contact::query()->whereNull('deletedAt')->count();
 
-            return ['rows' => $rows, 'total' => $total, 'all' => $all];
+            return ['rows' => $rows, 'total' => $total, 'all' => $all, 'last' => $this->timeline->lastInteractions($ids)];
         });
         $member = Ctx::member();
         $tags = TagsService::lookup($rows->pluck('tagIds'));
-        $items = $rows->map(static function (Contact $contact) use ($member, $tags) {
+        $items = $rows->map(static function (Contact $contact) use ($member, $tags, $last) {
             $row = $contact->toArray();
             $owner = ['createdById' => $contact->createdById];
             unset($row['createdById']);
 
-            return $row + ['tags' => TagsService::present($contact->tagIds, $tags), 'canEdit' => Permissions::canEditRecord($member, $owner), 'canDelete' => Permissions::canDeleteRecord($member, $owner)];
+            return $row + ['tags' => TagsService::present($contact->tagIds, $tags), 'lastInteractionAt' => $last[$contact->id] ?? null, 'canEdit' => Permissions::canEditRecord($member, $owner), 'canDelete' => Permissions::canDeleteRecord($member, $owner)];
         })->all();
 
-        return Pagination::toPage($items, $offset, $q['limit'], $total) + ['totalAll' => $all];
+        return Pagination::toPage($items, $offset, $q['limit'], $total) + ['totalAll' => $all, 'sorts' => self::SORTS];
     }
 
     private function findOr404(string $id): Contact
@@ -461,6 +495,9 @@ class ContactsService
         $r['messages'] = ContactMessage::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $r['whatsapp'] = WhatsAppConversation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $r['comments'] = Comment::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        $r['activities'] = Activity::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        // As próximas ocorrências nascem do modelo da série.
+        Db::app()->update('UPDATE "ActivitySeries" SET template = jsonb_set(template, \'{contactId}\', to_jsonb(?::text)) WHERE "tenantId" = ? AND template->>\'contactId\' = ANY(?::text[])', [$keepId, $tenantId, Db::arrayParam($mergeIds)]);
         FinancialAccount::query()->whereIn('managerContactId', $mergeIds)->update(['managerContactId' => $keepId]);
         Membership::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         // Cobranças espelhadas, cálculos, envelopes e clientes do provedor também seguem o contato mantido. Por conta de

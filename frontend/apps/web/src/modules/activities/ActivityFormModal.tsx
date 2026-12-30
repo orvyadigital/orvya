@@ -38,6 +38,7 @@ import {
 import type { QuickAddProps } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { useContactOverview } from '@/modules/contacts/useContactOverview';
 import { brasiliaDayStart } from '@/lib/brasilia';
 import { applyApiErrors } from '@/lib/forms';
 import { combineDateTime, splitDateTime, todayIso } from '@/lib/format';
@@ -72,6 +73,7 @@ interface FormValues {
   allDay: boolean;
   taskListId: string;
   matter: AcOption | null;
+  contact: AcOption | null;
   responsible: AcOption | null;
   participants: AcOption[];
   priority: string;
@@ -100,6 +102,7 @@ const FIELD_MAP: Record<string, keyof FormValues> = {
   endAt: 'startDate',
   matterId: 'matter',
   consultationId: 'matter',
+  contactId: 'contact',
   responsibleId: 'responsible',
   responsibleTeamId: 'responsible',
   participantIds: 'participants',
@@ -147,6 +150,7 @@ function ActivityForm({
   const toast = useToast();
   const invalidate = useInvalidateActivities();
   const lists = useTaskLists();
+  const canContact = useContactOverview() && (type === 'TASK' || type === 'EVENT');
   const { name: memberName } = useMembers();
   const noun = TYPE_NOUN[type];
 
@@ -205,6 +209,13 @@ function ActivityForm({
       allDay: existing?.allDay ?? false,
       taskListId: existing?.taskListId ?? '',
       matter,
+      contact: existing
+        ? existing.contact
+          ? { id: existing.contact.id, label: existing.contact.name }
+          : null
+        : context.contactId && (type === 'TASK' || type === 'EVENT')
+          ? { id: context.contactId, label: context.contactLabel ?? 'Contato' }
+          : null,
       responsible: existing?.responsibleTeam
         ? {
             id: existing.responsibleTeam.id,
@@ -339,6 +350,8 @@ function ActivityForm({
       matterId: m && m.kind !== 'CONSULTATION' ? m.id : null,
       consultationId:
         m?.kind === 'CONSULTATION' ? m.id : keptConsultation(m) ? existing!.consultationId : null,
+      // Contato na lixeira não vem com o nome: o vínculo fica, para voltar com ele.
+      contactId: v.contact?.id ?? (existing?.contact ? null : (existing?.contactId ?? null)),
       // Responsável: usuário OU equipe (as sugestões de equipe vêm com `kind: 'TEAM'`).
       responsibleId: v.responsible && v.responsible.kind !== 'TEAM' ? v.responsible.id : null,
       responsibleTeamId: v.responsible?.kind === 'TEAM' ? v.responsible.id : null,
@@ -622,6 +635,25 @@ function ActivityForm({
     </Field>
   );
 
+  const contactField = canContact && (
+    <Field label="Contato" error={err('contact')}>
+      <Controller
+        control={control}
+        name="contact"
+        render={({ field }) => (
+          <Autocomplete
+            value={field.value}
+            onChange={field.onChange}
+            load={suggest('contact')}
+            placeholder="Encontre um contato"
+            invalid={!!err('contact')}
+            aria-label="Contato"
+          />
+        )}
+      />
+    </Field>
+  );
+
   // "Avisar com antecedência [2] [dias antes]": a unidade concorda com o número (1 dia, 2 dias).
   const alertOne = watch('alertAmount') === '1';
   const alertField = (units: ('HOURS' | 'DAYS')[]) => (
@@ -785,6 +817,7 @@ function ActivityForm({
                   </Field>
                   {matterField('Processo ou atendimento')}
                 </FormRow>
+                {contactField}
                 {participantsField}
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
@@ -901,6 +934,7 @@ function ActivityForm({
                   {matterField('Processo ou atendimento')}
                   {responsibleField}
                 </FormRow>
+                {contactField}
                 {participantsField}
                 <Field label="Observações" htmlFor="af-desc">
                   <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />

@@ -100,6 +100,7 @@ class Activities
             'taskListId' => self::nullableId(),
             'matterId' => self::nullableId(),
             'consultationId' => self::nullableId(),
+            'contactId' => self::nullableId(),
             'recurrenceRule' => Z::union([Z::enum(Enums::RECURRENCE_RULES), Z::literal(''), Z::null()])->optional()->transform(self::emptyToNull(...)),
             'recurrenceUntil' => self::dateOrNull(),
             'sourcePublicationId' => self::nullableId(),
@@ -225,6 +226,8 @@ class Activities
             'roles' => self::csvList(),
             'matterId' => Z::string()->optional(),
             'consultationId' => Z::string()->optional(),
+            // Do contato, dos atendimentos dele e dos processos em que ele é cliente.
+            'contactId' => Z::string()->optional(),
             'taskListId' => Z::string()->optional(),
             'q' => Z::string()->optional(),
             'includeOverdue' => self::booleanFlag(),

@@ -6,6 +6,7 @@ import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { CHANNEL_LABEL, messageStatus, useMessages, type ContactMessage } from './api';
 import { SendMessageModal } from './SendMessageModal';
+import { WhatsAppConversations } from './WhatsAppConversations';
 
 /**
  * Mensagens enviadas ao cliente (e-mail e WhatsApp), na ficha do contato ou do processo. No processo, "Enviar mensagem"
@@ -38,6 +39,7 @@ export function MessagesTab({
           </Button>
         )}
       </div>
+      <WhatsAppConversations contactId={contactId} matterId={matterId} />
       {list.isError ? (
         <ErrorCard error={list.error} onRetry={() => list.refetch()} />
       ) : (

@@ -163,6 +163,10 @@ final class Schemas
             'tagIds' => $strArray,
             // Aba "Meus" das visões: contatos cadastrados por quem consulta.
             'mine' => $boolish,
+            // `campo:asc|desc`, com os campos de ContactsService::SORTS; outro valor cai na ordem por nome.
+            'sort' => Z::string()->optional(),
+            // Dias sem falar com o escritório; `EVER`, nunca falou.
+            'noInteraction' => Z::enum(['30', '90', '180', 'EVER'])->optional(),
         ]);
     }
 
@@ -173,6 +177,17 @@ final class Schemas
             'limit' => Z::coerceNumber()->int()->min(1)->max(100)->optional(),
             'cursor' => Z::string()->optional(),
             'kind' => Z::enum(['ADVANCE', 'CLIENT_EXPENSE'])->optional(),
+        ]);
+    }
+
+    /** Linha do tempo da ficha. */
+    public static function timeline(): Schema
+    {
+        return Z::object([
+            'types' => Z::string()->optional()->transform(static fn ($v) => $v === null ? [] : array_values(array_intersect(ContactTimeline::TYPES, explode(',', $v)))),
+            'q' => Z::string()->max(100)->optional(),
+            'limit' => Z::coerceNumber()->int()->min(1)->max(50)->default(20),
+            'cursor' => Z::string()->optional(),
         ]);
     }
 

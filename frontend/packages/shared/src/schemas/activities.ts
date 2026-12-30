@@ -91,6 +91,8 @@ export const activityFields = z.object({
   taskListId: nullableId,
   matterId: nullableId,
   consultationId: nullableId,
+  /** Contato ligado direto à atividade, sem depender de processo ou atendimento. */
+  contactId: nullableId,
   recurrenceRule: z
     .union([z.enum(RECURRENCE_RULES), z.literal(''), z.null()])
     .optional()
@@ -166,6 +168,8 @@ export const activityListQuery = z.object({
   roles: csvList,
   matterId: z.string().optional(),
   consultationId: z.string().optional(),
+  /** As do contato: ligadas a ele, aos atendimentos dele e aos processos em que é cliente. */
+  contactId: z.string().optional(),
   taskListId: z.string().optional(),
   q: z.string().optional(),
   includeOverdue: z.preprocess((v) => v === true || v === 'true' || v === '1', z.boolean()).optional(),

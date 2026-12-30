@@ -314,6 +314,16 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
               </Link>
             </Meta>
           )}
+          {a.contact && (
+            <Meta label="Contato">
+              <Link
+                to={`/app/contacts/${a.contact.id}`}
+                className="text-primary-text no-underline hover:text-primary-text-hover hover:underline"
+              >
+                {a.contact.name}
+              </Link>
+            </Meta>
+          )}
           <Meta label="Data">
             {p.canEdit ? <ScheduleButton label={dateLabel} activity={a} onPick={reschedule} /> : dateBadge}
           </Meta>

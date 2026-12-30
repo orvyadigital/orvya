@@ -28,7 +28,9 @@ import {
 } from '@/components/ai-elements/conversation';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
+import { useQuickAdd } from '@/app/quickAdd';
 import { usePerms } from '@/lib/auth';
+import { dateTime } from '@/lib/format';
 import {
   flatten,
   isImporting,
@@ -73,6 +75,7 @@ export function Thread({
   const id = conversation.id;
   const qc = useQueryClient();
   const perms = usePerms();
+  const quickAdd = useQuickAdd();
   const query = useMessagesOf(id);
   const messages = useMemo(() => flatten(query.data), [query.data]);
   const outbox = useOutbox(id);
@@ -93,6 +96,15 @@ export function Thread({
   const known = new Set(messages.map((m) => m.clientId));
   const pending = outbox.filter((o) => !known.has(o.clientId));
   const canWrite = !perms.readOnly && perms.can('records.create');
+  /** A tarefa nasce ligada ao contato e ao processo da conversa, com a mensagem nas observações. */
+  const createTask = (m: Message, text: string) =>
+    quickAdd('TASK', {
+      description: `${m.direction === 'OUT' ? 'Mensagem do escritório' : `Mensagem de ${m.author ?? conversation.name}`} no WhatsApp em ${dateTime(m.sentAt)}:\n${text}`,
+      contactId: conversation.contact?.id,
+      contactLabel: conversation.contact?.name,
+      matterId: conversation.matter?.id ?? undefined,
+      matterLabel: conversation.matter?.id ? conversation.matter.title : undefined,
+    });
   const connection = summary.connections.find((c) => c.id === conversation.connectionId);
   const qr = connection?.mode === 'QR';
 
@@ -235,6 +247,9 @@ export function Thread({
                   onForward={canWrite && canForward(m) ? () => setPicked([m.id]) : undefined}
                   onContextMenu={context.open}
                   onSaveQuickReply={canWrite ? (body) => onManageReplies({ body }) : undefined}
+                  onCreateTask={
+                    canWrite && perms.canCreateActivity('TASK') ? (text) => createTask(m, text) : undefined
+                  }
                 />
               </Fragment>
             );
