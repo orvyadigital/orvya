@@ -705,7 +705,7 @@ function Header() {
         </CircleIconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            {/* Nome completo visível ao lado da foto e vindo do conteúdo, sem aria-label (WCAG 2.5.3); as iniciais são só decorativas. */}
+            {/* Primeiro nome ao lado da foto; o completo fica no nome acessível, vindo do conteúdo (WCAG 2.5.3). */}
             <ShellProfileButton name={me.user.name} photo={photo} showName />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">

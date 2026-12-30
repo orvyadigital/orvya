@@ -140,7 +140,7 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, avat
   expect(button.querySelector('[data-slot="avatar"]')?.getAttribute('aria-hidden')).toBe('true');
   expect(button.querySelector('.sr-only')?.textContent).toBe('Mari');
   // Com `showName` (escritório, Super Admin e Portal): o nome visível ao lado da foto (só no celular ele fica para leitores
-  // de tela), sem fundo no hover e no azul dos links no hover e com o menu aberto.
+  // de tela), com só o fundo cinza claro no hover e com o menu aberto.
   rerender(view(true));
   const label = screen.getByRole('button', { name: 'Mari' }).querySelector('span.truncate')!;
   expect(label.classList.contains('sr-only')).toBe(false);
@@ -152,10 +152,16 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, avat
       .querySelector('[data-slot="avatar"]')
       ?.classList.contains('md:size-6'),
   ).toBe(true);
-  expect(label.className).toContain('group-hover/button:text-primary-text');
-  expect(screen.getByRole('button', { name: 'Mari' }).className).toContain('hover:bg-transparent!');
+  expect(label.className).not.toContain('group-hover/button:text-');
+  expect(screen.getByRole('button', { name: 'Mari' }).className).toContain('hover:bg-secondary!');
   fireEvent.keyDown(screen.getByRole('button', { name: 'Mari' }), { key: 'Enter' });
   expect(screen.getByRole('menuitem', { name: 'Meu perfil' })).toBeTruthy();
+});
+
+it('o botão da pessoa mostra só o primeiro nome e mantém o completo no nome acessível', () => {
+  render(<ShellProfileButton name="Maria da Silva" showName />);
+  const button = screen.getByRole('button', { name: 'Maria da Silva' });
+  expect(button.querySelector('span.truncate')?.textContent).toBe('Maria');
 });
 
 it('a versão em uso tem o mesmo texto no escritório e no Super Admin e some sem versão', () => {
