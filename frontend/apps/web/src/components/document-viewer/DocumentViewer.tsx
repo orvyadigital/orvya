@@ -172,7 +172,13 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
                 Concluir edição
               </Button>
             ) : (
-              <Button variant="secondary" size="sm" data-with-icon onClick={() => setEditing(true)}>
+              <Button
+                variant="secondary"
+                size="xs"
+                data-with-icon
+                className="border-border! bg-background! hover:bg-secondary! [&_:is(svg,[data-symbol])]:size-3.5!"
+                onClick={() => setEditing(true)}
+              >
                 {/* Ícone como filho (o `icon` do Button some quando há texto) e `data-with-icon` para o global.css mostrá-lo. */}
                 <Icon name="edit" />
                 Editar
