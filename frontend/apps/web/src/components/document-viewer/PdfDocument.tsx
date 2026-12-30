@@ -26,8 +26,8 @@ const release = (canvas: HTMLCanvasElement | null) => {
 };
 
 /**
- * Páginas do PDF empilhadas sobre o cinza do visualizador, com o controle de página e zoom flutuando no canto inferior
- * direito. Cada página é desenhada quando entra na tela e liberada longe dela; o texto pode ser selecionado e achado
+ * Páginas do PDF empilhadas sobre o cinza do visualizador, com o controle de página e zoom flutuando no centro do
+ * rodapé. Cada página é desenhada quando entra na tela e liberada longe dela; o texto pode ser selecionado e achado
  * pela busca do navegador (camada de texto do PDF.js).
  */
 export function PdfDocument({
@@ -258,7 +258,7 @@ export function PdfDocument({
         onScroll={onScroll}
       >
         {sizes.length > 0 && (
-          <div className="flex w-max min-w-full flex-col items-center gap-4 px-6 py-6">
+          <div className="flex w-max min-w-full flex-col items-center gap-4 px-6 pt-6 pb-24">
             {sizes.map((size, index) => (
               <div
                 key={index}

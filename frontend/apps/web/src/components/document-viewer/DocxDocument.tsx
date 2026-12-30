@@ -213,7 +213,10 @@ export function DocxDocument({
   // Zoom pelo `zoom` do CSS no corpo do quadro: as páginas do Word não têm desenho próprio para redesenhar.
   useEffect(() => {
     const body = frame.current?.contentDocument?.body;
-    if (body && state === 'ready') body.style.setProperty('zoom', String(zoom * base));
+    if (!body || state !== 'ready') return;
+    body.style.setProperty('zoom', String(zoom * base));
+    // Folga para a cápsula dos controles não cobrir o fim do arquivo, igual em qualquer zoom.
+    body.style.setProperty('padding-bottom', `${80 / (zoom * base)}px`);
   }, [zoom, base, state]);
 
   // Largura natural da página (sem o zoom) contra a do quadro, acompanhando o redimensionar do painel.

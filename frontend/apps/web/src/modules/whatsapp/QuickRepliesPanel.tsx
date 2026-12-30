@@ -23,7 +23,7 @@ import { messageTemplatesKey } from '@/modules/messages/api';
 import { keys, useQuickReplies, type QuickReply } from './api';
 import { EmojiPicker } from './EmojiPicker';
 import { fileProblem } from './format';
-import { FormattedText } from './FormattedText';
+import { FormattedLine, FormattedText } from './FormattedText';
 import { matchReplies } from './quickTrigger';
 import { cleanShortcut, SHORTCUT_MAX } from './shortcut';
 
@@ -79,6 +79,7 @@ function ReplyList({ onEdit, onClose }: { onEdit: (draft: ReplyDraft) => void; o
       open
       placement="drawer"
       size="narrow"
+      className="wa-dialog"
       onClose={onClose}
       title="Respostas rápidas"
       description="São do escritório inteiro. Na conversa, digite / para usar."
@@ -120,14 +121,20 @@ function ReplyList({ onEdit, onClose }: { onEdit: (draft: ReplyDraft) => void; o
                 >
                   <span className="block truncate text-sm font-semibold">{name}</span>
                   <span className="line-clamp-2 text-sm [overflow-wrap:anywhere] text-muted-foreground">
-                    {r.body || r.attachment?.name}
+                    {r.body ? <FormattedLine text={r.body} /> : r.attachment?.name}
                   </span>
                 </button>
                 {r.attachment && <Icon name="paperclip" size="sm" aria-label="Com anexo" />}
                 <Dropdown
                   align="end"
                   trigger={(p) => (
-                    <IconButton {...p} label={`Opções de ${name}`} variant="ghost" size="icon-sm">
+                    <IconButton
+                      {...p}
+                      label={`Opções de ${name}`}
+                      variant="ghost"
+                      size="icon-sm"
+                      className="no-fill wa-mini-button"
+                    >
                       <Icon name="ellipsis-v" />
                     </IconButton>
                   )}
@@ -251,6 +258,7 @@ function ReplyForm({
       open
       placement="drawer"
       size="narrow"
+      className="wa-dialog"
       onClose={onClose}
       title={reply ? 'Editar resposta rápida' : 'Nova resposta rápida'}
       footer={
@@ -354,6 +362,7 @@ function ReplyForm({
               label="Tirar o anexo"
               variant="ghost"
               size="icon-xs"
+              className="no-fill wa-mini-button"
               onClick={() => (file ? setFile(null) : setRemoved(true))}
             >
               <Icon name="times" />

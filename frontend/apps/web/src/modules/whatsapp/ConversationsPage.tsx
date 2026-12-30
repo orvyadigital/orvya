@@ -36,14 +36,14 @@ import { ContactPanel, useUpdateConversation } from './ContactPanel';
 import { BOXES, ConversationList, type ListState } from './ConversationList';
 import { WHATSAPP_ICONS } from './icons';
 import { ListResizer, readListWidth } from './ListResizer';
-import { canSend, NewConversationModal } from './NewConversationModal';
+import { canSend, NewConversationPanel } from './NewConversationPanel';
 import { NotificationsPanel } from './NotificationsPanel';
 import { QuickRepliesPanel, type ReplyDraft } from './QuickRepliesPanel';
 import { Thread } from './Thread';
 
 const WIDE = '(min-width: 1280px)';
 
-/** CRM › Caixa de entrada: a lista à esquerda, a conversa no meio e, quando a pessoa abre, os dados do contato à direita. */
+/** Caixa de entrada: a lista à esquerda, a conversa no meio e, quando a pessoa abre, os dados do contato à direita. */
 export default function ConversationsPage() {
   const enabled = useWhatsAppEnabled();
   const summary = useWhatsAppSummary();
@@ -80,7 +80,7 @@ function NoNumbers({ onConnected }: { onConnected: (connection: Connection) => v
   if (overview.isError) return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
   if (!overview.data) return <PageLoading label="Carregando conexões" />;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 py-6 md:py-12">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 py-6 md:py-12">
       <div className="text-center">
         <PageTitle className="m-0 text-xl leading-7 font-semibold">
           Conecte o WhatsApp do escritório
@@ -99,10 +99,11 @@ function Inbox({ summary }: { summary: Summary }) {
   const navigate = useNavigate();
   const perms = usePerms();
   const [params, setParams] = useSearchParams();
-  const [starting, setStarting] = useState(false);
-  const [notifications, setNotifications] = useState(false);
+  // O que está no lugar da lista.
+  const [panel, setPanel] = useState<'new' | 'notifications' | null>(null);
   const [listWidth, setListWidth] = useState(readListWidth);
   const menu = useRef<HTMLButtonElement | null>(null);
+  const add = useRef<HTMLButtonElement>(null);
   const box = BOXES.find((b) => b.value === params.get('caixa'))?.value ?? 'ALL';
   const state: ListState = {
     box,
@@ -127,6 +128,13 @@ function Inbox({ summary }: { summary: Summary }) {
   const search = params.toString() ? `?${params}` : '';
   const linkTo = (target: string) => `/app/crm/conversas/${target}${search}`;
   const canCreate = !perms.readOnly && perms.can('records.create') && summary.connections.some(canSend);
+  const starting = panel === 'new' && canCreate;
+  const covered = starting || panel === 'notifications';
+  const closePanel = () => {
+    const opener = panel === 'new' ? add : menu;
+    setPanel(null);
+    requestAnimationFrame(() => opener.current?.focus());
+  };
   return (
     <div
       data-full-bleed
@@ -140,21 +148,20 @@ function Inbox({ summary }: { summary: Summary }) {
         )}
         style={listWidth === null ? undefined : ({ '--wa-list-w': `${listWidth}px` } as CSSProperties)}
       >
-        {notifications && (
-          <NotificationsPanel
-            onBack={() => {
-              setNotifications(false);
-              requestAnimationFrame(() => menu.current?.focus());
+        {panel === 'notifications' && <NotificationsPanel onBack={closePanel} />}
+        {starting && (
+          <NewConversationPanel
+            connections={summary.connections}
+            preferred={state.connectionId}
+            onBack={closePanel}
+            onOpen={(opened) => {
+              setPanel(null);
+              navigate(linkTo(opened));
             }}
           />
         )}
-        <div className={cn('flex min-h-14 items-center gap-1.5 pr-3 pl-4', notifications && 'hidden')}>
+        <div className={cn('flex min-h-14 items-center gap-2 pr-3 pl-4', covered && 'hidden')}>
           <h1 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">Conversas</h1>
-          {canCreate && (
-            <IconButton label="Nova conversa" variant="ghost" onClick={() => setStarting(true)}>
-              <Icon name="pen-to-square" />
-            </IconButton>
-          )}
           <Dropdown
             align="end"
             trigger={(p) => (
@@ -166,6 +173,7 @@ function Inbox({ summary }: { summary: Summary }) {
                 }}
                 label="Menu das conversas"
                 variant="ghost"
+                className="no-fill wa-head-button"
               >
                 <Icon name="ellipsis-v" />
               </IconButton>
@@ -174,7 +182,7 @@ function Inbox({ summary }: { summary: Summary }) {
               {
                 label: 'Notificações',
                 icon: <Icon name="bell" />,
-                onClick: () => setNotifications(true),
+                onClick: () => setPanel('notifications'),
               },
               {
                 label: 'Números de WhatsApp',
@@ -184,8 +192,19 @@ function Inbox({ summary }: { summary: Summary }) {
               },
             ]}
           />
+          {canCreate && (
+            <IconButton
+              ref={add}
+              label="Nova conversa"
+              variant="ghost"
+              className="no-fill wa-head-button wa-head-new"
+              onClick={() => setPanel('new')}
+            >
+              <Icon name="plus" />
+            </IconButton>
+          )}
         </div>
-        {!notifications && (
+        {!covered && (
           <ConversationList
             summary={summary}
             state={state}
@@ -212,18 +231,30 @@ function Inbox({ summary }: { summary: Summary }) {
           <EmptyState compact title="Escolha uma conversa" />
         </div>
       )}
-      {starting && (
-        <NewConversationModal
-          connections={summary.connections}
-          onClose={() => setStarting(false)}
-          onOpen={(opened) => {
-            setStarting(false);
-            navigate(linkTo(opened));
-          }}
-        />
-      )}
     </div>
   );
+}
+
+/** Quanto tempo a dica fica embaixo do nome. */
+const HINT_MS = 5000;
+
+/** Embaixo do nome: ao abrir a conversa, a dica de que ele é clicável, que some como no WhatsApp e dá lugar ao telefone. */
+function ContactLine({ details }: { details: string }) {
+  const [hint, setHint] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHint(false), HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const line = hint ? 'clique para mostrar os dados do contato' : details;
+  return line ? (
+    <p
+      key={hint ? 'hint' : 'details'}
+      className="wa-contact-line m-0 truncate text-xs text-muted-foreground"
+      data-hint={hint || undefined}
+    >
+      {line}
+    </p>
+  ) : null;
 }
 
 function OpenConversation({
@@ -241,7 +272,7 @@ function OpenConversation({
   const detail = useConversation(id);
   const update = useUpdateConversation(id);
   const wide = useMediaQuery(WIDE);
-  // Começa sempre recolhido, em cada conversa: abre pelo avatar, pelo nome ou pelo botão do cabeçalho.
+  // Começa sempre recolhido, em cada conversa: abre pelo avatar ou pelo nome, no cabeçalho.
   const [panel, setPanel] = useState(false);
   const panelId = useId();
   const opener = useRef<HTMLButtonElement>(null);
@@ -288,8 +319,7 @@ function OpenConversation({
           <IconButton
             label="Voltar para a lista"
             variant="ghost"
-            size="icon-sm"
-            className="lg:hidden"
+            className="no-fill wa-head-button lg:hidden"
             onClick={back}
           >
             <Icon name="arrow-left" />
@@ -312,15 +342,15 @@ function OpenConversation({
                   </button>
                 </Tooltip>
               </h2>
-              <p className="m-0 truncate text-xs text-muted-foreground">
-                {[
+              <ContactLine
+                details={[
                   c.phone !== c.name && c.phone,
                   summary.connections.length > 1 && connection?.name,
                   c.assignedTo?.name,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-              </p>
+              />
             </div>
           </div>
           {c.status === 'CLOSED' && <Badge tone="neutral">Arquivada</Badge>}
@@ -328,20 +358,16 @@ function OpenConversation({
             <Button
               size="sm"
               variant="outline"
+              className="wa-head-outline"
+              data-with-icon=""
               loading={update.isPending}
               onClick={() => update.mutate({ status: c.status === 'OPEN' ? 'CLOSED' : 'OPEN' })}
             >
+              {/* Ícone como filho: o `icon` do Button some quando há texto. */}
+              {!update.isPending && <Icon name="archive" aria-hidden />}
               {c.status === 'OPEN' ? 'Arquivar' : 'Desarquivar'}
             </Button>
           )}
-          <IconButton
-            label="Dados do contato"
-            aria-pressed={panel}
-            variant="ghost"
-            onClick={() => setPanel(!panel)}
-          >
-            <Icon name="user" />
-          </IconButton>
         </header>
         {c.handoffReason && (
           <Banner tone="warning" className="m-3 mb-0" title="O Orvya IA passou esta conversa para a equipe">
@@ -378,6 +404,7 @@ function OpenConversation({
               <IconButton
                 label="Fechar dados do contato"
                 variant="ghost"
+                className="no-fill wa-head-button"
                 onClick={() => {
                   setPanel(false);
                   opener.current?.focus();
@@ -395,6 +422,7 @@ function OpenConversation({
             placement="drawer"
             size="narrow"
             unpadded
+            className="wa-dialog"
             onClose={() => setPanel(false)}
             title="Dados do contato"
           >

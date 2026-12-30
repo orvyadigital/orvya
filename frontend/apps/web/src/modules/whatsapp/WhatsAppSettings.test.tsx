@@ -77,8 +77,19 @@ it('número por QR Code restrito avisa para não reconectar e não oferece model
   expect(screen.getByText(/Não\s+desconecte nem conecte de novo/)).toBeTruthy();
   expect(screen.queryByText('Limite de envio')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Opções de Celular' }));
-  await screen.findByRole('menuitem', { name: 'Cuidados contra banimento' });
+  await screen.findByRole('menuitem', { name: 'Cuidados com o número' });
   expect(screen.queryByRole('menuitem', { name: 'Modelos' })).toBeNull();
+});
+
+it('o card resume o número em uma linha, e as ações são só ícones com nome', async () => {
+  open([{ ...number('n1', 'Recepção', 'ACTIVE'), mode: 'QR', groupsEnabled: true, lastEventAt: null }]);
+  await screen.findByText(
+    'QR Code (não oficial) · Todo o escritório · Orvya IA: desligado · Com grupos · Nenhum sinal ainda',
+  );
+  for (const name of ['Ver conversas de Recepção', 'Configurar Recepção', 'Opções de Recepção'])
+    expect(screen.getByRole('button', { name }).textContent).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Configurar Recepção' }));
+  expect(await screen.findByRole('dialog')).toBeTruthy();
 });
 
 it('número banido mostra o prazo, sem o botão de conectar de novo', async () => {

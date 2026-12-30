@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, FormStack, Icon, Modal, ModalActions } from '@orvya/ui';
+import { Banner, Button, FormStack, Icon, Modal, ModalActions } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type ConnectionMode, type ConnectionsOverview } from './api';
@@ -11,14 +11,17 @@ import { loadSdk, openSignup } from './embeddedSignup';
 /** Vale para as duas formas oficiais de conexão. */
 const COST =
   'A Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês, enviados pelo Orvya.';
+/** Embaixo dos cartões, quando o QR Code também aparece. */
+const COST_WITH_QR =
+  'A conexão por QR Code é gratuita e não gera cobrança por mensagem. Nas conexões oficiais, a Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês, enviados pelo Orvya.';
 
 /**
- * Glifo oficial do WhatsApp (centro de marca da Meta) e, na coexistência, o quadrado verde com o balão aberto para o "+"
- * (28/12/2026, desenho pedido pelo dono).
+ * Ícones das conexões, todos em verde e sem fundo: o glifo oficial do WhatsApp (centro de marca da Meta) na API e o
+ * balão aberto para o "+" na coexistência e para o código no QR Code (desenhos pedidos pelo dono).
  */
 export function WhatsAppLogo({ mode, className }: { mode: ConnectionMode; className?: string }) {
   return (
-    <img src={`/brand/integrations/${LOGO[mode]}.svg`} alt="" className={cn('size-9 shrink-0', className)} />
+    <img src={`/brand/integrations/${LOGO[mode]}.svg`} alt="" className={cn('size-7 shrink-0', className)} />
   );
 }
 
@@ -28,11 +31,10 @@ const LOGO: Record<ConnectionMode, string> = {
   QR: 'whatsapp-qr',
 };
 
-/** As formas de conectar um número: onde a equipe atende, para quem serve e o que muda. */
+/** As formas de conectar um número: para quem serve e o que muda. */
 const KINDS: {
   mode: ConnectionMode;
   title: string;
-  where: string;
   description: string;
   facts: string[];
   risk?: string;
@@ -40,7 +42,6 @@ const KINDS: {
   {
     mode: 'CLOUD',
     title: 'WhatsApp Business API',
-    where: 'Só no Orvya',
     description: 'Para um número novo ou que não está em um aplicativo.',
     facts: [
       'Várias pessoas atendem pelo Orvya',
@@ -51,7 +52,6 @@ const KINDS: {
   {
     mode: 'COEXISTENCE',
     title: 'WhatsApp Business APP Coexistência',
-    where: 'Celular + Orvya',
     description: 'Para o número que já está no WhatsApp Business do celular.',
     facts: [
       'O aplicativo do celular continua funcionando',
@@ -62,12 +62,10 @@ const KINDS: {
   {
     mode: 'QR',
     title: 'WhatsApp por QR Code',
-    where: 'Não oficial',
     description: 'Para quem não pode usar as conexões oficiais. Serve o WhatsApp comum ou o Business.',
     facts: [
       'O aplicativo do celular continua funcionando',
       'Traz contatos, fotos de perfil e até 6 meses de conversas',
-      'Inicia e responde conversas livremente, sem modelos nem prazo de 24 horas',
     ],
     risk: 'Método não oficial de conexão, pode acarretar restrições em caso de uso indevido',
   },
@@ -109,12 +107,11 @@ export function ConnectOptions({
                 key={kind.mode}
                 className="flex flex-col rounded-lg border border-border bg-card p-5 text-left"
               >
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
                   <WhatsAppLogo mode={kind.mode} />
-                  <Badge tone={kind.risk ? 'warning' : 'neutral'}>{kind.where}</Badge>
+                  <Heading className="m-0 min-w-0 text-base font-semibold text-foreground">{kind.title}</Heading>
                 </div>
-                <Heading className="m-0 mt-4 text-base font-semibold text-foreground">{kind.title}</Heading>
-                <p className="m-0 mt-1 text-sm text-muted-foreground">{kind.description}</p>
+                <p className="m-0 mt-3 text-sm text-muted-foreground">{kind.description}</p>
                 <ul className="m-0 mt-4 flex list-none flex-col gap-2 border-t border-border p-0 pt-4 text-sm">
                   {kind.facts.map((fact) => (
                     <li key={fact} className="flex items-start gap-2">
@@ -147,7 +144,7 @@ export function ConnectOptions({
               </li>
             ))}
           </ul>
-          <p className="m-0 text-xs text-muted-foreground">{COST}</p>
+          <p className="m-0 text-xs text-muted-foreground">{qr ? COST_WITH_QR : COST}</p>
         </>
       )}
       {mode === 'QR' && (
@@ -189,7 +186,10 @@ export function ConnectModal({
   const qc = useQueryClient();
   const phone = mode === 'COEXISTENCE';
   const steps = [
-    'Entre com o Facebook de quem administra a empresa.',
+    // Entrar pelo WhatsApp Business, sem Facebook, só aparece quando a Meta libera (teste fechado) e na coexistência.
+    phone
+      ? 'Entre com o Facebook de quem administra a empresa ou, se a janela oferecer, continue com o WhatsApp Business.'
+      : 'Entre com o Facebook de quem administra a empresa.',
     'Confirme o acesso do Orvya, o nosso aplicativo na Meta.',
     ...(phone
       ? [

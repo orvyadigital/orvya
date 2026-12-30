@@ -39,13 +39,13 @@ function open(pairing: Partial<QrPairing> = {}) {
   return { post, del, onConnected };
 }
 const accept = () => {
-  fireEvent.click(screen.getByRole('checkbox', { name: /Li os riscos/ }));
+  fireEvent.click(screen.getByRole('checkbox', { name: /Li e concordo/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Gerar QR Code' }));
 };
 
-it('só gera o código depois do aceite dos riscos, com os grupos desligados', async () => {
+it('só gera o código depois do aceite do aviso, com os grupos desligados', async () => {
   const { post } = open();
-  expect(screen.getByText('Esta conexão não é oficial, e o número pode ser banido.')).toBeTruthy();
+  expect(screen.getByText('Esta conexão não é oficial da Meta.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Gerar QR Code' }));
   expect(post).not.toHaveBeenCalled();
   accept();

@@ -6,7 +6,6 @@ import {
   Banner,
   Button,
   Card,
-  DescriptionList,
   Dropdown,
   EmptyState,
   Field,
@@ -26,7 +25,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { isImporting, keys, useConnections, useMetaTemplates, type AiMode, type Connection } from './api';
 import { ConnectionModal } from './ConnectionModal';
-import { BanCare, ConnectQrModal } from './ConnectQrModal';
+import { QrCare, ConnectQrModal } from './ConnectQrModal';
 import { ConnectModal, ConnectOptions, WhatsAppLogo } from './ConnectWhatsApp';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
 
@@ -79,23 +78,25 @@ export function WhatsAppSettings() {
       {!used && connect}
       {items.length > 0 && (
         <Section
-          title={used ? 'Números do escritório' : 'Números desconectados'}
+          title={used ? 'Números conectados' : 'Números desconectados'}
           aside={
             used && limit
               ? `${used} de ${limit} ${limit === 1 ? 'número em uso' : 'números em uso'}`
               : undefined
           }
         >
-          {items.map((c) => (
-            <ConnectionCard
-              key={c.id}
-              connection={c}
-              canReconnect={c.mode === 'QR' ? !!qr : !!signup}
-              onEdit={() => setEditing({ connection: c, fresh: false })}
-              // Um número que já conta no limite pode ser reconectado mesmo com o limite cheio.
-              onReconnect={() => setReconnecting(c)}
-            />
-          ))}
+          <div className="grid items-start gap-3 xl:grid-cols-2">
+            {items.map((c) => (
+              <ConnectionCard
+                key={c.id}
+                connection={c}
+                canReconnect={c.mode === 'QR' ? !!qr : !!signup}
+                onEdit={() => setEditing({ connection: c, fresh: false })}
+                // Um número que já conta no limite pode ser reconectado mesmo com o limite cheio.
+                onReconnect={() => setReconnecting(c)}
+              />
+            ))}
+          </div>
         </Section>
       )}
       {used > 0 && connect}
@@ -131,6 +132,7 @@ export function WhatsAppSettings() {
   );
 }
 
+/** Número do escritório em um card compacto: o que muda no dia a dia em uma linha, e as ações só em ícones. */
 function ConnectionCard({
   connection: c,
   canReconnect,
@@ -177,14 +179,25 @@ function ConnectionCard({
         ]
           .filter(Boolean)
           .join(' e ') || 'Só administradores';
+  const facts = [
+    qr ? 'QR Code (não oficial)' : phone ? 'Celular + Orvya' : 'Só no Orvya',
+    people,
+    `Orvya IA: ${AI_LABEL[c.aiMode].toLowerCase()}${c.aiMode === 'AUTO' && c.aiAssistantName ? `, com ${c.aiAssistantName}` : ''}`,
+    qr
+      ? c.groupsEnabled
+        ? 'Com grupos'
+        : 'Sem grupos'
+      : `Qualidade na Meta: ${(QUALITY[c.qualityRating ?? ''] ?? 'Sem avaliação').toLowerCase()}`,
+    c.lastEventAt ? `Último sinal: ${dateTime(c.lastEventAt)}` : 'Nenhum sinal ainda',
+  ];
   return (
-    <Card>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2">
+    <Card compact>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-2">
           <WhatsAppLogo mode={c.mode} className={cn('mr-1', !live && 'opacity-50')} />
           <div className="min-w-0 flex-1">
-            <h4 className="m-0 truncate text-base font-semibold">{c.name}</h4>
-            <p className="m-0 text-sm text-muted-foreground">
+            <h4 className="m-0 truncate text-sm font-semibold">{c.name}</h4>
+            <p className="m-0 truncate text-xs text-muted-foreground">
               {[c.displayPhone, c.verifiedName !== c.name && c.verifiedName].filter(Boolean).join(' · ')}
             </p>
           </div>
@@ -192,10 +205,12 @@ function ConnectionCard({
             {c.suspended ? 'Suspenso pelo plano' : STATUS[c.status].label}
           </Badge>
           {!live && (
-            <Button
-              size="sm"
-              variant="destructive"
-              aria-label={`Excluir caixa de entrada de ${c.name}`}
+            <IconButton
+              label={`Excluir caixa de entrada de ${c.name}`}
+              title="Excluir caixa de entrada"
+              icon={<Icon name="trash-alt" />}
+              size="icon-xs"
+              className="no-fill text-destructive"
               loading={erase.isPending}
               onClick={async () => {
                 if (
@@ -210,28 +225,42 @@ function ConnectionCard({
                 )
                   erase.mutate();
               }}
-            >
-              Excluir caixa de entrada
-            </Button>
+            />
           )}
           {live && (
-            <>
-              <Button size="sm" variant="outline" onClick={onEdit}>
-                Configurar
-              </Button>
+            <div className="flex shrink-0 items-center">
+              <IconButton
+                label={`Ver conversas de ${c.name}`}
+                title="Ver conversas"
+                size="icon-xs"
+                className="no-fill"
+                onClick={() => navigate(`/app/crm/conversas?numero=${c.id}`)}
+              >
+                <Icon name="comments" />
+              </IconButton>
+              <IconButton
+                label={`Configurar ${c.name}`}
+                title="Configurar"
+                size="icon-xs"
+                className="no-fill"
+                onClick={onEdit}
+              >
+                <Icon name="cog" />
+              </IconButton>
               <Dropdown
                 align="end"
                 trigger={(p) => (
-                  <IconButton {...p} label={`Opções de ${c.name}`} variant="ghost" size="icon-sm">
+                  <IconButton
+                    {...p}
+                    label={`Opções de ${c.name}`}
+                    title="Mais opções"
+                    size="icon-xs"
+                    className="no-fill"
+                  >
                     <Icon name="ellipsis-v" />
                   </IconButton>
                 )}
                 items={[
-                  {
-                    label: 'Ver conversas',
-                    icon: <Icon name="comments" />,
-                    onClick: () => navigate(`/app/crm/conversas?numero=${c.id}`),
-                  },
                   {
                     label: 'Modelos',
                     icon: <Icon name="file-alt" />,
@@ -239,8 +268,8 @@ function ConnectionCard({
                     onClick: () => setTemplates(true),
                   },
                   {
-                    label: 'Cuidados contra banimento',
-                    icon: <Icon name="exclamation-triangle" />,
+                    label: 'Cuidados com o número',
+                    icon: <Icon name="info-circle" />,
                     hidden: !qr,
                     onClick: () => setCare(true),
                   },
@@ -268,9 +297,10 @@ function ConnectionCard({
                   },
                 ]}
               />
-            </>
+            </div>
           )}
         </div>
+        {live && <p className="m-0 text-xs text-muted-foreground">{facts.join(' · ')}</p>}
         {c.status === 'RECONNECT_REQUIRED' && (
           <Banner
             tone="danger"
@@ -351,34 +381,12 @@ function ConnectionCard({
             mensagens novas chegam normalmente.
           </p>
         )}
-        {live && (
-          <DescriptionList
-            items={[
-              ['Uso', phone ? 'Celular + Orvya' : 'Só no Orvya'],
-              ['Quem atende', people],
-              [
-                'Orvya IA',
-                `${AI_LABEL[c.aiMode]}${c.aiMode === 'AUTO' && c.aiAssistantName ? `, com ${c.aiAssistantName}` : ''}`,
-              ],
-              ...(qr
-                ? ([
-                    ['Conexão', 'QR Code (não oficial)'],
-                    ['Grupos', c.groupsEnabled ? 'Aparecem no Orvya' : 'Só no celular'],
-                  ] as [string, string][])
-                : ([['Qualidade na Meta', QUALITY[c.qualityRating ?? ''] ?? 'Sem avaliação ainda']] as [
-                    string,
-                    string,
-                  ][])),
-              ['Último sinal', c.lastEventAt ? dateTime(c.lastEventAt) : 'Nenhum ainda'],
-            ]}
-          />
-        )}
       </div>
       {pin && <PinModal connection={c} onClose={() => setPin(false)} />}
       {templates && <TemplatesModal connection={c} onClose={() => setTemplates(false)} />}
       {care && (
-        <Modal open size="medium" onClose={() => setCare(false)} title="Cuidados contra banimento">
-          <BanCare />
+        <Modal open size="medium" onClose={() => setCare(false)} title="Cuidados com o número">
+          <QrCare />
         </Modal>
       )}
     </Card>

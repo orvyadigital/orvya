@@ -18,6 +18,7 @@ import {
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
+import { usePerms } from '@/lib/auth';
 import { TagDot } from '@/modules/tags/TagChips';
 import { useConversations, type Box, type Conversation, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
@@ -71,6 +72,7 @@ export function ConversationList({
   linkTo: (id: string) => string;
   onDeleted: (id: string) => void;
 }) {
+  const perms = usePerms();
   const context = useContextMenu();
   const actions = useConversationActions(summary, onDeleted);
   const list = useConversations({
@@ -109,9 +111,7 @@ export function ConversationList({
               onClick={() => onState({ box: b.value, tagId: '' })}
             >
               {b.label}
-              {!!unread[b.value] && (
-                <Counter value={unread[b.value]!} tone="neutral" className="h-4 min-w-4 px-1 text-[10px]" />
-              )}
+              {!!unread[b.value] && <span>{unread[b.value]! > 99 ? '99+' : unread[b.value]}</span>}
             </Pill>
           ))}
           {lists.map((tag) => (
@@ -124,6 +124,14 @@ export function ConversationList({
               {tag.name}
             </Pill>
           ))}
+          {/* As listas são as etiquetas do escritório. */}
+          {perms.can('admin.access') && (
+            <Tooltip content="Cadastrar etiquetas">
+              <Link to="/app/config/tags" aria-label="Cadastrar etiquetas" className="wa-pill" data-icon-only>
+                <Icon name="plus" aria-hidden />
+              </Link>
+            </Tooltip>
+          )}
         </FilterStrip>
         <PushInvite />
         {many && (
@@ -201,15 +209,9 @@ function Pill({
   children: ReactNode;
 }) {
   return (
-    <Button
-      variant="secondary"
-      size="xs"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn('h-7 px-2.5', pressed && 'bg-accent text-accent-foreground hover:bg-accent')}
-    >
+    <button type="button" aria-pressed={pressed} onClick={onClick} className="wa-pill">
       {children}
-    </Button>
+    </button>
   );
 }
 
@@ -245,7 +247,13 @@ function PushInvite() {
           <Button size="sm" variant="outline" loading={toggle.isPending} onClick={() => toggle.mutate(true)}>
             Ativar
           </Button>
-          <IconButton label="Dispensar" variant="ghost" size="icon-sm" onClick={dismiss}>
+          <IconButton
+            label="Dispensar"
+            variant="ghost"
+            size="icon-sm"
+            className="no-fill wa-mini-button"
+            onClick={dismiss}
+          >
             <Icon name="times" />
           </IconButton>
         </span>
@@ -271,7 +279,6 @@ function Row({
   menuOpen: boolean;
   onContextMenu: (event: MouseEvent<HTMLLIElement>) => void;
 }) {
-  const details = [number, c.assignedTo?.name].filter(Boolean).join(' · ');
   const unread = c.unread > 0 || c.markedUnread;
   // Abre espaço para a seta, que aparece ao passar o mouse e fica sempre à vista no toque.
   const room =
@@ -294,7 +301,7 @@ function Row({
               {c.name}
             </span>
             {c.lastMessageAt && (
-              <time dateTime={c.lastMessageAt} className="shrink-0 text-[11px] text-muted-foreground">
+              <time dateTime={c.lastMessageAt} className="shrink-0 text-[13px] text-muted-foreground">
                 {listTime(c.lastMessageAt)}
               </time>
             )}
@@ -318,11 +325,11 @@ function Row({
               </>
             )}
           </span>
-          {(details || c.handoffReason) && (
+          {(number || c.handoffReason) && (
             <span className="truncate text-[11px] leading-4 text-muted-foreground">
               {c.handoffReason && <span className="text-warning">Precisa da equipe</span>}
-              {c.handoffReason && details && ' · '}
-              {details}
+              {c.handoffReason && number && ' · '}
+              {number}
             </span>
           )}
         </span>
@@ -338,7 +345,7 @@ function Row({
             // Na linha da prévia, centralizada com os ícones de fixada e silenciada; sem fundo, só o ícone escurece.
             className={cn(
               'no-fill absolute! right-1 size-7! bg-transparent! text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-transparent! hover:text-foreground focus-visible:opacity-100 active:bg-transparent! aria-expanded:bg-transparent! aria-expanded:opacity-100 pointer-coarse:opacity-100',
-              details || c.handoffReason ? 'top-[22px]' : 'top-6',
+              number || c.handoffReason ? 'top-[22px]' : 'top-6',
             )}
           >
             <Icon name="angle-down" />
@@ -357,14 +364,14 @@ function LastMessage({ conversation: c, unread }: { conversation: Conversation; 
   return (
     <span
       className={cn(
-        'flex min-w-0 flex-1 items-center gap-0.5 text-[13px]',
+        'flex min-w-0 flex-1 items-center gap-0.5 text-sm',
         unread ? 'text-foreground' : 'text-muted-foreground',
       )}
     >
       {last && last.direction === 'OUT' && last.type !== 'revoked' && last.status !== 'RECEIVED' && (
         <MessageStatus status={last.status} className="[&>.app-icon]:size-[18px]" />
       )}
-      {icon && <Icon name={icon} aria-hidden className="size-[18px]!" />}
+      {icon && <Icon name={icon} aria-hidden className="wa-last-icon mr-px size-5!" />}
       <span className="min-w-0 truncate">
         {last ? summaryOf(last) : (c.lastPreview ?? (c.lastMessageAt ? '' : 'Conversa nova'))}
       </span>

@@ -26,6 +26,7 @@ export function ListsModal({
     <Modal
       open
       size="narrow"
+      className="wa-dialog"
       onClose={onClose}
       title="Adicionar à lista"
       footer={

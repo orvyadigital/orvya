@@ -17,6 +17,8 @@
   --wa-out: var(--identity-primary-100);
   --wa-blue: var(--identity-primary-600);
   --wa-picked: var(--identity-primary-50);
+  /* A sombra fina de 1 px embaixo do balão e da ponta. */
+  --wa-edge: color-mix(in srgb, black 13%, transparent);
 }
 :root.dark .wa-chat {
   --wa-page: var(--background);
@@ -65,8 +67,377 @@
     flex-basis: var(--wa-list-w, 340px);
   }
 }
-.wa-list:hover + .captain-breeze-nav-resizer .captain-breeze-nav-grip::after {
+/* A borda inteira arrasta: 9 px para o mouse em volta da linha de 1 px, que passa a 4 px, translúcida, no hover. */
+.wa-list-edge {
+  position: relative;
+  z-index: 5;
+  width: 9px;
+  flex: none;
+  margin-inline: -5px -4px;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+.wa-list-edge::after {
+  position: absolute;
+  inset: 0 auto 0 2.5px;
+  width: 4px;
+  background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.wa-list-edge:is(:hover, :focus-visible, [data-resizing])::after {
   opacity: 1;
+}
+
+/*
+ * Topo da lista, da conversa e dos dados do contato, com as medidas do WhatsApp Business Web: botões redondos de 40 px, o de
+ * nova conversa cheio, e os filtros em pílulas de 30 px com contorno, só a escolhida com fundo.
+ */
+.wa-pill {
+  display: inline-flex;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);
+  border-radius: 999px;
+  background-color: var(--background);
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16px;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.wa-pill:hover {
+  background-color: color-mix(in srgb, var(--foreground) 4%, var(--background));
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+.wa-pill[aria-pressed='true'] {
+  background-color: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  color: var(--foreground);
+}
+.wa-pill[data-icon-only] {
+  width: 34px;
+  padding: 0;
+}
+.wa-pill > .app-icon {
+  width: 20px;
+  height: 20px;
+}
+/* Em @layer base para o !important valer sobre as regras gerais dos botões só de ícone. */
+@layer base {
+  :is(.wa-chat, .wa-dialog) .wa-head-button[data-slot] {
+    width: 40px !important;
+    height: 40px !important;
+    flex: none;
+    border-color: transparent !important;
+    border-radius: 50% !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--foreground) !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    .wa-head-button[data-slot]:is(:hover, [aria-expanded='true'], [aria-pressed='true']) {
+    background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot] {
+    background-color: var(--captain-button) !important;
+    color: var(--captain-on-button) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot]:hover {
+    background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
+  }
+  /* Arquivar, no alto da conversa: só o contorno, o mesmo dos filtros. */
+  .wa-chat .wa-head-outline[data-slot] {
+    border-color: color-mix(in srgb, var(--foreground) 20%, transparent) !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+  .wa-chat .wa-head-outline[data-slot]:hover {
+    background-color: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-head-button > .app-icon {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  :is(.wa-chat, .wa-dialog) :is(.wa-head-button, .wa-pill) > .app-icon > svg {
+    width: 100% !important;
+    height: 100% !important;
+  }
+}
+
+/*
+ * Os demais botões do chat e das janelas dele (`.wa-dialog`), com as medidas do WhatsApp Business Web (29/12/2026, pedido do
+ * dono) e as cores do Orvya: só ícone, redondo e sem fundo; com texto, em pílula de 32 px, com contorno ou cheia; no rodapé
+ * das janelas, 40 px. Em @layer base para o !important valer sobre as regras gerais dos botões.
+ */
+@layer base {
+  :is(.wa-chat, .wa-dialog) .wa-mini-button[data-slot] {
+    width: 28px !important;
+    height: 28px !important;
+    flex: none;
+    border-color: transparent !important;
+    border-radius: 50% !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--foreground) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-mini-button[data-slot]:is(:hover, [aria-expanded='true']) {
+    background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-mini-button > .app-icon {
+    width: 18px !important;
+    height: 18px !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button']:is(
+      [data-variant='outline'],
+      [data-variant='default'],
+      [data-variant='ghost'],
+      [data-variant='cancel']
+    ):not([data-size^='icon'], [data-size='inline'], .wa-head-outline) {
+    height: 32px !important;
+    padding-inline: 16px !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    text-decoration: none !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button']:is([data-variant='outline'], [data-variant='cancel']):not(
+      [data-size^='icon'],
+      [data-size='inline'],
+      [data-delete],
+      .wa-head-outline
+    ) {
+    border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent) !important;
+    background: transparent !important;
+    color: var(--primary-text) !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button']:is([data-variant='outline'], [data-variant='cancel'], [data-variant='ghost']):not(
+      [data-size^='icon'],
+      [data-size='inline'],
+      [data-delete],
+      .wa-head-outline
+    ):is(:hover, [aria-expanded='true']) {
+    background: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button'][data-variant='default']:not([data-size^='icon'], [data-size='inline']) {
+    background: var(--captain-button) !important;
+    color: var(--captain-on-button) !important;
+  }
+  .wa-dialog
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'])
+    [data-slot='button']:not([data-size^='icon'], [data-size='inline']) {
+    height: 40px !important;
+    padding-inline: 24px !important;
+  }
+  .wa-dialog [data-slot='modal-header-actions'] [data-size^='icon'] {
+    width: 40px !important;
+    height: 40px !important;
+    border-radius: 50% !important;
+  }
+  .wa-dialog [data-slot='modal-header-actions'] [data-size^='icon'] > .app-icon {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  /* Arquivar, no alto da conversa: como o Adicionar à lista, com o ícone de 20 px. */
+  .wa-chat .wa-head-outline[data-slot] {
+    height: 40px !important;
+    gap: 8px;
+    padding-inline: 16px !important;
+    border-radius: 999px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+  }
+  .wa-chat .wa-head-outline > .app-icon {
+    --icon-size: 20px;
+    width: 20px !important;
+    height: 20px !important;
+  }
+}
+/* Ações em destaque nos dados do contato: a pílula cinza de 60 × 48 px com o ícone e, embaixo, o texto de 12 px. */
+.wa-tile {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  outline: none;
+}
+.wa-tile > span:first-child {
+  display: grid;
+  width: 60px;
+  height: 48px;
+  place-items: center;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.wa-tile:hover > span:first-child {
+  background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+.wa-tile:focus-visible > span:first-child {
+  outline: 2px solid var(--ring);
+}
+.wa-tile .app-icon {
+  --icon-size: 24px;
+}
+
+/*
+ * Nova conversa (NewConversationPanel.tsx), no lugar da lista: o layout do WhatsApp Business Web com as medidas da lista de
+ * conversas (29/12/2026, pedido do dono): linhas de 56 px, foto de 40 px, nome de 14 px e detalhe de 13 px. Mudou lá
+ * (ConversationList.tsx)? Mude aqui.
+ */
+.wa-new-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 56px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+}
+:is(.wa-new-row, .wa-new-key):hover {
+  background-color: var(--action-hover);
+}
+:is(.wa-new-row, .wa-new-key):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+:is(.wa-new-name, .wa-new-detail) {
+  overflow: hidden;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wa-new-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+.wa-new-detail {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.wa-new-badge {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background-color: var(--captain-button);
+  color: var(--captain-on-button);
+}
+:is(.wa-new-badge, .wa-new-key) > .app-icon {
+  /* O desenho sai com 20 px: a partir de 20, a moldura tem 4 px de margem (icons.css). */
+  --icon-size: 24px;
+}
+.wa-new-letter {
+  margin: 0;
+  padding: 14px 8px 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400 !important;
+  line-height: 20px;
+}
+/* O telefone digitado: a altura e a letra da pesquisa. */
+.wa-new-phone {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);
+  border-radius: var(--radius-lg);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+  line-height: 20px;
+  outline: none;
+}
+.wa-new-phone::placeholder {
+  color: var(--muted-foreground);
+}
+.wa-new-phone:focus {
+  border-color: var(--foreground);
+}
+.wa-new-phone[aria-invalid] {
+  border-color: var(--destructive);
+}
+/* No toque, 16 px: abaixo disso o Safari do iPhone aproxima a tela ao focar o campo. */
+@media (max-width: 767px), (pointer: coarse) {
+  .wa-new-phone {
+    font-size: 16px;
+  }
+}
+.wa-new-key {
+  display: flex;
+  height: 60px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background-color: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 22px;
+  touch-action: manipulation;
+}
+.wa-new-letters {
+  height: 16px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* Embaixo do nome, no alto da conversa: a dica some aos poucos, aos 5 s (ConversationsPage.tsx), e o telefone entra. */
+@media (prefers-reduced-motion: no-preference) {
+  .wa-contact-line {
+    animation: wa-line-in 250ms ease;
+  }
+  .wa-contact-line[data-hint] {
+    animation: wa-line-out 300ms ease 4700ms forwards;
+  }
+}
+@keyframes wa-line-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes wa-line-out {
+  to {
+    opacity: 0;
+  }
 }
 
 /* Coluna das mensagens: a conversa inteira, com 63 px de cada lado; na tela estreita, só o espaço da ponta do balão. */
@@ -102,6 +473,7 @@
   flex-direction: column;
   padding: 6px 7px 8px 9px;
   border-radius: 7.5px;
+  box-shadow: 0 1px 0.5px var(--wa-edge);
   font-size: 14px;
   line-height: 20px;
 }
@@ -139,6 +511,7 @@
 }
 .wa-bubble[data-bare] {
   background-color: transparent;
+  box-shadow: none;
 }
 .wa-bubble[data-sending] {
   opacity: 0.7;
@@ -146,6 +519,9 @@
 .wa-tail {
   position: absolute;
   top: 0;
+}
+.wa-tail-shadow {
+  fill: var(--wa-edge);
 }
 .wa-bubble[data-side='in'] > .wa-tail {
   left: -8px;
@@ -175,7 +551,11 @@
 }
 .wa-bubble[data-media] .wa-text {
   padding-block: 6px 5px;
+  font-size: 14.2px;
   line-height: 19px;
+}
+.wa-bubble[data-photo] .wa-text {
+  padding-top: 7px;
 }
 .wa-text {
   margin: 0;
@@ -191,24 +571,136 @@
 }
 
 /*
- * Caixa em uma linha, que cresce com o texto (29/12/2026, pedido do dono): os botões e o enviar ficam embaixo, ao lado do
- * campo. O contorno e as cores dos botões são os da caixa do Orvya IA (captain-assistant.css).
+ * Caixa do WhatsApp Business Web (29/12/2026, pedido do dono): 52 px em uma linha, que cresce com o texto, sem contorno e com
+ * sombra leve; "+" e emojis à esquerda e, à direita, o microfone, que vira o enviar redondo quando há texto. O raio de 16 px e
+ * as cores são os do Orvya.
  */
+.wa-foot .captain-composer > [data-slot='input-group'],
+.wa-voice {
+  border: 1px solid transparent !important;
+  border-radius: 16px;
+  background-color: var(--wa-in);
+  box-shadow: 0 1px 6px color-mix(in srgb, black 12%, transparent) !important;
+}
 .wa-foot .captain-composer [data-composer-area='tools'] {
-  height: auto;
-  gap: 2px;
-  padding: 8px 0 8px 8px;
+  gap: 0;
+  padding: 5px 0 5px 5px;
 }
 .wa-foot .captain-composer [data-composer-area='submit'] {
-  padding: 8px;
+  padding: 5px 5px 5px 0;
 }
-.wa-foot .captain-composer [data-composer-area] :is(button, [data-slot='dropdown-menu-trigger']) > .app-icon {
-  width: 24px;
-  height: 24px;
+.wa-foot .captain-composer [data-composer-area='input'] {
+  padding-block: 5px;
 }
-.wa-foot .captain-composer [data-composer-area='submit'] button > .app-icon {
-  width: 20px;
-  height: 20px;
+.wa-foot .wa-editor .tiptap {
+  min-height: 40px;
+  padding: 10px 8px 10px 6px;
+  font-size: 15px;
+  line-height: 20px;
+}
+/* Em @layer base pelo mesmo motivo da caixa do Orvya IA (captain-assistant.css): só assim o !important vale sobre o
+   [data-field-frame] [data-size^=icon] da camada components. */
+@layer base {
+  .wa-foot
+    .captain-composer
+    :is([data-composer-area='tools'], [data-composer-area='submit'])
+    :is(button, [data-slot='dropdown-menu-trigger'])[data-slot],
+  .wa-voice > button[data-slot='button'] {
+    width: 40px !important;
+    height: 40px !important;
+    flex: none;
+    border-color: transparent !important;
+    border-radius: 50% !important;
+    box-shadow: none !important;
+  }
+  .wa-foot
+    .captain-composer
+    :is([data-composer-area='tools'], [data-composer-area='submit'])
+    :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:not([aria-label='Enviar']) {
+    color: var(--foreground) !important;
+  }
+  .wa-foot
+    .captain-composer
+    :is([data-composer-area='tools'], [data-composer-area='submit'])
+    :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:is(
+      :hover:not(:disabled),
+      [aria-expanded='true']
+    ) {
+    background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
+  }
+  /* Os botões dentro dos campos forçam a moldura do ícone a 14 px, e a dos botões, o desenho a 20 px. */
+  .wa-foot
+    .captain-composer
+    :is([data-composer-area='tools'], [data-composer-area='submit'])
+    :is(button, [data-slot='dropdown-menu-trigger'])
+    > :is(.app-icon, svg),
+  .wa-foot
+    .captain-composer
+    :is([data-composer-area='tools'], [data-composer-area='submit'])
+    :is(button, [data-slot='dropdown-menu-trigger'])
+    > .app-icon
+    > svg,
+  .wa-voice > button > .app-icon,
+  .wa-voice > button > .app-icon > svg {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  /* Sugerir resposta: o botão do Orvya IA só com a marca, num círculo de 30 px no meio dos 40 dos vizinhos. */
+  .wa-foot .captain-composer [data-composer-area='submit'] button[data-slot].captain-ask {
+    width: 30px !important;
+    height: 30px !important;
+    margin-inline: 5px !important;
+    padding: 0 !important;
+    background: var(--captain-ask-bg) !important;
+  }
+  .wa-foot .captain-composer [data-composer-area='submit'] button[data-slot][aria-label='Enviar'],
+  .wa-voice > button.wa-voice-send {
+    background-color: var(--captain-button) !important;
+    color: var(--captain-on-button) !important;
+  }
+  .wa-foot
+    .captain-composer
+    [data-composer-area='submit']
+    button[data-slot][aria-label='Enviar']:hover:not(:disabled),
+  .wa-voice > button.wa-voice-send:hover {
+    background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
+  }
+}
+/*
+ * Lista do + com as medidas do WhatsApp Business Web: raio de 16 px, opções na altura e na pílula das do app e o ícone de 18 px, na
+ * cor dele, numa coluna de 40 px. O painel abre fora de `.wa-chat`.
+ */
+.wa-attach.wa-attach[data-floating-panel] {
+  border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+  border-radius: 16px;
+  box-shadow: 0 12px 16px -4px color-mix(in srgb, black 10%, transparent) !important;
+}
+.wa-attach.wa-attach [data-slot='dropdown-menu-item'] {
+  min-height: var(--menu-option-height);
+  gap: 11px;
+  padding: 5px 12px 5px 11px;
+  border-radius: var(--menu-option-radius);
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 20px;
+}
+.wa-attach.wa-attach [data-slot='dropdown-menu-item'] > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.wa-attach.wa-attach [data-slot='dropdown-menu-separator'] {
+  margin: 4px 8px;
+}
+/* Gravação de voz: tudo à direita, com o enviar no mesmo lugar do da caixa. */
+.wa-voice {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 5px;
 }
 .wa-editor {
   min-width: 0;
@@ -247,6 +739,7 @@
 }
 /* No toque, 16 px: abaixo disso o Safari do iPhone aproxima a tela ao focar o campo. */
 @media (max-width: 767px), (pointer: coarse) {
+  .wa-foot .wa-editor .tiptap,
   .wa-editor .tiptap {
     font-size: 16px;
   }
@@ -259,7 +752,7 @@
   align-items: center;
   gap: 3px;
   font-size: 12px;
-  line-height: 15px;
+  line-height: 16px;
   white-space: nowrap;
 }
 :is(.wa-meta, .wa-meta-space) .app-icon {
@@ -288,10 +781,14 @@
 .wa-bubble[data-media][data-line] {
   padding-bottom: 25px;
 }
+/* Embaixo de foto, vídeo e documento, a hora fica mais perto da borda. */
+.wa-bubble[data-media] > .wa-meta {
+  bottom: 2.5px;
+}
 /* Foto ou vídeo sem legenda: a hora por cima, sobre um escurecido. */
 .wa-bubble[data-over] > .wa-meta {
   right: 8px;
-  bottom: 6px;
+  bottom: 5.5px;
   color: white;
 }
 .wa-photo {
@@ -327,12 +824,12 @@
 }
 .wa-video-info {
   position: absolute;
-  bottom: 3px;
+  bottom: 2.5px;
   left: 6px;
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   color: white;
   font-size: 11px;
   line-height: 15px;
@@ -347,7 +844,7 @@
   position: absolute;
   inset: auto 0 0;
   height: 28px;
-  background-image: linear-gradient(to top, color-mix(in srgb, black 55%, transparent), transparent);
+  background-image: linear-gradient(to top, color-mix(in srgb, black 50%, transparent), transparent);
   content: '';
   pointer-events: none;
 }
@@ -422,8 +919,22 @@
     width: 24px !important;
     height: 24px !important;
   }
+  .wa-chat .wa-side button > .app-icon {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .wa-chat .wa-play > .app-icon {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  /* O desenho ocupa a caixa toda, sem o recuo que os ícones do app ganham a partir de 20 px. */
+  .wa-chat :is(.wa-side button, .wa-play, .wa-video-play) > .app-icon > svg,
+  .wa-chat .wa-last-icon > svg {
+    width: 100% !important;
+    height: 100% !important;
+  }
 }
-.wa-chat .wa-bubble:is(:hover, :focus-within) .wa-menu,
+.wa-chat .wa-bubble:is(:hover, :has(:focus-visible)) .wa-menu,
 .wa-chat .wa-menu[aria-expanded='true'] {
   opacity: 1;
 }
@@ -462,16 +973,14 @@
   border: 0;
   border-radius: 50%;
   background-color: var(--card);
-  box-shadow: 0 1px 1px color-mix(in srgb, black 13%, transparent);
+  box-shadow:
+    0 1px 4px color-mix(in srgb, black 10%, transparent),
+    0 1px 2px color-mix(in srgb, black 10%, transparent);
   color: var(--muted-foreground);
 }
 .wa-side button:is(:hover, [aria-expanded='true']) {
   background-color: var(--card);
   color: var(--foreground);
-}
-.wa-side button > .app-icon {
-  width: 20px;
-  height: 20px;
 }
 .wa-react > button {
   opacity: 0;
@@ -680,6 +1189,7 @@ button.wa-doc:hover > .wa-file {
   padding: 13px 19px;
   border-radius: 6px;
   background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+  font-size: 14.2px;
   line-height: 19px;
   text-align: left;
 }
@@ -749,12 +1259,12 @@ a.wa-file:hover {
   height: 100%;
 }
 .wa-audio :is(.wa-play, .wa-track) {
-  margin-bottom: 6px;
+  margin-bottom: 7px;
 }
 /* A hora termina onde terminam as ondas: no áudio do cliente, antes do avatar. */
 .wa-audio > .wa-meta {
   right: 8px;
-  bottom: -2px;
+  bottom: -2.5px;
 }
 .wa-audio[data-side='in'] > .wa-meta {
   right: 78px;
@@ -768,6 +1278,20 @@ a.wa-file:hover {
 }
 .wa-audio-side[data-end] {
   margin: 0 0 0 19px;
+}
+.wa-audio-file {
+  display: flex;
+  width: 55px;
+  height: 55px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: var(--identity-amber-300);
+}
+.wa-audio-file > svg {
+  width: 24px;
+  height: 24px;
+  fill: white;
 }
 .wa-audio-mic.app-icon {
   position: absolute;
@@ -797,14 +1321,7 @@ a.wa-file:hover {
   width: 34px;
   height: 34px;
   margin-right: 12px;
-  color: var(--muted-foreground);
-}
-.wa-play:hover {
   color: var(--foreground);
-}
-.wa-play > .app-icon {
-  width: 22px;
-  height: 22px;
 }
 .wa-track {
   position: relative;
@@ -840,10 +1357,10 @@ a.wa-file:hover {
 }
 .wa-knob {
   position: absolute;
-  top: 6px;
-  width: 12px;
-  height: 12px;
-  margin-left: -6px;
+  top: 5.5px;
+  width: 13px;
+  height: 13px;
+  margin-left: -6.5px;
   border-radius: 50%;
   background-color: var(--wa-blue);
 }
@@ -862,7 +1379,7 @@ a.wa-file:hover {
 }
 .wa-audio-time {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 5.5px);
   left: 0;
   color: var(--muted-foreground);
   font-size: 11px;
@@ -874,13 +1391,16 @@ a.wa-file:hover {
 .wa-chip {
   align-self: center;
   max-width: 85%;
-  margin: 8px 0 0;
-  padding: 2px 8px;
-  border: 1px solid var(--border);
+  margin: 12px 0 0;
+  padding: 4px 12px;
   border-radius: 6px;
-  background-color: var(--card);
+  background-color: color-mix(in srgb, var(--card) 90%, transparent);
+  box-shadow:
+    0 0 1px 1px color-mix(in srgb, black 6%, transparent),
+    0 1px 0 color-mix(in srgb, black 5%, transparent);
   color: var(--muted-foreground);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
   text-align: center;
 }
@@ -1038,13 +1558,17 @@ a.wa-file:hover {
   font-size: 20px;
   line-height: 20px;
 }
-.wa-stage-caption {
-  display: flex;
+/* A legenda, com a lista das respostas rápidas por cima dela. */
+.wa-stage-write {
+  position: relative;
   width: calc(100% - 32px);
   max-width: 650px;
   flex: none;
-  align-items: flex-end;
   align-self: center;
+}
+.wa-stage-caption {
+  display: flex;
+  align-items: flex-end;
   padding: 0 8px;
   border-radius: 8px;
   background-color: var(--muted);

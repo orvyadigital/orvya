@@ -83,11 +83,17 @@ export function NotificationsPanel({ onBack }: { onBack: () => void }) {
   const on = push === 'on';
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-14 shrink-0 items-center gap-2 px-2">
-        <IconButton label="Fechar notificações" variant="ghost" autoFocus onClick={onBack}>
+      <div className="flex min-h-14 shrink-0 items-center gap-1 pr-3 pl-1.5">
+        <IconButton
+          label="Fechar notificações"
+          variant="ghost"
+          className="no-fill wa-head-button"
+          autoFocus
+          onClick={onBack}
+        >
           <Icon name="arrow-left" />
         </IconButton>
-        <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-medium">Notificações</h2>
+        <h2 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">Notificações</h2>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         {push === 'denied' && (

@@ -6,6 +6,7 @@ import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { canViewDocument } from '@/components/document-viewer';
 import { api, errorMessage } from '@/lib/api';
 import { keys, type Message } from './api';
+import { AttachIcon } from './AttachIcon';
 import { AudioPlayer } from './AudioPlayer';
 import { Bubble } from './Bubble';
 import { ContactAvatar, type AvatarOf } from './ContactAvatar';
@@ -128,6 +129,7 @@ function Media({
             label={label}
             avatar={avatar}
             avatarEnd={message.direction === 'IN'}
+            file={message.type === 'audio'}
           />
         ) : (
           <div className="flex h-full items-center gap-2 text-sm text-muted-foreground">
@@ -368,23 +370,29 @@ export function MessageBubble({
       {meta}
     </span>
   );
-  const avatar = !mine ? (
-    <ContactAvatar conversation={contact} size="audio" />
-  ) : (
-    <Avatar
-      decorative
-      className="size-[55px]"
-      fallbackClassName="text-lg"
-      name={message.sentBy}
-      icon={
-        message.origin === 'AI' ? (
-          <Icon name="sparkles" />
-        ) : message.sentBy ? undefined : (
-          <Icon name="mobile" />
-        )
-      }
-    />
-  );
+  // Gravação leva a foto de quem falou; arquivo de áudio, o fone, como no WhatsApp.
+  const avatar =
+    message.type === 'audio' ? (
+      <span className="wa-audio-file">
+        <AttachIcon name="audio" />
+      </span>
+    ) : !mine ? (
+      <ContactAvatar conversation={contact} size="audio" />
+    ) : (
+      <Avatar
+        decorative
+        className="size-[55px]"
+        fallbackClassName="text-lg"
+        name={message.sentBy}
+        icon={
+          message.origin === 'AI' ? (
+            <Icon name="sparkles" />
+          ) : message.sentBy ? undefined : (
+            <Icon name="mobile" />
+          )
+        }
+      />
+    );
   return (
     <div
       id={`wa-${message.id}`}

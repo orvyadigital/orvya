@@ -6,16 +6,16 @@ Texto para virar artigo quando o módulo for liberado. Conferir as telas antes d
 
 Só administradores conectam.
 
-1. Abra **Configurações › Integrações › WhatsApp** ou, sem nenhum número conectado, **CRM › Caixa de entrada**.
+1. Abra **Configurações › Integrações › WhatsApp** ou, sem nenhum número conectado, **Caixa de entrada**.
 2. Clique em **Conectar** no cartão da forma de uso:
    - **WhatsApp Business API**: para um número novo ou que não está em um aplicativo. A equipe atende só pelo Orvya.
    - **WhatsApp Business APP Coexistência**: para o número que já está no aplicativo. Ele continua no celular, e os contatos e as conversas vêm para o Orvya.
 3. Siga a janela da Meta até a última tela. Ela mostra o nome **Orvya**, o nosso aplicativo.
 4. Na volta, escolha quem atende o número e como o Orvya IA participa.
 
-**Conectar por QR Code.** Aparece só nos escritórios em que o Orvya liberou. Serve o WhatsApp comum ou o Business e conecta o Orvya como um aparelho, igual ao WhatsApp Web. **Não é uma conexão oficial: o WhatsApp pode restringir ou banir o número, e nenhum cuidado elimina esse risco.** Se puder, use a Coexistência. Leia os riscos, marque que está ciente, clique em **Gerar QR Code** e leia o código no celular, em **Aparelhos conectados**. Para reduzir o risco:
+**Conectar por QR Code.** Aparece só nos escritórios em que o Orvya liberou. Serve o WhatsApp comum ou o Business e conecta o Orvya como um aparelho, igual ao WhatsApp Web. **Não é uma conexão oficial: o WhatsApp pode restringir a conta, por um tempo ou de vez, principalmente em caso de uso abusivo ou diferente do usual.** Se preferir uma conexão oficial, use a Coexistência. Leia o aviso, marque que está ciente, clique em **Gerar QR Code** e leia o código no celular, em **Aparelhos conectados**. Boas práticas:
 
-- Você pode escrever primeiro, em **Nova conversa**, mas só para quem espera a sua mensagem: escrever a desconhecidos é o que mais leva a banimento.
+- Você pode escrever primeiro, em **Nova conversa** (o + no alto da lista: escolha o contato ou digite o telefone), mas só para quem espera a sua mensagem: escrever a desconhecidos é o que mais leva a restrições.
 - Os envios saem um por vez, com intervalo. Não há limite por hora nem por dia: aumente o volume aos poucos, sobretudo nas duas primeiras semanas.
 - O Orvya IA sugere respostas, mas não responde sozinho.
 - Abra o WhatsApp no celular pelo menos uma vez por semana.
@@ -27,11 +27,11 @@ As conversas e os contatos do celular chegam aos poucos. Das conversas antigas, 
 
 ## Quanto custa
 
-A Meta cobra as mensagens direto do escritório, com o cartão cadastrado na conta dela. O que você envia pelo celular continua grátis. Os valores e a franquia estão na página de preços do WhatsApp Business.
+A conexão por QR Code é gratuita e não gera cobrança por mensagem. Nas conexões oficiais, a Meta cobra as mensagens direto do escritório, com o cartão cadastrado na conta dela. O que você envia pelo celular continua grátis. Os valores e a franquia estão na página de preços do WhatsApp Business.
 
 ## Atender
 
-As conversas ficam em **CRM › Caixa de entrada**. Quem responde primeiro assume a conversa. Clique no nome ou no avatar do contato, no alto da conversa, para abrir o painel dele e vincule o contato e o processo.
+As conversas ficam em **Caixa de entrada**. Quem responde primeiro assume a conversa. Clique no nome ou no avatar do contato, no alto da conversa, para abrir o painel dele e vincule o contato e o processo.
 
 **Passou de 24 horas?** O WhatsApp só deixa escrever livremente até 24 horas depois da última mensagem do cliente. Depois disso, use **Enviar modelo**, no aviso que aparece no lugar da caixa: a lista abre ali mesmo, você escolhe, confere o texto e envia. Com a conversa aberta, os modelos também ficam no botão **+** da caixa.
 
@@ -45,17 +45,17 @@ As conversas ficam em **CRM › Caixa de entrada**. Quem responde primeiro assum
 
 **Responder, reagir e encaminhar.** Clique com o botão direito na mensagem, ou na seta que aparece no canto do balão. Para reagir, há também o botão ao lado do balão. Na resposta, clique na mensagem citada para ir até ela. Ao encaminhar, escolha até 10 mensagens e até 5 conversas. Só recebe quem escreveu ao escritório nas últimas 24 horas, e a mensagem chega sem a marca "Encaminhada".
 
-**Organizar a lista.** Para alargar ou estreitar a lista, arraste a alça na borda dela; o duplo clique volta ao padrão. Quando os filtros não cabem na largura da lista, uma seta na ponta mostra os demais. Clique com o botão direito na conversa, ou na seta que aparece ao passar o mouse. Fixar, favoritar, silenciar e marcar como não lida valem só para você. Arquivar, colocar em uma lista e bloquear valem para todos que atendem o número. Limpar e apagar tiram as mensagens de todo o escritório, não têm volta e são só para administradores e coordenadores. Dá para bloquear quem escreveu nas últimas 24 horas.
+**Organizar a lista.** Para alargar ou estreitar a lista, arraste a borda dela, em qualquer altura; o duplo clique volta ao padrão. Quando os filtros não cabem na largura da lista, uma seta na ponta mostra os demais. Clique com o botão direito na conversa, ou na seta que aparece ao passar o mouse. Fixar, favoritar, silenciar e marcar como não lida valem só para você. Arquivar, colocar em uma lista e bloquear valem para todos que atendem o número. Limpar e apagar tiram as mensagens de todo o escritório, não têm volta e são só para administradores e coordenadores. Dá para bloquear quem escreveu nas últimas 24 horas.
 
 ## Notificações no navegador
 
-Em **CRM › Caixa de entrada**, abra o menu no alto da lista, escolha **Notificações** e ligue **Mostrar notificações**. O navegador pede a sua autorização. A partir daí, as mensagens aparecem na tela do computador mesmo com o Orvya fechado, desde que o navegador esteja em execução. Repita em cada navegador que você usa.
+Em **Caixa de entrada**, abra o menu no alto da lista, escolha **Notificações** e ligue **Mostrar notificações**. O navegador pede a sua autorização. A partir daí, as mensagens aparecem na tela do computador mesmo com o Orvya fechado, desde que o navegador esteja em execução. Repita em cada navegador que você usa.
 
 Na mesma tela você escolhe se recebe as reações, se toca som e se a mensagem aparece na prévia, e pode enviar uma notificação de teste.
 
 ## Respostas rápidas
 
-Digite `/` na caixa de mensagem e escolha. O texto entra na caixa para você revisar; nada é enviado sozinho. Para cadastrar, use **Nova resposta rápida**, no pé da lista. As que já existem no WhatsApp do celular não vêm para o Orvya.
+Digite `/` na caixa de mensagem, ou na legenda ao enviar fotos e documentos, e escolha. O texto entra ali para você revisar; nada é enviado sozinho. Na legenda entra só o texto: o anexo da resposta rápida não vai junto. Para cadastrar, use **Nova resposta rápida**, no pé da lista. As que já existem no WhatsApp do celular não vêm para o Orvya.
 
 ## Orvya IA nas conversas
 

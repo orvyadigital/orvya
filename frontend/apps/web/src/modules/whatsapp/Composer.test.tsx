@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { ConversationDetail, QuickReply } from './api';
 import { Composer } from './Composer';
-import { setDraft } from './drafts';
+import { fillDraft, setDraft } from './drafts';
+import { FormattedLine } from './FormattedText';
 
 const conversation: ConversationDetail = {
   id: 'conv1',
@@ -100,15 +101,15 @@ async function setup(canSuggest = false, stage?: HTMLElement) {
   return { box, type, value, post, sent, onManageReplies };
 }
 
-it('uma linha só: botões à esquerda e o enviar sempre à direita', async () => {
+it('uma linha só: anexar e emojis à esquerda e, à direita, o microfone que vira o enviar', async () => {
   const { type } = await setup(true);
   const area = (name: string) =>
     screen.getByRole('button', { name }).closest('[data-composer-area]')?.getAttribute('data-composer-area');
-  for (const name of ['Anexar e mais opções', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
-    expect(area(name)).toBe('tools');
-  expect(area('Enviar')).toBe('submit');
-  expect(screen.getByRole('button', { name: 'Enviar' }).hasAttribute('disabled')).toBe(true);
+  for (const name of ['Anexar e mais opções', 'Emojis']) expect(area(name)).toBe('tools');
+  for (const name of ['Sugerir resposta', 'Gravar mensagem de voz']) expect(area(name)).toBe('submit');
+  expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull();
   type('Olá');
+  expect(area('Enviar')).toBe('submit');
   expect(screen.getByRole('button', { name: 'Enviar' }).hasAttribute('disabled')).toBe(false);
   expect(screen.queryByRole('button', { name: 'Gravar mensagem de voz' })).toBeNull();
 });
@@ -207,6 +208,27 @@ it('os arquivos abrem a tela de envio, e cada um sai com a própria legenda', as
   await waitFor(() => expect(value()).toBe(''));
 });
 
+it('na legenda dos arquivos, a barra abre as respostas rápidas e só o texto entra', async () => {
+  withUrls();
+  const attachment = { name: 'contrato.pdf', mime: 'application/pdf', type: 'document', size: 10 };
+  vi.mocked(api.get).mockResolvedValue([...REPLIES, { ...reply('r4', 'contrato', ''), attachment }] as never);
+  const upload = uploads();
+  const { box, value } = await setup();
+  drop(box, PNG('foto.png'));
+  const stage = await screen.findByRole('dialog', { name: 'Enviar arquivos' });
+  const caption = within(stage).getByRole('textbox', { name: 'Legenda' });
+  fireEvent.paste(caption, {
+    clipboardData: { getData: (kind: string) => (kind === 'text/html' ? '' : '/') },
+  });
+  // A resposta que é só um anexo não aparece.
+  expect(await within(stage).findAllByRole('option')).toHaveLength(3);
+  fireEvent.keyDown(caption, { key: 'Enter' });
+  await waitFor(() => expect(caption.textContent).toBe('Bom dia, Ana!'));
+  expect(within(stage).queryByRole('option')).toBeNull();
+  expect(upload).not.toHaveBeenCalled();
+  expect(value()).toBe('');
+});
+
 it('descartar os arquivos pede confirmação e mantém o texto da caixa', async () => {
   withUrls();
   const upload = uploads();
@@ -270,12 +292,37 @@ it('a sugestão não apaga o que a pessoa escreveu enquanto esperava', async () 
   await waitFor(() => expect(value()).toBe('Olá! Como posso ajudar?'));
 });
 
+it('o botão do Orvya IA some quando a pessoa começa a digitar e volta com a caixa vazia', async () => {
+  const { box, type } = await setup(true);
+  const button = () => screen.queryByRole('button', { name: 'Sugerir resposta' });
+  expect(button()).not.toBeNull();
+  type('Bom dia');
+  await waitFor(() => expect(button()).toBeNull());
+  // Enviada a mensagem, a caixa esvazia.
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() => expect(button()).not.toBeNull());
+});
+
 it('as dicas dos botões são as do app, não as do navegador', async () => {
   await setup(true);
   for (const name of ['Anexar e mais opções', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
     expect(screen.getByRole('button', { name }).hasAttribute('title')).toBe(false);
   fireEvent.focus(screen.getByRole('button', { name: 'Emojis' }));
   expect((await screen.findByRole('tooltip')).textContent).toContain('Emojis');
+});
+
+it('o + traz os itens do WhatsApp e, depois da divisória, os do Orvya', async () => {
+  await setup();
+  fireEvent.click(screen.getByRole('button', { name: 'Anexar e mais opções' }));
+  await screen.findByRole('menuitem', { name: 'Documento' });
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+    'Documento',
+    'Fotos e vídeos',
+    'Áudio',
+    'Documento do Orvya',
+    'Resposta rápida',
+    'Enviar modelo',
+  ]);
 });
 
 it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arquivo pelo navegador', async () => {
@@ -331,6 +378,24 @@ it('editar uma resposta rápida fica na linha dela e não a escolhe', async () =
   fireEvent.click(edit);
   expect(onManageReplies).toHaveBeenCalledWith({ edit: expect.objectContaining({ id: 'r2' }) });
   expect(value()).toBe('/');
+});
+
+it('o lembrete chega à caixa já aberta, depois do que a pessoa escrevia, e não sai sozinho', async () => {
+  const { type, value, sent } = await setup();
+  type('Bom dia!');
+  act(() => fillDraft('conv1', 'Lembrete de audiência'));
+  expect(value()).toBe('Bom dia!\n\nLembrete de audiência');
+  act(() => fillDraft('conv1', 'Lembrete de audiência'));
+  expect(value()).toBe('Bom dia!\n\nLembrete de audiência');
+  expect(sent()).toHaveLength(0);
+});
+
+it('a lista de respostas rápidas mostra o texto formatado, em uma linha e sem links', () => {
+  const { container } = render(<FormattedLine text={'*Lembrete*\n> _amanhã_ em https://exemplo.com.br'} />);
+  expect(container.textContent).toBe('Lembrete amanhã em https://exemplo.com.br');
+  expect(container.querySelector('strong')!.textContent).toBe('Lembrete');
+  expect(container.querySelector('em')!.textContent).toBe('amanhã');
+  expect(container.querySelector('a')).toBeNull();
 });
 
 it('a cápsula formata a seleção e, de novo, tira a formatação', async () => {

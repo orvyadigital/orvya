@@ -2,13 +2,11 @@ import type { MouseEvent, ReactNode } from 'react';
 
 /** Ponta do balão, no canto de cima da primeira mensagem de cada sequência. */
 function Tail({ mine }: { mine: boolean }) {
+  const d = mine ? 'M0 0h5.3c1.7 0 2.3 1.2 1.3 2.6L0 11.2z' : 'M8 0H2.7C1 0 .4 1.2 1.4 2.6L8 11.2z';
   return (
     <svg aria-hidden viewBox="0 0 8 13" width="8" height="13" className="wa-tail">
-      {mine ? (
-        <path d="M0 0h5.4c1.7 0 2.3 1.2 1.3 2.6L0 12z" fill="currentColor" />
-      ) : (
-        <path d="M8 0H2.6C.9 0 .3 1.2 1.3 2.6L8 12z" fill="currentColor" />
-      )}
+      <path d={d} transform="translate(0 1)" className="wa-tail-shadow" />
+      <path d={d} fill="currentColor" />
     </svg>
   );
 }

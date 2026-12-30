@@ -6,6 +6,7 @@ import {
   IconButton,
   MarkedInput,
   Tooltip,
+  useToast,
   type MarkedInputHandle,
   type MenuItem,
 } from '@orvya/ui';
@@ -18,6 +19,7 @@ import { FileIcon, fileKind } from './MediaCards';
 import { hasCover, pageCount, usePdfCover } from './pdfCover';
 import { breakLine, composerMarks, fromHtml, toggleStyle } from './richText';
 import { useBlobUrl } from './useMedia';
+import { useSlashReplies, type OpenReplies } from './useSlashReplies';
 
 /** Um arquivo a enviar: do computador (`file`) ou do cadastro do Orvya, que não passa pelo navegador. */
 export interface StageItem {
@@ -34,6 +36,8 @@ const typeOf = (item: StageItem) => item.file?.type.split('/')[0];
  * dele, as miniaturas e o enviar. Cada arquivo sai numa mensagem, com a própria legenda.
  */
 export function SendStage({
+  conversationId,
+  onManageReplies,
   items,
   captionOf,
   onCaption,
@@ -44,6 +48,8 @@ export function SendStage({
   onClose,
   onSend,
 }: {
+  conversationId: string;
+  onManageReplies: OpenReplies;
   items: StageItem[];
   captionOf: (id: string) => string;
   onCaption: (id: string, value: string) => void;
@@ -65,6 +71,18 @@ export function SendStage({
   const current = items.find((i) => i.id === chosen) ?? items[0];
   const caption = captionOf(current.id);
   const problem = problemOf(current.id);
+  const toast = useToast();
+  const quick = useSlashReplies({
+    conversationId,
+    input,
+    scope: current.id,
+    // A legenda é só texto: o anexo da resposta não tem como ir junto com o arquivo da pessoa.
+    textOnly: true,
+    onInserted: (reply) => {
+      if (reply.attachment) toast.info('Só o texto da resposta rápida entrou. O anexo dela não vai junto.');
+    },
+    onManage: onManageReplies,
+  });
 
   // O resto da conversa fica parado enquanto a tela está por cima dele. No layout, para o foco já poder voltar à caixa.
   useLayoutEffect(() => {
@@ -78,7 +96,8 @@ export function SendStage({
   useEffect(() => input.current?.focus(), [current.id]);
 
   const send = () => {
-    const wrong = items.find((i) => problemOf(i.id));
+    if (quick.pending) return;
+    const wrong = items.find((i) => problemOf(i.id) || captionOf(i.id).trim() === '/');
     if (wrong) return setChosen(wrong.id);
     onSend();
   };
@@ -87,6 +106,7 @@ export function SendStage({
   const onKeyDown = (e: KeyboardEvent): boolean => {
     const el = input.current;
     if (e.isComposing || !el) return false;
+    if (quick.onKeyDown(e)) return true;
     const style = styleOfKey(e);
     const edit = style
       ? toggleStyle(el.value, el.selectionStart, el.selectionEnd, style)
@@ -131,37 +151,51 @@ export function SendStage({
       <div className="wa-stage-view">
         <Preview key={current.id} item={current} onPages={setPages} />
       </div>
-      <div className="wa-stage-caption">
-        <div className="wa-editor">
-          <MarkedInput
-            key={current.id}
-            ref={input}
-            value={caption}
-            marks={composerMarks}
-            ariaLabel="Legenda"
-            placeholder="Digite uma mensagem"
-            aria={{ 'aria-invalid': problem ? 'true' : undefined }}
-            onChange={(value) => onCaption(current.id, value)}
-            onKeyDown={onKeyDown}
-            onPaste={(data) => {
-              const pasted = pastedFiles(data);
-              if (!pasted.length) return fromHtml(data.getData('text/html')) ?? undefined;
-              onFiles(pasted);
-              return true;
-            }}
-          />
+      <div
+        className="wa-stage-write"
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) quick.hide();
+        }}
+      >
+        {quick.list}
+        <div className="wa-stage-caption">
+          <div className="wa-editor">
+            <MarkedInput
+              key={current.id}
+              ref={input}
+              value={caption}
+              marks={composerMarks}
+              ariaLabel="Legenda"
+              placeholder="Digite uma mensagem"
+              aria={{ ...quick.aria, 'aria-invalid': problem ? 'true' : undefined }}
+              onChange={(value, { start }) => {
+                onCaption(current.id, value);
+                quick.detect(value, start);
+              }}
+              onSelect={({ start, end }) => {
+                if (start === end && input.current) quick.detect(input.current.value, start);
+              }}
+              onKeyDown={onKeyDown}
+              onPaste={(data) => {
+                const pasted = pastedFiles(data);
+                if (!pasted.length) return fromHtml(data.getData('text/html')) ?? undefined;
+                onFiles(pasted);
+                return true;
+              }}
+            />
+          </div>
+          <span ref={emojiButton} className="inline-flex">
+            <IconButton
+              label="Emojis"
+              variant="ghost"
+              className="no-fill"
+              aria-expanded={emoji}
+              onClick={() => setEmoji((v) => !v)}
+            >
+              <Icon name="smile" />
+            </IconButton>
+          </span>
         </div>
-        <span ref={emojiButton} className="inline-flex">
-          <IconButton
-            label="Emojis"
-            variant="ghost"
-            className="no-fill"
-            aria-expanded={emoji}
-            onClick={() => setEmoji((v) => !v)}
-          >
-            <Icon name="smile" />
-          </IconButton>
-        </span>
       </div>
       {problem && (
         <p role="status" className="m-0 px-4 pt-1.5 text-center text-xs text-destructive">
@@ -185,6 +219,8 @@ export function SendStage({
           ))}
           <li className="flex shrink-0">
             <Dropdown
+              align="center"
+              className="wa-attach"
               trigger={(p) => (
                 <IconButton {...p} label="Adicionar arquivo" variant="ghost" className="no-fill wa-stage-add">
                   <Icon name="plus" />

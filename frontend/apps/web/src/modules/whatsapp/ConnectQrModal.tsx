@@ -11,64 +11,32 @@ import {
   ModalActions,
   Spinner,
   TextInput,
-  type IconName,
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type QrPairing } from './api';
 
-/** O que mais leva a banimento e o que o Orvya já faz, no aceite antes de conectar e nos cuidados do número. */
-const CARE: { title: string; icon: IconName; items: string[] }[] = [
-  {
-    title: 'O que mais leva a banimento',
-    icon: 'exclamation-triangle',
-    items: [
-      'Escrever primeiro para quem não conhece o número ou não espera a mensagem.',
-      'Mandar o mesmo texto para muitas pessoas.',
-      'Ser bloqueado ou denunciado por quem recebe.',
-      'Usar um chip novo, ou conectar e desconectar várias vezes.',
-      'Usar o mesmo número em outros programas não oficiais.',
-    ],
-  },
-  {
-    title: 'O que o Orvya faz para reduzir o risco',
-    icon: 'check',
-    items: [
-      'Não faz disparos: cada mensagem é escrita e enviada por uma pessoa.',
-      'Envia uma mensagem por vez, com intervalo variado.',
-      'Segura o mesmo texto para muitas conversas e a insistência com quem não responde.',
-      'Não deixa a IA responder sozinha: ela sugere, e uma pessoa envia.',
-      'Se o WhatsApp restringir o número, avisa os administradores e segura os envios.',
-    ],
-  },
-  {
-    title: 'O que cabe ao escritório',
-    icon: 'mobile',
-    items: [
-      'Abra o WhatsApp no celular pelo menos uma vez por semana, ou a conexão cai.',
-      'Mantenha a confirmação em duas etapas ligada no celular.',
-      'Em caso de restrição, não desconecte nem conecte de novo: espere o prazo.',
-      'Não conecte conta com selo de verificação azul: há relatos de restrição logo na leitura do código.',
-    ],
-  },
+/** Boas práticas do número por QR Code, no aceite antes de conectar e nas opções do número. */
+const CARE = [
+  'Converse com quem já conhece o escritório ou espera a mensagem.',
+  'Evite enviar o mesmo texto para muitas pessoas.',
+  'Use um número que já está em uso, sem selo de verificação azul e fora de outros programas.',
+  'Evite conectar e desconectar várias vezes.',
+  'Abra o WhatsApp no celular pelo menos uma vez por semana, para manter a conexão.',
 ];
 
-export function BanCare() {
+export function QrCare() {
   return (
-    <div className="flex flex-col gap-4">
-      {CARE.map(({ title, icon, items }) => (
-        <section key={title} aria-label={title}>
-          <h3 className="m-0 mb-2 text-sm font-semibold">{title}</h3>
-          <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
-            {items.map((item) => (
-              <li key={item} className="flex items-start gap-2">
-                <Icon name={icon} className="mt-0.5 size-4! shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0">{item}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <section aria-label="Boas práticas">
+      <h3 className="m-0 mb-2 text-sm font-semibold">Boas práticas</h3>
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+        {CARE.map((item) => (
+          <li key={item} className="flex items-start gap-2">
+            <Icon name="check" className="mt-0.5 size-4! shrink-0 text-success" aria-hidden />
+            <span className="min-w-0">{item}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -78,7 +46,7 @@ const STEPS = [
   'Toque em Conectar um aparelho e aponte a câmera para o código.',
 ];
 
-/** Conectar por QR Code: primeiro os riscos e o aceite; depois o código, até o celular confirmar. */
+/** Conectar por QR Code: primeiro o aviso e o aceite; depois o código, até o celular confirmar. */
 export function ConnectQrModal({
   reconnect,
   onClose,
@@ -146,21 +114,20 @@ export function ConnectQrModal({
         }
       >
         <FormStack>
-          <Banner tone="danger" title="Esta conexão não é oficial, e o número pode ser banido.">
-            O WhatsApp não permite programas conectados desta forma. Ele pode restringir ou banir o número por
-            um tempo ou para sempre, mesmo com pouco uso, e nenhum cuidado elimina esse risco. Se o número é
-            importante para o escritório, use a Coexistência, que é oficial.
+          <Banner tone="info" title="Esta conexão não é oficial da Meta.">
+            O WhatsApp pode restringir a conta, por um tempo ou de vez, principalmente em caso de uso abusivo
+            ou diferente do usual. Se preferir uma conexão oficial, use a Coexistência.
           </Banner>
-          <BanCare />
+          <QrCare />
           <Checkbox
             checked={groups}
             onCheckedChange={(v) => setGroups(v === true)}
-            label="Trazer também os grupos. Quem atende o número passa a ver as conversas deles."
+            label="Importar grupos"
           />
           <Checkbox
             checked={accepted}
             onCheckedChange={(v) => setAccepted(v === true)}
-            label="Li os riscos e sei que o número pode ser restrito ou banido pelo WhatsApp."
+            label="Li e concordo com as orientações acima"
           />
           {start.isError && (
             <Banner tone="danger" title="Não foi possível gerar o código.">

@@ -50,6 +50,7 @@ export function AudioPlayer({
   label,
   avatar,
   avatarEnd,
+  file,
   className,
 }: {
   url: string;
@@ -60,6 +61,8 @@ export function AudioPlayer({
   avatar?: ReactNode;
   /** Avatar depois do áudio, como nas mensagens recebidas. */
   avatarEnd?: boolean;
+  /** Arquivo de áudio, e não gravação: sem o microfone no canto. */
+  file?: boolean;
   className?: string;
 }) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -104,7 +107,7 @@ export function AudioPlayer({
       ) : (
         <span className="relative">
           {avatar}
-          <Icon name="microphone" className="wa-audio-mic" aria-hidden />
+          {!file && <Icon name="microphone" className="wa-audio-mic" aria-hidden />}
         </span>
       )}
     </span>

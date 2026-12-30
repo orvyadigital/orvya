@@ -16,7 +16,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useConversations, type Conversation, type Message, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { canForward, MEDIA_LABEL, windowOpen } from './format';
-import { canSend } from './NewConversationModal';
+import { canSend } from './NewConversationPanel';
 import { send } from './outbox';
 
 /** Os limites do WhatsApp para o destino; o de mensagens cabe no limite de envios por minuto. */
@@ -82,6 +82,7 @@ export function ForwardModal({
     <Modal
       open
       size="narrow"
+      className="wa-dialog"
       unpadded
       onClose={onClose}
       title={messages.length > 1 ? 'Encaminhar mensagens' : 'Encaminhar mensagem'}
@@ -91,7 +92,12 @@ export function ForwardModal({
             <p role="status" className="m-0 min-w-0 flex-1 truncate text-sm">
               {chosen.map((c) => c.name).join(', ')}
             </p>
-            <IconButton label="Encaminhar" variant="default" onClick={forward}>
+            <IconButton
+              label="Encaminhar"
+              variant="default"
+              className="wa-head-button wa-head-new"
+              onClick={forward}
+            >
               <Icon name="paper-plane" />
             </IconButton>
           </div>

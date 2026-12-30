@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Button,
   Dropdown,
   Icon,
   IconButton,
@@ -13,7 +12,6 @@ import {
   type MarkedInputHandle,
   type MenuItem,
 } from '@orvya/ui';
-import { Spinner } from '@orvya/ui/shadcn/spinner';
 import {
   PromptInput,
   PromptInputBody,
@@ -34,18 +32,19 @@ import {
   type OrvyaDocumentRef,
 } from '@/components/OrvyaDocumentPicker';
 import { api, errorMessage } from '@/lib/api';
-import { useQuickReplies, type ConversationDetail, type Message, type QuickReply } from './api';
+import { OrvyaIA } from '@/modules/captain/OrvyaIA';
+import type { ConversationDetail, Message, QuickReply } from './api';
+import { AttachIcon } from './AttachIcon';
 import { AudioPlayer } from './AudioPlayer';
-import { getDraft, setDraft } from './drafts';
+import { getDraft, setDraft, watchDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { FormatBar, styleOfKey } from './FormatBar';
 import { duration, fileProblem, missingVariables, variableLabel } from './format';
-import { LIST_FOOT, LIST_OPTIONS, LIST_PANEL, optionClass } from './listPanel';
 import { send } from './outbox';
 import { Quote, quoteOf } from './Quote';
-import { findSlash, matchReplies, type Slash } from './quickTrigger';
 import { breakLine, composerMarks, fromHtml, toggleBlock, toggleStyle, type TextEdit } from './richText';
 import { SendStage, type StageItem } from './SendStage';
+import { useSlashReplies } from './useSlashReplies';
 import { MAX_SECONDS, useRecorder } from './useRecorder';
 
 const MAX_FILES = 10;
@@ -112,13 +111,36 @@ function ToolButton({ label, ...props }: PromptInputButtonProps & { label: strin
   );
 }
 
+/** Figurinha com um sorriso, no lugar do emoji como no WhatsApp. Desenho próprio: o de lá é da Meta. */
+const StickerIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d="M12.3 21H9a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v3.3a4 4 0 0 1-1.17 2.83l-5.7 5.7A4 4 0 0 1 12.3 21Z" />
+    <path d="M20.4 13.5h-2.9a4 4 0 0 0-4 4v2.9M7.7 13a4.6 4.6 0 0 0 3.6 2.3" />
+    <path d="M8.6 8.9h.01M15.4 8.9h.01" strokeWidth={3} />
+  </svg>
+);
+
 /** Arquivo que sai do cadastro (resposta rápida ou documento do Orvya), anexado à mensagem. */
 function Attached({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
     <div className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-control-sm border border-border bg-muted py-0.5 pr-1 pl-2 text-xs">
       <Icon name="paperclip" size="xs" aria-hidden />
       <span className="truncate">{name}</span>
-      <IconButton label={`Tirar ${name}`} variant="ghost" size="icon-xs" onClick={onRemove}>
+      <IconButton
+        label={`Tirar ${name}`}
+        variant="ghost"
+        size="icon-xs"
+        className="no-fill wa-mini-button"
+        onClick={onRemove}
+      >
         <Icon name="times" />
       </IconButton>
     </div>
@@ -143,10 +165,7 @@ function Box({
   const input = useRef<MarkedInputHandle>(null);
   const root = useRef<HTMLDivElement>(null);
   const emojiButton = useRef<HTMLSpanElement>(null);
-  /** Lista fechada com Escape: não reabre enquanto a mesma "/" continuar no texto. */
-  const dismissed = useRef<number | null>(null);
-  const [slash, setSlash] = useState<Slash | null>(null);
-  const [active, setActive] = useState(0);
+  const picker = useRef<HTMLInputElement>(null);
   const [emoji, setEmoji] = useState(false);
   /** Trecho selecionado: a cápsula de formatação aparece sobre ele. */
   const [selected, setSelected] = useState<{ start: number; end: number } | null>(null);
@@ -164,12 +183,12 @@ function Box({
   const lead = useRef<string | null>(null);
   const confirm = useConfirm();
   const recorder = useRecorder((message) => toast.error(message));
-  const replies = useQuickReplies();
-  const listId = useId();
-  const optionId = (n: number) => `${listId}-o${n}`;
-
-  const options = slash ? matchReplies(replies.data ?? [], slash.query) : [];
-  const activeIndex = Math.min(active, Math.max(0, options.length - 1));
+  const quick = useSlashReplies({
+    conversationId: id,
+    input,
+    onInserted: (reply) => reply.attachment && setWithFile(reply),
+    onManage: onManageReplies,
+  });
   const items: StageItem[] = [
     ...documents.map((d) => ({ id: d.id, name: orvyaDocumentFileName(d), size: d.sizeBytes })),
     ...files.map((f) => ({
@@ -241,11 +260,6 @@ function Box({
     };
   }, []);
 
-  useEffect(() => {
-    if (slash) document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: 'nearest' });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex, slash]);
-
   /** Espera o menu ou a janela que estava aberta devolver o foco. */
   const focus = () => requestAnimationFrame(() => input.current?.focus());
 
@@ -265,42 +279,7 @@ function Box({
     if (input.current) input.current.replaceRange(0, input.current.value.length, next);
     else textInput.setInput(next);
   };
-
-  const detect = (value: string, caret: number) => {
-    const found = findSlash(value, caret);
-    if (!found) dismissed.current = null;
-    if (!found || dismissed.current === found.start) return setSlash(null);
-    if (found.query !== slash?.query) setActive(0);
-    setSlash(found);
-  };
-
-  const closeList = () => {
-    if (slash) dismissed.current = slash.start;
-    setSlash(null);
-  };
-
-  // Entra na caixa com os dados do cliente e do processo; quem envia é a pessoa.
-  const insert = useMutation({
-    mutationFn: async ({ reply }: { reply: QuickReply; at: Slash; before: string }) =>
-      /\{\{/.test(reply.body)
-        ? (await api.post<{ body: string }>(`/whatsapp/conversations/${id}/fill`, { body: reply.body })).body
-        : reply.body,
-    onSuccess: (body, { reply, at, before }) => {
-      // O texto mudou enquanto os dados chegavam: não escreve por cima do que a pessoa digitou.
-      if (input.current && input.current.value !== before) return;
-      const gap = missingVariables(body)[0];
-      const from = at.start + (gap ? body.indexOf(gap) : body.length);
-      input.current?.replaceRange(at.start, at.end, body, [from, from + (gap?.length ?? 0)]);
-      focus();
-      if (reply.attachment) setWithFile(reply);
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
-  const choose = (reply: QuickReply | undefined) => {
-    if (!reply || !slash || insert.isPending) return;
-    insert.mutate({ reply, at: slash, before: text });
-    setSlash(null);
-  };
+  useEffect(() => watchDraft(id, setText));
 
   const suggest = useMutation({
     mutationFn: (_before: string) => api.post<{ text: string }>(`/whatsapp/conversations/${id}/suggest`),
@@ -315,31 +294,12 @@ function Box({
       }
       setText(suggested);
       focus();
-      if (before.trim())
-        toast.info('A sugestão entrou no lugar do seu texto.', {
-          label: 'Desfazer',
-          onClick: () => setText(before),
-        });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
 
-  /** Pelo menu: põe a barra no lugar do cursor e abre a lista. */
-  const openReplies = () => {
-    const el = input.current;
-    if (!el) return;
-    const at = el.selectionStart;
-    dismissed.current = null;
-    el.replaceRange(at, el.selectionEnd, at > 0 && !/\s/.test(el.value[at - 1]) ? ' /' : '/');
-    focus();
-  };
-
   const canSend =
-    !insert.isPending &&
-    !suggest.isPending &&
-    !problem &&
-    text.trim() !== '/' &&
-    (!!text.trim() || !!withFile);
+    !quick.pending && !suggest.isPending && !problem && text.trim() !== '/' && (!!text.trim() || !!withFile);
 
   const addDocuments = (picked: OrvyaDocumentRef[]) => {
     const fresh = picked.filter((p) => !documents.some((d) => d.id === p.id));
@@ -363,7 +323,7 @@ function Box({
       replyTo && quoteOf(replyTo),
     );
     setWithFile(null);
-    setSlash(null);
+    quick.hide();
     setDraft(id, '');
     onReplyDone();
   };
@@ -415,16 +375,35 @@ function Box({
     clearItems();
     focus();
   };
+  /** Abre a escolha de arquivos só com o tipo pedido. */
+  const pick = (accept: string) => () => {
+    if (!picker.current) return;
+    picker.current.accept = accept;
+    picker.current.click();
+  };
   const addOptions: MenuItem[] = [
     {
-      label: 'Fotos, vídeos e documentos',
-      icon: <Icon name="file-image" />,
+      label: 'Documento',
+      icon: <AttachIcon name="document" />,
       disabled: attached >= MAX_FILES,
       onClick: attachments.openFileDialog,
     },
     {
+      label: 'Fotos e vídeos',
+      icon: <AttachIcon name="media" />,
+      disabled: attached >= MAX_FILES,
+      onClick: pick('image/*,video/*'),
+    },
+    {
+      label: 'Áudio',
+      icon: <AttachIcon name="audio" />,
+      disabled: attached >= MAX_FILES,
+      onClick: pick('audio/*'),
+    },
+    { separator: true },
+    {
       label: 'Documento do Orvya',
-      icon: <Icon name="folder-open" />,
+      icon: <AttachIcon name="orvya" />,
       disabled: attached >= MAX_FILES,
       onClick: () => setPickingDocuments(true),
     },
@@ -447,21 +426,7 @@ function Box({
       e.stopPropagation();
       return true;
     };
-    if (slash) {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        if (options.length)
-          setActive((activeIndex + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length);
-        return used();
-      }
-      if (((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') && options.length) {
-        choose(options[activeIndex]);
-        return used();
-      }
-      if (e.key === 'Escape') {
-        closeList();
-        return used();
-      }
-    }
+    if (quick.onKeyDown(e)) return true;
     const style = styleOfKey(e);
     if (style) {
       edit(toggleStyle(el.value, el.selectionStart, el.selectionEnd, style));
@@ -489,11 +454,7 @@ function Box({
 
   if (recorder.state !== 'idle')
     return (
-      <div
-        role="group"
-        aria-label="Mensagem de voz"
-        className="flex min-h-[50px] items-center gap-2 rounded-2xl border border-border bg-background px-2.5 py-1.5"
-      >
+      <div role="group" aria-label="Mensagem de voz" className="wa-voice">
         <IconButton label="Descartar gravação" variant="ghost" onClick={recorder.discard}>
           <Icon name="trash-alt" />
         </IconButton>
@@ -503,10 +464,10 @@ function Box({
             blob={recorder.recording.file}
             seconds={recorder.recording.seconds}
             label="Ouvir a gravação"
-            className="ml-auto w-72 max-w-full flex-initial pb-4"
+            className="w-72 max-w-full flex-initial pb-4"
           />
         ) : (
-          <p className="m-0 flex min-w-0 flex-1 items-center justify-end gap-2 text-sm">
+          <p className="m-0 flex min-w-0 items-center gap-2 text-sm">
             <span aria-hidden className="size-2.5 rounded-full bg-destructive motion-safe:animate-pulse" />
             {recorder.state === 'asking' ? (
               'Aguardando o microfone…'
@@ -528,12 +489,7 @@ function Box({
           </IconButton>
         )}
         {recorder.state === 'ready' && (
-          <IconButton
-            label="Enviar"
-            variant="default"
-            className="bg-(--captain-button)! text-(--captain-on-button)!"
-            onClick={sendVoice}
-          >
+          <IconButton label="Enviar" variant="default" className="wa-voice-send" onClick={sendVoice}>
             <Icon name="paper-plane" />
           </IconButton>
         )}
@@ -546,116 +502,16 @@ function Box({
       className="wa-foot relative"
       onBlur={(e) => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
-        setSlash(null);
+        quick.hide();
         setSelected(null);
       }}
     >
-      {slash && (
-        <div className={`${LIST_PANEL} inset-x-0`}>
-          <ul id={listId} role="listbox" aria-label="Respostas rápidas" className={LIST_OPTIONS}>
-            {options.map((r, n) => (
-              <li
-                key={r.id}
-                role="presentation"
-                className={optionClass(n === activeIndex)}
-                // O foco fica no campo de texto: o clique escolhe sem tirá-lo de lá.
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseMove={() => n !== activeIndex && setActive(n)}
-                onClick={() => choose(r)}
-              >
-                <div
-                  id={optionId(n)}
-                  role="option"
-                  aria-selected={n === activeIndex}
-                  tabIndex={-1}
-                  className="flex min-w-0 flex-1 items-center gap-3"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">
-                      {r.shortcut ? `/${r.shortcut}` : r.name}
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {r.body || r.attachment?.name}
-                    </span>
-                  </span>
-                  {r.attachment && (
-                    <>
-                      <Tooltip content={r.attachment.name}>
-                        <span
-                          aria-hidden
-                          className="flex size-8 shrink-0 items-center justify-center rounded-control-md bg-muted"
-                        >
-                          <Icon name={r.attachment.type === 'image' ? 'file-image' : 'paperclip'} size="sm" />
-                        </span>
-                      </Tooltip>
-                      <span className="sr-only">Com anexo</span>
-                    </>
-                  )}
-                </div>
-                {r.canEdit && (
-                  <IconButton
-                    label={`Editar ${r.shortcut ? `/${r.shortcut}` : r.name}`}
-                    variant="ghost"
-                    size="icon-xs"
-                    tabIndex={-1}
-                    className="no-fill hover:bg-transparent"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      closeList();
-                      onManageReplies({ edit: r });
-                    }}
-                  >
-                    <Icon name="edit" />
-                  </IconButton>
-                )}
-              </li>
-            ))}
-            {!options.length && (
-              <li role="presentation" className="px-3 py-2 text-xs text-muted-foreground">
-                {replies.isLoading
-                  ? 'Carregando…'
-                  : replies.isError
-                    ? errorMessage(replies.error)
-                    : slash.query
-                      ? `Nenhuma resposta rápida com “${slash.query}”.`
-                      : 'Nenhuma resposta rápida ainda. Crie a primeira e use com a barra.'}
-              </li>
-            )}
-          </ul>
-          <div className={LIST_FOOT} onMouseDown={(e) => e.preventDefault()}>
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<Icon name="plus" />}
-              onClick={() => {
-                const query = slash.query;
-                closeList();
-                onManageReplies({ create: options.length ? '' : query });
-              }}
-            >
-              {slash.query && !options.length && replies.isSuccess
-                ? `Criar /${slash.query}`
-                : 'Nova resposta rápida'}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto"
-              onClick={() => {
-                closeList();
-                onManageReplies({});
-              }}
-            >
-              Gerenciar
-            </Button>
-          </div>
-        </div>
-      )}
+      {quick.list}
       <PromptInput multiple onSubmit={submit} className="captain-composer">
         {(withFile || replyTo) && (
           <PromptInputHeader
             data-composer-area="header"
-            className="flex-col items-stretch gap-1.5 px-3 pt-2.5 pb-0"
+            className="flex-col items-stretch gap-1.5 px-1.5 pt-1.5 pb-0"
           >
             {replyTo && (
               <div role="group" aria-label="Respondendo" className="wa-replying">
@@ -666,7 +522,7 @@ function Box({
                   label="Cancelar resposta"
                   variant="ghost"
                   size="icon-xs"
-                  className="mx-2 self-center"
+                  className="no-fill wa-mini-button mx-2 self-center"
                   onClick={onReplyDone}
                 >
                   <Icon name="times" />
@@ -689,20 +545,18 @@ function Box({
               value={text}
               marks={composerMarks}
               ariaLabel="Mensagem"
-              placeholder="Digite uma mensagem ou / para respostas rápidas"
+              placeholder="Digite uma mensagem"
               aria={{
-                'aria-autocomplete': 'list',
-                'aria-controls': slash ? listId : undefined,
-                'aria-activedescendant': slash && options.length ? optionId(activeIndex) : undefined,
+                ...quick.aria,
                 'aria-invalid': problem ? 'true' : undefined,
               }}
               onChange={(value, { start }) => {
                 textInput.setInput(value);
-                detect(value, start);
+                quick.detect(value, start);
               }}
               onSelect={({ start, end }) => {
                 setSelected(start === end ? null : { start, end });
-                if (start === end && input.current) detect(input.current.value, start);
+                if (start === end && input.current) quick.detect(input.current.value, start);
               }}
               onKeyDown={onKeyDown}
               onPaste={(data) => {
@@ -716,6 +570,8 @@ function Box({
         </PromptInputBody>
         <PromptInputTools data-composer-area="tools">
           <Dropdown
+            align="center"
+            className="wa-attach"
             trigger={(p) => (
               <ToolButton {...p} label="Anexar e mais opções">
                 <Icon name="plus" aria-hidden />
@@ -723,10 +579,10 @@ function Box({
             )}
             items={[
               ...addOptions,
-              { label: 'Respostas rápidas', icon: <Icon name="bolt" />, onClick: openReplies },
+              { label: 'Resposta rápida', icon: <AttachIcon name="reply" />, onClick: quick.open },
               {
                 label: 'Enviar modelo',
-                icon: <Icon name="file-alt" />,
+                icon: <AttachIcon name="template" />,
                 hidden: !onTemplate,
                 onClick: onTemplate,
               },
@@ -734,21 +590,25 @@ function Box({
           />
           <span ref={emojiButton} className="inline-flex">
             <ToolButton label="Emojis" aria-expanded={emoji} onClick={() => setEmoji((v) => !v)}>
-              <Icon name="smile" aria-hidden />
+              <StickerIcon />
             </ToolButton>
           </span>
-          {canSuggest && (
+        </PromptInputTools>
+        <div data-composer-area="submit" className="flex items-center">
+          {/* Só com a caixa vazia (29/12/2026, pedido do dono); se a pessoa digita durante a sugestão, fica até ela chegar. */}
+          {canSuggest && (!text.trim() || suggest.isPending) && (
             <ToolButton
               label="Sugerir resposta"
+              className="captain-ask"
               disabled={suggest.isPending}
               aria-busy={suggest.isPending || undefined}
               onClick={() => suggest.mutate(text)}
             >
-              {suggest.isPending ? <Spinner className="size-5" /> : <Icon name="sparkles" aria-hidden />}
+              <OrvyaIA tamanho={16} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
             </ToolButton>
           )}
-          {/* A voz vai sozinha: o microfone só aparece com a caixa vazia. */}
-          {!text.trim() && !withFile && (
+          {/* A voz vai sozinha: com a caixa vazia, o microfone fica no lugar do enviar, como no WhatsApp. */}
+          {!text.trim() && !withFile ? (
             <ToolButton
               label="Gravar mensagem de voz"
               onClick={() => {
@@ -758,17 +618,16 @@ function Box({
             >
               <Icon name="microphone" aria-hidden />
             </ToolButton>
+          ) : (
+            <Tooltip content="Enviar">
+              <PromptInputSubmit title={undefined} disabled={!canSend} size="icon-xs">
+                <Icon name="paper-plane" aria-hidden />
+              </PromptInputSubmit>
+            </Tooltip>
           )}
-        </PromptInputTools>
-        <div data-composer-area="submit" className="flex items-center">
-          <Tooltip content="Enviar">
-            <PromptInputSubmit title={undefined} disabled={!canSend} size="icon-xs">
-              <Icon name="paper-plane" aria-hidden />
-            </PromptInputSubmit>
-          </Tooltip>
         </div>
       </PromptInput>
-      {selected && !pressing && !slash && (
+      {selected && !pressing && !quick.on && (
         <FormatBar
           input={input}
           root={root}
@@ -784,6 +643,17 @@ function Box({
           {problem}
         </p>
       )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        onChange={(e) => {
+          attachments.add(Array.from(e.currentTarget.files ?? []));
+          // Escolher de novo o mesmo arquivo também conta.
+          e.currentTarget.value = '';
+        }}
+      />
       <EmojiPicker anchor={emojiButton} open={emoji} onClose={() => setEmoji(false)} onPick={insertAtCaret} />
       <OrvyaDocumentPicker
         open={pickingDocuments}
@@ -795,6 +665,8 @@ function Box({
       {attached > 0 &&
         cover(
           <SendStage
+            conversationId={id}
+            onManageReplies={onManageReplies}
             items={items}
             captionOf={captionOf}
             onCaption={(itemId, value) => setCaptions((all) => ({ ...all, [itemId]: value }))}

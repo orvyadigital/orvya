@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon, IconButton } from '@orvya/ui';
+import { Icon, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
 /**
@@ -43,24 +43,27 @@ export function FilterStrip({
   const arrow = (side: 'before' | 'after') => (
     <span
       className={cn(
-        'pointer-events-none absolute inset-y-0 flex w-12 items-center from-background from-65% to-transparent',
+        'pointer-events-none absolute inset-y-0 flex w-14 items-center from-background from-60% to-transparent',
         side === 'before' ? 'left-0 bg-linear-to-r' : 'right-0 justify-end bg-linear-to-l',
       )}
     >
-      <IconButton
-        label={side === 'before' ? 'Filtros anteriores' : 'Mais filtros'}
-        size="icon-xs"
-        tabIndex={-1}
-        className="pointer-events-auto size-7"
-        onClick={() =>
-          strip.current?.scrollBy({
-            left: strip.current.clientWidth * (side === 'before' ? -0.7 : 0.7),
-            behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-          })
-        }
-      >
-        <Icon name={side === 'before' ? 'angle-left' : 'angle-right'} />
-      </IconButton>
+      <Tooltip content={side === 'before' ? 'Filtros anteriores' : 'Mais filtros'}>
+        <button
+          type="button"
+          aria-label={side === 'before' ? 'Filtros anteriores' : 'Mais filtros'}
+          tabIndex={-1}
+          className="wa-pill pointer-events-auto"
+          data-icon-only
+          onClick={() =>
+            strip.current?.scrollBy({
+              left: strip.current.clientWidth * (side === 'before' ? -0.7 : 0.7),
+              behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            })
+          }
+        >
+          <Icon name={side === 'before' ? 'angle-left' : 'angle-right'} aria-hidden />
+        </button>
+      </Tooltip>
     </span>
   );
   return (
@@ -70,7 +73,7 @@ export function FilterStrip({
         role="group"
         aria-label={label}
         onScroll={measure}
-        className="no-scrollbar flex scroll-px-12 gap-1.5 overflow-x-auto p-0.5"
+        className="no-scrollbar flex scroll-px-14 gap-2 overflow-x-auto p-0.5"
       >
         {children}
       </div>

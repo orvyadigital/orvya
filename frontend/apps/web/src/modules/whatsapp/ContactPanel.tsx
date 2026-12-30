@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
   Banner,
-  Button,
   Field,
   FormStack,
   Icon,
@@ -98,18 +97,15 @@ function Row({
   );
 }
 
-/** Ação em destaque sob o nome: o ícone em cima e o texto embaixo. */
+/** Ação em destaque sob o nome, como o Compartilhar do WhatsApp: o ícone na pílula e o texto embaixo. */
 function Tile({ icon, onClick, children }: { icon: IconName; onClick: () => void; children: ReactNode }) {
   return (
-    <Button
-      variant="outline"
-      data-with-icon=""
-      onClick={onClick}
-      className="h-auto min-w-0 flex-1 flex-col gap-1.5 px-2 py-2 whitespace-normal"
-    >
-      <Icon name={icon} className="size-5!" aria-hidden />
+    <button type="button" className="wa-tile" onClick={onClick}>
+      <span>
+        <Icon name={icon} aria-hidden />
+      </span>
       {children}
-    </Button>
+    </button>
   );
 }
 
@@ -355,6 +351,7 @@ function LinkModal({
     <Modal
       open
       size="narrow"
+      className="wa-dialog"
       onClose={onClose}
       title={kind === 'contact' ? 'Vincular contato' : 'Vincular processo'}
       footer={
@@ -417,6 +414,7 @@ function CreateContactModal({
     <Modal
       open
       size="narrow"
+      className="wa-dialog"
       onClose={onClose}
       title="Criar contato"
       footer={

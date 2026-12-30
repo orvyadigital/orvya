@@ -62,6 +62,7 @@ export function TemplateModal({
   return (
     <Modal
       open
+      className="wa-dialog"
       onClose={onBack}
       title={template.title}
       footer={
@@ -167,6 +168,7 @@ export function NewTemplateModal({ connectionId, onClose }: { connectionId: stri
   return (
     <Modal
       open
+      className="wa-dialog"
       onClose={onClose}
       title="Criar modelo"
       description="A Meta analisa o texto antes de liberar o envio. Cada envio de modelo é cobrado pela Meta no cartão do escritório."

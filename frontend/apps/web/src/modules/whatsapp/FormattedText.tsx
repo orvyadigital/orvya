@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { formatBlocks, type TextPart } from './richText';
 
 const TAG = { bold: 'strong', italic: 'em', strike: 's', code: 'code' } as const;
@@ -28,4 +28,16 @@ export function FormattedText({ text }: { text: string }) {
       </span>
     );
   });
+}
+
+/** Prévia em uma lista: a mesma formatação em texto corrido, sem links, porque a linha inteira já é o clique. */
+export function FormattedLine({ text }: { text: string }) {
+  return formatBlocks(text).map(({ parts }, n) => (
+    <Fragment key={n}>
+      {n > 0 && ' '}
+      {parts.map(({ text: piece, styles }, i) => (
+        <Part key={i} part={{ text: piece, styles }} />
+      ))}
+    </Fragment>
+  ));
 }

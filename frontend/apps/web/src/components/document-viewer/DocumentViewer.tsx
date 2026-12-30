@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, Icon, IconButton, Logo, Modal, Spinner, useToast } from '@orvya/ui';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { errorMessage } from '@/lib/api';
 import { DocxDocument } from './DocxDocument';
 import { DocxEditor, docEditorEnabled, finishDocEditing, type FinishedEditing } from './DocxEditor';
+import { ImageDocument } from './ImageDocument';
 import { PdfDocument } from './PdfDocument';
 import { printPdf } from './pdf';
 import './document-viewer.css';
@@ -266,16 +267,6 @@ function ViewerTitle({ name }: { name: string }) {
         </span>
       </span>
     </span>
-  );
-}
-
-function ImageDocument({ blob, label, onFailed }: { blob: Blob; label: string; onFailed: () => void }) {
-  const url = useMemo(() => URL.createObjectURL(blob), [blob]);
-  useEffect(() => () => URL.revokeObjectURL(url), [url]);
-  return (
-    <div className="absolute inset-0 flex items-center justify-center overflow-auto p-6">
-      <img src={url} alt={label} className="max-h-full max-w-full object-contain shadow-sm" onError={onFailed} />
-    </div>
   );
 }
 

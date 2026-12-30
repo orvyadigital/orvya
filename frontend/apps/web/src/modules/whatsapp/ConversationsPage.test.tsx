@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -49,6 +49,18 @@ const CONVERSATIONS = [
   conversation('c2', 'Ana'),
   conversation('c3', null),
 ];
+const CONTACTS = [
+  { id: 'p1', name: 'Álvaro Souza', phones: [{ type: 'MOBILE', number: '(11) 91111-1111' }] },
+  {
+    id: 'p2',
+    name: 'Bruna Lima',
+    phones: [
+      { type: 'HOME', number: '(11) 3222-2222' },
+      { type: 'WHATSAPP', number: '(11) 92222-2222' },
+    ],
+  },
+  { id: 'p3', name: 'Caio Reis', phones: [] },
+];
 const summary: Summary = {
   connections: [
     {
@@ -84,6 +96,7 @@ function open(id: string) {
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
     if (path === '/whatsapp/summary') return summary;
     if (path === '/whatsapp/conversations') return { items: CONVERSATIONS, nextCursor: null };
+    if (path === '/contacts') return { items: CONTACTS, nextCursor: null, total: 3, totalAll: 3 };
     return CONVERSATIONS.find((c) => path === `/whatsapp/conversations/${c.id}`) ?? [];
   }) as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -101,6 +114,19 @@ function open(id: string) {
   );
 }
 const panel = () => screen.queryByRole('complementary', { name: 'Dados do contato' });
+
+it('a dica embaixo do nome some sozinha, e o cabeçalho não tem botão de dados do contato', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    open('c1');
+    expect(await screen.findByText('clique para mostrar os dados do contato')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Dados do contato' })).toBeNull();
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(screen.queryByText('clique para mostrar os dados do contato')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it('os dados do contato começam recolhidos, abrem pelo nome e fecham no X', async () => {
   open('c1');
@@ -243,6 +269,75 @@ it('as notificações abrem no lugar da lista, com os padrões do WhatsApp', asy
   expect(await row(/Ana/)).not.toBeNull();
 });
 
+it('a lista não mostra o responsável embaixo da última mensagem', async () => {
+  CONVERSATIONS[1]!.assignedTo = { id: 'u1', name: 'Paula Responsável' };
+  try {
+    open('c1');
+    expect(await row(/Ana/)).not.toBeNull();
+    expect(screen.queryByText('Paula Responsável')).toBeNull();
+  } finally {
+    CONVERSATIONS[1]!.assignedTo = null;
+  }
+});
+
+const startNew = async () => {
+  open('c1');
+  fireEvent.click(await screen.findByRole('button', { name: 'Nova conversa' }));
+  return screen.findByRole('button', { name: /Álvaro Souza/ });
+};
+
+it('a nova conversa abre no lugar da lista, com os contatos por letra e um telefone por linha', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue(CONVERSATIONS[1]);
+  await startNew();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.queryByRole('searchbox', { name: 'Procurar conversa' })).toBeNull();
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['A', 'B', 'C']);
+  const [first, second] = screen.getAllByRole('button', { name: /Bruna Lima/ });
+  expect(first!.textContent).toContain('(11) 92222-2222');
+  expect(second!.textContent).toContain('(11) 3222-2222');
+  fireEvent.click(first!);
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/whatsapp/conversations', {
+      connectionId: 'n1',
+      phone: '(11) 92222-2222',
+      contactId: 'p2',
+    }),
+  );
+  // A conversa abre, e a lista volta.
+  expect(await screen.findByRole('searchbox', { name: 'Procurar conversa' })).toBeTruthy();
+});
+
+it('o contato sem telefone leva ao teclado, que inicia a conversa ligada a ele', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue(CONVERSATIONS[1]);
+  await startNew();
+  fireEvent.click(screen.getByRole('button', { name: /Caio Reis/ }));
+  expect(screen.getByText('Insira o telefone de Caio Reis para iniciar uma conversa')).toBeTruthy();
+  for (const key of '119333333334') fireEvent.click(screen.getByRole('button', { name: key }));
+  fireEvent.click(screen.getByRole('button', { name: 'Apagar' }));
+  fireEvent.click(screen.getByRole('button', { name: /Caio Reis/ }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/whatsapp/conversations', {
+      connectionId: 'n1',
+      phone: '11933333333',
+      contactId: 'p3',
+    }),
+  );
+});
+
+it('na nova conversa, o Esc volta uma tela por vez e o telefone incompleto é avisado', async () => {
+  await startNew();
+  fireEvent.click(screen.getByRole('button', { name: 'Digitar um telefone' }));
+  const field = screen.getByRole('textbox', { name: 'Telefone' });
+  fireEvent.change(field, { target: { value: '1193' } });
+  fireEvent.submit(field);
+  expect(screen.getByRole('alert').textContent).toBe('Informe o telefone com DDD.');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  fireEvent.keyDown(await screen.findByRole('searchbox', { name: 'Pesquisar contato ou telefone' }), {
+    key: 'Escape',
+  });
+  expect(await screen.findByRole('searchbox', { name: 'Procurar conversa' })).toBeTruthy();
+});
+
 it('o cabeçalho da conversa não tem mais o menu de modelo e respostas rápidas', async () => {
   open('c1');
   await screen.findByRole('button', { name: 'Maria da Silva' });
@@ -305,8 +400,6 @@ it('sem nenhum número, mostra os dois cartões e cada um abre a própria conex�
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Conecte o WhatsApp do escritório' }),
   ).toBeTruthy();
-  expect(screen.getByText('Só no Orvya')).toBeTruthy();
-  expect(screen.getByText('Celular + Orvya')).toBeTruthy();
   // Só a coexistência usa o ícone com o "+".
   expect([...document.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
     '/brand/integrations/whatsapp.svg',

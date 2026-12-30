@@ -166,9 +166,9 @@ export function Thread({
   const closing = open && !qr ? closingSoon(conversation.windowEndsAt, now) : null;
 
   return (
-    <div ref={setStage} className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={setStage} className="wa-page relative flex min-h-0 flex-1 flex-col">
       <Scroll
-        className="wa-page min-h-0"
+        className="min-h-0"
         contextRef={scroll}
         initial="instant"
         aria-label={`Mensagens com ${conversation.name}`}
@@ -265,9 +265,14 @@ export function Thread({
         <div
           role="group"
           aria-label="Encaminhar mensagens"
-          className="flex min-h-16 items-center gap-3 border-t border-border px-4"
+          className="flex min-h-16 items-center gap-3 border-t border-border bg-background px-4"
         >
-          <IconButton label="Cancelar" variant="ghost" onClick={() => setPicked(null)}>
+          <IconButton
+            label="Cancelar"
+            variant="ghost"
+            className="no-fill wa-head-button"
+            onClick={() => setPicked(null)}
+          >
             <Icon name="times" />
           </IconButton>
           <p role="status" className="m-0 min-w-0 flex-1 text-base">
@@ -276,6 +281,7 @@ export function Thread({
           <IconButton
             label="Encaminhar"
             variant="ghost"
+            className="no-fill wa-head-button"
             disabled={!chosen.length}
             onClick={() => setForwarding(true)}
           >
@@ -535,7 +541,13 @@ function PendingBubble({
           <Button size="xs" variant="outline" onClick={onRetry}>
             Tentar de novo
           </Button>
-          <IconButton label="Descartar mensagem" variant="ghost" size="icon-xs" onClick={onDismiss}>
+          <IconButton
+            label="Descartar mensagem"
+            variant="ghost"
+            size="icon-xs"
+            className="no-fill wa-mini-button"
+            onClick={onDismiss}
+          >
             <Icon name="times" />
           </IconButton>
         </div>

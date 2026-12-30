@@ -95,11 +95,9 @@ describe('integrações do escritório', () => {
     access.admin = false;
     const get = renderPage();
     expect(await screen.findByText('Eventos, audiências e prazos. As tarefas não entram.')).toBeTruthy();
-    const nav = await openMenu('Agenda no calendário');
+    const nav = await openMenu('Agenda');
     expect(within(nav).queryByRole('menuitem', { name: /Cobranças/ })).toBeNull();
-    expect(
-      within(nav).getByRole('menuitem', { name: 'Agenda no calendário' }).getAttribute('aria-current'),
-    ).toBe('page');
+    expect(within(nav).getByRole('menuitem', { name: 'Agenda' }).getAttribute('aria-current')).toBe('page');
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(get.mock.calls.map(([path]) => path)).not.toContain('/financial/accounts');
   });
@@ -114,21 +112,24 @@ describe('integrações do escritório', () => {
     );
   });
 
-  it('em Configurações, o menu lateral traz as integrações como subitens, sem o menu no título', async () => {
+  it('em Configurações, o menu lateral abre as integrações ao lado do item, sem o menu no título', async () => {
     access.odsign = true;
     renderPage('/app/integrations');
     const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
-    const link = (name: string) => within(nav).getByRole('link', { name });
-    expect(link('Escritório').getAttribute('href')).toBe('/app/config/office');
-    // Sem integração no endereço, a primeira está aberta; o item de cima não conta como página atual.
-    expect(link('ODSign').getAttribute('aria-current')).toBe('page');
-    expect(link('Integrações').getAttribute('aria-current')).toBeNull();
-    // As seções das outras partes só aparecem quando elas estão abertas.
-    expect(within(nav).queryByRole('link', { name: 'Prazos' })).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Escritório' }).getAttribute('href')).toBe('/app/config/office');
+    const integrations = () => within(nav).getByRole('button', { name: 'Integrações' });
+    expect(integrations().getAttribute('aria-current')).toBe('true');
+    // O clique não abre nem navega; o teclado abre a lista.
+    fireEvent.click(integrations());
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.keyDown(integrations(), { key: 'Enter' });
+    // Sem integração no endereço, a primeira está aberta.
+    expect((await screen.findByRole('menuitem', { name: 'ODSign' })).getAttribute('aria-current')).toBe('page');
     expect(screen.queryByRole('button', { name: /^Integrações:/ })).toBeNull();
-    fireEvent.click(link('Agenda no calendário'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Agenda' }));
     expect(await screen.findByText('Eventos, audiências e prazos. As tarefas não entram.')).toBeTruthy();
-    expect(link('Agenda no calendário').getAttribute('aria-current')).toBe('page');
+    fireEvent.keyDown(integrations(), { key: 'Enter' });
+    expect((await screen.findByRole('menuitem', { name: 'Agenda' })).getAttribute('aria-current')).toBe('page');
   });
 
   it('em tela estreita, as seções das configurações ficam em abas', async () => {
@@ -170,7 +171,7 @@ describe('integrações do escritório', () => {
     expect(within(nav).queryByText('Do escritório')).toBeNull();
     expect(within(nav).queryByText('Pessoais')).toBeNull();
     const items = within(nav).getAllByRole('menuitem');
-    expect(items.map((link) => link.textContent)).toEqual(['ODSign', 'Cobranças', 'Agenda no calendário']);
+    expect(items.map((link) => link.textContent)).toEqual(['ODSign', 'Cobranças', 'Agenda']);
     expect(items.map((link) => link.getAttribute('href'))).toEqual([
       '/app/integrations/odsign',
       '/app/integrations/cobrancas',

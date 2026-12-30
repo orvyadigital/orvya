@@ -166,7 +166,7 @@ export default function IntegrationsPage() {
       hidden: !canFinance,
       status: status.cobrancas,
     },
-    { key: 'agenda', label: 'Agenda no calendário', icon: <Icon name="calendar-alt" /> },
+    { key: 'agenda', label: 'Agenda', icon: <Icon name="calendar-alt" /> },
   ];
   const visible = items.filter((entry) => !entry.hidden);
   const active = visible.find((entry) => entry.key === item)?.key ?? visible[0].key;

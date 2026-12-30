@@ -1,6 +1,6 @@
 # WhatsApp no CRM
 
-Cada escritório conecta os próprios números pela API oficial da Meta ou, onde for liberado, por [QR Code](whatsapp-qr.md), que não é oficial, e atende em **CRM › Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
+Cada escritório conecta os próprios números pela API oficial da Meta ou, onde for liberado, por [QR Code](whatsapp-qr.md), que não é oficial, e atende em **Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
 
 ## Quem vê
 
@@ -20,9 +20,11 @@ Conectar, configurar e desconectar números é só para administradores. As conv
 
 A janela da Meta (cadastro incorporado) devolve ao navegador um código de uso único; o servidor o troca pelo token, confere a conta e o número por ele e assina os eventos da conta com endereço próprio (`override_callback_uri`).
 
-Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e em CRM › Caixa de entrada enquanto não há número: **WhatsApp Business APP Coexistência** (`COEXISTENCE`) e **WhatsApp Business API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
+Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e na Caixa de entrada enquanto não há número: **WhatsApp Business APP Coexistência** (`COEXISTENCE`) e **WhatsApp Business API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
 
-O ícone é o glifo oficial (`public/brand/integrations/whatsapp.svg`), do [centro de marca da Meta](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/), que não tem ícone próprio para a API nem para a Coexistência. A Coexistência usa `whatsapp-coexistence.svg`, o quadrado verde com o balão aberto para o "+": desenho pedido pelo dono (28/12/2026), que não é arquivo da Meta.
+**Coexistência sem conta do Facebook** ([login no app WhatsApp Business](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/whatsapp-business-app-login/)): a chamada é a mesma da Coexistência, e quem decide mostrar "Continuar com o WhatsApp Business" é a Meta. O método está em teste fechado e depende de ela liberar a configuração de login do Orvya. Por decisão do dono (29/12/2026), a tela já cita a opção, com "se a janela oferecer". Ela só aparece para quem não está conectado ao Facebook no navegador, e o número não pode estar em um portfólio empresarial nem em uma Página.
+
+Os três ícones são verdes, sem fundo. O da API é o glifo oficial (`public/brand/integrations/whatsapp.svg`), do [centro de marca da Meta](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/), que não tem ícone próprio para a API nem para a Coexistência. A Coexistência usa `whatsapp-coexistence.svg`, o balão aberto para o "+": desenho pedido pelo dono (28/12/2026), que não é arquivo da Meta.
 
 | Modo | O que muda |
 | --- | --- |
@@ -68,9 +70,15 @@ A tela segue o layout do WhatsApp Web com as cores do app; nas mensagens, as do 
 
 **Ícones** (`icons.ts`): só na caixa de entrada, os do Material (Apache 2.0), a mesma família do WhatsApp Web. Os que a Meta desenhou entram pelo equivalente do Material: nenhum arquivo dela é copiado.
 
+**Botões:** os do WhatsApp Business Web, nas cores do app: só ícone, redondo e sem fundo (`wa-head-button`, 40 px, e `wa-mini-button`, 28 px); com texto, em pílula. Janela aberta pelo chat leva a classe `wa-dialog` para receber o mesmo desenho.
+
 **Lista:** a última mensagem vem em `lastMessage` (tipo, texto, nome do arquivo e situação), que monta os sinais de entrega e o ícone do tipo; `lastPreview` é o texto pronto dos aplicativos instalados.
 
+**Nova conversa** (`NewConversationPanel.tsx`): abre no lugar da lista, com o layout do WhatsApp Business Web e as medidas da lista de conversas. Mostra os contatos do escritório por letra (`GET contacts`, 50 por vez), uma linha por telefone, com o do WhatsApp primeiro. A pesquisa aceita nome ou telefone. O teclado, no botão do alto, inicia a conversa com um telefone digitado e é para onde vai o contato sem telefone. Com mais de um número conectado, escolhe-se por qual enviar.
+
 **Visualizador** (`MediaViewer.tsx`): foto, vídeo, PDF e Word abrem na tela inteira, com responder, encaminhar, ir para a mensagem e baixar. As setas passam pelas fotos e vídeos já carregados na conversa. O que não tem prévia é baixado. O PDF de até 5 MB mostra o alto da primeira página no balão.
+
+**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o desenho do WhatsApp Business Web, com o raio de 16 px do Orvya. O microfone fica no lugar do enviar enquanto a caixa está vazia, e o botão do Orvya IA some quando a pessoa começa a digitar.
 
 **Enviar arquivos** (`SendStage.tsx`): anexar, colar ou arrastar para qualquer ponto da conversa abre a tela que a cobre abaixo do cabeçalho. Cada arquivo sai em uma mensagem, com a própria legenda; o texto que estava na caixa vira a do primeiro. Descartar pede confirmação e mantém esse texto.
 
@@ -100,6 +108,7 @@ Web Push próprio, sem serviço de terceiros além do servidor de cada navegador
 
 - As chaves nascem no `orvya:setup` e ficam em `GlobalSetting` (`push.web`), a privada cifrada. Trocá-las desliga todos os navegadores.
 - "Mostrar notificações" vale por navegador e sai com a sessão. As demais opções são da pessoa (`notificationPrefs.whatsappWeb`).
+- O ícone é a foto do contato em um círculo ou, sem ela, as iniciais da lista, desenhado em `push-sw.js`. A foto só é buscada com o Orvya aberto em alguma aba: o pedido renova a sessão, e com tudo fechado ela nunca expiraria. Nesse caso, vão as iniciais.
 - As conversas não abrem aviso na tela do app (toast): ficam no sino, em Notificações e no navegador.
 - Uma notificação por mensagem do cliente, em uma tentativa. Enquanto o Orvya IA responde sozinho, só a passagem para a equipe avisa. Em segredo de justiça, a prévia nunca aparece.
 
@@ -107,7 +116,14 @@ Web Push próprio, sem serviço de terceiros além do servidor de cada navegador
 
 São os `MessageTemplate` do tipo `QUICK`, os mesmos de Configurações › Modelos de mensagem, com `shortcut` (único no escritório, sem diferenciar maiúsculas) e `attachment`. Quem atende algum número cria, e edita as próprias; administradores, todas. A tela e os aplicativos que não mandam o atalho não o apagam.
 
-A `/` abre a lista no começo da mensagem ou depois de um espaço. O texto entra na caixa já preenchido; variável sem dado segura o envio.
+A `/` abre a lista no começo da mensagem ou depois de um espaço. A prévia de cada resposta já aparece formatada (`FormattedLine`). O texto entra na caixa já preenchido; variável sem dado segura o envio. Vale também na legenda dos arquivos (`useSlashReplies.tsx`, comum às duas), só com o texto da resposta, sem o anexo dela.
+
+## Lembrete da atividade
+
+O ícone do WhatsApp no título da atividade (`ActivityReminderButton.tsx`) abre a conversa do cliente principal do processo com o lembrete na caixa. Nada é enviado: quem envia é a pessoa. O texto entra depois do que ela já escrevia (`fillDraft`).
+
+- Sem conversa com o cliente, começa uma pelo celular do cadastro. Sem cliente, sem celular ou com mais de um número no escritório, a pessoa escolhe (`PickConversationModal.tsx`).
+- Sem número conectado, ou sem permissão para escrever, abre a página do próprio WhatsApp com o texto.
 
 ## Orvya IA
 
