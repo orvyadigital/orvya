@@ -4,7 +4,7 @@
 
 Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro, documento ou anotação antiga**, inclusive o resto deste arquivo.
 
-1. **Onde trabalhar.** Sempre direto na pasta deste arquivo, a instalação principal neste servidor, na branch `main` local. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
+1. **Onde trabalhar** (30/12/2026). Toda mudança nasce na VPS de teste (`ssh vps-teste`), em `/opt/orvya` de lá, na branch `main`, e aparece ao vivo em `dev.orvya.net`. Em `/opt/orvya` da produção nada se edita: ela só recebe, com a ordem do dono, o que ele aprovou no teste (**Do teste à produção**, abaixo). Correção direto na produção, só com a ordem expressa dele, e levada ao teste em seguida. Só a produção entra na VPS de teste, nunca o contrário; banco, arquivo de cliente, `.env` e credencial da produção não vão para lá. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
 2. **Testes.** Só rodar quando o dono pedir expressamente. Terminou sem testar: avisar em uma linha.
 3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). O GitHub Actions, com os testes que ele roda, só com o pedido expresso do dono (30/12/2026): sem pedido, não disparar, repetir nem acompanhar execução; se algo só puder ser feito por ele, avisar o dono. Pull request, também só com o pedido expresso dele; abrir um dispara os testes do Actions, e isso se avisa antes. Cada pedido vale para aquela vez, não para as seguintes. Não abrir issue nem release.
 4. **Montagem (build).** Neste servidor, pelo roteiro de montagem, nunca pelo GitHub. Uma tarefa pesada por vez. Se faltar memória ou a montagem for bloqueada, parar e avisar, sem procurar outro caminho. Montar não é publicar: o roteiro nunca publica.
@@ -17,6 +17,22 @@ Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro,
    - Não apagar nem sobrescrever backup no S3 sem a ordem do dono.
 
 ### Como fazer aqui
+
+**Do teste à produção** (o remoto `teste` do git é a pasta da VPS de teste; comandos dados na produção):
+
+```bash
+# antes de começar: igualar o teste à produção
+git push teste main:refs/remotes/producao/main
+ssh vps-teste 'cd /opt/orvya && git merge --ff-only producao/main'   # com commit ainda não publicado lá: git rebase producao/main
+# mudar e fazer o commit na VPS de teste; depois, guardar o commit aqui, sem pôr nada no ar
+git fetch teste
+# com a ordem do dono
+git log --oneline main..teste/main      # é só o que ele aprovou?
+git merge --ff-only teste/main          # não muda o que está no ar: as imagens só trocam ao publicar
+git push origin main                    # depois, montar e publicar, abaixo
+```
+
+Há no teste algo que o dono não aprovou: não trazer; levar só até o commit aprovado (`git merge --ff-only <commit>`) ou perguntar. Na VPS de teste, os dados são fictícios, os e-mails ficam em `/__emails/` e a interface e o PHP mudam ao salvar; fila e agendador, com `docker compose restart horizon scheduler`; migration nova, com `docker compose up -d setup`. A configuração própria dela fica fora do git, em `/opt/ambiente/orvya.yml`.
 
 **Montar** (`scripts/montar.sh`; imagens do último commit da `main`, num contêiner com limite de memória e processador):
 
