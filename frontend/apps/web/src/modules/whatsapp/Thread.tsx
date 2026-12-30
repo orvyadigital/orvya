@@ -46,7 +46,9 @@ import { Composer } from './Composer';
 import { ForwardModal, MAX_FORWARD } from './ForwardModal';
 import { canForward, closingSoon, dayTitle, duration, hour, startsTurn, windowOpen } from './format';
 import { boxStyle, FileCard, photoBox } from './MediaCards';
+import { useGroup, useStartPrivate } from './groups';
 import { MediaViewer } from './MediaViewer';
+import { MessageReceipts } from './MessageReceipts';
 import { MessageBubble, showMessage } from './MessageBubble';
 import { hasCover, usePdfCover } from './pdfCover';
 import { Quote } from './Quote';
@@ -86,6 +88,16 @@ export function Thread({
   const [picked, setPicked] = useState<string[] | null>(null);
   /** `viewer`: aberto pelo visualizador, sem passar pela escolha das mensagens. */
   const [forwarding, setForwarding] = useState<boolean | 'viewer'>(false);
+  /** Mensagem do escritório num grupo: quem leu e quem recebeu. */
+  const [receipts, setReceipts] = useState<Message | null>(null);
+  const group = useGroup(id, !!conversation.isGroup).data;
+  const startPrivate = useStartPrivate(conversation.connectionId, onOpen);
+  /** Conversa só com quem escreveu no grupo. */
+  const privately = (m: Message) => {
+    const number =
+      m.direction === 'IN' && group?.participants.find((p) => p.id === m.authorId && !p.me)?.number;
+    return number && canWrite ? () => startPrivate.mutate(number) : undefined;
+  };
   /** Mensagem aberta no visualizador. */
   const [viewing, setViewing] = useState<string | null>(null);
   /** Esta área inteira, onde se soltam os arquivos e por onde entra a tela de envio. */
@@ -172,7 +184,7 @@ export function Thread({
   // Na ordem da conversa, e não na dos cliques.
   const chosen = messages.filter((m) => picked?.includes(m.id) && canForward(m));
 
-  const blocked = blockedReason(connection, canWrite, conversation.blocked);
+  const blocked = blockedReason(connection, canWrite, conversation);
   // Por QR Code, não há janela de 24 horas.
   const open = qr || windowOpen(conversation.windowEndsAt, now);
   const closing = open && !qr ? closingSoon(conversation.windowEndsAt, now) : null;
@@ -222,35 +234,45 @@ export function Thread({
                     {day}
                   </div>
                 )}
-                <MessageBubble
-                  message={m}
-                  conversationId={id}
-                  contact={conversation}
-                  contactName={conversation.name}
-                  first={
-                    startsTurn(m, messages[n - 1]) || (m.author ?? null) !== (messages[n - 1]?.author ?? null)
-                  }
-                  transcription={summary.transcription && canWrite}
-                  secrecy={conversation.secrecy}
-                  canReact={open && !blocked}
-                  picking={
-                    picked
-                      ? {
-                          on: picked.includes(m.id),
-                          disabled: !canForward(m),
-                          onToggle: () => toggle(m.id),
-                        }
-                      : undefined
-                  }
-                  onView={(v) => setViewing(v.id)}
-                  onReply={open && !blocked ? setReplyTo : undefined}
-                  onForward={canWrite && canForward(m) ? () => setPicked([m.id]) : undefined}
-                  onContextMenu={context.open}
-                  onSaveQuickReply={canWrite ? (body) => onManageReplies({ body }) : undefined}
-                  onCreateTask={
-                    canWrite && perms.canCreateActivity('TASK') ? (text) => createTask(m, text) : undefined
-                  }
-                />
+                {m.type === 'notice' ? (
+                  <p className="wa-chip" data-notice="">
+                    {m.notice}
+                  </p>
+                ) : (
+                  <MessageBubble
+                    message={m}
+                    conversationId={id}
+                    contact={conversation}
+                    contactName={conversation.name}
+                    first={
+                      startsTurn(m, messages[n - 1]) ||
+                      (m.authorId ?? m.author ?? null) !==
+                        (messages[n - 1]?.authorId ?? messages[n - 1]?.author ?? null)
+                    }
+                    transcription={summary.transcription && canWrite}
+                    secrecy={conversation.secrecy}
+                    canReact={open && !blocked}
+                    picking={
+                      picked
+                        ? {
+                            on: picked.includes(m.id),
+                            disabled: !canForward(m),
+                            onToggle: () => toggle(m.id),
+                          }
+                        : undefined
+                    }
+                    onView={(v) => setViewing(v.id)}
+                    onReply={open && !blocked ? setReplyTo : undefined}
+                    onForward={canWrite && canForward(m) ? () => setPicked([m.id]) : undefined}
+                    onContextMenu={context.open}
+                    onSaveQuickReply={canWrite ? (body) => onManageReplies({ body }) : undefined}
+                    onCreateTask={
+                      canWrite && perms.canCreateActivity('TASK') ? (text) => createTask(m, text) : undefined
+                    }
+                    onReceipts={conversation.isGroup ? () => setReceipts(m) : undefined}
+                    onPrivate={privately(m)}
+                  />
+                )}
               </Fragment>
             );
           })}
@@ -389,6 +411,7 @@ export function Thread({
           }}
         />
       )}
+      {receipts && <MessageReceipts message={receipts} onClose={() => setReceipts(null)} />}
       {context.menu}
     </div>
   );
@@ -397,7 +420,7 @@ export function Thread({
 function blockedReason(
   connection: Summary['connections'][number] | undefined,
   canWrite: boolean,
-  contactBlocked: boolean,
+  { blocked: contactBlocked, group }: Pick<ConversationDetail, 'blocked' | 'group'>,
 ) {
   if (!canWrite) return 'Seu acesso é só de leitura.';
   if (contactBlocked)
@@ -409,6 +432,9 @@ function blockedReason(
   if (connection.suspended) return 'Este número passou do limite do plano: recebe mensagens, mas não envia.';
   if (connection.needsPin)
     return 'Falta um administrador informar o PIN deste número em Configurações › Integrações.';
+  if (group?.left)
+    return 'Você não pode enviar mensagens para este grupo porque o número do escritório não faz mais parte dele.';
+  if (group && !group.canSend) return 'Só administradores podem enviar mensagens.';
   return null;
 }
 

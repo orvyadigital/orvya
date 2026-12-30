@@ -17,7 +17,8 @@ import { boxStyle, FileCard, photoBox } from './MediaCards';
 import { MessageStatus, STATUS, type SentStatus } from './MessageStatus';
 import { hasCover, usePdfCover } from './pdfCover';
 import { Quote } from './Quote';
-import { ReactionBar, useReaction } from './Reactions';
+import { ReactionBar, ReactorsList, useReaction } from './Reactions';
+import { toneStyle } from './tones';
 import { useDownload, useMedia, useSeen } from './useMedia';
 
 function Media({
@@ -258,6 +259,8 @@ export function MessageBubble({
   onContextMenu,
   onSaveQuickReply,
   onCreateTask,
+  onReceipts,
+  onPrivate,
 }: {
   message: Message;
   conversationId: string;
@@ -281,6 +284,10 @@ export function MessageBubble({
   onSaveQuickReply?: (body: string) => void;
   /** Tarefa nova com o texto da mensagem nas observações. */
   onCreateTask?: (text: string) => void;
+  /** Em grupo: quem leu e quem recebeu. */
+  onReceipts?: () => void;
+  /** Em grupo: abre a conversa só com quem escreveu. */
+  onPrivate?: () => void;
 }) {
   const toast = useToast();
   const anchor = useRef<HTMLSpanElement>(null);
@@ -297,7 +304,24 @@ export function MessageBubble({
         : message.origin === 'OFFICE'
           ? message.sentBy
           : (message.author ?? null);
-  const reactions = Object.values(message.reactions).filter(Boolean);
+  const group = !!contact.isGroup;
+  // Quem escreveu no grupo, no lugar do grupo: o avatar ao lado do balão e o do áudio.
+  const author: AvatarOf | null =
+    group && !mine && message.authorId
+      ? {
+          id: message.authorId,
+          contact: null,
+          profileName: message.author ?? null,
+          isGroup: false,
+          photoAt: null,
+        }
+      : null;
+  const reactors = message.reactors ?? [];
+  const reactionsButton = useRef<HTMLButtonElement>(null);
+  const [showReactors, setShowReactors] = useState(false);
+  const reactions = reactors.length
+    ? reactors.map((x) => x.emoji)
+    : Object.values(message.reactions).filter(Boolean);
   const text = message.transcript ?? message.body;
   const ready = message.media?.status === 'READY';
   const reactable =
@@ -307,7 +331,19 @@ export function MessageBubble({
     react(emoji);
   };
   const menu: MenuItem[] = [
+    {
+      label: 'Dados da mensagem',
+      icon: <Icon name="info-circle" />,
+      hidden: !status || !onReceipts || ['SENDING', 'FAILED', 'UNCONFIRMED'].includes(message.status),
+      onClick: onReceipts,
+    },
     { label: 'Responder', icon: <Icon name="undo" />, hidden: !onReply, onClick: () => onReply?.(message) },
+    {
+      label: `Conversar com ${message.author ?? 'a pessoa'}`,
+      icon: <Icon name="comments" />,
+      hidden: !onPrivate,
+      onClick: onPrivate,
+    },
     { label: 'Reagir', icon: <Icon name="smile" />, hidden: !reactable, onClick: () => setReacting('bar') },
     {
       label: 'Copiar texto',
@@ -386,7 +422,7 @@ export function MessageBubble({
         <AttachIcon name="audio" />
       </span>
     ) : !mine ? (
-      <ContactAvatar conversation={contact} size="audio" />
+      <ContactAvatar conversation={author ?? contact} size="audio" />
     ) : (
       <Avatar
         decorative
@@ -408,6 +444,7 @@ export function MessageBubble({
       className="wa-row"
       data-side={mine ? 'out' : 'in'}
       data-first={first || undefined}
+      data-group={(group && !mine) || undefined}
       data-picking={!!picking || undefined}
       data-picked={picking?.on || undefined}
       data-open={!!reacting || undefined}
@@ -424,6 +461,11 @@ export function MessageBubble({
           />
         </label>
       )}
+      {author && first && (
+        <span aria-hidden className="wa-author">
+          <ContactAvatar conversation={author} size="author" />
+        </span>
+      )}
       <Bubble
         mine={mine}
         first={first}
@@ -437,10 +479,11 @@ export function MessageBubble({
         onContextMenu={hasMenu ? (e) => onContextMenu(e, message.id, () => menu) : undefined}
       >
         {from && first && (
-          <span className="wa-from">
+          <span className="wa-from" data-author={author ? '' : undefined} style={toneStyle(author?.id)}>
             {message.origin === 'AI' && <Icon name="sparkles" size="xs" aria-hidden />}
             {message.origin === 'PHONE' && <Icon name="mobile" size="xs" aria-hidden />}
-            {from}
+            <span className="min-w-0 truncate">{from}</span>
+            {author && message.authorPhone && <span className="wa-from-phone">{message.authorPhone}</span>}
           </span>
         )}
         {message.payload?.forwarded && !message.revoked && (
@@ -509,7 +552,7 @@ export function MessageBubble({
         )}
         {body && (
           <p className="wa-text">
-            <FormattedText text={body} />
+            <FormattedText text={body} mentions={message.mentions} />
             {/* A cópia invisível da hora, que guarda o lugar dela na última linha. */}
             {end}
           </p>
@@ -572,20 +615,33 @@ export function MessageBubble({
       </Bubble>
       {reactions.length > 0 && (
         <button
+          ref={reactionsButton}
           type="button"
-          disabled={!reactable || !!picking}
-          aria-label={`Reações: ${[
-            message.reactions.in && `${contactName} ${message.reactions.in}`,
-            message.reactions.out && `escritório ${message.reactions.out}`,
-          ]
+          disabled={(!reactable && !reactors.length) || !!picking}
+          aria-label={`Reações: ${(reactors.length
+            ? reactors.map((x) => `${x.name} ${x.emoji}`)
+            : [
+                message.reactions.in && `${contactName} ${message.reactions.in}`,
+                message.reactions.out && `escritório ${message.reactions.out}`,
+              ]
+          )
             .filter(Boolean)
             .join(', ')}`}
           className="wa-reactions"
-          onClick={() => setReacting('bar')}
+          onClick={() => (reactors.length ? setShowReactors(true) : setReacting('bar'))}
         >
           {[...new Set(reactions)].join('')}
           {reactions.length > new Set(reactions).size && <span className="wa-count">{reactions.length}</span>}
         </button>
+      )}
+      {showReactors && (
+        <ReactorsList
+          anchor={reactionsButton}
+          reactors={reactors}
+          align={mine ? 'end' : 'start'}
+          onClose={() => setShowReactors(false)}
+          onRemove={reactable ? () => pick(message.reactions.out ?? '') : undefined}
+        />
       )}
       {reacting === 'bar' && (
         <ReactionBar

@@ -19,6 +19,12 @@
   --wa-picked: var(--identity-primary-50);
   /* A sombra fina de 1 px embaixo do balão e da ponta. */
   --wa-edge: color-mix(in srgb, black 13%, transparent);
+  /* Nome de quem escreve no grupo: as cores dos avatares sem foto (ContactAvatar.tsx). */
+  --wa-name-blue: var(--color-blue-700);
+  --wa-name-green: var(--color-green-700);
+  --wa-name-amber: var(--color-amber-700);
+  --wa-name-red: var(--color-red-700);
+  --wa-name-slate: var(--color-slate-600);
 }
 :root.dark .wa-chat {
   --wa-page: var(--background);
@@ -26,6 +32,11 @@
   --wa-out: var(--identity-primary-dark-soft);
   --wa-blue: var(--identity-primary-400);
   --wa-picked: color-mix(in srgb, var(--identity-primary) 12%, var(--background));
+  --wa-name-blue: var(--color-blue-300);
+  --wa-name-green: var(--color-green-300);
+  --wa-name-amber: var(--color-amber-300);
+  --wa-name-red: var(--color-red-300);
+  --wa-name-slate: var(--color-slate-300);
 }
 .wa-page {
   isolation: isolate;
@@ -543,6 +554,31 @@
   font-size: 12.8px;
   font-weight: 500;
   line-height: 18px;
+}
+/* Em grupo: o nome na cor da pessoa, o telefone de quem não está salvo e o avatar ao lado do primeiro balão. */
+.wa-from[data-author] {
+  color: var(--wa-name);
+}
+.wa-from-phone {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.wa-row[data-group] {
+  position: relative;
+  padding-left: 38px;
+}
+.wa-author {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.wa-mention {
+  color: var(--primary-text);
+  font-weight: 500;
 }
 .wa-bubble[data-media] :is(.wa-from, .wa-text) {
   padding-inline: 6px 4px;
@@ -1095,8 +1131,9 @@ button.wa-quote {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* `--wa-name`: em grupo, a cor de quem escreveu. */
 .wa-quote-author[data-side='in'] {
-  color: var(--success-soft-foreground);
+  color: var(--wa-name, var(--success-soft-foreground));
 }
 .wa-quote-text {
   display: -webkit-box;
@@ -1404,6 +1441,11 @@ a.wa-file:hover {
   font-weight: 600;
   line-height: 16px;
   text-align: center;
+}
+/* Aviso do grupo, no meio da conversa. */
+.wa-chip[data-notice] {
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 /* Visualizador (MediaViewer.tsx): abre por cima da página, com o cabeçalho de 60 px. */

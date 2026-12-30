@@ -1,10 +1,11 @@
 import { Fragment, type ReactNode } from 'react';
+import { splitMentions } from './mentions';
 import { formatBlocks, type TextPart } from './richText';
 
 const TAG = { bold: 'strong', italic: 'em', strike: 's', code: 'code' } as const;
 
-function Part({ part }: { part: TextPart }) {
-  let node: ReactNode = part.text;
+function Part({ part, mentions }: { part: TextPart; mentions?: string[] }) {
+  let node: ReactNode = mentions?.length ? marked(part.text, mentions) : part.text;
   if (part.href)
     node = (
       <a href={part.href} target="_blank" rel="noopener noreferrer">
@@ -18,10 +19,22 @@ function Part({ part }: { part: TextPart }) {
   return node;
 }
 
+/** As pessoas marcadas no texto do grupo, em destaque. */
+const marked = (text: string, mentions: string[]): ReactNode =>
+  splitMentions(text, mentions).map((piece, n) =>
+    piece.mention ? (
+      <span key={n} className="wa-mention">
+        {piece.text}
+      </span>
+    ) : (
+      piece.text
+    ),
+  );
+
 /** Texto da mensagem como o WhatsApp mostra: formatação, listas, citação e links. */
-export function FormattedText({ text }: { text: string }) {
+export function FormattedText({ text, mentions }: { text: string; mentions?: string[] }) {
   return formatBlocks(text).map(({ quote, parts }, n) => {
-    const inside = parts.map((part, i) => <Part key={i} part={part} />);
+    const inside = parts.map((part, i) => <Part key={i} part={part} mentions={mentions} />);
     return (
       <span key={n} className={quote ? 'wa-cited' : undefined}>
         {inside}

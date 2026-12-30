@@ -42,8 +42,9 @@ import { FormatBar, styleOfKey } from './FormatBar';
 import { duration, fileProblem, missingVariables, variableLabel } from './format';
 import { send } from './outbox';
 import { Quote, quoteOf } from './Quote';
-import { breakLine, composerMarks, fromHtml, toggleBlock, toggleStyle, type TextEdit } from './richText';
+import { breakLine, fromHtml, toggleBlock, toggleStyle, type TextEdit } from './richText';
 import { SendStage, type StageItem } from './SendStage';
+import { useMentions } from './useMentions';
 import { useSlashReplies } from './useSlashReplies';
 import { MAX_SECONDS, useRecorder } from './useRecorder';
 
@@ -189,6 +190,7 @@ function Box({
     onInserted: (reply) => reply.attachment && setWithFile(reply),
     onManage: onManageReplies,
   });
+  const mentions = useMentions({ conversation, input });
   const items: StageItem[] = [
     ...documents.map((d) => ({ id: d.id, name: orvyaDocumentFileName(d), size: d.sizeBytes })),
     ...files.map((f) => ({
@@ -318,12 +320,14 @@ function Box({
       {
         kind: 'text',
         body,
+        mentions: mentions.of(body),
         ...(withFile && { quickReplyId: withFile.id, attachmentName: withFile.attachment?.name }),
       },
       replyTo && quoteOf(replyTo),
     );
     setWithFile(null);
     quick.hide();
+    mentions.hide();
     setDraft(id, '');
     onReplyDone();
   };
@@ -426,7 +430,7 @@ function Box({
       e.stopPropagation();
       return true;
     };
-    if (quick.onKeyDown(e)) return true;
+    if (quick.onKeyDown(e) || mentions.onKeyDown(e)) return true;
     const style = styleOfKey(e);
     if (style) {
       edit(toggleStyle(el.value, el.selectionStart, el.selectionEnd, style));
@@ -503,10 +507,12 @@ function Box({
       onBlur={(e) => {
         if (e.currentTarget.contains(e.relatedTarget)) return;
         quick.hide();
+        mentions.hide();
         setSelected(null);
       }}
     >
       {quick.list}
+      {mentions.list}
       <PromptInput multiple onSubmit={submit} className="captain-composer">
         {(withFile || replyTo) && (
           <PromptInputHeader
@@ -543,20 +549,23 @@ function Box({
             <MarkedInput
               ref={input}
               value={text}
-              marks={composerMarks}
+              marks={mentions.marks}
               ariaLabel="Mensagem"
               placeholder="Digite uma mensagem"
               aria={{
-                ...quick.aria,
+                ...(mentions.on ? mentions.aria : quick.aria),
                 'aria-invalid': problem ? 'true' : undefined,
               }}
               onChange={(value, { start }) => {
                 textInput.setInput(value);
                 quick.detect(value, start);
+                mentions.detect(value, start);
               }}
               onSelect={({ start, end }) => {
                 setSelected(start === end ? null : { start, end });
-                if (start === end && input.current) quick.detect(input.current.value, start);
+                if (start !== end || !input.current) return;
+                quick.detect(input.current.value, start);
+                mentions.detect(input.current.value, start);
               }}
               onKeyDown={onKeyDown}
               onPaste={(data) => {
@@ -627,7 +636,7 @@ function Box({
           )}
         </div>
       </PromptInput>
-      {selected && !pressing && !quick.on && (
+      {selected && !pressing && !quick.on && !mentions.on && (
         <FormatBar
           input={input}
           root={root}

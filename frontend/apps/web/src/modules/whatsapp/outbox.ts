@@ -5,10 +5,18 @@ import { ME_KEY, type Me } from '@/lib/auth';
 import { sessionContext } from '@/lib/sessionContext';
 import { keys, newClientId, putMessage, type Message } from './api';
 import { chatPrefs } from './browserPush';
+import type { Mention } from './mentions';
 import { playSent } from './sendSound';
 
 type Content =
-  | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string }
+  | {
+      kind: 'text';
+      body: string;
+      quickReplyId?: string;
+      attachmentName?: string;
+      /** Pessoas marcadas, em grupo. */
+      mentions?: Mention[];
+    }
   | { kind: 'file'; body: string; file: File }
   | { kind: 'document'; body: string; documentId: string; name: string; size: number | null }
   | { kind: 'voice'; file: File; seconds: number }
@@ -54,6 +62,7 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
         body: item.body,
         replyToId,
         quickReplyId: item.quickReplyId,
+        mentions: item.mentions?.length ? item.mentions : undefined,
       });
     case 'document':
       return api.post<Message>(`${base}/document`, {

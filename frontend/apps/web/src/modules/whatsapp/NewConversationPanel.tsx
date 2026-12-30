@@ -8,6 +8,7 @@ import type { ContactListItem, ContactsPage } from '@/modules/contacts/types';
 import { keys, type ConnectionLite, type ConversationDetail } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { fold } from './format';
+import { NewGroupPanel } from './NewGroupPanel';
 
 export const startConversation = (body: { connectionId: string; phone: string; contactId?: string | null }) =>
   api.post<ConversationDetail>('/whatsapp/conversations', body);
@@ -15,7 +16,7 @@ export const startConversation = (body: { connectionId: string; phone: string; c
 /** Número que está enviando: conectado, dentro do limite do plano e pronto. */
 export const canSend = (c: ConnectionLite) => c.status === 'ACTIVE' && !c.suspended && !c.needsPin;
 
-const digits = (phone: string) => phone.replace(/\D/g, '');
+export const digits = (phone: string) => phone.replace(/\D/g, '');
 /** Telefone com DDD; o resto da conferência é da API. */
 export const complete = (phone: string) => digits(phone).length >= 10;
 /** A pesquisa é um telefone, e não um nome nem um CPF pontuado. */
@@ -45,7 +46,7 @@ const letterOf = (name: string) => {
   return /[A-Z]/.test(first) ? first : '#';
 };
 
-interface Target {
+export interface Target {
   phone: string;
   contact: Person | null;
 }
@@ -72,6 +73,7 @@ export function NewConversationPanel({
   const [dialing, setDialing] = useState<Target | null>(null);
   const [chosen, setChosen] = useState(preferred);
   const [phoneError, setPhoneError] = useState('');
+  const [grouping, setGrouping] = useState(false);
   const usable = connections.filter(canSend);
   const connectionId = (usable.find((c) => c.id === chosen) ?? usable[0])?.id ?? '';
   const start = useMutation({
@@ -109,6 +111,15 @@ export function NewConversationPanel({
       />
     </div>
   );
+  if (grouping)
+    return (
+      <NewGroupPanel
+        connections={usable.filter((c) => c.groups)}
+        preferred={connectionId}
+        onBack={() => setGrouping(false)}
+        onOpen={onOpen}
+      />
+    );
   return (
     <section
       aria-label="Nova conversa"
@@ -155,24 +166,31 @@ export function NewConversationPanel({
           number={number}
           pending={start.isPending ? start.variables : undefined}
           onPick={(target) => (complete(target.phone) ? open(target) : dial(target))}
+          onGroup={usable.some((c) => c.groups) ? () => setGrouping(true) : undefined}
         />
       )}
     </section>
   );
 }
 
-function People({
+/** Pesquisa e contatos por letra. Com `chosen`, cada linha marca e desmarca a pessoa. */
+export function People({
   q,
   onSearch,
   number,
   pending,
   onPick,
+  onGroup,
+  chosen,
 }: {
   q: string;
   onSearch: (q: string) => void;
   number: ReactNode;
   pending: Target | undefined;
   onPick: (target: Target) => void;
+  onGroup?: () => void;
+  /** Telefones já escolhidos, só com os dígitos. */
+  chosen?: Set<string>;
 }) {
   const navigate = useNavigate();
   const list = useInfiniteQuery({
@@ -218,7 +236,15 @@ function People({
           if (box.scrollHeight - box.scrollTop - box.clientHeight < 600) more();
         }}
       >
-        {!q && (
+        {!q && onGroup && (
+          <button type="button" className="wa-new-row" onClick={onGroup}>
+            <span className="wa-new-badge">
+              <Icon name="users" aria-hidden />
+            </span>
+            <span className="wa-new-name">Novo grupo</span>
+          </button>
+        )}
+        {!q && !chosen && (
           <button
             type="button"
             className="wa-new-row"
@@ -234,6 +260,8 @@ function People({
           <PhoneRow
             phone={typed}
             pending={pending?.phone === typed && !pending.contact}
+            detail={chosen && 'Adicionar este telefone'}
+            on={chosen?.has(digits(typed))}
             onClick={() => onPick({ phone: typed, contact: null })}
           />
         )}
@@ -259,6 +287,8 @@ function People({
                     <button
                       type="button"
                       className="wa-new-row"
+                      disabled={!!chosen && !complete(phone)}
+                      aria-pressed={chosen ? chosen.has(digits(phone)) : undefined}
                       onClick={() => onPick({ phone, contact: { id: contact.id, name: contact.name } })}
                     >
                       <Face id={contact.id} name={contact.name} />
@@ -267,6 +297,9 @@ function People({
                         <span className="wa-new-detail">{phone || 'Sem telefone cadastrado'}</span>
                       </span>
                       {pending?.contact?.id === contact.id && pending.phone === phone && <Spinner />}
+                      {chosen?.has(digits(phone)) && (
+                        <Icon name="check" className="text-primary" aria-hidden />
+                      )}
                     </button>
                   </li>
                 ))}
@@ -390,21 +423,27 @@ function PhoneRow({
   phone,
   name,
   pending,
+  detail = 'Iniciar conversa',
+  on,
   onClick,
 }: {
   phone: string;
   name?: string;
   pending: boolean;
+  detail?: string;
+  /** Escolhido, onde se escolhe mais de um. */
+  on?: boolean;
   onClick: () => void;
 }) {
   return (
-    <button type="button" className="wa-new-row" onClick={onClick}>
+    <button type="button" className="wa-new-row" aria-pressed={on} onClick={onClick}>
       <Face id={phone} name={name ?? null} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="wa-new-name">{name ?? phone}</span>
-        <span className="wa-new-detail">{name ? phone : 'Iniciar conversa'}</span>
+        <span className="wa-new-detail">{name ? phone : detail}</span>
       </span>
       {pending && <Spinner />}
+      {on && <Icon name="check" className="text-primary" aria-hidden />}
     </button>
   );
 }

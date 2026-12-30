@@ -53,7 +53,7 @@ export function useUpdateConversation(id: string) {
 }
 
 /** Bloco do painel, no layout do WhatsApp Web: o título em cinza e as linhas com a margem dos cartões da lista. */
-function Block({ title, children }: { title: string; children: ReactNode }) {
+export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="flex min-w-0 flex-col border-t border-border py-2">
       <h3 className="m-0 px-5 py-1 text-xs font-normal text-muted-foreground">{title}</h3>
@@ -66,7 +66,7 @@ const ROW =
   'mx-2 flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-foreground no-underline';
 
 /** Linha com ícone que leva a outra tela ou faz uma ação. */
-function Row({
+export function Row({
   icon,
   to,
   disabled,
@@ -103,7 +103,15 @@ function Row({
 }
 
 /** Ação em destaque sob o nome, como o Compartilhar do WhatsApp: o ícone na pílula e o texto embaixo. */
-function Tile({ icon, onClick, children }: { icon: IconName; onClick: () => void; children: ReactNode }) {
+export function Tile({
+  icon,
+  onClick,
+  children,
+}: {
+  icon: IconName;
+  onClick: () => void;
+  children: ReactNode;
+}) {
   return (
     <button type="button" className="wa-tile" onClick={onClick}>
       <span>
@@ -119,7 +127,7 @@ const Detail = ({ late, children }: { late?: boolean; children: ReactNode }) => 
   <span className={cn('block text-xs', late ? 'text-destructive' : 'text-muted-foreground')}>{children}</span>
 );
 
-const muted = 'm-0 px-5 py-1 text-[13px] text-muted-foreground';
+export const muted = 'm-0 px-5 py-1 text-[13px] text-muted-foreground';
 
 /**
  * Quem está do outro lado: ficha, responsável, processo da conversa e o que o escritório tem em aberto com o cliente
@@ -135,18 +143,10 @@ export function ContactPanel({
   const perms = usePerms();
   const quickAdd = useQuickAdd();
   const update = useUpdateConversation(c.id);
-  const [linking, setLinking] = useState<'contact' | 'matter' | null>(null);
+  const [linking, setLinking] = useState(false);
   const [creating, setCreating] = useState(false);
   const canEdit = !perms.readOnly && perms.can('records.create');
   const contactId = c.contact?.id ?? null;
-  const people = useQuery({
-    queryKey: keys.people(c.id),
-    queryFn: ({ signal }) =>
-      api.get<{ id: string; name: string }[]>(`/whatsapp/conversations/${c.id}/people`, undefined, {
-        signal,
-      }),
-    staleTime: 5 * 60_000,
-  });
   const context = useMessageContext(contactId);
   const consultations = useQuery({
     queryKey: ['consultations', { clientId: contactId, limit: 5 }],
@@ -184,15 +184,12 @@ export function ContactPanel({
       );
   };
   const matters = context.data?.matters ?? [];
-  // Processo em segredo de justiça que a pessoa não vê: só quem o acompanha troca o vínculo.
-  const canEditMatter = canEdit && !(c.secrecy && c.matter && !c.matter.id);
   const contextForAdd = {
     contactId: contactId ?? undefined,
     contactLabel: c.contact?.name,
     matterId: c.matter?.id ?? undefined,
     matterLabel: c.matter?.id ? c.matter.title : undefined,
   };
-  const options = people.data ?? (c.assignedTo ? [c.assignedTo] : []);
   return (
     <div className="flex flex-col pb-4">
       <div className="flex flex-col items-center gap-0.5 px-5 pt-5 pb-4 text-center">
@@ -232,7 +229,7 @@ export function ContactPanel({
               {c.contact.name}
             </Row>
             {canEdit && (
-              <Row icon="exchange" onClick={() => setLinking('contact')}>
+              <Row icon="exchange" onClick={() => setLinking(true)}>
                 Trocar contato
               </Row>
             )}
@@ -259,7 +256,7 @@ export function ContactPanel({
               </>
             )}
             {canEdit ? (
-              <Row icon="link" onClick={() => setLinking('contact')}>
+              <Row icon="link" onClick={() => setLinking(true)}>
                 Já é contato
               </Row>
             ) : (
@@ -269,55 +266,7 @@ export function ContactPanel({
         )}
       </Block>
 
-      <Block title="Atendimento da conversa">
-        <div className="px-5 py-1.5">
-          <Field label="Responsável" htmlFor="wa-assigned">
-            <Select
-              id="wa-assigned"
-              value={c.assignedTo?.id ?? ''}
-              disabled={!canEdit || update.isPending}
-              placeholder="Sem responsável"
-              onChange={(e) => update.mutate({ assignedToId: e.target.value || null })}
-              options={options.map((p) => ({ value: p.id, label: p.name }))}
-            />
-          </Field>
-        </div>
-        {aiMode === 'AUTO' && !c.secrecy && c.status === 'OPEN' && (
-          <div className="px-5 py-2">
-            <Switch
-              checked={c.aiState !== 'HUMAN'}
-              disabled={!canEdit || update.isPending}
-              onChange={(ai) => update.mutate({ ai })}
-              label="Orvya IA responde esta conversa"
-            />
-          </div>
-        )}
-      </Block>
-
-      <Block title="Processo da conversa">
-        {c.matter?.id ? (
-          <Row icon="gavel" to={`/app/matters/${c.matter.id}`}>
-            {c.matter.title}
-          </Row>
-        ) : (
-          <p className={muted}>{c.matter?.title ?? 'Nenhum processo vinculado.'}</p>
-        )}
-        {c.secrecy && (
-          <div className="px-5 py-1.5">
-            <Banner tone="info">Segredo de justiça: o Orvya IA e a transcrição ficam desligados aqui.</Banner>
-          </div>
-        )}
-        {canEditMatter && (
-          <Row icon={c.matter ? 'exchange' : 'link'} onClick={() => setLinking('matter')}>
-            {c.matter ? 'Trocar processo' : 'Vincular processo'}
-          </Row>
-        )}
-        {canEditMatter && c.matter && (
-          <Row icon="times" disabled={update.isPending} onClick={() => update.mutate({ matterId: null })}>
-            Desvincular processo
-          </Row>
-        )}
-      </Block>
+      <ConversationCare conversation={c} aiMode={aiMode} />
 
       {peek?.activities && (
         <Block title="Atividades em aberto">
@@ -415,14 +364,10 @@ export function ContactPanel({
 
       {linking && (
         <LinkModal
-          kind={linking}
+          kind="contact"
           loading={update.isPending}
-          onClose={() => setLinking(null)}
-          onLink={(target) =>
-            update.mutate(linking === 'contact' ? { contactId: target } : { matterId: target }, {
-              onSuccess: () => setLinking(null),
-            })
-          }
+          onClose={() => setLinking(false)}
+          onLink={(contactId) => update.mutate({ contactId }, { onSuccess: () => setLinking(false) })}
         />
       )}
       {creating && (
@@ -436,6 +381,92 @@ export function ContactPanel({
         />
       )}
     </div>
+  );
+}
+
+/** Quem cuida da conversa e o processo dela: igual para o contato e para o grupo. */
+export function ConversationCare({
+  conversation: c,
+  aiMode,
+}: {
+  conversation: ConversationDetail;
+  aiMode: AiMode;
+}) {
+  const perms = usePerms();
+  const update = useUpdateConversation(c.id);
+  const [linking, setLinking] = useState(false);
+  const canEdit = !perms.readOnly && perms.can('records.create');
+  // Processo em segredo de justiça que a pessoa não vê: só quem o acompanha troca o vínculo.
+  const canEditMatter = canEdit && !(c.secrecy && c.matter && !c.matter.id);
+  const people = useQuery({
+    queryKey: keys.people(c.id),
+    queryFn: ({ signal }) =>
+      api.get<{ id: string; name: string }[]>(`/whatsapp/conversations/${c.id}/people`, undefined, {
+        signal,
+      }),
+    staleTime: 5 * 60_000,
+  });
+  const options = people.data ?? (c.assignedTo ? [c.assignedTo] : []);
+  return (
+    <>
+      <Block title="Atendimento da conversa">
+        <div className="px-5 py-1.5">
+          <Field label="Responsável" htmlFor="wa-assigned">
+            <Select
+              id="wa-assigned"
+              value={c.assignedTo?.id ?? ''}
+              disabled={!canEdit || update.isPending}
+              placeholder="Sem responsável"
+              onChange={(e) => update.mutate({ assignedToId: e.target.value || null })}
+              options={options.map((p) => ({ value: p.id, label: p.name }))}
+            />
+          </Field>
+        </div>
+        {aiMode === 'AUTO' && !c.secrecy && c.status === 'OPEN' && (
+          <div className="px-5 py-2">
+            <Switch
+              checked={c.aiState !== 'HUMAN'}
+              disabled={!canEdit || update.isPending}
+              onChange={(ai) => update.mutate({ ai })}
+              label="Orvya IA responde esta conversa"
+            />
+          </div>
+        )}
+      </Block>
+
+      <Block title="Processo da conversa">
+        {c.matter?.id ? (
+          <Row icon="gavel" to={`/app/matters/${c.matter.id}`}>
+            {c.matter.title}
+          </Row>
+        ) : (
+          <p className={muted}>{c.matter?.title ?? 'Nenhum processo vinculado.'}</p>
+        )}
+        {c.secrecy && (
+          <div className="px-5 py-1.5">
+            <Banner tone="info">Segredo de justiça: o Orvya IA e a transcrição ficam desligados aqui.</Banner>
+          </div>
+        )}
+        {canEditMatter && (
+          <Row icon={c.matter ? 'exchange' : 'link'} onClick={() => setLinking(true)}>
+            {c.matter ? 'Trocar processo' : 'Vincular processo'}
+          </Row>
+        )}
+        {canEditMatter && c.matter && (
+          <Row icon="times" disabled={update.isPending} onClick={() => update.mutate({ matterId: null })}>
+            Desvincular processo
+          </Row>
+        )}
+      </Block>
+      {linking && (
+        <LinkModal
+          kind="matter"
+          loading={update.isPending}
+          onClose={() => setLinking(false)}
+          onLink={(matterId) => update.mutate({ matterId }, { onSuccess: () => setLinking(false) })}
+        />
+      )}
+    </>
   );
 }
 

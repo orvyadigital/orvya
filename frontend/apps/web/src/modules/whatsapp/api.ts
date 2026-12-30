@@ -72,6 +72,8 @@ export interface ConnectionLite {
   needsPin: boolean;
   historySync: string | null;
   historyProgress: number | null;
+  /** Número por QR Code com os grupos ligados. Ausente numa API anterior. */
+  groups?: boolean;
 }
 
 export interface Summary {
@@ -83,10 +85,23 @@ export interface Summary {
   lists: TagRef[];
   transcription: boolean;
   ai: boolean;
+  /** Algum número mostra os grupos. Ausente numa API anterior. */
+  groups?: boolean;
 }
 
 /** `CLOSED`: arquivadas. `ANY`: todas, para escolher o destino de um encaminhamento. */
-export type Box = 'MINE' | 'UNASSIGNED' | 'UNREAD' | 'FAVORITES' | 'ALL' | 'CLOSED' | 'ANY';
+export type Box = 'MINE' | 'UNASSIGNED' | 'UNREAD' | 'FAVORITES' | 'GROUPS' | 'ALL' | 'CLOSED' | 'ANY';
+
+/** O que a lista e o alto da conversa mostram de um grupo. */
+export interface GroupSummary {
+  size: number;
+  /** O número do escritório saiu ou foi removido. */
+  left: boolean;
+  admin: boolean;
+  canSend: boolean;
+  /** Só na conversa aberta: "Ana, Bruno, Você". */
+  members?: string;
+}
 
 export interface Conversation {
   id: string;
@@ -109,6 +124,7 @@ export interface Conversation {
   blocked: boolean;
   /** Só no modo QR. Ausentes numa API anterior. */
   isGroup?: boolean;
+  group?: GroupSummary;
   photoAt?: string | null;
   lists: TagRef[];
   /** Só da própria pessoa. */
@@ -138,13 +154,17 @@ export interface Quoted {
   text?: string | null;
   mediaName?: string | null;
   mediaReady?: boolean;
+  /** Em grupo, quem escreveu. */
+  author?: string | null;
+  authorId?: string | null;
 }
 
 export interface Message {
   id: string;
   clientId: string | null;
-  direction: 'IN' | 'OUT';
-  origin: 'CUSTOMER' | 'OFFICE' | 'PHONE' | 'AI';
+  /** `NONE`: aviso do grupo ("Ana saiu"). */
+  direction: 'IN' | 'OUT' | 'NONE';
+  origin: 'CUSTOMER' | 'OFFICE' | 'PHONE' | 'AI' | 'SYSTEM';
   type: string;
   body: string | null;
   payload: {
@@ -163,6 +183,16 @@ export interface Message {
   } | null;
   /** Quem escreveu, nas mensagens de grupo. */
   author?: string | null;
+  authorId?: string | null;
+  /** Só de quem não está salvo. */
+  authorPhone?: string | null;
+  authorContactId?: string | null;
+  /** Trechos do texto que marcam alguém ("@Ana"). */
+  mentions?: string[];
+  mentionsMe?: boolean;
+  reactors?: { emoji: string; name: string; me: boolean }[];
+  /** Texto do aviso do grupo. */
+  notice?: string | null;
   transcript: string | null;
   transcriptStatus: 'PENDING' | 'DONE' | 'FAILED' | 'OFF' | null;
   replyTo: Quoted | null;
@@ -216,6 +246,7 @@ export const keys = {
   conversation: (id: string) => [...KEY, 'conversation', id] as const,
   detail: (id: string) => [...KEY, 'conversation', id, 'detail'] as const,
   messages: (id: string) => [...KEY, 'conversation', id, 'messages'] as const,
+  group: (id: string) => [...KEY, 'conversation', id, 'group'] as const,
   people: (id: string) => [...KEY, 'people', id] as const,
   templates: (connectionId: string) => [...KEY, 'templates', connectionId] as const,
   quickReplies: ['messages', 'quick-replies'] as const,
@@ -288,7 +319,11 @@ export function useMessagesOf(id: string) {
   return useInfiniteQuery({
     queryKey: keys.messages(id),
     queryFn: ({ pageParam, signal }) =>
-      api.get<MessagesPage>(`/whatsapp/conversations/${id}/messages`, { before: pageParam }, { signal }),
+      api.get<MessagesPage>(
+        `/whatsapp/conversations/${id}/messages`,
+        { before: pageParam, notices: 1 },
+        { signal },
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? last.items[0]?.id : undefined),
   });

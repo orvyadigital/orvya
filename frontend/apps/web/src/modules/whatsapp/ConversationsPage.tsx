@@ -34,6 +34,7 @@ import { ConnectOptions } from './ConnectWhatsApp';
 import { ContactAvatar } from './ContactAvatar';
 import { ContactPanel, useUpdateConversation } from './ContactPanel';
 import { BOXES, ConversationList, type ListState } from './ConversationList';
+import { GroupPanel } from './GroupPanel';
 import { WHATSAPP_ICONS } from './icons';
 import { ListResizer, readListWidth } from './ListResizer';
 import { canSend, NewConversationPanel } from './NewConversationPanel';
@@ -239,13 +240,13 @@ function Inbox({ summary }: { summary: Summary }) {
 const HINT_MS = 5000;
 
 /** Embaixo do nome: ao abrir a conversa, a dica de que ele é clicável, que some como no WhatsApp e dá lugar ao telefone. */
-function ContactLine({ details }: { details: string }) {
+function ContactLine({ details, group }: { details: string; group: boolean }) {
   const [hint, setHint] = useState(true);
   useEffect(() => {
     const timer = window.setTimeout(() => setHint(false), HINT_MS);
     return () => window.clearTimeout(timer);
   }, []);
-  const line = hint ? 'clique para mostrar os dados do contato' : details;
+  const line = hint ? `clique para mostrar os dados do ${group ? 'grupo' : 'contato'}` : details;
   return line ? (
     <p
       key={hint ? 'hint' : 'details'}
@@ -308,7 +309,12 @@ function OpenConversation({
       </div>
     );
   const canEdit = !perms.readOnly && perms.can('records.create');
-  const contactPanel = <ContactPanel conversation={c} aiMode={connection?.aiMode ?? 'OFF'} />;
+  const panelTitle = c.isGroup ? 'Dados do grupo' : 'Dados do contato';
+  const contactPanel = c.isGroup ? (
+    <GroupPanel conversation={c} onOpen={openOther} />
+  ) : (
+    <ContactPanel conversation={c} aiMode={connection?.aiMode ?? 'OFF'} />
+  );
   return (
     <>
       <section
@@ -329,7 +335,7 @@ function OpenConversation({
             <ContactAvatar conversation={c} />
             <div className="min-w-0 flex-1">
               <h2 className="m-0 flex min-w-0 text-sm font-medium">
-                <Tooltip content="Dados do contato">
+                <Tooltip content={panelTitle}>
                   <button
                     ref={opener}
                     type="button"
@@ -343,7 +349,9 @@ function OpenConversation({
                 </Tooltip>
               </h2>
               <ContactLine
+                group={!!c.isGroup}
                 details={[
+                  c.group?.members,
                   c.phone !== c.name && c.phone,
                   summary.connections.length > 1 && connection?.name,
                   c.assignedTo?.name,
@@ -397,12 +405,12 @@ function OpenConversation({
         (wide ? (
           <aside
             id={panelId}
-            aria-label="Dados do contato"
+            aria-label={panelTitle}
             className="flex min-h-0 w-[300px] shrink-0 flex-col border-l border-border 2xl:w-[340px]"
           >
             <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-2">
               <IconButton
-                label="Fechar dados do contato"
+                label={`Fechar ${panelTitle.toLowerCase()}`}
                 variant="ghost"
                 className="no-fill wa-head-button"
                 onClick={() => {
@@ -412,7 +420,7 @@ function OpenConversation({
               >
                 <Icon name="times" />
               </IconButton>
-              <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-medium">Dados do contato</h2>
+              <h2 className="m-0 min-w-0 flex-1 truncate text-sm font-medium">{panelTitle}</h2>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">{contactPanel}</div>
           </aside>
@@ -424,7 +432,7 @@ function OpenConversation({
             unpadded
             className="wa-dialog"
             onClose={() => setPanel(false)}
-            title="Dados do contato"
+            title={panelTitle}
           >
             {contactPanel}
           </Modal>

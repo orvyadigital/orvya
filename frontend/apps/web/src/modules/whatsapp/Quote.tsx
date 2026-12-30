@@ -1,6 +1,7 @@
 import { Icon, type IconName } from '@orvya/ui';
 import type { Message, Quoted } from './api';
 import { MEDIA_LABEL } from './format';
+import { toneStyle } from './tones';
 import { useMedia, useSeen } from './useMedia';
 
 /** Ícone de cada tipo de mensagem que não é texto. */
@@ -28,7 +29,9 @@ export function quoteOf(m: Message): Quoted {
   const text = m.body ?? m.transcript;
   return {
     id: m.id,
-    direction: m.direction,
+    direction: m.direction === 'OUT' ? 'OUT' : 'IN',
+    author: m.author,
+    authorId: m.authorId,
     preview: text ?? MEDIA_LABEL[m.type] ?? 'Mensagem',
     type,
     text,
@@ -47,8 +50,12 @@ export function Quote({ quoted: q, contactName }: { quoted: Quoted; contactName:
   return (
     <>
       <span className="wa-quote-body">
-        <span className="wa-quote-author" data-side={q.direction === 'OUT' ? 'out' : 'in'}>
-          {q.direction === 'OUT' ? 'Escritório' : contactName}
+        <span
+          className="wa-quote-author"
+          data-side={q.direction === 'OUT' ? 'out' : 'in'}
+          style={toneStyle(q.direction === 'OUT' ? null : q.authorId)}
+        >
+          {q.direction === 'OUT' ? 'Escritório' : (q.author ?? contactName)}
         </span>
         <span className="wa-quote-text">
           {icon && <Icon name={icon} aria-hidden />}

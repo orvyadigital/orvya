@@ -184,3 +184,35 @@ it('a mensagem vira tarefa com o texto dela, inclusive o do áudio transcrito', 
   items.find((item) => item.label === 'Criar tarefa')?.onClick?.();
   expect(onCreateTask).toHaveBeenCalledWith('Pode me ligar amanhã?');
 });
+
+it('no grupo, mostra quem escreveu, o telefone de quem não está salvo e a menção em destaque', () => {
+  const { container } = setup(
+    message({
+      author: '~Bruno',
+      authorId: '1003@lid',
+      authorPhone: '(11) 91234-5678',
+      body: 'Oi, @Ana Maria',
+      mentions: ['@Ana Maria'],
+    }),
+    { contact: { id: 'g1', contact: null, profileName: 'Família Silva', isGroup: true } },
+  );
+  expect(container.querySelector('.wa-from')!.textContent).toBe('~Bruno(11) 91234-5678');
+  expect(container.querySelector('.wa-author')).toBeTruthy();
+  expect(container.querySelector('.wa-mention')!.textContent).toBe('@Ana Maria');
+});
+
+it('no grupo, a reação abre a lista de quem reagiu', async () => {
+  setup(
+    message({
+      reactions: { in: '👍', out: '🙏' },
+      reactors: [
+        { emoji: '🙏', name: 'Você', me: true },
+        { emoji: '👍', name: 'Ana', me: false },
+      ],
+    }),
+    { contact: { id: 'g1', contact: null, profileName: 'Família Silva', isGroup: true } },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reações: Você 🙏, Ana 👍' }));
+  expect(await screen.findByText('2 reações')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Clique para remover/ })).toBeTruthy();
+});

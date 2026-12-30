@@ -88,7 +88,7 @@ export function useConversationActions(
   const clear = async (c: Conversation) => {
     const ok = await confirm({
       title: 'Limpar esta conversa?',
-      message: `As mensagens e os arquivos da conversa com ${c.name} são apagados do Orvya para todo o escritório. No celular do cliente nada muda.`,
+      message: `As mensagens e os arquivos da conversa com ${c.name} são apagados do Orvya para todo o escritório. ${c.isGroup ? 'No WhatsApp' : 'No celular do cliente'} nada muda.`,
       warning: 'Não dá para desfazer.',
       confirmLabel: 'Limpar conversa',
       danger: true,
@@ -106,7 +106,7 @@ export function useConversationActions(
   const erase = async (c: Conversation) => {
     const ok = await confirm({
       title: 'Apagar esta conversa?',
-      message: `A conversa com ${c.name} sai do Orvya para todo o escritório, com as mensagens e os arquivos. O contato e o processo continuam. Se a pessoa escrever de novo, começa outra conversa.`,
+      message: `A conversa com ${c.name} sai do Orvya para todo o escritório, com as mensagens e os arquivos. O contato e o processo continuam. ${c.isGroup ? 'O número continua no grupo: a próxima mensagem abre a conversa de novo.' : 'Se a pessoa escrever de novo, começa outra conversa.'}`,
       warning: 'Não dá para desfazer.',
       confirmLabel: 'Apagar conversa',
       danger: true,

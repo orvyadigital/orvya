@@ -34,6 +34,7 @@ export const BOXES: { value: Exclude<Box, 'ANY'>; label: string }[] = [
   { value: 'ALL', label: 'Todas' },
   { value: 'UNREAD', label: 'Não lidas' },
   { value: 'FAVORITES', label: 'Favoritas' },
+  { value: 'GROUPS', label: 'Grupos' },
   { value: 'MINE', label: 'Minhas' },
   { value: 'UNASSIGNED', label: 'Sem responsável' },
   { value: 'CLOSED', label: 'Arquivadas' },
@@ -45,6 +46,7 @@ const EMPTY: Record<Exclude<Box, 'ANY'>, string> = {
   ALL: 'Nenhuma conversa em aberto',
   UNREAD: 'Nenhuma conversa não lida',
   FAVORITES: 'Nenhuma conversa favorita',
+  GROUPS: 'Nenhum grupo',
   CLOSED: 'Nenhuma conversa arquivada',
 };
 
@@ -104,7 +106,7 @@ export function ConversationList({
           className="h-9 w-full [&_[data-field-frame]]:h-9 [&_input]:text-[13px]"
         />
         <FilterStrip label="Conversas" selected={state.tagId || state.box}>
-          {BOXES.map((b) => (
+          {BOXES.filter((b) => b.value !== 'GROUPS' || summary.groups).map((b) => (
             <Pill
               key={b.value}
               pressed={!state.tagId && b.value === state.box}
@@ -371,8 +373,17 @@ function LastMessage({ conversation: c, unread }: { conversation: Conversation; 
       {last && last.direction === 'OUT' && last.type !== 'revoked' && last.status !== 'RECEIVED' && (
         <MessageStatus status={last.status} className="[&>.app-icon]:size-[18px]" />
       )}
-      {icon && <Icon name={icon} aria-hidden className="wa-last-icon mr-px size-5!" />}
+      {/* No grupo, o nome de quem escreveu vem antes: o ícone fica só nas mensagens do escritório. */}
+      {icon && !(c.isGroup && last?.direction === 'IN' && last.author) && (
+        <Icon name={icon} aria-hidden className="wa-last-icon mr-px size-5!" />
+      )}
       <span className="min-w-0 truncate">
+        {last &&
+          c.isGroup &&
+          last.direction === 'IN' &&
+          last.author &&
+          last.type !== 'revoked' &&
+          `${last.author}: `}
         {last ? summaryOf(last) : (c.lastPreview ?? (c.lastMessageAt ? '' : 'Conversa nova'))}
       </span>
     </span>

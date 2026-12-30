@@ -25,6 +25,10 @@ export function useReaction(message: Message, conversationId: string) {
       putMessage(qc, conversationId, {
         ...message,
         reactions: { ...message.reactions, out: emoji || undefined },
+        reactors: message.reactors && [
+          ...(emoji ? [{ emoji, name: 'Você', me: true }] : []),
+          ...message.reactors.filter((x) => !x.me),
+        ],
       }),
     onSuccess: (saved) => putMessage(qc, conversationId, saved),
     onError: (e) => {
@@ -98,6 +102,56 @@ export function ReactionBar({
           <Icon name="plus" className="size-3.5!" />
         </IconButton>
       </div>
+    </Popover>
+  );
+}
+
+/** Em grupo, quem reagiu e com o quê. A própria reação sai com um clique, como no WhatsApp. */
+export function ReactorsList({
+  anchor,
+  reactors,
+  align,
+  onClose,
+  onRemove,
+}: {
+  anchor: RefObject<HTMLElement | null>;
+  reactors: NonNullable<Message['reactors']>;
+  align: 'start' | 'end';
+  onClose: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <Popover anchor={anchor} open onClose={onClose} align={align} label="Reações" className="w-72 p-2">
+      <p className="m-0 px-2 py-1 text-xs text-muted-foreground">
+        {reactors.length === 1 ? '1 reação' : `${reactors.length} reações`}
+      </p>
+      <ul className="m-0 max-h-72 list-none overflow-y-auto p-0">
+        {reactors.map((x, n) => (
+          <li key={n}>
+            {x.me && onRemove ? (
+              <button
+                type="button"
+                className="wa-new-row"
+                onClick={() => {
+                  onClose();
+                  onRemove();
+                }}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="wa-new-name">{x.name}</span>
+                  <span className="wa-new-detail">Clique para remover</span>
+                </span>
+                <span className="text-xl">{x.emoji}</span>
+              </button>
+            ) : (
+              <div className="flex min-h-10 items-center gap-2.5 px-2 text-sm">
+                <span className="min-w-0 flex-1 truncate">{x.name}</span>
+                <span className="text-xl">{x.emoji}</span>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
     </Popover>
   );
 }
