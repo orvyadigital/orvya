@@ -1,6 +1,6 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/assistant/CaptainAssistant';
-import { CaptainCreditsBadge } from '@/modules/captain/CaptainCreditsBadge';
+import { CaptainLauncher } from '@/modules/captain/CaptainLauncher';
 import { sessionContext } from '@/lib/sessionContext';
 import { siteUrl } from '@/lib/siteLinks';
 import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
@@ -640,11 +640,11 @@ function Header() {
           {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
         </NavLink>
       </div>
-      {/* A pesquisa e, ao lado dela, os créditos do Orvya IA e o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
+      {/* A pesquisa e, ao lado dela, o botão do Orvya IA e o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
       <div className="hidden min-w-0 flex-1 items-center justify-start gap-4 md:flex">
         <HeaderSearch key={me.tenant?.id} className="relative" />
         <div className="-ml-2 flex shrink-0 items-center">
-          <CaptainCreditsBadge />
+          <CaptainLauncher />
         </div>
         <TrialHeaderNotice className="max-xl:hidden" />
       </div>
@@ -665,9 +665,9 @@ function Header() {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">{addItems}</DropdownMenuContent>
         </DropdownMenu>
-        {/* No celular a pesquisa é só um botão: os créditos ficam antes dele. */}
+        {/* No celular a pesquisa é só um botão: o do Orvya IA fica antes dele. */}
         <div className="flex md:hidden">
-          <CaptainCreditsBadge />
+          <CaptainLauncher />
         </div>
         <CircleIconButton
           label="Pesquisar no escritório"

@@ -273,44 +273,93 @@
 
 /* ---------- topo ---------- */
 
-/* Créditos, no cabeçalho principal (CaptainCreditsBadge): a pílula dos botões do Orvya IA (.captain-ask), sempre aberta, com o
-   saldo em 12 px (30/12/2026, pedido do dono). No celular, onde o cabeçalho não tem espaço, só a marca. A marca não muda de
-   cor: um ponto no canto avisa que o saldo está baixo (amarelo) ou acabou (vermelho). */
-.captain-ask.captain-ask.captain-credits {
+/* Botão do Orvya IA no cabeçalho principal (CaptainLauncher), como o do HubSpot (30/12/2026, pedido do dono): a pílula dos
+   botões do Orvya IA (.captain-ask) só com a marca. No hover e no foco do teclado ela se abre com o nome, a marca dá um
+   quarto de volta e o azul da borda corre em volta. Parado, a borda é a de sempre. No celular, um círculo só com a marca. */
+@property --captain-turn {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.captain-ask.captain-ask.captain-launcher {
   position: relative;
   gap: 0;
   padding: 0;
+  outline-offset: 2px;
 }
-/* Só com a marca, um círculo de 31 px: 29 px dela e 2 px de borda. */
-.captain-credits-mark {
+.captain-launcher-mark {
   display: inline-flex;
   width: 29px;
   flex: none;
   align-items: center;
   justify-content: center;
+  transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-.captain-credits-label {
-  padding-right: 12px;
-  font-size: 12px;
-  line-height: 16px;
-  font-variant-numeric: tabular-nums;
+/* A largura vai de zero à do texto pela coluna da grade. Fechado, o nome some só da vista. */
+.captain-launcher-label {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  transition:
+    grid-template-columns 0.28s cubic-bezier(0.2, 0, 0, 1),
+    opacity 0.2s ease-out;
 }
-@media (max-width: 767.98px) {
-  /* Some só da vista: o texto continua no nome acessível. */
-  .captain-credits-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
+.captain-launcher-label > span {
+  min-width: 0;
+  overflow: hidden;
+}
+/* Ao lado da pesquisa, na altura dela. */
+@media (min-width: 768px) {
+  .captain-ask.captain-ask.captain-launcher {
+    height: var(--control-h-md);
+    padding-inline: 11px;
+  }
+  .captain-launcher-mark {
+    width: 28px;
+  }
+  .captain-launcher:focus-visible .captain-launcher-label {
+    grid-template-columns: 1fr;
+    opacity: 1;
   }
 }
-.captain-credits[data-state]::after {
+@media (min-width: 768px) and (hover: hover) {
+  .captain-launcher:hover .captain-launcher-label {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+}
+@media (hover: hover) {
+  .captain-ask.captain-ask.captain-launcher:hover {
+    --captain-ask-bg:
+      linear-gradient(var(--captain-ask-fill), var(--captain-ask-fill)) padding-box,
+      conic-gradient(
+          from var(--captain-turn),
+          var(--oia-destaque),
+          var(--oia-marca) 30%,
+          var(--oia-destaque) 50%,
+          var(--oia-marca) 80%,
+          var(--oia-destaque)
+        )
+        border-box;
+    animation: captain-launcher-turn 2.4s linear infinite;
+  }
+  .captain-launcher:hover .captain-launcher-mark {
+    transform: rotate(90deg) scale(1.12);
+  }
+}
+@keyframes captain-launcher-turn {
+  to {
+    --captain-turn: 360deg;
+  }
+}
+/* O ponto no canto da marca: créditos do mês acabando (amarelo) ou esgotados (vermelho). */
+.captain-launcher[data-state]::after {
   content: '';
   position: absolute;
   top: 0;
-  /* No canto da marca, e não no da pílula. */
   left: 21px;
   width: 8px;
   height: 8px;
@@ -318,18 +367,25 @@
   background: var(--warning);
   box-shadow: 0 0 0 2px var(--background);
 }
-.captain-credits[data-state='blocked']::after {
+.captain-launcher[data-state='blocked']::after {
   background: var(--destructive);
 }
-/* Ao lado da pesquisa, na altura dela (30/12/2026, pedido do dono). */
 @media (min-width: 768px) {
-  .captain-ask.captain-ask.captain-credits {
-    height: var(--control-h-md);
-    padding-inline: 5px 2px;
-  }
-  .captain-credits[data-state]::after {
+  .captain-launcher[data-state]::after {
     top: 4px;
-    left: 26px;
+    left: 32px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .captain-ask.captain-ask.captain-launcher:hover {
+    animation: none;
+  }
+  .captain-launcher-label,
+  .captain-launcher-mark {
+    transition: none;
+  }
+  .captain-launcher:hover .captain-launcher-mark {
+    transform: none;
   }
 }
 
