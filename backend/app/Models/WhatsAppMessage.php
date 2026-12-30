@@ -37,6 +37,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $isHistory
  * @property string|null $authorId
  * @property string|null $authorName
+ * @property string|null $authorPhone
+ * @property mixed|null $receipts
  * @property string|null $sentById
  * @property \Illuminate\Support\Carbon $sentAt
  * @property \Illuminate\Support\Carbon|null $editedAt
@@ -63,6 +65,7 @@ class WhatsAppMessage extends Model
         'mediaSize' => 'integer',
         'errorCode' => 'integer',
         'isHistory' => 'boolean',
+        'receipts' => JsonValue::class,
         'sentAt' => 'datetime',
         'editedAt' => 'datetime',
         'revokedAt' => 'datetime',

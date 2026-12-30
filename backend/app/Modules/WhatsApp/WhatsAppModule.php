@@ -7,6 +7,7 @@ use App\Core\Jobs\JobsService;
 use App\Models\WhatsAppConnection;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\QrGroups;
 use App\Modules\WhatsApp\Qr\QrHistory;
 use App\Modules\WhatsApp\Qr\QrSender;
 use Illuminate\Support\Facades\Log;
@@ -32,6 +33,7 @@ class WhatsAppModule extends ServiceProvider
         $jobs->register(QrHistory::JOB_IMPORT, static fn (array $d, JobHandle $job) => $make(QrHistory::class)->import($d, $job));
         $jobs->register(QrHistory::JOB_CONTACTS, static fn (array $d) => $make(QrHistory::class)->contacts((string) $d['id']));
         $jobs->register(QrHistory::JOB_PHOTO, static fn (array $d) => $make(QrHistory::class)->photo((string) $d['id']));
+        $jobs->register(QrGroups::JOB, static fn (array $d) => $make(QrGroups::class)->sync((string) $d['id']));
         $jobs->register(QrConnection::JOB_REMOVE, static fn (array $d) => $make(QrConnection::class)->removeSession((string) $d['name']));
         $jobs->cron('whatsapp.qr.tick', '* * * * *', static fn () => $make(QrHistory::class)->tick());
         $jobs->cron('whatsapp.qr.check', '*/10 * * * *', static fn () => $make(QrConnection::class)->check());

@@ -59,8 +59,20 @@ A cada 10 minutos, `QrConnection::check` retoma sessão parada, uma vez por conf
 - **Arquivos:** os dos últimos 14 dias são baixados sozinhos; os anteriores, quando alguém clica em **Baixar** (`media.onDemand`).
 - **Nomes:** os da agenda do celular, relidos de madrugada. Quem nunca conversou com o escritório não vira registro.
 - **Fotos de perfil:** em `photoKey`, renovadas a cada 15 dias.
-- **Grupos:** desligados por padrão. Ligados depois, trazem só as mensagens novas.
+- **Grupos:** desligados por padrão. Ligados depois, trazem só as mensagens novas. Veja abaixo.
 - **Bloquear:** vale só no Orvya, que para de avisar e de enviar. O bloqueio de verdade é no celular.
+
+## Grupos
+
+Só neste modo: a conexão oficial não tem grupos. O código fica em `QrGroups` (cópia, avisos e confirmações), `GroupPeople` (nomes e menções) e `GroupsService` (o que se faz no grupo); as rotas, em `GroupsController`.
+
+- **Cópia:** `WhatsAppGroup` guarda descrição, permissões e membros. É lida ao conectar, ao ligar os grupos e de madrugada; os eventos `group.v2.*` a mantêm em dia, e abrir os dados do grupo a confere se passou de 10 minutos. Número conectado antes de 30/12/2026 tem a ligação refeita uma vez para receber esses eventos, sem parear de novo.
+- **Nomes:** o do cadastro, o da agenda do celular ou, para quem não está salvo, `~` e o nome do perfil, com o telefone ao lado.
+- **Avisos** ("Ana adicionou Bruno"): mensagens do tipo `notice`, que não contam como não lidas nem mudam a prévia. A API só as devolve com `notices=1`, porque os aplicativos antigos não as conhecem.
+- **Entregue e lida:** só quando todos receberam ou leram. Cada confirmação fica em `receipts`, e `GET whatsapp/messages/{id}/receipts` diz de quem é.
+- **Menções:** o banco guarda `@código`, como o WhatsApp; a API troca pelo nome na leitura e pelo código no envio (`mentions`).
+- **Quem pode o quê:** quem cria registros cuida do grupo, dentro do que o WhatsApp deixa o número fazer; tirar o número do grupo pede a permissão de editar registros dos outros.
+- **Limites do Orvya:** 10 grupos novos e 20 inclusões por hora em cada número, com até 30 pessoas por vez.
 
 ## Cuidados do escritório
 

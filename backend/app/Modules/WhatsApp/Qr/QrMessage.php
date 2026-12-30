@@ -111,8 +111,8 @@ final class QrMessage
         $kind = array_values(array_intersect(array_keys(self::MEDIA), array_keys($raw)))[0] ?? null;
         $part = $kind !== null ? (array) $raw[$kind] : [];
         $context = $part['contextInfo'] ?? $raw['extendedTextMessage']['contextInfo'] ?? [];
-        $forwarded = is_array($context) && ($context['isForwarded'] ?? false) === true ? ['forwarded' => true] : [];
         $group = str_ends_with((string) ($m['from'] ?? ''), '@g.us');
+        $forwarded = (is_array($context) && ($context['isForwarded'] ?? false) === true ? ['forwarded' => true] : []) + ($group && is_array($context) ? self::mentioned($context) : []);
         $author = $group && is_string($m['participant'] ?? null) && ($m['fromMe'] ?? false) !== true ? $m['participant'] : null;
         $out = [
             'wamid' => self::wamid($c->id, $id),
@@ -121,6 +121,7 @@ final class QrMessage
             'type' => 'text', 'body' => null, 'payload' => $forwarded === [] ? null : $forwarded,
         ] + ($author !== null ? [
             'authorId' => mb_substr($author, 0, 120),
+            'authorPhone' => self::phone($author) ?? self::phone(self::alternative($m)),
             'authorName' => mb_substr($text($m['_data']['Info']['PushName'] ?? null) ?? Numbers::display(self::phone($author) ?? self::phone(self::alternative($m))) ?? 'Participante', 0, 200),
         ] : []);
         if ($kind !== null || ($m['hasMedia'] ?? false) === true) {
@@ -151,6 +152,14 @@ final class QrMessage
         }
 
         return $raw !== [] && array_diff(array_keys($raw), self::SILENT) === [] ? null : ['type' => 'unsupported'] + $out;
+    }
+
+    /** Quem foi marcado no texto. @param array<string, mixed> $context @return array<string, mixed> */
+    private static function mentioned(array $context): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map(GroupPeople::id(...), (array) ($context['mentionedJID'] ?? $context['mentionedJid'] ?? [])))));
+
+        return array_filter(['mentions' => array_slice($ids, 0, 200), 'mentionAll' => (int) ($context['nonJIDMentions'] ?? $context['nonJidMentions'] ?? 0) > 0]);
     }
 
     /** O serviço manda segundos; o histórico, às vezes, milissegundos. */

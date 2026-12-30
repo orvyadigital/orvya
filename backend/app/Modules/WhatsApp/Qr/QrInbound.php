@@ -3,7 +3,6 @@
 namespace App\Modules\WhatsApp\Qr;
 
 use App\Models\WhatsAppConnection;
-use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppQrSession;
 use App\Modules\WhatsApp\ConversationStore;
 use App\Modules\WhatsApp\InboundService;
@@ -16,7 +15,7 @@ class QrInbound
 {
     private const ACKS = [-1 => 'failed', 1 => 'sent', 2 => 'delivered', 3 => 'read', 4 => 'played'];
 
-    public function __construct(private QrConnection $sessions, private QrPlatform $platform, private InboundService $inbound) {}
+    public function __construct(private QrConnection $sessions, private QrPlatform $platform, private InboundService $inbound, private QrGroups $groups) {}
 
     /** @param array<string, mixed> $body @param bool $last não espera mais pelo que ainda não chegou */
     public function handle(WhatsAppQrSession $s, array $body, bool $last): void
@@ -40,9 +39,11 @@ class QrInbound
         match ($event) {
             'message.any' => $this->message($c, $this->platform->client($s->name), $p),
             'message.ack' => $this->ack($c, $p, $last),
-            'message.reaction' => $this->change($c, $p, ['type' => 'reaction', 'reaction' => ['message_id' => self::target($c, $p['reaction']['messageId'] ?? null), 'emoji' => (string) ($p['reaction']['text'] ?? '')]]),
+            'message.ack.group' => $this->groupAck($c, $p, $last),
+            'group.v2.join', 'group.v2.update', 'group.v2.participants' => $this->groups->event($c, $this->platform->client($s->name), $event, $p),
+            'message.reaction' => $this->change($c, $p, ['type' => 'reaction', 'reaction' => ['message_id' => self::target($c, $p['reaction']['messageId'] ?? null), 'emoji' => (string) ($p['reaction']['text'] ?? '')] + self::reactor($p)]),
             'message.edited' => $this->change($c, $p, ['type' => 'edit', 'edit' => ['original_message_id' => self::target($c, $p['editedMessageId'] ?? null), 'message' => ['text' => ['body' => (string) ($p['body'] ?? '')]]]]),
-            'message.revoked' => $this->change($c, ['fromMe' => $p['after']['fromMe'] ?? $p['fromMe'] ?? false], ['type' => 'revoke', 'revoke' => ['original_message_id' => self::target($c, $p['revokedMessageId'] ?? null)]]),
+            'message.revoked' => $this->change($c, ['fromMe' => $p['after']['fromMe'] ?? $p['fromMe'] ?? false], ['type' => 'revoke', 'admin' => str_ends_with((string) ($p['after']['from'] ?? $p['before']['from'] ?? $p['from'] ?? ''), '@g.us'), 'revoke' => ['original_message_id' => self::target($c, $p['revokedMessageId'] ?? null)]]),
             default => null,
         };
     }
@@ -50,6 +51,14 @@ class QrInbound
     private static function target(WhatsAppConnection $c, mixed $id): string
     {
         return (string) QrMessage::wamid($c->id, QrMessage::shortId($id));
+    }
+
+    /** Em grupo, de quem é a reação. @param array<string, mixed> $p @return array{from?: string} */
+    private static function reactor(array $p): array
+    {
+        $id = str_ends_with((string) ($p['from'] ?? ''), '@g.us') ? GroupPeople::id($p['participant'] ?? null) : null;
+
+        return $id !== null ? ['from' => $id] : [];
     }
 
     /** @param array<string, mixed> $p @param array<string, mixed> $change no formato da Meta, que o módulo já entende */
@@ -87,9 +96,7 @@ class QrInbound
     private function name(WhatsAppConnection $c, WahaClient $client, array $chat, array $m, bool $mine): ?string
     {
         if ($chat['isGroup']) {
-            $known = WhatsAppConversation::query()->where('connectionId', $c->id)->where('bsuid', $chat['bsuid'])->value('profileName');
-
-            return $known ?? $client->groupName($chat['chatId']) ?? 'Grupo';
+            return $this->groups->ensure($c, $client, $chat['chatId'])->profileName ?? 'Grupo';
         }
         $agenda = $chat['waId'] !== null ? ConversationStore::knownName($c->id, $chat['waId']) : null;
         $profile = $m['_data']['Info']['PushName'] ?? null;
@@ -105,6 +112,24 @@ class QrInbound
             return;
         }
         if (! $this->inbound->status($c, ['id' => self::target($c, $p['id'] ?? null), 'status' => $status]) && ! $last) {
+            throw new RuntimeException('Situação de uma mensagem que ainda não chegou.');
+        }
+    }
+
+    /** Confirmação de cada pessoa do grupo. @param array<string, mixed> $p */
+    private function groupAck(WhatsAppConnection $c, array $p, bool $last): void
+    {
+        $status = self::ACKS[(int) ($p['ack'] ?? 0)] ?? null;
+        if (($p['fromMe'] ?? false) !== true || $status === null) {
+            return;
+        }
+        $wamid = self::target($c, $p['id'] ?? null);
+        $who = GroupPeople::id($p['participant'] ?? null);
+        $at = $p['_data']['Timestamp'] ?? null;
+        $found = in_array($status, ['delivered', 'read', 'played'], true) && $who !== null
+            ? $this->groups->receipt($c, $this->inbound, $wamid, $who, $status !== 'delivered', is_string($at) ? Carbon::parse($at)->utc() : Carbon::now())
+            : $this->inbound->status($c, ['id' => $wamid, 'status' => $status], quiet: true);
+        if (! $found && ! $last) {
             throw new RuntimeException('Situação de uma mensagem que ainda não chegou.');
         }
     }

@@ -14,6 +14,7 @@ use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppQrSession;
 use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\QrGroups;
 use App\Modules\WhatsApp\Qr\QrHistory;
 use App\Modules\WhatsApp\Qr\QrPlatform;
 use App\Modules\WhatsApp\Qr\QrSender;
@@ -282,6 +283,121 @@ class WhatsAppQrTest extends TestCase
         $this->receive($s, 'message.any', $group());
         $id = $t['client']->get('/whatsapp/conversations')->assertOk()->assertJsonPath('items.0.name', 'Família Silva')->assertJsonPath('items.0.isGroup', true)->json('items.0.id');
         $t['client']->get("/whatsapp/conversations/{$id}/messages")->assertOk()->assertJsonPath('items.0.author', 'Ana do WhatsApp');
+    }
+
+    private const GROUP = '120363000000000001@g.us';
+
+    /** @param array<string, mixed> $extra @return array<string, mixed> o grupo como o serviço o descreve */
+    private function family(array $extra = []): array
+    {
+        $person = static fn (string $lid, string $phone, bool $admin = false, bool $owner = false) => ['JID' => $lid.'@lid', 'PhoneNumber' => $phone.'@s.whatsapp.net', 'IsAdmin' => $admin, 'IsSuperAdmin' => $owner, 'Error' => 0];
+
+        return $extra + [
+            'JID' => self::GROUP, 'Name' => 'Família Silva', 'Topic' => 'Inventário', 'GroupCreated' => '2026-12-01T12:00:00Z', 'IsLocked' => false, 'IsAnnounce' => false, 'MemberAddMode' => 'admin_add',
+            'Participants' => [$person('1001', $this->phone, true), $person('1002', self::CLIENT, true, true), $person('1003', '5511912345678')],
+        ];
+    }
+
+    /** @param array<string, mixed> $family @return array{0: array<string, mixed>, 1: WhatsAppConnection, 2: WhatsAppQrSession, 3: string} */
+    private function group(array $family = []): array
+    {
+        $t = $this->office();
+        [$c, $s] = $this->paired($t, 30, ['groups' => true]);
+        $this->waha = ['GET /api/[^/]+/groups/[^/]+$' => $this->family($family), 'GET /api/[^/]+/groups$' => [$this->family($family)]];
+        Ctx::runAsTenant($c->tenantId, static fn () => app(QrGroups::class)->sync($c->id));
+
+        return [$t, $c, $s, WhatsAppConversation::admin()->where('connectionId', $c->id)->where('bsuid', self::GROUP)->firstOrFail()->id];
+    }
+
+    /** @param array<string, mixed> $extra @return array<string, mixed> */
+    private static function said(string $body, string $lid = '1002', array $extra = []): array
+    {
+        return self::text($body, extra: $extra + ['from' => self::GROUP, 'id' => 'false_'.self::GROUP.'_'.strtoupper(self::uid(10)).'_'.$lid.'@lid', 'participant' => $lid.'@lid']);
+    }
+
+    public function test_grupos_do_celular_entram_na_lista_com_dados_e_membros(): void
+    {
+        [$t, , , $id] = $this->group();
+        $t['client']->get('/whatsapp/conversations?box=GROUPS')->assertOk()->assertJsonPath('items.0.id', $id)->assertJsonPath('items.0.group', ['size' => 3, 'left' => false, 'admin' => true, 'canSend' => true]);
+        $g = $t['client']->get("/whatsapp/conversations/{$id}/group")->assertOk()->assertJsonPath('subject', 'Família Silva')->assertJsonPath('description', 'Inventário')
+            ->assertJsonPath('can', ['edit' => true, 'send' => true, 'add' => true, 'manage' => true]);
+        $this->assertSame('Você', $g->json('participants.0.name'));
+        $this->assertSame(['ADMIN', 'OWNER', 'MEMBER'], array_column($g->json('participants'), 'role'));
+    }
+
+    public function test_avisos_do_grupo_so_vao_para_quem_pede_e_nao_contam_como_nao_lidos(): void
+    {
+        [$t, , $s, $id] = $this->group();
+        $event = ['type' => 'leave', 'group' => ['id' => self::GROUP], 'participants' => [['id' => '1003@lid', 'pn' => '5511912345678@c.us', 'role' => 'participant']],
+            '_data' => ['JID' => self::GROUP, 'Sender' => '1002@lid', 'SenderPN' => self::CLIENT.'@s.whatsapp.net', 'Timestamp' => '2026-12-30T12:00:00Z']];
+        $this->receive($s, 'group.v2.participants', $event);
+        $this->receive($s, 'group.v2.participants', $event);
+        $this->assertSame([], $t['client']->get("/whatsapp/conversations/{$id}/messages")->assertOk()->json('items'));
+        $items = $t['client']->get("/whatsapp/conversations/{$id}/messages?notices=1")->assertOk()->json('items');
+        $this->assertCount(1, $items);
+        $this->assertStringContainsString('removeu', $items[0]['notice']);
+        $t['client']->get("/whatsapp/conversations/{$id}")->assertOk()->assertJsonPath('group.size', 2)->assertJsonPath('unread', 0);
+    }
+
+    public function test_mencao_chega_com_o_nome_e_sai_com_o_endereco(): void
+    {
+        [$t, , $s, $id] = $this->group();
+        $this->receive($s, 'message.any', self::said('Oi @1001', extra: ['_data' => ['Info' => ['PushName' => 'Ana do WhatsApp'], 'Message' => ['extendedTextMessage' => ['text' => 'Oi @1001', 'contextInfo' => ['mentionedJID' => ['1001@lid']]]]]]));
+        $m = $t['client']->get("/whatsapp/conversations/{$id}/messages")->assertOk()->assertJsonPath('items.0.body', 'Oi @Você')->assertJsonPath('items.0.mentions', ['@Você'])->assertJsonPath('items.0.mentionsMe', true);
+        $this->assertSame('~Ana do WhatsApp', $m->json('items.0.author'));
+        $t['client']->post("/whatsapp/conversations/{$id}/messages", ['clientId' => self::uid(20), 'body' => '@~Ana do WhatsApp, recebido', 'mentions' => [['id' => '1002@lid', 'name' => '~Ana do WhatsApp']]])
+            ->assertOk()->assertJsonPath('body', '@~Ana do WhatsApp, recebido');
+        $sent = WhatsAppMessage::admin()->where('conversationId', $id)->where('direction', 'OUT')->firstOrFail();
+        $this->assertSame('@1002, recebido', $sent->body);
+        $this->assertSame(['1002@lid'], $sent->payload['mentions']);
+    }
+
+    public function test_mensagem_do_grupo_so_fica_lida_quando_todos_leem(): void
+    {
+        [$t, $c, $s, $id] = $this->group();
+        $m = WhatsAppMessage::admin()->create(['tenantId' => $c->tenantId, 'conversationId' => $id, 'wamid' => $c->id.':ABC123', 'direction' => 'OUT', 'origin' => 'OFFICE', 'type' => 'text', 'body' => 'Bom dia', 'status' => 'SENT', 'sentAt' => Carbon::now()]);
+        $ack = fn (string $who, int $level) => $this->receive($s, 'message.ack.group', ['id' => 'true_'.self::GROUP.'_ABC123_'.$who.'@lid', 'from' => self::GROUP, 'fromMe' => true, 'participant' => $who.'@lid', 'ack' => $level]);
+        $ack('1002', 3);
+        $this->assertSame('SENT', $m->refresh()->status);
+        $ack('1003', 2);
+        $this->assertSame('DELIVERED', $m->refresh()->status);
+        $info = $t['client']->get("/whatsapp/messages/{$m->id}/receipts")->assertOk()->assertJsonPath('pending', 0);
+        $this->assertSame([1, 1], [count($info->json('read')), count($info->json('delivered'))]);
+        $ack('1003', 3);
+        $this->assertSame('READ', $m->refresh()->status);
+    }
+
+    public function test_cada_pessoa_do_grupo_tem_a_sua_reacao(): void
+    {
+        [$t, $c, $s, $id] = $this->group();
+        $this->receive($s, 'message.any', self::said('Combinado'));
+        $wamid = (string) WhatsAppMessage::admin()->where('conversationId', $id)->value('wamid');
+        $react = fn (string $who, string $emoji) => $this->receive($s, 'message.reaction', ['from' => self::GROUP, 'fromMe' => false, 'participant' => $who.'@lid', 'reaction' => ['messageId' => 'false_'.self::GROUP.'_'.substr($wamid, strlen($c->id) + 1).'_1002@lid', 'text' => $emoji]]);
+        $react('1002', '👍');
+        $react('1003', '🙏');
+        $react('1002', '');
+        $m = $t['client']->get("/whatsapp/conversations/{$id}/messages")->assertOk()->assertJsonPath('items.0.reactions', ['in' => '🙏']);
+        $this->assertSame(['🙏'], array_column($m->json('items.0.reactors'), 'emoji'));
+    }
+
+    public function test_grupo_so_de_administradores_e_grupo_deixado_nao_recebem_mensagem(): void
+    {
+        $members = $this->family()['Participants'];
+        $members[0]['IsAdmin'] = false;
+        [$t, $c, , $id] = $this->group(['IsAnnounce' => true, 'IsLocked' => true, 'Participants' => $members]);
+        $send = fn () => $t['client']->post("/whatsapp/conversations/{$id}/messages", ['clientId' => self::uid(20), 'body' => 'Oi']);
+        $this->assertSame('WHATSAPP_GROUP_ADMINS_ONLY', $send()->assertStatus(422)->json('code'));
+        $t['client']->patch("/whatsapp/conversations/{$id}/group", ['subject' => 'Outro nome'])->assertStatus(422)->assertJsonPath('code', 'WHATSAPP_GROUP_NOT_ADMIN');
+        $this->waha = ['GET /api/[^/]+/groups/[^/]+$' => $this->family(['Participants' => array_slice($members, 1)])];
+        Ctx::runAsTenant($c->tenantId, fn () => app(QrGroups::class)->store($c, $this->family(['Participants' => array_slice($members, 1)])));
+        $this->assertSame('WHATSAPP_GROUP_LEFT', $send()->assertStatus(422)->json('code'));
+    }
+
+    public function test_adicionar_ao_grupo_conta_quem_nao_pode_entrar(): void
+    {
+        [$t, , , $id] = $this->group();
+        $this->waha = ['GET /api/contacts/check-exists' => ['numberExists' => true, 'chatId' => '5511955554444@c.us'], 'POST /api/[^/]+/groups/[^/]+/participants/add$' => [['JID' => '5511955554444@s.whatsapp.net', 'Error' => 403]]] + $this->waha;
+        $t['client']->post("/whatsapp/conversations/{$id}/group/people", ['phones' => ['(11) 95555-4444']])->assertOk()->assertJsonPath('failed.0.reason', 'só entra no grupo pelo link de convite')->assertJsonPath('group.size', 3);
     }
 
     public function test_envio_digita_antes_sai_uma_vez_e_espera_entre_mensagens(): void

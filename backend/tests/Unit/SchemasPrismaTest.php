@@ -18,7 +18,7 @@ class SchemasPrismaTest extends TestCase
         'CaptainChat', 'CaptainChatMessage',
         'CaptainAssistant', 'CaptainDocument', 'CaptainResponse', 'CaptainScenario',
         'CaptainCustomTool', 'CaptainMcpServer', 'CaptainMcpTool', 'CaptainRun', 'CaptainToolCall', 'CaptainPublicationTriage', 'CaptainContactInsight',
-        'WhatsAppConnection', 'WhatsAppConnectionAccess', 'WhatsAppConversation', 'WhatsAppConversationState', 'WhatsAppMessage', 'WhatsAppQrSession', 'WhatsAppTemplate',
+        'WhatsAppConnection', 'WhatsAppConnectionAccess', 'WhatsAppConversation', 'WhatsAppConversationState', 'WhatsAppGroup', 'WhatsAppMessage', 'WhatsAppQrSession', 'WhatsAppTemplate',
     ];
 
     /** @return array<string, list<string>> linhas de cada model e enum, sem comentários e com os espaços normalizados */

@@ -148,7 +148,9 @@ class ConversationsController extends Controller
 
     public function messages(string $id)
     {
-        return $this->svc->messages($id, $this->query(Schemas::messagesQuery())['before'] ?? null);
+        $q = $this->query(Schemas::messagesQuery());
+
+        return $this->svc->messages($id, $q['before'] ?? null, isset($q['notices']));
     }
 
     #[RequireOffice('records.create')]

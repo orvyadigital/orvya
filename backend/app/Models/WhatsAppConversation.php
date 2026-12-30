@@ -6,6 +6,7 @@ use App\Core\Database\Casts\PgArray;
 use App\Core\Database\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Tabela "WhatsAppConversation". Gerado por scripts/tools/generate-models.mjs a partir de schema.prisma; não editar.
@@ -85,5 +86,10 @@ class WhatsAppConversation extends Model
     public function states(): HasMany
     {
         return $this->hasMany(WhatsAppConversationState::class, 'conversationId', 'id');
+    }
+
+    public function group(): HasOne
+    {
+        return $this->hasOne(WhatsAppGroup::class, 'conversationId', 'id');
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Modules\WhatsApp\ConnectionsController as N;
 use App\Modules\WhatsApp\ConversationsController as C;
+use App\Modules\WhatsApp\GroupsController as G;
 use App\Modules\WhatsApp\Qr\QrController as Q;
 use App\Modules\WhatsApp\WebhookController as W;
 use Illuminate\Support\Facades\Route;
@@ -52,6 +53,21 @@ Route::get('whatsapp/messages/{id}/media', [C::class, 'media']);
 Route::post('whatsapp/messages/{id}/media/retry', [C::class, 'retryMedia']);
 Route::post('whatsapp/messages/{id}/reaction', [C::class, 'react']);
 Route::post('whatsapp/messages/{id}/transcribe', [C::class, 'transcribe']);
+
+// Grupos, nos números por QR Code.
+Route::post('whatsapp/groups', [G::class, 'create']);
+Route::get('whatsapp/conversations/{id}/group', [G::class, 'get']);
+Route::patch('whatsapp/conversations/{id}/group', [G::class, 'update']);
+Route::post('whatsapp/conversations/{id}/group/photo', [G::class, 'photo']);
+Route::delete('whatsapp/conversations/{id}/group/photo', [G::class, 'removePhoto']);
+Route::post('whatsapp/conversations/{id}/group/people', [G::class, 'add']);
+Route::post('whatsapp/conversations/{id}/group/person', [G::class, 'person']);
+Route::get('whatsapp/conversations/{id}/group/requests', [G::class, 'requests']);
+Route::post('whatsapp/conversations/{id}/group/requests', [G::class, 'answer']);
+Route::get('whatsapp/conversations/{id}/group/link', [G::class, 'link']);
+Route::post('whatsapp/conversations/{id}/group/link', [G::class, 'renewLink']);
+Route::post('whatsapp/conversations/{id}/group/leave', [G::class, 'leave']);
+Route::get('whatsapp/messages/{id}/receipts', [G::class, 'receipts']);
 
 // Notificações do navegador.
 Route::get('whatsapp/push', [C::class, 'pushKey']);

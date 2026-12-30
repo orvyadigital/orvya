@@ -90,6 +90,23 @@ class ConversationStore
         return is_string($name) ? $name : null;
     }
 
+    /** Vários de uma vez, para os membros de um grupo. @param list<string> $phones @return array<string, string> nome pela chave do telefone */
+    public static function knownNames(string $connectionId, array $phones): array
+    {
+        $keys = [];
+        foreach ($phones as $phone) {
+            $keys[self::nameKey($connectionId, $phone)] = Numbers::key($phone);
+        }
+        $out = [];
+        foreach ($keys === [] ? [] : Cache::many(array_map('strval', array_keys($keys))) as $key => $name) {
+            if (is_string($name)) {
+                $out[$keys[$key]] = $name;
+            }
+        }
+
+        return $out;
+    }
+
     public static function forgetName(string $connectionId, string $waId): void
     {
         Cache::forget(self::nameKey($connectionId, $waId));

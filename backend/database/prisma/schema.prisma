@@ -3538,12 +3538,41 @@ model WhatsAppConversation {
   matter        Matter?   @relation(fields: [matterId], references: [id], onDelete: SetNull)
   messages      WhatsAppMessage[]
   states        WhatsAppConversationState[]
+  group         WhatsAppGroup?
 
   @@unique([connectionId, waId])
   @@unique([connectionId, bsuid])
   @@index([tenantId, lastMessageAt])
   @@index([tenantId, contactId])
   @@index([tenantId, assignedToId])
+}
+
+/// Dados de um grupo como estão no WhatsApp, só no modo QR. O nome (`profileName`) e a foto ficam na conversa.
+model WhatsAppGroup {
+  id                     String    @id @default(cuid())
+  tenantId               String
+  conversationId         String    @unique
+  description            String?
+  ownerId                String?
+  groupCreatedAt         DateTime?
+  infoAdminsOnly         Boolean   @default(false)
+  messagesAdminsOnly     Boolean   @default(false)
+  membersCanAdd          Boolean   @default(true)
+  membersCanShareHistory Boolean   @default(true)
+  approvalRequired       Boolean   @default(false)
+  /// [{"id": "…@lid", "phone": "55…", "role": "OWNER|ADMIN|MEMBER", "push": "nome do perfil", "contactId": "…"}]
+  participants           Json      @default("[]")
+  size                   Int       @default(0)
+  /// Papel do número do escritório: OWNER, ADMIN ou MEMBER.
+  myRole                 String    @default("MEMBER")
+  /// O número saiu ou foi removido.
+  leftAt                 DateTime?
+  syncedAt               DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  conversation           WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
 /// O que cada pessoa marcou na conversa: fixada, favorita, silenciada ou não lida.
@@ -3573,9 +3602,9 @@ model WhatsAppMessage {
   wamid            String?
   /// ID criado na tela: o mesmo envio repetido não vira outra mensagem.
   clientId         String?
-  /// IN ou OUT.
+  /// IN, OUT ou NONE (aviso do grupo, como "Ana saiu").
   direction        String
-  /// CUSTOMER, OFFICE (Orvya), PHONE (celular do escritório) ou AI.
+  /// CUSTOMER, OFFICE (Orvya), PHONE (celular do escritório), AI ou SYSTEM (aviso do grupo).
   origin           String
   type             String
   body             String?
@@ -3601,6 +3630,9 @@ model WhatsAppMessage {
   /// Quem escreveu, nas conversas de grupo.
   authorId         String?
   authorName       String?
+  authorPhone      String?
+  /// Grupos: quem recebeu e quem leu, {"<participante>": {"d": segundos, "r": segundos}}.
+  receipts         Json?
   sentById         String?
   sentAt           DateTime
   editedAt         DateTime?

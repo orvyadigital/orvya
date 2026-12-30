@@ -16,6 +16,8 @@ use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Documents\DocumentsService;
 use App\Modules\Tenants\PlanLimitsService;
+use App\Modules\WhatsApp\Qr\GroupPeople;
+use App\Modules\WhatsApp\Qr\GroupsService;
 use App\Modules\WhatsApp\Qr\QrConnection;
 use App\Modules\WhatsApp\Qr\QrMessage;
 use App\Modules\WhatsApp\Qr\QrSender;
@@ -70,7 +72,7 @@ class SendService
 
     // ---------------------------------------------------------------- o que a pessoa envia
 
-    /** @param array{clientId: string, body: string, replyToId?: ?string, quickReplyId?: ?string} $b */
+    /** @param array{clientId: string, body: string, replyToId?: ?string, quickReplyId?: ?string, mentions?: list<array{id: string, name: string}>} $b */
     public function text(string $conversationId, array $b): WhatsAppMessage
     {
         $conversation = $this->open($conversationId);
@@ -79,8 +81,12 @@ class SendService
             return $this->file($conversation, $b, OutgoingFile::from($this->storage->getBuffer((string) $attachment['key']), (string) ($attachment['name'] ?? 'arquivo')));
         }
         $body = self::required($b['body'], self::MAX_TEXT);
+        $extra = [];
+        if ($conversation->isGroup && ! empty($b['mentions'])) {
+            [$body, $extra] = GroupPeople::of($conversation)->encode($body, $b['mentions']);
+        }
 
-        return $this->deliver($conversation, $b['clientId'], ['type' => 'text', 'body' => $body] + $this->reply($conversation, $b['replyToId'] ?? null),
+        return $this->deliver($conversation, $b['clientId'], ['type' => 'text', 'body' => $body] + ($extra !== [] ? ['payload' => $extra] : []) + $this->reply($conversation, $b['replyToId'] ?? null),
             static fn () => ['type' => 'text', 'text' => ['body' => $body, 'preview_url' => true]]);
     }
 
@@ -198,7 +204,7 @@ class SendService
         if (! in_array($m->type, ['text', 'template'], true) || trim((string) $m->body) === '') {
             throw $refused();
         }
-        $body = self::required((string) $m->body, self::MAX_TEXT);
+        $body = self::required((string) InboundService::readable(WhatsAppConversation::query()->where('id', $m->conversationId)->firstOrFail(), $m), self::MAX_TEXT);
 
         return $this->deliver($conversation, $b['clientId'], ['type' => 'text', 'body' => $body, 'payload' => $mark], static fn () => ['type' => 'text', 'text' => ['body' => $body, 'preview_url' => true]]);
     }
@@ -243,12 +249,22 @@ class SendService
     }
 
     /** Grava a reação de um lado (`in`, o cliente; `out`, o escritório) sem perder a do outro, que pode chegar junto. */
-    public static function setReaction(string $messageId, string $side, string $emoji): ?WhatsAppMessage
+    public static function setReaction(string $messageId, string $side, string $emoji, ?string $person = null): ?WhatsAppMessage
     {
-        return Db::tx(static function () use ($messageId, $side, $emoji) {
+        return Db::tx(static function () use ($messageId, $side, $emoji, $person) {
             $m = WhatsAppMessage::query()->where('id', $messageId)->lockForUpdate()->first();
             if ($m) {
-                $reactions = array_filter(array_merge((array) $m->reactions, [$side => mb_substr($emoji, 0, 16)]));
+                $all = (array) $m->reactions;
+                $emoji = mb_substr($emoji, 0, 16);
+                if ($person !== null) {
+                    // Em grupo, cada pessoa tem a sua: `in` fica com a mais recente, para os aplicativos já instalados.
+                    $people = (array) ($all['people'] ?? []);
+                    unset($people[$person]);
+                    $people = array_filter($people + [$person => $emoji]);
+                    $all['people'] = $people;
+                    $emoji = $people === [] ? '' : (string) end($people);
+                }
+                $reactions = array_filter(array_merge($all, [$side => $emoji]));
                 $m->update(['reactions' => $reactions === [] ? new \stdClass : $reactions]);
             }
 
@@ -418,6 +434,9 @@ class SendService
     {
         if ($conversation->blockedAt !== null) {
             throw Errors::rule('WHATSAPP_BLOCKED', 'Este contato está bloqueado. Desbloqueie para enviar mensagens.');
+        }
+        if ($conversation->isGroup) {
+            GroupsService::assertCanSend($conversation);
         }
         $c = WhatsAppConnection::query()->where('id', $conversation->connectionId)->firstOrFail();
         if ($c->suspended) {

@@ -5,6 +5,7 @@ namespace App\Modules\WhatsApp;
 use App\Core\Validation\Schema;
 use App\Core\Validation\Z;
 use App\Modules\Tags\Schemas as TagSchemas;
+use App\Modules\WhatsApp\Qr\GroupsService;
 
 /** Validação do WhatsApp no CRM e da configuração da plataforma. */
 final class Schemas
@@ -73,7 +74,7 @@ final class Schemas
     public static function listQuery(): Schema
     {
         return Z::object([
-            'box' => Z::enum(['MINE', 'UNASSIGNED', 'UNREAD', 'FAVORITES', 'ALL', 'CLOSED', 'ANY'])->default('ALL'),
+            'box' => Z::enum(['MINE', 'UNASSIGNED', 'UNREAD', 'FAVORITES', 'GROUPS', 'ALL', 'CLOSED', 'ANY'])->default('ALL'),
             'tagId' => self::id()->optional(),
             'q' => Z::string()->trim()->max(100)->optional(),
             'connectionId' => self::id()->optional(),
@@ -85,7 +86,56 @@ final class Schemas
 
     public static function messagesQuery(): Schema
     {
-        return Z::object(['before' => self::id()->optional()]);
+        return Z::object(['before' => self::id()->optional(), 'notices' => Z::enum(['1'])->optional()]);
+    }
+
+    /** Endereço de uma pessoa ou o de todos. */
+    private static function participantId(): Schema
+    {
+        return Z::string('Obrigatório')->regex('/^\d{5,30}@(c\.us|lid)$/D', 'Pessoa inválida.');
+    }
+
+    private static function phones(): Schema
+    {
+        return Z::array(Z::string()->trim()->min(8, 'Informe o celular com DDD.')->max(40, 'Informe o celular com DDD.'))->min(1, 'Escolha pelo menos uma pessoa.')->max(GroupsService::MAX_PEOPLE, 'Escolha até '.GroupsService::MAX_PEOPLE.' pessoas por vez.');
+    }
+
+    private static function subject(): Schema
+    {
+        return Z::string('Dê um nome ao grupo.')->trim()->min(1, 'Dê um nome ao grupo.')->max(100, 'Máximo de 100 caracteres');
+    }
+
+    public static function newGroup(): Schema
+    {
+        return Z::object(['connectionId' => self::id('Escolha o número do escritório'), 'subject' => self::subject(), 'phones' => self::phones()]);
+    }
+
+    public static function group(): Schema
+    {
+        return Z::object([
+            'subject' => self::subject()->optional(),
+            'description' => Z::string()->trim()->max(2048, 'Máximo de 2.048 caracteres')->optional(),
+            'infoAdminsOnly' => Z::boolean()->optional(),
+            'messagesAdminsOnly' => Z::boolean()->optional(),
+            'membersCanAdd' => Z::boolean()->optional(),
+            'membersCanShareHistory' => Z::boolean()->optional(),
+            'approvalRequired' => Z::boolean()->optional(),
+        ]);
+    }
+
+    public static function groupPeople(): Schema
+    {
+        return Z::object(['phones' => self::phones()]);
+    }
+
+    public static function groupPerson(): Schema
+    {
+        return Z::object(['id' => self::participantId(), 'action' => Z::enum(['remove', 'promote', 'demote'])]);
+    }
+
+    public static function groupRequest(): Schema
+    {
+        return Z::object(['id' => self::participantId(), 'approve' => Z::boolean()]);
     }
 
     public static function start(): Schema
@@ -148,6 +198,8 @@ final class Schemas
             'clientId' => self::clientId(),
             'body' => Z::string()->max(SendService::MAX_TEXT + 1000)->default(''),
             'replyToId' => self::id()->optional()->nullable(),
+            // Pessoas marcadas num grupo: o texto traz `@nome`, e aqui vai de quem é cada nome (`all`, todos).
+            'mentions' => Z::array(Z::object(['id' => Z::string()->regex('/^(all|\d{5,30}@(c\.us|lid))$/D', 'Pessoa inválida.'), 'name' => Z::string()->trim()->min(1)->max(200)]))->max(100)->optional(),
             // Resposta rápida com anexo: o arquivo sai do cadastro, com o texto da caixa como legenda.
             'quickReplyId' => self::id()->optional()->nullable(),
         ]);

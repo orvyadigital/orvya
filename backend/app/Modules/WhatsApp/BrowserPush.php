@@ -14,6 +14,7 @@ use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
 use App\Modules\Alerts\WebPushClient;
+use App\Modules\WhatsApp\Qr\GroupPeople;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -122,6 +123,9 @@ class BrowserPush
         $name = ($conversation->contactId ? $conversation->contact?->name : null) ?? $conversation->profileName ?? Numbers::display($conversation->waId) ?? 'WhatsApp';
         // Segredo de justiça: o texto não sai do Orvya nem cifrado, porque ficaria na tela do computador.
         $secret = Transcriber::secret($conversation);
+        // Em grupo, o título é o do grupo e o texto começa por quem escreveu.
+        $author = $message && $conversation->isGroup && $message->authorId !== null ? GroupPeople::of($conversation)->who($message->authorId, $message->authorPhone, $message->authorName)['name'].': ' : '';
+        $text = $message ? InboundService::readable($conversation, $message) : null;
         $sent = 0;
         foreach ($browsers as $browser) {
             $p = self::prefs($prefs[$browser->userId] ?? null);
@@ -130,9 +134,9 @@ class BrowserPush
             }
             $preview = $p['preview'] && ! $secret;
             $body = match ($d['kind']) {
-                self::REACTION => $preview && $message ? 'Reagiu com '.($d['emoji'] ?? '').' a: '.MessageParser::preview($message->type, $message->body) : 'Reagiu a uma mensagem',
+                self::REACTION => $preview && $message ? 'Reagiu com '.($d['emoji'] ?? '').' a: '.MessageParser::preview($message->type, $text) : 'Reagiu a uma mensagem',
                 self::HANDOFF => 'Espera atendimento da equipe',
-                default => $preview && $message ? MessageParser::preview($message->type, $message->body) : 'Nova mensagem',
+                default => $preview && $message ? $author.MessageParser::preview($message->type, $text) : 'Nova mensagem',
             };
             $sent += $this->deliver($browser, [
                 'title' => mb_substr($name, 0, 120), 'body' => mb_substr((string) preg_replace('/\s+/u', ' ', (string) $body), 0, self::BODY), 'tag' => 'whatsapp-'.$conversation->id,

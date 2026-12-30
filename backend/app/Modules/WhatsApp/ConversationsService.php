@@ -13,13 +13,17 @@ use App\Models\User;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppConversationState;
+use App\Models\WhatsAppGroup;
 use App\Models\WhatsAppMessage;
 use App\Modules\Captain\Office\OfficeAccountService;
 use App\Modules\Documents\TemplatesService;
 use App\Modules\Matters\MatterAccess;
 use App\Modules\Messages\MessagesService;
 use App\Modules\Tags\TagsService;
+use App\Modules\WhatsApp\Qr\GroupPeople;
+use App\Modules\WhatsApp\Qr\GroupsService;
 use App\Modules\WhatsApp\Qr\QrConnection;
+use App\Modules\WhatsApp\Qr\QrGroups;
 use App\Modules\WhatsApp\Qr\QrMessage;
 use App\Modules\WhatsApp\Qr\WahaException;
 use Illuminate\Support\Collection;
@@ -48,13 +52,15 @@ class ConversationsService
         return [
             'connections' => $rows->filter(static fn ($c) => $c->status !== 'DISCONNECTED' || isset($used[$c->id]))->map(static fn (WhatsAppConnection $c) => [
                 'id' => $c->id, 'name' => $c->name, 'displayPhone' => $c->displayPhone, 'mode' => $c->mode, 'status' => $c->status, 'suspended' => $c->suspended, 'aiMode' => $c->aiMode,
-                'needsPin' => $c->status === 'ACTIVE' && $c->mode === 'CLOUD' && $c->pinEnc === null, 'historySync' => $c->historySync, 'historyProgress' => $c->historyProgress,
+                'needsPin' => $c->status === 'ACTIVE' && $c->mode === 'CLOUD' && $c->pinEnc === null, 'historySync' => $c->historySync, 'historyProgress' => $c->historyProgress, 'groups' => $c->mode === 'QR' && $c->groupsEnabled,
             ])->values()->all(),
             'unread' => $q()->count(),
             'mine' => $q()->where('assignedToId', Ctx::userId())->count(),
             'unassigned' => $q()->whereNull('assignedToId')->count(),
             // Listas com alguma conversa: viram filtros.
             'lists' => collect(TagsService::lookup([$tagIds]))->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values()->all(),
+            // Algum número mostra os grupos: a lista ganha o filtro e o "Novo grupo".
+            'groups' => $rows->contains(static fn ($c) => $c->mode === 'QR' && $c->status === 'ACTIVE' && $c->groupsEnabled),
             'transcription' => $this->platform->transcriptionKey() !== null,
             'ai' => OfficeAccountService::featureOn('whatsapp'),
         ];
@@ -88,6 +94,7 @@ class ConversationsService
             'UNASSIGNED' => $q->where('status', 'OPEN')->whereNull('assignedToId'),
             'UNREAD' => $q->where('status', 'OPEN')->where(self::unread(...)),
             'FAVORITES' => $q->where('status', 'OPEN')->whereIn('id', self::mine()->whereNotNull('favoriteAt')->select('conversationId')),
+            'GROUPS' => $q->where('status', 'OPEN')->where('isGroup', true),
             'CLOSED' => $q->where('status', 'CLOSED'),
             // Para escolher o destino de um encaminhamento: abertas e concluídas.
             'ANY' => null,
@@ -133,33 +140,49 @@ class ConversationsService
         $states = self::mine()->whereIn('conversationId', $pluck('id'))->get()->keyBy('conversationId');
         $tags = TagsService::lookup(array_map(static fn ($r) => $r->tagIds, $rows));
         $last = self::lastMessages($pluck('id'));
+        $groupIds = array_values(array_map(static fn ($r) => $r->id, array_filter($rows, static fn ($r) => $r->isGroup)));
+        $groups = $groupIds === [] ? collect() : WhatsAppGroup::query()->whereIn('conversationId', $groupIds)->get(['conversationId', 'size', 'leftAt', 'myRole', 'messagesAdminsOnly'])->keyBy('conversationId');
 
-        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users, $states, $tags, $last) {
+        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users, $states, $tags, $last, $groups) {
             $state = $states->get($r->id);
             $message = $last->get($r->id);
             $contact = $r->contactId ? $contacts->get($r->contactId) : null;
 
             return [
                 'id' => $r->id, 'connectionId' => $r->connectionId, 'phone' => Numbers::display($r->waId), 'profileName' => $r->profileName,
-                'name' => $contact->name ?? $r->profileName ?? Numbers::display($r->waId) ?? 'Contato sem número',
+                'name' => $contact->name ?? $r->profileName ?? Numbers::display($r->waId) ?? ($r->isGroup ? 'Grupo' : 'Contato sem número'),
                 'contact' => $contact ? ['id' => $contact->id, 'name' => $contact->name, 'isClient' => $contact->isClient] : null,
                 'assignedTo' => $r->assignedToId ? ['id' => $r->assignedToId, 'name' => $users[$r->assignedToId] ?? 'Usuário'] : null,
                 'status' => $r->status, 'aiState' => $r->aiState, 'handoffReason' => $r->handoffReason, 'unread' => $r->unreadCount,
                 'lastMessageAt' => $r->lastMessageAt?->toIso8601String(), 'lastPreview' => $r->lastPreview, 'lastDirection' => $r->lastDirection,
                 // Para a lista mostrar o ícone do tipo e a situação do envio, como no WhatsApp; `lastPreview` segue para os aplicativos.
-                'lastMessage' => $message ? self::quoted($message) + ['status' => $message->status] : null,
+                'lastMessage' => $message ? self::latest($r, $message) + ['status' => $message->status] : null,
                 'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(), 'blocked' => $r->blockedAt !== null, 'isGroup' => $r->isGroup, 'photoAt' => $r->photoKey !== null ? $r->photoAt?->toIso8601String() : null, 'lists' => TagsService::present($r->tagIds, $tags),
                 'pinned' => $state?->pinnedAt !== null, 'favorite' => $state?->favoriteAt !== null, 'muted' => $state?->mutedUntil?->isFuture() ?? false, 'markedUnread' => $state->markedUnread ?? false,
-            ];
+            ] + ($groups->has($r->id) ? ['group' => GroupsService::summary($groups->get($r->id))] : []);
         }, $rows);
+    }
+
+    /** A prévia da lista. Em grupo, com quem escreveu: o nome da agenda ou o do perfil, sem ler os membros de cada grupo. @return array<string, mixed> */
+    private static function latest(WhatsAppConversation $c, WhatsAppMessage $m): array
+    {
+        $view = self::quoted($m);
+        if (! $c->isGroup) {
+            return $view;
+        }
+        $text = InboundService::readable($c, $m);
+        $agenda = $m->authorPhone !== null ? ConversationStore::knownName($c->connectionId, $m->authorPhone) : null;
+
+        return array_merge($view, $m->revokedAt === null && $text !== null ? ['text' => mb_substr($text, 0, 300), 'preview' => MessageParser::preview($m->type, $text)] : [],
+            ['author' => $agenda ?? ($m->authorName !== null ? '~'.$m->authorName : null)]);
     }
 
     /** A última mensagem de cada conversa, pela mesma ordem da tela. @param list<string> $ids @return Collection<string, WhatsAppMessage> */
     private static function lastMessages(array $ids): Collection
     {
         return WhatsAppMessage::query()->whereIn('id', WhatsAppConversation::query()->whereIn('id', $ids)
-            ->selectRaw('(SELECT m."id" FROM "WhatsAppMessage" m WHERE m."conversationId" = "WhatsAppConversation"."id" ORDER BY m."sentAt" DESC, m."seq" DESC LIMIT 1)'))
-            ->get(['id', 'conversationId', 'type', 'body', 'mediaName', 'mediaStatus', 'direction', 'status', 'revokedAt'])->keyBy('conversationId');
+            ->selectRaw('(SELECT m."id" FROM "WhatsAppMessage" m WHERE m."conversationId" = "WhatsAppConversation"."id" AND m."type" <> \'notice\' ORDER BY m."sentAt" DESC, m."seq" DESC LIMIT 1)'))
+            ->get(['id', 'conversationId', 'type', 'body', 'payload', 'mediaName', 'mediaStatus', 'direction', 'status', 'revokedAt', 'authorId', 'authorName', 'authorPhone'])->keyBy('conversationId');
     }
 
     /** @return array<string, mixed> */
@@ -168,9 +191,10 @@ class ConversationsService
         $c = $this->access->conversation($id);
         $view = $this->present([$c])[0];
         $matter = $c->matterId ? Matter::query()->where('id', $c->matterId)->whereNull('deletedAt')->first(['id', 'title']) : null;
+        $group = $c->isGroup ? WhatsAppGroup::query()->where('conversationId', $c->id)->first() : null;
         $visible = $matter && Matter::query()->where('id', $matter->id)->where($this->matters->visibilityWhere())->exists();
 
-        return $view + [
+        return ($group ? ['group' => GroupsService::summary($group, GroupPeople::of($c, $group))] : []) + $view + [
             // Processo que a pessoa não vê: sabe que existe um vínculo, sem o nome.
             'matter' => $matter ? ['id' => $visible ? $matter->id : null, 'title' => $visible ? $matter->title : 'Processo restrito'] : null,
             'secrecy' => Transcriber::secret($c),
@@ -180,11 +204,16 @@ class ConversationsService
 
     // ---------------------------------------------------------------- mensagens
 
-    /** As mais recentes, ou as anteriores a `before`. @return array{items: list<array<string, mixed>>, hasMore: bool} */
-    public function messages(string $id, ?string $before): array
+    /**
+     * As mais recentes, ou as anteriores a `before`. Os avisos do grupo ("Ana saiu") só vão para quem os pede: os aplicativos já
+     * instalados não os conhecem.
+     *
+     * @return array{items: list<array<string, mixed>>, hasMore: bool}
+     */
+    public function messages(string $id, ?string $before, bool $notices = false): array
     {
         $c = $this->access->conversation($id);
-        $q = WhatsAppMessage::query()->where('conversationId', $c->id);
+        $q = WhatsAppMessage::query()->where('conversationId', $c->id)->when(! $notices, static fn ($w) => $w->where('type', '<>', QrGroups::NOTICE));
         if ($before !== null) {
             $m = WhatsAppMessage::query()->where('id', $before)->where('conversationId', $c->id)->first() ?? throw Errors::notFound('Mensagem não encontrada.');
             $q->where(static fn ($w) => $w->where('sentAt', '<', $m->sentAt)->orWhere(static fn ($s) => $s->where('sentAt', $m->sentAt)->where('seq', '<', $m->seq)));
@@ -192,50 +221,79 @@ class ConversationsService
         $rows = $q->orderByDesc('sentAt')->orderByDesc('seq')->limit(self::MESSAGES + 1)->get();
         $page = $rows->take(self::MESSAGES)->reverse()->values()->all();
 
-        return ['items' => $this->presentMessages($c->id, $page), 'hasMore' => $rows->count() > self::MESSAGES];
+        return ['items' => $this->presentMessages($c, $page), 'hasMore' => $rows->count() > self::MESSAGES];
     }
 
     /** @param list<WhatsAppMessage> $rows @return list<array<string, mixed>> */
-    public function presentMessages(string $conversationId, array $rows): array
+    public function presentMessages(WhatsAppConversation $c, array $rows): array
     {
+        $people = $c->isGroup ? GroupPeople::of($c) : null;
         $users = User::admin()->whereIn('id', array_values(array_unique(array_filter(array_map(static fn ($m) => $m->sentById, $rows)))))->pluck('name', 'id');
-        $quoted = WhatsAppMessage::query()->where('conversationId', $conversationId)->whereIn('wamid', array_values(array_unique(array_filter(array_map(static fn ($m) => $m->replyToWamid, $rows)))))->get()->keyBy('wamid');
+        $quoted = WhatsAppMessage::query()->where('conversationId', $c->id)->whereIn('wamid', array_values(array_unique(array_filter(array_map(static fn ($m) => $m->replyToWamid, $rows)))))->get()->keyBy('wamid');
 
-        return array_map(static function (WhatsAppMessage $m) use ($users, $quoted) {
+        return array_map(static function (WhatsAppMessage $m) use ($users, $quoted, $people) {
             $q = $m->replyToWamid ? $quoted->get($m->replyToWamid) : null;
             $gone = $m->revokedAt !== null;
+            $payload = (array) $m->payload;
+            [$body, $mentions, $mentionsMe] = $people ? $people->mentions($m->body, $payload) : [$m->body, [], false];
+            $author = $people && $m->authorId !== null ? $people->who($m->authorId, $m->authorPhone, $m->authorName) : null;
+            $reactions = (array) $m->reactions;
 
             return [
                 'id' => $m->id, 'clientId' => $m->clientId, 'direction' => $m->direction, 'origin' => $m->origin, 'type' => $m->type,
-                'body' => $gone ? null : $m->body, 'payload' => $gone ? null : $m->payload,
+                'body' => $gone ? null : $body, 'payload' => $gone || $m->type === QrGroups::NOTICE ? null : $m->payload,
                 'media' => $m->mediaStatus && ! $gone ? ['status' => $m->mediaStatus, 'mime' => $m->mediaMime, 'name' => $m->mediaName, 'size' => $m->mediaSize,
                     // Arquivo antigo do celular, que só é baixado quando alguém pede.
                     'onDemand' => $m->mediaStatus === 'FAILED' && $m->isHistory && str_contains((string) $m->mediaId, '@')] : null,
-                'author' => $m->authorName,
+                'author' => $author['name'] ?? $m->authorName,
                 'transcript' => $gone ? null : $m->transcript, 'transcriptStatus' => $m->transcriptStatus,
-                'replyTo' => $q ? self::quoted($q) : null,
-                'reactions' => (object) (array) $m->reactions, 'status' => $m->status, 'error' => $m->errorText,
+                'replyTo' => $q ? self::quoted($q, $people) : null,
+                'reactions' => (object) array_intersect_key($reactions, ['in' => 1, 'out' => 1]), 'status' => $m->status, 'error' => $m->errorText,
                 'sentBy' => $m->sentById ? ($users[$m->sentById] ?? 'Usuário') : null, 'sentAt' => $m->sentAt->toIso8601String(), 'edited' => $m->editedAt !== null, 'revoked' => $gone,
-            ];
+            ] + ($people ? [
+                // Só nos grupos: cor e telefone de quem escreveu, pessoas marcadas, reação de cada um e os avisos.
+                'authorId' => $author['id'] ?? null, 'authorPhone' => $author['phone'] ?? null, 'authorContactId' => $author['contactId'] ?? null,
+                'mentions' => $gone ? [] : $mentions, 'mentionsMe' => ! $gone && $mentionsMe,
+                'reactors' => self::reactors($reactions, $people),
+                'notice' => $m->type === QrGroups::NOTICE ? QrGroups::noticeText($payload, $people) : null,
+            ] : []);
         }, $rows);
     }
 
+    /** Quem reagiu, e com o quê. @param array<string, mixed> $reactions @return list<array{emoji: string, name: string, me: bool}> */
+    private static function reactors(array $reactions, GroupPeople $people): array
+    {
+        $out = empty($reactions['out']) ? [] : [['emoji' => (string) $reactions['out'], 'name' => GroupPeople::ME, 'me' => true]];
+        $others = (array) ($reactions['people'] ?? []);
+        foreach ($others as $jid => $emoji) {
+            $out[] = ['emoji' => (string) $emoji, 'name' => $people->who((string) $jid)['name'], 'me' => false];
+        }
+        if ($others === [] && ! empty($reactions['in'])) {
+            // Reação de antes de o Orvya guardar quem reagiu.
+            $out[] = ['emoji' => (string) $reactions['in'], 'name' => 'Participante', 'me' => false];
+        }
+
+        return $out;
+    }
+
     /** A mensagem citada: `preview` é o texto pronto dos aplicativos; o resto monta o ícone, a legenda e a miniatura. @return array<string, mixed> */
-    private static function quoted(WhatsAppMessage $q): array
+    private static function quoted(WhatsAppMessage $q, ?GroupPeople $people = null): array
     {
         $gone = $q->revokedAt !== null;
+        $body = $people ? $people->mentions($q->body, (array) $q->payload)[0] : $q->body;
+        $author = $people && $q->authorId !== null ? $people->who($q->authorId, $q->authorPhone, $q->authorName) : null;
 
         return [
-            'id' => $q->id, 'direction' => $q->direction, 'preview' => $gone ? 'Mensagem apagada' : MessageParser::preview($q->type, $q->body),
-            'type' => $gone ? 'revoked' : $q->type, 'text' => $gone || $q->body === null ? null : mb_substr($q->body, 0, 300),
+            'id' => $q->id, 'direction' => $q->direction, 'preview' => $gone ? 'Mensagem apagada' : MessageParser::preview($q->type, $body),
+            'type' => $gone ? 'revoked' : $q->type, 'text' => $gone || $body === null ? null : mb_substr($body, 0, 300),
             'mediaName' => $gone ? null : $q->mediaName, 'mediaReady' => ! $gone && $q->mediaStatus === 'READY',
-        ];
+        ] + ($author ? ['author' => $author['name'], 'authorId' => $author['id']] : []);
     }
 
     /** @return array<string, mixed> */
     public function message(WhatsAppMessage $m): array
     {
-        return $this->presentMessages($m->conversationId, [$m])[0];
+        return $this->presentMessages(WhatsAppConversation::query()->where('id', $m->conversationId)->firstOrFail(), [$m])[0];
     }
 
     /** Lida no Orvya e, para o cliente, com os dois riscos azuis. */

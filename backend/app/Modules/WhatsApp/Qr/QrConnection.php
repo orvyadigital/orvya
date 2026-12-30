@@ -19,6 +19,7 @@ use App\Modules\WhatsApp\Numbers;
 use App\Modules\WhatsApp\WhatsAppAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -447,6 +448,8 @@ class QrConnection
         }
         $s?->update(['groupsEnabled' => $on]);
         $c->update(['groupsEnabled' => $on]);
+        // A ligação leva alguns segundos para voltar.
+        QrGroups::schedule($this->jobs, $c, 30000);
     }
 
     /** Tira o aparelho da lista do celular. */
@@ -537,6 +540,10 @@ class QrConnection
         if ($state === 'STOPPED' || ($state === 'FAILED' && $s->stateReason === self::UNSTABLE)) {
             // O serviço reiniciou e não a retomou, ou o WhatsApp esteve instável. Uma vez por conferência, sem insistir.
             $client->start(QrPlatform::webhookUrl(), Crypto::decrypt($s->secretEnc), $s->groupsEnabled);
+        } elseif ($state === 'WORKING' && $c->groupsEnabled && WahaClient::lacksGroupEvents($info) && Cache::add('whatsapp:qr:group-events:'.$s->id, 1, 7 * 86400)) {
+            // Conectado antes de o Orvya acompanhar os grupos. A ligação é refeita uma vez, sem parear de novo.
+            $client->configure(QrPlatform::webhookUrl(), Crypto::decrypt($s->secretEnc), true);
+            QrGroups::schedule($this->jobs, $c, 30000);
         } elseif ($state !== '' && $state !== $s->state) {
             $this->status($s, $state, (array) ($info['me'] ?? []), [], Carbon::now());
         }

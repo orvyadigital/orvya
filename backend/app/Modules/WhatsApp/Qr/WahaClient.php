@@ -16,6 +16,9 @@ class WahaClient
 {
     public const EVENTS = ['session.status', 'message.any', 'message.ack', 'message.reaction', 'message.edited', 'message.revoked'];
 
+    /** Só com os grupos ligados: entrada e saída de pessoas, mudanças nos dados e quem recebeu e leu cada mensagem. */
+    public const GROUP_EVENTS = ['message.ack.group', 'group.v2.join', 'group.v2.update', 'group.v2.participants'];
+
     public const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
 
     public const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
@@ -98,10 +101,24 @@ class WahaClient
             'ignore' => ['status' => true, 'channels' => true, 'broadcast' => true, 'groups' => ! $groups],
             'gows' => ['storage' => ['messages' => true, 'chats' => true, 'contacts' => true, 'groups' => $groups, 'messageSecrets' => true, 'labels' => false]],
             'webhooks' => [[
-                'url' => $webhook, 'events' => self::EVENTS, 'hmac' => ['key' => $secret],
+                'url' => $webhook, 'events' => self::events($groups), 'hmac' => ['key' => $secret],
                 'retries' => ['policy' => 'exponential', 'delaySeconds' => 3, 'attempts' => 8],
             ]],
         ];
+    }
+
+    /** @return list<string> */
+    private static function events(bool $groups): array
+    {
+        return $groups ? [...self::EVENTS, ...self::GROUP_EVENTS] : self::EVENTS;
+    }
+
+    /** A sessão foi configurada antes de o Orvya acompanhar os grupos. @param array<string, mixed> $info */
+    public static function lacksGroupEvents(array $info): bool
+    {
+        $events = $info['config']['webhooks'][0]['events'] ?? null;
+
+        return is_array($events) && array_diff(self::GROUP_EVENTS, $events) !== [];
     }
 
     /** Cria a sessão ou retoma a que existe. A que já está em pé só é tocada se a escolha dos grupos mudou. */
@@ -118,7 +135,7 @@ class WahaClient
             // Para o serviço, a sessão que falhou ainda está em pé: sem parar antes, iniciar não faz nada.
             $this->stop();
         }
-        if (($info['config']['ignore']['groups'] ?? null) !== ! $groups) {
+        if (($info['config']['ignore']['groups'] ?? null) !== ! $groups || ($groups && self::lacksGroupEvents($info))) {
             $this->configure($webhook, $secret, $groups);
         }
         if (in_array($status, ['STOPPED', 'FAILED'], true)) {
@@ -248,16 +265,100 @@ class WahaClient
         return $chat === null || $chat['isGroup'] ? null : ['waId' => $chat['waId'] ?? $phone, 'bsuid' => $chat['bsuid'], 'chatId' => $chat['chatId']];
     }
 
-    public function groupName(string $chatId): ?string
-    {
-        try {
-            $r = $this->call('get', $this->own('/groups/'.rawurlencode($chatId)), timeout: 10);
-        } catch (WahaException) {
-            return null;
-        }
-        $name = $r['Name'] ?? $r['subject'] ?? $r['name'] ?? null;
+    // ---------------------------------------------------------------- grupos
 
-        return is_string($name) && trim($name) !== '' ? trim($name) : null;
+    private function group(string $chatId, string $path = ''): string
+    {
+        return $this->own('/groups/'.rawurlencode($chatId).$path);
+    }
+
+    /** Grupos de que o número participa, com os membros, da cópia do próprio serviço. @return list<array<string, mixed>> */
+    public function groups(int $limit, int $offset): array
+    {
+        return self::rows($this->call('get', $this->own('/groups'), ['limit' => $limit, 'offset' => $offset, 'sortBy' => 'id', 'sortOrder' => 'asc'], 60));
+    }
+
+    /** @return array<string, mixed> nome, descrição, permissões e membros */
+    public function groupInfo(string $chatId): array
+    {
+        return ['JID' => $chatId] + $this->call('get', $this->group($chatId), timeout: 15);
+    }
+
+    /** @param list<string> $participants @return array<string, mixed> */
+    public function createGroup(string $name, array $participants): array
+    {
+        return $this->call('post', $this->own('/groups'), ['name' => $name, 'participants' => self::people($participants)], 40);
+    }
+
+    /** @param 'subject'|'description' $field */
+    public function setGroupText(string $chatId, string $field, string $value): void
+    {
+        $this->call('put', $this->group($chatId, '/'.$field), [$field => $value], 20);
+    }
+
+    /** @param 'info-admin-only'|'messages-admin-only'|'member-add-mode'|'member-share-history-mode'|'membership-approval' $setting */
+    public function setGroupSetting(string $chatId, string $setting, bool $value): void
+    {
+        $field = ['member-add-mode' => 'membersCanAddNewMember', 'member-share-history-mode' => 'membersCanShareHistory', 'membership-approval' => 'newMembersApprovalRequired'][$setting] ?? 'adminsOnly';
+        $this->call('put', $this->group($chatId, '/settings/security/'.$setting), [$field => $value], 20);
+    }
+
+    /** Foto em JPEG; sem ela, tira a que existe. */
+    public function setGroupPhoto(string $chatId, ?string $jpeg): void
+    {
+        $jpeg === null ? $this->call('delete', $this->group($chatId, '/picture'), timeout: 30)
+            : $this->call('put', $this->group($chatId, '/picture'), ['file' => ['mimetype' => 'image/jpeg', 'filename' => 'foto.jpg', 'data' => base64_encode($jpeg)]], 40);
+    }
+
+    /**
+     * @param  'participants/add'|'participants/remove'|'admin/promote'|'admin/demote'  $action
+     * @param  list<string>  $participants
+     * @return list<array<string, mixed>> cada pessoa, com `Error` quando o WhatsApp recusou
+     */
+    public function changeGroupPeople(string $chatId, string $action, array $participants): array
+    {
+        return self::rows($this->call('post', $this->group($chatId, '/'.$action), ['participants' => self::people($participants)], 40));
+    }
+
+    /** Pedidos para entrar no grupo. @return list<array<string, mixed>> */
+    public function joinRequests(string $chatId): array
+    {
+        return self::rows($this->call('get', $this->group($chatId, '/participants/join-requests'), timeout: 15));
+    }
+
+    public function answerJoinRequest(string $chatId, string $participant, bool $approve): void
+    {
+        $this->call('post', $this->group($chatId, '/participants/join-requests/'.($approve ? 'approve' : 'reject')), ['participants' => self::people([$participant])], 20);
+    }
+
+    /** Link de convite; `$renew` invalida o anterior. */
+    public function inviteLink(string $chatId, bool $renew): string
+    {
+        $path = $this->group($chatId, '/invite-code'.($renew ? '/revoke' : ''));
+        try {
+            $res = $this->check($renew ? $this->http(20)->post($path) : $this->http(20)->get($path), $path);
+        } catch (ConnectionException) {
+            throw new WahaException('Sem resposta do serviço em '.$this->hide($path).'.');
+        }
+        // O serviço devolve só o texto, com ou sem o endereço na frente.
+        $code = trim($res->body(), " \t\r\n\"");
+        $code = str_starts_with($code, 'https://chat.whatsapp.com/') ? substr($code, 26) : $code;
+        if (! preg_match('/^[A-Za-z0-9_-]{10,40}$/D', $code)) {
+            throw new WahaException('Link do grupo em formato desconhecido.');
+        }
+
+        return 'https://chat.whatsapp.com/'.$code;
+    }
+
+    public function leaveGroup(string $chatId): void
+    {
+        $this->call('post', $this->group($chatId, '/leave'), timeout: 20);
+    }
+
+    /** @param list<string> $ids @return list<array{id: string}> */
+    private static function people(array $ids): array
+    {
+        return array_map(static fn ($id) => ['id' => $id], $ids);
     }
 
     /** @param array<mixed> $r @return list<array<string, mixed>> */

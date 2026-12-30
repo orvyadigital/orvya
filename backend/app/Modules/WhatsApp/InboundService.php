@@ -11,6 +11,7 @@ use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Alerts\AlertsService;
+use App\Modules\WhatsApp\Qr\GroupPeople;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -115,7 +116,7 @@ class InboundService
             $target = $this->byWamid((string) ($m['reaction']['message_id'] ?? ''));
             if ($target) {
                 $emoji = trim((string) ($m['reaction']['emoji'] ?? ''));
-                SendService::setReaction($target->id, $side, $emoji);
+                SendService::setReaction($target->id, $side, $emoji, $side === 'in' && isset($m['reaction']['from']) ? (string) $m['reaction']['from'] : null);
                 $this->access->changed($c, $target->conversationId);
                 if ($side === 'in' && $emoji !== '') {
                     app(BrowserPush::class)->queue(BrowserPush::REACTION, WhatsAppConversation::query()->where('id', $target->conversationId)->firstOrFail(), $target->id, mb_substr($emoji, 0, 16));
@@ -126,7 +127,8 @@ class InboundService
         }
         if ($type === 'edit' || $type === 'revoke') {
             $target = $this->byWamid((string) ($m[$type]['original_message_id'] ?? ''));
-            if ($target && $target->direction === ($side === 'in' ? 'IN' : 'OUT')) {
+            // Em grupo, um administrador apaga também a mensagem dos outros.
+            if ($target && ($target->direction === ($side === 'in' ? 'IN' : 'OUT') || ($type === 'revoke' && ($m['admin'] ?? false) === true))) {
                 $target->update($type === 'revoke' ? ['revokedAt' => Carbon::now()] : [
                     'body' => mb_substr((string) ($m['edit']['message']['text']['body'] ?? $m['edit']['message']['image']['caption'] ?? $target->body), 0, 65536), 'editedAt' => Carbon::now(),
                 ]);
@@ -241,7 +243,15 @@ class InboundService
     public static function touch(WhatsAppConversation $conversation, WhatsAppMessage $m): array
     {
         return $conversation->lastMessageAt && $m->sentAt->lt($conversation->lastMessageAt) ? []
-            : ['lastMessageAt' => $m->sentAt, 'lastPreview' => MessageParser::preview($m->type, $m->body), 'lastDirection' => $m->direction];
+            : ['lastMessageAt' => $m->sentAt, 'lastPreview' => MessageParser::preview($m->type, self::readable($conversation, $m)), 'lastDirection' => $m->direction];
+    }
+
+    /** Texto com o nome de quem foi marcado, e não o número. */
+    public static function readable(WhatsAppConversation $conversation, WhatsAppMessage $m): ?string
+    {
+        $payload = (array) $m->payload;
+
+        return $conversation->isGroup && (! empty($payload['mentions']) || ! empty($payload['mentionAll'])) ? GroupPeople::of($conversation)->mentions($m->body, $payload)[0] : $m->body;
     }
 
     /** A conversa tem mensagem não lida e ninguém foi avisado desde a primeira delas. */
@@ -268,7 +278,8 @@ class InboundService
         try {
             $who = $conversation->contactId ? $conversation->contact?->name : null;
             $this->alerts->notify($this->access->listenerIds($c, $conversation), [
-                'tenantId' => $c->tenantId, 'category' => 'OTHER', 'title' => 'Nova mensagem de '.($who ?? $conversation->profileName ?? Numbers::display($conversation->waId) ?? 'um cliente').' no WhatsApp',
+                'tenantId' => $c->tenantId, 'category' => 'OTHER', 'title' => $conversation->isGroup ? 'Nova mensagem no grupo '.($conversation->profileName ?? 'do WhatsApp')
+                    : 'Nova mensagem de '.($who ?? $conversation->profileName ?? Numbers::display($conversation->waId) ?? 'um cliente').' no WhatsApp',
                 'link' => self::link($conversation), 'prefKey' => 'whatsapp',
             ]);
         } catch (Throwable $e) {
@@ -278,8 +289,8 @@ class InboundService
 
     // ---------------------------------------------------------------- situação dos envios
 
-    /** @param array<string, mixed> $s @return bool a mensagem existe */
-    public function status(WhatsAppConnection $c, array $s): bool
+    /** @param array<string, mixed> $s @param bool $quiet só avisa as telas se a situação mudou @return bool a mensagem existe */
+    public function status(WhatsAppConnection $c, array $s, bool $quiet = false): bool
     {
         $wamid = (string) ($s['id'] ?? '');
         $status = strtoupper((string) ($s['status'] ?? ''));
@@ -323,7 +334,9 @@ class InboundService
         if ($status === 'FAILED' && $message->status === 'FAILED' && $message->origin === 'AI') {
             app(ReplyAssistant::class)->undelivered($c, $message->conversationId);
         }
-        $this->access->changed($c, $message->conversationId);
+        if (! $quiet || $message->wasChanged('status')) {
+            $this->access->changed($c, $message->conversationId);
+        }
 
         return true;
     }

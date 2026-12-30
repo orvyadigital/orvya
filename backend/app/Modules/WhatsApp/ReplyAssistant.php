@@ -155,7 +155,7 @@ class ReplyAssistant
     /** Áudios que o cliente mandou desde a última resposta do escritório, e não só o da última mensagem. @return Collection<int, WhatsAppMessage> */
     private function unansweredAudios(WhatsAppConversation $c): Collection
     {
-        return WhatsAppMessage::query()->where('conversationId', $c->id)->where('isHistory', false)->whereNull('revokedAt')->where('status', '<>', 'FAILED')
+        return WhatsAppMessage::query()->where('conversationId', $c->id)->where('isHistory', false)->where('type', '<>', 'notice')->whereNull('revokedAt')->where('status', '<>', 'FAILED')
             ->orderByDesc('sentAt')->orderByDesc('seq')->limit(self::HISTORY)->get()
             ->takeWhile(static fn (WhatsAppMessage $m) => $m->direction === 'IN')->filter(static fn (WhatsAppMessage $m) => in_array($m->type, ['audio', 'voice'], true));
     }
@@ -169,7 +169,7 @@ class ReplyAssistant
             return false;
         }
 
-        return WhatsAppMessage::query()->where('conversationId', $c->id)->where('isHistory', false)->orderByDesc('sentAt')->orderByDesc('seq')->value('id') === $messageId;
+        return WhatsAppMessage::query()->where('conversationId', $c->id)->where('type', '<>', 'notice')->where('isHistory', false)->orderByDesc('sentAt')->orderByDesc('seq')->value('id') === $messageId;
     }
 
     private function answeredToday(WhatsAppConversation $c): int
@@ -253,7 +253,7 @@ class ReplyAssistant
     /** As últimas mensagens, alternando cliente e escritório, a partir da primeira do cliente. @return list<array{role: string, content: string}> */
     private function transcript(WhatsAppConversation $c): array
     {
-        $rows = WhatsAppMessage::query()->where('conversationId', $c->id)->whereNull('revokedAt')->whereNotIn('status', ['FAILED'])
+        $rows = WhatsAppMessage::query()->where('conversationId', $c->id)->where('type', '<>', 'notice')->whereNull('revokedAt')->whereNotIn('status', ['FAILED'])
             ->orderByDesc('sentAt')->orderByDesc('seq')->limit(self::HISTORY)->get()->reverse();
         $out = [];
         foreach ($rows as $m) {

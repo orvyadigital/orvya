@@ -213,8 +213,17 @@ class QrSender
             'location' => ['sendLocation', ['latitude' => (float) ($payload['latitude'] ?? 0), 'longitude' => (float) ($payload['longitude'] ?? 0), 'title' => (string) $m->body] + $reply],
             'contacts' => ['sendContactVcard', ['contacts' => array_map(static fn ($x) => ['vcard' => self::card((array) $x)], array_values((array) ($payload['contacts'] ?? [])))] + $reply],
             // Prévia de link faz o serviço abrir o endereço e muda a cara da mensagem: fica de fora.
-            default => ['sendText', ['text' => (string) $m->body, 'linkPreview' => false] + $reply],
+            default => ['sendText', ['text' => (string) $m->body, 'linkPreview' => false] + self::mentions($payload) + $reply],
         };
+    }
+
+    /** Pessoas marcadas num grupo: vão no texto e nesta lista. @param array<string, mixed> $payload @return array<string, mixed> */
+    private static function mentions(array $payload): array
+    {
+        // O serviço marca todos de uma vez, ou pessoa por pessoa.
+        $ids = empty($payload['mentionAll']) ? array_values((array) ($payload['mentions'] ?? [])) : ['all'];
+
+        return $ids === [] ? [] : ['mentions' => $ids];
     }
 
     /** @param array<string, mixed> $contact */

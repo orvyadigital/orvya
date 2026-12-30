@@ -71,6 +71,7 @@ class QrHistory
         $since = (int) $pairedAt->getTimestampMs();
         Cache::put(self::CURRENT.$c->id, $since, 86400);
         $jobs->enqueue(self::JOB_IMPORT, ['id' => $c->id, 'round' => 1, 'offset' => 0, 'since' => $since], ['delay' => 20000, 'attempts' => 5, 'backoff' => ['type' => 'exponential', 'delay' => 15000]]);
+        QrGroups::schedule($jobs, $c, 45000);
     }
 
     /** @param array{id: string, round: int, offset: int, since: int} $d */
@@ -238,12 +239,13 @@ class QrHistory
     {
         foreach ($this->live() as $c) {
             $this->jobs->enqueue(self::JOB_CONTACTS, ['id' => $c->id, '__tenantId' => $c->tenantId], ['attempts' => 1, 'delay' => random_int(0, 1800) * 1000]);
+            QrGroups::schedule($this->jobs, $c, random_int(1800, 3600) * 1000);
         }
     }
 
     private function live()
     {
-        return WhatsAppConnection::admin()->where('mode', 'QR')->where('status', 'ACTIVE')->whereIn('id', WhatsAppQrSession::admin()->whereNotNull('connectionId')->select('connectionId'))->get(['id', 'tenantId']);
+        return WhatsAppConnection::admin()->where('mode', 'QR')->where('status', 'ACTIVE')->whereIn('id', WhatsAppQrSession::admin()->whereNotNull('connectionId')->select('connectionId'))->get(['id', 'tenantId', 'groupsEnabled']);
     }
 
     private function active(string $id): ?WhatsAppConnection

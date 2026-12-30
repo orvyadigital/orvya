@@ -202,7 +202,7 @@ class ContactTimeline
 
                 // Uma linha por conversa e dia: mensagem a mensagem, ela esconderia o resto do histórico.
                 return $conversations === null ? [] : [
-                    $match(WhatsAppMessage::query()->whereIn('conversationId', $conversations->select('id'))->whereNull('revokedAt'), ['body', 'transcript'])
+                    $match(WhatsAppMessage::query()->whereIn('conversationId', $conversations->select('id'))->where('type', '<>', 'notice')->whereNull('revokedAt'), ['body', 'transcript'])
                         ->selectRaw('\'WHATSAPP\' AS kind, (array_agg("id" ORDER BY "sentAt" DESC, "seq" DESC))[1]::text AS id, max("sentAt") AS at, count(*)::int AS n')
                         ->groupByRaw('"conversationId", '.self::DAY),
                 ];
