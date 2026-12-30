@@ -5,10 +5,11 @@ import { errorMessage, NetworkError } from '@/lib/errors';
 import { appendFile, type PickedFile } from '@/lib/files';
 import { session } from '@/lib/session';
 import { keys, newClientId, putMessage } from './api';
+import type { Mention } from './mentions';
 import type { Message } from './types';
 
 export type Content =
-  | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string }
+  | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string; mentions?: Mention[] }
   | { kind: 'file'; body: string; file: PickedFile }
   | { kind: 'document'; body: string; documentId: string; name: string; size: number | null }
   | { kind: 'voice'; file: PickedFile; seconds: number }
@@ -54,7 +55,13 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
     case 'text':
       return api.post<Message>(
         `${base}/messages`,
-        { clientId, body: item.body, replyToId, quickReplyId: item.quickReplyId },
+        {
+          clientId,
+          body: item.body,
+          replyToId,
+          quickReplyId: item.quickReplyId,
+          mentions: item.mentions?.length ? item.mentions : undefined,
+        },
         item.quickReplyId ? WITH_FILE : undefined,
       );
     case 'document':

@@ -13,6 +13,7 @@ import { haptics } from '@/lib/haptics';
 import { useHandler } from '@/lib/useHandler';
 import { colors, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
+import { PersonAvatar } from './ContactAvatar';
 import { Failure, MessageBubble, Reactions, type BubbleProps } from './MessageBubble';
 import type { Rect } from './MessageFocus';
 import { quotedText } from './Quote';
@@ -22,6 +23,8 @@ import type { Message } from './types';
 /** Até onde o balão acompanha o dedo e a partir de onde soltar responde. */
 const REACH = 72;
 const REPLY_AT = 48;
+/** A foto de quem escreveu num grupo, ao lado do último balão da sequência. */
+const AUTHOR = 30;
 
 /** O que o leitor de tela diz de uma mensagem inteira. */
 export function spokenMessage(message: Message, contactName: string): string {
@@ -118,6 +121,7 @@ export const MessageRow = memo(function MessageRow({
     opacity: interpolate(x.get(), [8, REPLY_AT], [0, 1], 'clamp'),
     transform: [{ scale: interpolate(x.get(), [8, REPLY_AT], [0.5, 1], 'clamp') }],
   }));
+  const authorId = !mine && bubble.contact.isGroup ? message.authorId : null;
   const spoken = actions.filter(({ hidden, disabled: off }) => !hidden && !off);
   const content = (
     <View
@@ -132,6 +136,16 @@ export const MessageRow = memo(function MessageRow({
         <View style={[styles.check, selected && styles.checked, disabled && styles.off]}>
           {selected && <Icon name="check" size="small" color={colors.inverse} />}
         </View>
+      )}
+      {!!authorId && (
+        <Animated.View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[styles.author, moved]}
+        >
+          {bubble.last && <PersonAvatar id={authorId} name={message.author ?? null} size={AUTHOR} />}
+        </Animated.View>
       )}
       <Animated.View
         pointerEvents={selecting ? 'none' : 'auto'}
@@ -178,10 +192,19 @@ export const MessageRow = memo(function MessageRow({
   return <GestureDetector gesture={Gesture.Race(swipe, press)}>{content}</GestureDetector>;
 });
 
-/** Dia e avisos no meio da conversa e a data que flutua no alto dela ao rolar. */
-export const Chip = ({ children, header }: { children: string; header?: boolean }) => (
-  <View style={[styles.chip, { backgroundColor: useFill() }]}>
-    <Text variant="smallStrong" tone="muted" align="center" accessibilityRole={header ? 'header' : undefined}>
+/** O dia no meio da conversa e, ao rolar, a data que flutua no alto dela. */
+export const Chip = ({ children, floating }: { children: string; floating?: boolean }) => (
+  <View style={[styles.chip, floating && styles.floating, { backgroundColor: useFill() }]}>
+    <Text variant="smallStrong" align="center" accessibilityRole={floating ? undefined : 'header'}>
+      {children}
+    </Text>
+  </View>
+);
+
+/** Aviso no meio da conversa: o que mudou no grupo ("Ana entrou") e a importação do celular. */
+export const Notice = ({ children }: { children: string }) => (
+  <View style={styles.notice}>
+    <Text variant="small" align="center">
       {children}
     </Text>
   </View>
@@ -197,7 +220,8 @@ export const UnreadMark = ({ count }: { count: number }): ReactNode => (
 );
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.md + 2, paddingVertical: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: 2 },
+  author: { alignSelf: 'flex-end', width: AUTHOR, height: AUTHOR, marginRight: 6 },
   mine: { justifyContent: 'flex-end' },
   theirs: { justifyContent: 'flex-start' },
   marked: { backgroundColor: colors.primarySoft },
@@ -227,10 +251,23 @@ const styles = StyleSheet.create({
   off: { opacity: 0.4 },
   chip: {
     alignSelf: 'center',
-    marginVertical: space.sm,
+    minWidth: 84,
+    marginTop: space.xxl,
+    marginBottom: space.md,
     paddingHorizontal: space.md,
-    paddingVertical: 5,
+    paddingVertical: 1,
     borderRadius: radius.pill,
+  },
+  floating: { marginVertical: space.sm },
+  notice: {
+    alignSelf: 'center',
+    maxWidth: 288,
+    marginVertical: space.xs,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderCurve: 'continuous',
+    backgroundColor: colors.primarySoft,
   },
   unread: { marginVertical: space.sm, paddingVertical: 6, backgroundColor: colors.primarySoft },
   unreadText: { color: colors.primaryText },

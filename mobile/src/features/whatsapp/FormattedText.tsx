@@ -4,6 +4,7 @@ import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
 import { Text } from '@/components/Text';
 import { openExternalLink } from '@/lib/links';
 import { colors, fonts, space } from '@/theme';
+import { splitMentions } from './mentions';
 
 const MARKS: Record<Mark, TextStyle> = {
   bold: fonts.semibold,
@@ -17,11 +18,14 @@ export function FormattedText({
   text,
   end,
   muted,
+  mentions = [],
 }: {
   text: string;
   /** Depois da última palavra: guarda o lugar da hora na última linha. */
   end?: ReactNode;
   muted?: boolean;
+  /** Os trechos que marcam alguém do grupo ("@Ana"), em destaque. */
+  mentions?: string[];
 }) {
   const blocks = formatBlocks(text);
   return blocks.map(({ quote, parts }, index) => {
@@ -36,7 +40,15 @@ export function FormattedText({
             onPress={part.href ? () => void openExternalLink(part.href!) : undefined}
             suppressHighlighting={!part.href}
           >
-            {part.text}
+            {splitMentions(part.text, mentions).map((piece, at) =>
+              piece.mention ? (
+                <Text key={at} variant="input" tone="primary" style={fonts.medium}>
+                  {piece.text}
+                </Text>
+              ) : (
+                piece.text
+              ),
+            )}
           </Text>
         ))}
         {index === blocks.length - 1 && end}

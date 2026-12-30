@@ -43,3 +43,11 @@ test('se a internet cai no meio do envio, tenta de novo com a mesma identificaç
   const [first, second] = post.mock.calls.map(([, body]) => body.clientId);
   expect(second).toBe(first);
 });
+
+test('num grupo, envia quem foi marcado; sem ninguém, o campo nem vai', async () => {
+  const client = new QueryClient();
+  const mentions = [{ id: 'all', name: 'todos' }];
+  await send(client, 'c3', { ...text('Oi, @todos'), mentions });
+  await send(client, 'c3', { ...text('Oi'), mentions: [] });
+  expect(post.mock.calls.map(([, body]) => body.mentions)).toEqual([mentions, undefined]);
+});

@@ -19,6 +19,8 @@ export interface ConnectionLite {
   needsPin: boolean;
   historySync: string | null;
   historyProgress: number | null;
+  /** O número entra em grupos e cria grupos: só por QR Code, com os grupos ligados. Ausente numa API anterior. */
+  groups?: boolean;
 }
 
 export interface Summary {
@@ -30,10 +32,22 @@ export interface Summary {
   lists: TagRef[];
   transcription: boolean;
   ai: boolean;
+  /** Algum número atende grupos. Ausente numa API anterior. */
+  groups?: boolean;
 }
 
 /** `CLOSED`: arquivadas. `ANY`: todas, para escolher o destino de um encaminhamento. */
-export type Box = 'MINE' | 'UNASSIGNED' | 'UNREAD' | 'FAVORITES' | 'ALL' | 'CLOSED' | 'ANY';
+export type Box = 'MINE' | 'UNASSIGNED' | 'UNREAD' | 'FAVORITES' | 'GROUPS' | 'ALL' | 'CLOSED' | 'ANY';
+
+/** O número do escritório num grupo. */
+export interface GroupLite {
+  size: number;
+  left: boolean;
+  admin: boolean;
+  canSend: boolean;
+  /** "Ana, Bruno, Você": só na conversa aberta. */
+  members?: string;
+}
 
 export interface Conversation {
   id: string;
@@ -62,6 +76,8 @@ export interface Conversation {
   markedUnread: boolean;
   /** Só no número por QR Code. Ausentes numa API anterior. */
   isGroup?: boolean;
+  /** Falta também num grupo que o WhatsApp ainda não descreveu. */
+  group?: GroupLite;
   /** Quando a foto do perfil foi guardada; muda com ela. */
   photoAt?: string | null;
 }
@@ -86,13 +102,17 @@ export interface Quoted {
   text?: string | null;
   mediaName?: string | null;
   mediaReady?: boolean;
+  /** Quem escreveu, num grupo. */
+  author?: string | null;
+  authorId?: string | null;
 }
 
 export interface Message {
   id: string;
   clientId: string | null;
-  direction: 'IN' | 'OUT';
-  origin: 'CUSTOMER' | 'OFFICE' | 'PHONE' | 'AI';
+  /** `NONE`: aviso do grupo ("Ana saiu"). */
+  direction: 'IN' | 'OUT' | 'NONE';
+  origin: 'CUSTOMER' | 'OFFICE' | 'PHONE' | 'AI' | 'SYSTEM';
   type: string;
   body: string | null;
   payload: {
@@ -116,11 +136,29 @@ export interface Message {
   status: MessageStatus;
   error: string | null;
   sentBy: string | null;
-  /** Quem escreveu, nas mensagens de grupo. */
+  /** Quem escreveu, nas mensagens de grupo; "~Nome" para quem não está salvo. Os campos do grupo faltam numa API anterior. */
   author?: string | null;
+  /** Endereço de quem escreveu: a cor do nome sai dele. */
+  authorId?: string | null;
+  /** Só de quem não está salvo. */
+  authorPhone?: string | null;
+  authorContactId?: string | null;
+  /** Os trechos do texto que marcam alguém ("@Ana"). */
+  mentions?: string[];
+  mentionsMe?: boolean;
+  /** Quem reagiu, e com o quê. */
+  reactors?: Reactor[];
+  /** Texto do aviso, quando `type` é `notice`. */
+  notice?: string | null;
   sentAt: string;
   edited: boolean;
   revoked: boolean;
+}
+
+export interface Reactor {
+  emoji: string;
+  name: string;
+  me: boolean;
 }
 
 export interface MessagesPage {

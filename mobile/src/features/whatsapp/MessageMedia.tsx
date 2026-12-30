@@ -15,7 +15,7 @@ import { plural } from '@/lib/format';
 import { alpha, colors, gradient, radius, space } from '@/theme';
 import { keys } from './api';
 import { AudioStrip, SPEAKER } from './AudioStrip';
-import { ContactAvatar, type AvatarOf } from './ContactAvatar';
+import { ContactAvatar, PersonAvatar, type AvatarOf } from './ContactAvatar';
 import {
   isPicture,
   isSound,
@@ -82,7 +82,11 @@ function Speaker({ message, contact }: { message: Message; contact: AvatarOf }) 
   return (
     <View>
       {received && message.author ? (
-        <Avatar size={SPEAKER} name={message.author} />
+        message.authorId ? (
+          <PersonAvatar id={message.authorId} name={message.author} size={SPEAKER} />
+        ) : (
+          <Avatar size={SPEAKER} name={message.author} />
+        )
       ) : received ? (
         <ContactAvatar conversation={contact} size={SPEAKER} />
       ) : (

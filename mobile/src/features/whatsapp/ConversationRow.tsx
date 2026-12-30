@@ -1,4 +1,3 @@
-import { listTime } from '@orvya/shared/whatsapp';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Counter } from '@/components/Badge';
 import { Icon, type IconName } from '@/components/Icon';
@@ -6,17 +5,20 @@ import { Menu, spokenActions, type MenuAction } from '@/components/Menu';
 import { RowLine, useBackdrop } from '@/components/Surface';
 import { SwipeRow, type SwipeAction, type SwipeItem } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
-import { colors, space, typography } from '@/theme';
+import { colors, space } from '@/theme';
 import { ContactAvatar } from './ContactAvatar';
+import { previewAuthor } from './groups';
 import { isUnread } from './labels';
-import { quotedText, TYPE_ICON } from './Quote';
+import { quotedText, TYPE_SIGN } from './Quote';
+import { InlineIcon, StatusSign } from './Signs';
 import { lastStatusOf, STATUS } from './status';
+import { rowTime } from './timeline';
 import type { Conversation } from './types';
 
 const ANDROID = Platform.OS === 'android';
-/** A foto da lista e a distância até o nome, as do WhatsApp de cada plataforma: as arquivadas, em cima, se alinham com elas. */
-export const PHOTO = ANDROID ? 52 : 58;
-export const PHOTO_GAP = ANDROID ? space.md : space.md + 2;
+/** A foto da lista e a distância até o nome, as do WhatsApp Business: as arquivadas, em cima, se alinham com elas. */
+export const PHOTO = 56;
+export const PHOTO_GAP = space.md;
 /** No Android, segurar a linha seleciona, como no WhatsApp de lá; no iPhone, abre o menu com a linha em destaque. */
 const HOLD_SELECTS = ANDROID;
 
@@ -60,8 +62,9 @@ export function ConversationRow({
   const pending = isUnread(conversation);
   const preview = previewOf(conversation);
   const status = lastStatusOf(conversation);
-  const kind = TYPE_ICON[conversation.lastMessage?.type ?? ''];
-  const time = lastMessageAt && listTime(lastMessageAt);
+  const author = previewAuthor(conversation);
+  const kind = TYPE_SIGN[conversation.lastMessage?.type ?? ''];
+  const time = lastMessageAt && rowTime(lastMessageAt);
   const details = [number, assignedTo?.name].filter(Boolean).join(' · ');
   const menu = { actions };
   const row = (
@@ -73,7 +76,7 @@ export function ConversationRow({
         unread > 0
           ? `${unread} ${unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`
           : markedUnread && 'marcada como não lida',
-        preview,
+        author ? `${author}: ${preview}` : preview,
         status && STATUS[status].label.toLowerCase(),
         time,
         handoffReason && 'precisa da equipe',
@@ -99,7 +102,7 @@ export function ConversationRow({
         selected && { backgroundColor: colors.primarySoft },
       ]}
     >
-      <View>
+      <View style={styles.photo}>
         <ContactAvatar conversation={conversation} size={PHOTO} />
         {selected && (
           <View style={styles.check}>
@@ -113,37 +116,41 @@ export function ConversationRow({
             {name}
           </Text>
           {time && (
-            <Text
-              variant={ANDROID ? 'small' : 'body'}
-              tone={pending ? 'primary' : 'muted'}
-              maxFontSizeMultiplier={1.3}
-            >
+            <Text tone={pending ? 'primary' : 'muted'} maxFontSizeMultiplier={1.3}>
               {time}
             </Text>
           )}
         </View>
         <View style={[styles.line, styles.preview]}>
-          {(status || kind) && (
-            <View style={styles.signs}>
-              {status && <Icon name={STATUS[status].icon} size="small" color={STATUS[status].color} />}
-              {kind && <Icon name={kind} size="small" color={colors.muted} />}
-            </View>
-          )}
+          {/* Os sinais ficam dentro do texto: a segunda linha começa embaixo deles, na mesma margem do nome. */}
           <Text
             tone={pending ? 'default' : 'muted'}
             numberOfLines={details || handoffReason ? 1 : 2}
             style={styles.grow}
           >
+            {status && (
+              <>
+                <StatusSign status={status} height={11} />{' '}
+              </>
+            )}
+            {!!author && `${author}: `}
+            {kind && (
+              <>
+                <InlineIcon name={kind} size={15} color={colors.muted} />{' '}
+              </>
+            )}
             {preview}
           </Text>
-          {blocked && <Mark icon="ban" />}
-          {muted && <Mark icon="bell-slash" />}
-          {pinned && <Mark icon="pin" />}
-          {unread > 0 ? (
-            <Counter value={unread} tone="primary" />
-          ) : (
-            markedUnread && <View style={styles.dot} />
-          )}
+          <View style={styles.marks}>
+            {blocked && <Mark icon="ban" />}
+            {muted && <Mark icon="bell-slash" />}
+            {pinned && <Mark icon="pin" />}
+            {unread > 0 ? (
+              <Counter value={unread} tone="primary" />
+            ) : (
+              markedUnread && <View style={styles.dot} />
+            )}
+          </View>
         </View>
         {!!(details || handoffReason) && (
           <Text variant="small" tone="muted" numberOfLines={1}>
@@ -156,7 +163,7 @@ export function ConversationRow({
             {details}
           </Text>
         )}
-        {!last && <RowLine inset={0} />}
+        {!last && <RowLine inset={0} end={space.lg} />}
       </View>
     </Pressable>
   );
@@ -174,35 +181,35 @@ export function ConversationRow({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: PHOTO_GAP, paddingLeft: space.lg },
-  // No iPhone, toda linha tem a altura de duas de prévia, com o texto no alto, na direção da foto.
+  // Toda linha tem a altura de duas de prévia, com o alto do nome na direção do alto da foto.
+  row: { flexDirection: 'row', gap: PHOTO_GAP, paddingLeft: space.lg },
+  photo: { paddingTop: space.sm + 2 },
   body: {
     flex: 1,
     minWidth: 0,
-    minHeight: ANDROID ? 76 : 84,
-    justifyContent: ANDROID ? 'center' : 'flex-start',
-    gap: 2,
-    paddingVertical: ANDROID ? space.sm : space.sm + 2,
+    minHeight: 80,
+    paddingTop: space.sm + 2,
+    paddingBottom: space.sm,
     paddingRight: space.lg,
   },
   line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  // As marcas e o contador ficam na primeira linha da prévia, embaixo da hora.
+  // As marcas e o contador ficam na primeira linha da prévia, embaixo da hora. Sem nenhum, o lugar deles continua vazio.
   preview: { alignItems: 'flex-start' },
-  // Na altura da primeira linha da prévia e perto dela, como no WhatsApp.
-  signs: {
+  marks: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-    height: typography.body.lineHeight,
-    marginRight: -space.xs + 2,
+    justifyContent: 'flex-end',
+    gap: 6,
+    minWidth: 27,
+    minHeight: 20,
   },
   grow: { flex: 1, minWidth: 0 },
-  dot: { width: 12, height: 12, marginTop: space.xs, borderRadius: 6, backgroundColor: colors.primary },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.primary },
   handoff: { color: colors.warningText },
   check: {
     position: 'absolute',
     right: -2,
-    bottom: -2,
+    top: PHOTO - 10,
     width: 22,
     height: 22,
     alignItems: 'center',

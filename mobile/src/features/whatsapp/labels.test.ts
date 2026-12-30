@@ -1,4 +1,4 @@
-import { blockedReason, boxCount, canSend } from './labels';
+import { blockedReason, boxCount, boxesOf, canSend } from './labels';
 import type { ConnectionLite, Summary } from './types';
 
 const connection: ConnectionLite = {
@@ -24,6 +24,26 @@ it('só escreve com permissão, contato liberado e número em ordem', () => {
   );
   expect(blockedReason({ ...connection, suspended: true }, true, false)).toMatch(/limite do plano/);
   expect(blockedReason({ ...connection, needsPin: true }, true, false)).toMatch(/PIN/);
+});
+
+it('num grupo, diz quando o número saiu e quando só os administradores escrevem', () => {
+  const group = { size: 4, left: false, admin: false, canSend: true };
+  expect(blockedReason(connection, true, false, group)).toBeNull();
+  expect(blockedReason(connection, true, false, { ...group, canSend: false })).toMatch(/administradores/);
+  expect(blockedReason(connection, true, false, { ...group, left: true, canSend: false })).toMatch(
+    /não faz mais parte/,
+  );
+  // Sem permissão ou sem conexão, o motivo é esse, e não o grupo.
+  expect(blockedReason(connection, false, false, { ...group, left: true })).toMatch(/só de leitura/);
+  expect(blockedReason(undefined, true, false, { ...group, canSend: false })).toMatch(/desconectado/);
+});
+
+it('o filtro de grupos só existe com um número que os atende', () => {
+  const values = (summary: Partial<Summary>) => boxesOf(summary as Summary).map(({ value }) => value);
+  expect(values({ groups: true })).toContain('GROUPS');
+  expect(values({ groups: false })).not.toContain('GROUPS');
+  // Uma API anterior não diz nada.
+  expect(values({})).not.toContain('GROUPS');
 });
 
 it('começa conversa só por número conectado, dentro do plano e com o PIN informado', () => {

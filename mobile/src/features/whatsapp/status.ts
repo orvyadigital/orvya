@@ -25,6 +25,10 @@ export const lastStatusOf = ({ lastMessage }: Conversation): SentStatus | null =
     ? lastMessage.status
     : null;
 
+/** Aviso do grupo ("Ana saiu"), no meio da conversa: não é de ninguém, e não se responde nem se reage a ele. */
+export const isNotice = ({ type, direction }: Pick<Message, 'type' | 'direction'>) =>
+  type === 'notice' || direction === 'NONE';
+
 /** Quem escreveu pelo escritório ou, num grupo, pelo outro lado: aparece na primeira mensagem de cada sequência. */
 export const senderOf = ({ origin, sentBy, author }: Message): string | null =>
   origin === 'AI'
@@ -36,5 +40,5 @@ export const senderOf = ({ origin, sentBy, author }: Message): string | null =>
         : (author ?? null);
 
 /** A reação vale para o que chegou ao cliente ou veio dele. */
-export const isReactable = ({ revoked, status }: Message) =>
-  !revoked && !['SENDING', 'FAILED', 'UNCONFIRMED'].includes(status);
+export const isReactable = ({ revoked, status, type, direction }: Message) =>
+  !revoked && !isNotice({ type, direction }) && !['SENDING', 'FAILED', 'UNCONFIRMED'].includes(status);

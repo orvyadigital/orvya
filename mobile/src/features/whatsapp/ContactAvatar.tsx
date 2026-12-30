@@ -59,6 +59,19 @@ export function ContactAvatar({ conversation, size }: { conversation: AvatarOf; 
   );
 }
 
+/** Alguém de um grupo: as iniciais na cor da pessoa. O WhatsApp não manda a foto de cada membro. */
+export function PersonAvatar({ id, name, size }: { id: string; name: string | null; size: number }) {
+  return (
+    <ContactAvatar
+      size={size}
+      conversation={{ id, contact: null, profileName: name, isGroup: false, photoAt: null }}
+    />
+  );
+}
+
+/** A cor do nome de quem escreve num grupo: sempre a mesma para a mesma pessoa, e a das iniciais dela. */
+export const nameColorOf = (id: string): Color => lookOf(id).text;
+
 const styles = StyleSheet.create({
   box: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

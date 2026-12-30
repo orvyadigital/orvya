@@ -169,7 +169,7 @@ export function AudioStrip({
           </View>
         </GestureDetector>
         <View style={styles.foot}>
-          <Text variant="tiny" tone="muted" maxFontSizeMultiplier={1.2}>
+          <Text variant="small" tone="muted">
             {duration(playing || at > 0 || dragged !== null ? part * length : length)}
           </Text>
           {meta}

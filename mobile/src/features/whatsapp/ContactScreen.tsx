@@ -1,61 +1,76 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
-import { LiquidGlass } from '@/components/Glass';
-import { Icon, type IconName } from '@/components/Icon';
 import { SkeletonRows } from '@/components/Loading';
 import { MenuGroup, MenuRow, SwitchRow } from '@/components/Row';
-import { ScrollScreen } from '@/components/Screen';
-import { LookupSheet, OptionSheet } from '@/components/Select';
+import { LookupSheet } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
-import { Banner, QueryView } from '@/components/States';
-import { Text } from '@/components/Text';
+import { QueryView } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { openForm } from '@/features/comum/context';
 import { suggest } from '@/features/comum/lookups';
+import { OpenItems } from '@/features/contatos/OpenItems';
+import { chargeText } from '@/features/contatos/overview';
+import { useContact, useContactPeek } from '@/features/contatos/queries';
 import { useMessageContext } from '@/features/mensagens/queries';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { colors, radius, space } from '@/theme';
-import {
-  refreshConversations,
-  useConversation,
-  useConversationPeople,
-  useUpdateConversation,
-  useWhatsAppSummary,
-} from './api';
+import { money } from '@/lib/format';
+import { goBack } from '@/lib/navigation';
+import { space } from '@/theme';
+import { PickGroupSheet } from './AddPeopleSheet';
+import { refreshConversations, useConversation, useUpdateConversation, useWhatsAppSummary } from './api';
 import { ContactAvatar } from './ContactAvatar';
+import { AssignRows, CareGroups, MatterGroup, MuteRow } from './ConversationCare';
+import { fillDraft } from './drafts';
+import { hasGroups } from './groups';
+import { GroupScreen } from './GroupScreen';
+import { InfoGroup, InfoHead, InfoScreen, InfoTiles, Note, PersonRow } from './InfoParts';
+import { canSend } from './labels';
+import { NewGroupSheet } from './NewGroupSheet';
 import type { ConversationDetail } from './types';
+import { useConversationActions } from './useConversationActions';
 
 /** Processos e atendimentos à mostra; o resto fica na ficha do contato. */
 const SHOWN = 5;
+const TITLE = 'Dados do contato';
 const go = (href: string) => () => router.push(href as Href);
 
-/** Quem está do outro lado: ficha, responsável, processo da conversa, processos e atendimentos do cliente. */
+/** Quem está do outro lado: a pessoa ou, num grupo, os dados dele. */
 export function ContactScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useConversation(id);
-  return (
-    <>
-      <Stack.Screen options={{ title: 'Dados do contato' }} />
-      <QueryView query={query} loading={<SkeletonRows rows={6} />}>
-        {(conversation) => <Details conversation={conversation} />}
-      </QueryView>
-    </>
+  const conversation = query.data;
+  if (!conversation)
+    return (
+      <InfoScreen title={TITLE}>
+        <QueryView query={query} loading={<SkeletonRows rows={6} />}>
+          {() => null}
+        </QueryView>
+      </InfoScreen>
+    );
+  // Uma API anterior não descreve os grupos: vale a tela de sempre.
+  return conversation.isGroup && conversation.group ? (
+    <GroupScreen conversation={conversation} />
+  ) : (
+    <Details conversation={conversation} />
   );
 }
 
 function Details({ conversation }: { conversation: ConversationDetail }) {
-  const { id, name, phone, contact, matter, secrecy, assignedTo, suggestions } = conversation;
+  const { id, name, phone, contact, matter, suggestions, isGroup } = conversation;
   const client = useQueryClient();
   const perms = usePerms();
+  const toast = useToast();
   const summary = useWhatsAppSummary();
   const update = useUpdateConversation(id);
-  const people = useConversationPeople(id, true);
   const context = useMessageContext(contact?.id ?? null);
+  const peek = useContactPeek(contact?.id ?? null);
+  const actions = useConversationActions(summary.data, () => router.dismissTo('/conversas' as Href));
+  const care = actions.careOf(conversation);
   const consultations = useQuery({
     queryKey: ['consultations', 'whatsapp', contact?.id],
     queryFn: ({ signal }) =>
@@ -66,75 +81,93 @@ function Details({ conversation }: { conversation: ConversationDetail }) {
       ),
     enabled: !!contact,
   });
-  const [linking, setLinking] = useState<'contact' | 'matter' | null>(null);
-  const [assigning, setAssigning] = useState(false);
+  const [linking, setLinking] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [grouping, setGrouping] = useState<'new' | 'add' | null>(null);
 
   const canEdit = !perms.readOnly && perms.can('records.create');
-  // Processo em segredo de justiça que a pessoa não vê: só quem o acompanha troca o vínculo.
-  const canEditMatter = canEdit && !(secrecy && matter && !matter.id);
-  const aiMode = summary.data?.connections.find((one) => one.id === conversation.connectionId)?.aiMode;
+  /** Só quem pode mudar o cadastro vê "Editar". */
+  const card = useContact(contact?.id ?? '', !!contact && canEdit);
+  const connections = summary.data?.connections ?? [];
+  const groups = !!phone && !isGroup && canEdit && connections.some((one) => hasGroups(one) && canSend(one));
   const matters = context.data?.matters ?? [];
   const origin = {
     contact: contact && { id: contact.id, label: contact.name },
     matter: matter?.id ? { id: matter.id, label: matter.title } : null,
   };
-  const options = people.data ?? (assignedTo ? [assignedTo] : []);
+  const call = () =>
+    void Linking.openURL(`tel:${phone!.trim().startsWith('+') ? '+' : ''}${phone!.replace(/\D/g, '')}`).catch(
+      () => toast.error('Este aparelho não faz ligações.'),
+    );
   return (
-    <ScrollScreen
-      grouped
+    <InfoScreen
+      title={TITLE}
+      name={name}
+      action={
+        contact && canEdit && card.data?.canEdit
+          ? {
+              title: 'Editar',
+              spoken: 'Editar contato',
+              onPress: go(`/contatos/${contact.id}/editar?de=conversa`),
+            }
+          : undefined
+      }
       onRefresh={() =>
-        Promise.all([refreshConversations(client, id), context.refetch(), consultations.refetch()])
+        Promise.all([
+          refreshConversations(client, id),
+          // Sem contato, não há o que buscar dele.
+          ...(contact ? [context.refetch(), consultations.refetch(), peek.refetch()] : []),
+        ])
       }
     >
-      <View style={styles.head}>
-        <ContactAvatar conversation={conversation} size={96} />
-        <Text variant="title" align="center" selectable>
-          {name}
-        </Text>
-        <Text tone="muted" align="center" selectable>
-          {[phone !== name && phone, contact?.isClient && 'Cliente'].filter(Boolean).join(' · ')}
-        </Text>
-        {!contact && !!conversation.profileName && (
-          <Text variant="small" tone="muted">
-            Nome no perfil do WhatsApp
-          </Text>
-        )}
-      </View>
-      {canEdit && (
-        <View style={styles.tools}>
-          {!contact && (
-            <Tool icon="user-plus" label="Contato" spoken="Criar contato" onPress={() => setCreating(true)} />
-          )}
-          {perms.canCreateActivity('TASK') && (
-            <Tool
-              icon="check-square"
-              label="Atividade"
-              spoken="Criar atividade"
-              onPress={() => openForm('/atividades/nova', origin, { tipo: 'TASK' })}
-            />
-          )}
-          {contact && (
-            <Tool
-              icon="comments"
-              label="Atendimento"
-              spoken="Criar atendimento"
-              onPress={() => openForm('/atendimentos/novo', origin)}
-            />
-          )}
-        </View>
-      )}
+      <InfoHead
+        photo={<ContactAvatar conversation={conversation} size={120} />}
+        name={name}
+        detail={[phone !== name && phone, contact?.isClient && 'Cliente'].filter(Boolean).join(' · ')}
+        note={!contact && !isGroup && conversation.profileName ? 'Nome no perfil do WhatsApp' : undefined}
+      />
+      <InfoTiles
+        items={[
+          { icon: 'phone', label: 'Ligar', hidden: !phone || !!isGroup, onPress: call },
+          {
+            icon: 'check-square',
+            label: 'Atividade',
+            spoken: 'Criar atividade',
+            hidden: !canEdit || !perms.canCreateActivity('TASK'),
+            onPress: () => openForm('/atividades/nova', origin, { tipo: 'TASK' }),
+          },
+          {
+            icon: 'comments',
+            label: 'Atendimento',
+            spoken: 'Criar atendimento',
+            hidden: !canEdit || !contact,
+            onPress: () => openForm('/atendimentos/novo', origin),
+          },
+          {
+            icon: 'user-plus',
+            label: 'Contato',
+            spoken: 'Criar contato',
+            hidden: !canEdit || !!contact || !!isGroup,
+            onPress: () => setCreating(true),
+          },
+        ]}
+      />
 
       {contact ? (
-        <MenuGroup title="Contato">
-          <MenuRow icon="user" label={contact.name} last={!canEdit} onPress={go(`/contatos/${contact.id}`)} />
+        <InfoGroup>
+          <MenuRow
+            icon="user"
+            label="Ficha do contato"
+            value={contact.name === name ? undefined : contact.name}
+            last={!canEdit}
+            onPress={go(`/contatos/${contact.id}`)}
+          />
           {canEdit && (
-            <MenuRow icon="exchange" label="Trocar contato" last onPress={() => setLinking('contact')} />
+            <MenuRow icon="exchange" label="Trocar contato" last onPress={() => setLinking(true)} />
           )}
-        </MenuGroup>
+        </InfoGroup>
       ) : (
-        <MenuGroup
-          title="Contato"
+        <InfoGroup
           footer={
             suggestions.length > 1
               ? 'Mais de um contato tem este telefone. Escolha qual é.'
@@ -154,70 +187,21 @@ function Details({ conversation }: { conversation: ConversationDetail }) {
             />
           ))}
           {canEdit ? (
-            <MenuRow icon="link" label="Já é contato" last onPress={() => setLinking('contact')} />
+            <MenuRow icon="link" label="Já é contato" last onPress={() => setLinking(true)} />
           ) : (
             !suggestions.length && <Note>Ainda não está nos contatos.</Note>
           )}
-        </MenuGroup>
+        </InfoGroup>
       )}
 
-      <MenuGroup title="Atendimento da conversa">
-        <MenuRow
-          icon="user-check"
-          label="Responsável"
-          value={assignedTo?.name ?? 'Ninguém'}
-          disabled={!canEdit || update.isPending}
-          last={!(aiMode === 'AUTO' && !secrecy && conversation.status === 'OPEN')}
-          onPress={() => setAssigning(true)}
-        />
-        {aiMode === 'AUTO' && !secrecy && conversation.status === 'OPEN' && (
-          <SwitchRow
-            icon="assistant"
-            label="Orvya IA responde esta conversa"
-            value={conversation.aiState !== 'HUMAN'}
-            disabled={!canEdit || update.isPending}
-            last
-            onChange={(ai) => update.mutate({ ai })}
-          />
-        )}
-      </MenuGroup>
-
-      <MenuGroup title="Processo da conversa">
-        {matter?.id ? (
-          <MenuRow
-            icon="gavel"
-            label={matter.title}
-            last={!canEditMatter}
-            onPress={go(`/processos/${matter.id}`)}
-          />
-        ) : (
-          <Note>{matter?.title ?? 'Nenhum processo vinculado.'}</Note>
-        )}
-        {canEditMatter && (
-          <MenuRow
-            icon={matter ? 'exchange' : 'link'}
-            label={matter ? 'Trocar processo' : 'Vincular processo'}
-            last={!matter}
-            onPress={() => setLinking('matter')}
-          />
-        )}
-        {canEditMatter && matter && (
-          <MenuRow
-            icon="times"
-            label="Desvincular processo"
-            hideArrow
-            last
-            disabled={update.isPending}
-            onPress={() => update.mutate({ matterId: null })}
-          />
-        )}
-      </MenuGroup>
-      {secrecy && (
-        <Banner tone="info">Segredo de justiça: o Orvya IA e a transcrição ficam desligados aqui.</Banner>
-      )}
+      <InfoGroup>
+        <MuteRow conversation={conversation} onPress={care.mute.onPress} />
+        <AssignRows conversation={conversation} onLists={care.lists} />
+      </InfoGroup>
+      <MatterGroup conversation={conversation} />
 
       {contact && (
-        <MenuGroup title="Processos do cliente">
+        <InfoGroup title="Processos do cliente">
           {matters.slice(0, SHOWN).map((one, index) => (
             <MenuRow
               key={one.id}
@@ -231,10 +215,10 @@ function Details({ conversation }: { conversation: ConversationDetail }) {
           {matters.length > SHOWN && (
             <MenuRow icon="user" label="Ver todos na ficha" last onPress={go(`/contatos/${contact.id}`)} />
           )}
-        </MenuGroup>
+        </InfoGroup>
       )}
       {contact && (
-        <MenuGroup title="Atendimentos">
+        <InfoGroup title="Atendimentos">
           {consultations.data?.items.map((one, index, all) => (
             <MenuRow
               key={one.id}
@@ -247,33 +231,57 @@ function Details({ conversation }: { conversation: ConversationDetail }) {
           {!consultations.data?.items.length && (
             <Note>{consultations.isPending ? 'Carregando…' : 'Nenhum atendimento.'}</Note>
           )}
-        </MenuGroup>
+        </InfoGroup>
       )}
 
-      <OptionSheet
-        open={assigning}
-        onClose={() => setAssigning(false)}
-        title="Responsável"
-        options={options.map((one) => ({ value: one.id, label: one.name }))}
-        value={assignedTo?.id ?? null}
-        clearLabel="Sem responsável"
-        onSelect={(assignedToId) => update.mutate({ assignedToId })}
-      />
+      {contact && peek.data && (
+        <OpenItems
+          peek={peek.data}
+          hideChat
+          chargeMenu={(charge) =>
+            charge.chargeUrl && canEdit
+              ? {
+                  actions: [
+                    {
+                      label: 'Colocar o link na mensagem',
+                      icon: 'message-dots',
+                      onPress: () => {
+                        fillDraft(id, chargeText(charge, money));
+                        goBack();
+                      },
+                    },
+                    {
+                      label: 'Abrir cobrança',
+                      icon: 'receipt',
+                      onPress: go(`/financeiro/lancamentos/${charge.id}`),
+                    },
+                  ],
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {groups && (
+        <InfoGroup title="Grupos">
+          <PersonRow
+            icon="users"
+            label={`Criar grupo com ${firstNameOf(name)}`}
+            onPress={() => setGrouping('new')}
+          />
+          <PersonRow icon="user-plus" label="Adicionar ao grupo" last onPress={() => setGrouping('add')} />
+        </InfoGroup>
+      )}
+
+      <CareGroups conversation={conversation} care={care} />
+
       <LookupSheet
-        open={linking === 'contact'}
-        onClose={() => setLinking(null)}
+        open={linking}
+        onClose={() => setLinking(false)}
         title="Vincular contato"
         selectedIds={contact ? [contact.id] : []}
         onSelect={(one) => update.mutate({ contactId: one.id })}
         {...suggest('contact')}
-      />
-      <LookupSheet
-        open={linking === 'matter'}
-        onClose={() => setLinking(null)}
-        title="Vincular processo"
-        selectedIds={matter?.id ? [matter.id] : []}
-        onSelect={(one) => update.mutate({ matterId: one.id })}
-        {...suggest('matter')}
       />
       <CreateContactSheet
         open={creating}
@@ -281,45 +289,31 @@ function Details({ conversation }: { conversation: ConversationDetail }) {
         onClose={() => setCreating(false)}
         onCreated={(contactId) => update.mutate({ contactId })}
       />
-    </ScrollScreen>
+      {groups && (
+        <>
+          <NewGroupSheet
+            open={grouping === 'new'}
+            connections={connections}
+            connectionId={conversation.connectionId}
+            people={[{ name, phone }]}
+            onClose={() => setGrouping(null)}
+            onOpen={(opened) => router.push(`/conversas/${opened}` as Href)}
+          />
+          <PickGroupSheet
+            open={grouping === 'add'}
+            phone={phone}
+            name={name}
+            onClose={() => setGrouping(null)}
+          />
+        </>
+      )}
+      {actions.sheet}
+    </InfoScreen>
   );
 }
 
-/** O que se cria a partir da conversa: botões de vidro lado a lado, com o ícone em cima do nome, como os do WhatsApp. */
-function Tool({
-  icon,
-  label,
-  spoken,
-  onPress,
-}: {
-  icon: IconName;
-  label: string;
-  /** O nome inteiro, para o leitor de tela. */
-  spoken: string;
-  onPress: () => void;
-}) {
-  return (
-    <LiquidGlass style={styles.tool}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={spoken}
-        onPress={onPress}
-        style={({ pressed }) => [styles.toolPress, pressed && styles.toolPressed]}
-      >
-        <Icon name={icon} size="button" color={colors.link} />
-        <Text variant="small" numberOfLines={1} maxFontSizeMultiplier={1.2}>
-          {label}
-        </Text>
-      </Pressable>
-    </LiquidGlass>
-  );
-}
-
-const Note = ({ children }: { children: string }) => (
-  <Text tone="muted" style={styles.note}>
-    {children}
-  </Text>
-);
+/** "Criar grupo com Ana": o primeiro nome basta. Um telefone no lugar do nome fica inteiro. */
+const firstNameOf = (name: string) => (/\p{L}/u.test(name) ? name.trim().split(/\s+/)[0] : name);
 
 /** Criação em um passo: nome e telefone já vêm da conversa; o resto se completa depois, na ficha. */
 function CreateContactSheet({
@@ -396,17 +390,5 @@ function CreateContactSheet({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  head: { alignItems: 'center', gap: space.xs, paddingVertical: space.md },
-  tools: { flexDirection: 'row', gap: space.sm },
-  tool: { flex: 1, borderRadius: radius.card, borderCurve: 'continuous' },
-  toolPress: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    minHeight: 68,
-    paddingHorizontal: space.xs,
-  },
-  toolPressed: { opacity: 0.6 },
-  note: { padding: space.lg, color: colors.muted },
   fields: { gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.md },
 });

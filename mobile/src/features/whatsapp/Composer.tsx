@@ -13,31 +13,32 @@ import {
   type TextStyle as Mark,
 } from '@orvya/shared/whatsapp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Keyboard,
+  ActivityIndicator,
   Platform,
   ScrollView,
   StyleSheet,
   TextInput,
   useWindowDimensions,
   View,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { IconButton } from '@/components/Button';
 import type { TextInputRef } from '@/components/Field';
-import { Glass, LiquidGlass } from '@/components/Glass';
-import { Icon, type IconName } from '@/components/Icon';
+import { Glyph, Icon, type IconName } from '@/components/Icon';
+import { PressScale } from '@/components/PressScale';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
-import { useBackClose } from '@/lib/useBackClose';
-import { colors, floatingShadow, radius, size, space, typography } from '@/theme';
+import { colors, hairline, radius, space, typography } from '@/theme';
 import { useQuickReplies } from './api';
-import { AttachSheet, type AttachAction } from './AttachSheet';
-import { getDraft, setDraft } from './drafts';
-import { EmojiGrid, EmojiSheet } from './EmojiPanel';
+import type { AttachAction, AttachPanelState } from './AttachPanel';
+import { getDraft, setDraft, watchDraft } from './drafts';
+import { EmojiSheet } from './EmojiPanel';
+import { mentionables, useGroup } from './groups';
+import { MentionList } from './MentionList';
+import { findMention, matchMentions, mentionsIn, type Mention } from './mentions';
 import { send } from './outbox';
 import { QuickRepliesSheet, QuickReplyForm, type ReplyDraft } from './QuickReplies';
 import { Quote, quoteOf } from './Quote';
@@ -50,8 +51,8 @@ import { isHandsFree, MIC, MicButton, SendButton, useVoiceDrag, VoiceBar, VoiceP
 
 const ANDROID = Platform.OS === 'android';
 const MAX_TEXT = 4096;
-/** Altura do quadro de emojis, perto da do teclado que ele substitui. */
-const EMOJI_HEIGHT = 280;
+/** Altura do campo com uma linha. */
+const FIELD = 30;
 
 const MARKS: { style: Mark; icon: IconName; label: string }[] = [
   { style: 'bold', icon: 'bold', label: 'Negrito' },
@@ -66,10 +67,10 @@ const BLOCKS: { kind: BlockStyle; icon: IconName; label: string }[] = [
 ];
 
 /**
- * Caixa da conversa. No iPhone, tudo flutua em vidro sobre as mensagens: o "+" à esquerda, o campo no meio, com o adesivo que
- * abre os emojis, e a câmera e o microfone à direita. No Android, tudo dentro da pílula, com os emojis à esquerda, e o botão
- * redondo fora dela: como em cada WhatsApp. Com texto, a câmera sai e o microfone vira o enviar. As fotos e os arquivos
- * escolhidos aqui vão para a conferência (SendStage.tsx), que cobre a conversa.
+ * Caixa da conversa, como a do WhatsApp Business nos dois sistemas: o "+" solto à esquerda, o campo em pílula no meio e, fora
+ * dele, a câmera e o microfone redondo. Com texto, a câmera sai e o microfone vira o enviar. O "+" troca o teclado pelo painel
+ * (AttachPanel.tsx), onde está tudo o mais que se faz daqui. As fotos e os arquivos escolhidos vão para a conferência
+ * (SendStage.tsx), que cobre a conversa.
  */
 export function Composer({
   conversation,
@@ -78,6 +79,7 @@ export function Composer({
   canSuggest,
   onTemplate,
   stage,
+  panel,
 }: {
   conversation: ConversationDetail;
   replyTo: Message | null;
@@ -88,8 +90,10 @@ export function Composer({
   onTemplate?: () => void;
   /** Escolhe os arquivos que vão para a conferência. */
   stage: Stage;
+  /** O painel do "+", que sobe a caixa e as mensagens. */
+  panel: AttachPanelState;
 }) {
-  const { id } = conversation;
+  const { id, group } = conversation;
   const client = useQueryClient();
   const toast = useToast();
   const window = useWindowDimensions();
@@ -97,18 +101,21 @@ export function Composer({
   const [text, setText] = useState(() => getDraft(id));
   const [selection, setSelection] = useState<Selection>({ start: text.length, end: text.length });
   const [slash, setSlash] = useState<Slash | null>(null);
+  /** A @ que está sendo escrita, num grupo. */
+  const [tag, setTag] = useState<(Selection & { query: string }) | null>(null);
   /** Lista fechada pela pessoa: não reabre enquanto a mesma "/" continuar no texto. */
   const dismissed = useRef<number | null>(null);
   /** Resposta rápida com anexo escolhida: o arquivo sai do cadastro, com o texto da caixa junto. */
   const [withFile, setWithFile] = useState<QuickReply | null>(null);
-  const [attaching, setAttaching] = useState(false);
   const [emojis, setEmojis] = useState(false);
   const [managing, setManaging] = useState(false);
   const [draft, setReplyDraft] = useState<ReplyDraft | null>(null);
-  const [width, setWidth] = useState(window.width);
   const drag = useVoiceDrag();
   const replies = useQuickReplies();
-  /** A folha de emojis do iPhone cobre o teclado, que só volta para quem estava escrevendo ou escolheu um. */
+  // Os membros só são buscados quando alguém é marcado.
+  const members = useGroup(id, !!group && !group.left && text.includes('@'));
+  const people = mentionables(members.data?.participants ?? []);
+  /** Depois da folha de emojis, o teclado só volta para quem escolheu um. */
   const typing = useRef(false);
   /** O texto de agora, para quem responde depois de uma espera. */
   const latest = useRef(text);
@@ -116,6 +123,17 @@ export function Composer({
     latest.current = text;
     setDraft(id, text);
   }, [id, text]);
+  // Texto que outra tela deixou pronto com a conversa já aberta.
+  useEffect(
+    () =>
+      watchDraft(id, (next) => {
+        setText(next);
+        setSelection({ start: next.length, end: next.length });
+        setSlash(null);
+        setTag(null);
+      }),
+    [id],
+  );
 
   const voice = useVoice({
     onSend: ({ file, sound }) => {
@@ -143,7 +161,6 @@ export function Composer({
   useEffect(() => {
     if (quotedId) input.current?.focus();
   }, [quotedId]);
-  useBackClose(ANDROID && emojis, () => setEmojis(false));
 
   const place = (next: string, select: Selection) => {
     setText(next);
@@ -163,6 +180,7 @@ export function Composer({
     const found = findSlash(value, caret);
     if (!found) dismissed.current = null;
     setSlash(found && dismissed.current !== found.start ? found : null);
+    setTag(group ? findMention(value, caret) : null);
   };
   const onChangeText = (next: string) => {
     const list = continueList(text, next);
@@ -192,6 +210,11 @@ export function Composer({
     if (insert.isPending) return;
     insert.mutate({ reply, at, before: text });
     setSlash(null);
+  };
+
+  const mention = ({ name }: Mention) => {
+    if (tag) edit({ from: tag.start, to: tag.end, insert: `@${name} ` });
+    setTag(null);
   };
 
   const suggest = useMutation({
@@ -235,11 +258,15 @@ export function Composer({
         { kind: 'text', body, quickReplyId: withFile.id, attachmentName: withFile.attachment?.name },
         quoted,
       );
-    else void send(client, id, { kind: 'text', body }, quoted);
+    else {
+      const mentions = group ? mentionsIn(body, people) : [];
+      void send(client, id, { kind: 'text', body, ...(mentions.length > 0 && { mentions }) }, quoted);
+    }
     setText('');
     setSelection({ start: 0, end: 0 });
     setWithFile(null);
     setSlash(null);
+    setTag(null);
     onReplyDone();
   };
 
@@ -249,10 +276,18 @@ export function Composer({
     { label: 'Arquivo', icon: 'file-alt', tint: colors.primaryText, onPress: stage.files },
     { label: 'Documento do Orvya', icon: 'folder', tint: colors.muted, onPress: stage.browse },
     {
+      label: 'Emojis',
+      icon: 'smile',
+      tint: colors.attention,
+      onPress: () => {
+        typing.current = false;
+        setEmojis(true);
+      },
+    },
+    {
       label: 'Respostas rápidas',
       icon: 'bolt',
       tint: colors.attention,
-      divided: true,
       onPress: () => setManaging(true),
     },
     {
@@ -272,6 +307,7 @@ export function Composer({
     },
   ];
   const options = slash ? matchReplies(replies.data ?? [], slash.query) : [];
+  const taggable = tag ? matchMentions(people, tag.query) : [];
   const selected = selection.end > selection.start && selection.end <= text.length;
   const problem = missing.length
     ? `Complete antes de enviar: ${missing.map(variableLabel).join(', ')}.`
@@ -286,7 +322,7 @@ export function Composer({
       value={text}
       onChangeText={onChangeText}
       onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
-      onFocus={() => ANDROID && setEmojis(false)}
+      onFocus={panel.swap}
       // O do WhatsApp do iPhone não tem dica escrita; o leitor de tela continua dizendo o nome do campo.
       placeholder={ANDROID ? 'Mensagem' : undefined}
       placeholderTextColor={colors.muted}
@@ -297,45 +333,47 @@ export function Composer({
       style={[styles.input, { maxHeight: Math.min(150, window.height * 0.2) }]}
     />
   );
-  const suggestion = canSuggest && !hasContent && (
-    <IconButton
-      small
-      variant="plain"
-      icon="assistant"
-      label="Sugerir resposta"
-      loading={suggest.isPending}
-      onPress={() => suggest.mutate(text)}
-    />
-  );
-  const quoted = replyTo && (
-    <View style={styles.above}>
-      <View style={styles.quoted}>
-        <Quote bare={!ANDROID} quoted={quoteOf(replyTo)} contactName={conversation.name} />
-      </View>
-      <IconButton small variant="plain" icon="times" label="Cancelar resposta" onPress={onReplyDone} />
-    </View>
-  );
   /** O anexo da resposta rápida escolhida, que vai junto do texto. */
   const attachment = withFile?.attachment && (
     <Attached name={withFile.attachment.name} onRemove={() => setWithFile(null)} />
   );
 
   return (
-    <View onLayout={({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width)}>
+    <View>
+      {/* A mensagem respondida fica por fora do campo, numa faixa da largura da tela. */}
+      {replyTo && (
+        <View style={styles.replying}>
+          <Quote strip quoted={quoteOf(replyTo)} contactName={conversation.name} />
+          <PressScale
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar resposta"
+            hitSlop={10}
+            onPress={onReplyDone}
+            style={styles.cancel}
+          >
+            <Glyph name="times" size={14} color={colors.muted} />
+          </PressScale>
+        </View>
+      )}
       {slash && (
-        <ReplyList
-          query={slash.query}
-          options={options}
-          empty={!replies.data?.length}
-          maxHeight={window.height * 0.26}
-          onChoose={(reply) => choose(reply, slash)}
-          onCreate={(shortcut) => setReplyDraft({ shortcut })}
-          onManage={() => setManaging(true)}
-          onClose={() => {
-            dismissed.current = slash.start;
-            setSlash(null);
-          }}
-        />
+        <View style={styles.inset}>
+          <ReplyList
+            query={slash.query}
+            options={options}
+            empty={!replies.data?.length}
+            maxHeight={window.height * 0.26}
+            onChoose={(reply) => choose(reply, slash)}
+            onCreate={(shortcut) => setReplyDraft({ shortcut })}
+            onManage={() => setManaging(true)}
+            onClose={() => {
+              dismissed.current = slash.start;
+              setSlash(null);
+            }}
+          />
+        </View>
+      )}
+      {!slash && taggable.length > 0 && (
+        <MentionList people={taggable} maxHeight={window.height * 0.26} onChoose={mention} />
       )}
       {selected && !slash && (
         <FormatBar
@@ -350,117 +388,65 @@ export function Composer({
           {problem}
         </Text>
       )}
-      {/* No iPhone, a mensagem respondida fica por fora do campo, numa faixa da largura da tela, como no WhatsApp de lá. */}
-      {!ANDROID && quoted && (
-        <LiquidGlass still style={styles.replying}>
-          {quoted}
-        </LiquidGlass>
-      )}
-      {!ANDROID && handsFree && <VoicePanel voice={voice} />}
+      {handsFree && <VoicePanel voice={voice} />}
       {/* Recolhida, e não desmontada, durante a gravação: o campo guarda o foco e o teclado. */}
-      <View style={[styles.row, !ANDROID && handsFree && styles.folded]}>
+      <View style={[styles.row, handsFree && styles.folded]}>
         <View style={styles.left}>
           <View
             accessibilityElementsHidden={recording}
             importantForAccessibility={recording ? 'no-hide-descendants' : 'auto'}
-            style={[styles.fields, !ANDROID && recording && styles.folded]}
+            style={[styles.fields, recording && styles.folded]}
           >
-            {ANDROID ? (
-              <Glass style={styles.box}>
-                {quoted}
-                {attachment}
-                <View style={styles.line}>
-                  <IconButton
-                    variant="plain"
-                    icon={emojis ? 'keyboard' : 'smile'}
-                    label={emojis ? 'Voltar ao teclado' : 'Emojis'}
-                    onPress={() => {
-                      if (emojis) return input.current?.focus();
-                      Keyboard.dismiss();
-                      setEmojis(true);
-                    }}
+            <Loose
+              label={panel.open ? 'Voltar ao teclado' : 'Anexar e mais opções'}
+              onPress={() => (panel.open ? input.current?.focus() : panel.show(attachments))}
+              onLongPress={stage.gallery}
+            >
+              <Glyph
+                name={panel.open ? 'keyboard' : 'plus'}
+                size={panel.open ? 26 : 30}
+                color={colors.action}
+              />
+            </Loose>
+            <View style={styles.box}>
+              {attachment}
+              <View style={styles.line}>
+                {field}
+                {suggest.isPending && (
+                  <ActivityIndicator
+                    size="small"
+                    color={colors.muted}
+                    accessibilityLabel="Preparando a sugestão"
+                    style={styles.busy}
                   />
-                  {field}
-                  {suggestion}
-                  <IconButton
-                    icon="paperclip"
-                    variant="plain"
-                    label="Anexar"
-                    menu={{ actions: attachments }}
-                  />
-                  {!hasContent && (
-                    <IconButton icon="camera" variant="plain" label="Câmera" onPress={stage.camera} />
-                  )}
-                </View>
-              </Glass>
-            ) : (
-              <>
-                <LiquidGlass style={styles.round}>
-                  <IconButton
-                    icon="plus"
-                    label="Anexar e mais opções"
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      setAttaching(true);
-                    }}
-                    onLongPress={stage.gallery}
-                  />
-                </LiquidGlass>
-                <LiquidGlass still style={styles.box}>
-                  {attachment}
-                  <View style={styles.line}>
-                    {field}
-                    <IconButton
-                      icon="sticker"
-                      label={suggest.isPending ? 'Preparando a sugestão' : 'Emojis'}
-                      loading={suggest.isPending}
-                      onPress={() => {
-                        typing.current = Keyboard.isVisible();
-                        Keyboard.dismiss();
-                        setEmojis(true);
-                      }}
-                    />
-                  </View>
-                </LiquidGlass>
-                {!hasContent && (
-                  <LiquidGlass style={styles.round}>
-                    <IconButton icon="camera" label="Câmera" onPress={stage.camera} />
-                  </LiquidGlass>
                 )}
-              </>
+              </View>
+            </View>
+            {!hasContent && (
+              <Loose label="Câmera" onPress={stage.camera}>
+                <Glyph name="camera" size={27} color={colors.action} />
+              </Loose>
             )}
           </View>
           <VoiceBar voice={voice} drag={drag} />
         </View>
-        {handsFree ? (
-          ANDROID && <SendButton label="Enviar mensagem de voz" onPress={() => void voice.send()} />
-        ) : hasContent ? (
-          <SendButton busy={insert.isPending} disabled={!canSend} onPress={submit} />
-        ) : (
-          <MicButton voice={voice} drag={drag} disabled={insert.isPending || suggest.isPending} />
-        )}
+        {!handsFree &&
+          (hasContent ? (
+            <SendButton small busy={insert.isPending} disabled={!canSend} onPress={submit} />
+          ) : (
+            <MicButton voice={voice} drag={drag} disabled={insert.isPending || suggest.isPending} />
+          ))}
       </View>
-      {ANDROID ? (
-        emojis && (
-          <View style={styles.emojis}>
-            <EmojiGrid room={width - space.lg * 2} onPick={insertAtCaret} />
-          </View>
-        )
-      ) : (
-        <>
-          <AttachSheet open={attaching} onClose={() => setAttaching(false)} actions={attachments} />
-          <EmojiSheet
-            open={emojis}
-            title="Emojis"
-            onClose={() => setEmojis(false)}
-            onClosed={() => typing.current && input.current?.focus()}
-            onPick={(emoji) => {
-              typing.current = true;
-              insertAtCaret(emoji);
-            }}
-          />
-        </>
-      )}
+      <EmojiSheet
+        open={emojis}
+        title="Emojis"
+        onClose={() => setEmojis(false)}
+        onClosed={() => typing.current && input.current?.focus()}
+        onPick={(emoji) => {
+          typing.current = true;
+          insertAtCaret(emoji);
+        }}
+      />
       <QuickRepliesSheet
         open={managing}
         onClose={() => setManaging(false)}
@@ -468,6 +454,32 @@ export function Composer({
       />
       <QuickReplyForm draft={draft} onClose={() => setReplyDraft(null)} />
     </View>
+  );
+}
+
+/** Botão solto da caixa, só com o desenho, na área de toque de um dedo. */
+function Loose({
+  label,
+  onPress,
+  onLongPress,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  onLongPress?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <PressScale
+      to={0.88}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      style={styles.loose}
+    >
+      {children}
+    </PressScale>
   );
 }
 
@@ -487,6 +499,7 @@ function FormatBar({
     <IconButton
       key={label}
       small
+      variant="plain"
       icon={icon}
       label={label}
       selected={selected}
@@ -494,7 +507,7 @@ function FormatBar({
       style={selected && styles.formatOn}
     />
   );
-  const buttons = (
+  return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
@@ -506,12 +519,6 @@ function FormatBar({
       )}
       {BLOCKS.map(({ kind, icon, label }) => button(icon, label, block === kind, () => onBlock(kind)))}
     </ScrollView>
-  );
-  if (ANDROID) return buttons;
-  return (
-    <LiquidGlass still style={styles.formatPill}>
-      {buttons}
-    </LiquidGlass>
   );
 }
 
@@ -530,70 +537,50 @@ function Attached({ name, onRemove }: { name: string; onRemove: () => void }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  row: { flexDirection: 'row', alignItems: 'flex-end', gap: ANDROID ? space.sm : 6 },
+  // Medidas do WhatsApp Business: a linha tem 48 pontos, e o campo, 30.
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, paddingHorizontal: 2, paddingVertical: 2 },
   left: { flex: 1, minWidth: 0, minHeight: MIC, justifyContent: 'flex-end' },
-  fields: { flexDirection: 'row', alignItems: 'flex-end', gap: ANDROID ? space.xs : 6 },
-  folded: { height: 0, overflow: 'hidden' },
-  round: { width: MIC, height: MIC, borderRadius: MIC / 2 },
+  fields: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  folded: { height: 0, overflow: 'hidden', paddingVertical: 0 },
+  loose: { width: MIC, height: MIC, alignItems: 'center', justifyContent: 'center' },
   box: {
     flex: 1,
     minWidth: 0,
-    minHeight: MIC,
-    borderRadius: MIC / 2,
+    minHeight: FIELD,
+    marginVertical: (MIC - FIELD) / 2,
+    marginRight: 2,
+    overflow: 'hidden',
+    borderRadius: FIELD / 2,
     borderCurve: 'continuous',
-    justifyContent: 'flex-end',
+    borderWidth: hairline,
+    borderColor: colors.border,
+    backgroundColor: colors.raised,
   },
-  line: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    minHeight: MIC,
-    ...(ANDROID && { paddingHorizontal: space.xs, paddingVertical: (MIC - size.control) / 2 }),
-  },
+  line: { flexDirection: 'row', alignItems: 'flex-end' },
   input: {
     ...typography.input,
     flex: 1,
     color: colors.text,
-    paddingLeft: ANDROID ? space.sm : space.lg,
-    paddingRight: ANDROID ? space.sm : 0,
-    paddingVertical: ((ANDROID ? size.control : MIC) - typography.input.lineHeight) / 2,
+    paddingHorizontal: space.md,
+    paddingVertical: (FIELD - typography.input.lineHeight) / 2,
   },
-  above: {
-    flexDirection: 'row',
+  busy: { height: FIELD, paddingRight: space.sm },
+  replying: { marginHorizontal: 7, marginTop: space.xs },
+  cancel: {
+    position: 'absolute',
+    top: space.xs,
+    right: space.xs,
+    width: 24,
+    height: 24,
     alignItems: 'center',
-    gap: space.xs,
-    padding: space.sm,
-    paddingBottom: ANDROID ? 0 : space.sm,
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: colors.raised,
   },
-  replying: {
-    marginBottom: 6,
-    overflow: 'hidden',
-    borderRadius: MIC / 2,
-    borderCurve: 'continuous',
-  },
-  // O canto acompanha o da caixa, por dentro.
-  quoted: { flex: 1, minWidth: 0, overflow: 'hidden', borderRadius: MIC / 2 - space.sm },
-  // No iPhone, o que não é botão nem campo tem fundo próprio: a caixa flutua, e atrás dela passam as mensagens.
-  problem: ANDROID
-    ? { paddingHorizontal: space.sm, paddingBottom: space.sm }
-    : {
-        ...floatingShadow,
-        alignSelf: 'center',
-        marginBottom: space.sm,
-        paddingHorizontal: space.md,
-        paddingVertical: space.xs + 2,
-        overflow: 'hidden',
-        borderRadius: radius.control,
-        backgroundColor: colors.raised,
-      },
-  formats: ANDROID ? { gap: space.xs, paddingBottom: space.sm } : { gap: space.xs, padding: 6 },
-  formatPill: {
-    alignSelf: 'flex-start',
-    maxWidth: '100%',
-    marginBottom: space.sm,
-    borderRadius: (size.small + 12) / 2,
-  },
+  inset: { paddingHorizontal: space.md },
+  problem: { paddingHorizontal: space.lg, paddingVertical: space.xs },
+  formats: { gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs },
   formatOn: { backgroundColor: colors.primary100 },
-  emojis: { height: EMOJI_HEIGHT, marginHorizontal: -space.md, paddingTop: space.sm },
   attached: {
     flexDirection: 'row',
     alignItems: 'center',

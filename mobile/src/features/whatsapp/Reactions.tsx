@@ -2,12 +2,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { LiquidGlass } from '@/components/Glass';
 import { Glyph } from '@/components/Icon';
+import { Sheet } from '@/components/Sheet';
+import { Block } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { colors, size, space } from '@/theme';
 import { putMessage } from './api';
+import { PersonAvatar } from './ContactAvatar';
+import { PersonRow } from './InfoParts';
 import type { Message } from './types';
 
 /** As seis da barra do WhatsApp; o "+" abre a lista completa. */
@@ -31,6 +35,10 @@ export function useReact(conversationId: string) {
       putMessage(client, conversationId, {
         ...message,
         reactions: { ...message.reactions, out: emoji || undefined },
+        reactors: message.reactors && [
+          ...(emoji ? [{ emoji, name: 'Você', me: true }] : []),
+          ...message.reactors.filter(({ me }) => !me),
+        ],
       }),
     onSuccess: (saved) => putMessage(client, conversationId, saved),
     onError: (error, { message }) => {
@@ -95,6 +103,55 @@ export function ReactionBar({
 }
 
 export const REACTION_BAR_HEIGHT = 52;
+
+/** Quem reagiu a uma mensagem do grupo, e com o quê. Tocar na própria reação a tira. */
+export function ReactorsSheet({
+  open,
+  message,
+  onRemove,
+  onClose,
+}: {
+  open: boolean;
+  message: Message | undefined;
+  /** Ausente quando não dá para reagir. */
+  onRemove?: (emoji: string) => void;
+  onClose: () => void;
+}) {
+  const reactors = message?.reactors ?? [];
+  return (
+    <Sheet
+      open={open && reactors.length > 0}
+      onClose={onClose}
+      title={reactors.length === 1 ? '1 reação' : `${reactors.length} reações`}
+    >
+      <Block>
+        {reactors.map(({ emoji, name, me }, index) => (
+          <PersonRow
+            key={`${name}-${index}`}
+            leading={<PersonAvatar id={name} name={name} size={size.control} />}
+            label={name}
+            detail={me && onRemove ? 'Toque para remover' : null}
+            spoken={`${name}, ${emoji}${me && onRemove ? '. Toque para remover' : ''}`}
+            trailing={
+              <Text variant="section" maxFontSizeMultiplier={1}>
+                {emoji}
+              </Text>
+            }
+            last={index === reactors.length - 1}
+            onPress={
+              me && onRemove
+                ? () => {
+                    onRemove(emoji);
+                    onClose();
+                  }
+                : undefined
+            }
+          />
+        ))}
+      </Block>
+    </Sheet>
+  );
+}
 
 const styles = StyleSheet.create({
   bar: {

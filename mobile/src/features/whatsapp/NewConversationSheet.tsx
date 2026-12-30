@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
 import { LookupField, SelectField, type LookupItem } from '@/components/Select';
+import { MenuGroup, MenuRow } from '@/components/Row';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
@@ -24,12 +25,17 @@ export function NewConversationSheet({
   connections,
   onClose,
   onOpen,
+  onGroup,
 }: {
   open: boolean;
   connections: ConnectionLite[];
   onClose: () => void;
   onOpen: (id: string) => void;
+  /** Começa um grupo. Ausente quando nenhum número do escritório cria grupos. */
+  onGroup?: () => void;
 }) {
+  /** A folha do grupo só sobe depois que esta desce: o iPhone não abre uma por cima da outra. */
+  const grouping = useRef(false);
   const client = useQueryClient();
   const toast = useToast();
   const usable = connections.filter(canSend);
@@ -42,6 +48,8 @@ export function NewConversationSheet({
   const phones = useMessageContext(contact?.id ?? null).data?.phones ?? [];
   const phone = typed ?? phones.find(({ type }) => type === 'WHATSAPP')?.number ?? phones[0]?.number ?? '';
   const clean = () => {
+    if (grouping.current) onGroup?.();
+    grouping.current = false;
     setContact(null);
     setTyped(null);
     setError(undefined);
@@ -81,6 +89,19 @@ export function NewConversationSheet({
       }
     >
       <ScrollView bounces={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.fields}>
+        {onGroup && (
+          <MenuGroup>
+            <MenuRow
+              icon="users"
+              label="Novo grupo"
+              last
+              onPress={() => {
+                grouping.current = true;
+                onClose();
+              }}
+            />
+          </MenuGroup>
+        )}
         {!usable.length && (
           <Text tone="muted">Nenhum número do escritório está pronto para enviar mensagens.</Text>
         )}

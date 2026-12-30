@@ -1,6 +1,6 @@
 import { duration } from '@orvya/shared/whatsapp';
 import { useEffect, useRef } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   FadeIn,
@@ -17,27 +17,27 @@ import Animated, {
 } from 'react-native-reanimated';
 import { IconButton } from '@/components/Button';
 import { LiquidGlass } from '@/components/Glass';
-import { Icon } from '@/components/Icon';
+import { Glyph, Icon } from '@/components/Icon';
 import { PressScale } from '@/components/PressScale';
-import { useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, radius, size, space } from '@/theme';
+import { colors, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { useHandler } from '@/lib/useHandler';
 import { AudioStrip } from './AudioStrip';
 import { MAX_SECONDS, type Voice, type VoiceNote, type VoicePhase } from './useVoice';
 
-const ANDROID = Platform.OS === 'android';
 /** Quanto o dedo anda para o lado até desistir da gravação e para cima até travá-la. */
 const CANCEL = 110;
 const LOCK = 64;
 /** Mais rápido que isto é um toque, que já começa com a gravação travada. */
 const HOLD_MS = 180;
-/** Quantas ondas cabem ao lado do tempo: no Android, dentro da caixa; no iPhone, na largura toda do painel. */
-const SHOWN_BARS = ANDROID ? 36 : 64;
+/** Quantas ondas cabem ao lado do tempo, na largura toda do painel. */
+const SHOWN_BARS = 64;
 
-/** Altura da caixa e dos botões redondos ao lado dela, a de cada WhatsApp. */
-export const MIC = ANDROID ? 48 : size.touch;
+/** A área de toque dos botões da caixa. */
+export const MIC = size.touch;
+/** O círculo cheio que se vê dentro dela: o microfone e, com texto, o enviar. */
+const FACE = 32;
 
 /** Sem o dedo no microfone: gravando com as mãos livres ou ouvindo antes de enviar. */
 export const isHandsFree = (phase: VoicePhase) => phase === 'locked' || phase === 'review';
@@ -49,18 +49,23 @@ export function useVoiceDrag() {
 type Drag = { x: SharedValue<number>; y: SharedValue<number> };
 
 /** O desenho pesa para a cauda: um ponto e meio à direita o deixa no meio do círculo. */
-export const SendIcon = () => (
-  <Icon name="send" size="button" color={colors.inverse} style={{ transform: [{ translateX: 1.5 }] }} />
+export const SendIcon = ({ size: side = 24 }: { size?: number }) => (
+  <View style={{ transform: [{ translateX: side / 16 }] }}>
+    <Glyph name="send" size={side} color={colors.inverse} />
+  </View>
 );
 
-/** O avião cheio no fim da caixa, como no WhatsApp do iPhone: envia o texto, os arquivos ou a gravação. */
+/** O avião no fim da caixa, no lugar do microfone, como no WhatsApp: envia o texto, os arquivos ou a gravação. */
 export function SendButton({
   label = 'Enviar',
+  small,
   disabled,
   busy,
   onPress,
 }: {
   label?: string;
+  /** Na linha da caixa; no painel da gravação, ele é do tamanho dos outros. */
+  small?: boolean;
   disabled?: boolean;
   busy?: boolean;
   onPress: () => void;
@@ -73,17 +78,18 @@ export function SendButton({
       accessibilityState={{ disabled: !!disabled, busy: !!busy }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.face, disabled && styles.off]}
+      style={[styles.mic, disabled && styles.off]}
     >
-      <SendIcon />
+      <View style={[styles.face, !small && styles.large]}>
+        <SendIcon size={small ? 18 : 24} />
+      </View>
     </PressScale>
   );
 }
 
 /**
  * O microfone da caixa, como no WhatsApp: segurar grava e soltar envia; para o lado cancela e para cima trava. Um toque, que
- * também é o que o leitor de tela faz, começa já travada. No iPhone, ele é um botão de vidro como os outros, também enquanto
- * grava: quem fica vermelho é o microfone ao lado do tempo.
+ * também é o que o leitor de tela faz, começa já travada. Quem fica vermelho ao gravar é o microfone ao lado do tempo.
  */
 export function MicButton({ voice, drag, disabled }: { voice: Voice; drag: Drag; disabled?: boolean }) {
   /** O gesto já foi decidido (cancelado ou travado): soltar o dedo não faz mais nada. */
@@ -143,7 +149,7 @@ export function MicButton({ voice, drag, disabled }: { voice: Voice; drag: Drag;
     grown.set(withSpring(held ? 1 : 0, motion.touch));
   }, [held, grown]);
   const swell = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() * 0.4 }, { scale: 1 + grown.get() * (ANDROID ? 0.5 : 0.2) }],
+    transform: [{ translateX: x.get() * 0.4 }, { scale: 1 + grown.get() * 0.6 }],
   }));
   return (
     <GestureDetector gesture={Gesture.Race(hold, tap)}>
@@ -159,15 +165,9 @@ export function MicButton({ voice, drag, disabled }: { voice: Voice; drag: Drag;
       >
         {held && <LockHint y={y} />}
         <Animated.View style={swell}>
-          {ANDROID ? (
-            <View style={styles.face}>
-              <Icon name="microphone" size="button" color={colors.inverse} />
-            </View>
-          ) : (
-            <LiquidGlass style={styles.micGlass}>
-              <Icon name="microphone" size="button" />
-            </LiquidGlass>
-          )}
+          <View style={[styles.face, disabled && styles.off]}>
+            <Glyph name="microphone" size={18} color={colors.inverse} />
+          </View>
         </Animated.View>
       </View>
     </GestureDetector>
@@ -250,71 +250,47 @@ const Recorded = ({ note }: { note: VoiceNote }) => (
 );
 
 /**
- * O que ocupa o lugar do campo durante a gravação. No iPhone, só enquanto o dedo está no microfone: com as mãos livres e na
- * revisão, quem aparece é o `VoicePanel`.
+ * O que ocupa o lugar do campo enquanto o dedo está no microfone. Com as mãos livres e na revisão, quem aparece é o
+ * `VoicePanel`.
  */
 export function VoiceBar({ voice, drag }: { voice: Voice; drag: Drag }) {
-  const { phase, seconds, levels, note } = voice;
-  const backdrop = useBackdrop();
+  const { phase, seconds } = voice;
   const { x } = drag;
   const slide = useAnimatedStyle(() => ({
     opacity: interpolate(-x.get(), [0, CANCEL], [1, 0.15]),
     transform: [{ translateX: x.get() * 0.5 }],
   }));
-  if (phase === 'idle' || (!ANDROID && isHandsFree(phase))) return null;
-  const content =
-    phase === 'asking' ? (
-      <Text tone="muted" numberOfLines={1} style={styles.inset}>
-        Aguardando o microfone…
-      </Text>
-    ) : phase === 'held' ? (
-      <>
-        <Time seconds={seconds} />
-        <Animated.View style={[styles.cancel, slide]}>
-          {ANDROID && <Icon name="angle-left" size="small" color={colors.muted} />}
-          <Text tone="muted" numberOfLines={1}>
-            Deslize para cancelar
-          </Text>
-          {!ANDROID && <Icon name="angle-left" size="small" color={colors.muted} />}
-        </Animated.View>
-      </>
-    ) : (
-      <>
-        <IconButton icon="trash-alt" variant="plain" label="Descartar gravação" onPress={voice.discard} />
-        {phase === 'review' && note ? (
-          <Recorded note={note} />
-        ) : (
-          <>
-            <Time seconds={seconds} />
-            <Waves levels={levels} />
-            <IconButton
-              icon="stop-circle"
-              variant="plain"
-              label="Parar e ouvir antes de enviar"
-              onPress={() => void voice.review()}
-            />
-          </>
-        )}
-      </>
-    );
-  if (!ANDROID)
-    return (
-      <LiquidGlass still style={styles.pill}>
-        {content}
-      </LiquidGlass>
-    );
-  return <View style={[styles.bar, { backgroundColor: backdrop }]}>{content}</View>;
+  if (phase === 'idle' || isHandsFree(phase)) return null;
+  return (
+    <View style={styles.pill}>
+      {phase === 'asking' ? (
+        <Text tone="muted" numberOfLines={1} style={styles.inset}>
+          Aguardando o microfone…
+        </Text>
+      ) : (
+        <>
+          <Time seconds={seconds} />
+          <Animated.View style={[styles.cancel, slide]}>
+            <Text tone="muted" numberOfLines={1}>
+              Deslize para cancelar
+            </Text>
+            <Icon name="angle-left" size="small" color={colors.muted} />
+          </Animated.View>
+        </>
+      )}
+    </View>
+  );
 }
 
 /**
- * No iPhone, a gravação com as mãos livres toma o lugar da caixa inteira, em duas linhas: o tempo e as ondas e, embaixo, a
+ * A gravação com as mãos livres toma o lugar da caixa inteira, em duas linhas: o tempo e as ondas e, embaixo, a
  * lixeira, o parar e o enviar. Parada, a primeira linha toca o que foi gravado.
  */
 export function VoicePanel({ voice }: { voice: Voice }) {
   const { phase, seconds, levels, note } = voice;
   const recorded = phase === 'review' ? note : null;
   return (
-    <LiquidGlass still style={styles.panel}>
+    <View style={styles.panel}>
       <View style={styles.panelLine}>
         {recorded ? (
           <Recorded note={recorded} />
@@ -326,7 +302,7 @@ export function VoicePanel({ voice }: { voice: Voice }) {
         )}
       </View>
       <View style={styles.panelActions}>
-        <IconButton icon="trash-alt" label="Descartar gravação" onPress={voice.discard} />
+        <IconButton icon="trash-alt" variant="plain" label="Descartar gravação" onPress={voice.discard} />
         {!recorded && (
           <PressScale
             to={0.88}
@@ -340,28 +316,22 @@ export function VoicePanel({ voice }: { voice: Voice }) {
         )}
         <SendButton label="Enviar mensagem de voz" onPress={() => void voice.send()} />
       </View>
-    </LiquidGlass>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   mic: { width: MIC, height: MIC, alignItems: 'center', justifyContent: 'center' },
-  micGlass: {
-    width: MIC,
-    height: MIC,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: MIC / 2,
-  },
   face: {
-    width: MIC,
-    height: MIC,
+    width: FACE,
+    height: FACE,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: MIC / 2,
     backgroundColor: colors.primary,
   },
+  large: { width: MIC, height: MIC },
   off: { opacity: 0.45 },
   lock: { position: 'absolute', bottom: MIC + space.xxl },
   lockGlass: {
@@ -372,26 +342,15 @@ const styles = StyleSheet.create({
     gap: space.xs,
     borderRadius: 20,
   },
-  bar: {
-    ...StyleSheet.absoluteFill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
     height: MIC,
     paddingHorizontal: space.xs,
-    borderRadius: MIC / 2,
   },
-  panel: {
-    gap: space.sm,
-    padding: space.sm,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
+  // Da cor da faixa da caixa, como no WhatsApp.
+  panel: { gap: space.sm, paddingHorizontal: space.sm, paddingBottom: space.xs },
   panelLine: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: size.touch },
   panelActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stop: {

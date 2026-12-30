@@ -33,6 +33,7 @@ export const keys = {
   detail: (id: string) => [...KEY, 'conversation', id, 'detail'] as const,
   messages: (id: string) => [...KEY, 'conversation', id, 'messages'] as const,
   people: (id: string) => [...KEY, 'people', id] as const,
+  group: (id: string) => [...KEY, 'conversation', id, 'group'] as const,
   templates: (connectionId: string) => [...KEY, 'templates', connectionId] as const,
   quickReplies: ['messages', 'quick-replies'] as const,
 };
@@ -58,6 +59,9 @@ export interface ListFilters {
   tagId?: string;
   q?: string;
   connectionId?: string;
+  contactId?: string;
+  /** Uma API anterior não conhece este filtro e devolveria todas: só com a Visão geral do contato ligada. */
+  matterId?: string;
 }
 
 export const useConversations = (filters: ListFilters, enabled = true) =>
@@ -94,7 +98,12 @@ export function useMessagesOf(id: string) {
   const query = useInfiniteQuery({
     queryKey: keys.messages(id),
     queryFn: ({ pageParam, signal }) =>
-      api.get<MessagesPage>(`/whatsapp/conversations/${id}/messages`, { before: pageParam }, { signal }),
+      api.get<MessagesPage>(
+        `/whatsapp/conversations/${id}/messages`,
+        // Os avisos do grupo só vêm para quem sabe mostrá-los.
+        { before: pageParam, notices: '1' },
+        { signal },
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => (last.hasMore ? last.items[0]?.id : undefined),
   });

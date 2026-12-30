@@ -25,8 +25,10 @@ import { colors, floatingShadow, space } from '@/theme';
 import { refreshConversations, useConversations, useWhatsAppSummary } from './api';
 import { ConversationRow } from './ConversationRow';
 import { ArchivedRow, FilterPills, LargeTitle, SmallTitle } from './ConversationsTop';
-import { boxCount, BOXES, canSend, isUnread, type ListBox } from './labels';
+import { hasGroups } from './groups';
+import { boxCount, BOXES, boxesOf, canSend, isUnread, type ListBox } from './labels';
 import { NewConversationSheet } from './NewConversationSheet';
+import { NewGroupSheet } from './NewGroupSheet';
 import type { Conversation, Summary } from './types';
 import { useConversationActions } from './useConversationActions';
 
@@ -119,6 +121,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
   // O número escolhido pode ter sido excluído: a lista volta a mostrar todos.
   const connectionId = summary.connections.some(({ id }) => id === number) ? number : null;
   const [starting, setStarting] = useState(false);
+  const [grouping, setGrouping] = useState(false);
   const [marked, setMarked] = useState<string[]>([]);
   const list = useConversations({
     box: tagId ? 'ALL' : box,
@@ -137,6 +140,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
     setMarked((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]));
 
   const many = summary.connections.length > 1;
+  const canGroup = summary.connections.some((connection) => canSend(connection) && hasGroups(connection));
   const canCreate =
     !archived && !perms.readOnly && perms.can('records.create') && summary.connections.some(canSend);
   // Uma API anterior não manda as listas.
@@ -144,11 +148,9 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
   const filters = archived
     ? []
     : [
-        ...BOXES.filter(({ value }) => value !== 'CLOSED').map(({ value, label }) => ({
-          value: value as string,
-          label,
-          count: boxCount(summary, value),
-        })),
+        ...boxesOf(summary)
+          .filter(({ value }) => value !== 'CLOSED')
+          .map(({ value, label }) => ({ value: value as string, label, count: boxCount(summary, value) })),
         ...lists.map(({ id, name }) => ({ value: `lista:${id}`, label: name, description: 'lista' })),
       ];
   const choose = (value: string) => {
@@ -367,7 +369,16 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
         connections={summary.connections}
         onClose={() => setStarting(false)}
         onOpen={open}
+        onGroup={canGroup ? () => setGrouping(true) : undefined}
       />
+      {canGroup && (
+        <NewGroupSheet
+          open={grouping}
+          connections={summary.connections}
+          onClose={() => setGrouping(false)}
+          onOpen={open}
+        />
+      )}
       {actions.sheet}
     </View>
   );

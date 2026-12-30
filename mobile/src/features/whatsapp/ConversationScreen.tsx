@@ -19,23 +19,23 @@ import { LiquidGlass } from '@/components/Glass';
 import { floatingIcons, HeaderButton } from '@/components/Header';
 import { Icon } from '@/components/Icon';
 import type { MenuAction } from '@/components/Menu';
-import { Fade } from '@/components/Screen';
 import { Banner, EmptyState, ErrorState } from '@/components/States';
 import { Page, useBackdrop } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { useDockSpace, useKeyboardGap } from '@/features/assistente/useKeyboardGap';
+import { openForm } from '@/features/comum/context';
 import { DocumentPicker } from '@/features/documentos/DocumentPicker';
 import { iphone } from '@/features/notificacoes/iphone';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { COPY_SHOWN_BY_SYSTEM } from '@/lib/device';
 import { shareFile } from '@/lib/files';
-import { plural } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { openHref } from '@/lib/links';
 import { goBack } from '@/lib/navigation';
 import { useBackClose } from '@/lib/useBackClose';
-import { alpha, colors, column, floatingShadow, gradient, radius, size, space } from '@/theme';
+import { column, size, space } from '@/theme';
 import {
   changeConversation,
   isImporting,
@@ -45,24 +45,26 @@ import {
   useMessagesOf,
   useWhatsAppSummary,
 } from './api';
+import { PanelHost, useAttachPanel } from './AttachPanel';
 import { Composer } from './Composer';
 import { ContactAvatar } from './ContactAvatar';
 import { setDraft } from './drafts';
 import { EmojiSheet } from './EmojiPanel';
 import { ForwardSheet, MAX_FORWARD } from './ForwardSheet';
+import { membersLabel } from './groups';
 import { blockedReason, isUnread } from './labels';
 import { isSound, mediaRequest, soundQuery } from './media';
 import { MediaViewer } from './MediaViewer';
 import { MessageBubble, PendingBubble } from './MessageBubble';
 import { MessageFocus, type Rect } from './MessageFocus';
-import { MessageRow } from './MessageRow';
+import { MessageRow, Notice } from './MessageRow';
 import { dismiss, resend, send, useOutbox } from './outbox';
 import { isTurn, newTurn, onPlaybackEnd, pause, play, stopPlayback } from './playback';
 import { QuickReplyForm, type ReplyDraft } from './QuickReplies';
 import { quoteOf } from './Quote';
-import { REACTION_BAR_HEIGHT, ReactionBar, useReact } from './Reactions';
+import { REACTION_BAR_HEIGHT, ReactionBar, ReactorsSheet, useReact } from './Reactions';
 import { SendStage } from './SendStage';
-import { isReactable, senderOf } from './status';
+import { isNotice, isReactable, senderOf, statusOf } from './status';
 import { TemplateSheet } from './TemplateSheet';
 import { Thread, type ThreadRef } from './Thread';
 import { firstUnread, timeline, type Entry } from './timeline';
@@ -73,14 +75,18 @@ import { MIC } from './VoiceBar';
 import { Wallpaper } from './Wallpaper';
 
 const ANDROID = Platform.OS === 'android';
-/** Altura da barra do alto, sem a margem do aparelho. */
-const BAR = size.touch + space.xs * 3;
+/** Quanto tempo a dica fica embaixo do nome ao abrir a conversa. */
+const HINT_MS = 4000;
 /** Os avisos já deixam livre uma barra comum no fim da tela, menor que a caixa de mensagem. */
 const TOAST_GAP = 56;
 /** Quanto tempo a mensagem citada fica marcada depois de aparecer. */
 const HIGHLIGHT_MS = 1600;
 /** O iPhone só abre uma folha depois que a tela inteira de antes terminou de sair. */
 const AFTER_VIEWER = ANDROID ? 0 : 350;
+
+/** No Android, o que não cabe na barra da seleção fica em "Mais opções". */
+const inMore = ({ icon }: MenuAction) =>
+  icon === 'share-alt' || icon === 'check-square' || icon === 'bolt' || icon === 'info';
 
 /** Uma conversa de WhatsApp: as mensagens e a caixa. O nome no alto abre os dados do contato. */
 export function ConversationScreen() {
@@ -148,7 +154,7 @@ function Conversation({
   loaded: boolean;
   summary: Summary;
 }) {
-  const { id, name } = conversation;
+  const { id, name, isGroup, group } = conversation;
   const client = useQueryClient();
   const toast = useToast();
   const perms = usePerms();
@@ -159,6 +165,7 @@ function Conversation({
   const { query, messages } = useMessagesOf(id);
   const outbox = useOutbox(id);
   const react = useReact(id);
+  const panel = useAttachPanel();
   const actions = useConversationActions(summary, goBack);
   const thread = useRef<ThreadRef>(null);
   const root = useRef<ComponentRef<typeof View>>(null);
@@ -169,6 +176,8 @@ function Conversation({
   /** Mensagem em destaque (iPhone) ou com as reações à mostra (Android). */
   const [focus, setFocus] = useState<{ id: string; rect: Rect } | null>(null);
   const [reacting, setReacting] = useState<string | null>(null);
+  /** A mensagem do grupo com a lista de quem reagiu à mostra. */
+  const [reacted, setReacted] = useState<{ id: string; open: boolean } | null>(null);
   const [forwarding, setForwarding] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [templates, setTemplates] = useState(false);
@@ -180,13 +189,17 @@ function Conversation({
   const [staged, setStaged] = useState(0);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [bar, setBar] = useState(insets.top + BAR);
   const [dock, setDock] = useState(space.sm + MIC + dockSpace);
+  const [hint, setHint] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setHint(false), HINT_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const connection = summary.connections.find((one) => one.id === conversation.connectionId);
   const qr = connection?.mode === 'QR';
   const canWrite = !perms.readOnly && perms.can('records.create');
-  const blocked = blockedReason(connection, canWrite, conversation.blocked);
+  const blocked = blockedReason(connection, canWrite, conversation.blocked, group);
   // Por QR Code, não há janela de 24 horas.
   const open = qr || windowOpen(conversation.windowEndsAt, now);
   const closing = open && !qr && !blocked ? closingSoon(conversation.windowEndsAt, now) : null;
@@ -285,6 +298,20 @@ function Conversation({
     stop();
     setReplyTo(message);
   };
+  /** A tarefa nasce ligada ao contato e ao processo da conversa, com a mensagem nas observações. */
+  const createTask = (message: Message, text: string) => {
+    const { contact, matter } = conversation;
+    const author =
+      message.direction === 'OUT' ? 'Mensagem do escritório' : `Mensagem de ${senderOf(message) ?? name}`;
+    openForm(
+      '/atividades/nova',
+      {
+        contact: contact && { id: contact.id, label: contact.name },
+        matter: matter?.id ? { id: matter.id, label: matter.title } : null,
+      },
+      { tipo: 'TASK', descricao: `${author} no WhatsApp em ${dateTime(message.sentAt)}:\n${text}` },
+    );
+  };
   /** Cada arquivo numa mensagem, com a própria legenda; a citação vai na primeira. */
   const sendStage = () => {
     stage.items.forEach(({ id: itemId, name: fileName, size: bytes, file }, index) => {
@@ -320,11 +347,24 @@ function Conversation({
         onPress: () => setPicked([message.id]),
       },
       {
+        label: 'Dados da mensagem',
+        icon: 'info',
+        // Só o grupo diz quem recebeu e quem leu.
+        hidden: !group || !statusOf(message) || !isReactable(message),
+        onPress: () => router.push(`/conversas/${id}/mensagem?mensagem=${message.id}` as Href),
+      },
+      {
         label: 'Compartilhar arquivo',
         icon: 'share-alt',
         hidden: message.revoked || message.media?.status !== 'READY',
         onPress: () =>
           void shareFile(mediaRequest(message)).catch((error: unknown) => void toast.error(error)),
+      },
+      {
+        label: 'Criar tarefa',
+        icon: 'check-square',
+        hidden: !text || !canWrite || !perms.canCreateActivity('TASK'),
+        onPress: () => createTask(message, text!),
       },
       {
         label: 'Salvar como resposta rápida',
@@ -340,6 +380,7 @@ function Conversation({
   const hold = (message: Message, rect: Rect) => {
     if (!visibleOf(message).length && !canReact(message)) return;
     Keyboard.dismiss();
+    panel.close();
     if (ANDROID) setPicked([message.id]);
     // As reações do Android ficam dentro desta tela, que no tablet não começa no canto da janela.
     if (ANDROID && root.current)
@@ -373,7 +414,9 @@ function Conversation({
     onOpenQuote: (messageId: string) => void showQuoted(messageId),
   });
   const renderEntry = (entry: Entry) =>
-    entry.message ? (
+    entry.message && isNotice(entry.message) ? (
+      <Notice>{entry.message.notice ?? entry.message.body ?? 'O grupo mudou.'}</Notice>
+    ) : entry.message ? (
       <MessageRow
         message={entry.message}
         bubble={bubbleOf(entry)}
@@ -394,13 +437,18 @@ function Conversation({
         onReply={reply}
         onHold={hold}
         onToggle={toggle}
-        onReactions={canReact(entry.message) ? ({ id: messageId }) => setReacting(messageId) : undefined}
+        onReactions={
+          entry.message.reactors?.length
+            ? ({ id: messageId }) => setReacted({ id: messageId, open: true })
+            : canReact(entry.message)
+              ? ({ id: messageId }) => setReacting(messageId)
+              : undefined
+        }
       />
     ) : (
       <View style={styles.pending}>
         <PendingBubble
           item={entry.pending}
-          first={entry.first}
           last={entry.last}
           contactName={name}
           onRetry={() => resend(client, id, entry.pending)}
@@ -418,29 +466,43 @@ function Conversation({
   const seeing = messages.find((message) => message.id === viewing);
   const importing = connection && isImporting(connection);
   const lonely = chosen.length === 1 ? chosen[0] : null;
+  const reactedTo = messages.find((message) => message.id === reacted?.id);
+  const info = isGroup ? 'Dados do grupo' : 'Dados do contato';
+  // Depois da dica, só o que muda o atendimento: sem nada a dizer, o nome fica no meio da barra.
+  const below = hint
+    ? `clique para mostrar os ${info.toLowerCase()}`
+    : [
+        conversation.status === 'CLOSED' && 'Arquivada',
+        group ? (group.members ?? membersLabel(group.size)) : null,
+        summary.connections.length > 1 && connection?.name,
+        conversation.assignedTo?.name,
+      ]
+        .filter(Boolean)
+        .join(' · ');
   const who = (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${name}. Dados do contato`}
+      accessibilityLabel={`${name}. ${info}`}
       disabled={selecting}
       onPress={() => router.push(`/conversas/${id}/contato` as Href)}
-      style={({ pressed }) => [styles.who, !ANDROID && styles.whoOnGlass, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.who, pressed && styles.pressed]}
     >
-      <ContactAvatar conversation={conversation} size={ANDROID ? 38 : size.touch - space.xs * 2} />
-      <View style={ANDROID ? styles.fill : styles.names}>
-        <Text variant="heading" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+      <ContactAvatar conversation={conversation} size={size.control} />
+      <View style={styles.fill}>
+        <Text
+          variant="heading"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.88}
+          maxFontSizeMultiplier={1.3}
+        >
           {name}
         </Text>
-        <Text variant="small" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.3}>
-          {[
-            conversation.status === 'CLOSED' && 'Arquivada',
-            conversation.phone !== name && conversation.phone,
-            summary.connections.length > 1 && connection?.name,
-            conversation.assignedTo?.name,
-          ]
-            .filter(Boolean)
-            .join(' · ') || 'Dados do contato'}
-        </Text>
+        {!!below && (
+          <Text variant="small" tone="muted" numberOfLines={1} maxFontSizeMultiplier={1.3}>
+            {below}
+          </Text>
+        )}
       </View>
     </Pressable>
   );
@@ -458,7 +520,6 @@ function Conversation({
       >
         <Bar
           top={insets.top}
-          onHeight={setBar}
           below={
             !!conversation.handoffReason && (
               <Banner tone="warning" title="O Orvya IA passou esta conversa para a equipe">
@@ -504,12 +565,11 @@ function Conversation({
                 {
                   icon: 'ellipsis-v',
                   label: 'Mais opções',
-                  hidden:
-                    !lonely || !visibleOf(lonely).some(({ icon }) => icon === 'share-alt' || icon === 'bolt'),
+                  hidden: !lonely || !visibleOf(lonely).some(inMore),
                   menu: {
                     actions: lonely
                       ? visibleOf(lonely)
-                          .filter(({ icon }) => icon === 'share-alt' || icon === 'bolt')
+                          .filter(inMore)
                           .map((action) => ({
                             ...action,
                             onPress: () => {
@@ -529,8 +589,8 @@ function Conversation({
                   menu: {
                     actions: [
                       {
-                        label: 'Dados do contato',
-                        icon: 'user',
+                        label: info,
+                        icon: isGroup ? 'users' : 'user',
                         onPress: () => router.push(`/conversas/${id}/contato` as Href),
                       },
                       ...actions.menuOf(conversation),
@@ -541,9 +601,7 @@ function Conversation({
             )
           }
         >
-          {!ANDROID ? (
-            <LiquidGlass style={styles.capsule}>{who}</LiquidGlass>
-          ) : selecting ? (
+          {ANDROID && selecting ? (
             <Text variant="heading" accessibilityLiveRegion="polite">
               {String(chosen.length)}
             </Text>
@@ -555,14 +613,17 @@ function Conversation({
           ref={thread}
           entries={entries}
           query={query}
-          top={ANDROID ? 0 : bar}
           bottom={dock}
+          lift={panel.lift}
           notice={
             importing ? `Importando as conversas do celular: ${connection.historyProgress ?? 0}%.` : null
           }
           empty={qr ? 'Escreva a primeira mensagem.' : 'Envie um modelo para começar.'}
           renderEntry={renderEntry}
-          onScroll={() => ANDROID && setFocus(null)}
+          onScroll={() => {
+            panel.close();
+            if (ANDROID) setFocus(null);
+          }}
         />
         {ANDROID && selecting && focus && inFocus && canReact(inFocus) && (
           <ReactionBar
@@ -592,72 +653,79 @@ function Conversation({
           pointerEvents="box-none"
           style={styles.dock}
         >
-          <Dock space={dockSpace} onHeight={setDock}>
-            {selecting && !ANDROID && (
-              <View style={styles.forward}>
-                <LiquidGlass style={styles.round}>
-                  <IconButton
-                    icon="forward"
-                    label="Encaminhar"
-                    disabled={!forwardable.length}
-                    onPress={() => setForwarding(true)}
-                  />
-                </LiquidGlass>
-                <LiquidGlass still style={styles.count}>
-                  <Text variant="strong" accessibilityLiveRegion="polite">
-                    {forwardable.length === 1 ? '1 selecionada' : `${forwardable.length} selecionadas`}
+          <PanelHost panel={panel} margin={dockSpace}>
+            <Dock space={dockSpace} onHeight={setDock}>
+              {selecting && !ANDROID && (
+                <View style={styles.forward}>
+                  <LiquidGlass style={styles.round}>
+                    <IconButton
+                      icon="forward"
+                      label="Encaminhar"
+                      disabled={!forwardable.length}
+                      onPress={() => setForwarding(true)}
+                    />
+                  </LiquidGlass>
+                  <LiquidGlass still style={styles.count}>
+                    <Text variant="strong" accessibilityLiveRegion="polite">
+                      {forwardable.length === 1 ? '1 selecionada' : `${forwardable.length} selecionadas`}
+                    </Text>
+                  </LiquidGlass>
+                  {/* A contagem fica no meio da tela, com o mesmo espaço dos dois lados. */}
+                  <View style={styles.round} />
+                </View>
+              )}
+              {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
+              <View style={selecting && !ANDROID && styles.hidden}>
+                {!!closing && (
+                  <Text variant="small" tone="muted" align="center" style={styles.closing}>
+                    {`Dá para escrever livremente por mais ${closing}. Depois, só com modelo.`}
                   </Text>
-                </LiquidGlass>
-                {/* A contagem fica no meio da tela, com o mesmo espaço dos dois lados. */}
-                <View style={styles.round} />
-              </View>
-            )}
-            {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
-            <View style={selecting && !ANDROID && styles.hidden}>
-              {!!closing && (
-                <Text variant="small" tone="muted" align="center" style={styles.closing}>
-                  {`Dá para escrever livremente por mais ${closing}. Depois, só com modelo.`}
-                </Text>
-              )}
-              {blocked ? (
-                <Notice>
-                  <Banner tone="gray">{blocked}</Banner>
-                </Notice>
-              ) : open ? (
-                <Composer
-                  key={staged}
-                  stage={stage}
-                  conversation={conversation}
-                  replyTo={replyTo}
-                  onReplyDone={() => setReplyTo(null)}
-                  canSuggest={
-                    summary.ai &&
-                    loaded &&
-                    !conversation.secrecy &&
-                    !!connection &&
-                    connection.aiMode !== 'OFF'
-                  }
-                  onTemplate={qr ? undefined : () => setTemplates(true)}
-                />
-              ) : (
-                <Notice>
-                  <Banner
-                    tone="gray"
-                    title={
-                      messages.some(({ direction }) => direction === 'IN')
-                        ? 'A conversa está parada há mais de 24 horas'
-                        : 'Comece com um modelo'
+                )}
+                {blocked ? (
+                  <View style={styles.inset}>
+                    <Banner tone="gray">{blocked}</Banner>
+                  </View>
+                ) : open ? (
+                  <Composer
+                    key={staged}
+                    stage={stage}
+                    conversation={conversation}
+                    replyTo={replyTo}
+                    onReplyDone={() => setReplyTo(null)}
+                    panel={panel}
+                    canSuggest={
+                      summary.ai &&
+                      loaded &&
+                      !conversation.secrecy &&
+                      !!connection &&
+                      connection.aiMode !== 'OFF'
                     }
-                    action={{ label: 'Enviar modelo', variant: 'primary', onPress: () => setTemplates(true) }}
-                  >
-                    {messages.some(({ direction }) => direction === 'IN')
-                      ? 'A Meta só libera a escrita livre quando o cliente manda uma nova mensagem.'
-                      : 'A Meta só libera a escrita livre depois que o cliente responde.'}
-                  </Banner>
-                </Notice>
-              )}
-            </View>
-          </Dock>
+                    onTemplate={qr ? undefined : () => setTemplates(true)}
+                  />
+                ) : (
+                  <View style={styles.inset}>
+                    <Banner
+                      tone="gray"
+                      title={
+                        messages.some(({ direction }) => direction === 'IN')
+                          ? 'A conversa está parada há mais de 24 horas'
+                          : 'Comece com um modelo'
+                      }
+                      action={{
+                        label: 'Enviar modelo',
+                        variant: 'primary',
+                        onPress: () => setTemplates(true),
+                      }}
+                    >
+                      {messages.some(({ direction }) => direction === 'IN')
+                        ? 'A Meta só libera a escrita livre quando o cliente manda uma nova mensagem.'
+                        : 'A Meta só libera a escrita livre depois que o cliente responde.'}
+                    </Banner>
+                  </View>
+                )}
+              </View>
+            </Dock>
+          </PanelHost>
         </KeyboardStickyView>
       </View>
 
@@ -690,6 +758,12 @@ function Conversation({
           const message = messages.find((one) => one.id === reacting);
           if (message) react(message, emoji);
         }}
+      />
+      <ReactorsSheet
+        open={!!reacted?.open}
+        message={reactedTo}
+        onRemove={reactedTo && canReact(reactedTo) ? (emoji) => react(reactedTo, emoji) : undefined}
+        onClose={() => setReacted((current) => current && { ...current, open: false })}
       />
       {seeing && (
         <MediaViewer
@@ -735,16 +809,12 @@ function Conversation({
   );
 }
 
-/**
- * Barra do alto: a do sistema não comporta a foto e o nome que se tocam. No iPhone, não há faixa: os botões e o nome são
- * peças de vidro soltas, e as mensagens somem aos poucos por trás delas.
- */
+/** Barra do alto, numa faixa da cor da tela: a do sistema não comporta a foto e o nome que se tocam. */
 function Bar({
   top,
   left,
   right,
   below,
-  onHeight,
   children,
 }: {
   top: number;
@@ -752,37 +822,23 @@ function Bar({
   right: ReactNode;
   /** Aviso preso à barra. */
   below: ReactNode;
-  onHeight: (height: number) => void;
   children: ReactNode;
 }) {
-  const backdrop = useBackdrop();
   return (
-    <View
-      pointerEvents="box-none"
-      onLayout={({ nativeEvent }) => onHeight(Math.round(nativeEvent.layout.height))}
-      style={[
-        styles.bar,
-        ANDROID ? { backgroundColor: backdrop } : styles.floating,
-        { paddingTop: top + space.xs },
-      ]}
-    >
-      {!ANDROID && <Veil edge="top" />}
-      <View pointerEvents="box-none" style={styles.barRow}>
+    <View style={[styles.bar, { backgroundColor: useBackdrop(), paddingTop: top + space.xs }]}>
+      <View style={styles.barRow}>
         {left}
-        <View pointerEvents="box-none" style={styles.fill}>
-          {children}
-        </View>
+        <View style={styles.fill}>{children}</View>
         {right}
       </View>
       {below && <View style={styles.below}>{below}</View>}
-      {ANDROID && <Fade edge="bottom" height={space.md} />}
     </View>
   );
 }
 
-/** O voltar. No iPhone, ele conta as outras conversas que esperam leitura, como o do WhatsApp. */
+/** O voltar conta as outras conversas que esperam leitura, como o do WhatsApp. */
 function Back({ unread }: { unread: number }) {
-  if (ANDROID || unread < 1) return floatingIcons([{ icon: 'back', label: 'Voltar', onPress: goBack }]);
+  if (unread < 1) return floatingIcons([{ icon: 'back', label: 'Voltar', onPress: goBack }]);
   return (
     <LiquidGlass style={styles.back}>
       <Pressable
@@ -800,30 +856,6 @@ function Back({ unread }: { unread: number }) {
   );
 }
 
-/** O que esmaece as mensagens nas bordas da tela, atrás do que flutua, sem formar uma faixa. */
-function Veil({ edge }: { edge: 'top' | 'bottom' }) {
-  const backdrop = useBackdrop();
-  return (
-    <View
-      pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        edge === 'top' ? { bottom: -space.lg } : { top: -space.lg },
-        gradient(
-          edge === 'top' ? 'to bottom' : 'to top',
-          alpha(backdrop, 0.94),
-          [alpha(backdrop, 0.7), '55%'],
-          alpha(backdrop, 0),
-        ),
-      ]}
-    />
-  );
-}
-
-/** Aviso no lugar da caixa. No iPhone ele ganha um fundo cheio, porque as mensagens passam por trás. */
-const Notice = ({ children }: { children: ReactNode }) =>
-  ANDROID ? children : <View style={styles.notice}>{children}</View>;
-
 /** Fim da tela: guarda a margem do aparelho e diz às mensagens quanto espaço ocupa. */
 function Dock({
   space: margin,
@@ -834,32 +866,26 @@ function Dock({
   onHeight: (height: number) => void;
   children: ReactNode;
 }) {
-  const backdrop = useBackdrop();
   return (
     <View
-      pointerEvents="box-none"
       onLayout={({ nativeEvent }) => onHeight(Math.round(nativeEvent.layout.height))}
-      style={[styles.dockBody, { paddingBottom: margin }, ANDROID && { backgroundColor: backdrop }]}
+      style={[styles.dockBody, { paddingBottom: margin, backgroundColor: useBackdrop() }]}
     >
-      {ANDROID ? <Fade edge="top" height={space.md} /> : <Veil edge="bottom" />}
-      <View pointerEvents="box-none" style={styles.dockColumn}>
-        {children}
-      </View>
+      <View style={column}>{children}</View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  bar: { zIndex: 1, paddingBottom: space.xs },
-  floating: { position: 'absolute', top: 0, left: 0, right: 0 },
+  bar: { zIndex: 1, paddingBottom: 10 },
   barRow: {
     ...column,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    minHeight: size.touch + space.xs,
-    paddingHorizontal: space.md,
+    minHeight: size.touch,
+    paddingHorizontal: space.lg,
   },
   back: { borderRadius: size.touch / 2 },
   backPress: {
@@ -870,21 +896,23 @@ const styles = StyleSheet.create({
     paddingRight: space.md + 2,
   },
   who: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: size.touch },
-  // A cápsula é do tamanho do nome, e não da barra.
-  capsule: { alignSelf: 'flex-start', maxWidth: '100%', borderRadius: size.touch / 2 },
-  whoOnGlass: { paddingLeft: space.xs, paddingRight: space.lg },
-  names: { flexShrink: 1, minWidth: 0 },
   pressed: { opacity: 0.6 },
   cancel: { minHeight: size.touch, justifyContent: 'center', borderRadius: size.touch / 2 },
   below: { ...column, paddingHorizontal: space.md, paddingTop: space.xs, paddingBottom: space.xs },
   reactions: { position: 'absolute', zIndex: 2 },
   left: { left: space.md },
   right: { right: space.md },
-  pending: { paddingHorizontal: space.md + 2, paddingVertical: 1 },
+  pending: { paddingHorizontal: space.lg, paddingVertical: 2 },
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   dockBody: { paddingTop: space.xs },
-  dockColumn: { ...column, paddingHorizontal: ANDROID ? space.md : space.sm + 2 },
-  forward: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: MIC },
+  inset: { paddingHorizontal: space.md, paddingTop: space.xs },
+  forward: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: MIC,
+    paddingHorizontal: space.md,
+  },
   round: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   count: {
     minHeight: size.touch,
@@ -893,22 +921,5 @@ const styles = StyleSheet.create({
     borderRadius: size.touch / 2,
   },
   hidden: { display: 'none' },
-  notice: {
-    ...floatingShadow,
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-    backgroundColor: colors.raised,
-  },
-  closing: ANDROID
-    ? { paddingBottom: space.xs }
-    : {
-        ...floatingShadow,
-        alignSelf: 'center',
-        marginBottom: space.sm,
-        paddingHorizontal: space.md,
-        paddingVertical: space.xs + 2,
-        overflow: 'hidden',
-        borderRadius: radius.control,
-        backgroundColor: colors.raised,
-      },
+  closing: { paddingHorizontal: space.md, paddingBottom: space.xs },
 });

@@ -4,7 +4,6 @@ import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   StyleSheet,
   useWindowDimensions,
@@ -22,31 +21,30 @@ import { api } from '@/lib/api';
 import { openExternalLink } from '@/lib/links';
 import { colors, hairline, size, space, useLayout, useShade, type Color } from '@/theme';
 import { keys } from './api';
-import type { AvatarOf } from './ContactAvatar';
+import { nameColorOf, type AvatarOf } from './ContactAvatar';
 import { FormattedText } from './FormattedText';
 import { isSound, knownSize, photoBox } from './media';
 import { FileCard, MessageMedia, PhotoFoot, PlayMark } from './MessageMedia';
 import type { Outgoing } from './outbox';
 import { Quote } from './Quote';
+import { StatusSign } from './Signs';
 import { senderOf, STATUS, statusOf } from './status';
 import type { Message } from './types';
 
-const ANDROID = Platform.OS === 'android';
-/** Canto do balão, mais redondo no iPhone. */
-export const CORNER = ANDROID ? 17 : 20;
-/** Moldura em volta da foto. No iPhone não há: ela vai até a borda do balão. */
-const FRAME = ANDROID ? space.xs : 0;
+/** Canto do balão. */
+export const CORNER = 20;
 
-/** Cantos da foto: no iPhone, os do balão onde ela encosta na borda dele, e retos onde há texto em cima ou embaixo. */
-const cornersOf = (head: boolean, caption: boolean): ViewStyle =>
-  ANDROID
-    ? { borderRadius: 14 }
-    : {
-        borderTopLeftRadius: head ? 0 : CORNER,
-        borderTopRightRadius: head ? 0 : CORNER,
-        borderBottomLeftRadius: caption ? 0 : CORNER,
-        borderBottomRightRadius: caption ? 0 : CORNER,
-      };
+/** Embaixo do texto e embaixo da hora, até a borda do balão. */
+const FOOT = 10;
+const META_FOOT = 4;
+
+/** Cantos da foto, que vai até a borda: os do balão onde ela encosta nele, e retos onde há texto em cima ou embaixo. */
+const cornersOf = (head: boolean, caption: boolean): ViewStyle => ({
+  borderTopLeftRadius: head ? 0 : CORNER,
+  borderTopRightRadius: head ? 0 : CORNER,
+  borderBottomLeftRadius: caption ? 0 : CORNER,
+  borderBottomRightRadius: caption ? 0 : CORNER,
+});
 
 /** O que o escritório escreve fica no azul claro; o que o cliente escreve, na cor dos blocos. */
 function useBubbleColor(mine: boolean): Color {
@@ -59,17 +57,15 @@ export function useBubbleRoom(): number {
   const { width } = useWindowDimensions();
   const { docked } = useLayout();
   const screen = Math.min(docked ? width - size.sidebar : width, size.content);
-  return Math.min(Math.round((screen - space.md * 2) * 0.84), 460);
+  return Math.min(Math.round((screen - space.lg * 2) * 0.84), 460);
 }
 
-/** A ponta do balão, a de cada WhatsApp: no iPhone, uma curva que sai do canto de baixo; no Android, um bico no alto. */
-const TAIL = ANDROID
-  ? { width: 9, height: 13, d: 'M0 0h6.8c1.8 0 2.6 1.6 1.5 3L0 13z' }
-  : {
-      width: 26,
-      height: 20,
-      d: 'M21 0V10C21 14.6 22.9 17.9 25.6 19.4C26.2 19.7 26 20 25.4 20C22.6 20.1 19.6 19.2 17.6 17.6C15 19.2 11.5 20 8 20H0V0z',
-    };
+/** A ponta do balão: uma curva que sai do canto de baixo, no último de cada sequência. */
+const TAIL = {
+  width: 26,
+  height: 20,
+  d: 'M21 0V10C21 14.6 22.9 17.9 25.6 19.4C26.2 19.7 26 20 25.4 20C22.6 20.1 19.6 19.2 17.6 17.6C15 19.2 11.5 20 8 20H0V0z',
+};
 
 /** Desenhada para a direita, a do escritório; a do cliente é a mesma no espelho. */
 function Tail({ mine, color }: { mine: boolean; color: Color }) {
@@ -87,24 +83,22 @@ function Tail({ mine, color }: { mine: boolean; color: Color }) {
 /** O balão: o fundo, a ponta e o respiro. */
 function Shell({
   mine,
-  first,
   last,
   bare,
   media,
   children,
 }: {
   mine: boolean;
-  first: boolean;
   last: boolean;
-  /** Sem fundo nem ponta: a figurinha e, no iPhone, a foto sem texto nenhum. */
+  /** Sem fundo nem ponta: a figurinha e a foto sem texto nenhum. */
   bare?: boolean;
-  /** Foto ou vídeo: o respiro é o da moldura. */
+  /** Foto ou vídeo: sem respiro em volta. */
   media?: boolean;
   children: ReactNode;
 }) {
   const room = useBubbleRoom();
   const color = useBubbleColor(mine);
-  const pointed = !bare && (ANDROID ? first : last);
+  const pointed = !bare && last;
   return (
     <View
       style={[
@@ -112,7 +106,6 @@ function Shell({
         { maxWidth: room },
         media && styles.withMedia,
         bare ? styles.bare : { backgroundColor: color },
-        ANDROID && pointed && (mine ? styles.firstMine : styles.firstTheirs),
       ]}
     >
       {pointed && <Tail mine={mine} color={color} />}
@@ -128,17 +121,17 @@ function Meta({ message, light }: { message: Message; light?: boolean }) {
   return (
     <View style={styles.meta}>
       {message.edited && (
-        <Text variant="tiny" tone={tone} maxFontSizeMultiplier={1.2}>
+        <Text variant="small" tone={tone}>
           Editada
         </Text>
       )}
-      <Text variant="tiny" tone={tone} maxFontSizeMultiplier={1.2}>
+      <Text variant="small" tone={tone}>
         {hour(message.sentAt)}
       </Text>
       {status && (
-        <Icon
-          name={STATUS[status].icon}
-          size="small"
+        <StatusSign
+          status={status}
+          height={10}
           color={light && STATUS[status].color === colors.muted ? colors.inverse : STATUS[status].color}
         />
       )}
@@ -148,34 +141,47 @@ function Meta({ message, light }: { message: Message; light?: boolean }) {
 
 /** Cópia invisível da hora no fim do texto: guarda o lugar dela na última linha, ou abre outra se não couber. */
 const MetaSpace = ({ text }: { text: string }) => (
-  <Text variant="tiny" maxFontSizeMultiplier={1.2} style={styles.invisible}>
+  <Text variant="small" style={styles.invisible}>
     {` ${text.replace(/ /g, '\u00A0')}`}
   </Text>
 );
+/** O lugar do visto, na letra da hora. */
+const SIGN_ROOM = '\u00A0'.repeat(6);
 const metaText = (message: Message) =>
-  `\u00A0\u00A0${message.edited ? 'Editada ' : ''}${hour(message.sentAt)}${statusOf(message) ? '\u00A0'.repeat(8) : ''}`;
+  `\u00A0\u00A0${message.edited ? 'Editada ' : ''}${hour(message.sentAt)}${statusOf(message) ? SIGN_ROOM : ''}`;
 
 /** Linha pequena acima do conteúdo: quem escreveu ou "Encaminhada". */
 function Above({
   icon,
   children,
   forwarded,
+  color,
+  phone,
 }: {
   icon?: 'assistant' | 'mobile' | 'forward';
   children: string;
   forwarded?: boolean;
+  /** Num grupo, a de quem escreveu. */
+  color?: Color;
+  /** Num grupo, o telefone de quem não está salvo. */
+  phone?: string | null;
 }) {
   return (
     <View style={styles.above}>
       {icon && <Icon name={icon} size="small" color={colors.muted} />}
       <Text
-        variant={forwarded ? 'small' : 'smallStrong'}
+        variant={forwarded ? 'small' : color ? 'strong' : 'smallStrong'}
         tone="muted"
         numberOfLines={1}
-        style={[styles.shrink, forwarded && styles.italic]}
+        style={[styles.shrink, forwarded && styles.italic, !!color && { color }]}
       >
         {children}
       </Text>
+      {!!phone && (
+        <Text variant="small" tone="muted" numberOfLines={1} style={styles.phone}>
+          {phone}
+        </Text>
+      )}
     </View>
   );
 }
@@ -185,9 +191,9 @@ export interface BubbleProps {
   conversationId: string;
   contact: AvatarOf;
   contactName: string;
-  /** Começa uma sequência: leva o nome de quem respondeu e, no Android, a ponta do balão. */
+  /** Começa uma sequência: leva o nome de quem respondeu. */
   first: boolean;
-  /** Termina a sequência: no iPhone, leva a ponta do balão. */
+  /** Termina a sequência: leva a ponta do balão. */
   last: boolean;
   /** Dá para transcrever: há o recurso, a pessoa pode escrever e o processo não corre em segredo. */
   transcription: boolean;
@@ -209,7 +215,7 @@ export function MessageBubble({
 }: BubbleProps) {
   const room = useBubbleRoom();
   const [photo, setPhoto] = useState(() => knownSize(message.id));
-  const box = photoBox(photo, Math.min(room - FRAME * 2, 320));
+  const box = photoBox(photo, Math.min(room, 320));
   const mine = message.direction === 'OUT';
   const color = useBubbleColor(mine);
   const sender = senderOf(message);
@@ -230,13 +236,7 @@ export function MessageBubble({
   const relayed = !!forwarded && !message.revoked;
   const headed = signed || relayed || !!message.replyTo;
   return (
-    <Shell
-      mine={mine}
-      first={first}
-      last={last}
-      bare={sticker || (!ANDROID && over && !headed)}
-      media={visual}
-    >
+    <Shell mine={mine} last={last} bare={sticker || (over && !headed)} media={visual}>
       {headed && (
         <View
           style={[
@@ -248,6 +248,8 @@ export function MessageBubble({
           {signed && (
             <Above
               icon={message.origin === 'AI' ? 'assistant' : message.origin === 'PHONE' ? 'mobile' : undefined}
+              color={!mine && message.authorId ? nameColorOf(message.authorId) : undefined}
+              phone={mine ? null : message.authorPhone}
             >
               {sender}
             </Above>
@@ -333,7 +335,7 @@ export function MessageBubble({
       )}
       {body && (
         <View style={visual && [styles.caption, { width: box.width }]}>
-          <FormattedText text={body} end={end} />
+          <FormattedText text={body} end={end} mentions={message.mentions} />
         </View>
       )}
       {sound && !message.revoked && (
@@ -405,9 +407,13 @@ export function Reactions({
   onPress?: () => void;
 }) {
   const { in: theirs, out: ours } = message.reactions;
-  const all = [theirs, ours].filter(Boolean);
+  // Num grupo, a API diz quem reagiu e com o quê.
+  const { reactors } = message;
+  const all = reactors?.length ? reactors.map(({ emoji }) => emoji) : [theirs, ours].filter(Boolean);
   if (!all.length) return null;
-  const spoken = [theirs && `${contactName} ${theirs}`, ours && `escritório ${ours}`].filter(Boolean);
+  const spoken = reactors?.length
+    ? reactors.map(({ name, emoji }) => `${name} ${emoji}`)
+    : [theirs && `${contactName} ${theirs}`, ours && `escritório ${ours}`].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
@@ -449,14 +455,12 @@ export function Failure({ message }: { message: Message }) {
 /** Mensagem a caminho, já no desenho final, com o relógio no lugar da situação. */
 export function PendingBubble({
   item,
-  first,
   last,
   contactName,
   onRetry,
   onDismiss,
 }: {
   item: Outgoing;
-  first: boolean;
   last: boolean;
   contactName: string;
   onRetry: () => void;
@@ -464,7 +468,7 @@ export function PendingBubble({
 }) {
   const room = useBubbleRoom();
   const [photo, setPhoto] = useState<{ width: number; height: number }>();
-  const box = photoBox(photo, Math.min(room - FRAME * 2, 320));
+  const box = photoBox(photo, Math.min(room, 320));
   const failed = item.state === 'failed';
   const label =
     item.kind === 'voice'
@@ -485,7 +489,7 @@ export function PendingBubble({
   return (
     <View style={styles.pending}>
       <View style={!failed && styles.sending}>
-        <Shell mine first={first} last={last} bare={!ANDROID && over && !headed} media={visual}>
+        <Shell mine last={last} bare={over && !headed} media={visual}>
           {headed && (
             <View style={[styles.head, visual && [styles.headOnPhoto, { width: box.width }]]}>
               {item.kind === 'forward' && (
@@ -532,10 +536,7 @@ export function PendingBubble({
           )}
           {!!body && (
             <View style={visual && [styles.caption, { width: box.width }]}>
-              <FormattedText
-                text={body}
-                end={<MetaSpace text={`\u00A0\u00A0${time}${'\u00A0'.repeat(8)}`} />}
-              />
+              <FormattedText text={body} end={<MetaSpace text={`\u00A0\u00A0${time}${SIGN_ROOM}`} />} />
             </View>
           )}
           <View
@@ -543,15 +544,20 @@ export function PendingBubble({
             style={over ? styles.metaOver : body ? styles.metaCorner : styles.metaLine}
           >
             <View style={styles.meta}>
-              <Text variant="tiny" tone={over ? 'inverse' : 'muted'} maxFontSizeMultiplier={1.2}>
+              <Text variant="small" tone={over ? 'inverse' : 'muted'}>
                 {time}
               </Text>
-              <Icon
-                name={failed ? 'unsent' : 'sending'}
-                size="small"
-                color={failed ? colors.alert : over ? colors.inverse : colors.muted}
-                label={failed ? 'Não enviada' : 'Enviando'}
-              />
+              <View
+                accessible
+                accessibilityRole="image"
+                accessibilityLabel={failed ? 'Não enviada' : 'Enviando'}
+              >
+                <StatusSign
+                  status={failed ? 'FAILED' : 'SENDING'}
+                  height={10}
+                  color={!failed && over ? colors.inverse : undefined}
+                />
+              </View>
             </View>
           </View>
         </Shell>
@@ -572,25 +578,25 @@ export function PendingBubble({
 const styles = StyleSheet.create({
   bubble: {
     paddingHorizontal: space.md,
-    paddingVertical: 7,
+    paddingTop: 7,
+    paddingBottom: FOOT,
     gap: space.xs,
     borderRadius: CORNER,
     borderCurve: 'continuous',
   },
   // Os mesmos nomes do balão de texto: um `padding` só não venceria os dois de lá.
-  withMedia: { paddingHorizontal: FRAME, paddingVertical: FRAME },
+  withMedia: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
   bare: { paddingHorizontal: 0 },
-  firstMine: { borderTopRightRadius: 0 },
-  firstTheirs: { borderTopLeftRadius: 0 },
-  tail: { position: 'absolute', ...(ANDROID ? { top: 0 } : { bottom: 0 }) },
-  tailMine: { right: ANDROID ? -7 : -5 },
-  tailTheirs: { left: ANDROID ? -7 : -5, transform: [{ scaleX: -1 }] },
+  tail: { position: 'absolute', bottom: 0 },
+  tailMine: { right: -5 },
+  tailTheirs: { left: -5, transform: [{ scaleX: -1 }] },
   above: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   shrink: { flexShrink: 1 },
+  phone: { flexShrink: 1, marginLeft: 'auto', paddingLeft: space.sm },
   italic: { fontStyle: 'italic' },
   head: { gap: space.xs },
   // O respiro do balão de texto, que o da foto não tem.
-  headOnPhoto: { paddingHorizontal: space.md - FRAME, paddingTop: 7 - FRAME },
+  headOnPhoto: { paddingHorizontal: space.md, paddingTop: 7 },
   // A figurinha não tem balão: o que vem junto dela ganha um fundo, para se ler sobre o da conversa.
   plate: {
     paddingHorizontal: space.md,
@@ -603,20 +609,21 @@ const styles = StyleSheet.create({
   revoked: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   place: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
   contact: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 200 },
-  caption: { paddingHorizontal: space.md - FRAME, paddingBottom: 7 - FRAME },
+  caption: { paddingHorizontal: space.md, paddingBottom: FOOT },
   transcript: { paddingTop: 2 },
   start: { alignSelf: 'flex-start' },
   invisible: { color: 'transparent' },
-  meta: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  metaCorner: { position: 'absolute', right: 10, bottom: 5 },
-  metaLine: { alignSelf: 'flex-end' },
-  metaOver: { position: 'absolute', right: FRAME + space.md, bottom: FRAME + 6 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  // Mais baixa que a última linha do texto, como no WhatsApp.
+  metaCorner: { position: 'absolute', right: space.md, bottom: META_FOOT },
+  metaLine: { alignSelf: 'flex-end', marginBottom: META_FOOT - FOOT },
+  metaOver: { position: 'absolute', right: space.md, bottom: 6 },
   reactions: {
     minHeight: 26,
     justifyContent: 'center',
     marginTop: -7,
-    // Livre da ponta do balão, que no iPhone fica embaixo.
-    marginHorizontal: ANDROID ? space.sm : space.lg,
+    // Livre da ponta do balão.
+    marginHorizontal: space.lg,
     paddingHorizontal: 7,
     borderRadius: 13,
     borderWidth: hairline,

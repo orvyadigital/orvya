@@ -14,6 +14,8 @@ import type { Conversation, ConversationDetail, Summary } from './types';
 
 type Mute = 'HOURS_8' | 'WEEK' | 'ALWAYS';
 
+export type ConversationCare = ReturnType<ReturnType<typeof useConversationActions>['careOf']>;
+
 const pathOf = ({ id }: Conversation) => `/whatsapp/conversations/${id}`;
 
 /** O que se faz com uma conversa, na lista e dentro dela. A tela muda na hora e volta atrás se o servidor recusar. */
@@ -129,7 +131,7 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
   const clear = async (conversation: Conversation) => {
     const confirmed = await confirm({
       title: 'Limpar esta conversa?',
-      message: `As mensagens e os arquivos da conversa com ${conversation.name} são apagados do Orvya para todo o escritório. No celular do cliente nada muda. Não dá para desfazer.`,
+      message: `As mensagens e os arquivos da conversa com ${conversation.name} são apagados do Orvya para todo o escritório. ${conversation.isGroup ? 'No WhatsApp' : 'No celular do cliente'} nada muda. Não dá para desfazer.`,
       confirmLabel: 'Limpar conversa',
       destructive: true,
     });
@@ -145,7 +147,7 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
   const erase = async (conversation: Conversation) => {
     const confirmed = await confirm({
       title: 'Apagar esta conversa?',
-      message: `A conversa com ${conversation.name} sai do Orvya para todo o escritório, com as mensagens e os arquivos. O contato e o processo continuam. Se a pessoa escrever de novo, começa outra conversa. Não dá para desfazer.`,
+      message: `A conversa com ${conversation.name} sai do Orvya para todo o escritório, com as mensagens e os arquivos. ${conversation.isGroup ? 'O processo continua, e o número também continua no grupo: a próxima mensagem abre a conversa de novo.' : 'O contato e o processo continuam. Se a pessoa escrever de novo, começa outra conversa.'} Não dá para desfazer.`,
       confirmLabel: 'Apagar conversa',
       destructive: true,
     });
@@ -161,46 +163,46 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
     client.removeQueries({ queryKey: keys.conversation(conversation.id) });
   };
 
-  /** As opções da conversa, na ordem do WhatsApp. */
-  const menuOf = (conversation: Conversation): MenuAction[] => {
+  /** Cada opção da conversa, pelo nome: as telas de dados as põem em cartões. */
+  const careOf = (conversation: Conversation) => {
     const { status, muted, pinned, favorite, lists, blocked, windowEndsAt, lastMessageAt } = conversation;
     const archived = status === 'CLOSED';
     const unread = isUnread(conversation);
-    return [
-      {
+    return {
+      read: {
         label: unread ? 'Marcar como lida' : 'Marcar como não lida',
         icon: unread ? 'envelope-open' : 'envelope',
         onPress: () => toggleRead(conversation),
       },
-      {
+      pin: {
         label: pinned ? 'Desafixar conversa' : 'Fixar conversa',
         icon: 'pin',
         hidden: archived,
         onPress: () => togglePin(conversation),
       },
-      {
+      mute: {
         label: muted ? 'Reativar notificações' : 'Silenciar notificações',
         icon: muted ? 'bell' : 'bell-slash',
         onPress: () => void toggleMute(conversation),
       },
-      {
+      favorite: {
         label: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
         icon: 'star',
         onPress: () => toggleFavorite(conversation),
       },
-      {
+      lists: {
         label: lists.length ? 'Alterar listas' : 'Adicionar à lista',
         icon: 'tag',
         hidden: !canEdit,
         onPress: () => setListing(conversation),
       },
-      {
+      archive: {
         label: archived ? 'Desarquivar conversa' : 'Arquivar conversa',
         icon: 'archive',
         hidden: !canEdit,
         onPress: () => void archive(conversation),
       },
-      {
+      block: {
         // A Meta só aceita bloquear quem escreveu nas últimas 24 horas. Por QR Code, o bloqueio é só do Orvya.
         label: blocked ? 'Desbloquear' : 'Bloquear',
         icon: 'ban',
@@ -212,22 +214,24 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
           (!blocked && !isQr(conversation) && !windowOpen(windowEndsAt)),
         onPress: () => void toggleBlock(conversation),
       },
-      {
+      clear: {
         label: 'Limpar conversa',
         icon: 'times-circle',
         destructive: true,
         hidden: !canErase || !lastMessageAt,
         onPress: () => void clear(conversation),
       },
-      {
+      erase: {
         label: 'Apagar conversa',
         icon: 'trash-alt',
         destructive: true,
         hidden: !canErase || blocked,
         onPress: () => void erase(conversation),
       },
-    ];
+    } satisfies Record<string, MenuAction>;
   };
+  /** As opções da conversa num menu, na ordem do WhatsApp. */
+  const menuOf = (conversation: Conversation): MenuAction[] => Object.values(careOf(conversation));
 
   const sheet: ReactNode = (
     <ListsSheet
@@ -238,5 +242,5 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
       }
     />
   );
-  return { menuOf, archive, togglePin, toggleRead, toggleMute, canEdit, sheet };
+  return { menuOf, careOf, archive, togglePin, toggleRead, toggleMute, canEdit, sheet };
 }

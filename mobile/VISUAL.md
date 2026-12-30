@@ -123,6 +123,16 @@ Sete tamanhos: 34 (`greeting`, a saudação do Orvya IA e o título da lista de 
   fechar no cabeçalho: fecha arrastando ou tocando fora.
 - À direita do título só cabe uma ação da própria folha, como "Limpar" ou copiar. No iOS 26, a folha já a põe no vidro.
 
+## Formulário em cartões
+
+Adicionar e editar contato seguem a folha do WhatsApp Business: `FormScreen cards`, com o X e o botão redondo de confirmar no alto,
+sem barra embaixo. Os campos ficam em `FieldCard`, uma linha cada, com o rótulo ao lado do valor; quem muda a cara deles é o cartão
+(`fieldLook.ts`), e o campo é o mesmo dos outros formulários.
+
+- O que não é campo entra em `CardRow`; o tipo e o valor na mesma linha, em `TypedRow`.
+- O que se repete tem o menos vermelho ao lado (`Removable`) e a pílula de adicionar embaixo (`AddCard`): use `Repeatable`.
+- Apagar o registro vai em `danger`, num cartão próprio no fim.
+
 ## Abas, pesquisa e o que flutua
 
 - Abas de uma tela: `Tabs`, com `fixed` quando ficam presas no alto. Escolha entre duas a quatro visões: `Segmented`.
@@ -147,24 +157,32 @@ Sete tamanhos: 34 (`greeting`, a saudação do Orvya IA e o título da lista de 
 
 ## Conversas do WhatsApp
 
-O arranjo é o do WhatsApp de cada aparelho (no iPhone, o do WhatsApp Business no iOS 26), e as cores são as do Orvya: azul claro nos
-balões da equipe, azul da marca nos selos e nas ações, nada de verde nem de bege.
+O arranjo é o do WhatsApp Business, o mesmo no iPhone e no Android, e as cores são as do Orvya: azul claro nos balões da equipe,
+azul da marca nos selos e nas ações, nada de verde nem de bege. Só o que é do sistema muda de um para o outro: no iPhone, segurar
+uma mensagem a põe em destaque com o menu; no Android, começa a seleção, com as opções na barra do alto.
 
-- **Lista:** título grande, pesquisa e pílulas de filtro que rolam juntos, arquivadas numa linha própria, foto de 58, nome em 17,
-  prévia em até duas linhas, com o visto da última enviada e o ícone do tipo, e a hora em cima do selo. Arrastar para a direita
-  marca como não lida ou fixa; para a esquerda, "Mais" e arquivar; até o fim, faz a ação da ponta. A linha segue o dedo e só
-  uma fica aberta (`SwipeRow`): rolar a fecha.
+- **Lista:** título grande, pesquisa e pílulas de filtro que rolam juntos, arquivadas numa linha própria, foto de 56, nome em 17,
+  prévia em 15 e a hora em cima do selo. O visto e o ícone do tipo ficam dentro do texto da prévia (`StatusSign`, `InlineIcon`):
+  a segunda linha começa na margem, embaixo deles. Arrastar para a direita marca como não lida ou fixa; para a esquerda, "Mais" e
+  arquivar; até o fim, faz a ação da ponta. A linha segue o dedo e só uma fica aberta (`SwipeRow`): rolar a fecha.
 - **Vistos:** os mesmos desenhos do web (`icons.ts` de lá), em `APP_ICONS`, na lista e nos balões.
 - **Datas:** um separador por dia (Hoje, Ontem, o dia da semana, a data curta), e a do que está no alto flutua ao rolar.
-- **Conversa:** o alto flutua sobre as mensagens, com a foto e o nome entre botões de vidro. Balões sem contorno, com a ponta só no
-  último de cada sequência. A foto preenche o balão, com a hora sobre ela.
-- **Caixa:** no iPhone, "+", campo de vidro sem dica escrita, com o adesivo dentro, câmera e microfone; com texto, o círculo
-  azul com o avião cheio (`SendButton`) toma o lugar dos dois. O "+" e os emojis abrem em folhas. A mensagem respondida fica por fora do campo, numa faixa
-  acima dele. No Android, emoji, clipe, câmera e a mensagem respondida ficam dentro do campo.
+- **Topo da conversa:** uma faixa da cor da tela, com a foto e o nome entre os botões. Embaixo do nome, a dica de que ele abre os
+  dados, por quatro segundos; depois, só o que muda o atendimento: arquivada, os membros do grupo, o número e o responsável.
+- **Balões:** sem contorno, com a ponta só no último de cada sequência e a hora em 13. A foto preenche o balão, com a hora sobre
+  ela. Num grupo, a foto de quem escreveu fica ao lado do último da sequência, e o nome tem a cor da pessoa (`nameColorOf`).
+- **Avisos:** o que muda no grupo ("Ana entrou") fica no meio, num azul bem claro (`Notice`), e não se responde.
+- **Caixa:** o "+" solto, o campo em pílula, a câmera e o microfone redondo; com texto, a câmera sai e o microfone vira o enviar
+  (`SendButton`). O "+" troca o teclado pelo painel (`AttachPanel`), com quatro opções por linha, e vira o ícone do teclado. Opção
+  nova da caixa entra no painel, e não ao lado do campo. A mensagem respondida fica por fora do campo, numa faixa acima dele. Num
+  grupo, a "@" abre os membros.
+- **Dados do contato, do grupo e da mensagem:** as peças são as de `InfoParts`: foto de 120, nome, botões lado a lado
+  (`InfoTiles`), cartões (`InfoGroup`) e, no fim, as ações só em texto, com as que não têm volta em vermelho num cartão próprio
+  (`CareGroups`). Quando o nome sai de vista, ele vira o título.
 - **Enviar arquivos:** a conferência (`SendStage`) cobre a conversa, com o arquivo grande, a legenda de cada um, as miniaturas e
   o enviar. Cada arquivo sai numa mensagem.
 - **Abrir:** foto e vídeo, no visualizador, com miniaturas, responder, encaminhar e compartilhar; PDF e documento, no
   visualizador do aparelho. O PDF mostra o alto da primeira página no balão.
-- **O que flutua** (caixa, reações, menu da mensagem, ir ao fim) é de vidro, e a conversa continua visível atrás.
+- **O que flutua** (botões do alto, reações, menu da mensagem, ir ao fim) é de vidro. O topo e a caixa são lisos.
 - O fundo desenhado (`Wallpaper`) usa ícones do catálogo do Orvya. Mudou um deles? Rode `node scripts/gerar-fundo-da-conversa.mjs`,
   que também gera o do web.

@@ -23,6 +23,7 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { Counter } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
@@ -32,7 +33,7 @@ import { Block } from '@/components/Surface';
 import { useKeyboardGap } from '@/features/assistente/useKeyboardGap';
 import { colors, column, size, space } from '@/theme';
 import { flatten, type useMessagesOf } from './api';
-import { Chip, UnreadMark } from './MessageRow';
+import { Chip, Notice, UnreadMark } from './MessageRow';
 import { floatingDay, type Entry } from './timeline';
 
 /** Até esta distância do fim, a pessoa está no fim. */
@@ -58,8 +59,8 @@ export function Thread({
   ref,
   entries,
   query,
-  top = 0,
   bottom,
+  lift,
   notice,
   empty,
   renderEntry,
@@ -68,10 +69,10 @@ export function Thread({
   ref?: Ref<ThreadRef>;
   entries: Entry[];
   query: ReturnType<typeof useMessagesOf>['query'];
-  /** Altura da barra do alto, quando ela flutua sobre o começo da conversa. */
-  top?: number;
   /** Altura da caixa, que flutua sobre o fim da conversa. */
   bottom: number;
+  /** Quanto o painel do "+" sobe a caixa: as mensagens sobem junto. */
+  lift: SharedValue<number>;
   /** Aviso acima da primeira mensagem. */
   notice?: string | null;
   /** O que fazer numa conversa sem mensagens. */
@@ -125,9 +126,15 @@ export function Thread({
   const renderScroll = useCallback(
     // A rolagem sobe junto com o teclado, no mesmo passo da caixa.
     (props: ScrollViewProps) => (
-      <KeyboardChatScrollView {...props} inverted offset={keyboardGap} keyboardLiftBehavior="always" />
+      <KeyboardChatScrollView
+        {...props}
+        inverted
+        offset={keyboardGap}
+        extraContentPadding={lift}
+        keyboardLiftBehavior="always"
+      />
     ),
-    [keyboardGap],
+    [keyboardGap, lift],
   );
   /** A altura de cada linha já desenhada: dela sai a mensagem que está no alto, e a data dela flutua ali. */
   const heights = useRef(new Map<string, number>());
@@ -143,7 +150,7 @@ export function Thread({
     // Só quando é a pessoa que rola: descer para a própria mensagem não acende a data.
     if (!dragged.current) return;
     // De ponta-cabeça, a distância conta do fim da conversa, depois do espaço da caixa.
-    const edge = contentOffset.y + layoutMeasurement.height - (top + space.sm) - (bottom + space.sm);
+    const edge = contentOffset.y + layoutMeasurement.height - space.sm - (bottom + space.sm);
     const found = floatingDay(entries, edge, (key) => heights.current.get(key) ?? USUAL_HEIGHT);
     dayShift.set(found?.shift ?? 0);
     if (found && found.day !== day) setDay(found.day);
@@ -164,6 +171,7 @@ export function Thread({
     const next = nativeEvent.contentOffset.y > NEAR_END;
     if (next !== away) setAway(next);
   };
+  const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.get() }] }));
   const { hasNextPage, isFetching, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = query;
   const canLoad = hasNextPage && !isFetchNextPageError;
   // Pedir as antigas durante uma atualização a cancelaria, e a mensagem que acabou de chegar não apareceria.
@@ -182,7 +190,7 @@ export function Thread({
 
   if (!entries.length)
     return (
-      <View style={[styles.fill, styles.center, { paddingTop: top, paddingBottom: bottom }]}>
+      <View style={[styles.fill, styles.center, { paddingBottom: bottom }]}>
         {!query.error && query.isPending ? (
           <ActivityIndicator color={colors.muted} />
         ) : (
@@ -212,7 +220,7 @@ export function Thread({
             }}
             style={item.first ? styles.turn : undefined}
           >
-            {!!item.day && <Chip header>{item.day}</Chip>}
+            {!!item.day && <Chip>{item.day}</Chip>}
             {item.unread > 0 && <UnreadMark count={item.unread} />}
             {renderEntry(item)}
           </View>
@@ -238,18 +246,15 @@ export function Thread({
           setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true }), 120);
         }}
         // De ponta-cabeça, o começo do conteúdo é o fim da conversa.
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: bottom + space.sm, paddingBottom: top + space.md },
-        ]}
-        scrollIndicatorInsets={{ top: bottom, bottom: top }}
+        contentContainerStyle={[styles.content, { paddingTop: bottom + space.sm, paddingBottom: space.md }]}
+        scrollIndicatorInsets={{ top: bottom }}
         ListFooterComponent={
           isFetchingNextPage ? (
             <ActivityIndicator color={colors.muted} style={styles.loading} />
           ) : isFetchNextPageError ? (
             <ErrorState compact error={query.error} onRetry={() => void fetchNextPage()} />
           ) : notice && !hasNextPage ? (
-            <Chip>{notice}</Chip>
+            <Notice>{notice}</Notice>
           ) : undefined
         }
       />
@@ -259,9 +264,9 @@ export function Thread({
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[styles.day, { top }, dayStyle]}
+          style={[styles.day, dayStyle]}
         >
-          <Chip>{day}</Chip>
+          <Chip floating>{day}</Chip>
         </Animated.View>
       )}
       {away && (
@@ -270,7 +275,7 @@ export function Thread({
           pointerEvents="box-none"
           style={[styles.latest, { bottom: bottom + space.sm }]}
         >
-          <View>
+          <Animated.View style={lifted}>
             <LiquidGlass style={styles.round}>
               <IconButton
                 icon="angle-down"
@@ -287,7 +292,7 @@ export function Thread({
                 <Counter value={fresh} tone="primary" />
               </View>
             )}
-          </View>
+          </Animated.View>
         </KeyboardStickyView>
       )}
     </View>
@@ -301,7 +306,7 @@ const styles = StyleSheet.create({
   content: column,
   turn: { paddingTop: 10 },
   loading: { padding: space.lg },
-  day: { position: 'absolute', left: 0, right: 0 },
+  day: { position: 'absolute', top: 0, left: 0, right: 0 },
   latest: { position: 'absolute', right: space.md },
   round: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   fresh: { position: 'absolute', top: -8, left: 0, right: 0, alignItems: 'center' },

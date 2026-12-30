@@ -61,7 +61,26 @@ const APP_ICONS = {
   /** Responder e encaminhar uma mensagem, a mesma seta para cada lado. */
   reply: { d: 'M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5', stroke: true },
   forward: { d: 'M4 18v-2a4 4 0 0 1 4-4h12M15 17l5-5-5-5', stroke: true },
-  /** Volta do quadro de emojis para o teclado. */
+  /** O tipo da última mensagem na lista de conversas, cheios como os do WhatsApp (Material, Apache 2.0). */
+  'kind-image': {
+    d: 'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z',
+  },
+  'kind-video': {
+    d: 'M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11z',
+  },
+  'kind-voice': {
+    d: 'M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72z',
+  },
+  'kind-document': {
+    d: 'M6 2a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm7 7V3.5L18.5 9z',
+  },
+  'kind-location': {
+    d: 'M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z',
+  },
+  'kind-contact': {
+    d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  },
+  /** Volta do painel de anexos e do quadro de emojis para o teclado. */
   keyboard: {
     d: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M6.5 9h.01M10.2 9h.01M13.8 9h.01M17.5 9h.01M6.5 12h.01M10.2 12h.01M13.8 12h.01M17.5 12h.01M8 15.5h8',
     stroke: true,

@@ -1,5 +1,6 @@
-import { startsTurn } from '@orvya/shared/whatsapp';
+import { listTime, startsTurn } from '@orvya/shared/whatsapp';
 import type { Outgoing } from './outbox';
+import { isNotice } from './status';
 import type { Message } from './types';
 
 const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
@@ -21,6 +22,15 @@ export function dayLabel(iso: string, now = new Date()): string {
       : { day: 'numeric', month: 'short', year: 'numeric' },
   );
 }
+
+/** Na lista: a hora de hoje, "Ontem", o dia da semana por extenso ("quinta-feira") e, depois disso, a data. */
+export function rowTime(iso: string, now = new Date()): string {
+  const ago = Math.round((midnight(now) - midnight(new Date(iso))) / 86_400_000);
+  return ago > 1 && ago < 7 ? dayLabel(iso, now) : listTime(iso, now);
+}
+
+/** Quem escreveu, num grupo. Uma API anterior só manda o nome. */
+const personOf = ({ author, authorId }: Message) => authorId ?? author ?? null;
 
 const sameDay = (one: string, other: string) => midnight(new Date(one)) === midnight(new Date(other));
 
@@ -50,8 +60,12 @@ export function timeline(
     return {
       key: message.clientId ?? message.id,
       message,
-      // Num grupo, cada pessoa que escreve começa a própria sequência.
-      first: startsTurn(message, before) || (message.author ?? null) !== (before?.author ?? null),
+      // Num grupo, cada pessoa que escreve começa a própria sequência; um aviso não entra em nenhuma.
+      first:
+        startsTurn(message, before) ||
+        isNotice(message) ||
+        isNotice(before) ||
+        personOf(message) !== personOf(before),
       last: true,
       day: !before || !sameDay(before.sentAt, message.sentAt) ? dayLabel(message.sentAt) : null,
       unread: unreadFrom?.id === message.id ? unreadFrom.count : 0,
@@ -96,8 +110,8 @@ export function firstUnread(messages: Message[], count: number): { id: string; c
 }
 
 /** O separador na linha: o respiro da sequência e o dele em cima, e a altura. */
-const CHIP_TOP = 18;
-const CHIP = 28;
+const CHIP_TOP = 34;
+const CHIP = 20;
 /** Folga entre a data que flutua e a que chega embaixo dela. */
 const CHIP_GAP = 4;
 

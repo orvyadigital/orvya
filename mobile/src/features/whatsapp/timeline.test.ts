@@ -1,5 +1,5 @@
 import type { Outgoing } from './outbox';
-import { dayLabel, firstUnread, floatingDay, timeline } from './timeline';
+import { dayLabel, firstUnread, floatingDay, rowTime, timeline } from './timeline';
 import type { Message } from './types';
 
 const message = (id: string, patch: Partial<Message> = {}): Message => ({
@@ -64,6 +64,24 @@ it('num grupo, outra pessoa começa outra sequência', () => {
   expect(list.map(({ first }) => first)).toEqual([true, false, true]);
 });
 
+it('num grupo, duas pessoas com o mesmo nome não se juntam, e o aviso não é de ninguém', () => {
+  const messages = [
+    message('a', { author: 'Ana', authorId: 'p1' }),
+    message('b', { author: 'Ana', authorId: 'p2' }),
+    message('c', { type: 'notice', direction: 'NONE', origin: 'SYSTEM', notice: 'Ana entrou' }),
+    message('d', { author: 'Ana', authorId: 'p2' }),
+    message('e', { author: 'Ana M.', authorId: 'p2' }),
+  ];
+  const list = timeline(messages, [], null);
+  expect(list.map(({ key, first, last }) => [key, first, last])).toEqual([
+    ['e', false, true],
+    ['d', true, false],
+    ['c', true, true],
+    ['b', true, true],
+    ['a', true, true],
+  ]);
+});
+
 it('a sequência termina antes de outra pessoa, de outro dia e do aviso de não lidas', () => {
   const messages = [
     message('a', { sentAt: '2026-12-20T09:00:00-03:00' }),
@@ -95,6 +113,15 @@ it('diz o dia como o WhatsApp do iPhone', () => {
   expect(label('2025-12-03T12:00:00-03:00')).toMatch(/3 de dez\.? de 2025/);
 });
 
+it('na lista, os últimos dias aparecem por extenso', () => {
+  const now = new Date('2026-12-28T12:00:00-03:00');
+  const time = (iso: string) => rowTime(iso, now);
+  expect(time('2026-12-28T08:05:00-03:00')).toBe('08:05');
+  expect(time('2026-12-27T12:00:00-03:00')).toBe('Ontem');
+  expect(time('2026-12-24T12:00:00-03:00')).toBe('quinta-feira');
+  expect(time('2026-12-03T12:00:00-03:00')).toMatch(/^03\/12/);
+});
+
 describe('a data que flutua', () => {
   const list = timeline(
     [
@@ -116,7 +143,8 @@ describe('a data que flutua', () => {
   });
 
   it('é empurrada pelo separador do dia seguinte', () => {
-    expect(at(190)).toEqual({ day: older, shift: -24 });
+    expect(at(190)).toEqual({ day: older, shift: 0 });
+    expect(at(180)).toEqual({ day: older, shift: -10 });
   });
 
   it('some no começo da conversa, onde o primeiro separador já aparece', () => {

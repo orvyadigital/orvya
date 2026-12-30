@@ -46,6 +46,8 @@ export function ForwardSheet({
     const connection = summary.connections.find(({ id }) => id === conversation.connectionId);
     if (!connection || !canSend(connection)) return 'O número do escritório não está enviando';
     if (conversation.blocked) return 'Contato bloqueado';
+    if (conversation.group?.left) return 'O número do escritório não está neste grupo';
+    if (conversation.group && !conversation.group.canSend) return 'Só administradores enviam mensagens';
     return connection.mode === 'QR' || windowOpen(conversation.windowEndsAt)
       ? null
       : 'Não escreveu nas últimas 24 horas';
