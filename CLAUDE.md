@@ -6,7 +6,7 @@ Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro,
 
 1. **Onde trabalhar.** Sempre direto na pasta deste arquivo, a instalação principal neste servidor, na branch `main` local. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
 2. **Testes.** Só rodar quando o dono pedir expressamente. Terminou sem testar: avisar em uma linha.
-3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). É proibido usar o CI do GitHub Actions: não disparar, repetir, acompanhar nem esperar execução, não ler o resultado e não baixar o que ela monta. Não abrir pull request, issue nem release. Se algo só puder ser feito pelo Actions, avisar o dono em vez de disparar.
+3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). O GitHub Actions, com os testes que ele roda, só com o pedido expresso do dono (30/12/2026): sem pedido, não disparar, repetir nem acompanhar execução; se algo só puder ser feito por ele, avisar o dono. O pedido vale para aquela execução, não para as seguintes. Não abrir pull request, issue nem release.
 4. **Montagem (build).** Neste servidor, pelo roteiro de montagem, nunca pelo GitHub. Uma tarefa pesada por vez. Se faltar memória ou a montagem for bloqueada, parar e avisar, sem procurar outro caminho. Montar não é publicar: o roteiro nunca publica.
 5. **Publicação.** Só com a ordem do dono. Antes: enviar ao S3 a cópia do banco e a da versão no ar, conferidas, e confirmar que a versão nova contém tudo o que já está publicado; sem cópia conferida no S3, não publicar. Depois: conferir a versão no ar, a resposta do site, os erros no registro e as conexões externas, e dizer o que não foi conferido e como voltar atrás a partir do S3.
 6. **Backups.** Todo backup (banco, versão anterior, arquivos enviados, configurações, registros e qualquer outra cópia de segurança) vai para a conexão S3 que já existe neste servidor e **nunca fica guardado nele**.
@@ -62,7 +62,7 @@ Sistema para escritórios de advocacia, multiescritório. O [README](README.md) 
 
 - Português do Brasil no código que a pessoa vê, nos comentários e nos commits (`fix(financeiro): ...`, `feat(processos): ...`). Na tela, sem "(s)", nome de fornecedor ou código técnico.
 - Um assunto por commit, com o teste junto. Não afrouxe teste, regra de estilo ou lista de segurança só para passar.
-- O repositório é público: nada de segredo, dado real, endereço de servidor ou descrição de falha aberta em código, commit ou pull request. Veja [SECURITY.md](SECURITY.md).
+- O repositório é privado desde 30/12/2026 (antes, público), e a regra continua: nada de segredo, dado real, endereço de servidor ou descrição de falha aberta em código, commit ou pull request. Veja [SECURITY.md](SECURITY.md).
 - Não edite o `CHANGELOG.md`: a publicação grava as notas da versão.
 - A mesma API atende os apps de iPhone e Android já instalados: acrescente campos e rotas, não remova nem mude o tipo.
 - As regras que existem em mais de um lugar mudam juntas: validação e datas (PHP, `packages/shared` e engine), `schema.prisma` (backend e engine), rotas e cabeçalhos do nginx (`default.conf` e `default.hmr.conf`).
