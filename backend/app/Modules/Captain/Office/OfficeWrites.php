@@ -41,7 +41,10 @@ use Throwable;
  * Alterações que o Orvya IA faz no chat quando a pessoa pede: criar, editar, concluir, reabrir, cancelar e excluir
  * atividades, e criar, editar e excluir processos e contatos. As cobranças (emitir, carnê, alterar, remover, baixa,
  * reenvio, anotação, vínculos e NFS-e) vêm de {@see OfficeCharges} e os envelopes da Assinatura digital (criar, enviar,
- * reenviar, anular, excluir, restaurar, vínculos e arquivar) de {@see OfficeSignatures}, pelo mesmo fluxo de cartão.
+ * reenviar, anular, excluir, restaurar, vínculos e arquivar) de {@see OfficeSignatures}. As conversas do WhatsApp (dados,
+ * vínculos, envio, grupos) vêm de {@see OfficeConversations}; as partes do processo, as etiquetas, os comentários, os
+ * atendimentos, as publicações e os dados dos documentos, de {@see OfficeRecords}; os lançamentos, de
+ * {@see OfficeFinance}. Tudo pelo mesmo fluxo de cartão.
  *
  * Cada ferramenta tem duas etapas. `prepare` confere o pedido (dados, permissão, segredo de justiça) sem gravar nada e
  * monta o cartão de confirmação com o que muda; o chat para a resposta ali, até a pessoa decidir. `apply` grava depois
@@ -58,10 +61,13 @@ class OfficeWrites
     /** A mesma alteração em vários registros, com uma autorização só. */
     public const BATCH = 'fazer_em_lote';
 
-    /** Itens por lote; nas cobranças e nos envelopes, menos: cada um é um pedido ao provedor. */
+    /** Itens por lote; no que fala com um serviço de fora a cada item, menos. */
     private const BATCH_MAX = 100;
 
     private const BATCH_MAX_EXTERNAL = 20;
+
+    /** As do WhatsApp que falam com o serviço a cada item. */
+    private const EXTERNAL = ['enviar_whatsapp', 'criar_grupo', 'editar_grupo'];
 
     /** Já recebem vários itens na própria chamada. */
     private const NOT_IN_BATCH = ['salvar_documento', 'excluir_cobranca'];
@@ -95,7 +101,23 @@ class OfficeWrites
     private const CONTACT_FIELDS = [
         'nome' => ['name', 'Nome'], 'apelido' => ['nickname', 'Apelido'], 'profissao' => ['profession', 'Profissão'],
         'estadoCivil' => ['maritalStatus', 'Estado civil'], 'nascimento' => ['birthDate', 'Nascimento'], 'observacoes' => ['comments', 'Observações'],
+        ...self::CONTACT_EXTRA,
     ];
+
+    /** O resto da ficha: campos de texto que só o pedido preenche. */
+    private const CONTACT_EXTRA = [
+        'tratamento' => ['treatment', 'Tratamento'], 'genero' => ['gender', 'Gênero'], 'nacionalidade' => ['nationality', 'Nacionalidade'], 'naturalidade' => ['birthplaceCity', 'Naturalidade'],
+        'paisNascimento' => ['birthplaceCountry', 'País de nascimento'], 'nomePai' => ['fatherName', 'Nome do pai'], 'nomeMae' => ['motherName', 'Nome da mãe'], 'empresa' => ['company', 'Empresa'],
+        'atividadeEconomica' => ['economicActivity', 'Atividade econômica'], 'pessoaDeContato' => ['contactPerson', 'Pessoa de contato'], 'cargoDoContato' => ['contactRole', 'Cargo do contato'],
+        'codigo' => ['code', 'Código'], 'origem' => ['origin', 'Origem'],
+    ];
+
+    private const GENDERS = ['F' => 'Feminino', 'M' => 'Masculino', 'O' => 'Outro'];
+
+    /** Endereço: argumento => campo da ficha; o complemento é o único que pode faltar. */
+    private const ADDRESS = ['cep' => 'zipCode', 'logradouro' => 'street', 'numero' => 'number', 'complemento' => 'complement', 'bairro' => 'district', 'cidade' => 'city', 'uf' => 'state', 'pais' => 'country'];
+
+    private const RG = ['rg' => ['number', 'RG'], 'rgOrgao' => ['issuer', 'Órgão emissor do RG'], 'rgEmissao' => ['issuedAt', 'Emissão do RG']];
 
     /** Nome dos campos nos erros de validação dos serviços, para o Orvya IA e para o cartão. */
     private const FIELD_LABELS = [
@@ -104,7 +126,7 @@ class OfficeWrites
         'type' => 'tipo', 'parties' => 'partes', 'parties.contactId' => 'parte', 'parties.roleId' => 'qualificação', 'cnjNumber' => 'número CNJ',
         'courtId' => 'tribunal', 'claimValue' => 'valor da causa', 'convictionValue' => 'valor da condenação', 'distributedAt' => 'data de distribuição',
         'name' => 'nome', 'documents.cpf' => 'CPF', 'documents.cnpj' => 'CNPJ', 'phones.number' => 'telefone', 'emails.address' => 'e-mail',
-        'birthDate' => 'nascimento', 'comments' => 'observações', 'phones' => 'telefones', 'emails' => 'e-mails',
+        'birthDate' => 'nascimento', 'comments' => 'observações', 'phones' => 'telefones', 'emails' => 'e-mails', 'documents.rg' => 'RG', 'addresses' => 'endereço', 'websites.url' => 'site',
     ];
 
     /** Dados que só o processo judicial tem: no caso, o cadastro não os grava. */
@@ -129,17 +151,38 @@ class OfficeWrites
         private OfficeDocuments $documents,
         private OfficeCharges $charges,
         private OfficeSignatures $signatures,
+        private OfficeConversations $conversations,
+        private OfficeRecords $records,
+        private OfficeFinance $finance,
     ) {}
 
     public static function handles(string $name): bool
     {
-        return in_array($name, self::TOOLS, true) || OfficeCharges::handlesWrite($name) || OfficeSignatures::handlesWrite($name);
+        return in_array($name, self::TOOLS, true) || self::elsewhere($name);
     }
 
-    /** Rótulo da etapa: atividades, processos e contatos daqui; cobranças de {@see OfficeCharges}; envelopes de {@see OfficeSignatures}. */
+    /** A alteração é de um dos módulos ao lado, com o próprio `prepare` e `apply`. */
+    private static function elsewhere(string $name): bool
+    {
+        return OfficeCharges::handlesWrite($name) || OfficeSignatures::handlesWrite($name) || OfficeConversations::handlesWrite($name) || OfficeRecords::handlesWrite($name) || OfficeFinance::handlesWrite($name);
+    }
+
+    private function module(string $name): OfficeCharges|OfficeSignatures|OfficeConversations|OfficeRecords|OfficeFinance
+    {
+        return match (true) {
+            OfficeCharges::handlesWrite($name) => $this->charges,
+            OfficeSignatures::handlesWrite($name) => $this->signatures,
+            OfficeConversations::handlesWrite($name) => $this->conversations,
+            OfficeRecords::handlesWrite($name) => $this->records,
+            default => $this->finance,
+        };
+    }
+
+    /** Rótulo da etapa: atividades, processos e contatos daqui; o resto, do módulo de cada ferramenta. */
     public static function label(string $name): ?string
     {
-        return $name === self::BATCH ? 'Preparando as alterações' : self::LABELS[$name] ?? OfficeCharges::WRITE_LABELS[$name] ?? OfficeSignatures::WRITE_LABELS[$name] ?? null;
+        return $name === self::BATCH ? 'Preparando as alterações' : self::LABELS[$name] ?? OfficeCharges::WRITE_LABELS[$name] ?? OfficeSignatures::WRITE_LABELS[$name]
+            ?? OfficeConversations::WRITE_LABELS[$name] ?? OfficeRecords::WRITE_LABELS[$name] ?? OfficeFinance::WRITE_LABELS[$name] ?? null;
     }
 
     /** @return list<array{name: string, description: string, schema: array<string, mixed>}> */
@@ -185,6 +228,12 @@ class OfficeWrites
             'estadoCivil' => $s(),
             'apelido' => $s(),
             'observacoes' => $s('Texto inteiro das observações (substitui o atual)'),
+            ...array_map(static fn () => $s(), self::CONTACT_EXTRA),
+            'tratamento' => ['type' => 'string', 'enum' => array_keys(ContactSchemas::CONTACT_TREATMENT_LABEL)],
+            'genero' => ['type' => 'string', 'enum' => array_keys(self::GENDERS), 'description' => 'F feminino, M masculino, O outro'],
+            'rg' => $s(), 'rgOrgao' => $s('Órgão emissor e UF'), 'rgEmissao' => $s('AAAA-MM-DD'),
+            'endereco' => ['type' => 'object', 'description' => 'O endereço principal da ficha. Na mudança, mande só o que muda; num endereço novo, só o complemento pode faltar (pais: Brasil, se não disserem outro). Nunca invente: pergunte o que faltar.', 'properties' => (object) array_map(static fn () => $s(), self::ADDRESS)],
+            'site' => $s('Endereço do site; na edição, entra no lugar do atual'),
         ];
 
         $tools = [
@@ -193,7 +242,7 @@ class OfficeWrites
             ['name' => 'mudar_situacao_atividade', 'description' => 'Conclui, reabre ou cancela uma atividade pelo id. resultado: o que foi feito, ou o motivo do cancelamento.'.$confirm, 'schema' => $obj(['id' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['concluida', 'aberta', 'cancelada']], 'resultado' => $s()], ['id', 'situacao'])],
             ['name' => 'excluir_atividade', 'description' => 'Exclui uma atividade pelo id. Ela fica na lixeira por 30 dias; numa série, só esta ocorrência sai.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ['name' => 'criar_processo', 'description' => 'Cadastra um processo judicial ou um caso. Precisa de ao menos um cliente, com a qualificação; envolvidos são as outras partes. O título sai das partes.'.$confirm, 'schema' => $obj(['tipo' => ['type' => 'string', 'enum' => ['processo', 'caso']], 'clientes' => ['type' => 'array', 'items' => $party], 'envolvidos' => ['type' => 'array', 'items' => $party], ...$matter], ['clientes'])],
-            ['name' => 'editar_processo', 'description' => 'Altera o cadastro de um processo pelo id: mande só o que muda, tudo do mesmo processo numa chamada só. acrescentarObservacao junta um parágrafo ao fim das observações sem apagar o resto; situacao encerra ou reabre; encerrar desliga o monitoramento no tribunal, e reabrir não o religa. marcarCliente diz qual das partes já cadastradas é o cliente do escritório; as outras mudanças nas partes são feitas na tela do processo. Caso não tem número, ação, juízo, valores nem data de distribuição.'.$confirm, 'schema' => $obj(['id' => $s(), ...$matter, 'marcarCliente' => $s('Nome ou contatoId de uma parte já cadastrada no processo'), 'qualificacaoCliente' => $s('Qualificação dele (Autor, Réu…), quando a parte ainda não tem'), 'valorCondenacao' => $s('Em reais'), 'acrescentarObservacao' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado']]], ['id'])],
+            ['name' => 'editar_processo', 'description' => 'Altera o cadastro de um processo pelo id: mande só o que muda, tudo do mesmo processo numa chamada só. acrescentarObservacao junta um parágrafo ao fim das observações sem apagar o resto; situacao encerra ou reabre; encerrar desliga o monitoramento no tribunal, e reabrir não o religa. marcarCliente diz qual das partes já cadastradas é o cliente do escritório; para vincular um contato ao processo e para as outras mudanças nas partes, use editar_partes. Caso não tem número, ação, juízo, valores nem data de distribuição.'.$confirm, 'schema' => $obj(['id' => $s(), ...$matter, 'marcarCliente' => $s('Nome ou contatoId de uma parte já cadastrada no processo'), 'qualificacaoCliente' => $s('Qualificação dele (Autor, Réu…), quando a parte ainda não tem'), 'valorCondenacao' => $s('Em reais'), 'acrescentarObservacao' => $s(), 'situacao' => ['type' => 'string', 'enum' => ['ativo', 'encerrado']]], ['id'])],
             ['name' => 'excluir_processo', 'description' => 'Exclui um processo pelo id. Ele fica na lixeira por 30 dias, com as partes, os andamentos, os prazos e as audiências; o monitoramento é desligado. Só quando a pessoa pedir com clareza.'.$confirm, 'schema' => $obj(['id' => $s()], ['id'])],
             ['name' => 'criar_contato', 'description' => 'Cadastra um cliente ou contato. Antes, confira com buscar_contatos se ele já existe.'.$confirm, 'schema' => $obj([...$contact, 'telefones' => $list, 'emails' => $list], ['nome'])],
             ['name' => 'editar_contato', 'description' => 'Altera a ficha de um contato pelo id: mande só o que muda, tudo do mesmo contato numa chamada só. Telefones e e-mails entram e saem pelas listas de adicionar e remover; acrescentarObservacao junta um parágrafo ao fim das observações.'.$confirm, 'schema' => $obj(['id' => $s(), ...$contact, 'adicionarTelefones' => $list, 'removerTelefones' => $list, 'adicionarEmails' => $list, 'removerEmails' => $list, 'acrescentarObservacao' => $s()], ['id'])],
@@ -201,13 +250,16 @@ class OfficeWrites
             ['name' => 'salvar_documento', 'description' => 'Salva nos documentos do Orvya arquivos que você entregou nesta conversa (a peça de gerar_documento, um boleto ou um assinado baixado). Só quando a pessoa pedir. Sem processoId nem contatoId, vão os da peça.'.$confirm, 'schema' => $obj(['arquivos' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'O nome de cada arquivo, como foi entregue'], 'titulo' => $s('Padrão: o título da peça'), 'processoId' => $s(), 'contatoId' => $s()], ['arquivos'])],
             ...$this->charges->writeTools(),
             ...$this->signatures->writeTools(),
+            ...$this->records->writeTools(),
+            ...$this->conversations->writeTools(),
+            ...$this->finance->writeTools(),
         ];
         $args = ['type' => 'object', 'additionalProperties' => true];
         $tools[] = [
             'name' => self::BATCH,
             'description' => 'Faz a mesma alteração em vários registros com uma autorização só: a pessoa vê a lista inteira num bloco e aprova tudo de uma vez. Use sempre que o pedido alcançar dois ou mais registros, em vez de chamar a ferramenta um por um. '
                 .'ferramenta: qual repetir. ids: os registros, quando a mudança é igual em todos; dados: os argumentos dela que valem para todos (ex.: {"responsavel": "Equipe Cível"} ou {"situacao": "concluida"}). itens: quando cada registro muda de um jeito, ou para criar vários, um objeto por item com os argumentos da ferramenta (com o id, se ela pede), que se somam a dados e valem sobre eles. '
-                .'Até '.self::BATCH_MAX.' itens por chamada ('.self::BATCH_MAX_EXTERNAL.' nas cobranças e nos envelopes); passando disso, ou com alterações de tipos diferentes, faça várias chamadas na mesma resposta: elas entram no mesmo bloco.'.$confirm,
+                .'Até '.self::BATCH_MAX.' itens por chamada ('.self::BATCH_MAX_EXTERNAL.' nas cobranças, nos envelopes, nas mensagens e nos grupos do WhatsApp); passando disso, ou com alterações de tipos diferentes, faça várias chamadas na mesma resposta: elas entram no mesmo bloco.'.$confirm,
             'schema' => $obj([
                 'ferramenta' => ['type' => 'string', 'enum' => array_values(array_diff(array_column($tools, 'name'), self::NOT_IN_BATCH))],
                 'ids' => $list, 'dados' => $args, 'itens' => ['type' => 'array', 'items' => $args],
@@ -243,7 +295,7 @@ class OfficeWrites
         if ($items === []) {
             return ['erro' => 'Informe os registros em ids ou em itens.'];
         }
-        $max = in_array($name, self::TOOLS, true) ? self::BATCH_MAX : self::BATCH_MAX_EXTERNAL;
+        $max = OfficeCharges::handlesWrite($name) || OfficeSignatures::handlesWrite($name) || in_array($name, self::EXTERNAL, true) ? self::BATCH_MAX_EXTERNAL : self::BATCH_MAX;
         if (count($items) > $max) {
             return ['erro' => 'São '.count($items)." itens, e cada chamada aceita até $max. Divida em várias chamadas na mesma resposta."];
         }
@@ -258,7 +310,7 @@ class OfficeWrites
                 continue;
             }
             $titles ??= $prepared['titulos'] ?? null;
-            $label = array_values(array_filter(array_map(static fn (string $k) => self::str($item, $k), ['id', 'titulo', 'nome'])))[0] ?? 'item';
+            $label = array_values(array_filter(array_map(static fn (string $k) => self::str($item, $k), ['id', 'titulo', 'nome', 'conversaId', 'contatoId', 'telefone', 'assunto', 'descricao'])))[0] ?? 'item';
             $out[] = ['item' => mb_substr($label, 0, 120), 'motivo' => (string) ($prepared['erro'] ?? 'Não foi possível preparar.')];
         }
         if ($cards === []) {
@@ -279,11 +331,8 @@ class OfficeWrites
      */
     public function prepare(string $name, array $in): array
     {
-        if (OfficeCharges::handlesWrite($name)) {
-            return $this->charges->prepare($name, $in);
-        }
-        if (OfficeSignatures::handlesWrite($name)) {
-            return $this->signatures->prepare($name, $in);
+        if (self::elsewhere($name)) {
+            return $this->module($name)->prepare($name, $in);
         }
         try {
             return match ($name) {
@@ -320,11 +369,8 @@ class OfficeWrites
     /** @param array<string, mixed> $input */
     private function applyConfirmed(string $name, array $input): array
     {
-        if (OfficeCharges::handlesWrite($name)) {
-            return $this->charges->apply($name, $input);
-        }
-        if (OfficeSignatures::handlesWrite($name)) {
-            return $this->signatures->apply($name, $input);
+        if (self::elsewhere($name)) {
+            return $this->module($name)->apply($name, $input);
         }
         try {
             return match ($name) {
@@ -940,7 +986,7 @@ class OfficeWrites
         $found = $rows->filter(static fn (MatterParty $p) => $p->contactId === $wanted || self::key((string) $p->contact?->name) === self::key($wanted));
         if ($found->count() !== 1) {
             throw self::no($found->isEmpty()
-                ? 'Esta pessoa não é parte do processo. Partes: '.($rows->map(static fn (MatterParty $p) => $p->contact?->name)->filter()->implode(', ') ?: 'nenhuma').'. Partes novas são cadastradas na tela do processo.'
+                ? 'Esta pessoa não é parte do processo. Partes: '.($rows->map(static fn (MatterParty $p) => $p->contact?->name)->filter()->implode(', ') ?: 'nenhuma').'. Para acrescentar uma parte, use editar_partes.'
                 : 'Há mais de uma parte com este nome: mande o contatoId em marcarCliente.');
         }
         $index = (int) $found->keys()->first();
@@ -1154,6 +1200,8 @@ class OfficeWrites
             'phones' => array_map(static fn (string $n) => ['type' => 'MOBILE_BUSINESS', 'number' => $n], $phones),
             'emails' => array_map(static fn (string $e) => ['type' => 'BUSINESS', 'address' => $e], $emails),
         ];
+        [$extra, $extraRows] = self::contactExtras($in, $payload);
+        $payload = array_merge($payload, $extra);
         Controller::validated(ContactSchemas::contact(), $payload);
         $same = Contact::query()->whereNull('deletedAt')->whereRaw('f_unaccent(lower("name")) = f_unaccent(lower(?))', [$name])->exists();
 
@@ -1173,6 +1221,7 @@ class OfficeWrites
                     ['Profissão', null, $payload['profession']],
                     ['Estado civil', null, $payload['maritalStatus']],
                     ['Apelido', null, $payload['nickname']],
+                    ...array_map(static fn (array $r) => [$r[0], null, $r[2]], $extraRows),
                     ['Observações', null, $payload['comments']],
                 ]),
             ],
@@ -1198,7 +1247,7 @@ class OfficeWrites
         $current = self::contactPayload($c);
         $patch = [];
         $rows = [];
-        foreach (self::CONTACT_FIELDS as $arg => [$field, $label]) {
+        foreach (array_diff_key(self::CONTACT_FIELDS, self::CONTACT_EXTRA) as $arg => [$field, $label]) {
             if (! array_key_exists($arg, $in) || ! is_scalar($in[$arg])) {
                 continue;
             }
@@ -1253,6 +1302,9 @@ class OfficeWrites
             $patch['emails'] = $emails;
             $rows[] = ['E-mails', self::joined($current['emails'], 'address'), self::joined($emails, 'address')];
         }
+        [$extra, $extraRows] = self::contactExtras($in, array_merge($current, $patch));
+        $patch = array_merge($patch, $extra);
+        array_push($rows, ...$extraRows);
         $append = self::str($in, 'acrescentarObservacao');
         if ($append !== '') {
             $base = trim((string) (array_key_exists('comments', $patch) ? $patch['comments'] : ($current['comments'] ?? '')));
@@ -1352,6 +1404,95 @@ class OfficeWrites
         ];
     }
 
+    /**
+     * O resto da ficha: os campos de texto, o RG, o endereço principal e o site.
+     *
+     * @param  array<string, mixed>  $in
+     * @param  array<string, mixed>  $current  a ficha como está
+     * @return array{0: array<string, mixed>, 1: list<array{0: string, 1: ?string, 2: ?string}>} o que muda e as linhas do cartão
+     */
+    private static function contactExtras(array $in, array $current): array
+    {
+        $patch = [];
+        $rows = [];
+        foreach (self::CONTACT_EXTRA as $arg => [$field, $label]) {
+            if (! array_key_exists($arg, $in) || ! is_scalar($in[$arg])) {
+                continue;
+            }
+            $value = self::nullable(trim((string) $in[$arg]), 200);
+            $names = match ($field) {
+                'treatment' => ContactSchemas::CONTACT_TREATMENT_LABEL,
+                'gender' => self::GENDERS,
+                default => null,
+            };
+            if ($names !== null && $value !== null && ! isset($names[$value])) {
+                throw self::no($label.': use '.implode(', ', array_keys($names)).'.');
+            }
+            $before = $current[$field] ?? null;
+            if ($value !== $before) {
+                $patch[$field] = $value;
+                $rows[] = [$label, self::contactValue($field, $before), self::contactValue($field, $value)];
+            }
+        }
+        $documents = is_array($current['documents'] ?? null) ? $current['documents'] : [];
+        $rg = is_array($documents['rg'] ?? null) ? $documents['rg'] : [];
+        foreach (self::RG as $arg => [$key, $label]) {
+            if (! array_key_exists($arg, $in) || ! is_scalar($in[$arg])) {
+                continue;
+            }
+            $value = self::nullable(trim((string) $in[$arg]), 60);
+            if ($key === 'issuedAt' && $value !== null && ! self::validDate($value)) {
+                throw self::no('Emissão do RG inválida: use AAAA-MM-DD.');
+            }
+            $before = is_scalar($rg[$key] ?? null) && $rg[$key] !== '' ? (string) $rg[$key] : null;
+            if ($value === $before) {
+                continue;
+            }
+            $rg[$key] = $value;
+            $patch['documents'] = ['rg' => $rg] + $documents;
+            $shown = static fn (?string $v) => $v === null ? '—' : ($key === 'issuedAt' ? self::br(substr($v, 0, 10)) : $v);
+            $rows[] = [$label, $shown($before), $shown($value)];
+        }
+        if (is_array($in['endereco'] ?? null)) {
+            $all = is_array($current['addresses'] ?? null) ? array_values($current['addresses']) : [];
+            $old = is_array($all[0] ?? null) ? $all[0] : [];
+            $new = $old;
+            foreach (self::ADDRESS as $arg => $field) {
+                if (is_scalar($in['endereco'][$arg] ?? null)) {
+                    $new[$field] = trim((string) $in['endereco'][$arg]);
+                }
+            }
+            $new['country'] = ($new['country'] ?? '') !== '' ? $new['country'] : 'Brasil';
+            $missing = array_keys(array_filter(self::ADDRESS, static fn (string $field) => $field !== 'complement' && trim((string) ($new[$field] ?? '')) === ''));
+            if ($missing !== []) {
+                throw self::no('Faltam dados do endereço: '.implode(', ', $missing).'. Pergunte à pessoa.');
+            }
+            if ($new !== $old) {
+                $patch['addresses'] = [$new, ...array_slice($all, 1)];
+                $rows[] = ['Endereço', $old !== [] ? self::addressText($old) : '—', self::addressText($new)];
+            }
+        }
+        if (array_key_exists('site', $in) && is_scalar($in['site'])) {
+            $all = is_array($current['websites'] ?? null) ? array_values($current['websites']) : [];
+            $before = (string) ($all[0]['url'] ?? '');
+            $value = mb_substr(trim((string) $in['site']), 0, 300);
+            if ($value !== $before) {
+                $patch['websites'] = [...($value !== '' ? [['url' => $value]] : []), ...array_slice($all, 1)];
+                $rows[] = ['Site', $before !== '' ? $before : '—', $value !== '' ? $value : '—'];
+            }
+        }
+
+        return [$patch, $rows];
+    }
+
+    /** @param array<string, mixed> $a */
+    private static function addressText(array $a): string
+    {
+        $part = static fn (string $k) => trim((string) ($a[$k] ?? ''));
+
+        return implode(', ', array_filter([$part('street'), $part('number'), $part('complement'), $part('district'), implode('/', array_filter([$part('city'), $part('state')])), $part('zipCode') !== '' ? 'CEP '.$part('zipCode') : '', $part('country') !== 'Brasil' ? $part('country') : '']));
+    }
+
     private static function contactValue(string $field, ?string $value): string
     {
         if ($value === null || $value === '') {
@@ -1360,6 +1501,8 @@ class OfficeWrites
 
         return match ($field) {
             'birthDate' => self::br($value),
+            'treatment' => ContactSchemas::CONTACT_TREATMENT_LABEL[$value] ?? $value,
+            'gender' => self::GENDERS[$value] ?? $value,
             default => $value,
         };
     }

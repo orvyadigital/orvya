@@ -70,7 +70,7 @@ class OfficeChat
         Você está no chat do Orvya IA, numa página inteira do Orvya. Escreva em Markdown, em parágrafos curtos, começando pela resposta direta. Não mostre ids internos no texto.
         Use poucos marcadores: nada de lista dentro de lista nem de lista com os dados de um item. Lista simples só para passos em ordem ou opções; para comparar vários itens lado a lado, tabela; título curto (###) só em resposta longa, com mais de um assunto.
         Destaque sempre o que importa: **negrito** em datas, horários, prazos, valores e decisões; !!assim!! (vermelho) em problema ou pendência, como atraso, vencimento, falta de responsável ou de dado; ++assim++ (verde) no que está resolvido, como concluída, paga ou assinado.
-        Todo processo, atividade (prazo, tarefa, audiência ou evento), contato, documento, assinatura, publicação, cálculo ou lançamento financeiro de que a resposta der detalhes vai num bloco orvya, que o chat mostra como cartão:
+        Todo processo, atividade (prazo, tarefa, audiência ou evento), contato, documento, assinatura, publicação, cálculo, atendimento, conversa do WhatsApp ou lançamento financeiro de que a resposta der detalhes vai num bloco orvya, que o chat mostra como cartão:
         ```orvya
         Prazo: [Réplica à contestação](?activity=ID)
         Vence: !!hoje, DD/MM!!
@@ -78,7 +78,7 @@ class OfficeChat
         Responsável: Equipe Trabalhista
         ```
         Na primeira linha do bloco vão o tipo e o nome do item, com o link; nas seguintes, de uma a cinco linhas "Rótulo: valor", só com o que responde à pergunta e com os destaques. Itens do mesmo assunto vão no mesmo bloco, separados por uma linha em branco. Item citado de passagem, sem detalhes, fica como link no texto. Não repita em bloco o que já aparece num cartão de confirmação ou de proposta, e nunca use blocos dentro de minutas.
-        Ao citar um item que veio das ferramentas ou das menções, escreva o nome dele como link Markdown para a página do item, com o id recebido: processo [título](/app/matters/ID), contato [nome](/app/contacts/ID), atividade, prazo, audiência ou tarefa [título](?activity=ID), documento [título](/app/documents/ID/edit) e publicação [descrição](/app/publications/ID). Processo citado dentro de outro item usa o processoId; cliente, o clienteId. Só use ids que vieram nos dados; sem id, escreva o nome sem link. Não ponha o link em negrito.
+        Ao citar um item que veio das ferramentas ou das menções, escreva o nome dele como link Markdown para a página do item, com o id recebido: processo [título](/app/matters/ID), contato [nome](/app/contacts/ID), atividade, prazo, audiência ou tarefa [título](?activity=ID), documento [título](/app/documents/ID/edit), publicação [descrição](/app/publications/ID), atendimento [assunto](/app/consultations/ID), conversa do WhatsApp [nome](/app/crm/conversas/ID) e lançamento [descrição](?entry=ID). Processo citado dentro de outro item usa o processoId; cliente, o clienteId. Só use ids que vieram nos dados; sem id, escreva o nome sem link. Não ponha o link em negrito.
         Quando a pessoa citar itens com @, os dados deles vêm junto da mensagem; use as ferramentas para buscar o que faltar.
         De que item é o pedido: cada mensagem traz a página aberta na tela da pessoa, com o registro aberto nela. Vale, nesta ordem: 1) o item citado com @ ou identificado no texto (número, ficha ou nome); 2) o registro da página aberta agora. "O processo", "este cliente", "analise os andamentos", "gere a petição", "qual o prazo" e todo pedido que não diga de qual item é são sobre ele: leia-o com a ferramenta indicada e faça o trabalho, sem perguntar qual é. Se a página mudou desde a mensagem anterior, vale a de agora; só uma continuação clara da sua última resposta ("agora em Word", "e o telefone dele?") segue no item de que vocês falavam. Num registro ligado a um processo (atividade, publicação, documento), "o processo" é o ligado.
         Numa lista ou tela sem registro, use a tela para entender o pedido (na Agenda, "o que tenho hoje" são os compromissos) e procure o item na conversa e com as ferramentas de busca; pergunte qual é só se ainda assim não der para saber. Nunca peça para a pessoa reenviar a mensagem, citar com @ ou informar o número do que está aberto na tela. Registro aberto indisponível (sem acesso ou em segredo de justiça): diga o motivo. Se o pedido não tem relação com a página, não a comente.
@@ -245,7 +245,8 @@ class OfficeChat
 
     private static function label(string $name): string
     {
-        return self::TOOL_LABELS[$name] ?? OfficeCharges::READ_LABELS[$name] ?? OfficeSignatures::READ_LABELS[$name] ?? OfficeWrites::label($name) ?? 'Consultando o Orvya';
+        return self::TOOL_LABELS[$name] ?? OfficeCharges::READ_LABELS[$name] ?? OfficeSignatures::READ_LABELS[$name] ?? OfficeRecords::READ_LABELS[$name] ?? OfficeConversations::READ_LABELS[$name] ?? OfficeFinance::READ_LABELS[$name]
+            ?? OfficeWrites::label($name) ?? 'Consultando o Orvya';
     }
 
     private static function needs(?string $module): bool
@@ -256,6 +257,7 @@ class OfficeChat
             'publications' => Permissions::can($member, 'publications.access') && FeatureAccess::enabled('publications', Ctx::tenantId()),
             'financial' => $member->canAccessFinancial && FeatureAccess::enabled('financial', Ctx::tenantId()),
             'odsign' => OfficeSignatures::available(),
+            'whatsapp' => app(OfficeConversations::class)->available(),
             'research' => OfficeAccountService::featureOn('research'),
             default => true,
         };
@@ -601,8 +603,9 @@ class OfficeChat
     private static function lostTools(): array
     {
         return [
-            ...(self::needs('financial') ? [] : ['resumo_financeiro', ...OfficeCharges::READ_TOOLS]),
+            ...(self::needs('financial') ? [] : ['resumo_financeiro', ...OfficeCharges::READ_TOOLS, ...OfficeFinance::READ_TOOLS]),
             ...(self::needs('publications') ? [] : ['listar_publicacoes', 'ver_publicacao']),
+            ...(self::needs('whatsapp') ? [] : OfficeConversations::READ_TOOLS),
         ];
     }
 
@@ -788,6 +791,13 @@ class OfficeChat
             'panorama_processos' => sprintf('%d no total, %d ativos', (int) ($result['total'] ?? 0), (int) ($result['ativos'] ?? 0)),
             'ver_processo' => 'Cadastro, andamentos e atividades',
             'ver_contato' => (string) ($result['nome'] ?? 'Ficha lida'),
+            'buscar_conversas' => self::plural(count(is_array($result['conversas'] ?? null) ? $result['conversas'] : []), 'conversa', 'conversas'),
+            'ver_conversa' => (string) ($result['com'] ?? 'Conversa lida'),
+            'opcoes_do_whatsapp' => self::plural(count(is_array($result['numeros'] ?? null) ? $result['numeros'] : []), 'número', 'números'),
+            'buscar_atendimentos' => self::plural((int) ($result['total'] ?? 0), 'atendimento', 'atendimentos'),
+            'ver_atendimento' => (string) ($result['assunto'] ?? 'Atendimento lido'),
+            'listar_etiquetas' => self::plural(count(is_array($result['etiquetas'] ?? null) ? $result['etiquetas'] : []), 'etiqueta', 'etiquetas'),
+            'buscar_lancamentos' => self::plural((int) ($result['total'] ?? 0), 'lançamento', 'lançamentos'),
             'propor_atividade' => 'Proposta pronta para conferir',
             'gerar_documento' => 'Arquivo pronto para baixar',
             'listar_modelos' => self::plural(count(is_array($result['modelos'] ?? null) ? $result['modelos'] : []), 'modelo do escritório', 'modelos do escritório'),

@@ -84,6 +84,7 @@ const KINDS = [
   [/^(evento|reuniao|compromisso|atendimento|atividade|agenda)/, 'calendar-alt'],
   [/^(processo|caso|acao|recurso|execucao|inventario)/, 'folder'],
   [/^(contato|cliente|pessoa|empresa|parte|advogad)/, 'user'],
+  [/^(conversa|whatsapp|grupo)/, 'whatsapp'],
   [/^(assinatura|envelope)/, 'signature'],
   [/^(publicacao|intimacao|citacao|diario)/, 'bullhorn'],
   [/^calculo/, 'calculator'],

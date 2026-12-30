@@ -6,6 +6,14 @@ export function areasOf(tool: string): Area[] {
   if (tool.endsWith('_processo')) return ['matters'];
   if (tool.endsWith('_contato')) return ['contacts'];
   if (/cobranca|nota_fiscal/.test(tool)) return ['billing', 'financial'];
+  if (/_(whatsapp|conversa|grupo)$/.test(tool)) return ['whatsapp', 'contacts'];
+  if (tool === 'editar_partes') return ['matters'];
+  if (tool === 'etiquetar') return ['tags'];
+  if (tool === 'comentar') return ['comments'];
+  if (tool.endsWith('_atendimento')) return ['consultations'];
+  if (tool.endsWith('_publicacao')) return ['publications'];
+  if (tool.endsWith('_documento')) return ['documents'];
+  if (tool.endsWith('_lancamento')) return ['financial'];
   return tool.includes('envelope') ? ['odsign'] : [];
 }
 

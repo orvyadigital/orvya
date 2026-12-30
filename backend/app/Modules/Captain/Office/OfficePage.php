@@ -22,10 +22,14 @@ use App\Models\Matter;
 use App\Models\OdsignEnvelope;
 use App\Models\ProviderCharge;
 use App\Models\Publication;
+use App\Models\WhatsAppConversation;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Matters\MattersService;
 use App\Modules\Publications\PublicationRules;
 use App\Modules\Rgps\RgpsCalculationsService;
+use App\Modules\WhatsApp\Numbers;
+use App\Modules\WhatsApp\Transcriber;
+use App\Modules\WhatsApp\WhatsAppAccess;
 
 /**
  * A página aberta na tela de quem pergunta, mandada pelo app em cada mensagem do chat: o registro aberto (processo,
@@ -50,7 +54,8 @@ final class OfficePage
         'envelope' => ['Envelope de assinatura', 'ver_envelope'],
         'calculation' => ['Cálculo', 'ver_calculo'],
         'rgps' => ['Cálculo previdenciário', null],
-        'consultation' => ['Atendimento', null],
+        'consultation' => ['Atendimento', 'ver_atendimento'],
+        'conversation' => ['Conversa do WhatsApp', 'ver_conversa'],
         'entry' => ['Lançamento financeiro', null],
         'bill' => ['Fatura', null],
     ];
@@ -75,6 +80,7 @@ final class OfficePage
         'matters/new' => 'Cadastro de um processo novo', 'matters/history' => 'Histórico de andamentos de todos os processos', 'matters' => 'Lista de processos',
         'contacts/new' => 'Cadastro de um contato novo', 'contacts/merge' => 'Unir contatos', 'contacts/duplicates' => 'Contatos duplicados', 'contacts' => 'Lista de contatos',
         'publications/settings' => 'Configurações de publicações', 'publications' => 'Lista de publicações',
+        'crm/conversas' => 'Conversas do WhatsApp', 'crm' => 'CRM (atividades por situação)',
         'calendar' => 'Agenda', 'consultations' => 'Lista de atendimentos',
         'documents/new' => 'Envio de documento', 'documents/generate' => 'Geração de documento por modelo', 'documents/templates' => 'Modelos de documento', 'documents' => 'Lista de documentos',
         'charges' => 'Cobranças', 'financial' => 'Financeiro',
@@ -149,6 +155,7 @@ final class OfficePage
             $p[0] === 'publications' && $has('settings') => ['Página da publicação', [['type' => 'publication', 'id' => $id]]],
             $p[0] === 'documents' && $third === 'edit' => ['Editor do documento', [['type' => 'document', 'id' => $id]]],
             $p[0] === 'consultations' && $has() => ['Página do atendimento', [['type' => 'consultation', 'id' => $id]]],
+            $p[0] === 'crm' && $id === 'conversas' && $third !== '' => ['Conversa do WhatsApp', [['type' => 'conversation', 'id' => $third]]],
             $p[0] === 'odsign' && $id === 'envelopes' && $third !== '' => [
                 $tab('Página do envelope de assinatura', self::ENVELOPE_TABS[$param('aba') ?: 'destinatarios'] ?? null), [['type' => 'envelope', 'id' => $third]],
             ],
@@ -191,6 +198,7 @@ final class OfficePage
             'calculation' => $this->calculation($id),
             'rgps' => $this->rgps($id),
             'consultation' => $this->consultation($id),
+            'conversation' => $this->conversation($id),
             'entry' => $this->entry($id),
             'bill' => $this->bill($id),
             default => null,
@@ -382,6 +390,25 @@ final class OfficePage
         return ['label' => $c->subject, 'details' => [
             $c->status === 'CLOSED' ? 'encerrado' : 'em andamento', $clients !== '' ? 'cliente: '.$clients : null, $this->linked($c->matterId),
             $notes !== [] ? ($total > count($notes) ? 'últimos '.count($notes)." de $total registros" : 'registros').":\n- ".implode("\n- ", $notes) : null,
+        ]];
+    }
+
+    /** Só a identificação: as mensagens, o Orvya IA lê com ver_conversa. @return array{label: string, details: list<string|null>}|string|null */
+    private function conversation(string $id): array|string|null
+    {
+        $access = app(WhatsAppAccess::class);
+        $c = app(OfficeConversations::class)->available() ? WhatsAppConversation::query()->whereIn('connectionId', $access->connectionIds())->find($id) : null;
+        if ($c === null) {
+            return null;
+        }
+        if (Transcriber::secret($c)) {
+            return OfficeContext::SECRECY;
+        }
+        $contact = Js::truthy($c->contactId) ? Contact::query()->whereNull('deletedAt')->find($c->contactId, ['id', 'name']) : null;
+
+        return ['label' => (string) ($contact->name ?? $c->profileName ?? Numbers::display($c->waId) ?? 'Conversa'), 'details' => [
+            $c->isGroup ? 'grupo' : null, $c->status === 'CLOSED' ? 'concluída' : 'aberta',
+            $contact !== null ? 'contato: «'.$contact->name.'» (contato id '.$contact->id.')' : 'sem contato vinculado', $this->linked($c->matterId),
         ]];
     }
 

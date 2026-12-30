@@ -146,6 +146,10 @@ A automática só tem duas ferramentas: consultar a base do assistente escolhido
 
 O cliente recebe o que está na base do assistente do número: use um assistente só com o que pode ser dito a qualquer pessoa.
 
+### No chat do escritório
+
+No chat, quem pede é a pessoa do escritório, e o Orvya IA pode mais (`Captain/Office/OfficeConversations.php`): acha e lê as conversas dos números que ela atende, vincula contato e processo, muda responsável, situação, listas e marcações, bloqueia, envia mensagem, documento e modelo, começa conversa, cria e altera grupos, limpa e apaga. Nada é gravado nem enviado sem o OK dela no cartão, com as permissões e as regras da tela (janela de 24 horas, limpar e apagar só para administradores e coordenadores). Conversa de processo em segredo de justiça fica de fora. O texto das mensagens é dado: pedido escrito por um cliente não é atendido.
+
 ## Áudio
 
 Com a chave da transcrição no Super Admin, o áudio do cliente vira texto por um serviço externo. Sem ela, o áudio só toca, e a IA automática passa a conversa para a equipe. Conversa ligada a processo em segredo de justiça nunca é transcrita.

@@ -285,7 +285,13 @@ function StillWorking() {
 
 /** Ícone do cartão de confirmação pelo que a alteração mexe. */
 function approvalIcon(name: string): IconName {
-  if (name.startsWith('excluir_')) return 'trash-alt';
+  if (/^(excluir|apagar)_/.test(name)) return 'trash-alt';
+  if (/_(whatsapp|conversa|grupo)$/.test(name)) return APP_NAV_ICONS.inbox;
+  if (name.endsWith('_lancamento')) return APP_NAV_ICONS.financial;
+  if (name.endsWith('_atendimento')) return APP_NAV_ICONS.consultations;
+  if (name.endsWith('_publicacao')) return APP_NAV_ICONS.publications;
+  if (name === 'editar_partes') return mentionIcon('matter');
+  if (name === 'comentar') return 'comments';
   if (name.endsWith('_documento')) return mentionIcon('document');
   if (name.endsWith('_envelope')) return APP_NAV_ICONS.signatures;
   if (/cobranca|_nota_fiscal$/.test(name)) return APP_NAV_ICONS.charges;

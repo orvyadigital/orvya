@@ -550,6 +550,7 @@ export default function CaptainChat({
     }
     let started = false;
     let finished = false;
+    let wrote = false;
     try {
       const handlers: StreamHandlers = {
         onStart: ({ chat, message }) => {
@@ -630,6 +631,7 @@ export default function CaptainChat({
             openPanel(documentContent(proposal), false);
         },
         onApproval: (e) => {
+          if (e.approval.state === 'done') wrote = true;
           if (!attached()) return;
           flushText();
           patchAssistant((m) => {
@@ -710,6 +712,8 @@ export default function CaptainChat({
         if (finished) setAnnounce('Resposta do Orvya IA pronta.');
       } else if (answered) void qc.invalidateQueries({ queryKey: CHAT_KEYS.detail(answered) });
       void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
+      // A página aberta ao lado do chat mostra na hora o que o Orvya IA gravou nela.
+      if (wrote) void qc.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'captain' });
       // O saldo de créditos do cabeçalho principal muda a cada resposta.
       void qc.invalidateQueries({ queryKey: STATUS_KEY });
       const id = threadRef.current.id;

@@ -12,7 +12,14 @@ import type { Approval, Change } from './types';
 
 /** Ícone pelo que a alteração mexe. */
 export function iconOf(tool: string): IconName {
-  if (tool.startsWith('excluir_')) return 'trash-alt';
+  if (/^(excluir|apagar)_/.test(tool)) return 'trash-alt';
+  if (/_(whatsapp|conversa|grupo)$/.test(tool)) return 'whatsapp';
+  if (tool.endsWith('_lancamento')) return 'dollar-sign';
+  if (tool.endsWith('_publicacao')) return 'bullhorn';
+  if (tool.endsWith('_documento')) return 'file-alt';
+  if (tool === 'editar_partes') return 'folder';
+  if (tool === 'etiquetar') return 'tag';
+  if (tool === 'comentar') return 'comments';
   if (tool.endsWith('_processo')) return 'folder';
   if (tool.endsWith('_contato')) return tool.startsWith('criar_') ? 'user-plus' : 'user';
   if (/cobranca|nota_fiscal/.test(tool)) return 'hand-holding-usd';

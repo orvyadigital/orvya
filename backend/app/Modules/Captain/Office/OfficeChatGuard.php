@@ -13,7 +13,9 @@ use App\Models\Matter;
 use App\Models\MatterInstance;
 use App\Models\OdsignEnvelope;
 use App\Models\Publication;
+use App\Models\WhatsAppConversation;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\WhatsApp\WhatsAppAccess;
 
 /**
  * O que já foi dito numa conversa, conferido de novo antes de voltar ao modelo: desde então, o processo pode ter entrado
@@ -180,6 +182,7 @@ final class OfficeChatGuard
             [Publication::class, null, OfficeSecrecy::openPublications()],
             [FinancialEntry::class, null, OfficeSecrecy::openEntries()],
             [OdsignEnvelope::class, ActivityUtils::visibleEnvelopeWhere($member), OfficeSecrecy::open()],
+            [WhatsAppConversation::class, static fn ($q) => $q->whereIn('connectionId', app(WhatsAppAccess::class)->connectionIds($member)), OfficeSecrecy::open()],
         ];
         $closed = [];
         foreach ($rules as [$model, $visible, $open]) {
@@ -190,7 +193,7 @@ final class OfficeChatGuard
             }
             array_push($closed, ...array_diff($known, (clone $all)->where($open)->pluck('id')->all()));
             if ($visible !== null) {
-                $live = in_array($model, [Publication::class, DebtCalculation::class], true) ? (clone $all) : (clone $all)->whereNull('deletedAt');
+                $live = in_array($model, [Publication::class, DebtCalculation::class, WhatsAppConversation::class], true) ? (clone $all) : (clone $all)->whereNull('deletedAt');
                 array_push($closed, ...array_diff((clone $live)->pluck('id')->all(), $live->where($visible)->pluck('id')->all()));
             }
         }
