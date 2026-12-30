@@ -319,6 +319,12 @@ services:
   onlyoffice:
     image: onlyoffice/documentserver:10.0.0.1@sha256:ca17889f10b11141cc6441836aebdd2835cf3e1b49681b2fd6e155c94b7850b3
     restart: unless-stopped
+    # O reinício da máquina deixa para trás o pid do supervisor. Se outro processo já usa esse número na partida, o supervisor
+    # não sobe, e o editor responde 502 até alguém apagar o arquivo: ele sai antes de cada partida.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - rm -f /var/run/supervisord.pid /var/run/supervisor.sock; exec /app/ds/run-document-server.sh
     mem_limit: ${ONLYOFFICE_MEM_LIMIT:-3g}
     environment:
       JWT_ENABLED: 'true'
