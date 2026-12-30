@@ -159,7 +159,7 @@ it('com o Orvya IA indisponível, avisa sem detalhe técnico', async () => {
 it('a triagem fala em créditos, não em respostas, e diz quando para e que não volta atrás', async () => {
   open();
   const hint = await screen.findByText(/Cada publicação que chega é lida sozinha/);
-  expect(hint.textContent).toMatch(/80% dos créditos do mês, somando o chat/);
+  expect(hint.textContent).toMatch(/acabam os créditos do mês que ela pode usar, somando o chat/);
   expect(hint.textContent).toMatch(/mais de 3 dias/);
   expect(hint.textContent).not.toMatch(/resposta/);
   expect(screen.queryByText(/A triagem automática parou/)).toBeNull();

@@ -48,9 +48,6 @@ class OfficeAccountService
     /** Não cobra: a continuação de uma resposta depois de "Pode fazer". O custo fica registrado. */
     public const CHARGE_NONE = 'none';
 
-    /** Parte dos créditos do mês que a triagem automática pode usar: o resto fica para quem pergunta. */
-    public const TRIAGE_SHARE = 0.8;
-
     public function __construct(
         private OfficePolicy $policy,
         private OfficeLlm $llm,
@@ -211,9 +208,8 @@ class OfficeAccountService
     }
 
     /**
-     * Quantas publicações a triagem automática ainda pode ler neste mês: o que sobra de {@see TRIAGE_SHARE} dos
-     * créditos do mês (o resto fica para quem pergunta), dividido pelo mínimo cobrado por pergunta. O gasto de todo o
-     * escritório conta, como contava na franquia em respostas.
+     * Quantas publicações a triagem automática ainda pode ler neste mês: o que sobra dos créditos do mês, sem parte
+     * reservada a quem pergunta, dividido pelo mínimo cobrado por pergunta. O gasto de todo o escritório conta.
      */
     public function triageRoom(CaptainAccount $a): int
     {
@@ -227,7 +223,7 @@ class OfficeAccountService
         if ($a?->monthlyCreditLimit !== null) {
             $total = min($total, $a->monthlyCreditLimit);
         }
-        $room = $total * self::TRIAGE_SHARE - self::monthCredits($tenantId);
+        $room = $total - self::monthCredits($tenantId);
         $each = max(0.001, $this->policy->credit()['minPerQuestion']);
 
         return max(0, (int) floor($room / $each));
@@ -271,7 +267,7 @@ class OfficeAccountService
         }
         if ($triage) {
             if ($this->triageRoom($a) < 1) {
-                throw Errors::planLimit('A triagem automática usou a parte dos créditos do mês reservada a ela.');
+                throw Errors::planLimit(self::blockedMessage());
             }
 
             return $a;

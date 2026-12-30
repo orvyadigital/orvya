@@ -376,8 +376,8 @@ export default function PublicationsPage() {
       )}
       {captain.visible && captain.status?.triagePaused && (
         <Banner tone="warning">
-          A triagem automática parou até o dia 1º: acabou a parte dos créditos do Orvya IA que ela pode usar no
-          mês. As publicações chegam sem urgência, resumo nem prazo sugerido, inclusive as urgentes.
+          A triagem automática parou até o dia 1º: acabaram os créditos do Orvya IA que ela pode usar no mês.
+          As publicações chegam sem urgência, resumo nem prazo sugerido, inclusive as urgentes.
           {captain.usable && ' Para analisar uma delas, abra-a e use «Resumir e sugerir prazo».'}
         </Banner>
       )}

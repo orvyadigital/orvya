@@ -52,7 +52,7 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
   {
     key: 'triage',
     label: 'Triagem automática das publicações',
-    hint: 'Cada publicação que chega é lida sozinha: urgência, resumo e prazo calculado, para conferir. Para quando o escritório usa 80% dos créditos do mês, somando o chat e os outros usos, e volta no dia 1º. Publicação com mais de 3 dias não é lida sozinha: use o botão na página dela.',
+    hint: 'Cada publicação que chega é lida sozinha: urgência, resumo e prazo calculado, para conferir. Para quando acabam os créditos do mês que ela pode usar, somando o chat e os outros usos, e volta no dia 1º. Publicação com mais de 3 dias não é lida sozinha: use o botão na página dela.',
   },
   { key: 'matters', label: 'Processos', hint: 'Resumo, situação atual, linha do tempo e próximos passos.' },
   {
@@ -88,7 +88,7 @@ const FEATURE_USAGE: Record<string, string> = {
 
 const TriagePaused = () => (
   <Banner tone="warning">
-    A triagem automática parou: acabou a parte dos créditos do mês que ela pode usar (80%). Ela volta no dia
+    A triagem automática parou: acabaram os créditos do mês que ela pode usar. Ela volta no dia
     1º; até lá, as publicações chegam sem urgência, resumo nem prazo sugerido.
   </Banner>
 );

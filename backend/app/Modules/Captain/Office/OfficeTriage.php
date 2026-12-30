@@ -24,7 +24,7 @@ use Throwable;
  * adiciona.
  *
  * Só entra escritório com o Orvya IA liberado no plano, as funcionalidades Publicações e Triagem automática ligadas em
- * Configurações › Orvya IA e espaço na parte dos créditos reservada à triagem ({@see OfficeAccountService::triageRoom()}).
+ * Configurações › Orvya IA e créditos no mês ({@see OfficeAccountService::triageRoom()}).
  * Sem espaço, quem recebe as publicações é avisado ({@see pausedNotice()}) e a tela de Publicações diz que ela parou.
  *
  * Desde 11/12/2026, a triagem automática que marca urgência ALTA gera uma notificação (categoria Publicações, com push
@@ -103,7 +103,7 @@ class OfficeTriage
             return $this->account->triageRoom($a);
         }
 
-        // Sem preferências salvas: tudo ligado, com a parte reservada dos créditos do plano.
+        // Sem preferências salvas: tudo ligado, com os créditos do plano.
         return $this->account->triageRoomFor($tenantId);
     }
 
@@ -123,7 +123,7 @@ class OfficeTriage
                 'important' => true,
                 'dedupeKey' => 'captain-triage-paused:'.OfficeAccountService::monthStart()->setTimezone(OfficeAccountService::TZ)->format('Y-m'),
                 'title' => 'Triagem automática das publicações parada',
-                'body' => 'Acabou a parte dos créditos do mês que a triagem pode usar (80% do total, somando o chat). Até o dia 1º, as publicações chegam sem urgência, resumo nem prazo sugerido: confira cada uma.',
+                'body' => 'Acabaram os créditos do Orvya IA deste mês, somando o chat e os outros usos. Até o dia 1º, as publicações chegam sem urgência, resumo nem prazo sugerido: confira cada uma.',
                 'link' => '/app/publications',
             ]);
         } catch (Throwable $e) {

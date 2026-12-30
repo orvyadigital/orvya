@@ -431,7 +431,7 @@ class CaptainOfficeTest extends TestCase
         return $ids;
     }
 
-    public function test_triagem_automatica_que_para_aos_80_por_cento_avisa_na_tela_e_uma_vez_no_mes(): void
+    public function test_triagem_automatica_que_para_sem_creditos_avisa_na_tela_e_uma_vez_no_mes(): void
     {
         $this->enable(['defaultCredits' => 10, 'credit' => ['minPerQuestion' => 1]]);
         $t = $this->createTenantWithOwner();
@@ -443,13 +443,18 @@ class CaptainOfficeTest extends TestCase
         ]);
         $this->assertFalse($t['client']->get('/captain/status')->assertOk()->json('triagePaused'));
 
-        // O gasto do chat também conta: com 8 de 10 créditos usados, a triagem para, mas a equipe ainda pergunta.
-        CaptainUsage::admin()->create(['tenantId' => $tenantId, 'feature' => 'COPILOT', 'task' => 'chat', 'model' => 'claude-opus-5-5', 'route' => 'STANDARD', 'status' => 'OK', 'costUsd' => '0.1', 'credits' => '8']);
+        // Sem parte reservada: com 8 de 10 créditos usados pelo chat, a triagem continua.
+        $gasto = ['tenantId' => $tenantId, 'feature' => 'COPILOT', 'task' => 'chat', 'model' => 'claude-opus-5-5', 'route' => 'STANDARD', 'status' => 'OK', 'costUsd' => '0.1'];
+        CaptainUsage::admin()->create([...$gasto, 'credits' => '8']);
+        $this->assertFalse($t['client']->get('/captain/status')->assertOk()->json('triagePaused'));
+
+        // O gasto do chat também conta: com os 10 usados, a triagem para junto com o resto.
+        CaptainUsage::admin()->create([...$gasto, 'credits' => '2']);
         $p = $this->chegou($tenantId);
         app(OfficeTriage::class)->due();
         $this->assertNotContains($p->id, self::naFila());
         $status = $t['client']->get('/captain/status')->assertOk();
-        $this->assertSame([true, true], [$status->json('triagePaused'), $status->json('canUse')]);
+        $this->assertSame([true, false], [$status->json('triagePaused'), $status->json('canUse')]);
         $this->assertTrue($t['client']->get('/captain/account')->assertOk()->json('triagePaused'));
 
         // Quem recebe as publicações e quem administra o escritório ficam sabendo, uma vez no mês.
@@ -457,7 +462,7 @@ class CaptainOfficeTest extends TestCase
         $alerts = Alert::admin()->where('tenantId', $tenantId)->get();
         $this->assertEqualsCanonicalizing([$t['user']->id, $lawyer['user']->id], $alerts->pluck('userId')->all());
         $this->assertSame(['Triagem automática das publicações parada'], $alerts->pluck('title')->unique()->values()->all());
-        $this->assertStringContainsString('80%', (string) $alerts[0]->body);
+        $this->assertStringContainsString('Acabaram os créditos', (string) $alerts[0]->body);
 
         // Desligada pelo escritório, não está parada: ninguém é avisado de novo.
         $t['client']->put('/captain/account', ['features' => ['triage' => false]])->assertOk()->assertJsonPath('triagePaused', false);
