@@ -348,9 +348,9 @@ function Invite({ id, name }: { id: string; name: string }) {
   const toast = useToast();
   const path = `${groupPath(id)}/link`;
   const link = useMutation({
-    mutationFn: ({ renew }: { renew?: boolean; use: (link: string) => unknown }) =>
+    mutationFn: ({ renew }: { renew?: boolean; done: (link: string) => unknown }) =>
       renew ? api.post<{ link: string }>(path) : api.get<{ link: string }>(path),
-    onSuccess: (found, { use }) => void use(found.link),
+    onSuccess: (found, { done }) => void done(found.link),
     onError: (error) => void toast.error(error),
   });
   const renew = async () => {
@@ -363,7 +363,7 @@ function Invite({ id, name }: { id: string; name: string }) {
     if (sure)
       link.mutate({
         renew: true,
-        use: (fresh) => copy(fresh, 'Link novo copiado. O anterior não funciona mais.'),
+        done: (fresh) => copy(fresh, 'Link novo copiado. O anterior não funciona mais.'),
       });
   };
   return (
@@ -373,7 +373,7 @@ function Invite({ id, name }: { id: string; name: string }) {
         label="Copiar o link"
         hideArrow
         disabled={link.isPending}
-        onPress={() => link.mutate({ use: (found) => copy(found, 'Link de convite copiado.') })}
+        onPress={() => link.mutate({ done: (found) => copy(found, 'Link de convite copiado.') })}
       />
       <MenuRow
         icon="share-alt"
@@ -382,7 +382,7 @@ function Invite({ id, name }: { id: string; name: string }) {
         disabled={link.isPending}
         onPress={() =>
           link.mutate({
-            use: (found) =>
+            done: (found) =>
               Share.share({ message: `Entre no grupo “${name}” no WhatsApp: ${found}` }).catch(
                 () => undefined,
               ),
