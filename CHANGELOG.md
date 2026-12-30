@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## [3.13.0] — 30/12/2026
+
+- Processos e Assinatura digital: a prévia abre ao lado da lista, com as ações rápidas e o que está em aberto, como nos contatos.
+- Processos: a lista ficou mais compacta, com partes, classe, assunto e juízo em uma linha; passe o mouse para ler o texto completo.
+- Contatos: a ficha tem um novo desenho em três colunas, com os dados, a linha do tempo e o que está em aberto.
+- Cálculos: página inicial com cards ilustrados, que mostram o que cada calculadora faz.
+- Interface: abas, avatares, botão do perfil e botão do Orvya IA com novo desenho.
+- WhatsApp e documentos: ajustes nos botões do painel do contato e do visualizador de arquivos.
+
 ## [3.12.0] — 29/12/2026
 
 - Contatos: a ficha abre numa Visão geral, com a linha do tempo de conversas, e-mails, atendimentos, atividades, documentos, cobranças e assinaturas.
