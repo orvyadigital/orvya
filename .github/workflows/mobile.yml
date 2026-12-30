@@ -210,7 +210,7 @@ jobs:
     needs: simulador
     # Sem um Mac livre, o simulador acaba "cancelado", o que o GitHub não conta como falha: ele precisa ter passado, ou não ter
     # sido pedido (numa tag ou à mão). Os testes rodam ao mesmo tempo, e o envio espera por eles.
-    if: >-
+    if: &pelo-apple >-
       !cancelled()
       && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
         startsWith(github.ref, 'refs/tags/ios-v')
@@ -227,14 +227,7 @@ jobs:
       LOJA: ${{ github.event_name == 'workflow_dispatch' && inputs.loja && 'sim' || 'nao' }}
       TESTES_DISPENSADOS: ${{ github.event_name == 'workflow_dispatch' && !inputs.testes && 'sim' || 'nao' }}
       COMPLETA: ${{ github.event_name == 'workflow_dispatch' && (inputs.completa || inputs.loja) && 'sim' || 'nao' }}
-    outputs:
-      comecou: ${{ steps.comeco.outputs.comecou }}
     steps: &passos
-      # Diz ao trabalho de reserva que um Mac pegou este: daqui em diante, uma falha é do envio, e não da fila.
-      - name: Começo
-        id: comeco
-        working-directory: .
-        run: echo comecou=sim >> "$GITHUB_OUTPUT"
       - *codigo
       - *node
       - *dependencias
@@ -311,17 +304,33 @@ jobs:
           node scripts/app-store-connect.mjs revisao '${{ steps.envio.outputs.version }}' '${{ steps.envio.outputs.build }}'
           echo 'App Store: versão ${{ steps.envio.outputs.version }} enviada à revisão, com saída automática.' >> "$GITHUB_STEP_SUMMARY"
 
-  # Os mesmos passos no Mac com chip Intel, que quase sempre está livre: só quando nenhum Mac com chip Apple pegou o trabalho
-  # acima, ou quando ele foi escolhido no disparo. Sem Mac, o GitHub mostra o trabalho como "cancelado", mas a regra recebe
-  # "failure": por isso valem os dois, e quem separa a fila de uma falha do envio é o passo "Começo". Execução cancelada por
-  # alguém não chega aqui.
+  # Vê se um Mac com chip Apple pegou o trabalho acima. A reserva pergunta a este, e não a ele: sem Mac, o GitHub cancela o
+  # trabalho da fila, e a reserva que dependia dele foi pulada todas as vezes, mesmo com a regra aceitando o cancelamento.
+  espera:
+    name: Fila do Mac com chip Apple
+    needs: simulador
+    if: *pelo-apple
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    permissions: *permissoes
+    outputs:
+      intel: ${{ steps.fila.outputs.intel }}
+    steps:
+      - *codigo
+      - name: Um Mac pegou o trabalho?
+        id: fila
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: scripts/esperar-mac.sh
+
+  # Os mesmos passos no Mac com chip Intel, que quase sempre está livre: só quando nenhum Mac com chip Apple pegou o trabalho,
+  # ou quando ele foi escolhido no disparo. Não ponha `testflight` em `needs` (veja o trabalho acima).
   testflight-intel:
     name: TestFlight pelo Mac Intel (reserva)
-    needs: [simulador, testflight]
+    needs: [simulador, espera]
     if: >-
       !cancelled()
       && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
-        ((needs.testflight.result == 'failure' || needs.testflight.result == 'cancelled') && needs.testflight.outputs.comecou != 'sim' && inputs.mac != 'macos-26')
+        (needs.espera.outputs.intel == 'sim' && inputs.mac != 'macos-26')
         || (github.event_name == 'workflow_dispatch' && inputs.testflight && inputs.mac == 'macos-26-intel')
       )
     runs-on: macos-26-intel
