@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## [3.13.1] — 30/12/2026
+
+- Cálculos: os cards da página inicial ficaram menores e cabem em uma linha no computador.
+
 ## [3.13.0] — 30/12/2026
 
 - Processos e Assinatura digital: a prévia abre ao lado da lista, com as ações rápidas e o que está em aberto, como nos contatos.
