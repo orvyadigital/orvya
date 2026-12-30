@@ -77,7 +77,9 @@ flock -n 8 || no 'há outra montagem em andamento (trava /run/lock/montagem-vps.
 for unit in odsign-deploy orvya-php-backup odsign-backup-db $([[ -n ${MONTAGEM_PELO_AGENTE:-} ]] || echo orvya-deploy); do
   [[ $(systemctl show -p ActiveState --value "$unit.service") != activating ]] || no "trabalho em andamento: $unit."
 done
-busy=$(ps -eo pid=,args= | grep -E '(docker(-compose| compose| buildx)? .*build|vite(\.js)? build|gradle[^ ]* |composer (install|update)|npm (ci|install)|docker save|pg_restore|pg_dump)' | grep -vE "grep|montar\.sh" | head -3 | cut -c1-110)
+# O docker-init só inicia o contêiner e guarda na linha de comando tudo o que ele rodou (a interface em HMR começa por um
+# "pnpm install"): não é tarefa pesada. A instalação de verdade aparece no processo filho, que continua contando.
+busy=$(ps -eo pid=,args= | grep -E '(docker(-compose| compose| buildx)? .*build|vite(\.js)? build|gradle[^ ]* |composer (install|update)|npm (ci|install)|docker save|pg_restore|pg_dump)' | grep -vE "grep|montar\.sh|^ *[0-9]+ /sbin/docker-init " | head -3 | cut -c1-110)
 [[ -z $busy ]] || no "outra tarefa pesada em andamento: $busy"
 
 say "Orvya $VERSION, commit ${COMMIT:0:8} ($(git log -1 --format=%s))"
