@@ -7,16 +7,21 @@ import { Text } from '@/components/Text';
 import { errorMessage } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useToast } from '@/components/Toast';
-import { colors, space } from '@/theme';
+import { alpha, colors, space, type Color } from '@/theme';
 import type { Sound } from './media';
 import { isTurn, newTurn, nextRate, pause, play, seek, usePlayback, usePlaybackRate } from './playback';
 
-/** A foto de quem falou, na altura da linha das ondas com a da duração. */
-export const SPEAKER = 50;
+/** A foto de quem falou, um pouco mais alta que as ondas. */
+export const SPEAKER = 46;
 const WAVE = 28;
 const KNOB = 12;
 /** Sem o desenho do áudio (um MP3, por exemplo), as barras ficam baixas e iguais. */
 const PLAIN = Array<number>(40).fill(0.12);
+/** Abaixo disto é silêncio, e a barra vira um ponto. */
+const DOT = 2.5;
+
+/** As barras que ainda não tocaram: transparentes, para servir ao balão azul e ao branco. */
+const QUIET = alpha(colors.muted, 0.5);
 
 /** Tocar e pausar um áudio que talvez ainda precise ser baixado. */
 export function useAudio(id: string, load: () => Promise<Sound>) {
@@ -59,6 +64,7 @@ export function AudioStrip({
   avatar,
   avatarEnd,
   meta,
+  accent = colors.link,
   onLongPress,
 }: {
   id: string;
@@ -72,6 +78,8 @@ export function AudioStrip({
   avatarEnd?: boolean;
   /** Hora e situação, na linha da duração. */
   meta?: ReactNode;
+  /** A cor do ponto que marca a posição. */
+  accent?: Color;
   /** Segurar o botão ou as ondas faz o mesmo que segurar o balão. */
   onLongPress?: () => void;
 }) {
@@ -102,7 +110,7 @@ export function AudioStrip({
     .onEnd(({ x }) => land(move(x)));
 
   const side = avatar && (
-    <View style={styles.side}>
+    <View style={[styles.side, avatarEnd ? styles.sideEnd : styles.sideStart]}>
       {playing || at > 0 ? (
         <Pressable
           accessibilityRole="button"
@@ -136,7 +144,7 @@ export function AudioStrip({
         {loading ? (
           <ActivityIndicator size="small" color={colors.muted} />
         ) : (
-          <Glyph name={playing ? 'pause' : 'play'} size={26} color={colors.muted} />
+          <Glyph name={playing ? 'pause-full' : 'play-full'} size={26} color={colors.muted} />
         )}
       </Pressable>
       <View style={styles.track}>
@@ -159,13 +167,16 @@ export function AudioStrip({
                 style={[
                   styles.bar,
                   {
-                    height: Math.max(3, Math.round(bar * WAVE)),
-                    backgroundColor: index / bars.length < part ? colors.link : colors.inactive,
+                    height: bar < 0.1 ? DOT : Math.max(DOT, Math.round(bar * WAVE)),
+                    backgroundColor: index / bars.length < part ? colors.muted : QUIET,
                   },
                 ]}
               />
             ))}
-            <View pointerEvents="none" style={[styles.knob, { left: part * Math.max(0, width - KNOB) }]} />
+            <View
+              pointerEvents="none"
+              style={[styles.knob, { left: part * Math.max(0, width - KNOB), backgroundColor: accent }]}
+            />
           </View>
         </GestureDetector>
         <View style={styles.foot}>
@@ -181,8 +192,11 @@ export function AudioStrip({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  side: { width: SPEAKER, height: SPEAKER, alignItems: 'center', justifyContent: 'center' },
+  // O tocar fica na linha das ondas, e a duração, embaixo delas; a foto, no meio das duas.
+  row: { flexDirection: 'row', alignItems: 'flex-start' },
+  side: { width: SPEAKER, height: SPEAKER, marginTop: -4, alignItems: 'center', justifyContent: 'center' },
+  sideStart: { marginRight: space.md },
+  sideEnd: { marginLeft: 22 },
   rate: {
     minWidth: 40,
     alignItems: 'center',
@@ -191,16 +205,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.neutralPressed,
   },
-  play: { width: 32, height: 44, alignItems: 'center', justifyContent: 'center' },
-  track: { flex: 1, minWidth: 0, paddingTop: 6 },
-  wave: { height: WAVE + 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  play: { width: 40, height: WAVE, marginRight: space.xs, alignItems: 'center', justifyContent: 'center' },
+  track: { flex: 1, minWidth: 0 },
+  wave: { height: WAVE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bar: { width: 2.5, borderRadius: 1.25 },
   knob: {
     position: 'absolute',
     width: KNOB,
     height: KNOB,
     borderRadius: KNOB / 2,
-    backgroundColor: colors.link,
   },
-  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 16 },
+  foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 },
 });

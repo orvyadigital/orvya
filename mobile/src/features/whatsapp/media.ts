@@ -6,6 +6,8 @@ import { derivedFile, localFile, type FileRequest } from '@/lib/files';
 import { oggOpusToCaf, oggVoice } from './caf';
 import type { Message } from './types';
 
+export { isSound } from './status';
+
 export const mediaPath = (messageId: string) => `/whatsapp/messages/${messageId}/media`;
 
 export const mediaLabel = (type: string) => MEDIA_LABEL[type] ?? 'Arquivo';
@@ -18,7 +20,6 @@ export const mediaRequest = (message: Pick<Message, 'id' | 'type' | 'media'>): F
 });
 
 export const isPicture = (type: string) => type === 'image' || type === 'sticker';
-export const isSound = (type: string) => type === 'voice' || type === 'audio';
 
 /** Acima disso, o áudio só é baixado quando a pessoa toca nele. */
 const AUTO_DOWNLOAD = 2 * 1_048_576;

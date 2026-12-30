@@ -40,7 +40,7 @@ import { mentionables, useGroup } from './groups';
 import { MentionList } from './MentionList';
 import { findMention, matchMentions, mentionsIn, type Mention } from './mentions';
 import { send } from './outbox';
-import { QuickRepliesSheet, QuickReplyForm, type ReplyDraft } from './QuickReplies';
+import { QuickReplyForm, type ReplyDraft } from './QuickReplies';
 import { Quote, quoteOf } from './Quote';
 import { ReplyList } from './ReplyList';
 import { MAX_CAPTION, type Stage } from './useStage';
@@ -103,12 +103,9 @@ export function Composer({
   const [slash, setSlash] = useState<Slash | null>(null);
   /** A @ que está sendo escrita, num grupo. */
   const [tag, setTag] = useState<(Selection & { query: string }) | null>(null);
-  /** Lista fechada pela pessoa: não reabre enquanto a mesma "/" continuar no texto. */
-  const dismissed = useRef<number | null>(null);
   /** Resposta rápida com anexo escolhida: o arquivo sai do cadastro, com o texto da caixa junto. */
   const [withFile, setWithFile] = useState<QuickReply | null>(null);
   const [emojis, setEmojis] = useState(false);
-  const [managing, setManaging] = useState(false);
   const [draft, setReplyDraft] = useState<ReplyDraft | null>(null);
   const drag = useVoiceDrag();
   const replies = useQuickReplies();
@@ -140,7 +137,7 @@ export function Composer({
       void send(
         client,
         id,
-        { kind: 'voice', file, seconds: Math.round(sound.seconds ?? 0) },
+        { kind: 'voice', file, seconds: Math.round(sound.seconds ?? 0), bars: sound.bars },
         replyTo && quoteOf(replyTo),
       );
       onReplyDone();
@@ -177,9 +174,7 @@ export function Composer({
   const insertAtCaret = (insert: string) => edit({ from: selection.start, to: selection.end, insert });
 
   const detect = (value: string, caret: number) => {
-    const found = findSlash(value, caret);
-    if (!found) dismissed.current = null;
-    setSlash(found && dismissed.current !== found.start ? found : null);
+    setSlash(findSlash(value, caret));
     setTag(group ? findMention(value, caret) : null);
   };
   const onChangeText = (next: string) => {
@@ -210,6 +205,18 @@ export function Composer({
     if (insert.isPending) return;
     insert.mutate({ reply, at, before: text });
     setSlash(null);
+  };
+
+  /** "Respostas rápidas" no painel do "+": escreve a barra, que abre a lista. */
+  const startSlash = () => {
+    const before = text.slice(0, selection.start);
+    const bar = /\S$/.test(before) ? ' /' : '/';
+    const caret = before.length + bar.length;
+    const next = before + bar + text.slice(selection.end);
+    place(next, { start: caret, end: caret });
+    setTag(null);
+    setSlash(findSlash(next, caret));
+    input.current?.focus();
   };
 
   const mention = ({ name }: Mention) => {
@@ -271,13 +278,19 @@ export function Composer({
   };
 
   const attachments: AttachAction[] = [
-    { label: 'Fotos e vídeos', short: 'Fotos', icon: 'image', tint: colors.link, onPress: stage.gallery },
-    { label: 'Câmera', icon: 'camera', tint: colors.muted, onPress: stage.camera },
-    { label: 'Arquivo', icon: 'file-alt', tint: colors.primaryText, onPress: stage.files },
-    { label: 'Documento do Orvya', icon: 'folder', tint: colors.muted, onPress: stage.browse },
+    {
+      label: 'Fotos e vídeos',
+      short: 'Fotos',
+      icon: 'photos-full',
+      tint: colors.link,
+      onPress: stage.gallery,
+    },
+    { label: 'Câmera', icon: 'kind-image', tint: colors.muted, onPress: stage.camera },
+    { label: 'Arquivo', icon: 'kind-document', tint: colors.primaryText, onPress: stage.files },
+    { label: 'Documento do Orvya', icon: 'folder-full', tint: colors.muted, onPress: stage.browse },
     {
       label: 'Emojis',
-      icon: 'smile',
+      icon: 'smile-full',
       tint: colors.attention,
       onPress: () => {
         typing.current = false;
@@ -286,14 +299,14 @@ export function Composer({
     },
     {
       label: 'Respostas rápidas',
-      icon: 'bolt',
+      icon: 'bolt-full',
       tint: colors.attention,
-      onPress: () => setManaging(true),
+      onPress: startSlash,
     },
     {
       label: 'Enviar modelo',
       short: 'Modelo',
-      icon: 'message-dots',
+      icon: 'template-full',
       tint: colors.done,
       hidden: !onTemplate,
       onPress: () => onTemplate?.(),
@@ -356,21 +369,14 @@ export function Composer({
         </View>
       )}
       {slash && (
-        <View style={styles.inset}>
-          <ReplyList
-            query={slash.query}
-            options={options}
-            empty={!replies.data?.length}
-            maxHeight={window.height * 0.26}
-            onChoose={(reply) => choose(reply, slash)}
-            onCreate={(shortcut) => setReplyDraft({ shortcut })}
-            onManage={() => setManaging(true)}
-            onClose={() => {
-              dismissed.current = slash.start;
-              setSlash(null);
-            }}
-          />
-        </View>
+        <ReplyList
+          query={slash.query}
+          options={options}
+          empty={!replies.data?.length}
+          maxHeight={window.height * 0.33}
+          onChoose={(reply) => choose(reply, slash)}
+          onCreate={(shortcut) => setReplyDraft({ shortcut })}
+        />
       )}
       {!slash && taggable.length > 0 && (
         <MentionList people={taggable} maxHeight={window.height * 0.26} onChoose={mention} />
@@ -424,7 +430,7 @@ export function Composer({
             </View>
             {!hasContent && (
               <Loose label="Câmera" onPress={stage.camera}>
-                <Glyph name="camera" size={27} color={colors.action} />
+                <Glyph name="shoot" size={28} color={colors.action} />
               </Loose>
             )}
           </View>
@@ -446,11 +452,6 @@ export function Composer({
           typing.current = true;
           insertAtCaret(emoji);
         }}
-      />
-      <QuickRepliesSheet
-        open={managing}
-        onClose={() => setManaging(false)}
-        onUse={(reply) => choose(reply, slash ?? selection)}
       />
       <QuickReplyForm draft={draft} onClose={() => setReplyDraft(null)} />
     </View>
@@ -577,7 +578,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: colors.raised,
   },
-  inset: { paddingHorizontal: space.md },
   problem: { paddingHorizontal: space.lg, paddingVertical: space.xs },
   formats: { gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs },
   formatOn: { backgroundColor: colors.primary100 },

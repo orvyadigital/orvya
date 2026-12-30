@@ -12,7 +12,7 @@ export type Content =
   | { kind: 'text'; body: string; quickReplyId?: string; attachmentName?: string; mentions?: Mention[] }
   | { kind: 'file'; body: string; file: PickedFile }
   | { kind: 'document'; body: string; documentId: string; name: string; size: number | null }
-  | { kind: 'voice'; file: PickedFile; seconds: number }
+  | { kind: 'voice'; file: PickedFile; seconds: number; bars?: number[] | null }
   | { kind: 'template'; body: string; templateId: string; values: Record<string, string> }
   | { kind: 'forward'; body: string; messageId: string; label?: string };
 

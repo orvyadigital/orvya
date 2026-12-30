@@ -1,30 +1,26 @@
-import { duration, hour } from '@orvya/shared/whatsapp';
+import { hour } from '@orvya/shared/whatsapp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Avatar } from '@/components/Avatar';
 import { Button, IconButton } from '@/components/Button';
-import { Icon } from '@/components/Icon';
+import { Glyph, Icon } from '@/components/Icon';
 import { useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { useMe } from '@/lib/auth';
 import { openExternalLink } from '@/lib/links';
 import { colors, hairline, size, space, useLayout, useShade, type Color } from '@/theme';
 import { keys } from './api';
+import { AudioStrip, SPEAKER } from './AudioStrip';
 import { nameColorOf, type AvatarOf } from './ContactAvatar';
 import { FormattedText } from './FormattedText';
 import { isSound, knownSize, photoBox } from './media';
-import { FileCard, MessageMedia, PhotoFoot, PlayMark } from './MessageMedia';
+import type { Rect } from './MessageFocus';
+import { FileBlock, INNER, MessageMedia, PhotoFoot, PlayMark } from './MessageMedia';
 import type { Outgoing } from './outbox';
 import { Quote } from './Quote';
 import { StatusSign } from './Signs';
@@ -38,12 +34,15 @@ export const CORNER = 20;
 const FOOT = 10;
 const META_FOOT = 4;
 
-/** Cantos da foto, que vai até a borda: os do balão onde ela encosta nele, e retos onde há texto em cima ou embaixo. */
-const cornersOf = (head: boolean, caption: boolean): ViewStyle => ({
-  borderTopLeftRadius: head ? 0 : CORNER,
-  borderTopRightRadius: head ? 0 : CORNER,
-  borderBottomLeftRadius: caption ? 0 : CORNER,
-  borderBottomRightRadius: caption ? 0 : CORNER,
+/** A moldura da cor do balão em volta do cartão do documento. A foto e o vídeo não têm: vão até a borda do balão. */
+const FRAME = CORNER - INNER;
+
+/** Cantos da foto: redondos só onde ela encosta no canto do balão, e retos onde há texto em cima ou embaixo. */
+const cornersOf = (headed: boolean, captioned: boolean) => ({
+  borderTopLeftRadius: headed ? 0 : CORNER,
+  borderTopRightRadius: headed ? 0 : CORNER,
+  borderBottomLeftRadius: captioned ? 0 : CORNER,
+  borderBottomRightRadius: captioned ? 0 : CORNER,
 });
 
 /** O que o escritório escreve fica no azul claro; o que o cliente escreve, na cor dos blocos. */
@@ -52,12 +51,15 @@ function useBubbleColor(mine: boolean): Color {
   return mine ? colors.primary100 : fill;
 }
 
-/** Largura do maior balão, com uma folga do outro lado para se ver quem escreveu. */
-export function useBubbleRoom(): number {
+/** Larguras na conversa: `text`, a do maior balão, com folga do outro lado; `media`, a de todo áudio, foto e documento. */
+function useRoom() {
   const { width } = useWindowDimensions();
   const { docked } = useLayout();
   const screen = Math.min(docked ? width - size.sidebar : width, size.content);
-  return Math.min(Math.round((screen - space.lg * 2) * 0.84), 460);
+  return {
+    text: Math.min(Math.round((screen - space.lg * 2) * 0.84), 460),
+    media: Math.min(Math.round(screen * 0.736), 330),
+  };
 }
 
 /** A ponta do balão: uma curva que sai do canto de baixo, no último de cada sequência. */
@@ -85,26 +87,30 @@ function Shell({
   mine,
   last,
   bare,
-  media,
+  framed,
+  full,
   children,
 }: {
   mine: boolean;
   last: boolean;
-  /** Sem fundo nem ponta: a figurinha e a foto sem texto nenhum. */
+  /** Sem fundo nem ponta: a figurinha. */
   bare?: boolean;
-  /** Foto ou vídeo: sem respiro em volta. */
-  media?: boolean;
+  /** Documento: só uma moldura fina em volta. */
+  framed?: boolean;
+  /** Foto ou vídeo: de borda a borda. */
+  full?: boolean;
   children: ReactNode;
 }) {
-  const room = useBubbleRoom();
+  const room = useRoom();
   const color = useBubbleColor(mine);
   const pointed = !bare && last;
   return (
     <View
       style={[
         styles.bubble,
-        { maxWidth: room },
-        media && styles.withMedia,
+        { maxWidth: room.text },
+        framed && styles.framed,
+        full && styles.full,
         bare ? styles.bare : { backgroundColor: color },
       ]}
     >
@@ -124,6 +130,14 @@ function Meta({ message, light }: { message: Message; light?: boolean }) {
         <Text variant="small" tone={tone}>
           Editada
         </Text>
+      )}
+      {message.origin === 'AI' && (
+        <View style={styles.ai}>
+          <Text variant="small" tone={tone}>
+            IA
+          </Text>
+          <Glyph name="assistant" size={11} color={light ? colors.inverse : colors.primary} />
+        </View>
       )}
       <Text variant="small" tone={tone}>
         {hour(message.sentAt)}
@@ -147,8 +161,10 @@ const MetaSpace = ({ text }: { text: string }) => (
 );
 /** O lugar do visto, na letra da hora. */
 const SIGN_ROOM = '\u00A0'.repeat(6);
+/** O lugar da marca do Orvya IA, antes da hora. */
+const AI_ROOM = `IA${'\u00A0'.repeat(6)}`;
 const metaText = (message: Message) =>
-  `\u00A0\u00A0${message.edited ? 'Editada ' : ''}${hour(message.sentAt)}${statusOf(message) ? SIGN_ROOM : ''}`;
+  `\u00A0\u00A0${message.edited ? 'Editada ' : ''}${message.origin === 'AI' ? AI_ROOM : ''}${hour(message.sentAt)}${statusOf(message) ? SIGN_ROOM : ''}`;
 
 /** Linha pequena acima do conteúdo: quem escreveu ou "Encaminhada". */
 function Above({
@@ -158,7 +174,7 @@ function Above({
   color,
   phone,
 }: {
-  icon?: 'assistant' | 'mobile' | 'forward';
+  icon?: 'mobile' | 'forward-full';
   children: string;
   forwarded?: boolean;
   /** Num grupo, a de quem escreveu. */
@@ -170,7 +186,7 @@ function Above({
     <View style={styles.above}>
       {icon && <Icon name={icon} size="small" color={colors.muted} />}
       <Text
-        variant={forwarded ? 'small' : color ? 'strong' : 'smallStrong'}
+        variant={forwarded ? 'body' : color ? 'strong' : 'smallStrong'}
         tone="muted"
         numberOfLines={1}
         style={[styles.shrink, forwarded && styles.italic, !!color && { color }]}
@@ -197,7 +213,9 @@ export interface BubbleProps {
   last: boolean;
   /** Dá para transcrever: há o recurso, a pessoa pode escrever e o processo não corre em segredo. */
   transcription: boolean;
-  onOpenMedia: (message: Message) => void;
+  /** Chegou enquanto ninguém via a conversa: o áudio aparece como não ouvido. */
+  fresh?: boolean;
+  onOpenMedia: (message: Message, from?: Rect) => void;
   onOpenQuote?: (id: string) => void;
 }
 
@@ -210,12 +228,14 @@ export function MessageBubble({
   first,
   last,
   transcription,
+  fresh,
   onOpenMedia,
   onOpenQuote,
 }: BubbleProps) {
-  const room = useBubbleRoom();
+  const { media } = useRoom();
+  const inside = media - FRAME * 2;
   const [photo, setPhoto] = useState(() => knownSize(message.id));
-  const box = photoBox(photo, Math.min(room, 320));
+  const box = photoBox(photo, media);
   const mine = message.direction === 'OUT';
   const color = useBubbleColor(mine);
   const sender = senderOf(message);
@@ -223,6 +243,9 @@ export function MessageBubble({
   const sound = isSound(message.type);
   const sticker = message.type === 'sticker' && ready;
   const visual = (message.type === 'image' || message.type === 'video') && ready;
+  const file = ready && !sound && !sticker && !visual;
+  /** A largura da foto ou do cartão do documento, que o nome e a legenda acompanham. */
+  const fitted = visual ? { width: box.width } : file ? { width: inside } : null;
   const unsupported = message.type === 'unsupported' && !message.revoked;
   const body = message.type !== 'contacts' && !message.revoked && message.body ? message.body : null;
   const { latitude, longitude, contacts, forwarded } = message.payload ?? {};
@@ -232,22 +255,25 @@ export function MessageBubble({
   const over = visual && !body;
   const audioMeta = sound && ready && !message.transcript;
   const end = <MetaSpace text={metaText(message)} />;
-  const signed = !!sender && first && !sticker;
+  // As do Orvya IA se reconhecem pela marca ao lado da hora.
+  const signed = !!sender && first && !sticker && message.origin !== 'AI';
   const relayed = !!forwarded && !message.revoked;
   const headed = signed || relayed || !!message.replyTo;
   return (
-    <Shell mine={mine} last={last} bare={sticker || (over && !headed)} media={visual}>
+    <Shell mine={mine} last={last} bare={sticker} framed={file} full={visual}>
       {headed && (
         <View
           style={[
             styles.head,
-            visual && [styles.headOnPhoto, { width: box.width }],
+            file && styles.headFramed,
+            visual && styles.headFull,
+            fitted,
             sticker && [styles.plate, { backgroundColor: color }],
           ]}
         >
           {signed && (
             <Above
-              icon={message.origin === 'AI' ? 'assistant' : message.origin === 'PHONE' ? 'mobile' : undefined}
+              icon={message.origin === 'PHONE' ? 'mobile' : undefined}
               color={!mine && message.authorId ? nameColorOf(message.authorId) : undefined}
               phone={mine ? null : message.authorPhone}
             >
@@ -255,7 +281,7 @@ export function MessageBubble({
             </Above>
           )}
           {relayed && (
-            <Above icon="forward" forwarded>
+            <Above icon="forward-full" forwarded>
               Encaminhada
             </Above>
           )}
@@ -282,16 +308,23 @@ export function MessageBubble({
         </View>
       )}
       {message.media && !message.revoked && (
-        <View style={sound && ready && { width: Math.min(room - space.md * 2, 290) }}>
+        <View
+          style={
+            sound &&
+            ready && [styles.sound, { width: media - space.md * 2 }, !message.transcript && styles.soundEnd]
+          }
+        >
           <MessageMedia
             message={message}
             conversationId={conversationId}
             contact={contact}
             box={box}
             corners={cornersOf(headed, !!body)}
+            width={inside}
+            fresh={fresh}
             meta={audioMeta && <Meta message={message} />}
             onMeasure={setPhoto}
-            onOpen={() => onOpenMedia(message)}
+            onOpen={(from) => onOpenMedia(message, from)}
           />
         </View>
       )}
@@ -310,10 +343,13 @@ export function MessageBubble({
       {message.type === 'contacts' &&
         !message.revoked &&
         contacts?.map(({ name, phones }, index) => (
-          <View key={index} style={styles.contact}>
-            <Avatar name={name || null} size={40} />
+          <View
+            key={index}
+            style={[styles.contact, { width: media - space.md * 2 }, index > 0 && styles.nextContact]}
+          >
+            <Avatar name={name || null} size={46} />
             <View style={styles.shrink}>
-              <Text variant="strong">{name || 'Contato'}</Text>
+              <Text variant="heading">{name || 'Contato'}</Text>
               {phones.map((phone) => (
                 <Text
                   key={phone}
@@ -334,7 +370,7 @@ export function MessageBubble({
         </Text>
       )}
       {body && (
-        <View style={visual && [styles.caption, { width: box.width }]}>
+        <View style={[file && styles.caption, visual && styles.captionFull, fitted]}>
           <FormattedText text={body} end={end} mentions={message.mentions} />
         </View>
       )}
@@ -345,7 +381,7 @@ export function MessageBubble({
         <View
           pointerEvents="none"
           style={[
-            over ? styles.metaOver : inText ? styles.metaCorner : styles.metaLine,
+            over ? styles.metaOver : inText ? styles.metaCorner : file ? styles.metaFramed : styles.metaLine,
             sticker && [styles.timePlate, { backgroundColor: color }],
           ]}
         >
@@ -383,14 +419,20 @@ function Transcript({
   if (message.media?.status !== 'READY') return null;
   if (message.transcriptStatus === 'PENDING')
     return (
-      <Text variant="small" tone="muted">
+      <Text variant="small" tone="muted" style={styles.ask}>
         Transcrevendo…
       </Text>
     );
   if (!available) return null;
   if (ask.isPending) return <ActivityIndicator size="small" color={colors.muted} style={styles.start} />;
   return (
-    <Text variant="small" tone="primary" accessibilityRole="button" onPress={() => ask.mutate()}>
+    <Text
+      variant="small"
+      tone="primary"
+      accessibilityRole="button"
+      onPress={() => ask.mutate()}
+      style={styles.ask}
+    >
       {message.transcriptStatus === 'FAILED' ? 'Tentar transcrever de novo' : 'Transcrever'}
     </Text>
   );
@@ -466,34 +508,45 @@ export function PendingBubble({
   onRetry: () => void;
   onDismiss: () => void;
 }) {
-  const room = useBubbleRoom();
+  const { media } = useRoom();
+  const inside = media - FRAME * 2;
+  const me = useMe();
   const [photo, setPhoto] = useState<{ width: number; height: number }>();
-  const box = photoBox(photo, Math.min(room, 320));
+  const box = photoBox(photo, media);
   const failed = item.state === 'failed';
-  const label =
-    item.kind === 'voice'
-      ? `Mensagem de voz (${duration(item.seconds)})`
-      : item.kind === 'text'
-        ? item.attachmentName
-        : item.kind === 'forward'
-          ? item.label
-          : null;
+  const label = item.kind === 'text' ? item.attachmentName : item.kind === 'forward' ? item.label : null;
   const file = item.kind === 'file' ? item.file : null;
   const picture = !!file?.mime.startsWith('image/');
   const video = !!file?.mime.startsWith('video/');
   const visual = picture || video;
+  const document = (!!file && !visual) || item.kind === 'document';
+  const fitted = visual ? { width: box.width } : document ? { width: inside } : null;
   const body = item.kind === 'voice' ? '' : item.body;
   const over = visual && !body;
   const time = hour(item.createdAt);
   const headed = item.kind === 'forward' || !!item.replyTo;
+  const sign = (
+    <View style={styles.meta}>
+      <Text variant="small" tone={over ? 'inverse' : 'muted'}>
+        {time}
+      </Text>
+      <View accessible accessibilityRole="image" accessibilityLabel={failed ? 'Não enviada' : 'Enviando'}>
+        <StatusSign
+          status={failed ? 'FAILED' : 'SENDING'}
+          height={10}
+          color={!failed && over ? colors.inverse : undefined}
+        />
+      </View>
+    </View>
+  );
   return (
     <View style={styles.pending}>
-      <View style={!failed && styles.sending}>
-        <Shell mine last={last} bare={over && !headed} media={visual}>
+      <View>
+        <Shell mine last={last} framed={document} full={visual}>
           {headed && (
-            <View style={[styles.head, visual && [styles.headOnPhoto, { width: box.width }]]}>
+            <View style={[styles.head, document && styles.headFramed, visual && styles.headFull, fitted]}>
               {item.kind === 'forward' && (
-                <Above icon="forward" forwarded>
+                <Above icon="forward-full" forwarded>
                   Encaminhada
                 </Above>
               )}
@@ -522,44 +575,65 @@ export function PendingBubble({
               {!failed && !video && <ActivityIndicator color={colors.inverse} />}
             </View>
           )}
-          {file && !visual && <FileCard name={file.name} mime={file.mime} size={file.size} />}
-          {item.kind === 'document' && <FileCard name={item.name} size={item.size} />}
+          {file && !visual && (
+            <FileBlock
+              id={file.uri}
+              name={file.name}
+              mime={file.mime}
+              size={file.size}
+              source={{ uri: file.uri }}
+              width={inside}
+            />
+          )}
+          {item.kind === 'document' && (
+            <FileBlock id={item.clientId} name={item.name} size={item.size} width={inside} />
+          )}
+          {item.kind === 'voice' && (
+            <View style={[styles.sound, styles.soundEnd, { width: media - space.md * 2 }]}>
+              <AudioStrip
+                id={item.clientId}
+                sound={{ uri: item.file.uri, seconds: item.seconds, bars: item.bars ?? null }}
+                load={() =>
+                  Promise.resolve({
+                    uri: item.file.uri,
+                    seconds: item.seconds,
+                    bars: item.bars ?? null,
+                  })
+                }
+                label="Mensagem de voz"
+                accent={colors.strong}
+                avatar={<Avatar size={SPEAKER} name={me.user.name} />}
+                meta={sign}
+              />
+            </View>
+          )}
           {!!label && (
             <View style={styles.place}>
-              <Icon
-                name={item.kind === 'voice' ? 'microphone' : 'paperclip'}
-                size="small"
-                color={colors.muted}
-              />
+              <Icon name="paperclip" size="small" color={colors.muted} />
               <Text style={styles.shrink}>{label}</Text>
             </View>
           )}
           {!!body && (
-            <View style={visual && [styles.caption, { width: box.width }]}>
+            <View style={[document && styles.caption, visual && styles.captionFull, fitted]}>
               <FormattedText text={body} end={<MetaSpace text={`\u00A0\u00A0${time}${SIGN_ROOM}`} />} />
             </View>
           )}
-          <View
-            pointerEvents="none"
-            style={over ? styles.metaOver : body ? styles.metaCorner : styles.metaLine}
-          >
-            <View style={styles.meta}>
-              <Text variant="small" tone={over ? 'inverse' : 'muted'}>
-                {time}
-              </Text>
-              <View
-                accessible
-                accessibilityRole="image"
-                accessibilityLabel={failed ? 'Não enviada' : 'Enviando'}
-              >
-                <StatusSign
-                  status={failed ? 'FAILED' : 'SENDING'}
-                  height={10}
-                  color={!failed && over ? colors.inverse : undefined}
-                />
-              </View>
+          {item.kind !== 'voice' && (
+            <View
+              pointerEvents="none"
+              style={
+                over
+                  ? styles.metaOver
+                  : body
+                    ? styles.metaCorner
+                    : document
+                      ? styles.metaFramed
+                      : styles.metaLine
+              }
+            >
+              {sign}
             </View>
-          </View>
+          )}
         </Shell>
       </View>
       {failed && (
@@ -585,7 +659,8 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
   },
   // Os mesmos nomes do balão de texto: um `padding` só não venceria os dois de lá.
-  withMedia: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
+  framed: { paddingHorizontal: FRAME, paddingTop: FRAME, paddingBottom: FRAME },
+  full: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 0 },
   bare: { paddingHorizontal: 0 },
   tail: { position: 'absolute', bottom: 0 },
   tailMine: { right: -5 },
@@ -595,8 +670,13 @@ const styles = StyleSheet.create({
   phone: { flexShrink: 1, marginLeft: 'auto', paddingLeft: space.sm },
   italic: { fontStyle: 'italic' },
   head: { gap: space.xs },
-  // O respiro do balão de texto, que o da foto não tem.
-  headOnPhoto: { paddingHorizontal: space.md, paddingTop: 7 },
+  // O respiro do balão de texto, descontada a moldura.
+  headFramed: { paddingHorizontal: space.md - FRAME, paddingTop: 7 - FRAME },
+  headFull: { paddingHorizontal: space.md, paddingTop: 7 },
+  // As ondas ficam pouco acima do meio do balão, e a duração, na altura da hora dos outros.
+  sound: { marginTop: 9 },
+  soundEnd: { marginBottom: META_FOOT - FOOT },
+  ask: { paddingTop: 6 },
   // A figurinha não tem balão: o que vem junto dela ganha um fundo, para se ler sobre o da conversa.
   plate: {
     paddingHorizontal: space.md,
@@ -608,16 +688,20 @@ const styles = StyleSheet.create({
   quote: { marginHorizontal: -space.xs, marginTop: -1 },
   revoked: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   place: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 32 },
-  contact: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minWidth: 200 },
-  caption: { paddingHorizontal: space.md, paddingBottom: FOOT },
+  contact: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 54 },
+  nextContact: { borderTopWidth: hairline, borderTopColor: colors.border },
+  caption: { paddingHorizontal: space.md - FRAME, paddingBottom: FOOT - FRAME },
+  captionFull: { paddingHorizontal: space.md, paddingBottom: FOOT },
   transcript: { paddingTop: 2 },
   start: { alignSelf: 'flex-start' },
   invisible: { color: 'transparent' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  ai: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   // Mais baixa que a última linha do texto, como no WhatsApp.
   metaCorner: { position: 'absolute', right: space.md, bottom: META_FOOT },
   metaLine: { alignSelf: 'flex-end', marginBottom: META_FOOT - FOOT },
-  metaOver: { position: 'absolute', right: space.md, bottom: 6 },
+  metaFramed: { alignSelf: 'flex-end', marginTop: -1, marginRight: space.md - FRAME },
+  metaOver: { position: 'absolute', right: space.md, bottom: 8 },
   reactions: {
     minHeight: 26,
     justifyContent: 'center',
@@ -632,7 +716,6 @@ const styles = StyleSheet.create({
   },
   failure: { maxWidth: 320, paddingTop: 2, paddingHorizontal: space.xs },
   pending: { alignItems: 'flex-end' },
-  sending: { opacity: 0.75 },
   outgoing: {
     alignItems: 'center',
     justifyContent: 'center',

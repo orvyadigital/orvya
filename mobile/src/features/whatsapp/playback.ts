@@ -15,6 +15,8 @@ export const RATES = [1, 1.5, 2] as const;
 
 const IDLE: Playback = { id: null, playing: false, at: 0, total: 0 };
 let state = IDLE;
+/** Os áudios que já tocaram desde que o app abriu: o WhatsApp não conta ao Orvya o que foi ouvido no celular. */
+const heard = new Set<string>();
 let rate = 1;
 let player: AudioPlayer | null = null;
 /** Chamado quando um áudio chega ao fim: a conversa toca a voz seguinte. */
@@ -94,6 +96,7 @@ export async function play(
   if (!isTurn(mine)) return;
   audio.setPlaybackRate(rate, 'high');
   audio.play();
+  heard.add(id);
   set({ playing: true });
 }
 
@@ -142,4 +145,5 @@ const subscribe = (listener: () => void) => {
 /** O que está acontecendo com um áudio; parado, os outros não são redesenhados a cada instante. */
 export const usePlayback = (id: string): Playback =>
   useSyncExternalStore(subscribe, () => (state.id === id ? state : IDLE));
+export const useHeard = (id: string) => useSyncExternalStore(subscribe, () => heard.has(id));
 export const usePlaybackRate = () => useSyncExternalStore(subscribe, () => rate);

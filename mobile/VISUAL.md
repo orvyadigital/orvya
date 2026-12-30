@@ -163,26 +163,40 @@ uma mensagem a põe em destaque com o menu; no Android, começa a seleção, com
 
 - **Lista:** título grande, pesquisa e pílulas de filtro que rolam juntos, arquivadas numa linha própria, foto de 56, nome em 17,
   prévia em 15 e a hora em cima do selo. O visto e o ícone do tipo ficam dentro do texto da prévia (`StatusSign`, `InlineIcon`):
-  a segunda linha começa na margem, embaixo deles. Arrastar para a direita marca como não lida ou fixa; para a esquerda, "Mais" e
+  a segunda linha começa na margem, embaixo deles. O que ficou por enviar aparece no lugar dela, como "Rascunho". Arrastar para a direita marca como não lida ou fixa; para a esquerda, "Mais" e
   arquivar; até o fim, faz a ação da ponta. A linha segue o dedo e só uma fica aberta (`SwipeRow`): rolar a fecha.
+- **Pesquisa:** ao tocar no campo, o título sai, um X redondo aparece ao lado e as conversas procuradas há pouco ficam à mão
+  (`RecentSearches`). Elas ficam só na memória: nome de cliente não é gravado no aparelho.
+- **Ícones:** os do WhatsApp são da Meta, e os do app são desenhos próprios no mesmo estilo ou do Material, em `APP_ICONS`. Cheios
+  em tocar, pausar, microfone, enviar, encaminhar direto, nas opções do "+", nas ações de arrastar e nas marcas da lista; em
+  traço, na câmera da caixa e nos botões das barras.
 - **Vistos:** os mesmos desenhos do web (`icons.ts` de lá), em `APP_ICONS`, na lista e nos balões.
 - **Datas:** um separador por dia (Hoje, Ontem, o dia da semana, a data curta), e a do que está no alto flutua ao rolar.
 - **Topo da conversa:** uma faixa da cor da tela, com a foto e o nome entre os botões. Embaixo do nome, a dica de que ele abre os
   dados, por quatro segundos; depois, só o que muda o atendimento: arquivada, os membros do grupo, o número e o responsável.
-- **Balões:** sem contorno, com a ponta só no último de cada sequência e a hora em 13. A foto preenche o balão, com a hora sobre
-  ela. Num grupo, a foto de quem escreveu fica ao lado do último da sequência, e o nome tem a cor da pessoa (`nameColorOf`).
+- **Balões:** sem contorno, com a ponta só no último de cada sequência e a hora em 13. A foto preenche o balão até a borda, com a hora
+  sobre ela; "Encaminhada", a citação e a legenda ficam no balão, em cima e embaixo. O documento é um cartão numa moldura fina,
+  com o alto da primeira página, a folha na cor do tipo (`FileBadge`), o nome, as páginas, o tamanho e a extensão. Ao lado dos
+  três, um botão redondo encaminha. A mensagem do Orvya IA se reconhece pela marca antes da hora. Num grupo, a foto de quem escreveu fica ao lado do último da sequência, e o nome tem a cor da pessoa (`nameColorOf`).
+- **Áudio** (`AudioStrip`): tocar e pausar cheios, na linha das ondas, e a duração embaixo; a foto de quem falou, com o microfone
+  na borda, dá lugar à velocidade. O microfone azul diz que falta ouvir, no recebido, ou que a pessoa já ouviu, no enviado.
 - **Avisos:** o que muda no grupo ("Ana entrou") fica no meio, num azul bem claro (`Notice`), e não se responde.
 - **Caixa:** o "+" solto, o campo em pílula, a câmera e o microfone redondo; com texto, a câmera sai e o microfone vira o enviar
   (`SendButton`). O "+" troca o teclado pelo painel (`AttachPanel`), com quatro opções por linha, e vira o ícone do teclado. Opção
   nova da caixa entra no painel, e não ao lado do campo. A mensagem respondida fica por fora do campo, numa faixa acima dele. Num
   grupo, a "@" abre os membros.
+- **Respostas rápidas:** a "/" abre um painel de ponta a ponta em cima da caixa (`ReplyList`), com o atalho em cinza e a primeira
+  linha do texto. "Editar" leva à tela delas (`QuickRepliesScreen`), com cada atalho numa etiqueta, e a folha de criar e editar tem
+  o X e o confirmar redondos no alto.
 - **Dados do contato, do grupo e da mensagem:** as peças são as de `InfoParts`: foto de 120, nome, botões lado a lado
   (`InfoTiles`), cartões (`InfoGroup`) e, no fim, as ações só em texto, com as que não têm volta em vermelho num cartão próprio
   (`CareGroups`). Quando o nome sai de vista, ele vira o título.
-- **Enviar arquivos:** a conferência (`SendStage`) cobre a conversa, com o arquivo grande, a legenda de cada um, as miniaturas e
-  o enviar. Cada arquivo sai numa mensagem.
-- **Abrir:** foto e vídeo, no visualizador, com miniaturas, responder, encaminhar e compartilhar; PDF e documento, no
-  visualizador do aparelho. O PDF mostra o alto da primeira página no balão.
+- **Enviar arquivos:** a conferência (`SendStage`) sobe e cobre a conversa, com o arquivo grande, a legenda de cada um, as miniaturas e
+  o enviar. Cada arquivo sai numa mensagem. No iPhone, o documento aparece inteiro e rola pelas
+  páginas (`DocumentView`).
+- **Abrir:** a foto cresce do balão e volta para ele. No iPhone, o fundo é o da tela, com o "Responder…", as reações, as
+  miniaturas, compartilhar e encaminhar embaixo; um toque esconde tudo e deixa o fundo preto. PDF e documento, no
+  visualizador do aparelho.
 - **O que flutua** (botões do alto, reações, menu da mensagem, ir ao fim) é de vidro. O topo e a caixa são lisos.
 - O fundo desenhado (`Wallpaper`) usa ícones do catálogo do Orvya. Mudou um deles? Rode `node scripts/gerar-fundo-da-conversa.mjs`,
   que também gera o do web.

@@ -166,7 +166,7 @@ export function MicButton({ voice, drag, disabled }: { voice: Voice; drag: Drag;
         {held && <LockHint y={y} />}
         <Animated.View style={swell}>
           <View style={[styles.face, disabled && styles.off]}>
-            <Glyph name="microphone" size={18} color={colors.inverse} />
+            <Glyph name="kind-voice" size={20} color={colors.inverse} />
           </View>
         </Animated.View>
       </View>
@@ -209,7 +209,7 @@ function Pulse() {
   const style = useAnimatedStyle(() => ({ opacity: light.get() }));
   return (
     <Animated.View style={style}>
-      <Icon name="microphone" size="text" color={colors.alert} />
+      <Icon name="kind-voice" size="button" color={colors.alert} />
     </Animated.View>
   );
 }

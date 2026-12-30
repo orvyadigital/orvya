@@ -221,7 +221,7 @@ export function Thread({
             style={item.first ? styles.turn : undefined}
           >
             {!!item.day && <Chip>{item.day}</Chip>}
-            {item.unread > 0 && <UnreadMark count={item.unread} />}
+            {item.unread > 0 && <UnreadMark count={item.unread} unheard={item.unheard} />}
             {renderEntry(item)}
           </View>
         )}

@@ -177,7 +177,7 @@ export function FormScreen({
 }
 
 /** O círculo cheio que confirma, no canto do alto. */
-function Confirm({
+export function Confirm({
   label,
   loading,
   disabled,

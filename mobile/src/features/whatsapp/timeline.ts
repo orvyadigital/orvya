@@ -1,6 +1,6 @@
 import { listTime, startsTurn } from '@orvya/shared/whatsapp';
 import type { Outgoing } from './outbox';
-import { isNotice } from './status';
+import { isNotice, isSound } from './status';
 import type { Message } from './types';
 
 const midnight = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
@@ -46,6 +46,8 @@ export type Entry = {
   day: string | null;
   /** Quantas não lidas começam aqui, ao abrir a conversa. */
   unread: number;
+  /** As não lidas que começam aqui são só áudios. */
+  unheard: boolean;
 } & ({ message: Message; pending?: undefined } | { message?: undefined; pending: Outgoing });
 
 /** Mensagens na ordem de leitura e, depois, os envios que ainda não voltaram do servidor, da mais nova para a mais antiga. */
@@ -69,6 +71,9 @@ export function timeline(
       last: true,
       day: !before || !sameDay(before.sentAt, message.sentAt) ? dayLabel(message.sentAt) : null,
       unread: unreadFrom?.id === message.id ? unreadFrom.count : 0,
+      unheard:
+        unreadFrom?.id === message.id &&
+        messages.slice(index).every(({ direction, type }) => direction !== 'IN' || isSound(type)),
     };
   });
   outbox
@@ -85,6 +90,7 @@ export function timeline(
             ? dayLabel(pending.createdAt)
             : null,
         unread: 0,
+        unheard: false,
       });
     });
   // Só depois de ver a seguinte se sabe quem termina a sequência; o dia e o aviso de não lidas no meio também a separam.
@@ -95,6 +101,12 @@ export function timeline(
     })
     .reverse();
 }
+
+/** O aviso de não lidas, como no WhatsApp: "Mensagem não ouvida: 1", quando só chegaram áudios, ou "Mensagens não lidas: 3". */
+export const unreadLabel = (count: number, unheard = false) =>
+  count === 1
+    ? `Mensagem não ${unheard ? 'ouvida' : 'lida'}: 1`
+    : `Mensagens não ${unheard ? 'ouvidas' : 'lidas'}: ${count}`;
 
 /** Onde entra o aviso de não lidas: na mais antiga das últimas `count` recebidas. */
 export function firstUnread(messages: Message[], count: number): { id: string; count: number } | null {

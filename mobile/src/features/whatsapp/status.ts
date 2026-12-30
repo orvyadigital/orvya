@@ -29,6 +29,8 @@ export const lastStatusOf = ({ lastMessage }: Conversation): SentStatus | null =
 export const isNotice = ({ type, direction }: Pick<Message, 'type' | 'direction'>) =>
   type === 'notice' || direction === 'NONE';
 
+export const isSound = (type: string) => type === 'voice' || type === 'audio';
+
 /** Quem escreveu pelo escritório ou, num grupo, pelo outro lado: aparece na primeira mensagem de cada sequência. */
 export const senderOf = ({ origin, sentBy, author }: Message): string | null =>
   origin === 'AI'

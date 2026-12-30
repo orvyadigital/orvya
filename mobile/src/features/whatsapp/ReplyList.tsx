@@ -1,18 +1,17 @@
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, IconButton } from '@/components/Button';
+import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
-import { Row, RowText } from '@/components/Row';
-import { Block } from '@/components/Surface';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
-import { colors, floatingShadow, radius, space } from '@/theme';
-import { replyName } from './QuickReplies';
+import { colors, size, space } from '@/theme';
+import { FormattedText } from './FormattedText';
+import { manageReplies, replyName } from './QuickReplies';
 import type { QuickReply } from './types';
 
-const ANDROID = Platform.OS === 'android';
-/** Um bloco solto sobre a conversa no iPhone; no Android, parte da barra da caixa. */
-const ListBox = ANDROID ? View : Block;
-
-/** Respostas rápidas que combinam com o que vem depois da barra. */
+/**
+ * Respostas rápidas que combinam com o que vem depois da barra: um painel de ponta a ponta em cima da caixa, com o atalho em
+ * cinza e a primeira linha do texto embaixo dele.
+ */
 export function ReplyList({
   query,
   options,
@@ -20,8 +19,7 @@ export function ReplyList({
   maxHeight,
   onChoose,
   onCreate,
-  onManage,
-  onClose,
+  style,
 }: {
   query: string;
   options: QuickReply[];
@@ -30,35 +28,46 @@ export function ReplyList({
   maxHeight: number;
   onChoose: (reply: QuickReply) => void;
   onCreate: (shortcut: string) => void;
-  onManage: () => void;
-  onClose: () => void;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <ListBox style={styles.list}>
-      <View style={styles.listHead}>
-        <Text variant="smallStrong" tone="muted" accessibilityRole="header" style={styles.fill}>
+    <View style={[styles.list, style]}>
+      <View style={styles.head}>
+        <Text tone="muted" accessibilityRole="header" style={styles.fill}>
           Respostas rápidas
         </Text>
-        <Button title="Gerenciar" size="sm" variant="neutral" onPress={onManage} />
-        <IconButton icon="times" label="Fechar a lista" small onPress={onClose} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Editar respostas rápidas"
+          hitSlop={space.md}
+          onPress={manageReplies}
+          style={({ pressed }) => pressed && styles.faded}
+        >
+          <Text variant="medium" tone="primary">
+            Editar
+          </Text>
+        </Pressable>
       </View>
       <ScrollView style={{ maxHeight }} keyboardShouldPersistTaps="always">
         {options.map((reply, index) => (
-          <Row
+          <Pressable
             key={reply.id}
-            last={index === options.length - 1}
+            accessibilityRole="button"
+            accessibilityLabel={`${replyName(reply)}: ${reply.body || (reply.attachment?.name ?? '')}`}
             onPress={() => onChoose(reply)}
-            trailing={
-              reply.attachment && (
-                <Icon name="paperclip" size="small" color={colors.muted} label="Com anexo" />
-              )
-            }
+            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
-            <Text variant="strong" numberOfLines={1}>
-              {replyName(reply)}
-            </Text>
-            <RowText muted>{reply.body || (reply.attachment?.name ?? '')}</RowText>
-          </Row>
+            <View style={styles.fill}>
+              <Text variant="input" tone="muted" numberOfLines={1}>
+                {replyName(reply)}
+              </Text>
+              <FormattedText line text={firstLine(reply)} />
+            </View>
+            {reply.attachment && (
+              <Icon name="paperclip" size="small" color={colors.muted} label="Com anexo" />
+            )}
+            {index < options.length - 1 && <RowLine inset={space.lg} />}
+          </Pressable>
         ))}
         {!options.length && (
           <View style={styles.none}>
@@ -68,7 +77,7 @@ export function ReplyList({
                 : `Nenhuma resposta rápida com “${query}”.`}
             </Text>
             <Button
-              title={query ? `Criar /${query}` : 'Nova resposta rápida'}
+              title={query ? `Criar “${query}”` : 'Nova resposta rápida'}
               icon="plus"
               size="sm"
               variant="neutral"
@@ -78,26 +87,32 @@ export function ReplyList({
           </View>
         )}
       </ScrollView>
-    </ListBox>
+    </View>
   );
 }
 
+const firstLine = ({ body, attachment }: QuickReply) =>
+  body.split('\n').find((line) => line.trim()) ?? attachment?.name ?? '';
+
 const styles = StyleSheet.create({
   fill: { flex: 1, minWidth: 0 },
-  list: {
-    ...(!ANDROID && { ...floatingShadow, paddingTop: space.sm }),
-    marginBottom: space.sm,
-    overflow: 'hidden',
-    borderRadius: radius.card,
-    borderCurve: 'continuous',
-  },
-  listHead: {
+  // Encosta no alto da faixa da caixa, sem deixar ver o fundo entre os dois.
+  list: { marginTop: -space.xs, marginBottom: space.xs, backgroundColor: colors.raised },
+  head: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    paddingLeft: ANDROID ? space.sm : space.lg,
-    paddingRight: space.sm,
-    paddingBottom: space.xs,
+    minHeight: size.touch,
+    paddingHorizontal: space.lg,
   },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  pressed: { backgroundColor: colors.pressed },
+  faded: { opacity: 0.5 },
   none: { gap: space.md, padding: space.lg },
 });

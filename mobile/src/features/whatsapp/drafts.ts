@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { session } from '@/lib/session';
 
 /**
@@ -12,7 +13,18 @@ export const getDraft = (conversationId: string) => drafts.get(scope(conversatio
 export function setDraft(conversationId: string, text: string) {
   if (text) drafts.set(scope(conversationId), text);
   else drafts.delete(scope(conversationId));
+  watchers.forEach((tell) => tell());
 }
+
+const watchers = new Set<() => void>();
+const subscribe = (tell: () => void) => {
+  watchers.add(tell);
+  return () => void watchers.delete(tell);
+};
+
+/** O rascunho de uma conversa para a lista, que o mostra no lugar da última mensagem. */
+export const useDraft = (conversationId: string) =>
+  useSyncExternalStore(subscribe, () => getDraft(conversationId)).trim();
 
 const boxes = new Map<string, (text: string) => void>();
 

@@ -179,7 +179,10 @@ function Conversation({
   /** A mensagem do grupo com a lista de quem reagiu à mostra. */
   const [reacted, setReacted] = useState<{ id: string; open: boolean } | null>(null);
   const [forwarding, setForwarding] = useState(false);
-  const [viewing, setViewing] = useState<string | null>(null);
+  /** Encaminhada direto, pelo botão ao lado dela ou pelo visualizador, sem passar pela seleção. */
+  const [quick, setQuick] = useState<Message | null>(null);
+  const [viewing, setViewing] = useState<{ id: string; from?: Rect } | null>(null);
+  const [openedAt] = useState(() => Date.now());
   const [templates, setTemplates] = useState(false);
   const [saving, setSaving] = useState<ReplyDraft | null>(null);
   /** Fotos e arquivos escolhidos: com algum, a conferência cobre a conversa. */
@@ -398,18 +401,31 @@ function Conversation({
     setTimeout(() => setHighlighted((current) => (current === messageId ? null : current)), HIGHLIGHT_MS);
   };
 
-  const bubbleOf = ({ first, last }: Entry) => ({
+  /** Desde quando as recebidas são novas para quem abriu a conversa: os áudios delas aparecem como não ouvidos. */
+  const firstNew = mark && messages.find((message) => message.id === mark.id);
+  const freshFrom = firstNew ? Date.parse(firstNew.sentAt) : openedAt;
+  const quickForward = (message: Message) => {
+    Keyboard.dismiss();
+    setQuick(message);
+    setForwarding(true);
+  };
+  const forwardPicked = () => {
+    setQuick(null);
+    setForwarding(true);
+  };
+  const bubbleOf = ({ first, last, message }: Entry) => ({
     conversationId: id,
     contact: conversation,
     contactName: name,
     first,
     last,
     transcription: summary.transcription && canWrite && !conversation.secrecy,
-    onOpenMedia: ({ id: messageId }: Message) => {
+    fresh: message?.direction === 'IN' && Date.parse(message.sentAt) >= freshFrom,
+    onOpenMedia: ({ id: messageId }: Message, from?: Rect) => {
       Keyboard.dismiss();
       // A voz não continua por baixo de um vídeo.
       pause();
-      setViewing(messageId);
+      setViewing({ id: messageId, from });
     },
     onOpenQuote: (messageId: string) => void showQuoted(messageId),
   });
@@ -435,6 +451,7 @@ function Conversation({
           },
         ]}
         onReply={reply}
+        onForward={canWrite && canForward(entry.message) ? quickForward : undefined}
         onHold={hold}
         onToggle={toggle}
         onReactions={
@@ -463,7 +480,7 @@ function Conversation({
     ({ type, media, revoked }) =>
       (type === 'image' || type === 'video') && media?.status === 'READY' && !revoked,
   );
-  const seeing = messages.find((message) => message.id === viewing);
+  const seeing = messages.find((message) => message.id === viewing?.id);
   const importing = connection && isImporting(connection);
   const lonely = chosen.length === 1 ? chosen[0] : null;
   const reactedTo = messages.find((message) => message.id === reacted?.id);
@@ -560,7 +577,7 @@ function Conversation({
                   icon: 'forward',
                   label: 'Encaminhar',
                   hidden: !canWrite || !forwardable.length || forwardable.length < chosen.length,
-                  onPress: () => setForwarding(true),
+                  onPress: forwardPicked,
                 },
                 {
                   icon: 'ellipsis-v',
@@ -662,7 +679,7 @@ function Conversation({
                       icon="forward"
                       label="Encaminhar"
                       disabled={!forwardable.length}
-                      onPress={() => setForwarding(true)}
+                      onPress={forwardPicked}
                     />
                   </LiquidGlass>
                   <LiquidGlass still style={styles.count}>
@@ -769,24 +786,29 @@ function Conversation({
         <MediaViewer
           items={seeing.type === 'sticker' ? [seeing] : gallery}
           start={seeing.id}
+          from={viewing?.from}
           authorOf={(message) => senderOf(message) ?? (message.direction === 'IN' ? name : 'Escritório')}
           canReply={canReact}
           canForward={(message) => canWrite && canForward(message)}
+          onReact={react}
+          onMoreReactions={({ id: messageId }) => {
+            setViewing(null);
+            setTimeout(() => setReacting(messageId), AFTER_VIEWER);
+          }}
           onReply={(message) => {
             setViewing(null);
             reply(message);
           }}
           onForward={(message) => {
             setViewing(null);
-            setPicked([message.id]);
-            setTimeout(() => setForwarding(true), AFTER_VIEWER);
+            setTimeout(() => quickForward(message), AFTER_VIEWER);
           }}
           onClose={() => setViewing(null)}
         />
       )}
       <ForwardSheet
         open={forwarding}
-        messages={forwardable}
+        messages={quick ? [quick] : forwardable}
         summary={summary}
         onClose={() => setForwarding(false)}
         onSent={(only) => {

@@ -1,5 +1,5 @@
 import type { Outgoing } from './outbox';
-import { dayLabel, firstUnread, floatingDay, rowTime, timeline } from './timeline';
+import { dayLabel, firstUnread, floatingDay, rowTime, timeline, unreadLabel } from './timeline';
 import type { Message } from './types';
 
 const message = (id: string, patch: Partial<Message> = {}): Message => ({
@@ -101,6 +101,17 @@ it('conta as não lidas só entre as recebidas', () => {
   expect(firstUnread(messages, 2)).toEqual({ id: 'b', count: 2 });
   expect(firstUnread(messages, 0)).toBeNull();
   expect(firstUnread([], 3)).toBeNull();
+});
+
+it('o aviso diz "não ouvida" quando só chegaram áudios', () => {
+  const voice = message('b', { type: 'voice' });
+  const unheard = (messages: Message[]) =>
+    timeline(messages, [], { id: 'b', count: 1 }).find(({ key }) => key === 'b')?.unheard;
+  expect(unheard([message('a'), voice])).toBe(true);
+  expect(unheard([message('a'), voice, message('c', { direction: 'OUT' })])).toBe(true);
+  expect(unheard([message('a'), voice, message('c')])).toBe(false);
+  expect(unreadLabel(1, true)).toBe('Mensagem não ouvida: 1');
+  expect(unreadLabel(3)).toBe('Mensagens não lidas: 3');
 });
 
 it('diz o dia como o WhatsApp do iPhone', () => {

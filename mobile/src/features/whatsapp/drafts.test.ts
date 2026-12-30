@@ -1,4 +1,5 @@
-import { fillDraft, getDraft, setDraft, watchDraft } from './drafts';
+import { act, renderHook } from '@testing-library/react-native';
+import { fillDraft, getDraft, setDraft, useDraft, watchDraft } from './drafts';
 
 it('o texto pronto entra depois do que a pessoa já escrevia, e não se repete', () => {
   setDraft('d1', 'Olá, Ana.\n');
@@ -28,4 +29,12 @@ it('sair de uma caixa não desliga a que foi aberta depois', () => {
   fillDraft('d4', 'Texto');
   expect(first).not.toHaveBeenCalled();
   expect(second).toHaveBeenCalledWith('Texto');
+});
+
+it('a lista só mostra rascunho com algum texto', async () => {
+  setDraft('d5', '  \n');
+  const { result } = await renderHook(() => useDraft('d5'));
+  expect(result.current).toBe('');
+  await act(async () => setDraft('d5', 'Bom dia '));
+  expect(result.current).toBe('Bom dia');
 });

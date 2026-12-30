@@ -122,6 +122,8 @@ jest.mock('expo-video', () => ({
   useVideoPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn() })),
   VideoView: () => null,
 }));
+// O documento inteiro, na conferência antes de enviar, é desenhado pelo aparelho.
+jest.mock('react-native-webview', () => ({ WebView: () => null }));
 
 beforeEach(() => {
   server.reset();

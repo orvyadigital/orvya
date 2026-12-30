@@ -10,7 +10,9 @@ import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
 import { colors, radius, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
+import { ContactAvatar } from './ContactAvatar';
 import { PHOTO, PHOTO_GAP } from './ConversationRow';
+import type { Conversation } from './types';
 
 /** O alto da lista de conversas, na ordem do WhatsApp: o título grande, a pesquisa, os filtros e as arquivadas. */
 
@@ -46,7 +48,53 @@ export interface Filter {
   description?: string;
 }
 
-/** Os filtros em pílulas: a escolhida no azul claro, e as outras em cinza. A que está meio escondida vem para o meio. */
+/** As conversas abertas a partir da pesquisa, com a foto e o nome, enquanto nada foi digitado. */
+export function RecentSearches({
+  items,
+  onOpen,
+  onClear,
+}: {
+  items: Conversation[];
+  onOpen: (conversation: Conversation) => void;
+  onClear: () => void;
+}) {
+  if (!items.length) return null;
+  return (
+    <View style={styles.recents}>
+      <View style={styles.recentsHead}>
+        <Text variant="heading" accessibilityRole="header" style={styles.recentsTitle}>
+          Pesquisas recentes
+        </Text>
+        <PressScale accessibilityRole="button" hitSlop={SLOP} onPress={onClear} style={styles.clear}>
+          <Text variant="medium">Limpar tudo</Text>
+        </PressScale>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.people}
+      >
+        {items.map((conversation) => (
+          <PressScale
+            key={conversation.id}
+            accessibilityRole="button"
+            accessibilityLabel={conversation.name}
+            onPress={() => onOpen(conversation)}
+            style={styles.person}
+          >
+            <ContactAvatar conversation={conversation} size={RECENT} />
+            <Text variant="small" align="center" numberOfLines={2} maxFontSizeMultiplier={1.2}>
+              {conversation.name}
+            </Text>
+          </PressScale>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Os filtros em pílulas de contorno fino, com a escolhida cheia, no azul claro. A que está meio escondida vem para o meio. */
 export function FilterPills({
   items,
   value,
@@ -140,6 +188,8 @@ export const ArchivedRow = () => (
 
 const PILL = Platform.OS === 'android' ? size.small + 2 : size.control - 2;
 const SLOP = (size.touch - PILL) / 2;
+/** A foto de quem foi procurado há pouco. */
+const RECENT = 64;
 
 const styles = StyleSheet.create({
   title: { paddingHorizontal: space.lg, paddingTop: space.xs },
@@ -151,9 +201,22 @@ const styles = StyleSheet.create({
     height: PILL,
     paddingHorizontal: space.md + 2,
     borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  recents: { gap: space.md, paddingTop: space.xs, paddingBottom: space.lg },
+  recentsHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg },
+  recentsTitle: { flex: 1, minWidth: 0 },
+  clear: {
+    height: size.small,
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
     backgroundColor: colors.neutral,
   },
-  chosen: { backgroundColor: colors.primary100 },
+  people: { gap: space.xs, paddingHorizontal: space.sm },
+  person: { width: RECENT + space.lg, alignItems: 'center', gap: 6 },
+  chosen: { borderColor: 'transparent', backgroundColor: colors.primary100 },
   chosenText: { color: colors.primaryText },
   pressed: { backgroundColor: colors.neutralPressed },
   archived: { flexDirection: 'row', gap: PHOTO_GAP, paddingLeft: space.lg },

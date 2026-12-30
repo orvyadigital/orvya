@@ -4,20 +4,21 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { hour, MEDIA_LABEL } from '@orvya/shared/whatsapp';
-import { Icon } from '@/components/Icon';
+import { Glyph, Icon } from '@/components/Icon';
 import type { MenuAction } from '@/components/Menu';
 import { useFill } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { DRAWER_EDGE } from '@/lib/device';
 import { haptics } from '@/lib/haptics';
 import { useHandler } from '@/lib/useHandler';
-import { colors, radius, space } from '@/theme';
+import { alpha, colors, hairline, radius, space } from '@/theme';
 import { motion } from '@/theme/motion';
 import { PersonAvatar } from './ContactAvatar';
 import { Failure, MessageBubble, Reactions, type BubbleProps } from './MessageBubble';
 import type { Rect } from './MessageFocus';
 import { quotedText } from './Quote';
-import { senderOf, STATUS, statusOf } from './status';
+import { isSound, senderOf, STATUS, statusOf } from './status';
+import { unreadLabel } from './timeline';
 import type { Message } from './types';
 
 /** Até onde o balão acompanha o dedo e a partir de onde soltar responde. */
@@ -55,6 +56,7 @@ export const MessageRow = memo(function MessageRow({
   highlighted,
   actions,
   onReply,
+  onForward,
   onHold,
   onToggle,
   onReactions,
@@ -72,6 +74,8 @@ export const MessageRow = memo(function MessageRow({
   /** As opções da mensagem, para o leitor de tela. */
   actions: MenuAction[];
   onReply: (message: Message) => void;
+  /** Encaminhar direto, no botão ao lado da foto, do vídeo e do documento. Ausente quando não dá. */
+  onForward?: (message: Message) => void;
   onHold: (message: Message, rect: Rect) => void;
   onToggle: (id: string) => void;
   onReactions?: (message: Message, rect: Rect) => void;
@@ -123,6 +127,12 @@ export const MessageRow = memo(function MessageRow({
   }));
   const authorId = !mine && bubble.contact.isGroup ? message.authorId : null;
   const spoken = actions.filter(({ hidden, disabled: off }) => !hidden && !off);
+  const quick =
+    !selecting &&
+    !!onForward &&
+    message.media?.status === 'READY' &&
+    !isSound(message.type) &&
+    !message.revoked;
   const content = (
     <View
       style={[styles.row, mine ? styles.mine : styles.theirs, (selected || highlighted) && styles.marked]}
@@ -151,18 +161,31 @@ export const MessageRow = memo(function MessageRow({
         pointerEvents={selecting ? 'none' : 'auto'}
         style={[styles.side, mine && styles.end, moved]}
       >
-        <View
-          ref={box}
-          collapsable={false}
-          accessibilityActions={spoken.map(({ label }) => ({ name: label, label }))}
-          onAccessibilityAction={({ nativeEvent }) =>
-            spoken.find(({ label }) => label === nativeEvent.actionName)?.onPress()
-          }
-          // A mídia e os endereços têm os próprios botões: ali, o leitor passa por cada parte.
-          accessible={!message.media && message.type !== 'contacts' && message.type !== 'location'}
-          accessibilityLabel={spokenMessage(message, bubble.contactName)}
-        >
-          <MessageBubble message={message} {...bubble} />
+        <View style={[styles.beside, mine && styles.reversed]}>
+          <View
+            ref={box}
+            collapsable={false}
+            accessibilityActions={spoken.map(({ label }) => ({ name: label, label }))}
+            onAccessibilityAction={({ nativeEvent }) =>
+              spoken.find(({ label }) => label === nativeEvent.actionName)?.onPress()
+            }
+            // A mídia e os endereços têm os próprios botões: ali, o leitor passa por cada parte.
+            accessible={!message.media && message.type !== 'contacts' && message.type !== 'location'}
+            accessibilityLabel={spokenMessage(message, bubble.contactName)}
+          >
+            <MessageBubble message={message} {...bubble} />
+          </View>
+          {quick && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Encaminhar"
+              hitSlop={6}
+              onPress={() => onForward?.(message)}
+              style={({ pressed }) => [styles.quick, pressed && styles.off]}
+            >
+              <Glyph name="forward-full" size={20} color={colors.inverse} />
+            </Pressable>
+          )}
         </View>
         <Reactions
           message={message}
@@ -210,11 +233,11 @@ export const Notice = ({ children }: { children: string }) => (
   </View>
 );
 
-/** "3 mensagens não lidas", de ponta a ponta. */
-export const UnreadMark = ({ count }: { count: number }): ReactNode => (
+/** "Mensagens não lidas: 3", numa faixa clara de ponta a ponta. */
+export const UnreadMark = ({ count, unheard }: { count: number; unheard: boolean }): ReactNode => (
   <View style={styles.unread}>
-    <Text variant="smallStrong" align="center" accessibilityRole="header" style={styles.unreadText}>
-      {count === 1 ? '1 mensagem não lida' : `${count} mensagens não lidas`}
+    <Text variant="strong" align="center" accessibilityRole="header">
+      {unreadLabel(count, unheard)}
     </Text>
   </View>
 );
@@ -227,6 +250,16 @@ const styles = StyleSheet.create({
   marked: { backgroundColor: colors.primarySoft },
   side: { flex: 1, alignItems: 'flex-start' },
   end: { alignItems: 'flex-end' },
+  beside: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  reversed: { flexDirection: 'row-reverse' },
+  quick: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    backgroundColor: alpha(colors.gray, 0.4),
+  },
   arrow: {
     position: 'absolute',
     left: space.md,
@@ -251,7 +284,7 @@ const styles = StyleSheet.create({
   off: { opacity: 0.4 },
   chip: {
     alignSelf: 'center',
-    minWidth: 84,
+    minWidth: 100,
     marginTop: space.xxl,
     marginBottom: space.md,
     paddingHorizontal: space.md,
@@ -269,6 +302,12 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: colors.primarySoft,
   },
-  unread: { marginVertical: space.sm, paddingVertical: 6, backgroundColor: colors.primarySoft },
-  unreadText: { color: colors.primaryText },
+  unread: {
+    marginTop: space.sm,
+    marginBottom: space.md,
+    paddingVertical: 5,
+    borderBottomWidth: hairline,
+    borderBottomColor: colors.border,
+    backgroundColor: alpha(colors.raised, 0.6),
+  },
 });

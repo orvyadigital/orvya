@@ -7,6 +7,7 @@ import { SwipeRow, type SwipeAction, type SwipeItem } from '@/components/SwipeRo
 import { Text } from '@/components/Text';
 import { colors, space } from '@/theme';
 import { ContactAvatar } from './ContactAvatar';
+import { useDraft } from './drafts';
 import { previewAuthor } from './groups';
 import { isUnread } from './labels';
 import { quotedText, TYPE_SIGN } from './Quote';
@@ -60,10 +61,12 @@ export function ConversationRow({
     conversation;
   const backdrop = useBackdrop();
   const pending = isUnread(conversation);
-  const preview = previewOf(conversation);
-  const status = lastStatusOf(conversation);
-  const author = previewAuthor(conversation);
-  const kind = TYPE_SIGN[conversation.lastMessage?.type ?? ''];
+  // O que ficou por enviar toma o lugar da última mensagem.
+  const draft = useDraft(conversation.id);
+  const preview = draft || previewOf(conversation);
+  const status = draft ? null : lastStatusOf(conversation);
+  const author = draft ? null : previewAuthor(conversation);
+  const kind = draft ? undefined : TYPE_SIGN[conversation.lastMessage?.type ?? ''];
   const time = lastMessageAt && rowTime(lastMessageAt);
   const details = [number, assignedTo?.name].filter(Boolean).join(' · ');
   const menu = { actions };
@@ -76,7 +79,7 @@ export function ConversationRow({
         unread > 0
           ? `${unread} ${unread === 1 ? 'mensagem não lida' : 'mensagens não lidas'}`
           : markedUnread && 'marcada como não lida',
-        author ? `${author}: ${preview}` : preview,
+        draft ? `rascunho: ${draft}` : author ? `${author}: ${preview}` : preview,
         status && STATUS[status].label.toLowerCase(),
         time,
         handoffReason && 'precisa da equipe',
@@ -133,6 +136,7 @@ export function ConversationRow({
                 <StatusSign status={status} height={11} />{' '}
               </>
             )}
+            {!!draft && <Text>Rascunho: </Text>}
             {!!author && `${author}: `}
             {kind && (
               <>
@@ -144,7 +148,7 @@ export function ConversationRow({
           <View style={styles.marks}>
             {blocked && <Mark icon="ban" />}
             {muted && <Mark icon="bell-slash" />}
-            {pinned && <Mark icon="pin" />}
+            {pinned && <Mark icon="pin-full" />}
             {unread > 0 ? (
               <Counter value={unread} tone="primary" />
             ) : (

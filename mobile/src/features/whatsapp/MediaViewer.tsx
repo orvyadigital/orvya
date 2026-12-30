@@ -2,7 +2,7 @@ import { hour } from '@orvya/shared/whatsapp';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -17,12 +17,19 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, {
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Button } from '@/components/Button';
 import { LiquidGlass } from '@/components/Glass';
-import { Icon, type IconName } from '@/components/Icon';
+import { Glyph, Icon, type IconName } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { authenticatedSource } from '@/lib/api';
@@ -30,27 +37,39 @@ import { errorMessage } from '@/lib/errors';
 import { localFile, shareFile } from '@/lib/files';
 import { alpha, colors, gradient, size, space } from '@/theme';
 import { motion } from '@/theme/motion';
-import { mediaLabel, mediaPath, mediaRequest } from './media';
+import { knownSize, mediaLabel, mediaPath, mediaRequest } from './media';
+import type { Rect } from './MessageFocus';
 import { PlayMark } from './MessageMedia';
 import type { Message } from './types';
 
 const ANDROID = Platform.OS === 'android';
 const MAX_ZOOM = 5;
+/** A foto cresce do balão até a tela inteira e volta para ele. */
+const GROW = { duration: 260, reduceMotion: ReduceMotion.System };
+/** As duas reações à mão ao lado do "Responder…". */
+const HANDY: [emoji: string, name: string][] = [
+  ['❤️', 'Coração'],
+  ['🙏', 'Obrigado'],
+];
 /** A miniatura embaixo da foto; a do que está na tela é mais larga, com um respiro dos lados. */
 const THUMB = { width: 32, height: 44, current: 44 };
 
 /**
- * Fotos e vídeos da conversa na tela inteira: passa de um para outro com o dedo ou pelas
- * miniaturas, amplia com dois dedos e fecha arrastando para baixo. Dali se responde, encaminha e compartilha, com os botões no
- * lugar de cada WhatsApp: embaixo no iPhone; no Android, no alto, com o responder embaixo.
+ * Fotos e vídeos da conversa na tela inteira: a foto cresce do balão e volta para ele. Passa de um para outro com o dedo ou pelas
+ * miniaturas, amplia com dois dedos e fecha arrastando para baixo. Dali se responde, reage, encaminha e compartilha, com os botões
+ * no lugar de cada WhatsApp: embaixo no iPhone; no Android, no alto, com o responder embaixo. No iPhone, o fundo é o da tela, e
+ * um toque esconde tudo e o deixa preto.
  */
 export function MediaViewer({
   items,
   start,
+  from,
   authorOf,
   canReply,
   canForward,
   onReply,
+  onReact,
+  onMoreReactions,
   onForward,
   onClose,
 }: {
@@ -58,10 +77,15 @@ export function MediaViewer({
   items: Message[];
   /** O que a pessoa tocou. */
   start: string;
+  /** Onde a foto está na conversa. Sem isto, tudo aparece no lugar. */
+  from?: Rect;
   authorOf: (message: Message) => string;
   canReply: (message: Message) => boolean;
   canForward: (message: Message) => boolean;
   onReply: (message: Message) => void;
+  onReact: (message: Message, emoji: string) => void;
+  /** Abre a lista completa de emojis. */
+  onMoreReactions: (message: Message) => void;
   onForward: (message: Message) => void;
   onClose: () => void;
 }) {
@@ -79,10 +103,64 @@ export function MediaViewer({
   const [bars, setBars] = useState(true);
   const [zoomed, setZoomed] = useState(false);
   const [sharing, setSharing] = useState(false);
+  /** 0, no balão; 1, na tela inteira. */
+  const grown = useSharedValue(0);
+  /** Quanto a foto foi arrastada: a conversa aparece por trás. */
+  const pulled = useSharedValue(0);
+  /** Outra foto está na tela: ela não tem para onde voltar. */
+  const moved = useSharedValue(false);
+  const closing = useRef(false);
+  useEffect(() => {
+    grown.set(withTiming(1, GROW));
+  }, [grown]);
+  /** 1, com os botões à vista: o fundo é o da tela. Sem eles, preto, como sempre no Android. */
+  const light = useSharedValue(ANDROID ? 0 : 1);
+  useEffect(() => {
+    light.set(withTiming(bars && !ANDROID ? 1 : 0, { duration: 180, reduceMotion: ReduceMotion.System }));
+  }, [bars, light]);
+  const natural = knownSize(start);
+  /** A largura da foto na tela inteira, de que sai o tamanho com que ela começa. */
+  const full = natural ? Math.min(width, (height * natural.width) / natural.height) : width;
+  const small = from && {
+    x: from.x + from.width / 2 - width / 2,
+    y: from.y + from.height / 2 - height / 2,
+    scale: from.width / full,
+  };
+  const growing = useAnimatedStyle(() => {
+    const part = grown.get();
+    const back = small && !moved.get() ? small : null;
+    return {
+      opacity: back ? 1 : part,
+      transform: [
+        { translateX: back ? back.x * (1 - part) : 0 },
+        { translateY: back ? back.y * (1 - part) : 0 },
+        { scale: back ? back.scale + (1 - back.scale) * part : 1 },
+      ],
+    };
+  });
+  const behind = useAnimatedStyle(() => ({
+    opacity: grown.get() * (1 - Math.min(1, Math.abs(pulled.get()) / (height * 0.7))),
+  }));
+  const lit = useAnimatedStyle(() => ({ opacity: light.get() }));
+  const around = useAnimatedStyle(() => ({ opacity: grown.get() }));
   const current = items[Math.min(index, items.length - 1)];
   if (!current) return null;
-  const show = (at: number) => {
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    grown.set(
+      withTiming(0, GROW, () => {
+        'worklet';
+        scheduleOnRN(onClose);
+      }),
+    );
+  };
+  const land = (at: number) => {
     setIndex(at);
+    moved.set(items[at]?.id !== start);
+  };
+  const show = (at: number) => {
+    land(at);
     pages.current?.scrollToOffset({ offset: at * width, animated: false });
   };
   /** A miniatura do que está na tela fica no meio da faixa. */
@@ -99,65 +177,85 @@ export function MediaViewer({
     }
   };
   const shareButton = (
-    <Bar icon="share-alt" label="Compartilhar ou salvar" busy={sharing} onPress={() => void share()} />
+    <Bar
+      light={!ANDROID}
+      icon={ANDROID ? 'share-alt' : 'share-up'}
+      label="Compartilhar ou salvar"
+      busy={sharing}
+      onPress={() => void share()}
+    />
   );
   const forwardButton = canForward(current) && (
-    <Bar icon="forward" label="Encaminhar" onPress={() => onForward(current)} />
+    <Bar light={!ANDROID} icon="forward" label="Encaminhar" onPress={() => onForward(current)} />
   );
+  const ours = current.reactions.out;
+  const nameTone = ANDROID ? 'inverse' : 'default';
   return (
     <Modal
       visible
       transparent
       statusBarTranslucent
       navigationBarTranslucent
-      animationType="fade"
+      animationType="none"
       supportedOrientations={['portrait', 'landscape']}
-      onRequestClose={onClose}
+      onRequestClose={close}
     >
       <GestureHandlerRootView style={styles.screen}>
-        <FlatList
-          ref={pages}
-          data={items}
-          horizontal
-          pagingEnabled
-          scrollEnabled={!zoomed}
-          keyExtractor={({ id }) => id}
-          showsHorizontalScrollIndicator={false}
-          initialScrollIndex={index}
-          getItemLayout={(_data, at) => ({ length: width, offset: width * at, index: at })}
-          initialNumToRender={1}
-          windowSize={3}
-          onMomentumScrollEnd={({ nativeEvent }) => {
-            const at = Math.max(0, Math.round(nativeEvent.contentOffset.x / width));
-            setIndex(at);
-            follow(at);
-          }}
-          renderItem={({ item, index: at }) => (
-            <View style={{ width, height }}>
-              {item.type === 'video' ? (
-                <Video message={item} active={at === index} />
-              ) : (
-                <Zoom onTap={() => setBars(!bars)} onZoom={setZoomed} onClose={onClose}>
-                  <Image
-                    source={authenticatedSource(mediaPath(item.id))}
-                    style={{ width, height }}
-                    contentFit="contain"
-                    cachePolicy="memory"
-                    accessibilityLabel={item.body || mediaLabel(item.type)}
-                  />
-                </Zoom>
-              )}
-            </View>
-          )}
-        />
+        <Animated.View style={[StyleSheet.absoluteFill, styles.behind, behind]}>
+          <Animated.View style={[StyleSheet.absoluteFill, styles.lit, lit]} />
+        </Animated.View>
+        <Animated.View style={[styles.screen, growing]}>
+          <FlatList
+            ref={pages}
+            data={items}
+            horizontal
+            pagingEnabled
+            scrollEnabled={!zoomed}
+            keyExtractor={({ id }) => id}
+            showsHorizontalScrollIndicator={false}
+            initialScrollIndex={index}
+            getItemLayout={(_data, at) => ({ length: width, offset: width * at, index: at })}
+            initialNumToRender={1}
+            windowSize={3}
+            onMomentumScrollEnd={({ nativeEvent }) => {
+              const at = Math.max(0, Math.round(nativeEvent.contentOffset.x / width));
+              land(at);
+              follow(at);
+            }}
+            renderItem={({ item, index: at }) => (
+              <View style={{ width, height }}>
+                {item.type === 'video' ? (
+                  <Video message={item} active={at === index} />
+                ) : (
+                  <Zoom pulled={pulled} onTap={() => setBars(!bars)} onZoom={setZoomed} onClose={onClose}>
+                    <Image
+                      source={authenticatedSource(mediaPath(item.id))}
+                      style={{ width, height }}
+                      contentFit="contain"
+                      cachePolicy="memory"
+                      accessibilityLabel={item.body || mediaLabel(item.type)}
+                    />
+                  </Zoom>
+                )}
+              </View>
+            )}
+          />
+        </Animated.View>
         {bars && (
-          <View style={[styles.top, { paddingTop: insets.top + space.xs }]}>
-            <Bar icon="times" label="Fechar" onPress={onClose} />
+          <Animated.View
+            style={[
+              styles.top,
+              ANDROID ? styles.topDark : styles.topLight,
+              { paddingTop: insets.top + space.xs },
+              around,
+            ]}
+          >
+            <Bar light={!ANDROID} icon="back" label="Voltar" onPress={close} />
             <View style={styles.titles}>
-              <Text variant="strong" tone="inverse" align="center" numberOfLines={1}>
+              <Text variant="input" tone={nameTone} align="center" numberOfLines={1}>
                 {authorOf(current)}
               </Text>
-              <Text variant="small" tone="inverse" align="center" numberOfLines={1}>
+              <Text variant="small" tone={nameTone} align="center" numberOfLines={1}>
                 {`${new Date(current.sentAt).toLocaleDateString('pt-BR')}, ${hour(current.sentAt)}`}
               </Text>
             </View>
@@ -170,14 +268,57 @@ export function MediaViewer({
               // O nome fica no meio da tela, com o mesmo espaço dos dois lados.
               <View style={styles.button} />
             )}
-          </View>
+          </Animated.View>
         )}
         {bars && (
-          <View style={[styles.foot, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
+          <Animated.View
+            style={[
+              styles.foot,
+              ANDROID || current.body ? styles.footDark : styles.footFade,
+              { paddingBottom: Math.max(insets.bottom, space.md) },
+              around,
+            ]}
+          >
             {!!current.body && (
               <Text variant="input" tone="inverse" align="center" numberOfLines={4} style={styles.caption}>
                 {current.body}
               </Text>
+            )}
+            {!ANDROID && canReply(current) && (
+              <View style={styles.answer}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Responder"
+                  onPress={() => onReply(current)}
+                  style={styles.answerText}
+                >
+                  <Text variant="input" tone="inverse" maxFontSizeMultiplier={1.3}>
+                    Responder…
+                  </Text>
+                </Pressable>
+                {HANDY.map(([emoji, name]) => (
+                  <Pressable
+                    key={emoji}
+                    accessibilityRole="button"
+                    accessibilityLabel={emoji === ours ? `Tirar ${name}` : `Reagir: ${name}`}
+                    accessibilityState={{ selected: emoji === ours }}
+                    onPress={() => onReact(current, emoji)}
+                    style={[styles.emoji, emoji === ours && styles.given]}
+                  >
+                    <Text variant="title" maxFontSizeMultiplier={1}>
+                      {emoji}
+                    </Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Escolher outra reação"
+                  onPress={() => onMoreReactions(current)}
+                  style={styles.emoji}
+                >
+                  <Glyph name="react" size={26} color={colors.inverse} />
+                </Pressable>
+              </View>
             )}
             {items.length > 1 && (
               <ScrollView
@@ -231,31 +372,33 @@ export function MediaViewer({
               <View style={styles.actions}>
                 {shareButton}
                 <View style={styles.titles} />
-                {canReply(current) && <Bar icon="reply" label="Responder" onPress={() => onReply(current)} />}
                 {forwardButton}
               </View>
             )}
-          </View>
+          </Animated.View>
         )}
       </GestureHandlerRootView>
     </Modal>
   );
 }
 
-/** Botão redondo de vidro escuro, por cima da foto. */
+/** Botão redondo de vidro por cima da foto: escuro ou, com `light`, o branco de sempre. */
 export function Bar({
   icon,
   label,
+  light,
   busy,
   onPress,
 }: {
   icon: IconName;
   label: string;
+  light?: boolean;
   busy?: boolean;
   onPress: () => void;
 }) {
+  const ink = light ? colors.action : colors.inverse;
   return (
-    <LiquidGlass dark style={styles.button}>
+    <LiquidGlass dark={!light} style={styles.button}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -264,11 +407,7 @@ export function Bar({
         onPress={onPress}
         style={styles.press}
       >
-        {busy ? (
-          <ActivityIndicator color={colors.inverse} />
-        ) : (
-          <Icon name={icon} size="button" color={colors.inverse} />
-        )}
+        {busy ? <ActivityIndicator color={ink} /> : <Icon name={icon} size="button" color={ink} />}
       </Pressable>
     </LiquidGlass>
   );
@@ -276,11 +415,14 @@ export function Bar({
 
 /** Foto que amplia com dois dedos ou dois toques e, no tamanho normal, fecha ao ser arrastada para baixo. */
 function Zoom({
+  pulled,
   onTap,
   onZoom,
   onClose,
   children,
 }: {
+  /** Quanto a foto foi arrastada para fechar. */
+  pulled: SharedValue<number>;
   onTap: () => void;
   onZoom: (zoomed: boolean) => void;
   onClose: () => void;
@@ -331,12 +473,21 @@ function Zoom({
     .failOffsetX([-16, 16])
     .onUpdate(({ translationY }) => {
       y.set(translationY);
+      pulled.set(translationY);
     })
     .onEnd(({ translationY, velocityY }) => {
       if (Math.abs(translationY) > 120 || Math.abs(velocityY) > 900) {
-        y.set(withTiming(Math.sign(translationY) * height, { duration: 180 }));
-        scheduleOnRN(onClose);
-      } else y.set(withSpring(0, motion.slide));
+        pulled.set(withTiming(height, { duration: 180 }));
+        y.set(
+          withTiming(Math.sign(translationY) * height, { duration: 180 }, () => {
+            'worklet';
+            scheduleOnRN(onClose);
+          }),
+        );
+      } else {
+        pulled.set(withSpring(0, motion.slide));
+        y.set(withSpring(0, motion.slide));
+      }
     });
   const twice = Gesture.Tap()
     .numberOfTaps(2)
@@ -378,7 +529,7 @@ function Video({ message, active }: { message: Message; active: boolean }) {
   if (file.error)
     return (
       <View style={styles.center}>
-        <Text tone="inverse" align="center">
+        <Text tone={ANDROID ? 'inverse' : 'default'} align="center">
           {errorMessage(file.error)}
         </Text>
         <Button title="Tentar de novo" variant="neutral" onPress={() => void file.refetch()} />
@@ -387,7 +538,7 @@ function Video({ message, active }: { message: Message; active: boolean }) {
   if (!file.data || !active)
     return (
       <View style={styles.center} accessible accessibilityLabel="Baixando o vídeo">
-        <ActivityIndicator size="large" color={colors.inverse} />
+        <ActivityIndicator size="large" color={ANDROID ? colors.inverse : colors.muted} />
       </View>
     );
   return <Player uri={file.data} label={message.body || 'Vídeo'} style={styles.video} />;
@@ -421,7 +572,9 @@ export function Player({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.media },
+  screen: { flex: 1 },
+  behind: { backgroundColor: colors.media },
+  lit: { backgroundColor: colors.background },
   top: {
     position: 'absolute',
     top: 0,
@@ -432,9 +585,10 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.lg,
     paddingBottom: space.xxl,
-    // Só o bastante para o nome e a data se lerem sobre uma foto clara: o vidro dos botões mostra a foto por baixo.
-    ...gradient('to bottom', alpha(colors.media, 0.6), alpha(colors.media, 0)),
   },
+  // Só o bastante para o nome e a data se lerem sobre a foto, que aparece por baixo do vidro dos botões.
+  topDark: gradient('to bottom', alpha(colors.media, 0.6), alpha(colors.media, 0)),
+  topLight: gradient('to bottom', alpha(colors.background, 0.92), alpha(colors.background, 0)),
   titles: { flex: 1, minWidth: 0 },
   button: { width: size.touch, height: size.touch, borderRadius: size.touch / 2 },
   press: { flex: 1, alignItems: 'center', justifyContent: 'center' },
@@ -445,8 +599,25 @@ const styles = StyleSheet.create({
     bottom: 0,
     gap: space.md,
     paddingTop: space.md,
-    backgroundColor: alpha(colors.media, 0.55),
   },
+  // Com legenda, o fundo é inteiro escuro, para ela se ler sobre qualquer foto.
+  footDark: { backgroundColor: alpha(colors.media, 0.55) },
+  footFade: {
+    paddingTop: space.xxl * 2,
+    ...gradient('to top', alpha(colors.media, 0.6), alpha(colors.media, 0)),
+  },
+  answer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: size.touch,
+    marginHorizontal: space.md,
+    paddingRight: space.sm,
+    borderRadius: size.touch / 2,
+    backgroundColor: alpha(colors.gray, 0.85),
+  },
+  answerText: { flex: 1, minHeight: size.touch, justifyContent: 'center', paddingLeft: space.xl },
+  emoji: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  given: { backgroundColor: alpha(colors.inverse, 0.28) },
   caption: { paddingHorizontal: space.lg },
   strip: { alignItems: 'center', gap: space.xs },
   thumb: {

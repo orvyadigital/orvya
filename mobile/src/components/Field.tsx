@@ -387,6 +387,7 @@ export function SearchField({
   onSearch,
   label = 'Pesquisar',
   autoFocus,
+  onFocus,
   style,
 }: {
   /** Termo aplicado. */
@@ -395,11 +396,14 @@ export function SearchField({
   /** O que se pesquisa, para o VoiceOver (ex.: "Pesquisar contatos"). Na tela, todas dizem só "Pesquisar". */
   label?: string;
   autoFocus?: boolean;
+  onFocus?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
   const [text, setText] = useState(value);
   const [applied, setApplied] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Fora da tela, a pausa que ainda corria não aplica mais nada.
+  useEffect(() => () => clearTimeout(timer.current), []);
   // O termo pode mudar por fora (visão salva, "Limpar filtros").
   if (value !== applied) {
     setApplied(value);
@@ -445,6 +449,7 @@ export function SearchField({
           timer.current = setTimeout(() => latest.current(next), 350);
         }}
         onSubmitEditing={() => commit(text)}
+        onFocus={onFocus}
         onBlur={() => commit(text)}
         style={styles.searchInput}
       />

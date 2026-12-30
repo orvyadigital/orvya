@@ -4,6 +4,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBottomSpace } from '@/components/BottomSpace';
 import { useFloatingRoom, useFloatingScroll } from '@/components/FloatingSpace';
+import { IconButton } from '@/components/Button';
 import { LiquidGlass } from '@/components/Glass';
 import { floatingIcons, HeaderButton } from '@/components/Header';
 import { Icon, type IconName } from '@/components/Icon';
@@ -28,6 +29,8 @@ export interface InfoAction {
   title: string;
   /** O nome inteiro, para o leitor de tela. */
   spoken?: string;
+  /** No lugar do nome, o ícone num botão redondo na cor da ação: o "+" de criar. */
+  icon?: IconName;
   onPress: () => void;
 }
 
@@ -82,12 +85,21 @@ function Content({ title, name, action, onRefresh, children }: Parameters<typeof
           </Text>
           <View style={[styles.side, styles.end]}>
             {action && (
-              <LiquidGlass style={styles.pill}>
-                <HeaderButton
-                  title={action.title}
-                  accessibilityLabel={action.spoken}
-                  onPress={action.onPress}
-                />
+              <LiquidGlass tint={action.icon && colors.primary} style={styles.pill}>
+                {action.icon ? (
+                  <IconButton
+                    inverse
+                    icon={action.icon}
+                    label={action.spoken ?? action.title}
+                    onPress={action.onPress}
+                  />
+                ) : (
+                  <HeaderButton
+                    title={action.title}
+                    accessibilityLabel={action.spoken}
+                    onPress={action.onPress}
+                  />
+                )}
               </LiquidGlass>
             )}
           </View>

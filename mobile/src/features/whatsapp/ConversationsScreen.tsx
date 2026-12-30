@@ -1,4 +1,4 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack, useScrollToTop, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type FlatList } from 'react-native';
@@ -16,7 +16,9 @@ import { EmptyState, QueryView } from '@/components/States';
 import { Page } from '@/components/Surface';
 import type { SwipeAction, SwipeItem } from '@/components/SwipeRow';
 import { Text } from '@/components/Text';
+import { useToast } from '@/components/Toast';
 import { usePerms } from '@/lib/auth';
+import { confirm } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { goBack } from '@/lib/navigation';
@@ -24,7 +26,7 @@ import { useBackClose } from '@/lib/useBackClose';
 import { colors, floatingShadow, space } from '@/theme';
 import { refreshConversations, useConversations, useWhatsAppSummary } from './api';
 import { ConversationRow } from './ConversationRow';
-import { ArchivedRow, FilterPills, LargeTitle, SmallTitle } from './ConversationsTop';
+import { ArchivedRow, FilterPills, LargeTitle, RecentSearches, SmallTitle } from './ConversationsTop';
 import { hasGroups } from './groups';
 import { boxCount, BOXES, boxesOf, canSend, isUnread, type ListBox } from './labels';
 import { NewConversationSheet } from './NewConversationSheet';
@@ -103,6 +105,32 @@ const brandOf = (archived: boolean | undefined, scrolled: boolean) =>
     <SmallTitle shown={scrolled}>{TITLE}</SmallTitle>
   );
 
+/** Quantas conversas abertas pela pesquisa ficam à mão. */
+const RECENTS = 10;
+const RECENTS_KEY = ['whatsapp-pesquisas'];
+
+/**
+ * Quem foi procurado há pouco. Fica só na memória, com o que veio da API: nome de cliente não é gravado no aparelho, e sair da
+ * conta apaga a lista.
+ */
+function useRecentSearches() {
+  const client = useQueryClient();
+  const { data = [] } = useQuery({
+    queryKey: RECENTS_KEY,
+    queryFn: () => client.getQueryData<Conversation[]>(RECENTS_KEY) ?? [],
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+  return {
+    items: data,
+    add: (conversation: Conversation) =>
+      client.setQueryData<Conversation[]>(RECENTS_KEY, (now = []) =>
+        [conversation, ...now.filter(({ id }) => id !== conversation.id)].slice(0, RECENTS),
+      ),
+    clear: () => client.setQueryData<Conversation[]>(RECENTS_KEY, []),
+  };
+}
+
 function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) {
   const client = useQueryClient();
   const perms = usePerms();
@@ -117,6 +145,33 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
   /** Lista (etiqueta) escolhida; vale no lugar da caixa. */
   const [tagId, setTagId] = useState<string>();
   const [q, setQ] = useState('');
+  const toast = useToast();
+  const recents = useRecentSearches();
+  /** Pesquisando: o título sai, e o X ao lado do campo encerra. */
+  const [searching, setSearching] = useState(false);
+  /** Muda a cada pesquisa encerrada, para o campo recomeçar vazio e sem o teclado. */
+  const [round, setRound] = useState(0);
+  const endSearch = () => {
+    setSearching(false);
+    setQ('');
+    setRound(round + 1);
+  };
+  useBackClose(searching, endSearch);
+  const visit = (conversation: Conversation) => {
+    if (searching) recents.add(conversation);
+    open(conversation.id);
+  };
+  const clearRecents = async () => {
+    const confirmed = await confirm({
+      title: 'Limpar pesquisas recentes?',
+      message: 'Essa ação não poderá ser desfeita.',
+      confirmLabel: 'Limpar',
+      destructive: true,
+    });
+    if (!confirmed) return;
+    recents.clear();
+    toast.success('Pesquisas recentes apagadas.');
+  };
   const [number, setConnectionId] = useState<string | null>(null);
   // O número escolhido pode ter sido excluído: a lista volta a mostrar todos.
   const connectionId = summary.connections.some(({ id }) => id === number) ? number : null;
@@ -224,7 +279,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
   const leadingOf = (conversation: Conversation): SwipeAction[] => [
     {
       label: isUnread(conversation) ? 'Lida' : 'Não lida',
-      icon: isUnread(conversation) ? 'envelope-open' : 'envelope',
+      icon: isUnread(conversation) ? 'read-full' : 'unread-full',
       color: colors.primary,
       onPress: () => actions.toggleRead(conversation),
     },
@@ -233,7 +288,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
       : [
           {
             label: conversation.pinned ? 'Desafixar' : 'Fixar',
-            icon: 'pin' as const,
+            icon: 'pin-full' as const,
             color: colors.gray,
             onPress: () => actions.togglePin(conversation),
           },
@@ -250,7 +305,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
       ? [
           {
             label: conversation.status === 'CLOSED' ? 'Desarquivar' : 'Arquivar',
-            icon: 'archive' as const,
+            icon: 'archive-full' as const,
             color: colors.primary,
             onPress: () => void actions.archive(conversation),
           },
@@ -291,10 +346,21 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
         contentStyle={canCreate && ANDROID && { paddingBottom: bottom + room + FAB + space.xxl * 2 }}
         header={
           <View>
-            {!ANDROID && !archived && <LargeTitle>{TITLE}</LargeTitle>}
+            {!ANDROID && !archived && !searching && <LargeTitle>{TITLE}</LargeTitle>}
             <View style={styles.search}>
-              <SearchField value={q} onSearch={setQ} label="Pesquisar nome ou telefone" />
+              <SearchField
+                key={round}
+                value={q}
+                onSearch={setQ}
+                onFocus={() => setSearching(true)}
+                label="Pesquisar nome ou telefone"
+                style={styles.fill}
+              />
+              {searching && <IconButton icon="times" label="Encerrar a pesquisa" onPress={endSearch} />}
             </View>
+            {searching && !q && (
+              <RecentSearches items={recents.items} onOpen={visit} onClear={() => void clearRecents()} />
+            )}
             {(many || filters.length > 0) && (
               <FilterPills
                 items={filters}
@@ -316,7 +382,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
                 }
               />
             )}
-            {box === 'ALL' && !tagId && !q && <ArchivedRow />}
+            {box === 'ALL' && !tagId && !q && !searching && <ArchivedRow />}
           </View>
         }
         renderItem={(conversation, index) => (
@@ -331,7 +397,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
             actions={actions.menuOf(conversation)}
             leading={leadingOf(conversation)}
             trailing={trailingOf(conversation)}
-            onPress={() => (selecting ? toggle(conversation.id) : open(conversation.id))}
+            onPress={() => (selecting ? toggle(conversation.id) : visit(conversation))}
             onHold={() => {
               haptics.tap();
               toggle(conversation.id);
@@ -386,7 +452,13 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  search: { paddingHorizontal: space.lg, paddingVertical: space.md },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
   fab: { position: 'absolute', right: space.lg },
   fabButton: {
     ...floatingShadow,

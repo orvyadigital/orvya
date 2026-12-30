@@ -8,6 +8,7 @@ import {
 } from '@orvya/shared/whatsapp';
 import { useMutation } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useRef, useState } from 'react';
 import {
@@ -21,6 +22,7 @@ import {
   View,
 } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import Animated, { FadeOut, ReduceMotion, SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import type { TextInputRef } from '@/components/Field';
@@ -32,14 +34,15 @@ import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { previewFile } from '@/lib/files';
-import { plural } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { useBackClose } from '@/lib/useBackClose';
 import { alpha, colors, column, radius, size, space, typography } from '@/theme';
 import { useQuickReplies } from './api';
+import { canShowDocument, DocumentView } from './DocumentView';
+import { extensionOf } from './FileBadge';
 import { Bar, Player } from './MediaViewer';
 import { PlayMark } from './MessageMedia';
-import { QuickRepliesSheet, type ReplyDraft } from './QuickReplies';
+import type { ReplyDraft } from './QuickReplies';
 import { ReplyList } from './ReplyList';
 import { applyEdit, caretAfter, type Selection } from './textInput';
 import type { QuickReply } from './types';
@@ -90,11 +93,9 @@ export function SendStage({
   const input = useRef<TextInputRef>(null);
   const [width, setWidth] = useState(window.width);
   const [index, setIndex] = useState(0);
-  const [selection, setSelection] = useState<Selection>({ start: 0, end: 0 });
   const [slash, setSlash] = useState<Slash | null>(null);
-  /** Lista fechada pela pessoa: não reabre enquanto a mesma "/" continuar no texto. */
-  const dismissed = useRef<number | null>(null);
-  const [managing, setManaging] = useState(false);
+  // A tela das respostas rápidas abre por cima desta, e a hora e a bateria voltam à cor delas.
+  const focused = useIsFocused();
   const replies = useQuickReplies();
   // O último saiu, ou a lista encurtou: vale o que ficou no fim.
   const at = Math.min(index, items.length - 1);
@@ -110,9 +111,7 @@ export function SendStage({
   };
   const onChangeText = (next: string) => {
     write(current.id, next);
-    const found = findSlash(next, caretAfter(caption, next));
-    if (!found) dismissed.current = null;
-    setSlash(found && dismissed.current !== found.start ? found : null);
+    setSlash(findSlash(next, caretAfter(caption, next)));
   };
   const insert = useMutation({
     mutationFn: async ({ reply }: { reply: QuickReply; to: Selection & { id: string; before: string } }) =>
@@ -160,13 +159,15 @@ export function SendStage({
   };
 
   return (
-    <View
+    <Animated.View
+      entering={SlideInDown.duration(280).reduceMotion(ReduceMotion.System)}
+      exiting={FadeOut.duration(160).reduceMotion(ReduceMotion.System)}
       accessibilityViewIsModal
       onAccessibilityEscape={stage.close}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
       style={styles.screen}
     >
-      <StatusBar style="light" />
+      {focused && <StatusBar style="light" />}
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <View style={[styles.top, { paddingTop: insets.top + space.xs }]}>
           <Bar icon="times" label="Descartar arquivos" onPress={stage.close} />
@@ -178,6 +179,13 @@ export function SendStage({
                   : ''
                 : current.name}
             </Text>
+            {!isKind(current, 'image') && !isKind(current, 'video') && (
+              <Text variant="small" tone="inverse" align="center" numberOfLines={1}>
+                {[current.size != null && fileSize(current.size), extensionOf(current.name)?.toLowerCase()]
+                  .filter(Boolean)
+                  .join(' • ')}
+              </Text>
+            )}
           </View>
           <Bar icon="trash-alt" label={`Tirar ${current.name}`} onPress={() => stage.remove(current.id)} />
         </View>
@@ -225,14 +233,10 @@ export function SendStage({
               query={slash.query}
               options={matchReplies(replies.data ?? [], slash.query)}
               empty={!replies.data?.length}
-              maxHeight={window.height * 0.22}
+              maxHeight={window.height * 0.24}
               onChoose={(reply) => choose(reply, slash)}
               onCreate={(shortcut) => onCreateReply({ shortcut })}
-              onManage={() => setManaging(true)}
-              onClose={() => {
-                dismissed.current = slash.start;
-                setSlash(null);
-              }}
+              style={styles.replies}
             />
           )}
           {!!problem && (
@@ -247,14 +251,13 @@ export function SendStage({
               accessibilityLabel="Adicionar outro arquivo"
               style={[styles.more, stage.full && styles.off]}
             >
-              <Icon name="plus" size="button" color={colors.inverse} />
+              <Icon name="photos-full" size="button" color={colors.inverse} />
             </Menu>
             <TextInput
               ref={input}
               multiline
               value={caption}
               onChangeText={onChangeText}
-              onSelectionChange={({ nativeEvent }) => setSelection(nativeEvent.selection)}
               placeholder="Adicione uma legenda…"
               placeholderTextColor={alpha(colors.inverse, 0.6)}
               selectionColor={colors.inverse}
@@ -291,20 +294,23 @@ export function SendStage({
           </View>
         </View>
       </KeyboardAvoidingView>
-      <QuickRepliesSheet
-        open={managing}
-        onClose={() => setManaging(false)}
-        onUse={(reply) => choose(reply, slash ?? selection)}
-      />
-    </View>
+    </Animated.View>
   );
 }
 
-/** O arquivo grande: a foto, o vídeo, a primeira página do PDF ou o cartão do documento. */
+/**
+ * O arquivo grande: a foto, o vídeo, o documento inteiro, que rola pelas páginas, ou, no que o aparelho não desenha, a primeira
+ * página do PDF ou o ícone do tipo.
+ */
 function Preview({ item, active }: { item: StageItem; active: boolean }) {
   const toast = useToast();
   const { file, name } = item;
-  const cover = usePdfCover(item.id, file && hasCover(name, file.mime, item.size) ? { uri: file.uri } : null);
+  const [unshown, setUnshown] = useState(false);
+  const whole = !!file && canShowDocument(name) && !unshown;
+  const cover = usePdfCover(
+    item.id,
+    file && !whole && hasCover(name, file.mime, item.size) ? { uri: file.uri } : null,
+  );
   const [broken, setBroken] = useState(false);
   /** Proporção da página, para o papel branco ter o tamanho dela. Até a imagem chegar, a do A4. */
   const [ratio, setRatio] = useState(210 / 297);
@@ -324,12 +330,12 @@ function Preview({ item, active }: { item: StageItem; active: boolean }) {
     ) : (
       <PlayMark side={72} />
     );
-  const about = [
-    !!cover.data?.pages && plural(cover.data.pages, 'página', 'páginas'),
-    item.size != null && fileSize(item.size),
-  ]
-    .filter(Boolean)
-    .join(' • ');
+  if (whole)
+    return (
+      <View style={styles.whole}>
+        {active && <DocumentView uri={file.uri} name={name} onError={() => setUnshown(true)} />}
+      </View>
+    );
   const open = () => file && void previewFile(file).catch((error: unknown) => void toast.error(error));
   return (
     <View style={styles.document}>
@@ -353,14 +359,6 @@ function Preview({ item, active }: { item: StageItem; active: boolean }) {
         <View style={styles.card}>
           <FileTypeIcon name={name} mime={file?.mime ?? item.document?.mimeType} size={72} />
         </View>
-      )}
-      <Text variant="strong" tone="inverse" align="center" numberOfLines={3}>
-        {name}
-      </Text>
-      {!!about && (
-        <Text variant="small" tone="inverse" align="center">
-          {about}
-        </Text>
       )}
       {file && <Button title="Abrir o arquivo" size="sm" variant="neutral" hug onPress={open} />}
     </View>
@@ -418,6 +416,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     padding: space.lg,
   },
+  whole: { flex: 1, width: '100%' },
   sheet: { flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', marginBottom: space.sm },
   paper: { height: '100%', maxWidth: '100%', backgroundColor: colors.inverse },
   card: {
@@ -430,6 +429,7 @@ const styles = StyleSheet.create({
     borderCurve: 'continuous',
     backgroundColor: colors.inverse,
   },
+  replies: { marginTop: 0, overflow: 'hidden', borderRadius: radius.card, borderCurve: 'continuous' },
   foot: { ...column, gap: space.sm, paddingHorizontal: space.md, paddingTop: space.sm },
   thumbs: { flexGrow: 1, justifyContent: 'center', gap: space.xs },
   thumb: {

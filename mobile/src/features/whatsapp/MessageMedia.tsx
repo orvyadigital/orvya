@@ -1,21 +1,21 @@
 import { fileSize } from '@orvya/shared/whatsapp';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { Glyph, Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api, authenticatedSource } from '@/lib/api';
 import { openFile } from '@/lib/files';
 import { plural } from '@/lib/format';
-import { alpha, colors, gradient, radius, space } from '@/theme';
+import { alpha, colors, gradient, space, type Color } from '@/theme';
 import { keys } from './api';
 import { AudioStrip, SPEAKER } from './AudioStrip';
 import { ContactAvatar, PersonAvatar, type AvatarOf } from './ContactAvatar';
+import { extensionOf, FileBadge } from './FileBadge';
 import {
   isPicture,
   isSound,
@@ -26,49 +26,97 @@ import {
   soundQuery,
   useSound,
 } from './media';
+import type { Rect } from './MessageFocus';
+import { useHeard } from './playback';
 import type { Message } from './types';
 import { hasCover, usePdfCover } from './usePdfCover';
 
-/** Extensão do arquivo, como o WhatsApp mostra ("PDF"). */
-const kindOf = (name: string | null | undefined) => /\.([a-z0-9]{2,5})$/i.exec(name ?? '')?.[1].toUpperCase();
+/** Cantos do cartão do documento, dentro da moldura do balão. */
+export const INNER = 16;
 
-/** Miolo do cartão de documento: o ícone do tipo, o nome em até duas linhas e, embaixo, o tipo e o tamanho. */
-export function FileCard({
+/**
+ * Documento no balão, como no WhatsApp: um cartão com o alto da primeira página do PDF, a folha na cor do tipo, o nome em até
+ * duas linhas e, embaixo, as páginas, o tamanho e a extensão. O PDF sem prévia guarda o lugar dela.
+ */
+export function FileBlock({
+  id,
   name,
   mime,
   size,
-  pages,
-  end,
+  source,
+  width,
+  busy,
+  onPress,
 }: {
+  id: string;
   name: string;
   mime?: string | null;
   size: number | null | undefined;
-  /** Quantas páginas tem, quando se sabe. */
-  pages?: number | null;
-  end?: ReactNode;
+  /** De onde vem a prévia do PDF. Sem ela, só o nome. */
+  source?: Parameters<typeof usePdfCover>[1];
+  width: number;
+  busy?: boolean;
+  onPress?: () => void;
 }) {
+  const covered = !!source && hasCover(name, mime, size);
+  const cover = usePdfCover(id, covered ? source : null);
+  const [broken, setBroken] = useState(false);
+  const pages = cover.data?.pages;
   return (
-    <View style={styles.file}>
-      <FileTypeIcon name={name} mime={mime} size={32} />
-      <View style={styles.fileText}>
-        <Text numberOfLines={2}>{name}</Text>
-        <Text variant="small" tone="muted">
-          {[!!pages && plural(pages, 'página', 'páginas'), size != null && fileSize(size), kindOf(name)]
-            .filter(Boolean)
-            .join(' • ')}
-        </Text>
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? `Abrir ${name}` : name}
+      accessibilityState={{ busy: !!busy }}
+      disabled={busy || !onPress}
+      onPress={onPress}
+      style={({ pressed }) => [styles.document, { width }, pressed && styles.pressed]}
+    >
+      {covered && (
+        <View style={styles.cover}>
+          {cover.data && !broken && (
+            <Image
+              source={cover.data.uri}
+              style={[StyleSheet.absoluteFill, styles.paper]}
+              contentFit="cover"
+              contentPosition="top"
+              cachePolicy="memory"
+              transition={120}
+              onError={() => setBroken(true)}
+            />
+          )}
+        </View>
+      )}
+      <View style={styles.file}>
+        <FileBadge name={name} mime={mime} />
+        <View style={styles.fileText}>
+          <Text variant="input" numberOfLines={2}>
+            {name}
+          </Text>
+          <Text variant="small" tone="muted" numberOfLines={1}>
+            {[
+              !!pages && plural(pages, 'página', 'páginas'),
+              size != null && fileSize(size),
+              extensionOf(name)?.toLowerCase(),
+            ]
+              .filter(Boolean)
+              .join(' • ')}
+          </Text>
+        </View>
+        {busy && <ActivityIndicator size="small" color={colors.muted} />}
       </View>
-      {end}
-    </View>
+    </Pressable>
   );
 }
 
 /** Botão de tocar por cima de um vídeo. */
 export const PlayMark = ({ side = 52 }: { side?: number }) => (
   <View style={[styles.playMark, { width: side, height: side, borderRadius: side / 2 }]}>
-    <Glyph name="play" size={side * 0.46} color={colors.inverse} />
+    <Glyph name="play-full" size={side * 0.5} color={colors.inverse} />
   </View>
 );
+
+/** O microfone na borda da foto de quem falou. */
+const MIC = 20;
 
 /** O pé escurecido da foto sem legenda, para a hora em branco se ler sobre qualquer imagem. */
 export const PhotoFoot = () => <View pointerEvents="none" style={styles.foot} />;
@@ -77,7 +125,7 @@ export const PhotoFoot = () => <View pointerEvents="none" style={styles.foot} />
  * Quem falou, ao lado do áudio: a foto do contato, as iniciais da pessoa do grupo ou do escritório ou o ícone de onde veio. O
  * microfone fica do lado das ondas, que no áudio recebido vêm antes da foto.
  */
-function Speaker({ message, contact }: { message: Message; contact: AvatarOf }) {
+function Speaker({ message, contact, mic }: { message: Message; contact: AvatarOf; mic: Color }) {
   const received = message.direction === 'IN';
   return (
     <View>
@@ -97,11 +145,7 @@ function Speaker({ message, contact }: { message: Message; contact: AvatarOf }) 
         />
       )}
       <View style={[styles.mic, received ? styles.micBefore : styles.micAfter]}>
-        <Icon
-          name="microphone"
-          size="small"
-          color={message.status === 'PLAYED' ? colors.link : colors.muted}
-        />
+        <Glyph name="kind-voice" size={MIC} color={mic} />
       </View>
     </View>
   );
@@ -111,23 +155,29 @@ interface PictureProps {
   message: Message;
   /** Medida da foto ou do vídeo no balão. */
   box: { width: number; height: number };
-  /** Cantos da foto ou do vídeo, que dependem do que mais há no balão. */
+  /** Cantos dela, que acompanham os do balão. */
   corners: ViewStyle;
   /** A medida verdadeira da foto, que só se sabe quando ela chega. */
   onMeasure: (size: { width: number; height: number }) => void;
-  /** Abre a foto ou o vídeo na tela inteira. */
-  onOpen: () => void;
+  /** Abre a foto ou o vídeo na tela inteira. A foto diz onde está, para crescer a partir dali. */
+  onOpen: (from?: Rect) => void;
 }
 
 /** Foto, figurinha, vídeo, áudio ou documento de uma mensagem, com o que falta para ele chegar. */
 export function MessageMedia({
   conversationId,
   contact,
+  width,
+  fresh,
   meta,
   ...picture
 }: PictureProps & {
   conversationId: string;
   contact: AvatarOf;
+  /** Largura do cartão de um documento. */
+  width: number;
+  /** Chegou enquanto ninguém via a conversa: o áudio ainda não foi ouvido. */
+  fresh?: boolean;
   /** No áudio, a hora fica na linha da duração. */
   meta?: ReactNode;
 }) {
@@ -178,18 +228,18 @@ export function MessageMedia({
       </View>
     );
   if (isPicture(message.type)) return <Photo {...picture} />;
-  if (isSound(message.type)) return <Voice message={message} contact={contact} meta={meta} />;
+  if (isSound(message.type)) return <Voice message={message} contact={contact} fresh={!!fresh} meta={meta} />;
   if (message.type === 'video')
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Ver vídeo${media.size ? ` (${fileSize(media.size)})` : ''}`}
-        onPress={onOpen}
+        onPress={() => onOpen()}
         style={[styles.video, box, corners]}
       >
         <PlayMark />
         <View style={styles.videoInfo}>
-          <Icon name="video" size="small" color={colors.inverse} />
+          <Icon name="kind-video" size="small" color={colors.inverse} />
           {!!media.size && (
             <Text variant="tiny" tone="inverse">
               {fileSize(media.size)}
@@ -199,67 +249,21 @@ export function MessageMedia({
       </Pressable>
     );
   return (
-    <DocumentCard
-      message={message}
-      width={box.width - space.md * 2}
+    <FileBlock
+      id={message.id}
+      name={media.name ?? label}
+      mime={media.mime}
+      size={media.size}
+      source={{ request: mediaRequest(message) }}
+      width={width}
       busy={open.isPending}
       onPress={() => open.mutate()}
     />
   );
 }
-/** Documento no balão, como no WhatsApp: o PDF mostra o alto da primeira página em cima do nome. */
-function DocumentCard({
-  message,
-  width,
-  busy,
-  onPress,
-}: {
-  message: Message;
-  width: number;
-  busy: boolean;
-  onPress: () => void;
-}) {
-  const media = message.media!;
-  const name = media.name ?? mediaLabel(message.type);
-  const covered = hasCover(media.name, media.mime, media.size);
-  const cover = usePdfCover(message.id, covered ? { request: mediaRequest(message) } : null);
-  const [broken, setBroken] = useState(false);
-  const pages = cover.data?.pages;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Abrir ${name}`}
-      accessibilityState={{ busy }}
-      disabled={busy}
-      onPress={onPress}
-      style={({ pressed }) => [covered && [styles.document, { width }], pressed && styles.pressed]}
-    >
-      {covered && !broken && !cover.error && (
-        <View style={styles.cover}>
-          {cover.data && (
-            <Image
-              source={cover.data.uri}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
-              contentPosition="top"
-              cachePolicy="memory"
-              onError={() => setBroken(true)}
-            />
-          )}
-        </View>
-      )}
-      <FileCard
-        name={name}
-        mime={media.mime}
-        size={media.size}
-        pages={pages}
-        end={busy && <ActivityIndicator size="small" color={colors.muted} />}
-      />
-    </Pressable>
-  );
-}
 
 function Photo({ message, box, corners, onMeasure, onOpen }: PictureProps) {
+  const frame = useRef<ComponentRef<typeof View>>(null);
   const sticker = message.type === 'sticker';
   const label = mediaLabel(message.type);
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -273,9 +277,10 @@ function Photo({ message, box, corners, onMeasure, onOpen }: PictureProps) {
     );
   return (
     <Pressable
+      ref={frame}
       accessibilityRole="imagebutton"
       accessibilityLabel={message.body ? `${label}: ${message.body}` : label}
-      onPress={onOpen}
+      onPress={() => frame.current?.measureInWindow((x, y, width, height) => onOpen({ x, y, width, height }))}
       style={shape}
     >
       <Image
@@ -299,8 +304,21 @@ function Photo({ message, box, corners, onMeasure, onOpen }: PictureProps) {
   );
 }
 
-function Voice({ message, contact, meta }: { message: Message; contact: AvatarOf; meta?: ReactNode }) {
+function Voice({
+  message,
+  contact,
+  fresh,
+  meta,
+}: {
+  message: Message;
+  contact: AvatarOf;
+  fresh: boolean;
+  meta?: ReactNode;
+}) {
   const client = useQueryClient();
+  const heard = useHeard(message.id);
+  // Azul: no recebido, ainda falta ouvir; no enviado, a pessoa já ouviu.
+  const blue = message.direction === 'IN' ? fresh && !heard : message.status === 'PLAYED';
   const sound = useSound(message);
   return (
     <AudioStrip
@@ -308,7 +326,8 @@ function Voice({ message, contact, meta }: { message: Message; contact: AvatarOf
       sound={sound.data}
       load={() => client.fetchQuery(soundQuery(message))}
       label={mediaLabel(message.type)}
-      avatar={<Speaker message={message} contact={contact} />}
+      avatar={<Speaker message={message} contact={contact} mic={blue ? colors.link : colors.muted} />}
+      accent={blue ? colors.link : message.direction === 'IN' ? colors.muted : colors.strong}
       avatarEnd={message.direction === 'IN'}
       meta={meta}
     />
@@ -319,27 +338,29 @@ const styles = StyleSheet.create({
   file: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space.sm,
-    minHeight: 56,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.sm,
-    borderRadius: radius.control,
-    borderCurve: 'continuous',
-    backgroundColor: colors.neutral,
+    gap: 10,
+    minHeight: 60,
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
   },
   fileText: { flex: 1, minWidth: 0 },
   document: {
     overflow: 'hidden',
-    borderRadius: radius.control,
+    borderRadius: INNER,
     borderCurve: 'continuous',
+    backgroundColor: colors.neutral,
   },
+  cover: { height: 104, overflow: 'hidden' },
   // O papel é branco nos dois temas.
-  cover: { height: 132, overflow: 'hidden', backgroundColor: colors.inverse },
+  paper: { backgroundColor: colors.inverse },
   pressed: { opacity: 0.6 },
   problem: { gap: space.sm, alignItems: 'flex-start', paddingVertical: space.xs },
   waiting: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
-  // Opaco: no iPhone, a foto sozinha fica direto no fundo desenhado da conversa.
-  photo: { overflow: 'hidden', borderCurve: 'continuous', backgroundColor: colors.avatar },
+  photo: {
+    overflow: 'hidden',
+    borderCurve: 'continuous',
+    backgroundColor: colors.avatar,
+  },
   foot: {
     position: 'absolute',
     left: 0,
@@ -370,7 +391,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.xs,
   },
-  mic: { position: 'absolute', bottom: -4 },
-  micBefore: { left: -6 },
-  micAfter: { right: -6 },
+  // No meio da borda da foto.
+  mic: { position: 'absolute', bottom: 0 },
+  micBefore: { left: -MIC / 2 },
+  micAfter: { right: -MIC / 2 },
 });

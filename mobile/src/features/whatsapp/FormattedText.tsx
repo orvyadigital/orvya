@@ -19,6 +19,7 @@ export function FormattedText({
   end,
   muted,
   mentions = [],
+  line,
 }: {
   text: string;
   /** Depois da última palavra: guarda o lugar da hora na última linha. */
@@ -26,18 +27,20 @@ export function FormattedText({
   muted?: boolean;
   /** Os trechos que marcam alguém do grupo ("@Ana"), em destaque. */
   mentions?: string[];
+  /** Só o começo, numa linha: dentro de um botão, um endereço não abre. */
+  line?: boolean;
 }) {
-  const blocks = formatBlocks(text);
+  const blocks = formatBlocks(text).slice(0, line ? 1 : undefined);
   return blocks.map(({ quote, parts }, index) => {
     const content = (
-      <Text variant="input" tone={quote || muted ? 'muted' : 'default'}>
+      <Text variant="input" tone={quote || muted ? 'muted' : 'default'} numberOfLines={line ? 1 : undefined}>
         {parts.map((part, n) => (
           <Text
             key={n}
             variant="input"
             tone={part.href ? 'primary' : quote || muted ? 'muted' : 'default'}
             style={[part.styles?.map((mark) => MARKS[mark]), !!part.href && styles.link]}
-            onPress={part.href ? () => void openExternalLink(part.href!) : undefined}
+            onPress={part.href && !line ? () => void openExternalLink(part.href!) : undefined}
             suppressHighlighting={!part.href}
           >
             {splitMentions(part.text, mentions).map((piece, at) =>

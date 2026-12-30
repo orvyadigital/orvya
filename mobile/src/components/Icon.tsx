@@ -58,9 +58,57 @@ const APP_ICONS = {
   },
   /** Segue para uma pergunta pronta. */
   ask: { d: 'M7 17 17 7M8.5 7H17v8.5', stroke: true },
-  /** Responder e encaminhar uma mensagem, a mesma seta para cada lado. */
-  reply: { d: 'M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5', stroke: true },
-  forward: { d: 'M4 18v-2a4 4 0 0 1 4-4h12M15 17l5-5-5-5', stroke: true },
+  /** Responder e encaminhar uma mensagem: a seta curva vazada, a mesma para cada lado. */
+  reply: { d: 'M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z', stroke: true },
+  forward: { d: 'M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z', stroke: true },
+  /** A câmera da caixa de mensagem, com o ponto do visor. */
+  shoot: {
+    d: 'M4.5 7.5H6.6a1.5 1.5 0 0 0 1.3-.75l.75-1.3A1.5 1.5 0 0 1 9.95 4.7h4.1a1.5 1.5 0 0 1 1.3.75l.75 1.3a1.5 1.5 0 0 0 1.3.75H19.5A2 2 0 0 1 21.5 9.5v8a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM8.6 13.2a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0-6.8 0M18.3 10.4h.01',
+    stroke: true,
+  },
+  /** Compartilhar, como no iPhone: a seta que sai da caixa. */
+  'share-up': {
+    d: 'M12 15V3M8 6.8 12 2.8l4 4M8.2 9.8H7a2 2 0 0 0-2 2v7.4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7.4a2 2 0 0 0-2-2h-1.2',
+    stroke: true,
+  },
+  /** Escolher outra reação. */
+  react: {
+    d: 'M19.52 10.35A8.3 8.3 0 1 1 13.65 4.48M8.6 10.6h.01M14.4 10.6h.01M7.8 14.3a4.2 4.2 0 0 0 7.4 0M19.4 2.2v5M16.9 4.7h5',
+    stroke: true,
+  },
+  /** As opções do "+", as ações da lista e as marcas das conversas, cheias como as do WhatsApp (Material, Apache 2.0). */
+  'photos-full': {
+    d: 'M22 16V4c0-1.1-.9-2-2-2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2zm-11-4l2.03 2.71L16 11l4 5H8l3-4zM2 6v14c0 1.1.9 2 2 2h14v-2H4V6H2z',
+  },
+  'folder-full': {
+    d: 'M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z',
+  },
+  'smile-full': {
+    d: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM15.5 8c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5-1.5-.67-1.5-1.5S14.67 8 15.5 8zm-7 0c.83 0 1.5.67 1.5 1.5S9.33 11 8.5 11 7 10.33 7 9.5 7.67 8 8.5 8zm3.5 9.5c-2.33 0-4.31-1.46-5.11-3.5h10.22c-.8 2.04-2.78 3.5-5.11 3.5z',
+  },
+  'bolt-full': { d: 'M7 2v11h3v9l7-12h-4l4-8z' },
+  'template-full': {
+    d: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z',
+  },
+  'pin-full': {
+    d: 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z',
+  },
+  'archive-full': {
+    d: 'M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z',
+  },
+  'read-full': { d: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z' },
+  'unread-full': {
+    d: 'M22 6.98V16c0 1.1-.9 2-2 2H6l-4 4V4c0-1.1.9-2 2-2h10.1c-.06.32-.1.66-.1 1 0 2.76 2.24 5 5 5 1.13 0 2.16-.39 3-1.02zM16 3c0 1.66 1.34 3 3 3s3-1.34 3-3-1.34-3-3-3-3 1.34-3 3z',
+  },
+  /** Tocar e pausar um áudio ou um vídeo da conversa, cheios como os do WhatsApp. */
+  'play-full': {
+    d: 'M5.5 3.6A1 1 0 0 1 7 2.73L21 11.13A1 1 0 0 1 21 12.87L7 21.27A1 1 0 0 1 5.5 20.4Z',
+  },
+  'pause-full': {
+    d: 'M6 3.5H9.5A1 1 0 0 1 10.5 4.5V19.5A1 1 0 0 1 9.5 20.5H6A1 1 0 0 1 5 19.5V4.5A1 1 0 0 1 6 3.5ZM14.5 3.5H18A1 1 0 0 1 19 4.5V19.5A1 1 0 0 1 18 20.5H14.5A1 1 0 0 1 13.5 19.5V4.5A1 1 0 0 1 14.5 3.5Z',
+  },
+  /** Encaminhar direto, no botão ao lado da foto e do arquivo (Material, Apache 2.0). */
+  'forward-full': { d: 'M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z' },
   /** O tipo da última mensagem na lista de conversas, cheios como os do WhatsApp (Material, Apache 2.0). */
   'kind-image': {
     d: 'M12 8.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10z',
