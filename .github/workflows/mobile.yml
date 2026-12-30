@@ -312,14 +312,16 @@ jobs:
           echo 'App Store: versão ${{ steps.envio.outputs.version }} enviada à revisão, com saída automática.' >> "$GITHUB_STEP_SUMMARY"
 
   # Os mesmos passos no Mac com chip Intel, que quase sempre está livre: só quando nenhum Mac com chip Apple pegou o trabalho
-  # acima (o GitHub o dá por "cancelado"), ou quando ele foi escolhido no disparo.
+  # acima, ou quando ele foi escolhido no disparo. Sem Mac, o GitHub mostra o trabalho como "cancelado", mas a regra recebe
+  # "failure": por isso valem os dois, e quem separa a fila de uma falha do envio é o passo "Começo". Execução cancelada por
+  # alguém não chega aqui.
   testflight-intel:
     name: TestFlight pelo Mac Intel (reserva)
     needs: [simulador, testflight]
     if: >-
       !cancelled()
       && (needs.simulador.result == 'success' || needs.simulador.result == 'skipped') && (
-        (needs.testflight.result == 'cancelled' && needs.testflight.outputs.comecou != 'sim' && inputs.mac != 'macos-26')
+        ((needs.testflight.result == 'failure' || needs.testflight.result == 'cancelled') && needs.testflight.outputs.comecou != 'sim' && inputs.mac != 'macos-26')
         || (github.event_name == 'workflow_dispatch' && inputs.testflight && inputs.mac == 'macos-26-intel')
       )
     runs-on: macos-26-intel

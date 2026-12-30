@@ -104,7 +104,7 @@ O que deixa o envio rápido:
 
 - **Mac com chip Apple, com o Intel de reserva.** O de chip Apple é três vezes mais rápido, mas às vezes não sai da fila, e o
   GitHub desiste em 15 minutos. Aí o trabalho **TestFlight pelo Mac Intel (reserva)** faz os mesmos passos, e a execução pode
-  aparecer como cancelada mesmo com o envio feito: vale o resultado desse trabalho. O campo **Mac** escolhe um só. O simulador
+  aparecer com falha mesmo com o envio feito: vale o resultado desse trabalho. O campo **Mac** escolhe um só. O simulador
   segue a variável `IOS_MACOS_RUNNER` do repositório, hoje `macos-26-intel`.
 - **Testes ao mesmo tempo que a montagem.** Com o app pronto, `scripts/esperar-testes.sh` segura o envio até eles passarem.
 - **Parte nativa reaproveitada.** Se nada nativo mudou desde o último envio (biblioteca, plugin, ícone, permissão ou `ios/`),
