@@ -61,12 +61,12 @@ export const CALCULATOR_CARDS: CalculatorCard[] = [
 const LIST_PARAMS = ['q', 'status', 'matterId', 'contactId'];
 
 /** Botão do card: a pílula branca com a borda cinza, como a das prévias. */
-const actionClass = 'rounded-full! border-border! bg-background! hover:bg-secondary!';
+const actionClass = 'px-3! rounded-full! border-border! bg-background! hover:bg-secondary!';
 
 /**
  * Página inicial de Cálculos: as calculadoras em cards, no layout dos modelos do HubSpot (30/12/2026, pedido do dono):
- * ilustração, título, descrição e botão. Sem a funcionalidade `rgpsCalculations` liberada, segue a lista de cálculos de
- * atualização.
+ * ilustração, título, descrição e botão, os cinco em uma linha no computador. Sem a funcionalidade `rgpsCalculations`
+ * liberada, segue a lista de cálculos de atualização.
  */
 export default function CalculationsHome() {
   const enabled = useRgpsEnabled();
@@ -83,7 +83,7 @@ export default function CalculationsHome() {
       )}
       <p className="mt-0 mb-5 text-sm text-foreground">Escolha uma calculadora para começar</p>
       <nav aria-label="Calculadoras">
-        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-6 p-0">
+        <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {CALCULATOR_CARDS.map((card) => {
             // Benefícios e atrasados são calculados pela Fábrica: sem a integração ativa (o aviso acima), o card não
             // pode parecer clicável para só falhar na tela seguinte. As utilidades rodam no próprio Orvya.
@@ -95,20 +95,20 @@ export default function CalculationsHome() {
                 className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground"
               >
                 <div className={cn('border-b border-border', unavailable && 'opacity-50')}>{card.art}</div>
-                <div className="flex flex-1 flex-col items-start p-5">
-                  <div className="flex w-full items-center justify-between gap-3">
-                    <h2 id={`${id}-title`} className="m-0 text-lg leading-6 font-semibold text-foreground">
+                <div className="flex flex-1 flex-col items-start p-4">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <h2 id={`${id}-title`} className="m-0 text-base leading-6 font-semibold text-foreground">
                       {card.title}
                     </h2>
                     {unavailable && <Badge tone="warning">Indisponível</Badge>}
                   </div>
-                  <p className="mt-2 mb-5 text-sm leading-6 text-foreground">{card.description}</p>
+                  <p className="mt-1 mb-4 text-sm leading-5 text-foreground">{card.description}</p>
                   {unavailable ? (
-                    <Button variant="outline" size="sm" disabled className={cn(actionClass, 'mt-auto')}>
+                    <Button variant="outline" size="xs" disabled className={cn(actionClass, 'mt-auto')}>
                       {card.action}
                     </Button>
                   ) : (
-                    <Button asChild variant="outline" size="sm" className={cn(actionClass, 'mt-auto')}>
+                    <Button asChild variant="outline" size="xs" className={cn(actionClass, 'mt-auto')}>
                       {/* A área do link cobre o card inteiro; o nome acessível junta a ação e o título. */}
                       <Link
                         to={card.to}
