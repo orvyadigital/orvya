@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { colors, radius, size, space, useLayout } from '@/theme';
 import { motion } from '@/theme/motion';
+import { FieldLookContext } from './fieldLook';
 import { GlassBackdrop, LIQUID_GLASS, LiquidGlass } from './Glass';
 import { ModalKeyboard } from './ModalKeyboard';
 import { OnSheet } from './Surface';
@@ -224,7 +225,10 @@ function SheetSurface({
           <View style={styles.grabber} />
         </Pressable>
       </GestureDetector>
-      <OnSheet>{children}</OnSheet>
+      {/* Aberta de dentro de um cartão de campos, a folha tem os campos de sempre. */}
+      <FieldLookContext value="block">
+        <OnSheet>{children}</OnSheet>
+      </FieldLookContext>
     </Animated.View>
   );
 }

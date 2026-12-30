@@ -12,6 +12,7 @@ export interface HeaderOptions {
   headerLeft?: unknown;
   headerRight?: unknown;
   headerStyle?: unknown;
+  headerTitleAlign?: 'left' | 'center';
 }
 
 /**
@@ -41,7 +42,13 @@ export function ScreenHeader({
     >
       <View style={[styles.row, sheet && styles.sheet]}>
         {left}
-        <Text variant="heading" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+        <Text
+          variant="heading"
+          accessibilityRole="header"
+          numberOfLines={1}
+          align={options.headerTitleAlign === 'center' ? 'center' : undefined}
+          style={styles.title}
+        >
           {text}
         </Text>
         {right}

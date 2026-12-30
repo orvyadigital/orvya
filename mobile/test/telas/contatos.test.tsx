@@ -284,3 +284,30 @@ test('sem conexão, oferece tentar de novo', async () => {
   await fireEvent.press(screen.getByText('Tentar novamente'));
   expect(await screen.findByText('Ana Souza Lima')).toBeTruthy();
 }, 15_000);
+
+describe('última interação', () => {
+  const contact = (lastInteractionAt: string | null) => ({ ...listItem(ANA), lastInteractionAt });
+
+  test('com a Visão geral ligada, filtra por falta de interação, e a linha diz qual foi a última', async () => {
+    await openList(
+      { 'GET /contacts': page([contact(null)]) },
+      { me: person({ features: { contactOverview: true } }) },
+    );
+    await screen.findByText('Ana Souza Lima');
+    expect(screen.queryByText('Nenhuma interação')).toBeNull();
+    await fireEvent.press(screen.getByText('Filtrar'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sem interação' }));
+    await fireEvent.press((await screen.findAllByText('Há 90 dias')).at(-1)!);
+    await fireEvent.press(await screen.findByRole('button', { name: /^Aplicar/ }));
+    expect(await screen.findByText('Nenhuma interação')).toBeTruthy();
+    expect(server.sent('GET /contacts').at(-1)!.query.get('noInteraction')).toBe('90');
+  });
+
+  test('sem ela, os campos não aparecem', async () => {
+    await openList();
+    await screen.findByText('Ana Souza Lima');
+    await fireEvent.press(screen.getByText('Filtrar'));
+    expect(await screen.findByRole('button', { name: /^Aplicar/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sem interação' })).toBeNull();
+  });
+});

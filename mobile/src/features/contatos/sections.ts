@@ -5,6 +5,7 @@ import type { ContactSummary } from './types';
 
 /** Seções da ficha no endereço (`?secao=comentarios`), na ordem do web. */
 export const SECTIONS = [
+  'visao',
   'cadastro',
   'documentos',
   'atendimentos',
@@ -29,6 +30,7 @@ export function useSections(counts: ContactSummary['counts'] | undefined): TabIt
   const accounts = useAccounts(financial).data;
   const charges = financial && !!accounts?.some((account) => account.chargeEnabled && account.isActive);
   const items: (TabItem<Section> & { hidden?: boolean })[] = [
+    { value: 'visao', label: 'Visão geral', hidden: !perms.feature('contactOverview') },
     { value: 'cadastro', label: 'Cadastro' },
     { value: 'documentos', label: 'Documentos', count: counts?.documents },
     { value: 'atendimentos', label: 'Atendimentos', count: counts?.consultations },

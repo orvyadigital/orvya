@@ -1,15 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { Chevron } from '@/components/Chevron';
-import { Divider } from '@/components/Surface';
+import { FieldCard } from '@/components/FieldCard';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
-import { space } from '@/theme';
+import { colors, space } from '@/theme';
 
-/**
- * Grupo opcional do formulário, com uma linha que o separa do que vem antes: começa fechado e se abre quando um envio aponta
- * erro nele, como no web.
- */
+/** Cartão opcional do formulário: começa fechado e se abre quando um envio aponta erro nele, como no web. */
 export function CollapsibleSection({
   title,
   summary,
@@ -29,20 +27,18 @@ export function CollapsibleSection({
     if (invalid) setOpen(true);
   }
   return (
-    <View style={styles.section}>
-      <Divider />
+    <FieldCard>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={summary ? `${title}, ${summary}` : title}
         accessibilityState={{ expanded: open }}
-        hitSlop={space.md}
         onPress={() => {
           haptics.selection();
           setOpen(!open);
         }}
         style={({ pressed }) => [styles.header, pressed && styles.pressed]}
       >
-        <Text variant="heading" style={styles.title}>
+        <Text variant="input" style={styles.title}>
           {title}
         </Text>
         {!open && !!summary && (
@@ -51,16 +47,22 @@ export function CollapsibleSection({
           </Text>
         )}
         <Chevron open={open} />
+        <RowLine inset={space.xl} end={space.xl} />
       </Pressable>
       {open && children}
-    </View>
+    </FieldCard>
   );
 }
 
 const styles = StyleSheet.create({
-  // O mesmo respiro do formulário, para a linha ficar no meio do caminho entre dois títulos.
-  section: { gap: space.xl },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: 46,
+    paddingHorizontal: space.xl,
+    paddingVertical: space.sm,
+  },
   title: { flex: 1 },
-  pressed: { opacity: 0.6 },
+  pressed: { backgroundColor: colors.pressed },
 });

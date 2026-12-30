@@ -14,14 +14,17 @@ export function PendingForm({
   submitLabel,
   query,
   denied,
+  cards,
 }: {
   title: string;
   submitLabel?: string;
   query: Pick<UseQueryResult<unknown>, 'error' | 'isFetching' | 'refetch'>;
   denied?: string;
+  /** O formulário tem os campos em cartões. */
+  cards?: boolean;
 }) {
   return (
-    <FormScreen title={title} submitLabel={submitLabel} disabled onSubmit={() => undefined}>
+    <FormScreen title={title} submitLabel={submitLabel} cards={cards} disabled onSubmit={() => undefined}>
       {denied ? (
         <EmptyState illustration="lock" title="Sem acesso" description={denied} />
       ) : query.error && !query.isFetching ? (

@@ -56,6 +56,8 @@ export interface ContactListItem {
   tags: TagRef[];
   canEdit: boolean;
   canDelete: boolean;
+  /** WhatsApp, e-mail ou atendimento mais recente. Falta numa API anterior. */
+  lastInteractionAt?: string | null;
 }
 
 export interface ContactsPage extends CursorPage<ContactListItem> {

@@ -1,12 +1,11 @@
 import { UFS } from '@orvya/shared';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { DateField } from '@/components/DateFields';
 import { Checkbox, RadioGroup, TextArea, TextField, type TextFieldProps } from '@/components/Field';
+import { CardRow } from '@/components/FieldCard';
 import { SelectField } from '@/components/Select';
 import { Text } from '@/components/Text';
 import { FieldPair } from '@/components/FieldPair';
-import { space } from '@/theme';
 import { CollapsibleSection } from './CollapsibleSection';
 import { ActivityCode, FormText } from './IdentityFields';
 import type { ContactForm, DocumentGroup } from './values';
@@ -68,14 +67,16 @@ export function OptionalSections({ form }: { form: ContactForm }) {
         invalid={failed('bankAccount')}
         summary={countFilled(type, ...Object.values(account))}
       >
-        <RadioGroup
-          value={type}
-          onChange={(next) => setAccount({ type: next })}
-          options={[
-            { value: 'CHECKING', label: 'Conta corrente' },
-            { value: 'SAVINGS', label: 'Conta poupança' },
-          ]}
-        />
+        <CardRow>
+          <RadioGroup
+            value={type}
+            onChange={(next) => setAccount({ type: next })}
+            options={[
+              { value: 'CHECKING', label: 'Conta corrente' },
+              { value: 'SAVINGS', label: 'Conta poupança' },
+            ]}
+          />
+        </CardRow>
         <TextField
           label="Banco"
           value={account.bank}
@@ -136,11 +137,13 @@ function AdditionalFields({ form }: { form: ContactForm }) {
       <FormText form={form} name="profession" label="Profissão" />
       <ActivityCode form={form} />
       <FormText form={form} name="code" label="Código" placeholder="Código interno" autoCorrect={false} />
-      <Checkbox
-        label="Contato falecido?"
-        checked={values.isDeceased}
-        onChange={(isDeceased) => set({ isDeceased })}
-      />
+      <CardRow>
+        <Checkbox
+          label="Contato falecido?"
+          checked={values.isDeceased}
+          onChange={(isDeceased) => set({ isDeceased })}
+        />
+      </CardRow>
       {values.isDeceased && (
         <DateField
           weekday={false}
@@ -309,12 +312,14 @@ function DocumentFields({ form }: { form: ContactForm }) {
 }
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <View style={styles.group}>
-    <Text variant="strong" accessibilityRole="header">
-      {title}
-    </Text>
+  <>
+    <CardRow>
+      <Text variant="strong" tone="muted" accessibilityRole="header">
+        {title}
+      </Text>
+    </CardRow>
     {children}
-  </View>
+  </>
 );
 
 /** "Número" de um documento. O rótulo se repete em todos: a leitura em voz alta diz de qual é. */
@@ -330,5 +335,3 @@ const NumberField = ({
     {...props}
   />
 );
-
-const styles = StyleSheet.create({ group: { gap: space.lg } });

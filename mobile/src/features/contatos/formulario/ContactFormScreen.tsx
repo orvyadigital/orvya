@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { FieldCard } from '@/components/FieldCard';
 import { FormScreen, FormSection, useForm } from '@/components/FormScreen';
 import { Segmented } from '@/components/Tabs';
 import { useToast } from '@/components/Toast';
@@ -12,10 +12,10 @@ import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { useRefreshAreas } from '@/lib/refresh';
-import { space } from '@/theme';
 import { contactKey } from '../queries';
 import { ReadOnlyForm } from '../ReadOnlyForm';
-import type { Contact } from '../types';
+import type { Contact, ContactListItem } from '../types';
+import { useContactActions } from '../useContactActions';
 import { AddressFields } from './AddressFields';
 import { ChannelFields } from './ChannelFields';
 import { useDuplicates } from './Duplicates';
@@ -27,32 +27,58 @@ import { checkContact, companyWithCpf, invalidLabels, valuesOf } from './values'
 export function NewContactScreen() {
   const { nome, cliente } = useLocalSearchParams<{ nome?: string; cliente?: string }>();
   const perms = usePerms();
-  if (perms.readOnly) return <ReadOnlyForm title="Adicionar contato" />;
+  if (perms.readOnly) return <ReadOnlyForm cards title="Adicionar contato" />;
   return <ContactFormScreen initial={{ name: nome ?? '', isClient: cliente === '1' }} />;
 }
 
-/** "Editar contato". O envio troca a ficha inteira: o formulário parte do que está gravado agora, não do que ficou na tela. */
+/**
+ * "Editar contato"; `?de=conversa` quando quem abriu foi a conversa do WhatsApp. O envio troca a ficha inteira: o formulário
+ * parte do que está gravado agora, não do que ficou na tela.
+ */
 export function EditContactScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, de } = useLocalSearchParams<{ id: string; de?: string }>();
   const perms = usePerms();
   const query = useFormBase<Contact>(`/contacts/${id}`, !perms.readOnly);
   const contact = query.data;
   const title = 'Editar contato';
-  if (perms.readOnly) return <ReadOnlyForm title={title} />;
-  if (!contact) return <PendingForm title={title} query={query} />;
+  if (perms.readOnly) return <ReadOnlyForm cards title={title} />;
+  if (!contact) return <PendingForm cards title={title} query={query} />;
   if (!contact.canEdit)
     return (
-      <PendingForm title={title} query={query} denied="Você não tem permissão para editar este contato." />
+      <PendingForm
+        cards
+        title={title}
+        query={query}
+        denied="Você não tem permissão para editar este contato."
+      />
     );
-  return <ContactFormScreen initial={contact} saved={contact} />;
+  return <ContactFormScreen initial={contact} saved={contact} fromChat={de === 'conversa'} />;
 }
+
+/** Num cadastro novo, ainda não há o que apagar. */
+const NOBODY = {
+  id: '',
+  name: '',
+  phones: [],
+  emails: [],
+  canEdit: false,
+  canDelete: false,
+} as unknown as ContactListItem;
 
 const KINDS = [
   { value: 'PERSON' as const, label: 'Pessoa física' },
   { value: 'COMPANY' as const, label: 'Pessoa jurídica' },
 ];
 
-function ContactFormScreen({ initial, saved }: { initial: Partial<Contact>; saved?: Contact }) {
+function ContactFormScreen({
+  initial,
+  saved,
+  fromChat,
+}: {
+  initial: Partial<Contact>;
+  saved?: Contact;
+  fromChat?: boolean;
+}) {
   const toast = useToast();
   const client = useQueryClient();
   const refresh = useRefreshAreas();
@@ -113,6 +139,13 @@ function ContactFormScreen({ initial, saved }: { initial: Partial<Contact>; save
     return true;
   };
 
+  const { remove } = useContactActions(saved ?? NOBODY);
+  /** Apagado, a ficha de trás não existe mais; a conversa do WhatsApp continua, só sem o contato. */
+  const erase = async () => {
+    if (!(await remove?.())) return false;
+    return fromChat || (() => router.dismissTo('/contatos' as Href));
+  };
+
   const send = async () => {
     const { body } = checkContact(values, saved);
     return saved ? update(saved, body) : create(body);
@@ -120,6 +153,8 @@ function ContactFormScreen({ initial, saved }: { initial: Partial<Contact>; save
 
   return (
     <FormScreen
+      cards
+      danger={saved && remove && { title: 'Excluir contato', onPress: erase }}
       title={saved ? 'Editar contato' : 'Adicionar contato'}
       onSubmit={() => form.submit(validate, send)}
       submitting={form.submitting}
@@ -149,14 +184,12 @@ function ContactFormScreen({ initial, saved }: { initial: Partial<Contact>; save
       </FormSection>
       <FormSection title="Contato">
         {!person && (
-          <>
+          <FieldCard>
             <FormText form={form} name="contactPerson" label="Pessoa de contato" autoCapitalize="words" />
             <FormText form={form} name="contactRole" label="Cargo" />
-          </>
+          </FieldCard>
         )}
-        <View style={styles.channels}>
-          <ChannelFields form={form} duplicates={duplicates} />
-        </View>
+        <ChannelFields form={form} duplicates={duplicates} />
       </FormSection>
       <FormSection title="Endereços">
         <AddressFields form={form} />
@@ -165,5 +198,3 @@ function ContactFormScreen({ initial, saved }: { initial: Partial<Contact>; save
     </FormScreen>
   );
 }
-
-const styles = StyleSheet.create({ channels: { gap: space.xl } });

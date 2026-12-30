@@ -8,17 +8,22 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '@/lib/navigation';
 import { confirmDiscard } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
-import { column, space } from '@/theme';
+import { colors, column, size, space } from '@/theme';
 import { Button } from './Button';
+import { CardAction } from './FieldCard';
+import { headerIcons } from './Header';
+import { Glyph } from './Icon';
+import { PressScale } from './PressScale';
 import { Footer, FOOTER_HEIGHT } from './Screen';
 import { Banner } from './States';
-import { Page } from './Surface';
+import { Page, useGrouped } from './Surface';
 import { Text } from './Text';
 import { useToast } from './Toast';
 
@@ -34,6 +39,8 @@ export type FormScrollRef = RefObject<ComponentRef<typeof KeyboardAwareScrollVie
 /**
  * Formulário em folha: fecha arrastando para baixo, sem botão na barra, e a ação principal fica fixa no fim, acima do
  * teclado. Sair com alterações pergunta antes; enquanto salva, a tela não fecha; depois de salvar, fecha sem perguntar.
+ *
+ * Com `cards`, é a folha de edição do WhatsApp: o X e o botão redondo de confirmar no alto e os campos em cartões (`FieldCard`).
  */
 export function FormScreen({
   title,
@@ -45,6 +52,8 @@ export function FormScreen({
   invalid,
   secondary,
   alternative,
+  danger,
+  cards,
   scrollRef,
   children,
 }: {
@@ -61,9 +70,13 @@ export function FormScreen({
   secondary?: ReactNode;
   /** Outra forma de salvar, depois dos campos (ex.: "Salvar e emitir cobrança"): fecha a tela como a principal. */
   alternative?: { title: string; onSubmit: () => Promise<Submitted | void> | void };
+  /** Apagar o registro, num cartão próprio no fim (só com `cards`): devolve o mesmo que o envio. */
+  danger?: { title: string; onPress: () => Promise<Submitted | void> };
+  cards?: boolean;
   scrollRef?: FormScrollRef;
   children: ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
   const release = useUnsavedGuard(!!dirty, !!submitting);
   const ownScroll = useRef<ComponentRef<typeof KeyboardAwareScrollView>>(null);
   const scroll = scrollRef ?? ownScroll;
@@ -76,26 +89,50 @@ export function FormScreen({
     if (refusals !== seen.current && problems) scroll.current?.scrollTo({ y: 0, animated: true });
     seen.current = refusals;
   }, [refusals, problems, scroll]);
+  const leave = (done: Submitted) => {
+    release();
+    if (typeof done === 'function') done();
+    else goBack();
+  };
   const submit = async (send = onSubmit) => {
     const done = await send();
     if (!done) {
       setRefusals((count) => count + 1);
       return;
     }
-    release();
-    if (typeof done === 'function') done();
-    else goBack();
+    leave(done);
   };
   return (
-    <Page>
-      <Stack.Screen options={{ title, gestureEnabled: !submitting }} />
+    <Page grouped={cards}>
+      <Stack.Screen
+        options={{
+          title,
+          gestureEnabled: !submitting,
+          ...(cards && {
+            headerTitleAlign: 'center',
+            headerLeft: () =>
+              headerIcons([{ icon: 'times', label: 'Cancelar', disabled: submitting, onPress: goBack }]),
+            headerRight: () => (
+              <Confirm
+                label={submitLabel}
+                loading={submitting}
+                disabled={disabled}
+                onPress={() => void submit()}
+              />
+            ),
+          }),
+        }}
+      />
       <KeyboardAwareScrollView
         ref={scroll}
         style={styles.fill}
-        bottomOffset={FOOTER_HEIGHT + space.xxl}
+        bottomOffset={cards ? space.xxl * 2 : FOOTER_HEIGHT + space.xxl}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          cards && [styles.cards, { paddingBottom: insets.bottom + space.xxl }],
+        ]}
       >
         {problems > 0 && (
           <Banner tone="danger" title="Revise os campos indicados">
@@ -112,20 +149,64 @@ export function FormScreen({
             onPress={() => void submit(alternative.onSubmit)}
           />
         )}
+        {danger && (
+          <CardAction
+            danger
+            label={danger.title}
+            disabled={submitting}
+            onPress={() => void danger.onPress().then((done) => done && leave(done))}
+          />
+        )}
       </KeyboardAwareScrollView>
-      <Footer>
-        {secondary}
-        <Button
-          title={submitLabel}
-          size="lg"
-          style={styles.fill}
-          loading={submitting}
-          disabled={disabled}
-          haptic
-          onPress={() => void submit()}
-        />
-      </Footer>
+      {!cards && (
+        <Footer>
+          {secondary}
+          <Button
+            title={submitLabel}
+            size="lg"
+            style={styles.fill}
+            loading={submitting}
+            disabled={disabled}
+            haptic
+            onPress={() => void submit()}
+          />
+        </Footer>
+      )}
     </Page>
+  );
+}
+
+/** O círculo cheio que confirma, no canto do alto. */
+function Confirm({
+  label,
+  loading,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  loading?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const off = !!(disabled || loading);
+  return (
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: off, busy: !!loading }}
+      disabled={off}
+      onPress={() => {
+        haptics.tap();
+        onPress();
+      }}
+      style={[styles.confirm, disabled && styles.off]}
+    >
+      {loading ? (
+        <ActivityIndicator size="small" color={colors.inverse} />
+      ) : (
+        <Glyph name="check" size={24} color={colors.inverse} />
+      )}
+    </PressScale>
   );
 }
 
@@ -182,10 +263,12 @@ export function FormSection({
   description?: string;
   children: ReactNode;
 }) {
+  // Numa folha em cartões, o título se alinha com o texto de dentro deles.
+  const aside = useGrouped() && styles.aside;
   return (
     <View style={styles.section}>
       {!!title && (
-        <View style={styles.sectionHeader}>
+        <View style={[styles.sectionHeader, aside]}>
           <Text variant="heading" accessibilityRole="header">
             {title}
             {required && (
@@ -293,6 +376,17 @@ const styles = StyleSheet.create({
     padding: space.lg,
     paddingBottom: space.xxl,
   },
+  cards: { gap: space.xxl },
+  confirm: {
+    width: size.touch,
+    height: size.touch,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: size.touch / 2,
+    backgroundColor: colors.primary,
+  },
+  off: { opacity: 0.45 },
   section: { gap: space.lg },
   sectionHeader: { gap: space.xs },
+  aside: { paddingHorizontal: space.xl },
 });

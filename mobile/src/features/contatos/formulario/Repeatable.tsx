@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, IconButton } from '@/components/Button';
-import { Divider } from '@/components/Surface';
+import { AddCard, FieldCard, Removable } from '@/components/FieldCard';
 import { Text } from '@/components/Text';
 import { space } from '@/theme';
 
-/** Linhas que se repetem (telefones, e-mails…). Cada linha recebe a própria lixeira, para pôr ao lado do primeiro rótulo. */
+/** Linhas que se repetem (telefones, e-mails…): um cartão com o menos vermelho em cada uma e, embaixo, a pílula de adicionar. */
 export function Repeatable<T extends { key: number }>({
   title,
   noun,
@@ -25,40 +24,30 @@ export function Repeatable<T extends { key: number }>({
   max: number;
   onAdd: () => void;
   onRemove: (row: T) => void;
-  children: (row: T, remove: ReactNode) => ReactNode;
+  children: (row: T) => ReactNode;
 }) {
   return (
     <View style={styles.group}>
       {!!title && (
-        <Text variant="strong" accessibilityRole="header">
+        <Text variant="heading" accessibilityRole="header" style={styles.title}>
           {title}
         </Text>
       )}
-      {rows.map((row, index) => (
-        <View key={row.key} style={styles.row}>
-          {index > 0 && <Divider />}
-          {children(
-            row,
-            <IconButton
-              icon="trash-alt"
-              label={`Remover ${noun} ${index + 1}`}
-              small
-              onPress={() => onRemove(row)}
-              style={styles.remove}
-            />,
-          )}
-        </View>
-      ))}
-      {rows.length < max && (
-        <Button title={addLabel} icon="plus" variant="neutral" onPress={onAdd} style={styles.add} />
+      {rows.length > 0 && (
+        <FieldCard>
+          {rows.map((row, index) => (
+            <Removable key={row.key} label={`Remover ${noun} ${index + 1}`} onRemove={() => onRemove(row)}>
+              {children(row)}
+            </Removable>
+          ))}
+        </FieldCard>
       )}
+      {rows.length < max && <AddCard label={addLabel} onPress={onAdd} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   group: { gap: space.md },
-  row: { gap: space.lg },
-  remove: { marginLeft: 'auto', marginVertical: -4 },
-  add: { alignSelf: 'flex-start' },
+  title: { paddingHorizontal: space.xl },
 });

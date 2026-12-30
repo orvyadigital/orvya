@@ -17,7 +17,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => `chave-${++mockKeys}`,
 }));
 
-const others = ['contatos/[id]/index', 'agenda'];
+const others = ['contatos/index', 'contatos/[id]/index', 'agenda'];
 const openNew = (query = '', answers: Record<string, unknown> = {}) =>
   openScreen(
     `/contatos/novo${query}`,
@@ -390,5 +390,52 @@ describe('sem poder gravar', () => {
     expect(await screen.findByText('Você não tem permissão para editar este contato.')).toBeTruthy();
     expect(screen.queryByDisplayValue('Ana Souza Lima')).toBeNull();
     expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+  });
+});
+
+describe('folha em cartões', () => {
+  test('o X pergunta antes de perder o que mudou, e o Salvar fica no alto', async () => {
+    await openEdit();
+    await screen.findByDisplayValue('Ana Souza Lima');
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeTruthy();
+    await write('Nome', 'Ana Lima');
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(confirmDiscard).toHaveBeenCalled());
+    expect(server.sent('PUT /contacts/c-ana')).toHaveLength(0);
+  });
+
+  test('o menos vermelho tira a linha, e a pílula põe outra', async () => {
+    await openEdit();
+    await screen.findByDisplayValue('Ana Souza Lima');
+    const before = screen.getAllByLabelText('Número').length;
+    await fireEvent.press(screen.getByRole('button', { name: 'Remover telefone 1' }));
+    expect(screen.queryByDisplayValue('(11) 98765-4321')).toBeNull();
+    expect(screen.getAllByLabelText('Número')).toHaveLength(before - 1);
+    await fireEvent.press(screen.getByText('Adicionar telefone'));
+    expect(screen.getAllByLabelText('Número')).toHaveLength(before);
+  });
+
+  test('excluir pergunta, apaga e volta à lista', async () => {
+    await openEdit(ANA, { 'DELETE /contacts/c-ana': undefined });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Excluir contato' }));
+    await waitFor(() => expect(screen).toHavePathname('/contatos'));
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Excluir contato' }));
+    expect(server.sent('DELETE /contacts/c-ana')).toHaveLength(1);
+    expect(confirmDiscard).not.toHaveBeenCalled();
+  });
+
+  test('desistir de excluir continua na edição', async () => {
+    jest.mocked(confirm).mockResolvedValueOnce(false);
+    await openEdit();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Excluir contato' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalled());
+    expect(screen).toHavePathname('/contatos/c-ana/editar');
+    expect(server.sent('DELETE /contacts/c-ana')).toHaveLength(0);
+  });
+
+  test('sem permissão para excluir, o botão não aparece', async () => {
+    await openEdit({ ...ANA, canDelete: false });
+    await screen.findByDisplayValue('Ana Souza Lima');
+    expect(screen.queryByRole('button', { name: 'Excluir contato' })).toBeNull();
   });
 });

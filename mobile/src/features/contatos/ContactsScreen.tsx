@@ -11,6 +11,7 @@ import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { useAddMenu } from '@/features/comum/addActions';
 import { TagsFilterField, useTagNames } from '@/features/etiquetas/Tags';
 import { ViewTabs } from '@/features/visoes/ViewTabs';
+import { usePerms } from '@/lib/auth';
 import { plural } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { space } from '@/theme';
@@ -21,14 +22,17 @@ import {
   filterLabels,
   filtersOf,
   NO_FILTERS,
+  NO_INTERACTION_OPTIONS,
   NOTIFICATION_OPTIONS,
   NOTIFICATION_TYPE_OPTIONS,
+  SORT_OPTIONS,
 } from './filters';
 import { useContacts } from './queries';
 
 /** Aba Contatos, os clientes e contatos do escritório: visões, pesquisa, filtros e as ações de cada um. */
 export function ContactsScreen() {
   const add = useAddMenu(['CONTACT']);
+  const overview = usePerms().feature('contactOverview');
   const tagName = useTagNames();
   const [view, setView] = useState('all');
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -92,7 +96,12 @@ export function ContactsScreen() {
             </View>
           )
         }
-        renderItem={(contact) => <ContactRow contact={contact} />}
+        renderItem={(contact) => (
+          <ContactRow
+            contact={contact}
+            showLast={!!filters.noInteraction || !!filters.sort?.startsWith('lastInteractionAt')}
+          />
+        )}
         empty={
           blank ? (
             <EmptyState
@@ -141,6 +150,25 @@ export function ContactsScreen() {
               options={NOTIFICATION_TYPE_OPTIONS}
               clearLabel="Todas"
             />
+            {overview && (
+              <SelectField
+                label="Sem interação"
+                hint="Quem ficou sem WhatsApp, e-mail ou atendimento."
+                value={draft.noInteraction}
+                onChange={(noInteraction) => change({ noInteraction })}
+                options={NO_INTERACTION_OPTIONS}
+                clearLabel="Todos"
+              />
+            )}
+            {overview && (
+              <SelectField
+                label="Ordenar por"
+                value={draft.sort}
+                onChange={(sort) => change({ sort })}
+                options={SORT_OPTIONS}
+                clearLabel="Nome"
+              />
+            )}
             <TagsFilterField value={draft.tagIds} onChange={(tagIds) => change({ tagIds })} />
           </>
         )}

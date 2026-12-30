@@ -9,6 +9,10 @@ export interface ContactFilters {
   notifications: string | null;
   notificationType: string | null;
   tagIds: string[];
+  /** Sem WhatsApp, e-mail ou atendimento há tantos dias; `EVER`, nunca houve. */
+  noInteraction: string | null;
+  /** `<campo>:<asc|desc>`; vazio é por nome, a ordem da API. */
+  sort: string | null;
   /** Cadastrados por mim: vem da visão "Meus contatos". */
   mine: boolean;
 }
@@ -19,6 +23,8 @@ export const NO_FILTERS: ContactFilters = {
   notifications: null,
   notificationType: null,
   tagIds: [],
+  noInteraction: null,
+  sort: null,
   mine: false,
 };
 
@@ -34,6 +40,18 @@ export const NOTIFICATION_TYPE_OPTIONS = Object.entries(CONTACT_NOTIFICATION_TYP
   ([value, label]) => ({ value, label }),
 );
 
+export const NO_INTERACTION_OPTIONS = [
+  { value: '30', label: 'Há 30 dias' },
+  { value: '90', label: 'Há 90 dias' },
+  { value: '180', label: 'Há 180 dias' },
+  { value: 'EVER', label: 'Nunca houve' },
+];
+export const SORT_OPTIONS = [
+  { value: 'lastInteractionAt:desc', label: 'Interação mais recente' },
+  { value: 'lastInteractionAt:asc', label: 'Interação mais antiga' },
+  { value: 'name:desc', label: 'Nome, de Z a A' },
+];
+
 export const DEFAULT_VIEWS: ViewChoice[] = [
   { id: 'all', name: 'Todos os contatos', params: {} },
   { id: 'mine', name: 'Meus contatos', params: { mine: 'true' } },
@@ -46,6 +64,8 @@ export const filtersOf = (params: Record<string, string>): ContactFilters => ({
   notifications: params.notifications || null,
   notificationType: params.notificationType || null,
   tagIds: params.tagIds?.split(',').filter(Boolean) ?? [],
+  noInteraction: params.noInteraction || null,
+  sort: SORT_OPTIONS.some(({ value }) => value === params.sort) ? params.sort : null,
   mine: params.mine === 'true',
 });
 
@@ -79,6 +99,18 @@ export function filterLabels(filters: ContactFilters, tagName: (id: string) => s
       key: 'tagIds',
       label: `Etiquetas: ${filters.tagIds.map(tagName).filter(Boolean).join(', ')}`,
       without: { tagIds: [] },
+    });
+  if (filters.noInteraction)
+    labels.push({
+      key: 'noInteraction',
+      label: `Sem interação: ${label(NO_INTERACTION_OPTIONS, filters.noInteraction)}`,
+      without: { noInteraction: null },
+    });
+  if (filters.sort)
+    labels.push({
+      key: 'sort',
+      label: `Ordem: ${label(SORT_OPTIONS, filters.sort)}`,
+      without: { sort: null },
     });
   return labels;
 }

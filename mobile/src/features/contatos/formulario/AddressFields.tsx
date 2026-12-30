@@ -1,9 +1,10 @@
 import { UFS } from '@orvya/shared';
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { MaskField, TextField, type TextInputRef } from '@/components/Field';
 import { SelectField } from '@/components/Select';
+import { RowLine } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { fillEmpty, findByZipCode } from '@/features/comum/cep';
 import { FieldPair } from '@/components/FieldPair';
@@ -27,11 +28,10 @@ export function AddressFields({ form }: { form: ContactForm }) {
       onAdd={() => set({ addresses: [...addresses, newAddress()] })}
       onRemove={(row) => set({ addresses: addresses.filter((other) => other !== row) })}
     >
-      {(row, remove) => (
+      {(row) => (
         <AddressEditor
           address={row}
           errors={rowErrors(errors, values, 'addresses', row)}
-          remove={remove}
           onChange={(next) =>
             set({ addresses: addresses.map((other) => (other.key === next.key ? next : other)) })
           }
@@ -45,12 +45,10 @@ export function AddressFields({ form }: { form: ContactForm }) {
 function AddressEditor({
   address,
   errors,
-  remove,
   onChange,
 }: {
   address: AddressRow;
   errors: Record<string, string>;
-  remove: ReactNode;
   onChange: (address: AddressRow) => void;
 }) {
   const invalid = Object.keys(errors).length > 0;
@@ -80,9 +78,11 @@ function AddressEditor({
   if (!open)
     return (
       <View style={styles.summary}>
-        <Text style={styles.fill}>{addressLabel(address)}</Text>
+        <Text variant="input" style={styles.fill}>
+          {addressLabel(address)}
+        </Text>
         <Button title="Editar" variant="neutral" size="sm" onPress={() => setOpen(true)} />
-        {remove}
+        <RowLine inset={0} end={space.xl} />
       </View>
     );
   return (
@@ -90,7 +90,6 @@ function AddressEditor({
       <SelectField
         label="Tipo"
         sheetTitle="Tipo de endereço"
-        extra={remove}
         value={address.type}
         onChange={(type) => type && change({ type })}
         options={withCurrent(PLACE_TYPES, address.type)}
@@ -170,5 +169,11 @@ function AddressEditor({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  summary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingRight: space.lg,
+    paddingVertical: 11,
+  },
 });

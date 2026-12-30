@@ -14,7 +14,7 @@ import { useAskAssistant } from '@/features/assistente/open';
 import { ContactConsultationsPanel } from '@/features/atendimentos/ContactConsultationsPanel';
 import { ContactChargesPanel } from '@/features/cobrancas/ContactChargesPanel';
 import { CommentsPanel } from '@/features/comentarios/CommentsPanel';
-import { useAddMenu } from '@/features/comum/addActions';
+import { useAddMenu, type AddKind } from '@/features/comum/addActions';
 import { useSection } from '@/features/comum/context';
 import { DocumentsPanel } from '@/features/documentos/DocumentsPanel';
 import { TagsSheet } from '@/features/etiquetas/Tags';
@@ -32,10 +32,13 @@ import { ContactData } from './ContactData';
 import { ContactHeader } from './ContactHeader';
 import { ContactSkeleton } from './ContactSkeleton';
 import { NotificationsPanel } from './NotificationsPanel';
+import { OverviewPanel } from './OverviewPanel';
 import { useContact, useContactSummary } from './queries';
 import { SECTIONS, useSections, type Section } from './sections';
 import type { Contact } from './types';
 import { useContactActions } from './useContactActions';
+
+const LINKED: AddKind[] = ['TASK', 'EVENT'];
 
 /** Ficha do contato: o cadastro e tudo o que está ligado a ele. */
 export function ContactScreen() {
@@ -67,16 +70,20 @@ export function ContactScreen() {
 function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: () => Promise<unknown> }) {
   const perms = usePerms();
   const reference = { id: contact.id, label: contact.name };
-  const add = useAddMenu(['MATTER', 'CONSULTATION', 'DOCUMENT', 'HONORARY', 'EXPENSE'], {
-    contact: reference,
-  });
+  const overview = perms.feature('contactOverview');
+  // Tarefa e evento só com uma API que guarda o contato neles.
+  const add = useAddMenu(
+    [...(overview ? LINKED : []), 'MATTER', 'CONSULTATION', 'DOCUMENT', 'HONORARY', 'EXPENSE'],
+    { contact: reference },
+  );
   const { edit, remove } = useContactActions(contact);
   const refresh = useRefreshAreas();
   const summary = useContactSummary(contact.id);
   const sections = useSections(summary.data?.counts);
-  const [asked, open] = useSection(SECTIONS, 'cadastro');
-  // Um aviso pode pedir uma seção que a pessoa não vê: abre o cadastro.
-  const section = sections.some(({ value }) => value === asked) ? asked : 'cadastro';
+  const first = overview ? 'visao' : 'cadastro';
+  const [asked, open] = useSection(SECTIONS, first);
+  // Um aviso pode pedir uma seção que a pessoa não vê: abre a primeira.
+  const section = sections.some(({ value }) => value === asked) ? asked : first;
   const askAssistant = useAskAssistant();
   const [tagging, setTagging] = useState(false);
 
@@ -134,7 +141,13 @@ function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: ()
           />
         }
       />
-      {section === 'cadastro' ? (
+      {section === 'visao' ? (
+        <OverviewPanel
+          contact={contact}
+          onRefresh={() => Promise.all([onRefresh(), summary.refetch()])}
+          onSection={open}
+        />
+      ) : section === 'cadastro' ? (
         <ScrollScreen onRefresh={() => Promise.all([onRefresh(), summary.refetch(), refresh('captain')])}>
           <ContactHeader contact={contact} />
           <ContactAssistantCard contactId={contact.id} />
@@ -154,7 +167,13 @@ function ContactDetail({ contact, onRefresh }: { contact: Contact; onRefresh: ()
   );
 }
 
-function SectionPanel({ section, contact }: { section: Exclude<Section, 'cadastro'>; contact: Contact }) {
+function SectionPanel({
+  section,
+  contact,
+}: {
+  section: Exclude<Section, 'visao' | 'cadastro'>;
+  contact: Contact;
+}) {
   const reference = { id: contact.id, label: contact.name };
   switch (section) {
     case 'documentos':

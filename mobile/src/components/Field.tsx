@@ -13,11 +13,12 @@ import { haptics } from '@/lib/haptics';
 import { readMoney } from '@/lib/money-input';
 import { colors, radius, size as sizes, space, typography } from '@/theme';
 import { IconButton } from './Button';
+import { useFieldLook } from './fieldLook';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 import { Menu, type MenuContent } from './Menu';
 import { Pop } from './Pop';
-import { useBlockLift, useFill, useGrouped, useOnBlock } from './Surface';
+import { RowLine, useBlockLift, useFill, useGrouped, useOnBlock } from './Surface';
 import { Text } from './Text';
 
 export interface FieldProps {
@@ -28,14 +29,60 @@ export interface FieldProps {
   hint?: string;
   /** Ação pequena ao lado do rótulo. */
   extra?: ReactNode;
+  /** Num cartão, o texto longo fica embaixo do rótulo, na largura toda. */
+  tall?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
 /** Rótulo, controle e, embaixo, a dica ou o erro. */
-export function Field({ label, required, error, hint, extra, children, style }: FieldProps) {
+export function Field({ label, required, error, hint, extra, tall, children, style }: FieldProps) {
   // Numa página em blocos, o campo é um bloco como os outros, e o que fica em volta se alinha com o texto de dentro.
   const aside = useGrouped() && styles.aside;
+  const look = useFieldLook();
+  const problem = !!error && (
+    <Text variant="small" tone="danger" accessibilityLiveRegion="polite" style={styles.cellNote}>
+      {error}
+    </Text>
+  );
+  if (look === 'bare')
+    return (
+      <View style={[styles.bare, style]}>
+        {children}
+        {problem}
+      </View>
+    );
+  if (look === 'row')
+    return (
+      <View style={style}>
+        <View style={tall ? styles.cellTall : [styles.cell, !!label && styles.cellNamed]}>
+          {!!label && (
+            <Text
+              variant="input"
+              tone={error ? 'danger' : 'default'}
+              numberOfLines={2}
+              style={tall ? styles.cellTop : styles.cellLabel}
+            >
+              {label}
+              {required && (
+                <Text variant="input" tone="danger">
+                  {' *'}
+                </Text>
+              )}
+            </Text>
+          )}
+          <View style={!tall && styles.cellControl}>{children}</View>
+        </View>
+        {!!extra && <View style={styles.cellExtra}>{extra}</View>}
+        {problem ||
+          (!!hint && (
+            <Text variant="small" tone="muted" style={styles.cellNote}>
+              {hint}
+            </Text>
+          ))}
+        <RowLine inset={space.xl} end={space.xl} />
+      </View>
+    );
   return (
     <View style={[styles.field, style]}>
       {(label || extra) && (
@@ -81,13 +128,19 @@ export function FieldFrame({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const grouped = useGrouped();
+  const lift = useBlockLift();
+  const fill = useFill();
+  // Num cartão, quem tem fundo e cantos é ele.
+  if (useFieldLook() !== 'block')
+    return <View style={[styles.flat, disabled && styles.disabled, style]}>{children}</View>;
   return (
     <View
       style={[
         styles.frame,
-        useGrouped() && styles.block,
-        useBlockLift(),
-        { backgroundColor: useFill() },
+        grouped && styles.block,
+        lift,
+        { backgroundColor: fill },
         invalid && { borderColor: colors.alert },
         focused && { borderColor: invalid ? colors.alert : colors.link },
         disabled && styles.disabled,
@@ -140,7 +193,15 @@ export function TextField({
 }: TextFieldProps) {
   const [focused, setFocused] = useState(false);
   return (
-    <Field label={label} required={required} error={error} hint={hint} extra={extra} style={style}>
+    <Field
+      label={label}
+      required={required}
+      error={error}
+      hint={hint}
+      extra={extra}
+      tall={multiline}
+      style={style}
+    >
       <FieldFrame focused={focused} invalid={!!error} disabled={disabled} style={multiline && styles.area}>
         {icon && <Icon name={icon} color={colors.muted} style={styles.leading} />}
         {!!prefix && (
@@ -524,6 +585,22 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1 },
   aside: { paddingHorizontal: space.lg },
   block: { borderRadius: radius.card, paddingHorizontal: space.xs },
+  cell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: sizes.touch,
+    paddingLeft: space.sm,
+    paddingRight: space.sm,
+  },
+  cellNamed: { paddingLeft: space.xl },
+  cellLabel: { width: '36%' },
+  cellControl: { flex: 1, minWidth: 0 },
+  cellTall: { paddingHorizontal: space.sm, paddingTop: space.md },
+  cellTop: { paddingHorizontal: space.md },
+  cellExtra: { alignItems: 'flex-start', paddingHorizontal: space.xl, paddingBottom: space.sm },
+  cellNote: { paddingHorizontal: space.xl, paddingBottom: space.sm },
+  bare: { flex: 1, minWidth: 0 },
+  flat: { flexDirection: 'row', alignItems: 'center', minHeight: sizes.touch },
   frame: {
     flexDirection: 'row',
     alignItems: 'center',

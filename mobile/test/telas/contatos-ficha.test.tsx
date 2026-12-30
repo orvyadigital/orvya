@@ -368,3 +368,61 @@ describe('notificações do contato', () => {
     expect(screen.queryByRole('button', { name: /^Remover notificação/ })).toBeNull();
   });
 });
+
+describe('visão geral', () => {
+  const OVERVIEW = { me: person({ features: { contactOverview: true } }) };
+  const EMPTY = { total: 0, items: [] };
+  const PEEK = {
+    charges: null,
+    activities: {
+      total: 1,
+      overdue: 1,
+      items: [
+        {
+          id: 'a1',
+          type: 'TASK',
+          title: 'Pedir documentos',
+          dueDate: '2026-12-10',
+          startAt: null,
+          allDay: false,
+          overdue: true,
+          responsibleName: 'Carla Mendes',
+        },
+      ],
+    },
+    signatures: EMPTY,
+    whatsapp: null,
+  };
+  const NOTE = {
+    id: 'i1',
+    kind: 'NOTE',
+    at: '2026-12-15T15:00:00.000Z',
+    dateOnly: false,
+    title: 'Primeira reunião',
+    text: 'Trouxe o contrato.',
+    by: 'Carla Mendes',
+    status: null,
+    targetId: 'at1',
+    matter: null,
+  };
+  const timeline = { items: [NOTE], nextCursor: null, types: ['NOTE', 'ACTIVITY'] };
+
+  test('é a primeira seção, com o que está em aberto e a linha do tempo', async () => {
+    await openContact(
+      '/contatos/c-ana',
+      { 'GET /contacts/:id/peek': PEEK, 'GET /contacts/:id/timeline': timeline },
+      OVERVIEW,
+    );
+    expect(await screen.findByText('Pedir documentos')).toBeTruthy();
+    expect(screen.getByText('Atrasada, 10/12/2026 · Carla Mendes')).toBeTruthy();
+    expect(await screen.findByText('Primeira reunião')).toBeTruthy();
+    expect(tabs()[0]).toMatch(/^Visão geral/);
+  });
+
+  test('com uma API anterior, a ficha abre no cadastro', async () => {
+    await openContact();
+    await screen.findByRole('header', { name: 'Ana Souza Lima' });
+    expect(tabs()[0]).toMatch(/^Cadastro/);
+    expect(server.sent('GET /contacts/c-ana/peek')).toHaveLength(0);
+  });
+});

@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useCursorList, type CursorPage } from '@/lib/lists';
+import { usePerms } from '@/lib/auth';
 import { useRefreshAreas } from '@/lib/refresh';
 import { queryOf, type ContactFilters } from './filters';
 import { findByChannel } from './find';
+import type { ContactPeek, TimelineItem, TimelinePage, TimelineType } from './overview';
 import type { Contact, ContactListItem, ContactNotification, ContactsPage, ContactSummary } from './types';
 
 async function fetchContacts(filters: ContactFilters, cursor: string | undefined, signal: AbortSignal) {
@@ -19,19 +21,21 @@ async function fetchContacts(filters: ContactFilters, cursor: string | undefined
   return api.get<ContactsPage>('/contacts', { ...queryOf({ ...filters, q: '' }), ids }, { signal });
 }
 
-export function useContacts(filters: ContactFilters) {
+export function useContacts(filters: ContactFilters, enabled = true) {
   return useCursorList<ContactListItem, ContactsPage>({
     queryKey: ['contacts', 'list', filters],
     fetchPage: (cursor, signal) => fetchContacts(filters, cursor, signal),
+    enabled,
   });
 }
 
 export const contactKey = (id: string) => ['contacts', 'detail', id];
 
-export function useContact(id: string) {
+export function useContact(id: string, enabled = true) {
   return useQuery({
     queryKey: contactKey(id),
     queryFn: ({ signal }) => api.get<Contact>(`/contacts/${id}`, undefined, { signal }),
+    enabled,
   });
 }
 
@@ -40,6 +44,29 @@ export function useContactSummary(id: string) {
   return useQuery({
     queryKey: ['contacts', 'summary', id],
     queryFn: ({ signal }) => api.get<ContactSummary>(`/contacts/${id}/summary`, undefined, { signal }),
+  });
+}
+
+/** O que está em aberto com o contato: na Visão geral dele e nos dados da conversa do WhatsApp. */
+export function useContactPeek(id: string | null) {
+  const enabled = usePerms().feature('contactOverview');
+  return useQuery({
+    queryKey: ['contacts', 'peek', id],
+    queryFn: ({ signal }) => api.get<ContactPeek>(`/contacts/${id}/peek`, undefined, { signal }),
+    enabled: enabled && !!id,
+  });
+}
+
+/** Tudo o que o escritório fez com o contato, do mais recente para o mais antigo. */
+export function useContactTimeline(id: string, { q, types }: { q: string; types: TimelineType[] }) {
+  return useCursorList<TimelineItem, TimelinePage>({
+    queryKey: ['contacts', 'timeline', id, { q, types }],
+    fetchPage: (cursor, signal) =>
+      api.get<TimelinePage>(
+        `/contacts/${id}/timeline`,
+        { q: q || null, types: types.join(',') || null, cursor },
+        { signal },
+      ),
   });
 }
 

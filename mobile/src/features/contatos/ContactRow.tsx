@@ -2,10 +2,11 @@ import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
 import type { MenuAction, MenuIcon } from '@/components/Menu';
-import { Row, RowText, RowTitle } from '@/components/Row';
+import { Row, RowMeta, RowText, RowTitle } from '@/components/Row';
 import { TagChips } from '@/features/etiquetas/Tags';
 import { SwipeRow, type SwipeAction } from '@/components/SwipeRow';
 import { ask } from '@/lib/dialogs';
+import { relative } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { KindIcon } from './KindIcon';
 import { documentLabel, joined, KIND_LABEL, spoken } from './labels';
@@ -36,7 +37,14 @@ async function callOne(options: MenuAction[]) {
 }
 
 /** Contato na lista: abre ao tocar; ao arrastar ou segurar, as ações que dá para fazer com ele. */
-export function ContactRow({ contact }: { contact: ContactListItem }) {
+export function ContactRow({
+  contact,
+  showLast,
+}: {
+  contact: ContactListItem;
+  /** Lista filtrada ou ordenada pela última interação: a linha diz qual foi. */
+  showLast?: boolean;
+}) {
   const { call, whatsapp, email, edit, remove } = useContactActions(contact);
   const manage: (SwipeAction & MenuAction & { icon: MenuIcon })[] = [];
   if (edit)
@@ -59,6 +67,12 @@ export function ContactRow({ contact }: { contact: ContactListItem }) {
   };
   const { name, kind, isClient, nickname, phones, emails, documents, tags } = contact;
   const details = joined(nickname, phones[0]?.number, emails[0]?.address) || documentLabel(documents) || '—';
+  const last =
+    showLast && contact.lastInteractionAt !== undefined
+      ? contact.lastInteractionAt
+        ? `Última interação ${relative(contact.lastInteractionAt)}`
+        : 'Nenhuma interação'
+      : null;
   return (
     <SwipeRow
       leading={
@@ -76,6 +90,7 @@ export function ContactRow({ contact }: { contact: ContactListItem }) {
           KIND_LABEL[kind],
           isClient ? 'Cliente' : 'Contato',
           details !== '—' && spoken(details),
+          last,
           tags.length > 0 && `Etiquetas: ${tags.map((tag) => tag.name).join(', ')}`,
         ]
           .filter(Boolean)
@@ -89,6 +104,7 @@ export function ContactRow({ contact }: { contact: ContactListItem }) {
           {isClient && <Badge tone="info">Cliente</Badge>}
         </View>
         <RowText muted>{details}</RowText>
+        {last && <RowMeta icon="clock">{last}</RowMeta>}
         <TagChips tags={tags} max={2} />
       </Row>
     </SwipeRow>

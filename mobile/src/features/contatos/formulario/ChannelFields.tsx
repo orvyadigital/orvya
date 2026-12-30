@@ -1,7 +1,7 @@
 import { CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL } from '@orvya/shared';
 import { MaskField, TextField } from '@/components/Field';
+import { TypedRow } from '@/components/FieldCard';
 import { SelectField } from '@/components/Select';
-import { FieldPair } from '@/components/FieldPair';
 import { DuplicateWarning, type Duplicates } from './Duplicates';
 import { optionsOf } from './IdentityFields';
 import { Repeatable } from './Repeatable';
@@ -29,20 +29,22 @@ export function ChannelFields({ form, duplicates }: { form: ContactForm; duplica
         onAdd={() => set({ phones: [...phones, newPhone()] })}
         onRemove={(row) => set({ phones: phones.filter((other) => other !== row) })}
       >
-        {(row, remove) => {
+        {(row) => {
           const change = (patch: Partial<typeof row>) =>
             set({ phones: phones.map((other) => (other === row ? { ...row, ...patch } : other)) });
           return (
             <>
-              <SelectField
-                label="Tipo"
-                sheetTitle="Tipo de telefone"
-                extra={remove}
-                value={row.type}
-                onChange={(type) => type && change({ type })}
-                options={withCurrent(PHONE_TYPES, row.type)}
-              />
-              <FieldPair>
+              <TypedRow
+                type={
+                  <SelectField
+                    label="Tipo"
+                    sheetTitle="Tipo de telefone"
+                    value={row.type}
+                    onChange={(type) => type && change({ type })}
+                    options={withCurrent(PHONE_TYPES, row.type)}
+                  />
+                }
+              >
                 <MaskField
                   mask="phone"
                   label="Número"
@@ -52,12 +54,12 @@ export function ChannelFields({ form, duplicates }: { form: ContactForm; duplica
                   error={rowErrors(errors, values, 'phones', row).number}
                   placeholder="(00) 00000-0000"
                 />
-                <TextField
-                  label="Operadora"
-                  value={row.operator}
-                  onChangeText={(operator) => change({ operator })}
-                />
-              </FieldPair>
+              </TypedRow>
+              <TextField
+                label="Operadora"
+                value={row.operator}
+                onChangeText={(operator) => change({ operator })}
+              />
             </>
           );
         }}
@@ -73,19 +75,21 @@ export function ChannelFields({ form, duplicates }: { form: ContactForm; duplica
         onAdd={() => set({ emails: [...emails, newEmail()] })}
         onRemove={(row) => set({ emails: emails.filter((other) => other !== row) })}
       >
-        {(row, remove) => {
+        {(row) => {
           const change = (patch: Partial<typeof row>) =>
             set({ emails: emails.map((other) => (other === row ? { ...row, ...patch } : other)) });
           return (
-            <>
-              <SelectField
-                label="Tipo"
-                sheetTitle="Tipo de e-mail"
-                extra={remove}
-                value={row.type}
-                onChange={(type) => type && change({ type })}
-                options={withCurrent(PLACE_TYPES, row.type)}
-              />
+            <TypedRow
+              type={
+                <SelectField
+                  label="Tipo"
+                  sheetTitle="Tipo de e-mail"
+                  value={row.type}
+                  onChange={(type) => type && change({ type })}
+                  options={withCurrent(PLACE_TYPES, row.type)}
+                />
+              }
+            >
               <TextField
                 label="Email"
                 required
@@ -97,7 +101,7 @@ export function ChannelFields({ form, duplicates }: { form: ContactForm; duplica
                 autoCapitalize="none"
                 autoCorrect={false}
               />
-            </>
+            </TypedRow>
           );
         }}
       </Repeatable>
@@ -112,11 +116,10 @@ export function ChannelFields({ form, duplicates }: { form: ContactForm; duplica
         onAdd={() => set({ websites: [...websites, newSite()] })}
         onRemove={(row) => set({ websites: websites.filter((other) => other !== row) })}
       >
-        {(row, remove) => (
+        {(row) => (
           <TextField
             label="Site"
             required
-            extra={remove}
             value={row.url}
             onChangeText={(url) =>
               set({ websites: websites.map((other) => (other === row ? { ...row, url } : other)) })
