@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { FilterCheckboxGroup, Icon, IconButton, Popover } from '@orvya/ui';
+import { FilterCheckboxGroup, Icon, CircleIconButton, Popover } from '@orvya/ui';
 import { useHiddenColumns } from './useListViews';
 
 /**
@@ -14,7 +14,7 @@ export function ColumnsMenu({ columns }: { columns: { key: string; label: string
   return (
     <>
       {/* Só o ícone (16/12/2026; antes, "Colunas" com texto); o nome, com a contagem, fica na dica e no leitor de tela. */}
-      <IconButton
+      <CircleIconButton
         ref={anchor}
         label={hidden.length ? `Colunas (${visible.length} visíveis)` : 'Colunas'}
         title={hidden.length ? `Colunas (${visible.length} visíveis)` : 'Colunas'}
@@ -23,7 +23,7 @@ export function ColumnsMenu({ columns }: { columns: { key: string; label: string
         onClick={() => setOpen((value) => !value)}
       >
         <Icon name="table" />
-      </IconButton>
+      </CircleIconButton>
       <Popover
         anchor={anchor}
         open={open}

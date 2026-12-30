@@ -11,7 +11,7 @@ import {
   Field,
   FormRow,
   Icon,
-  IconButton,
+  CircleIconButton,
   TextInput,
   useConfirm,
   useToast,
@@ -296,13 +296,13 @@ export function RgpsHeaderActions<I extends object>({ editor }: { editor: RgpsEd
           {RGPS_STATUS_LABEL[editor.detail.data.status]}
         </Badge>
       )}
-      <IconButton label="Duplicar" disabled={editor.busy || editor.readOnly} onClick={editor.duplicate}>
+      <CircleIconButton label="Duplicar" disabled={editor.busy || editor.readOnly} onClick={editor.duplicate}>
         <Icon name="copy" />
-      </IconButton>
+      </CircleIconButton>
       {editor.editable && (
-        <IconButton label="Excluir" disabled={editor.busy || editor.running} onClick={editor.remove}>
+        <CircleIconButton label="Excluir" disabled={editor.busy || editor.running} onClick={editor.remove}>
           <Icon name="trash-alt" />
-        </IconButton>
+        </CircleIconButton>
       )}
     </>
   );

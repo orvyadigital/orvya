@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ACTIVITY_TITLE_TYPES } from '@orvya/shared';
 import { Icon, PageHeader, SectionsInMenu, Tabs, type IconName, type TabSection } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { DropdownMenuItem, DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
 import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
+import { HoverMenu } from '@/layouts/HoverMenu';
 import { useMe, usePerms } from '@/lib/auth';
 import { useCaptainStatus } from '@/modules/captain/api';
 import { CAPTAIN_CONFIG_SECTIONS, KNOWLEDGE_SECTIONS } from '@/modules/captain/configLinks';
@@ -25,7 +27,7 @@ export const TABLE_SECTIONS: {
 ];
 
 /**
- * Seções dentro de cada parte das configurações (Acesso, Integrações, Orvya IA, Tabelas): subitens do menu lateral ou,
+ * Seções dentro de cada parte das configurações (Acesso, Integrações, Orvya IA, Tabelas): lista ao lado do item do menu ou,
  * em tela estreita, o menu da aba (TabSectionMenu). A seção aberta vem do endereço.
  */
 function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
@@ -82,7 +84,7 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
       },
       {
         key: 'agenda',
-        label: 'Agenda no calendário',
+        label: 'Agenda',
         icon: <Icon name="calendar-alt" />,
         to: '/app/integrations/agenda',
         active: at('/app/integrations/agenda'),
@@ -244,7 +246,10 @@ export function AdminLayout({ active, children }: { active: AdminTabKey; childre
 
 const MENU_LABEL = 'Seções das configurações';
 
-/** Itens com a altura, o fundo e o ícone dos do menu principal; o item aberto mostra as seções dele logo abaixo. */
+/**
+ * Itens com a altura, o fundo e o ícone dos do menu principal. O que tem seções as abre ao lado, com o mouse em cima e sem
+ * ação no clique (30/12/2026, pedido do dono; antes, logo abaixo do item aberto).
+ */
 function AdminMenu({ active, items }: { active: AdminTabKey; items: ReturnType<typeof useAdminTabItems> }) {
   return (
     <nav aria-label={MENU_LABEL}>
@@ -254,44 +259,57 @@ function AdminMenu({ active, items }: { active: AdminTabKey; items: ReturnType<t
           .map((item) => {
             const open = item.key === active;
             const sections = item.sectionMenu?.filter((section) => !section.hidden) ?? [];
-            const nested = sections.length > 1;
+            const label = (
+              <>
+                {item.icon}
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              </>
+            );
+            if (sections.length < 2)
+              return (
+                <li key={item.key}>
+                  <Link
+                    to={tabHref(item.key)}
+                    aria-current={open ? 'page' : undefined}
+                    className={cn(sidebarNavigationItemClass, 'h-9 px-3 no-underline')}
+                  >
+                    {label}
+                  </Link>
+                </li>
+              );
             // Sem a seção no endereço (/app/integrations), a página abre a primeira.
-            const current = sections.find((section) => section.active) ?? sections[0];
+            const current = open && (sections.find((section) => section.active) ?? sections[0]);
             return (
               <li key={item.key}>
-                <Link
-                  to={tabHref(item.key)}
-                  aria-current={open && !nested ? 'page' : undefined}
-                  className={cn(sidebarNavigationItemClass, 'h-9 px-3 no-underline')}
+                <HoverMenu
+                  trigger={
+                    <button
+                      type="button"
+                      aria-current={open || undefined}
+                      className={cn(
+                        sidebarNavigationItemClass,
+                        'h-9 cursor-default border-0 bg-transparent px-3 aria-expanded:bg-sidebar-accent',
+                      )}
+                    >
+                      {label}
+                      <Icon name="angle-right" className="size-3.5! shrink-0" aria-hidden />
+                    </button>
+                  }
                 >
-                  {item.icon}
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {nested && (
-                    <Icon
-                      name={open ? 'angle-down' : 'angle-right'}
-                      className="size-3.5! shrink-0"
-                      aria-hidden
-                    />
-                  )}
-                </Link>
-                {open && nested && (
-                  <ul aria-label={item.label} className="m-0 mt-px flex list-none flex-col gap-px p-0">
-                    {sections.map((section, index) => (
-                      <li key={section.key}>
-                        {section.divider && index > 0 && (
-                          <span aria-hidden className="my-1 mr-3 ml-9 block h-px bg-border" />
-                        )}
-                        <Link
-                          to={section.to}
-                          aria-current={section === current ? 'page' : undefined}
-                          className={cn(sidebarNavigationItemClass, 'h-8 py-0 pr-3 pl-9 no-underline')}
-                        >
+                  {sections.map((section, index) => (
+                    <Fragment key={section.key}>
+                      {section.divider && index > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuItem
+                        asChild
+                        className="py-0 text-popover-foreground no-underline aria-[current=page]:bg-accent"
+                      >
+                        <Link to={section.to} aria-current={section === current ? 'page' : undefined}>
                           <span className="min-w-0 truncate">{section.label}</span>
                         </Link>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                      </DropdownMenuItem>
+                    </Fragment>
+                  ))}
+                </HoverMenu>
               </li>
             );
           })}

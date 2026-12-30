@@ -5,6 +5,7 @@ import { cn } from 'cn';
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { InputGroup, InputGroupAddon } from '@orvya/ui/shadcn/input-group';
+import { MenuIcons } from '../menu-icons';
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {
   return (
@@ -72,6 +73,7 @@ function CommandList({
   className,
   label,
   'aria-label': ariaLabel,
+  children,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.List>) {
   return (
@@ -84,7 +86,9 @@ function CommandList({
         className,
       )}
       {...props}
-    />
+    >
+      <MenuIcons>{children}</MenuIcons>
+    </CommandPrimitive.List>
   );
 }
 

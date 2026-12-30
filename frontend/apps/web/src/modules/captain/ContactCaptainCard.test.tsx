@@ -64,17 +64,19 @@ function mount(stored: ContactInsights, features = STATUS) {
   );
 }
 
-it('mostra pendências e cobranças antes de gerar e gera os tópicos com fonte clicável', async () => {
+it('mostra só o botão antes de gerar e, depois, os tópicos, as pendências e as cobranças', async () => {
   mount(EMPTY);
-  expect(await screen.findByText('Réplica')).toBeTruthy();
-  expect(screen.getByText('Vencida')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Fatura 7' }).getAttribute('href')).toBe('/app/financial/bills/b1');
+  const generate = await screen.findByRole('button', { name: 'Gerar insights do cliente' });
+  expect(screen.queryByText('Réplica')).toBeNull();
   const post = vi.spyOn(api, 'post').mockResolvedValue(GENERATED as never);
-  fireEvent.click(screen.getByRole('button', { name: 'Gerar insights do cliente' }));
+  fireEvent.click(generate);
   await waitFor(() => expect(post).toHaveBeenCalledWith('/captain/tasks/contacts/c1', {}));
   expect(await screen.findByText('Prazo de réplica vencido')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Maria x Banco' }).getAttribute('href')).toBe('/app/matters/m1');
   expect(screen.getByRole('button', { name: 'Refazer' })).toBeTruthy();
+  expect(screen.getByText('Réplica')).toBeTruthy();
+  expect(screen.getByText('Vencida')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Fatura 7' }).getAttribute('href')).toBe('/app/financial/bills/b1');
 });
 
 it('fica escondido quando o Orvya IA não tem a funcionalidade', async () => {

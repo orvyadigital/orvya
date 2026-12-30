@@ -64,7 +64,7 @@ export function AttachmentList<T extends { id: string; name: string }>({
               'group/row flex min-w-0 items-center gap-2 border-b border-border',
               plain
                 ? 'min-h-10 px-0 py-1.5 last:border-b-0'
-                : 'px-[var(--size-list-inset)] py-1 focus-within:bg-list-hover hover:bg-list-hover',
+                : 'px-[var(--size-list-inset)] py-1 has-focus-visible:bg-list-hover hover:bg-list-hover',
             )}
           >
             {!!bulkActions?.length && (
@@ -88,7 +88,7 @@ export function AttachmentList<T extends { id: string; name: string }>({
               <FileTypeIcon fileName={file.name} size={plain ? 'xs' : 'md'} />
               <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
             </Button>
-            {/* Na lista `plain`, a lixeira fica sempre visível, em vermelho (o hover num vermelho um pouco mais claro, sem fundo). */}
+            {/* Na lista `plain`, a lixeira fica sempre visível, em vermelho (o hover num vermelho um pouco mais claro). */}
             {(onRemove || onOpen) && (
               <div
                 className={cn(
@@ -100,9 +100,7 @@ export function AttachmentList<T extends { id: string; name: string }>({
                 {onOpen && (
                   <RowActionButton
                     label={`Baixar ${file.name}`}
-                    size="icon-sm"
                     disabled={disabled || selection.busy}
-                    className={plain ? 'hover:bg-transparent! hover:text-foreground!' : undefined}
                     onClick={() => onDownload(file)}
                   >
                     <Icon name="download" />
@@ -111,11 +109,8 @@ export function AttachmentList<T extends { id: string; name: string }>({
                 {onRemove && (
                   <RowActionButton
                     label={`Excluir ${file.name}`}
-                    size="icon-sm"
                     disabled={disabled || selection.busy}
-                    className={
-                      plain ? 'text-destructive! hover:bg-transparent! hover:text-destructive/80!' : undefined
-                    }
+                    className={plain ? 'text-destructive! hover:text-destructive/80!' : undefined}
                     onClick={() => onRemove(file)}
                   >
                     <Icon name="trash-alt" />

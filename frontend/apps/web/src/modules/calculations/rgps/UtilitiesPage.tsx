@@ -17,7 +17,7 @@ import {
   FormRow,
   FormStack,
   Icon,
-  IconButton,
+  CircleIconButton,
   MoneyInput,
   PageHeader,
   SearchField,
@@ -929,14 +929,14 @@ function TcSimulator() {
                     {row ? `${formatDuration(row.simple, 'full')}${row.concurrent ? ' *' : ''}` : '—'}
                   </TableCell>
                   <TableCell>
-                    <IconButton
+                    <CircleIconButton
                       label={`Remover o período ${i + 1}`}
                       onClick={() =>
                         setPeriods((ps) => (ps.length === 1 ? [newTcPeriod()] : ps.filter((_, j) => j !== i)))
                       }
                     >
                       <Icon name="trash-alt" />
-                    </IconButton>
+                    </CircleIconButton>
                   </TableCell>
                 </TableRow>
               );

@@ -12,8 +12,8 @@ const whole = (value: number) => String(Math.max(0, Math.floor(value)));
 
 /**
  * Saldo de créditos do Orvya IA no mês, no cabeçalho principal, ao lado da pesquisa (22/12/2026, a pedido do dono; antes,
- * no topo do chat): só a marca, numa pílula com a mesma borda da pesquisa. Em amarelo a partir de 20% e
- * em vermelho quando acabou. Sem dica no hover. O clique abre um novo chat sempre na
+ * no topo do chat): a pílula dos botões do Orvya IA (`.captain-ask`) sempre aberta, com "Créditos: 2003" (30/12/2026, pedido
+ * do dono); no celular, só a marca. Em amarelo a partir de 20% e em vermelho quando acabou. O clique abre um novo chat sempre na
  * barra lateral, na largura padrão (23/12/2026, pedido do dono). Só aparece para quem usa o Orvya IA.
  */
 export function CaptainCreditsBadge() {
@@ -26,16 +26,17 @@ export function CaptainCreditsBadge() {
   const state = credits.blocked ? 'blocked' : credits.low ? 'low' : undefined;
   const content = (
     <>
-      <CaptainMark size={20} />
-      {/* Só o ícone aparece: o saldo fica para o leitor de tela. */}
-      <span className="sr-only">{credits.blocked ? 'Sem créditos de IA' : `Créditos de IA: ${left}`}</span>
+      <span className="captain-credits-mark">
+        <CaptainMark />
+      </span>
+      <span className="captain-credits-label">Créditos: {left}</span>
     </>
   );
   return chat.visible ? (
     <Link
       to={CAPTAIN_CHAT_PATH}
       data-state={state}
-      className="captain-credits no-underline"
+      className="captain-ask captain-credits"
       onClick={(e) => {
         if (!assistant || e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();
@@ -45,10 +46,10 @@ export function CaptainCreditsBadge() {
       }}
     >
       {content}
-      <span className="sr-only">, abrir novo chat</span>
+      <span className="sr-only">, abrir novo chat do Orvya IA</span>
     </Link>
   ) : (
-    <span data-state={state} className="captain-credits">
+    <span data-state={state} className="captain-ask captain-credits">
       {content}
     </span>
   );

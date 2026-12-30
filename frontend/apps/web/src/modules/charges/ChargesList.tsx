@@ -15,6 +15,7 @@ import {
   FilterButton,
   FilterPanel,
   Icon,
+  CircleIconButton,
   IconButton,
   REFRESH_BUTTON,
   Pagination,
@@ -968,10 +969,8 @@ export function ChargesList({
                 align="end"
                 items={efiMenu(r)}
                 trigger={(p) => (
-                  <IconButton
+                  <CircleIconButton
                     label={`Ações de ${r.customerName}`}
-                    variant="ghost"
-                    size="icon-sm"
                     {...p}
                     onClick={(e?: unknown) => {
                       (e as { stopPropagation?: () => void } | undefined)?.stopPropagation?.();
@@ -979,30 +978,23 @@ export function ChargesList({
                     }}
                   >
                     <Icon name="ellipsis-v" />
-                  </IconButton>
+                  </CircleIconButton>
                 )}
               />
             ) : (
               <>
                 {!perms.readOnly && contactLinks && (
-                  <IconButton
-                    label={contactLabel(r)}
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => setLinkingContact(r)}
-                  >
+                  <CircleIconButton label={contactLabel(r)} onClick={() => setLinkingContact(r)}>
                     <Icon name="user" />
-                  </IconButton>
+                  </CircleIconButton>
                 )}
                 {invoices && (
-                  <IconButton
+                  <CircleIconButton
                     label={
                       r.invoice
                         ? `Nota fiscal: ${r.invoice.number ? `nº ${r.invoice.number}` : r.invoice.status === 'SCHEDULED' ? 'agendada' : 'ver situação'}`
                         : 'Emitir nota fiscal'
                     }
-                    variant="ghost"
-                    size="icon-sm"
                     disabled={perms.readOnly && !r.invoice}
                     title={readOnlyTitle}
                     onClick={() => setInvoicing(r)}
@@ -1013,9 +1005,9 @@ export function ChargesList({
                     }
                   >
                     <Icon name="receipt" />
-                  </IconButton>
+                  </CircleIconButton>
                 )}
-                <IconButton
+                <CircleIconButton
                   label={
                     r.editable
                       ? 'Editar cobrança'
@@ -1023,35 +1015,29 @@ export function ChargesList({
                         ? 'Edite pelo lançamento ou fatura de origem'
                         : 'Somente cobranças em aberto podem ser editadas'
                   }
-                  variant="ghost"
-                  size="icon-sm"
                   disabled={perms.readOnly || !r.editable}
                   title={readOnlyTitle}
                   onClick={() => setEditing(r)}
                 >
                   <Icon name="edit" />
-                </IconButton>
-                <IconButton
+                </CircleIconButton>
+                <CircleIconButton
                   label={r.printable ? 'Imprimir boleto' : 'Boleto indisponível'}
-                  variant="ghost"
-                  size="icon-sm"
                   disabled={!r.printable}
                   onClick={() => boletos([r], 'print')}
                 >
                   <Icon name="print" />
-                </IconButton>
-                <IconButton
+                </CircleIconButton>
+                <CircleIconButton
                   label={
                     r.removable ? 'Remover cobrança' : 'Cobranças pagas ou encerradas não podem ser removidas'
                   }
-                  variant="ghost"
-                  size="icon-sm"
                   disabled={perms.readOnly || !r.removable}
                   title={readOnlyTitle}
                   onClick={() => askRemove([r])}
                 >
                   <Icon name="trash-alt" />
-                </IconButton>
+                </CircleIconButton>
               </>
             )
           }

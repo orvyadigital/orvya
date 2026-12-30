@@ -15,7 +15,7 @@ import {
   EmptyState,
   Field,
   FormSection,
-  IconButton,
+  CircleIconButton,
   Kpi,
   KpiRow,
   Modal,
@@ -180,9 +180,9 @@ export default function ContactDetailPage() {
               // As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
               // primeiro e mantém o azul, por ser a ação principal da página.
               trigger={(p) => (
-                <IconButton variant="default" label="Adicionar ao contato" {...p}>
+                <CircleIconButton label="Adicionar ao contato" {...p}>
                   <Icon name="plus" />
-                </IconButton>
+                </CircleIconButton>
               )}
               items={[
                 { label: 'Processo', onClick: () => quickAdd('MATTER', ctx) },
@@ -195,17 +195,17 @@ export default function ContactDetailPage() {
             />
             <TagPicker part="button" entity="CONTACT" id={c.id} tags={c.tags} />
             {!perms.readOnly && (
-              <IconButton label="Enviar mensagem" onClick={() => setSending(true)}>
+              <CircleIconButton label="Enviar mensagem" onClick={() => setSending(true)}>
                 <Icon name="paper-plane" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {c.canEdit && (
-              <IconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
+              <CircleIconButton label="Editar contato" onClick={() => navigate(`/app/contacts/${id}/edit`)}>
                 <Icon name="edit" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {c.canDelete && (
-              <IconButton
+              <CircleIconButton
                 label="Excluir contato"
                 onClick={async () => {
                   if (
@@ -220,7 +220,7 @@ export default function ContactDetailPage() {
                 }}
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             )}
           </>
         }
@@ -458,29 +458,29 @@ function DataTab({ c }: { c: Contact }) {
     { title: 'Outros documentos', items: pf ? filled(otherDocs) : [] },
     { title: 'Conta bancária', items: filled(bank) },
   ].filter((s) => s.items.length > 0);
-  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Orvya IA vem antes, na largura toda.
+  // Seções lado a lado a partir de 1280 px; abaixo disso, uma embaixo da outra. O Orvya IA fecha a Identificação.
   return (
-    <>
-      <ContactCaptainCard contactId={c.id} />
-      <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 xl:grid-cols-2">
-        <FormSection title="Identificação">
-          <DescriptionList items={identity} />
+    <div className="grid grid-cols-1 items-start gap-x-10 gap-y-8 xl:grid-cols-2">
+      <FormSection title="Identificação">
+        <DescriptionList items={identity} />
+        <div className="mt-4 empty:hidden">
+          <ContactCaptainCard contactId={c.id} />
+        </div>
+      </FormSection>
+      <FormSection title="Contato">
+        <DescriptionList items={contactItems} />
+      </FormSection>
+      {optional.map((s) => (
+        <FormSection key={s.title} title={s.title}>
+          <DescriptionList items={s.items} />
         </FormSection>
-        <FormSection title="Contato">
-          <DescriptionList items={contactItems} />
+      ))}
+      {c.comments && (
+        <FormSection title="Comentários">
+          <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
         </FormSection>
-        {optional.map((s) => (
-          <FormSection key={s.title} title={s.title}>
-            <DescriptionList items={s.items} />
-          </FormSection>
-        ))}
-        {c.comments && (
-          <FormSection title="Comentários">
-            <p className="m-0 whitespace-pre-wrap">{c.comments}</p>
-          </FormSection>
-        )}
-      </div>
-    </>
+      )}
+    </div>
   );
 }
 
@@ -548,22 +548,17 @@ function DocumentsTab({ id }: { id: string }) {
         ]}
         actions={(r) =>
           r.url ? (
-            <IconButton
-              label="Abrir link"
-              variant="ghost"
-              onClick={() => window.open(r.url!, '_blank', 'noopener')}
-              size="icon-sm"
-            >
+            <CircleIconButton label="Abrir link" onClick={() => window.open(r.url!, '_blank', 'noopener')}>
               <Icon name="external-link" />
-            </IconButton>
+            </CircleIconButton>
           ) : (
             <>
-              <IconButton label="Abrir documento" variant="ghost" onClick={() => open(r)} size="icon-sm">
+              <CircleIconButton label="Abrir documento" onClick={() => open(r)}>
                 <Icon name="eye" />
-              </IconButton>
-              <IconButton label="Baixar" variant="ghost" onClick={() => download(r)} size="icon-sm">
+              </CircleIconButton>
+              <CircleIconButton label="Baixar" onClick={() => download(r)}>
                 <Icon name="download" />
-              </IconButton>
+              </CircleIconButton>
             </>
           )
         }
@@ -982,10 +977,9 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
           },
         ]}
         actions={(r) => (
-          <IconButton
+          <CircleIconButton
             label="Remover notificação"
             disabled={perms.readOnly || del.isPending}
-            variant="ghost"
             onClick={async () => {
               if (
                 await confirm({
@@ -997,10 +991,9 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
               )
                 del.mutate(r.id);
             }}
-            size="icon-sm"
           >
             <Icon name="trash-alt" />
-          </IconButton>
+          </CircleIconButton>
         )}
         empty={
           <EmptyState

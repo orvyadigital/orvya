@@ -13,7 +13,7 @@ import {
   FormRow,
   FormStack,
   Icon,
-  IconButton,
+  CircleIconButton,
   MoneyInput,
   PageHeader,
   PageLoading,
@@ -663,13 +663,13 @@ function BenefitsEditor({
                 <span className="text-sm font-medium">
                   {paid ? 'Benefício pago' : 'Benefício devido'} {i + 1}
                 </span>
-                <IconButton
+                <CircleIconButton
                   className="ml-auto"
                   label={`Remover ${paid ? 'o benefício pago' : 'o benefício devido'} ${i + 1}`}
                   onClick={() => onChange(items.filter((_, j) => j !== i))}
                 >
                   <Icon name="trash-alt" />
-                </IconButton>
+                </CircleIconButton>
               </div>
               <FormRow cols={4}>
                 <Field label="Espécie" required>
@@ -1088,12 +1088,12 @@ function DebtsCard({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
                 checked={d.baseHonorariosMulta === true}
                 onCheckedChange={(c) => set(i, { baseHonorariosMulta: c === true })}
               />
-              <IconButton
+              <CircleIconButton
                 label={`Remover o débito ${i + 1}`}
                 onClick={() => patch({ outroDebitos: items.filter((_, j) => j !== i) })}
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             </div>
           </FormRow>
         ))}

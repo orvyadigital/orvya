@@ -68,7 +68,7 @@ export default function SignupScreensPage() {
         <nav aria-label="Telas" className="flex flex-col gap-5 lg:sticky lg:top-4 lg:self-start">
           {ACCESS_PREVIEW_GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-1">
-              <h2 className="m-0 px-2 text-xs font-medium text-muted-foreground">{group.title}</h2>
+              <h2 className="m-0 px-3 text-xs font-medium text-muted-foreground">{group.title}</h2>
               <ol className="m-0 flex list-none flex-col gap-0.5 p-0">
                 {group.screens.map((item) => {
                   const position = ACCESS_PREVIEW_SCREENS.findIndex((entry) => entry.id === item.id) + 1;
@@ -80,7 +80,7 @@ export default function SignupScreensPage() {
                         aria-current={active ? 'step' : undefined}
                         onClick={() => open(item.id)}
                         className={cn(
-                          'flex w-full cursor-pointer items-center gap-2 rounded-md border-0 bg-transparent px-2 py-1.5 text-left text-sm text-foreground hover:bg-muted',
+                          'flex w-full cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-3 py-1.5 text-left text-sm text-foreground hover:bg-muted',
                           active && 'bg-muted font-medium',
                         )}
                       >

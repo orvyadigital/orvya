@@ -9,7 +9,7 @@ import {
   Banner,
   Button,
   EmptyState,
-  IconButton,
+  CircleIconButton,
   PageHeader,
   useConfirm,
   useToast,
@@ -187,18 +187,15 @@ export default function PublicationSettingsPage() {
               ]}
               actions={(r) => (
                 <>
-                  <IconButton
+                  <CircleIconButton
                     label="Editar"
-                    variant="ghost"
                     onClick={() => setForm({ initial: r })}
                     disabled={perms.readOnly}
-                    size="icon-sm"
                   >
                     <Icon name="edit" />
-                  </IconButton>
-                  <IconButton
+                  </CircleIconButton>
+                  <CircleIconButton
                     label="Excluir"
-                    variant="ghost"
                     disabled={perms.readOnly}
                     onClick={async () => {
                       if (
@@ -211,10 +208,9 @@ export default function PublicationSettingsPage() {
                       )
                         del.mutate(r.id);
                     }}
-                    size="icon-sm"
                   >
                     <Icon name="trash-alt" />
-                  </IconButton>
+                  </CircleIconButton>
                 </>
               )}
             />

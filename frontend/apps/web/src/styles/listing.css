@@ -174,9 +174,6 @@
   width: 224px;
   height: 32px;
 }
-.page-toolbar [data-slot='search-box'] [data-slot='input-group'] {
-  border-radius: var(--identity-radius-control);
-}
 /* Seletor segmentado (ex.: Lista/Semana/Mês da Agenda) na altura da barra. */
 .page-toolbar .segmented {
   height: 32px;

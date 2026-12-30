@@ -1562,7 +1562,7 @@ function FullNav({
   menu: (chat: ChatSummary) => MenuItem[];
   onConfig: (href: string) => void;
 }) {
-  // O mesmo item do menu lateral do app (AppShell): 36 px, cantos de 8 px, peso 400 e ícone de 16 px.
+  // O mesmo item do menu lateral do app (AppShell): 36 px, em pílula, peso 400 e ícone de 16 px.
   const item = (current: boolean, glyph: BreezeGlyphName, label: string, onClick: () => void) => (
     <button
       type="button"
@@ -1638,7 +1638,7 @@ function FullNav({
                         </button>
                       )}
                     </TitleTip>
-                    <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100">
+                    <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 has-focus-visible:opacity-100 has-[[aria-expanded=true]]:opacity-100">
                       <Dropdown
                         align="end"
                         trigger={(p) => (
@@ -1795,7 +1795,7 @@ function HistoryView({
                           </button>
                         )}
                       </TitleTip>
-                      <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
+                      <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 has-focus-visible:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
                         <Dropdown
                           align="end"
                           trigger={(p) => (

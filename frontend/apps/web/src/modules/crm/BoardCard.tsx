@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useDraggable } from '@dnd-kit/core';
 import { ACTIVITY_TYPE_LABEL, formatCnj } from '@orvya/shared';
-import { Dropdown, Icon, IconButton } from '@orvya/ui';
+import { Dropdown, Icon, CircleIconButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { date, todayIso } from '@/lib/format';
@@ -140,15 +140,14 @@ export function BoardCard({
           <Dropdown
             align="end"
             trigger={(props) => (
-              <IconButton
+              <CircleIconButton
                 {...props}
                 label={`Ações de ${a.title}`}
-                variant="ghost"
                 size="icon-xs"
-                className="-mt-0.5 -mr-1 shrink-0 opacity-0 group-focus-within/card:opacity-100 group-hover/card:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
+                className="-mt-0.5 -mr-1 shrink-0 opacity-0 group-has-focus-visible/card:opacity-100 group-hover/card:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100"
               >
                 <Icon name="ellipsis-v" />
-              </IconButton>
+              </CircleIconButton>
             )}
             items={[
               { label: 'Abrir', icon: <Icon name="eye" />, onClick: onOpen },

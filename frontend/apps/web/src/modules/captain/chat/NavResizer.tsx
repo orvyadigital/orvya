@@ -31,9 +31,8 @@ function saveNavWidth(w: number) {
 }
 
 /**
- * Alça vertical à direita da linha entre o menu e a conversa, como a da barra do Orvya IA no rodapé: só ela arrasta (a
- * linha não, pedido do dono) e aparece com o ponteiro sobre o menu. Pelo teclado, as setas para os lados mudam de 16 em
- * 16 px.
+ * A borda inteira entre o menu e a conversa, sem alça, como a da barra lateral do Orvya IA: engrossa ao passar o mouse.
+ * Setas mudam 16 px; duplo clique volta ao padrão.
  */
 export function NavResizer({
   width,
@@ -54,7 +53,6 @@ export function NavResizer({
     saveNavWidth(width);
   };
   return (
-    <div className="captain-breeze-nav-resizer">
     <div
       role="separator"
       aria-orientation="vertical"
@@ -63,9 +61,8 @@ export function NavResizer({
       aria-valuemax={NAV_MAX}
       aria-valuenow={width}
       tabIndex={0}
-      title="Arraste para ajustar a largura (duplo clique volta ao padrão)"
       data-resizing={resizing ? '' : undefined}
-      className="captain-breeze-nav-grip"
+      className="captain-breeze-nav-edge"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault();
@@ -93,6 +90,5 @@ export function NavResizer({
         saveNavWidth(next);
       }}
     />
-    </div>
   );
 }

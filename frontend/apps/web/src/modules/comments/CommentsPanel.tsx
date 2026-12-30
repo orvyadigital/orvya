@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { EmptyState, IconButton, Icon, MentionInput, Skeleton, useConfirm, useToast } from '@orvya/ui';
+import { EmptyState, CircleIconButton, Icon, MentionInput, Skeleton, useConfirm, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -82,10 +82,8 @@ export function CommentsPanel({ entity, id }: { entity: CommentEntity; id: strin
                   <p className="mt-1 text-sm whitespace-pre-wrap">{c.text}</p>
                 </div>
                 {c.canDelete && !perms.readOnly && (
-                  <IconButton
+                  <CircleIconButton
                     label="Excluir comentário"
-                    variant="ghost"
-                    size="icon-sm"
                     disabled={remove.isPending}
                     onClick={async () => {
                       if (
@@ -100,7 +98,7 @@ export function CommentsPanel({ entity, id }: { entity: CommentEntity; id: strin
                     }}
                   >
                     <Icon name="trash-alt" />
-                  </IconButton>
+                  </CircleIconButton>
                 )}
               </li>
             ))}

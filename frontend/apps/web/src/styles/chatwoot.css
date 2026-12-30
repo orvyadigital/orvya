@@ -10,7 +10,7 @@
  * - botões: rounded-lg (8 px), primário azul sólido que clareia no hover (brightness-110), neutros
  *   ("slate solid") brancos com contorno fino e hover alpha-2, e o leve encolher ao clicar (scale .98);
  * - campos: fundo alpha-black2 (4% da cor do texto), contorno weak, hover slate-6, foco no azul da marca, sem anel;
- * - menus: painel em rounded-xl (12 px), itens com cantos de 8 px e hover alpha-2;
+ * - menus: painel em rounded-xl (12 px), itens em pílula e hover alpha-2;
  * - tabelas: cabeçalho sem caixa alta, na cor do texto, linhas separadas pela borda weak;
  * - selos: a etiqueta do Chatwoot (texto normal, cantos de 6 px, fundo tingido no tom do selo).
  * - abas: o TabBar (pílula de 32 px, aba atual em branco com o texto azul), numa linha, com o "Mais" para as que sobram.
@@ -26,6 +26,11 @@
   --cw-field-bg: var(--background);
   --cw-alpha-2: color-mix(in srgb, var(--foreground) 6%, transparent);
   --cw-button-hover: color-mix(in srgb, var(--foreground) 5%, var(--card));
+  /* Opções das listas suspensas (30/12/2026, pedido do dono; antes, o raio dos controles): pílula na de uma linha, de até
+     44 px; na de duas ou mais, só os cantos arredondados, sem o fundo cortar o texto. */
+  --menu-option-radius: 22px;
+  /* Altura das mesmas opções (30/12/2026, pedido do dono; antes, 32 px); a de duas linhas cresce com o texto. */
+  --menu-option-height: 30px;
 
   /* Hover das ações, dos filtros e das linhas no alpha-2. */
   --action-hover: var(--cw-alpha-2);
@@ -185,18 +190,25 @@
   visibility: hidden;
 }
 
-/* Pesquisa das páginas: a busca do cabeçalho das listas do Chatwoot — sem borda em repouso (só no foco), fundo alpha-2. */
+/* Barras de pesquisa das páginas e do cabeçalho em pílula, com o botão de limpar redondo (30/12/2026, pedido do dono; antes,
+   no raio dos controles). O `!important` vence o raio dos botões só de ícone do global.css. */
+[data-slot='search-box'] [data-field-frame] {
+  border-radius: 999px;
+}
+[data-slot='search-box'][data-appearance] [data-slot='input-group-addon'] [data-slot='button'][data-size] {
+  border-radius: 999px !important;
+}
+/* Pesquisa das páginas: a busca do cabeçalho das listas do Chatwoot — sem borda em repouso, fundo alpha-2. */
 [data-slot='search-box'][data-appearance='filled'] [data-field-frame] {
   border-color: transparent;
   background-color: var(--cw-alpha-2);
   color: var(--foreground);
 }
-/* No hover e no foco, sem borda azul: o fundo escurece para o mesmo tom do hover dos filtros (pedido do responsável em
-   17/12/2026; antes, borda azul no foco). */
+/* No hover e no foco, o fundo não muda: aparece uma borda cinza, um pouco mais escura que ele (30/12/2026, pedido do dono;
+   antes, o fundo escurecia). */
 [data-slot='search-box'][data-appearance='filled']
   [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
-  border-color: transparent;
-  background-color: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
+  border-color: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
   box-shadow: none;
 }
 [data-slot='search-box'][data-appearance='filled'] [data-slot='input-group-control']::placeholder {
@@ -220,8 +232,35 @@
   [data-slot='select-item'],
   [data-slot='command-item']
 ) {
-  /* Itens com 8 px (de volta em 17/12/2026, pedido do dono; por algumas horas no mesmo dia, em pílula). */
-  border-radius: var(--radius-md);
+  min-height: var(--menu-option-height);
+  /* Com a linha de 20 px do texto, dá os 30 px. */
+  padding-block: 5px;
+  /* O layout dos menus do chat do WhatsApp (30/12/2026, pedido do dono): ícone de 18 px a 11 px da borda e do texto. */
+  column-gap: 11px;
+  border-radius: var(--menu-option-radius);
+}
+:is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='select-item'],
+    [data-slot='command-item']
+  ):not([data-inset]) {
+  padding-left: 11px;
+}
+:is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='command-item'],
+    .field-option
+  )
+  > :is(.app-icon, svg):first-child {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 :is(
     [data-slot='dropdown-menu-item'],

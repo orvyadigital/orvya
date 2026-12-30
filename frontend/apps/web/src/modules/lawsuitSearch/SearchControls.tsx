@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Icon, IconButton, useConfirm, useToast, type IconName } from '@orvya/ui';
+import { Button, Icon, CircleIconButton, useConfirm, useToast, type IconName } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { canManageSearch, canPauseSearch, canResumeSearch, SEARCH_KEY, type LawsuitSearch } from './api';
@@ -70,9 +71,9 @@ export function SearchControls({
       (operation !== 'remove' && !canCreate);
     const onClick = () => (operation === 'remove' ? void remove() : action.mutate(operation));
     return compact ? (
-      <IconButton label={label} variant="ghost" size="icon-sm" disabled={disabled} onClick={onClick}>
+      <CircleIconButton label={label} disabled={disabled} onClick={onClick}>
         <Icon name={icon} />
-      </IconButton>
+      </CircleIconButton>
     ) : (
       <Button variant="outline" icon={<Icon name={icon} />} disabled={disabled} onClick={onClick}>
         {label}
@@ -81,7 +82,7 @@ export function SearchControls({
   };
   if (search.mode === 'LINK') return null;
   return (
-    <div className="inline-flex flex-wrap items-center gap-1">
+    <div className={cn('inline-flex items-center gap-1', !compact && 'flex-wrap')}>
       {canPauseSearch(search) && button('pause', 'Pausar busca', 'pause')}
       {canResumeSearch(search) && button('resume', 'Retomar busca', 'play')}
       {button('remove', 'Remover busca', 'trash-alt')}

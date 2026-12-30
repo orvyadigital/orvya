@@ -52,9 +52,18 @@ function loadScript(baseUrl: string): Promise<void> {
 }
 
 export const libredeskChat = {
-  /** Abre o widget para o usuário (a cada troca de usuário, uma instância nova: o JWT vai no construtor). */
-  async load({ baseUrl, inboxId, userJwt }: LibredeskIdentity, onUnread: (count: number) => void): Promise<LibredeskWidget> {
+  /**
+   * Abre o widget para o usuário (a cada troca de usuário, uma instância nova: o JWT vai no construtor).
+   * Cancelado durante a espera, não cria nada e devolve null: o destroy do widget não interrompe um início em andamento,
+   * e a instância descartada aparecia mesmo assim, com um segundo botão por cima do contador de não lidas.
+   */
+  async load(
+    { baseUrl, inboxId, userJwt }: LibredeskIdentity,
+    onUnread: (count: number) => void,
+    isCancelled: () => boolean = () => false,
+  ): Promise<LibredeskWidget | null> {
     await loadScript(baseUrl);
+    if (isCancelled()) return null;
     // Sem window.LibredeskSettings o widget.js não se inicia sozinho; guardamos a classe para recriar depois do reset.
     if (!Widget && typeof window.Libredesk === 'function') Widget = window.Libredesk;
     if (!Widget) throw new Error('Widget do chat indisponível.');

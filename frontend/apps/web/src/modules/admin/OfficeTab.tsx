@@ -1,7 +1,7 @@
 import { SectionAction } from '@/components/SectionAction';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useRef, useState, useId } from 'react';
+import { useRef, useState, useId, type ReactNode } from 'react';
 import { Input as FileInput } from '@orvya/ui/shadcn/input';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
@@ -9,7 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Icon,
   Button,
-  IconButton,
+  CircleIconButton,
   Card,
   Checkbox,
   DescriptionList,
@@ -51,7 +51,7 @@ interface Office {
   } | null;
   /** Pode vir nulo em escritórios criados sem áreas de atuação. */
   practiceAreas: string[] | null;
-  /** Logotipo enviado (${Logo_escritório}). A API anterior à 1.1.4 não envia o campo, e o cartão do logotipo não aparece. */
+  /** Logotipo enviado (${Logo_escritório}). A API anterior à 1.1.4 não envia o campo, e a linha do logotipo não aparece. */
   hasLogo?: boolean;
   /** Suspensão de 20/12 a 20/01 (CPC, art. 220) nas sugestões de prazo. Uma API anterior não envia o campo. */
   deadlineRecessSuspension?: boolean;
@@ -71,18 +71,17 @@ const addressText = (a: Office['address']) =>
     : null;
 
 const LOGO_MAX_BYTES = 1024 * 1024;
-/** Caixa do logotipo (com a imagem ou vazia), clicável para escolher o arquivo. */
-const LOGO_BOX =
-  'flex h-32 w-full cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40 p-3 text-muted-foreground transition-colors hover:bg-muted';
-
-/** Logotipo do escritório: entra no lugar de ${Logo_escritório} nos modelos em Word. */
-function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
+const LOGO_HINT = 'PNG, JPG ou GIF de até 1 MB, usado nos modelos em Word';
+/**
+ * Logotipo do escritório, na primeira linha dos dados (30/12/2026, pedido do dono; antes, um bloco só dele): a imagem
+ * pequena com Trocar e Remover ao lado. Entra no lugar de ${Logo_escritório} nos modelos em Word.
+ */
+function OfficeLogo({ hasLogo }: { hasLogo: boolean }) {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
-  const inputId = useId();
   const [version, setVersion] = useState(() => Date.now());
   const upload = useMutation({
     mutationFn: (file: File) => {
@@ -108,75 +107,62 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
+  const pick = () => fileRef.current?.click();
   return (
-    <Card
-      title="Logotipo"
-      icon={<Icon name="file-image" />}
-      meta="PNG, JPG ou GIF de até 1 MB, usado nos modelos em Word."
-      className="h-full"
-    >
-      {/* A caixa mostra o logotipo ou, sem ele, uma imagem vazia; clicar nela abre a escolha do arquivo. Com logotipo, Trocar e Remover aparecem dentro dela ao passar o mouse ou com o foco do teclado.
-          Sem logotipo, a caixa é o botão "Enviar logotipo" (o campo de arquivo fica oculto e não recebe foco). */}
-      <div className="group relative">
-        {hasLogo ? (
-          <label htmlFor={inputId} aria-describedby={hintId} className={LOGO_BOX}>
-            <img
-              src={`/api/v1/office/logo?v=${version}`}
-              alt="Logotipo do escritório"
-              className="box-border max-h-full max-w-full rounded-sm bg-white object-contain p-2"
-            />
-          </label>
-        ) : (
-          <button
-            type="button"
-            title="Enviar logotipo"
-            aria-label="Enviar logotipo"
-            aria-describedby={hintId}
-            aria-busy={upload.isPending || undefined}
-            disabled={upload.isPending}
-            onClick={() => fileRef.current?.click()}
-            className={`${LOGO_BOX} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-outline) disabled:cursor-progress`}
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {hasLogo ? (
+        <>
+          <img
+            src={`/api/v1/office/logo?v=${version}`}
+            alt="Logotipo do escritório"
+            className="box-border h-10 max-w-44 min-w-0 rounded-md border border-border bg-white object-contain px-2 py-1"
+          />
+          <CircleIconButton
+            size="icon-xs"
+            label="Trocar logotipo"
+            title={`Trocar logotipo (${LOGO_HINT})`}
+            loading={upload.isPending}
+            onClick={pick}
           >
-            <Icon name="camera" size="2xl" aria-label="Sem logotipo" />
-          </button>
-        )}
-        {hasLogo && (
-          <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-lg bg-black/40 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-            <IconButton
-              label="Trocar logotipo"
-              variant="outline"
-              className="rounded-full"
-              loading={upload.isPending}
-              aria-describedby={hintId}
-              onClick={() => fileRef.current?.click()}
-            >
-              <Icon name="upload" />
-            </IconButton>
-            <IconButton
-              label="Remover logotipo"
-              variant="outline"
-              className="rounded-full"
-              loading={remove.isPending}
-              onClick={async () => {
-                if (
-                  await confirm({
-                    title: 'Remover logotipo',
-                    message: 'Os próximos documentos saem sem o logotipo. Os já gerados não mudam.',
-                    confirmLabel: 'Remover',
-                    danger: true,
-                  })
-                )
-                  remove.mutate();
-              }}
-            >
-              <Icon name="trash-alt" />
-            </IconButton>
-          </div>
-        )}
-      </div>
+            <Icon name="upload" />
+          </CircleIconButton>
+          <CircleIconButton
+            size="icon-xs"
+            label="Remover logotipo"
+            loading={remove.isPending}
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: 'Remover logotipo',
+                  message: 'Os próximos documentos saem sem o logotipo. Os já gerados não mudam.',
+                  confirmLabel: 'Remover',
+                  danger: true,
+                })
+              )
+                remove.mutate();
+            }}
+          >
+            <Icon name="trash-alt" />
+          </CircleIconButton>
+        </>
+      ) : (
+        <>
+          <Button
+            variant="outline"
+            size="xs"
+            aria-describedby={hintId}
+            loading={upload.isPending}
+            onClick={pick}
+          >
+            Enviar logotipo
+          </Button>
+          <span id={hintId} className="text-xs text-muted-foreground">
+            {LOGO_HINT}
+          </span>
+        </>
+      )}
       <FileInput
         ref={fileRef}
-        id={inputId}
         type="file"
         accept="image/png,image/jpeg,image/gif"
         hidden
@@ -189,10 +175,7 @@ function OfficeLogoCard({ hasLogo }: { hasLogo: boolean }) {
           ev.target.value = '';
         }}
       />
-      <span id={hintId} className="sr-only">
-        PNG, JPG ou GIF de até 1 MB.
-      </span>
-    </Card>
+    </div>
   );
 }
 
@@ -233,13 +216,11 @@ export default function OfficeTab() {
   const o = office.data;
   return (
     <>
-      {/* Blocos em duas colunas (12/12/2026), como no Meu perfil: dados e logotipo em cima, com a mesma altura, e
-          a zona de perigo na largura toda embaixo; abaixo de 768 px, um embaixo do outro. */}
-      <div className="grid gap-6 md:grid-cols-2">
+      {/* Dois blocos na largura toda: os dados, com o logotipo na primeira linha, e a zona de perigo. */}
+      <div className="grid gap-6">
         <Card
           title="Dados do escritório"
           icon={<Icon name="building" />}
-          className="h-full"
           action={
             <SectionAction
               label="Editar dados do escritório"
@@ -248,60 +229,72 @@ export default function OfficeTab() {
             />
           }
         >
+          {/* Em duas colunas quando cabem, para o bloco ficar baixo. */}
           {!o ? (
             <Skeleton count={4} />
           ) : (
-            <DescriptionList
-              items={[
-                ['Nome', o.name],
-                ['Email', o.email],
-                ['Telefone', o.phone],
-                ['Endereço', addressText(o.address)],
-                ['Site', o.website],
-                ['CPF/CNPJ', o.document ? formatCpfCnpj(o.document) : null],
-                ['CCM', o.ccm],
-                ['OAB', o.oabNumber],
-                ['Área de atuação', o.practiceAreas?.length ? o.practiceAreas.join(', ') : null],
-                ...(typeof o.deadlineRecessSuspension === 'boolean'
-                  ? [
-                      [
-                        'Prazos no fim do ano',
-                        o.deadlineRecessSuspension ? 'Suspensos de 20/12 a 20/01' : 'Correm normalmente',
-                      ] as [string, string],
-                    ]
-                  : []),
-                ...(typeof o.consultationWaitDays === 'number'
-                  ? [
-                      [
-                        'Atendimento aguardando o cliente',
-                        `Avisar o responsável após ${o.consultationWaitDays} ${o.consultationWaitDays === 1 ? 'dia' : 'dias'}`,
-                      ] as [string, string],
-                    ]
-                  : []),
-              ]}
-            />
+            <div className="grid gap-x-8 gap-y-1 md:gap-y-3 lg:grid-cols-2 lg:items-start">
+              <DescriptionList
+                items={[
+                  ...(typeof o.hasLogo === 'boolean'
+                    ? [
+                        [
+                          <span className="md:flex md:h-full md:items-center">Logotipo</span>,
+                          <OfficeLogo hasLogo={o.hasLogo} />,
+                        ] as [ReactNode, ReactNode],
+                      ]
+                    : []),
+                  ['Nome', o.name],
+                  ['Email', o.email],
+                  ['Telefone', o.phone],
+                  ['Endereço', addressText(o.address)],
+                  ['Site', o.website],
+                ]}
+              />
+              <DescriptionList
+                items={[
+                  ['CPF/CNPJ', o.document ? formatCpfCnpj(o.document) : null],
+                  ['CCM', o.ccm],
+                  ['OAB', o.oabNumber],
+                  ['Área de atuação', o.practiceAreas?.length ? o.practiceAreas.join(', ') : null],
+                  ...(typeof o.deadlineRecessSuspension === 'boolean'
+                    ? [
+                        [
+                          'Prazos no fim do ano',
+                          o.deadlineRecessSuspension ? 'Suspensos de 20/12 a 20/01' : 'Correm normalmente',
+                        ] as [string, string],
+                      ]
+                    : []),
+                  ...(typeof o.consultationWaitDays === 'number'
+                    ? [
+                        [
+                          'Atendimento aguardando o cliente',
+                          `Avisar o responsável após ${o.consultationWaitDays} ${o.consultationWaitDays === 1 ? 'dia' : 'dias'}`,
+                        ] as [string, string],
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
           )}
         </Card>
-        {typeof o?.hasLogo === 'boolean' && <OfficeLogoCard hasLogo={o.hasLogo} />}
-        <Card
-          title="Zona de perigo"
-          icon={<Icon name="exclamation-triangle" />}
-          wrapperClassName="md:col-span-2"
-        >
+        <Card title="Zona de perigo" icon={<Icon name="exclamation-triangle" />}>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
-            <div>
+            <div className="min-w-0 flex-1 basis-64">
               <div className="text-sm font-normal">Financeiro</div>
-              <p>Exclui lançamentos, transferências e faturas. Contas e categorias ficam.</p>
+              <p>Exclui lançamentos, transferências e faturas.</p>
             </div>
             <Button
               variant="destructive"
+              className="ml-auto"
               disabled={!o}
               loading={cleanup.isPending && cleanup.variables === 'financial'}
               onClick={async () => {
                 if (
                   await confirm({
                     title: 'Limpar dados do financeiro',
-                    message: 'Esta ação é irreversível e será registrada na auditoria.',
+                    message:
+                      'Contas e categorias ficam. Esta ação é irreversível e será registrada na auditoria.',
                     warning:
                       'Todos os lançamentos, transferências e faturas serão excluídos. Os honorários que estavam em fatura voltam para "A faturar" e as despesas, para "A reembolsar", inclusive os já recebidos e as já reembolsadas.',
                     typeToConfirm: 'LIMPAR',
@@ -316,15 +309,13 @@ export default function OfficeTab() {
             </Button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
-            <div>
+            <div className="min-w-0 flex-1 basis-64">
               <div className="text-sm font-normal">Conta inteira</div>
-              <p>
-                Exclui processos, contatos, atividades, publicações, documentos, envelopes, cálculos,
-                conversas do Orvya IA e financeiro. Usuários e configurações ficam.
-              </p>
+              <p>Exclui todos os registros. Usuários e configurações ficam.</p>
             </div>
             <Button
               variant="destructive"
+              className="ml-auto"
               disabled={!o}
               loading={cleanup.isPending && cleanup.variables === 'account'}
               onClick={async () => {

@@ -17,7 +17,7 @@ import {
 import {
   Icon,
   IconButton,
-  BoxIconButton,
+  CircleIconButton,
   AddLink,
   Autocomplete,
   Button,
@@ -566,7 +566,9 @@ function ActivityForm({
           />
         </div>
         {!showParticipants && (
-          <BoxIconButton label="Envolver mais pessoas" onClick={() => setShowParticipants(true)} />
+          <CircleIconButton label="Envolver mais pessoas" onClick={() => setShowParticipants(true)}>
+            <Icon name="plus" aria-hidden />
+          </CircleIconButton>
         )}
       </div>
     </Field>

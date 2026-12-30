@@ -24,6 +24,7 @@ export function PublicationTextCard({
   query,
   details = [],
   publication,
+  children,
 }: {
   text: string;
   query?: string | null;
@@ -35,6 +36,8 @@ export function PublicationTextCard({
     courtUnit?: string | null;
     sourceUrl?: string | null;
   };
+  /** O que fecha o cartão, depois do texto (o Orvya IA). */
+  children?: ReactNode;
 }) {
   const { canceledAt, cancelReason, courtUnit, sourceUrl } = publication;
   const [marks, setMarks] = useState(true);
@@ -134,6 +137,7 @@ export function PublicationTextCard({
           </div>
         </div>
       )}
+      <div className="mt-4 empty:hidden">{children}</div>
     </Card>
   );
 }

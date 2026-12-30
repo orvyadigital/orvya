@@ -6,7 +6,7 @@ import {
   Icon,
   Button,
   EmptyState,
-  IconButton,
+  CircleIconButton,
   PageHeader,
   useConfirm,
   useToast,
@@ -129,17 +129,12 @@ export default function WorkflowsListPage() {
           canManage
             ? (r) => (
                 <>
-                  <IconButton
-                    label="Editar"
-                    variant="ghost"
-                    onClick={() => navigate(`/app/workflows/${r.id}`)}
-                    size="icon-sm"
-                  >
+                  <CircleIconButton label="Editar" onClick={() => navigate(`/app/workflows/${r.id}`)}>
                     <Icon name="edit" />
-                  </IconButton>
-                  <IconButton label="Excluir" variant="ghost" onClick={() => remove(r)} size="icon-sm">
+                  </CircleIconButton>
+                  <CircleIconButton label="Excluir" onClick={() => remove(r)}>
                     <Icon name="trash-alt" />
-                  </IconButton>
+                  </CircleIconButton>
                 </>
               )
             : undefined

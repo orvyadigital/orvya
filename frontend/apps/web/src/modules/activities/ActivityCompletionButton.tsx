@@ -11,7 +11,7 @@ const statusColors = {
   CANCELED: 'border-border bg-border',
 } satisfies Record<ActivityStatus, string>;
 
-/** Círculo de concluir das listagens de atividades: sem fundo em repouso (`no-fill`); o hover é o das ações da lista (`[data-row-action]`, styles/global.css). */
+/** Círculo de concluir das listagens de atividades: sem a caixa das outras ações da linha (`plain`). */
 export function ActivityCompletionButton({
   status,
   label,
@@ -32,8 +32,8 @@ export function ActivityCompletionButton({
       data-round-action=""
       disabled={disabled}
       onClick={onClick}
-      // Fundo do hover em círculo, como o próprio ícone (23/12/2026, pedido do dono); os demais botões seguem com 9 px.
-      className={cn('no-fill cursor-pointer rounded-full!', transitioning && 'disabled:opacity-100')}
+      plain
+      className={cn('cursor-pointer', transitioning && 'disabled:opacity-100')}
     >
       <span
         aria-hidden="true"

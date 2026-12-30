@@ -12,7 +12,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
-  IconButton,
+  CircleIconButton,
   Badge,
   Button,
   Card,
@@ -336,9 +336,9 @@ export default function ConsultationDetailPage() {
               // As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
               // primeiro e mantém o azul, por ser a ação principal da página.
               trigger={(p) => (
-                <IconButton variant="default" label="Adicionar ao atendimento" {...p}>
+                <CircleIconButton label="Adicionar ao atendimento" {...p}>
                   <Icon name="plus" />
-                </IconButton>
+                </CircleIconButton>
               )}
               items={plus}
             />
@@ -456,9 +456,8 @@ export default function ConsultationDetailPage() {
                 </div>
                 <div className={timelineActions}>
                   {n.permissions.canEdit && editing?.id !== n.id && (
-                    <IconButton
+                    <CircleIconButton
                       label="Editar registro"
-                      variant="ghost"
                       disabled={busy || perms.readOnly}
                       onClick={() =>
                         void editGuard.close(() => {
@@ -466,21 +465,18 @@ export default function ConsultationDetailPage() {
                           setEditing({ id: n.id, html: n.contentHtml, version: n.version });
                         })
                       }
-                      size="icon-sm"
                     >
                       <Icon name="edit" />
-                    </IconButton>
+                    </CircleIconButton>
                   )}
                   {n.permissions.canDelete && c.notes.length > 1 && (
-                    <IconButton
+                    <CircleIconButton
                       label="Excluir registro"
-                      variant="ghost"
                       disabled={busy || perms.readOnly}
                       onClick={() => removeNote(n)}
-                      size="icon-sm"
                     >
                       <Icon name="trash-alt" />
-                    </IconButton>
+                    </CircleIconButton>
                   )}
                 </div>
               </div>

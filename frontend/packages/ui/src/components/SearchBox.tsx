@@ -112,14 +112,14 @@ export function SearchBox({
         className,
       )}
     >
-      {/* Nas páginas, o mesmo desenho do botão Filtrar (desde 29/11/2026): cinza claro sem borda, ícone e texto no cinza 600
-          e o hover um pouco mais escuro, que continua enquanto a barra tem o foco, sem anel. No cabeçalho, sem fundo em nenhum estado: só a borda, em cinza
+      {/* Nas páginas, o mesmo desenho do botão Filtrar (desde 29/11/2026): cinza claro sem borda, com ícone e texto no
+          cinza 600; no hover e no foco, só aparece uma borda cinza, sem anel (30/12/2026). No cabeçalho, sem fundo em nenhum estado: só a borda, em cinza
           claro, marca a barra, com o mesmo anel de foco dos campos. */}
       <InputGroup
         className={
           appearance === 'outline'
             ? 'h-[38px] border-(--identity-search-border) bg-white shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:bg-background [&_[data-slot=input-group-control]]:text-(--identity-search-text) [&_[data-slot=input-group-control]]:placeholder:text-(--identity-search-placeholder)'
-            : 'border-transparent bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] focus-within:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_6%)] dark:bg-secondary [&_[data-slot=input-group-control]]:placeholder:text-secondary-foreground'
+            : 'border-transparent bg-secondary text-secondary-foreground hover:border-[color-mix(in_srgb,var(--muted-foreground)_22%,transparent)] focus-within:border-[color-mix(in_srgb,var(--muted-foreground)_22%,transparent)] dark:bg-secondary [&_[data-slot=input-group-control]]:placeholder:text-secondary-foreground'
         }
       >
         {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até

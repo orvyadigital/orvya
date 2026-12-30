@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Icon, IconButton, useToast } from '@orvya/ui';
+import { Icon, CircleIconButton, useToast } from '@orvya/ui';
 import { api, errorMessage, qs } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { followKey, useFollow, type FollowState } from './api';
@@ -33,8 +33,7 @@ export function FollowButton({ entity, id }: { entity: 'MATTER' | 'CONSULTATION'
   // sino cortado, em cinza. O rótulo e a dica oferecem a troca, e o `aria-pressed` dá o estado ao leitor de tela.
   const label = following ? `Deixar de seguir (${who})` : `Seguir: receber os avisos do responsável (${who})`;
   return (
-    <IconButton
-      variant={following ? 'secondary' : 'ghost'}
+    <CircleIconButton
       label={label}
       title={label}
       aria-pressed={following}
@@ -46,6 +45,6 @@ export function FollowButton({ entity, id }: { entity: 'MATTER' | 'CONSULTATION'
       ) : (
         <Icon name="bell-slash" className="text-muted-foreground" />
       )}
-    </IconButton>
+    </CircleIconButton>
   );
 }

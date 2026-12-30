@@ -5,6 +5,7 @@ import { cn } from 'cn';
 import { CheckIcon, ChevronDownIcon } from '@orvya/ui/icons';
 import { OptionSearch } from './option-search';
 import { restoreFocus } from '../components/overlays';
+import { MenuIcons } from '../menu-icons';
 import { FloatingPanel } from './floating-panel';
 
 export function Select({
@@ -72,7 +73,13 @@ export function SelectContent({
           collisionPadding={8}
           {...props}
         >
-          {viewport ? <Primitive.Viewport className="p-1">{children}</Primitive.Viewport> : children}
+          {viewport ? (
+            <Primitive.Viewport className="p-1">
+              <MenuIcons>{children}</MenuIcons>
+            </Primitive.Viewport>
+          ) : (
+            children
+          )}
         </Primitive.Content>
       </FloatingPanel>
     </Primitive.Portal>
@@ -193,7 +200,7 @@ export function SelectSearchContent({
           {...listProps}
           className={cn('field-options-list', listProps.className)}
         >
-          {children}
+          <MenuIcons>{children}</MenuIcons>
         </Primitive.Viewport>
       </div>
     </SelectContent>

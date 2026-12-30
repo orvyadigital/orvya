@@ -415,10 +415,10 @@ function SortableStep({
         </Tooltip>
       )}
       <div className="list-actions max-sm:ml-auto">
-        <RowActionButton label="Editar atividade" variant="ghost" onClick={onEdit} size="icon-sm">
+        <RowActionButton label="Editar atividade" onClick={onEdit}>
           <Icon name="edit" />
         </RowActionButton>
-        <RowActionButton label="Remover atividade" variant="ghost" onClick={onRemove} size="icon-sm">
+        <RowActionButton label="Remover atividade" onClick={onRemove}>
           <Icon name="trash-alt" />
         </RowActionButton>
       </div>

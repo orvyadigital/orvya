@@ -265,6 +265,35 @@ describe('tooltip shadcn', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  it('depois do clique, o foco que volta ao controle não reabre a dica; pelo Tab, ela abre', () => {
+    vi.useFakeTimers();
+    render(
+      <FeedbackProvider>
+        <IconButton label="Opções" />
+        <button type="button">Item do menu</button>
+      </FeedbackProvider>,
+    );
+    const button = screen.getByRole('button', { name: 'Opções' });
+    const item = screen.getByRole('button', { name: 'Item do menu' });
+    fireEvent.pointerMove(button, { pointerType: 'mouse' });
+    act(() => vi.advanceTimersByTime(0));
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    fireEvent.pointerDown(button);
+    fireEvent.pointerUp(button);
+    fireEvent.click(button);
+    fireEvent.pointerLeave(button);
+    act(() => item.focus());
+    // O menu fecha e devolve o foco, também com o Escape.
+    fireEvent.keyDown(item, { key: 'Escape' });
+    act(() => button.focus());
+    act(() => vi.advanceTimersByTime(0));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    act(() => item.focus());
+    fireEvent.keyDown(item, { key: 'Tab' });
+    act(() => button.focus());
+    expect(screen.getByRole('tooltip').textContent).toBe('Opções');
+  });
+
   it('o Tooltip compartilhado abre do lado pedido (à direita no menu recuado) e descreve o alvo pelo teclado', () => {
     vi.useFakeTimers();
     render(
@@ -275,6 +304,7 @@ describe('tooltip shadcn', () => {
       </FeedbackProvider>,
     );
     const button = screen.getByRole('button', { name: 'Cadastre sua OAB' });
+    fireEvent.keyDown(document.body, { key: 'Tab' });
     act(() => button.focus());
     act(() => vi.advanceTimersByTime(0));
     expect(screen.getByRole('tooltip').textContent).toBe(

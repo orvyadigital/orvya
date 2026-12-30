@@ -273,26 +273,45 @@
 
 /* ---------- topo ---------- */
 
-/* Créditos, no cabeçalho principal (CaptainCreditsBadge): só a marca, num quadrado com a mesma borda da pesquisa. A marca não
-   muda de cor: um ponto no canto avisa que o saldo está baixo (amarelo) ou acabou (vermelho). */
-.captain-credits {
-  display: inline-flex;
-  align-items: center;
+/* Créditos, no cabeçalho principal (CaptainCreditsBadge): a pílula dos botões do Orvya IA (.captain-ask), sempre aberta, com o
+   saldo em 12 px (30/12/2026, pedido do dono). No celular, onde o cabeçalho não tem espaço, só a marca. A marca não muda de
+   cor: um ponto no canto avisa que o saldo está baixo (amarelo) ou acabou (vermelho). */
+.captain-ask.captain-ask.captain-credits {
   position: relative;
-  /* Quadrado, na altura da pesquisa. */
-  width: 38px;
-  height: 38px;
+  gap: 0;
+  padding: 0;
+}
+/* Só com a marca, um círculo de 31 px: 29 px dela e 2 px de borda. */
+.captain-credits-mark {
+  display: inline-flex;
+  width: 29px;
   flex: none;
+  align-items: center;
   justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: var(--identity-radius-control);
-  transition: background-color 0.4s ease-out;
+}
+.captain-credits-label {
+  padding-right: 12px;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767.98px) {
+  /* Some só da vista: o texto continua no nome acessível. */
+  .captain-credits-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .captain-credits[data-state]::after {
   content: '';
   position: absolute;
-  top: 4px;
-  right: 4px;
+  top: 0;
+  /* No canto da marca, e não no da pílula. */
+  left: 21px;
   width: 8px;
   height: 8px;
   border-radius: 999px;
@@ -302,9 +321,15 @@
 .captain-credits[data-state='blocked']::after {
   background: var(--destructive);
 }
-@media (hover: hover) {
-  .captain-credits:hover {
-    background: var(--action-hover);
+/* Ao lado da pesquisa, na altura dela (30/12/2026, pedido do dono). */
+@media (min-width: 768px) {
+  .captain-ask.captain-ask.captain-credits {
+    height: var(--control-h-md);
+    padding-inline: 5px 2px;
+  }
+  .captain-credits[data-state]::after {
+    top: 4px;
+    left: 26px;
   }
 }
 

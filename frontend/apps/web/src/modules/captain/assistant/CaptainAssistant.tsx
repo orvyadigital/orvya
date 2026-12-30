@@ -498,8 +498,8 @@ function saveSideWidth(w: number) {
 }
 
 /**
- * Alça vertical à direita da borda da barra lateral, no mesmo desenho da alça do menu da tela cheia: aparece com o
- * ponteiro sobre o Orvya IA e só ela arrasta. Pelo teclado, as setas para os lados mudam de 16 em 16 px.
+ * A borda inteira da barra lateral, sem alça, como a da lista de conversas do WhatsApp: engrossa ao passar o mouse. Setas
+ * mudam 16 px; duplo clique volta ao padrão.
  */
 function SideResizer({
   width,
@@ -520,53 +520,50 @@ function SideResizer({
     saveSideWidth(last.current);
   };
   return (
-    <div className="captain-breeze-dock-resizer">
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Largura do Orvya IA"
-        aria-valuemin={SIDE_MIN}
-        aria-valuemax={SIDE_MAX}
-        aria-valuenow={width}
-        tabIndex={0}
-        title="Arraste para ajustar a largura (duplo clique volta ao padrão)"
-        className="captain-breeze-nav-grip"
-        onPointerDown={(e) => {
-          if (e.button !== 0) return;
-          e.preventDefault();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          start.current = { x: e.clientX, w: width };
-          onResizing(true);
-        }}
-        onPointerMove={(e) => {
-          if (!start.current) return;
-          // Guarda já a largura nova: o soltar pode chegar antes de a barra redesenhar com ela.
-          const next = clampSide(start.current.w + e.clientX - start.current.x);
-          last.current = next;
-          onWidth(next);
-        }}
-        onPointerUp={finish}
-        onPointerCancel={finish}
-        onLostPointerCapture={finish}
-        onDoubleClick={() => {
-          onWidth(SIDE_DEFAULT);
-          saveSideWidth(SIDE_DEFAULT);
-        }}
-        onKeyDown={(e) => {
-          const step = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
-          if (!step) return;
-          e.preventDefault();
-          const next = clampSide(width + step);
-          onWidth(next);
-          saveSideWidth(next);
-        }}
-      />
-    </div>
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Largura do Orvya IA"
+      aria-valuemin={SIDE_MIN}
+      aria-valuemax={SIDE_MAX}
+      aria-valuenow={width}
+      tabIndex={0}
+      className="captain-breeze-dock-edge"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { x: e.clientX, w: width };
+        onResizing(true);
+      }}
+      onPointerMove={(e) => {
+        if (!start.current) return;
+        // Guarda já a largura nova: o soltar pode chegar antes de a barra redesenhar com ela.
+        const next = clampSide(start.current.w + e.clientX - start.current.x);
+        last.current = next;
+        onWidth(next);
+      }}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
+      onDoubleClick={() => {
+        onWidth(SIDE_DEFAULT);
+        saveSideWidth(SIDE_DEFAULT);
+      }}
+      onKeyDown={(e) => {
+        const step = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const next = clampSide(width + step);
+        onWidth(next);
+        saveSideWidth(next);
+      }}
+    />
   );
 }
 
 /**
- * Barra lateral: 400 px (ajustáveis pela alça, de 360 a 720 px) entre o menu e a página, colada às bordas (sem margem, a
+ * Barra lateral: 400 px (ajustáveis pela borda, de 360 a 720 px) entre o menu e a página, colada às bordas (sem margem, a
  * pedido do dono em 17/12/2026), com uma linha separando da página. Fica presa abaixo do cabeçalho enquanto a página
  * rola; no celular cobre a tela.
  */

@@ -1,7 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { ACTIVITY_TYPE_LABEL, type ActivityType } from '@orvya/shared';
-import { Button, Dropdown, Icon, IconButton, useToast, type ButtonProps, type MenuItem } from '@orvya/ui';
+import {
+  Button,
+  Dropdown,
+  Icon,
+  CircleIconButton,
+  useToast,
+  type ButtonProps,
+  type MenuItem,
+} from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { errorMessage } from '@/lib/api';
 import { useSingleFlight } from '@/lib/useSingleFlight';
@@ -83,15 +91,14 @@ export function BoardColumn({
   if (collapsed)
     return (
       <section ref={setNodeRef} aria-label={stage.name} className={cn(frame, 'w-12 items-center gap-3 py-3')}>
-        <IconButton
+        <CircleIconButton
           label={`Expandir ${stage.name}`}
           aria-expanded={false}
-          variant="ghost"
           size="icon-xs"
           onClick={() => onCollapse(false)}
         >
           <Icon name="angle-right" />
-        </IconButton>
+        </CircleIconButton>
         <span className="text-sm font-semibold text-muted-foreground tabular-nums">
           {total.toLocaleString('pt-BR')}
         </span>
@@ -109,26 +116,21 @@ export function BoardColumn({
           <span aria-hidden>{total.toLocaleString('pt-BR')}</span>
           <span className="sr-only">{countLabel(total, text)}</span>
         </span>
-        <span className="ml-auto flex shrink-0 items-center opacity-0 group-focus-within/column:opacity-100 group-hover/column:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
+        <span className="ml-auto flex shrink-0 items-center gap-1 opacity-0 group-has-focus-visible/column:opacity-100 group-hover/column:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
           {manageItems.length > 0 && (
             <Dropdown
               align="end"
               trigger={(props) => (
-                <IconButton {...props} label={`Ações do status ${stage.name}`} variant="ghost" size="icon-xs">
+                <CircleIconButton {...props} label={`Ações do status ${stage.name}`} size="icon-xs">
                   <Icon name="ellipsis-h" />
-                </IconButton>
+                </CircleIconButton>
               )}
               items={manageItems}
             />
           )}
-          <IconButton
-            label={`Recolher ${stage.name}`}
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => onCollapse(true)}
-          >
+          <CircleIconButton label={`Recolher ${stage.name}`} size="icon-xs" onClick={() => onCollapse(true)}>
             <Icon name="angle-left" />
-          </IconButton>
+          </CircleIconButton>
         </span>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">

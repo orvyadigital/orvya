@@ -1,12 +1,9 @@
 import { ACTIVITY_TYPES } from '@orvya/shared';
 import { expect, it } from 'vitest';
-import { countLabel, CRM_PAGES, crmMenu } from './pages';
+import { countLabel, CRM_MENU, CRM_PAGES } from './pages';
 
-it('os subitens do CRM seguem a ordem pedida, e a Caixa de entrada depende do WhatsApp', () => {
-  const labels = (inbox: Parameters<typeof crmMenu>[0]) => crmMenu(inbox).map(({ label }) => label);
-  const types = ['Tarefas', 'Audiências', 'Prazos', 'Eventos'];
-  expect(labels({ count: 2, countLabel: 'não lidas' })).toEqual(['Caixa de entrada', ...types]);
-  expect(labels(null)).toEqual(types);
+it('os subitens do CRM seguem a ordem pedida, sem a Caixa de entrada', () => {
+  expect(CRM_MENU.map(({ label }) => label)).toEqual(['Tarefas', 'Audiências', 'Prazos', 'Eventos']);
 });
 
 it('cada tipo agendável tem uma página só dele', () => {

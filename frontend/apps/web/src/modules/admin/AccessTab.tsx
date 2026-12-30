@@ -18,7 +18,7 @@ import {
   Field,
   FormModal,
   FormRow,
-  IconButton,
+  CircleIconButton,
   Modal,
   RadioGroup,
   SecondarySidebar,
@@ -429,13 +429,12 @@ function UsersPane() {
         ]}
         actions={(r) => (
           <>
-            <IconButton label="Editar" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
+            <CircleIconButton label="Editar" onClick={() => setModal(r)}>
               <Icon name="edit" />
-            </IconButton>
+            </CircleIconButton>
             {!r.isMe && (
-              <IconButton
+              <CircleIconButton
                 label="Excluir usuário"
-                size="icon-sm"
                 disabled={remove.isPending}
                 onClick={async () => {
                   if (
@@ -450,23 +449,20 @@ function UsersPane() {
                 }}
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {(r.status === 'INVITED' || r.inviteCancelled) && (
-              <IconButton
+              <CircleIconButton
                 loading={resend.isPending && resend.variables === r.id}
                 label="Reenviar convite"
-                variant="ghost"
                 onClick={() => resend.mutate(r.id)}
-                size="icon-sm"
               >
                 <Icon name="paper-plane" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {r.status !== 'INACTIVE' && !r.isMe && (
-              <IconButton
+              <CircleIconButton
                 label="Desativar"
-                variant="ghost"
                 onClick={() =>
                   setLeaving({
                     rows: [r],
@@ -478,15 +474,13 @@ function UsersPane() {
                       }),
                   })
                 }
-                size="icon-sm"
               >
                 <Icon name="user-times" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {r.status === 'INACTIVE' && !!r.openActivities && (
-              <IconButton
+              <CircleIconButton
                 label="Transferir atividades"
-                variant="ghost"
                 onClick={() =>
                   setLeaving({
                     rows: [r],
@@ -500,20 +494,17 @@ function UsersPane() {
                       }),
                   })
                 }
-                size="icon-sm"
               >
                 <Icon name="exchange" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {r.status === 'INACTIVE' && !r.inviteCancelled && (
-              <IconButton
+              <CircleIconButton
                 label="Reativar"
-                variant="ghost"
                 onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })}
-                size="icon-sm"
               >
                 <Icon name="user-check" />
-              </IconButton>
+              </CircleIconButton>
             )}
           </>
         )}
@@ -874,20 +865,17 @@ function ClientsPane() {
         actions={(r) => (
           <>
             {(r.status === 'INVITED' || r.inviteCancelled) && (
-              <IconButton
+              <CircleIconButton
                 loading={resend.isPending && resend.variables === r.id}
                 label="Reenviar convite"
-                variant="ghost"
                 onClick={() => resend.mutate(r.id)}
-                size="icon-sm"
               >
                 <Icon name="paper-plane" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {r.status !== 'INACTIVE' ? (
-              <IconButton
+              <CircleIconButton
                 label="Desativar acesso"
-                variant="ghost"
                 onClick={async () => {
                   if (
                     await confirm({
@@ -899,22 +887,19 @@ function ClientsPane() {
                   )
                     status.mutate({ id: r.id, status: 'INACTIVE' });
                 }}
-                size="icon-sm"
               >
                 <Icon name="user-times" />
-              </IconButton>
+              </CircleIconButton>
             ) : (
               !r.inviteCancelled && (
                 // Convite cancelado só volta pelo "Reenviar convite": a API recusa a reativação sem aceite.
-                <IconButton
+                <CircleIconButton
                   loading={status.isPending && status.variables?.id === r.id}
                   label="Reativar acesso"
-                  variant="ghost"
                   onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })}
-                  size="icon-sm"
                 >
                   <Icon name="user-check" />
-                </IconButton>
+                </CircleIconButton>
               )
             )}
           </>

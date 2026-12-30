@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
-import { CaptainMark, CaptainWorking } from '@/modules/captain/icons';
+import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { STATUS_KEY, useCaptainFeature } from './api';
+import { CaptainButton } from './CaptainButton';
 
 export type RewriteOperation =
   'fix' | 'improve' | 'formal' | 'simple' | 'shorter' | 'friendly' | 'translate_en' | 'translate_es';
@@ -99,19 +100,15 @@ export function CaptainRewriteButton({
   return (
     <>
       <Dropdown
-        align="end"
+        align="start"
         items={OPERATIONS.map((o) => ({
           label: o.label,
           onClick: () => void run(o.key),
           disabled: !feature.usable,
         }))}
         trigger={(props) => (
-          <Button
+          <CaptainButton
             {...props}
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="captain-link"
             loading={busy}
             disabled={disabled || busy || !matterId || matter.isPending}
             title={
@@ -122,14 +119,8 @@ export function CaptainRewriteButton({
                   : (feature.reason ?? undefined)
             }
           >
-            {busy ? (
-              <CaptainWorking>Reescrevendo…</CaptainWorking>
-            ) : (
-              <>
-                <CaptainMark /> <span className="captain-text">Orvya IA</span>
-              </>
-            )}
-          </Button>
+            {busy ? 'Reescrevendo…' : 'Orvya IA'}
+          </CaptainButton>
         )}
       />
       <Modal

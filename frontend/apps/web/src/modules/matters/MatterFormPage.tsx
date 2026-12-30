@@ -11,7 +11,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   Icon,
-  IconButton,
+  CircleIconButton,
   AddLink,
   Autocomplete,
   Button,
@@ -684,16 +684,16 @@ export default function MatterFormPage({
             }
           />
         </div>
-        <IconButton
+        <CircleIconButton
           label={`Mover para o ${POLE_NAME[target]}`}
           onClick={() => updateParty(i, { pole: target })}
         >
           <Icon name="exchange" />
-        </IconButton>
+        </CircleIconButton>
         {removable ? (
-          <IconButton label={`Remover parte ${where}`} onClick={() => parties.remove(i)}>
+          <CircleIconButton label={`Remover parte ${where}`} onClick={() => parties.remove(i)}>
             <Icon name="trash-alt" />
-          </IconButton>
+          </CircleIconButton>
         ) : (
           <span className="size-9.5" aria-hidden />
         )}

@@ -1,0 +1,23 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { CaptainButton } from './CaptainButton';
+
+afterEach(cleanup);
+
+it('mostra a marca ao lado do texto e troca pelo carregamento enquanto trabalha', () => {
+  const onClick = vi.fn();
+  const { container, rerender } = render(<CaptainButton onClick={onClick}>Resumir processo</CaptainButton>);
+  const button = screen.getByRole('button', { name: 'Resumir processo' });
+  expect(button.classList.contains('captain-ask')).toBe(true);
+  expect(container.querySelector('.oia')).toBeTruthy();
+  fireEvent.click(button);
+  expect(onClick).toHaveBeenCalledTimes(1);
+
+  rerender(
+    <CaptainButton onClick={onClick} loading>
+      Resumir processo
+    </CaptainButton>,
+  );
+  expect(container.querySelector('.oia')).toBeNull();
+  expect(screen.getByRole('button').getAttribute('aria-busy')).toBe('true');
+});

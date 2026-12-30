@@ -170,14 +170,6 @@ export function MovementModal({
           label="Andamento"
           required
           error={errors.contentHtml}
-          labelExtra={
-            <CaptainRewriteButton
-              format="html"
-              value={html}
-              onApply={setHtml}
-              matterId={matter?.id ?? null}
-            />
-          }
         >
           <RichTextEditor
             value={html}
@@ -185,6 +177,14 @@ export function MovementModal({
             invalid={!!errors.contentHtml}
             ariaLabel="Texto do andamento"
           />
+          <div className="flex empty:hidden">
+            <CaptainRewriteButton
+              format="html"
+              value={html}
+              onApply={setHtml}
+              matterId={matter?.id ?? null}
+            />
+          </div>
         </Field>
         <FormRow>
           <Field label="Responsável" htmlFor="mv-resp" error={errors.responsibleId}>

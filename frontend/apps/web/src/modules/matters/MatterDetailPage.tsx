@@ -20,7 +20,7 @@ import {
   Dropdown,
   EmptyState,
   Field,
-  IconButton,
+  CircleIconButton,
   Modal,
   PageHeader,
   Select,
@@ -427,7 +427,12 @@ export default function MatterDetailPage() {
   const count = (key: string) => (counts[key] ? counts[key].toLocaleString('pt-BR') : null);
   // Seções do Financeiro no menu da aba (abre com o ponteiro sobre ela, mesmo com a aba fechada); as mesmas da aba.
   const financialSectionList = [
-    { key: 'registered', label: 'Valores cadastrais', icon: <Icon name="file-alt" />, hidden: m.type !== 'LAWSUIT' },
+    {
+      key: 'registered',
+      label: 'Valores cadastrais',
+      icon: <Icon name="file-alt" />,
+      hidden: m.type !== 'LAWSUIT',
+    },
     { key: 'values', label: 'Valores do processo', icon: <Icon name="chart-line" /> },
     {
       key: 'records',
@@ -439,7 +444,8 @@ export default function MatterDetailPage() {
   const financialVisible = financialSectionList.filter((item) => !item.hidden);
   const financialOpen =
     tab === 'financial'
-      ? (financialVisible.find((item) => item.key === sp.get('financialSection'))?.key ?? financialVisible[0]?.key)
+      ? (financialVisible.find((item) => item.key === sp.get('financialSection'))?.key ??
+        financialVisible[0]?.key)
       : null;
   const financialSections: TabSection[] = financialSectionList.map((item) => {
     const next = new URLSearchParams(sp);
@@ -505,15 +511,15 @@ export default function MatterDetailPage() {
           }
           actions={
             <>
-              {/* As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"; o Adicionar vem
-                  primeiro e mantém o azul, por ser a ação principal da página. */}
+              {/* As ações do cabeçalho são botões só de ícone, no mesmo desenho do "Mais ações"
+                  (`CircleIconButton`); o Adicionar vem primeiro. */}
               {!perms.readOnly && (
                 <Dropdown
                   align="end"
                   trigger={(p) => (
-                    <IconButton variant="default" label="Adicionar ao processo" {...p}>
+                    <CircleIconButton label="Adicionar ao processo" {...p}>
                       <Icon name="plus" />
-                    </IconButton>
+                    </CircleIconButton>
                   )}
                   items={plus}
                 />
@@ -521,9 +527,9 @@ export default function MatterDetailPage() {
               <FollowButton entity="MATTER" id={m.id} />
               <TagPicker part="button" entity="MATTER" id={m.id} tags={m.tags} />
               {!perms.readOnly && (
-                <IconButton label="Gerar documento" onClick={() => add('DOCUMENT_STANDARD')}>
+                <CircleIconButton label="Gerar documento" onClick={() => add('DOCUMENT_STANDARD')}>
                   <Icon name="file-edit" />
-                </IconButton>
+                </CircleIconButton>
               )}
               <RowMenu label="Mais ações" items={menu} triggerRef={moreActions} />
             </>

@@ -1,7 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
-import { IconButton } from '@orvya/ui';
+import { CircleIconButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from '@/layouts/headerIconButton';
 import { CaptainMark } from '@/modules/captain/icons';
 import { useCaptainFeature } from './api';
 import { useOptionalCaptainAssistant } from './assistant/CaptainAssistant';
@@ -43,21 +42,17 @@ export function CaptainChatLink({
         e.preventDefault();
         assistant.openCaptain({ prefill });
       }}
-      // A marca e o texto, na altura compacta dos botões.
-      className={cn(
-        'relative inline-flex h-(--control-h-sm) items-center gap-2 self-start rounded-md px-2.5 text-sm no-underline hover:bg-action-hover',
-        className,
-      )}
+      className={cn('captain-ask self-start', className)}
     >
-      <CaptainMark size={18} />
-      <span className="captain-text">{children}</span>
+      <CaptainMark />
+      {children}
     </Link>
   );
 }
 
 /**
  * "Orvya IA" na barra superior (o nome era "Copilot" até 09/12/2026): botão só com a marca do Orvya IA, no mesmo desenho
- * do sino e do tema (`HEADER_ICON_LOOK`; antes, uma pílula azul-clara com o nome ao lado), que leva ao painel do
+ * do sino e do tema (`CircleIconButton`; antes, uma pílula azul-clara com o nome ao lado), que leva ao painel do
  * Orvya IA (conversas guardadas, @ para citar itens do escritório, / para as habilidades). O nome fica na dica e no
  * rótulo acessível. O rosto animado do Orvya IA fica no painel, não aqui: um canvas de WebGL por página inteira não se
  * paga num botão de 22 px. Some quando o Orvya IA não está disponível ou o chat está desligado no escritório.
@@ -68,14 +63,10 @@ export function CaptainHeaderButton({ className }: { className?: string }) {
   if (!feature.visible) return null;
   const here = pathname === CAPTAIN_CHAT_PATH || pathname.startsWith(`${CAPTAIN_CHAT_PATH}/`);
   return (
-    <IconButton
-      asChild
-      label="Orvya IA"
-      className={cn(HEADER_ICON_LOOK, HEADER_ICON_GLYPH, here && 'bg-action-hover', className)}
-    >
+    <CircleIconButton asChild label="Orvya IA" className={className}>
       <Link to={CAPTAIN_CHAT_PATH} aria-current={here ? 'page' : undefined} className="no-underline">
         <CaptainMark size={22} />
       </Link>
-    </IconButton>
+    </CircleIconButton>
   );
 }

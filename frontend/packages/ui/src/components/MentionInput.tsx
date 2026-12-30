@@ -327,14 +327,14 @@ export function MentionInput({
             ref={commandListRef}
             id={listId}
             aria-label="Pessoas para mencionar"
-            className="max-h-[min(300px,var(--size-popover-max-h))] overflow-x-auto py-1"
+            className="max-h-[min(300px,var(--size-popover-max-h))] overflow-x-auto p-1"
           >
             {matches.map((option, index) => (
               <CommandItem
                 value={String(index)}
                 key={option.id}
                 id={`${listId}-${index}`}
-                className="h-8 whitespace-nowrap"
+                className="h-7.5 whitespace-nowrap"
                 onMouseDown={(event) => event.preventDefault()}
                 onSelect={() => choose(index)}
               >

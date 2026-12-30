@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Card } from '@orvya/ui';
 import { formatBRL, formatMatterCourt, MATTER_TYPE_LABEL } from '@orvya/shared';
 import { date, todayIso } from '@/lib/format';
+import { MatterCaptainSummary } from '@/modules/captain/CaptainCards';
 import { fieldGrid } from './styles';
 import { instanceLabel, type MatterDetail } from './types';
 import type { MatterEditGroup } from './matterEditing';
@@ -121,6 +122,10 @@ export function MatterDataCard({ matter: m, onEdit }: { matter: MatterDetail; on
           </MatterField>
         ))}
       </dl>
+      {/* O Orvya IA fecha o bloco, sempre por último (30/12/2026, pedido do dono). Sem ele no plano, nada aparece. */}
+      <div className="mt-4 empty:hidden">
+        <MatterCaptainSummary matterId={m.id} title={m.title} secret={!!m.judicialSecrecy} />
+      </div>
     </Card>
   );
 }

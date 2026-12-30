@@ -17,7 +17,7 @@ const DAY_LIST_LABEL: Record<AlertDay, string> = {
 };
 /** Visível com o mouse sobre a notificação, com o foco nela e sempre nas telas de toque, que não têm hover. */
 const ON_HOVER =
-  'opacity-0 transition-opacity group-hover/alert:opacity-100 group-focus-within/alert:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100';
+  'opacity-0 transition-opacity group-hover/alert:opacity-100 group-has-focus-visible/alert:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100';
 
 function NotificationReadButton({
   unread,
@@ -31,6 +31,8 @@ function NotificationReadButton({
   return (
     <RowActionButton
       label={unread ? 'Marcar como lida' : 'Marcar como não lida'}
+      // Marca de estado, sem a caixa das ações de linha, como o círculo de concluir.
+      plain
       className={className}
       onClick={onClick}
     >
@@ -195,6 +197,7 @@ export function NotificationItem({
         <NotificationReadButton unread={unread} onClick={onToggleRead} />
         <RowActionButton
           label={a.important ? 'Remover dos importantes' : 'Marcar como importante'}
+          plain
           className={a.important ? undefined : ON_HOVER}
           onClick={onToggleImportant}
         >

@@ -150,7 +150,6 @@ export default function TaskListsPage() {
                           <RowActionButton
                             label="Salvar"
                             disabled={action.isPending}
-                            variant="ghost"
                             onClick={() =>
                               editing.name.trim() &&
                               run(
@@ -162,16 +161,10 @@ export default function TaskListsPage() {
                                 'Renomeando lista…',
                               )
                             }
-                            size="icon-sm"
                           >
                             <Icon name="check" />
                           </RowActionButton>
-                          <RowActionButton
-                            label="Cancelar"
-                            variant="ghost"
-                            onClick={() => setEditing(null)}
-                            size="icon-sm"
-                          >
+                          <RowActionButton label="Cancelar" onClick={() => setEditing(null)}>
                             <Icon name="times" />
                           </RowActionButton>
                         </div>
@@ -193,26 +186,22 @@ export default function TaskListsPage() {
                   <div
                     className={cn(
                       rowActionsClass,
-                      'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0 [--list-action-compact:var(--space-2)]',
+                      'ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1 [--list-action-compact:var(--space-2)]',
                     )}
                   >
                     {!l.isDefault && !l.isQueue && (
                       <>
                         <RowActionButton
                           label="Mover para cima"
-                          variant="ghost"
                           disabled={action.isPending || custom[0]?.id === l.id}
                           onClick={() => move(l, -1)}
-                          size="icon-sm"
                         >
                           <Icon name="arrow-up" />
                         </RowActionButton>
                         <RowActionButton
                           label="Mover para baixo"
-                          variant="ghost"
                           disabled={action.isPending || custom[custom.length - 1]?.id === l.id}
                           onClick={() => move(l, 1)}
-                          size="icon-sm"
                         >
                           <Icon name="arrow-down" />
                         </RowActionButton>
@@ -221,9 +210,7 @@ export default function TaskListsPage() {
                     <RowActionButton
                       disabled={action.isPending || l.canManage === false}
                       label="Renomear"
-                      variant="ghost"
                       onClick={() => setEditing({ id: l.id, name: l.name })}
-                      size="icon-sm"
                     >
                       <Icon name="edit" />
                     </RowActionButton>
@@ -231,7 +218,6 @@ export default function TaskListsPage() {
                       <RowActionButton
                         label="Excluir lista"
                         disabled={action.isPending}
-                        variant="ghost"
                         onClick={async () => {
                           const ok = await confirm({
                             title: `Excluir a lista "${l.name}"?`,
@@ -242,7 +228,6 @@ export default function TaskListsPage() {
                           if (ok)
                             run(() => api.del(`/task-lists/${l.id}`), 'Lista excluída.', 'Excluindo lista…');
                         }}
-                        size="icon-sm"
                       >
                         <Icon name="trash-alt" />
                       </RowActionButton>

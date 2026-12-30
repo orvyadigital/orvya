@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { Banner, Icon, IconButton, Kpi, KpiRow, RadioGroup, Segmented } from '@orvya/ui';
+import { Banner, Icon, CircleIconButton, Kpi, KpiRow, RadioGroup, Segmented } from '@orvya/ui';
 import { CHARGE_GROUP_LABEL, CHARGE_GROUPS, formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -131,14 +131,13 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
     <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={title} aria-busy={loading}>
       <h2 className="sr-only">{title}</h2>
       {/*
-        Alternância e privacidade à esquerda; o período à direita. O botão de ocultar valores tem o layout do "Filtrar" e,
+        Alternância e privacidade à esquerda; o período à direita. O botão de ocultar valores é o de ícone do app e,
         como o período, ocupa sempre o seu lugar (só fica invisível quando não se aplica): trocar de aba não move nada.
       */}
       <div className="flex min-h-7 flex-wrap items-center gap-x-1 gap-y-1">
         <Segmented value={view} onChange={setView} options={VIEWS} ariaLabel="Visão do card" />
-        <IconButton
+        <CircleIconButton
           label={showValues ? 'Ocultar valores em reais' : 'Mostrar valores em reais'}
-          variant="filter"
           className={cn(noAccount && 'invisible')}
           aria-pressed={showValues}
           aria-hidden={noAccount || undefined}
@@ -146,7 +145,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
           onClick={() => setVisibility(showValues ? 'hidden' : 'visible')}
         >
           <Icon name={showValues ? 'eye' : 'eye-slash'} />
-        </IconButton>
+        </CircleIconButton>
         <div
           role="group"
           aria-label="Período"

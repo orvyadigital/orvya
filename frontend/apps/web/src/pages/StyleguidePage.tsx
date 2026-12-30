@@ -49,6 +49,7 @@ import {
   Field,
   FileDrop,
   FormRow,
+  CircleIconButton,
   IconButton,
   Illustration,
   Kpi,
@@ -170,9 +171,9 @@ export default function StyleguidePage() {
         title="Styleguide Orvya"
         subtitle="Componentes do design system (packages/ui)"
         actions={
-          <IconButton label="Atualizar">
+          <CircleIconButton label="Atualizar">
             <Icon name="sync-alt" />
-          </IconButton>
+          </CircleIconButton>
         }
       />
 
@@ -318,6 +319,13 @@ export default function StyleguidePage() {
           </IconButton>
           {/* Alça das listas reordenáveis (planos, atividades de um workflow): recebe os atributos do dnd-kit. */}
           <DragHandle label="Reordenar exemplo" />
+          {/* Ação só com ícone: topo, cabeçalhos, blocos, listas e CRM. `plain` é a marca de estado, sem a caixa. */}
+          <CircleIconButton label="Editar exemplo">
+            <Icon name="edit" />
+          </CircleIconButton>
+          <CircleIconButton plain label="Marcar exemplo">
+            <Icon name="exclamation" />
+          </CircleIconButton>
           <AddButton label="Adicionar tarefa" />
         </div>
         {/* Copiar: o mesmo botão no app, no Super Admin e no portal (só ícone ao lado do valor, ou com texto). */}

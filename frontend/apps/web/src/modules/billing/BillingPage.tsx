@@ -15,7 +15,7 @@ import {
   Button,
   Dropdown,
   EmptyState,
-  IconButton,
+  CircleIconButton,
   Kpi,
   KpiRow,
   PageHeader,
@@ -374,21 +374,18 @@ function HonorariesTab({ totals }: { totals: Totals }) {
         actions={(h) =>
           !list.readOnly && (h.status === 'TO_BILL' || h.status === 'PENDING_SUCCESS') ? (
             <>
-              <IconButton
+              <CircleIconButton
                 label="Editar"
-                variant="ghost"
                 onClick={() =>
                   quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', {
                     editId: h.id,
                   })
                 }
-                size="icon-sm"
               >
                 <Icon name="edit" />
-              </IconButton>
-              <IconButton
+              </CircleIconButton>
+              <CircleIconButton
                 label="Excluir"
-                variant="ghost"
                 onClick={async () =>
                   (await confirm({
                     title: 'Deseja excluir este honorário?',
@@ -397,10 +394,9 @@ function HonorariesTab({ totals }: { totals: Totals }) {
                     confirmLabel: 'Excluir',
                   })) && remove.mutate(h.id)
                 }
-                size="icon-sm"
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             </>
           ) : null
         }
@@ -588,17 +584,11 @@ function ExpensesTab({ totals }: { totals: Totals }) {
         actions={(e) =>
           !list.readOnly && (e.status === 'TO_REIMBURSE' || e.status === 'ADVANCED') ? (
             <>
-              <IconButton
-                label="Editar"
-                variant="ghost"
-                onClick={() => quickAdd('EXPENSE', { editId: e.id })}
-                size="icon-sm"
-              >
+              <CircleIconButton label="Editar" onClick={() => quickAdd('EXPENSE', { editId: e.id })}>
                 <Icon name="edit" />
-              </IconButton>
-              <IconButton
+              </CircleIconButton>
+              <CircleIconButton
                 label="Excluir"
-                variant="ghost"
                 onClick={async () =>
                   (await confirm({
                     title:
@@ -610,10 +600,9 @@ function ExpensesTab({ totals }: { totals: Totals }) {
                     confirmLabel: 'Excluir',
                   })) && remove.mutate(e.id)
                 }
-                size="icon-sm"
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             </>
           ) : null
         }

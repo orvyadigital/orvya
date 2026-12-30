@@ -8,7 +8,7 @@ import {
   Button,
   EmptyState,
   Field,
-  IconButton,
+  CircleIconButton,
   Modal,
   MultiAutocomplete,
   TextInput,
@@ -184,19 +184,17 @@ export default function TeamsTab() {
         ]}
         actions={(r) => (
           <>
-            <IconButton label="Editar equipe" variant="ghost" onClick={() => setModal(r)} size="icon-sm">
+            <CircleIconButton label="Editar equipe" onClick={() => setModal(r)}>
               <Icon name="edit" />
-            </IconButton>
-            <IconButton
+            </CircleIconButton>
+            <CircleIconButton
               label="Excluir equipe"
-              variant="ghost"
               onClick={async () => {
                 if (await confirmRemoval([r])) del.mutate(r.id);
               }}
-              size="icon-sm"
             >
               <Icon name="trash-alt" />
-            </IconButton>
+            </CircleIconButton>
           </>
         )}
       />

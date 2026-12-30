@@ -37,4 +37,4 @@ export { FormErrorSummary } from './components/FormErrorSummary';
 
 export { ICON_PATHS } from './icon-paths';
 export { ORVYA_IA, arcosDoOrvyaIA, type OrvyaIAForma } from './components/orvyaIaPaths';
-export { ICON_SIZES, IconSetProvider, type IconSet, type IconSize } from './icons';
+export { ICON_SIZES, IconSetProvider, useIconSet, type IconSet, type IconSize } from './icons';

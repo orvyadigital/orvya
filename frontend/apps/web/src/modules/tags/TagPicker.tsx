@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Checkbox, Icon, IconButton, Popover, useToast } from '@orvya/ui';
+import { Checkbox, Icon, CircleIconButton, Popover, useToast } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { api, errorMessage } from '@/lib/api';
 import { invalidateTagged, useTags, type TagEntity, type TagRef } from './api';
@@ -69,7 +69,7 @@ export function TagPicker({
   const picker = !readOnly && (
         <>
           {/* Só o ícone (16/12/2026; antes, "Etiquetar"/"Etiquetas" com texto); o nome fica na dica. */}
-          <IconButton
+          <CircleIconButton
             ref={anchor}
             label={label}
             title={label}
@@ -78,7 +78,7 @@ export function TagPicker({
             onClick={() => setOpen((value) => !value)}
           >
             <Icon name="tag" />
-          </IconButton>
+          </CircleIconButton>
           <Popover
             anchor={anchor}
             open={open}

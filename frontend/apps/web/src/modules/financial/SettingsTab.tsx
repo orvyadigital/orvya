@@ -15,6 +15,7 @@ import {
   EmptyState,
   Field,
   FormRow,
+  CircleIconButton,
   IconButton,
   Modal,
   MoneyInput,
@@ -211,19 +212,12 @@ function Categories() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton
-              label="Editar"
-              variant="ghost"
-              disabled={readOnly}
-              onClick={() => setEditing(c)}
-              size="icon-sm"
-            >
+            <CircleIconButton label="Editar" disabled={readOnly} onClick={() => setEditing(c)}>
               <Icon name="edit" />
-            </IconButton>
+            </CircleIconButton>
             {!c.isSystem && (
-              <IconButton
+              <CircleIconButton
                 label="Excluir"
-                variant="ghost"
                 disabled={readOnly}
                 onClick={async () =>
                   (await confirm({
@@ -233,10 +227,9 @@ function Categories() {
                     confirmLabel: 'Excluir',
                   })) && remove.mutate(c.id)
                 }
-                size="icon-sm"
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             )}
           </>
         )}
@@ -436,18 +429,11 @@ function CostCenters() {
         actionsVisibility="always"
         actions={(c) => (
           <>
-            <IconButton
-              label="Editar"
-              variant="ghost"
-              disabled={readOnly}
-              onClick={() => setEditing(c)}
-              size="icon-sm"
-            >
+            <CircleIconButton label="Editar" disabled={readOnly} onClick={() => setEditing(c)}>
               <Icon name="edit" />
-            </IconButton>
-            <IconButton
+            </CircleIconButton>
+            <CircleIconButton
               label="Excluir"
-              variant="ghost"
               disabled={readOnly}
               onClick={async () =>
                 (await confirm({
@@ -457,10 +443,9 @@ function CostCenters() {
                   confirmLabel: 'Excluir',
                 })) && remove.mutate(c.id)
               }
-              size="icon-sm"
             >
               <Icon name="trash-alt" />
-            </IconButton>
+            </CircleIconButton>
           </>
         )}
         empty={<EmptyState compact illustration="settings" title="Nenhum centro de custo cadastrado" />}
@@ -653,19 +638,12 @@ function Accounts() {
         actionsVisibility="always"
         actions={(a) => (
           <>
-            <IconButton
-              label="Editar"
-              variant="ghost"
-              disabled={readOnly}
-              onClick={() => setEditing(a)}
-              size="icon-sm"
-            >
+            <CircleIconButton label="Editar" disabled={readOnly} onClick={() => setEditing(a)}>
               <Icon name="edit" />
-            </IconButton>
+            </CircleIconButton>
             {!a.isDefault && (
-              <IconButton
+              <CircleIconButton
                 label="Excluir"
-                variant="ghost"
                 disabled={readOnly}
                 onClick={async () =>
                   (await confirm({
@@ -677,10 +655,9 @@ function Accounts() {
                     confirmLabel: 'Excluir',
                   })) && remove.mutate(a.id)
                 }
-                size="icon-sm"
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             )}
           </>
         )}

@@ -12,7 +12,7 @@ import {
   FilterChips,
   FilterSection,
   Icon,
-  IconButton,
+  CircleIconButton,
   MultiAutocomplete,
   Skeleton,
   Table,
@@ -272,14 +272,14 @@ export function ChartCard({
             {description && <p className="m-0 text-sm text-muted-foreground">{description}</p>}
           </div>
           {ready && data && (
-            <IconButton
+            <CircleIconButton
               label={table ? 'Ver gráfico' : 'Ver dados em tabela'}
               size="icon-sm"
               aria-pressed={table}
               onClick={() => setTable((v) => !v)}
             >
               <Icon name={table ? 'chart-bar' : 'table'} />
-            </IconButton>
+            </CircleIconButton>
           )}
         </div>
         {filters && <div className={dash.filters}>{filters}</div>}

@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, CopyButton, Dropdown, Icon, Modal, Skeleton, Textarea } from '@orvya/ui';
+import {
+  Banner,
+  Button,
+  CircleIconButton,
+  CopyButton,
+  Dropdown,
+  Icon,
+  Modal,
+  Skeleton,
+  Textarea,
+} from '@orvya/ui';
 import { INVOICE_OPEN, INVOICE_PAID, isBillingType, planBillingType, type BillingType } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
@@ -79,18 +89,16 @@ export function InvoicePayment({
         <Dropdown
           align="end"
           trigger={(props) => (
-            <Button
+            <CircleIconButton
               {...props}
               ref={(element) => {
                 props.ref.current = element;
                 trigger.current = element;
               }}
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Mais opções da fatura"
+              label="Mais opções da fatura"
             >
               <Icon name="ellipsis-v" />
-            </Button>
+            </CircleIconButton>
           )}
           items={[
             {

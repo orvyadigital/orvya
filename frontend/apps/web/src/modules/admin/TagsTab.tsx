@@ -1,6 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, COLUMN_WIDTH, EmptyState, Icon, IconButton, Table, useConfirm, useToast } from '@orvya/ui';
+import {
+  Button,
+  COLUMN_WIDTH,
+  EmptyState,
+  Icon,
+  CircleIconButton,
+  Table,
+  useConfirm,
+  useToast,
+} from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { useTags, tagsKey, type Tag } from '../tags/api';
@@ -69,18 +78,11 @@ export default function TagsTab() {
           ]}
           actions={(tag) => (
             <>
-              <IconButton
-                label={`Editar ${tag.name}`}
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setModal(tag)}
-              >
+              <CircleIconButton label={`Editar ${tag.name}`} onClick={() => setModal(tag)}>
                 <Icon name="edit" />
-              </IconButton>
-              <IconButton
+              </CircleIconButton>
+              <CircleIconButton
                 label={`Excluir ${tag.name}`}
-                variant="ghost"
-                size="icon-sm"
                 disabled={remove.isPending}
                 onClick={async () => {
                   if (
@@ -95,7 +97,7 @@ export default function TagsTab() {
                 }}
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             </>
           )}
           empty={

@@ -15,7 +15,7 @@ export interface CrmTypePage {
 const feminine = { all: 'Todas', overdue: 'Atrasadas', upcoming: 'Próximas' };
 const masculine = { all: 'Todos', overdue: 'Atrasados', upcoming: 'Próximos' };
 
-/** Na ordem do menu, depois da Caixa de entrada (29/12/2026, pedido do dono). */
+/** Na ordem do menu (29/12/2026, pedido do dono). */
 export const CRM_PAGES: CrmTypePage[] = [
   {
     type: 'TASK',
@@ -67,8 +67,5 @@ export const ALL_ACTIVITIES: Omit<CrmTypePage, 'type' | 'slug'> = {
 export const countLabel = (total: number, { one, many }: Pick<CrmTypePage, 'one' | 'many'>) =>
   `${total.toLocaleString('pt-BR')} ${total === 1 ? one : many}`;
 
-/** Subitens do CRM no menu. A Caixa de entrada só aparece a quem tem o WhatsApp. */
-export const crmMenu = (inbox: { count: number; countLabel: string } | null) => [
-  ...(inbox ? [{ to: '/app/crm/conversas', label: 'Caixa de entrada', ...inbox }] : []),
-  ...CRM_PAGES.map(({ slug, title }) => ({ to: `/app/crm/${slug}`, label: title })),
-];
+/** Subitens do CRM no menu. A Caixa de entrada é um item próprio (30/12/2026, pedido do dono). */
+export const CRM_MENU = CRM_PAGES.map(({ slug, title }) => ({ to: `/app/crm/${slug}`, label: title }));

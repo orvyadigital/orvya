@@ -8,7 +8,7 @@ import {
   Field,
   FormStack,
   Icon,
-  IconButton,
+  CircleIconButton,
   Modal,
   ModalActions,
   Segmented,
@@ -100,18 +100,11 @@ export default function MessageTemplatesTab() {
           ]}
           actions={(t) => (
             <>
-              <IconButton
-                label={`Editar ${t.name}`}
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setModal(t)}
-              >
+              <CircleIconButton label={`Editar ${t.name}`} onClick={() => setModal(t)}>
                 <Icon name="edit" />
-              </IconButton>
-              <IconButton
+              </CircleIconButton>
+              <CircleIconButton
                 label={`Excluir ${t.name}`}
-                variant="ghost"
-                size="icon-sm"
                 disabled={remove.isPending}
                 onClick={async () => {
                   if (
@@ -126,7 +119,7 @@ export default function MessageTemplatesTab() {
                 }}
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             </>
           )}
           empty={

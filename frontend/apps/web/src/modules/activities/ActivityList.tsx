@@ -228,7 +228,7 @@ export function ActivityList({
         className={cn(
           'group/row',
           grid,
-          'min-h-[var(--size-table-row-h)] border-b border-border py-3 focus-within:bg-list-hover hover:bg-list-hover',
+          'min-h-[var(--size-table-row-h)] border-b border-border py-3 has-focus-visible:bg-list-hover hover:bg-list-hover',
           adaptive ? '@[600px]/block:py-2' : 'md:py-2',
           selection?.isSelected(a.id) && 'bg-list-hover',
           completion && 'activity-completing',
@@ -361,9 +361,7 @@ export function ActivityList({
               <RowActionButton
                 label="Editar"
                 aria-label={`Editar ${a.title}`}
-                variant="ghost"
                 onClick={() => quickAdd(a.type, { editId: a.id })}
-                size="icon-sm"
               >
                 <Icon name="edit" />
               </RowActionButton>

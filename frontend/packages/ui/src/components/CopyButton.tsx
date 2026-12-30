@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Button, IconButton } from './Button';
+import { Button, CircleIconButton, IconButton } from './Button';
 import { useToast, type ToastApi, type ToastId } from './Feedback';
 import { Icon, type IconName } from './Icon';
 import { cn } from '../lib/utils';
@@ -47,6 +47,7 @@ export function CopyButton({
   label = 'Copiar',
   message,
   iconOnly,
+  circle,
   icon: symbol = 'copy',
   variant,
   size,
@@ -60,6 +61,8 @@ export function CopyButton({
   /** Aviso de sucesso; o padrão é "Copiado.". */
   message?: string;
   iconOnly?: boolean;
+  /** Nas ações de linha: no `CircleIconButton`, do tamanho das ações ao lado. */
+  circle?: boolean;
   /** Ícone antes da cópia; `copy` em todo o app, inclusive no número do processo (15/12/2026). */
   icon?: IconName;
   variant?: ComponentProps<typeof Button>['variant'];
@@ -83,6 +86,19 @@ export function CopyButton({
   };
   const icon = <Icon name={done ? 'copy-check' : symbol} />;
   const off = disabled || !text;
+  if (circle)
+    return (
+      <CircleIconButton
+        label={label}
+        size={size}
+        disabled={off}
+        className={className}
+        onClick={copy}
+        data-copied={done || undefined}
+      >
+        {icon}
+      </CircleIconButton>
+    );
   if (iconOnly)
     return (
       <IconButton

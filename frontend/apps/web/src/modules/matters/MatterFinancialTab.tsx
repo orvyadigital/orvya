@@ -4,7 +4,7 @@ import {
   Card,
   EmptyState,
   Icon,
-  IconButton,
+  CircleIconButton,
   Pagination,
   SecondarySidebar,
   Segmented,
@@ -128,10 +128,8 @@ function FinancialRecords({
             ? (r) =>
                 ['TO_BILL', 'PENDING_SUCCESS', 'TO_REIMBURSE', 'ADVANCED'].includes(r.status) && !r.billId ? (
                   // Ícone de edição, como nas linhas de Valores do processo.
-                  <IconButton
+                  <CircleIconButton
                     label="Editar lançamento"
-                    variant="ghost"
-                    size="icon-sm"
                     onClick={() =>
                       quickAdd(r.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : config.add, {
                         editId: r.id,
@@ -140,7 +138,7 @@ function FinancialRecords({
                     }
                   >
                     <Icon name="edit" />
-                  </IconButton>
+                  </CircleIconButton>
                 ) : null
             : undefined
         }

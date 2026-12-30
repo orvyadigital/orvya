@@ -1,5 +1,4 @@
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { HEADER_ICON_BUTTON, HEADER_ICON_GLYPH, HEADER_ICON_LOOK } from './headerIconButton';
 import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/assistant/CaptainAssistant';
 import { CaptainCreditsBadge } from '@/modules/captain/CaptainCreditsBadge';
 import { sessionContext } from '@/lib/sessionContext';
@@ -26,13 +25,14 @@ import {
   UserIcon,
 } from '@orvya/ui/icons';
 import {
+  Badge,
   Banner,
   Button,
   COMPACT_HEADER_LOGO_WIDTH,
   CORNER_COUNTER,
   Counter,
   Icon,
-  IconButton,
+  CircleIconButton,
   HEADER_LOGO_OFFSET,
   Logo,
   LogoSymbol,
@@ -75,7 +75,7 @@ import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
 import { NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
 import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
-import { crmMenu } from '@/modules/crm/pages';
+import { CRM_MENU } from '@/modules/crm/pages';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
@@ -89,6 +89,7 @@ import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { ShellProfileButton } from './ShellUser';
 import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
+import { HoverMenu } from './HoverMenu';
 import { APP_NAV_ICONS } from './navIcons';
 import { fittingCount, useNavSpace } from './navOverflow';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
@@ -106,10 +107,14 @@ interface NavItem {
   /** Contador à direita (itens a tratar). */
   count?: number;
   countLabel?: string;
+  /** Selo "Beta" logo depois do rótulo. */
+  beta?: boolean;
   /** Ponto de situação das buscas de processos (só no Monitor de buscas). */
   children?: NavItem[];
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
+  /** Caminho dentro do de cima que é de outro item. */
+  except?: string;
   /** Classes somadas às do rótulo (ex.: o degradê do Orvya IA). */
   labelClassName?: string;
   /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
@@ -156,6 +161,9 @@ function ActivityDot({ state, className }: { state: NonNullable<SearchActivity>;
   );
 }
 
+/** Ícones do topo (monitor, sino, tema e pesquisa do celular): 22,5 px, na proporção do "+" de 27 px (30/12/2026, pedido do dono). */
+const HEADER_ICON_SIZE = '[&_:is(svg,[data-symbol])]:size-[22.5px]!';
+
 /**
  * "Monitor de buscas" na barra superior (desde 09/12/2026; antes, um item do menu lateral): botão só de ícone no mesmo
  * desenho do sino, com o ponto de atividade das buscas no canto, como o contador de não lidas. Some quando o
@@ -169,11 +177,11 @@ function SearchMonitorButton({ className }: { className?: string }) {
   if (!enabled) return null;
   const here = pathname.startsWith('/app/lawsuit-search');
   return (
-    <IconButton
+    <CircleIconButton
       asChild
       label="Monitor de buscas"
       aria-label={activity ? `Monitor de buscas · ${SEARCH_ACTIVITY[activity].label}` : 'Monitor de buscas'}
-      className={cn('relative', HEADER_ICON_LOOK, HEADER_ICON_GLYPH, here && 'bg-action-hover', className)}
+      className={cn('relative', HEADER_ICON_SIZE, className)}
     >
       <NavLink
         to="/app/lawsuit-search/results"
@@ -181,15 +189,25 @@ function SearchMonitorButton({ className }: { className?: string }) {
         className="no-underline"
       >
         <Icon name={APP_NAV_ICONS.searches} aria-hidden />
-        {activity && <ActivityDot state={activity} className="absolute! top-1.5 right-1.5 ring-background" />}
+        {activity && <ActivityDot state={activity} className="absolute! top-0 right-0 ring-background" />}
       </NavLink>
-    </IconButton>
+    </CircleIconButton>
   );
 }
 
 /** Item da lista do "Mais": a altura, o ícone e o fundo do item do menu lateral. */
 const overflowItemClass =
-  "min-h-9 text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4";
+  "text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent";
+
+/** O mesmo selo do Orvya IA. No menu recuado, só com o ícone, ele não aparece. */
+const BetaBadge = () => (
+  <Badge
+    tone="neutral"
+    className="h-[18px] min-h-[18px] shrink-0 px-1.5 py-0.5 leading-[1.4px] text-foreground! [text-box:trim-both_cap_alphabetic]"
+  >
+    Beta
+  </Badge>
+);
 
 function MainNavigation() {
   const perms = usePerms();
@@ -197,7 +215,7 @@ function MainNavigation() {
   useBrowserPush();
   const loc = useLocation();
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
-  const { isMobile, state } = useSidebar();
+  const { isMobile } = useSidebar();
   const { ref: listRef, space } = useNavSpace();
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
   const publicationCounts = useQuery({
@@ -209,7 +227,7 @@ function MainNavigation() {
   const whatsapp = useWhatsAppSummary();
   const odsignEnabled = useOdsignEnabled();
   const odsignCounts = useFolderCounts(odsignEnabled);
-  // Assinatura digital (pela conta ODSign do escritório), logo abaixo da Área de trabalho, com o ícone e as cores dos
+  // Assinatura digital (pela conta ODSign do escritório), entre Cobranças e Cálculos (30/12/2026, pedido do dono), com o ícone e as cores dos
   // demais itens. O contador são os envelopes concluídos, recusados, anulados ou expirados que a pessoa ainda não abriu
   // (some ao abrir cada um); uma API anterior não envia `unseen`, e então segue "Ação necessária" (à espera do usuário do
   // token).
@@ -226,23 +244,29 @@ function MainNavigation() {
           countLabel: odsignUnseen === 1 ? 'envelope com novidade' : 'envelopes com novidade',
         }),
   };
-  // CRM: um subitem por tipo de atividade (29/12/2026). Com o WhatsApp, a Caixa de entrada vem antes, e as não lidas aparecem nela e no grupo.
-  const conversations =
-    whatsapp.data && (whatsapp.data.connections.length > 0 || perms.can('admin.access'))
-      ? { count: whatsapp.data.unread, countLabel: 'não lidas' }
-      : null;
+  // Caixa de entrada: as conversas do WhatsApp, logo antes do CRM (30/12/2026, pedido do dono; antes, um subitem dele).
+  const inbox: NavItem = {
+    to: '/app/crm/conversas',
+    label: 'Caixa de entrada',
+    icon: <Icon name={APP_NAV_ICONS.inbox} />,
+    hidden: !whatsapp.data || (!whatsapp.data.connections.length && !perms.can('admin.access')),
+    count: whatsapp.data?.unread,
+    countLabel: 'não lidas',
+  };
+  // CRM: um subitem por tipo de atividade (29/12/2026).
   const crm: NavItem = {
     to: '/app/crm',
     label: 'CRM',
+    beta: true,
     icon: <Icon name={APP_NAV_ICONS.crm} />,
-    ...conversations,
-    children: crmMenu(conversations),
+    except: inbox.to,
+    children: CRM_MENU,
   };
   const items: NavItem[] = [
     { to: '/app/workspace', label: 'Início', icon: <Icon name={APP_NAV_ICONS.workspace} /> },
-    odsign,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     { to: '/app/calendar?view=list', label: 'Agenda', icon: <Icon name={APP_NAV_ICONS.calendar} /> },
+    inbox,
     crm,
     { to: '/app/contacts', label: 'Contatos', icon: <Icon name={APP_NAV_ICONS.contacts} /> },
     { to: '/app/matters', label: 'Processos', icon: <Icon name={APP_NAV_ICONS.matters} /> },
@@ -265,6 +289,7 @@ function MainNavigation() {
       icon: <Icon name={APP_NAV_ICONS.charges} />,
       hidden: !perms.can('financial.access'),
     },
+    odsign,
     {
       to: '/app/calculos',
       label: 'Cálculos',
@@ -299,7 +324,8 @@ function MainNavigation() {
   const isActive = (i: NavItem, child = false) => {
     const [to, search] = i.to.split('?');
     const paths = Array.isArray(i.match) ? i.match : [i.match ?? to];
-    if (!paths.some((path) => loc.pathname === path || loc.pathname.startsWith(`${path}/`))) return false;
+    const within = (path: string) => loc.pathname === path || loc.pathname.startsWith(`${path}/`);
+    if (!paths.some(within) || (i.except && within(i.except))) return false;
     // A visão na consulta (`?view=`) só distingue subitens; o item simples vale para todas.
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
@@ -307,10 +333,55 @@ function MainNavigation() {
   // Itens do menu principal com 38 px de altura (desde 09/12/2026; antes, 40 px), abertos ou recuados (o menu secundário
   // usa o mesmo item, sem ícone), e os rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de
   // espaço lateral (16 px até 29/11/2026; no menu recuado o botão centraliza o ícone, sem espaço lateral).
-  // Itens de 36 px (17/12/2026, pedido do dono; no mesmo dia, 32 e depois 38 px; antes, 38 px).
+  // Itens de 36 px (30/12/2026, pedido do dono).
   const navItemClass = cn(sidebarNavigationItemClass, 'h-9 px-3');
   const childrenOf = (i: NavItem) => i.children?.filter((child) => !child.hidden) ?? [];
   const isCurrent = (i: NavItem) => isActive(i) || childrenOf(i).some((child) => isActive(child, true));
+  /** Item dentro de uma lista suspensa: a do "Mais" e a dos grupos no menu recuado. */
+  const menuLink = (i: NavItem, child = false, className?: string) => {
+    const active = isActive(i, child);
+    return (
+      <DropdownMenuItem key={i.to} asChild className={cn(overflowItemClass, className)} data-active={active}>
+        <NavLink
+          to={i.to}
+          aria-current={active ? 'page' : 'false'}
+          onClick={(event) => {
+            setExpandedGroup(null);
+            i.onClick?.(event);
+          }}
+        >
+          {i.icon}
+          <span className="min-w-0 truncate">{i.label}</span>
+          <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+        </NavLink>
+      </DropdownMenuItem>
+    );
+  };
+  // O grupo abre ao lado, com o mouse em cima e sem ação no clique, no menu aberto e no recuado (30/12/2026, pedido do dono).
+  const renderHoverGroup = (i: NavItem) => (
+    <SidebarMenuItem key={i.to}>
+      <HoverMenu
+        trigger={
+          <SidebarMenuButton
+            className={cn(navItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
+            isActive={isCurrent(i)}
+          >
+            {i.icon}
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+              <span className="truncate">{i.label}</span>
+              {i.beta && <BetaBadge />}
+            </span>
+            <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+            <ChevronRightIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
+          </SidebarMenuButton>
+        }
+      >
+        {/* Na altura dos subitens do celular. */}
+        {childrenOf(i).map((child) => menuLink(child, true, 'min-h-8 py-0'))}
+      </HoverMenu>
+    </SidebarMenuItem>
+  );
+  /** No celular, sem mouse, o grupo abre embaixo do item, ao tocar. */
   const renderGroup = (i: NavItem) => {
     const children = childrenOf(i);
     const active = isCurrent(i);
@@ -324,22 +395,30 @@ function MainNavigation() {
       >
         <SidebarMenuItem>
           <CollapsibleTrigger asChild>
-            <SidebarMenuButton tooltip={i.label} className={navItemClass} isActive={active}>
+            {/* Aberto, quem fica marcado é só o subitem (29/12/2026, pedido do dono); fechado, o grupo mostra onde se está. */}
+            <SidebarMenuButton
+              tooltip={i.label}
+              className={navItemClass}
+              isActive={active && expandedGroup !== i.to}
+            >
               {i.icon}
-              <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                <span className="truncate">{i.label}</span>
+                {i.beta && <BetaBadge />}
+              </span>
               {/* Aberto, o contador fica só no subitem. */}
               {expandedGroup !== i.to && <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />}
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            {/* Os subitens seguem a altura (38 px) e o espaço (1 px) dos itens de cima. */}
+            {/* Subitens de 30 px, com 1 px entre eles; o fundo começa no recuo, e não na borda do menu (29/12/2026). */}
             <SidebarMenuSub className="mx-0 translate-x-0 gap-px border-l-0 px-0">
               {children.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
                   <SidebarMenuSubButton
                     asChild
-                    className="h-8 translate-x-0 rounded-control-md py-0 pl-10.5 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
+                    className="ml-7.5 h-7.5 translate-x-0 rounded-full px-3 py-0 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
                     isActive={isActive(child, true)}
                   >
                     <NavLink
@@ -361,7 +440,11 @@ function MainNavigation() {
   };
   const render = (i: NavItem) =>
     i.children ? (
-      renderGroup(i)
+      isMobile ? (
+        renderGroup(i)
+      ) : (
+        renderHoverGroup(i)
+      )
     ) : (
       <SidebarMenuItem key={i.to}>
         <SidebarMenuButton
@@ -391,32 +474,13 @@ function MainNavigation() {
   const all = [...items, ...secondary].filter((i) => !i.hidden && (!i.children || childrenOf(i).length > 0));
   const heights = all.map((i) => {
     const row = space?.row ?? 0;
-    // Grupo aberto: cada subitem tem 32 px para os 36 px do item, mais 1 px entre eles e 4 px da lista. Recuado, não abre.
-    const open = expandedGroup === i.to && (isMobile || state === 'expanded');
-    return open ? row + childrenOf(i).length * ((row * 32) / 36 + 1) + 4 : row;
+    // Grupo aberto: cada subitem tem 30 px para os 36 px do item, mais 1 px entre eles e 4 px da lista. Só no celular.
+    const open = isMobile && expandedGroup === i.to;
+    return open ? row + childrenOf(i).length * ((row * 30) / 36 + 1) + 4 : row;
   });
   const visible = space ? fittingCount(heights, space.available, space.row) : all.length;
   const overflow = all.slice(visible);
   const overflowCount = overflow.reduce((sum, i) => sum + (i.count ?? 0), 0);
-  const overflowLink = (i: NavItem, child = false) => {
-    const active = isActive(i, child);
-    return (
-      <DropdownMenuItem key={i.to} asChild className={overflowItemClass} data-active={active}>
-        <NavLink
-          to={i.to}
-          aria-current={active ? 'page' : 'false'}
-          onClick={(event) => {
-            setExpandedGroup(null);
-            i.onClick?.(event);
-          }}
-        >
-          {i.icon}
-          <span className="min-w-0 truncate">{i.label}</span>
-          <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
-        </NavLink>
-      </DropdownMenuItem>
-    );
-  };
   return (
     <ShellSidebar id="main-navigation" label="Menu principal" className="px-1.5" notice={<OfficeNotices />}>
       {/* Itens a 8 px das bordas do menu (6 px da navegação + 2 px do grupo; 17/12/2026, antes 14 px). */}
@@ -426,11 +490,15 @@ function MainNavigation() {
           {all.slice(0, visible).map(render)}
           {overflow.length > 0 && (
             <SidebarMenuItem>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
+              {/* Abre só com o mouse em cima, sem ação no clique (30/12/2026, pedido do dono); no toque, ao tocar. No celular o
+                  menu ocupa a tela inteira: a lista abre para cima. */}
+              <HoverMenu
+                side={isMobile ? 'top' : 'right'}
+                align={isMobile ? 'start' : 'end'}
+                className="min-w-52"
+                trigger={
                   <SidebarMenuButton
-                    tooltip="Mais"
-                    className={cn(navItemClass, 'aria-expanded:bg-sidebar-accent')}
+                    className={cn(navItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
                     isActive={overflow.some(isCurrent)}
                   >
                     <Icon name="ellipsis-h" />
@@ -438,33 +506,28 @@ function MainNavigation() {
                     <ShellNavCount count={overflowCount} label="a tratar" />
                     <ChevronRightIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
                   </SidebarMenuButton>
-                </DropdownMenuTrigger>
-                {/* No celular o menu ocupa a tela inteira: a lista abre para cima. */}
-                <DropdownMenuContent
-                  side={isMobile ? 'top' : 'right'}
-                  align={isMobile ? 'start' : 'end'}
-                  className="min-w-52"
-                >
-                  {overflow.map((i) =>
-                    i.children ? (
-                      <DropdownMenuSub key={i.to}>
-                        <DropdownMenuSubTrigger className={overflowItemClass} data-active={isCurrent(i)}>
-                          {i.icon}
-                          <span className="min-w-0 truncate">{i.label}</span>
-                          <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
-                        </DropdownMenuSubTrigger>
-                        <DropdownMenuPortal>
-                          <DropdownMenuSubContent>
-                            {childrenOf(i).map((child) => overflowLink(child, true))}
-                          </DropdownMenuSubContent>
-                        </DropdownMenuPortal>
-                      </DropdownMenuSub>
-                    ) : (
-                      overflowLink(i)
-                    ),
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                }
+              >
+                {overflow.map((i) =>
+                  i.children ? (
+                    <DropdownMenuSub key={i.to}>
+                      <DropdownMenuSubTrigger className={overflowItemClass} data-active={isCurrent(i)}>
+                        {i.icon}
+                        <span className="min-w-0 truncate">{i.label}</span>
+                        {i.beta && <BetaBadge />}
+                        <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuPortal>
+                        <DropdownMenuSubContent>
+                          {childrenOf(i).map((child) => menuLink(child, true))}
+                        </DropdownMenuSubContent>
+                      </DropdownMenuPortal>
+                    </DropdownMenuSub>
+                  ) : (
+                    menuLink(i)
+                  ),
+                )}
+              </HoverMenu>
             </SidebarMenuItem>
           )}
         </SidebarMenu>
@@ -556,6 +619,8 @@ function Header() {
     <header
       data-app-header=""
       className={cn(
+        // Os botões de ícone do topo ficam sem a borda que têm nas páginas (CircleIconButton).
+        '[--circle-border:transparent]',
         'fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6',
       )}
     >
@@ -582,19 +647,19 @@ function Header() {
         <TrialHeaderNotice className="max-xl:hidden" />
       </div>
       {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficeNotices), com o lembrete da OAB por cima. */}
-      <div className="ml-auto flex shrink-0 items-center gap-x-0">
+      <div className="ml-auto flex shrink-0 items-center gap-x-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             {/* "Adicionar" do cabeçalho: só o "+", no mesmo botão do sino, com o ícone de 27 px e sempre o primeiro da fileira (24/12/2026, pedido do dono; antes, o botão primário
                 com texto e seta). Some no celular, onde as ações ficam no menu. */}
-            <IconButton
+            <CircleIconButton
               label="Adicionar"
               title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'}
-              className={cn(HEADER_ICON_BUTTON, '[&_:is(svg,[data-symbol])]:size-[27px]!')}
+              className="max-md:hidden [&_:is(svg,[data-symbol])]:size-[27px]!"
               disabled={perms.readOnly}
             >
               <PlusIcon />
-            </IconButton>
+            </CircleIconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">{addItems}</DropdownMenuContent>
         </DropdownMenu>
@@ -602,18 +667,17 @@ function Header() {
         <div className="flex md:hidden">
           <CaptainCreditsBadge />
         </div>
-        <IconButton
+        <CircleIconButton
           label="Pesquisar no escritório"
-          className="md:hidden"
+          className={cn('md:hidden', HEADER_ICON_SIZE)}
           aria-haspopup="dialog"
           onClick={mobileSearch.show}
         >
           <SearchIcon />
-        </IconButton>
-        <ThemeToggle className="max-md:hidden" />
+        </CircleIconButton>
+        <ThemeToggle className={cn('max-md:hidden', HEADER_ICON_SIZE)} />
         <SearchMonitorButton />
-        <IconButton
-          size="icon-sm"
+        <CircleIconButton
           label="Notificações"
           aria-label={
             unread ? `Notificações ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}` : 'Notificações'
@@ -623,13 +687,7 @@ function Header() {
           aria-expanded={notificationsOpen}
           // Havendo não lidas, o mesmo contador dos dias do calendário da área de trabalho (CORNER_COUNTER: cheio, em
           // vermelho, 14 × 15 px, até 99+) no canto do botão; o total também fica no nome acessível.
-          // Sino com 18 px de desenho (caixa de 22,5 px), como no desenho do dono de 25/11/2026.
-          className={cn(
-            'relative mr-2',
-            HEADER_ICON_BUTTON,
-            HEADER_ICON_GLYPH,
-            notificationsOpen && 'bg-action-hover',
-          )}
+          className={cn('relative mr-2 max-md:hidden', HEADER_ICON_SIZE)}
           onClick={() => setNotificationsOpen((v) => !v)}
         >
           <BellIcon />
@@ -642,7 +700,7 @@ function Header() {
               <Counter value={unread} tone="danger" solid className={CORNER_COUNTER} />
             </span>
           )}
-        </IconButton>
+        </CircleIconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             {/* Nome completo visível ao lado da foto e vindo do conteúdo, sem aria-label (WCAG 2.5.3); as iniciais são só decorativas. */}
@@ -674,12 +732,13 @@ function Header() {
             )}
             <DropdownMenuItem onSelect={() => navigate('/app/support')}>
               <SupportIcon />
-              Suporte
+              {/* "Suporte" é a conversa, logo abaixo; sem ela, é esta página, dos vídeos e assuntos da ajuda. */}
+              {chat.available ? 'Vídeos e dicas' : 'Suporte'}
             </DropdownMenuItem>
             {chat.available && (
               <DropdownMenuItem onSelect={() => supportChat.open()}>
                 <MessagesSquare />
-                Conversar com o suporte {chat.unread > 0 && <Counter value={chat.unread} />}
+                Suporte {chat.unread > 0 && <Counter value={chat.unread} />}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem

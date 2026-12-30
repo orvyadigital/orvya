@@ -13,7 +13,7 @@ import {
   FormErrorSummary,
   FormSection,
   Icon,
-  IconButton,
+  CircleIconButton,
   RowActionButton,
   Modal,
   PageHeader,
@@ -375,13 +375,12 @@ function FieldsEditor({
             onCheckedChange={(c) => update(i, { required: c === true })}
             label="Obrigatório"
           />
-          <IconButton
+          <CircleIconButton
             label={`Remover campo ${i + 1}`}
-            variant="ghost"
             onClick={() => setFields(fields.filter((_, j) => j !== i))}
           >
             <Icon name="trash-alt" />
-          </IconButton>
+          </CircleIconButton>
         </div>
       ))}
       <div>

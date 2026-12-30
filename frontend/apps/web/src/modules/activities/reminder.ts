@@ -18,7 +18,26 @@ type ReminderActivity = Pick<
   | 'description'
 >;
 
+/** Audiência, no formato que o dono definiu (29/12/2026): só o que o cliente precisa saber, sem as observações internas. */
+function hearingReminder(activity: ReminderActivity): string {
+  const { day, startTime } = activitySchedule(activity);
+  const lines = [`*Lembrete*: ${activity.title}`];
+  if (day) lines.push(`*Data:* ${date(day)}`);
+  if (activity.allDay) lines.push('*Horário:* Dia inteiro');
+  else if (startTime) lines.push(`*Horário:* ${startTime}`);
+  if (activity.matter) {
+    const { title, cnjNumber } = activity.matter;
+    const number = cnjNumber ? formatCnj(cnjNumber) : '';
+    // Processo sem partes tem o próprio número como título.
+    const matter = number && !title.includes(number) ? `${number} - ${title}` : title;
+    lines.push(`*Processo:* ${matter}`);
+  }
+  if (activity.meetingUrl?.trim()) lines.push(`*Link:* ${activity.meetingUrl.trim()}`);
+  return lines.join('\n');
+}
+
 export function activityReminderMessage(activity: ReminderActivity): string {
+  if (activity.type === 'HEARING') return hearingReminder(activity);
   const start = splitDateTime(activity.startAt);
   const end = splitDateTime(activity.endAt);
   const scheduledDate = activitySchedule(activity).day;
@@ -65,18 +84,14 @@ export function activityReminderMessage(activity: ReminderActivity): string {
       `Modalidade: ${MODALITY_LABEL[activity.modality as keyof typeof MODALITY_LABEL] ?? activity.modality}`,
     );
   if (activity.location?.trim()) lines.push(`Local: ${activity.location.trim()}`);
-  if (activity.meetingUrl?.trim())
-    lines.push(
-      '',
-      `${activity.type === 'HEARING' ? 'Link da audiência' : 'Link da reunião'}: ${activity.meetingUrl.trim()}`,
-    );
+  if (activity.meetingUrl?.trim()) lines.push('', `Link da reunião: ${activity.meetingUrl.trim()}`);
   if (activity.description?.trim()) lines.push('', `Observações:\n${activity.description.trim()}`);
   return lines.join('\n');
 }
 
 /**
- * Link do WhatsApp com o lembrete e sem destinatário (`wa.me/?text=`): a página do próprio WhatsApp oferece abrir o app
- * instalado ou o WhatsApp Web, e lá a pessoa escolhe a conversa.
+ * Sem número do WhatsApp conectado ao Orvya: link com o lembrete e sem destinatário (`wa.me/?text=`). A página do próprio
+ * WhatsApp oferece abrir o app instalado ou o WhatsApp Web, e lá a pessoa escolhe a conversa.
  */
 export function activityReminderUrl(activity: ReminderActivity): string {
   return `https://wa.me/?text=${encodeURIComponent(activityReminderMessage(activity))}`;

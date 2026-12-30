@@ -340,6 +340,7 @@ export function Dropdown({
   trigger,
   items,
   align = 'start',
+  className,
 }: {
   trigger: (p: {
     ref: RefObject<HTMLButtonElement | null>;
@@ -349,7 +350,9 @@ export function Dropdown({
     'aria-haspopup': 'menu';
   }) => ReactNode;
   items: MenuItem[];
-  align?: 'start' | 'end';
+  align?: 'start' | 'center' | 'end';
+  /** Do painel, para a tela que tem o próprio desenho de menu. */
+  className?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -387,7 +390,7 @@ export function Dropdown({
         ref={setMenu}
         align={align}
         collisionPadding={8}
-        className={cn(LAYER, 'max-w-[calc(100vw-var(--space-5))]')}
+        className={cn(LAYER, 'max-w-[calc(100vw-var(--space-5))]', className)}
         onCloseAutoFocus={(e) => {
           // A ação do item já levou o foco a outro lugar (ex.: um modal): não o devolve ao gatilho.
           const active = document.activeElement;

@@ -9,7 +9,7 @@ import {
   Icon,
   Button,
   EmptyState,
-  IconButton,
+  CircleIconButton,
   SecondarySidebar,
   useConfirm,
   useToast,
@@ -123,12 +123,11 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
           ]}
           actions={(item) => (
             <>
-              <IconButton label="Editar item" variant="ghost" onClick={() => setModal(item)} size="icon-sm">
+              <CircleIconButton label="Editar item" onClick={() => setModal(item)}>
                 <Icon name="edit" />
-              </IconButton>
-              <IconButton
+              </CircleIconButton>
+              <CircleIconButton
                 label="Excluir item"
-                variant="ghost"
                 disabled={remove.isPending}
                 onClick={async () => {
                   if (
@@ -141,10 +140,9 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
                   )
                     remove.mutate(item.id);
                 }}
-                size="icon-sm"
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             </>
           )}
           empty={

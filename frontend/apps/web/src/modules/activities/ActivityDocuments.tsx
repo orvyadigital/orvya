@@ -6,7 +6,8 @@ import { openDocument, viewDocument } from '@/modules/documents/openDocument';
 
 /** Abre o documento do Orvya no visualizador; links e tipos que ele não mostra abrem ou baixam como em Documentos. */
 export const openLinkedDocument = (d: OrvyaDocumentRef) => {
-  if (!viewDocument({ ...d, url: d.url ?? null, canEdit: false })) void openDocument({ ...d, url: d.url ?? null });
+  if (!viewDocument({ ...d, url: d.url ?? null, canEdit: false }))
+    void openDocument({ ...d, url: d.url ?? null });
 };
 
 /**
@@ -41,7 +42,9 @@ export function LinkedDocumentList({
             >
               <FileTypeIcon fileName={name} size="xs" />
               <span className="flex min-w-0 flex-col">
-                <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{d.description}</span>
+                <span className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                  {d.description}
+                </span>
                 <span className="text-xs text-muted-foreground/80 [overflow-wrap:anywhere]">
                   Documento do Orvya{d.kind === 'LINK' ? '' : ` · ${name}`}
                 </span>
@@ -51,9 +54,7 @@ export function LinkedDocumentList({
               <div className={cn('list-actions flex w-10 shrink-0 justify-end')}>
                 <RowActionButton
                   label={`Remover ${d.description} da atividade`}
-                  size="icon-sm"
                   disabled={disabled}
-                  className="hover:bg-transparent! hover:text-foreground!"
                   onClick={() => onRemove(d)}
                 >
                   <Icon name="times" />

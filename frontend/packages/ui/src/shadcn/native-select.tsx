@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { cn } from 'cn';
-import { BoxIconButton } from '../components/Button';
+import { CircleIconButton } from '../components/Button';
+import { Icon } from '../components/Icon';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -282,13 +283,15 @@ function NativeSelect({
       data-size={size}
     >
       <div className="relative min-w-0 flex-1 has-[select:disabled]:opacity-50">{field}</div>
-      <BoxIconButton
+      <CircleIconButton
         type="button"
         data-native-select-create=""
         label={creating ? 'Cadastrando…' : createLabel}
         disabled={props.disabled || creating}
         onClick={() => void create()}
-      />
+      >
+        <Icon name="plus" aria-hidden />
+      </CircleIconButton>
       {createError && (
         <p role="alert" id={`${id}-error`} className="m-0 basis-full text-sm text-destructive">
           {createError}

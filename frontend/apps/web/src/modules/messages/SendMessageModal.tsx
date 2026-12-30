@@ -18,7 +18,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { setDraft } from '@/modules/whatsapp/drafts';
-import { canSend, startConversation } from '@/modules/whatsapp/NewConversationModal';
+import { canSend, startConversation } from '@/modules/whatsapp/NewConversationPanel';
 import { useMessageContext, useMessageTemplates, type ContactMessage, type MessageChannel } from './api';
 
 const MAX_BODY: Record<MessageChannel, number> = { EMAIL: 5000, WHATSAPP: 2000 };

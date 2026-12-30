@@ -14,7 +14,7 @@ import {
   FormRow,
   FormStack,
   Icon,
-  IconButton,
+  CircleIconButton,
   PageHeader,
   PageLoading,
   Select,
@@ -779,9 +779,9 @@ function PeriodsCard({ editor, action }: { editor: RgpsEditor<BenefitsInput>; ac
                     </Button>
                   </TableCell>
                   <TableCell>
-                    <IconButton label={`Remover o período ${i + 1}`} onClick={() => removePeriod(i)}>
+                    <CircleIconButton label={`Remover o período ${i + 1}`} onClick={() => removePeriod(i)}>
                       <Icon name="trash-alt" />
-                    </IconButton>
+                    </CircleIconButton>
                   </TableCell>
                 </TableRow>
               ))}
@@ -988,12 +988,12 @@ function PcdCard({ editor }: { editor: RgpsEditor<BenefitsInput> }) {
               />
             </Field>
             <div className="flex items-end">
-              <IconButton
+              <CircleIconButton
                 label={`Remover o período de deficiência ${i + 1}`}
                 onClick={() => patch({ periodosPcd: rows.filter((_, j) => j !== i) })}
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             </div>
           </FormRow>
         ))}

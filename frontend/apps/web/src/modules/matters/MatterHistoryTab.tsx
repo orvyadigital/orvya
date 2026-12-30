@@ -270,7 +270,7 @@ function MovementActions({
     <div
       className={cn(
         rowActionsClass,
-        'flex items-center justify-end gap-0.5',
+        'flex items-center justify-end gap-1',
         'has-[[aria-haspopup=menu][aria-expanded=true]]:pointer-events-auto has-[[aria-haspopup=menu][aria-expanded=true]]:translate-x-0 has-[[aria-haspopup=menu][aria-expanded=true]]:opacity-100',
       )}
     >
@@ -278,7 +278,7 @@ function MovementActions({
         <Dropdown
           align="end"
           trigger={(p) => (
-            <RowActionButton label="Criar atividade a partir do andamento" size="icon-sm" {...p}>
+            <RowActionButton label="Criar atividade a partir do andamento" {...p}>
               <Icon name="list-plus" />
             </RowActionButton>
           )}
@@ -422,7 +422,7 @@ export function MovementList({
                 data-focused={mv.id === focusedId || undefined}
                 data-state={selection.selected.includes(mv.id) ? 'selected' : undefined}
                 {...(canBulkDelete ? selection.rowProps(mv) : undefined)}
-                className="movement-row group/row hover:bg-list-hover focus-within:bg-list-hover"
+                className="movement-row group/row hover:bg-list-hover has-focus-visible:bg-list-hover"
               >
                 {canBulkDelete && (
                   <TableCell className="w-10 align-top">

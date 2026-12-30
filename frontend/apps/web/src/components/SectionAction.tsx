@@ -1,12 +1,24 @@
 import type { ComponentProps } from 'react';
-import { BoxIconButton } from '@orvya/ui';
+import { CircleIconButton, Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
 /**
- * Ação no cabeçalho de uma seção (editar ou adicionar), com o nome da ação na dica e no rótulo acessível: o `BoxIconButton`
- * sem fundo em repouso, para não disputar atenção com os títulos; a caixa cinza aparece no hover e com o menu aberto. As
- * margens negativas mantêm a altura do cabeçalho e alinham o ícone à borda do conteúdo.
+ * Ação no cabeçalho de uma seção (editar, adicionar ou sincronizar), com o nome da ação na dica e no rótulo acessível: o
+ * `CircleIconButton`. A margem vertical negativa mantém a altura do cabeçalho. `spinning` gira o ícone enquanto a ação
+ * está em andamento.
  */
-export function SectionAction({ icon = 'edit', className, ...props }: ComponentProps<typeof BoxIconButton>) {
-  return <BoxIconButton quiet {...props} icon={icon} className={cn('-my-2 -mr-2.5', className)} />;
+export function SectionAction({
+  icon = 'edit',
+  spinning,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof CircleIconButton>, 'children' | 'plain' | 'size'> & {
+  icon?: 'plus' | 'edit' | 'sync-alt';
+  spinning?: boolean;
+}) {
+  return (
+    <CircleIconButton {...props} className={cn('-my-2', className)}>
+      <Icon name={icon} aria-hidden className={cn(spinning && 'animate-spin motion-reduce:animate-none')} />
+    </CircleIconButton>
+  );
 }

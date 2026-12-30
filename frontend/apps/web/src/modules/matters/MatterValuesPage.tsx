@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BackLink,
   Icon,
-  IconButton,
+  CircleIconButton,
   Banner,
   Button,
   Card,
@@ -463,22 +463,12 @@ export default function MatterValuesPage({
             editable
               ? (d) => (
                   <>
-                    <IconButton
-                      label="Editar valor"
-                      variant="ghost"
-                      onClick={() => setModal({ demand: d })}
-                      size="icon-sm"
-                    >
+                    <CircleIconButton label="Editar valor" onClick={() => setModal({ demand: d })}>
                       <Icon name="edit" />
-                    </IconButton>
-                    <IconButton
-                      label="Excluir valor"
-                      variant="ghost"
-                      onClick={() => remove(d)}
-                      size="icon-sm"
-                    >
+                    </CircleIconButton>
+                    <CircleIconButton label="Excluir valor" onClick={() => remove(d)}>
                       <Icon name="trash-alt" />
-                    </IconButton>
+                    </CircleIconButton>
                   </>
                 )
               : undefined

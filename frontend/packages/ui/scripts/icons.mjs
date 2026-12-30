@@ -259,6 +259,12 @@ const BRANDS = {
     d: 'M2 2h10a10 10 0 1 1-10 10zM7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0',
     stroke: true,
   },
+  // Contatos: a agenda com espiral e uma pessoa (30/12/2026, pedido do dono), desenho próprio no traço do Lucide.
+  'contact-book': {
+    viewBox: '1 1 22 22',
+    d: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM2 7h4M2 12h4M2 17h4M10.25 8.75a2.25 2.25 0 1 0 4.5 0a2.25 2.25 0 1 0 -4.5 0M9 16.25a3.9 3.9 0 0 1 7 0',
+    stroke: true,
+  },
   // Atendimentos: a pessoa na frente da agenda, no alto à direita (24/12/2026, pedido do dono), desenho próprio no traço
   // do Lucide, na grade de 24. A agenda é recortada em volta da cabeça: o vão faz a borda na cor do fundo.
   'user-calendar': {

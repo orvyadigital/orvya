@@ -55,7 +55,7 @@ export function deckClass(stacked: boolean) {
 
 /** Pílula branca da pilha (20 px de altura, contorno claro), que aparece ao passar o mouse ou com o foco na pilha. */
 const DECK_PILL =
-  'absolute inset-x-0 z-[60] mx-auto flex h-5 w-fit cursor-pointer items-center gap-1 rounded-full border-0 bg-card px-2 text-xs text-muted-foreground outline outline-1 outline-border opacity-0 pointer-events-none transition-all duration-200 hover:text-foreground group-hover/notices:opacity-100 group-hover/notices:pointer-events-auto group-focus-within/notices:opacity-100 group-focus-within/notices:pointer-events-auto group-data-[collapsible=icon]:hidden';
+  'absolute inset-x-0 z-[60] mx-auto flex h-5 w-fit cursor-pointer items-center gap-1 rounded-full border-0 bg-card px-2 text-xs text-muted-foreground outline outline-1 outline-border opacity-0 pointer-events-none transition-all duration-200 hover:text-foreground group-hover/notices:opacity-100 group-hover/notices:pointer-events-auto group-has-focus-visible/notices:opacity-100 group-has-focus-visible/notices:pointer-events-auto group-data-[collapsible=icon]:hidden';
 
 /** "Dispensar tudo", no topo da pilha, a 4 px da borda de cima: a pílula com o ×. */
 export const DECK_DISMISS_ALL = cn(DECK_PILL, 'top-1');

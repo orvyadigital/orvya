@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { BulkTable } from '@/components/BulkTable';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
-import { Badge, COLUMN_WIDTH, Icon, IconButton, Sub, Tooltip } from '@orvya/ui';
+import { Badge, COLUMN_WIDTH, Icon, CircleIconButton, Sub, Tooltip } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL } from '@orvya/shared';
 import { bytes, date, dateTime } from '@/lib/format';
 import type { DocumentItem } from './types';
@@ -132,41 +132,35 @@ export function DocumentList({
       ]}
       actions={(d) => (
         <>
-          <IconButton
+          <CircleIconButton
             label={d.kind === 'LINK' ? 'Abrir link' : 'Baixar'}
-            variant="ghost"
             onClick={() => {
               void onDownload(d);
             }}
-            size="icon-sm"
           >
             <Icon name={d.kind === 'LINK' ? 'external-link' : 'download'} />
-          </IconButton>
+          </CircleIconButton>
           {canManage(d) && (
             <>
               {onEdit && (
-                <IconButton
+                <CircleIconButton
                   label="Editar"
-                  variant="ghost"
                   onClick={() => {
                     void onEdit(d);
                   }}
-                  size="icon-sm"
                 >
                   <Icon name="edit" />
-                </IconButton>
+                </CircleIconButton>
               )}
               {onDelete && (
-                <IconButton
+                <CircleIconButton
                   label="Excluir"
-                  variant="ghost"
                   onClick={() => {
                     void onDelete(d);
                   }}
-                  size="icon-sm"
                 >
                   <Icon name="trash-alt" />
-                </IconButton>
+                </CircleIconButton>
               )}
             </>
           )}

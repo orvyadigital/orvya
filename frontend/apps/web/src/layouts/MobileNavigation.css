@@ -43,7 +43,7 @@
   align-items: center;
   min-height: 2.75rem;
   padding-inline: 0.75rem;
-  border-radius: var(--radius);
+  border-radius: 999px;
 }
 .mobile-menu-links a:is(:hover, :focus-visible, [aria-current='page']) {
   background: var(--sidebar-accent);

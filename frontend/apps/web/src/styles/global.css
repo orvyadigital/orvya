@@ -165,7 +165,7 @@
   .list-actions {
     display: flex;
     align-items: center;
-    gap: var(--space-0);
+    gap: 4px;
     transition-property: opacity, translate;
     transition-duration: 200ms;
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
@@ -193,14 +193,7 @@
        não sobe o próprio botão (28/11/2026). */
     vertical-align: middle;
   }
-  /* Ícones das ações de linha com 16 px, todos iguais (14 px desde 28/11/2026; 17 px desde 29/11/2026; 16 px desde
-     17/12/2026, como os ícones dos botões do HubSpot), no mesmo botão. */
-  :is([data-row-action], .list-actions [data-size^='icon']):not([data-more-actions]) > .app-icon {
-    --icon-size: 16px;
-    width: 16px;
-    height: 16px;
-  }
-  /* Os botões de ação ficam encostados também no toque (27/11/2026): a área de 38 px já separa os toques. */
+  /* No toque, a área de cada botão é de 38 px. */
   @media (pointer: coarse) {
     .list-actions,
     [data-row-action] {
@@ -225,35 +218,6 @@
     min-height: var(--control-h-md);
     align-items: center;
     align-content: center;
-  }
-  /* Ações de linha de todas as listas (concluir, responsável, reagendar, editar, "Mais ações"): redondas, sem fundo em
-     repouso e com o hover num cinza mais escuro que o da linha, para se destacarem nela. O `!important` em camada vence o
-     dos botões só de ícone, no fim do arquivo, que está fora das camadas. */
-  .list-actions,
-  [data-row-action] {
-    --action-hover: color-mix(in oklch, var(--secondary), var(--ink-neutral) 16%);
-  }
-  :is([data-row-action], .list-actions [data-size^='icon']) {
-    border-radius: 9999px !important;
-  }
-  :is([data-row-action], .list-actions [data-size^='icon']):not(
-      [data-variant='default'],
-      [data-variant='destructive'],
-      [data-variant='icon-link']
-    ):not(:hover, [aria-expanded='true']),
-  :is([data-row-action], .list-actions [data-size^='icon']):not(
-      [data-variant='default'],
-      [data-variant='destructive'],
-      [data-variant='icon-link']
-    ):is(:disabled, [aria-disabled='true']) {
-    background-color: transparent !important;
-  }
-  :is([data-row-action], .list-actions [data-size^='icon']):not(
-      [data-variant='default'],
-      [data-variant='destructive'],
-      [data-variant='icon-link']
-    ):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
-    background-color: var(--action-hover) !important;
   }
   /* Botões dentro dos campos (a seta das opções, limpar, abrir o calendário, mostrar a senha): o campo já tem a borda, sem
      outra caixa dentro, em repouso, no hover ou com a lista aberta. */
@@ -328,7 +292,7 @@
     gap: var(--space-3);
     flex-wrap: wrap;
   }
-  /* Ações de página: botões ghost só de ícone lado a lado (ou num invólucro de um filho só) ficam a 2px, como no cabeçalho do app; os demais mantêm o gap de 8px. */
+  /* Ações de página: botões ghost só de ícone lado a lado (ou num invólucro de um filho só) ficam a 4px, como nas linhas das listas; os demais mantêm o gap de 8px. */
   .icon-actions
     :is(
       [data-variant='ghost'][data-size^='icon'],
@@ -338,7 +302,7 @@
       [data-variant='ghost'][data-size^='icon'],
       :has(> [data-variant='ghost'][data-size^='icon']:only-child)
     ) {
-    margin-left: -0.375rem;
+    margin-left: -0.25rem;
   }
   .spacer {
     flex: 1;
@@ -651,12 +615,13 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 11px;
   width: 100%;
-  padding: 6px 12px;
+  padding: 5px 12px 5px 11px;
   border: 0;
-  /* Opções dos campos com 6 px (de volta em 17/12/2026, pedido do dono; por algumas horas no mesmo dia, em pílula). */
-  border-radius: var(--identity-radius-control);
+  /* Opções dos campos em pílula, como as dos menus (chatwoot.css). */
+  min-height: var(--menu-option-height);
+  border-radius: var(--menu-option-radius);
   font-size: var(--text-sm);
   line-height: 20px;
   text-align: left;
@@ -713,7 +678,7 @@
    busca do cabeçalho (`appearance="outline"`) segue a moldura dos campos. */
 [data-slot='search-box'][data-appearance='filled']
   [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
-  border-color: transparent;
+  border-color: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
   box-shadow: none;
   outline: none;
 }
@@ -875,7 +840,7 @@ button[aria-current='date']:hover {
    o mesmo foco dos demais campos. */
 .header-search [data-slot='input-group'],
 .header-search [data-slot='input-group-control'] {
-  border-radius: var(--identity-radius-control);
+  border-radius: 999px;
 }
 .header-search [data-slot='input-group-control'] {
   padding-left: 4px;
@@ -1039,9 +1004,10 @@ button[aria-current='date']:hover {
 :is(.sidebar-nav-item, [data-slot='sidebar-menu-button'], [data-slot='sidebar-menu-sub-button']) {
   font-weight: 400;
 }
-/* Itens dos menus laterais no raio dos controles (23/12/2026, pedido do dono). */
+/* Itens dos menus laterais com o fundo do hover e do atual em pílula, e em círculo no menu recolhido (30/12/2026, pedido
+   do dono; desde 23/12/2026, no raio dos controles). */
 .sidebar-nav-item {
-  border-radius: var(--identity-radius-control);
+  border-radius: 999px;
 }
 /* Item ativo: sem barra azul na borda esquerda (removida em 05/12/2026; antes, 5 × 20 px). */
 /* Item ativo: igual ao hover, no fundo, no texto e no ícone (desde 08/12/2026; antes, texto e ícone em azul). */
@@ -1366,7 +1332,8 @@ body:has(
 }
 
 /* Botões só de ícone (05/12/2026): todos no cinza claro do botão secundário, com o hover um pouco mais escuro e o mesmo
-   raio dos controles — inclusive os de ação das listagens, os do cabeçalho e os que abrem menu. Ficam de fora o primário,
+   raio dos controles. As ações do topo, dos cabeçalhos, dos blocos, das listas e do CRM usam o `CircleIconButton`
+   (packages/ui), que traz o próprio desenho e vence esta regra. Ficam de fora o primário,
    o destrutivo, o ícone-link (`icon-link`) os dias e setas dos calendários (seletores de data)
    os botões do cabeçalho dos modais (`modal-header-actions` e `.close-button`, o X; regra logo abaixo) e os marcados com
    `.no-fill` (o número do dia no calendário mensal da Agenda, o círculo de concluir das listagens de atividades, a seta

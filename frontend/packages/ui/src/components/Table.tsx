@@ -13,7 +13,7 @@ import {
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Skeleton } from '@orvya/ui/shadcn/skeleton';
 import { cn } from '@orvya/ui/lib/utils';
-import { Button, IconButton } from './Button';
+import { Button, CircleIconButton, IconButton } from './Button';
 import { Checkbox, Select } from './Form';
 import { EmptyState } from './Layout';
 import { Icon } from './Icon';
@@ -151,9 +151,8 @@ export interface TableProps<T> {
 
 /** Menu ⋮ das linhas e dos cabeçalhos de detalhe: some quando nenhum item está disponível. */
 /**
- * Botão "Mais ações" (⋮) do app inteiro: listagens, cabeçalhos das páginas de detalhe e cartões. O mesmo layout dos
- * demais botões só de ícone, quadrado com o raio dos controles e o cinza claro (desde 05/12/2026; antes, redondo nas
- * linhas e com contorno no processo). `triggerRef` recebe o botão, para devolver o foco a ele.
+ * Botão "Mais ações" (⋮) do app inteiro: listagens, cabeçalhos das páginas de detalhe e cartões. No
+ * `CircleIconButton`, como as demais ações só de ícone. `triggerRef` recebe o botão, para devolver o foco a ele.
  */
 export function RowMenu({
   items,
@@ -171,7 +170,7 @@ export function RowMenu({
       align="end"
       items={visible}
       trigger={(props) => (
-        <IconButton
+        <CircleIconButton
           label={label}
           data-more-actions=""
           {...props}
@@ -181,7 +180,7 @@ export function RowMenu({
           }}
         >
           <Icon name="ellipsis-v" />
-        </IconButton>
+        </CircleIconButton>
       )}
     />
   );
@@ -208,7 +207,8 @@ const cardLabel =
 export const rowActionsClass =
   'list-actions opacity-0 translate-x-2 pointer-events-none ' +
   'group-hover/row:pointer-events-auto group-hover/row:translate-x-0 group-hover/row:opacity-100 ' +
-  'group-focus-within/row:pointer-events-auto group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100 ' +
+  'group-has-focus-visible/row:pointer-events-auto group-has-focus-visible/row:translate-x-0 group-has-focus-visible/row:opacity-100 ' +
+  'group-focus-visible/row:pointer-events-auto group-focus-visible/row:translate-x-0 group-focus-visible/row:opacity-100 ' +
   'max-md:pointer-events-auto max-md:translate-x-0 max-md:opacity-100 ' +
   'pointer-coarse:pointer-events-auto pointer-coarse:translate-x-0 pointer-coarse:opacity-100 ' +
   '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100';
@@ -220,7 +220,7 @@ export const rowActionsClass =
 const compactRowButtons = 'lg:[&_button[data-size^=icon]]:size-(--control-h-sm)';
 
 /** Na tabela, as ações também ficam visíveis no modo cartão (abaixo de 1024 px). */
-const rowActions = `flex justify-end gap-0 [&_.row]:gap-0 ${rowActionsClass} ${compactRowButtons} max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100`;
+const rowActions = `flex justify-end gap-1 [&_.row]:gap-1 ${rowActionsClass} ${compactRowButtons} max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100`;
 
 /** Elementos interativos da linha: o clique neles (inclusive nos menus abertos a partir dela) não abre a linha. */
 const INTERACTIVE =
@@ -584,7 +584,7 @@ export function Table<T>({
                             <div
                               className={
                                 actionsVisibility === 'always'
-                                  ? `list-actions flex justify-end gap-0 ${compactRowButtons}`
+                                  ? `list-actions flex justify-end gap-1 ${compactRowButtons}`
                                   : rowActions
                               }
                             >
@@ -610,7 +610,7 @@ export function Table<T>({
                       <TableRow
                         data-row-expanded
                         className={cn(
-                          'bg-transparent bg-linear-to-b from-list-hover to-background hover:bg-transparent focus-within:bg-transparent',
+                          'bg-transparent bg-linear-to-b from-list-hover to-background hover:bg-transparent has-focus-visible:bg-transparent',
                           cardRow,
                         )}
                       >

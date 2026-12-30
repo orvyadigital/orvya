@@ -277,8 +277,8 @@ export function HeaderSearch({
       ref={form}
       className={cn(
         'header-search relative w-full min-w-0 max-w-full shrink',
-        // 420 px (desde 09/12/2026; antes, os 565 px da barra da Central de Ajuda), sem crescer no hover nem no foco.
-        !inlineResults && 'md:w-[420px]',
+        // 320 px (30/12/2026, pedido do dono; antes, 420 px), sem crescer no hover nem no foco.
+        !inlineResults && 'md:w-[320px]',
         className,
       )}
       onBlur={(event) => {

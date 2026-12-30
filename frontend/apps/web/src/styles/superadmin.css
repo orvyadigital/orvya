@@ -198,10 +198,7 @@
   padding: 4px;
 }
 :root[data-shell='superadmin'] [data-slot='dropdown-menu-item'] {
-  /* Pílula, como no app (17/12/2026; antes, 8 px). */
-  border-radius: var(--identity-radius-control);
-  min-height: 32px;
-  padding-inline: 10px;
+  border-radius: var(--menu-option-radius);
 }
 :root[data-shell='superadmin'] [data-slot='dropdown-menu-item']:focus {
   background: var(--sa-alpha-2);

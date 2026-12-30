@@ -15,7 +15,7 @@ import {
   EmptyState,
   FilterButton,
   FilterChips,
-  IconButton,
+  CircleIconButton,
   Kpi,
   KpiRow,
   Pagination,
@@ -433,31 +433,23 @@ export default function EntriesTab() {
         actions={(e) => (
           <>
             {chargeFromRecord(e) && (
-              <IconButton
-                label="Ver cobrança"
-                variant="ghost"
-                onClick={() => setCharge(chargeFromRecord(e))}
-                size="icon-sm"
-              >
+              <CircleIconButton label="Ver cobrança" onClick={() => setCharge(chargeFromRecord(e))}>
                 <Icon name="receipt" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {!e.isTransfer && !e.settled && (
-              <IconButton
+              <CircleIconButton
                 label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
-                variant="ghost"
                 className="completion-action"
                 disabled={perms.readOnly}
                 onClick={() => setSettling(e)}
-                size="icon-sm"
               >
                 <Icon name="check" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {!e.isTransfer && e.settled && (
-              <IconButton
+              <CircleIconButton
                 label="Desfazer baixa"
-                variant="ghost"
                 disabled={perms.readOnly}
                 onClick={async () => {
                   if (
@@ -470,33 +462,24 @@ export default function EntriesTab() {
                   )
                     unsettle.mutate(e.id);
                 }}
-                size="icon-sm"
               >
                 <Icon name="undo-alt" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {!e.isTransfer && (
-              <IconButton
+              <CircleIconButton
                 label="Editar"
-                variant="ghost"
                 disabled={perms.readOnly}
                 onClick={() =>
                   quickAdd(e.direction === 'IN' ? 'FINANCIAL_IN' : 'FINANCIAL_OUT', { editId: e.id })
                 }
-                size="icon-sm"
               >
                 <Icon name="edit" />
-              </IconButton>
+              </CircleIconButton>
             )}
-            <IconButton
-              label="Excluir"
-              variant="ghost"
-              disabled={perms.readOnly}
-              onClick={() => askDelete(e)}
-              size="icon-sm"
-            >
+            <CircleIconButton label="Excluir" disabled={perms.readOnly} onClick={() => askDelete(e)}>
               <Icon name="trash-alt" />
-            </IconButton>
+            </CircleIconButton>
           </>
         )}
         empty={<EmptyState compact filtered title="Nenhum lançamento encontrado" />}

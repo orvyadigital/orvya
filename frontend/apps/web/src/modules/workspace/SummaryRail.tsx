@@ -2,7 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES } from '@orvya/shared';
-import { Dropdown, Icon, IconButton, Panel, Select, Skeleton, type ButtonProps } from '@orvya/ui';
+import { Dropdown, Icon, CircleIconButton, Panel, Select, Skeleton, type ButtonProps } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api } from '@/lib/api';
@@ -83,13 +83,11 @@ function RailCard({
   );
 }
 
-/** O "+" do card: só o ícone em cinza escuro, sem fundo, encostado na borda do conteúdo. */
-const ADD_CLASS =
-  'no-fill w-6 shrink-0 justify-end border-r-0 bg-transparent! pr-0 text-secondary-foreground hover:bg-transparent! hover:text-foreground active:bg-transparent! aria-expanded:bg-transparent!';
+/** O "+" do card: o botão de ícone das páginas, no tamanho pequeno. */
 const AddIcon = ({ label, ...props }: Omit<ButtonProps, 'size' | 'variant'> & { label: string }) => (
-  <IconButton label={label} variant="ghost" size="icon-sm" {...props} className={ADD_CLASS}>
+  <CircleIconButton label={label} {...props} size="icon-xs">
     <Icon name="plus" aria-hidden />
-  </IconButton>
+  </CircleIconButton>
 );
 
 /** "1.658 não tiveram movimentação": a quantidade na frase, com o plural certo, levando à lista já filtrada. */

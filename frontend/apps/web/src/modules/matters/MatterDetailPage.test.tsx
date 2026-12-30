@@ -20,7 +20,7 @@ vi.mock('@/lib/auth', () => ({
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
 vi.mock('@/app/quickAddContext', () => ({ useAmbientQuickAdd: () => ({ publish: () => {} }) }));
 vi.mock('@/modules/comments/FollowButton', () => ({ FollowButton: () => null }));
-vi.mock('@/modules/captain/CaptainCards', () => ({ MatterCaptainCard: () => null }));
+vi.mock('@/modules/captain/CaptainCards', () => ({ MatterCaptainSummary: () => null }));
 vi.mock('../tags/TagPicker', () => ({ TagPicker: () => null }));
 
 const clients: QueryClient[] = [];

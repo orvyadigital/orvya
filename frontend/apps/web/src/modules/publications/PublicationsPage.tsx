@@ -16,6 +16,7 @@ import {
   EmptyState,
   FilterButton,
   FilterChips,
+  CircleIconButton,
   IconButton,
   type IconName,
   PageHeader,
@@ -41,12 +42,9 @@ import { AssignModal } from './AssignModal';
 import { ImportModal } from './ImportModal';
 import { useAutoLinkMatter } from './autoLinkMatter';
 import { publicationText } from './publicationText';
+import { CaptainButton } from '@/modules/captain/CaptainButton';
 import { CaptainMark } from '@/modules/captain/icons';
-import {
-  useCaptainFeature,
-  usePublicationTriage,
-  type PublicationTriageItem,
-} from '@/modules/captain/api';
+import { useCaptainFeature, usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
 import type { Publication, PublicationCounts } from './types';
 
 type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
@@ -363,9 +361,12 @@ export default function PublicationsPage() {
             >
               Importar
             </Button>
-            <IconButton label="Configurar publicações" onClick={() => navigate('/app/publications/settings')}>
+            <CircleIconButton
+              label="Configurar publicações"
+              onClick={() => navigate('/app/publications/settings')}
+            >
               <Icon name="cog" />
-            </IconButton>
+            </CircleIconButton>
           </>
         }
       />
@@ -721,11 +722,15 @@ function PublicationListItem({
             : 'Conteúdo da publicação não informado.'}
         </p>
         {/* Leitura do Orvya IA: no fundo de destaque (o do .captain-chip), destacada da publicação e
-            logo abaixo da prévia do texto dela (11/12/2026). */}
+            logo abaixo da prévia do texto dela (11/12/2026). Borda em degradê, do azul ao cinza, com "Gerado por IA" ao
+            lado da marca e o texto na linha de baixo (29/12/2026, pedido do dono). */}
         {triage && (triage.actDescription || triage.actLabel || triage.summary) && (
-          <p className="m-0 flex min-w-0 items-start gap-1.5 rounded-lg border border-(--captain-line) bg-(--captain-soft) px-2.5 py-1.5 text-sm leading-[1.5]">
-            <CaptainMark className="mt-1" />
-            <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+          <div className="captain-generated flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 text-sm leading-[1.5]">
+            <span className="flex items-center gap-1.5 text-xs font-normal text-foreground">
+              <CaptainMark />
+              Gerado por IA
+            </span>
+            <p className="m-0 line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
               <span className="font-medium">{triage.actDescription || triage.actLabel}</span>
               {triage.deadline && (
                 <>
@@ -734,8 +739,8 @@ function PublicationListItem({
                 </>
               )}
               {triage.summary && <span className="text-muted-foreground"> — {triage.summary}</span>}
-            </span>
-          </p>
+            </p>
+          </div>
         )}
         <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs empty:hidden">
           {/* O processo vinculado já aparece no título; aqui ficam só as atividades criadas. */}
@@ -761,19 +766,8 @@ function PublicationListItem({
             buscar e vincular o processo pelo número. O bloco não muda de fundo no hover (11/12/2026). */}
         {((onAction && actions.length > 0) || (unlinked && onFindMatter) || onSuggested) && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            {/* Com sugestão do Orvya IA: o botão com a marca dele (o .captain-chip), primeiro. No hover, o fundo
-                um pouco mais escuro (8% da Tinta); ao clicar, encolhe a 97% como os demais botões.
-                O `!` vence o fundo do .captain-chip, que fica fora das camadas. */}
-            {onSuggested && (
-              <button
-                type="button"
-                onClick={onSuggested}
-                className="captain-chip inline-flex h-(--control-h-sm) cursor-pointer items-center gap-1.5 rounded-control-md border px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_oklch,var(--captain-soft),var(--captain-ink)_8%)]! active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
-              >
-                <CaptainMark />
-                Atividade sugerida
-              </button>
-            )}
+            {/* Com sugestão do Orvya IA: o botão dele, primeiro. */}
+            {onSuggested && <CaptainButton onClick={onSuggested}>Atividade sugerida</CaptainButton>}
             {onAction &&
               actions.map(({ action, label, danger, primary }) => (
                 <Button

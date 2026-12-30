@@ -432,7 +432,7 @@ export default function PublicationDetailPage() {
       )}
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,22.5rem)]">
         <div className="min-w-0 space-y-5">
-          {canAccess && (
+          <PublicationTextCard text={content} query={term} details={detailsRows} publication={p}>
             <PublicationCaptainCard
               publicationId={p.id}
               label={`Publicação de ${date(p.publishedAt)}${p.journal ? ` · ${p.journal}` : ''}`}
@@ -442,8 +442,7 @@ export default function PublicationDetailPage() {
                 setAssign(true);
               }}
             />
-          )}
-          <PublicationTextCard text={content} query={term} details={detailsRows} publication={p} />
+          </PublicationTextCard>
         </div>
         <div className="min-w-0 space-y-5">
           <PublicationMatterCard

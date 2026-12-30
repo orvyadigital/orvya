@@ -1,3 +1,4 @@
+import { Icon, useIconSet, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
 // Ícones do Orvya IA no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
@@ -47,8 +48,35 @@ const PATHS = {
 
 export type BreezeGlyphName = keyof typeof PATHS;
 
+/*! Material Icons (Google) - https://fonts.google.com/icons - License: Apache 2.0 */
+/** Os mesmos símbolos dentro de uma lista suspensa, no desenho dos menus do app (MenuIcons): os do catálogo, pelo nome. */
+const MENU_NAMES: Partial<Record<BreezeGlyphName, IconName>> = {
+  newChat: 'comment-plus',
+  chats: 'comments',
+  knowledge: 'database',
+  settings: 'cog',
+  check: 'check',
+};
+/** E os que o catálogo não tem. */
+const MENU_PATHS: Partial<Record<BreezeGlyphName, string>> = {
+  side: 'M3 13h8v2H3zm0 4h8v2H3zm0-8h8v2H3zm0-4h8v2H3zm16 2v10h-4V7h4m2-2h-8v14h8V5z',
+  floating: 'M19 11h-8v6h8v-6zm-2 4h-4v-2h4v2zm4-12H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V4.98C23 3.88 22.1 3 21 3zm0 16.02H3V4.97h18v14.05z',
+  full: 'M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z',
+  skills: 'M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z',
+};
+
 /** 16 px, o `md` dos ícones do app; sem classe `size-*`, segue o contexto, como nos menus. */
 export function Glyph({ name, className }: { name: BreezeGlyphName; className?: string }) {
+  const inMenu = useIconSet()?.menu;
+  const known = inMenu && MENU_NAMES[name];
+  if (known) return <Icon name={known} className={className} />;
+  const path = inMenu && MENU_PATHS[name];
+  if (path)
+    return (
+      <svg width={18} height={18} viewBox="0 0 24 24" fill="currentColor" aria-hidden className={cn('shrink-0', className)}>
+        <path d={path} />
+      </svg>
+    );
   return (
     <svg
       width={16}

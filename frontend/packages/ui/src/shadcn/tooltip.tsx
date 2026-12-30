@@ -11,16 +11,63 @@ function TooltipProvider({
   return <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />;
 }
 
-function Tooltip({ delayDuration = 0, ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" delayDuration={delayDuration} {...props} />;
+/**
+ * O foco só abre a dica para quem navega pelo teclado (30/12/2026). Fechado o menu ou a janela que o clique abriu, o foco
+ * volta sozinho ao botão, e a dica reaparecia com o mouse já longe. O Tab diz que a pessoa está no teclado; o ponteiro,
+ * que não está. As demais teclas não contam: quem usa o mouse também digita e fecha janelas com Escape.
+ */
+let pointerInUse = false;
+/** Vale só durante o próprio evento de foco, que o Radix trata na hora. */
+let focusFromPointer = false;
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => (pointerInUse = true), true);
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.key === 'Tab' && !event.altKey && !event.ctrlKey && !event.metaKey) pointerInUse = false;
+    },
+    true,
+  );
 }
 
-function TooltipTrigger({ asChild, ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
+function Tooltip({
+  delayDuration = 0,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Root>) {
+  const [openState, setOpenState] = React.useState(defaultOpen);
+  return (
+    <TooltipPrimitive.Root
+      data-slot="tooltip"
+      delayDuration={delayDuration}
+      open={openProp ?? openState}
+      onOpenChange={(next) => {
+        if (next && focusFromPointer) return;
+        setOpenState(next);
+        onOpenChange?.(next);
+      }}
+      {...props}
+    />
+  );
+}
+
+function TooltipTrigger({
+  asChild,
+  onFocus,
+  ...props
+}: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
   // No modo asChild, o controle mantém seu próprio slot (button, input, etc.).
   return (
     <TooltipPrimitive.Trigger
       {...(asChild ? {} : { 'data-slot': 'tooltip-trigger' })}
       asChild={asChild}
+      onFocus={(event) => {
+        onFocus?.(event);
+        focusFromPointer = pointerInUse;
+        queueMicrotask(() => (focusFromPointer = false));
+      }}
       {...props}
     />
   );

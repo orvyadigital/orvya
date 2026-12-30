@@ -10,7 +10,7 @@ import {
   Field,
   FormModal,
   Icon,
-  IconButton,
+  CircleIconButton,
   Select,
   Skeleton,
   Switch,
@@ -145,12 +145,12 @@ export function NoticesPanel() {
             perms.canWrite
               ? (item) => (
                   <>
-                    <IconButton label="Editar aviso" onClick={() => setEditing(item)}>
+                    <CircleIconButton label="Editar aviso" onClick={() => setEditing(item)}>
                       <Icon name="edit" />
-                    </IconButton>
-                    <IconButton label="Excluir aviso" onClick={() => setRemoving(item)}>
+                    </CircleIconButton>
+                    <CircleIconButton label="Excluir aviso" onClick={() => setRemoving(item)}>
                       <Icon name="trash-alt" />
-                    </IconButton>
+                    </CircleIconButton>
                   </>
                 )
               : undefined

@@ -1026,7 +1026,7 @@ export function AssistantMessage({
             '-ml-1 gap-1 transition-opacity',
             // Nas respostas anteriores, as ações aparecem ao passar o mouse ou com o foco (no toque, sempre).
             !last &&
-              'opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100',
+              'opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
           )}
         >
           {text && (

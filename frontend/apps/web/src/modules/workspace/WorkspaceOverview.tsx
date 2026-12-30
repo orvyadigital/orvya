@@ -5,7 +5,7 @@ import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
 import {
   Button,
   Icon,
-  IconButton,
+  CircleIconButton,
   type IconName,
   MiniCalendar,
   PageTitle,
@@ -463,17 +463,15 @@ export function WorkspaceOverview({
               </PageTitle>
               <span className="text-sm text-muted-foreground">{todayLabel()}</span>
             </div>
-            {/* Só o ícone, sem fundo em nenhum estado, encostado no fim da página (23/12/2026, pedido do dono). */}
-            <IconButton
+            {/* O botão de ícone das páginas, no fim da linha (30/12/2026, pedido do dono; antes, só o ícone). */}
+            <CircleIconButton
               label="Personalizar"
-              variant="ghost"
-              size="icon-sm"
               aria-haspopup="dialog"
-              className="no-fill ml-auto shrink-0 justify-end border-r-0 bg-transparent! pr-0 text-secondary-foreground hover:bg-transparent! hover:text-foreground active:bg-transparent! aria-expanded:bg-transparent!"
+              className="ml-auto"
               onClick={() => setChoosing(true)}
             >
               <Icon name="th-large" aria-hidden />
-            </IconButton>
+            </CircleIconButton>
           </div>
         }
         blocks={{

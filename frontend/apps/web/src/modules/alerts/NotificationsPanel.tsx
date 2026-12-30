@@ -8,6 +8,7 @@ import {
   Dropdown,
   EmptyState,
   Icon,
+  CircleIconButton,
   IconButton,
   Modal,
   Skeleton,
@@ -150,16 +151,14 @@ function PanelTabs({
 function RoundAction({ action, title, onClick }: { action: Action; title: string; onClick: () => void }) {
   const { label, icon } = ACTION[action];
   return (
-    <IconButton
-      size="icon-sm"
-      variant="ghost"
+    <CircleIconButton
       label={label}
       aria-label={`${label}: ${title}`}
-      className="no-fill size-7 rounded-full! border border-border! bg-background! text-foreground hover:bg-secondary!"
+      className="size-7 text-foreground [&_:is(svg,[data-symbol])]:size-(--icon-xs)!"
       onClick={onClick}
     >
       <Icon name={icon} size="xs" aria-hidden />
-    </IconButton>
+    </CircleIconButton>
   );
 }
 

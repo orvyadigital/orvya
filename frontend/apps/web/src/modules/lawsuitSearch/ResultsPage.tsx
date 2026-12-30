@@ -11,18 +11,18 @@ import {
   Button,
   EmptyState,
   Icon,
-  IconButton,
+  CircleIconButton,
   PageHeader,
   Pagination,
   SearchField,
   Select,
-  Sub,
   TableCount,
   TabPanel,
   Tabs,
   useToast,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -67,6 +67,13 @@ const STATUS_FILTERS: { value: LawsuitSearchStatusFilter; label: string }[] = [
 ];
 const parseTab = (value: string | null): ResultsTab =>
   TAB_ITEMS.some((item) => item.key === value) ? (value as ResultsTab) : 'individual';
+
+/** Texto secundário em uma linha: não alarga a coluna, trunca na sobra e mostra o texto inteiro na dica. */
+const OneLine = ({ children, className }: { children: string; className?: string }) => (
+  <span title={children || undefined} className={cn('min-w-0 grow lg:w-0 lg:truncate', className)}>
+    {children}
+  </span>
+);
 
 /** Histórico persistente das buscas e vínculos; abrir ou fechar o detalhe nunca interrompe a consulta. */
 export default function ResultsPage() {
@@ -290,7 +297,7 @@ export default function ResultsPage() {
               columns={[
                 {
                   key: 'date',
-                  width: 160,
+                  width: COLUMN_WIDTH.dateTime,
                   header: links ? 'Monitorado desde' : 'Data',
                   render: (search) => <span className="whitespace-nowrap">{dateTime(search.createdAt)}</span>,
                 },
@@ -298,27 +305,35 @@ export default function ResultsPage() {
                   key: 'query',
                   header: links ? 'Processo' : 'Busca',
                   render: (search) => (
-                    <>
+                    // Número e complemento na mesma linha, como na lista de contatos: o complemento ocupa só a sobra da
+                    // coluna e trunca. No modo cartão, ele desce para a linha de baixo.
+                    <div className="flex min-w-0 items-baseline gap-2 max-lg:flex-wrap max-lg:gap-y-0">
                       <Button
                         variant="link"
                         size="inline"
                         // O número do processo não quebra no meio (a célula da tabela quebra em qualquer
                         // ponto): conferir e copiar um CNJ partido em duas linhas é o erro que esta coluna
                         // mais provocava.
-                        className="h-auto justify-start text-left whitespace-nowrap [overflow-wrap:normal]"
+                        className="list-title h-auto shrink-0 justify-start text-left whitespace-nowrap [overflow-wrap:normal]"
                         onClick={() => open(search.id)}
                       >
                         {searchTitle(search)}
                       </Button>
-                      <Sub>{links ? search.matterTitle : searchKindLabel(search)}</Sub>
-                    </>
+                      <OneLine className="text-sm text-muted-foreground max-lg:w-full">
+                        {(links ? search.matterTitle : searchKindLabel(search)) ?? ''}
+                      </OneLine>
+                    </div>
                   ),
                 },
                 {
                   key: 'source',
                   header: 'Fonte',
-                  width: 184,
-                  render: (search) => search.sourceLabel ?? '—',
+                  width: 208,
+                  render: (search) => (
+                    <div className="flex">
+                      <OneLine>{search.sourceLabel ?? '—'}</OneLine>
+                    </div>
+                  ),
                 },
                 {
                   key: 'status',
@@ -331,32 +346,30 @@ export default function ResultsPage() {
                 },
                 {
                   key: 'results',
-                  width: 112,
+                  width: 192,
                   header: links ? 'Cadastros vinculados' : 'Resultados',
-                  render: searchResultSummary,
+                  render: (search) => (
+                    <span className="lg:whitespace-nowrap">{searchResultSummary(search)}</span>
+                  ),
                 },
               ]}
               actions={(search) => (
                 <>
-                  <IconButton
+                  <CircleIconButton
                     label="Abrir resultado"
                     aria-label={`Abrir resultado de ${searchTitle(search)}`}
-                    variant="ghost"
-                    size="icon-sm"
                     onClick={() => open(search.id)}
                   >
                     <Icon name="eye" />
-                  </IconButton>
+                  </CircleIconButton>
                   {search.status === 'FAILED' && (
-                    <IconButton
+                    <CircleIconButton
                       label={isLink(search) ? 'Tentar sincronizar novamente' : 'Tentar novamente'}
-                      variant="ghost"
-                      size="icon-sm"
                       disabled={!canCreate || !canRetrySearch(search) || retry.isPending}
                       onClick={() => retry.mutate(search.id)}
                     >
                       <Icon name="sync-alt" />
-                    </IconButton>
+                    </CircleIconButton>
                   )}
                   <SearchControls
                     search={search}

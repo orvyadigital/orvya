@@ -14,7 +14,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<'thead'>) {
     <thead
       data-slot="table-header"
       className={cn(
-        '[&_tr]:border-b [&_tr]:border-border [&_tr:hover]:bg-transparent [&_tr:focus-within]:bg-transparent [&_tr:has([aria-expanded=true])]:bg-transparent',
+        '[&_tr]:border-b [&_tr]:border-border [&_tr:hover]:bg-transparent [&_tr:has(:focus-visible)]:bg-transparent [&_tr:has([aria-expanded=true])]:bg-transparent',
         className,
       )}
       {...props}
@@ -41,7 +41,7 @@ function TableRow({ className, ...props }: React.ComponentProps<'tr'>) {
     <tr
       data-slot="table-row"
       className={cn(
-        'border-b border-divider transition-colors hover:bg-list-hover focus-within:bg-list-hover has-aria-expanded:bg-list-hover data-[state=selected]:bg-list-selected',
+        'border-b border-divider transition-colors hover:bg-list-hover focus-visible:bg-list-hover has-focus-visible:bg-list-hover has-aria-expanded:bg-list-hover data-[state=selected]:bg-list-selected',
         className,
       )}
       {...props}

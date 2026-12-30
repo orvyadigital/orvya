@@ -13,6 +13,7 @@ import {
   FilterChips,
   FilterSection,
   Icon,
+  CircleIconButton,
   IconButton,
   REFRESH_BUTTON,
   PageHeader,
@@ -294,11 +295,9 @@ export default function EnvelopesPage() {
         }
         actions={
           <>
-            {/* Só ícone, como os botões do cabeçalho do app (IconButton padrão: redondo, sem fundo e com o fundo de
-                hover); o nome fica na dica e no leitor de tela. */}
-            <IconButton
+            {/* Só ícone, no botão das páginas (CircleIconButton); o nome fica na dica e no leitor de tela. */}
+            <CircleIconButton
               label="Exportar CSV"
-              icon={<Icon name="download" />}
               onClick={() =>
                 toast
                   .promise(api.download('/odsign/envelopes/export', filters, 'envelopes.csv'), {
@@ -307,11 +306,16 @@ export default function EnvelopesPage() {
                   })
                   .catch(() => undefined)
               }
-            />
+            >
+              <Icon name="download" />
+            </CircleIconButton>
             {connection.data?.canManage && (
-              <IconButton label="Configurações do ODSign" onClick={() => navigate('/app/odsign/settings')}>
+              <CircleIconButton
+                label="Configurações do ODSign"
+                onClick={() => navigate('/app/odsign/settings')}
+              >
                 <Icon name="cog" />
-              </IconButton>
+              </CircleIconButton>
             )}
             {newEnvelope}
           </>
@@ -449,9 +453,9 @@ export default function EnvelopesPage() {
             return (
               <div className="flex items-center gap-1">
                 {main && (
-                  <IconButton label={main.label} onClick={main.run}>
+                  <CircleIconButton label={main.label} onClick={main.run}>
                     <Icon name={main.icon} />
-                  </IconButton>
+                  </CircleIconButton>
                 )}
                 {/* O menu não repete o botão principal da linha. */}
                 <RowMenu

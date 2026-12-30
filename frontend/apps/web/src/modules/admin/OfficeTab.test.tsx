@@ -42,19 +42,20 @@ function open(logo?: boolean) {
   );
 }
 
-it('com a API anterior (sem hasLogo), o cartão do logotipo não aparece', async () => {
+it('com a API anterior (sem hasLogo), a linha do logotipo não aparece', async () => {
   open();
   await screen.findByText('Silva Advogados');
-  expect(screen.queryByRole('heading', { name: 'Logotipo' })).toBeNull();
+  expect(screen.queryByText('Logotipo')).toBeNull();
   expect(screen.queryByText('Dados do faturamento')).toBeNull();
   expect(api.get).not.toHaveBeenCalledWith('/office/billing-settings', undefined, expect.anything());
 });
 
 it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async () => {
   open(false);
-  expect(await screen.findByRole('img', { name: 'Sem logotipo' })).toBeTruthy();
-  // A caixa vazia é um botão (alcançável pelo teclado) que abre a escolha do arquivo oculto.
-  const send = screen.getByRole('button', { name: 'Enviar logotipo' });
+  // Sem logotipo, a linha dos dados traz o botão que abre a escolha do arquivo oculto.
+  const send = await screen.findByRole('button', { name: 'Enviar logotipo' });
+  expect(screen.getByText('Logotipo').closest('[data-slot="description-list"]')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Logotipo' })).toBeNull();
   const picker = vi
     .spyOn(screen.getByLabelText<HTMLInputElement>('Arquivo do logotipo'), 'click')
     .mockImplementation(() => undefined);

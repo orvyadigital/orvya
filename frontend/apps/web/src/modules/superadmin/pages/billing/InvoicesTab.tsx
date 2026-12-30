@@ -19,7 +19,7 @@ import {
   FilterChips,
   FilterSection,
   FormModal,
-  IconButton,
+  CircleIconButton,
   Kpi,
   KpiRow,
   MoneyInput,
@@ -394,14 +394,14 @@ export function InvoicesTab() {
           actions={(r) => (
             <>
               {r.invoiceUrl && (
-                <IconButton
+                <CircleIconButton
                   label="Abrir link da fatura"
                   onClick={() => window.open(r.invoiceUrl!, '_blank', 'noopener')}
                 >
                   <Icon name="external-link" />
-                </IconButton>
+                </CircleIconButton>
               )}
-              <CopyButton iconOnly text={r.invoiceUrl} label="Copiar link" message="Link copiado." />
+              <CopyButton circle text={r.invoiceUrl} label="Copiar link" message="Link copiado." />
               <RowMenu
                 label="Mais ações"
                 items={[

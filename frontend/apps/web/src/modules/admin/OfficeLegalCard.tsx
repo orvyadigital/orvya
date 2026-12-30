@@ -6,7 +6,7 @@ import {
   DescriptionList,
   Field,
   FormRow,
-  IconButton,
+  CircleIconButton,
   Icon,
   MaskedInput,
   Modal,
@@ -230,12 +230,12 @@ function OfficeLegalModal({ office, onClose }: { office: OfficeLegal; onClose: (
                 onChange={(e) => setSigner(i, { signs: e.target.value as LegalSigner['signs'] })}
               />
             </Field>
-            <IconButton
+            <CircleIconButton
               label="Remover signatário"
               onClick={() => setP((x) => ({ ...x, signers: x.signers.filter((_, j) => j !== i) }))}
             >
               <Icon name="trash-alt" />
-            </IconButton>
+            </CircleIconButton>
           </div>
         ))}
         {p.signers.length < 10 && (

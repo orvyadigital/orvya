@@ -1,10 +1,10 @@
 # CRM
 
-Quadros das atividades do escritório, uma coluna por status. O código fica em `backend/app/Modules/Crm` e `frontend/apps/web/src/modules/crm`; as telas, em `/app/crm`. As conversas do WhatsApp, no mesmo item do menu, são de [outro módulo](whatsapp.md).
+Quadros das atividades do escritório, uma coluna por status. O código fica em `backend/app/Modules/Crm` e `frontend/apps/web/src/modules/crm`; as telas, em `/app/crm`. As conversas do WhatsApp (`/app/crm/conversas`) têm item próprio no menu, a **Caixa de entrada**, e são de [outro módulo](whatsapp.md).
 
 ## Páginas
 
-No menu, na ordem: **Caixa de entrada** (só com o WhatsApp), **Tarefas**, **Audiências**, **Prazos** e **Eventos**. As quatro últimas são o mesmo quadro (`CrmPage`) preso a um tipo, com `types` fixo no pedido: só aparece, conta e se adiciona aquele tipo. Endereços, ordem e textos ficam em `pages.ts`. `/app/crm` é o quadro com todos os tipos: fora do menu, o endereço continua valendo. Os status são os mesmos em todos.
+No menu, na ordem: **Tarefas**, **Audiências**, **Prazos** e **Eventos**. As quatro são o mesmo quadro (`CrmPage`) preso a um tipo, com `types` fixo no pedido: só aparece, conta e se adiciona aquele tipo. Endereços, ordem e textos ficam em `pages.ts`. `/app/crm` é o quadro com todos os tipos: fora do menu, o endereço continua valendo. Os status são os mesmos em todos.
 
 ## Status e situação
 

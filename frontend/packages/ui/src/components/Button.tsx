@@ -109,51 +109,38 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonProps & { label: s
   );
 });
 
-/**
- * "+" de adicionar ao lado de um campo (cadastrar título, envolver mais pessoas): a mesma caixa do botão de filtro, na
- * altura dos campos, com fundo cinza claro e o ícone em cinza escuro. No cabeçalho dos cartões, use o `SectionAction`, que
- * só mostra a caixa no hover; nas linhas de listas, o `RowActionButton`.
- */
-export const BoxIconButton = forwardRef<
-  HTMLButtonElement,
-  Omit<ButtonProps, 'children' | 'icon' | 'variant' | 'size'> & {
-    label: string;
-    icon?: 'plus' | 'edit' | 'sync-alt';
-    /** Sem fundo em repouso; a caixa aparece no hover e com o menu aberto. */ quiet?: boolean;
-    /** Gira o ícone (ação em andamento, como a sincronização com o tribunal). */ spinning?: boolean;
-  }
->(function BoxIconButton({ icon = 'plus', quiet, spinning, className, ...props }, ref) {
-  // O desenho do `edit` ocupa mais da caixa do ícone que o do `plus`: com 17 px, os dois parecem do mesmo tamanho.
-  return (
-    <IconButton
-      ref={ref}
-      {...props}
-      variant={quiet ? 'ghost' : 'filter'}
-      size="icon-sm"
-      className={cn(
-        // Ao lado de um campo, o cinza escuro dos demais botões de ícone (23/12/2026, pedido do dono); sem fundo, o azul.
-        quiet ? 'text-primary!' : 'text-secondary-foreground!',
-        quiet && 'no-fill rounded-control-md! hover:bg-secondary aria-expanded:bg-secondary',
-        className,
-      )}
-    >
-      <Icon
-        name={icon}
-        aria-hidden
-        className={cn(
-          icon === 'edit' && 'size-[17px]!',
-          spinning && 'animate-spin motion-reduce:animate-none',
-        )}
-      />
-    </IconButton>
-  );
-});
+/** Fundo, formato e estados do `CircleIconButton`. O `!` vence o cinza que o global.css dá aos botões só de ícone. */
+const CIRCLE =
+  'rounded-full! border-[color:var(--circle-border,var(--border))]! bg-background! hover:bg-secondary! aria-disabled:bg-background! aria-expanded:bg-secondary! aria-[current=page]:bg-secondary!';
+/** Sem a caixa: o hover num cinza mais escuro que o da linha, para aparecer sobre ela. */
+const CIRCLE_PLAIN =
+  'no-fill rounded-full! bg-transparent! hover:bg-[color-mix(in_oklch,var(--secondary),var(--ink-neutral)_16%)]!';
+
+export type CircleIconButtonProps = Omit<ButtonProps, 'variant' | 'icon' | 'iconRight'> & {
+  label: string;
+  /** Marca de estado que fica sempre na linha (concluir, lida, importante): sem fundo em repouso. */
+  plain?: boolean;
+};
 
 /**
- * Fundo dos botões de ação das listagens: o cinza das ações (`--action-hover`), redondo,
- * no hover e com o menu ou o painel aberto (`aria-expanded`). O `!` vence o cinza claro que o `Button` dá aos botões
- * só de ícone que abrem menu.
+ * Botão de ação só com ícone (30/12/2026, pedido do dono): redondo, com o fundo da página, borda cinza, ícone de 20 px e o
+ * hover no cinza claro. Só no topo do app ele fica sem a borda (`--circle-border` transparente no cabeçalho do AppShell). É o mesmo no topo do app, no cabeçalho das páginas, nos blocos (`SectionAction`), ao lado dos
+ * campos, nas linhas das listas (`RowActionButton`), no "Mais ações" (`RowMenu`) e no quadro do CRM. O desenho muda só
+ * aqui. O tamanho vem do `size`: `icon-sm` (38 px) ou `icon-xs` (31 px).
  */
+export const CircleIconButton = forwardRef<HTMLButtonElement, CircleIconButtonProps>(
+  function CircleIconButton({ plain, className, ...props }, ref) {
+    return (
+      <IconButton
+        ref={ref}
+        {...props}
+        variant="ghost"
+        className={cn(plain ? CIRCLE_PLAIN : CIRCLE, '[&_:is(svg,[data-symbol])]:size-5!', className)}
+      />
+    );
+  },
+);
+
 /**
  * Botões de atualizar e sincronizar (desde 16/12/2026): só o ícone, pequeno (14 px), em cinza, sem a caixa cinza dos
  * botões só de ícone e sem fundo no hover, com o menu aberto ou pressionado; o hover só escurece o ícone. O `no-fill` tira
@@ -162,32 +149,16 @@ export const BoxIconButton = forwardRef<
 export const REFRESH_BUTTON =
   'no-fill bg-transparent! hover:bg-transparent! active:bg-transparent! aria-expanded:bg-transparent! text-muted-foreground hover:text-foreground [&_:is(svg,[data-symbol])]:size-3.5!';
 
-export const rowActionHover = 'rounded-control-md hover:bg-action-hover! aria-expanded:bg-action-hover!';
-
-/**
- * Botão de ação das listagens (concluir, prioridade, responsável, reagendar, editar, excluir, "Mais ações"…): o
- * `IconButton` com o fundo de `rowActionHover` em todos os estados, também quando é o gatilho de um menu.
- */
-export const RowActionButton = forwardRef<HTMLButtonElement, ButtonProps & { label: string }>(
-  function RowActionButton({ className, children, ...props }, ref) {
-    return (
-      <IconButton
-        ref={ref}
-        data-row-action=""
-        variant="ghost"
-        size="icon-sm"
-        {...props}
-        className={cn(rowActionHover, className)}
-      >
-        {children}
-      </IconButton>
-    );
+/** Botão de ação das linhas das listas (responsável, reagendar, editar, excluir…): o `CircleIconButton` no tamanho da linha. */
+export const RowActionButton = forwardRef<HTMLButtonElement, CircleIconButtonProps>(
+  function RowActionButton(props, ref) {
+    return <CircleIconButton ref={ref} data-row-action="" {...props} />;
   },
 );
 
 /**
  * Alça de arrastar das listas e tabelas reordenáveis (planos do Super Admin, atividades de um workflow): botão só de
- * ícone com a mesma caixa e o mesmo hover das ações de linha. Recebe os `attributes` e `listeners` do dnd-kit; o
+ * ícone com a caixa cinza dos demais. Recebe os `attributes` e `listeners` do dnd-kit; o
  * `label` diz o que se reordena ("Reordenar <item>"). Sem dica flutuante, que acompanharia o ponteiro durante o arraste.
  */
 export const DragHandle = forwardRef<

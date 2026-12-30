@@ -31,9 +31,12 @@ export interface AppIconProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'chi
 export interface IconSet {
   viewBox: string;
   paths: Partial<Record<IconName, string>>;
+  /** O conjunto das listas suspensas (menu-icons.tsx). */
+  menu?: boolean;
 }
 const IconSetContext = createContext<IconSet | null>(null);
 export const IconSetProvider = IconSetContext.Provider;
+export const useIconSet = () => useContext(IconSetContext);
 
 const warned = new Set<string>();
 function warnOnce(message: string) {

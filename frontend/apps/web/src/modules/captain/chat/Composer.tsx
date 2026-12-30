@@ -638,8 +638,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         aria-selected={selected}
         tabIndex={-1}
         className={cn(
-          'flex cursor-pointer items-center gap-2 rounded-lg text-xs',
-          picker?.kind === 'skill' ? 'px-3 py-2' : 'px-2 py-1.5',
+          'flex min-h-(--menu-option-height) cursor-pointer items-center gap-2 rounded-(--menu-option-radius) text-xs',
+          picker?.kind === 'skill' ? 'px-3 py-2' : 'px-3 py-1.5',
           selected ? 'bg-accent text-accent-foreground' : 'hover:bg-action-hover',
         )}
         // O foco fica no campo de texto: o clique escolhe sem tirá-lo de lá.

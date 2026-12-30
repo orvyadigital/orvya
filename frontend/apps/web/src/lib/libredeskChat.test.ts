@@ -62,9 +62,21 @@ describe('libredeskChat', () => {
     // A segunda instância já destruiu a primeira; cancelar a primeira não mexe na segunda.
     chat.dispose(first as never);
     expect(instances[1].destroy).not.toHaveBeenCalled();
-    chat.dispose(second);
+    chat.dispose(second!);
     expect(instances[1].destroy).toHaveBeenCalled();
     expect(instances.some((w) => w.logout.mock.calls.length > 0)).toBe(false);
     expect(window.Libredesk).toBe(FakeWidget);
+  });
+
+  it('cancelado enquanto o widget.js carrega, não cria instância (sobrava um segundo botão na tela)', async () => {
+    const { libredeskChat } = await import('./libredeskChat');
+    const cancelled = libredeskChat.load(identity, vi.fn(), () => true);
+    const current = libredeskChat.load(identity, vi.fn(), () => false);
+    window.Libredesk = FakeWidget as never;
+    document.head.querySelector<HTMLScriptElement>(`script[src="${BASE_URL}/widget.js"]`)!.onload!(new Event('load'));
+    expect(await cancelled).toBeNull();
+    expect(await current).toBe(instances[0]);
+    expect(instances).toHaveLength(1);
+    expect(instances[0].destroy).not.toHaveBeenCalled();
   });
 });

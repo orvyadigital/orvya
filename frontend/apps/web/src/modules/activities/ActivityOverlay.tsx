@@ -16,7 +16,6 @@ import {
 } from '@orvya/shared';
 import { PriorityFlag } from './PriorityFlag';
 import {
-  rowActionHover,
   Icon,
   Avatar,
   avatarInitials,
@@ -611,9 +610,6 @@ export function ScheduleButton({
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          size="icon-sm"
-          className="rounded-full!"
-          data-round-action=""
         >
           <Icon name="calendar-alt" />
         </RowActionButton>
@@ -686,23 +682,28 @@ export function ResponsibleEditor({
     <Dropdown
       trigger={(props) =>
         compact ? (
-          <Tooltip content={icon ? 'Alterar responsável' : label}>
-            <ShadButton
+          icon ? (
+            <RowActionButton
               {...props}
-              data-row-action={icon ? '' : undefined}
-              variant="ghost"
-              size={icon ? 'icon-sm' : undefined}
-              className={cn('disabled:cursor-default disabled:opacity-100', icon && rowActionHover)}
+              label="Alterar responsável"
+              aria-label={`Alterar responsável (atual: ${label})`}
               disabled={disabled || members.isLoading}
-              aria-label={
-                icon
-                  ? `Alterar responsável (atual: ${label})`
-                  : `Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})`
-              }
             >
-              {icon ? <Icon name="user" /> : <Avatar name={label} me={id === meId} decorative />}
-            </ShadButton>
-          </Tooltip>
+              <Icon name="user" />
+            </RowActionButton>
+          ) : (
+            <Tooltip content={label}>
+              <ShadButton
+                {...props}
+                variant="ghost"
+                className="disabled:cursor-default disabled:opacity-100"
+                disabled={disabled || members.isLoading}
+                aria-label={`Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})`}
+              >
+                <Avatar name={label} me={id === meId} decorative />
+              </ShadButton>
+            </Tooltip>
+          )
         ) : (
           <Badge className={fieldBadgeClass} wrap asChild>
             <button

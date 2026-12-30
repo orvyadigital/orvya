@@ -1,0 +1,237 @@
+// Uso: node scripts/menu-icons.mjs <pasta outlined/ do pacote @material-design-icons/svg 0.14.15>
+// Gera src/menu-icon-paths.ts: os ícones das listas suspensas, no Material em contorno, como nos menus do chat do WhatsApp
+// (30/12/2026, pedido do dono). As marcas (WhatsApp, ODSign e Orvya IA) e o que não está aqui seguem o catálogo do app.
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Nome do app -> arquivo do Material.
+const SYMBOLS = {
+  'address-book': 'contacts',
+  'align-center': 'format_align_center',
+  'align-justify': 'format_align_justify',
+  'align-left': 'format_align_left',
+  'align-right': 'format_align_right',
+  analytics: 'bar_chart',
+  'angle-down': 'expand_more',
+  'angle-left': 'chevron_left',
+  'angle-right': 'chevron_right',
+  'angle-up': 'expand_less',
+  archive: 'archive',
+  'arrow-down': 'arrow_downward',
+  'arrow-left': 'arrow_back',
+  'arrow-right': 'arrow_forward',
+  'arrow-up': 'arrow_upward',
+  ban: 'block',
+  bars: 'menu',
+  bell: 'notifications',
+  'bell-slash': 'notifications_off',
+  bolt: 'bolt',
+  'book-open': 'menu_book',
+  briefcase: 'work_outline',
+  building: 'business',
+  bullhorn: 'campaign',
+  calculator: 'calculate',
+  calendar: 'calendar_today',
+  'calendar-alt': 'calendar_month',
+  'calendar-check': 'event_available',
+  'calendar-plus': 'edit_calendar',
+  camera: 'photo_camera',
+  'chart-area': 'area_chart',
+  'chart-bar': 'bar_chart',
+  'chart-column': 'bar_chart',
+  'chart-line': 'show_chart',
+  check: 'check',
+  'check-circle': 'check_circle',
+  'check-double': 'done_all',
+  'check-square': 'check_box',
+  circle: 'radio_button_unchecked',
+  'circle-user': 'account_circle',
+  'clipboard-list': 'assignment',
+  clock: 'schedule',
+  clone: 'content_copy',
+  cloud: 'cloud',
+  'cloud-download': 'cloud_download',
+  'cloud-upload-alt': 'cloud_upload',
+  code: 'code',
+  'code-merge': 'merge',
+  cog: 'settings',
+  'comment-alt': 'chat_bubble_outline',
+  'comment-alt-lines': 'chat',
+  'comment-lines': 'chat',
+  'comment-plus': 'add_comment',
+  comments: 'forum',
+  compress: 'close_fullscreen',
+  computer: 'computer',
+  'contact-book': 'contacts',
+  copy: 'content_copy',
+  'credit-card': 'credit_card',
+  database: 'storage',
+  desktop: 'desktop_windows',
+  'dollar-sign': 'attach_money',
+  download: 'file_download',
+  edit: 'edit',
+  'ellipsis-h': 'more_horiz',
+  'ellipsis-v': 'more_vert',
+  envelope: 'mail',
+  'envelope-open': 'drafts',
+  exchange: 'swap_horiz',
+  exclamation: 'priority_high',
+  'exclamation-circle': 'error_outline',
+  'exclamation-triangle': 'warning_amber',
+  expand: 'open_in_full',
+  'external-link': 'open_in_new',
+  eye: 'visibility',
+  'eye-slash': 'visibility_off',
+  'file-alt': 'description',
+  'file-check': 'task',
+  'file-edit': 'edit_note',
+  'file-image': 'image',
+  'file-pdf': 'picture_as_pdf',
+  'file-signature': 'draw',
+  'file-upload': 'upload_file',
+  filter: 'filter_alt',
+  'funnel-x': 'filter_alt_off',
+  flag: 'flag',
+  folder: 'folder',
+  'folder-open': 'folder_open',
+  gavel: 'gavel',
+  globe: 'language',
+  'hand-holding-usd': 'request_quote',
+  history: 'history',
+  home: 'home',
+  'id-card': 'badge',
+  image: 'image',
+  inbox: 'inbox',
+  info: 'info',
+  'info-circle': 'info',
+  kanban: 'view_kanban',
+  key: 'vpn_key',
+  landmark: 'account_balance',
+  'layer-group': 'layers',
+  'layout-dashboard': 'dashboard',
+  lightbulb: 'lightbulb',
+  link: 'link',
+  list: 'list',
+  'list-ol': 'format_list_numbered',
+  'list-plus': 'playlist_add',
+  'list-ul': 'format_list_bulleted',
+  lock: 'lock',
+  'map-marker-alt': 'place',
+  microphone: 'mic',
+  minus: 'remove',
+  mobile: 'smartphone',
+  'money-bill': 'payments',
+  moon: 'dark_mode',
+  newspaper: 'newspaper',
+  palette: 'palette',
+  'paper-plane': 'send',
+  paperclip: 'attach_file',
+  paste: 'content_paste',
+  'pen-to-square': 'drive_file_rename_outline',
+  phone: 'call',
+  pin: 'push_pin',
+  play: 'play_arrow',
+  'play-circle': 'play_circle',
+  plug: 'power',
+  plugs: 'power',
+  plus: 'add',
+  print: 'print',
+  qrcode: 'qr_code_2',
+  'question-circle': 'help_outline',
+  receipt: 'receipt_long',
+  repeat: 'repeat',
+  search: 'search',
+  server: 'dns',
+  'share-alt': 'share',
+  shield: 'shield',
+  'shield-check': 'verified_user',
+  'sign-in': 'login',
+  'sign-out': 'logout',
+  sitemap: 'account_tree',
+  'sliders-h': 'tune',
+  smile: 'sentiment_satisfied',
+  star: 'star_border',
+  sun: 'light_mode',
+  'sync-alt': 'sync',
+  table: 'table_chart',
+  tag: 'sell',
+  tasks: 'checklist',
+  terminal: 'terminal',
+  th: 'apps',
+  'th-large': 'grid_view',
+  'thumbs-down': 'thumb_down',
+  'thumbs-up': 'thumb_up',
+  times: 'close',
+  'times-circle': 'highlight_off',
+  'trash-alt': 'delete',
+  'trend-up': 'trending_up',
+  undo: 'undo',
+  'undo-alt': 'replay',
+  upload: 'file_upload',
+  'usd-circle': 'monetization_on',
+  user: 'person',
+  'user-calendar': 'perm_contact_calendar',
+  'user-check': 'how_to_reg',
+  'user-clock': 'work_history',
+  'user-edit': 'manage_accounts',
+  'user-headset': 'support_agent',
+  'user-plus': 'person_add',
+  'user-slash': 'person_off',
+  'user-tag': 'assignment_ind',
+  'user-times': 'person_remove',
+  users: 'group',
+  video: 'videocam',
+  wallet: 'account_balance_wallet',
+  wrench: 'build',
+};
+
+const folder = process.argv[2];
+if (!folder) throw new Error('Informe a pasta outlined/ do pacote @material-design-icons/svg.');
+
+const number = (tag, name) => Number(new RegExp(` ${name}="([^"]+)"`).exec(tag)?.[1] ?? 0);
+/** Os traçados do arquivo num só; os círculos viram arco e o quadro transparente da grade sai. */
+function load(file) {
+  const svg = readFileSync(join(folder, `${file}.svg`), 'utf8');
+  const shapes = [...svg.matchAll(/<(\w+)([^>]*?)\/?>/g)].filter(([, tag]) => tag !== 'svg');
+  return shapes
+    .filter(([, , attributes]) => !attributes.includes('fill="none"'))
+    .map(([, tag, attributes]) => {
+      if (tag === 'path') return / d="([^"]+)"/.exec(attributes)[1];
+      if (tag === 'circle') {
+        const [x, y, r] = ['cx', 'cy', 'r'].map((name) => number(attributes, name));
+        return `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0z`;
+      }
+      if (tag === 'rect' && !attributes.includes('transform')) {
+        const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((name) => number(attributes, name));
+        return `M${x} ${y}h${w}v${h}h${-w}z`;
+      }
+      throw new Error(`${file}: <${tag}> sem conversão.`);
+    })
+    .join('');
+}
+
+const entries = Object.entries(SYMBOLS)
+  .map(([name, file]) => [name, load(file)])
+  .sort(([a], [b]) => (a < b ? -1 : 1));
+
+const target = new URL('../src/menu-icon-paths.ts', import.meta.url);
+const temporary = new URL('../src/menu-icon-paths.ts.tmp', import.meta.url);
+writeFileSync(
+  temporary,
+  [
+    '// Gerado por scripts/menu-icons.mjs.',
+    '/*! Material Icons (Google) - https://fonts.google.com/icons - License: Apache 2.0 */',
+    "import type { IconSet } from './icons';",
+    '',
+    '/** Ícones das listas suspensas do app, no desenho dos menus do chat do WhatsApp. */',
+    'export const MENU_ICONS: IconSet = {',
+    "  viewBox: '0 0 24 24',",
+    '  paths: {',
+    ...entries.map(([name, d]) => `    ${/^\w+$/.test(name) ? name : `'${name}'`}: '${d}',`),
+    '  },',
+    '};',
+    '',
+  ].join('\n'),
+);
+renameSync(temporary, target);
+console.log(`${entries.length} ícones`);

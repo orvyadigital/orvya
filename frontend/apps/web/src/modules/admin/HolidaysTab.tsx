@@ -7,7 +7,7 @@ import {
   FormModal,
   FormRow,
   Icon,
-  IconButton,
+  CircleIconButton,
   Select,
   Table,
   CalendarInput,
@@ -128,10 +128,8 @@ export default function HolidaysTab() {
           ]}
           actions={(r) =>
             r.isNational ? null : (
-              <IconButton
+              <CircleIconButton
                 label={`Remover ${r.name}`}
-                variant="ghost"
-                size="icon-sm"
                 onClick={async () => {
                   if (
                     await confirm({
@@ -145,7 +143,7 @@ export default function HolidaysTab() {
                 }}
               >
                 <Icon name="trash-alt" />
-              </IconButton>
+              </CircleIconButton>
             )
           }
           empty={<EmptyState compact illustration="calendar" title="Nenhum feriado neste ano" />}
