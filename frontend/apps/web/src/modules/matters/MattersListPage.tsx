@@ -397,6 +397,9 @@ const MATTER_COLUMNS = [
   { key: 'lastMovementAt', label: 'Últ. andamento' },
 ];
 
+/** Uma linha só, como as partes: o que não cabe na coluna vira "…" (inteiro na dica). */
+const oneLine = 'block min-w-0 truncate [contain:inline-size]';
+
 /** Ao lado do número, a pílula da prévia com o ícone menor: 14 px no monitoramento e 12 px no copiar. */
 const monitorPillClass = cn(
   namePillClass,
@@ -755,19 +758,37 @@ export default function MattersListPage() {
     {
       key: 'action',
       header: 'Classe / Assunto',
-      render: (m) => (
-        <span className={`${titleCell} leading-snug`}>
-          <span>{m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—')}</span>
-          {m.subject && <span className="line-clamp-2 text-sm text-muted-foreground">{m.subject}</span>}
-        </span>
-      ),
+      render: (m) => {
+        const action = m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—');
+        return (
+          <span className={`${titleCell} leading-snug`}>
+            <span className={oneLine} title={action}>
+              {action}
+            </span>
+            {m.subject && (
+              <span className={cn(oneLine, 'text-sm text-muted-foreground')} title={m.subject}>
+                {m.subject}
+              </span>
+            )}
+          </span>
+        );
+      },
     },
     {
       key: 'forum',
       header: 'Juízo',
       width: COLUMN_WIDTH.secondary,
-      // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
-      render: (m) => (m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') || '—' : '—'),
+      render: (m) => {
+        // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
+        const forum = m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') : '';
+        return forum ? (
+          <span className={oneLine} title={forum}>
+            {forum}
+          </span>
+        ) : (
+          '—'
+        );
+      },
     },
     {
       key: 'lastMovementAt',

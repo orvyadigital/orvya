@@ -50,9 +50,13 @@ export function MonitorIcon({
   );
 }
 
-/** Partes abaixo do número do processo, no formato "Autor x Réu", com quebra conforme a largura disponível. */
+/** Partes abaixo do número do processo, no formato "Autor x Réu", numa linha só: o que não cabe vira "…" (inteiro na dica). */
 export function MatterSides({ title }: { title: string }) {
-  return <span className="block min-w-0 [contain:inline-size]">{title}</span>;
+  return (
+    <span className="block min-w-0 truncate [contain:inline-size]" title={title}>
+      {title}
+    </span>
+  );
 }
 
 // O acompanhamento das ações em segundo plano fica no registro global do app (continua fora da página).
