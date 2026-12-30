@@ -1,8 +1,8 @@
 .orvya-tab-bar {
   /*
-   * Abas no formato das do HubSpot (17/12/2026; antes, as do Astrea): o mesmo desenho do chatwoot.css, que vale no app e
-   * no Super Admin (aba de 40 px com fundo de 32 px de raio 6, texto de 14 px no peso 500, traço azul primário de 2 px na
-   * aba atual, sem fundo, sobre a linha de 1 px da barra).
+   * Abas no formato das do HubSpot (30/12/2026): o mesmo desenho do chatwoot.css, que vale no app e no Super Admin (aba de
+   * 40 px sem fundo, texto de 14 px, 600 na aba atual, e traço de 4 px sobre a linha de 1 px da barra: cinza no hover,
+   * azul primário na atual).
    */
   display: flex;
   width: 100%;
@@ -29,28 +29,21 @@
   isolation: isolate;
   height: 2.5rem;
   margin-bottom: -1px;
-  padding: 0 0.625rem;
+  padding: 0 1rem;
   gap: 0.5rem;
   border: 0;
   border-radius: 0;
   background: none;
   color: var(--muted-foreground);
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
 }
-/* O texto das abas normais tem a cor do ícone (22/12/2026); no hover, com o menu aberto e na aba atual, a cor do texto. */
+/* O texto escurece no hover e com o menu aberto; na aba atual, também fica mais forte. */
 .orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true'], [aria-selected='true'], [aria-current='page']) {
   color: var(--foreground);
 }
-/* O fundo da aba é uma caixa de 32 px (4 px de folga em cima e embaixo, 2 px dos lados), de raio 6. */
-.orvya-tab-bar .orvya-tab::before {
-  content: '';
-  position: absolute;
-  inset: 4px 2px;
-  z-index: -1;
-  border-radius: var(--identity-radius-control);
-  background: transparent;
-  transition: background-color 0.15s ease-out;
+.orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
+  font-weight: 600;
 }
 .orvya-tab-bar .orvya-tab :is(svg, [data-symbol]) {
   color: var(--muted-foreground);
@@ -58,20 +51,28 @@
 .orvya-tab-bar .orvya-tab [data-slot='icon'] svg[stroke] {
   stroke-width: 1.5;
 }
-.orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true'])::before {
-  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+/* Abas de seção só com texto; o ícone continua no menu "Mais". As de visões (SavedViewTabs) mantêm o delas. */
+.orvya-tab-bar .orvya-tab .orvya-tab-icon {
+  display: none;
 }
-.orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page'])::before {
-  background: transparent;
-}
-/* A aba atual não tem fundo, nem no hover: só o traço de 2 px no azul primário, sobre a linha da barra. */
-.orvya-tab-bar:not([data-orientation='vertical'])
-  .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
+/* O traço, de 4 px e pontas redondas, na largura da aba e sobre a linha da barra: cinza no hover e com o menu aberto,
+   azul primário na aba atual. */
+.orvya-tab-bar:not([data-orientation='vertical']) .orvya-tab::after {
   content: '';
   position: absolute;
-  inset: auto 2px 0;
-  height: 2px;
-  border-radius: 2px;
+  inset: auto 0 -1px;
+  height: 4px;
+  border-radius: 999px;
+  background: transparent;
+  pointer-events: none;
+  transition: background-color 0.15s ease-out;
+}
+.orvya-tab-bar:not([data-orientation='vertical'])
+  .orvya-tab:is(:hover, [aria-expanded='true']):not([aria-selected='true'], [aria-current='page'])::after {
+  background: color-mix(in srgb, var(--foreground) 50%, var(--background));
+}
+.orvya-tab-bar:not([data-orientation='vertical'])
+  .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
   background: var(--primary);
 }
 .orvya-tab-bar .orvya-tab:focus-visible {
@@ -109,4 +110,8 @@
   width: max-content;
   max-width: none;
   flex-wrap: nowrap;
+}
+/* Medidas no peso da aba atual: a barra nunca passa da largura ao trocar de aba. */
+:is(:root, :root[data-shell]) .orvya-tab-ruler .orvya-tab-bar .orvya-tab {
+  font-weight: 600;
 }

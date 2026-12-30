@@ -104,11 +104,13 @@ export function TabContent<K extends string>({
       {item.icon && (
         <span
           aria-hidden
-          // 16 px no menu secundário, o mesmo tamanho dos ícones do menu lateral (12/12/2026); 14 px nas abas, com o
-          // traço mais fino do chatwoot.css (17/12/2026; antes, 16 px).
+          // 16 px no menu secundário, o mesmo tamanho dos ícones do menu lateral (12/12/2026). Nas abas, o ícone só aparece no
+          // menu "Mais" (`orvya-tab-icon`, em chatwoot.css e tabs.css).
           className={cn(
             'flex shrink-0',
-            sidebar ? '[&_:is(svg,[data-symbol])]:size-4!' : '[&_:is(svg,[data-symbol])]:size-3.5!',
+            sidebar
+              ? '[&_:is(svg,[data-symbol])]:size-4!'
+              : 'orvya-tab-icon [&_:is(svg,[data-symbol])]:size-3.5!',
           )}
         >
           {item.icon}
