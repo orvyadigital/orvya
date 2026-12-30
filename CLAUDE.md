@@ -6,7 +6,7 @@ Valem para todo agente, subagente e sessão nova, e **acima de qualquer roteiro,
 
 1. **Onde trabalhar.** Sempre direto na pasta deste arquivo, a instalação principal neste servidor, na branch `main` local. Não criar worktree nem outra branch, nem abrir sessão ou subagente com worktree próprio. Conferir `git status` antes de começar: mudança que o agente não fez é de outra sessão, então não desfazer, não guardar com `git stash` e não incluir no próprio commit.
 2. **Testes.** Só rodar quando o dono pedir expressamente. Terminou sem testar: avisar em uma linha.
-3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). O GitHub Actions, com os testes que ele roda, só com o pedido expresso do dono (30/12/2026): sem pedido, não disparar, repetir nem acompanhar execução; se algo só puder ser feito por ele, avisar o dono. O pedido vale para aquela execução, não para as seguintes. Não abrir pull request, issue nem release.
+3. **GitHub.** Só para sincronizar com a `main` local, nos dois sentidos (fetch, pull, checkout, push e outros comandos comuns do git). O GitHub Actions, com os testes que ele roda, só com o pedido expresso do dono (30/12/2026): sem pedido, não disparar, repetir nem acompanhar execução; se algo só puder ser feito por ele, avisar o dono. Pull request, também só com o pedido expresso dele; abrir um dispara os testes do Actions, e isso se avisa antes. Cada pedido vale para aquela vez, não para as seguintes. Não abrir issue nem release.
 4. **Montagem (build).** Neste servidor, pelo roteiro de montagem, nunca pelo GitHub. Uma tarefa pesada por vez. Se faltar memória ou a montagem for bloqueada, parar e avisar, sem procurar outro caminho. Montar não é publicar: o roteiro nunca publica.
 5. **Publicação.** Só com a ordem do dono. Antes: enviar ao S3 a cópia do banco e a da versão no ar, conferidas, e confirmar que a versão nova contém tudo o que já está publicado; sem cópia conferida no S3, não publicar. Depois: conferir a versão no ar, a resposta do site, os erros no registro e as conexões externas, e dizer o que não foi conferido e como voltar atrás a partir do S3.
 6. **Backups.** Todo backup (banco, versão anterior, arquivos enviados, configurações, registros e qualquer outra cópia de segurança) vai para a conexão S3 que já existe neste servidor e **nunca fica guardado nele**.
@@ -45,7 +45,7 @@ Restaurar: [docs/restauracao.md](docs/restauracao.md), nunca por cima do banco e
 ### O que este arquivo ainda diz e não vale mais
 
 - **Verificação** (abaixo): "Antes de enviar, rode pelo menos `backend-style`, `frontend-lint` e o `SchemasPrismaTest`" só vale quando o dono pedir testes. Continua valendo escrever o teste junto com a mudança.
-- Pull request, citado em **Regras gerais**, não se abre mais.
+- Pull request, citado em **Regras gerais**, só com o pedido expresso do dono.
 
 ## O projeto
 
