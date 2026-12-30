@@ -1,8 +1,8 @@
-O app do Orvya foi refeito por inteiro, mais rápido e com o visual do iPhone e do iPad.
+As conversas do escritório ficaram completas, e o app, mais rápido de usar.
 
-- Conversas: atenda pelo WhatsApp do escritório dentro do app, com fotos, áudios, documentos e respostas rápidas.
-- Orvya IA: pergunte a partir de cada processo, contato ou atividade e autorize várias alterações de uma vez.
-- Agenda e CRM: prazos, audiências e atividades em lista ou em quadro.
-- Processos, publicações, documentos e financeiro com telas novas.
-- Notificações: marque como importante, exclua e desfaça.
-- iPad: telas próprias para o aparelho deitado.
+- Grupos do WhatsApp: converse, mencione pessoas, veja os membros e cuide das permissões e do convite pelo app.
+- Conversas redesenhadas: lista, mensagens, respostas, gravação de áudio e dados do contato mais claros.
+- Contatos: visão geral em uma só tela e edição por partes.
+- Atividades: contato à vista e mensagem pelo WhatsApp sem trocar de tela.
+- Orvya IA: botão sempre à mão e perguntas por voz.
+- Correções e ajustes de leitura em voz alta, gestos e quadros.
