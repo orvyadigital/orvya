@@ -4,7 +4,7 @@ import { useKeyboardState } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useBottomSpace } from '@/components/BottomSpace';
 import { FLOATING_HEIGHT, type FloatingState } from '@/components/FloatingSpace';
-import { Glass } from '@/components/Glass';
+import { LIQUID_GLASS, LiquidGlass } from '@/components/Glass';
 import { Icon } from '@/components/Icon';
 import { OrvyaIA } from '@/components/OrvyaIA';
 import { PressScale } from '@/components/PressScale';
@@ -16,9 +16,12 @@ import { openAssistant } from './open';
 const EMBLEM = 26;
 const MIC = 40;
 const MIC_ROOM = MIC + (FLOATING_HEIGHT - MIC) / 2;
+/** Quanto o botão anda para sair pela direita: mais que a largura dele com a margem. */
+const OUT = 240;
 
 /**
- * O Orvya IA ao alcance do dedo em todas as telas, no canto de baixo, acima da barra de abas: o emblema, o nome e o microfone.
+ * O Orvya IA ao alcance do dedo em todas as telas, no canto de baixo, acima da barra de abas: o emblema, o nome e o microfone,
+ * que abre a conversa já gravando, num vidro que deixa a tela aparecer atrás.
  * Assim que a tela rola, sobra só o emblema; de volta ao começo dela, ele abre de novo.
  */
 export function AssistantButton({ compact, hidden: covered, lift }: FloatingState) {
@@ -36,10 +39,15 @@ export function AssistantButton({ compact, hidden: covered, lift }: FloatingStat
     away.set(withSpring(hidden ? 1 : 0, motion.slide));
   }, [hidden, away]);
 
-  const place = useAnimatedStyle(() => ({
-    opacity: 1 - Math.min(1, Math.max(0, away.get())),
-    transform: [{ scale: 1 - 0.2 * away.get() }],
-  }));
+  // O vidro do sistema se apaga quando o que está em volta dele fica transparente: ali, o botão sai pelo lado.
+  const place = useAnimatedStyle(() =>
+    LIQUID_GLASS
+      ? { transform: [{ translateX: OUT * away.get() }] }
+      : {
+          opacity: 1 - Math.min(1, Math.max(0, away.get())),
+          transform: [{ scale: 1 - 0.2 * away.get() }],
+        },
+  );
   const nameStyle = useAnimatedStyle(() => ({
     width: Math.max(0, name * open.get()),
     opacity: open.get(),
@@ -55,7 +63,7 @@ export function AssistantButton({ compact, hidden: covered, lift }: FloatingStat
       importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
       style={[styles.host, { bottom: bottom + space.md + lift }, place]}
     >
-      <Glass style={styles.pill}>
+      <LiquidGlass clear style={styles.pill}>
         <PressScale
           testID="orvya-ia-flutuante"
           accessibilityRole="button"
@@ -73,9 +81,7 @@ export function AssistantButton({ compact, hidden: covered, lift }: FloatingStat
                 onLayout={({ nativeEvent }) => setName(Math.ceil(nativeEvent.layout.width))}
                 style={styles.name}
               >
-                <Text variant="strong" maxFontSizeMultiplier={1.2}>
-                  Orvya IA
-                </Text>
+                <Text maxFontSizeMultiplier={1.2}>Orvya IA</Text>
               </View>
             </View>
           </Animated.View>
@@ -88,7 +94,7 @@ export function AssistantButton({ compact, hidden: covered, lift }: FloatingStat
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Ditar para o Orvya IA"
+            accessibilityLabel="Falar com o Orvya IA"
             hitSlop={(FLOATING_HEIGHT - MIC) / 2}
             onPress={() => openAssistant(undefined, { dictate: true })}
             style={({ pressed }) => [styles.mic, pressed && styles.pressed]}
@@ -96,7 +102,7 @@ export function AssistantButton({ compact, hidden: covered, lift }: FloatingStat
             <Icon name="microphone" size="text" color={colors.onIaInk} />
           </Pressable>
         </Animated.View>
-      </Glass>
+      </LiquidGlass>
     </Animated.View>
   );
 }

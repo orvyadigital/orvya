@@ -48,7 +48,12 @@ export function useVoiceDrag() {
 }
 type Drag = { x: SharedValue<number>; y: SharedValue<number> };
 
-/** O avião no fim da caixa: envia o texto, os arquivos ou a gravação. */
+/** O desenho pesa para a cauda: um ponto e meio à direita o deixa no meio do círculo. */
+export const SendIcon = () => (
+  <Icon name="send" size="button" color={colors.inverse} style={{ transform: [{ translateX: 1.5 }] }} />
+);
+
+/** O avião cheio no fim da caixa, como no WhatsApp do iPhone: envia o texto, os arquivos ou a gravação. */
 export function SendButton({
   label = 'Enviar',
   disabled,
@@ -70,7 +75,7 @@ export function SendButton({
       onPress={onPress}
       style={[styles.face, disabled && styles.off]}
     >
-      <Icon name="paper-plane" size="button" color={colors.inverse} />
+      <SendIcon />
     </PressScale>
   );
 }
@@ -223,7 +228,7 @@ const Time = ({ seconds }: { seconds: number }) => (
 );
 
 /** As ondas do que está sendo dito, com as novas entrando pela direita. */
-const Waves = ({ levels }: { levels: number[] }) => (
+export const Waves = ({ levels }: { levels: number[] }) => (
   <View style={styles.waves}>
     {levels.slice(-SHOWN_BARS).map((level, index) => (
       <View key={index} style={[styles.wave, { height: Math.max(3, level * 26) }]} />

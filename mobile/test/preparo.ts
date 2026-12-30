@@ -96,6 +96,28 @@ jest.mock('expo-audio', () => ({
   useAudioRecorderState: jest.fn(() => ({ isRecording: false, metering: -60, durationMillis: 0 })),
   RecordingPresets: { HIGH_QUALITY: {}, LOW_QUALITY: {} },
 }));
+// A fala: nos testes, um microfone liberado que só diz o que o teste mandar (test/dados/fala.ts).
+jest.mock('expo-speech-recognition', () => {
+  const listeners = new Map<string, Set<(event: unknown) => void>>();
+  return {
+    ExpoSpeechRecognitionModule: {
+      start: jest.fn(),
+      stop: jest.fn(),
+      abort: jest.fn(),
+      isRecognitionAvailable: jest.fn(() => true),
+      supportsOnDeviceRecognition: jest.fn(() => true),
+      getPermissionsAsync: jest.fn(async () => ({ granted: true })),
+      requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
+      addListener: (name: string, listener: (event: unknown) => void) => {
+        const group = listeners.get(name) ?? new Set();
+        listeners.set(name, group.add(listener));
+        return { remove: () => void group.delete(listener) };
+      },
+      __emit: (name: string, event: unknown) =>
+        [...(listeners.get(name) ?? [])].forEach((listener) => listener(event)),
+    },
+  };
+});
 jest.mock('expo-video', () => ({
   useVideoPlayer: jest.fn(() => ({ play: jest.fn(), pause: jest.fn() })),
   VideoView: () => null,

@@ -23,7 +23,9 @@ const PHOTOS =
   'O Orvya usa suas fotos para enviá-las nas conversas, anexá-las a processos e atividades e para a foto do seu perfil.';
 const CAMERA =
   'O Orvya usa a câmera para fotografar documentos das conversas, dos processos e das atividades e a foto do seu perfil.';
-const MICROPHONE = 'O Orvya usa o microfone para gravar as mensagens de voz que você envia nas conversas.';
+const MICROPHONE =
+  'O Orvya usa o microfone para gravar as mensagens de voz das conversas e o que você fala com o Orvya IA.';
+const SPEECH = 'O Orvya transforma em texto o que você fala com o Orvya IA.';
 
 /** A fonte do app web, com os três pesos do tema. O iPhone usa a dele. */
 const INTER = {
@@ -141,6 +143,8 @@ const config: ExpoConfig = {
         enableBackgroundRecording: false,
       },
     ],
+    // A fala vira texto no próprio aparelho, para a caixa do Orvya IA.
+    ['expo-speech-recognition', { microphonePermission: MICROPHONE, speechRecognitionPermission: SPEECH }],
     'expo-video',
     'expo-apple-authentication',
     ['expo-notifications', { icon: './assets/imagens/android/aviso.png', color: '#2781F6' }],

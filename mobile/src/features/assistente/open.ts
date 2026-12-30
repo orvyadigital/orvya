@@ -14,7 +14,7 @@ const NEW = '/assistente/nova';
 
 /**
  * Abre uma conversa nova; com um registro, ela já começa com ele citado e com as perguntas prontas dele. Com `dictate`, a caixa
- * já abre com o teclado, para falar pelo microfone dele.
+ * já abre gravando a voz.
  */
 export function openAssistant(subject?: Subject, { dictate }: { dictate?: boolean } = {}) {
   if (!subject) return openForm(NEW, {}, { ditar: dictate ? '1' : undefined });

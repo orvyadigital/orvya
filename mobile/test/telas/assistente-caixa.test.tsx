@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { lastBody, LiveAnswer, messageBox, openAssistant, press, SEND, type } from '../dados/assistente';
+import { fails, says, speech, startsListening, stopsListening } from '../dados/fala';
 import { chooseFromMenus, openedMenus } from '../menu';
 import { act, fireEvent, screen, server, waitFor } from '../telas';
 import type { Mention } from '@/features/assistente/types';
@@ -140,27 +141,13 @@ describe('caixa de mensagem', () => {
     expect(await screen.findByLabelText(/^Arquivo anexado: a\.pdf, PDF/)).toBeTruthy();
   });
 
-  test('começa com uma linha, entre os botões, e ganha a largura toda quando o texto passa dela', async () => {
+  test('o texto fica na largura toda, acima do "+", do microfone e do enviar', async () => {
     await openAssistant();
     await screen.findByText('Minha semana');
-    const margin = () => StyleSheet.flatten(messageBox().props.style).marginHorizontal ?? 0;
-    const measure = (height: number) =>
-      fireEvent(messageBox(), 'contentSizeChange', {
-        nativeEvent: { contentSize: { width: 240, height } },
-      });
     expect(messageBox().props.placeholder).toBe('Pergunte ao Orvya IA');
-    expect(margin()).toBeGreaterThan(40);
-    await type('Quais prazos vencem');
-    await measure(36);
-    expect(margin()).toBeGreaterThan(40);
-    await type('Quais prazos vencem esta semana nos processos do Carlos?');
-    await measure(58);
-    expect(margin()).toBe(0);
-    // Na largura toda o texto volta a caber numa linha, e a caixa não encolhe embaixo do dedo.
-    await measure(36);
-    expect(margin()).toBe(0);
-    await type('');
-    expect(margin()).toBeGreaterThan(40);
+    expect(StyleSheet.flatten(messageBox().props.style).marginHorizontal ?? 0).toBe(0);
+    for (const label of ['Adicionar à mensagem', 'Falar', 'Enviar'])
+      expect(screen.getByLabelText(label)).toBeTruthy();
   });
 
   test('o que foi escrito volta quando a pessoa reabre a conversa nova', async () => {
@@ -173,5 +160,83 @@ describe('caixa de mensagem', () => {
     expect((await screen.findByLabelText('Mensagem para o Orvya IA')).props.value).toBe(
       'Rascunho da pergunta',
     );
+  });
+});
+
+describe('voz', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  test('o que a pessoa diz aparece na caixa e, com o visto, fica nela para conferir', async () => {
+    await openAssistant();
+    await screen.findByText('Minha semana');
+    await type('Veja');
+    await press('Falar');
+    await startsListening();
+    await says('quais prazos');
+    expect(screen.getByText('Veja quais prazos')).toBeTruthy();
+    await says('quais prazos vencem hoje', true);
+    await press('Pôr na caixa');
+    expect(speech.stop).toHaveBeenCalled();
+    await stopsListening();
+    expect(messageBox().props.value).toBe('Veja quais prazos vencem hoje');
+  });
+
+  test('envia o que foi dito, com as últimas palavras, que chegam depois de parar', async () => {
+    await openAssistant('/assistente/nova', { [SEND]: () => new LiveAnswer().stream });
+    await screen.findByText('Minha semana');
+    await press('Falar');
+    await startsListening();
+    await says('Resuma a minha', true);
+    await press('Enviar o que eu disse');
+    await says('semana', true);
+    await stopsListening();
+    await waitFor(() => expect(lastBody()).toMatchObject({ content: 'Resuma a minha semana' }));
+    expect(messageBox().props.value).toBe('');
+  });
+
+  test('descartar solta o microfone e deixa a caixa como estava', async () => {
+    await openAssistant();
+    await screen.findByText('Minha semana');
+    await type('Rascunho');
+    await press('Falar');
+    await startsListening();
+    await says('nada disso');
+    await press('Descartar a gravação');
+    expect(speech.abort).toHaveBeenCalled();
+    expect(messageBox().props.value).toBe('Rascunho');
+  });
+
+  test('pelo microfone do botão flutuante, a conversa abre gravando', async () => {
+    await openAssistant('/assistente/nova?ditar=1');
+    expect(await screen.findByLabelText('Descartar a gravação')).toBeTruthy();
+    await startsListening();
+    expect(await screen.findByText('Pode falar…')).toBeTruthy();
+  });
+
+  test('sem o português instalado no aparelho, tenta o serviço do sistema; sem ele, avisa', async () => {
+    await openAssistant();
+    await screen.findByText('Minha semana');
+    await press('Falar');
+    await waitFor(() => expect(speech.start).toHaveBeenCalledTimes(1));
+    expect(speech.start.mock.calls[0][0].requiresOnDeviceRecognition).toBe(true);
+    await fails('language-not-supported');
+    await waitFor(() => expect(speech.start).toHaveBeenCalledTimes(2));
+    expect(speech.start.mock.calls[1][0].requiresOnDeviceRecognition).toBe(false);
+    await fails('language-not-supported');
+    expect(await screen.findByText(/não reconhece fala em português/)).toBeTruthy();
+    expect(messageBox()).toBeTruthy();
+  });
+
+  test('sem permissão, explica onde liberar e não grava', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    speech.getPermissionsAsync.mockResolvedValueOnce({ granted: false });
+    speech.requestPermissionsAsync.mockResolvedValueOnce({ granted: false });
+    await openAssistant();
+    await screen.findByText('Minha semana');
+    await press('Falar');
+    await waitFor(() => expect(alert).toHaveBeenCalled());
+    expect(alert.mock.calls[0][0]).toBe('Microfone sem permissão');
+    expect(speech.start).not.toHaveBeenCalled();
+    expect(messageBox()).toBeTruthy();
   });
 });

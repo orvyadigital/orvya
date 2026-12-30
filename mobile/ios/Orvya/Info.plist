@@ -65,9 +65,11 @@
     <key>NSFaceIDUsageDescription</key>
     <string>O Orvya usa o Face ID para proteger o acesso aos dados do escritório.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>O Orvya usa o microfone para gravar as mensagens de voz que você envia nas conversas.</string>
+    <string>O Orvya usa o microfone para gravar as mensagens de voz das conversas e o que você fala com o Orvya IA.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>O Orvya usa suas fotos para enviá-las nas conversas, anexá-las a processos e atividades e para a foto do seu perfil.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>O Orvya transforma em texto o que você fala com o Orvya IA.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>

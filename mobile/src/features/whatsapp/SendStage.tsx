@@ -45,6 +45,7 @@ import { applyEdit, caretAfter, type Selection } from './textInput';
 import type { QuickReply } from './types';
 import { MAX_CAPTION, type Stage, type StageItem } from './useStage';
 import { hasCover, usePdfCover } from './usePdfCover';
+import { SendIcon } from './VoiceBar';
 
 const ANDROID = Platform.OS === 'android';
 /** A miniatura embaixo do arquivo grande. */
@@ -278,7 +279,7 @@ export function SendStage({
               onPress={send}
               style={styles.send}
             >
-              <Icon name="paper-plane" size="button" color={colors.inverse} />
+              <SendIcon />
               {items.length > 1 && (
                 <View style={styles.count}>
                   <Text variant="tiny" maxFontSizeMultiplier={1}>

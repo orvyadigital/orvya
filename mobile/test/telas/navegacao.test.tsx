@@ -207,7 +207,7 @@ describe('Conversas do WhatsApp na barra', () => {
 
 describe('o botão flutuante do Orvya IA', () => {
   const HAS_IT = { 'GET /captain/status': status(), 'GET /captain/chat/config': CONFIG };
-  const MIC = 'Ditar para o Orvya IA';
+  const MIC = 'Falar com o Orvya IA';
 
   test('fica fora da barra e abre uma conversa nova', async () => {
     await openTabs(0, ME, HAS_IT);

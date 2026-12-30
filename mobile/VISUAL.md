@@ -129,7 +129,9 @@ Sete tamanhos: 34 (`greeting`, a saudação do Orvya IA e o título da lista de 
 - Pesquisa: `SearchField` ou `SearchToolbar`, na mesma pílula branca dos botões. Ela rola junto com a lista. Sobre o branco, em que
   a pílula sumiria, ela fica cinza e com a lupa.
 - Barra de baixo: Agenda, Contatos, Processos, Publicações e Conversas, nesta ordem. O Orvya IA não é aba.
-- **Orvya IA:** `AssistantButton`, o botão flutuante no canto de baixo, acima da barra: emblema, nome e microfone em fundo escuro.
+- **Orvya IA:** `AssistantButton`, o botão flutuante no canto de baixo, acima da barra: emblema, nome em peso 400 e microfone em fundo
+  escuro, num vidro transparente (`LiquidGlass clear`; no Android e antes do iOS 26, um branco translúcido). O microfone abre a
+  conversa já gravando. O vidro do sistema some se o que está em volta fica transparente: para sair da tela, o botão desliza.
   Assim que a tela rola, sobra o emblema; no começo dela, ele abre de novo. Vem pronto em toda tela da pilha e das abas, menos na
   conversa do WhatsApp, no Orvya IA, na pesquisa e nas folhas. `PagedList`, `GroupedList` e `ScrollScreen` já avisam a rolagem e
   guardam o espaço dele; outra lista usa `useFloatingScroll` e `useFloatingRoom`. `Footer` o levanta, e quem põe outra coisa no
@@ -137,7 +139,11 @@ Sete tamanhos: 34 (`greeting`, a saudação do Orvya IA e o título da lista de 
 - **Quadro do CRM:** no celular, uma coluna por vez, na largura da tela, com setas semitransparentes do lado em que há mais. A
   partir de 700, colunas lado a lado.
 - Um branco só: no iPhone, botões do conteúdo, abas, filtros, pesquisa e barra de abas têm o branco sólido dos blocos, sem o vidro
-  do iOS 26, que no aparelho não fica no mesmo tom deles. O vidro fica nos botões do alto e na conversa do WhatsApp.
+  do iOS 26, que no aparelho não fica no mesmo tom deles. O vidro fica nos botões do alto, na conversa do WhatsApp e no botão
+  flutuante do Orvya IA.
+- **Caixa do Orvya IA:** um cartão (`WritingBox shape="brand"`) com o texto na largura toda e, embaixo, "+" à esquerda e microfone
+  e enviar à direita, nos dois sistemas. Gravando, o que a pessoa diz aparece no lugar do campo, com as ondas entre descartar, pôr
+  na caixa e enviar. A fala vira texto no aparelho (`speech.ts`), e é o texto que vai para o Orvya IA.
 
 ## Conversas do WhatsApp
 
@@ -152,8 +158,8 @@ balões da equipe, azul da marca nos selos e nas ações, nada de verde nem de b
 - **Datas:** um separador por dia (Hoje, Ontem, o dia da semana, a data curta), e a do que está no alto flutua ao rolar.
 - **Conversa:** o alto flutua sobre as mensagens, com a foto e o nome entre botões de vidro. Balões sem contorno, com a ponta só no
   último de cada sequência. A foto preenche o balão, com a hora sobre ela.
-- **Caixa:** no iPhone, "+", campo de vidro sem dica escrita, com o adesivo dentro, câmera e microfone; com texto, o botão azul de
-  enviar toma o lugar dos dois. O "+" e os emojis abrem em folhas. A mensagem respondida fica por fora do campo, numa faixa
+- **Caixa:** no iPhone, "+", campo de vidro sem dica escrita, com o adesivo dentro, câmera e microfone; com texto, o círculo
+  azul com o avião cheio (`SendButton`) toma o lugar dos dois. O "+" e os emojis abrem em folhas. A mensagem respondida fica por fora do campo, numa faixa
   acima dele. No Android, emoji, clipe, câmera e a mensagem respondida ficam dentro do campo.
 - **Enviar arquivos:** a conferência (`SendStage`) cobre a conversa, com o arquivo grande, a legenda de cada um, as miniaturas e
   o enviar. Cada arquivo sai numa mensagem.

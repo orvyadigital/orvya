@@ -63,6 +63,7 @@ export function Glass({
  * 26 e no Android, vira a superfície branca de `Glass`.
  */
 export function LiquidGlass({
+  clear,
   dark,
   still,
   tint,
@@ -70,6 +71,8 @@ export function LiquidGlass({
   children,
   ...props
 }: Omit<ViewProps, 'style'> & {
+  /** O mais transparente dos dois vidros do sistema: a tela aparece atrás. Onde ele não existe, um branco translúcido. */
+  clear?: boolean;
   /** Sobre fotos e vídeos: o vidro escurece, para os ícones brancos. */
   dark?: boolean;
   /** Não cede ao toque: em volta de um campo, e não de um botão. */
@@ -83,7 +86,12 @@ export function LiquidGlass({
     return (
       <Glass
         {...props}
-        style={[style, dark && styles.dark, !!tint && { borderWidth: 0, backgroundColor: tint }]}
+        style={[
+          style,
+          clear && styles.clear,
+          dark && styles.dark,
+          !!tint && { borderWidth: 0, backgroundColor: tint },
+        ]}
       >
         {children}
       </Glass>
@@ -91,6 +99,7 @@ export function LiquidGlass({
   return (
     <GlassView
       {...props}
+      glassEffectStyle={clear ? 'clear' : 'regular'}
       isInteractive={!still}
       colorScheme={dark ? 'dark' : 'light'}
       tintColor={tint}
@@ -209,6 +218,15 @@ const styles = StyleSheet.create({
     ...glassShadow,
   },
   inline: { borderWidth: SETTINGS_LOOK ? 0 : hairline, ...pillShadow },
+  /** O brilho de cima e o fio claro da borda fazem o branco translúcido parecer vidro. */
+  clear: {
+    borderColor: alpha(colors.inverse, 0.5),
+    backgroundColor: alpha(colors.raised, 0.68),
+    boxShadow: [
+      { inset: true, offsetX: 0, offsetY: 1, blurRadius: 2, color: alpha(colors.inverse, 0.6) },
+      ...glassShadow.boxShadow,
+    ],
+  },
   dark: { borderWidth: 0, backgroundColor: alpha(colors.inverse, 0.18), boxShadow: [] },
   content: { alignItems: 'center', justifyContent: 'center' },
   centered: { justifyContent: 'center' },

@@ -1,6 +1,6 @@
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { router, useIsFocused, useNavigation, type Href } from 'expo-router';
-import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,8 +37,6 @@ import { useDockSpace, useKeyboardGap } from './useKeyboardGap';
 
 /** Os avisos já deixam livre uma barra comum no fim da tela, menor que a caixa de mensagem. */
 const TOAST_GAP = 56;
-/** Quanto a tela leva para entrar. */
-const OPENING = 450;
 
 /** O aviso de saldo baixo aparece uma vez por sessão. */
 const LOW_SEEN = ['captain', 'low-credits-seen'];
@@ -64,7 +62,7 @@ export function ConversationView({
   id: string | null;
   /** Registro de que a pessoa partiu: já vai citado. */
   subject: Subject | null;
-  /** Abre com o teclado, para a pessoa falar pelo microfone dele. */
+  /** Abre já gravando a voz. */
   dictate?: boolean;
   /** Começa outra conversa nesta mesma tela. */
   onNew: () => void;
@@ -91,17 +89,6 @@ export function ConversationView({
   const [renaming, setRenaming] = useState<Chat | null>(null);
   const [reading, setReading] = useState<DraftProposal | null>(null);
   const lowSeen = useTaskResult<boolean>(LOW_SEEN);
-
-  const hint = useEffectEvent(() => {
-    input.current?.focus();
-    toast.info('Toque no microfone do teclado e fale.');
-  });
-  useEffect(() => {
-    if (!dictate) return;
-    // Depois da entrada da tela: antes disso, o teclado subiria sobre a de trás.
-    const timer = setTimeout(() => hint(), OPENING);
-    return () => clearTimeout(timer);
-  }, [dictate]);
 
   const { draft, setDraft, messages, answering, deleted } = chat;
   const skills = config.data?.skills ?? [];
@@ -292,6 +279,7 @@ export function ConversationView({
                   offline={!online}
                   loading={chat.loading}
                   answering={answering}
+                  dictate={dictate}
                   onSend={chat.send}
                   onStop={chat.stop}
                   onCite={cite}
