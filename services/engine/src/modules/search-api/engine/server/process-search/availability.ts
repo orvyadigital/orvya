@@ -14,7 +14,7 @@ import { isAccountCourt } from "../publicCourts/courtAccount";
 import { gradeProfiles, PUBLIC_COURT_DEFS, PUBLIC_COURTS } from "../publicCourts/courts";
 import { courtStatusFrom, recentStatusEvents } from "../publicCourts/events";
 import { courtLimiterState } from "../publicCourts/limiter";
-import { CATALOG_VERSION, modalityById, PROCESS_SEARCH_MODALITIES } from "./catalog";
+import { CATALOG_VERSION, PROCESS_SEARCH_MODALITIES } from "./catalog";
 
 /**
  * Disponibilidade das modalidades da Consulta processual, calculada no servidor e guardada por
@@ -175,11 +175,3 @@ export async function processSearchCatalog(): Promise<ProcessSearchCatalog> {
     modalities: PROCESS_SEARCH_MODALITIES.map((modality) => withAvailability(modality, current)),
   };
 }
-
-/** A modalidade com a disponibilidade de agora (validação do pedido). */
-export async function modalityWithAvailability(id: string): Promise<Modality | null> {
-  const modality = modalityById(id);
-  if (!modality) return null;
-  return withAvailability(modality, await snapshot());
-}
-

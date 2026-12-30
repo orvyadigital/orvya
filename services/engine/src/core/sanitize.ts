@@ -10,5 +10,3 @@ export function cleanHtml(html: string | null | undefined): string {
     transformTags: { a: sanitizeHtml.simpleTransform('a', { target: '_blank', rel: 'noopener noreferrer' }) },
   });
 }
-
-export const plainText = (html: string | null | undefined) => sanitizeHtml(html ?? '', { allowedTags: [], allowedAttributes: {} }).trim();

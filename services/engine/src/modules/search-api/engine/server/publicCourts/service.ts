@@ -192,19 +192,6 @@ export async function solverFor(
     : null;
 }
 
-/**
- * Conector e instância do número com o conector ativo agora (`null`: sem conector, desativado, sem
- * leitor ou, no 2º grau, com a leitura do recurso desligada no cartão).
- */
-export async function activePublicRoute(digits: string): Promise<PublicRoute | null> {
-  const route = publicRouteFromCnj(digits);
-  // Portal sem leitor (`noReader`): a busca vai direto ao JUS.BR, mesmo com o conector ligado.
-  if (!route || PUBLIC_COURT_DEFS[route.court].noReader) return null;
-  const config = await getPublicCourtConfig(route.court);
-  if (!config.enabled || config.jusbrOnly) return null;
-  return route.grade === courtGrade(route.court) || config.appellate ? route : null;
-}
-
 /** Conector e instância da coleta: o escolhido por quem chama (`context.court`) ou o do número. */
 function queryRoute(digits: string, context: Pick<PublicQueryContext, 'court'>): PublicRoute | null {
   return context.court ? chosenCourtRoute(context.court, digits) : publicRouteFromCnj(digits);

@@ -1305,10 +1305,6 @@ function trf4Section(
   };
 }
 
-export function isPublicCourt(value: string): value is PublicCourt {
-  return (PUBLIC_COURTS as readonly string[]).includes(value);
-}
-
 /**
  * O número (20 dígitos) pertence ao conector: mesmo `J.TR` (ou um dos `alsoJtr`), a regra do
  * primeiro dígito e a origem. Tribunal superior ou conselho (`national`): o segmento (`J`) de um dos

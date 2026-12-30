@@ -105,28 +105,3 @@ export function toJusbrError(error: unknown): JusbrError {
   }
   return new JusbrError('UNAVAILABLE');
 }
-
-/** Texto das telas dos escritórios (sem detalhes da conta da plataforma). */
-export function jusbrUserMessage(error: JusbrError): string {
-  switch (error.code) {
-    case 'NOT_FOUND':
-      return 'Nenhum processo encontrado com este número no JUS.BR.';
-    case 'INVALID':
-      return 'O JUS.BR recusou os dados da busca. Confira os campos e tente de novo.';
-    case 'REFUSED':
-      return 'O JUS.BR não permitiu esta consulta (processo sigiloso ou busca recusada pelo portal). Confira os dados ou faça outra busca.';
-    case 'TOO_LARGE':
-      return 'A resposta do JUS.BR é grande demais para o Orvya. Consulte este processo no portal do JUS.BR.';
-    case 'PAUSED':
-    case 'BUSY':
-    case 'LOGIN_COOLDOWN': {
-      const seconds = Math.max(5, Math.ceil((error.retryAfterMs ?? 30_000) / 1000));
-      return `Muitas consultas neste momento. Tente de novo em ${seconds} s.`;
-    }
-    case 'UNAVAILABLE':
-    case 'SSO_UNAVAILABLE':
-      return 'O JUS.BR não respondeu. Tente de novo em alguns minutos.';
-    default:
-      return 'Consulta indisponível no momento.';
-  }
-}

@@ -19,7 +19,6 @@
     "baseUrl": ".",
     "paths": {
       "@nestjs/common": ["src/shims/nestjs-common.ts"],
-      "exceljs": ["src/shims/exceljs.ts"],
       "@orvya/shared": ["../../frontend/packages/shared/src/index.ts"],
       "@orvya/shared/*": ["../../frontend/packages/shared/src/*"],
       "@orvya/tokens/flat.json": ["../../frontend/packages/tokens/dist/flat.json"]

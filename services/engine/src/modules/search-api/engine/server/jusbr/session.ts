@@ -659,11 +659,6 @@ export async function jusbrLaneIds(): Promise<number[]> {
   return ids;
 }
 
-/** Quantas vagas as consultas podem usar agora (todas as conexões). */
-export async function jusbrLaneCount(): Promise<number> {
-  return (await jusbrLaneIds()).length;
-}
-
 /**
  * Conta salva de novo sem mudanças: retira a suspensão por recusa (as mensagens do painel pedem
  * para salvar) e a volta a uma sessão, mantendo os tokens e o intervalo entre logins.

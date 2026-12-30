@@ -19,7 +19,6 @@ await build({
   supported: { 'dynamic-import': false },
   alias: {
     '@nestjs/common': resolve('src/shims/nestjs-common.ts'),
-    exceljs: resolve('src/shims/exceljs.ts'),
     '@orvya/shared': resolve('../../frontend/packages/shared/src'),
     '@orvya/tokens': resolve('../../frontend/packages/tokens/dist'),
   },

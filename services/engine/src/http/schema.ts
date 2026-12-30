@@ -9,25 +9,17 @@ export const base64 = z.string({ error: 'Informe o arquivo em base64.' }).transf
   return bytes;
 });
 
-export const optionalBase64 = z.union([z.null(), base64]).optional().transform((value) => value ?? null);
-
 const parseDate = (value: string, ctx: z.RefinementCtx): Date => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) ctx.addIssue({ code: 'custom', message: 'Data inválida.' });
   return date;
 };
 
-/** Data obrigatória em ISO 8601. */
-export const isoDate = z.string({ error: 'Informe a data.' }).transform(parseDate);
-
 /** Data opcional em ISO 8601; ausente vira `null`. */
 export const nullableDate = z.union([z.null(), z.string().transform(parseDate)]).optional().transform((value) => value ?? null);
 
 /** Texto opcional; ausente vira `null`. */
 export const nullableString = z.string().nullish().transform((value) => value ?? null);
-
-/** Número opcional; ausente vira `null`. */
-export const nullableNumber = z.number().nullish().transform((value) => value ?? null);
 
 /** Texto opcional; ausente vira `undefined`. */
 export const optionalString = z.string().nullish().transform((value) => value ?? undefined);

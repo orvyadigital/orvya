@@ -17,8 +17,3 @@ export function toNameKey(value: string): string {
 }
 
 export { onlyDigits } from "@orvya/shared";
-
-/** Concorda o número: plural("dia", "dias", 2) → "dias". */
-export function plural(singular: string, pluralForm: string, count: number): string {
-  return count === 1 ? singular : pluralForm;
-}

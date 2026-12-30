@@ -1,5 +1,4 @@
-import { BRAZIL_STATES } from './states';
-import { onlyDigits, toNameKey } from './text';
+import { toNameKey } from './text';
 
 /**
  * Número CNJ `NNNNNNN-DD.AAAA.J.TR.OOOO`: validação pelo ISO 7064 módulo 97 e
@@ -8,74 +7,10 @@ import { onlyDigits, toNameKey } from './text';
 
 export const CNJ_INVALID_MESSAGE = 'Número CNJ inválido. Confira os dígitos.';
 
-export type CnjParts = {
-  sequence: string;
-  checkDigits: string;
-  year: string;
-  segment: string;
-  court: string;
-  origin: string;
-};
-
-/** Partes de um número com 20 dígitos (com ou sem máscara); `null` se não tiver 20 dígitos. */
-export function parseCnjNumber(value: string): CnjParts | null {
-  const digits = onlyDigits(value);
-  if (digits.length !== 20) return null;
-  return {
-    sequence: digits.slice(0, 7),
-    checkDigits: digits.slice(7, 9),
-    year: digits.slice(9, 13),
-    segment: digits.slice(13, 14),
-    court: digits.slice(14, 16),
-    origin: digits.slice(16, 20),
-  };
-}
-
 /** Válido quando `BigInt(NNNNNNN + AAAA + J + TR + OOOO + DD) % 97n === 1n`. */
 export { isValidCnj as isValidCnjNumber } from '@orvya/shared';
 /** Máscara de exibição `0000000-00.0000.0.00.0000` (só com 20 dígitos). */
 export { formatCnj as formatCnjNumber } from '@orvya/shared';
-const STATE_BY_CODE = new Map(BRAZIL_STATES.map((state) => [state.code, state.uf.toLowerCase()]));
-
-/**
- * Sigla do tribunal em minúsculas pelo `J.TR`; `null` = "Tribunal não
- * disponível".
- */
-export function courtAliasFromCnj(value: string): string | null {
-  const parts = parseCnjNumber(value);
-  if (!parts) return null;
-  const tr = parts.court;
-  const trNumber = Number(tr);
-  switch (parts.segment) {
-    case '3':
-      return 'stj';
-    case '4':
-      return trNumber >= 1 && trNumber <= 6 ? `trf${trNumber}` : null;
-    case '5':
-      if (tr === '00') return 'tst';
-      return trNumber >= 1 && trNumber <= 24 ? `trt${trNumber}` : null;
-    case '6': {
-      if (tr === '00') return 'tse';
-      if (tr === '07') return 'tre-dft';
-      const uf = STATE_BY_CODE.get(tr);
-      return uf ? `tre-${uf}` : null;
-    }
-    case '7':
-      return 'stm';
-    case '8': {
-      if (tr === '07') return 'tjdft';
-      const uf = STATE_BY_CODE.get(tr);
-      return uf ? `tj${uf}` : null;
-    }
-    case '9':
-      if (tr === '13') return 'tjmmg';
-      if (tr === '21') return 'tjmrs';
-      if (tr === '26') return 'tjmsp';
-      return null;
-    default:
-      return null;
-  }
-}
 
 // ---------- Grau ----------
 

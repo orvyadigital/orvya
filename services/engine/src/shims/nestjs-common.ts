@@ -22,13 +22,3 @@ export class Logger {
   debug(message: unknown) { this.write('debug', message); }
   verbose(message: unknown) { this.write('debug', message); }
 }
-
-export interface OnApplicationShutdown {
-  onApplicationShutdown(signal?: string): unknown;
-}
-export interface OnModuleInit {
-  onModuleInit(): unknown;
-}
-export interface OnModuleDestroy {
-  onModuleDestroy(): unknown;
-}

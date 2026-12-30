@@ -1,44 +1,9 @@
-import ExcelJS from 'exceljs';
 import PDFDocument from 'pdfkit';
 import { brandLogo, LOGO_RATIO } from './brand';
-import { brandFonts, FONT_NAME, fontPath } from './fonts';
+import { brandFonts, fontPath } from './fonts';
 import { tokenValues } from './tokens';
 
 // Geração de relatórios PDF e planilhas XLSX reutilizada por todos os módulos (doc 01 §2 itens 28/29).
-
-export interface XlsxColumn {
-  header: string;
-  key: string;
-  width?: number;
-  type?: 'text' | 'money' | 'date' | 'datetime' | 'number';
-}
-
-export async function buildXlsx(sheetName: string, columns: XlsxColumn[], rows: Record<string, unknown>[]): Promise<Buffer> {
-  const wb = new ExcelJS.Workbook();
-  wb.creator = 'Orvya';
-  const ws = wb.addWorksheet(sheetName.slice(0, 31));
-  // Inter, a fonte da identidade, também nas planilhas (onde não estiver instalada, o Excel usa a padrão).
-  ws.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width ?? 22, style: { font: { name: FONT_NAME, size: 11 } } }));
-  ws.getRow(1).font = { name: FONT_NAME, size: 11, bold: true };
-  for (const r of rows) {
-    const row: Record<string, unknown> = {};
-    for (const c of columns) {
-      const v = r[c.key];
-      if (v === null || v === undefined) row[c.key] = '';
-      else if (c.type === 'money' || c.type === 'number') row[c.key] = Number(v);
-      else if (c.type === 'date' || c.type === 'datetime') row[c.key] = v instanceof Date ? v : new Date(String(v));
-      else row[c.key] = String(v);
-    }
-    ws.addRow(row);
-  }
-  columns.forEach((c, i) => {
-    const col = ws.getColumn(i + 1);
-    if (c.type === 'money') col.numFmt = '"R$" #,##0.00';
-    if (c.type === 'date') col.numFmt = 'dd/mm/yyyy';
-    if (c.type === 'datetime') col.numFmt = 'dd/mm/yyyy hh:mm';
-  });
-  return Buffer.from(await wb.xlsx.writeBuffer());
-}
 
 export type PdfBlock =
   | { kind: 'heading'; text: string }
@@ -48,13 +13,6 @@ export type PdfBlock =
   | { kind: 'table'; columns: { header: string; width: number; align?: 'left' | 'right' }[]; rows: string[][] }
   | { kind: 'spacer' }
   | { kind: 'pageBreak' };
-
-/** Apresentação por fichas para a central de relatórios, sem tabelas de colunas. */
-export function recordBlocks(blocks: PdfBlock[]): PdfBlock[] {
-  return blocks.flatMap((block): PdfBlock[] => block.kind === 'fields' ? [{ ...block, kind: 'record' }]
-    : block.kind === 'table' ? block.rows.map((row) => ({ kind: 'record', items: block.columns.map((column, index) => [column.header, row[index]]) }))
-    : [block]);
-}
 
 /** Altura do logo no cabeçalho e espaço até o título, como no cabeçalho anterior (texto de 16 pt). */
 const LOGO_HEIGHT = 18;
@@ -187,12 +145,3 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
     doc.end();
   });
 }
-
-export const fmtDate = (d?: Date | string | null) =>
-  d ? new Date(d).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '';
-export const fmtDateTime = (d?: Date | string | null) =>
-  d ? new Date(d).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }) : '';
-export const fmtMoney = (v?: unknown) =>
-  new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v ?? 0));
-export const htmlToText = (html?: string | null) =>
-  (html ?? '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();

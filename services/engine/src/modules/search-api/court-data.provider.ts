@@ -36,7 +36,6 @@ import { JusbrError } from './engine/server/jusbr/errors';
 import { withDispatchRecord, type DispatchRecord } from './engine/server/jusbr/http';
 import { getJusbrConfig } from './engine/server/jusbr/config';
 import { DjenError, forEachCommunicationPage, type DjenCommunication } from './engine/server/cnj/djen';
-import type { Priority } from './engine/server/cnj/rate-limiter';
 import { APP_TIMEZONE, nextDayStart, todayKey } from './engine/lib/dates';
 import { normalizeDegree, type DegreeCode } from './engine/lib/cnj';
 import { logServerFailure } from './engine/server/securityLog';
