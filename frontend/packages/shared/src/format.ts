@@ -66,12 +66,6 @@ export function time(v?: string | Date | null): string {
   return new Date(v).toLocaleTimeString('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 }
 
-/** "Atualizado às 18h38" (doc 01 §3.17). */
-export function updatedAt(v?: string | Date | null): string {
-  if (!v) return '';
-  return `Atualizado às ${time(v).replace(':', 'h')}`;
-}
-
 /** Soma dias a uma data civil (YYYY-MM-DD). */
 export function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
@@ -126,11 +120,6 @@ export function splitDateTime(iso?: string | null): { date: string; time: string
   return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
-export const hhmmToMinutes = (v: string) => {
-  if (!/^\d{1,2}:[0-5]\d$/.test(v)) return NaN;
-  const [h, m] = v.split(':').map(Number);
-  return h * 60 + m;
-};
 const sizeNumber = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 /** Tamanho de arquivo em KB, MB ou GB com vírgula decimal e sem ",0" (25 MB, 2,5 MB). */
 export const bytes = (n: number) =>

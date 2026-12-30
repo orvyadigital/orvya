@@ -15,6 +15,14 @@ import type { MatterListItem } from './types';
 export const matterName = (m: Pick<MatterListItem, 'cnjNumber' | 'recordNumber'>) =>
   m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`;
 
+/** Juízo sem trecho repetido: registros antigos podem trazer a vara duas vezes (formulário + captura). */
+export const matterForum = (m: Pick<MatterListItem, 'forum'>) =>
+  m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') : '';
+
+/** Classe do processo ou, no extrajudicial sem classe, o tipo. */
+export const matterClass = (m: Pick<MatterListItem, 'actionType' | 'type'>) =>
+  m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—');
+
 /** Prévia do processo numa gaveta, sem sair da lista: ações rápidas, dados principais, o que está em aberto e as partes. */
 export function MatterPreview({ matter: m, onClose }: { matter: MatterListItem; onClose: () => void }) {
   const qc = useQueryClient();
@@ -29,7 +37,7 @@ export function MatterPreview({ matter: m, onClose }: { matter: MatterListItem; 
     onSaved: () => void qc.invalidateQueries({ queryKey: ['matters'] }),
   };
   const can = (type: 'DEADLINE' | 'HEARING' | 'TASK') => !perms.readOnly && perms.canCreateActivity(type);
-  const forum = m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') : '';
+  const forum = matterForum(m);
   const responsible = m.responsibleTeamName ?? (m.responsibleId ? name(m.responsibleId) : null);
   return (
     <PreviewDrawer
@@ -86,7 +94,7 @@ export function MatterPreview({ matter: m, onClose }: { matter: MatterListItem; 
       )}
       <dl className="m-0">
         <PreviewLine label="Classe" wrap>
-          {m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—')}
+          {matterClass(m)}
         </PreviewLine>
         {m.subject && (
           <PreviewLine label="Assunto" wrap>

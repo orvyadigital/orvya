@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Badge, Button, EmptyState, FilterButton, FilterChips, Icon, SearchBox, Skeleton } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { ErrorCard } from '@/components/ErrorCard';
+import { linkClass } from '@/components/RowPeek';
 import { api } from '@/lib/api';
 import { date, dateTime, money, plural } from '@/lib/format';
 import { useDebounced } from '@/lib/useDebounced';
@@ -80,8 +81,6 @@ const month = (at: string) => {
   const text = monthFormat.format(new Date(at));
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
-
-const linkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
 
 function Item({ item, contactId }: { item: TimelineItem; contactId: string }) {
   const loc = useLocation();

@@ -40,7 +40,7 @@ interface SettingItem {
   updatedAt: string | null;
   updatedBy: string | null;
 }
-type FieldType = 'text' | 'number' | 'money' | 'bool' | 'list' | 'lines' | 'textarea' | 'plan' | 'videos';
+type FieldType = 'text' | 'number' | 'money' | 'bool' | 'lines' | 'textarea' | 'plan' | 'videos';
 interface FieldDef {
   name: string;
   label: string;
@@ -371,19 +371,12 @@ const LEGACY_TABS: Record<string, string> = {
 };
 
 function toForm(f: FieldDef, v: unknown): unknown {
-  if (f.type === 'list') return Array.isArray(v) ? v.join(', ') : '';
   if (f.type === 'lines') return Array.isArray(v) ? v.join('\n') : '';
   if (f.type === 'bool') return !!v;
   if (f.type === 'videos') return Array.isArray(v) ? v : [];
   return v === null || v === undefined ? '' : String(v);
 }
 function fromForm(f: FieldDef, v: unknown): unknown {
-  if (f.type === 'list')
-    return String(v ?? '')
-      .split(/[,\s]+/)
-      .filter(Boolean)
-      .map(Number)
-      .filter((n) => Number.isFinite(n));
   if (f.type === 'lines')
     return String(v ?? '')
       .split('\n')
@@ -413,11 +406,12 @@ function SettingCard({
   const cardId = section.id ?? section.key;
   const init = () => Object.fromEntries(fields.map((f) => [f.name, toForm(f, item?.value?.[f.name])]));
   const [state, setState] = useState<Record<string, unknown>>(init);
+  const reset = () => {
+    editor.hydrate();
+    setState(init());
+  };
   useEffect(() => {
-    if (!editor.dirty) {
-      editor.hydrate();
-      setState(init());
-    }
+    if (!editor.dirty) reset();
   }, [item]); // eslint-disable-line react-hooks/exhaustive-deps
   const m = useMutation({
     mutationFn: () => {
@@ -473,15 +467,7 @@ function SettingCard({
         </span>
       }
     >
-      <RemoteUpdateNotice
-        visible={editor.remoteChanged}
-        onReview={() =>
-          void editor.close(() => {
-            editor.hydrate();
-            setState(init());
-          })
-        }
-      />
+      <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void editor.close(reset)} />
       <form
         className="stack-sm"
         onSubmit={(e) => {
@@ -526,7 +512,6 @@ function SettingCard({
               .filter((f) => f.type !== 'bool')
               .map((f) => {
                 const id = `${cardId}-${f.name}`;
-                const { hint } = f;
                 if (f.type === 'videos') {
                   const vids = (state[f.name] as { title: string; url: string }[]) ?? [];
                   return (
@@ -592,7 +577,7 @@ function SettingCard({
                   );
                 }
                 return (
-                  <Field key={f.name} label={f.label} hint={hint} htmlFor={id}>
+                  <Field key={f.name} label={f.label} hint={f.hint} htmlFor={id}>
                     {f.type === 'plan' ? (
                       <Select
                         id={id}
@@ -640,16 +625,7 @@ function SettingCard({
         )}
         {perms.canWrite && !env && (
           <div className="form-actions">
-            <Button
-              variant="cancel"
-              disabled={m.isPending}
-              onClick={() =>
-                void editor.close(() => {
-                  editor.hydrate();
-                  setState(init());
-                })
-              }
-            >
+            <Button variant="cancel" disabled={m.isPending} onClick={() => void editor.close(reset)}>
               Cancelar
             </Button>
             <Button type="submit" loading={m.isPending}>
@@ -810,10 +786,7 @@ export function FinancialSettings() {
   if (!q.data) return <Skeleton count={4} />;
   return (
     <div className="stack">
-      {SECTIONS.filter(
-        (s) =>
-          ['billing.general', 'billing.reconcile', 'billing.webhookIps'].includes(s.key) && !!q.data[s.key],
-      ).map((section) => (
+      {SECTIONS.filter((s) => s.key.startsWith('billing.') && !!q.data[s.key]).map((section) => (
         <SettingCard key={section.key} section={section} item={q.data[section.key]} plans={[]} />
       ))}
     </div>

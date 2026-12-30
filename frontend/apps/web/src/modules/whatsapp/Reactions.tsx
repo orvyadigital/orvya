@@ -44,7 +44,6 @@ export function useReaction(message: Message, conversationId: string) {
 /** Barra de reações, ao lado do balão: compacta com o mouse; no toque, os botões têm o tamanho do dedo. */
 export function ReactionBar({
   anchor,
-  open,
   current,
   align,
   onClose,
@@ -52,7 +51,6 @@ export function ReactionBar({
   onMore,
 }: {
   anchor: RefObject<HTMLElement | null>;
-  open: boolean;
   /** Reação atual do escritório: fica marcada, e escolhê-la de novo a tira. */
   current: string | undefined;
   align: 'start' | 'end';
@@ -64,7 +62,7 @@ export function ReactionBar({
   return (
     <Popover
       anchor={anchor}
-      open={open}
+      open
       onClose={onClose}
       align={align}
       initialFocus={first}

@@ -1,6 +1,4 @@
-import { FormErrorSummary } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import { useDraftGuard, Modal, ModalActions } from '@orvya/ui';
 import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,13 +10,17 @@ import {
   Card,
   Disclosure,
   Field,
+  FormErrorSummary,
   IconButton,
+  Modal,
+  ModalActions,
   MoneyInput,
   Select,
   Skeleton,
   Textarea,
   CalendarInput,
   TextInput,
+  useDraftGuard,
   useToast,
 } from '@orvya/ui';
 import { ADDON_LABEL, ADDON_TYPES, planInputSchema, effectivePlanPromo } from '@orvya/shared';
@@ -126,26 +128,21 @@ function fromPlan(p: PlanAdmin): FormValues {
   };
 }
 
+/** Preço de um ciclo para a API; sem valor, o ciclo não é oferecido. */
+const cyclePrice = (cycle: string, value: string | null, promo: string | null, promoUntil: string) =>
+  value !== null && value !== ''
+    ? {
+        cycle,
+        value,
+        promoValue: promo || null,
+        ...(promoUntil ? { promoEndsAt: promo ? promoEnd(promoUntil) : null } : {}),
+      }
+    : null;
+
 function toPayload(v: FormValues) {
   const prices = [
-    v.monthly !== null && v.monthly !== ''
-      ? {
-          cycle: 'MONTHLY',
-          value: v.monthly,
-          promoValue: v.monthlyPromo || null,
-          ...(v.monthlyPromoUntil
-            ? { promoEndsAt: v.monthlyPromo ? promoEnd(v.monthlyPromoUntil) : null }
-            : {}),
-        }
-      : null,
-    v.yearly !== null && v.yearly !== ''
-      ? {
-          cycle: 'YEARLY',
-          value: v.yearly,
-          promoValue: v.yearlyPromo || null,
-          ...(v.yearlyPromoUntil ? { promoEndsAt: v.yearlyPromo ? promoEnd(v.yearlyPromoUntil) : null } : {}),
-        }
-      : null,
+    cyclePrice('MONTHLY', v.monthly, v.monthlyPromo, v.monthlyPromoUntil),
+    cyclePrice('YEARLY', v.yearly, v.yearlyPromo, v.yearlyPromoUntil),
   ].filter((price) => price !== null);
   return {
     code: v.code.trim().toUpperCase() || undefined,
@@ -332,6 +329,8 @@ export function PlanFormDrawer({
         .sort((a, b) => a.cycle.localeCompare(b.cycle))
         .map((p) => [p.cycle, Number(p.value), Number(p.promoValue ?? 0), p.promoEndsAt ?? null]),
     );
+  const persist = (v: FormValues, applyPriceToExisting: boolean) =>
+    void run(() => save.mutateAsync({ v, applyPriceToExisting }).catch(() => undefined));
   const submit = (v: FormValues) => {
     if (save.isPending || priceReview) return;
     if (
@@ -340,7 +339,13 @@ export function PlanFormDrawer({
       priceKey(plan.data.prices) !== priceKey(toPayload(v).prices as any)
     )
       setPriceReview(structuredClone(v));
-    else void run(() => save.mutateAsync({ v, applyPriceToExisting: false }).catch(() => undefined));
+    else persist(v, false);
+  };
+  /** Escolha da revisão de preço: fecha a revisão e salva. */
+  const confirmPrice = (applyPriceToExisting: boolean) => {
+    const v = priceReview;
+    setPriceReview(null);
+    if (v) persist(v, applyPriceToExisting);
   };
 
   const close = () => {
@@ -374,14 +379,10 @@ export function PlanFormDrawer({
       promoEndsAt: promoEnd(watch('yearlyPromoUntil')),
     }) ?? y,
   );
-  const num = (
-    name: keyof FormValues,
-    label: string,
-    opts: { min?: number; step?: string; required?: boolean } = {},
-  ) => (
+  const num = (name: keyof FormValues, label: string, min = 0) => (
     <Field
       label={label}
-      required={opts.required ?? true}
+      required
       hint={name === 'monitoredLawsuits' ? 'Zero desabilita; pesquisas não consomem vagas.' : undefined}
       error={err(name)}
       htmlFor={`pl-${name}`}
@@ -389,11 +390,51 @@ export function PlanFormDrawer({
       <TextInput
         id={`pl-${name}`}
         type="number"
-        min={opts.min ?? 0}
-        step={opts.step ?? '1'}
+        min={min}
+        step="1"
         disabled={ro}
         invalid={!!err(name)}
         {...register(name)}
+      />
+    </Field>
+  );
+
+  const priceField = (
+    name: 'monthly' | 'monthlyPromo' | 'yearly' | 'yearlyPromo',
+    label: string,
+    { hint, error = err(name) }: { hint?: string; error?: string } = {},
+  ) => (
+    <Field label={label} error={error} hint={hint}>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <MoneyInput
+            aria-label={label}
+            invalid={!!err(name)}
+            disabled={ro}
+            value={field.value}
+            onChange={field.onChange}
+          />
+        )}
+      />
+    </Field>
+  );
+  const promoField = (name: 'monthlyPromo' | 'yearlyPromo', label: string, price: string | null) => {
+    const promo = watch(name);
+    const tooHigh = price && promo && Number(promo) >= Number(price);
+    return priceField(name, label, {
+      error: err(name) || (tooHigh ? 'Deve ser menor que o preço.' : undefined),
+    });
+  };
+  const promoUntilField = (name: 'monthlyPromoUntil' | 'yearlyPromoUntil', id: string, label: string) => (
+    <Field label={label} htmlFor={id}>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <CalendarInput id={id} type="date" {...field} disabled={ro || field.disabled} />
+        )}
       />
     </Field>
   );
@@ -541,7 +582,7 @@ export function PlanFormDrawer({
       </Card>
       <Card title="Limites">
         <div className="grid gap-4 sm:grid-cols-[repeat(4,minmax(0,11rem))]">
-          {num('maxUsers', 'Usuários', { min: 1 })}
+          {num('maxUsers', 'Usuários', 1)}
           {num('monitoredLawsuits', 'Processos monitorados')}
           {num('publicationNames', 'Nomes de publicação')}
           {num('whatsappNumbers', 'Números de WhatsApp')}
@@ -551,44 +592,13 @@ export function PlanFormDrawer({
         <div className="flex flex-col gap-4">
           {err('prices') && <span className="text-sm text-destructive">{err('prices')}</span>}
           <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,16rem))]">
-            <Field label="Preço mensal" error={err('monthly')} hint="Vazio: ciclo não oferecido.">
-              <Controller
-                control={control}
-                name="monthly"
-                render={({ field }) => (
-                  <MoneyInput
-                    aria-label="Preço mensal"
-                    invalid={!!err('monthly')}
-                    disabled={ro}
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
-                )}
-              />
-            </Field>
-            <Field
-              label="Preço anual"
-              error={err('yearly')}
-              hint={
+            {priceField('monthly', 'Preço mensal', { hint: 'Vazio: ciclo não oferecido.' })}
+            {priceField('yearly', 'Preço anual', {
+              hint:
                 y && Number(y) > 0
                   ? `Equivale a ${money(ai.perMonth)}/mês${ai.savings > 0 ? ` · economia de ${money(ai.savings)}` : ''}`
-                  : 'Vazio: ciclo não oferecido.'
-              }
-            >
-              <Controller
-                control={control}
-                name="yearly"
-                render={({ field }) => (
-                  <MoneyInput
-                    aria-label="Preço anual"
-                    invalid={!!err('yearly')}
-                    disabled={ro}
-                    value={field.value}
-                    onChange={field.onChange}
-                  />
-                )}
-              />
-            </Field>
+                  : 'Vazio: ciclo não oferecido.',
+            })}
           </div>
           <Disclosure
             keepMounted
@@ -598,82 +608,12 @@ export function PlanFormDrawer({
           >
             <div className="flex flex-col gap-4">
               <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,16rem))]">
-                <Field
-                  label="Preço promocional mensal"
-                  error={
-                    err('monthlyPromo') ||
-                    (m && watch('monthlyPromo') && Number(watch('monthlyPromo')) >= Number(m)
-                      ? 'Deve ser menor que o preço.'
-                      : undefined)
-                  }
-                >
-                  <Controller
-                    control={control}
-                    name="monthlyPromo"
-                    render={({ field }) => (
-                      <MoneyInput
-                        aria-label="Preço promocional mensal"
-                        invalid={!!err('monthlyPromo')}
-                        disabled={ro}
-                        value={field.value}
-                        onChange={field.onChange}
-                      />
-                    )}
-                  />
-                </Field>
-                <Field
-                  label="Preço promocional anual"
-                  error={
-                    err('yearlyPromo') ||
-                    (y && watch('yearlyPromo') && Number(watch('yearlyPromo')) >= Number(y)
-                      ? 'Deve ser menor que o preço.'
-                      : undefined)
-                  }
-                >
-                  <Controller
-                    control={control}
-                    name="yearlyPromo"
-                    render={({ field }) => (
-                      <MoneyInput
-                        aria-label="Preço promocional anual"
-                        invalid={!!err('yearlyPromo')}
-                        disabled={ro}
-                        value={field.value}
-                        onChange={field.onChange}
-                      />
-                    )}
-                  />
-                </Field>
+                {promoField('monthlyPromo', 'Preço promocional mensal', m)}
+                {promoField('yearlyPromo', 'Preço promocional anual', y)}
               </div>
               <div className="grid gap-4 sm:grid-cols-[repeat(2,minmax(0,16rem))]">
-                <Field label="Promoção mensal válida até" htmlFor="pl-monthly-until">
-                  <Controller
-                    control={control}
-                    name="monthlyPromoUntil"
-                    render={({ field }) => (
-                      <CalendarInput
-                        id="pl-monthly-until"
-                        type="date"
-                        {...field}
-                        disabled={ro || field.disabled}
-                      />
-                    )}
-                  />
-                </Field>
-                <Field label="Promoção anual válida até" htmlFor="pl-yearly-until">
-                  <Controller
-                    control={control}
-                    name="yearlyPromoUntil"
-                    render={({ field }) => (
-                      <CalendarInput
-                        id="pl-yearly-until"
-                        type="date"
-                        {...field}
-                        disabled={ro || field.disabled}
-                      />
-                    )}
-                  />
-                </Field>
+                {promoUntilField('monthlyPromoUntil', 'pl-monthly-until', 'Promoção mensal válida até')}
+                {promoUntilField('yearlyPromoUntil', 'pl-yearly-until', 'Promoção anual válida até')}
               </div>
               <p className="m-0 text-xs text-muted-foreground">
                 Último dia, no horário de Brasília. Sem data: promoção contínua.
@@ -779,26 +719,12 @@ export function PlanFormDrawer({
             <Button variant="cancel" onClick={() => setPriceReview(null)}>
               Cancelar
             </Button>
-            <Button
-              variant="outline"
-              disabled={save.isPending}
-              onClick={() => {
-                const v = priceReview;
-                setPriceReview(null);
-                if (v)
-                  void run(() => save.mutateAsync({ v, applyPriceToExisting: false }).catch(() => undefined));
-              }}
-            >
+            <Button variant="outline" disabled={save.isPending} onClick={() => confirmPrice(false)}>
               Somente novas contratações
             </Button>
             <Button
               disabled={save.isPending || !pricePreview.data || pricePreview.isFetching}
-              onClick={() => {
-                const v = priceReview;
-                setPriceReview(null);
-                if (v)
-                  void run(() => save.mutateAsync({ v, applyPriceToExisting: true }).catch(() => undefined));
-              }}
+              onClick={() => confirmPrice(true)}
             >
               Aplicar na renovação
             </Button>

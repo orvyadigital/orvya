@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { RotateCcw } from '../icons';
-import { Tip } from '../kit/Tip';
 import { UiButton } from '../kit/UiButton';
+import { UiIconButton } from '../kit/UiIconButton';
 import { UiModal } from '../kit/UiModal';
 import { UiSearchInput } from '../kit/UiSearchInput';
 import { isMac, preferences } from '../lib/preferences';
@@ -141,16 +141,14 @@ const Shortcuts = observer(function Shortcuts() {
                 </button>
               )}
               {preferences.keys[a.key] !== undefined && (
-                <Tip text="Voltar ao padrão" side="left">
-                  <button
-                    type="button"
-                    className="ods-icon-button"
-                    aria-label={`Voltar ao padrão: ${a.label}`}
-                    onClick={() => set(a.key)}
-                  >
-                    <RotateCcw size={20} />
-                  </button>
-                </Tip>
+                <UiIconButton
+                  label={`Voltar ao padrão: ${a.label}`}
+                  tip="Voltar ao padrão"
+                  side="left"
+                  onClick={() => set(a.key)}
+                >
+                  <RotateCcw size={20} />
+                </UiIconButton>
               )}
             </li>
           );

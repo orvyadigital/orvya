@@ -1,4 +1,4 @@
-import { todayIso } from '@/lib/format';
+import { addDaysIso, todayIso } from '@/lib/format';
 import { defaults, type Filters, type ReportType } from './config';
 
 // Seleções vazias não alteram o filtro; objetos ordenados permitem comparar sem depender da ordem das edições.
@@ -39,17 +39,16 @@ export const PERIOD_PRESETS: { value: PeriodPreset; label: string }[] = [
 
 export function presetRange(preset: PeriodPreset, today = todayIso()): { from?: string; to?: string } {
   const day = new Date(`${today}T12:00:00Z`);
-  const iso = (value: Date) => value.toISOString().slice(0, 10);
   if (preset === 'today') return { from: today, to: today };
-  if (preset === 'last30') return { from: iso(new Date(day.getTime() - 29 * 86400000)), to: today };
+  if (preset === 'last30') return { from: addDaysIso(today, -29), to: today };
   if (preset === 'week') {
-    const start = new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86400000);
-    return { from: iso(start), to: iso(new Date(start.getTime() + 6 * 86400000)) };
+    const from = addDaysIso(today, -((day.getUTCDay() + 6) % 7));
+    return { from, to: addDaysIso(from, 6) };
   }
   if (preset === 'month')
     return {
       from: `${today.slice(0, 7)}-01`,
-      to: iso(new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0, 12))),
+      to: new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).toISOString().slice(0, 10),
     };
   return {};
 }

@@ -70,10 +70,7 @@ export function QueuePanel({ list, items }: { list: TaskList; items: Activity[] 
   // Tarefas sem responsável desta página; a contagem da fila inteira (só o que a pessoa vê) vem de /task-lists.
   const unassigned = items.filter((a) => a.status === 'OPEN' && !a.responsibleId);
   const waiting = Math.max(list.unassignedCount ?? 0, unassigned.length);
-  const refresh = () => {
-    invalidateActivities(qc);
-    void qc.invalidateQueries({ queryKey: ['task-lists'] });
-  };
+  const refresh = () => invalidateActivities(qc);
   const act = useMutation({
     mutationFn: (fn: () => Promise<string>) => fn(),
     onSuccess: (message) => {

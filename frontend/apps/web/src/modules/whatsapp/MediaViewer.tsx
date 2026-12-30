@@ -10,9 +10,8 @@ import { errorMessage } from '@/lib/api';
 import type { Message } from './api';
 import { ContactAvatar, type AvatarOf } from './ContactAvatar';
 import { dayTitle, hour, MEDIA_LABEL } from './format';
-import { useDownload, useMedia, useSeen } from './useMedia';
+import { mediaPath, useDownload, useMedia, useSeen } from './useMedia';
 
-const path = (m: Message) => `/whatsapp/messages/${m.id}/media`;
 const inGallery = (m: Message) =>
   (m.type === 'image' || m.type === 'video') && m.media?.status === 'READY' && !m.revoked;
 
@@ -228,7 +227,7 @@ function Stage({
   onDownload: () => void;
   onEscape: () => void;
 }) {
-  const file = useMedia(path(m));
+  const file = useMedia(mediaPath(m.id));
   const [kind, setKind] = useState<Kind | null>(null);
   const [failed, setFailed] = useState(false);
   const { blob } = file;
@@ -347,7 +346,7 @@ function Picture({
 function Thumb({ message, current, onClick }: { message: Message; current: boolean; onClick: () => void }) {
   const { ref, seen } = useSeen<HTMLLIElement>();
   const picture = message.type === 'image';
-  const file = useMedia(path(message), picture && seen);
+  const file = useMedia(mediaPath(message.id), picture && seen);
   useEffect(() => {
     if (current) ref.current?.scrollIntoView?.({ inline: 'center', block: 'nearest' });
   }, [current, ref]);

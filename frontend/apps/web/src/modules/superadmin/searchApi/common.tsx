@@ -1,4 +1,3 @@
-import { useDraftGuard } from '@orvya/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, Controller, type Resolver } from 'react-hook-form';
@@ -8,6 +7,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  COLUMN_WIDTH,
   Field,
   FileDrop,
   Icon,
@@ -18,7 +18,9 @@ import {
   Switch,
   TextInput,
   useConfirm,
+  useDraftGuard,
   useToast,
+  type Column,
 } from '@orvya/ui';
 import { ExternalLink } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
@@ -31,7 +33,16 @@ export const BASE = '/superadmin/integrations/courts';
 /** Prefixo da API das consultas judiciais (inalterado). */
 export const API_BASE = '/superadmin/api-buscas';
 export const KEY = ['sa', 'search-api'];
-export type Period = '24h' | '7d' | '30d' | 'all';
+const PERIODS = [
+  { value: '24h', label: 'Últimas 24 horas' },
+  { value: '7d', label: 'Últimos 7 dias' },
+  { value: '30d', label: 'Últimos 30 dias' },
+  { value: 'all', label: 'Todo o período' },
+] as const;
+export type Period = (typeof PERIODS)[number]['value'];
+/** Período do endereço; valor desconhecido cai no padrão da tela. */
+export const periodOf = (value: string, fallback: Period = '7d'): Period =>
+  PERIODS.find((p) => p.value === value)?.value ?? fallback;
 type TestResult = {
   ok: boolean;
   message: string;
@@ -40,6 +51,7 @@ type TestResult = {
 export type Test = { at: string; ok: boolean; message: string } | null;
 export type Page<T> = { items: T[]; total: number };
 export const when = (value?: string | null) => (value ? dateTime(value) : '—');
+export const number = (value: number) => value.toLocaleString('pt-BR');
 export const usd = (value: number | null | undefined, digits = 2) =>
   value == null
     ? '—'
@@ -120,12 +132,7 @@ export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p:
       aria-label="Período"
       value={value}
       onChange={(e) => onChange(e.target.value as Period)}
-      options={[
-        { value: '24h', label: 'Últimas 24 horas' },
-        { value: '7d', label: 'Últimos 7 dias' },
-        { value: '30d', label: 'Últimos 30 dias' },
-        { value: 'all', label: 'Todo o período' },
-      ]}
+      options={[...PERIODS]}
     />
   );
 }
@@ -488,7 +495,7 @@ function HostsInput({ values, onChange }: { values: string[]; onChange: (values:
 }
 
 /** Teste de um tribunal na linha da lista: o desfecho vem no toast (as etapas ficam na página do tribunal). */
-export function CourtTestButton({ slug, acronym }: { slug: string; acronym: string }) {
+function CourtTestButton({ slug, acronym }: { slug: string; acronym: string }) {
   const qc = useQueryClient();
   const test = useTestAction<TestResult, unknown>(`${API_BASE}/courts/${slug}/test`, {
     loading: `Testando o ${acronym}…`,
@@ -502,34 +509,63 @@ export function CourtTestButton({ slug, acronym }: { slug: string; acronym: stri
   );
 }
 
-/** Interruptor de um tribunal na linha da lista (só o dele; o resto da configuração fica na página do tribunal). */
-export function CourtSwitch({
+/** Interruptor de um campo da configuração do tribunal, gravado na hora. */
+function CourtToggle({
   slug,
-  acronym,
-  enabled,
+  field,
+  value,
   disabled = false,
+  saved,
+  label,
 }: {
   slug: string;
-  acronym: string;
-  enabled: boolean;
+  field: 'enabled' | 'jusbrOnly';
+  value: boolean;
   disabled?: boolean;
+  /** Aviso depois de gravar. */
+  saved: (value: boolean) => string;
+  label: string;
 }) {
   const qc = useQueryClient();
   const toast = useToast();
   const m = useMutation({
-    mutationFn: (value: boolean) => api.put(`${API_BASE}/courts/${slug}`, { enabled: value }),
-    onSuccess: (_r, value) => {
-      toast.success(`${acronym} ${value ? 'ligado' : 'desligado'}.`);
+    mutationFn: (next: boolean) => api.put(`${API_BASE}/courts/${slug}`, { [field]: next }),
+    onSuccess: (_r, next) => {
+      toast.success(saved(next));
       qc.invalidateQueries({ queryKey: KEY });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
     <Switch
-      checked={m.isPending ? !!m.variables : enabled}
+      checked={m.isPending ? !!m.variables : value}
       disabled={disabled || m.isPending}
-      onChange={(value) => m.mutate(value)}
-      label={<span className="sr-only">Consultar o {acronym}</span>}
+      onChange={(next) => m.mutate(next)}
+      label={<span className="sr-only">{label}</span>}
+    />
+  );
+}
+
+/** Interruptor de um tribunal na linha da lista (só o dele; o resto da configuração fica na página do tribunal). */
+export function CourtSwitch({
+  slug,
+  acronym,
+  enabled,
+  disabled,
+}: {
+  slug: string;
+  acronym: string;
+  enabled: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <CourtToggle
+      slug={slug}
+      field="enabled"
+      value={enabled}
+      disabled={disabled}
+      saved={(on) => `${acronym} ${on ? 'ligado' : 'desligado'}.`}
+      label={`Consultar o ${acronym}`}
     />
   );
 }
@@ -539,27 +575,21 @@ export function JusbrOnlySwitch({
   slug,
   acronym,
   jusbrOnly,
+  source = 'sistema do tribunal',
 }: {
   slug: string;
   acronym: string;
   jusbrOnly: boolean;
+  /** Fonte consultada com o interruptor desligado, no aviso. */
+  source?: string;
 }) {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const m = useMutation({
-    mutationFn: (value: boolean) => api.put(`${API_BASE}/courts/${slug}`, { jusbrOnly: value }),
-    onSuccess: (_r, value) => {
-      toast.success(`${acronym}: ${value ? 'só pelo JUS.BR' : 'pelo sistema do tribunal'}.`);
-      qc.invalidateQueries({ queryKey: KEY });
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
   return (
-    <Switch
-      checked={m.isPending ? !!m.variables : jusbrOnly}
-      disabled={m.isPending}
-      onChange={(value) => m.mutate(value)}
-      label={<span className="sr-only">Consultar o {acronym} só pelo JUS.BR</span>}
+    <CourtToggle
+      slug={slug}
+      field="jusbrOnly"
+      value={jusbrOnly}
+      saved={(on) => `${acronym}: ${on ? 'só pelo JUS.BR' : `pelo ${source}`}.`}
+      label={`Consultar o ${acronym} só pelo JUS.BR`}
     />
   );
 }
@@ -573,6 +603,7 @@ export const BOARD_LABELS: Record<BoardState, string> = {
   OFF: 'Desligado',
   UNKNOWN: 'Sem verificação',
 };
+export const BOARD_STATES = Object.keys(BOARD_LABELS) as BoardState[];
 const DOT: Record<BoardState, string> = {
   OPERATIONAL: 'bg-success',
   SLOW: 'bg-warning',
@@ -600,3 +631,39 @@ export const courtState = (status: string): BoardState =>
         : status === 'DISABLED'
           ? 'OFF'
           : 'UNKNOWN';
+
+/** Colunas iguais nas listas de tribunais (visão geral, segmentos e TRTs). */
+export const totalColumn: Column<{ total: number }> = {
+  key: 'total',
+  header: 'Consultas',
+  width: COLUMN_WIDTH.number,
+  align: 'right',
+  render: (r) => number(r.total),
+};
+export const errorsColumn: Column<{ errors: number }> = {
+  key: 'errors',
+  header: 'Erros',
+  width: COLUMN_WIDTH.number,
+  align: 'right',
+  render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span>,
+};
+export const courtStatusColumn: Column<{ status: string; message: string }> = {
+  key: 'status',
+  header: 'Situação',
+  width: COLUMN_WIDTH.status,
+  render: (r) => <StateDot state={courtState(r.status)} title={r.message} />,
+};
+export const lastQueryColumn: Column<{ lastQueryAt: string | null }> = {
+  key: 'last',
+  header: 'Última consulta',
+  width: COLUMN_WIDTH.dateTime,
+  hideBelow: 'xl',
+  render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span>,
+};
+export const courtTestColumn: Column<{ slug: string; acronym: string }> = {
+  key: 'run',
+  header: <span className="sr-only">Testar</span>,
+  label: 'Testar',
+  width: 96,
+  render: (r) => <CourtTestButton slug={r.slug} acronym={r.acronym} />,
+};

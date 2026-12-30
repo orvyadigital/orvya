@@ -1,10 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ConfirmDialog, useToast } from '@orvya/ui';
-import { INVOICE_OPEN } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { useSingleFlight } from '@/lib/useSingleFlight';
-import type { PlanInvoice, SubscriptionView } from '../shared';
+import { isInvoiceOpen, type PlanInvoice, type SubscriptionView } from '../shared';
 
 /**
  * Desiste da contratação aguardando pagamento: cancela a fatura em aberto e devolve o escritório à situação anterior
@@ -44,7 +43,7 @@ export function AbandonCheckoutModal({
       // Pelo mesmo motivo, a fatura cancelada junto não pode aparecer como a da próxima contratação.
       qc.setQueryData<PlanInvoice[]>(['subscription', 'invoices'], (list) =>
         list?.map((invoice) =>
-          invoice.kind === 'SUBSCRIPTION' && (INVOICE_OPEN as readonly string[]).includes(invoice.status)
+          invoice.kind === 'SUBSCRIPTION' && isInvoiceOpen(invoice)
             ? { ...invoice, status: 'CANCELED' }
             : invoice,
         ),

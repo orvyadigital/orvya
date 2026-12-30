@@ -26,7 +26,7 @@ export type DocEditTarget =
 export type Kind = 'pdf' | 'docx' | 'image' | 'other';
 
 const IMAGE_NAME = /\.(png|jpe?g|gif|webp|bmp|avif)$/i;
-const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /**
  * Se o visualizador sabe mostrar o arquivo, pelo nome ou pelo tipo: PDF, Word (.docx) e imagens. Os demais (planilhas,
@@ -57,16 +57,8 @@ export async function kindOf(blob: Blob, name: string, type: string | null | und
   return 'other';
 }
 
-export function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-}
+/** Nome do arquivo sem a extensão ("Contrato.pdf" → "Contrato"); sem extensão, o nome inteiro. */
+export const baseName = (name: string) => name.replace(/\.[a-z0-9]{1,5}$/i, '') || name;
 
 // Um visualizador por vez, para o app inteiro: as telas pedem por `openDocumentViewer` e o `DocumentViewerHost`
 // (montado uma vez em main.tsx) desenha.

@@ -304,8 +304,7 @@ export function SubscriptionsTab() {
             {
               label: 'Reativar',
               onClick: () => setAct({ s: r, a: 'reactivate' }),
-              hidden:
-                !perms.canBilling || !(r.status === 'CANCELED' || (r.cancelAt && r.status !== 'CANCELED')),
+              hidden: !perms.canBilling || !(r.status === 'CANCELED' || r.cancelAt),
             },
             {
               label: 'Copiar código no provedor',

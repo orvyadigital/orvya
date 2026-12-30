@@ -19,9 +19,6 @@ export interface Progress {
 /** Etapa em que o texto da resposta está chegando. */
 export const WRITING = 'Escrevendo';
 
-/** A partir daqui, o progresso avisa que está demorando e lembra que dá para parar. */
-export const SLOW_AFTER_MS = 15_000;
-
 /**
  * Nome da etapa de cada consulta, na linguagem do escritório; as consultas de um mesmo assunto (prazos e o cálculo do
  * prazo, buscar e ler um contato) ficam na mesma etapa. Sem nome aqui, vale o rótulo que o servidor mandou.
@@ -66,7 +63,11 @@ export function followProgress(message: ChatMessage): Progress {
   const at = Date.parse(message.startedAt ?? message.createdAt ?? '');
   const last = message.parts.at(-1);
   const label =
-    last?.type === 'text' ? WRITING : last?.type === 'tool' ? phaseOf(last.name, last.label) : 'Entendendo o pedido';
+    last?.type === 'text'
+      ? WRITING
+      : last?.type === 'tool'
+        ? phaseOf(last.name, last.label)
+        : 'Entendendo o pedido';
   return startProgress(label, Number.isNaN(at) ? Date.now() : at);
 }
 

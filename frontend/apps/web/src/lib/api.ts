@@ -1,6 +1,7 @@
 import { sessionContext } from './sessionContext';
 import type { ApiErrorBody, FieldError } from '@orvya/shared';
 import { GENERIC_ERROR_MESSAGE, UPLOAD_MAX_TOTAL_BYTES, UPLOAD_TOO_LARGE_MESSAGE } from '@orvya/shared';
+import { saveBlob } from './saveBlob';
 
 // Cliente HTTP da API /api/v1: cookie de sessão + header X-CSRF-Token (double-submit), envelope de erro único.
 export class ApiError extends Error {
@@ -130,12 +131,9 @@ async function request<T>(
     assertCurrent();
   };
   assertCurrent();
-  if (opts.raw) {
-    if (!res.ok) throw await toError(res, assertCurrent, assertSameSession);
-    return { response: res, assertCurrent } as T;
-  }
-  if (res.status === 204) return undefined as T;
   if (!res.ok) throw await toError(res, assertCurrent, assertSameSession);
+  if (opts.raw) return { response: res, assertCurrent } as T;
+  if (res.status === 204) return undefined as T;
   const text = await res.text();
   assertCurrent();
   return (text ? JSON.parse(text) : undefined) as T;
@@ -257,14 +255,7 @@ export const api = {
     const name = m ? decodeURIComponent(m[1]) : fallbackName;
     const blob = await res.blob();
     assertCurrent();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    saveBlob(blob, name);
     onHeaders?.(res.headers);
   },
   /**
@@ -301,14 +292,7 @@ export const api = {
     const { response, assertCurrent } = await request<DownloadResponse>('POST', path, body, { raw: true });
     const blob = await response.blob();
     assertCurrent();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    saveBlob(blob, fileName);
   },
   /** Abre um PDF em nova aba (relatórios/impressão). */
   openPdf(path: string, query?: Query, onHeaders?: (headers: Headers) => void) {
@@ -332,19 +316,15 @@ export const api = {
             'NOT_A_PDF',
             'Este arquivo não é um PDF válido. Baixe o arquivo para conferir.',
           );
-        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
-        if (tab && !tab.closed) tab.location.replace(url);
-        else {
-          const link = document.createElement('a');
-          link.href = url;
-          link.download = 'relatorio.pdf';
-          document.body.appendChild(link);
-          link.click();
-          link.remove();
-        }
-        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        const pdf = new Blob([bytes], { type: 'application/pdf' });
+        const opened = !!tab && !tab.closed;
+        if (opened) {
+          const url = URL.createObjectURL(pdf);
+          tab.location.replace(url);
+          setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        } else saveBlob(pdf, 'relatorio.pdf', 60_000);
         onHeaders?.(res.headers);
-        return { status: tab && !tab.closed ? 'opened' : 'downloaded' } as const;
+        return { status: opened ? 'opened' : 'downloaded' } as const;
       } catch (error) {
         tab?.close();
         throw error;

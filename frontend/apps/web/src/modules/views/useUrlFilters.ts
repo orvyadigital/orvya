@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom';
 
 /**
- * Filtros da lista na URL, como os de processos: a página pode ser recarregada, compartilhada e guardada numa visão.
+ * Filtros da lista na URL, como os de processos: a página pode ser recarregada e compartilhada.
  * `set` grava várias chaves de uma vez (valor vazio apaga) e volta à primeira página.
  */
 export function useUrlFilters(pageKey?: string) {

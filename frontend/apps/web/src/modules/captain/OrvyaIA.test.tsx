@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { arcosDoOrvyaIA } from '@orvya/ui';
 import { afterEach, expect, it } from 'vitest';
-import { CaptainMark, CaptainWorking } from './icons';
+import { CaptainMark } from './icons';
 import { OrvyaIA } from './OrvyaIA';
 
 afterEach(cleanup);
@@ -40,10 +40,4 @@ it('são quatro arcos, o primeiro na cor de destaque, com o traço reforçado ab
 it('o símbolo nunca fica menor que 16 px', () => {
   const { container } = render(<CaptainMark size={12} />);
   expect((container.querySelector('.oia') as HTMLElement).style.width).toBe('16px');
-});
-
-it('o aviso de espera mostra a marca pensando e o que está sendo feito', () => {
-  const { container } = render(<CaptainWorking>Lendo os andamentos…</CaptainWorking>);
-  expect(screen.getByText('Lendo os andamentos…')).toBeTruthy();
-  expect(container.querySelector('[data-estado="pensando"]')).toBeTruthy();
 });

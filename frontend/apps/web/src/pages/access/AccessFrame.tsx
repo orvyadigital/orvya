@@ -1,18 +1,16 @@
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Button, Icon, Logo, Spinner } from '@orvya/ui';
+import { Button, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { siteUrl } from '@/lib/siteLinks';
-import type { AccessShowcaseKind } from './AccessShowcase';
 import './access.css';
 
 /**
  * Página de acesso no modelo do login do Cloudflare (17/12/2026, pedido do dono): fundo cinza bem claro, a marca pequena
  * no topo à esquerda e, à direita, o atalho para criar a conta ou entrar (`headerEnd`, com `AccessHeaderLink`); uma
- * coluna estreita centralizada sem cartão e um rodapé discreto com os links legais. O painel do produto à direita
- * (`showcase`) saiu do layout; a propriedade fica aceita para não mexer nas telas.
+ * coluna estreita centralizada sem cartão e um rodapé discreto com os links legais.
  * `aside` é a frase logo abaixo do formulário ("Ainda não usa o Orvya? Teste grátis"). `brand` diz para onde a marca
  * leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o site.
  */
@@ -22,7 +20,6 @@ export function AccessPage({
   size = 'base',
   brand = 'site',
   headerEnd,
-  showcase,
 }: {
   children: ReactNode;
   aside?: ReactNode;
@@ -30,11 +27,9 @@ export function AccessPage({
   brand?: AccessBrandTarget;
   /** Ação no canto direito do topo (o "Pular" da configuração inicial). */
   headerEnd?: ReactNode;
-  /** Painel do produto à direita, no computador (login e senha, ou cadastro). */
-  showcase?: AccessShowcaseKind;
 }) {
   return (
-    <div className="access-page" data-variant={showcase ?? undefined}>
+    <div className="access-page">
       <div className="access-shell">
         <a className="skip-link" href="#conteudo">
           Pular para o conteúdo
@@ -65,7 +60,15 @@ export function AccessHeader({ brand, end }: { brand: AccessBrandTarget; end?: R
 }
 
 /** Atalho no canto direito do topo ("Criar conta" no login, "Entrar" no cadastro), em botão de contorno fino. */
-export function AccessHeaderLink({ to, children, onClick }: { to: string; children: ReactNode; onClick?: () => void }) {
+export function AccessHeaderLink({
+  to,
+  children,
+  onClick,
+}: {
+  to: string;
+  children: ReactNode;
+  onClick?: () => void;
+}) {
   return (
     <Link className="access-header-link" to={to} onClick={onClick}>
       {children}
@@ -114,16 +117,6 @@ export function AccessFooter() {
   );
 }
 
-/** Linha de confiança abaixo do formulário: a conexão e o cuidado com os dados, como o login da Stripe. */
-export function AccessTrust() {
-  return (
-    <p className="access-trust">
-      <Icon name="lock" aria-hidden />
-      Conexão criptografada · Dados conforme a LGPD
-    </p>
-  );
-}
-
 /**
  * Bloco do formulário. `progress` põe o andamento das etapas no topo (cadastro e recuperação da senha): "Etapa 2 de 4"
  * e um traço fino por etapa, lido pelos leitores de tela como "Etapa 2 de 4 (50%)".
@@ -131,16 +124,14 @@ export function AccessTrust() {
 export function AccessCard({
   children,
   progress,
-  className,
   labelledBy,
 }: {
   children: ReactNode;
   progress?: { step: number; total: number; label?: string };
-  className?: string;
   labelledBy?: string;
 }) {
   return (
-    <section className={cn('access-card', className)} aria-labelledby={labelledBy}>
+    <section className="access-card" aria-labelledby={labelledBy}>
       {progress && <AccessProgress {...progress} />}
       {children}
     </section>
@@ -231,6 +222,23 @@ export function AccessActions({
       )}
       {children}
     </div>
+  );
+}
+
+/** Aviso legal das telas que entram ou criam a conta: os Termos e a Política, em outra aba. */
+export function AccessConsent({ action, center }: { action: string; center?: boolean }) {
+  return (
+    <p className={cn('access-legal', center && 'text-center')}>
+      {action}, você aceita os{' '}
+      <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
+        Termos de Uso
+      </a>{' '}
+      e a{' '}
+      <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
+        Política de Privacidade
+      </a>{' '}
+      do Orvya.
+    </p>
   );
 }
 

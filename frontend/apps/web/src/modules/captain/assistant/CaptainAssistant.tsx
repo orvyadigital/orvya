@@ -22,7 +22,7 @@ import { isNewUser } from '@/modules/workspace/homeLayout';
 import { useCaptainFeature } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import type { ChatMention } from '../chat/api';
-import { CaptainMark } from '../icons';
+import { EdgeResizer, storedWidth } from '../EdgeResizer';
 import { pageContext, type PageContext } from './pageContext';
 
 /**
@@ -68,40 +68,26 @@ interface OpenOptions extends CaptainRequest {
   resetWidth?: boolean;
 }
 
-interface PublicContext {
+interface AssistantContext {
   /** O chat do Orvya IA está ligado no escritório e a pessoa pode vê-lo. */
   available: boolean;
   mode: CaptainMode;
   /** Painel à vista (barra lateral ou flutuante) ou a tela cheia aberta. */
   open: boolean;
-  /** Conversa em andamento; null numa conversa nova. */
-  chatId: string | null;
-  openCaptain: (request?: OpenOptions) => void;
-  close: () => void;
-  toggle: () => void;
-  setMode: (mode: CaptainMode) => void;
-}
-
-interface InternalContext extends PublicContext {
-  /** Modo em que a conversa está desenhada agora (a tela cheia vale enquanto a página dela está aberta). */
-  shownMode: CaptainMode;
   panelOpen: boolean;
-  onFullRoute: boolean;
-  setChatId: (id: string | null, opts?: { replace?: boolean }) => void;
+  openCaptain: (request?: OpenOptions) => void;
   syncFromRoute: (id: string | null) => void;
-  request: CaptainRequestEnvelope | null;
-  clearRequest: () => void;
+  /** Nó fixo onde a conversa é desenhada. */
   node: HTMLDivElement | null;
-  /** Muda a cada abertura do painel: a caixa recebe o foco. */
-  focusKey: number;
   /** Muda a cada pedido de largura padrão da barra lateral. */
   widthKey: number;
 }
 
-const Ctx = createContext<InternalContext | null>(null);
+const Ctx = createContext<AssistantContext | null>(null);
 
 /** A tela cheia (o mesmo caminho de CAPTAIN_CHAT_PATH, repetido aqui para os dois arquivos não se importarem em círculo). */
 const CAPTAIN_CHAT_PATH = '/app/captain';
+const chatPath = (id: string | null) => `${CAPTAIN_CHAT_PATH}${id ? `/${id}` : ''}`;
 
 const MODE_KEY = 'orvya.captain.mode';
 const CHAT_KEY = 'orvya.captain.chat';
@@ -227,8 +213,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
       chatIdRef.current = id;
       setChatIdState(id);
       persistChat(id);
-      if (onFullRef.current)
-        navigate(`${CAPTAIN_CHAT_PATH}${id ? `/${id}` : ''}`, { replace: opts?.replace });
+      if (onFullRef.current) navigate(chatPath(id), { replace: opts?.replace });
     },
     [navigate],
   );
@@ -300,8 +285,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
       setStarted(true);
       if (next === 'full') {
         setOpen(false);
-        if (!onFullRef.current)
-          navigate(`${CAPTAIN_CHAT_PATH}${chatIdRef.current ? `/${chatIdRef.current}` : ''}`);
+        if (!onFullRef.current) navigate(chatPath(chatIdRef.current));
       } else {
         persistHome(true);
         setOpen(true);
@@ -316,7 +300,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
     (opts: OpenOptions = {}) => {
       const { mode: wanted, chat, resetWidth, ...req } = opts;
       if (resetWidth) {
-        saveSideWidth(SIDE_DEFAULT);
+        sideWidth.save(sideWidth.standard);
         setWidthKey((k) => k + 1);
       }
       if (wanted) persistMode(wanted);
@@ -333,8 +317,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
       setFocusKey((k) => k + 1);
       if (target === 'full') {
         setOpen(false);
-        const id = fresh ? null : chatIdRef.current;
-        navigate(`${CAPTAIN_CHAT_PATH}${id ? `/${id}` : ''}`);
+        navigate(chatPath(fresh ? null : chatIdRef.current));
       } else {
         persistHome(true);
         // Aberto a pedido: segue aberto nas outras páginas.
@@ -353,52 +336,21 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   }, [navigate]);
 
   const panelOpen = open && !onFullRoute && mode !== 'full';
-  const toggle = useCallback(() => {
-    if (onFullRef.current || panelOpen) close();
-    else openCaptain();
-  }, [close, openCaptain, panelOpen]);
-
+  const isOpen = panelOpen || onFullRoute;
   const clearRequest = useCallback(() => setRequest(null), []);
 
-  const value = useMemo<InternalContext>(
+  const value = useMemo<AssistantContext>(
     () => ({
       available: feature.visible,
       mode,
-      open: panelOpen || onFullRoute,
-      openCaptain,
-      close,
-      toggle,
-      setMode,
-      shownMode: onFullRoute ? 'full' : mode === 'full' ? 'side' : mode,
+      open: isOpen,
       panelOpen,
-      onFullRoute,
-      chatId,
-      setChatId,
+      openCaptain,
       syncFromRoute,
-      request,
-      clearRequest,
       node,
-      focusKey,
       widthKey,
     }),
-    [
-      feature.visible,
-      mode,
-      panelOpen,
-      onFullRoute,
-      openCaptain,
-      close,
-      toggle,
-      setMode,
-      chatId,
-      setChatId,
-      syncFromRoute,
-      request,
-      clearRequest,
-      node,
-      focusKey,
-      widthKey,
-    ],
+    [feature.visible, mode, isOpen, panelOpen, openCaptain, syncFromRoute, node, widthKey],
   );
 
   return (
@@ -410,8 +362,9 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
           {createPortal(
             <Suspense fallback={null}>
               <CaptainChat
-                mode={value.shownMode}
-                shown={value.open}
+                // A tela cheia vale enquanto a página dela está aberta.
+                mode={onFullRoute ? 'full' : mode === 'full' ? 'side' : mode}
+                shown={isOpen}
                 chatId={chatId}
                 onChatId={setChatId}
                 request={request}
@@ -432,30 +385,21 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
   );
 }
 
-function useInternal() {
+/** Abrir o Orvya IA, e saber em que modo ele está, de qualquer tela do app. */
+export function useCaptainAssistant(): AssistantContext {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error('useCaptainAssistant fora do CaptainAssistantProvider');
   return ctx;
 }
 
-/** Abrir, fechar e trocar o modo do Orvya IA de qualquer tela do app. */
-export function useCaptainAssistant(): PublicContext {
-  return useInternal();
-}
-
 /** Igual a useCaptainAssistant, mas sem erro fora do provider (telas que também aparecem sem o AppShell). */
-export function useOptionalCaptainAssistant(): PublicContext | null {
+export function useOptionalCaptainAssistant(): AssistantContext | null {
   return useContext(Ctx);
-}
-
-export function useCaptainAssistantRoute() {
-  const { syncFromRoute, openCaptain } = useInternal();
-  return { syncFromRoute, openCaptain };
 }
 
 /** Moldura onde a conversa aparece: o nó fixo do chat entra aqui enquanto ela está montada. */
 function Host({ className }: { className?: string }) {
-  const { node } = useInternal();
+  const { node } = useCaptainAssistant();
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const host = ref.current;
@@ -472,95 +416,7 @@ function Host({ className }: { className?: string }) {
  * Largura da barra lateral, ajustável arrastando a alça da borda direita, como o menu da tela cheia (17/12/2026, pedido
  * do dono): entre 360 e 720 px, 400 px de partida. Fica no navegador; duplo clique na alça volta ao padrão.
  */
-const SIDE_MIN = 360;
-const SIDE_MAX = 720;
-const SIDE_DEFAULT = 400;
-const SIDE_KEY = 'orvya.captain.side.width';
-
-const clampSide = (w: number) => Math.min(SIDE_MAX, Math.max(SIDE_MIN, Math.round(w)));
-
-function readSideWidth(): number {
-  try {
-    const v = Number(localStorage.getItem(SIDE_KEY));
-    return v ? clampSide(v) : SIDE_DEFAULT;
-  } catch {
-    return SIDE_DEFAULT;
-  }
-}
-
-function saveSideWidth(w: number) {
-  try {
-    if (w === SIDE_DEFAULT) localStorage.removeItem(SIDE_KEY);
-    else localStorage.setItem(SIDE_KEY, String(w));
-  } catch {
-    /* navegação privada */
-  }
-}
-
-/**
- * A borda inteira da barra lateral, sem alça, como a da lista de conversas do WhatsApp: engrossa ao passar o mouse. Setas
- * mudam 16 px; duplo clique volta ao padrão.
- */
-function SideResizer({
-  width,
-  onWidth,
-  onResizing,
-}: {
-  width: number;
-  onWidth: (width: number) => void;
-  onResizing: (resizing: boolean) => void;
-}) {
-  const start = useRef<{ x: number; w: number } | null>(null);
-  const last = useRef(width);
-  last.current = width;
-  const finish = () => {
-    if (!start.current) return;
-    start.current = null;
-    onResizing(false);
-    saveSideWidth(last.current);
-  };
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Largura do Orvya IA"
-      aria-valuemin={SIDE_MIN}
-      aria-valuemax={SIDE_MAX}
-      aria-valuenow={width}
-      tabIndex={0}
-      className="captain-breeze-dock-edge"
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        e.currentTarget.setPointerCapture(e.pointerId);
-        start.current = { x: e.clientX, w: width };
-        onResizing(true);
-      }}
-      onPointerMove={(e) => {
-        if (!start.current) return;
-        // Guarda já a largura nova: o soltar pode chegar antes de a barra redesenhar com ela.
-        const next = clampSide(start.current.w + e.clientX - start.current.x);
-        last.current = next;
-        onWidth(next);
-      }}
-      onPointerUp={finish}
-      onPointerCancel={finish}
-      onLostPointerCapture={finish}
-      onDoubleClick={() => {
-        onWidth(SIDE_DEFAULT);
-        saveSideWidth(SIDE_DEFAULT);
-      }}
-      onKeyDown={(e) => {
-        const step = e.key === 'ArrowLeft' ? -16 : e.key === 'ArrowRight' ? 16 : 0;
-        if (!step) return;
-        e.preventDefault();
-        const next = clampSide(width + step);
-        onWidth(next);
-        saveSideWidth(next);
-      }}
-    />
-  );
-}
+const sideWidth = storedWidth('orvya.captain.side.width', { min: 360, max: 720, standard: 400 });
 
 /**
  * Barra lateral: 400 px (ajustáveis pela borda, de 360 a 720 px) entre o menu e a página, colada às bordas (sem margem, a
@@ -568,10 +424,10 @@ function SideResizer({
  * rola; no celular cobre a tela.
  */
 export function CaptainSideDock() {
-  const { panelOpen, mode, available, widthKey } = useInternal();
-  const [width, setWidth] = useState(readSideWidth);
+  const { panelOpen, mode, available, widthKey } = useCaptainAssistant();
+  const [width, setWidth] = useState(sideWidth.read);
   // O botão do cabeçalho pede a largura padrão, já gravada: a barra a relê, também quando já está aberta.
-  useLayoutEffect(() => setWidth(readSideWidth()), [widthKey]);
+  useLayoutEffect(() => setWidth(sideWidth.read()), [widthKey]);
   const [resizing, setResizing] = useState(false);
   if (!available || !panelOpen || mode !== 'side') return null;
   return (
@@ -582,7 +438,14 @@ export function CaptainSideDock() {
       className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] w-(--captain-side-w) shrink-0 self-start border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
     >
       <Host className="h-full bg-background" />
-      <SideResizer width={width} onWidth={setWidth} onResizing={setResizing} />
+      <EdgeResizer
+        store={sideWidth}
+        label="Largura do Orvya IA"
+        className="captain-breeze-dock-edge"
+        width={width}
+        onWidth={setWidth}
+        onResizing={setResizing}
+      />
     </aside>
   );
 }
@@ -723,23 +586,5 @@ export function CaptainFullHost() {
     >
       <Host className="h-full bg-background" />
     </div>
-  );
-}
-
-/** Botão do Orvya IA ao lado da pesquisa do cabeçalho, como o do Breeze ao lado da busca do HubSpot. */
-export function CaptainHeaderToggle({ className }: { className?: string }) {
-  const ctx = useContext(Ctx);
-  if (!ctx?.available) return null;
-  return (
-    <button
-      type="button"
-      title="Orvya IA"
-      aria-label="Orvya IA"
-      aria-pressed={ctx.open}
-      onClick={ctx.toggle}
-      className={cn('captain-breeze-toggle', className)}
-    >
-      <CaptainMark size={20} />
-    </button>
   );
 }

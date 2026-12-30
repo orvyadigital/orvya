@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { reducedMotion } from '@/lib/reducedMotion';
 
 /**
  * Filtros numa linha só. Quando não cabem, uma seta aparece na ponta que tem mais filtros e rola quase uma largura. As
@@ -57,7 +58,7 @@ export function FilterStrip({
           onClick={() =>
             strip.current?.scrollBy({
               left: strip.current.clientWidth * (side === 'before' ? -0.7 : 0.7),
-              behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+              behavior: reducedMotion() ? 'auto' : 'smooth',
             })
           }
         >

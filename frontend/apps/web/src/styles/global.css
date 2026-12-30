@@ -126,12 +126,6 @@
     min-width: 0;
     max-width: 100%;
   }
-  .page-toolbar-group {
-    display: contents;
-  }
-  .page-toolbar-group .size-9\.5 {
-    cursor: pointer;
-  }
   .page-toolbar > [data-slot='select'] {
     width: auto;
     flex: none;
@@ -550,12 +544,6 @@
   outline-offset: 0;
 }
 
-/* As superfícies promocionais seguem o mesmo visual sem sombras do restante do app. */
-#root .bn-button:hover,
-#root .bn-pricing-intro::after,
-#root .bn-plan-card {
-  box-shadow: none;
-}
 /* Botão de fechar à direita, centralizado na altura do toast; o texto reserva espaço para ele. */
 [data-sonner-toaster] [data-sonner-toast][data-styled='true']:has([data-close-button]) {
   padding-inline-end: 3rem;
@@ -700,7 +688,6 @@
    o mostra). */
 :is(
     [data-slot='button'],
-    [data-slot='input-group-button'],
     [data-slot='toggle'],
     [data-slot='tabs-trigger'],
     [data-slot='checkbox'],
@@ -716,7 +703,6 @@
    (--accent), na cor do texto. */
 :is(
     [data-slot='dropdown-menu-item'],
-    [data-slot='dropdown-menu-checkbox-item'],
     [data-slot='dropdown-menu-radio-item'],
     [data-slot='dropdown-menu-sub-trigger']
   ):focus-visible:not([data-variant='destructive']) {
@@ -724,7 +710,6 @@
 }
 :is(
   [data-slot='dropdown-menu-item'],
-  [data-slot='dropdown-menu-checkbox-item'],
   [data-slot='dropdown-menu-radio-item'],
   [data-slot='dropdown-menu-sub-trigger']
 ):focus-visible {
@@ -909,14 +894,13 @@ button[aria-current='date']:hover {
    ação principal no vermelho sólido.
    Vale também para os grupos de botões com um "Cancelar" (painel de filtros, edições nas páginas, popovers) e para os
    marcados com `data-text-actions` (o "Aplicar" do calendário com horário). */
-:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']),
-:is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer']) > div,
+:is([data-slot='dialog-footer'], [data-slot='drawer-footer']),
+:is([data-slot='dialog-footer'], [data-slot='drawer-footer']) > div,
 :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions]) {
   column-gap: 0.5rem;
 }
 :is(
-  :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-    :is([data-slot='button'], .group\/button),
+  :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
   :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
     > :is([data-slot='button'], .group\/button)
 ):not([data-size^='icon'], [data-size='inline']) {
@@ -926,8 +910,7 @@ button[aria-current='date']:hover {
   font-weight: 400;
 }
 :is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-      :is([data-slot='button'], .group\/button),
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
       > :is([data-slot='button'], .group\/button)
   ):is(
@@ -943,8 +926,7 @@ button[aria-current='date']:hover {
   opacity: 1;
 }
 :is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-      :is([data-slot='button'], .group\/button),
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
       > :is([data-slot='button'], .group\/button)
   ):is(
@@ -960,8 +942,7 @@ button[aria-current='date']:hover {
   color: var(--accent-foreground);
 }
 :is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-      :is([data-slot='button'], .group\/button),
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
       > :is([data-slot='button'], .group\/button)
   ):is(
@@ -973,8 +954,7 @@ button[aria-current='date']:hover {
   color: var(--identity-danger);
 }
 :is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-      :is([data-slot='button'], .group\/button),
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
       > :is([data-slot='button'], .group\/button)
   ):is(
@@ -991,8 +971,7 @@ button[aria-current='date']:hover {
 }
 /* "Excluir" como ação principal (confirmações): o botão destrutivo sólido do shadcn, em vermelho com texto branco. */
 :is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-      :is([data-slot='button'], .group\/button),
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
       > :is([data-slot='button'], .group\/button)
   )[data-variant='default'][data-delete]:not([data-size^='icon'], [data-size='inline']) {
@@ -1368,9 +1347,9 @@ body:has(
 /* Botões só de ícone do cabeçalho dos modais e das gavetas (24/12/2026, pedido do dono; antes, com fundo cinza): sem fundo
    em nenhum estado, com o ícone de 28 px, que escurece no hover. O X sobre a imagem do modal sem cabeçalho fica como está. */
 :is([data-slot='modal-header-actions'] [data-size^='icon'], .close-button):not(
-    [data-variant='default'],
-    [data-variant='destructive']
-  ) {
+  [data-variant='default'],
+  [data-variant='destructive']
+) {
   background-color: transparent !important;
   color: var(--muted-foreground);
 }

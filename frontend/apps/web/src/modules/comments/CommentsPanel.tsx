@@ -21,6 +21,7 @@ export function CommentsPanel({ entity, id }: { entity: CommentEntity; id: strin
   const confirm = useConfirm();
   const qc = useQueryClient();
   const list = useComments(entity, id);
+  const comments = list.data ?? [];
   const { members } = useMembers();
   const [text, setText] = useState('');
   const [mentions, setMentions] = useState<string[]>([]);
@@ -57,7 +58,7 @@ export function CommentsPanel({ entity, id }: { entity: CommentEntity; id: strin
         <ErrorCard error={list.error} onRetry={() => list.refetch()} />
       ) : list.isLoading ? (
         <Skeleton count={2} height={56} />
-      ) : (list.data ?? []).length === 0 ? (
+      ) : comments.length === 0 ? (
         <EmptyState
           compact
           illustration="inbox"
@@ -66,13 +67,13 @@ export function CommentsPanel({ entity, id }: { entity: CommentEntity; id: strin
         />
       ) : (
         <>
-          {(list.data ?? []).length >= MAX_LIST && (
+          {comments.length >= MAX_LIST && (
             <p className="m-0 text-xs text-muted-foreground">
               Mostrando os {MAX_LIST} comentários mais recentes.
             </p>
           )}
           <ul className="flex flex-col gap-3" aria-label="Comentários">
-            {(list.data ?? []).map((c) => (
+            {comments.map((c) => (
               <li key={c.id} className="flex items-start gap-3 rounded-md border border-border p-3">
                 <div className="min-w-0 flex-1">
                   <div className="text-xs text-muted-foreground">

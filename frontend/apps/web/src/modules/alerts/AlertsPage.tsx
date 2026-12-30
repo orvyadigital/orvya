@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ALERT_CATEGORY_LABEL, type AlertCategory } from '@orvya/shared';
 import {
@@ -18,8 +18,8 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { usePagedQuery } from '@/lib/usePagedQuery';
+import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useUrlState } from '@/lib/useUrlState';
-import { useLiveEvents } from './live';
 import { NotificationDays, NotificationItem } from './NotificationList';
 import { CATEGORY_ORDER, type AlertRow } from './types';
 import { useNotificationMarks } from './useNotificationMarks';
@@ -32,6 +32,24 @@ const emptyTitle = (tab: TabKey, status: ReadStatus) => {
   if (tab === 'IMPORTANT') return `Nenhuma notificação importante ${STATUS_LABEL[status]}`;
   return `Nenhuma notificação ${STATUS_LABEL[status]}${tab === 'ALL' ? '' : ' nesta categoria'}`;
 };
+
+/** Ação sobre todas as da aba aberta, conforme o filtro. */
+const MARK_ALL = {
+  UNREAD: {
+    label: 'Marcar todas como lidas',
+    icon: 'check-double',
+    path: '/alerts/read-all',
+    loading: 'Marcando notificações como lidas…',
+    done: 'Notificações marcadas como lidas.',
+  },
+  READ: {
+    label: 'Marcar todas como não lidas',
+    icon: 'envelope',
+    path: '/alerts/unread-all',
+    loading: 'Marcando notificações como não lidas…',
+    done: 'Notificações marcadas como não lidas.',
+  },
+} as const;
 
 /** O rótulo de Hoje, Ontem e Anteriores fica preso logo abaixo do cabeçalho do app, que é fixo. */
 const BELOW_HEADER = 'top-[calc(var(--shell-top-offset,0px)+var(--shell-header-h))]';
@@ -47,7 +65,6 @@ export default function AlertsPage() {
   const [tab, setTab] = useUrlState<TabKey>('tab', 'ALL', (value): value is TabKey =>
     ['ALL', 'IMPORTANT', ...CATEGORY_ORDER].includes(value),
   );
-  useLiveEvents();
   const [status, setStatus] = useUrlState<ReadStatus>(
     'status',
     'UNREAD',
@@ -122,25 +139,24 @@ export default function AlertsPage() {
       },
     ],
   });
-  const lock = useRef(false);
+  const flight = useSingleFlight();
   const [busy, setBusy] = useState(false);
-  // Marcar todas da aba aberta: o aviso acompanha até o resultado.
-  const markAll = async (path: string, loading: string, message: string) => {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    const toastId = toast.loading(loading);
-    try {
-      await api.post(path, tabFilter);
-      toast.success(message, { id: toastId });
-      void reload();
-    } catch (e) {
-      toast.error(errorMessage(e), { id: toastId });
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  };
+  const all = MARK_ALL[status];
+  // O aviso acompanha até o resultado.
+  const markAll = () =>
+    flight(async () => {
+      setBusy(true);
+      const toastId = toast.loading(all.loading);
+      try {
+        await api.post(all.path, tabFilter);
+        toast.success(all.done, { id: toastId });
+        void reload();
+      } catch (e) {
+        toast.error(errorMessage(e), { id: toastId });
+      } finally {
+        setBusy(false);
+      }
+    });
   return (
     <>
       <PageHeader title="Notificações" />
@@ -168,37 +184,14 @@ export default function AlertsPage() {
               { value: 'READ', label: 'Lidas' },
             ]}
           />
-          {status === 'UNREAD' ? (
-            <Button
-              variant="secondary"
-              icon={<Icon name="check-double" />}
-              disabled={!q.data?.total || busy}
-              onClick={() =>
-                void markAll(
-                  '/alerts/read-all',
-                  'Marcando notificações como lidas…',
-                  'Notificações marcadas como lidas.',
-                )
-              }
-            >
-              Marcar todas como lidas
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              icon={<Icon name="envelope" />}
-              disabled={!q.data?.total || busy}
-              onClick={() =>
-                void markAll(
-                  '/alerts/unread-all',
-                  'Marcando notificações como não lidas…',
-                  'Notificações marcadas como não lidas.',
-                )
-              }
-            >
-              Marcar todas como não lidas
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            icon={<Icon name={all.icon} />}
+            disabled={!q.data?.total || busy}
+            onClick={() => void markAll()}
+          >
+            {all.label}
+          </Button>
         </div>
         {q.isError ? (
           <ErrorCard error={q.error} onRetry={() => q.refetch()} />

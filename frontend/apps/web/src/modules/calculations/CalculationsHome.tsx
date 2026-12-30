@@ -17,7 +17,7 @@ type CalculatorCard = {
   integration?: boolean;
 };
 
-export const CALCULATOR_CARDS: CalculatorCard[] = [
+const CALCULATOR_CARDS: CalculatorCard[] = [
   {
     to: '/app/calculos/novo',
     title: 'Atualização judicial',

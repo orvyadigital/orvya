@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, FormStack, Icon, IconButton, Select, TextInput, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { keys, type ConnectionLite, type ConversationDetail } from './api';
+import { putConversation, type ConnectionLite, type ConversationDetail } from './api';
 import { ChosenPeople, usePeopleChoice } from './PeopleChoice';
-import { People } from './NewConversationPanel';
+import { People, useNumberChoice } from './NewConversationPanel';
 
 /** Novo grupo, no lugar da lista como no WhatsApp Web: primeiro as pessoas, depois o nome. */
 export function NewGroupPanel({
@@ -26,8 +26,7 @@ export function NewGroupPanel({
   const [naming, setNaming] = useState(false);
   const [subject, setSubject] = useState('');
   const [error, setError] = useState('');
-  const [chosen, setChosen] = useState(preferred);
-  const connectionId = (connections.find((c) => c.id === chosen) ?? connections[0])?.id ?? '';
+  const { connectionId, select } = useNumberChoice(connections, preferred);
   const create = useMutation({
     mutationFn: () =>
       api.post<ConversationDetail>('/whatsapp/groups', {
@@ -36,8 +35,7 @@ export function NewGroupPanel({
         phones: people.list.map((p) => p.phone),
       }),
     onSuccess: (c) => {
-      qc.setQueryData(keys.detail(c.id), c);
-      void qc.invalidateQueries({ queryKey: keys.lists });
+      putConversation(qc, c);
       const missing = people.list.length - ((c.group?.size ?? people.list.length + 1) - 1);
       if (missing > 0)
         toast.warning('O grupo foi criado, mas nem todos entraram. Convide pelo link, nos dados do grupo.');
@@ -98,15 +96,7 @@ export function NewGroupPanel({
             </Field>
             {connections.length > 1 && (
               <Field label="Número do escritório" htmlFor="wa-group-number">
-                <Select
-                  id="wa-group-number"
-                  value={connectionId}
-                  onChange={(e) => setChosen(e.target.value)}
-                  options={connections.map((c) => ({
-                    value: c.id,
-                    label: [c.name, c.displayPhone].filter(Boolean).join(' · '),
-                  }))}
-                />
+                <Select id="wa-group-number" {...select} />
               </Field>
             )}
             <p className="m-0 text-[13px] text-muted-foreground">
@@ -120,14 +110,7 @@ export function NewGroupPanel({
       ) : (
         <>
           <ChosenPeople people={people} />
-          <People
-            q={q}
-            onSearch={setQ}
-            number={null}
-            pending={undefined}
-            chosen={people.keys}
-            onPick={people.toggle}
-          />
+          <People q={q} onSearch={setQ} chosen={people.keys} onPick={people.toggle} />
           {people.list.length > 0 && (
             <div className="border-t border-border p-3">
               <Button className="w-full" onClick={() => setNaming(true)}>

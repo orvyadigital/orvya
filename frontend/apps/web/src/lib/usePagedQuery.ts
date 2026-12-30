@@ -92,14 +92,10 @@ export function usePagedQuery<P extends CursorPage<unknown>>({
     lastScope.current = { query: scope, route: routeScope };
     if (!restoring && storedPage !== 1) update(1);
   }, [scope, routeScope, changed, restoring, storedPage]);
+  const offset = (page - 1) * pageSize;
   const query = useQuery({
     queryKey: [...queryKey, { page, pageSize }],
-    queryFn: ({ signal }) =>
-      queryFn(
-        { limit: pageSize, cursor: offsetCursor((page - 1) * pageSize) },
-        signal,
-        (page - 1) * pageSize,
-      ),
+    queryFn: ({ signal }) => queryFn({ limit: pageSize, cursor: offsetCursor(offset) }, signal, offset),
     enabled,
     refetchInterval:
       typeof refetchInterval === 'function'

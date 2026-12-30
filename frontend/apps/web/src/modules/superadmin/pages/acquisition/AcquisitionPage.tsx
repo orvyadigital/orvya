@@ -15,6 +15,7 @@ import {
 } from '@orvya/ui';
 import { formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { date } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms } from '../../ui';
 
 export const DIMENSIONS = [
@@ -180,9 +181,7 @@ function AcquisitionReportPage() {
         ] as Column<AcquisitionRow>[])
       : []),
   ];
-  const period = report.data
-    ? `${report.data.from.split('-').reverse().join('/')} a ${report.data.to.split('-').reverse().join('/')}`
-    : undefined;
+  const period = report.data ? `${date(report.data.from)} a ${date(report.data.to)}` : undefined;
   return (
     // Os cartões não têm margem própria: o espaço entre os blocos vem daqui, igual ao das abas (mb-5).
     <div className="flex flex-col gap-5">

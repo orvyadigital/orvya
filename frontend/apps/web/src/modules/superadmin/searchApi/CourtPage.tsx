@@ -12,13 +12,14 @@ import {
   SettingsForm,
   Status,
   TestButton,
+  number,
+  periodOf,
   testRow,
   usd,
   useData,
   when,
   type FormField,
   type Page,
-  type Period,
   type Test,
 } from './common';
 type Stats = {
@@ -109,8 +110,7 @@ export default function CourtPage() {
 }
 function Court({ slug }: { slug: string }) {
   const f = useQueryFilters({ period: '7d' });
-  const period = (['24h', '7d', '30d', 'all'].includes(f.values.period) ? f.values.period : '7d') as Period;
-  const setPeriod = (value: Period) => f.set({ period: value });
+  const period = periodOf(f.values.period);
   const [page, setPage] = useState(1);
   const q = useData<Detail>(`/courts/${slug}`, { period });
   const events = useData<Page<Event>>(`/courts/${slug}/events`, { page, pageSize: 30 });
@@ -188,7 +188,7 @@ function Court({ slug }: { slug: string }) {
               meta={`${d.name} · ${d.systemLabel}`}
               action={
                 <>
-                  <PeriodSelect value={period} onChange={setPeriod} />
+                  <PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />
                   <OfficialLink href={d.portalUrl} label="Portal oficial" />
                 </>
               }
@@ -200,18 +200,18 @@ function Court({ slug }: { slug: string }) {
                     <span className="text-muted-foreground">{d.message}</span>
                   </span>,
                 ],
-                ['Consultas hoje', d.today.toLocaleString('pt-BR')],
-                ['Sucesso no período', d.stats.success.toLocaleString('pt-BR')],
-                ['Não encontrado no período', d.stats.notFound.toLocaleString('pt-BR')],
+                ['Consultas hoje', number(d.today)],
+                ['Sucesso no período', number(d.stats.success)],
+                ['Não encontrado no período', number(d.stats.notFound)],
                 [
                   'Erros no período',
                   <span key="e" className={d.stats.errors ? 'text-destructive' : undefined}>
-                    {d.stats.errors.toLocaleString('pt-BR')}
+                    {number(d.stats.errors)}
                   </span>,
                 ],
-                ['Escritórios atendidos', d.stats.officesServed.toLocaleString('pt-BR')],
-                ['Consultas reaproveitadas', d.stats.duplicatesAvoided.toLocaleString('pt-BR')],
-                ['CAPTCHAs evitados', d.stats.captchaAvoided.toLocaleString('pt-BR')],
+                ['Escritórios atendidos', number(d.stats.officesServed)],
+                ['Consultas reaproveitadas', number(d.stats.duplicatesAvoided)],
+                ['CAPTCHAs evitados', number(d.stats.captchaAvoided)],
                 [
                   'Custo no período (US$)',
                   d.stats.costUsd == null ? 'Sem custo informado' : usd(d.stats.costUsd, 4),

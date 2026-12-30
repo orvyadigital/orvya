@@ -6,7 +6,7 @@ import { siteUrl } from '@/lib/siteLinks';
 import { supportChat, useSupportChat, useSupportChatState } from '@/lib/supportChat';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
-import { lazy, Suspense, useCallback, useEffect, useState, type MouseEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BellIcon,
@@ -44,7 +44,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
 import { cn } from '@orvya/ui/lib/utils';
-import { ACTIVITY_TYPES } from '@orvya/shared';
+import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES } from '@orvya/shared';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import {
   DropdownMenu,
@@ -83,12 +83,12 @@ import { useLiveEvents } from '@/modules/alerts/live';
 import { NavigationBreadcrumb } from '@/components/NavigationBreadcrumb';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
+import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
 import { useMyPhoto } from '@/lib/myPhoto';
-import { ShellProfileButton } from './ShellUser';
+import { ShellProfileButton, useShellSignOut } from './ShellUser';
 import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { HoverMenu } from './HoverMenu';
 import { APP_NAV_ICONS } from './navIcons';
@@ -110,18 +110,12 @@ interface NavItem {
   countLabel?: string;
   /** Selo "Beta" logo depois do rótulo. */
   beta?: boolean;
-  /** Ponto de situação das buscas de processos (só no Monitor de buscas). */
+  /** Subitens: o item vira um grupo, que abre ao lado (no celular, embaixo). */
   children?: NavItem[];
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
   /** Caminho dentro do de cima que é de outro item. */
   except?: string;
-  /** Classes somadas às do rótulo (ex.: o degradê do Orvya IA). */
-  labelClassName?: string;
-  /** Classes somadas às do botão (ex.: as cores da marca no item do ODSign). */
-  className?: string;
-  /** Clique no item (ex.: o Orvya IA abre no modo escolhido em vez de ir para a tela cheia). */
-  onClick?: (e: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 /**
@@ -198,7 +192,7 @@ function SearchMonitorButton({ className }: { className?: string }) {
 
 /** Item da lista do "Mais": a altura, o ícone e o fundo do item do menu lateral. */
 const overflowItemClass =
-  "text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent";
+  'text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent';
 
 /** O mesmo selo do Orvya IA. No menu recuado, só com o ícone, ele não aparece. */
 const BetaBadge = () => (
@@ -343,17 +337,10 @@ function MainNavigation() {
     const active = isActive(i, child);
     return (
       <DropdownMenuItem key={i.to} asChild className={cn(overflowItemClass, className)} data-active={active}>
-        <NavLink
-          to={i.to}
-          aria-current={active ? 'page' : 'false'}
-          onClick={(event) => {
-            setExpandedGroup(null);
-            i.onClick?.(event);
-          }}
-        >
+        <NavLink to={i.to} aria-current={active ? 'page' : 'false'} onClick={() => setExpandedGroup(null)}>
           {i.icon}
           <span className="min-w-0 truncate">{i.label}</span>
-          <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+          <ShellNavCount count={i.count} label={i.countLabel} />
         </NavLink>
       </DropdownMenuItem>
     );
@@ -372,7 +359,7 @@ function MainNavigation() {
               <span className="truncate">{i.label}</span>
               {i.beta && <BetaBadge />}
             </span>
-            <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+            <ShellNavCount count={i.count} label={i.countLabel} />
             <ChevronRightIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
           </SidebarMenuButton>
         }
@@ -408,7 +395,7 @@ function MainNavigation() {
                 {i.beta && <BetaBadge />}
               </span>
               {/* Aberto, o contador fica só no subitem. */}
-              {expandedGroup !== i.to && <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />}
+              {expandedGroup !== i.to && <ShellNavCount count={i.count} label={i.countLabel} />}
               <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
             </SidebarMenuButton>
           </CollapsibleTrigger>
@@ -428,7 +415,7 @@ function MainNavigation() {
                       aria-current={isActive(child, true) ? 'page' : 'false'}
                     >
                       <span>{child.label}</span>
-                      <ShellNavCount count={child.count} label={child.countLabel ?? 'a tratar'} />
+                      <ShellNavCount count={child.count} label={child.countLabel} />
                     </NavLink>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
@@ -448,25 +435,17 @@ function MainNavigation() {
       )
     ) : (
       <SidebarMenuItem key={i.to}>
-        <SidebarMenuButton
-          tooltip={i.label}
-          asChild
-          className={cn(navItemClass, i.className)}
-          isActive={isActive(i)}
-        >
+        <SidebarMenuButton tooltip={i.label} asChild className={navItemClass} isActive={isActive(i)}>
           <NavLink
             to={i.to}
             aria-current={isActive(i) ? 'page' : 'false'}
-            onClick={(event) => {
-              // Ir para outro item recolhe o grupo aberto (CRM).
-              setExpandedGroup(null);
-              i.onClick?.(event);
-            }}
+            // Ir para outro item recolhe o grupo aberto (CRM).
+            onClick={() => setExpandedGroup(null)}
           >
             {i.icon}
             {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
-            <span className={cn('min-w-0 truncate text-sm', i.labelClassName)}>{i.label}</span>
-            <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+            <span className="min-w-0 truncate text-sm">{i.label}</span>
+            <ShellNavCount count={i.count} label={i.countLabel} />
           </NavLink>
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -504,7 +483,7 @@ function MainNavigation() {
                   >
                     <Icon name="ellipsis-h" />
                     <span className="min-w-0 flex-1 truncate text-sm">Mais</span>
-                    <ShellNavCount count={overflowCount} label="a tratar" />
+                    <ShellNavCount count={overflowCount} />
                     <ChevronRightIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
                   </SidebarMenuButton>
                 }
@@ -516,7 +495,7 @@ function MainNavigation() {
                         {i.icon}
                         <span className="min-w-0 truncate">{i.label}</span>
                         {i.beta && <BetaBadge />}
-                        <ShellNavCount count={i.count} label={i.countLabel ?? 'a tratar'} />
+                        <ShellNavCount count={i.count} label={i.countLabel} />
                       </DropdownMenuSubTrigger>
                       <DropdownMenuPortal>
                         <DropdownMenuSubContent>
@@ -561,7 +540,7 @@ function Header() {
   useEffect(() => {
     setNotificationsOpen(false);
   }, [location.pathname]);
-  const signOut = useSignOut();
+  const signOut = useShellSignOut();
   const confirm = useConfirm();
   const mobileSearch = useMobileHeaderSearch();
   const switchTenant = async (tenantId: string) => {
@@ -578,6 +557,7 @@ function Header() {
       toast.error(errorMessage(e), { id });
     }
   };
+  const activityTypes = ACTIVITY_TYPES.filter((type) => perms.canCreateActivity(type));
   const addItems = (
     <>
       <DropdownMenuGroup aria-label="Processos e atendimentos">
@@ -591,22 +571,15 @@ function Header() {
           Atendimento
         </DropdownMenuItem>
       </DropdownMenuGroup>
-      {ACTIVITY_TYPES.some((type) => perms.canCreateActivity(type)) && (
+      {activityTypes.length > 0 && (
         <>
           <DropdownMenuSeparator />
           <DropdownMenuGroup aria-label="Atividades">
-            {perms.canCreateActivity('TASK') && (
-              <DropdownMenuItem onSelect={() => quickAdd('TASK', pageContext)}>Tarefa</DropdownMenuItem>
-            )}
-            {perms.canCreateActivity('EVENT') && (
-              <DropdownMenuItem onSelect={() => quickAdd('EVENT', pageContext)}>Evento</DropdownMenuItem>
-            )}
-            {perms.canCreateActivity('DEADLINE') && (
-              <DropdownMenuItem onSelect={() => quickAdd('DEADLINE', pageContext)}>Prazo</DropdownMenuItem>
-            )}
-            {perms.canCreateActivity('HEARING') && (
-              <DropdownMenuItem onSelect={() => quickAdd('HEARING', pageContext)}>Audiência</DropdownMenuItem>
-            )}
+            {activityTypes.map((type) => (
+              <DropdownMenuItem key={type} onSelect={() => quickAdd(type, pageContext)}>
+                {ACTIVITY_TYPE_LABEL[type]}
+              </DropdownMenuItem>
+            ))}
             {pageContext && perms.canCreateActivity('RECORD') && (
               <DropdownMenuItem onSelect={() => quickAdd('RECORD', pageContext)}>Registro</DropdownMenuItem>
             )}
@@ -773,17 +746,7 @@ function Header() {
               </>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              onSelect={async () => {
-                if (!(await draftRegistry.requestExit(confirm))) return;
-                try {
-                  await signOut();
-                  navigate('/login');
-                } catch (error) {
-                  toast.error(errorMessage(error));
-                }
-              }}
-            >
+            <DropdownMenuItem onSelect={() => void signOut()}>
               <LogOutIcon />
               Sair
             </DropdownMenuItem>
@@ -791,7 +754,6 @@ function Header() {
         </DropdownMenu>
       </div>
       {mobileSearch.dialog}
-      <Suspense fallback={null}></Suspense>
       <NotificationsPanel
         open={notificationsOpen}
         onClose={closeNotifications}

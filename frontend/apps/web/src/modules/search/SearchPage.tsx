@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import { plural } from '@/lib/format';
-import { SearchBox } from '@orvya/ui';
-import { TabPanel } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -13,9 +11,11 @@ import {
   Icon,
   PageHeader,
   Pagination,
+  SearchBox,
   Sub,
   Table,
   TableCount,
+  TabPanel,
   Tabs,
   type BadgeTone,
 } from '@orvya/ui';
@@ -81,7 +81,10 @@ export default function SearchPage() {
   // Na aba Todos, os tipos com mais resultados do que os mostrados: a aba de cada um traz todos.
   const cut =
     type === 'all'
-      ? TABS.filter((t) => t.key !== 'all' && (data?.totals?.[t.key as SearchResult['type']] ?? 0) > PER_TYPE)
+      ? TABS.flatMap(({ key, label }) => {
+          const count = key === 'all' ? 0 : (data?.totals?.[key] ?? 0);
+          return count > PER_TYPE ? [{ key, label, count }] : [];
+        })
       : [];
   const set = (k: string, v: string) => {
     const n = new URLSearchParams(sp);
@@ -103,7 +106,7 @@ export default function SearchPage() {
         <SearchBox
           inputLabel="Pesquisar"
           value={text}
-          onChange={(value) => setText(value)}
+          onChange={setText}
           onClear={() => {
             setText('');
             set('q', '');
@@ -192,8 +195,7 @@ export default function SearchPage() {
                   <span>Esta aba mostra os {PER_TYPE} primeiros de cada tipo. Ver todos:</span>
                   {cut.map((t) => (
                     <Button key={t.key} variant="link" onClick={() => set('type', t.key)}>
-                      {t.label} (
-                      {(data?.totals?.[t.key as SearchResult['type']] ?? 0).toLocaleString('pt-BR')})
+                      {t.label} ({t.count.toLocaleString('pt-BR')})
                     </Button>
                   ))}
                 </div>

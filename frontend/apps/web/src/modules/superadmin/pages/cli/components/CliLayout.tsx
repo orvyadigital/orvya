@@ -1,5 +1,6 @@
 import { Fragment, useRef, type FunctionComponent, type KeyboardEvent, type PointerEvent } from 'react';
 import { isLeaf, terminals, type Pane, type Split } from '../lib/layout';
+import { followPointer } from '../lib/pointer';
 import { observer } from '../lib/reactive';
 import { CliPane } from './CliPane';
 import { useCli } from './context';
@@ -27,18 +28,10 @@ const CliSplit = observer(function CliSplit({ split }: { split: Split }) {
   const both = (index: number) => split.sizes[index] + split.sizes[index + 1];
 
   const pull = (e: PointerEvent<HTMLElement>, index: number) => {
-    e.preventDefault();
-    const handle = e.currentTarget;
     const from = row ? e.clientX : e.clientY;
     const start = split.sizes[index];
     const total = length();
-    const move = (m: globalThis.PointerEvent) =>
-      set(index, start + ((row ? m.clientX : m.clientY) - from) / total);
-    handle.setPointerCapture(e.pointerId);
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), {
-      once: true,
-    });
+    followPointer(e, (m) => set(index, start + ((row ? m.clientX : m.clientY) - from) / total));
   };
   const onKey = (e: KeyboardEvent, index: number) => {
     const steps: { [key: string]: number } = {

@@ -24,10 +24,6 @@ function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimit
   );
 }
 
-function AlertDialogTrigger({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Trigger>) {
-  return <AlertDialogPrimitive.Trigger data-slot="alert-dialog-trigger" {...props} />;
-}
-
 function AlertDialogPortal({ children, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Portal>) {
   const presentation = useModalPresentation();
   if (!presentation.open || !presentation.registered) return null;
@@ -79,60 +75,15 @@ function AlertDialogContent({
         )}
         {...props}
         {...presentation.contentProps}
-        onOpenAutoFocus={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else (props.onOpenAutoFocus ?? focusPanelOnOpen)(event);
-        }}
+        onOpenAutoFocus={presentation.whenActive(props.onOpenAutoFocus ?? focusPanelOnOpen)}
         style={{ ...props.style, ...presentation.contentProps.style }}
         onFocusCapture={(event) => {
           presentation.contentProps.onFocusCapture(event);
           props.onFocusCapture?.(event);
         }}
-        onEscapeKeyDown={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else props.onEscapeKeyDown?.(event);
-        }}
+        onEscapeKeyDown={presentation.whenActive(props.onEscapeKeyDown)}
       />
     </AlertDialogPortal>
-  );
-}
-
-function AlertDialogHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="alert-dialog-header"
-      className={cn(
-        'grid grid-rows-[auto_1fr] place-items-start gap-1 text-left has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-4 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-left sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function AlertDialogFooter({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="alert-dialog-footer"
-      className={cn(
-        'flex flex-row flex-wrap items-center justify-end gap-2 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 max-sm:[&>*]:flex-1',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function AlertDialogMedia({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="alert-dialog-media"
-      className={cn(
-        "mb-2 inline-flex size-8 items-center justify-center rounded-md bg-muted sm:group-data-[size=default]/alert-dialog-content:row-span-2 *:[:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
-        className,
-      )}
-      {...props}
-    />
   );
 }
 
@@ -146,36 +97,6 @@ function AlertDialogTitle({ className, ...props }: React.ComponentProps<typeof A
       )}
       {...props}
     />
-  );
-}
-
-function AlertDialogDescription({
-  className,
-  ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Description>) {
-  return (
-    <AlertDialogPrimitive.Description
-      data-slot="alert-dialog-description"
-      className={cn(
-        'text-sm font-light text-balance text-muted-foreground [overflow-wrap:anywhere] md:text-pretty *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function AlertDialogAction({
-  className,
-  variant = 'default',
-  size = 'sm',
-  ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
-  Pick<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {
-  return (
-    <Button variant={variant} size={size} asChild>
-      <AlertDialogPrimitive.Action data-slot="alert-dialog-action" className={cn(className)} {...props} />
-    </Button>
   );
 }
 
@@ -195,15 +116,9 @@ function AlertDialogCancel({
 
 export {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
   AlertDialogOverlay,
   AlertDialogPortal,
   AlertDialogTitle,
-  AlertDialogTrigger,
 };

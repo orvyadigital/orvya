@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 
 /**
  * Ícones das marcas de calendário (12/12/2026), desenhados em SVG a partir dos ícones oficiais, nas cores das marcas e
@@ -25,20 +25,17 @@ const BRAND = {
 
 const WEEKDAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 
-type BrandIconProps = { size?: number; className?: string };
+const BrandIcon = ({ children }: { children: ReactNode }) => (
+  <svg width={18} height={18} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    {children}
+  </svg>
+);
 
 /** Apple Calendar: o quadro branco com o dia da semana em vermelho e o dia do mês, com a data de hoje como no original. */
-export function AppleCalendarIcon({ size = 18, className }: BrandIconProps) {
+export function AppleCalendarIcon() {
   const today = new Date();
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
+    <BrandIcon>
       <rect x="0.5" y="0.5" width="31" height="31" rx="7" fill={BRAND.white} stroke={BRAND.appleBorder} />
       <text
         x="16"
@@ -62,7 +59,7 @@ export function AppleCalendarIcon({ size = 18, className }: BrandIconProps) {
       >
         {today.getDate()}
       </text>
-    </svg>
+    </BrandIcon>
   );
 }
 
@@ -70,17 +67,10 @@ export function AppleCalendarIcon({ size = 18, className }: BrandIconProps) {
  * Google Calendar: o quadro branco com o "31" azul, as bordas nas cores do Google e o canto dobrado vermelho. O recorte
  * arredondado usa um id próprio por instância.
  */
-export function GoogleCalendarIcon({ size = 18, className }: BrandIconProps) {
+export function GoogleCalendarIcon() {
   const clip = `gcal-${useId().replace(/:/g, '')}`;
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
+    <BrandIcon>
       <defs>
         <clipPath id={clip}>
           <rect width="32" height="32" rx="4" />
@@ -106,21 +96,14 @@ export function GoogleCalendarIcon({ size = 18, className }: BrandIconProps) {
       >
         31
       </text>
-    </svg>
+    </BrandIcon>
   );
 }
 
 /** Outlook: o quadro azul-escuro com o "O" branco à frente do envelope azul, nas cores da Microsoft. */
-export function OutlookIcon({ size = 18, className }: BrandIconProps) {
+export function OutlookIcon() {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
+    <BrandIcon>
       <rect x="9" y="3" width="21" height="26" rx="2.5" fill={BRAND.outlookBack} />
       <rect x="9" y="3" width="21" height="9" rx="2.5" fill={BRAND.outlookTop} />
       <path
@@ -134,6 +117,6 @@ export function OutlookIcon({ size = 18, className }: BrandIconProps) {
       />
       <rect x="2" y="8" width="16" height="16" rx="2.5" fill={BRAND.outlookFront} />
       <ellipse cx="10" cy="16" rx="3.6" ry="4.4" fill="none" stroke={BRAND.white} strokeWidth="2.2" />
-    </svg>
+    </BrandIcon>
   );
 }

@@ -40,7 +40,7 @@ export function DeckCard({
   description?: string;
   media?: ReactNode;
   action?: ReactNode;
-  dismiss?: { label?: string; onClick: () => void; disabled?: boolean };
+  dismiss?: { onClick: () => void; disabled?: boolean };
 }) {
   const place = deckPlace(spot);
   const back = place === 'back';
@@ -76,7 +76,7 @@ export function DeckCard({
                 disabled={dismiss.disabled}
                 onClick={dismiss.onClick}
               >
-                {dismiss.label ?? 'Dispensar'}
+                Dispensar
               </button>
             )}
           </div>

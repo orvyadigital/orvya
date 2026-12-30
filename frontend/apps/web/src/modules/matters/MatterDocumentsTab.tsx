@@ -14,7 +14,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import type { DocumentItem } from '../documents/types';
 import type { QuickAddKind } from '@/app/quickAdd';
 import { SectionAction } from '@/components/SectionAction';
-import { plural } from './types';
+import { plural } from '@/lib/format';
 
 export function MatterDocumentsTab({
   matterId,
@@ -53,20 +53,16 @@ export function MatterDocumentsTab({
       ),
   });
   const rows = list.data?.items ?? [];
-  // PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); links, na hora; os demais arquivos são baixados.
-  const open = (d: DocumentItem) => {
-    if (viewDocument(d, () => void qc.invalidateQueries({ queryKey: ['documents'] }))) return;
-    if (d.kind === 'LINK' && d.url) return void openDocument(d).catch((e) => toast.error(errorMessage(e)));
-    void toast
-      .promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' })
-      .catch(() => undefined);
-  };
   const download = (d: DocumentItem) =>
     d.kind === 'LINK' && d.url
       ? openDocument(d).catch((e) => toast.error(errorMessage(e)))
       : toast
           .promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' })
           .catch(() => undefined);
+  // PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); links, na hora; os demais arquivos são baixados.
+  const open = (d: DocumentItem) => {
+    if (!viewDocument(d, () => void qc.invalidateQueries({ queryKey: ['documents'] }))) void download(d);
+  };
   return (
     <div className="min-w-0">
       <div className="page-toolbar mb-4">

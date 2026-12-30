@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { INVOICE_OPEN } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { ME_KEY } from '@/lib/auth';
 import { date, time } from '@/lib/format';
@@ -19,6 +20,9 @@ export interface PlanInvoice {
   failureReason?: string | null;
   simulated?: boolean;
 }
+
+export const isInvoiceOpen = (invoice: Pick<PlanInvoice, 'status'>) =>
+  (INVOICE_OPEN as readonly string[]).includes(invoice.status);
 
 export interface SubscriptionView {
   mode: 'SIMULATED' | 'SANDBOX' | 'PRODUCTION';

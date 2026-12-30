@@ -1,4 +1,4 @@
-import { PixModal as InvoicePixModal } from '@/modules/plan/components/InvoicePayment';
+import { PixModal } from '@/modules/plan/components/InvoicePayment';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -120,6 +120,9 @@ export function invoiceMenu(
   ];
 }
 
+/** Quanto ainda pode ser estornado da fatura. */
+const refundableValue = (inv: Invoice) => Number(inv.value) - Number(inv.refundedValue ?? 0);
+
 /** Modal das ações; `action` nulo = fechado. */
 export function InvoiceActionModal({
   invoice,
@@ -149,12 +152,15 @@ export function InvoiceActionModal({
     setReason('');
     setTo('');
     setPayDate(todayIso());
-    const remaining = Number(invoice.value) - Number(invoice.refundedValue ?? 0);
-    setValue(action === 'refund' ? remaining.toFixed(2) : Number(invoice.value).toFixed(2));
+    setValue(action === 'refund' ? refundableValue(invoice).toFixed(2) : Number(invoice.value).toFixed(2));
     setNotify(false);
     setDue(invoice.dueDate?.slice(0, 10) ?? null);
   }
 
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['sa', 'invoices'] });
+    qc.invalidateQueries({ queryKey: ['sa', 'invoice'] });
+  };
   const m = useMutation({
     mutationFn: async () => {
       const id = invoice!.id;
@@ -221,16 +227,14 @@ export function InvoiceActionModal({
         simulateRefund: 'Estorno simulado.',
       };
       toast.success(msg[action!] ?? 'Feito.', { id: toastId });
-      qc.invalidateQueries({ queryKey: ['sa', 'invoices'] });
-      qc.invalidateQueries({ queryKey: ['sa', 'invoice'] });
+      refresh();
       onDone?.();
       onClose();
     },
     onError: (e, _v, toastId) => {
       toast.error(errorMessage(e), { id: toastId });
       // A recusa pode vir de uma situação que mudou no provedor (estorno já feito): a tela mostra a atual.
-      qc.invalidateQueries({ queryKey: ['sa', 'invoices'] });
-      qc.invalidateQueries({ queryKey: ['sa', 'invoice'] });
+      refresh();
     },
   });
 
@@ -246,11 +250,12 @@ export function InvoiceActionModal({
     retry: false,
   });
   if (!invoice || !action) return null;
-  if (action === 'pix') return <PixModal invoiceId={invoice.id} onClose={onClose} />;
+  // O mesmo diálogo acessível de PIX do escritório, com endpoint e cache administrativos.
+  if (action === 'pix') return <PixModal invoiceId={invoice.id} onClose={onClose} scope="platform" />;
   const [title, danger, label] = TITLES[action];
   let body: ReactNode = null;
   let disabled = false;
-  const max = Number(invoice.value) - Number(invoice.refundedValue ?? 0);
+  const max = refundableValue(invoice);
   switch (action) {
     case 'resend':
       disabled =
@@ -397,9 +402,4 @@ export function InvoiceActionModal({
       {body}
     </FormModal>
   );
-}
-
-/** O painel usa o mesmo diálogo acessível de PIX, com endpoint e cache administrativos. */
-function PixModal({ invoiceId, onClose }: { invoiceId: string; onClose: () => void }) {
-  return <InvoicePixModal invoiceId={invoiceId} onClose={onClose} scope="platform" />;
 }

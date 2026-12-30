@@ -6,7 +6,7 @@ import { runIdBatches } from '@/lib/bulkSelection';
 import { usePerms } from '@/lib/auth';
 import { api, errorMessage } from '@/lib/api';
 import { invalidateTagged, useTags, type TagEntity, type TagRef } from './api';
-import { TagDot } from './TagChips';
+import { TagLabel } from './TagChips';
 
 const NOUN: Record<TagEntity, [string, string]> = {
   CONTACT: ['contato', 'contatos'],
@@ -122,12 +122,7 @@ export function TagChoiceModal({
               return (
                 <Checkbox
                   key={tag.id}
-                  label={
-                    <span className="inline-flex items-center gap-1.5">
-                      <TagDot color={tag.color} />
-                      {tag.name}
-                    </span>
-                  }
+                  label={<TagLabel tag={tag} />}
                   checked={changed[tag.id] ?? state === 'all'}
                   indeterminate={changed[tag.id] === undefined && state === 'some'}
                   disabled={loading}

@@ -1,5 +1,3 @@
-/** Bibliotecas de canvas (terminal) precisam de sRGB; o preset fornece as cores em OKLCH. */
-
 /**
  * Modo escuro desligado: o app, o portal e o Super Admin ficam sempre no tema claro e o alternador (`ThemeToggle`) não
  * aparece. A preferência salva continua guardada e volta a valer se o modo escuro for religado.

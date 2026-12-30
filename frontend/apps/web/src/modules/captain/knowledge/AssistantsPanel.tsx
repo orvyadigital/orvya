@@ -11,7 +11,7 @@ import {
   TextInput,
 } from '@orvya/ui';
 import { CaptainMark } from '@/modules/captain/icons';
-import { ASSISTANTS_KEY, knowledgeApi, type Assistant } from './api';
+import { knowledgeApi, type Assistant } from './api';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import { useSave } from './useKnowledge';
 
@@ -71,7 +71,6 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
     const ok = await save(
       () => (draft.id ? knowledgeApi.updateAssistant(draft.id, body) : knowledgeApi.createAssistant(body)),
       draft.id ? 'Assistente salvo.' : 'Assistente criado.',
-      [ASSISTANTS_KEY],
     );
     if (ok) setDraft(null);
   };
@@ -122,7 +121,6 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
                     void save(
                       () => knowledgeApi.setDefaultAssistant(a.id),
                       `«${a.name}» é o assistente padrão.`,
-                      [ASSISTANTS_KEY],
                     ),
                 },
                 { label: 'Editar', onClick: () => setDraft(draftOf(a)) },
@@ -155,7 +153,6 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
                       void save(
                         () => knowledgeApi.updateAssistant(a.id, { enabled: v }),
                         v ? 'Orvya IA ligado.' : 'Orvya IA desligado.',
-                        [ASSISTANTS_KEY],
                       )
                     }
                     label={a.enabled ? 'Ligado' : 'Desligado'}
@@ -252,9 +249,7 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
         loading={saving}
         onConfirm={() => {
           if (!removing) return;
-          void save(() => knowledgeApi.removeAssistant(removing.id), 'Assistente excluído.', [
-            ASSISTANTS_KEY,
-          ]).then((ok) => {
+          void save(() => knowledgeApi.removeAssistant(removing.id), 'Assistente excluído.').then((ok) => {
             if (ok) setRemoving(null);
           });
         }}

@@ -14,32 +14,19 @@ import type { SearchResult } from '@/modules/search/types';
 /** Valor do `Command` sem opção ativa (nenhum item tem esse valor). */
 const NONE = '-';
 
-export type HeaderSearchResult = Omit<SearchResult, 'type'> & { type: string };
-
-/** Troca a origem dos resultados mantendo o mesmo campo e a mesma lista. Sem histórico e sem página de resultados. */
-export interface HeaderSearchSource {
-  key: string;
-  hint: string;
-  search: (term: string, signal: AbortSignal) => Promise<HeaderSearchResult[]>;
-}
-
 /**
- * Busca dos cabeçalhos no celular: o destino escolhido fecha o modal tanto no escritório quanto no painel. No celular o
- * modal fica preso ao topo: o campo não pula enquanto os resultados crescem, e a lista fica acima do teclado.
+ * Busca do cabeçalho no celular: o destino escolhido fecha o modal. O modal fica preso ao topo: o campo não pula
+ * enquanto os resultados crescem, e a lista fica acima do teclado.
  */
-export function useMobileHeaderSearch(source?: HeaderSearchSource) {
+export function useMobileHeaderSearch() {
   const { key } = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [key]);
   return {
     show: () => setOpen(true),
     dialog: (
-      <Modal
-        open={open}
-        title={source ? 'Pesquisar no painel' : 'Pesquisar no escritório'}
-        onClose={() => setOpen(false)}
-      >
-        <HeaderSearch source={source} inlineResults />
+      <Modal open={open} title="Pesquisar no escritório" onClose={() => setOpen(false)}>
+        <HeaderSearch inlineResults />
       </Modal>
     ),
   };
@@ -50,15 +37,7 @@ export function useMobileHeaderSearch(source?: HeaderSearchSource) {
  * com `Command`. O teclado é tratado aqui para manter o comportamento original: nenhuma sugestão vem
  * pré-selecionada, Enter sem sugestão ativa abre a página de resultados e Esc fecha só a lista.
  */
-export function HeaderSearch({
-  className,
-  source,
-  inlineResults,
-}: {
-  className?: string;
-  source?: HeaderSearchSource;
-  inlineResults?: boolean;
-}) {
+export function HeaderSearch({ className, inlineResults }: { className?: string; inlineResults?: boolean }) {
   const me = useMe();
   const navigate = useNavigate();
   const location = useLocation();
@@ -69,32 +48,30 @@ export function HeaderSearch({
   const [active, setActive] = useState(-1);
   const term = text.trim();
   const debounced = useDebounced(term, 250);
-  const canSearch = term.length >= 2 || (!source && parseMatterRecordNumber(term) !== null);
-  const showAll = !source && canSearch;
-  // Sem termo não há o que sugerir (desde 09/12/2026, sem as pesquisas recentes): a lista só abre com algo digitado,
-  // ou com a dica de uma origem própria (a busca do painel).
-  const show = open && (!!term || !!source);
+  const canSearch = term.length >= 2 || parseMatterRecordNumber(term) !== null;
+  // Sem termo não há o que sugerir (desde 09/12/2026, sem as pesquisas recentes): a lista só abre com algo digitado.
+  const show = open && !!term;
   const query = useQuery({
-    queryKey: ['search', 'header', source?.key, me.user.id, me.tenant?.id, debounced],
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<HeaderSearchResult[]> =>
-      source
-        ? source.search(debounced, signal)
-        : api.get<SearchResult[]>('/search', { q: debounced, type: 'all', limit: 3 }, { signal }),
+    queryKey: ['search', 'header', me.user.id, me.tenant?.id, debounced],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      api.get<SearchResult[]>('/search', { q: debounced, type: 'all', limit: 3 }, { signal }),
     enabled: show && canSearch && debounced === term,
     staleTime: 30_000,
     retry: false,
   });
   const pending = canSearch && (debounced !== term || query.isFetching);
-  const results = !pending && debounced === term ? (query.data ?? []).slice(0, source ? 12 : 8) : [];
-  const optionCount = term ? results.length + (showAll ? 1 : 0) : 0;
+  const results = !pending && debounced === term ? (query.data ?? []).slice(0, 8) : [];
+  const optionCount = results.length + (canSearch ? 1 : 0);
   // Opções navegáveis na ordem do DOM: resultados e, por último, "Ver todos os resultados".
   const option = (index: number) =>
     list?.querySelectorAll<HTMLElement>('[cmdk-item]:not([aria-disabled="true"])')[index];
 
-  useEffect(() => {
+  const close = () => {
     setOpen(false);
     setActive(-1);
-  }, [location.pathname, location.search]);
+  };
+
+  useEffect(close, [location.pathname, location.search]);
   useEffect(() => {
     const shortcut = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return;
@@ -112,8 +89,7 @@ export function HeaderSearch({
       const target = event.target as Node;
       if (form.current?.contains(target) || list?.closest('[data-slot="popover-content"]')?.contains(target))
         return;
-      setOpen(false);
-      setActive(-1);
+      close();
     };
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
@@ -122,35 +98,25 @@ export function HeaderSearch({
     if (show && active >= 0) option(active)?.scrollIntoView?.({ block: 'nearest' });
   });
 
-  const allResults = (searchTerm = term) => {
-    if (source) {
-      if (results.length) choose(0);
-      return;
-    }
-    if (searchTerm === term && !canSearch) return;
-    if (!searchTerm) return;
-    setOpen(false);
-    setActive(-1);
-    navigate(`/app/search?q=${encodeURIComponent(searchTerm)}`);
+  const allResults = () => {
+    if (!canSearch) return;
+    close();
+    navigate(`/app/search?q=${encodeURIComponent(term)}`);
   };
   const choose = (index: number) => {
-    if (term && index >= results.length) {
+    const result = results[index];
+    if (!result) {
       allResults();
       return;
     }
-    const result = results[index];
-    if (!result) return;
-    setOpen(false);
+    close();
     setText('');
-    setActive(-1);
     navigate(result.link);
   };
   const message = !term
-    ? (source?.hint ?? null)
+    ? null
     : !canSearch
-      ? source
-        ? 'Digite ao menos 2 caracteres.'
-        : 'Digite ao menos 2 caracteres ou o número da ficha.'
+      ? 'Digite ao menos 2 caracteres ou o número da ficha.'
       : pending
         ? 'Pesquisando…'
         : query.isError
@@ -197,8 +163,7 @@ export function HeaderSearch({
         } else if (event.key === 'Escape' && show) {
           event.preventDefault();
           event.stopPropagation();
-          setOpen(false);
-          setActive(-1);
+          close();
         }
       }}
     />
@@ -244,12 +209,12 @@ export function HeaderSearch({
                 </span>
               </CommandItem>
             ))}
-          {term && showAll && (
+          {canSearch && (
             <CommandItem
               value={`opcao-${results.length}`}
               className="cursor-pointer justify-between text-primary-text data-[selected=true]:text-primary-text-hover"
               onMouseDown={keepFocus}
-              onSelect={() => allResults()}
+              onSelect={allResults}
             >
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 Ver todos os resultados para “<b className="font-semibold">{term}</b>”

@@ -16,59 +16,19 @@ function RgpsGate({ children }: { children: ReactNode }) {
   return useRgpsEnabled() ? <>{children}</> : <Navigate to="/app/calculos" replace />;
 }
 
+const gated = (page: ReactNode) => <RgpsGate>{page}</RgpsGate>;
+
 export const routes: RouteObject[] = [
   { path: 'calculos', element: <Home /> },
   { path: 'calculos/atualizacao', element: <List /> },
   { path: 'calculos/novo', element: <Form key="new" /> },
-  {
-    path: 'calculos/meus',
-    element: (
-      <RgpsGate>
-        <Saved />
-      </RgpsGate>
-    ),
-  },
+  { path: 'calculos/meus', element: gated(<Saved />) },
   { path: 'calculos/rgps', element: <Navigate to="/app/calculos" replace /> },
-  {
-    path: 'calculos/rgps/beneficios',
-    element: (
-      <RgpsGate>
-        <Benefits key="new" />
-      </RgpsGate>
-    ),
-  },
-  {
-    path: 'calculos/rgps/beneficios/:id',
-    element: (
-      <RgpsGate>
-        <Benefits />
-      </RgpsGate>
-    ),
-  },
-  {
-    path: 'calculos/rgps/atrasados',
-    element: (
-      <RgpsGate>
-        <Arrears key="new" />
-      </RgpsGate>
-    ),
-  },
-  {
-    path: 'calculos/rgps/atrasados/:id',
-    element: (
-      <RgpsGate>
-        <Arrears />
-      </RgpsGate>
-    ),
-  },
-  {
-    path: 'calculos/rgps/utilidades',
-    element: (
-      <RgpsGate>
-        <Utilities />
-      </RgpsGate>
-    ),
-  },
+  { path: 'calculos/rgps/beneficios', element: gated(<Benefits key="new" />) },
+  { path: 'calculos/rgps/beneficios/:id', element: gated(<Benefits />) },
+  { path: 'calculos/rgps/atrasados', element: gated(<Arrears key="new" />) },
+  { path: 'calculos/rgps/atrasados/:id', element: gated(<Arrears />) },
+  { path: 'calculos/rgps/utilidades', element: gated(<Utilities />) },
   { path: 'calculos/:id', element: <Form /> },
   { path: 'calculos/:id/memoria', element: <Memory /> },
 ];

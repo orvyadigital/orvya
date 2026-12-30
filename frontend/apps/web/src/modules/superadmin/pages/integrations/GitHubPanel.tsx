@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Button, Card, Field, PasswordInput, Switch, useConfirm, useToast } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { Badge, Button, Card, Field, PasswordInput, Switch, useConfirm } from '@orvya/ui';
+import { api } from '@/lib/api';
 import { useSaPerms } from '../../ui';
 import { relative } from '@/lib/format';
-import { useConnectionTest, useIntegrationToggle } from './shared';
+import { useConnectionTest, useIntegrationMutation, useIntegrationToggle } from './shared';
 import type { GitHubConfig } from './types';
 
 /**
@@ -12,33 +11,18 @@ import type { GitHubConfig } from './types';
  */
 export function GitHubPanel({ config: c }: { config: GitHubConfig }) {
   const perms = useSaPerms();
-  const toast = useToast();
   const confirm = useConfirm();
-  const qc = useQueryClient();
   const test = useConnectionTest();
   const toggle = useIntegrationToggle();
   const [token, setToken] = useState('');
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-  };
-  const save = useMutation({
-    mutationFn: () => api.put('/superadmin/integrations/github', { token }),
-    onMutate: () => toast.loading('Salvando o token…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Token salvo. Teste a conexão para conferir o acesso ao repositório.', { id });
-      setToken('');
-      refresh();
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  const save = useIntegrationMutation(() => api.put('/superadmin/integrations/github', { token }), {
+    loading: 'Salvando o token…',
+    success: 'Token salvo. Teste a conexão para conferir o acesso ao repositório.',
+    onDone: () => setToken(''),
   });
-  const remove = useMutation({
-    mutationFn: () => api.del('/superadmin/integrations/github'),
-    onMutate: () => toast.loading('Removendo o token…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Token removido do painel.', { id });
-      refresh();
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  const remove = useIntegrationMutation(() => api.del('/superadmin/integrations/github'), {
+    loading: 'Removendo o token…',
+    success: 'Token removido do painel.',
   });
   const ro = !perms.canWrite;
   const fromEnv = c.tokenSource === 'env';

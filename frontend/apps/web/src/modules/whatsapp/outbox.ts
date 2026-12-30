@@ -2,9 +2,9 @@ import { useSyncExternalStore } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { ME_KEY, type Me } from '@/lib/auth';
-import { sessionContext } from '@/lib/sessionContext';
 import { keys, newClientId, putMessage, type Message } from './api';
 import { chatPrefs } from './browserPush';
+import { scope } from './drafts';
 import type { Mention } from './mentions';
 import { playSent } from './sendSound';
 
@@ -34,15 +34,12 @@ export type Outgoing = Content & {
 /*
  * Envios em andamento, fora dos componentes: trocar de conversa no meio não perde a mensagem nem o aviso de falha. Cada
  * conversa envia uma por vez, na ordem em que a pessoa escreveu. O `clientId` é o mesmo ao tentar de novo, e o servidor
- * não envia duas vezes o mesmo.
+ * não envia duas vezes o mesmo. A chave leva a sessão: outra pessoa no mesmo navegador não vê o que ficou desta.
  */
 const items = new Map<string, Outgoing[]>();
 const queues = new Map<string, Promise<unknown>>();
 const listeners = new Set<() => void>();
 const NONE: Outgoing[] = [];
-
-/** Conversa na sessão atual: outra pessoa no mesmo navegador não vê o que ficou desta. */
-const scope = (conversationId: string) => `${sessionContext.identity() ?? ''}:${conversationId}`;
 
 function change(key: string, update: (list: Outgoing[]) => Outgoing[]) {
   const next = update(items.get(key) ?? NONE);

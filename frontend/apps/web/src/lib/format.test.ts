@@ -1,13 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  bytes,
-  combineDateTime,
-  date,
-  hhmmToMinutes,
-  isCivilDate,
-  setTimeZone,
-  splitDateTime,
-} from './format';
+import { bytes, combineDateTime, date, isCivilDate, setTimeZone, splitDateTime } from './format';
 afterEach(() => setTimeZone(null));
 describe('datas civis, instantes e duração', () => {
   it.each(['America/Sao_Paulo', 'America/Manaus', 'Europe/Lisbon'])(
@@ -36,11 +28,9 @@ describe('datas civis, instantes e duração', () => {
     setTimeZone('America/Manaus');
     expect(splitDateTime('2026-10-29T02:30:00Z').time).toBe('22:30');
   });
-  it('rejeita datas impossíveis e minutos fora de faixa', () => {
+  it('rejeita datas impossíveis', () => {
     expect(isCivilDate('2026-02-31')).toBe(false);
     expect(isCivilDate('2024-02-29')).toBe(true);
-    expect(hhmmToMinutes('00:99')).toBeNaN();
-    expect(hhmmToMinutes('01:39')).toBe(99);
     expect(() => combineDateTime('31/02/2026', '09:00')).toThrow();
   });
 });

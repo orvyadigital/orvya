@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Badge, Banner, Button, Card, Field, FormModal, TextInput, useToast } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { Badge, Banner, Button, Card, Field, FormModal, TextInput } from '@orvya/ui';
+import { api } from '@/lib/api';
 import { bytes, dateTime } from '@/lib/format';
 import { StatusBadge, useSaPerms } from '../../ui';
 import { billingPath } from '../../paths';
@@ -16,60 +15,85 @@ import {
 } from './modals';
 import {
   COPY_STATUS_LABEL,
+  code,
   copyActive,
+  lastTestLabel,
+  useIntegrationMutation,
   type IntegrationTest,
   type Integrations,
   type StorageView,
 } from './shared';
 
 type Row = [ReactNode, ReactNode];
-const code = (value: string | null | undefined) =>
-  value ? <code className="text-xs break-all">{value}</code> : '—';
-const lastTestLabel = (last: { ok: boolean; at: string; error?: string } | null) =>
-  last ? (
-    <span className={last.ok ? undefined : 'text-destructive'}>
-      {last.ok ? 'Aprovado' : (last.error ?? 'Falhou')} · {dateTime(last.at)}
-    </span>
-  ) : (
-    'Nunca testado'
-  );
 
-/** Remoção de uma integração: um aviso do início ao fim e atualização do cartão. */
-function useRemoval(path: string, loading: string, success: string, onDone: () => void) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => api.del(path),
-    onMutate: () => toast.loading(loading),
-    onSuccess: (_r, _v, id) => {
-      toast.success(success, { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-      onDone();
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+/** Confirmação e remoção das credenciais de uma integração. */
+function RemovalModal({
+  open,
+  onClose,
+  path,
+  loading,
+  success,
+  title,
+  confirmLabel = 'Remover',
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  path: string;
+  loading: string;
+  success: string;
+  title: string;
+  confirmLabel?: string;
+  children: ReactNode;
+}) {
+  const remove = useIntegrationMutation(() => api.del(path), { loading, success, onDone: onClose });
+  return (
+    <FormModal
+      open={open}
+      onClose={onClose}
+      title={title}
+      danger
+      confirmLabel={confirmLabel}
+      loading={remove.isPending}
+      onConfirm={() => remove.mutate()}
+    >
+      <p className="m-0">{children}</p>
+    </FormModal>
+  );
 }
+
+/**
+ * Rodapé das integrações por Client ID e Client Secret: configurar, testar e remover. É uma função, e não um
+ * componente, para o `Card` enxergar quando não há ação a mostrar e dispensar o rodapé.
+ */
+const credentialsFooter = (
+  item: Integrations['google'] | Integrations['odsign'],
+  test: IntegrationTest,
+  canWrite: boolean,
+  onOpen: (modal: 'edit' | 'remove') => void,
+) => (
+  <>
+    {canWrite && item.source !== 'env' && <Button onClick={() => onOpen('edit')}>Configurar</Button>}
+    {item.clientId && (
+      <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
+        Testar credenciais
+      </Button>
+    )}
+    {canWrite && item.source === 'db' && (
+      <Button variant="destructive" onClick={() => onOpen('remove')}>
+        Remover
+      </Button>
+    )}
+  </>
+);
 
 export function AsaasTab({ a, test }: { a: Integrations['asaas']; test: IntegrationTest }) {
   const perms = useSaPerms();
-  const toast = useToast();
-  const qc = useQueryClient();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const webhook = useMutation({
-    mutationFn: () => api.post('/superadmin/integrations/asaas/webhook'),
-    onMutate: () => toast.loading('Configurando notificações de pagamento…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Notificações de pagamento configuradas.', { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  const webhook = useIntegrationMutation(() => api.post('/superadmin/integrations/asaas/webhook'), {
+    loading: 'Configurando notificações de pagamento…',
+    success: 'Notificações de pagamento configuradas.',
   });
-  const remove = useRemoval(
-    '/superadmin/integrations/asaas',
-    'Removendo chave Asaas…',
-    'Chave removida. Novas emissões dependem da reconexão.',
-    () => setModal(null),
-  );
   const sim = a.mode === 'SIMULATED';
   return (
     <>
@@ -147,20 +171,17 @@ export function AsaasTab({ a, test }: { a: Integrations['asaas']; test: Integrat
         )}
       </Card>
       {modal === 'edit' && <AsaasModal current={a} onClose={() => setModal(null)} />}
-      <FormModal
+      <RemovalModal
         open={modal === 'remove'}
         onClose={() => setModal(null)}
+        path="/superadmin/integrations/asaas"
+        loading="Removendo chave Asaas…"
+        success="Chave removida. Novas emissões dependem da reconexão."
         title="Remover chave Asaas da plataforma?"
-        danger
-        confirmLabel="Remover"
-        loading={remove.isPending}
-        onConfirm={() => remove.mutate()}
       >
-        <p className="m-0">
-          Novas emissões ficam indisponíveis até a reconexão. Assinaturas, cobranças anteriores e notificações
-          já configuradas são preservadas.
-        </p>
-      </FormModal>
+        Novas emissões ficam indisponíveis até a reconexão. Assinaturas, cobranças anteriores e notificações
+        já configuradas são preservadas.
+      </RemovalModal>
     </>
   );
 }
@@ -310,12 +331,6 @@ export function StorageTab({
 }) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const remove = useRemoval(
-    '/superadmin/integrations/storage',
-    'Voltando ao MinIO da instalação…',
-    'Armazenamento de volta ao MinIO da instalação.',
-    () => setModal(null),
-  );
   const canEdit = perms.canWrite && perms.canOperations;
   const external = storage.source === 'db';
   const copy = storage.copy;
@@ -388,20 +403,18 @@ export function StorageTab({
         )}
       </Card>
       {modal === 'edit' && <StorageModal current={storage} onClose={() => setModal(null)} />}
-      <FormModal
+      <RemovalModal
         open={modal === 'remove'}
         onClose={() => setModal(null)}
+        path="/superadmin/integrations/storage"
+        loading="Voltando ao MinIO da instalação…"
+        success="Armazenamento de volta ao MinIO da instalação."
         title="Voltar ao MinIO da instalação?"
-        danger
         confirmLabel="Voltar ao MinIO"
-        loading={remove.isPending}
-        onConfirm={() => remove.mutate()}
       >
-        <p className="m-0">
-          Novos arquivos voltam a ser gravados no MinIO. Os arquivos enviados enquanto o Amazon S3 estava
-          conectado continuam só no bucket {storage.bucket} e deixam de abrir até serem copiados de volta.
-        </p>
-      </FormModal>
+        Novos arquivos voltam a ser gravados no MinIO. Os arquivos enviados enquanto o Amazon S3 estava
+        conectado continuam só no bucket {storage.bucket} e deixam de abrir até serem copiados de volta.
+      </RemovalModal>
     </>
   );
 }
@@ -409,12 +422,6 @@ export function StorageTab({
 export function GoogleTab({ google, test }: { google: Integrations['google']; test: IntegrationTest }) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const remove = useRemoval(
-    '/superadmin/integrations/google',
-    'Removendo Login com Google…',
-    'Login com Google desativado e credenciais removidas.',
-    () => setModal(null),
-  );
   return (
     <>
       <Card
@@ -435,39 +442,20 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
           ['Origem JavaScript', code(google.javascriptOrigin)],
           ['Escopos', google.scopes.join(', ')],
         ]}
-        footer={
-          <>
-            {perms.canWrite && google.source !== 'env' && (
-              <Button onClick={() => setModal('edit')}>Configurar</Button>
-            )}
-            {google.clientId && (
-              <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
-                Testar credenciais
-              </Button>
-            )}
-            {perms.canWrite && google.source === 'db' && (
-              <Button variant="destructive" onClick={() => setModal('remove')}>
-                Remover
-              </Button>
-            )}
-          </>
-        }
+        footer={credentialsFooter(google, test, perms.canWrite, setModal)}
       />
       {modal === 'edit' && <GoogleModal current={google} onClose={() => setModal(null)} />}
-      <FormModal
+      <RemovalModal
         open={modal === 'remove'}
         onClose={() => setModal(null)}
+        path="/superadmin/integrations/google"
+        loading="Removendo Login com Google…"
+        success="Login com Google desativado e credenciais removidas."
         title="Remover Login com Google?"
-        danger
-        confirmLabel="Remover"
-        loading={remove.isPending}
-        onConfirm={() => remove.mutate()}
       >
-        <p className="m-0">
-          O botão "Entrar com Google" deixa de aparecer. As contas Google já conectadas continuam registradas
-          e voltam a funcionar se as credenciais forem configuradas de novo.
-        </p>
-      </FormModal>
+        O botão "Entrar com Google" deixa de aparecer. As contas Google já conectadas continuam registradas e
+        voltam a funcionar se as credenciais forem configuradas de novo.
+      </RemovalModal>
     </>
   );
 }
@@ -476,12 +464,6 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
 export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; test: IntegrationTest }) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const remove = useRemoval(
-    '/superadmin/integrations/odsign',
-    'Removendo o aplicativo do ODSign…',
-    'Credenciais do ODSign removidas: o botão Conectar com ODSign fica indisponível.',
-    () => setModal(null),
-  );
   return (
     <>
       <Card
@@ -510,23 +492,7 @@ export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; te
           ['URL dos eventos', code(odsign.eventsUrl)],
           ['Escopos', odsign.scopes.join(', ')],
         ]}
-        footer={
-          <>
-            {perms.canWrite && odsign.source !== 'env' && (
-              <Button onClick={() => setModal('edit')}>Configurar</Button>
-            )}
-            {odsign.clientId && (
-              <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
-                Testar credenciais
-              </Button>
-            )}
-            {perms.canWrite && odsign.source === 'db' && (
-              <Button variant="destructive" onClick={() => setModal('remove')}>
-                Remover
-              </Button>
-            )}
-          </>
-        }
+        footer={credentialsFooter(odsign, test, perms.canWrite, setModal)}
       />
       <Card
         title="Escritórios e eventos"
@@ -541,20 +507,17 @@ export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; te
         ]}
       />
       {modal === 'edit' && <OdsignModal current={odsign} onClose={() => setModal(null)} />}
-      <FormModal
+      <RemovalModal
         open={modal === 'remove'}
         onClose={() => setModal(null)}
+        path="/superadmin/integrations/odsign"
+        loading="Removendo o aplicativo do ODSign…"
+        success="Credenciais do ODSign removidas: o botão Conectar com ODSign fica indisponível."
         title="Remover o aplicativo do ODSign?"
-        danger
-        confirmLabel="Remover"
-        loading={remove.isPending}
-        onConfirm={() => remove.mutate()}
       >
-        <p className="m-0">
-          O botão Conectar com ODSign fica indisponível e as conexões dos escritórios param de renovar até as
-          credenciais voltarem. Os envelopes espelhados continuam no Orvya.
-        </p>
-      </FormModal>
+        O botão Conectar com ODSign fica indisponível e as conexões dos escritórios param de renovar até as
+        credenciais voltarem. Os envelopes espelhados continuam no Orvya.
+      </RemovalModal>
     </>
   );
 }

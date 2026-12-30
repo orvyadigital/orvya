@@ -8,6 +8,7 @@ import { canViewDocument, viewApiFile } from '@/components/document-viewer';
 import { OrvyaDocumentPicker, type OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { LinkedDocumentList } from './ActivityDocuments';
 import type { ActivityAttachment, ActivityDetail } from './api';
+import { linkPendingDocuments, uploadPendingAttachments } from './PendingAttachments';
 import { tabAction, tabStack } from './tabStyles';
 
 /**
@@ -36,49 +37,48 @@ export function ActivityAttachments({
   const busy = useRef(false);
   const toast = useToast();
   const queryClient = useQueryClient();
+  const start = () => {
+    busy.current = true;
+    onPendingChange?.(true);
+  };
   const finish = () => {
     busy.current = false;
     onPendingChange?.(false);
   };
+  const saved = (changes: Partial<ActivityDetail>) => {
+    queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) =>
+      current ? { ...current, ...changes } : current,
+    );
+    onUpdated();
+  };
   const upload = useMutation({
-    mutationFn: (form: FormData) =>
-      api.upload<ActivityAttachment[]>(`/activities/${activityId}/attachments`, form),
-    onMutate: (form) =>
-      toast.loading(form.getAll('files').length > 1 ? 'Enviando arquivos…' : 'Enviando arquivo…'),
-    onSuccess: (files, _v, id) => {
-      queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) =>
-        current ? { ...current, attachments: files } : current,
-      );
-      onUpdated();
+    mutationFn: (files: File[]) => uploadPendingAttachments(activityId, files),
+    onMutate: (files) => toast.loading(files.length > 1 ? 'Enviando arquivos…' : 'Enviando arquivo…'),
+    onSuccess: (attachments, _v, id) => {
+      saved({ attachments });
       toast.success('Arquivo(s) anexado(s).', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
     onSettled: finish,
   });
   const confirm = useConfirm();
-  const setDocuments = (docs: OrvyaDocumentRef[]) =>
-    queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) =>
-      current ? { ...current, documents: docs } : current,
-    );
   const [picking, setPicking] = useState(false);
   const link = useMutation({
-    mutationFn: (docs: OrvyaDocumentRef[]) =>
-      api.post<OrvyaDocumentRef[]>(`/activities/${activityId}/documents`, { documentIds: docs.map((d) => d.id) }),
+    mutationFn: (docs: OrvyaDocumentRef[]) => linkPendingDocuments(activityId, docs),
     onMutate: (docs) => toast.loading(docs.length > 1 ? 'Anexando documentos…' : 'Anexando documento…'),
     onSuccess: (docs, picked, id) => {
-      setDocuments(docs);
-      onUpdated();
+      saved({ documents: docs });
       toast.success(picked.length > 1 ? 'Documentos anexados.' : 'Documento anexado.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
     onSettled: finish,
   });
   const unlink = useMutation({
-    mutationFn: (doc: OrvyaDocumentRef) => api.del<OrvyaDocumentRef[]>(`/activities/${activityId}/documents/${doc.id}`),
+    mutationFn: (doc: OrvyaDocumentRef) =>
+      api.del<OrvyaDocumentRef[]>(`/activities/${activityId}/documents/${doc.id}`),
     onMutate: () => toast.loading('Removendo documento…'),
     onSuccess: (docs, _v, id) => {
-      setDocuments(docs);
-      onUpdated();
+      saved({ documents: docs });
       toast.success('Documento removido da atividade.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
@@ -87,8 +87,7 @@ export function ActivityAttachments({
   const pickDocuments = (docs: OrvyaDocumentRef[]) => {
     const fresh = docs.filter((d) => !documents.some((x) => x.id === d.id));
     if (!fresh.length || disabled || busy.current) return;
-    busy.current = true;
-    onPendingChange?.(true);
+    start();
     link.mutate(fresh);
   };
   const askUnlink = async (doc: OrvyaDocumentRef) => {
@@ -102,19 +101,15 @@ export function ActivityAttachments({
     )
       return;
     if (disabled || busy.current) return;
-    busy.current = true;
-    onPendingChange?.(true);
+    start();
     unlink.mutate(doc);
   };
   const remove = useMutation({
     mutationFn: (file: ActivityAttachment) =>
       api.del<ActivityAttachment[]>(`/activities/${activityId}/attachments/${file.id}`),
     onMutate: () => toast.loading('Excluindo anexo…'),
-    onSuccess: (files, _v, id) => {
-      queryClient.setQueryData<ActivityDetail>(['activity', activityId], (current) =>
-        current ? { ...current, attachments: files } : current,
-      );
-      onUpdated();
+    onSuccess: (attachments, _v, id) => {
+      saved({ attachments });
       toast.success('Anexo excluído.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
@@ -139,61 +134,48 @@ export function ActivityAttachments({
     )
       return;
     if (disabled || busy.current) return;
-    busy.current = true;
-    onPendingChange?.(true);
+    start();
     remove.mutate(file);
   };
   const choose = (files: File[]) => {
     if (!files.length || disabled || busy.current) return;
-    const form = new FormData();
-    files.forEach((file) => form.append('files', file));
-    busy.current = true;
-    onPendingChange?.(true);
-    upload.mutate(form);
+    start();
+    upload.mutate(files);
   };
-  const linking = link.isPending || unlink.isPending;
-  const locked = disabled || remove.isPending || linking;
-  // A escolha de arquivos é o `FileDrop` em texto (o mesmo das demais telas): mesmos limites (quantidade, tamanho de cada
-  // arquivo e do envio), as mesmas mensagens de recusa e o soltar arquivos sobre o texto.
-  const addButton =
-    canEdit &&
-    (upload.isPending ? (
-      <Spinner label="Enviando anexos" />
-    ) : (
-      // Só texto, no azul primário, sem fundo: o hover escurece o texto (desde 29/11/2026).
-      <FileDrop
-        variant="link"
-        files={[]}
-        hideList
-        onChange={choose}
-        {...UPLOAD_LIMITS}
-        buttonLabel="Adicionar anexo"
-        disabled={locked}
-        className={tabAction}
-      />
-    ));
+  const locked = disabled || upload.isPending || remove.isPending || link.isPending || unlink.isPending;
   return (
     <section aria-label="Anexos da atividade" className={tabStack}>
       {/* "Adicionar anexo" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026); ao lado, a escolha
           entre os documentos do Orvya (17/12/2026). */}
-      {canEdit ? (
+      {canEdit && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {addButton}
-          <Button
-            variant="link"
-            className={tabAction}
-            disabled={locked || upload.isPending}
-            onClick={() => setPicking(true)}
-          >
+          {/* A escolha de arquivos é o `FileDrop` em texto (o mesmo das demais telas): mesmos limites (quantidade, tamanho
+              de cada arquivo e do envio), as mesmas mensagens de recusa e o soltar arquivos sobre o texto. */}
+          {upload.isPending ? (
+            <Spinner label="Enviando anexos" />
+          ) : (
+            // Só texto, no azul primário, sem fundo: o hover escurece o texto (desde 29/11/2026).
+            <FileDrop
+              variant="link"
+              files={[]}
+              hideList
+              onChange={choose}
+              {...UPLOAD_LIMITS}
+              buttonLabel="Adicionar anexo"
+              disabled={locked}
+              className={tabAction}
+            />
+          )}
+          <Button variant="link" className={tabAction} disabled={locked} onClick={() => setPicking(true)}>
             Escolher dos documentos do Orvya
           </Button>
         </div>
-      ) : null}
+      )}
       {/* Sem seleção em lote nos documentos da atividade (desde 29/11/2026): cada arquivo é baixado ou excluído na linha. */}
       <AttachmentList
         plain
         files={attachments.map((file) => ({ ...file, name: file.fileName }))}
-        disabled={disabled || upload.isPending || remove.isPending || linking}
+        disabled={locked}
         onDownload={(file) => void download(file)}
         onOpen={(file) =>
           canViewDocument(file.fileName)
@@ -212,7 +194,7 @@ export function ActivityAttachments({
       />
       <LinkedDocumentList
         documents={documents}
-        disabled={disabled || upload.isPending || remove.isPending || linking}
+        disabled={locked}
         onRemove={canEdit ? (doc) => void askUnlink(doc) : undefined}
       />
       {canEdit && (

@@ -4,9 +4,9 @@ import { Button, Modal, SearchBox, Select, Skeleton, Spinner, useToast } from '@
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { ContactsPage } from '@/modules/contacts/types';
-import { useConversations, type Conversation, type Summary } from './api';
+import { startConversation, uniqueById, useConversations, type Conversation, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
-import { canSend, complete, entriesOf, Face, startConversation } from './NewConversationPanel';
+import { canSend, complete, entriesOf, Face, useNumberChoice } from './NewConversationPanel';
 
 /**
  * Escolhe a conversa que vai receber um texto pronto, como o WhatsApp Business Web faz com um link de mensagem: as
@@ -31,14 +31,11 @@ export function PickConversationModal({
 }) {
   const toast = useToast();
   const [q, setQ] = useState(search);
-  const [chosen, setChosen] = useState('');
   const usable = summary.connections.filter(canSend);
-  const connectionId = (usable.find((c) => c.id === chosen) ?? usable[0])?.id ?? '';
+  const { connectionId, select } = useNumberChoice(usable);
   const list = useConversations({ box: 'ANY', q: q || undefined });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const items = rows.filter(
-    (c, n) =>
-      !c.blocked && usable.some((x) => x.id === c.connectionId) && rows.findIndex((x) => x.id === c.id) === n,
+  const items = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? []).filter(
+    (c) => !c.blocked && usable.some((x) => x.id === c.connectionId),
   );
   const contacts = useQuery({
     queryKey: ['contacts', 'whatsapp-pick', q],
@@ -123,15 +120,7 @@ export function PickConversationModal({
                 <h3 className="wa-new-letter">Contatos</h3>
                 {usable.length > 1 && (
                   <div className="px-2 pb-2">
-                    <Select
-                      aria-label="Enviar pelo número"
-                      value={connectionId}
-                      onChange={(e) => setChosen(e.target.value)}
-                      options={usable.map((c) => ({
-                        value: c.id,
-                        label: [c.name, c.displayPhone].filter(Boolean).join(' · '),
-                      }))}
-                    />
+                    <Select aria-label="Enviar pelo número" {...select} />
                   </div>
                 )}
                 <ul className="m-0 flex list-none flex-col gap-px p-0">

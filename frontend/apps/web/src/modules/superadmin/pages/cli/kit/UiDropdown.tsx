@@ -29,6 +29,8 @@ export interface MenuItem {
   /** O atalho do teclado, à direita do texto. */
   hint?: string;
 }
+/** A linha entre dois grupos de ações. */
+export const LINE: MenuItem = { divider: true, label: '' };
 
 /**
  * Menu suspenso: ações da linha e menus das barras. O conteúdo é o gatilho (um botão); `label` é o nome do menu. Abre na janela

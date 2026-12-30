@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { UiInput, UiTextarea } from '../kit/fields';
+import { windowOver } from '../kit/dialog';
+import { UiInput } from '../kit/fields';
 import { UiButton } from '../kit/UiButton';
 import { UiModal } from '../kit/UiModal';
 import { preferences } from '../lib/preferences';
@@ -35,7 +36,7 @@ export const CliQuestion = observer(function CliQuestion() {
     // Sem outra pergunta nem janela aberta, o teclado volta ao terminal; o que se fez no painel lateral continua nele.
     const terminal = !canceled && question?.terminal;
     setTimeout(() => {
-      if (document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 1) return;
+      if (windowOver()) return;
       if (terminal || !document.activeElement?.closest('.ods-cli-side')) focus();
     }, 200);
   };
@@ -56,18 +57,6 @@ export const CliQuestion = observer(function CliQuestion() {
     }
   };
   const field = current?.field;
-  const typing = {
-    value,
-    onChange: (text: string) => {
-      setValue(text);
-      setProblem('');
-    },
-    label: field?.label,
-    help: field?.help,
-    error: problem,
-    autofocus: true,
-    spellCheck: false,
-  };
   return (
     <UiModal
       open={open}
@@ -126,11 +115,19 @@ export const CliQuestion = observer(function CliQuestion() {
             void answer(main);
           }}
         >
-          {field.rows ? (
-            <UiTextarea {...typing} rows={field.rows} />
-          ) : (
-            <UiInput {...typing} maxLength={255} autoComplete="off" />
-          )}
+          <UiInput
+            value={value}
+            onChange={(text) => {
+              setValue(text);
+              setProblem('');
+            }}
+            label={field.label}
+            error={problem}
+            autofocus
+            spellCheck={false}
+            maxLength={255}
+            autoComplete="off"
+          />
         </form>
       )}
     </UiModal>

@@ -1,5 +1,5 @@
-/* Preset shadcn com a tipografia Inter em todo o app (desde 17/12/2026 ~15:23 UTC, a pedido do dono; antes, a Lexend,
-   cujos arquivos ficam sem uso) e os ícones Lucide. */
+/* Preset shadcn com a tipografia Inter em todo o app (desde 17/12/2026 ~15:23 UTC, a pedido do dono) e os ícones
+   Lucide. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -271,7 +271,6 @@
 :root {
   /* Raios iguais nos quatro cantos: 9 px nos controles (botões, filtros, campos, abas, selos e itens de menu; 23/12/2026,
      pedido do dono) e nas superfícies (cartões, tabelas, modais e menus). */
-  --radius-base: 8px;
   --radius-increment: 0px;
   --control-radius-reduction: 0px;
   --radius: var(--identity-radius-surface);
@@ -550,8 +549,7 @@
     [data-slot='card-title'],
     [data-slot='page-header-title'],
     [data-slot='section-title'],
-    [data-slot='empty-title'],
-    [data-slot='popover-title']
+    [data-slot='empty-title']
   ) {
     font-family: var(--font-heading);
   }

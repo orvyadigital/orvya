@@ -1,229 +1,59 @@
-import { BulkTable as Table } from '@/components/BulkTable';
-import { useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Badge,
-  Card,
   ColorInput,
   Disclosure,
-  EmptyState,
   Field,
   FormModal,
-  Icon,
-  CircleIconButton,
   Select,
-  Skeleton,
   Switch,
   CalendarInput,
-  isLocalDateTime,
   TextInput,
   Textarea,
-  useToast,
-  type Column,
-  COLUMN_WIDTH,
 } from '@orvya/ui';
-import {
-  NOTICE_DEFAULTS,
-  NOTICE_ICONS,
-  noticeInputSchema,
-  type NoticeInput,
-  type PlatformNotice,
-} from '@orvya/shared';
+import { NOTICE_DEFAULTS, NOTICE_ICONS, type NoticeInput, type PlatformNotice } from '@orvya/shared';
 import { NoticeBanner } from '@/components/GlobalNoticeBanner';
-import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
-import { ErrorCard, useSaPerms } from '../../ui';
-import { localDateTime } from '../../format';
+import { NoticeRecords, useNoticeForm, type NoticeKind } from './noticeRecords';
 
-import { AddButton } from '@/components/AddButton';
-const QUERY_KEY = ['sa', 'notices'];
+const NOTICES: NoticeKind = {
+  name: 'aviso',
+  plural: 'avisos',
+  article: 'o',
+  queryKey: ['sa', 'notices'],
+};
 
 /** Avisos aos escritórios: banners acima do cabeçalho do aplicativo, com prazo e botão opcional. */
 export function NoticesPanel() {
-  const perms = useSaPerms();
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [editing, setEditing] = useState<PlatformNotice | 'new' | null>(null);
-  const [removing, setRemoving] = useState<PlatformNotice | null>(null);
-  const q = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: ({ signal }) => api.get<PlatformNotice[]>('/superadmin/notices', undefined, { signal }),
-    refetchInterval: 30_000,
-  });
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/superadmin/notices/${id}`),
-    onMutate: () => toast.loading('Excluindo aviso…'),
-    onSuccess: (_r, _v, toastId) => {
-      toast.success('Aviso excluído.', { id: toastId });
-      setRemoving(null);
-      void qc.invalidateQueries({ queryKey: QUERY_KEY });
-      void qc.invalidateQueries({ queryKey: ['notices'] });
-    },
-    onError: (error, _v, toastId) => toast.error(errorMessage(error), { id: toastId }),
-  });
-  const columns: Column<PlatformNotice>[] = [
-    {
-      key: 'text',
-      header: 'Aviso',
-      render: (item) => (
-        <span className="block max-w-lg whitespace-normal break-words font-medium">{item.text}</span>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Situação',
-      width: COLUMN_WIDTH.status,
-      render: (item) =>
-        !item.enabled ? (
-          <Badge tone="danger">Desativado</Badge>
-        ) : Date.parse(item.expiresAt) <= Date.now() ? (
-          <Badge tone="neutral">Expirado</Badge>
-        ) : (
-          <Badge tone="success">Ativo</Badge>
-        ),
-    },
-    {
-      key: 'expiresAt',
-      header: 'Válido até',
-      width: COLUMN_WIDTH.date,
-      render: (item) => dateTime(item.expiresAt),
-    },
-    {
-      key: 'dismissible',
-      header: 'Pode fechar',
-      width: COLUMN_WIDTH.short,
-      render: (item) => (item.dismissible ? 'Sim' : 'Não'),
-    },
-    {
-      key: 'hasButton',
-      header: 'Botão',
-      width: COLUMN_WIDTH.short,
-      render: (item) => (item.hasButton ? item.buttonText : 'Sem botão'),
-    },
-  ];
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-sm text-muted-foreground">
-          Faixas acima do cabeçalho do app, em todos os escritórios.
-        </p>
-        {perms.canWrite && <AddButton label="Adicionar aviso" onClick={() => setEditing('new')} />}
-      </div>
-      {q.isError ? (
-        <ErrorCard error={q.error} onRetry={q.refetch} />
-      ) : !q.data ? (
-        <Card>
-          <Skeleton count={4} />
-        </Card>
-      ) : !q.data.length ? (
-        <Card>
-          <EmptyState compact illustration="inbox" title="Nenhum aviso cadastrado" />
-        </Card>
-      ) : (
-        <Table
-          caption="Avisos da plataforma"
-          onBulkComplete={() => {
-            void qc.invalidateQueries({ queryKey: QUERY_KEY });
-            void qc.invalidateQueries({ queryKey: ['notices'] });
-          }}
-          bulkActions={
-            perms.canWrite
-              ? [
-                  {
-                    label: 'Excluir avisos',
-                    one: 'Excluir aviso',
-                    danger: true,
-                    run: (row) => api.del(`/superadmin/notices/${row.id}`),
-                  },
-                ]
-              : []
-          }
-          columns={columns}
-          rows={q.data}
-          rowKey={(item) => item.id}
-          actions={
-            perms.canWrite
-              ? (item) => (
-                  <>
-                    <CircleIconButton label="Editar aviso" onClick={() => setEditing(item)}>
-                      <Icon name="edit" />
-                    </CircleIconButton>
-                    <CircleIconButton label="Excluir aviso" onClick={() => setRemoving(item)}>
-                      <Icon name="trash-alt" />
-                    </CircleIconButton>
-                  </>
-                )
-              : undefined
-          }
-        />
-      )}
-      {editing && (
-        <NoticeForm notice={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />
-      )}
-      <FormModal
-        open={!!removing}
-        onClose={() => setRemoving(null)}
-        title="Excluir aviso?"
-        danger
-        confirmLabel="Excluir aviso"
-        loading={remove.isPending}
-        onConfirm={() => removing && remove.mutate(removing.id)}
-      >
-        <p>O aviso deixará de aparecer para todos os usuários.</p>
-        <p className="break-words text-muted-foreground">{removing?.text}</p>
-      </FormModal>
-    </>
+    <NoticeRecords
+      kind={NOTICES}
+      intro="Faixas acima do cabeçalho do app, em todos os escritórios."
+      caption="Avisos da plataforma"
+      main={{
+        key: 'text',
+        header: 'Aviso',
+        render: (item) => (
+          <span className="block max-w-lg whitespace-normal break-words font-medium">{item.text}</span>
+        ),
+      }}
+      summary={(item) => item.text}
+      form={(notice, onClose) => <NoticeForm notice={notice} onClose={onClose} />}
+    />
   );
 }
 
 function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const [value, setValue] = useState<NoticeInput>(
-    () => notice ?? { ...NOTICE_DEFAULTS, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() },
+  const { value, set, expires, setExpires, errors, saving, submit } = useNoticeForm(
+    NOTICES,
+    notice,
+    () => ({ ...NOTICE_DEFAULTS, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() }),
+    onClose,
   );
-  const [expires, setExpires] = useState(() => localDateTime(value.expiresAt));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const set = (patch: Partial<NoticeInput>) => setValue((previous) => ({ ...previous, ...patch }));
-  const save = useMutation({
-    mutationFn: (input: NoticeInput) =>
-      notice ? api.put(`/superadmin/notices/${notice.id}`, input) : api.post('/superadmin/notices', input),
-    onMutate: () => toast.loading('Salvando aviso…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success(notice ? 'Aviso atualizado.' : 'Aviso adicionado.', { id });
-      void qc.invalidateQueries({ queryKey: QUERY_KEY });
-      void qc.invalidateQueries({ queryKey: ['notices'] });
-      onClose();
-    },
-    onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
-  });
-  const submit = () => {
-    if (!isLocalDateTime(expires)) return setErrors({ expiresAt: 'Informe a data e a hora do prazo.' });
-    const date = new Date(expires);
-    const parsed = noticeInputSchema.safeParse({
-      ...value,
-      expiresAt: Number.isFinite(date.getTime()) ? date.toISOString() : '',
-    });
-    if (!parsed.success) {
-      setErrors(
-        Object.fromEntries(parsed.error.issues.map((issue) => [issue.path.join('.'), issue.message])),
-      );
-      return;
-    }
-    if (parsed.data.enabled && date.getTime() <= Date.now()) {
-      setErrors({ expiresAt: 'O prazo de um aviso ativo deve estar no futuro.' });
-      return;
-    }
-    setErrors({});
-    save.mutate(parsed.data);
-  };
   return (
     <FormModal
       open
       onClose={onClose}
       title={notice ? 'Editar aviso' : 'Adicionar aviso'}
       confirmLabel="Salvar aviso"
-      loading={save.isPending}
+      loading={saving}
       onConfirm={submit}
       size="wide"
     >
@@ -257,17 +87,11 @@ function NoticeForm({ notice, onClose }: { notice?: PlatformNotice; onClose: () 
           }
           placeholder="Personalizada"
           onChange={(e) => {
-            if (e.target.value === 'INFO')
+            if (e.target.value)
               set({
                 textColor: NOTICE_DEFAULTS.textColor,
                 backgroundColor: NOTICE_DEFAULTS.backgroundColor,
-                icon: 'info-circle' as NoticeInput['icon'],
-              });
-            if (e.target.value === 'NOTICE')
-              set({
-                textColor: NOTICE_DEFAULTS.textColor,
-                backgroundColor: NOTICE_DEFAULTS.backgroundColor,
-                icon: 'bullhorn' as NoticeInput['icon'],
+                icon: e.target.value === 'INFO' ? 'info-circle' : 'bullhorn',
               });
           }}
           options={[

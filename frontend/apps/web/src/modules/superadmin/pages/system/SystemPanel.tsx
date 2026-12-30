@@ -21,7 +21,7 @@ import { ErrorCard, useSaPerms } from '../../ui';
 import { ReleaseDrawer } from './ReleaseDrawer';
 import type { Release, ReleaseStatus, ReleaseStatusResponse, SystemPanelData } from './types';
 
-export const RELEASE_TONE: Record<ReleaseStatus, BadgeTone> = {
+const RELEASE_TONE: Record<ReleaseStatus, BadgeTone> = {
   PENDING: 'info',
   RUNNING: 'warning',
   SUCCESS: 'success',
@@ -73,7 +73,6 @@ function ActiveRelease({
     refetchInterval: 3000,
     retry: false,
   });
-  const current = q.data?.active ?? (q.data ? null : release);
   const done = useRef(false);
   useEffect(() => {
     if (!q.data || q.data.active || done.current) return;
@@ -82,7 +81,7 @@ function ActiveRelease({
     onFinished();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data]);
-  const r = current ?? release;
+  const r = q.data?.active ?? release;
   return (
     <div className="rounded-md border border-primary-soft-border bg-primary-soft px-4 py-3 text-sm">
       <p className="m-0">
@@ -361,9 +360,7 @@ export function ReleaseHistory() {
               {expanded === r.id && (
                 <div className="px-5 pb-3">
                   {r.notes && <p className="m-0 whitespace-pre-line [overflow-wrap:anywhere]">{r.notes}</p>}
-                  {r.log && !(d.active && d.active.id === r.id) && (
-                    <LogBox log={r.log} className="max-h-80" />
-                  )}
+                  {r.log && d.active?.id !== r.id && <LogBox log={r.log} className="max-h-80" />}
                 </div>
               )}
             </li>

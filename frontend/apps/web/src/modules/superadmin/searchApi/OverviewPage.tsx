@@ -15,18 +15,21 @@ import {
 import { useQueryFilters, useSaPerms } from '../ui';
 import {
   BASE,
+  BOARD_LABELS,
+  BOARD_STATES,
   CourtSwitch,
-  CourtTestButton,
   JusbrOnlySwitch,
   PeriodSelect,
   QueryState,
-  StateDot,
   courtState,
+  courtStatusColumn,
+  courtTestColumn,
+  errorsColumn,
+  lastQueryColumn,
+  number,
+  periodOf,
+  totalColumn,
   useData,
-  when,
-  type BoardState,
-  type Period,
-  BOARD_LABELS,
 } from './common';
 
 type Row = {
@@ -60,8 +63,6 @@ const segmentOf = (court: string): CourtSegment | 'LABOR' =>
       : /^(JF|TRF)/.test(court)
         ? 'FEDERAL'
         : 'SUPERIOR';
-const STATES: BoardState[] = ['OPERATIONAL', 'SLOW', 'DOWN', 'OFF', 'UNKNOWN'];
-const number = (value: number) => value.toLocaleString('pt-BR');
 
 /**
  * Lista compacta dos tribunais de um segmento (estaduais, federais, superiores): situação no ponto colorido, consultas e
@@ -70,7 +71,7 @@ const number = (value: number) => value.toLocaleString('pt-BR');
  */
 export default function OverviewPage({ segment = 'STATE' }: { segment?: CourtSegment }) {
   const f = useQueryFilters({ period: '7d', q: '', status: '' });
-  const period = (['24h', '7d', '30d', 'all'].includes(f.values.period) ? f.values.period : '7d') as Period;
+  const period = periodOf(f.values.period);
   const search = f.values.q;
   const status = f.values.status === 'ALL' ? '' : f.values.status;
   const perms = useSaPerms();
@@ -86,7 +87,7 @@ export default function OverviewPage({ segment = 'STATE' }: { segment?: CourtSeg
       key: 'status',
       title: 'Situação',
       allLabel: 'Todas as situações',
-      options: STATES.map((value) => ({
+      options: BOARD_STATES.map((value) => ({
         value,
         label: BOARD_LABELS[value],
         count: courts.filter((r) => courtState(r.status) === value).length,
@@ -115,42 +116,13 @@ export default function OverviewPage({ segment = 'STATE' }: { segment?: CourtSeg
         <span className="text-muted-foreground">{r.jusbrOnly ? 'Só JUS.BR' : r.systemLabel}</span>
       ),
     },
-    {
-      key: 'status',
-      header: 'Situação',
-      width: COLUMN_WIDTH.status,
-      render: (r) => <StateDot state={courtState(r.status)} title={r.message} />,
-    },
-    {
-      key: 'total',
-      header: 'Consultas',
-      width: COLUMN_WIDTH.number,
-      align: 'right',
-      render: (r) => number(r.total),
-    },
-    {
-      key: 'errors',
-      header: 'Erros',
-      width: COLUMN_WIDTH.number,
-      align: 'right',
-      render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span>,
-    },
-    {
-      key: 'last',
-      header: 'Última consulta',
-      width: COLUMN_WIDTH.dateTime,
-      hideBelow: 'xl',
-      render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span>,
-    },
+    courtStatusColumn,
+    totalColumn,
+    errorsColumn,
+    lastQueryColumn,
     ...(perms.canWrite
       ? [
-          {
-            key: 'run',
-            header: <span className="sr-only">Testar</span>,
-            label: 'Testar',
-            width: 96,
-            render: (r: Row) => <CourtTestButton slug={r.slug} acronym={r.acronym} />,
-          },
+          courtTestColumn,
           {
             key: 'jusbrOnly',
             header: 'Só JUS.BR',

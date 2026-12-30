@@ -128,7 +128,7 @@ export function FeedbackProvider({
         toasterId,
         id: o.id ?? `toast-${++toastSeq.current}`,
         description: o.description,
-        action: action ? { label: action.label, onClick: action.onClick } : undefined,
+        action,
         // Com ação (Desfazer, Tentar novamente), o aviso fica ao menos 10 s: dá tempo de alcançá-la pelo teclado ou leitor de tela.
         duration: o.duration ?? (action ? Math.max(TOAST_DURATION[tone], 10_000) : TOAST_DURATION[tone]),
       });

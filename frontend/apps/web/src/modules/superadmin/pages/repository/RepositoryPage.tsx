@@ -1,11 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
 import { Icon, PageHeader, Skeleton, Tabs } from '@orvya/ui';
-import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { useUrlTab } from '../../kit';
-import type { GitHubConfig } from '../integrations/types';
+import { useGitHubConfig } from '../integrations/shared';
 import { GitHubPanel } from '../integrations/GitHubPanel';
 import { GitOperations } from './git';
 
@@ -25,10 +23,7 @@ export default function RepositoryPage() {
 function RepositoryContent() {
   const perms = useSaPerms();
   const [tab, setTab] = useUrlTab<Tab>(TABS, 'changes');
-  const q = useQuery({
-    queryKey: ['sa', 'integrations', 'github'],
-    queryFn: ({ signal }) => api.get<GitHubConfig>('/superadmin/integrations/github', undefined, { signal }),
-  });
+  const q = useGitHubConfig();
   return (
     <>
       <PageHeader title="Repositório" subtitle="Alterações no código, commit e envio ao GitHub." />

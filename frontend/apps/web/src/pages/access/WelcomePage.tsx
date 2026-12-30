@@ -95,9 +95,6 @@ export function WelcomeFlow() {
     team: withOab ? 4 : 2,
     done: steps.length,
   }[screen];
-  // A OAB vem antes do objetivo; depois do objetivo, a equipe (quem pode convidar) e a tela final.
-  const afterOab = (): Screen => 'goal';
-  const afterGoal = (): Screen => (withTeam ? 'team' : 'done');
   // Na prévia, as telas abertas direto pela lista mostram o primeiro objetivo e a inscrição de exemplo.
   const shownGoal = goal ?? (preview ? WELCOME_GOAL_KEYS[0]! : null);
   const shownOab = preview && !oab.oabNumber ? PREVIEW_OAB : oab;
@@ -114,7 +111,7 @@ export function WelcomeFlow() {
     mutationFn: () => api.del('/lawsuit-monitors/welcome-oab'),
     onSuccess: async () => {
       await refresh();
-      setScreen(afterOab());
+      setScreen('goal');
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
@@ -130,14 +127,11 @@ export function WelcomeFlow() {
       setSearchStarted(true);
       await queryClient.invalidateQueries({ queryKey: ['onboarding', 'welcome-oab'] });
       await refresh();
-      setScreen(afterOab());
+      setScreen('goal');
     },
     onError: (error) => {
       // A busca já tinha começado (outra aba ou um clique repetido): segue adiante.
-      if (error instanceof ApiError && error.code === 'WELCOME_COMPLETED') {
-        setScreen(afterOab());
-        return;
-      }
+      if (error instanceof ApiError && error.code === 'WELCOME_COMPLETED') setScreen('goal');
     },
   });
 
@@ -158,7 +152,7 @@ export function WelcomeFlow() {
       <GoalConfirmed
         goal={shownGoal!}
         onBack={() => setScreen('goal')}
-        onNext={() => setScreen(afterGoal())}
+        onNext={() => setScreen(withTeam ? 'team' : 'done')}
       />
     );
   } else if (screen === 'oab') {
@@ -168,8 +162,8 @@ export function WelcomeFlow() {
         onChange={setOab}
         busy={decline.isPending}
         onNext={() => setScreen('confirm')}
-        onLater={() => setScreen(afterOab())}
-        onDecline={() => (preview ? setScreen(afterOab()) : decline.mutate())}
+        onLater={() => setScreen('goal')}
+        onDecline={() => (preview ? setScreen('goal') : decline.mutate())}
       />
     );
   } else if (screen === 'confirm') {
@@ -190,7 +184,7 @@ export function WelcomeFlow() {
         onConfirm={() => {
           if (!preview) return start.mutate(oab);
           setSearchStarted(true);
-          setScreen(afterOab());
+          setScreen('goal');
         }}
       />
     );
@@ -206,7 +200,7 @@ export function WelcomeFlow() {
       <main id="conteudo" tabIndex={-1} className="access-main">
         <div className="welcome-shell">
           <WelcomeSteps steps={steps} current={stepIndex} />
-          <div className="welcome-stage" data-layout={screen === 'oab' ? 'aside' : undefined}>
+          <div className="welcome-stage">
             {card}
             {screen === 'oab' && (
               <aside className="welcome-aside" aria-labelledby="why-oab">
@@ -644,7 +638,7 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
   const trial = me.tenant?.trialDaysLeft != null;
   return (
     <AccessCard labelledBy="welcome-title">
-      <span className="welcome-badge" data-tone="success" aria-hidden>
+      <span className="welcome-badge" aria-hidden>
         <Check size="lg" />
       </span>
       <AccessHeading id="welcome-title" center title="Seu Orvya está pronto para usar" />

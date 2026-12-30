@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,6 +25,7 @@ import {
   useToast,
   type AcOption,
   type FilterGroup,
+  type IconName,
 } from '@orvya/ui';
 import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -75,8 +76,19 @@ function matterField(draft: Record<string, string>, set: (patch: Record<string, 
  * Vínculo abaixo do assunto, em 12 px: o ícone fica numa caixa da altura da linha (16 px), centrado no texto, e continua
  * na primeira linha quando o nome quebra (no celular, por exemplo).
  */
-const LINK_ITEM = 'inline-flex min-w-0 items-start gap-1';
-const LINK_ICON = 'flex h-4 shrink-0 items-center [&_svg]:size-3';
+function LinkItem({ icon, label, children }: { icon: IconName; label?: string; children: ReactNode }) {
+  return (
+    <span className="inline-flex min-w-0 items-start gap-1">
+      <span aria-hidden className="flex h-4 shrink-0 items-center [&_svg]:size-3">
+        <Icon name={icon} size="xs" />
+      </span>
+      <span>
+        {label && <span className="sr-only">{`${label}: `}</span>}
+        {children}
+      </span>
+    </span>
+  );
+}
 
 /**
  * Assunto (com a prévia ao lado), destinatários e os vínculos do Orvya. O contato vinculado só aparece quando não é um
@@ -102,35 +114,16 @@ function EnvelopeName({ e, onPreview }: { e: EnvelopeItem; onPreview: () => void
       {(contact || e.matter || e.deletedBy?.name) && (
         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 text-muted-foreground">
           {contact && (
-            <span className={LINK_ITEM}>
-              <span aria-hidden className={LINK_ICON}>
-                <Icon name="user" size="xs" />
-              </span>
-              <span>
-                <span className="sr-only">Contato: </span>
-                {contact.name}
-              </span>
-            </span>
+            <LinkItem icon="user" label="Contato">
+              {contact.name}
+            </LinkItem>
           )}
           {e.matter && (
-            <span className={LINK_ITEM}>
-              <span aria-hidden className={LINK_ICON}>
-                <Icon name="folder" size="xs" />
-              </span>
-              <span>
-                <span className="sr-only">Processo: </span>
-                {e.matter.title}
-              </span>
-            </span>
+            <LinkItem icon="folder" label="Processo">
+              {e.matter.title}
+            </LinkItem>
           )}
-          {e.deletedBy?.name && (
-            <span className={LINK_ITEM}>
-              <span aria-hidden className={LINK_ICON}>
-                <Icon name="trash-alt" size="xs" />
-              </span>
-              <span>{`Excluído por ${e.deletedBy.name}`}</span>
-            </span>
-          )}
+          {e.deletedBy?.name && <LinkItem icon="trash-alt">{`Excluído por ${e.deletedBy.name}`}</LinkItem>}
         </span>
       )}
     </>
@@ -261,14 +254,7 @@ export default function EnvelopesPage() {
 
   if (connection.isLoading) return <PageLoading />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
-  if (!hasMirror)
-    return (
-      <NotConnected
-        canManage={!!connection.data?.canManage}
-        available={connection.data?.oauthAvailable !== false}
-        provision={connection.data?.provision}
-      />
-    );
+  if (!hasMirror) return <NotConnected connection={connection.data} />;
 
   const lastSyncAt = connection.data?.lastSyncAt;
   const newEnvelope = (

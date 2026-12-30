@@ -1,7 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { X } from '../icons';
 import { UiTabs } from '../kit/UiTabs';
-import { isTouch, preferences } from '../lib/preferences';
+import { followPointer } from '../lib/pointer';
+import { isTouch, PANEL, preferences } from '../lib/preferences';
 import { observer } from '../lib/reactive';
 import type { PanelName } from '../lib/workspace';
 import { CliCommands } from './CliCommands';
@@ -14,7 +15,8 @@ const TABS = [
   { key: 'commands', label: 'Comandos' },
   { key: 'history', label: 'Histórico' },
 ];
-const width = (value: number) => (preferences.panel = Math.round(Math.max(280, Math.min(720, value))));
+const width = (value: number) =>
+  (preferences.panel = Math.round(Math.max(PANEL.least, Math.min(PANEL.most, value))));
 
 /** O painel lateral: arquivos do servidor, comandos guardados e histórico. A largura se ajusta pela borda; no celular, ocupa a tela. */
 export const CliSide = observer(function CliSide() {
@@ -29,15 +31,8 @@ export const CliSide = observer(function CliSide() {
   }, [panel]);
 
   const pull = (e: PointerEvent<HTMLElement>) => {
-    e.preventDefault();
-    const handle = e.currentTarget;
     const start = preferences.panel + e.clientX;
-    const move = (m: globalThis.PointerEvent) => width(start - m.clientX);
-    handle.setPointerCapture(e.pointerId);
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), {
-      once: true,
-    });
+    followPointer(e, (m) => width(start - m.clientX));
   };
   const onEdgeKey = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -64,11 +59,11 @@ export const CliSide = observer(function CliSide() {
         data-row=""
         aria-orientation="vertical"
         aria-label="Largura do painel"
-        aria-valuemin={280}
-        aria-valuemax={720}
+        aria-valuemin={PANEL.least}
+        aria-valuemax={PANEL.most}
         aria-valuenow={preferences.panel}
         onPointerDown={pull}
-        onDoubleClick={() => width(380)}
+        onDoubleClick={() => width(PANEL.usual)}
         onKeyDown={onEdgeKey}
       />
       <header className="ods-cli-side-head">

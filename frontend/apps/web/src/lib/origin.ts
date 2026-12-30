@@ -1,4 +1,4 @@
-import { arrivalOrigin, originFromSearch, withOrigin, type Origin } from '@orvya/shared';
+import { arrivalOrigin, originFromSearch, type Origin } from '@orvya/shared';
 
 /**
  * Origem do acesso no app (cadastro, entrada e checkout): lida da URL na primeira página aberta, guardada só em
@@ -20,12 +20,7 @@ export function captureOrigin(
 export function currentOrigin(
   search: string = typeof window === 'undefined' ? '' : window.location.search,
 ): Origin {
-  return { ...(arrival ?? {}), ...originFromSearch(search) };
-}
-
-/** Link com a origem atual (ex.: a ida ao Google no cadastro). */
-export function hrefWithOrigin(href: string): string {
-  return withOrigin(href, currentOrigin());
+  return { ...arrival, ...originFromSearch(search) };
 }
 
 /** Só para os testes. */

@@ -171,6 +171,8 @@ function DashboardAside({ problems, loaded }: { problems: number; loaded: boolea
   );
 }
 
+const needsAttention = (s: ServiceStatus) => s.status === 'warning' || s.status === 'error';
+
 /**
  * Painel no método do console do Chatwoot (03/12/2026): cabeçalho num cartão com a faixa quadriculada azul à direita e
  * as ações; abaixo, em abas, a Visão geral (uso do servidor ao vivo em faixa única, serviços, integrações que pedem
@@ -188,24 +190,19 @@ export default function DashboardPage() {
     refetchInterval: 60_000,
   });
   const d = q.data;
-  const attention = d?.integrations?.filter((i) => i.status === 'warning' || i.status === 'error') ?? [];
-  const problems =
-    (d?.services ?? []).filter((s) => s.status === 'warning' || s.status === 'error').length +
-    attention.length;
-  const integrationsCard =
-    attention.length > 0 ? (
-      <Card title="Integrações que pedem atenção" flush>
+  const attention = d?.integrations?.filter(needsAttention) ?? [];
+  const problems = (d?.services ?? []).filter(needsAttention).length + attention.length;
+  const integrationsCard = d?.integrations && (
+    <Card title="Integrações que pedem atenção" flush>
+      {attention.length > 0 ? (
         <StatusList items={attention} />
-      </Card>
-    ) : (
-      d?.integrations && (
-        <Card title="Integrações que pedem atenção" flush>
-          <p className="m-0 px-5 py-4 text-sm text-muted-foreground">
-            Nenhuma integração pede atenção no momento.
-          </p>
-        </Card>
-      )
-    );
+      ) : (
+        <p className="m-0 px-5 py-4 text-sm text-muted-foreground">
+          Nenhuma integração pede atenção no momento.
+        </p>
+      )}
+    </Card>
+  );
   return (
     <>
       <header data-slot="page-header" className="mb-5">

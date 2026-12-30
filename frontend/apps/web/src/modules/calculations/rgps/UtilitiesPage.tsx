@@ -58,6 +58,7 @@ import { isValidLocalDate } from '@orvya/shared/calc/engine/local-date';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
+import { saveBlob } from '@/lib/saveBlob';
 import { brl, todayIso, useRgpsIntegration, ymBR } from './api';
 import { TimeSumHelp } from './TimeSumHelp';
 
@@ -369,6 +370,15 @@ const KEYS = [
   '=',
 ] as const;
 
+/** Quadro de um resultado: o nome, o valor e, abaixo, o complemento. */
+const Stat = ({ label, value, hint }: { label: string; value: string; hint?: string }) => (
+  <div className="rounded-md border border-border p-3">
+    <dt className="text-xs text-muted-foreground">{label}</dt>
+    <dd className="m-0 font-medium tabular-nums">{value}</dd>
+    {hint && <dd className="m-0 text-xs text-muted-foreground">{hint}</dd>}
+  </div>
+);
+
 /** Unidades do teclado, por extenso. */
 const UNIT_NAMES = { a: 'anos', m: 'meses', d: 'dias' } as const;
 
@@ -600,20 +610,13 @@ function Converter() {
           </Field>
         </FormRow>
         <dl className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-md border border-border p-3">
-            <dt className="text-xs text-muted-foreground">Original</dt>
-            <dd className="m-0 font-medium tabular-nums">{formatDuration(days, 'full')}</dd>
-            <dd className="m-0 text-xs text-muted-foreground">{formatDayCount(days)}</dd>
-          </div>
-          <div className="rounded-md border border-border p-3">
-            <dt className="text-xs text-muted-foreground">Fator</dt>
-            <dd className="m-0 font-medium tabular-nums">{factor.toFixed(2).replace('.', ',')}</dd>
-          </div>
-          <div className="rounded-md border border-border p-3">
-            <dt className="text-xs text-muted-foreground">Convertido</dt>
-            <dd className="m-0 font-medium tabular-nums">{formatDuration(converted, 'full')}</dd>
-            <dd className="m-0 text-xs text-muted-foreground">{formatDayCount(converted)}</dd>
-          </div>
+          <Stat label="Original" value={formatDuration(days, 'full')} hint={formatDayCount(days)} />
+          <Stat label="Fator" value={factor.toFixed(2).replace('.', ',')} />
+          <Stat
+            label="Convertido"
+            value={formatDuration(converted, 'full')}
+            hint={formatDayCount(converted)}
+          />
         </dl>
       </FormStack>
     </Card>
@@ -951,30 +954,21 @@ function TcSimulator() {
         ) : (
           <div className="space-y-2">
             <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-md border border-border p-3">
-                <dt className="text-xs text-muted-foreground">Tempo simples</dt>
-                <dd className="m-0 font-medium tabular-nums">{formatDuration(result.simple, 'full')}</dd>
-                <dd className="m-0 text-xs text-muted-foreground">{formatDayCount(result.simple)}</dd>
-              </div>
-              <div className="rounded-md border border-border p-3">
-                <dt className="text-xs text-muted-foreground">
-                  Tempo para a contagem {COUNT_KINDS.find((k) => k.value === target)?.label.toLowerCase()}
-                </dt>
-                <dd className="m-0 font-medium tabular-nums">{formatDuration(result.converted, 'full')}</dd>
-                <dd className="m-0 text-xs text-muted-foreground">{formatDayCount(result.converted)}</dd>
-              </div>
-              <div className="rounded-md border border-border p-3">
-                <dt className="text-xs text-muted-foreground">Carência</dt>
-                <dd className="m-0 font-medium tabular-nums">
-                  {result.grace} {result.grace === 1 ? 'mês' : 'meses'}
-                </dd>
-              </div>
-              <div className="rounded-md border border-border p-3">
-                <dt className="text-xs text-muted-foreground">Idade em {formatDateBR(result.until)}</dt>
-                <dd className="m-0 font-medium tabular-nums">
-                  {result.age.years}a {result.age.months}m {result.age.days}d
-                </dd>
-              </div>
+              <Stat
+                label="Tempo simples"
+                value={formatDuration(result.simple, 'full')}
+                hint={formatDayCount(result.simple)}
+              />
+              <Stat
+                label={`Tempo para a contagem ${COUNT_KINDS.find((k) => k.value === target)?.label.toLowerCase()}`}
+                value={formatDuration(result.converted, 'full')}
+                hint={formatDayCount(result.converted)}
+              />
+              <Stat label="Carência" value={`${result.grace} ${result.grace === 1 ? 'mês' : 'meses'}`} />
+              <Stat
+                label={`Idade em ${formatDateBR(result.until)}`}
+                value={`${result.age.years}a ${result.age.months}m ${result.age.days}d`}
+              />
             </dl>
             <ul className="m-0 list-disc space-y-1 pl-5 text-xs text-muted-foreground">
               {result.notes.map((n) => (
@@ -1009,10 +1003,7 @@ function RmaSimulator() {
       const range = { competenciaInicial: dib.slice(0, 7), competenciaFinal: until };
       const [readjustments, limits] = await Promise.all([
         api.get<{ items: ReadjustmentRow[] }>('/rgps/tables/reajuste', range),
-        api.get<{ items: LimitRow[] }>('/rgps/tables/limites', {
-          competenciaInicial: dib.slice(0, 7),
-          competenciaFinal: until,
-        }),
+        api.get<{ items: LimitRow[] }>('/rgps/tables/limites', range),
       ]);
       setResult(projectRma({ dib, rmi, until, floor, ceiling }, readjustments.items, limits.items));
     } catch (e) {
@@ -1135,15 +1126,7 @@ function PdfSplitter() {
       const res = await api.response('POST', '/rgps/pdf-split', form);
       const disposition = res.headers.get('Content-Disposition') ?? '';
       const match = /filename\*=UTF-8''([^;]+)/.exec(disposition);
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = match ? decodeURIComponent(match[1]) : 'segmentos.zip';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      saveBlob(await res.blob(), match ? decodeURIComponent(match[1]) : 'segmentos.zip');
       toast.success('Segmentos gerados.', { id });
     } catch (e) {
       toast.error(errorMessage(e), { id });
@@ -1232,21 +1215,16 @@ function PatternExtractor() {
   const [text, setText] = useState('');
   const [unique, setUnique] = useState(true);
   const { matches, error } = useMemo(() => {
-    let regex: RegExp | null = null;
-    if (pattern === 'custom') {
-      if (!custom.trim()) return { matches: [] as string[], error: '' };
+    let regex = PATTERNS.find((p) => p.key === pattern)?.regex;
+    if (pattern === 'custom' && custom.trim()) {
       try {
         regex = new RegExp(custom, 'g');
       } catch {
         return { matches: [] as string[], error: 'Expressão regular inválida.' };
       }
-    } else {
-      regex = PATTERNS.find((p) => p.key === pattern)?.regex ?? null;
     }
     if (!regex || !text) return { matches: [] as string[], error: '' };
-    const found = [
-      ...text.matchAll(new RegExp(regex.source, regex.flags.includes('g') ? regex.flags : `${regex.flags}g`)),
-    ]
+    const found = [...text.matchAll(regex)]
       .map((m) => m[0])
       .filter(Boolean)
       .slice(0, 5000);

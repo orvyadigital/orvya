@@ -1,4 +1,3 @@
-import { COLUMN_WIDTH } from '@orvya/ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { billingPath, officePath } from '../../paths';
@@ -16,6 +15,7 @@ import {
   Toolbar,
   useToast,
   type FilterGroup,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, money, plural } from '@/lib/format';

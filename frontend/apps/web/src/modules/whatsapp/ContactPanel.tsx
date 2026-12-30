@@ -25,7 +25,14 @@ import { peekWhen, useContactPeek } from '@/components/RowPeek';
 import type { ConsultationsPage } from '@/modules/consultations/types';
 import { useMessageContext } from '@/modules/messages/api';
 import { envelopePath, useOdsignEnabled } from '@/modules/odsign/api';
-import { keys, useWhatsAppSummary, type AiMode, type ConversationDetail } from './api';
+import {
+  keys,
+  matterOf,
+  putConversation,
+  useWhatsAppSummary,
+  type AiMode,
+  type ConversationDetail,
+} from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { fillDraft } from './drafts';
 import { windowOpen } from './format';
@@ -44,8 +51,7 @@ export function useUpdateConversation(id: string) {
   return useMutation({
     mutationFn: (patch: Patch) => api.patch<ConversationDetail>(`/whatsapp/conversations/${id}`, patch),
     onSuccess: (detail) => {
-      qc.setQueryData(keys.detail(id), detail);
-      void qc.invalidateQueries({ queryKey: keys.lists });
+      putConversation(qc, detail);
       void qc.invalidateQueries({ queryKey: keys.summary });
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -187,8 +193,7 @@ export function ContactPanel({
   const contextForAdd = {
     contactId: contactId ?? undefined,
     contactLabel: c.contact?.name,
-    matterId: c.matter?.id ?? undefined,
-    matterLabel: c.matter?.id ? c.matter.title : undefined,
+    ...matterOf(c),
   };
   return (
     <div className="flex flex-col pb-4">

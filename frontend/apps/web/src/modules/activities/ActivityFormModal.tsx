@@ -11,8 +11,10 @@ import {
   PRIORITY_LEVELS,
   RECURRENCE_LABEL,
   RECURRENCE_RULES,
+  VALIDATION_MESSAGE,
   type ActivityType,
   type ActivityTitleItem,
+  type ActivityTitleType,
 } from '@orvya/shared';
 import {
   Icon,
@@ -36,12 +38,12 @@ import {
   type AcOption,
 } from '@orvya/ui';
 import type { QuickAddProps } from '@/app/quickAdd';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { useContactOverview } from '@/modules/contacts/useContactOverview';
 import { brasiliaDayStart } from '@/lib/brasilia';
 import { applyApiErrors } from '@/lib/forms';
-import { combineDateTime, splitDateTime, todayIso } from '@/lib/format';
+import { combineDateTime, date, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import {
   TYPE_NOUN,
@@ -52,11 +54,7 @@ import {
 } from './api';
 import { ActivityTitleSelect } from './ActivityTitleSelect';
 import { ActivityAttachments } from './ActivityAttachments';
-import {
-  PendingAttachmentsField,
-  linkPendingDocuments,
-  uploadPendingAttachments,
-} from './PendingAttachments';
+import { PendingAttachmentsField, savePendingAttachments } from './PendingAttachments';
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { useEditedActivity } from './useEditedActivity';
 import { inlineClass, linkSmClass } from './classes';
@@ -68,8 +66,6 @@ interface FormValues {
   dueDate: string | null;
   startDate: string | null;
   startTime: string;
-  endDate: string | null;
-  endTime: string;
   allDay: boolean;
   taskListId: string;
   matter: AcOption | null;
@@ -93,8 +89,6 @@ function nextHalfHour() {
   d.setMinutes(d.getMinutes() < 30 ? 30 : 60);
   return splitDateTime(d.toISOString());
 }
-const plus30 = (date: string, time: string) =>
-  splitDateTime(new Date(new Date(combineDateTime(date, time)).getTime() + 30 * 60000).toISOString());
 
 const FIELD_MAP: Record<string, keyof FormValues> = {
   startAt: 'startDate',
@@ -176,11 +170,6 @@ function ActivityForm({
       : existing?.startAt
         ? { ...splitDateTime(existing.startAt), date: activitySchedule(existing).day ?? '' }
         : { date: ctxDate ?? nh.date, time: context.time ?? nh.time };
-    const end = detected
-      ? { date: start.date, time: '' }
-      : existing?.endAt
-        ? splitDateTime(existing.endAt)
-        : plus30(start.date, start.time);
     const matter: AcOption | null = existing?.matter
       ? { id: existing.matter.id, label: existing.matter.title, kind: 'MATTER' }
       : existing?.consultation
@@ -204,8 +193,6 @@ function ActivityForm({
       dueDate: existing ? existing.dueDate : type === 'TASK' || type === 'DEADLINE' ? ctxDate : null,
       startDate: start.date || null,
       startTime: existing?.allDay ? '' : start.time,
-      endDate: end.date || null,
-      endTime: detected || !existing || existing.allDay || !existing.endAt ? '' : end.time,
       allDay: existing?.allDay ?? false,
       taskListId: existing?.taskListId ?? '',
       matter,
@@ -409,7 +396,7 @@ function ActivityForm({
         if (missingTitleItem) setError('titleItemId', { message: 'Selecione um título cadastrado.' });
         if (missingStartTime)
           setError('startTime', { message: `Informe o horário d${noun.art} ${noun.noun}.` });
-        toast.error('Revise os campos indicados');
+        toast.error(VALIDATION_MESSAGE);
         return;
       }
       let scope: 'this' | 'following' = 'this';
@@ -440,33 +427,14 @@ function ActivityForm({
               ? 'Uma das próximas ocorrências ficou como estava, por ser de outra pessoa ou de outro processo.'
               : `${kept} das próximas ocorrências ficaram como estavam, por serem de outra pessoa ou de outro processo.`,
           );
-        if (!existing && pendingFiles.length) {
-          const filesToastId = toast.loading(
-            pendingFiles.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…',
+        if (!existing)
+          await savePendingAttachments(
+            toast,
+            res.id,
+            pendingFiles,
+            pendingDocs,
+            `${Noun} adicionad${noun.art}`,
           );
-          try {
-            await uploadPendingAttachments(res.id, pendingFiles);
-            toast.success(pendingFiles.length > 1 ? 'Anexos enviados.' : 'Anexo enviado.', {
-              id: filesToastId,
-            });
-          } catch (error) {
-            // A atividade já existe: avisa e segue; os anexos podem ser reenviados na aba Documentos.
-            toast.error(
-              `${Noun} adicionad${noun.art}, mas os anexos não foram enviados: ${errorMessage(error)}`,
-              { id: filesToastId },
-            );
-          }
-        }
-        if (!existing && pendingDocs.length) {
-          try {
-            await linkPendingDocuments(res.id, pendingDocs);
-          } catch (error) {
-            // A atividade já existe: avisa e segue; os documentos podem ser escolhidos de novo ao editar.
-            toast.error(
-              `${Noun} adicionad${noun.art}, mas os documentos do Orvya não foram anexados: ${errorMessage(error)}`,
-            );
-          }
-        }
         invalidate();
         context.onSaved?.(res);
         draft.commit();
@@ -526,6 +494,40 @@ function ActivityForm({
   /** Larguras sob medida: datas, prioridade e modalidade no tamanho do conteúdo; nomes e endereços no espaço que sobra. */
   const cols = (gridTemplateColumns: string) => ({ gridTemplateColumns });
   const matterAndPerson = cols('minmax(0,3fr) minmax(0,2fr)');
+
+  const titleField = (
+    <Field
+      label={`Título d${noun.art} ${noun.noun}`}
+      required
+      error={err('titleItemId') ?? err('title')}
+      htmlFor="af-title"
+    >
+      <Controller
+        control={control}
+        name="titleItemId"
+        render={({ field }) => (
+          <ActivityTitleSelect
+            type={type as ActivityTitleType}
+            suggestedId={context.titleItemId}
+            suggestedTitle={context.hearingSuggestion?.title ?? context.title}
+            value={field.value}
+            invalid={!!err('titleItemId') || !!err('title')}
+            legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
+            onChange={(item) => {
+              field.onChange(item?.id ?? '');
+              selectTitle(item);
+            }}
+          />
+        )}
+      />
+    </Field>
+  );
+
+  const descriptionField = (
+    <Field label="Observações" htmlFor="af-desc">
+      <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
+    </Field>
+  );
 
   /** Antes do local: a modalidade decide entre o endereço e o link da sala virtual. */
   const modalityField = (
@@ -712,31 +714,7 @@ function ActivityForm({
             )}
             {type === 'TASK' && (
               <>
-                <Field
-                  label="Título da tarefa"
-                  required
-                  error={err('titleItemId') ?? err('title')}
-                  htmlFor="af-title"
-                >
-                  <Controller
-                    control={control}
-                    name="titleItemId"
-                    render={({ field }) => (
-                      <ActivityTitleSelect
-                        type="TASK"
-                        suggestedId={context.titleItemId}
-                        suggestedTitle={context.title}
-                        value={field.value}
-                        invalid={!!err('titleItemId') || !!err('title')}
-                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
-                        onChange={(item) => {
-                          field.onChange(item?.id ?? '');
-                          selectTitle(item);
-                        }}
-                      />
-                    )}
-                  />
-                </Field>
+                {titleField}
                 <FormRow cols={3} style={cols('10rem 11rem minmax(0,1fr)')}>
                   <Field label="Data" error={err('dueDate')}>
                     <Controller
@@ -819,39 +797,13 @@ function ActivityForm({
                 </FormRow>
                 {contactField}
                 {participantsField}
-                <Field label="Observações" htmlFor="af-desc">
-                  <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
-                </Field>
+                {descriptionField}
               </>
             )}
 
             {type === 'EVENT' && (
               <>
-                <Field
-                  label="Título do evento"
-                  required
-                  error={err('titleItemId') ?? err('title')}
-                  htmlFor="af-title"
-                >
-                  <Controller
-                    control={control}
-                    name="titleItemId"
-                    render={({ field }) => (
-                      <ActivityTitleSelect
-                        type="EVENT"
-                        suggestedId={context.titleItemId}
-                        suggestedTitle={context.title}
-                        value={field.value}
-                        invalid={!!err('titleItemId') || !!err('title')}
-                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
-                        onChange={(item) => {
-                          field.onChange(item?.id ?? '');
-                          selectTitle(item);
-                        }}
-                      />
-                    )}
-                  />
-                </Field>
+                {titleField}
                 <FormRow cols={2} style={cols('11.5rem max-content')}>
                   <Field
                     label={allDay ? 'Data' : 'Data e hora'}
@@ -894,7 +846,7 @@ function ActivityForm({
                     <span className="inline-flex flex-wrap items-center gap-1 text-sm text-foreground">
                       <Icon name="repeat" size="xs" />{' '}
                       {RECURRENCE_LABEL[recurrenceRule as keyof typeof RECURRENCE_LABEL]}
-                      {recurrenceUntil ? ` até ${recurrenceUntil.split('-').reverse().join('/')}` : ''}
+                      {recurrenceUntil ? ` até ${date(recurrenceUntil)}` : ''}
                       <Button
                         variant="link"
                         size="inline"
@@ -936,39 +888,13 @@ function ActivityForm({
                 </FormRow>
                 {contactField}
                 {participantsField}
-                <Field label="Observações" htmlFor="af-desc">
-                  <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
-                </Field>
+                {descriptionField}
               </>
             )}
 
             {type === 'DEADLINE' && (
               <>
-                <Field
-                  label="Título do prazo"
-                  required
-                  error={err('titleItemId') ?? err('title')}
-                  htmlFor="af-title"
-                >
-                  <Controller
-                    control={control}
-                    name="titleItemId"
-                    render={({ field }) => (
-                      <ActivityTitleSelect
-                        type="DEADLINE"
-                        suggestedId={context.titleItemId}
-                        suggestedTitle={context.title}
-                        value={field.value}
-                        invalid={!!err('titleItemId') || !!err('title')}
-                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
-                        onChange={(item) => {
-                          field.onChange(item?.id ?? '');
-                          selectTitle(item);
-                        }}
-                      />
-                    )}
-                  />
-                </Field>
+                {titleField}
                 <FormRow cols={3} style={cols('10rem max-content minmax(0,1fr)')}>
                   <Field label="Data limite" required error={err('dueDate')}>
                     <Controller
@@ -990,39 +916,13 @@ function ActivityForm({
                 </FormRow>
                 {matterField('Processo')}
                 {participantsField}
-                <Field label="Observações" htmlFor="af-desc">
-                  <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
-                </Field>
+                {descriptionField}
               </>
             )}
 
             {type === 'HEARING' && (
               <>
-                <Field
-                  label="Título da audiência"
-                  required
-                  error={err('titleItemId') ?? err('title')}
-                  htmlFor="af-title"
-                >
-                  <Controller
-                    control={control}
-                    name="titleItemId"
-                    render={({ field }) => (
-                      <ActivityTitleSelect
-                        type="HEARING"
-                        suggestedId={context.titleItemId}
-                        suggestedTitle={context.hearingSuggestion?.title ?? context.title}
-                        value={field.value}
-                        invalid={!!err('titleItemId') || !!err('title')}
-                        legacyTitle={existing && !existing.titleItemId ? existing.title : undefined}
-                        onChange={(item) => {
-                          field.onChange(item?.id ?? '');
-                          selectTitle(item);
-                        }}
-                      />
-                    )}
-                  />
-                </Field>
+                {titleField}
                 <FormRow cols={2} style={cols('minmax(0,1fr) max-content')}>
                   <Field label="Data e hora" required error={err('startDate') ?? err('startTime')}>
                     <Controller
@@ -1051,9 +951,7 @@ function ActivityForm({
                   {responsibleField}
                 </FormRow>
                 {participantsField}
-                <Field label="Observações" htmlFor="af-desc">
-                  <Textarea id="af-desc" placeholder="Digite as observações" {...register('description')} />
-                </Field>
+                {descriptionField}
               </>
             )}
             {!existing && (

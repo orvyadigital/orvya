@@ -177,14 +177,6 @@ export function useEnvelopeActions({
     }
   };
 
-  const download = (e: EnvelopeItem, kind: 'signed' | 'original' | 'certificate' | 'package' = 'signed') =>
-    toast
-      .promise(downloadEnvelopeFile(e.id, kind), {
-        loading: 'Baixando do ODSign…',
-        success: 'Arquivo baixado.',
-      })
-      .catch(() => undefined);
-
   /** Abre o arquivo do envelope no visualizador do app; o download fica lá dentro (botão Baixar). */
   const view = (e: EnvelopeItem, kind: 'signed' | 'original' | 'certificate' = 'signed') =>
     viewApiFile(`/odsign/envelopes/${e.id}/documents/${kind}`, {
@@ -438,31 +430,15 @@ export function useEnvelopeActions({
         envelope={voiding}
         remove={voidAndDelete}
         onClose={() => setVoiding(null)}
-        onVoided={(data) => refresh(data)}
+        onVoided={refresh}
         onDeleted={deleted}
       />
-      <LinkModal envelope={linking} onClose={() => setLinking(null)} onSaved={(data) => refresh(data)} />
+      <LinkModal envelope={linking} onClose={() => setLinking(null)} onSaved={refresh} />
       <BulkVoidModal prompt={bulkVoid} />
       <BulkLinkModal prompt={bulkLink} />
       {whatsapp.dialog}
     </>
   );
 
-  return {
-    primary,
-    quick,
-    view,
-    menu,
-    bulk,
-    dialogs,
-    resend,
-    send,
-    download,
-    copy,
-    openLink,
-    remove,
-    restore,
-    canDelete,
-    void: (e: EnvelopeItem) => openVoid(e, false),
-  };
+  return { primary, quick, view, menu, bulk, dialogs, remove, canDelete };
 }

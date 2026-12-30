@@ -15,12 +15,7 @@ import {
 } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
-
-/** Linha do tempo do portal: itens com filete à esquerda. */
-const timeline = 'm-0 flex list-none flex-col gap-4 p-0';
-/** `overflow-wrap:anywhere`: nomes de documento, locais e textos sem espaço quebram no celular em vez de estourar o card. */
-const timelineItem = 'min-w-0 border-l-3 border-border dark:border-accent pl-3 [overflow-wrap:anywhere]';
-const muted = 'text-sm text-muted-foreground';
+import { muted, PortalDocumentList, timeline, timelineItem, type PortalDocument } from './PortalDocumentList';
 
 interface Detail {
   id: string;
@@ -44,14 +39,7 @@ interface Detail {
     modality: keyof typeof MODALITY_LABEL | null;
     meetingUrl: string | null;
   }[];
-  documents: {
-    id: string;
-    kind: string;
-    description: string;
-    fileName: string | null;
-    url: string | null;
-    createdAt: string;
-  }[];
+  documents: PortalDocument[];
 }
 
 /** Portal: detalhe do processo — andamentos compartilhados, próximas audiências e documentos. */
@@ -82,6 +70,13 @@ export default function PortalMatterPage() {
       </>
     );
   const d = q.data!;
+  const optional: [string, string | null][] = [
+    ['Número', d.cnjFormatted],
+    ['Classe', d.actionType],
+    ['Juízo', d.court],
+    ['Distribuído em', date(d.distributedAt)],
+    ['Advogado responsável', d.responsibleName],
+  ];
   return (
     <>
       <PageHeader
@@ -119,15 +114,7 @@ export default function PortalMatterPage() {
               items={[
                 ['Ficha', d.recordNumber],
                 ['Tipo', MATTER_TYPE_LABEL[d.type]],
-                ...(d.cnjFormatted ? ([['Número', d.cnjFormatted]] as [string, string][]) : []),
-                ...(d.actionType ? ([['Classe', d.actionType]] as [string, string][]) : []),
-                ...(d.court ? ([['Juízo', d.court]] as [string, string][]) : []),
-                ...(d.distributedAt
-                  ? ([['Distribuído em', date(d.distributedAt)]] as [string, string][])
-                  : []),
-                ...(d.responsibleName
-                  ? ([['Advogado responsável', d.responsibleName]] as [string, string][])
-                  : []),
+                ...optional.filter(([, value]) => value),
               ]}
             />
           </Card>
@@ -164,26 +151,7 @@ export default function PortalMatterPage() {
             {d.documents.length === 0 ? (
               <EmptyState compact illustration="documents" title="Nenhum documento compartilhado" />
             ) : (
-              <ul className={timeline}>
-                {d.documents.map((doc) => (
-                  <li key={doc.id} className={timelineItem}>
-                    <a
-                      href={`/api/v1/portal/documents/${doc.id}/download`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="row"
-                    >
-                      {doc.kind === 'LINK' ? (
-                        <Icon name="external-link" size="xs" aria-hidden />
-                      ) : (
-                        <Icon name="download" size="xs" aria-hidden />
-                      )}
-                      {doc.description}
-                    </a>
-                    <div className={muted}>{date(doc.createdAt)}</div>
-                  </li>
-                ))}
-              </ul>
+              <PortalDocumentList documents={d.documents} />
             )}
           </Card>
         </div>

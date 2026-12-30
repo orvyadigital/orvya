@@ -40,6 +40,8 @@ const RUNNING: Record<BulkChargeAction, (items: string) => string> = {
   SHARE: (items) => `Processando ${items}`,
 };
 
+const linkOf = (row: ChargeRow) => row.invoiceUrl || row.bankSlipUrl;
+
 export function BulkChargeActions({
   accountId,
   rows,
@@ -57,15 +59,16 @@ export function BulkChargeActions({
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [description, setDescription] = useState('');
-  const total = new Set(rows.map((row) => row.id)).size;
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const total = byId.size;
   const running = RUNNING[action](total === 1 ? '1 cobrança' : `${total} cobranças`);
   const mutation = useMutation({
     // O aviso "processando" é criado no clique e acompanha o andamento real até o resultado agregado.
     mutationFn: (toastId: ToastId) =>
       runBulkItems(
-        rows.map((row) => row.id),
+        [...byId.keys()],
         async (id) => {
-          const row = rows.find((row) => row.id === id)!;
+          const row = byId.get(id)!;
           const carnet = row.kind === 'CARNET' && row.carnet;
           const path = carnet
             ? `/financial/charges/carnets/${encodeURIComponent(carnet.id)}`
@@ -119,8 +122,7 @@ export function BulkChargeActions({
       : action === 'NOTE'
         ? !description.trim()
         : false;
-  const shareText = (row: ChargeRow) =>
-    `${row.customerName} — ${formatBRL(row.value)}: ${row.invoiceUrl || row.bankSlipUrl || ''}`;
+  const shareText = (row: ChargeRow) => `${row.customerName} — ${formatBRL(row.value)}: ${linkOf(row) || ''}`;
   return (
     <Modal
       open
@@ -183,7 +185,7 @@ export function BulkChargeActions({
               <span className="min-w-0 text-sm">
                 {row.customerName} · {formatBRL(row.value)}
               </span>
-              {row.invoiceUrl || row.bankSlipUrl ? (
+              {linkOf(row) ? (
                 <Button variant="outline" size="sm" asChild>
                   <a href={whatsAppLink(null, shareText(row))} target="_blank" rel="noopener noreferrer">
                     Abrir WhatsApp
@@ -195,11 +197,8 @@ export function BulkChargeActions({
             </div>
           ))}
           <CopyButton
-            disabled={!rows.some((row) => row.invoiceUrl || row.bankSlipUrl)}
-            text={rows
-              .filter((row) => row.invoiceUrl || row.bankSlipUrl)
-              .map(shareText)
-              .join('\n')}
+            disabled={!rows.some(linkOf)}
+            text={rows.filter(linkOf).map(shareText).join('\n')}
             label="Copiar todos os links"
             message="Links copiados."
           />

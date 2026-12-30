@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { date, plural } from '@/lib/format';
 import { useBackendSince } from '@/lib/lookups';
 import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
+import { PortalDocumentList, type PortalDocument } from './PortalDocumentList';
 
 interface PortalMatter {
   id: string;
@@ -21,13 +22,6 @@ interface PortalMatter {
   courtBranch: string | null;
   lastMovementAt: string | null;
   sharedMovements: number;
-}
-
-interface PortalDocument {
-  id: string;
-  kind: string;
-  description: string;
-  createdAt: string;
 }
 
 /**
@@ -46,29 +40,7 @@ function OtherDocuments() {
   if (!q.data?.length) return null;
   return (
     <Card title="Outros documentos" meta="Sem ligação com um processo." wrapperClassName="mt-6">
-      <ul className="m-0 flex list-none flex-col gap-4 p-0">
-        {q.data.map((doc) => (
-          <li
-            key={doc.id}
-            className="min-w-0 border-l-3 border-border dark:border-accent pl-3 [overflow-wrap:anywhere]"
-          >
-            <a
-              href={`/api/v1/portal/documents/${doc.id}/download`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="row"
-            >
-              {doc.kind === 'LINK' ? (
-                <Icon name="external-link" size="xs" aria-hidden />
-              ) : (
-                <Icon name="download" size="xs" aria-hidden />
-              )}
-              {doc.description}
-            </a>
-            <div className="text-sm text-muted-foreground">{date(doc.createdAt)}</div>
-          </li>
-        ))}
-      </ul>
+      <PortalDocumentList documents={q.data} />
     </Card>
   );
 }
@@ -121,10 +93,15 @@ export default function PortalMattersPage() {
                   <div className="min-w-0 [overflow-wrap:anywhere]">
                     <div className="text-sm font-medium text-primary-text">{m.title}</div>
                     <div className="text-sm text-muted-foreground">
-                      Ficha {m.recordNumber} · {MATTER_TYPE_LABEL[m.type]}
-                      {m.cnjFormatted ? ` · ${m.cnjFormatted}` : ''}
-                      {m.actionType ? ` · ${m.actionType}` : ''}
-                      {formatMatterCourt(m) ? ` · ${formatMatterCourt(m)}` : ''}
+                      {[
+                        `Ficha ${m.recordNumber}`,
+                        MATTER_TYPE_LABEL[m.type],
+                        m.cnjFormatted,
+                        m.actionType,
+                        formatMatterCourt(m),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </div>
                     <div className="text-sm text-muted-foreground">
                       {m.lastMovementAt

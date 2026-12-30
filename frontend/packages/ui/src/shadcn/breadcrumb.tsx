@@ -1,4 +1,4 @@
-import { ChevronRightIcon, EllipsisIcon } from '@orvya/ui/icons';
+import { ChevronRightIcon } from '@orvya/ui/icons';
 import * as React from 'react';
 import { cn } from 'cn';
 import { Slot } from 'radix-ui';
@@ -73,27 +73,4 @@ function BreadcrumbSeparator({ children, className, ...props }: React.ComponentP
   );
 }
 
-function BreadcrumbEllipsis({ className, ...props }: React.ComponentProps<'span'>) {
-  return (
-    <span
-      data-slot="breadcrumb-ellipsis"
-      role="presentation"
-      aria-hidden="true"
-      className={cn('flex size-4 items-center justify-center [&>:is(svg,[data-symbol])]:size-4', className)}
-      {...props}
-    >
-      <EllipsisIcon />
-      <span className="sr-only">Mais</span>
-    </span>
-  );
-}
-
-export {
-  Breadcrumb,
-  BreadcrumbList,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-  BreadcrumbEllipsis,
-};
+export { Breadcrumb, BreadcrumbList, BreadcrumbItem, BreadcrumbLink, BreadcrumbPage, BreadcrumbSeparator };

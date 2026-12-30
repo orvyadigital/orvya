@@ -5,7 +5,7 @@ import { Checkbox, Icon, CircleIconButton, Popover, useToast } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { api, errorMessage } from '@/lib/api';
 import { invalidateTagged, useTags, type TagEntity, type TagRef } from './api';
-import { TagChips, TagDot } from './TagChips';
+import { TagChips, TagLabel } from './TagChips';
 
 /**
  * Etiquetas na ficha (contato, processo, atendimento): os chips e o botão que abre a lista do escritório. Cada marcação
@@ -67,67 +67,58 @@ export function TagPicker({
   if (part === 'button' && readOnly) return null;
   const label = shown.length ? `Etiquetas (${shown.length})` : 'Etiquetar';
   const picker = !readOnly && (
-        <>
-          {/* Só o ícone (16/12/2026; antes, "Etiquetar"/"Etiquetas" com texto); o nome fica na dica. */}
-          <CircleIconButton
-            ref={anchor}
-            label={label}
-            title={label}
-            aria-expanded={open}
-            aria-haspopup="dialog"
-            onClick={() => setOpen((value) => !value)}
+    <>
+      {/* Só o ícone (16/12/2026; antes, "Etiquetar"/"Etiquetas" com texto); o nome fica na dica. */}
+      <CircleIconButton
+        ref={anchor}
+        label={label}
+        title={label}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="tag" />
+      </CircleIconButton>
+      <Popover
+        anchor={anchor}
+        open={open}
+        onClose={() => setOpen(false)}
+        align={part === 'button' ? 'end' : 'start'}
+        label="Etiquetas"
+        className="w-64 p-3"
+      >
+        {all.isLoading ? (
+          <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : !all.data?.length ? (
+          <p className="text-sm text-muted-foreground">Nenhuma etiqueta cadastrada.</p>
+        ) : (
+          <div role="group" aria-label="Etiquetas" className="flex max-h-64 flex-col gap-2 overflow-y-auto">
+            {all.data.map((tag) => (
+              <Checkbox
+                key={tag.id}
+                label={<TagLabel tag={tag} />}
+                checked={current.includes(tag.id)}
+                disabled={save.isPending}
+                onCheckedChange={(checked) => {
+                  const next =
+                    checked === true ? [...current, tag.id] : current.filter((tagId) => tagId !== tag.id);
+                  setLocal(next);
+                  save.mutate(next);
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {perms.can('admin.access') && (
+          <Link
+            to="/app/config/tags"
+            className="mt-3 block border-t border-border pt-2 text-sm text-primary-text hover:text-primary-text-hover"
           >
-            <Icon name="tag" />
-          </CircleIconButton>
-          <Popover
-            anchor={anchor}
-            open={open}
-            onClose={() => setOpen(false)}
-            align={part === 'button' ? 'end' : 'start'}
-            label="Etiquetas"
-            className="w-64 p-3"
-          >
-            {all.isLoading ? (
-              <p className="text-sm text-muted-foreground">Carregando…</p>
-            ) : !all.data?.length ? (
-              <p className="text-sm text-muted-foreground">Nenhuma etiqueta cadastrada.</p>
-            ) : (
-              <div
-                role="group"
-                aria-label="Etiquetas"
-                className="flex max-h-64 flex-col gap-2 overflow-y-auto"
-              >
-                {all.data.map((tag) => (
-                  <Checkbox
-                    key={tag.id}
-                    label={
-                      <span className="inline-flex items-center gap-1.5">
-                        <TagDot color={tag.color} />
-                        {tag.name}
-                      </span>
-                    }
-                    checked={current.includes(tag.id)}
-                    disabled={save.isPending}
-                    onCheckedChange={(checked) => {
-                      const next =
-                        checked === true ? [...current, tag.id] : current.filter((tagId) => tagId !== tag.id);
-                      setLocal(next);
-                      save.mutate(next);
-                    }}
-                  />
-                ))}
-              </div>
-            )}
-            {perms.can('admin.access') && (
-              <Link
-                to="/app/config/tags"
-                className="mt-3 block border-t border-border pt-2 text-sm text-primary-text hover:text-primary-text-hover"
-              >
-                Gerenciar etiquetas
-              </Link>
-            )}
-          </Popover>
-        </>
+            Gerenciar etiquetas
+          </Link>
+        )}
+      </Popover>
+    </>
   );
   if (part === 'button') return picker;
   return (

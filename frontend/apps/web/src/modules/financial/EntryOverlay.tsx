@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ENTRY_IN_KIND_LABEL, ENTRY_OUT_KIND_LABEL, formatBRL } from '@orvya/shared';
 import { Badge, Banner, Button, Icon, Modal, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -9,10 +9,19 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { ENTRY_STATUS_LABEL, paidValue, type Entry } from './api';
+import { ENTRY_STATUS_LABEL, ENTRY_STATUS_TONE, paidValue, SETTLE_LABEL, type Entry } from './api';
 import { ChargeResultModal, chargeFromRecord } from './ChargeResult';
-import { DeleteScopeDialog, DetachedChargeNotice, SettleDialog } from './common';
+import {
+  BILLED_ENTRY_MESSAGE,
+  deleteEntryConfirm,
+  DeleteScopeDialog,
+  DetachedChargeNotice,
+  SettleDialog,
+  UNSETTLE_CONFIRM,
+  type SettleValue,
+} from './common';
 import { EntryAttachments } from './EntryAttachments';
+import { entryKey, useEntry } from './useEntry';
 
 /** Mesmo mecanismo das atividades: a URL mantém a visualização ao editar e voltar. */
 export default function EntryOverlayHost() {
@@ -50,20 +59,14 @@ export function EntryViewModal({
   const [showCharge, setShowCharge] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [attachmentsPending, setAttachmentsPending] = useState(false);
-  const queryKey = ['financial', 'entry', id];
-  const query = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => api.get<Entry>(`/financial/entries/${id}`, undefined, { signal }),
-    retry: false,
-  });
+  const query = useEntry(id, { retry: false });
   const entry = query.data;
   const refresh = () => void qc.invalidateQueries({ queryKey: ['financial'] });
   const settle = useMutation({
-    mutationFn: (value: { date: string; accountId: string | null }) =>
-      api.post<Entry>(`/financial/entries/${id}/settle`, value),
+    mutationFn: (value: SettleValue) => api.post<Entry>(`/financial/entries/${id}/settle`, value),
     onMutate: () => toast.loading('Registrando baixa…'),
     onSuccess: (value, _v, toastId) => {
-      qc.setQueryData(queryKey, value);
+      qc.setQueryData(entryKey(id), value);
       refresh();
       toast.success('Baixa registrada.', { id: toastId });
       setSettling(false);
@@ -75,7 +78,7 @@ export function EntryViewModal({
     mutationFn: () => api.post<Entry>(`/financial/entries/${id}/unsettle`),
     onMutate: () => toast.loading('Desfazendo baixa…'),
     onSuccess: (value, _v, toastId) => {
-      qc.setQueryData(queryKey, value);
+      qc.setQueryData(entryKey(id), value);
       refresh();
       toast.success('Baixa desfeita.', { id: toastId });
     },
@@ -99,24 +102,14 @@ export function EntryViewModal({
   const askDelete = async () => {
     if (!entry || pending || readOnly) return;
     if (entry.billId) {
-      toast.error('Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.');
+      toast.error(BILLED_ENTRY_MESSAGE);
       return;
     }
     if (entry.recurrenceGroupId && entry.recurringMonthly) {
       setDeleting(true);
       return;
     }
-    if (
-      await confirm({
-        title: entry.isTransfer ? 'Deseja excluir esta transferência?' : 'Deseja excluir este lançamento?',
-        message: entry.isTransfer
-          ? 'Os dois lançamentos da transferência (saída e entrada) serão excluídos.'
-          : entry.description,
-        danger: true,
-        confirmLabel: 'Excluir',
-      })
-    )
-      remove.mutate('this');
+    if (await confirm(deleteEntryConfirm(entry))) remove.mutate('this');
   };
   const complete = async () => {
     if (!entry || entry.isTransfer || pending || readOnly) return;
@@ -124,15 +117,7 @@ export function EntryViewModal({
       setSettling(true);
       return;
     }
-    if (
-      await confirm({
-        title: 'Desfazer baixa deste lançamento?',
-        message:
-          'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.',
-        confirmLabel: 'Desfazer baixa',
-      })
-    )
-      reopen.mutate();
+    if (await confirm(UNSETTLE_CONFIRM)) reopen.mutate();
   };
   const charge = entry ? chargeFromRecord(entry) : null;
   const kinds: Record<string, string> =
@@ -195,11 +180,7 @@ export function EntryViewModal({
                     disabled={readOnly || pending}
                     onClick={() => void complete()}
                   >
-                    {entry.settled
-                      ? 'Desfazer baixa'
-                      : entry.direction === 'IN'
-                        ? 'Marcar como recebida'
-                        : 'Marcar como paga'}
+                    {entry.settled ? 'Desfazer baixa' : SETTLE_LABEL[entry.direction]}
                   </Button>
                 </>
               )}
@@ -232,15 +213,7 @@ export function EntryViewModal({
                   </Meta>
                 )}
                 <Meta label="Situação">
-                  <Badge
-                    tone={
-                      entry.status === 'settled'
-                        ? 'success'
-                        : entry.status === 'overdue'
-                          ? 'danger'
-                          : 'warning'
-                    }
-                  >
+                  <Badge tone={ENTRY_STATUS_TONE[entry.status]}>
                     {ENTRY_STATUS_LABEL[entry.status][entry.direction]}
                   </Badge>
                 </Meta>
@@ -294,7 +267,7 @@ export function EntryViewModal({
       </Modal>
       {settling && entry && (
         <SettleDialog
-          title={entry.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
+          title={SETTLE_LABEL[entry.direction]}
           defaultAccountId={entry.accountId}
           entryId={id}
           loading={settle.isPending}

@@ -40,12 +40,17 @@ import {
   useOdsignConnection,
   type EnvelopeDetail,
   type FieldDraft,
-  type FieldType,
   type OdsignPlan,
   type RecipientDraft,
 } from './api';
 import { authMethod, copiedAuth, FIELD_TYPES, phoneNeeded, phoneValid, signs } from './labels';
-import { attachmentErrors, MOBILE, NumberInput, RecipientCard } from './RecipientCard';
+import {
+  attachmentErrors,
+  contactPhone,
+  NumberInput,
+  RecipientCard,
+  type ContactDetail,
+} from './RecipientCard';
 import { ConnectionBanner } from './ConnectionBanner';
 import { NotConnected } from './NotConnected';
 import { PlanUsageHint } from './PlanUsageHint';
@@ -142,6 +147,13 @@ export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraf
 });
 
 type PickedDoc = { id: string; name: string; size: number | null };
+type OrvyaDocument = {
+  id: string;
+  description: string;
+  fileName: string | null;
+  sizeBytes: number | null;
+  kind: string;
+};
 
 /**
  * Documentos do Orvya para incluir no envelope (arquivos e documentos padrão, que vão em PDF): Adicionar inclui um; as
@@ -158,9 +170,7 @@ function OrvyaDocumentsModal({
   onPick: (docs: PickedDoc[]) => void;
   extensions: string[];
 }) {
-  const [rows, setRows] = useState<
-    { id: string; description: string; fileName: string | null; sizeBytes: number | null; kind: string }[]
-  >([]);
+  const [rows, setRows] = useState<OrvyaDocument[]>([]);
   const [q, setQ] = useState('');
   const [loading, setLoading] = useState(false);
   const [picked, setPicked] = useState<Map<string, PickedDoc>>(() => new Map());
@@ -180,15 +190,11 @@ function OrvyaDocumentsModal({
     setLoading(true);
     const timer = setTimeout(() => {
       api
-        .get<{
-          items: {
-            id: string;
-            description: string;
-            fileName: string | null;
-            sizeBytes: number | null;
-            kind: string;
-          }[];
-        }>('/documents', { q: q || undefined, limit: 30 }, { signal: controller.signal })
+        .get<{ items: OrvyaDocument[] }>(
+          '/documents',
+          { q: q || undefined, limit: 30 },
+          { signal: controller.signal },
+        )
         .then((r) => setRows(r.items.filter((d) => d.kind !== 'LINK')))
         .catch(() => setRows([]))
         .finally(() => setLoading(false));
@@ -337,7 +343,7 @@ function FieldsEditor({
               value={f.type}
               onChange={(e) => {
                 const t = FIELD_TYPES.find((x) => x.value === e.target.value)!;
-                update(i, { type: t.value as FieldType, width: null, height: null });
+                update(i, { type: t.value, width: null, height: null });
               }}
               options={FIELD_TYPES.map((t) => ({ value: t.value, label: t.label }))}
             />
@@ -538,21 +544,15 @@ export default function EnvelopeComposePage() {
         return;
       }
       if (contactId) {
-        const c = await api.get<{
-          id: string;
-          name: string;
-          emails?: { address: string }[];
-          phones?: { number: string; type?: string }[];
-        }>(`/contacts/${contactId}`);
+        const c = await api.get<ContactDetail>(`/contacts/${contactId}`);
         if (!alive) return;
-        const phone = c.phones?.find((p) => MOBILE.includes(p.type ?? '')) ?? c.phones?.[0];
         setContact({ id: c.id, label: c.name });
         setContactNames((n) => ({ ...n, [c.id]: c.name }));
         setRecipients([
           newRecipient({
             name: c.name,
             email: c.emails?.[0]?.address ?? '',
-            phone: phone?.number ?? '',
+            phone: contactPhone(c),
             contactId: c.id,
           }),
         ]);
@@ -562,12 +562,7 @@ export default function EnvelopeComposePage() {
         if (alive) setMatter({ id: m.id, label: m.title });
       }
       if (documentId) {
-        const d = await api.get<{
-          id: string;
-          description: string;
-          fileName: string | null;
-          sizeBytes: number | null;
-        }>(`/documents/${documentId}`);
+        const d = await api.get<OrvyaDocument>(`/documents/${documentId}`);
         if (alive)
           setDocs([
             {
@@ -613,11 +608,7 @@ export default function EnvelopeComposePage() {
         <ConnectionBanner connection={connection.data} />
       </>
     ) : (
-      <NotConnected
-        canManage={!!connection.data?.canManage}
-        available={connection.data?.oauthAvailable !== false}
-        provision={connection.data?.provision}
-      />
+      <NotConnected connection={connection.data} />
     );
   }
 
@@ -703,22 +694,21 @@ export default function EnvelopeComposePage() {
   const myEmail = (me.user.email ?? '').trim().toLowerCase();
   const includesMe = !!myEmail && recipients.some((r) => r.email.trim().toLowerCase() === myEmail);
 
+  // De quem está na tela o Orvya só conhece o e-mail: esse destinatário começa pelo e-mail.
+  const myself = {
+    name: me.user.name,
+    email: me.user.email,
+    channel: 'email',
+    saveContact: false,
+  } satisfies Partial<RecipientDraft>;
+
   const toggleSoleSigner = (checked: boolean) => {
     touch();
     setSoleSigner(checked);
     if (checked) {
       clearErrors('recipients');
       setSigningOrder(false);
-      setRecipients([
-        // De quem está na tela o Orvya só conhece o e-mail: esse destinatário começa pelo e-mail.
-        newRecipient({
-          name: me.user.name,
-          email: me.user.email,
-          channel: 'email',
-          authMethods: ['document'],
-          saveContact: false,
-        }),
-      ]);
+      setRecipients([newRecipient(myself)]);
     }
   };
 
@@ -1063,13 +1053,7 @@ export default function EnvelopeComposePage() {
                 touch();
                 setRecipients([
                   ...recipients,
-                  newRecipient({
-                    name: me.user.name,
-                    email: me.user.email,
-                    channel: 'email',
-                    saveContact: false,
-                    routingOrder: signingOrder ? recipients.length + 1 : null,
-                  }),
+                  newRecipient({ ...myself, routingOrder: signingOrder ? recipients.length + 1 : null }),
                 ]);
               }}
             >

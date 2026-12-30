@@ -56,12 +56,13 @@ import { usePerms } from '@/lib/auth';
 import { todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { cn } from '@orvya/ui/lib/utils';
+import { priorityText } from '@/modules/activities/PriorityFlag';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
 
 /** Caixa da atividade em edição (destaque azul claro). */
 const editorItem = 'mt-2 list-none rounded-md border border-primary bg-accent p-4';
 
-type Step = Omit<WorkflowStepInput, 'type'> & { key: string; type: WorkflowStepInput['type'] };
+type Step = WorkflowStepInput & { key: string };
 interface WorkflowDto {
   id: string;
   title: string;
@@ -400,8 +401,7 @@ function SortableStep({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-[calc(100%-4.5rem)]">
         <span className="text-sm font-normal break-words text-foreground">{st.title || 'Nova tarefa'}</span>
         <span className="text-sm text-muted-foreground">
-          {ruleText(st)} ·{' '}
-          {st.priority ? `Prioridade ${PRIORITY_LABEL[st.priority].toLowerCase()}` : PRIORITY_LABEL[0]} ·{' '}
+          {ruleText(st)} · {priorityText(st.priority)} ·{' '}
           {st.responsibleMode === 'SPECIFIC_USER'
             ? (responsibleName ?? 'Pessoa específica')
             : WORKFLOW_RESPONSIBLE_LABEL[st.responsibleMode]}

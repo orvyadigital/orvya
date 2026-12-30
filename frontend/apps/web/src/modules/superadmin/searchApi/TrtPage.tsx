@@ -1,25 +1,24 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { searchApiTrtUpdateSchema } from '@orvya/shared';
-import { Card, EmptyState, Switch, Table, useToast, type Column, COLUMN_WIDTH } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { Card, EmptyState, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
 import { useQueryFilters, useSaPerms } from '../ui';
 import {
-  API_BASE,
   BASE,
   CourtSwitch,
-  CourtTestButton,
-  KEY,
+  JusbrOnlySwitch,
   PeriodSelect,
   QueryState,
   SettingsForm,
-  StateDot,
-  courtState,
+  courtStatusColumn,
+  courtTestColumn,
+  errorsColumn,
+  lastQueryColumn,
+  number,
+  periodOf,
   useData,
   when,
   type FormField,
-  type Period,
   type Test,
 } from './common';
 
@@ -56,31 +55,8 @@ type Overview = {
   courts: Row[];
 };
 
-const number = (value: number) => value.toLocaleString('pt-BR');
 /** "Tribunal Regional do Trabalho da 4ª Região (RS)" → "4ª Região (RS)". */
 const region = (name: string) => name.replace(/^Tribunal Regional do Trabalho d[ao] /, '');
-
-/** Fonte de um regional: o PJe do TRT (com o JUS.BR como reserva) ou só o JUS.BR. */
-function RowSource({ row }: { row: Row }) {
-  const qc = useQueryClient();
-  const toast = useToast();
-  const m = useMutation({
-    mutationFn: (jusbrOnly: boolean) => api.put(`${API_BASE}/courts/${row.slug}`, { jusbrOnly }),
-    onSuccess: (_r, jusbrOnly) => {
-      toast.success(`${row.acronym}: ${jusbrOnly ? 'só pelo JUS.BR' : 'pelo PJe do TRT'}.`);
-      qc.invalidateQueries({ queryKey: KEY });
-    },
-    onError: (e) => toast.error(errorMessage(e)),
-  });
-  return (
-    <Switch
-      checked={m.isPending ? !!m.variables : row.jusbrOnly}
-      disabled={m.isPending}
-      onChange={(value) => m.mutate(value)}
-      label={<span className="sr-only">Consultar o {row.acronym} só pelo JUS.BR</span>}
-    />
-  );
-}
 
 /**
  * TRTs (PJe-JT): uma configuração para os 24 regionais, com o login pelo PDPJ usando a conta do JUS.BR (mesmo certificado,
@@ -90,7 +66,7 @@ function RowSource({ row }: { row: Row }) {
  */
 export default function TrtPage() {
   const f = useQueryFilters({ period: '7d' });
-  const period = (['24h', '7d', '30d', 'all'].includes(f.values.period) ? f.values.period : '7d') as Period;
+  const period = periodOf(f.values.period);
   const perms = useSaPerms();
   const q = useData<Overview>('/trts', { period });
   const d = q.data;
@@ -161,12 +137,7 @@ export default function TrtPage() {
           },
         ]
       : []),
-    {
-      key: 'status',
-      header: 'Situação',
-      width: COLUMN_WIDTH.status,
-      render: (r) => <StateDot state={courtState(r.status)} title={r.message} />,
-    },
+    courtStatusColumn,
     {
       key: 'success',
       header: 'Sucesso',
@@ -174,13 +145,7 @@ export default function TrtPage() {
       align: 'right',
       render: (r) => number(r.success),
     },
-    {
-      key: 'errors',
-      header: 'Erros',
-      width: COLUMN_WIDTH.number,
-      align: 'right',
-      render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span>,
-    },
+    errorsColumn,
     {
       key: 'test',
       header: 'Último teste',
@@ -197,23 +162,23 @@ export default function TrtPage() {
           <span className="text-muted-foreground">Nunca testado</span>
         ),
     },
-    {
-      key: 'last',
-      header: 'Última consulta',
-      width: COLUMN_WIDTH.dateTime,
-      hideBelow: 'xl',
-      render: (r) => <span className="whitespace-nowrap">{when(r.lastQueryAt)}</span>,
-    },
+    lastQueryColumn,
     ...(perms.canWrite
       ? [
+          courtTestColumn,
           {
-            key: 'run',
-            header: <span className="sr-only">Testar</span>,
-            label: 'Testar',
+            key: 'jusbrOnly',
+            header: 'Só JUS.BR',
             width: 96,
-            render: (r: Row) => <CourtTestButton slug={r.slug} acronym={r.acronym} />,
+            render: (r: Row) => (
+              <JusbrOnlySwitch
+                slug={r.slug}
+                acronym={r.acronym}
+                jusbrOnly={r.jusbrOnly}
+                source="PJe do TRT"
+              />
+            ),
           },
-          { key: 'jusbrOnly', header: 'Só JUS.BR', width: 96, render: (r: Row) => <RowSource row={r} /> },
           {
             key: 'enabled',
             header: 'Ligado',

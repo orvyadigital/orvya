@@ -6,7 +6,7 @@ import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
 import { useSaPerms, type AdminPage } from '../../ui';
 import type { PlanAdmin } from '../../billing/shared';
-import { useUrlTab } from '../../kit';
+import { useNewParam, useUrlTab } from '../../kit';
 import { PlansTab } from './PlansTab';
 import { CouponsTab } from './CouponsTab';
 import { AddonsTab } from './AddonsTab';
@@ -23,6 +23,8 @@ export default function PlansPage() {
   const perms = useSaPerms();
   const [tab, setTab] = useUrlTab<Tab>(TABS, 'plans', ['q', 'active', 'public', 'new', 'edit']);
   const [params, setParams] = useSearchParams();
+  const [, addPartner] = useNewParam('partner');
+  const [, addCoupon] = useNewParam('coupon');
   const [preview, setPreview] = useState(false);
   const editing = params.get('edit');
   const setEditing = (id: string | null) =>
@@ -62,34 +64,10 @@ export default function PlansPage() {
               <AddButton label="Adicionar plano" onClick={() => setEditing('new')} />
             )}
             {perms.canWrite && tab === 'partners' && (
-              <AddButton
-                label="Adicionar convênio"
-                onClick={() =>
-                  setParams(
-                    (previous) => {
-                      const next = new URLSearchParams(previous);
-                      next.set('new', 'partner');
-                      return next;
-                    },
-                    { replace: true },
-                  )
-                }
-              />
+              <AddButton label="Adicionar convênio" onClick={() => addPartner(true)} />
             )}
             {perms.canBilling && tab === 'coupons' && (
-              <AddButton
-                label="Adicionar cupom"
-                onClick={() =>
-                  setParams(
-                    (previous) => {
-                      const next = new URLSearchParams(previous);
-                      next.set('new', 'coupon');
-                      return next;
-                    },
-                    { replace: true },
-                  )
-                }
-              />
+              <AddButton label="Adicionar cupom" onClick={() => addCoupon(true)} />
             )}
             {/* Botões com texto não levam ícone; a ação principal é o `AddButton`, como nas páginas do aplicativo. */}
             {tab === 'plans' && (

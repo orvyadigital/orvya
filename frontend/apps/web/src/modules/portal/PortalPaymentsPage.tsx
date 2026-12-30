@@ -32,6 +32,8 @@ interface Invoice {
   overdue: boolean;
 }
 
+const isPaid = (invoice: Invoice) => invoice.status === 'PAID' || !!invoice.paidAt;
+
 /** Portal: Pagamentos — faturas do cliente com boleto, PIX e link da fatura. */
 export default function PortalPaymentsPage() {
   const [paymentId, setPaymentId] = useState<string | null>(null);
@@ -53,7 +55,7 @@ export default function PortalPaymentsPage() {
               <Button variant="outline" onClick={() => setPaymentId(null)}>
                 Fechar
               </Button>
-              {!(payment.paidAt || payment.status === 'PAID') && (
+              {!isPaid(payment) && (
                 <>
                   <CopyButton text={payment.pixPayload} label="Copiar PIX" message="Código PIX copiado." />
                   <CopyButton
@@ -88,15 +90,13 @@ export default function PortalPaymentsPage() {
                 ['Situação', BILL_STATUS_LABEL[payment.status] ?? payment.status],
               ]}
             />
-            {payment.paidAt || payment.status === 'PAID' ? (
+            {isPaid(payment) ? (
               <p>Esta fatura já está paga.</p>
             ) : (
-              <>
-                {!payment.boletoUrl &&
-                  !payment.chargeUrl &&
-                  !payment.pixPayload &&
-                  !payment.identificationField && <p>Fale com o escritório para receber a cobrança.</p>}
-              </>
+              !payment.boletoUrl &&
+              !payment.chargeUrl &&
+              !payment.pixPayload &&
+              !payment.identificationField && <p>Fale com o escritório para receber a cobrança.</p>
             )}
           </div>
         </Modal>
@@ -136,7 +136,7 @@ export default function PortalPaymentsPage() {
               header: 'Situação',
               width: COLUMN_WIDTH.status,
               render: (r) =>
-                r.status === 'PAID' || r.paidAt ? (
+                isPaid(r) ? (
                   <Badge tone="success">Paga{r.paidAt ? ` em ${date(r.paidAt)}` : ''}</Badge>
                 ) : r.overdue ? (
                   <Badge tone="danger">Vencida</Badge>
@@ -149,7 +149,7 @@ export default function PortalPaymentsPage() {
               header: 'Pagar',
               width: COLUMN_WIDTH.short,
               render: (r) =>
-                r.status === 'PAID' || r.paidAt ? (
+                isPaid(r) ? (
                   <span className="muted">—</span>
                 ) : (
                   <Button variant="link" size="sm" onClick={() => setPaymentId(r.id)}>

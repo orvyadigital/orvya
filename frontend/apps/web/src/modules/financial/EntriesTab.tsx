@@ -31,7 +31,9 @@ import { api, errorMessage } from '@/lib/api';
 import { date, todayIso } from '@/lib/format';
 import {
   ENTRY_STATUS_LABEL,
+  ENTRY_STATUS_TONE,
   paidValue,
+  SETTLE_LABEL,
   useAccounts,
   useCategories,
   useCostCenters,
@@ -40,18 +42,24 @@ import {
   type EntriesPage,
 } from './api';
 import { ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
-import { DeleteScopeDialog, MonthNav, monthBounds, SettleDialog } from './common';
+import {
+  BILLED_ENTRY_MESSAGE,
+  deleteEntryConfirm,
+  DeleteScopeDialog,
+  MonthNav,
+  monthBounds,
+  SettleDialog,
+  UNSETTLE_CONFIRM,
+  useBulkSettle,
+  type SettleValue,
+} from './common';
 import { AddEntryMenu } from './FinancialPage';
 import { financialTotals } from './financialTotals';
-
-const TONE = { settled: 'success', pending: 'warning', overdue: 'danger' } as const;
 
 /** Lançamentos: filtros, tabela, baixa e totais do período (doc 01 §3.12). */
 export default function EntriesTab() {
   const perms = usePerms();
-  const [bulkSettle, setBulkSettle] = useState<{
-    finish: (value: { date: string; accountId: string | null } | null) => void;
-  } | null>(null);
+  const bulkSettle = useBulkSettle('Registrar baixas nos lançamentos selecionados');
   const quickAdd = useQuickAdd();
   const [, setSearchParams] = useSearchParams();
   const toast = useToast();
@@ -168,7 +176,7 @@ export default function EntriesTab() {
   };
 
   const settle = useMutation({
-    mutationFn: (v: { id: string; date: string; accountId: string | null }) =>
+    mutationFn: (v: SettleValue & { id: string }) =>
       api.post(`/financial/entries/${v.id}/settle`, { date: v.date, accountId: v.accountId }),
     onMutate: () => toast.loading('Registrando baixa…'),
     onSuccess: (_r, _v, id) => {
@@ -197,18 +205,9 @@ export default function EntriesTab() {
   });
 
   const askDelete = async (e: Entry) => {
-    if (e.billId)
-      return toast.error('Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.');
+    if (e.billId) return toast.error(BILLED_ENTRY_MESSAGE);
     if (e.recurrenceGroupId && e.recurringMonthly) return setDeleting(e);
-    const ok = await confirm({
-      title: e.isTransfer ? 'Deseja excluir esta transferência?' : 'Deseja excluir este lançamento?',
-      message: e.isTransfer
-        ? 'Os dois lançamentos da transferência (saída e entrada) serão excluídos.'
-        : e.description,
-      danger: true,
-      confirmLabel: 'Excluir',
-    });
-    if (ok) remove.mutate({ id: e.id, scope: 'this' });
+    if (await confirm(deleteEntryConfirm(e))) remove.mutate({ id: e.id, scope: 'this' });
   };
 
   if (any.data && any.data.total === 0 && !list.isLoading && !list.isError && rows.length === 0)
@@ -294,9 +293,7 @@ export default function EntriesTab() {
                   when: (row) => row.status !== 'settled' && !row.billId && !row.isTransfer,
                   run: (row) => api.post(`/financial/entries/${row.id}/settle`),
                   prepare: async () => {
-                    const value = await new Promise<{ date: string; accountId: string | null } | null>(
-                      (finish) => setBulkSettle({ finish }),
-                    );
+                    const value = await bulkSettle.ask();
                     return value ? (row) => api.post(`/financial/entries/${row.id}/settle`, value) : null;
                   },
                 },
@@ -420,7 +417,7 @@ export default function EntriesTab() {
             width: COLUMN_WIDTH.status,
             render: (e) => (
               <span className="row" style={{ gap: 'var(--space-2)' }}>
-                <Badge tone={TONE[e.status]}>{ENTRY_STATUS_LABEL[e.status][e.direction]}</Badge>
+                <Badge tone={ENTRY_STATUS_TONE[e.status]}>{ENTRY_STATUS_LABEL[e.status][e.direction]}</Badge>
                 {e.chargeStatus && (
                   <Badge tone="info" className="max-lg:max-w-full max-lg:whitespace-normal">
                     Boleto: {chargeStatusLabel(e.chargeStatus)}
@@ -439,7 +436,7 @@ export default function EntriesTab() {
             )}
             {!e.isTransfer && !e.settled && (
               <CircleIconButton
-                label={e.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
+                label={SETTLE_LABEL[e.direction]}
                 className="completion-action"
                 disabled={perms.readOnly}
                 onClick={() => setSettling(e)}
@@ -452,15 +449,7 @@ export default function EntriesTab() {
                 label="Desfazer baixa"
                 disabled={perms.readOnly}
                 onClick={async () => {
-                  if (
-                    await confirm({
-                      title: 'Desfazer baixa deste lançamento?',
-                      message:
-                        'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.',
-                      confirmLabel: 'Desfazer baixa',
-                    })
-                  )
-                    unsettle.mutate(e.id);
+                  if (await confirm(UNSETTLE_CONFIRM)) unsettle.mutate(e.id);
                 }}
               >
                 <Icon name="undo-alt" />
@@ -485,22 +474,10 @@ export default function EntriesTab() {
         empty={<EmptyState compact filtered title="Nenhum lançamento encontrado" />}
       />
       <Pagination {...pagination} />
-      {bulkSettle && (
-        <SettleDialog
-          title="Registrar baixas nos lançamentos selecionados"
-          onClose={() => {
-            bulkSettle.finish(null);
-            setBulkSettle(null);
-          }}
-          onConfirm={(value) => {
-            bulkSettle.finish(value);
-            setBulkSettle(null);
-          }}
-        />
-      )}
+      {bulkSettle.dialog}
       {settling && (
         <SettleDialog
-          title={settling.direction === 'IN' ? 'Marcar como recebida' : 'Marcar como paga'}
+          title={SETTLE_LABEL[settling.direction]}
           defaultAccountId={settling.accountId}
           entryId={settling.id}
           loading={settle.isPending}

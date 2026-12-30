@@ -2,7 +2,7 @@ import { dateTime } from '@/lib/format';
 import type { ExecutorTask } from './types';
 
 /** Nome de cada tarefa do executor do repositório, para o painel dizer com o que ele está ocupado. */
-export const EXECUTOR_TASK_LABEL: Record<string, string> = {
+const EXECUTOR_TASK_LABEL: Record<string, string> = {
   'git.status': 'leitura do repositório',
   'git.message': 'mensagem do commit',
   'git.commit': 'commit',

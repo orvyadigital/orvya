@@ -1,5 +1,14 @@
 import type { ActivityType } from '@orvya/shared';
 
+/** Tipos de atividade no plural, nos filtros da agenda e nos gráficos. */
+export const TYPE_PLURAL: Record<ActivityType, string> = {
+  TASK: 'Tarefas',
+  EVENT: 'Eventos',
+  DEADLINE: 'Prazos',
+  HEARING: 'Audiências',
+  RECORD: 'Registros',
+};
+
 /**
  * Cor de cada tipo (faixa, fundo claro na agenda, cartões e gráficos), da paleta da marca: tarefa em Azul Orvya, evento
  * em verde, prazo em vermelho e audiência em Marinho (tons claros no tema escuro, definidos em styles/shadcn.css).

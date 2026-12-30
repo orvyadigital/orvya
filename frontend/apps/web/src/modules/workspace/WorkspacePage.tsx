@@ -2,7 +2,7 @@ import { useRecordSelection } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { date, todayIso } from '@/lib/format';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { ACTIVITY_TYPES, ACTIVITY_TYPE_LABEL } from '@orvya/shared';
@@ -82,12 +82,10 @@ function WorkspaceActivities() {
     queryFn: (page, signal) => api.get<Page<Activity>>('/activities', { ...filters, ...page }, { signal }),
     enabled: !trash,
   });
-  const trashQ = useInfiniteQuery({
+  const trashQ = useQuery({
     queryKey: ['activities', 'trash'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<Page<Activity & { purgeAt: string }>>('/activities/trash', undefined, { signal }),
-    initialPageParam: null as string | null,
-    getNextPageParam: () => null,
     enabled: trash,
   });
   // Distingue o estado inicial do módulo de um dia sem atividades.
@@ -96,13 +94,8 @@ function WorkspaceActivities() {
     queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
     enabled: !trash && !listId,
   });
-  const unfiltered = !listId;
   const empty =
-    q.isSuccess &&
-    unfiltered &&
-    total === 0 &&
-    any.isSuccess &&
-    (any.data.total ?? any.data.items.length) === 0;
+    q.isSuccess && !listId && total === 0 && any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
   const open = items.filter((i) => i.status === 'OPEN');
   const done = items.filter((i) => i.status === 'DONE');
   const canceled = items.filter((i) => i.status === 'CANCELED');
@@ -111,11 +104,11 @@ function WorkspaceActivities() {
   const selectable = [...open, ...(showDone ? done : []), ...(showCanceled ? canceled : [])];
 
   const refresh = () => invalidateActivities(qc);
-  const act = useMutation({
-    mutationFn: (fn: () => Promise<unknown>) => fn(),
+  const restore = useMutation({
+    mutationFn: (id: string) => api.post(`/activities/${id}/restore`),
     onMutate: () => toast.loading('Restaurando atividade…'),
-    onSuccess: (message, _v, id) => {
-      toast.success(typeof message === 'string' ? message : 'Atividade atualizada.', { id });
+    onSuccess: (_result, _v, id) => {
+      toast.success('A atividade foi restaurada.', { id });
       refresh();
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
@@ -151,7 +144,7 @@ function WorkspaceActivities() {
           {trash && <h2 className="m-0 mb-3 font-heading text-base text-foreground">Lixeira</h2>}
           {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
           {!trash && !listId && <QueueShortcuts />}
-          {listId && !trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
+          {!trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {empty && !trash ? (
             <EmptyState
               illustration="tasks"
@@ -190,14 +183,9 @@ function WorkspaceActivities() {
             <ErrorCard error={trashQ.error} onRetry={() => trashQ.refetch()} />
           ) : trash ? (
             <TrashList
-              items={trashQ.data?.pages.flatMap((p) => p.items) ?? []}
+              items={trashQ.data?.items ?? []}
               loading={trashQ.isLoading}
-              onRestore={(id) =>
-                act.mutate(async () => {
-                  await api.post(`/activities/${id}/restore`);
-                  return 'A atividade foi restaurada.';
-                })
-              }
+              onRestore={(id) => restore.mutate(id)}
             />
           ) : q.isLoading ? (
             <Skeleton height={48} count={5} />

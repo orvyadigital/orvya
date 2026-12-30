@@ -10,18 +10,16 @@ import {
   RichTextEditor,
   Select,
   Spinner,
+  isClockTime,
   useToast,
   type AcOption,
   ModalActions,
 } from '@orvya/ui';
+import { VALIDATION_MESSAGE } from '@orvya/shared';
 import type { QuickAddProps } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, ApiError, errorMessage } from '@/lib/api';
-import {
-  PendingAttachmentsField,
-  linkPendingDocuments,
-  uploadPendingAttachments,
-} from './PendingAttachments';
+import { api, ApiError } from '@/lib/api';
+import { PendingAttachmentsField, savePendingAttachments } from './PendingAttachments';
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { useMe } from '@/lib/auth';
 import { brasiliaDateTime, toBrasilia } from '@/lib/brasilia';
@@ -32,8 +30,6 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { invalidateActivities, type ActivityDetail } from './api';
 import { useEditedActivity } from './useEditedActivity';
-
-const VALIDATION = 'Revise os campos indicados';
 
 /** Modal "Registro": mesmo formulário do andamento manual (texto, responsável, data e hora). */
 export default function ActivityRecordModal({ context, onClose }: QuickAddProps) {
@@ -100,9 +96,9 @@ function RecordForm({
       if (!matter) errs.matterId = 'Obrigatório';
       if (!html.replace(/<[^>]+>/g, '').trim()) errs.contentHtml = 'Obrigatório';
       if (!day || !isCivilDate(day)) errs.date = 'Informe uma data válida';
-      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) errs.time = 'Hora inválida';
+      if (time && !isClockTime(time)) errs.time = 'Hora inválida';
       setErrors(errs);
-      if (Object.keys(errs).length) return toast.error(VALIDATION);
+      if (Object.keys(errs).length) return toast.error(VALIDATION_MESSAGE);
       setBusy(true);
       const toastId = toast.loading(existing ? 'Salvando registro…' : 'Adicionando registro…');
       try {
@@ -120,31 +116,15 @@ function RecordForm({
         toast.success(existing ? 'O registro foi atualizado.' : 'O registro foi adicionado.', {
           id: toastId,
         });
-        if (!existing && pendingFiles.length) {
-          const filesToastId = toast.loading(
-            pendingFiles.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…',
+        if (!existing) {
+          const attachments = await savePendingAttachments(
+            toast,
+            saved.id,
+            pendingFiles,
+            pendingDocs,
+            'O registro foi adicionado',
           );
-          try {
-            saved.attachments = await uploadPendingAttachments(saved.id, pendingFiles);
-            toast.success(pendingFiles.length > 1 ? 'Anexos enviados.' : 'Anexo enviado.', {
-              id: filesToastId,
-            });
-          } catch (error) {
-            toast.error(
-              `O registro foi adicionado, mas os anexos não foram enviados: ${errorMessage(error)}`,
-              { id: filesToastId },
-            );
-          }
-        }
-        if (!existing && pendingDocs.length) {
-          try {
-            await linkPendingDocuments(saved.id, pendingDocs);
-          } catch (error) {
-            // O registro já existe: avisa e segue; os documentos podem ser escolhidos de novo ao editar.
-            toast.error(
-              `O registro foi adicionado, mas os documentos do Orvya não foram anexados: ${errorMessage(error)}`,
-            );
-          }
+          if (attachments) saved.attachments = attachments;
         }
         qc.setQueryData(['activity', saved.id], saved);
         invalidateActivities(qc);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -386,13 +386,7 @@ export function RgpsNotices<I extends object>({ editor }: { editor: RgpsEditor<I
 }
 
 /** Descrição, processo e pessoa do cálculo. */
-export function RgpsLinksFields<I extends object>({
-  editor,
-  extra,
-}: {
-  editor: RgpsEditor<I>;
-  extra?: ReactNode;
-}) {
+export function RgpsLinksFields<I extends object>({ editor }: { editor: RgpsEditor<I> }) {
   return (
     <FormRow cols={3}>
       <Field label="Descrição" htmlFor="rgps-description">
@@ -422,13 +416,20 @@ export function RgpsLinksFields<I extends object>({
           placeholder="Vincular pessoa"
         />
       </Field>
-      {extra}
     </FormRow>
   );
 }
 
 /** O que a tela fez com o arquivo lido: importou, a pessoa desistiu na confirmação ou não havia nada a importar. */
 export type ReadingOutcome = 'imported' | 'cancelled' | 'empty';
+
+/** Do arquivo .calc lido pela Fábrica, só as chaves que a calculadora aceita; `null` sem nenhuma delas. */
+export function calcFileInput(r: Record<string, unknown> | null, keys: readonly string[]) {
+  if (!r || typeof r !== 'object') return null;
+  const source = (r.dados && typeof r.dados === 'object' ? r.dados : r) as Record<string, unknown>;
+  const picked = Object.fromEntries(keys.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]));
+  return Object.keys(picked).length ? picked : null;
+}
 
 /** Botão de arquivo que manda o documento para leitura pela Fábrica e devolve o resultado. */
 export function ReadingButton<T>({
@@ -441,13 +442,13 @@ export function ReadingButton<T>({
   type: ReadingType;
   label: string;
   accept: string;
-  onResult: (result: T, messages: string[]) => Promise<ReadingOutcome>;
+  onResult: (result: T) => Promise<ReadingOutcome>;
   disabled?: boolean;
 }) {
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
-  const { reading, start } = useReading<T>(async (result, messages) => {
-    const outcome = await onResult(result, messages);
+  const { reading, start } = useReading<T>(async (result) => {
+    const outcome = await onResult(result);
     if (outcome === 'imported') toast.success('Arquivo lido e dados importados.');
     if (outcome === 'empty')
       toast.warning('O arquivo não traz dados para este cálculo. Confira se é o arquivo certo.');

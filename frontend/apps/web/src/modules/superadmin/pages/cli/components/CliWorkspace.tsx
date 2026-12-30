@@ -133,7 +133,7 @@ const CliScreen = observer(function CliScreen() {
       aria-modal="true"
       aria-label="CLI do servidor"
       tabIndex={-1}
-      style={{ '--term': scheme.background, '--term-ink': scheme.foreground, ...view } as CSSProperties}
+      style={{ '--term': scheme.background, ...view } as CSSProperties}
       // As janelas da CLI abrem fora daqui e cuidam do Tab delas.
       onKeyDown={(e) => root.current?.contains(e.target as Node) && trapTabWithin(root.current, e)}
       onDragOver={(e) => e.preventDefault()}

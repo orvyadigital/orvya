@@ -30,28 +30,34 @@ function clock(t: number) {
   });
 }
 
+/** Ícone e tom do quadro colorido de cada recurso, como nos indicadores do console do Chatwoot. */
+const RESOURCE_ICONS = {
+  vCPUs: ['microchip', 'bg-(--sa-tone-blue-bg) text-(--sa-tone-blue-fg)'],
+  'Memória RAM': ['memory', 'bg-(--sa-tone-teal-bg) text-(--sa-tone-teal-fg)'],
+  Armazenamento: ['hdd', 'bg-(--sa-tone-amber-bg) text-(--sa-tone-amber-fg)'],
+  'Tráfego de entrada': ['cloud-download', 'bg-(--sa-tone-slate-bg) text-(--sa-tone-slate-fg)'],
+  'Tráfego de saída': ['cloud-upload-alt', 'bg-(--sa-tone-ruby-bg) text-(--sa-tone-ruby-fg)'],
+} satisfies Record<string, [IconName, string]>;
+type ResourceLabel = keyof typeof RESOURCE_ICONS;
+
 /**
  * Cartão de uso de um recurso: valor atual e minigráfico do histórico recente. Sem `format`, percentual (escala 0–100,
  * cor por limite); com `format`, outra unidade (tráfego) e escala pelo maior valor do histórico.
  */
-export function ResourceCard({
+function ResourceCard({
   label,
   value,
   detail,
   points,
   format,
-  icon,
-  tone = 'bg-(--sa-tone-blue-bg) text-(--sa-tone-blue-fg)',
 }: {
-  label: string;
-  /** Ícone no quadro colorido ao lado do rótulo, como nos indicadores do console do Chatwoot. */
-  icon?: IconName;
-  tone?: string;
+  label: ResourceLabel;
   value: number | null;
   detail?: string;
   points: { t: number; v: number | null }[];
   format?: (v: number) => string;
 }) {
+  const [icon, tone] = RESOURCE_ICONS[label];
   const gradient = useId().replace(/:/g, '');
   const [hover, setHover] = useState<number | null>(null);
   const isPercent = !format;
@@ -92,17 +98,15 @@ export function ResourceCard({
     <div className="@container flex min-w-0 flex-col gap-3 bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="m-0 flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
-          {icon && (
-            <span
-              aria-hidden
-              className={cn(
-                'grid size-8 shrink-0 place-items-center rounded-lg [&_:is(svg,[data-symbol])]:size-4',
-                tone,
-              )}
-            >
-              <Icon name={icon} />
-            </span>
-          )}
+          <span
+            aria-hidden
+            className={cn(
+              'grid size-8 shrink-0 place-items-center rounded-lg [&_:is(svg,[data-symbol])]:size-4',
+              tone,
+            )}
+          >
+            <Icon name={icon} />
+          </span>
           <span className="truncate">{label}</span>
         </p>
         {hovered && (
@@ -166,15 +170,6 @@ export function ResourceCard({
   );
 }
 
-/** Ícone e tom de cada recurso na faixa de indicadores. */
-const RESOURCE_ICONS: Record<string, [IconName, string]> = {
-  vCPUs: ['microchip', 'bg-(--sa-tone-blue-bg) text-(--sa-tone-blue-fg)'],
-  'Memória RAM': ['memory', 'bg-(--sa-tone-teal-bg) text-(--sa-tone-teal-fg)'],
-  Armazenamento: ['hdd', 'bg-(--sa-tone-amber-bg) text-(--sa-tone-amber-fg)'],
-  'Tráfego de entrada': ['cloud-download', 'bg-(--sa-tone-slate-bg) text-(--sa-tone-slate-fg)'],
-  'Tráfego de saída': ['cloud-upload-alt', 'bg-(--sa-tone-ruby-bg) text-(--sa-tone-ruby-fg)'],
-};
-
 /** Uso do servidor ao vivo (CPU, RAM, disco e tráfego), atualizado a cada 5 s enquanto a aba está visível. */
 export function ResourceCards() {
   const q = useQuery({
@@ -190,12 +185,10 @@ export function ResourceCards() {
         aria-label="Uso do servidor"
         className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
       >
-        {['vCPUs', 'Memória RAM', 'Armazenamento', 'Tráfego de entrada', 'Tráfego de saída'].map((label) => (
+        {(Object.keys(RESOURCE_ICONS) as ResourceLabel[]).map((label) => (
           <ResourceCard
             key={label}
             label={label}
-            icon={RESOURCE_ICONS[label]?.[0]}
-            tone={RESOURCE_ICONS[label]?.[1]}
             value={null}
             points={[]}
             detail={q.isError ? 'Sem leitura do servidor' : 'Carregando…'}
@@ -226,34 +219,21 @@ export function ResourceCards() {
       aria-label="Uso do servidor"
       className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
     >
-      <ResourceCard
-        label="vCPUs"
-        icon={RESOURCE_ICONS['vCPUs'][0]}
-        tone={RESOURCE_ICONS['vCPUs'][1]}
-        value={r.cpu.percent}
-        detail={cpuDetail}
-        points={series('cpu')}
-      />
+      <ResourceCard label="vCPUs" value={r.cpu.percent} detail={cpuDetail} points={series('cpu')} />
       <ResourceCard
         label="Memória RAM"
-        icon={RESOURCE_ICONS['Memória RAM'][0]}
-        tone={RESOURCE_ICONS['Memória RAM'][1]}
         value={r.memory.percent}
         detail={`${gb(r.memory.usedMb)} de ${gb(r.memory.totalMb)} GB`}
         points={series('mem')}
       />
       <ResourceCard
         label="Armazenamento"
-        icon={RESOURCE_ICONS['Armazenamento'][0]}
-        tone={RESOURCE_ICONS['Armazenamento'][1]}
         value={r.disk.percent}
         detail={`${num(r.disk.usedGb)} de ${num(r.disk.totalGb)} GB`}
         points={series('disk')}
       />
       <ResourceCard
         label="Tráfego de entrada"
-        icon={RESOURCE_ICONS['Tráfego de entrada'][0]}
-        tone={RESOURCE_ICONS['Tráfego de entrada'][1]}
         value={r.network.rxBps}
         detail={netDetail(r.network.rxTotal)}
         points={series('rx')}
@@ -261,8 +241,6 @@ export function ResourceCards() {
       />
       <ResourceCard
         label="Tráfego de saída"
-        icon={RESOURCE_ICONS['Tráfego de saída'][0]}
-        tone={RESOURCE_ICONS['Tráfego de saída'][1]}
         value={r.network.txBps}
         detail={netDetail(r.network.txTotal)}
         points={series('tx')}

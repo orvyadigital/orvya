@@ -5,7 +5,7 @@ import { Banner, Button, FormStack, Icon, Modal, ModalActions } from '@orvya/ui'
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type ConnectionMode, type ConnectionsOverview } from './api';
-import { ConnectQrModal } from './ConnectQrModal';
+import { CheckItem, ConnectQrModal, Steps } from './ConnectQrModal';
 import { loadSdk, openSignup } from './embeddedSignup';
 
 /** Vale para as duas formas oficiais de conexão. */
@@ -88,6 +88,10 @@ export function ConnectOptions({
   const [mode, setMode] = useState<ConnectionMode | null>(null);
   const full = used >= limit;
   const kinds = KINDS.filter((kind) => kind.mode !== 'QR' || qr);
+  const connected = (connection: Connection) => {
+    setMode(null);
+    onConnected(connection);
+  };
   return (
     <div className="flex flex-col gap-4">
       {!signup && (
@@ -109,15 +113,14 @@ export function ConnectOptions({
               >
                 <div className="flex items-center gap-3">
                   <WhatsAppLogo mode={kind.mode} />
-                  <Heading className="m-0 min-w-0 text-base font-semibold text-foreground">{kind.title}</Heading>
+                  <Heading className="m-0 min-w-0 text-base font-semibold text-foreground">
+                    {kind.title}
+                  </Heading>
                 </div>
                 <p className="m-0 mt-3 text-sm text-muted-foreground">{kind.description}</p>
                 <ul className="m-0 mt-4 flex list-none flex-col gap-2 border-t border-border p-0 pt-4 text-sm">
                   {kind.facts.map((fact) => (
-                    <li key={fact} className="flex items-start gap-2">
-                      <Icon name="check" className="mt-0.5 size-4! shrink-0 text-success" aria-hidden />
-                      <span className="min-w-0">{fact}</span>
-                    </li>
+                    <CheckItem key={fact}>{fact}</CheckItem>
                   ))}
                   {kind.risk && (
                     <li className="flex items-start gap-2">
@@ -147,25 +150,9 @@ export function ConnectOptions({
           <p className="m-0 text-xs text-muted-foreground">{qr ? COST_WITH_QR : COST}</p>
         </>
       )}
-      {mode === 'QR' && (
-        <ConnectQrModal
-          onClose={() => setMode(null)}
-          onConnected={(connection) => {
-            setMode(null);
-            onConnected(connection);
-          }}
-        />
-      )}
+      {mode === 'QR' && <ConnectQrModal onClose={() => setMode(null)} onConnected={connected} />}
       {mode && mode !== 'QR' && signup && (
-        <ConnectModal
-          mode={mode}
-          signup={signup}
-          onClose={() => setMode(null)}
-          onConnected={(connection) => {
-            setMode(null);
-            onConnected(connection);
-          }}
-        />
+        <ConnectModal mode={mode} signup={signup} onClose={() => setMode(null)} onConnected={connected} />
       )}
     </div>
   );
@@ -246,19 +233,7 @@ export function ConnectModal({
       }
     >
       <FormStack>
-        <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Passos na janela da Meta">
-          {steps.map((step, n) => (
-            <li key={step} className="flex items-start gap-3 text-sm">
-              <span
-                aria-hidden
-                className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums"
-              >
-                {n + 1}
-              </span>
-              <span className="min-w-0 pt-0.5">{step}</span>
-            </li>
-          ))}
-        </ol>
+        <Steps label="Passos na janela da Meta" steps={steps} />
         <p className="m-0 text-xs text-muted-foreground">{COST}</p>
         {sdk.isError && (
           <Banner

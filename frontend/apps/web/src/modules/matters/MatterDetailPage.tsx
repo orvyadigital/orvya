@@ -1,6 +1,6 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { FieldHistoryModal } from '@/modules/history/FieldHistory';
-import { MonitorIcon } from './components';
+import { financialSections, MonitorIcon } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName, type TabSection } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
 import { Link } from 'react-router-dom';
@@ -32,6 +32,7 @@ import {
 import { ACTIVITY_TYPE_LABEL, INSTANCE_LABEL, INSTANCES } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms, useRefreshMe } from '@/lib/auth';
+import { suggest } from '@/lib/lookups';
 import { useQuickAdd, type QuickAddContext, type QuickAddKind } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
@@ -82,10 +83,9 @@ function tidyMenu(items: MenuItem[]) {
   );
 }
 
-export const DELETE_MATTER_MESSAGE =
+const DELETE_MATTER_MESSAGE =
   'O processo vai para a lixeira, onde fica por 30 dias, com partes, andamentos, prazos, audiências, honorários a faturar e despesas sem fatura. Os participantes das atividades serão avisados. Contatos, atendimentos, tarefas, eventos, documentos e processos apensados são mantidos, sem o vínculo. Restaurar pela lixeira refaz os vínculos; o monitoramento precisa ser ligado de novo.';
 
-/** Detalhe do processo (doc 01 §3.8, screenshots 21–23). */
 /** Publica o contexto deste processo enquanto a página está aberta, para o "Adicionar" do cabeçalho herdar o vínculo. */
 function PublishQuickAddContext({ ctx }: { ctx: QuickAddContext }) {
   const { publish } = useAmbientQuickAdd();
@@ -96,6 +96,7 @@ function PublishQuickAddContext({ ctx }: { ctx: QuickAddContext }) {
   return null;
 }
 
+/** Detalhe do processo (doc 01 §3.8, screenshots 21–23). */
 export default function MatterDetailPage() {
   const { id = '' } = useParams();
   const [sp, setSp] = useSearchParams();
@@ -123,7 +124,6 @@ export default function MatterDetailPage() {
   const [newInst, setNewInst] = useState('FIRST');
   const [editSession, setEditSession] = useState<MatterEditSession | null>(null);
   const editTrigger = useRef<HTMLElement | null>(null);
-  const moreActions = useRef<HTMLButtonElement | null>(null);
 
   const ov = useQuery({
     queryKey: ['matters', id, 'overview'],
@@ -198,9 +198,11 @@ export default function MatterDetailPage() {
   const data = ov.data;
   const m = data.matter;
   const isCase = m.type === 'CASE';
+  const canChange = m.permissions.canEdit && !perms.readOnly;
+  const monitored = m.isMonitored || m.instances.some((instance) => instance.isMonitored);
   const mainClient = m.parties.find((p) => p.isMainClient) ?? m.parties.find((p) => p.isClient);
   const beginEdit = (group: MatterEditGroup = 'process') => {
-    if (!m.permissions.canEdit || perms.readOnly) return;
+    if (!canChange) return;
     editTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setEditSession({ matter: m, group });
   };
@@ -310,7 +312,6 @@ export default function MatterDetailPage() {
   };
   const changeStatus = async () => {
     const closing = m.status === 'ACTIVE';
-    const monitored = m.isMonitored || m.instances.some((instance) => instance.isMonitored);
     if (
       closing &&
       !(await confirm({
@@ -340,35 +341,30 @@ export default function MatterDetailPage() {
     {
       label: m.isImportant ? 'Desmarcar como importante' : 'Marcar como importante',
       onClick: () => act(() => api.patch(`/matters/${m.id}/important`, { important: !m.isImportant })),
-      hidden: !m.permissions.canEdit || perms.readOnly,
+      hidden: !canChange,
     },
-    { separator: true, hidden: !m.permissions.canEdit || perms.readOnly },
+    { separator: true, hidden: !canChange },
     {
       label: 'Editar',
       onClick: () => beginEdit('process'),
-      hidden: !m.permissions.canEdit || perms.readOnly || !!editSession,
+      hidden: !canChange || !!editSession,
     },
     { label: 'Histórico de alterações', onClick: () => setHistoryOpen(true) },
     {
       label: m.status === 'ACTIVE' ? 'Encerrar' : 'Ativar',
       onClick: changeStatus,
-      hidden: !m.permissions.canEdit || perms.readOnly,
+      hidden: !canChange,
     },
     { separator: true },
     {
       label: m.isMonitored ? 'Tentar vincular novamente' : 'Vincular ao tribunal',
       onClick: linkCourt,
-      hidden:
-        isCase || !m.permissions.canEdit || perms.readOnly || (m.isMonitored && m.monitorStatus !== 'FAILED'),
+      hidden: isCase || !canChange || (m.isMonitored && m.monitorStatus !== 'FAILED'),
     },
     {
       label: 'Desvincular do tribunal',
       onClick: unlinkCourt,
-      hidden:
-        isCase ||
-        !m.permissions.canEdit ||
-        perms.readOnly ||
-        (!m.isMonitored && !m.instances.some((instance) => instance.isMonitored)),
+      hidden: isCase || !canChange || !monitored,
     },
     {
       label: 'Alterar instância atual',
@@ -376,7 +372,7 @@ export default function MatterDetailPage() {
         setNewInst(m.instance ?? 'FIRST');
         setInstOpen(true);
       },
-      hidden: isCase || !m.permissions.canEdit || perms.readOnly,
+      hidden: isCase || !canChange,
     },
     { separator: true },
     {
@@ -385,7 +381,7 @@ export default function MatterDetailPage() {
         setAttachTarget(null);
         setAttachMode('child');
       },
-      hidden: !m.permissions.canEdit || perms.readOnly,
+      hidden: !canChange,
     },
     {
       label: 'Apensar este processo a outro',
@@ -393,13 +389,13 @@ export default function MatterDetailPage() {
         setAttachTarget(null);
         setAttachMode('parent');
       },
-      hidden: !m.permissions.canEdit || perms.readOnly || !!m.parentMatter,
+      hidden: !canChange || !!m.parentMatter,
     },
     {
       label: 'Desapensar este processo',
       onClick: () =>
         act(() => api.del(`/matters/${m.id}/attach`), 'Processo desapensado.', 'Desapensando processo…'),
-      hidden: !m.permissions.canEdit || perms.readOnly || !m.parentMatter,
+      hidden: !canChange || !m.parentMatter,
     },
     { separator: true, hidden: !m.permissions.canDelete || perms.readOnly },
     { label: 'Excluir', danger: true, onClick: remove, hidden: !m.permissions.canDelete || perms.readOnly },
@@ -409,7 +405,6 @@ export default function MatterDetailPage() {
   const agenda = (['DEADLINE', 'HEARING', 'TASK', 'EVENT'] as const).filter((t) =>
     perms.canCreateActivity(t),
   );
-  const canChange = m.permissions.canEdit && !perms.readOnly;
   const plus: MenuItem[] = tidyMenu([
     ...agenda.map((t) => ({ label: ACTIVITY_TYPE_LABEL[t], onClick: () => add(t) })),
     { separator: true },
@@ -428,32 +423,12 @@ export default function MatterDetailPage() {
   };
   const count = (key: string) => (counts[key] ? counts[key].toLocaleString('pt-BR') : null);
   // Seções do Financeiro no menu da aba (abre com o ponteiro sobre ela, mesmo com a aba fechada); as mesmas da aba.
-  const financialSectionList = [
-    {
-      key: 'registered',
-      label: 'Valores cadastrais',
-      icon: <Icon name="file-alt" />,
-      hidden: m.type !== 'LAWSUIT',
-    },
-    { key: 'values', label: 'Valores do processo', icon: <Icon name="chart-line" /> },
-    {
-      key: 'records',
-      label: 'Lançamentos do escritório',
-      icon: <Icon name="receipt" />,
-      hidden: !perms.can('honoraries.access'),
-    },
-  ];
-  const financialVisible = financialSectionList.filter((item) => !item.hidden);
-  const financialOpen =
-    tab === 'financial'
-      ? (financialVisible.find((item) => item.key === sp.get('financialSection'))?.key ??
-        financialVisible[0]?.key)
-      : null;
-  const financialSections: TabSection[] = financialSectionList.map((item) => {
+  const financial = financialSections(m.type, perms.can('honoraries.access'), sp.get('financialSection'));
+  const financialMenu: TabSection[] = financial.items.map((item) => {
     const next = new URLSearchParams(sp);
     next.set('tab', 'financial');
     next.set('financialSection', item.key);
-    return { ...item, to: `?${next}`, active: financialOpen === item.key };
+    return { ...item, to: `?${next}`, active: tab === 'financial' && financial.section === item.key };
   });
 
   return (
@@ -542,7 +517,7 @@ export default function MatterDetailPage() {
                   <Icon name="file-edit" />
                 </CircleIconButton>
               )}
-              <RowMenu label="Mais ações" items={menu} triggerRef={moreActions} />
+              <RowMenu label="Mais ações" items={menu} />
             </>
           }
         />
@@ -571,7 +546,7 @@ export default function MatterDetailPage() {
                 label: section.label,
                 icon: <Icon name={section.icon} />,
                 count: counts[section.key] || undefined,
-                sectionMenu: section.key === 'financial' ? financialSections : undefined,
+                sectionMenu: section.key === 'financial' ? financialMenu : undefined,
               }))}
               value={tab}
               renderLink={(item, props, content) => {
@@ -670,11 +645,7 @@ export default function MatterDetailPage() {
             placeholder="Digite o título ou número do processo"
             value={attachTarget}
             onChange={setAttachTarget}
-            load={async (q) =>
-              (await api.get<AcOption[]>('/suggest', { type: 'matter', q, limit: 10 })).filter(
-                (o) => o.id !== m.id,
-              )
-            }
+            load={async (q) => (await suggest('matter')(q)).filter((o) => o.id !== m.id)}
           />
         </Field>
       </Modal>

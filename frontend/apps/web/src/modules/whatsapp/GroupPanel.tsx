@@ -24,7 +24,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
-import { keys, type ConversationDetail } from './api';
+import { keys, matterOf, putConversation, type ConversationDetail } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { Block, ConversationCare, muted, Row, Tile } from './ContactPanel';
 import { fold } from './format';
@@ -97,15 +97,7 @@ export function GroupPanel({
               </Tile>
             )}
             {perms.canCreateActivity('TASK') && (
-              <Tile
-                icon="check-square"
-                onClick={() =>
-                  quickAdd('TASK', {
-                    matterId: c.matter?.id ?? undefined,
-                    matterLabel: c.matter?.id ? c.matter.title : undefined,
-                  })
-                }
-              >
+              <Tile icon="check-square" onClick={() => quickAdd('TASK', matterOf(c))}>
                 Criar atividade
               </Tile>
             )}
@@ -138,14 +130,16 @@ export function GroupPanel({
       </Block>
 
       {canEdit && g.can.manage && (
-        <Permissions
-          settings={g.settings}
-          busy={change.isPending}
-          onChange={(s) => void patch(s).catch(() => {})}
-        />
+        <>
+          <Permissions
+            settings={g.settings}
+            busy={change.isPending}
+            onChange={(s) => void patch(s).catch(() => {})}
+          />
+          <Invite id={c.id} />
+          <Requests id={c.id} />
+        </>
       )}
-      {canEdit && g.can.manage && <Invite id={c.id} />}
-      {canEdit && g.can.manage && <Requests id={c.id} />}
 
       <Members conversation={c} group={g} canEdit={canEdit} onAdd={() => setAdding(true)} onOpen={onOpen} />
 
@@ -255,10 +249,7 @@ function Mute({ conversation: c }: { conversation: ConversationDetail }) {
   const mute = useMutation({
     mutationFn: (on: boolean) =>
       api.patch<ConversationDetail>(`/whatsapp/conversations/${c.id}/state`, { mute: on ? 'ALWAYS' : null }),
-    onSuccess: (detail) => {
-      qc.setQueryData(keys.detail(c.id), detail);
-      void qc.invalidateQueries({ queryKey: keys.lists });
-    },
+    onSuccess: (detail) => putConversation(qc, detail),
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
@@ -653,14 +644,7 @@ function AddModal({ id, onClose }: { id: string; onClose: () => void }) {
     >
       <div className="flex h-[min(60dvh,520px)] flex-col pt-3">
         <ChosenPeople people={people} />
-        <People
-          q={q}
-          onSearch={setQ}
-          number={null}
-          pending={undefined}
-          chosen={people.keys}
-          onPick={people.toggle}
-        />
+        <People q={q} onSearch={setQ} chosen={people.keys} onPick={people.toggle} />
       </div>
     </Modal>
   );

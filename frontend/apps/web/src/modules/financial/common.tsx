@@ -1,12 +1,11 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Banner, DateInput, Field, Modal, PeriodNav, RadioGroup, Select, ModalActions } from '@orvya/ui';
-import { api } from '@/lib/api';
 import { todayIso } from '@/lib/format';
 import { useAccounts, type Entry } from './api';
 import { EntryAttachments } from './EntryAttachments';
+import { useEntry } from './useEntry';
 
 const MONTHS = [
   'Janeiro',
@@ -57,6 +56,34 @@ export function DetachedChargeNotice() {
   );
 }
 
+export const futureHint = (date: string | null) =>
+  date && date > todayIso()
+    ? 'Esta data está no futuro, mas o valor já entra no saldo de hoje. Confira o dia e o ano.'
+    : undefined;
+
+export const BILLED_ENTRY_MESSAGE = 'Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.';
+
+/** Confirmações do lançamento, iguais na lista e na visualização. */
+export const deleteEntryConfirm = (e: Entry) => ({
+  title: e.isTransfer ? 'Deseja excluir esta transferência?' : 'Deseja excluir este lançamento?',
+  message: e.isTransfer
+    ? 'Os dois lançamentos da transferência (saída e entrada) serão excluídos.'
+    : e.description,
+  danger: true,
+  confirmLabel: 'Excluir',
+});
+export const UNSETTLE_CONFIRM = {
+  title: 'Desfazer baixa deste lançamento?',
+  message:
+    'O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.',
+  confirmLabel: 'Desfazer baixa',
+};
+
+export interface SettleValue {
+  date: string;
+  accountId: string | null;
+}
+
 /** Diálogo de baixa (data + conta). */
 export function SettleDialog({
   title,
@@ -70,7 +97,7 @@ export function SettleDialog({
   title: string;
   defaultAccountId?: string | null;
   entryId?: string;
-  onConfirm: (v: { date: string; accountId: string | null }) => void | Promise<unknown>;
+  onConfirm: (v: SettleValue) => void | Promise<unknown>;
   onClose: () => void;
   loading?: boolean;
   confirmLabel?: string;
@@ -80,11 +107,7 @@ export function SettleDialog({
   const [date, setDate] = useState<string | null>(todayIso());
   const [accountId, setAccountId] = useState(defaultAccountId ?? '');
   const [uploading, setUploading] = useState(false);
-  const entry = useQuery({
-    queryKey: ['financial', 'entry', entryId],
-    queryFn: ({ signal }) => api.get<Entry>(`/financial/entries/${entryId}`, undefined, { signal }),
-    enabled: !!entryId,
-  });
+  const entry = useEntry(entryId);
   const pending = !!loading || uploading;
   const editor = useEditorGuard({ date, accountId }, pending);
   const requestClose = () => editor.close(onClose);
@@ -111,16 +134,7 @@ export function SettleDialog({
     >
       <fieldset disabled={pending} className="stack-sm m-0 min-w-0 border-0 p-0">
         {entry.data?.chargeDetached && <DetachedChargeNotice />}
-        <Field
-          label="Data"
-          required
-          error={date ? undefined : 'Obrigatório'}
-          hint={
-            date && date > todayIso()
-              ? 'Esta data está no futuro, mas o valor já entra no saldo de hoje. Confira o dia e o ano.'
-              : undefined
-          }
-        >
+        <Field label="Data" required error={date ? undefined : 'Obrigatório'} hint={futureHint(date)}>
           <DateInput value={date} onChange={setDate} aria-label="Data" />
         </Field>
         <Field label="Conta" htmlFor="settle-acc">
@@ -142,6 +156,18 @@ export function SettleDialog({
       </fieldset>
     </Modal>
   );
+}
+
+/** Baixa em lote: `ask` abre o diálogo e devolve a data e a conta escolhidas (nulo ao desistir). */
+export function useBulkSettle(title: string) {
+  const [asking, setAsking] = useState<{ finish: (value: SettleValue | null) => void } | null>(null);
+  const ask = () => new Promise<SettleValue | null>((finish) => setAsking({ finish }));
+  const finish = (value: SettleValue | null) => {
+    asking?.finish(value);
+    setAsking(null);
+  };
+  const dialog = asking && <SettleDialog title={title} onClose={() => finish(null)} onConfirm={finish} />;
+  return { ask, dialog };
 }
 
 /** Exclusão de lançamento recorrente: somente este ou este e os seguintes. */

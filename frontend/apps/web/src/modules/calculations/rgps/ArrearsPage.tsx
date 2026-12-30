@@ -41,6 +41,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { plural } from '@/lib/format';
 import { brl, dateBR, num, todayIso, ymBR, type RgpsKind } from './api';
 import {
+  calcFileInput,
   ReadingButton,
   RgpsFormActions,
   RgpsHeaderActions,
@@ -321,12 +322,8 @@ export default function ArrearsPage() {
     });
   };
   const applyCalc = async (r: Record<string, unknown> | null): Promise<ReadingOutcome> => {
-    if (!r || typeof r !== 'object') return 'empty';
-    const source = (r.dados && typeof r.dados === 'object' ? r.dados : r) as Record<string, unknown>;
-    const picked = Object.fromEntries(
-      INPUT_KEYS.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]),
-    );
-    if (!Object.keys(picked).length) return 'empty';
+    const picked = calcFileInput(r, INPUT_KEYS);
+    if (!picked) return 'empty';
     if (
       !(await confirm({
         title: 'Abrir o arquivo da Fábrica?',
@@ -546,7 +543,7 @@ export default function ArrearsPage() {
             </Banner>
           )}
         </fieldset>
-        {currentKind === 'ATRASADOS' ? <ArrearsResult editor={editor} /> : <CauseResult editor={editor} />}
+        {liquidation ? <ArrearsResult editor={editor} /> : <CauseResult editor={editor} />}
         <RgpsOutputs editor={editor} />
       </div>
       <RgpsFormActions

@@ -1,4 +1,5 @@
 import type { ActivityType } from '@orvya/shared';
+import { plural } from '@/lib/format';
 
 /** Página do CRM com um só tipo de atividade. Os textos seguem o gênero do nome ("Todos os prazos", "Todas as tarefas"). */
 export interface CrmTypePage {
@@ -65,7 +66,7 @@ export const ALL_ACTIVITIES: Omit<CrmTypePage, 'type' | 'slug'> = {
 };
 
 export const countLabel = (total: number, { one, many }: Pick<CrmTypePage, 'one' | 'many'>) =>
-  `${total.toLocaleString('pt-BR')} ${total === 1 ? one : many}`;
+  plural(total, one, many);
 
 /** Subitens do CRM no menu. A Caixa de entrada é um item próprio (30/12/2026, pedido do dono). */
 export const CRM_MENU = CRM_PAGES.map(({ slug, title }) => ({ to: `/app/crm/${slug}`, label: title }));

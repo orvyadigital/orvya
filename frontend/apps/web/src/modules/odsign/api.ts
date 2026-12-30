@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 
@@ -92,7 +92,11 @@ export interface OdsignConnection {
    * Conta ODSign criada junto com o cadastro do escritório: PENDING (sendo preparada), EMAIL_TAKEN (o e-mail já tem
    * conta no ODSign e a pessoa conecta pelo consentimento) ou FAILED. Null nas conexões feitas pelo botão Conectar.
    */
-  provision?: { status: 'PENDING' | 'EMAIL_TAKEN' | 'FAILED'; reason: string | null; message: string | null } | null;
+  provision?: {
+    status: 'PENDING' | 'EMAIL_TAKEN' | 'FAILED';
+    reason: string | null;
+    message: string | null;
+  } | null;
   /** Só para administradores. */
   connectedAs?: { name: string; email: string | null; role: string | null; roleLabel: string | null } | null;
   connectedBy?: { id: string; name: string } | null;
@@ -370,13 +374,24 @@ export function planAvailability(
   return plan?.capabilities?.[kind]?.find((a) => a.key === key);
 }
 
-export function useFolderCounts(enabled = true) {
+export function useFolderCounts(enabled: boolean) {
   return useQuery({
     queryKey: ['odsign', 'counts'],
     queryFn: ({ signal }) => api.get<FolderCounts>('/odsign/envelopes/counts', undefined, { signal }),
     enabled,
     refetchInterval: 5 * 60_000,
   });
+}
+
+/** Detalhes do envelope, numa consulta só para a página e a prévia; `update` grava nela o que uma ação devolveu. */
+export function useEnvelopeDetail(id: string) {
+  const qc = useQueryClient();
+  const queryKey = ['odsign', 'envelope', id];
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => api.get<EnvelopeDetail>(`/odsign/envelopes/${id}`, undefined, { signal }),
+  });
+  return { query, update: (data: EnvelopeDetail) => qc.setQueryData(queryKey, data) };
 }
 
 export const envelopePath = (id: string) => `/app/odsign/envelopes/${id}`;

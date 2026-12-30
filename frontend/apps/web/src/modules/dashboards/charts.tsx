@@ -1,6 +1,6 @@
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@orvya/ui/shadcn/chart';
-import { TYPE_COLOR } from '@/lib/activityAppearance';
-import { useState, type ReactNode } from 'react';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@orvya/ui/shadcn/chart';
+import { TYPE_COLOR, TYPE_PLURAL } from '@/lib/activityAppearance';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import {
@@ -23,16 +23,7 @@ import {
 import { cn } from '@orvya/ui/lib/utils';
 import { suggest } from '@/lib/lookups';
 
-export type ActType = 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING';
-export interface ByResp {
-  userId: string;
-  name: string;
-  TASK: number;
-  EVENT: number;
-  DEADLINE: number;
-  HEARING: number;
-  total: number;
-}
+type ActType = 'TASK' | 'EVENT' | 'DEADLINE' | 'HEARING';
 export interface Totals {
   TASK: number;
   EVENT: number;
@@ -40,16 +31,13 @@ export interface Totals {
   HEARING: number;
   total: number;
 }
+export interface ByResp extends Totals {
+  userId: string;
+  name: string;
+}
 
-export { TYPE_COLOR } from '@/lib/activityAppearance';
 /** Ordem dos contadores no original: Prazos / Audiências / Eventos / Tarefas. */
 export const TYPE_ORDER: ActType[] = ['DEADLINE', 'HEARING', 'EVENT', 'TASK'];
-export const TYPE_PLURAL: Record<ActType, string> = {
-  DEADLINE: 'Prazos',
-  HEARING: 'Audiências',
-  EVENT: 'Eventos',
-  TASK: 'Tarefas',
-};
 /** Uma cor por série, sem repetir; acima disso a distribuição vira lista (`ShareList`). */
 export const SERIES = [
   'var(--chart-1)',
@@ -74,12 +62,10 @@ export const dash = {
 };
 
 export const axis = { tick: { fill: 'var(--muted-foreground)' }, stroke: 'var(--input)' };
-/** Só linhas horizontais: guiam a leitura das barras verticais sem poluir. */
-export const grid = <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />;
 /** Valor no fim da barra horizontal; dispensa eixo X e grade. */
 const endLabel = { position: 'right' as const, fill: 'var(--foreground)', fontSize: 12 };
 /** Altura das barras horizontais: uma linha de ~30px por responsável. */
-export const rowsHeight = (rows: number) => Math.max(96, rows * 30 + 16);
+const rowsHeight = (rows: number) => Math.max(96, rows * 30 + 16);
 
 /** Filtros aplicados de uma tela de estatísticas. */
 export interface DashboardFilterValue {
@@ -222,9 +208,8 @@ export function DashboardFilters({
   );
 }
 
-/** Filtros da tela à esquerda; horário da última atualização à direita, uma vez por tela. */
-/** Barra dos filtros. Sem o "Atualizado às…" desde 05/12/2026 (`updated` fica aceito e ignorado). */
-export function DashboardToolbar({ children }: { children?: ReactNode; updated?: string }) {
+/** Barra dos filtros. Sem o "Atualizado às…" desde 05/12/2026. */
+export function DashboardToolbar({ children }: { children?: ReactNode }) {
   return (
     <div className={dash.topbar}>
       <div className={cn(dash.filters, 'min-w-0 flex-1')}>{children}</div>
@@ -242,7 +227,6 @@ export function ChartCard({
   loading,
   empty,
   emptyText,
-  emptyDescription,
   className,
   data,
 }: {
@@ -255,8 +239,6 @@ export function ChartCard({
   loading?: boolean;
   empty?: boolean;
   emptyText?: ReactNode;
-  /** Texto de apoio do estado vazio, só quando ajuda a agir: por padrão o vazio fica só com o título. */
-  emptyDescription?: ReactNode | null;
   className?: string;
   /** Tabela com os mesmos dados do gráfico, mostrada no lugar dele. */
   data?: ReactNode;
@@ -286,12 +268,7 @@ export function ChartCard({
         {loading ? (
           <Skeleton height={220} />
         ) : empty ? (
-          <EmptyState
-            compact
-            illustration="chart"
-            title={emptyText ?? 'Ainda não há dados para exibir'}
-            description={emptyDescription ?? undefined}
-          />
+          <EmptyState compact illustration="chart" title={emptyText ?? 'Ainda não há dados para exibir'} />
         ) : (
           <>
             {kpis}
@@ -330,8 +307,8 @@ export function TypeKpis({ totals }: { totals: Totals }) {
   );
 }
 
-/** Barras horizontais empilhadas por tipo de atividade, uma linha por responsável, com o total no fim. */
-export function ByResponsibleChart({ rows }: { rows: ByResp[] }) {
+/** Barras horizontais, uma linha por nome, sem eixo X nem grade; as séries vêm de quem chama. */
+function RowsChart({ rows, children }: { rows: object[]; children: ReactNode }) {
   return (
     <div style={{ width: '100%', height: rowsHeight(rows.length) }}>
       <ChartContainer config={{}} className="h-full w-full aspect-auto">
@@ -351,25 +328,61 @@ export function ByResponsibleChart({ rows }: { rows: ByResp[] }) {
             tick={axis.tick}
           />
           <ChartTooltip content={<ChartTooltipContent />} cursor={{ fill: 'var(--muted)' }} />
-          {TYPE_ORDER.map((t, i) => (
-            <Bar
-              key={t}
-              dataKey={t}
-              name={ACTIVITY_TYPE_LABEL[t]}
-              stackId="a"
-              fill={TYPE_COLOR[t]}
-              maxBarSize={20}
-            >
-              {i === TYPE_ORDER.length - 1 && <LabelList dataKey="total" {...endLabel} />}
-            </Bar>
-          ))}
+          {children}
         </BarChart>
       </ChartContainer>
     </div>
   );
 }
 
-export function ByResponsibleTable({ rows }: { rows: ByResp[] }) {
+/** Colunas por período (`label`), com a grade e os eixos comuns; a legenda e as séries vêm de quem chama. */
+export function PeriodChart({
+  config = {},
+  children,
+  ...chart
+}: {
+  config?: ChartConfig;
+  data: object[];
+  barGap?: number;
+  children: ReactNode;
+}) {
+  return (
+    <div className={dash.chart}>
+      <ChartContainer config={config} className="h-full w-full aspect-auto">
+        <BarChart {...chart} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
+          {/* Só linhas horizontais: guiam a leitura das barras verticais sem poluir. */}
+          <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+          <XAxis dataKey="label" {...axis} />
+          <YAxis allowDecimals={false} {...axis} />
+          <ChartTooltip content={<ChartTooltipContent />} />
+          {children}
+        </BarChart>
+      </ChartContainer>
+    </div>
+  );
+}
+
+/** Barras horizontais empilhadas por tipo de atividade, uma linha por responsável, com o total no fim. */
+function ByResponsibleChart({ rows }: { rows: ByResp[] }) {
+  return (
+    <RowsChart rows={rows}>
+      {TYPE_ORDER.map((t, i) => (
+        <Bar
+          key={t}
+          dataKey={t}
+          name={ACTIVITY_TYPE_LABEL[t]}
+          stackId="a"
+          fill={TYPE_COLOR[t]}
+          maxBarSize={20}
+        >
+          {i === TYPE_ORDER.length - 1 && <LabelList dataKey="total" {...endLabel} />}
+        </Bar>
+      ))}
+    </RowsChart>
+  );
+}
+
+function ByResponsibleTable({ rows }: { rows: ByResp[] }) {
   return (
     <Table
       caption="Atividades por responsável e tipo"
@@ -393,43 +406,35 @@ export function ByResponsibleTable({ rows }: { rows: ByResp[] }) {
   );
 }
 
-/** Uma barra horizontal por item, com o valor no fim (ex.: andamentos por responsável). */
-export function RankingChart<T extends object>({
+/** Card das atividades por responsável: contadores por tipo, gráfico e tabela dos mesmos dados. */
+export function ByResponsibleCard({
+  totals,
   rows,
-  dataKey,
-  nameKey,
-  name,
-}: {
-  rows: T[];
-  dataKey: string;
-  nameKey: string;
-  name: string;
+  ...card
+}: Pick<ComponentProps<typeof ChartCard>, 'title' | 'description' | 'loading' | 'emptyText'> & {
+  totals?: Totals;
+  rows?: ByResp[];
 }) {
   return (
-    <div style={{ width: '100%', height: rowsHeight(rows.length) }}>
-      <ChartContainer config={{}} className="h-full w-full aspect-auto">
-        <BarChart
-          data={rows}
-          layout="vertical"
-          margin={{ left: 0, right: 32, top: 0, bottom: 0 }}
-          barCategoryGap={6}
-        >
-          <XAxis type="number" hide allowDecimals={false} />
-          <YAxis
-            type="category"
-            dataKey={nameKey}
-            width={130}
-            axisLine={false}
-            tickLine={false}
-            tick={axis.tick}
-          />
-          <ChartTooltip content={<ChartTooltipContent />} cursor={{ fill: 'var(--muted)' }} />
-          <Bar dataKey={dataKey} name={name} fill="var(--chart-3)" maxBarSize={20} radius={[0, 4, 4, 0]}>
-            <LabelList dataKey={dataKey} {...endLabel} />
-          </Bar>
-        </BarChart>
-      </ChartContainer>
-    </div>
+    <ChartCard
+      {...card}
+      empty={totals?.total === 0}
+      kpis={totals && <TypeKpis totals={totals} />}
+      data={rows && <ByResponsibleTable rows={rows} />}
+    >
+      {rows && <ByResponsibleChart rows={rows} />}
+    </ChartCard>
+  );
+}
+
+/** Uma barra horizontal por item, com o valor no fim (ex.: andamentos por responsável). */
+export function RankingChart({ rows, dataKey, name }: { rows: object[]; dataKey: string; name: string }) {
+  return (
+    <RowsChart rows={rows}>
+      <Bar dataKey={dataKey} name={name} fill="var(--chart-3)" maxBarSize={20} radius={[0, 4, 4, 0]}>
+        <LabelList dataKey={dataKey} {...endLabel} />
+      </Bar>
+    </RowsChart>
   );
 }
 

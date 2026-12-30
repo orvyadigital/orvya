@@ -5,7 +5,6 @@ import {
   NavigationMenuList,
 } from '@orvya/ui/shadcn/navigation-menu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
-import { ChevronDownIcon } from '@orvya/ui/icons';
 import {
   Children,
   Fragment,
@@ -22,6 +21,7 @@ import { Counter, StatusDot, type StatusTone } from './Chips';
 import { IconButton } from './Button';
 import { RouteLink } from './RouteLink';
 import {
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleAlertIcon,
@@ -66,7 +66,13 @@ import {
   DropdownMenuSubTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { Illustration, type IllustrationName } from './Illustration';
-import { TabSectionItems, TabSectionMenu, TabSectionTab, useHoverMenu, type TabSection } from './TabSectionMenu';
+import {
+  TabSectionItems,
+  TabSectionMenu,
+  TabSectionTab,
+  useHoverMenu,
+  type TabSection,
+} from './TabSectionMenu';
 
 export interface TabItem<K extends string = string> {
   key: K;
@@ -224,10 +230,10 @@ function useTabOverflow<K extends string>(keys: K[], active: K) {
   return { frame, ruler, shown };
 }
 
-/** Medidor invisível das abas (largura de cada uma e do "Mais"), fora da leitura e do foco. */
 const tabHasSections = (item: TabItem<string>) => !!item.sectionMenu?.some((section) => !section.hidden);
 const tabLabel = (item: TabItem<string>) => (typeof item.label === 'string' ? item.label : item.key);
 
+/** Medidor invisível das abas (largura de cada uma e do "Mais"), fora da leitura e do foco. */
 function TabRuler<K extends string>({
   items,
   rulerRef,
@@ -667,7 +673,7 @@ export function Kpi({
       {body}
     </CardRoot>
   );
-  const surface = to ? (
+  return to ? (
     <RouteLink to={to} data-slot="kpi" className={KPI_ACTION}>
       {card}
     </RouteLink>
@@ -678,7 +684,6 @@ export function Kpi({
   ) : (
     card
   );
-  return surface;
 }
 
 /** Linha de indicadores; com `label`, vira uma região nomeada (ex.: "Indicadores"). */
@@ -691,20 +696,18 @@ export const KpiRow = ({
   label?: string;
   className?: string;
 }) => {
-  const grid = cn(
-    'grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--size-kpi-min-w)),1fr))] gap-4',
-    className,
-  );
-  if (label)
-    return (
-      <section data-slot="kpi-row" aria-label={label} className={grid}>
-        {children}
-      </section>
-    );
+  const Root = label ? 'section' : 'div';
   return (
-    <div data-slot="kpi-row" className={grid}>
+    <Root
+      data-slot="kpi-row"
+      aria-label={label || undefined}
+      className={cn(
+        'grid grid-cols-[repeat(auto-fit,minmax(min(100%,var(--size-kpi-min-w)),1fr))] gap-4',
+        className,
+      )}
+    >
       {children}
-    </div>
+    </Root>
   );
 };
 
@@ -958,40 +961,37 @@ export function PageHeader({
     );
   }
   // Cabeçalho das páginas no formato do HubSpot (17/12/2026): título de 24 px no peso normal e as ações à direita (o ⋮ e a
-  // ação principal em pílula). O grupo das ações existe mesmo vazio e, logo abaixo do cabeçalho, fica o lugar das abas de
-  // visões (`page-header-views`): as abas das listas (SavedViewTabs) entram nos dois por portal.
+  // ação principal em pílula). O grupo das ações existe mesmo vazio: as listas põem as delas nele por
+  // portal (ListPageActions).
   const listHeading = <PageTitle className="font-normal">{title}</PageTitle>;
   return (
-    <>
-      <div
-        data-slot="page-header"
-        className={cn(
-          'mb-6 flex min-h-9.5 flex-wrap items-center justify-between gap-4 max-md:items-start',
-          className,
+    <div
+      data-slot="page-header"
+      className={cn(
+        'mb-6 flex min-h-9.5 flex-wrap items-center justify-between gap-4 max-md:items-start',
+        className,
+      )}
+    >
+      <div className="min-w-0 [overflow-wrap:anywhere]">
+        {back && <div>{back}</div>}
+        {badges ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {listHeading}
+            {badges}
+          </div>
+        ) : (
+          listHeading
         )}
-      >
-        <div className="min-w-0 [overflow-wrap:anywhere]">
-          {back && <div>{back}</div>}
-          {badges ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {listHeading}
-              {badges}
-            </div>
-          ) : (
-            listHeading
-          )}
-          {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
-          {alert && <p className="mt-1 mb-0 text-sm text-destructive">{alert}</p>}
-        </div>
-        {actionBar() || (
-          <div
-            data-slot="page-header-actions"
-            className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden icon-actions"
-          />
-        )}
+        {subtitle && <div className="mt-1 text-sm text-muted-foreground">{subtitle}</div>}
+        {alert && <p className="mt-1 mb-0 text-sm text-destructive">{alert}</p>}
       </div>
-      <div data-slot="page-header-views" className="empty:hidden" />
-    </>
+      {actionBar() || (
+        <div
+          data-slot="page-header-actions"
+          className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden icon-actions"
+        />
+      )}
+    </div>
   );
 }
 
@@ -1146,45 +1146,9 @@ export function ProgressBar({
   valueText?: string;
 }) {
   const percent = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
-  const bar = (
-    <ProgressBarTrack
-      percent={percent}
-      label={label}
-      tone={tone}
-      className={className}
-      valueText={valueText}
-    />
-  );
-  if (!showLabel && !showValue) return bar;
-  return (
-    <div data-slot="progress-bar" className="min-w-0 flex-1">
-      <div aria-hidden className="mb-1 flex items-baseline justify-between gap-3 text-sm">
-        <span className="min-w-0 truncate">{showLabel ? label : null}</span>
-        {showValue && (
-          <span className="shrink-0 text-muted-foreground tabular-nums">{Math.round(percent)}%</span>
-        )}
-      </div>
-      {bar}
-    </div>
-  );
-}
-
-function ProgressBarTrack({
-  percent,
-  label,
-  tone,
-  className,
-  valueText,
-}: {
-  percent: number;
-  label: string;
-  tone: 'primary' | 'success' | 'warning' | 'danger';
-  className?: string;
-  valueText?: string;
-}) {
   // O `Progress` do shadcn usa `value` só no indicador; o valor acessível é repassado ao Radix explicitamente. Os tons
   // são os de status do tema, os mesmos da bolinha de situação e do valor dos indicadores (`KPI_TONE_TEXT`).
-  return (
+  const bar = (
     <Progress
       value={percent}
       data-tone={tone}
@@ -1201,6 +1165,18 @@ function ProgressBarTrack({
         className,
       )}
     />
+  );
+  if (!showLabel && !showValue) return bar;
+  return (
+    <div data-slot="progress-bar" className="min-w-0 flex-1">
+      <div aria-hidden className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+        <span className="min-w-0 truncate">{showLabel ? label : null}</span>
+        {showValue && (
+          <span className="shrink-0 text-muted-foreground tabular-nums">{Math.round(percent)}%</span>
+        )}
+      </div>
+      {bar}
+    </div>
   );
 }
 
@@ -1256,6 +1232,8 @@ export function Skeleton({
   );
 }
 
+const orDash = (value: ReactNode) => (value === null || value === undefined || value === '' ? '—' : value);
+
 /**
  * Pares de chave e valor. O padrão é a grade de duas colunas dos detalhes; `inline` põe a chave à esquerda e o valor
  * à direita na mesma linha (resumos em cartões estreitos) e `divided` separa cada linha (cartões `flush`).
@@ -1287,7 +1265,7 @@ export function DescriptionList({
           >
             <dt className="min-w-0 text-muted-foreground">{k}</dt>
             <dd className="m-0 ml-auto min-w-0 max-w-full text-right text-foreground [overflow-wrap:anywhere]">
-              {v === null || v === undefined || v === '' ? '—' : v}
+              {orDash(v)}
             </dd>
           </div>
         ))}
@@ -1302,9 +1280,7 @@ export function DescriptionList({
       {items.map(([k, v], i) => (
         <div key={i} className="contents">
           <dt className="text-muted-foreground">{k}</dt>
-          <dd className="m-0 break-words text-foreground max-md:mb-3">
-            {v === null || v === undefined || v === '' ? '—' : v}
-          </dd>
+          <dd className="m-0 break-words text-foreground max-md:mb-3">{orDash(v)}</dd>
         </div>
       ))}
     </dl>
@@ -1355,6 +1331,9 @@ function pageWindow(page: number, pages: number): (number | 'gap')[] {
   list.push(pages);
   return list;
 }
+
+const PAGE_ARROW =
+  'no-fill h-7 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-md)!';
 
 /**
  * Paginação das listas, sempre abaixo delas. Só aparece com mais de 30 itens; ao lado, a escolha de
@@ -1422,7 +1401,7 @@ export function Pagination({
               variant="ghost"
               size="icon-sm"
               // Só a seta, sem o texto "Anterior" (desde 26/11/2026); o nome fica no rótulo acessível.
-              className="no-fill h-7 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-md)!"
+              className={PAGE_ARROW}
               aria-label="Página anterior"
               disabled={page <= 1}
               onClick={(e) => go(page - 1, e.currentTarget)}
@@ -1460,7 +1439,7 @@ export function Pagination({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="no-fill h-7 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-md)!"
+              className={PAGE_ARROW}
               aria-label="Próxima página"
               disabled={pages !== null ? page >= pages : !hasMore}
               onClick={(e) => go(page + 1, e.currentTarget)}

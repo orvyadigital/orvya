@@ -148,11 +148,3 @@ export async function attachmentBody(a: ComposerAttachment): Promise<AttachmentB
 export function attachmentIcon(type: string): IconName {
   return type.startsWith('image/') ? 'file-image' : type === PDF_TYPE ? 'file-pdf' : 'file-alt';
 }
-
-export function formatSize(bytes: number) {
-  return bytes < 1024
-    ? `${bytes} B`
-    : bytes < MB
-      ? `${Math.round(bytes / 1024)} KB`
-      : `${(bytes / MB).toFixed(1).replace('.', ',')} MB`;
-}

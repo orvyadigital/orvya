@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -42,7 +41,7 @@ import { api, errorMessage } from '@/lib/api';
 import { dateTime, money } from '@/lib/format';
 import { useFormErrors } from '@/lib/forms';
 import { ErrorCard, TenantLink, useSaPerms, type AdminPage } from '../../ui';
-import { EntityCard, ENTITY_CARD_GRID, useListParams } from '../../kit';
+import { EntityCard, ENTITY_CARD_GRID, useListParams, useNewParam } from '../../kit';
 import { cycleLabel, localDateTime } from '../../format';
 
 const QUERY_KEY = ['sa', 'coupons'];
@@ -461,20 +460,10 @@ export function CouponsTab() {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const list = useListParams(['q'] as const);
-  const [params, setParams] = useSearchParams();
   const [editing, setEditingState] = useState<Coupon | null>(null);
-  const creating = params.get('new') === 'coupon';
+  const [creating, setCreating] = useNewParam('coupon');
   const setEditing = (value: Coupon | 'new' | null) => {
-    if (value === 'new' || (value === null && creating))
-      setParams(
-        (previous) => {
-          const next = new URLSearchParams(previous);
-          if (value === 'new') next.set('new', 'coupon');
-          else next.delete('new');
-          return next;
-        },
-        { replace: true },
-      );
+    if (value === 'new' || (value === null && creating)) setCreating(value === 'new');
     setEditingState(value === 'new' ? null : value);
   };
   const [usage, setUsage] = useState<string | null>(null);

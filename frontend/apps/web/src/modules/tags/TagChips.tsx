@@ -7,6 +7,16 @@ export function TagDot({ color }: { color: string }) {
   return <span className={cn('inline-block size-2 shrink-0 rounded-full', tagDotClass(color))} aria-hidden />;
 }
 
+/** A bolinha e o nome da etiqueta, no rótulo das caixas de seleção. */
+export function TagLabel({ tag }: { tag: TagRef }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <TagDot color={tag.color} />
+      {tag.name}
+    </span>
+  );
+}
+
 /** Uma etiqueta: selo com o fundo na cor da etiqueta e o texto claro ou escuro, pelo contraste. */
 export function TagChip({ tag }: { tag: TagRef }) {
   return (

@@ -39,13 +39,11 @@ function SearchForm({
   onSubmit,
   create,
   disabled,
-  label = 'Buscar processos',
   children,
 }: {
   onSubmit: () => void | Promise<unknown>;
   create: CreateSearch;
   disabled?: boolean;
-  label?: string;
   children: ReactNode;
 }) {
   const flight = useSingleFlight();
@@ -73,7 +71,7 @@ function SearchForm({
           {children}
           <div className="flex justify-end">
             <Button type="submit" loading={create.isPending} disabled={disabled}>
-              {label}
+              Buscar processos
             </Button>
           </div>
         </FormStack>

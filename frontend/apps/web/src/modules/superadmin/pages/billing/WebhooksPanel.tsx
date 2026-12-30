@@ -1,4 +1,3 @@
-import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -20,13 +19,15 @@ import {
   Skeleton,
   Table,
   Toolbar,
+  Tooltip,
   useConfirm,
   useToast,
   type FilterGroup,
   type ToastResult,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { date, dateTime, relative } from '@/lib/format';
+import { dateTime, relative } from '@/lib/format';
 import {
   adminListing,
   apiQuery,
@@ -40,6 +41,7 @@ import {
   type OperationTracking,
 } from '../../ui';
 import { WEBHOOK_EVENT_OPTIONS, webhookEventLabel } from '../../billing/shared';
+import { periodText } from '../../format';
 import { FilterSectionLayout } from '../../kit';
 
 // Notificações de pagamento (webhooks do provedor) — doc 06 §A.9.5.
@@ -70,7 +72,6 @@ interface Health {
 const DEFAULTS = { scope: '', tenantId: '', eventType: '', status: '', from: '', to: '', eventId: '' };
 /** A situação fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
 const KEEP = ['status'];
-const STATUSES = ['RECEIVED', 'PROCESSED', 'IGNORED', 'IGNORED_STALE', 'FAILED'];
 const STATUS_LABEL: Record<string, string> = {
   RECEIVED: 'Recebido',
   PROCESSED: 'Processado',
@@ -82,7 +83,7 @@ const STATUS_GROUP: FilterGroup = {
   key: 'status',
   title: 'Situação',
   allLabel: 'Todas as situações',
-  options: STATUSES.map((s) => ({ value: s, label: STATUS_LABEL[s] })),
+  options: Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
 };
 const GROUPS: FilterGroup[] = [
   {
@@ -96,14 +97,6 @@ const GROUPS: FilterGroup[] = [
   },
 ];
 const FIELD_KEYS = ['eventType', 'from', 'to'] as const;
-const periodText = (from?: string, to?: string) =>
-  from && to
-    ? `${date(from)} a ${date(to)}`
-    : from
-      ? `a partir de ${date(from)}`
-      : to
-        ? `até ${date(to)}`
-        : '';
 
 /** Evento (lista longa, num seletor) e período de recebimento no painel único de filtros. */
 function webhookFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {

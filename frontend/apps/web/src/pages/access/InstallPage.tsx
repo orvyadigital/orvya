@@ -105,16 +105,9 @@ export default function InstallPage() {
   const asaasFlight = useSingleFlight();
   const err = (p: string) => errors[p];
 
-  const fail = (e: unknown, prefix = '', id?: ToastId) => {
+  const fail = (e: unknown, id?: ToastId) => {
     if (e instanceof ApiError && e.code === 'VALIDATION_ERROR') {
-      setErrors(
-        Object.fromEntries(
-          Object.entries(e.fieldErrors).map(([k, v]) => [
-            prefix && !k.startsWith(prefix) ? `${prefix}.${k}` : k,
-            v,
-          ]),
-        ),
-      );
+      setErrors(e.fieldErrors);
       toast.error(e.message, { id });
     } else toast.error(errorMessage(e), { id });
   };
@@ -147,7 +140,7 @@ export default function InstallPage() {
         }
         setStep((x) => x + 1);
       } catch (e) {
-        fail(e, ['', 'admin', 'tenant', 'membership', 'settings'][step] ? '' : '');
+        fail(e);
       } finally {
         setBusy(false);
       }
@@ -167,7 +160,7 @@ export default function InstallPage() {
         toast.success('Instalação concluída. Bem-vindo ao Orvya!', { id });
         navigate(r.redirectTo, { replace: true });
       } catch (e) {
-        fail(e, '', id);
+        fail(e, id);
       } finally {
         setBusy(false);
       }

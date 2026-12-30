@@ -45,6 +45,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { plural } from '@/lib/format';
 import { brl, dateBR, num, todayIso, ymBR } from './api';
 import {
+  calcFileInput,
   ReadingButton,
   RgpsFormActions,
   RgpsHeaderActions,
@@ -228,12 +229,8 @@ export default function BenefitsPage() {
     return 'imported';
   };
   const applyCalc = async (r: Record<string, unknown> | null): Promise<ReadingOutcome> => {
-    if (!r || typeof r !== 'object') return 'empty';
-    const source = (r.dados && typeof r.dados === 'object' ? r.dados : r) as Record<string, unknown>;
-    const picked = Object.fromEntries(
-      INPUT_KEYS.filter((k) => source[k] !== undefined).map((k) => [k, source[k]]),
-    );
-    if (!Object.keys(picked).length) return 'empty';
+    const picked = calcFileInput(r, INPUT_KEYS);
+    if (!picked) return 'empty';
     if (
       input.periodosContribuicao.length &&
       !(await confirm({
@@ -1090,6 +1087,9 @@ type BenefitsResultData = {
   rmiErro?: string | null;
 };
 
+/** Coeficiente da Fábrica, em fração (0,6) ou já em percentual (60). */
+const coefficient = (value: number) => `${num(value * (value <= 1 ? 100 : 1), 2)}%`;
+
 const REQUISITOS = [
   'carencia',
   'idade',
@@ -1274,7 +1274,7 @@ function BenefitList({
         return (
           <div key={i} className="rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={tone === 'neutral' ? 'neutral' : tone}>{especieLabel(b.especie)}</Badge>
+              <Badge tone={tone}>{especieLabel(b.especie)}</Badge>
               <span className="text-sm">{b.descricao}</span>
               {b.fundamento && <span className="text-xs text-muted-foreground">{b.fundamento}</span>}
             </div>
@@ -1305,8 +1305,7 @@ function BenefitList({
             {(ap?.coeficiente?.valor != null || ap?.fatorPrevidenciario?.valor != null) && (
               <p className="m-0 mt-2 text-xs text-muted-foreground">
                 {[
-                  ap?.coeficiente?.valor != null &&
-                    `Coeficiente: ${num(ap.coeficiente.valor * (ap.coeficiente.valor <= 1 ? 100 : 1), 2)}%`,
+                  ap?.coeficiente?.valor != null && `Coeficiente: ${coefficient(ap.coeficiente.valor)}`,
                   ap?.fatorPrevidenciario?.valor != null &&
                     `Fator previdenciário: ${num(ap.fatorPrevidenciario.valor, 4)}${ap.fatorPrevidenciario.aplicar ? '' : ' (não aplicado)'}`,
                 ]
@@ -1379,9 +1378,7 @@ function RmiView({ blocks }: { blocks: RmiBlock[] }) {
                         {brl(x.dadosRmi?.salarioBeneficio)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {x.dadosRmi?.coeficiente == null
-                          ? '—'
-                          : `${num(x.dadosRmi.coeficiente * (x.dadosRmi.coeficiente <= 1 ? 100 : 1), 2)}%`}
+                        {x.dadosRmi?.coeficiente == null ? '—' : coefficient(x.dadosRmi.coeficiente)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{brl(x.dadosRmi?.rmi)}</TableCell>
                       <TableCell className="text-right tabular-nums">

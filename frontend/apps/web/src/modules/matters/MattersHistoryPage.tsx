@@ -38,6 +38,7 @@ export default function MattersHistoryPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['movements'] });
   const actions = useMovementActions(refresh);
   const quickAdd = useQuickAdd();
+  const filtered = !!q || source !== 'ALL';
 
   return (
     <>
@@ -73,11 +74,9 @@ export default function MattersHistoryPage() {
       </div>
       {q && (
         <div className={filterChips} style={{ marginBottom: 'var(--space-5)' }}>
-          {q && (
-            <Chip filter onRemove={() => setQ(null)}>
-              {q}
-            </Chip>
-          )}
+          <Chip filter onRemove={() => setQ(null)}>
+            {q}
+          </Chip>
         </div>
       )}
       {/* Sem quadro (Card) em volta: a lista tem a própria borda, como em Contatos e Processos. */}
@@ -89,15 +88,9 @@ export default function MattersHistoryPage() {
         ) : items.length === 0 ? (
           <EmptyState
             illustration="history"
-            title={
-              q || source !== 'ALL'
-                ? 'Nenhum andamento encontrado'
-                : 'Acompanhe as movimentações dos seus processos'
-            }
-            filtered={!!q || source !== 'ALL'}
-            description={
-              q || source !== 'ALL' ? undefined : 'Os andamentos manuais e os dos tribunais aparecem aqui.'
-            }
+            title={filtered ? 'Nenhum andamento encontrado' : 'Acompanhe as movimentações dos seus processos'}
+            filtered={filtered}
+            description={filtered ? undefined : 'Os andamentos manuais e os dos tribunais aparecem aqui.'}
           />
         ) : (
           <MovementList

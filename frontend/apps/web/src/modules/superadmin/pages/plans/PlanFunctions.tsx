@@ -9,6 +9,8 @@ import { ErrorCard, useSaPerms } from '../../ui';
 import type { PlanAdmin } from '../../billing/shared';
 import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
 
+const functionName = (key: string) => PLAN_FUNCTIONS.find((f) => f.key === key)?.label ?? key;
+
 function FunctionLabel({ fn }: { fn: PlanFunction }) {
   return (
     <span className="block min-w-0">
@@ -101,15 +103,12 @@ export function FunctionsTab() {
   const save = useMutation({
     mutationFn: ({ plan, key, on }: { plan: PlanAdmin; key: string; on: boolean }) =>
       api.patch<PlanAdmin>(`/superadmin/plans/${plan.id}`, { features: { [key]: on } }),
-    onMutate: ({ plan, key, on }) => {
-      const fn = PLAN_FUNCTIONS.find((f) => f.key === key);
-      return toast.loading(
-        `${on ? 'Incluindo' : 'Tirando'} ${fn?.label ?? key} ${on ? 'no' : 'do'} plano ${plan.name}…`,
-      );
-    },
+    onMutate: ({ plan, key, on }) =>
+      toast.loading(
+        `${on ? 'Incluindo' : 'Tirando'} ${functionName(key)} ${on ? 'no' : 'do'} plano ${plan.name}…`,
+      ),
     onSuccess: (_r, { plan, key, on }, id) => {
-      const fn = PLAN_FUNCTIONS.find((f) => f.key === key);
-      toast.success(`${fn?.label ?? key} ${on ? 'incluída no' : 'tirada do'} plano ${plan.name}.`, { id });
+      toast.success(`${functionName(key)} ${on ? 'incluída no' : 'tirada do'} plano ${plan.name}.`, { id });
       void qc.invalidateQueries({ queryKey: ME_KEY });
       return qc.invalidateQueries({ queryKey: ['sa', 'plans'] });
     },

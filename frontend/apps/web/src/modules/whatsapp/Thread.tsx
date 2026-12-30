@@ -30,10 +30,11 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { useQuickAdd } from '@/app/quickAdd';
 import { usePerms } from '@/lib/auth';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import {
   flatten,
   isImporting,
+  matterOf,
   useMessagesOf,
   type ConversationDetail,
   type Message,
@@ -114,8 +115,7 @@ export function Thread({
       description: `${m.direction === 'OUT' ? 'Mensagem do escritório' : `Mensagem de ${m.author ?? conversation.name}`} no WhatsApp em ${dateTime(m.sentAt)}:\n${text}`,
       contactId: conversation.contact?.id,
       contactLabel: conversation.contact?.name,
-      matterId: conversation.matter?.id ?? undefined,
-      matterLabel: conversation.matter?.id ? conversation.matter.title : undefined,
+      ...matterOf(conversation),
     });
   const connection = summary.connections.find((c) => c.id === conversation.connectionId);
   const qr = connection?.mode === 'QR';
@@ -313,7 +313,7 @@ export function Thread({
             <Icon name="times" />
           </IconButton>
           <p role="status" className="m-0 min-w-0 flex-1 text-base">
-            {chosen.length === 1 ? '1 mensagem escolhida' : `${chosen.length} mensagens escolhidas`}
+            {plural(chosen.length, 'mensagem escolhida', 'mensagens escolhidas')}
           </p>
           <IconButton
             label="Encaminhar"

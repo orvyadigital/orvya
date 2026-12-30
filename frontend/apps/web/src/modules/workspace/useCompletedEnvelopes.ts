@@ -1,19 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import { addDaysIso, todayIso, TZ } from '@/lib/format';
+import { addDaysIso, splitDateTime, todayIso } from '@/lib/format';
 import type { EnvelopeItem } from '@/modules/odsign/api';
 
 const PAGE = 100;
 const MAX_PAGES = 10;
 
-/** Dia (AAAA-MM-DD) de um instante, no fuso do usuário. */
-const dayOf = (iso: string) =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(iso));
 /** Domingo da semana do dia: a semana vai de domingo a sábado, como na agenda. */
 export const weekStartIso = (day: string) => addDaysIso(day, -new Date(`${day}T12:00:00Z`).getUTCDay());
 
@@ -40,7 +32,7 @@ export function useCompletedEnvelopes(enabled: boolean) {
         );
         for (const e of r.items) {
           if (!e.completedAt) continue;
-          const day = dayOf(e.completedAt);
+          const day = splitDateTime(e.completedAt).date;
           if (day === today) counts.today++;
           if (day >= weekStart && day <= today) counts.week++;
         }

@@ -185,9 +185,9 @@ function RequirePlatform() {
     return <NotFoundPage />;
   }
   return (
-    <Suspense fallback={<PageLoading />}>
+    <S>
       <SuperadminArea />
-    </Suspense>
+    </S>
   );
 }
 

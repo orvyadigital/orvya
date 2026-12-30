@@ -1,13 +1,11 @@
 import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { QuickAction, QuickActionBar } from '@/components/QuickActions';
 import { PreviewDrawer, PreviewLine } from '@/components/RecordPreview';
 import { linkClass, PeekCard, PeekRow } from '@/components/RowPeek';
-import { api } from '@/lib/api';
 import { dateTime, plural } from '@/lib/format';
-import { envelopePath, type EnvelopeDetail, type EnvelopeItem } from './api';
+import { envelopePath, useEnvelopeDetail, type EnvelopeItem } from './api';
 import { inProgress, recipientStatus, StatusCell } from './parts';
 import { useEnvelopeActions } from './useEnvelopeActions';
 
@@ -24,16 +22,10 @@ export function EnvelopePreview({
   connected: boolean;
   onClose: () => void;
 }) {
-  const qc = useQueryClient();
-  const key = ['odsign', 'envelope', envelope.id];
-  const detail = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) =>
-      api.get<EnvelopeDetail>(`/odsign/envelopes/${envelope.id}`, undefined, { signal }),
-  });
+  const { query: detail, update } = useEnvelopeDetail(envelope.id);
   const actions = useEnvelopeActions({
     connected,
-    onChanged: (data) => qc.setQueryData(key, data),
+    onChanged: update,
     onDeleted: onClose,
   });
   const d = detail.data;

@@ -7,10 +7,12 @@ import { useEffect, useRef, type RefObject } from 'react';
 export const OVERLAY_LAYERS =
   '[data-overlay-layer]:not([hidden]), [data-slot="dialog-content"][data-state="open"], [data-slot="alert-dialog-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"], [data-slot="drawer-content"][data-state="open"]';
 
-/** Portais são inseridos em ordem de abertura; só a camada superior trata o teclado. */
+/** Portais são inseridos em ordem de abertura: a camada superior é a última do documento. */
+const topLayer = () => Array.from(document.querySelectorAll(OVERLAY_LAYERS)).at(-1);
+
+/** Só a camada superior trata o teclado. */
 export function isTopOverlay(element: HTMLElement | null) {
-  const layers = document.querySelectorAll(OVERLAY_LAYERS);
-  return layers[layers.length - 1] === element;
+  return topLayer() === element;
 }
 
 let scrollLocks = 0;
@@ -58,8 +60,7 @@ export function focusPanelOnOpen(event: Event) {
 
 /** Devolve o foco ao gatilho quando ele ainda existe e pertence à camada que ficou por cima (ou à página). */
 export function restoreFocus(trigger: HTMLElement | null) {
-  const layers = document.querySelectorAll(OVERLAY_LAYERS);
-  const top = layers[layers.length - 1];
+  const top = topLayer();
   if (trigger?.isConnected && (!top || top.contains(trigger))) trigger.focus({ preventScroll: true });
 }
 
@@ -125,10 +126,10 @@ export function useOverlayFocus({
     });
     focusInitial(element);
     const keydown = (event: KeyboardEvent) => {
-      const layers = document.querySelectorAll(OVERLAY_LAYERS);
-      const top = layers[layers.length - 1];
       const fromContent =
-        event.key === 'Tab' && element?.contains(event.target as Node) && top?.hasAttribute('data-popover');
+        event.key === 'Tab' &&
+        element?.contains(event.target as Node) &&
+        topLayer()?.hasAttribute('data-popover');
       if (event.defaultPrevented || (!isTopOverlay(layer.current) && !fromContent)) return;
       if (event.key === 'Escape' && escapePolicy.current?.(event) !== false) {
         event.preventDefault();
@@ -158,7 +159,12 @@ export function useOverlayFocus({
     // (16/12/2026, listas do painel de filtros dos Processos que não abriam).
     const containFocus = (event: FocusEvent) => {
       const target = event.target as Node;
-      if (isTopOverlay(layer.current) && element && !element.contains(target) && !isLaterLayer(element, target))
+      if (
+        isTopOverlay(layer.current) &&
+        element &&
+        !element.contains(target) &&
+        !isLaterLayer(element, target)
+      )
         focusInitial(element);
     };
     document.addEventListener('focusin', containFocus);

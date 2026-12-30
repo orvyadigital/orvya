@@ -19,10 +19,9 @@ import {
   type Split,
   type Tab,
 } from './layout';
-import { fontOf, isMac, isTouch, preferences } from './preferences';
+import { fontOf, isMac, isTouch, preferences, SIZES } from './preferences';
 import {
   TERMINAL,
-  Refused,
   type Attached,
   type Message,
   type Reason,
@@ -34,7 +33,7 @@ import { Session, type Command, type Host } from './session';
 import { canFullscreen, enterFullscreen, leaveFullscreen } from './screen';
 import { schemeOf } from './themes';
 import { join, nameOf, pastedName, quoted, save, stamp, timeOf } from './text';
-import { createTransfers, type Choice, type Dropped } from './transfers';
+import { createTransfers, makeFolder, type Choice, type Dropped } from './transfers';
 
 const MOST_TERMINALS = 32;
 /** Um shell que termina antes disto não foi fechado pela pessoa: o painel fica, com o que houve. */
@@ -56,7 +55,7 @@ export interface Question {
   /** O texto de que a pergunta fala (o que vai ser colado, o endereço de um link), mostrado como é. */
   quote?: string;
   /** Um campo a preencher, com o valor de partida. */
-  field?: { label: string; value: string; help?: string; rows?: number };
+  field?: { label: string; value: string };
   answers: { label: string; danger?: boolean; run: (value: string) => void | Promise<unknown> }[];
   canceled?: () => void;
   /** A resposta vai para o terminal: o teclado vai junto, mesmo com a pergunta aberta pelo painel lateral. */
@@ -138,7 +137,7 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
         canceled: () => resolve('skip'),
       });
     });
-  const transfers = createTransfers(connection, clash, () => chooser());
+  const transfers = createTransfers(connection, clash, chooser);
 
   /** Soltar arquivos num terminal envia para a pasta dele, com o painel de arquivos aberto nela. */
   function drop(into: Session, dropped: Dropped[]): void {
@@ -302,6 +301,10 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
   /** Tem um programa rodando: o servidor diz de segundo em segundo, e a marca do comando, na hora. */
   const working = (s: Session) => s.state.busy || Date.now() - (s.running?.at ?? 0) < 1500;
 
+  /** Os programas rodando nestes terminais, por extenso. */
+  const programs = (busy: Session[]) =>
+    [...new Set(busy.map((s) => s.state.process || 'um programa'))].join(', ');
+
   /** Um terminal novo, ainda sem lugar na tela: é aberto no servidor quando ganha um (place). */
   function prepare(folder: string, run: string | null = null): number {
     const id = layout.next++;
@@ -398,10 +401,9 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     const busy = ids.flatMap((id) => sessions.get(id) ?? []).filter(working);
     const run = () => ids.forEach(discard);
     if (!busy.length) return run();
-    const names = [...new Set(busy.map((s) => s.state.process || 'um programa'))].join(', ');
     ask({
       title: ids.length > 1 ? `Fechar ${ids.length} terminais?` : 'Fechar o terminal?',
-      body: [`Ainda em execução: ${names}. Fechar encerra o que está rodando aqui.`],
+      body: [`Ainda em execução: ${programs(busy)}. Fechar encerra o que está rodando aqui.`],
       answers: [{ label: 'Fechar', danger: true, run }],
     });
   }
@@ -523,9 +525,7 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     if (!state.server || !online()) return;
     let folder = state.server.home;
     for (const name of ['.cache', 'orvya-cli']) {
-      await connection.request('mkdir', { path: folder, name }).catch((e: unknown) => {
-        if (!(e instanceof Refused) || e.code !== 'exists') throw e;
-      });
+      await makeFolder(connection, folder, name);
       folder = join(folder, name);
     }
     toast(
@@ -589,12 +589,12 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     });
   }
 
+  const fileName = (ending: string) => `cli-${state.server?.host ?? 'servidor'}-${stamp()}.${ending}`;
   function exportText(html = false): void {
     const s = session.value;
     if (!s) return;
-    const name = `cli-${state.server?.host ?? 'servidor'}-${stamp()}`;
-    if (html) save(new Blob([s.html()], { type: 'text/html' }), `${name}.html`);
-    else save(new Blob([s.text() + '\n'], { type: 'text/plain' }), `${name}.txt`);
+    if (html) save(new Blob([s.html()], { type: 'text/html' }), fileName('html'));
+    else save(new Blob([s.text() + '\n'], { type: 'text/plain' }), fileName('txt'));
   }
 
   function record(): void {
@@ -603,11 +603,7 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     if (s.state.recording === null) {
       s.startRecording();
       toast('Gravando este terminal. Só o que aparece na tela entra no arquivo.', 'info');
-    } else
-      save(
-        new Blob([s.stopRecording()], { type: 'application/x-asciicast' }),
-        `cli-${state.server?.host ?? 'servidor'}-${stamp()}.cast`,
-      );
+    } else save(new Blob([s.stopRecording()], { type: 'application/x-asciicast' }), fileName('cast'));
   }
 
   // ---------------------------------------------------------------- comandos
@@ -738,7 +734,8 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     );
   }
 
-  const bigger = (by: number) => (preferences.size = Math.max(8, Math.min(32, preferences.size + by)));
+  const bigger = (by: number) =>
+    (preferences.size = Math.max(SIZES.least, Math.min(SIZES.most, preferences.size + by)));
 
   async function fonts(): Promise<void> {
     const family = `${preferences.size}px ${fontOf(preferences)}`;
@@ -796,11 +793,10 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     const busy = [...sessions.values()].filter(working);
     if (!connection.state.online) return connection.lock();
     if (!busy.length) return connection.end();
-    const names = [...new Set(busy.map((s) => s.state.process || 'um programa'))].join(', ');
     ask({
       title: 'Sair da CLI?',
       body: [
-        `Ainda em execução: ${names}.`,
+        `Ainda em execução: ${programs(busy)}.`,
         'Deixe rodando para voltar depois, com a senha do root, ou encerre tudo agora.',
       ],
       answers: [
@@ -848,7 +844,6 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     dark,
     ask,
     fail,
-    online,
     open,
     place,
     discard,
@@ -865,7 +860,6 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     focus,
     copy,
     copySelection,
-    paste,
     pasteClipboard,
     drop,
     type,
@@ -875,11 +869,9 @@ export function createWorkspace(connection: Connection, closed: (reason: Reason)
     write: (command: string) => fill(command, (text) => type(text)),
     exportText,
     record,
-    commandItems,
     keep,
     signal,
     edit,
-    notify,
     popup,
     input: host.input,
     fullscreen,

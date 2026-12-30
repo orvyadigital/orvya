@@ -221,6 +221,10 @@ export function categoryOptions(items: Category[] | undefined, current?: string 
   return out;
 }
 
+/** Cancelada, removida ou estornada: não pode mais ser paga nem impede outra emissão (mesma regra do servidor). */
+export const isDeadCharge = (status?: string | null) =>
+  ['CANCELED', 'DELETED', 'REFUNDED'].includes(status ?? '');
+
 const PAID_CHARGE_STATUS = [
   'RECEIVED',
   'CONFIRMED',
@@ -247,3 +251,5 @@ export const ENTRY_STATUS_LABEL = {
   pending: { IN: 'A receber', OUT: 'A pagar' },
   overdue: { IN: 'Vencida', OUT: 'Vencida' },
 } as const;
+export const ENTRY_STATUS_TONE = { settled: 'success', pending: 'warning', overdue: 'danger' } as const;
+export const SETTLE_LABEL = { IN: 'Marcar como recebida', OUT: 'Marcar como paga' } as const;

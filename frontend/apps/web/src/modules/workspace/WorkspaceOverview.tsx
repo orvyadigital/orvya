@@ -31,28 +31,17 @@ import { WorkspaceLayout } from './WorkspaceLayout';
 interface Metric {
   label: string;
   value?: number;
-  to?: string;
-  /** Número em vermelho quando há algo a resolver (valor > 0). */
+  to: string;
+  /** Número em vermelho quando há algo a resolver (valor > 0); o hover da linha também fica em vermelho. */
   alert?: boolean;
-  dangerHover?: boolean;
   /** Ação antes do número (ex.: o play que começa o modo prazo), fora do link da linha. */
   action?: ReactNode;
 }
 
 /** Linha de uma métrica: rótulo à esquerda e o número de 14 px à direita, sem seta e sem dica. */
-function MetricCard({
-  label,
-  value,
-  to,
-  alert,
-  dangerHover,
-  loading,
-  action,
-}: Metric & { loading?: boolean }) {
+function MetricCard({ label, value, to, alert, loading, action }: Metric & { loading?: boolean }) {
   // Cores só pelos tokens do tema: o texto em destaque é o `foreground` (Marinho no claro, branco no escuro).
-  const hoverColor = dangerHover
-    ? 'group-hover/metric:text-destructive'
-    : 'group-hover/metric:text-foreground';
+  const hoverColor = alert ? 'group-hover/metric:text-destructive' : 'group-hover/metric:text-foreground';
   // Número de 14 px; com ação (o play do modo prazo), ela fica logo antes dele.
   const number = loading ? (
     <Skeleton height={16} width={24} />
@@ -73,14 +62,13 @@ function MetricCard({
   // Linhas de 24 px, sem divisórias, para o card ficar com a altura dos cards do Financeiro; o hover destaca o número e o texto.
   const className =
     'group/metric flex h-6 min-w-0 items-center gap-3 rounded-control-md pr-1 text-left no-underline pointer-coarse:h-8';
-  const linkHover = dangerHover ? 'hover:text-destructive' : 'hover:text-foreground';
+  const linkHover = alert ? 'hover:text-destructive' : 'hover:text-foreground';
   if (action) {
     // Com ação: o link cobre a linha inteira (::after) e o botão fica acima dele, entre o rótulo e o número, sem
     // botão dentro de link.
-    const linked = to && !loading;
     return (
       <div className={cn(className, 'relative gap-2')}>
-        {linked ? (
+        {!loading ? (
           <Link
             to={to}
             className={cn(
@@ -104,7 +92,7 @@ function MetricCard({
       {number}
     </span>
   );
-  return to && !loading ? (
+  return !loading ? (
     <Link to={to} className={cn(className, rowLink, linkHover)}>
       {body}
     </Link>
@@ -122,6 +110,7 @@ function StartRun({ scope, count }: { scope: RunScope; count?: number }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   if (!count) return null;
+  const label = scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas';
   return (
     <Button
       variant="icon-link"
@@ -130,8 +119,8 @@ function StartRun({ scope, count }: { scope: RunScope; count?: number }) {
       className="size-6 shrink-0 text-foreground! hover:opacity-70 [&_:is(svg,[data-symbol])]:size-3! [&_[data-symbol=play]>svg]:fill-current"
       loading={busy}
       icon={<Icon name="play" aria-hidden />}
-      title={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}
-      aria-label={scope === 'today' ? 'Começar as atividades de hoje' : 'Começar as atividades atrasadas'}
+      title={label}
+      aria-label={label}
       onClick={async () => {
         setBusy(true);
         try {
@@ -174,14 +163,21 @@ function greeting(hour = new Date().getHours()) {
   return hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
-/** "Quarta-feira, 23 de dezembro": o dia de hoje ao lado da saudação. */
-function todayLabel() {
-  const label = new Date(`${todayIso()}T12:00:00Z`).toLocaleDateString('pt-BR', {
-    weekday: 'long',
+/** "qui., 24 de dezembro" ou, com o dia por extenso, "quinta-feira, 24 de dezembro". */
+const dayLabel = (iso: string, weekday: 'short' | 'long' = 'short') =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', {
+    weekday,
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
   });
+
+/** Agenda em lista, só com os dias do intervalo. */
+const agendaLink = (from: string, to = from) => `/app/calendar?view=list&date=${from}&from=${from}&to=${to}`;
+
+/** "Quarta-feira, 23 de dezembro": o dia de hoje ao lado da saudação. */
+function todayLabel() {
+  const label = dayLabel(todayIso(), 'long');
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
@@ -208,6 +204,60 @@ function SummaryCards({ rail }: { rail: boolean }) {
     lastMovement: { kind: 'LAST_MOVEMENT' | 'NO_MOVEMENT'; from: string; to: string },
   ) => `/app/matters?${new URLSearchParams({ filters: JSON.stringify({ status, lastMovement }) })}`;
   if (summary.isError) return <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />;
+  // As mesmas linhas nos dois desenhos: `label` nos cards; `one` e `many`, as frases da lateral.
+  const commitments = [
+    {
+      label: 'Hoje',
+      one: 'para hoje',
+      many: 'para hoje',
+      value: s?.commitments.today,
+      to: agendaLink(today),
+      action: <StartRun scope="today" count={s?.commitments.today} />,
+    },
+    {
+      label: 'Atrasados',
+      one: 'atrasado',
+      many: 'atrasados',
+      value: s?.commitments.overdue,
+      to: '/app/calendar?view=list&status=OVERDUE',
+      alert: true,
+      action: <StartRun scope="overdue" count={s?.commitments.overdue} />,
+    },
+    {
+      label: 'Próximos 7 dias',
+      one: 'nos próximos 7 dias',
+      many: 'nos próximos 7 dias',
+      value: s?.commitments.next7Days,
+      to: agendaLink(addDaysIso(today, 1), addDaysIso(today, 7)),
+    },
+  ];
+  // Rótulos curtos como os dos outros cards: com "Envelopes" em cada linha, quebravam em telas de 1366 a 1536 px.
+  const signatures = [
+    {
+      label: 'Em curso',
+      one: 'em curso',
+      many: 'em curso',
+      value: envelopeCounts.data?.progress,
+      to: '/app/odsign?situacao=progress',
+      loading: envelopeCounts.isLoading,
+    },
+    {
+      label: 'Concluídos hoje',
+      one: 'concluído hoje',
+      many: 'concluídos hoje',
+      value: completed.data?.today,
+      to: '/app/odsign?situacao=completed',
+      loading: completed.isLoading,
+    },
+    {
+      label: 'Concluídos na semana',
+      one: 'concluído na semana',
+      many: 'concluídos na semana',
+      value: completed.data?.week,
+      to: '/app/odsign?situacao=completed',
+      loading: completed.isLoading,
+    },
+  ];
   if (rail)
     return (
       <section
@@ -215,30 +265,9 @@ function SummaryCards({ rail }: { rail: boolean }) {
         className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-3"
       >
         <RailCommitments>
-          <RailLine
-            loading={loading}
-            value={s?.commitments.today}
-            one="para hoje"
-            many="para hoje"
-            to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`}
-            action={<StartRun scope="today" count={s?.commitments.today} />}
-          />
-          <RailLine
-            loading={loading}
-            alert
-            value={s?.commitments.overdue}
-            one="atrasado"
-            many="atrasados"
-            to="/app/calendar?view=list&status=OVERDUE"
-            action={<StartRun scope="overdue" count={s?.commitments.overdue} />}
-          />
-          <RailLine
-            loading={loading}
-            value={s?.commitments.next7Days}
-            one="nos próximos 7 dias"
-            many="nos próximos 7 dias"
-            to={`/app/calendar?view=list&date=${addDaysIso(today, 1)}&from=${addDaysIso(today, 1)}&to=${addDaysIso(today, 7)}`}
-          />
+          {commitments.map(({ label, ...line }) => (
+            <RailLine key={label} loading={loading} {...line} />
+          ))}
         </RailCommitments>
         <RailMatters
           loading={loading}
@@ -248,27 +277,9 @@ function SummaryCards({ rail }: { rail: boolean }) {
         />
         {odsign && (
           <RailSignatures>
-            <RailLine
-              loading={envelopeCounts.isLoading}
-              value={envelopeCounts.data?.progress}
-              one="em curso"
-              many="em curso"
-              to="/app/odsign?situacao=progress"
-            />
-            <RailLine
-              loading={completed.isLoading}
-              value={completed.data?.today}
-              one="concluído hoje"
-              many="concluídos hoje"
-              to="/app/odsign?situacao=completed"
-            />
-            <RailLine
-              loading={completed.isLoading}
-              value={completed.data?.week}
-              one="concluído na semana"
-              many="concluídos na semana"
-              to="/app/odsign?situacao=completed"
-            />
+            {signatures.map(({ label, ...line }) => (
+              <RailLine key={label} {...line} />
+            ))}
           </RailSignatures>
         )}
       </section>
@@ -277,28 +288,9 @@ function SummaryCards({ rail }: { rail: boolean }) {
     <section aria-label="Resumo da área de trabalho">
       <div className="grid grid-cols-1 items-stretch gap-4 @2xl:grid-cols-3" aria-busy={loading}>
         <SummaryBlock title="Compromissos" icon={APP_NAV_ICONS.calendar}>
-          <MetricCard
-            loading={loading}
-            label="Hoje"
-            value={s?.commitments.today}
-            to={`/app/calendar?view=list&date=${today}&from=${today}&to=${today}`}
-            action={<StartRun scope="today" count={s?.commitments.today} />}
-          />
-          <MetricCard
-            loading={loading}
-            alert
-            dangerHover
-            label="Atrasados"
-            value={s?.commitments.overdue}
-            to="/app/calendar?view=list&status=OVERDUE"
-            action={<StartRun scope="overdue" count={s?.commitments.overdue} />}
-          />
-          <MetricCard
-            loading={loading}
-            label="Próximos 7 dias"
-            value={s?.commitments.next7Days}
-            to={`/app/calendar?view=list&date=${addDaysIso(today, 1)}&from=${addDaysIso(today, 1)}&to=${addDaysIso(today, 7)}`}
-          />
+          {commitments.map(({ one, many, ...metric }) => (
+            <MetricCard key={metric.label} loading={loading} {...metric} />
+          ))}
         </SummaryBlock>
         <SummaryBlock title="Processos" icon={APP_NAV_ICONS.matters}>
           <MetricCard
@@ -321,41 +313,16 @@ function SummaryCards({ rail }: { rail: boolean }) {
           />
         </SummaryBlock>
         {odsign && (
-          // Rótulos curtos como os dos cards ao lado: com "Envelopes" em cada linha, quebravam em telas de 1366 a 1536 px.
           <SummaryBlock title="Assinatura digital" icon={APP_NAV_ICONS.signatures}>
-            <MetricCard
-              loading={envelopeCounts.isLoading}
-              label="Em curso"
-              value={envelopeCounts.data?.progress}
-              to="/app/odsign?situacao=progress"
-            />
-            <MetricCard
-              loading={completed.isLoading}
-              label="Concluídos hoje"
-              value={completed.data?.today}
-              to="/app/odsign?situacao=completed"
-            />
-            <MetricCard
-              loading={completed.isLoading}
-              label="Concluídos na semana"
-              value={completed.data?.week}
-              to="/app/odsign?situacao=completed"
-            />
+            {signatures.map(({ one, many, ...metric }) => (
+              <MetricCard key={metric.label} {...metric} />
+            ))}
           </SummaryBlock>
         )}
       </div>
     </section>
   );
 }
-
-/** "qui., 24 de dezembro": o dia na lista ao lado do calendário. */
-const dayLabel = (iso: string) =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
 
 /**
  * Bloco do calendário. Em lugar estreito, só o mês, como na lateral; com largura, os próximos dias com compromissos do mês
@@ -406,7 +373,7 @@ function CalendarBlock() {
             {next.map(([iso, count]) => (
               <li key={iso} className="min-w-0 border-b border-border">
                 <Link
-                  to={`/app/calendar?view=list&date=${iso}&from=${iso}&to=${iso}`}
+                  to={agendaLink(iso)}
                   className={cn(
                     'flex h-10 min-w-0 items-center justify-between gap-3 text-sm text-foreground no-underline hover:text-primary',
                     rowLink,

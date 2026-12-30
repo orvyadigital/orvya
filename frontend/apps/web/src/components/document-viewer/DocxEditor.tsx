@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Icon, Logo, Spinner } from '@orvya/ui';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api, errorMessage } from '@/lib/api';
-import type { DocEditTarget } from './viewerStore';
+import { baseName, type DocEditTarget } from './viewerStore';
 
 type DocsEditor = { destroyEditor(): void; downloadAs(format?: string): void };
 declare global {
@@ -44,13 +44,16 @@ const FRAME_CSS = `
 body, body *:not(canvas) { font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif !important; }
 #header-logo, section.logo { display: none !important; }
 `;
-function styleFrame(frame: HTMLIFrameElement | null) {
-  let doc: Document | null = null;
+/** Documento do quadro; nulo sem quadro ou sem acesso a ele. */
+function frameDocument(frame: HTMLIFrameElement | null): Document | null {
   try {
-    doc = frame?.contentDocument ?? null;
+    return frame?.contentDocument ?? null;
   } catch {
-    return;
+    return null;
   }
+}
+function styleFrame(frame: HTMLIFrameElement | null) {
+  const doc = frameDocument(frame);
   if (!doc?.head || doc.getElementById(FRAME_STYLE_ID)) return;
   const style = doc.createElement('style');
   style.id = FRAME_STYLE_ID;
@@ -123,7 +126,8 @@ function smoothWheel(frame: HTMLIFrameElement | null) {
     (event) => {
       const e = event as LegacyWheel;
       const wheel = e.wheelDeltaY ?? 0;
-      if (!e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (!e.isTrusted || e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))
+        return;
       if (!wheel || wheel % 120 !== 0) return;
       const el = e.target as Element | null;
       if (typeof el?.closest !== 'function' || !el.closest('#id_main')) return;
@@ -160,7 +164,16 @@ const RIBBON_STYLE_ID = 'orvya-doc-editor-ribbon';
 const TAB_NAMES: Record<string, string> = { review: 'Revisão', view: 'Exibir' };
 /** Nome de cada grupo, pela posição na aba (versão 10 do ONLYOFFICE); vazio = grupo que continua o anterior. */
 const PANEL_LABELS: Record<string, string[]> = {
-  ins: ['Páginas', 'Tabelas', 'Ilustrações', 'Comentários e Links', 'Cabeçalho e Rodapé', 'Texto', 'Símbolos', 'Controles'],
+  ins: [
+    'Páginas',
+    'Tabelas',
+    'Ilustrações',
+    'Comentários e Links',
+    'Cabeçalho e Rodapé',
+    'Texto',
+    'Símbolos',
+    'Controles',
+  ],
   draw: ['Ferramentas de Desenho'],
   layout: ['Configurar Página', 'Recuar', 'Espaçamento', 'Organizar', 'Plano de Fundo da Página', 'Cores'],
   links: ['Sumário', '', 'Notas de Rodapé', 'Links', 'Legendas', ''],
@@ -184,7 +197,14 @@ const PDF_ICON =
 function ribbonCss(top: number, bottom: number, dark: boolean) {
   const c = dark
     ? { bg: '#1f1f1f', card: '#2b2b2b', text: '#e6e6e6', label: '#a8a8a8', line: '#3d3d3d', hover: '#383838' } // lint-allow-hex
-    : { bg: '#f3f3f3', card: '#ffffff', text: '#242424', label: '#424242', line: '#d9d9d9', hover: '#f0f0f0' }; // lint-allow-hex
+    : {
+        bg: '#f3f3f3',
+        card: '#ffffff',
+        text: '#242424',
+        label: '#424242',
+        line: '#d9d9d9',
+        hover: '#f0f0f0',
+      }; // lint-allow-hex
   return `
 #viewport-vbox-layout > #toolbar.layout-item { height: ${top}px !important; }
 #viewport-vbox-layout > .layout-item.middle { top: ${top}px !important; height: calc(100% - ${top + bottom}px) !important; }
@@ -255,7 +275,8 @@ type EditorActions = {
 };
 const ACTION_ICONS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
-  download: '<path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+  download:
+    '<path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
 };
 const actionIcon = (paths: string) =>
@@ -292,7 +313,7 @@ function buildBrand(doc: Document, actions: EditorActions) {
     }
     const text = doc.createElement('span');
     text.className = 'orvya-doctitle-text';
-    text.textContent = title.replace(/\.[a-z0-9]{1,5}$/i, '') || title;
+    text.textContent = baseName(title);
     box.appendChild(text);
     name.replaceChildren(box);
   }
@@ -303,7 +324,14 @@ function buildActions(doc: Document, actions: EditorActions) {
   if (!right || right.querySelector('.orvya-actions')) return;
   const box = doc.createElement('div');
   box.className = 'orvya-actions';
-  const make = (cls: string, icon: string, label: string, text: string | null, onClick: () => void, id?: string) => {
+  const make = (
+    cls: string,
+    icon: string,
+    label: string,
+    text: string | null,
+    onClick: () => void,
+    id?: string,
+  ) => {
     const btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = `orvya-action ${cls}`;
@@ -315,7 +343,14 @@ function buildActions(doc: Document, actions: EditorActions) {
     return btn;
   };
   box.append(
-    make('orvya-primary', ACTION_ICONS.check, 'Concluir edição', 'Concluir edição', actions.finish, FINISH_BUTTON_ID),
+    make(
+      'orvya-primary',
+      ACTION_ICONS.check,
+      'Concluir edição',
+      'Concluir edição',
+      actions.finish,
+      FINISH_BUTTON_ID,
+    ),
     make('orvya-icon', ACTION_ICONS.download, 'Baixar', null, actions.download),
     make('orvya-icon', ACTION_ICONS.close, 'Fechar', null, actions.close),
   );
@@ -379,14 +414,17 @@ function buildRibbon(doc: Document, onExportPdf: () => void) {
     clip.replaceChildren(row);
     clip.setAttribute('data-orvya-label', 'Área de Transferência');
     if (cutGroup && cutGroup !== clip) cutGroup.setAttribute('data-orvya-hide', '');
-    doc.querySelectorAll('#toolbar .panel.static > .separator').forEach((s) => s.setAttribute('data-orvya-hide', ''));
+    doc
+      .querySelectorAll('#toolbar .panel.static > .separator')
+      .forEach((s) => s.setAttribute('data-orvya-hide', ''));
   }
 
   // Fonte, Parágrafo e Estilos na Página Inicial; N, I e S.
   const home = doc.querySelector('#toolbar section.panel[data-tab="home"]');
   for (const [selector, label] of HOME_LABELS) {
     const group = home?.querySelector(selector)?.closest('.group');
-    if (group && group.getAttribute('data-orvya-label') !== label) group.setAttribute('data-orvya-label', label);
+    if (group && group.getAttribute('data-orvya-label') !== label)
+      group.setAttribute('data-orvya-label', label);
   }
   for (const [id, glyph] of GLYPHS) {
     const btn = byId(id);
@@ -400,7 +438,9 @@ function buildRibbon(doc: Document, onExportPdf: () => void) {
   const replace = byId('id-toolbar-btn-replace');
   const selectAll = byId('id-toolbar-btn-select-all');
   const editing = replace?.closest('.group');
-  const search = doc.querySelector('#box-right-btn-group .btn-menu-search')?.closest('button') as HTMLElement | null;
+  const search = doc
+    .querySelector('#box-right-btn-group .btn-menu-search')
+    ?.closest('button') as HTMLElement | null;
   if (replace && selectAll && editing && !editing.querySelector('.orvya-col')) {
     const col = doc.createElement('div');
     col.className = 'orvya-col';
@@ -447,18 +487,19 @@ function buildRibbon(doc: Document, onExportPdf: () => void) {
     const groups = doc.querySelectorAll(`#toolbar section.panel[data-tab="${tab}"] > .group`);
     labels.forEach((label, i) => {
       const group = groups[i];
-      if (label && group && group.getAttribute('data-orvya-label') !== label) group.setAttribute('data-orvya-label', label);
+      if (label && group && group.getAttribute('data-orvya-label') !== label)
+        group.setAttribute('data-orvya-label', label);
     });
   }
 }
 
-function styleRibbon(frame: HTMLIFrameElement | null, dark: boolean, onExportPdf: () => void, actions: EditorActions) {
-  let doc: Document | null = null;
-  try {
-    doc = frame?.contentDocument ?? null;
-  } catch {
-    return;
-  }
+function styleRibbon(
+  frame: HTMLIFrameElement | null,
+  dark: boolean,
+  onExportPdf: () => void,
+  actions: EditorActions,
+) {
+  const doc = frameDocument(frame);
   const toolbar = doc?.getElementById('toolbar');
   if (!doc?.head || !toolbar || doc.getElementById(RIBBON_STYLE_ID)) return;
   const tabs = doc.querySelector<HTMLElement>('#toolbar .box-tabs')?.offsetHeight ?? 32;
@@ -466,11 +507,10 @@ function styleRibbon(frame: HTMLIFrameElement | null, dark: boolean, onExportPdf
   style.id = RIBBON_STYLE_ID;
   style.textContent = ribbonCss(tabs + 118, doc.getElementById('statusbar')?.offsetHeight ?? 0, dark);
   doc.head.appendChild(style);
-  const root = doc;
   const build = () => {
-    buildRibbon(root, onExportPdf);
-    buildActions(root, actions);
-    buildBrand(root, actions);
+    buildRibbon(doc, onExportPdf);
+    buildActions(doc, actions);
+    buildBrand(doc, actions);
   };
   build();
   new MutationObserver(build).observe(toolbar, { childList: true, subtree: true });
@@ -484,8 +524,10 @@ function styleRibbon(frame: HTMLIFrameElement | null, dark: boolean, onExportPdf
  */
 function hideTableGridlines(frame: HTMLIFrameElement | null) {
   try {
-    const api = (frame?.contentWindow as (Window & { editor?: { put_ShowTableEmptyLine?: (on: boolean) => void } }) | null)
-      ?.editor;
+    const api = (
+      frame?.contentWindow as
+        (Window & { editor?: { put_ShowTableEmptyLine?: (on: boolean) => void } }) | null
+    )?.editor;
     api?.put_ShowTableEmptyLine?.(false);
   } catch {
     // Quadro já fechado.
@@ -500,11 +542,16 @@ function hideTableGridlines(frame: HTMLIFrameElement | null) {
  */
 function styleScrollbars(frame: HTMLIFrameElement | null, dark: boolean) {
   try {
-    const win = frame?.contentWindow as (Window & { editor?: { asc_setSkin?: (skin: Record<string, string>) => void } }) | null;
+    const win = frame?.contentWindow as
+      (Window & { editor?: { asc_setSkin?: (skin: Record<string, string>) => void } }) | null;
     const doc = frame?.contentDocument;
     if (!win?.editor?.asc_setSkin || !doc) return;
-    const bg = getComputedStyle(doc.documentElement).getPropertyValue('--canvas-background').trim() || (dark ? '#333333' : '#eeeeee'); // lint-allow-hex
-    const [thumb, hover, pressed] = dark ? ['#4d4d4d', '#5e5e5e', '#707070'] : ['#d6d6d6', '#bdbdbd', '#a8a8a8']; // lint-allow-hex
+    const bg =
+      getComputedStyle(doc.documentElement).getPropertyValue('--canvas-background').trim() ||
+      (dark ? '#333333' : '#eeeeee'); // lint-allow-hex
+    const [thumb, hover, pressed] = dark
+      ? ['#4d4d4d', '#5e5e5e', '#707070']
+      : ['#d6d6d6', '#bdbdbd', '#a8a8a8']; // lint-allow-hex
     // Sem 'canvas-background' o editor ignora as cores novas.
     win.editor.asc_setSkin({
       'canvas-background': bg,
@@ -573,10 +620,8 @@ export function DocxEditor({
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
-  const sessionRef = useRef(onSession);
-  sessionRef.current = onSession;
-  const handlers = useRef({ onReady, onFinish, onClose });
-  handlers.current = { onReady, onFinish, onClose };
+  const handlers = useRef({ onSession, onReady, onFinish, onClose });
+  handlers.current = { onSession, onReady, onFinish, onClose };
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const brandSource = useRef<HTMLDivElement>(null);
   const titleRef = useRef(title);
@@ -606,7 +651,8 @@ export function DocxEditor({
         root.replaceChildren(mount);
         // Aparência do Word: tema claro (ou escuro, com o app), abas sublinhadas sobre o fundo da barra e sem o nome do
         // arquivo na linha das abas (ele já está no cabeçalho do visualizador).
-        const editorConfig = session.config.editorConfig as { customization?: Record<string, unknown> } | undefined;
+        const editorConfig = session.config.editorConfig as
+          { customization?: Record<string, unknown> } | undefined;
         const config = {
           ...session.config,
           editorConfig: {
@@ -616,7 +662,10 @@ export function DocxEditor({
               uiTheme: dark ? 'theme-dark' : 'theme-white',
               toolbarHideFileName: true,
               hideRightMenu: true,
-              features: { tabStyle: { mode: 'line', change: false }, tabBackground: { mode: 'toolbar', change: false } },
+              features: {
+                tabStyle: { mode: 'line', change: false },
+                tabBackground: { mode: 'toolbar', change: false },
+              },
             },
           },
         };
@@ -649,7 +698,9 @@ export function DocxEditor({
             onDownloadAs: (event: { data?: { url?: string; fileType?: string } }) => {
               const url = event.data?.url;
               if (!url) return;
-              const title = String((session.config.document as { title?: string } | undefined)?.title ?? 'documento');
+              const title = String(
+                (session.config.document as { title?: string } | undefined)?.title ?? 'documento',
+              );
               const link = document.createElement('a');
               link.href = url;
               link.download = `${title.replace(/\.docx$/i, '')}.${event.data?.fileType || 'pdf'}`;
@@ -672,7 +723,7 @@ export function DocxEditor({
         const frame = root.querySelector('iframe');
         frame?.addEventListener('load', () => styleFrame(frame));
         styleFrame(frame);
-        sessionRef.current(session.key);
+        handlers.current.onSession(session.key);
       } catch (e) {
         if (closed) return;
         setError(e);
@@ -692,7 +743,9 @@ export function DocxEditor({
 
   // "Concluir edição" da linha das abas mostra o salvamento em andamento.
   useEffect(() => {
-    const btn = frameRef.current?.contentDocument?.getElementById(FINISH_BUTTON_ID) as HTMLButtonElement | null;
+    const btn = frameRef.current?.contentDocument?.getElementById(
+      FINISH_BUTTON_ID,
+    ) as HTMLButtonElement | null;
     if (!btn) return;
     btn.disabled = finishing;
     const label = btn.querySelector('span');
@@ -703,7 +756,11 @@ export function DocxEditor({
     <div className="absolute inset-0">
       <div ref={holder} className={state === 'failed' ? 'hidden' : 'size-full'} />
       {/* Logo e ícone do arquivo para a linha das abas do editor (copiados para dentro do quadro). */}
-      <div ref={brandSource} aria-hidden className="pointer-events-none absolute size-0 overflow-hidden opacity-0">
+      <div
+        ref={brandSource}
+        aria-hidden
+        className="pointer-events-none absolute size-0 overflow-hidden opacity-0"
+      >
         <Logo height={20} />
         <FileTypeIcon fileName={title} size="sm" />
       </div>

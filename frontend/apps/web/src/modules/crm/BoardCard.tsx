@@ -4,7 +4,7 @@ import { ACTIVITY_TYPE_LABEL, formatCnj } from '@orvya/shared';
 import { Dropdown, Icon, CircleIconButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
-import { date, todayIso } from '@/lib/format';
+import { addDaysIso, date, todayIso } from '@/lib/format';
 import {
   activitySchedule,
   responsibleName,
@@ -23,14 +23,11 @@ export interface People {
   name: (id?: string | null) => string;
 }
 
-const dayAfter = (iso: string, days: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-
 /** Data do cartão: "Hoje", "Amanhã" e "Ontem" no lugar do dia, com o horário quando houver. */
 export function dueLabel(a: Activity, today = todayIso()) {
   const { day } = activitySchedule(a);
   if (!day) return 'Sem data';
-  const near = { [today]: 'Hoje', [dayAfter(today, 1)]: 'Amanhã', [dayAfter(today, -1)]: 'Ontem' }[day];
+  const near = { [today]: 'Hoje', [addDaysIso(today, 1)]: 'Amanhã', [addDaysIso(today, -1)]: 'Ontem' }[day];
   return near ? whenLabel(a).replace(date(day), near) : whenLabel(a);
 }
 

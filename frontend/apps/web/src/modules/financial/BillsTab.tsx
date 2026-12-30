@@ -32,6 +32,7 @@ import {
   useConfirm,
   useToast,
   COLUMN_WIDTH,
+  type Column,
 } from '@orvya/ui';
 import { BILL_STATUS_LABEL, formatBRL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
@@ -40,25 +41,69 @@ import { useDebounced } from '@/lib/useDebounced';
 import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { viewApiFile } from '@/components/document-viewer';
 import { STATUS_TONE, type Expense, type Honorary } from '../billing/shared';
-import type { Bill, BillDetail, BillTaxes, ChargeResult, ToBillRow } from './api';
+import {
+  isDeadCharge,
+  type Bill,
+  type BillDetail,
+  type BillTaxes,
+  type ChargeResult,
+  type ToBillRow,
+} from './api';
 import { ChargeInfo, ChargeResultModal, chargeFromRecord, chargeStatusLabel } from './ChargeResult';
-import { MonthNav, SettleDialog } from './common';
+import { MonthNav, SettleDialog, useBulkSettle, type SettleValue } from './common';
 
 /** Boleto/PIX que o cliente ainda consegue pagar; o cancelado, estornado ou já recebido não conta. */
 const chargeOpen = (b: Bill) =>
   !!b.chargeExternalId &&
   ['PENDING', 'OVERDUE', 'AWAITING_RISK_ANALYSIS', 'DUNNING_REQUESTED'].includes(b.chargeStatus ?? 'PENDING');
 
-/** Cancelada, removida ou estornada: não impede emitir outra, e os dados de pagamento dela não valem mais. */
-const chargeDead = (b: Bill) => ['CANCELED', 'DELETED', 'REFUNDED'].includes(b.chargeStatus ?? '');
-
 /** Pagamento confirmado pelo provedor (também o recuperado, o contestado e o que espera estorno): só o estorno reabre a fatura. */
-const chargeReceived = (b: Bill) => !!b.chargeExternalId && !chargeOpen(b) && !chargeDead(b);
+const chargeReceived = (b: Bill) => !!b.chargeExternalId && !chargeOpen(b) && !isDeadCharge(b.chargeStatus);
 
 /** Motivo do erro para o aviso: o de um campo que não está na tela vale mais do que "Revise os campos indicados". */
 const failure = (e: unknown, shown: string[] = []) =>
   (e instanceof ApiError && Object.entries(e.fieldErrors).find(([field]) => !shown.includes(field))?.[1]) ||
   errorMessage(e);
+
+/** Avisos de cada mudança da fatura (o final da rota). */
+const BILL_ACTION = {
+  'mark-paid': { loading: 'Marcando fatura como paga…', done: 'Fatura marcada como paga.' },
+  cancel: { loading: 'Cancelando fatura…', done: 'Fatura cancelada. Os itens voltaram para "A faturar".' },
+  reopen: { loading: 'Desfazendo pagamento…', done: 'Pagamento desfeito.' },
+};
+
+/**
+ * Resumo dos valores da fatura. O corpo do modal quebra palavras em qualquer ponto: o valor não encolhe, para não partir
+ * "R$ 10.890,50".
+ */
+const SUMMARY =
+  'ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums ' +
+  '[&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap';
+
+/** Descrição e valor, iguais nas listas de honorários e de despesas a faturar. */
+const ITEM_COLUMNS: Column<{
+  description: string;
+  matter: { title: string } | null;
+  value: string | null;
+}>[] = [
+  {
+    key: 'desc',
+    header: 'Descrição',
+    render: (item) => (
+      <>
+        <span className="list-title">{item.description}</span>
+        <Sub>{item.matter?.title ?? ''}</Sub>
+      </>
+    ),
+  },
+  {
+    key: 'value',
+    header: 'Valor',
+    width: COLUMN_WIDTH.money,
+    align: 'right',
+    render: (item) => <span className="whitespace-nowrap">{formatBRL(item.value)}</span>,
+  },
+];
 
 /** Situação das faturas emitidas, no botão único de filtros. */
 const BILL_GROUPS: FilterGroup[] = [
@@ -309,23 +354,7 @@ function ToBillClientView({
             rows={d.honoraries}
             columns={[
               { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) },
-              {
-                key: 'desc',
-                header: 'Descrição',
-                render: (h) => (
-                  <>
-                    <span className="list-title">{h.description}</span>
-                    <Sub>{h.matter?.title ?? ''}</Sub>
-                  </>
-                ),
-              },
-              {
-                key: 'value',
-                header: 'Valor',
-                width: COLUMN_WIDTH.money,
-                align: 'right',
-                render: (h) => <span className="whitespace-nowrap">{formatBRL(h.value)}</span>,
-              },
+              ...ITEM_COLUMNS,
             ]}
           />
         </Card>
@@ -359,23 +388,7 @@ function ToBillClientView({
             rows={d.expenses}
             columns={[
               { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (e) => date(e.date) },
-              {
-                key: 'desc',
-                header: 'Descrição',
-                render: (e) => (
-                  <>
-                    <span className="list-title">{e.description}</span>
-                    <Sub>{e.matter?.title ?? ''}</Sub>
-                  </>
-                ),
-              },
-              {
-                key: 'value',
-                header: 'Valor',
-                width: COLUMN_WIDTH.money,
-                align: 'right',
-                render: (e) => <span className="whitespace-nowrap">{formatBRL(e.value)}</span>,
-              },
+              ...ITEM_COLUMNS,
             ]}
           />
         </Card>
@@ -494,11 +507,7 @@ function GenerateBillModal({
         ) : !p ? (
           <Spinner />
         ) : (
-          // O corpo do modal quebra palavras em qualquer ponto: o valor não encolhe, para não partir "R$ 10.890,50".
-          <div
-            className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums [&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap"
-            aria-label="Resumo da fatura"
-          >
+          <div className={SUMMARY} aria-label="Resumo da fatura">
             <div>
               <span>Honorários</span>
               <span>{formatBRL(p.honoraries)}</span>
@@ -552,9 +561,7 @@ function IssuedBills({
 }) {
   const qc = useQueryClient();
   const perms = usePerms();
-  const [bulkSettle, setBulkSettle] = useState<{
-    finish: (value: { date: string; accountId: string | null } | null) => void;
-  } | null>(null);
+  const bulkSettle = useBulkSettle('Marcar faturas selecionadas como pagas');
   const [month, setMonth] = useState(todayIso().slice(0, 7));
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
@@ -627,9 +634,7 @@ function IssuedBills({
                   when: (row: Bill) => ['OPEN', 'OVERDUE'].includes(row.status) && !chargeOpen(row),
                   run: (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`),
                   prepare: async () => {
-                    const value = await new Promise<{ date: string; accountId: string | null } | null>(
-                      (finish) => setBulkSettle({ finish }),
-                    );
+                    const value = await bulkSettle.ask();
                     return value
                       ? (row: Bill) => api.post(`/financial/bills/${row.id}/mark-paid`, value)
                       : null;
@@ -724,19 +729,7 @@ function IssuedBills({
           )
         }
       />
-      {bulkSettle && (
-        <SettleDialog
-          title="Marcar faturas selecionadas como pagas"
-          onClose={() => {
-            bulkSettle.finish(null);
-            setBulkSettle(null);
-          }}
-          onConfirm={(value) => {
-            bulkSettle.finish(value);
-            setBulkSettle(null);
-          }}
-        />
-      )}
+      {bulkSettle.dialog}
       {openId && <BillDetailModal id={openId} onClose={onCloseDetail} />}
     </>
   );
@@ -759,25 +752,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     qc.invalidateQueries({ queryKey: ['billing'] });
   };
   const action = useMutation({
-    mutationFn: (v: { path: string; body?: unknown }) =>
+    mutationFn: (v: { path: keyof typeof BILL_ACTION; body?: unknown }) =>
       api.post<BillDetail>(`/financial/bills/${id}/${v.path}`, v.body ?? {}),
-    onMutate: (v) =>
-      toast.loading(
-        v.path === 'mark-paid'
-          ? 'Marcando fatura como paga…'
-          : v.path === 'cancel'
-            ? 'Cancelando fatura…'
-            : 'Desfazendo pagamento…',
-      ),
+    onMutate: (v) => toast.loading(BILL_ACTION[v.path].loading),
     onSuccess: (_r, v, toastId) => {
-      toast.success(
-        v.path === 'mark-paid'
-          ? 'Fatura marcada como paga.'
-          : v.path === 'cancel'
-            ? 'Fatura cancelada. Os itens voltaram para "A faturar".'
-            : 'Pagamento desfeito.',
-        { id: toastId },
-      );
+      toast.success(BILL_ACTION[v.path].done, { id: toastId });
       setPaying(false);
       refresh();
     },
@@ -788,7 +767,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
     },
   });
   /** Com boleto/PIX em aberto, a baixa cancela a cobrança junto; mantê-la só depois de a pessoa saber que falhou. */
-  const markPaid = async (value: { date: string; accountId: string | null }) => {
+  const markPaid = async (value: SettleValue) => {
     if (!b || !chargeOpen(b)) return action.mutate({ path: 'mark-paid', body: value });
     const cancelToo = await confirm({
       title: `Cancelar o boleto/PIX da fatura nº ${b.number}?`,
@@ -848,7 +827,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
   const b = bill.data;
   const open = b && (b.status === 'OPEN' || b.status === 'OVERDUE');
   const lastCharge = b ? chargeFromRecord(b) : null;
-  const existingCharge = b && !chargeDead(b) ? lastCharge : null;
+  const existingCharge = b && !isDeadCharge(b.chargeStatus) ? lastCharge : null;
   return (
     <Modal
       open
@@ -1012,7 +991,7 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
               />
             }
           />
-          <div className="ml-auto flex max-w-[420px] flex-col gap-1 *:flex *:justify-between *:gap-3 *:tabular-nums [&>div>:first-child]:min-w-0 [&>div>:last-child]:shrink-0 [&>div>:last-child]:whitespace-nowrap">
+          <div className={SUMMARY}>
             <div>
               <strong>Valor bruto</strong>
               <strong>{formatBRL(b.grossValue)}</strong>

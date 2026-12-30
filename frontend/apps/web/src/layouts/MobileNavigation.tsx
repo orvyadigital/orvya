@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { IconButton, lockBodyScroll } from '@orvya/ui';
 import { Menu } from '@orvya/ui/icons';
@@ -18,21 +18,17 @@ export function MobileMenuButton({
   controls,
   open,
   onClick,
-  label = 'Abrir menu',
-  ...props
 }: {
   controls: string;
   open: boolean;
   onClick: () => void;
-  label?: string;
-} & Pick<ComponentProps<typeof IconButton>, 'variant'>) {
+}) {
   return (
     <IconButton
-      {...props}
       id={`${controls}-trigger`}
       aria-controls={controls}
       aria-expanded={open}
-      label={open ? 'Fechar menu' : label}
+      label={open ? 'Fechar menu' : 'Abrir menu'}
       onClick={onClick}
     >
       <Menu className="size-[16px]!" />

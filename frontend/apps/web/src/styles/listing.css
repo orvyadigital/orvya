@@ -6,49 +6,6 @@
  * para valer sobre as regras de mesma especificidade de global.css, chatwoot.css e dos utilitários.
  */
 
-/* ---------- cabeçalho e abas de visões ---------- */
-
-[data-slot='page-header']:has(+ [data-slot='page-header-views']:not(:empty)) {
-  margin-bottom: 6px;
-}
-[data-slot='page-header-views'] > .saved-view-tabs {
-  margin-bottom: 16px;
-}
-/* As abas de visões são as abas do app (.orvya-tab-bar/.orvya-tab, chatwoot.css e tabs.css); a fileira também leva o "+"
-   e o salvar. */
-.saved-view-tabs {
-  flex-wrap: wrap;
-  overflow: visible;
-}
-.saved-view-tabs-list {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  min-width: 0;
-}
-
-/* Com o título da lista na mesma linha (Início): título à esquerda e, à direita, as abas e o "+", todos sobre a linha da
-   barra. Sem largura para os dois, as abas descem inteiras para a linha de baixo. */
-:is(:root, :root[data-shell]) .orvya-tab-bar.saved-view-tabs-titled:not([data-orientation='vertical']) {
-  flex-wrap: wrap;
-  column-gap: 16px;
-}
-.saved-view-tabs-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  margin: 0;
-  color: var(--foreground);
-  font-size: 16px;
-  font-weight: 600;
-  /* A altura das abas (40 px menos o 1 px que elas avançam sobre a linha), para o traço da aba cair na linha. */
-  line-height: 39px;
-}
-.saved-view-tabs-group {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
 /* ---------- seções no menu da aba (SecondarySidebar) ---------- */
 
 /* Seta ▾ dentro da aba ativa, que abre as seções da aba; sem barra de abas, um botão em pílula com a seção aberta. */

@@ -1,15 +1,27 @@
-import { draftRegistry, useConfirm } from '@orvya/ui';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import {
   Banner,
   Button,
+  Checkbox,
+  DateInput,
   DescriptionList,
   Disclosure,
+  draftRegistry,
   EmptyState,
+  Field,
   FormModal,
   Modal,
   Pagination,
+  RadioGroup,
+  Select,
+  Skeleton,
   Table,
+  TableSurface,
+  TextInput,
+  Textarea,
+  useConfirm,
+  useToast,
+  type Column,
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import {
@@ -19,21 +31,8 @@ import {
   TableBody as MatrixBody,
   TableCell as MatrixCell,
 } from '@orvya/ui/shadcn/table';
-import { TableSurface } from '@orvya/ui';
 import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Checkbox,
-  DateInput,
-  Field,
-  RadioGroup,
-  Select,
-  Skeleton,
-  TextInput,
-  Textarea,
-  useToast,
-  type Column,
-} from '@orvya/ui';
 import { LIMIT_LABEL } from '@orvya/shared';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime, plural, todayIso } from '@/lib/format';
@@ -56,6 +55,20 @@ export interface AuditItem {
   ip: string | null;
   reason: string | null;
 }
+/** Nomes dos campos na comparação de antes e depois; os demais aparecem com o próprio nome. */
+const FIELD_LABEL: Record<string, string> = {
+  name: 'Nome',
+  status: 'Situação',
+  planCode: 'Plano',
+  cycle: 'Ciclo',
+  customPrice: 'Preço customizado',
+  value: 'Valor',
+  dueDate: 'Vencimento',
+  reason: 'Motivo',
+  email: 'E-mail',
+  when: 'Vigência',
+  enabled: 'Habilitado',
+};
 interface AuditFull extends AuditItem {
   before: unknown;
   after: unknown;
@@ -113,22 +126,6 @@ export function AuditDetailModal({
   const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(
     (key) => showUnchanged || b[key] !== a[key],
   );
-  const fieldLabel = (key: string) =>
-    (
-      ({
-        name: 'Nome',
-        status: 'Situação',
-        planCode: 'Plano',
-        cycle: 'Ciclo',
-        customPrice: 'Preço customizado',
-        value: 'Valor',
-        dueDate: 'Vencimento',
-        reason: 'Motivo',
-        email: 'E-mail',
-        when: 'Vigência',
-        enabled: 'Habilitado',
-      }) as Record<string, string>
-    )[key] ?? key;
   return (
     <Modal open={!!id} onClose={onClose} title="Detalhes do evento">
       {q.isError && <ErrorCard error={q.error} onRetry={q.refetch} />}
@@ -184,7 +181,7 @@ export function AuditDetailModal({
                   const changed = b[k] !== a[k];
                   return (
                     <MatrixRow key={k}>
-                      <MatrixCell>{fieldLabel(k)}</MatrixCell>
+                      <MatrixCell>{FIELD_LABEL[k] ?? k}</MatrixCell>
                       <MatrixCell className={changed ? 'bg-muted break-all' : 'break-all'}>
                         {b[k] ?? '—'}
                       </MatrixCell>

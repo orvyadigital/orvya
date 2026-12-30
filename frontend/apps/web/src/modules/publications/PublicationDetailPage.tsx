@@ -43,7 +43,7 @@ const STATUS_TONE: Record<PublicationStatus, BadgeTone> = {
   ASSIGNED: 'success',
   REJECTED: 'neutral',
 };
-/** Nome da lista de origem, no link de volta e no contador da navegação. */
+/** Aviso da página depois de tratar a publicação. */
 const TREATED: Record<Exclude<Treatment, 'exclude'>, string> = {
   complete: 'Publicação concluída.',
   discard: 'Publicação dispensada. Ela fica na aba Dispensadas e pode ser restaurada.',
@@ -83,7 +83,8 @@ export default function PublicationDetailPage() {
 
   // Lista de origem: a da querystring ou, aberta por outro caminho (aviso, processo), a aba da própria publicação, que
   // fica gravada no endereço para continuar valendo depois de tratá-la.
-  const status = isStatus(sp.get('status')) ? (sp.get('status') as PublicationStatus) : null;
+  const statusParam = sp.get('status');
+  const status = isStatus(statusParam) ? statusParam : null;
   const term = sp.get('q') ?? '';
   const period = sp.get('period') ?? 'all';
   // Aba de tipo da lista (Intimação ou Publicação); aberta por outro caminho, todas.
@@ -329,6 +330,20 @@ export default function PublicationDetailPage() {
     </Button>
   ) : null;
 
+  const copyNumber = processNumber && (
+    <CopyButton
+      iconOnly
+      icon="copy"
+      text={processNumber}
+      label="Copiar número do processo"
+      message="Número do processo copiado."
+    />
+  );
+  const closeAssign = () => {
+    setAssign(false);
+    setCaptainAssign(null);
+  };
+
   const detailsRows: [string, ReactNode][] = [
     [p.source === 'DJEN' ? 'Disponibilizada em' : 'Data da publicação', date(p.publishedAt)],
     ['Diário', p.journal],
@@ -337,13 +352,7 @@ export default function PublicationDetailPage() {
       processNumber && (
         <span className="inline-flex items-center gap-1.5 tabular-nums">
           {processNumber}
-          <CopyButton
-            iconOnly
-            icon="copy"
-            text={processNumber}
-            label="Copiar número do processo"
-            message="Número do processo copiado."
-          />
+          {copyNumber}
         </span>
       ),
     ],
@@ -394,13 +403,7 @@ export default function PublicationDetailPage() {
                 ) : (
                   <span className="tabular-nums">{processNumber}</span>
                 )}
-                <CopyButton
-                  iconOnly
-                  icon="copy"
-                  text={processNumber}
-                  label="Copiar número do processo"
-                  message="Número do processo copiado."
-                />
+                {copyNumber}
               </span>
             )}
             {p.matter && !processNumber && (
@@ -471,13 +474,9 @@ export default function PublicationDetailPage() {
           publication={p}
           title="Criar atividades e concluir"
           captainSuggestions={captainAssign?.suggestions}
-          onClose={() => {
-            setAssign(false);
-            setCaptainAssign(null);
-          }}
+          onClose={closeAssign}
           onDone={() => {
-            setAssign(false);
-            setCaptainAssign(null);
+            closeAssign();
             setTreated('complete');
             void refresh();
           }}

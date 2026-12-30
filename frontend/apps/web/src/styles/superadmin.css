@@ -25,8 +25,6 @@
   --sa-weak: #eaeaea; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   /* Texto mais apagado: rótulos de seção, ícones em repouso e cabeçalhos de tabela. */
   --sa-faint: var(--sa-slate-10);
-  /* Faixa do cabeçalho das tabelas. */
-  --sa-th: var(--sa-slate-2);
 
   --background: #fdfdfd; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --foreground: var(--sa-slate-12);
@@ -85,7 +83,6 @@
   --sa-slate-12: #edeef0; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --sa-alpha-2: rgb(139 147 182 / 0.15); /* lint-allow-hex: paleta do Chatwoot */
   --sa-weak: #26262a; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
-  --sa-th: #2c2d36; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
 
   --background: #121213; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
   --card: #17171a; /* lint-allow-hex: paleta do console do Chatwoot, só no Super Admin */
@@ -164,22 +161,6 @@
 }
 .sa-page-progress {
   animation: sa-page-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
-}
-
-@keyframes sa-fade-in-up {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .sa-fade-in-up {
-    animation: sa-fade-in-up 0.15s ease-out;
-  }
 }
 
 /* Barra de comandos: o campo não leva o anel de foco (a caixa inteira já é o foco). */

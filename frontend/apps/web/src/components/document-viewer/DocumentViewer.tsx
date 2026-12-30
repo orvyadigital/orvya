@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { Button, Icon, IconButton, Logo, Modal, Spinner, useToast } from '@orvya/ui';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { errorMessage } from '@/lib/api';
+import { saveBlob } from '@/lib/saveBlob';
 import { DocxDocument } from './DocxDocument';
 import { DocxEditor, docEditorEnabled, finishDocEditing, type FinishedEditing } from './DocxEditor';
 import { ImageDocument } from './ImageDocument';
@@ -9,10 +10,10 @@ import { PdfDocument } from './PdfDocument';
 import { printPdf } from './pdf';
 import './document-viewer.css';
 import {
+  baseName,
   closeDocumentViewer,
   getCurrentDocument,
   kindOf,
-  saveBlob,
   subscribeDocumentViewer,
   type DocumentViewerSource,
   type Kind,
@@ -89,14 +90,16 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
       const result: FinishedEditing = editKey ? await finishDocEditing(editKey) : { saved: true };
       if (result.failed) {
         toast.error('A edição não foi gravada.', {
-          description: `${result.message ?? ''} O texto continua aberto: tente concluir de novo ou baixe uma cópia.`.trim(),
+          description:
+            `${result.message ?? ''} O texto continua aberto: tente concluir de novo ou baixe uma cópia.`.trim(),
         });
         return;
       }
       if (result.documentId) warnCopy(result.documentId);
       if (!result.saved) {
         toast.error('As alterações ainda estão sendo salvas.', {
-          description: 'Elas ficam gravadas em alguns segundos. Abra o arquivo de novo para ver a versão final.',
+          description:
+            'Elas ficam gravadas em alguns segundos. Abra o arquivo de novo para ver a versão final.',
         });
       }
       setEditing(false);
@@ -124,7 +127,9 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
           onSaved?.();
         },
         (e) =>
-          toast.error('Não foi possível confirmar se a edição foi gravada.', { description: errorMessage(e) }),
+          toast.error('Não foi possível confirmar se a edição foi gravada.', {
+            description: errorMessage(e),
+          }),
       );
     }
     onClose();
@@ -141,11 +146,6 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
       setPrinting(false);
     }
   };
-  const downloadButton = (
-    <Button variant="default" size="sm" icon={<Icon name="download" />} onClick={download}>
-      Baixar
-    </Button>
-  );
 
   return (
     <Modal
@@ -159,48 +159,48 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
       unpadded
       headerActions={
         editing && editorReady ? null : (
-        <>
-          {canEdit &&
-            (editing ? (
-              <Button
-                variant="default"
-                size="sm"
-                icon={<Icon name="check" />}
-                loading={finishing}
-                onClick={() => void finishEditing()}
+          <>
+            {canEdit &&
+              (editing ? (
+                <Button
+                  variant="default"
+                  size="sm"
+                  icon={<Icon name="check" />}
+                  loading={finishing}
+                  onClick={() => void finishEditing()}
+                >
+                  Concluir edição
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  data-with-icon
+                  className="border-border! bg-background! hover:bg-secondary! [&_:is(svg,[data-symbol])]:size-3.5!"
+                  onClick={() => setEditing(true)}
+                >
+                  {/* Ícone como filho (o `icon` do Button some quando há texto) e `data-with-icon` para o global.css mostrá-lo. */}
+                  <Icon name="edit" />
+                  Editar
+                </Button>
+              ))}
+            {source.tabUrl && !editing && (
+              <IconButton
+                label="Abrir em nova aba (para imprimir)"
+                onClick={() => window.open(source.tabUrl, '_blank', 'noopener')}
               >
-                Concluir edição
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                size="xs"
-                data-with-icon
-                className="border-border! bg-background! hover:bg-secondary! [&_:is(svg,[data-symbol])]:size-3.5!"
-                onClick={() => setEditing(true)}
-              >
-                {/* Ícone como filho (o `icon` do Button some quando há texto) e `data-with-icon` para o global.css mostrá-lo. */}
-                <Icon name="edit" />
-                Editar
-              </Button>
-            ))}
-          {source.tabUrl && !editing && (
-            <IconButton
-              label="Abrir em nova aba (para imprimir)"
-              onClick={() => window.open(source.tabUrl, '_blank', 'noopener')}
-            >
-              <Icon name="external-link" />
+                <Icon name="external-link" />
+              </IconButton>
+            )}
+            {loaded?.kind === 'pdf' && !unreadable && (
+              <IconButton label="Imprimir" loading={printing} onClick={() => void print()}>
+                <Icon name="print" />
+              </IconButton>
+            )}
+            <IconButton label="Baixar" disabled={!loaded || editing} onClick={download}>
+              <Icon name="download" />
             </IconButton>
-          )}
-          {loaded?.kind === 'pdf' && !unreadable && (
-            <IconButton label="Imprimir" loading={printing} onClick={() => void print()}>
-              <Icon name="print" />
-            </IconButton>
-          )}
-          <IconButton label="Baixar" disabled={!loaded || editing} onClick={download}>
-            <Icon name="download" />
-          </IconButton>
-        </>
+          </>
         )
       }
     >
@@ -217,14 +217,20 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
           </div>
         ) : unreadable || loaded.kind === 'other' ? (
           <Message
-            title={unreadable ? 'Não foi possível mostrar este arquivo.' : 'Este tipo de arquivo não tem pré-visualização.'}
+            title={
+              unreadable
+                ? 'Não foi possível mostrar este arquivo.'
+                : 'Este tipo de arquivo não tem pré-visualização.'
+            }
             detail={
               unreadable
                 ? 'Ele pode estar danificado ou protegido por senha. Baixe o arquivo para abrir no seu computador.'
                 : 'Baixe o arquivo para abrir no programa do seu computador.'
             }
           >
-            {downloadButton}
+            <Button variant="default" size="sm" icon={<Icon name="download" />} onClick={download}>
+              Baixar
+            </Button>
           </Message>
         ) : loaded.kind === 'pdf' ? (
           <PdfDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} />
@@ -239,18 +245,18 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
             title={name}
           />
         ) : loaded.kind === 'docx' ? (
-          <DocxDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} onEscape={close} />
+          <DocxDocument
+            blob={loaded.blob}
+            label={name}
+            onFailed={() => setUnreadable(true)}
+            onEscape={close}
+          />
         ) : (
           <ImageDocument blob={loaded.blob} label={name} onFailed={() => setUnreadable(true)} />
         )}
       </div>
     </Modal>
   );
-}
-
-/** Nome do arquivo sem a extensão ("Contrato.pdf" → "Contrato"); sem extensão, o nome inteiro. */
-function baseName(name: string): string {
-  return name.replace(/\.[a-z0-9]{1,5}$/i, '') || name;
 }
 
 /**

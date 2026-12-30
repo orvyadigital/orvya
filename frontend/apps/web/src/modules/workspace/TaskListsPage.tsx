@@ -39,7 +39,6 @@ export default function TaskListsPage() {
   const [addingQueue, setAddingQueue] = useState(false);
   const canCreateQueue = useCanCreateQueue();
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['task-lists'] });
   // Com `loading`, o mesmo aviso vai do "processando" ao resultado; a reordenação é instantânea e só avisa o desfecho.
   const action = useMutation({
@@ -53,6 +52,18 @@ export default function TaskListsPage() {
   });
   const run = (fn: () => Promise<unknown>, message = 'Lista atualizada.', loading?: string) => {
     if (!action.isPending) action.mutate({ fn, message, loading });
+  };
+  const rename = () => {
+    const name = editing?.name.trim();
+    if (!editing || !name) return;
+    run(
+      async () => {
+        await api.put(`/task-lists/${editing.id}`, { name });
+        setEditing(null);
+      },
+      'Lista renomeada.',
+      'Renomeando lista…',
+    );
   };
   const data = lists.data ?? [];
   const selection = useRecordSelection({
@@ -121,16 +132,12 @@ export default function TaskListsPage() {
                   <div className={rowMainClass}>
                     {editing?.id === l.id ? (
                       <div className="row">
-                        <Field label="Nome da lista" error={editError}>
+                        <Field label="Nome da lista">
                           <TextInput
                             aria-label="Nome da lista"
                             maxLength={60}
                             value={editing.name}
-                            invalid={!!editError}
-                            onChange={(e) => {
-                              setEditError(null);
-                              setEditing({ ...editing, name: e.target.value });
-                            }}
+                            onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                             onKeyDown={(event) => {
                               if (event.key === 'Escape') {
                                 event.preventDefault();
@@ -138,30 +145,13 @@ export default function TaskListsPage() {
                               }
                               if (event.key === 'Enter') {
                                 event.preventDefault();
-                                event.currentTarget
-                                  .closest('li')
-                                  ?.querySelector<HTMLButtonElement>('[aria-label="Salvar"]')
-                                  ?.click();
+                                rename();
                               }
                             }}
                           />
                         </Field>
                         <div className="list-actions">
-                          <RowActionButton
-                            label="Salvar"
-                            disabled={action.isPending}
-                            onClick={() =>
-                              editing.name.trim() &&
-                              run(
-                                async () => {
-                                  await api.put(`/task-lists/${l.id}`, { name: editing.name.trim() });
-                                  setEditing(null);
-                                },
-                                'Lista renomeada.',
-                                'Renomeando lista…',
-                              )
-                            }
-                          >
+                          <RowActionButton label="Salvar" disabled={action.isPending} onClick={rename}>
                             <Icon name="check" />
                           </RowActionButton>
                           <RowActionButton label="Cancelar" onClick={() => setEditing(null)}>

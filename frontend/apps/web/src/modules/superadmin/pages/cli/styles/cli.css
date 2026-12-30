@@ -1,7 +1,7 @@
 /*
  * A CLI aberta (docs/modulos/cli.md): a tela toda por cima do Console Admin, na camada das gavetas do kit, para as janelas e os menus
- * abrirem acima. A moldura usa os papéis de cor do kit, no escuro ou no claro conforme o tema do terminal; o terminal, as cores
- * do tema (`--term` e `--term-ink`, lib/themes.ts). Carregado só com a CLI aberta.
+ * abrirem acima. A moldura usa os papéis de cor do kit, no escuro ou no claro conforme o tema do terminal; o terminal, o fundo
+ * do tema (`--term`, lib/themes.ts). Carregado só com a CLI aberta.
  */
 @import '@xterm/xterm/css/xterm.css';
 @import '@fontsource/roboto-mono/latin-700.css';
@@ -51,7 +51,6 @@
       overflow-x: auto;
     }
     .ods-cli-tab-box {
-      --hover: var(--state-hover);
       position: relative;
       display: flex;
       flex: 0 1 auto;
@@ -229,7 +228,7 @@
     }
     .ods-cli-terminal {
       isolation: isolate; /* a régua e as marcas do xterm nunca passam por cima do que cobre o terminal */
-      touch-action: none; /* o dedo rola o terminal, e não a página (lib/cli/session.ts) */
+      touch-action: none; /* o dedo rola o terminal, e não a página (lib/session.ts) */
     }
     .ods-cli-drop {
       position: absolute;
@@ -418,7 +417,6 @@
       padding-left: 0.25rem;
     }
     .ods-cli-file-main {
-      --hover: var(--state-row);
       display: flex;
       flex: 1;
       align-items: center;
@@ -550,7 +548,6 @@
       overflow-wrap: anywhere;
     }
     .ods-cli-keys {
-      --hover: var(--state-hover);
       display: inline-flex;
       flex: none;
       flex-wrap: wrap;

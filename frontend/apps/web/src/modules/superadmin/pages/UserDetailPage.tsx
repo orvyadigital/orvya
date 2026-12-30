@@ -1,15 +1,15 @@
-import { DescriptionList, EmptyState, COLUMN_WIDTH } from '@orvya/ui';
-import { Tooltip } from '@orvya/ui';
-import { TabPanel } from '@orvya/ui';
 import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Avatar,
   BackLink,
+  Badge,
   Button,
   Card,
   CopyButton,
+  DescriptionList,
+  EmptyState,
   Field,
   FormModal,
   Icon,
@@ -18,12 +18,15 @@ import {
   RowMenu,
   Skeleton,
   Table,
+  TabPanel,
   Tabs,
   TextInput,
+  Tooltip,
   useToast,
   useConfirm,
   type Column,
   type ToastId,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import {
   PLATFORM_ROLE_LABEL,
@@ -43,7 +46,6 @@ import { UserStatusBadge as UserStatus } from './accounts/UsersTab';
 import { accountsPath } from '../paths';
 import { HeroHeader } from '../kit';
 import { UserDevicesTab } from './UserDevicesTab';
-import { Badge } from '@orvya/ui';
 
 interface UserDetail {
   user: {

@@ -101,25 +101,13 @@ export default function ReportsPage() {
     }
   };
 
-  if (bi)
+  if (bi || analysis)
     return (
       <>
         <PageHeader title="Relatórios" />
-        <ReportSelector type="bi" reports={reports}>
-          <section aria-label="Business Intelligence" className="min-w-0">
-            <DashboardsPanel tab={biTab} />
-          </section>
-        </ReportSelector>
-      </>
-    );
-
-  if (analysis)
-    return (
-      <>
-        <PageHeader title="Relatórios" />
-        <ReportSelector type="analysis" reports={reports}>
-          <section aria-label="Análise de atividades" className="min-w-0">
-            <ActivitiesAnalysisPanel />
+        <ReportSelector type={bi ? 'bi' : 'analysis'} reports={reports}>
+          <section aria-label={bi ? 'Business Intelligence' : 'Análise de atividades'} className="min-w-0">
+            {bi ? <DashboardsPanel tab={biTab} /> : <ActivitiesAnalysisPanel />}
           </section>
         </ReportSelector>
       </>

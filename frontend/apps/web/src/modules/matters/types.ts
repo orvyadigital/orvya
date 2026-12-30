@@ -252,8 +252,10 @@ export interface Overview {
 
 export const instanceLabel = (i?: string | null) => (i ? (INSTANCE_LABEL[i as Instance] ?? i) : '');
 
-/** Contagem das listas das abas do processo, no singular ou no plural ("1 andamento", "32 andamentos"). */
-export { plural } from '@/lib/format';
+export const INSTANCE_KIND_LABEL: Record<MatterInstanceRow['kind'], string> = {
+  APPEAL: 'Recurso',
+  INCIDENT: 'Desdobramento',
+};
 
 export const DEFAULT_FILTERS: MatterFilters = {
   status: 'ACTIVE',
@@ -268,6 +270,3 @@ export const DEFAULT_FILTERS: MatterFilters = {
   tagIds: [],
   q: null,
 };
-
-/** Pares de qualificação (dados_referencia.json) — usados para preencher automaticamente a qualificação oposta. */
-export { MATTER_ROLE_PAIRS as ROLE_PAIRS } from '@orvya/shared';

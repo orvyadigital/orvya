@@ -47,6 +47,7 @@ import {
   MATTER_TYPES,
   matterFieldsSchema,
   matterSchema,
+  MATTER_ROLE_PAIRS,
   type MatterLookupResult,
   type MatterPartyPole,
 } from '@orvya/shared';
@@ -55,7 +56,7 @@ import { api, ApiError } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { suggest, useMembers } from '@/lib/lookups';
-import { ROLE_PAIRS, type MatterDetail } from './types';
+import type { MatterDetail } from './types';
 
 type FormValues = z.input<typeof matterSchema>;
 type PartyValue = NonNullable<FormValues['parties']>[number];
@@ -118,6 +119,15 @@ const emptyParty = (
   isClient: false,
   isMainClient: false,
 });
+/** Cliente trazido do contato ou do atendimento de origem. */
+const clientParty = (c: { id: string; name: string }, isMainClient: boolean): PartyUI => ({
+  contactId: c.id,
+  contactLabel: c.name,
+  roleId: null,
+  pole: 'ACTIVE',
+  isClient: true,
+  isMainClient,
+});
 const hasRole = (p: PartyUI) => !!(p.roleId || p.roleName);
 const contactOpt = (p: PartyUI): AcOption | null =>
   p.contactId
@@ -156,34 +166,29 @@ function mergeLookupParties(current: PartyUI[], found: MatterLookupResult['parti
         (party.contactId && item.contactId === party.contactId) ||
         (item.contactName || item.contactLabel || '').trim().toLocaleLowerCase('pt-BR') === name,
     );
-    const pole = partyPole({ pole: party.pole, roleName: party.roleName, isClient: party.isClient });
-    if (existing) {
-      if (!hasRole(existing))
-        Object.assign(existing, {
-          roleId: party.roleId,
-          roleName: party.roleId ? null : party.roleName,
-          roleLabel: party.roleName ?? '',
-          pole,
-        });
-    } else
+    const role = {
+      roleId: party.roleId,
+      roleName: party.roleId ? null : party.roleName,
+      roleLabel: party.roleName ?? '',
+      pole: partyPole(party),
+    };
+    if (!existing)
       result.push({
         contactId: party.contactId,
         contactName: party.contactId ? null : party.contactName,
         contactLabel: party.contactName,
-        roleId: party.roleId,
-        roleName: party.roleId ? null : party.roleName,
-        roleLabel: party.roleName ?? '',
-        pole,
+        ...role,
         isClient: party.isClient,
         isMainClient: false,
       });
+    else if (!hasRole(existing)) Object.assign(existing, role);
   }
   return withEmptyPoles(result);
 }
 
 /** Encontra a qualificação oposta (Autor → Réu) pelo id do par ou pela tabela de pares. */
 async function findOpposite(role: AcOption): Promise<AcOption | null> {
-  const name = ROLE_PAIRS.find(([a, b]) => a === role.label || b === role.label);
+  const name = MATTER_ROLE_PAIRS.find(([a, b]) => a === role.label || b === role.label);
   const target = name ? (name[0] === role.label ? name[1] : name[0]) : null;
   const pool = await api.get<AcOption[]>('/suggest', {
     type: 'stakeholder-role',
@@ -238,9 +243,7 @@ export default function MatterFormPage({
   // para a publicação, que o salvamento vinculou pelo número. Só endereços do próprio app.
   const cnjParam = !editing && !fromConsultation ? onlyDigits(sp.get('cnj') ?? '') : '';
   const returnTo = !editing && /^\/app\/[\w-]/.test(sp.get('returnTo') ?? '') ? sp.get('returnTo') : null;
-  const [type, setType] = useState<'LAWSUIT' | 'CASE'>(
-    (sp.get('type') as 'LAWSUIT' | 'CASE') === 'CASE' ? 'CASE' : 'LAWSUIT',
-  );
+  const [type, setType] = useState<'LAWSUIT' | 'CASE'>(sp.get('type') === 'CASE' ? 'CASE' : 'LAWSUIT');
   const [version, setVersion] = useState<number | null>(null);
   const [court, setCourt] = useState<AcOption | null>(null);
   const [team, setTeam] = useState<AcOption | null>(null);
@@ -257,11 +260,10 @@ export default function MatterFormPage({
   const show = (key: MatterEditField) => !editable || editable.includes(key);
   // O acesso que a gaveta não mostra vai como está gravado: não é conferido aqui (a equipe pode ter sido excluída).
   const hidden = show('visibility') ? {} : { visibility: 'PUBLIC' as const };
-  const partiesUntouched = field ? field !== 'parties' : !!fields && !fields.includes('parties');
 
   const form = useForm<FormValues>({
     resolver: (values, context, options) =>
-      zodResolver(partiesUntouched ? matterFieldsSchema : matterSchema)(
+      zodResolver(show('parties') ? matterSchema : matterFieldsSchema)(
         values.type === 'CASE'
           ? {
               ...values,
@@ -397,33 +399,11 @@ export default function MatterFormPage({
           setValue('fromConsultationId', fromConsultation);
           setValue(
             'parties',
-            withEmptyPoles(
-              pre.clients.map((c, i) => ({
-                contactId: c.id,
-                contactLabel: c.name,
-                roleId: null,
-                pole: 'ACTIVE',
-                isClient: true,
-                isMainClient: i === 0,
-              })),
-            ) as FormValues['parties'],
+            withEmptyPoles(pre.clients.map((c, i) => clientParty(c, i === 0))) as FormValues['parties'],
           );
         } else if (sp.get('clientId')) {
           const c = await api.get<{ id: string; name: string }>(`/contacts/${sp.get('clientId')}`);
-          if (alive)
-            setValue(
-              'parties',
-              withEmptyPoles([
-                {
-                  contactId: c.id,
-                  contactLabel: c.name,
-                  roleId: null,
-                  pole: 'ACTIVE',
-                  isClient: true,
-                  isMainClient: true,
-                },
-              ]) as FormValues['parties'],
-            );
+          if (alive) setValue('parties', withEmptyPoles([clientParty(c, true)]) as FormValues['parties']);
         }
         if (alive) setReady(true);
       } catch (error) {
@@ -564,12 +544,10 @@ export default function MatterFormPage({
   const onSubmit = handleSubmit(async (v) => {
     if (lookup.isPending) return;
     const parsed = v as unknown as z.output<typeof matterSchema>;
-    let body = {
-      ...parsed,
-      type,
-      title: generatedTitle,
-    };
-    if (editable && initialMatter) body = mergeMatterEdit(initialMatter, parsed, editable, generatedTitle);
+    const body =
+      editable && initialMatter
+        ? mergeMatterEdit(initialMatter, parsed, editable, generatedTitle)
+        : { ...parsed, type, title: generatedTitle };
     const toastId = toast.loading(editing ? 'Salvando alterações do processo…' : 'Adicionando processo…');
     try {
       const saved = editing
@@ -847,36 +825,21 @@ export default function MatterFormPage({
       />
     </Field>
   );
-  const claimField = lawsuit && show('claimValue') && (
-    <Field label="Valor da causa" error={fieldError(errors, 'claimValue')}>
-      <Controller
-        control={control}
-        name="claimValue"
-        render={({ field }) => (
-          <MoneyInput
-            aria-label="Valor da causa"
-            value={field.value as string | null}
-            onChange={field.onChange}
-          />
-        )}
-      />
-    </Field>
-  );
-  const convictionField = lawsuit && show('convictionValue') && (
-    <Field label="Valor da condenação" error={fieldError(errors, 'convictionValue')}>
-      <Controller
-        control={control}
-        name="convictionValue"
-        render={({ field }) => (
-          <MoneyInput
-            aria-label="Valor da condenação"
-            value={field.value as string | null}
-            onChange={field.onChange}
-          />
-        )}
-      />
-    </Field>
-  );
+  const moneyField = (name: 'claimValue' | 'convictionValue', label: string) =>
+    lawsuit &&
+    show(name) && (
+      <Field label={label} error={fieldError(errors, name)}>
+        <Controller
+          control={control}
+          name={name}
+          render={({ field }) => (
+            <MoneyInput aria-label={label} value={field.value as string | null} onChange={field.onChange} />
+          )}
+        />
+      </Field>
+    );
+  const claimField = moneyField('claimValue', 'Valor da causa');
+  const convictionField = moneyField('convictionValue', 'Valor da condenação');
   const urlField = lawsuit && show('tribunalUrl') && (
     <Field label="Link no tribunal" error={fieldError(errors, 'tribunalUrl')} htmlFor="m-url">
       <TextInput

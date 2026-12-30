@@ -12,13 +12,11 @@ export function OdsignConnectButton({
   onClick,
   busy,
   disabled,
-  label = 'Conectar com ODSign',
   size = 'lg',
 }: {
   onClick: () => void;
   busy?: boolean;
   disabled?: boolean;
-  label?: string;
   size?: ComponentProps<typeof Button>['size'];
 }) {
   return (
@@ -31,7 +29,7 @@ export function OdsignConnectButton({
       disabled={disabled}
       onClick={onClick}
     >
-      {label}
+      Conectar com ODSign
     </Button>
   );
 }

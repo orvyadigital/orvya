@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -65,8 +65,9 @@ import {
   type Invoice,
 } from '../../billing/shared';
 import { loadTenants } from '../../components/lookups';
+import { periodText } from '../../format';
 import { invoicePath } from '../../paths';
-import { FilterSectionLayout } from '../../kit';
+import { FilterSectionLayout, useNewParam } from '../../kit';
 
 // Cobranças da plataforma (provedor de pagamentos) — doc 06 §A.9.2.
 
@@ -112,16 +113,6 @@ const GROUPS: FilterGroup[] = [
     options: Object.entries(INVOICE_KIND_LABEL).map(([value, label]) => ({ value, label })),
   },
 ];
-
-/** "de 01/11/2026 até 30/11/2026", "a partir de …" ou "até …" (vazio sem datas). */
-const periodText = (from?: string, to?: string) =>
-  from && to
-    ? `${date(from)} a ${date(to)}`
-    : from
-      ? `a partir de ${date(from)}`
-      : to
-        ? `até ${date(to)}`
-        : '';
 
 /** Escritório e períodos no painel único de filtros das cobranças. */
 function invoiceFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
@@ -187,18 +178,7 @@ export function InvoicesTab() {
   const perms = useSaPerms();
   const navigate = useNavigate();
   const [act, setAct] = useState<{ inv: Invoice; a: InvoiceAction } | null>(null);
-  const [params, setParams] = useSearchParams();
-  const creating = params.get('new') === 'invoice';
-  const setCreating = (open: boolean) =>
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (open) next.set('new', 'invoice');
-        else next.delete('new');
-        return next;
-      },
-      { replace: true },
-    );
+  const [creating, setCreating] = useNewParam('invoice');
   // O nome do escritório só serve à etiqueta do filtro; a API recebe o código.
   const { tenantLabel, ...filters } = f.values;
   const query = apiQuery(filters);
@@ -453,6 +433,14 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     },
   });
   const e = formState.errors;
+  const forgetIntent = () => {
+    pendingInvoiceIntents.delete(intentKey);
+    try {
+      sessionStorage.removeItem(intentKey);
+    } catch {
+      /* no browser storage */
+    }
+  };
   const m = useMutation({
     mutationFn: (body: NewForm) => {
       const intent = { ...body, operationId };
@@ -466,12 +454,7 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
     },
     onMutate: () => toast.loading('Criando cobrança…'),
     onSuccess: (inv, _v, id) => {
-      pendingInvoiceIntents.delete(intentKey);
-      try {
-        sessionStorage.removeItem(intentKey);
-      } catch {
-        /* no browser storage */
-      }
+      forgetIntent();
       if (inv.issuanceStatus === 'VERIFYING')
         toast.warning('Emissão em verificação. Acompanhe esta mesma cobrança.', { id });
       else if (inv.issuanceStatus === 'FAILED')
@@ -489,12 +472,7 @@ function NewInvoiceModal({ onClose }: { onClose: () => void }) {
         err.code === 'ISSUANCE_INTENT_CHANGED' &&
         typeof err.details?.invoiceId === 'string'
       ) {
-        pendingInvoiceIntents.delete(intentKey);
-        try {
-          sessionStorage.removeItem(intentKey);
-        } catch {
-          /* no browser storage */
-        }
+        forgetIntent();
         toast.warning(
           'Esta intenção já foi aceita. Abrindo a cobrança existente para conferir o resultado.',
           { id },

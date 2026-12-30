@@ -1,10 +1,10 @@
-import { effectivePlanPromo } from '@orvya/shared';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { DescriptionList, Field, FormModal, MaskedInput, Select, TextInput, useToast } from '@orvya/ui';
 import {
   checkoutSchema,
   DEFAULT_BILLING_TYPE,
+  effectivePlanPromo,
   planBillingType,
   type BillingType,
   type CheckoutPreview,

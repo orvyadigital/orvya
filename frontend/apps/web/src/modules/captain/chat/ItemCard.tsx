@@ -1,9 +1,9 @@
 import { Fragment, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import type { CustomRendererProps, StreamdownProps } from 'streamdown';
+import { fold } from '@orvya/shared/whatsapp';
 import { Icon, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { RESPONSE_REHYPE, responseHref } from '@/components/ai-elements/message';
+import { AnswerLink, RESPONSE_REHYPE, responseHref } from '@/components/ai-elements/message';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { ITEM_LANGUAGE, TONE, parseItemBlock, plainInline, rehypeTones, settleItemBlock } from './itemBlock';
 
@@ -14,7 +14,7 @@ export const CAPTAIN_CARD = 'rounded-xl border border-border bg-muted/50 text-[1
 export const CARD_ROWS = 'm-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-xs';
 
 /** Sem acento e em minúsculas, para reconhecer o tipo e comparar com o nome. */
-const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase().trim();
+const normalize = (text: string) => fold(text).trim();
 
 /** Ícone de cada tipo de item, os mesmos do menu e das atividades (ActivityTypeIcon). */
 const KIND_ICON: [RegExp, IconName][] = [
@@ -36,22 +36,16 @@ const KIND_ICON: [RegExp, IconName][] = [
 ];
 
 const kindIcon = (kind: string): IconName =>
-  KIND_ICON.find(([pattern]) => pattern.test(fold(kind)))?.[1] ?? APP_NAV_ICONS.documents;
+  KIND_ICON.find(([pattern]) => pattern.test(normalize(kind)))?.[1] ?? APP_NAV_ICONS.documents;
 
 /** Link do cartão: os mesmos destinos aceitos nas respostas (responseHref); fora deles, só o texto. */
 function ItemLink({ href, className, children }: { href: string; className: string; children: ReactNode }) {
   const target = responseHref(href);
   if (!target) return <>{children}</>;
-  if (target.startsWith('/app') || target.startsWith('?'))
-    return (
-      <Link to={target} className={className}>
-        {children}
-      </Link>
-    );
   return (
-    <a href={target} target="_blank" rel="noopener noreferrer" className={className}>
+    <AnswerLink to={target} className={className}>
       {children}
-    </a>
+    </AnswerLink>
   );
 }
 
@@ -100,7 +94,7 @@ function ItemBlock({ code, isIncomplete }: CustomRendererProps) {
     <div data-captain-item className={cn(CAPTAIN_CARD, 'flex flex-col px-3')}>
       {sections.map((s, n) => {
         const title = plainInline(s.title);
-        const showKind = !!s.kind && !fold(title).startsWith(fold(s.kind));
+        const showKind = !!s.kind && !normalize(title).startsWith(normalize(s.kind));
         return (
           <div
             key={n}
@@ -109,7 +103,11 @@ function ItemBlock({ code, isIncomplete }: CustomRendererProps) {
             className={cn('flex flex-col gap-1.5 py-2', n > 0 && 'border-t border-border')}
           >
             <div className="flex min-w-0 items-center gap-1.5">
-              <Icon name={kindIcon(s.kind)} aria-hidden className="size-3.5! shrink-0 text-(--captain-accent)" />
+              <Icon
+                name={kindIcon(s.kind)}
+                aria-hidden
+                className="size-3.5! shrink-0 text-(--captain-accent)"
+              />
               <p className="m-0 min-w-0 flex-1 truncate" title={title}>
                 {showKind && <span className="text-muted-foreground">{s.kind} · </span>}
                 <span className="font-medium text-foreground">{inline(s.title, TITLE_LINK)}</span>

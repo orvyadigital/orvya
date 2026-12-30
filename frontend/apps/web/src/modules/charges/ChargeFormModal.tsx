@@ -33,6 +33,7 @@ import { useFormErrors } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import { todayIso } from '@/lib/format';
 import type { Contact } from '@/modules/contacts/types';
+import { AdjustInput } from '@/modules/financial/AdjustInput';
 import { FULL_CAPABILITIES, useChargeProvider, type ChargeRow } from './api';
 import type { ReplicateTemplate } from './efi/EfiDetailModal';
 
@@ -58,8 +59,10 @@ function Heading({ children }: { children: string }) {
   return <h3 className="mt-2 mb-0 text-base">{children}</h3>;
 }
 
-/** Adicionar/editar cobrança avulsa no provedor da conta: dados, juros e multa, desconto, descrição e opções de envio. */
-/** `template`: nova cobrança pré-preenchida (Replicar carnê da Efí). */
+/**
+ * Adicionar/editar cobrança avulsa no provedor da conta: dados, juros e multa, desconto, descrição e opções de envio.
+ * `template`: nova cobrança pré-preenchida (Replicar carnê da Efí).
+ */
 export function ChargeFormModal({
   accountId,
   charge,
@@ -394,23 +397,14 @@ export function ChargeFormModal({
               />
             </Field>
             <Field label="Valor da multa" error={errors['fine.value']} htmlFor="ch-fine">
-              {fineType === 'FIXED' ? (
-                <MoneyInput
-                  id="ch-fine"
-                  value={fine}
-                  onChange={(v) => (clear('fine.value'), setFine(v))}
-                  disabled={locked}
-                  invalid={!!errors['fine.value']}
-                />
-              ) : (
-                <PercentInput
-                  id="ch-fine"
-                  value={fine}
-                  onChange={(v) => (clear('fine.value'), setFine(v))}
-                  disabled={locked}
-                  invalid={!!errors['fine.value']}
-                />
-              )}
+              <AdjustInput
+                fixed={fineType === 'FIXED'}
+                id="ch-fine"
+                value={fine}
+                onChange={(v) => (clear('fine.value'), setFine(v))}
+                disabled={locked}
+                invalid={!!errors['fine.value']}
+              />
             </Field>
           </FormRow>
         )}
@@ -432,23 +426,14 @@ export function ChargeFormModal({
             />
           </Field>
           <Field label="Valor do desconto" error={errors['discount.value']} htmlFor="ch-disc">
-            {discountType === 'FIXED' ? (
-              <MoneyInput
-                id="ch-disc"
-                value={discount}
-                onChange={(v) => (clear('discount.value'), setDiscount(v))}
-                disabled={locked || carnet}
-                invalid={!!errors['discount.value']}
-              />
-            ) : (
-              <PercentInput
-                id="ch-disc"
-                value={discount}
-                onChange={(v) => (clear('discount.value'), setDiscount(v))}
-                disabled={locked || carnet}
-                invalid={!!errors['discount.value']}
-              />
-            )}
+            <AdjustInput
+              fixed={discountType === 'FIXED'}
+              id="ch-disc"
+              value={discount}
+              onChange={(v) => (clear('discount.value'), setDiscount(v))}
+              disabled={locked || carnet}
+              invalid={!!errors['discount.value']}
+            />
           </Field>
           <Field label="Prazo do desconto" htmlFor="ch-disc-days">
             <Select

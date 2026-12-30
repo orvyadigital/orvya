@@ -6,7 +6,7 @@ import { api, errorMessage } from '@/lib/api';
 import { STATUS_KEY, useCaptainFeature } from './api';
 import { CaptainButton } from './CaptainButton';
 
-export type RewriteOperation =
+type RewriteOperation =
   'fix' | 'improve' | 'formal' | 'simple' | 'shorter' | 'friendly' | 'translate_en' | 'translate_es';
 
 const OPERATIONS: { key: RewriteOperation; label: string }[] = [
@@ -21,7 +21,7 @@ const OPERATIONS: { key: RewriteOperation; label: string }[] = [
 ];
 
 /** Texto do editor rico, com um parágrafo por linha. */
-export function htmlToText(html: string): string {
+function htmlToText(html: string): string {
   const doc = new DOMParser().parseFromString(
     html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h\d)>/gi, '\n'),
     'text/html',
@@ -32,7 +32,7 @@ export function htmlToText(html: string): string {
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Volta para o editor rico: cada linha vira um parágrafo. */
-export function textToHtml(text: string): string {
+function textToHtml(text: string): string {
   return text
     .split(/\n/)
     .map((line) => line.trim())
@@ -44,7 +44,7 @@ export function textToHtml(text: string): string {
 /**
  * Botão Captain dos textos (porte das tarefas do editor do Chatwoot): linguagem simples, mais formal, mais curto,
  * cordial, melhorar, corrigir e traduzir. A resposta aparece para conferir; só substitui o texto ao confirmar.
- * `format="html"` lê e devolve o HTML do editor rico (a formatação vira parágrafos).
+ * Lê e devolve o HTML do editor rico (a formatação vira parágrafos).
  * `matterId` é o processo do texto (`null` enquanto a pessoa não o escolhe): em segredo de justiça, o Orvya IA fica
  * desligado; o servidor confere de novo.
  */
@@ -52,14 +52,10 @@ export function CaptainRewriteButton({
   value,
   onApply,
   matterId,
-  format = 'text',
-  disabled,
 }: {
   value: string;
   onApply: (next: string) => void;
   matterId: string | null;
-  format?: 'text' | 'html';
-  disabled?: boolean;
 }) {
   const feature = useCaptainFeature('editor');
   const toast = useToast();
@@ -78,7 +74,7 @@ export function CaptainRewriteButton({
     return (
       <span className="text-xs text-muted-foreground">Segredo de justiça: o Orvya IA fica desligado</span>
     );
-  const plain = format === 'html' ? htmlToText(value) : value.trim();
+  const plain = htmlToText(value);
   const run = async (op: RewriteOperation) => {
     if (!plain) return toast.error('Escreva o texto antes de usar o Orvya IA.');
     setBusy(true);
@@ -110,7 +106,7 @@ export function CaptainRewriteButton({
           <CaptainButton
             {...props}
             loading={busy}
-            disabled={disabled || busy || !matterId || matter.isPending}
+            disabled={busy || !matterId || matter.isPending}
             title={
               !matterId
                 ? 'Escolha o processo para usar o Orvya IA.'
@@ -138,7 +134,7 @@ export function CaptainRewriteButton({
             </Button>
             <Button
               onClick={() => {
-                if (preview) onApply(format === 'html' ? textToHtml(preview.text) : preview.text);
+                if (preview) onApply(textToHtml(preview.text));
                 setPreview(null);
               }}
             >

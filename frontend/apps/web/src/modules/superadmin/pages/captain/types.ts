@@ -121,8 +121,6 @@ export const PRICE_LABEL: Record<keyof ModelPrice, string> = {
   cacheRead: 'Leitura do cache',
 };
 
-export const POLICY_KEY = ['sa', 'captain', 'offices', 'policy'] as const;
-
 export const SETTINGS_KEY = ['sa', 'captain', 'settings'] as const;
 
 export const MODEL_LABEL: Record<string, string> = {

@@ -29,14 +29,6 @@ function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   );
 }
 
-function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
-}
-
-function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Close>) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
-}
-
 function SheetPortal({ children, ...props }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
   const presentation = useModalPresentation();
   if (!presentation.open || !presentation.registered) return null;
@@ -106,27 +98,15 @@ function SheetContent({
         )}
         {...props}
         {...presentation.contentProps}
-        onOpenAutoFocus={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else (props.onOpenAutoFocus ?? focusPanelOnOpen)(event);
-        }}
+        onOpenAutoFocus={presentation.whenActive(props.onOpenAutoFocus ?? focusPanelOnOpen)}
         style={{ ...props.style, ...presentation.contentProps.style }}
         onFocusCapture={(event) => {
           presentation.contentProps.onFocusCapture(event);
           props.onFocusCapture?.(event);
         }}
-        onEscapeKeyDown={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else props.onEscapeKeyDown?.(event);
-        }}
-        onPointerDownOutside={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else props.onPointerDownOutside?.(event);
-        }}
-        onInteractOutside={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else props.onInteractOutside?.(event);
-        }}
+        onEscapeKeyDown={presentation.whenActive(props.onEscapeKeyDown)}
+        onPointerDownOutside={presentation.whenActive(props.onPointerDownOutside)}
+        onInteractOutside={presentation.whenActive(props.onInteractOutside)}
       >
         {children}
         {showCloseButton && (
@@ -150,12 +130,6 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return <div data-slot="sheet-header" className={cn('flex flex-col gap-1.5 p-6', className)} {...props} />;
 }
 
-function SheetFooter({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div data-slot="sheet-footer" className={cn('mt-auto flex flex-col gap-2 p-6', className)} {...props} />
-  );
-}
-
 function SheetTitle({ className, ...props }: React.ComponentProps<typeof SheetPrimitive.Title>) {
   return (
     <SheetPrimitive.Title
@@ -176,13 +150,4 @@ function SheetDescription({ className, ...props }: React.ComponentProps<typeof S
   );
 }
 
-export {
-  Sheet,
-  SheetTrigger,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetFooter,
-  SheetTitle,
-  SheetDescription,
-};
+export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription };

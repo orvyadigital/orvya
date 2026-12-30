@@ -18,7 +18,6 @@
     --animate-spin: spin 1s linear infinite;
     --default-font-family: var(--font-family);
     --default-mono-font-family: var(--font-family-mono);
-    --font-sans: var(--font-family);
     --font-mono: var(--font-family-mono);
   }
 }
@@ -333,9 +332,6 @@
   .ods-scope .animate-spin {
     animation: var(--animate-spin);
   }
-  .ods-scope .scrollbar-none {
-    scrollbar-width: none;
-  }
   .ods-scope .flex-col {
     flex-direction: column;
   }
@@ -373,9 +369,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .ods-scope .overflow-hidden {
-    overflow: hidden;
   }
   .ods-scope .text-left {
     text-align: left;
@@ -437,7 +430,6 @@
   --outline-variant: #e6e8ec;
   --inverse-surface: #2d3134;
   --inverse-on-surface: #eff1f4;
-  --inverse-primary: #a1c9fd;
   --inverse-error: #ffb4ab;
   --destructive: #ba1a1a;
   --destructive-foreground: #ffffff;
@@ -470,7 +462,6 @@
     --outline-variant: #41484d;
     --inverse-surface: #e0e3e6;
     --inverse-on-surface: #2d3134;
-    --inverse-primary: var(--primary);
     --inverse-error: #ba1a1a;
     --destructive: #ffb4ab;
     --destructive-foreground: #690005;
@@ -560,11 +551,6 @@
   --z-drawer: 40;
   --z-tooltip: 70;
 }
-@property --ods-ai-angle {
-  syntax: '<angle>';
-  initial-value: 0deg;
-  inherits: false;
-}
 @layer ods-components {
   .ods-scope
     :is(
@@ -621,19 +607,6 @@
     border: 1px solid var(--card-outline);
     border-radius: var(--shape-md);
     background: var(--surface);
-  }
-  .ods-scope a.ods-panel,
-  .ods-scope button.ods-panel {
-    transition: background-color var(--motion-standard);
-  }
-  .ods-scope a.ods-panel:hover,
-  .ods-scope button.ods-panel:hover {
-    background-image: linear-gradient(var(--on-surface) 0 0);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-image: linear-gradient(
-        color-mix(in oklab, var(--on-surface) var(--state-hover), transparent) 0 0
-      );
-    }
   }
   .ods-scope .ods-card-header {
     display: flex;
@@ -1351,9 +1324,6 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .ods-scope .ods-choice-menu[data-match] {
-    min-width: 0;
-  }
   .ods-scope .ods-menu-check {
     display: flex;
     flex: none;
@@ -1648,9 +1618,6 @@
     margin-right: 0.5rem;
     color: var(--inverse-error);
   }
-  .ods-scope .ods-snackbar .ods-button {
-    color: var(--inverse-primary);
-  }
   .ods-scope .ods-snackbar .ods-icon-button {
     color: var(--inverse-on-surface);
   }
@@ -1714,8 +1681,7 @@
     flex: none;
     color: var(--accent-600);
   }
-  .ods-scope .ods-button .ods-spinner,
-  .ods-scope .ods-snackbar .ods-spinner {
+  .ods-scope .ods-button .ods-spinner {
     color: currentColor;
   }
   .ods-scope .ods-spinner circle {
@@ -1846,18 +1812,11 @@
   .ods-scope {
     color: var(--on-surface);
     background: var(--canvas);
-    font-family: var(--font-sans);
-    font-size: 1rem;
-    line-height: 1.5;
+    font: var(--type-body-medium);
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
-  }
-  .ods-scope {
-    color: var(--on-surface);
-    background: var(--canvas);
-    font: var(--type-body-medium);
-    overflow-wrap: break-word;
   }
   .ods-scope h1,
   .ods-scope h2,
@@ -2008,7 +1967,7 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .ods-scope *:not(.animate-spin, .ods-progress-indeterminate),
+  .ods-scope *:not(.animate-spin),
   .ods-scope *::before,
   .ods-scope *::after {
     animation-duration: 0.01ms !important;
@@ -2020,13 +1979,11 @@
 }
 @layer ods-components {
   .ods-scope .ods-toaster {
-    bottom: calc(max(var(--ods-selection-height, 0px), var(--ods-bottom-bar, 0px)) + 1rem);
+    bottom: 1rem;
   }
   @media (max-width: 639px) {
     .ods-scope .ods-toaster {
-      bottom: calc(
-        max(var(--ods-selection-height, 0px), var(--ods-bottom-bar, 0px), var(--ods-dialog-foot, 0px)) + 1rem
-      );
+      bottom: calc(var(--ods-dialog-foot, 0px) + 1rem);
     }
   }
   .ods-scope .ods-hit {
@@ -2060,7 +2017,6 @@
     .ods-scope ::after,
     .ods-scope ::backdrop {
       --tw-space-y-reverse: 0;
-      --ods-ai-angle: 0deg;
     }
   }
 }

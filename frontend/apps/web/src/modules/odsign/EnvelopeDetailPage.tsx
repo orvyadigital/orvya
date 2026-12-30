@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Avatar,
   Badge,
@@ -29,8 +29,10 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api } from '@/lib/api';
 import { bytes, date, dateTime, plural } from '@/lib/format';
+import { saveBlob } from '@/lib/saveBlob';
 import {
   downloadEnvelopeFile,
+  useEnvelopeDetail,
   useOdsignConnection,
   type AuditEvent,
   type EnvelopeDetail,
@@ -261,8 +263,7 @@ function StackedList({ items }: { items: [ReactNode, ReactNode][] }) {
   );
 }
 
-function ProofBadge({ proof }: { proof: Proof | null }) {
-  if (!proof) return <span className="text-sm text-muted-foreground">Não emitido</span>;
+function ProofBadge({ proof }: { proof: Proof }) {
   if (proof.issued) return <Badge tone="success">{stamp(proof.issuedAt)}</Badge>;
   return proof.status === 'failed' ? (
     <Badge tone="danger">Falhou</Badge>
@@ -308,14 +309,7 @@ function HistoryTab({ e }: { e: EnvelopeDetail }) {
   const exportEvents = (list = chosen) => {
     const header = ['Data e hora', 'Ação', 'Atividade', 'Usuário', 'E-mail', 'Origem', 'IP'];
     const csv = `﻿${[header, ...list.map(eventCells)].map((cells) => cells.map(csvCell).join(';')).join('\r\n')}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `historico-envelope-${e.odsignId}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    saveBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `historico-envelope-${e.odsignId}.csv`);
     toast.success('CSV baixado.');
   };
   return (
@@ -498,7 +492,6 @@ export default function EnvelopeDetailPage() {
   const { id = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const toast = useToast();
-  const qc = useQueryClient();
   const connection = useOdsignConnection();
   const connected = !!connection.data?.connected;
   const tab: Tab = TABS.includes(params.get('aba') as Tab) ? (params.get('aba') as Tab) : 'destinatarios';
@@ -512,15 +505,11 @@ export default function EnvelopeDetailPage() {
       },
       { replace: true },
     );
-  const key = ['odsign', 'envelope', id];
-  const query = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) => api.get<EnvelopeDetail>(`/odsign/envelopes/${id}`, undefined, { signal }),
-  });
+  const { query, update } = useEnvelopeDetail(id);
   const navigate = useNavigate();
   const actions = useEnvelopeActions({
     connected,
-    onChanged: (data) => qc.setQueryData(key, data),
+    onChanged: update,
     onDeleted: () => navigate('/app/odsign'),
   });
 
@@ -670,7 +659,7 @@ export default function EnvelopeDetailPage() {
           <Banner
             tone={expiringSoon ? 'warning' : 'info'}
             icon={expiringSoon ? undefined : <Icon name="clock" size="md" className="text-primary-text" />}
-            title={e.waitingFor ? waitingText(e) : 'Aguardando os destinatários'}
+            title={waitingText(e)}
           >
             <div className="flex w-full flex-col gap-2">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

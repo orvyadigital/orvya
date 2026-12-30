@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuery';
+import { keys } from '@/modules/whatsapp/api';
 
 export type MessageChannel = 'EMAIL' | 'WHATSAPP';
 export type MessageTemplateKind = 'TEMPLATE' | 'QUICK';
@@ -41,7 +42,13 @@ export interface MessageContext {
   mattersTotal?: number;
 }
 
-export const messageTemplatesKey = ['messages', 'templates'] as const;
+const messageTemplatesKey = ['messages', 'templates'] as const;
+
+/** Modelos e respostas rápidas são o mesmo cadastro, lido por duas consultas: mudou um, atualizam as duas. */
+export function refreshTemplates(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: messageTemplatesKey });
+  void qc.invalidateQueries({ queryKey: keys.quickReplies });
+}
 
 export function useMessageTemplates() {
   return useQuery({

@@ -1,6 +1,6 @@
 import { collectCursorResults, runIdBatches, settleSelection } from '@/lib/bulkSelection';
 import { MatterImportModal } from './MatterImportModal';
-import { matterName, MatterPreview } from './MatterPreview';
+import { matterClass, matterForum, matterName, MatterPreview } from './MatterPreview';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
 import { NameHoverActions, namePillClass, PreviewButton } from '@/components/RecordPreview';
@@ -41,7 +41,6 @@ import {
   INSTANCE_LABEL,
   INSTANCES,
   LAST_MOVEMENT_KIND_LABEL,
-  dedupeCourtParts,
   LAST_MOVEMENT_KINDS,
   MATTER_BULK_PROGRESS,
   MATTER_TYPE_LABEL,
@@ -52,7 +51,7 @@ import {
   type MatterFilters,
 } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { date, todayIso, plural } from '@/lib/format';
+import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import { MatterSides, MonitorIcon, useJobPolling } from './components';
@@ -66,7 +65,7 @@ import { filterChips, titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
 import { useTags } from '../tags/api';
-import { TagChips, TagDot } from '../tags/TagChips';
+import { TagChips, TagLabel } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
 /** Atalho de período no filtro ("Hoje", "7 dias"…): o mesmo selo dos filtros aplicados (`Chip filter`), clicável; azul no escolhido. */
 function PeriodChip({
@@ -105,10 +104,8 @@ const PRESETS: { key: string; label: string; days: number }[] = [
   { key: '60', label: '60 dias', days: 60 },
   { key: '90', label: '90 dias', days: 90 },
 ];
-const minusDays = (iso: string, n: number) =>
-  new Date(new Date(`${iso}T12:00:00Z`).getTime() - n * 86400000).toISOString().slice(0, 10);
 
-/** Dias desde o último andamento, pela data civil (o mesmo cálculo do `daysBetween` da visão geral do processo). */
+/** Dias desde o último andamento, pela data civil. */
 const idleDays = (iso: string) =>
   Math.round(
     (Date.parse(`${todayIso()}T00:00:00Z`) - Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)) / 86400000,
@@ -218,7 +215,7 @@ function AdvancedFilters({
                     pressed={preset === p.key}
                     onClick={() => {
                       setPreset(p.key);
-                      setLm({ from: minusDays(today, p.days), to: today });
+                      setLm({ from: addDaysIso(today, -p.days), to: today });
                     }}
                   >
                     {p.label}
@@ -337,12 +334,7 @@ function AdvancedFilters({
               {tags.data.map((tag) => (
                 <Checkbox
                   key={tag.id}
-                  label={
-                    <span className="inline-flex items-center gap-1.5">
-                      <TagDot color={tag.color} />
-                      {tag.name}
-                    </span>
-                  }
+                  label={<TagLabel tag={tag} />}
                   checked={f.tagIds.includes(tag.id)}
                   onCheckedChange={(checked) =>
                     setF({
@@ -467,7 +459,6 @@ export default function MattersListPage() {
       350,
     );
   };
-  const dq = appliedQ;
   const [sortKey, sortDir] = (sp.get('sort') ?? 'lastMovementAt:desc').split(':');
   const sort = {
     key: ['title', 'createdAt', 'distributedAt', 'lastMovementAt', 'updatedAt'].includes(sortKey)
@@ -483,7 +474,7 @@ export default function MattersListPage() {
       return copy;
     });
   const [selected, setSelected] = useState<string[]>([]);
-  useEffect(() => setSelected([]), [JSON.stringify(filters), dq, sort.key, sort.dir]);
+  useEffect(() => setSelected([]), [JSON.stringify(filters), appliedQ, sort.key, sort.dir]);
   const [bulkModal, setBulkModal] = useState<BulkModal>(null);
   /** Processos da janela aberta (cliente ou responsável): os selecionados ou só o do botão direito. */
   const [bulkIds, setBulkIds] = useState<string[]>([]);
@@ -496,7 +487,7 @@ export default function MattersListPage() {
   const [tagging, setTagging] = useState<string[] | null>(null);
   const tags = useTags();
 
-  const effective = useMemo(() => ({ ...filters, q: dq.trim() || null }), [filters, dq]);
+  const effective = useMemo(() => ({ ...filters, q: appliedQ.trim() || null }), [filters, appliedQ]);
   const {
     query,
     rows: items,
@@ -759,7 +750,7 @@ export default function MattersListPage() {
       key: 'action',
       header: 'Classe / Assunto',
       render: (m) => {
-        const action = m.actionType ?? (m.type === 'CASE' ? MATTER_TYPE_LABEL.CASE : '—');
+        const action = matterClass(m);
         return (
           <span className={`${titleCell} leading-snug`}>
             <span className={oneLine} title={action}>
@@ -779,8 +770,7 @@ export default function MattersListPage() {
       header: 'Juízo',
       width: COLUMN_WIDTH.secondary,
       render: (m) => {
-        // Registros antigos podem trazer a vara repetida no juízo (formulário + captura).
-        const forum = m.forum ? dedupeCourtParts(m.forum.split(' / ')).join(' / ') : '';
+        const forum = matterForum(m);
         return forum ? (
           <span className={oneLine} title={forum}>
             {forum}
@@ -896,9 +886,15 @@ export default function MattersListPage() {
     },
   ];
 
-  const filtering = chips.length > 0 || !!dq.trim() || filters.status !== 'ACTIVE';
+  const filtering = chips.length > 0 || !!appliedQ.trim() || filters.status !== 'ACTIVE';
   // A situação aparece só no seletor ao lado da pesquisa, sem etiqueta nem contagem em "Filtrar (n)".
   const statusLabel = STATUS_OPTS.find((o) => o.value === filters.status)?.label;
+  // A pesquisa digitada ainda não chegou à URL: a lista na tela é a anterior.
+  const loading = query.isLoading || q.trim() !== appliedQ;
+  // As linhas da página prevalecem sobre as guardadas pelo "selecionar todos".
+  const tagsById = new Map(
+    tagging ? [...allResults.rows, ...items].map((row) => [row.id, row.tags] as const) : [],
+  );
   const moduleEmpty = !query.isLoading && !query.isError && grandTotal === 0;
 
   return (
@@ -1036,7 +1032,7 @@ export default function MattersListPage() {
             total={total}
             onSelectAll={allResults.selectAll}
             selectingAll={allResults.loading}
-            disabled={!!jobs.running || perms.readOnly || query.isLoading || q.trim() !== appliedQ}
+            disabled={!!jobs.running || perms.readOnly || loading}
             actions={matterActions(selected)}
           />
 
@@ -1047,16 +1043,16 @@ export default function MattersListPage() {
               columns={hideColumns(columns, hidden)}
               rows={items}
               rowKey={(m) => m.id}
-              loading={query.isLoading || q.trim() !== appliedQ}
+              loading={loading}
               error={
                 query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined
               }
-              selectable={!perms.readOnly && q.trim() === appliedQ && !query.isLoading}
+              selectable={!perms.readOnly && !loading}
               selected={selected}
               onSelectedChange={setSelected}
               selectingAllResults={allResults.loading}
               contextMenu={
-                !perms.readOnly && q.trim() === appliedQ && !query.isLoading
+                !perms.readOnly && !loading
                   ? (m) =>
                       jobs.running
                         ? []
@@ -1131,7 +1127,7 @@ export default function MattersListPage() {
         <BulkTagModal
           entity="MATTER"
           ids={tagging}
-          tagsOf={(id) => [...items, ...allResults.rows].find((row) => row.id === id)?.tags}
+          tagsOf={(id) => tagsById.get(id)}
           onClose={() => setTagging(null)}
           onDone={(failed) => setSelected(settleSelection(tagging, failed))}
         />

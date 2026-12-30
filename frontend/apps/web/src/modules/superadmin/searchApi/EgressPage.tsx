@@ -1,5 +1,5 @@
 import { Card, EmptyState, Table, type Column, COLUMN_WIDTH } from '@orvya/ui';
-import { QueryState, StateDot, useData, when, type BoardState } from './common';
+import { QueryState, StateDot, number, useData, when, type BoardState } from './common';
 
 type Exit = {
   name: string;
@@ -23,7 +23,6 @@ type Egress = {
   exits: Exit[];
 };
 
-const number = (value: number) => value.toLocaleString('pt-BR');
 const exitState = (exit: Exit): BoardState =>
   !exit.ok ? 'DOWN' : (exit.latencyMs ?? 0) > 3000 ? 'SLOW' : 'OPERATIONAL';
 const list = (hosts: string[]) => (hosts.length ? hosts.join(', ') : 'Nenhum');

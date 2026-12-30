@@ -85,11 +85,8 @@ export function useRgpsIntegration(enabled = true) {
 export type ReadingType =
   'cnis' | 'carta' | 'rdctc' | 'pap' | 'prevjud' | 'calc-tempo' | 'calc-rmi' | 'calc-atrasados';
 
-type ReadingState<T> =
-  | { state: 'idle' }
-  | { state: 'running'; fileName: string }
-  | { state: 'done'; fileName: string; result: T; messages: string[] }
-  | { state: 'failed'; fileName: string; error: string };
+type ReadingState =
+  { state: 'idle' } | { state: 'running'; fileName: string } | { state: 'failed'; error: string };
 
 /** Consultas seguidas sem resposta (rede ou servidor) antes de desistir: a leitura continua na fila enquanto isso. */
 const READING_MAX_FAILURES = 6;
@@ -99,8 +96,8 @@ const isTransient = (e: unknown) => !(e instanceof ApiError) || e.status >= 500 
  * Leitura de documento pela Fábrica (CNIS, carta de concessão, RDCTC, PAP, PrevJud ou arquivo .calc): envia o arquivo,
  * acompanha o job e devolve o resultado para a tela usar. Nada é gravado até a pessoa salvar o cálculo.
  */
-export function useReading<T = unknown>(onDone?: (result: T, messages: string[]) => void) {
-  const [reading, setReading] = useState<ReadingState<T>>({ state: 'idle' });
+export function useReading<T>(onDone: (result: T) => void) {
+  const [reading, setReading] = useState<ReadingState>({ state: 'idle' });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const done = useRef(onDone);
   done.current = onDone;
@@ -113,14 +110,13 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
     },
     [],
   );
-  const poll = (run: number, id: string, fileName: string, attempt = 0, failures = 0) => {
+  const poll = (run: number, id: string, attempt = 0, failures = 0) => {
     timer.current = setTimeout(
       async () => {
         try {
           const r = await api.get<{
             state: 'running' | 'done' | 'failed';
             result?: T;
-            messages?: string[];
             error?: string;
           }>(`/rgps/readings/${id}`);
           if (run !== current.current) return;
@@ -128,23 +124,21 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
             if (attempt > 150)
               setReading({
                 state: 'failed',
-                fileName,
                 error: 'A leitura demorou mais que o esperado. Envie o arquivo de novo.',
               });
-            else poll(run, id, fileName, attempt + 1);
+            else poll(run, id, attempt + 1);
             return;
           }
           if (r.state === 'failed') {
-            setReading({ state: 'failed', fileName, error: r.error ?? 'A leitura não foi concluída.' });
+            setReading({ state: 'failed', error: r.error ?? 'A leitura não foi concluída.' });
             return;
           }
-          setReading({ state: 'done', fileName, result: r.result as T, messages: r.messages ?? [] });
-          done.current?.(r.result as T, r.messages ?? []);
+          setReading({ state: 'idle' });
+          done.current(r.result as T);
         } catch (e) {
           if (run !== current.current) return;
-          if (isTransient(e) && failures + 1 < READING_MAX_FAILURES)
-            poll(run, id, fileName, attempt + 1, failures + 1);
-          else setReading({ state: 'failed', fileName, error: errorMessage(e) });
+          if (isTransient(e) && failures + 1 < READING_MAX_FAILURES) poll(run, id, attempt + 1, failures + 1);
+          else setReading({ state: 'failed', error: errorMessage(e) });
         }
       },
       attempt < 5 ? 1500 : 3000,
@@ -158,13 +152,12 @@ export function useReading<T = unknown>(onDone?: (result: T, messages: string[])
       const form = new FormData();
       form.append('file', file);
       const r = await api.upload<{ id: string }>(`/rgps/readings/${type}`, form);
-      if (run === current.current) poll(run, r.id, file.name);
+      if (run === current.current) poll(run, r.id);
     } catch (e) {
-      if (run === current.current)
-        setReading({ state: 'failed', fileName: file.name, error: fileErrorMessage(e) });
+      if (run === current.current) setReading({ state: 'failed', error: fileErrorMessage(e) });
     }
   };
-  return { reading, start, reset: () => setReading({ state: 'idle' }) };
+  return { reading, start };
 }
 
 // ------------------------------------------------------------------ formatos

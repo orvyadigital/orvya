@@ -119,6 +119,17 @@ function DemandModal({
     value,
     label: `Sobre o valor ${label.toLowerCase()}`,
   }));
+  const pctField = (key: 'interestPct' | 'penaltyPct' | 'provisionPct', label: string, id: string) => (
+    <Field label={label} error={errors[key]} htmlFor={id}>
+      <TextInput
+        id={id}
+        inputMode="decimal"
+        value={f[key]}
+        onChange={(e) => set(key, e.target.value.replace(/[^\d.,]/g, ''))}
+        placeholder="0"
+      />
+    </Field>
+  );
   return (
     <Modal
       open
@@ -178,15 +189,7 @@ function DemandModal({
           />
         </Field>
         <FormRow cols={2}>
-          <Field label="Juros (% ao mês)" error={errors.interestPct} htmlFor="d-int">
-            <TextInput
-              id="d-int"
-              inputMode="decimal"
-              value={f.interestPct}
-              onChange={(e) => set('interestPct', e.target.value.replace(/[^\d.,]/g, ''))}
-              placeholder="0"
-            />
-          </Field>
+          {pctField('interestPct', 'Juros (% ao mês)', 'd-int')}
           <Field label="Juros incidem" htmlFor="d-int-t">
             <Select
               id="d-int-t"
@@ -195,15 +198,7 @@ function DemandModal({
               options={typeOpts}
             />
           </Field>
-          <Field label="Multa (%)" error={errors.penaltyPct} htmlFor="d-pen">
-            <TextInput
-              id="d-pen"
-              inputMode="decimal"
-              value={f.penaltyPct}
-              onChange={(e) => set('penaltyPct', e.target.value.replace(/[^\d.,]/g, ''))}
-              placeholder="0"
-            />
-          </Field>
+          {pctField('penaltyPct', 'Multa (%)', 'd-pen')}
           <Field label="Multa incide" htmlFor="d-pen-t">
             <Select
               id="d-pen-t"
@@ -221,15 +216,7 @@ function DemandModal({
               options={(refs?.riskTypes ?? []).map((r) => ({ value: String(r.value), label: r.label }))}
             />
           </Field>
-          <Field label="Provisão (%)" error={errors.provisionPct} htmlFor="d-prov">
-            <TextInput
-              id="d-prov"
-              inputMode="decimal"
-              value={f.provisionPct}
-              onChange={(e) => set('provisionPct', e.target.value.replace(/[^\d.,]/g, ''))}
-              placeholder="0"
-            />
-          </Field>
+          {pctField('provisionPct', 'Provisão (%)', 'd-prov')}
         </FormRow>
       </FormStack>
     </Modal>

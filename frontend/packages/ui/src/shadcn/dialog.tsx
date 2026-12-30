@@ -123,10 +123,7 @@ function DialogContent({
         }
         {...props}
         {...presentation.contentProps}
-        onOpenAutoFocus={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else (props.onOpenAutoFocus ?? focusPanelOnOpen)(event);
-        }}
+        onOpenAutoFocus={presentation.whenActive(props.onOpenAutoFocus ?? focusPanelOnOpen)}
         style={
           pageScroll
             ? presentation.contentProps.style
@@ -146,18 +143,9 @@ function DialogContent({
           presentation.contentProps.onFocusCapture(event);
           props.onFocusCapture?.(event);
         }}
-        onEscapeKeyDown={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else props.onEscapeKeyDown?.(event);
-        }}
-        onPointerDownOutside={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else props.onPointerDownOutside?.(event);
-        }}
-        onInteractOutside={(event) => {
-          if (!presentation.active) event.preventDefault();
-          else props.onInteractOutside?.(event);
-        }}
+        onEscapeKeyDown={presentation.whenActive(props.onEscapeKeyDown)}
+        onPointerDownOutside={presentation.whenActive(props.onPointerDownOutside)}
+        onInteractOutside={presentation.whenActive(props.onInteractOutside)}
       >
         {pageScroll ? (
           <div

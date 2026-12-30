@@ -5,7 +5,7 @@ import { sessionContext } from '@/lib/sessionContext';
  * na chave, para outra pessoa no mesmo navegador não receber o texto desta.
  */
 const drafts = new Map<string, string>();
-const scope = (conversationId: string) => `${sessionContext.identity() ?? ''}:${conversationId}`;
+export const scope = (conversationId: string) => `${sessionContext.identity() ?? ''}:${conversationId}`;
 
 export const getDraft = (conversationId: string) => drafts.get(scope(conversationId)) ?? '';
 

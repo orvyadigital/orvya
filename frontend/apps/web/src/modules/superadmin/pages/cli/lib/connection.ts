@@ -214,19 +214,26 @@ export class Connection {
 
   // ---------------------------------------------------------------- queda e retomada
   private drop(): void {
-    const socket = this.socket;
-    this.socket = null;
-    if (socket) {
-      socket.onclose = null;
-      socket.close();
-    }
+    this.unplug();
     Object.assign(this.state, { online: false, latency: null });
-    this.pending.forEach((request) =>
-      request.reject(new Refused('A conexão caiu antes da resposta.', 'offline')),
-    );
-    this.pending.clear();
+    this.refuse('A conexão caiu antes da resposta.');
     this.deliver((h) => h.dropped());
     if (this.key) void this.retry();
+  }
+
+  /** Solta a conexão de agora, sem que o fechamento dela conte como uma queda. */
+  private unplug(): void {
+    const socket = this.socket;
+    this.socket = null;
+    if (!socket) return;
+    socket.onclose = null;
+    socket.close();
+  }
+
+  /** Os pedidos que ficaram sem resposta. */
+  private refuse(message: string): void {
+    this.pending.forEach((request) => request.reject(new Refused(message, 'offline')));
+    this.pending.clear();
   }
 
   private async retry(): Promise<void> {
@@ -278,16 +285,10 @@ export class Connection {
   }
 
   private close(reason: Reason): void {
-    const socket = this.socket;
-    this.socket = this.key = null;
-    if (socket) {
-      socket.onclose = null;
-      socket.close();
-    }
-    this.state.online = false;
-    this.state.next = null;
-    this.pending.forEach((request) => request.reject(new Refused('A CLI foi fechada.', 'offline')));
-    this.pending.clear();
+    this.key = null;
+    this.unplug();
+    Object.assign(this.state, { online: false, next: null });
+    this.refuse('A CLI foi fechada.');
     this.deliver((h) => h.closed(reason));
   }
 
@@ -299,10 +300,6 @@ export class Connection {
     window.removeEventListener('offline', this.lost);
     document.removeEventListener('visibilitychange', this.hurry);
     this.wake?.();
-    if (this.socket) {
-      this.socket.onclose = null;
-      this.socket.close();
-      this.socket = null;
-    }
+    this.unplug();
   }
 }

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChargeAccountSettings, ChargeGroup } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { addDaysIso } from '@/lib/format';
 import { useAccounts, type Account } from '@/modules/financial/api';
 
 // Tipos da aba Financeiro › Cobranças (espelho das cobranças no provedor credenciado na conta).
@@ -242,8 +243,7 @@ export function periodRange(p: ChargePeriod, today: string): { from?: string; to
   if (p === 'this-month') return month(0);
   if (p === 'last-month') return month(-1);
   if (p === 'next-month') return month(1);
-  if (p === 'last-30')
-    return { from: iso(new Date(Date.parse(`${today}T12:00:00Z`) - 29 * 86400_000)), to: today };
+  if (p === 'last-30') return { from: addDaysIso(today, -29), to: today };
   if (p === 'this-year') return { from: `${y}-01-01`, to: `${y}-12-31` };
   return {};
 }

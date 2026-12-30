@@ -34,7 +34,7 @@ import { OdsignConnectButton, OdsignConnectCta } from './ConnectButton';
 import { authMethod } from './labels';
 import { OdsignSymbol } from './OdsignSymbol';
 import { OdsignAppLink } from './parts';
-import { useOdsignConnect } from './useOdsignConnect';
+import { useOdsignConnect, type ConnectMode } from './useOdsignConnect';
 
 const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'neutral'> = {
   ACTIVE: 'success',
@@ -224,7 +224,7 @@ export function OdsignSettings() {
     );
   }
 
-  const start = (mode: 'connect' | 'signup' | 'switch') => void connect.start(mode);
+  const start = (mode: ConnectMode) => void connect.start(mode);
   const status: ReactNode = c.status ? (
     <Badge tone={STATUS_TONE[c.status] ?? 'neutral'}>{c.statusLabel}</Badge>
   ) : (
@@ -363,8 +363,8 @@ export function OdsignSettings() {
             <Card title="Documentos assinados e sincronização" icon={<Icon name="archive" size="lg" />}>
               <FormStack>
                 <p className="m-0 text-sm text-muted-foreground">
-                  O PDF assinado de cada envelope concluído vai sozinho para os documentos do Orvya, no contato e no
-                  processo vinculados.
+                  O PDF assinado de cada envelope concluído vai sozinho para os documentos do Orvya, no
+                  contato e no processo vinculados.
                 </p>
                 <DescriptionList
                   inline

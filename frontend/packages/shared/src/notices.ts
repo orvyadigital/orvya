@@ -21,7 +21,6 @@ export const NOTICE_ICONS = {
 
 /** BANNER: faixa acima do cabeçalho do app (Avisos); CARD: card no fim do menu, junto do teste grátis (Novidades). */
 export const NOTICE_PLACEMENTS = ['BANNER', 'CARD'] as const;
-export type NoticePlacement = (typeof NOTICE_PLACEMENTS)[number];
 
 export const NOTICE_DEFAULTS = {
   placement: 'BANNER',

@@ -17,15 +17,6 @@ import {
 import { CaptainButton } from './CaptainButton';
 import { CaptainChatLink } from './CaptainChatButton';
 
-function CaptainTitle({ children }: { children?: ReactNode }) {
-  return (
-    <span className="flex items-center gap-2">
-      <CaptainMark /> <span className="captain-text">Orvya IA</span>
-      {children}
-    </span>
-  );
-}
-
 function List({ title, items }: { title: string; items: string[] }) {
   if (!items.length) return null;
   return (
@@ -40,16 +31,22 @@ function List({ title, items }: { title: string; items: string[] }) {
   );
 }
 
+/** Observações do que o Orvya IA leu ou deixou de fora. */
+function Notes({ items }: { items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
+      {items.map((n, i) => (
+        <li key={i}>{n}</li>
+      ))}
+    </ul>
+  );
+}
+
 function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
   return (
     <>
-      {data.notes.length > 0 && (
-        <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
-          {data.notes.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
-      )}
+      <Notes items={data.notes} />
       <p className="m-0 text-xs text-muted-foreground">
         {data.automatic
           ? `Triagem automática do Orvya IA${data.at ? `, ${dateTime(data.at)}` : ''}. Confira antes de usar.`
@@ -63,7 +60,9 @@ function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
 function CaptainResult({ children }: { children: ReactNode }) {
   return (
     <div className="captain-generated flex flex-col gap-2 rounded-lg border px-4 py-3 text-sm [overflow-wrap:anywhere]">
-      <CaptainTitle />
+      <span className="flex items-center gap-2">
+        <CaptainMark /> <span className="captain-text">Orvya IA</span>
+      </span>
       {children}
     </div>
   );
@@ -379,13 +378,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
           </li>
         ))}
       </ol>
-      {insight.notes.length > 0 && (
-        <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
-          {insight.notes.map((n, i) => (
-            <li key={i}>{n}</li>
-          ))}
-        </ul>
-      )}
+      <Notes items={insight.notes} />
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>
           Gerado pelo Orvya IA{insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.

@@ -100,6 +100,7 @@ export default function ResultsPage() {
     else next.delete('search');
     setSp(next, { replace: true });
   };
+  const filters = { mode: RESULTS_TAB_GROUP[tab], status: links ? undefined : status, q };
   const {
     query: list,
     rows,
@@ -110,7 +111,7 @@ export default function ResultsPage() {
     queryFn: (page, signal) =>
       api.get<{ items: LawsuitSearch[]; nextCursor: string | null; total: number }>(
         '/lawsuit-monitors',
-        { mode: RESULTS_TAB_GROUP[tab], status: links ? undefined : status, q, ...page },
+        { ...filters, ...page },
         { signal },
       ),
     refetchInterval: (data) => (data?.items.some(isSearchPending) ? 2500 : false),
@@ -141,11 +142,13 @@ export default function ResultsPage() {
           : toast.success(`Monitoramento de ${title} sincronizado.`, view);
       else if (search.status === 'FAILED')
         toast.warning(`Busca ${title} não concluída: ${search.errorMessage ?? 'tente novamente.'}`, view);
-      else
-        toast[search.errorCode === 'SEARCH_PARTIAL' ? 'warning' : 'success'](
-          `Busca ${title} concluída${search.errorCode === 'SEARCH_PARTIAL' ? ' em parte' : ''}: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : `${plural(search.resultCount, 'processo encontrado', 'processos encontrados')}`}.`,
+      else {
+        const partial = search.errorCode === 'SEARCH_PARTIAL';
+        toast[partial ? 'warning' : 'success'](
+          `Busca ${title} concluída${partial ? ' em parte' : ''}: ${search.status === 'NOT_FOUND' ? 'nenhum processo encontrado' : plural(search.resultCount, 'processo encontrado', 'processos encontrados')}.`,
           view,
         );
+      }
     }
     if (finished) void qc.invalidateQueries({ queryKey: ['alerts'] });
     // Reage só a cada nova lista recebida; `open` e `toast` são lidos no momento do aviso.
@@ -221,13 +224,7 @@ export default function ResultsPage() {
                   (cursor) =>
                     api.get<{ items: LawsuitSearch[]; nextCursor: string | null }>(
                       '/lawsuit-monitors',
-                      {
-                        mode: RESULTS_TAB_GROUP[tab],
-                        status: links ? undefined : status,
-                        q,
-                        cursor,
-                        limit: 100,
-                      },
+                      { ...filters, cursor, limit: 100 },
                       { signal },
                     ),
                   signal,

@@ -34,9 +34,8 @@ export function alertTime(at: string, now: number = Date.now()): string {
 
 /** Idade da notificação no painel do sino: "agora", "12 min", "3 h" e "5 d"; depois de 30 dias, a data. */
 export function alertAge(at: string, now: number = Date.now()): string {
-  const minutes = Math.floor((now - new Date(at).getTime()) / 60_000);
-  if (minutes < 60) return minutes < 1 ? 'agora' : `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
+  const hours = Math.floor((now - new Date(at).getTime()) / 3_600_000);
+  if (hours < 1) return alertTime(at, now);
   if (hours < 24) return `${hours} h`;
   const days = Math.floor(hours / 24);
   return days <= 30 ? `${days} d` : alertTime(at, now);

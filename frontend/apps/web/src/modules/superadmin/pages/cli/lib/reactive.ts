@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useSyncExternalStore, type FunctionComponent } from 'react';
+import { memo, useRef, useSyncExternalStore, type FunctionComponent } from 'react';
 import { flushSync } from 'react-dom';
 import { ReactiveEffect, watch as observe, type WatchSource } from '@vue/reactivity';
 
@@ -7,7 +7,7 @@ import { ReactiveEffect, watch as observe, type WatchSource } from '@vue/reactiv
  * componentes). Aqui fica a ponte com o React: `observer` desenha de novo o componente quando muda algo que ele leu, e `watch`
  * junta as mudanças do mesmo instante, como no Vue.
  */
-export { computed, markRaw, reactive, ref, shallowReactive, shallowRef } from '@vue/reactivity';
+export { computed, markRaw, reactive, shallowReactive, shallowRef } from '@vue/reactivity';
 
 const queue = new Set<() => void>();
 let flushing = false;
@@ -27,11 +27,9 @@ function later(job: () => void): void {
 export function watch<T>(
   source: WatchSource<T> | (T & object),
   changed: (value: T, before: T) => void,
-  { immediate = false } = {},
 ): () => void {
   const handle = observe(source as WatchSource<T>, changed as (value: T, before: T | undefined) => void, {
-    immediate,
-    scheduler: (job, first) => (first ? job() : later(job)),
+    scheduler: later,
   });
   return () => handle.stop();
 }
@@ -85,28 +83,4 @@ export function observer<P extends object>(component: FunctionComponent<P>) {
   }
   Observed.displayName = component.displayName ?? component.name;
   return memo(Observed) as unknown as FunctionComponent<P>;
-}
-
-/** `watch` enquanto o componente está na tela; com `after`, só depois de ela mostrar o que mudou. */
-export function useWatch<T>(
-  source: () => T,
-  changed: (value: T, before: T | undefined) => void,
-  { immediate = false, after = false } = {},
-): void {
-  const latest = useRef({ source, changed });
-  useEffect(() => {
-    latest.current = { source, changed };
-  });
-  useEffect(
-    () =>
-      watch<T>(
-        () => latest.current.source(),
-        (value, before) =>
-          after
-            ? void nextTick(() => latest.current.changed(value, before))
-            : latest.current.changed(value, before),
-        { immediate },
-      ),
-    [immediate, after],
-  );
 }

@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { fold } from '@orvya/shared/whatsapp';
 import { Dropdown, Icon, useToast, type MenuItem } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
@@ -20,7 +21,6 @@ import {
   PromptInputAttachments,
   PromptInputBody,
   PromptInputButton,
-  usePromptInputAttachments,
   PromptInputHeader,
   PromptInputProvider,
   PromptInputSubmit,
@@ -44,7 +44,7 @@ import {
 } from './attachments';
 
 /** Ícone de cada habilidade do / (o servidor manda o id; o desenho é do app). */
-export const SKILL_ICON: Record<string, IconName> = {
+const SKILL_ICON: Record<string, IconName> = {
   resumo: APP_NAV_ICONS.matters,
   agenda: APP_NAV_ICONS.calendar,
   publicacoes: APP_NAV_ICONS.publications,
@@ -95,21 +95,13 @@ export const mentionIcon = (type: MentionType): IconName => MENTION_ICON[type] ?
 const MENTION_TRIGGER = /(?:^|\s)@((?:[^\s@]+(?: [^\s@]+){0,4} ?)?)$/u;
 const SKILL_TRIGGER = /(?:^|\s)\/([\p{L}\p{N}-]{0,30})$/u;
 const MAX_MENTIONS = 6;
-/** Dicas do campo vazio, uma por vez, a cada 5 s, nesta ordem. */
-const HINTS = [
-  'Pergunte qualquer coisa...',
-  'Digite @ para selecionar processos, pessoas, atividades...',
-  'Digite / para usar uma habilidade',
-];
-const HINT_MS = 5000;
-/** Tempo do esmaecer entre uma dica e a seguinte. */
-const HINT_FADE_MS = 250;
+/** Texto do campo vazio, quando não há habilidade escolhida. */
+const PLACEHOLDER = 'Pergunte ou peça ao Orvya IA';
+/** O que a caixa aceita, para a leitura de tela. */
+const HINTS =
+  'Pergunte qualquer coisa... Digite @ para selecionar processos, pessoas, atividades... Digite / para usar uma habilidade';
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
-type Picker =
-  | { kind: 'mention'; query: string; start: number; end: number }
-  | { kind: 'skill'; query: string; start: number; end: number };
+type Picker = { kind: 'mention' | 'skill'; query: string; start: number; end: number };
 
 export interface ComposerSubmit {
   content: string;
@@ -125,10 +117,8 @@ export interface ComposerHandle {
   focus: () => void;
   /** Escolhe a habilidade; se ela pede um item (@processo, @contato), abre a busca filtrada nesse tipo. */
   applySkill: (skill: ChatSkill) => void;
-  addMention: (mention: ChatMention) => void;
-  setText: (text: string) => void;
-  /** Abre a lista de "@" (ou "/") como se a pessoa tivesse digitado. */
-  openPicker: (kind: 'mention' | 'skill') => void;
+  /** Abre a lista de "@" como se a pessoa tivesse digitado. */
+  openPicker: () => void;
   /** Devolve o que foi enviado, quando o envio falhou antes de começar. */
   restore: (value: ComposerSubmit) => void;
   /** Preenche a caixa vinda de outra tela (?q=, ?skill=, ?mention=); só abre a busca se a habilidade pedir um item que não veio. */
@@ -143,12 +133,6 @@ interface ComposerProps {
   unusableReason?: string | null;
   busy: boolean;
   autoFocus?: boolean;
-  /** Maior e no meio da tela, na conversa vazia. */
-  hero?: boolean;
-  /** O campo sempre na largura toda, em cima, e a fileira dos botões e do enviar embaixo (as molduras do Orvya IA). */
-  stacked?: boolean;
-  /** Texto fixo do campo vazio, no lugar das dicas que se alternam. */
-  placeholder?: string;
   onSubmit: (value: ComposerSubmit) => void;
   onStop: () => void;
   onNewChat?: () => void;
@@ -182,20 +166,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 });
 
 const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerBox(
-  {
-    skills,
-    mentionTypes,
-    usable,
-    unusableReason,
-    busy,
-    autoFocus,
-    hero,
-    stacked = false,
-    placeholder: fixedPlaceholder,
-    onSubmit,
-    onStop,
-    onNewChat,
-  },
+  { skills, mentionTypes, usable, unusableReason, busy, autoFocus, onSubmit, onStop, onNewChat },
   ref,
 ) {
   const { textInput, attachments } = usePromptInputController();
@@ -207,11 +178,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   /** Análise profunda ligada para a próxima mensagem; desliga sozinha depois do envio. */
   const [deep, setDeep] = useState(false);
   const [dragging, setDragging] = useState(false);
-  /** Texto que não cabe na linha única: a caixa abre, com o campo na largura toda e os botões embaixo. */
-  const [opened, setExpanded] = useState(false);
-  /** Caixa aberta (campo em cima, botões embaixo): sempre nas molduras do Orvya IA, ou quando o texto não cabe na linha. */
-  const expanded = stacked || opened;
-  /** Largura da caixa: ao mudar (janela, painel), o texto pode passar a caber ou não na linha. */
+  /** Largura da caixa: ao mudar (janela, painel), o texto pode ocupar mais ou menos linhas. */
   const [boxWidth, setBoxWidth] = useState(0);
   const [picker, setPicker] = useState<Picker | null>(null);
   const [mentionType, setMentionType] = useState<MentionType | null>(null);
@@ -240,57 +207,25 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     return () => observer.disconnect();
   }, []);
 
-  // A caixa começa numa linha: + | campo | enviar (captain.css). Quando o texto não cabe nela (quebra de linha ou texto
-  // mais largo que o campo), ela abre: o campo passa a ocupar a largura toda e os botões descem. Só volta à linha única
-  // quando o campo esvazia, para não pular a cada letra apagada. A altura do campo acompanha o texto até o limite do
-  // CSS, depois rola. Vazio, o campo fica numa linha mesmo com um placeholder comprido (o `field-sizing` do Prompt Input
-  // mediria o placeholder inteiro). Roda antes da pintura: a troca de formato não pisca.
+  // A altura do campo acompanha o texto até o limite do CSS, depois rola. Vazio, o campo fica numa linha mesmo com um
+  // placeholder comprido (o `field-sizing` do Prompt Input mediria o placeholder inteiro). Roda antes da pintura.
   useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
+    if (text) {
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight}px`;
+      return;
+    }
     const style = getComputedStyle(el);
     const px = (value: string) => parseFloat(value) || 0;
     const line = px(style.lineHeight) || px(style.fontSize) * 1.5;
-    const oneLine = Math.max(line + px(style.paddingTop) + px(style.paddingBottom), px(style.minHeight));
-    if (!text) {
-      el.style.height = `${oneLine}px`;
-      if (opened) setExpanded(false);
-      return;
-    }
-    el.style.height = 'auto';
-    if (!expanded && (text.includes('\n') || el.scrollHeight > oneLine + 1)) {
-      // O efeito roda de novo com a caixa aberta e acerta a altura na largura nova.
-      setExpanded(true);
-      return;
-    }
-    el.style.height = `${el.scrollHeight}px`;
-  }, [text, hero, expanded, opened, boxWidth]);
+    el.style.height = `${Math.max(line + px(style.paddingTop) + px(style.paddingBottom), px(style.minHeight))}px`;
+  }, [text, boxWidth]);
 
   useEffect(() => {
     if (autoFocus) input.current?.focus({ preventScroll: true });
   }, [autoFocus]);
-
-  // Dicas do campo vazio: a cada 5 s a atual esmaece, troca e volta.
-  const rotating = usable && !skill && !text && !fixedPlaceholder;
-  const hintsId = useId();
-  const [hint, setHint] = useState(0);
-  const [hintShown, setHintShown] = useState(true);
-  useEffect(() => {
-    if (!rotating) return;
-    let swap: ReturnType<typeof setTimeout> | undefined;
-    const timer = setInterval(() => {
-      setHintShown(false);
-      swap = setTimeout(() => {
-        setHint((n) => (n + 1) % HINTS.length);
-        setHintShown(true);
-      }, HINT_FADE_MS);
-    }, HINT_MS);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(swap);
-      setHintShown(true);
-    };
-  }, [rotating]);
 
   // Arquivo novo na caixa (do "+", colado ou arrastado): o foco volta para o texto.
   const fileCount = files.length;
@@ -399,14 +334,19 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     return next;
   };
 
-  const chooseMention = (m: ChatMention) => {
-    if (!picker) return;
-    // Tira o "@busca" do texto (o item vira um selo acima), sem deixar dois espaços seguidos.
-    const joins = picker.start > 0 && /\s/.test(text[picker.start - 1]) && /^\s/.test(text.slice(picker.end));
-    replaceRange(joins ? picker.start - 1 : picker.start, picker.end, '');
+  const addMention = (m: ChatMention) =>
     setMentions((list) =>
       list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS),
     );
+
+  /** De onde tirar o "@busca" ou o "/habilidade" do texto (viram selos acima), sem deixar dois espaços seguidos. */
+  const triggerStart = ({ start, end }: Picker) =>
+    start > 0 && /\s/.test(text[start - 1]) && /^\s/.test(text.slice(end)) ? start - 1 : start;
+
+  const chooseMention = (m: ChatMention) => {
+    if (!picker) return;
+    replaceRange(triggerStart(picker), picker.end, '');
+    addMention(m);
     setPicker(null);
     autoAt.current = null;
   };
@@ -446,8 +386,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 
   const chooseSkill = (s: ChatSkill) => {
     if (!picker) return;
-    const joins = picker.start > 0 && /\s/.test(text[picker.start - 1]) && /^\s/.test(text.slice(picker.end));
-    const start = joins ? picker.start - 1 : picker.start;
+    const start = triggerStart(picker);
     const next = text.slice(0, start) + text.slice(picker.end);
     setText(next);
     if (s.id === DEEP_SKILL.id) {
@@ -525,20 +464,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   useImperativeHandle(ref, () => ({
     focus: () => input.current?.focus({ preventScroll: true }),
     applySkill: (s) => applySkill(s),
-    addMention: (m) =>
-      setMentions((list) =>
-        list.some((x) => x.type === m.type && x.id === m.id) ? list : [...list, m].slice(0, MAX_MENTIONS),
-      ),
-    setText: (value) => {
-      setText(value);
-      requestAnimationFrame(() => {
-        const el = input.current;
-        if (!el) return;
-        el.focus({ preventScroll: true });
-        el.setSelectionRange(value.length, value.length);
-      });
-    },
-    openPicker: (kind) => (kind === 'mention' ? openMentionFor(null) : void insertTrigger('skill')),
+    openPicker: () => openMentionFor(null),
     restore: (value) => {
       setText(value.content);
       setMentions(value.mentions);
@@ -549,12 +475,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     },
     prefill: ({ text: value, skill: s, mention }) => {
       const base = value ?? text;
-      if (mention)
-        setMentions((list) =>
-          list.some((x) => x.type === mention.type && x.id === mention.id)
-            ? list
-            : [...list, mention].slice(0, MAX_MENTIONS),
-        );
+      if (mention) addMention(mention);
       if (s) setSkill(s);
       setText(base);
       if (
@@ -615,15 +536,10 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
     }
   };
 
-  // Sem habilidade e com o Orvya IA disponível, o campo vazio mostra as dicas que se alternam (o placeholder nativo não
-  // tem transição, então elas ficam num texto sobreposto ao campo). Com habilidade, vale a pergunta dela; indisponível, o
-  // motivo.
+  // Indisponível, o campo vazio diz o motivo; com habilidade, vale a pergunta dela.
   const placeholder = !usable
     ? (unusableReason ?? 'O Orvya IA não está disponível agora.')
-    : skill
-      ? skill.placeholder
-      : // Vazio, não `undefined`: sem placeholder o Prompt Input poria o dele por baixo das dicas.
-        (fixedPlaceholder ?? '');
+    : (skill?.placeholder ?? PLACEHOLDER);
 
   let optionIndex = -1;
   const option = (content: ReactNode, value: ChatMention | ChatSkill, key: string) => {
@@ -738,15 +654,15 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         </div>
       )}
 
-      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Orvya IA, e a grade da linha única
-          (data-composer-area) vem de captain.css. */}
+      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Orvya IA, e a grade (o campo em
+          cima e os botões embaixo, por data-composer-area) vem de captain.css. */}
       <PromptInput
         accept={ATTACHMENT_ACCEPT}
         multiple
         onSubmit={submit}
         className="captain-composer"
         data-dragging={dragging || undefined}
-        data-expanded={expanded || undefined}
+        data-expanded
       >
         {(files.length > 0 || skill || mentions.length > 0) && (
           <PromptInputHeader data-composer-area="header" className="gap-1.5 px-3 pt-2.5 pb-0">
@@ -789,7 +705,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             aria-controls={picker ? listId : undefined}
             aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}
             placeholder={placeholder}
-            aria-describedby={rotating ? hintsId : undefined}
             disabled={!usable}
             maxLength={8000}
             onChange={(e) => detect(e.target.value, e.target.selectionStart ?? e.target.value.length)}
@@ -802,40 +717,20 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             }}
             onKeyDown={onKeyDown}
             data-composer-area="input"
-            // Caixa 4 px mais baixa (10/12/2026): 44 px na conversa vazia, 40 px na conversa e a fileira dos botões em 36 px
-            // quando o texto abre a caixa.
-            className={cn(
-              'max-h-60 text-[13px] leading-normal disabled:cursor-not-allowed',
-              expanded
-                ? 'min-h-10 px-3.5 pt-2.5 pb-1'
-                : cn('overflow-hidden pr-2 pl-1', hero ? 'min-h-11 py-3' : 'min-h-10 py-2.5'),
-            )}
+            className="max-h-60 min-h-10 px-3.5 pt-2.5 pb-1 text-[13px] leading-normal disabled:cursor-not-allowed"
           />
-          {rotating && (
-            <span
-              aria-hidden
-              data-composer-area="input"
-              className={cn(
-                'pointer-events-none flex min-w-0 items-center self-stretch pr-2 pl-1 text-[13px] leading-normal text-muted-foreground transition-opacity ease-out motion-reduce:transition-none',
-                hintShown ? 'opacity-100' : 'opacity-0',
-              )}
-              style={{ transitionDuration: `${HINT_FADE_MS}ms` }}
-            >
-              <span className="truncate">{HINTS[hint]}</span>
-            </span>
-          )}
-          <span id={hintsId} className="sr-only">
-            {HINTS.join(' ')}
-          </span>
+          <span className="sr-only">{HINTS}</span>
         </PromptInputBody>
-        <PromptInputTools
-          data-composer-area="tools"
-          className={cn('px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
-        >
+        <PromptInputTools data-composer-area="tools" className="h-9 px-1.5">
           <MoreOptions
             disabled={!usable}
-            canAttach={files.length < MAX_ATTACHMENTS}
             items={[
+              {
+                label: 'Anexar imagem ou arquivo',
+                icon: <Icon name="paperclip" aria-hidden />,
+                disabled: files.length >= MAX_ATTACHMENTS,
+                onClick: attachments.openFileDialog,
+              },
               {
                 label: 'Escolher processo ou cliente',
                 icon: <Icon name={APP_NAV_ICONS.matters} aria-hidden />,
@@ -900,17 +795,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             </button>
           )}
         </PromptInputTools>
-        <div
-          data-composer-area="submit"
-          className={cn('flex items-center gap-1 px-1.5', expanded ? 'h-9' : hero ? 'h-11' : 'h-10')}
-        >
-          <PromptInputSubmit
-            status={busy ? 'streaming' : 'ready'}
-            onStop={onStop}
-            disabled={!canSend}
-            size="icon-xs"
-            variant="default"
-          />
+        <div data-composer-area="submit" className="flex h-9 items-center gap-1 px-1.5">
+          <PromptInputSubmit onStop={busy ? onStop : undefined} disabled={!canSend} size="icon-xs" />
         </div>
       </PromptInput>
     </div>
@@ -918,16 +804,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 });
 
 /** O "+": anexar e as outras opções, no menu suspenso padrão do app (Dropdown, 22/12/2026). */
-function MoreOptions({
-  disabled,
-  canAttach,
-  items,
-}: {
-  disabled: boolean;
-  canAttach: boolean;
-  items: MenuItem[];
-}) {
-  const attachments = usePromptInputAttachments();
+function MoreOptions({ disabled, items }: { disabled: boolean; items: MenuItem[] }) {
   return (
     <Dropdown
       trigger={(p) => (
@@ -941,15 +818,7 @@ function MoreOptions({
           <Icon name="plus" className="size-[18px]!" aria-hidden />
         </PromptInputButton>
       )}
-      items={[
-        {
-          label: 'Anexar imagem ou arquivo',
-          icon: <Icon name="paperclip" aria-hidden />,
-          disabled: !canAttach,
-          onClick: attachments.openFileDialog,
-        },
-        ...items,
-      ]}
+      items={items}
     />
   );
 }

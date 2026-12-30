@@ -1,13 +1,5 @@
 import type { BadgeTone, IconName } from '@orvya/ui';
-import type {
-  AuthMethod,
-  Channel,
-  DocumentKind,
-  EnvelopeStatus,
-  FieldType,
-  Folder,
-  RecipientType,
-} from './api';
+import type { AuthMethod, Channel, EnvelopeStatus, FieldType, Folder, RecipientType } from './api';
 
 /** Rótulos e textos de apoio iguais aos do app do ODSign (central de ajuda: docs.odsign.com.br). */
 
@@ -48,25 +40,6 @@ export const SITUATIONS: { value: Situation; label: string }[] = [
   { value: 'drafts', label: 'Rascunhos' },
   { value: 'closed', label: 'Recusados, anulados ou expirados' },
   { value: 'deleted', label: 'Excluídos' },
-];
-
-export const RECIPIENT_TYPES: { value: RecipientType; label: string; hint: string }[] = [
-  { value: 'signer', label: 'Assinatura obrigatória', hint: 'Recebe o link, lê o documento e assina.' },
-  {
-    value: 'in_person_signer',
-    label: 'Assinatura presencial',
-    hint: 'Funciona como a assinatura obrigatória: a pessoa assina pelo próprio link.',
-  },
-  {
-    value: 'viewer',
-    label: 'Apenas visualização',
-    hint: 'Recebe o link, abre o documento e clica em Concluir. Não assina.',
-  },
-  {
-    value: 'cc',
-    label: 'Apenas cópia',
-    hint: 'Não age no envelope. Recebe o documento concluído quando todos terminarem.',
-  },
 ];
 
 export const signs = (type: RecipientType) => type === 'signer' || type === 'in_person_signer';
@@ -191,36 +164,9 @@ export const FIELD_TYPES: { value: FieldType; label: string; width: number; heig
   { value: 'note', label: 'Nota', width: 160, height: 40 },
 ];
 
-/** Downloads do envelope concluído; só os que o nome não explica levam uma linha de apoio. */
-export const DOWNLOADS: { kind: DocumentKind; label: string; hint?: string; suffix: string }[] = [
-  { kind: 'signed', label: 'Documento assinado', suffix: '-assinado.pdf' },
-  { kind: 'original', label: 'Documento original', suffix: '-original.pdf' },
-  { kind: 'certificate', label: 'Relatório', hint: 'Provas de integridade', suffix: '-certificado.pdf' },
-  {
-    kind: 'package',
-    label: 'Trilha completa (.zip)',
-    hint: 'Assinado, original, comprovante e carimbo do tempo',
-    suffix: '-trilha-completa.zip',
-  },
-];
-
 export const VOID_REASONS = [
   'Uma ou mais partes recusaram os termos',
   'É necessário atualizar e reenviar o documento',
-];
-
-/**
- * Cores dos destinatários (faixa à esquerda do cartão), na paleta do Orvya. No claro: Azul Profundo, verde, âmbar, Céu,
- * vermelho e Marinho. No escuro o primário vira Céu e o Marinho some no fundo: a primeira faixa fica no azul do botão
- * primário e a última no tom de série que clareia (`--chart-3`), para as seis continuarem distintas.
- */
-export const RECIPIENT_COLORS = [
-  'var(--button-primary)',
-  'var(--success)',
-  'var(--warning)',
-  'var(--identity-sky)',
-  'var(--destructive)',
-  'var(--chart-3)',
 ];
 
 export const SOURCE_LABEL: Record<string, string> = {
@@ -243,10 +189,7 @@ export function phoneNeeded(r: {
   return (
     r.channel !== 'email' ||
     (signs(r.type) &&
-      (r.authMethods.includes('sms') ||
-        r.authMethods.includes('whatsapp') ||
-        r.whatsappAuth ||
-        r.smsAuth))
+      (r.authMethods.includes('sms') || r.authMethods.includes('whatsapp') || r.whatsappAuth || r.smsAuth))
   );
 }
 

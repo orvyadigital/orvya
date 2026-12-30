@@ -2,7 +2,7 @@ import { Icon, type IconName } from '@orvya/ui';
 import type { Message, Quoted } from './api';
 import { MEDIA_LABEL } from './format';
 import { toneStyle } from './tones';
-import { useMedia, useSeen } from './useMedia';
+import { mediaPath, useMedia, useSeen } from './useMedia';
 
 /** Ícone de cada tipo de mensagem que não é texto. */
 export const TYPE_ICON: Record<string, IconName> = {
@@ -69,8 +69,7 @@ export function Quote({ quoted: q, contactName }: { quoted: Quoted; contactName:
 
 function Thumb({ id }: { id: string }) {
   const { ref, seen } = useSeen<HTMLSpanElement>();
-  // O mesmo endereço do balão da foto: se ela já foi baixada, não é pedida de novo.
-  const file = useMedia(`/whatsapp/messages/${id}/media`, seen);
+  const file = useMedia(mediaPath(id), seen);
   return (
     <span ref={ref} aria-hidden className="wa-quote-thumb">
       {file.url && <img src={file.url} alt="" />}

@@ -13,7 +13,7 @@ import {
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useConversations, type Conversation, type Message, type Summary } from './api';
+import { uniqueById, useConversations, type Conversation, type Message, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { canForward, MEDIA_LABEL, windowOpen } from './format';
 import { canSend } from './NewConversationPanel';
@@ -41,8 +41,7 @@ export function ForwardModal({
   const [q, setQ] = useState('');
   const [chosen, setChosen] = useState<Conversation[]>([]);
   const list = useConversations({ box: 'ANY', q: q || undefined });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const items = rows.filter((c, n) => rows.findIndex((x) => x.id === c.id) === n);
+  const items = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? []);
 
   /** A Meta só entrega mensagem livre a quem escreveu nas últimas 24 horas; por QR Code, não há prazo. */
   const blocked = (c: Conversation) => {

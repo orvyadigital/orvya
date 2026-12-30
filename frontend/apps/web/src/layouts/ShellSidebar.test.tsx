@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import { ShellMenuTrigger, ShellProvider, ShellSidebar } from './ShellSidebar';
-import { ShellProfileButton, ShellVersion } from './ShellUser';
+import { ShellProfileButton } from './ShellUser';
 
 afterEach(() => {
   cleanup();
@@ -162,17 +162,6 @@ it('o botão da pessoa mostra só o primeiro nome e mantém o completo no nome a
   render(<ShellProfileButton name="Maria da Silva" showName />);
   const button = screen.getByRole('button', { name: 'Maria da Silva' });
   expect(button.querySelector('span.truncate')?.textContent).toBe('Maria');
-});
-
-it('a versão em uso tem o mesmo texto no escritório e no Super Admin e some sem versão', () => {
-  const { container, rerender } = render(
-    <ShellVersion version="2026.11.3" className="text-sa-sidebar-muted" />,
-  );
-  const version = screen.getByText('Versão 2026.11.3');
-  expect(version.className).toContain('text-xs');
-  expect(version.className).toContain('text-sa-sidebar-muted');
-  rerender(<ShellVersion version={null} />);
-  expect(container.innerHTML).toBe('');
 });
 
 it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu recuado ao recarregar', () => {

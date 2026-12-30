@@ -90,29 +90,25 @@ const EMPTY: ContactFormValues = {
 
 const day = (v?: string | null) => (v ? v.slice(0, 10) : null);
 
+/** O que a API devolve do contato e não é campo do formulário. */
+const NOT_IN_FORM = [
+  'id',
+  'createdAt',
+  'createdByName',
+  'canEdit',
+  'canDelete',
+  'notificationsCount',
+  'tenantId',
+  'createdById',
+  'updatedAt',
+  'deletedAt',
+  'photoKey',
+];
+
 function toForm(c: Contact): ContactFormValues {
-  const {
-    id: _i,
-    createdAt: _c,
-    createdByName: _n,
-    canEdit: _e,
-    canDelete: _d,
-    notificationsCount: _nc,
-    ...rest
-  } = c as Contact & Record<string, unknown>;
-  void _i;
-  void _c;
-  void _n;
-  void _e;
-  void _d;
-  void _nc;
   return {
     ...EMPTY,
-    ...(Object.fromEntries(
-      Object.entries(rest).filter(
-        ([k]) => !['tenantId', 'createdById', 'updatedAt', 'deletedAt', 'photoKey'].includes(k),
-      ),
-    ) as ContactFormValues),
+    ...(Object.fromEntries(Object.entries(c).filter(([k]) => !NOT_IN_FORM.includes(k))) as ContactFormValues),
     birthDate: day(c.birthDate),
     deathDate: day(c.deathDate),
     bankAccount: c.bankAccount ?? {},
@@ -264,6 +260,14 @@ function AddressRow({
     </Card>
   );
 }
+
+type DatePath =
+  | 'birthDate'
+  | 'deathDate'
+  | 'documents.rg.issuedAt'
+  | 'documents.ctps.issuedAt'
+  | 'documents.cnh.expiresAt'
+  | 'documents.passport.expiresAt';
 
 /**
  * Formulário de contato PF/PJ numa única página (doc 01 §3.7, crawl_notas_parte6/parte8): identificação e
@@ -418,64 +422,64 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
       </div>
     );
 
-  const docField =
-    docKind === 'CPF' ? (
-      <Field
-        label="CPF"
-        error={err('documents.cpf')}
-        className={COL[3]}
-        labelExtra={
-          pf && (
-            <Button variant="link" size="inline" className="text-xs" onClick={() => setDocKind('CNPJ')}>
-              Usar CNPJ
-            </Button>
-          )
-        }
-      >
-        <Controller
-          control={control}
-          name="documents.cpf"
-          render={({ field }) => (
-            <MaskedInput
-              mask="cpf"
-              aria-label="CPF"
-              value={field.value ?? ''}
-              onChange={field.onChange}
-              placeholder="000.000.000-00"
-              invalid={!!err('documents.cpf')}
-            />
-          )}
+  const doc =
+    docKind === 'CPF'
+      ? ({ path: 'documents.cpf', mask: 'cpf', placeholder: '000.000.000-00', other: 'CNPJ' } as const)
+      : ({ path: 'documents.cnpj', mask: 'cnpj', placeholder: '00.000.000/0000-00', other: 'CPF' } as const);
+  const docField = (
+    <Field
+      label={docKind}
+      error={err(doc.path)}
+      className={COL[3]}
+      labelExtra={
+        pf && (
+          <Button variant="link" size="inline" className="text-xs" onClick={() => setDocKind(doc.other)}>
+            Usar {doc.other}
+          </Button>
+        )
+      }
+    >
+      <Controller
+        control={control}
+        name={doc.path}
+        render={({ field }) => (
+          <MaskedInput
+            mask={doc.mask}
+            aria-label={docKind}
+            value={field.value ?? ''}
+            onChange={field.onChange}
+            placeholder={doc.placeholder}
+            invalid={!!err(doc.path)}
+          />
+        )}
+      />
+    </Field>
+  );
+  const dateInput = (name: DatePath, label: string) => (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <DateInput aria-label={label} value={field.value ?? null} onChange={field.onChange} />
+      )}
+    />
+  );
+  const checkbox = (name: 'simplesNacional' | 'isDeceased', label: string) => (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <Checkbox
+          label={label}
+          name={field.name}
+          ref={field.ref}
+          checked={!!field.value}
+          onCheckedChange={(checked) => field.onChange(checked === true)}
+          onBlur={field.onBlur}
         />
-      </Field>
-    ) : (
-      <Field
-        label="CNPJ"
-        error={err('documents.cnpj')}
-        className={COL[3]}
-        labelExtra={
-          pf && (
-            <Button variant="link" size="inline" className="text-xs" onClick={() => setDocKind('CPF')}>
-              Usar CPF
-            </Button>
-          )
-        }
-      >
-        <Controller
-          control={control}
-          name="documents.cnpj"
-          render={({ field }) => (
-            <MaskedInput
-              mask="cnpj"
-              aria-label="CNPJ"
-              value={field.value ?? ''}
-              onChange={field.onChange}
-              placeholder="00.000.000/0000-00"
-              invalid={!!err('documents.cnpj')}
-            />
-          )}
-        />
-      </Field>
-    );
+      )}
+    />
+  );
   const profileField = (
     <Field label="Perfil" htmlFor="c-profile" className={pf ? COL[3] : COL[2]}>
       <Controller
@@ -569,30 +573,10 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                       />
                     </Field>
                     <Field label="Emissão do RG" className={COL[2]}>
-                      <Controller
-                        control={control}
-                        name="documents.rg.issuedAt"
-                        render={({ field }) => (
-                          <DateInput
-                            aria-label="RG emissão"
-                            value={field.value ?? null}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
+                      {dateInput('documents.rg.issuedAt', 'RG emissão')}
                     </Field>
                     <Field label="Nascimento" className={COL[2]}>
-                      <Controller
-                        control={control}
-                        name="birthDate"
-                        render={({ field }) => (
-                          <DateInput
-                            aria-label="Data de nascimento"
-                            value={field.value ?? null}
-                            onChange={field.onChange}
-                          />
-                        )}
-                      />
+                      {dateInput('birthDate', 'Data de nascimento')}
                     </Field>
                     <Field label="Tratamento" htmlFor="c-treat" className={COL[2]}>
                       <Select
@@ -653,20 +637,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                       <TextInput id="c-origin" {...register('origin')} placeholder="Ex.: indicação, site" />
                     </Field>
                     <div className={cn(COL[6], '@3xl/contact:self-end @3xl/contact:pb-2')}>
-                      <Controller
-                        control={control}
-                        name={'simplesNacional'}
-                        render={({ field }) => (
-                          <Checkbox
-                            label="Optante pelo Simples Nacional"
-                            name={field.name}
-                            ref={field.ref}
-                            checked={!!field.value}
-                            onCheckedChange={(checked) => field.onChange(checked === true)}
-                            onBlur={field.onBlur}
-                          />
-                        )}
-                      />
+                      {checkbox('simplesNacional', 'Optante pelo Simples Nacional')}
                     </div>
                   </div>
                 )}
@@ -861,35 +832,10 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                       <TextInput id="c-code" {...register('code')} placeholder="Código interno" />
                     </Field>
                     <div className={cn(COL[12], 'flex flex-wrap items-end gap-x-6 gap-y-3')}>
-                      <div className="pb-2">
-                        <Controller
-                          control={control}
-                          name={'isDeceased'}
-                          render={({ field }) => (
-                            <Checkbox
-                              label="Contato falecido?"
-                              name={field.name}
-                              ref={field.ref}
-                              checked={!!field.value}
-                              onCheckedChange={(checked) => field.onChange(checked === true)}
-                              onBlur={field.onBlur}
-                            />
-                          )}
-                        />
-                      </div>
+                      <div className="pb-2">{checkbox('isDeceased', 'Contato falecido?')}</div>
                       {isDeceased && (
                         <Field label="Data do óbito" error={err('deathDate')} className="w-44">
-                          <Controller
-                            control={control}
-                            name="deathDate"
-                            render={({ field }) => (
-                              <DateInput
-                                aria-label="Data do óbito"
-                                value={field.value ?? null}
-                                onChange={field.onChange}
-                              />
-                            )}
-                          />
+                          {dateInput('deathDate', 'Data do óbito')}
                         </Field>
                       )}
                     </div>
@@ -911,19 +857,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                       <Field label="Série">
                         <TextInput aria-label="CTPS série" {...register('documents.ctps.series')} />
                       </Field>
-                      <Field label="Emissão">
-                        <Controller
-                          control={control}
-                          name="documents.ctps.issuedAt"
-                          render={({ field }) => (
-                            <DateInput
-                              aria-label="CTPS emissão"
-                              value={field.value ?? null}
-                              onChange={field.onChange}
-                            />
-                          )}
-                        />
-                      </Field>
+                      <Field label="Emissão">{dateInput('documents.ctps.issuedAt', 'CTPS emissão')}</Field>
                       <Field label="UF">
                         <Select
                           aria-label="CTPS UF"
@@ -969,17 +903,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                         />
                       </Field>
                       <Field label="Vencimento">
-                        <Controller
-                          control={control}
-                          name="documents.cnh.expiresAt"
-                          render={({ field }) => (
-                            <DateInput
-                              aria-label="CNH vencimento"
-                              value={field.value ?? null}
-                              onChange={field.onChange}
-                            />
-                          )}
-                        />
+                        {dateInput('documents.cnh.expiresAt', 'CNH vencimento')}
                       </Field>
                     </DocBlock>
                     <DocBlock
@@ -1033,17 +957,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                         />
                       </Field>
                       <Field label="Vencimento">
-                        <Controller
-                          control={control}
-                          name="documents.passport.expiresAt"
-                          render={({ field }) => (
-                            <DateInput
-                              aria-label="Passaporte vencimento"
-                              value={field.value ?? null}
-                              onChange={field.onChange}
-                            />
-                          )}
-                        />
+                        {dateInput('documents.passport.expiresAt', 'Passaporte vencimento')}
                       </Field>
                     </DocBlock>
                   </div>

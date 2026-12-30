@@ -22,7 +22,7 @@ import {
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { isImporting, keys, useConnections, useMetaTemplates, type AiMode, type Connection } from './api';
 import { ConnectionModal } from './ConnectionModal';
 import { QrCare, ConnectQrModal } from './ConnectQrModal';
@@ -66,7 +66,10 @@ export function WhatsAppSettings() {
   if (overview.isError) return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
   if (!overview.data) return <Skeleton count={4} height={64} />;
   const { limit, used, signup, qr, items } = overview.data;
-  const connected = (connection: Connection) => setEditing({ connection, fresh: true });
+  const connected = (connection: Connection) => {
+    setReconnecting(null);
+    setEditing({ connection, fresh: true });
+  };
   // Sem nenhum número conectado, conectar vem antes dos números antigos; depois, vai para o fim.
   const connect = (
     <Section title={used ? 'Conectar outro número' : 'Escolha como conectar'}>
@@ -104,10 +107,7 @@ export function WhatsAppSettings() {
         <ConnectQrModal
           reconnect={reconnecting}
           onClose={() => setReconnecting(null)}
-          onConnected={(connection) => {
-            setReconnecting(null);
-            connected(connection);
-          }}
+          onConnected={connected}
         />
       )}
       {reconnecting && reconnecting.mode !== 'QR' && signup && (
@@ -115,10 +115,7 @@ export function WhatsAppSettings() {
           mode={reconnecting.mode}
           signup={signup}
           onClose={() => setReconnecting(null)}
-          onConnected={(connection) => {
-            setReconnecting(null);
-            connected(connection);
-          }}
+          onConnected={connected}
         />
       )}
       {editing && (
@@ -174,8 +171,8 @@ function ConnectionCard({
     c.accessMode === 'ALL'
       ? 'Todo o escritório'
       : [
-          c.userIds.length && `${c.userIds.length} ${c.userIds.length === 1 ? 'pessoa' : 'pessoas'}`,
-          c.teamIds.length && `${c.teamIds.length} ${c.teamIds.length === 1 ? 'equipe' : 'equipes'}`,
+          c.userIds.length && plural(c.userIds.length, 'pessoa', 'pessoas'),
+          c.teamIds.length && plural(c.teamIds.length, 'equipe', 'equipes'),
         ]
           .filter(Boolean)
           .join(' e ') || 'Só administradores';

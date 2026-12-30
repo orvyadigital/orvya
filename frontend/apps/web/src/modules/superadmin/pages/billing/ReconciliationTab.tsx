@@ -1,4 +1,3 @@
-import { TabPanel, COLUMN_WIDTH } from '@orvya/ui';
 import { useState } from 'react';
 import { WebhooksPanel } from './WebhooksPanel';
 import { invoicePath } from '../../paths';
@@ -14,6 +13,7 @@ import {
   Pagination,
   Select,
   Table,
+  TabPanel,
   Tabs,
   Textarea,
   Toolbar,
@@ -21,6 +21,7 @@ import {
   useToast,
   type FilterGroup,
   type ToastResult,
+  COLUMN_WIDTH,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, plural } from '@/lib/format';
@@ -100,6 +101,8 @@ const ITEM_GROUPS: FilterGroup[] = [
   },
 ];
 
+const running = (r: Run) => r.status === 'RUNNING' || r.status === 'QUEUED';
+
 const snap = (s: Record<string, unknown> | null) =>
   s ? (
     <span>
@@ -130,7 +133,6 @@ export function ReconciliationTab() {
   const [scope, setScope] = useState<'PLATFORM' | 'TENANTS'>('PLATFORM');
   // A conferência roda em segundo plano: o aviso do envio segue a execução até o resultado.
   const [tracking, setTracking] = useState<OperationTracking | null>(null);
-  const running = (r: Run) => r.status === 'RUNNING' || r.status === 'QUEUED';
   const finish = (r: Run): ToastResult => {
     if (r.status === 'DONE_WITH_ERRORS')
       return {
@@ -256,8 +258,7 @@ function Runs({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> })
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<AdminPage<Run>>('/superadmin/billing/reconciliation/runs', query, { signal }),
     placeholderData: keepPreviousData,
-    refetchInterval: (qq) =>
-      qq.state.data?.data.some((r) => r.status === 'RUNNING' || r.status === 'QUEUED') ? 3000 : false,
+    refetchInterval: (qq) => (qq.state.data?.data.some(running) ? 3000 : false),
   });
   const listing = adminListing(q, f, {
     title: 'Nenhuma conferência executada ainda',

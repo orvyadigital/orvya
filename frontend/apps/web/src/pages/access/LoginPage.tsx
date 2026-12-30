@@ -6,10 +6,16 @@ import { FieldError } from '@orvya/ui/shadcn/field';
 import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin } from '@/lib/origin';
-import { siteUrl } from '@/lib/siteLinks';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
-import { AccessCard, AccessHeaderLink, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
+import {
+  AccessCard,
+  AccessConsent,
+  AccessHeaderLink,
+  AccessHeading,
+  AccessOr,
+  AccessPage,
+} from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
 import { useAccessPreview } from './accessPreview';
 import { carriedEmail, freeTrial, safeNext, useAccessSettings } from './accessData';
@@ -96,7 +102,6 @@ export default function LoginPage() {
 
   return (
     <AccessPage
-      showcase="login"
       headerEnd={
         settings.data?.signupEnabled ? (
           <AccessHeaderLink to="/signup" onClick={() => preview?.go('signup-identity')}>
@@ -227,17 +232,7 @@ export default function LoginPage() {
             </Link>
           </p>
         </div>
-        <p className="access-legal text-center">
-          Ao acessar, você aceita os{' '}
-          <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
-            Termos de Uso
-          </a>{' '}
-          e a{' '}
-          <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
-            Política de Privacidade
-          </a>{' '}
-          do Orvya.
-        </p>
+        <AccessConsent action="Ao acessar" center />
       </AccessCard>
     </AccessPage>
   );

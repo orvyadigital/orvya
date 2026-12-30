@@ -21,6 +21,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { useSaPerms } from '../../ui';
+import { wholeNumber } from './queries';
 
 /** Versão da base jurídica, como o servidor devolve (LegalBaseAdmin::versionView). */
 interface LegalVersion {
@@ -100,10 +101,20 @@ const BUDGET_LABEL: Record<Budget, string> = {
   deepBudget: 'Análise profunda',
   triageBudget: 'Triagem de publicações',
 };
+const BUDGETS = Object.keys(BUDGET_LABEL) as Budget[];
+
+/** Quanto há na base, da versão ativa e da pré-visualização do arquivo enviado. */
+const sizeItems = (
+  b: Pick<LegalVersion, 'sectionCount' | 'verifyCount' | 'verifySections' | 'tokens' | 'coreTokens'>,
+): [string, string][] => [
+  ['Trechos', num(b.sectionCount)],
+  ['Itens "(verificar)"', `${num(b.verifyCount)} em ${num(b.verifySections)} trechos`],
+  ['Tamanho', `${num(b.tokens)} tokens (núcleo fixo: ${num(b.coreTokens)})`],
+];
 
 /** As seções que não cabem nos orçamentos atuais, por uso, e o orçamento que resolve. */
 function LeftOutList({ items }: { items: LeftOut[] }) {
-  const raise = (Object.keys(BUDGET_LABEL) as Budget[]).flatMap((k) => {
+  const raise = BUDGETS.flatMap((k) => {
     const needed = Math.max(0, ...items.filter((i) => i.setting === k).map((i) => i.needed));
     return needed ? [`${BUDGET_LABEL[k]} em pelo menos ${num(needed)}`] : [];
   });
@@ -219,9 +230,7 @@ function ActiveCard({
               ['Versão', `${active.version}${active.label ? ` (${active.label})` : ''}`],
               ['Data da base', date(active.baseDate)],
               ['Ativa desde', active.activatedAt ? dateTime(active.activatedAt) : null],
-              ['Trechos', num(active.sectionCount)],
-              ['Itens "(verificar)"', `${num(active.verifyCount)} em ${num(active.verifySections)} trechos`],
-              ['Tamanho', `${num(active.tokens)} tokens (núcleo fixo: ${num(active.coreTokens)})`],
+              ...sizeItems(active),
             ]}
           />
         ) : (
@@ -336,17 +345,7 @@ function UploadCard() {
         />
         {preview && (
           <>
-            <DescriptionList
-              items={[
-                ['Data da base', date(preview.baseDate)],
-                ['Trechos', num(preview.sectionCount)],
-                [
-                  'Itens "(verificar)"',
-                  `${num(preview.verifyCount)} em ${num(preview.verifySections)} trechos`,
-                ],
-                ['Tamanho', `${num(preview.tokens)} tokens (núcleo fixo: ${num(preview.coreTokens)})`],
-              ]}
-            />
+            <DescriptionList items={[['Data da base', date(preview.baseDate)], ...sizeItems(preview)]} />
             {preview.sameAsVersion !== null && (
               <Banner tone="warning">Este arquivo já foi enviado: é a versão {preview.sameAsVersion}.</Banner>
             )}
@@ -527,14 +526,19 @@ function BudgetCard({ settings, defaults }: { settings: LegalSettings; defaults:
   const [draft, setDraft] = useState(settings);
   const [saving, setSaving] = useState(false);
   useEffect(() => setDraft(settings), [settings]);
-  const field = (k: Budget, label: string, hint: string) => (
-    <Field label={label} htmlFor={`legal-${k}`} hint={`${hint} Padrão: ${num(defaults[k])}.`}>
+  const field = (k: Budget) => (
+    <Field
+      key={k}
+      label={BUDGET_LABEL[k]}
+      htmlFor={`legal-${k}`}
+      hint={`Tokens de trechos. Padrão: ${num(defaults[k])}.`}
+    >
       <TextInput
         id={`legal-${k}`}
         inputMode="numeric"
         disabled={!canWrite}
         value={String(draft[k])}
-        onChange={(e) => setDraft({ ...draft, [k]: Number(e.target.value.replace(/\D/g, '')) || 0 })}
+        onChange={(e) => setDraft({ ...draft, [k]: wholeNumber(e.target.value) })}
       />
     </Field>
   );
@@ -565,11 +569,7 @@ function BudgetCard({ settings, defaults }: { settings: LegalSettings; defaults:
           O núcleo (Partes 0 e 1, seção 5.7 e Anexo D) vai sempre, com cache. Os demais trechos são escolhidos
           pela busca, até o limite de tokens abaixo. Mais tokens custam mais créditos por pergunta.
         </p>
-        <div className="grid gap-3 md:grid-cols-3">
-          {field('budget', BUDGET_LABEL.budget, 'Tokens de trechos.')}
-          {field('deepBudget', BUDGET_LABEL.deepBudget, 'Tokens de trechos.')}
-          {field('triageBudget', BUDGET_LABEL.triageBudget, 'Tokens de trechos.')}
-        </div>
+        <div className="grid gap-3 md:grid-cols-3">{BUDGETS.map(field)}</div>
         <Switch
           checked={draft.deepFull}
           disabled={!canWrite}

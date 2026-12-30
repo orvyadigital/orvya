@@ -8,6 +8,7 @@ import {
   AccessPreviewCtx,
   isAccessPreviewMessage,
   isAccessPreviewScreen,
+  PREVIEW_EMAIL,
   type AccessPreviewMessage,
   type AccessPreviewScreen,
 } from './accessPreview';
@@ -106,7 +107,7 @@ function previewMe(me: Me, offer?: { trialEnabled: boolean; trialDays: number })
       id: 'previa',
       name: 'Maria Silva',
       nickname: null,
-      email: 'maria@escritorio.com.br',
+      email: PREVIEW_EMAIL,
       welcomeOabPending: true,
       platformRole: 'NONE',
       platformAreas: [],

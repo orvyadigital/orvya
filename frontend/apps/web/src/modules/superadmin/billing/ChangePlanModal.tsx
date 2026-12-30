@@ -1,5 +1,4 @@
-import { effectivePlanPromo } from '@orvya/shared';
-import type { PlanChangePreview } from '@orvya/shared';
+import { effectivePlanPromo, type PlanChangePreview } from '@orvya/shared';
 import { PlanChangeSummary } from '@/modules/plan/components/PlanChangeSummary';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
@@ -140,7 +139,7 @@ export function ChangePlanModal({
             placeholder="Selecione"
             value={planCode}
             onChange={(e) => setPlanCode(e.target.value)}
-            options={(plans.data ?? []).map((p) => ({ value: p.code, label: `${p.name}` }))}
+            options={(plans.data ?? []).map((p) => ({ value: p.code, label: p.name }))}
           />
         </Field>
         <Field label="Ciclo" required>

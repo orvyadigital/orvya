@@ -77,13 +77,15 @@ export function tagFilterGroup(tags: TagRef[] | undefined): FilterGroup | null {
   };
 }
 
-/** Listas e fichas que mostram etiquetas, para atualizar depois de etiquetar. */
+/** Chave das consultas das listas e fichas que mostram etiquetas. */
+export const TAGGED_KEYS: Record<TagEntity, string> = {
+  CONTACT: 'contacts',
+  MATTER: 'matters',
+  CONSULTATION: 'consultations',
+};
+
+/** Atualiza as listas e as fichas depois de etiquetar. */
 export function invalidateTagged(qc: QueryClient, entity: TagEntity) {
   void qc.invalidateQueries({ queryKey: tagsKey });
-  const keys: Record<TagEntity, string> = {
-    CONTACT: 'contacts',
-    MATTER: 'matters',
-    CONSULTATION: 'consultations',
-  };
-  void qc.invalidateQueries({ queryKey: [keys[entity]] });
+  void qc.invalidateQueries({ queryKey: [TAGGED_KEYS[entity]] });
 }

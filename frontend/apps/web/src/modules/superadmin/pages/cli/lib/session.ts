@@ -73,11 +73,8 @@ export class Session {
     process: '',
     folder: '',
     busy: false,
-    title: '',
     cols: 80,
     rows: 24,
-    /** Já apareceu na tela e tem o tamanho dela. */
-    open: false,
     /** O shell terminou, com este código. */
     ended: null as { code: number } | null,
     /** Saída nova ou campainha com o terminal fora da vista. */
@@ -85,7 +82,6 @@ export class Session {
     rang: false,
     flash: false,
     progress: null as { value: number | null; tone: 'accent' | 'danger' | 'warning' } | null,
-    selected: false,
     recording: null as number | null,
     last: null as { code: number; took: number | null } | null,
     found: null as { index: number; count: number } | null,
@@ -152,10 +148,8 @@ export class Session {
       this.keep('r', `${cols}x${rows}`);
       if (!this.replaying) host.resized(this);
     });
-    term.onTitleChange((title) => (this.state.title = title.slice(0, 200)));
     term.onBell(() => !this.replaying && host.rang(this));
     term.onSelectionChange(() => {
-      this.state.selected = term.hasSelection();
       if (preferences.copyOnSelect && term.hasSelection()) host.copied(term.getSelection());
     });
     term.onScroll(() => this.look());
@@ -244,7 +238,6 @@ export class Session {
       this.slide();
       void this.illustrate();
     }
-    this.state.open = true;
     this.visible = true;
     this.state.news = this.state.rang = false;
     this.draw();
@@ -341,15 +334,15 @@ export class Session {
   /** O servidor vai mandar a saída guardada: do começo, com a tela limpa, ou só o que faltou. */
   replay({ start, end, fresh, modes, sizes }: Replay): void {
     if (fresh) {
-      this.write('', () => this.clean());
-      if (modes) this.write(modes);
+      this.term.write('', () => this.clean());
+      if (modes) this.term.write(modes);
       this.sizes = [...sizes];
     }
     this.position = this.painted = this.confirmed = start;
     this.exit = null;
     this.until = end;
     this.replaying = end > start || fresh;
-    if (this.replaying && end === start) this.write('', () => this.settle());
+    if (this.replaying && end === start) this.term.write('', () => this.settle());
   }
 
   private clean(): void {
@@ -373,13 +366,13 @@ export class Session {
       // Na saída guardada, cada trecho é desenhado no tamanho em que foi escrito, e no fim tudo se ajusta ao desta tela.
       while (this.sizes.length && this.sizes[0][0] <= this.position) {
         const [, cols, rows] = this.sizes.shift()!;
-        this.write('', () => this.term.resize(cols, rows));
+        this.term.write('', () => this.term.resize(cols, rows));
       }
       const length = this.sizes.length
         ? Math.min(bytes.length, this.sizes[0][0] - this.position)
         : bytes.length;
       const end = (this.position += length);
-      this.write(bytes.subarray(0, length), () => {
+      this.term.write(bytes.subarray(0, length), () => {
         this.painted = Math.max(this.painted, end);
         this.confirm(end);
         this.settle();
@@ -389,10 +382,6 @@ export class Session {
     }
     if (document.hidden && this.position - this.painted < HIDDEN) this.confirm(this.position);
     if (!this.visible && !this.replaying) this.state.news = true;
-  }
-
-  private write(data: string | Uint8Array, done?: () => void): void {
-    this.term.write(data, done);
   }
 
   private confirm(position: number): void {
@@ -409,7 +398,7 @@ export class Session {
   /** O shell terminou; o aviso pode chegar antes do fim da saída. */
   stop(code: number, end: number): void {
     this.exit = { code, end };
-    this.write('', () => this.finish());
+    this.term.write('', () => this.finish());
   }
 
   private finish(): void {

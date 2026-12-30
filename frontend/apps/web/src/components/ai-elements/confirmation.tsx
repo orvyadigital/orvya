@@ -50,21 +50,6 @@ export const ConfirmationTitle = ({ className, ...props }: ConfirmationTitleProp
   <AlertDescription className={cn('inline', className)} {...props} />
 );
 
-export type ConfirmationRequestProps = {
-  children?: ReactNode;
-};
-
-export const ConfirmationRequest = ({ children }: ConfirmationRequestProps) => {
-  const { state } = useConfirmation();
-
-  // Only show when approval is requested
-  if (state !== 'approval-requested') {
-    return null;
-  }
-
-  return children;
-};
-
 const RESPONDED: ToolState[] = ['approval-responded', 'output-denied', 'output-available'];
 
 export type ConfirmationAcceptedProps = {
@@ -76,21 +61,6 @@ export const ConfirmationAccepted = ({ children }: ConfirmationAcceptedProps) =>
 
   // Only show when approved and in response states
   if (!approval?.approved || !RESPONDED.includes(state)) {
-    return null;
-  }
-
-  return children;
-};
-
-export type ConfirmationRejectedProps = {
-  children?: ReactNode;
-};
-
-export const ConfirmationRejected = ({ children }: ConfirmationRejectedProps) => {
-  const { approval, state } = useConfirmation();
-
-  // Only show when rejected and in response states
-  if (approval?.approved !== false || !RESPONDED.includes(state)) {
     return null;
   }
 

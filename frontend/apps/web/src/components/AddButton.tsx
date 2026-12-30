@@ -8,20 +8,8 @@ import { Button, Icon, type ButtonProps } from '@orvya/ui';
 export const AddButton = forwardRef<
   HTMLButtonElement,
   Omit<ButtonProps, 'icon' | 'iconRight' | 'children'> & { label: string }
->(function AddButton({ label, title, className, variant = 'default', size = 'sm', ...props }, ref) {
-  // `title` (ex.: motivo de estar desabilitado) substitui a dica; o nome acessível continua sendo o rótulo.
-  return (
-    <AddActionButton
-      ref={ref}
-      text={label}
-      label={label}
-      title={title ?? label}
-      variant={variant}
-      size={size === 'icon-sm' ? 'sm' : size === 'icon-xs' ? 'xs' : size === 'icon-lg' ? 'lg' : size}
-      className={className}
-      {...props}
-    />
-  );
+>(function AddButton({ label, ...props }, ref) {
+  return <AddActionButton ref={ref} text={label} {...props} />;
 });
 
 /**
@@ -34,6 +22,7 @@ export const AddActionButton = forwardRef<
   Omit<ButtonProps, 'icon' | 'iconRight' | 'children'> & { text: string; label?: string }
 >(function AddActionButton({ text, label, size, title, ...props }, ref) {
   const name = label ?? text;
+  // `title` (ex.: motivo de estar desabilitado) substitui a dica; o nome acessível continua sendo o rótulo.
   return (
     <Button
       ref={ref}

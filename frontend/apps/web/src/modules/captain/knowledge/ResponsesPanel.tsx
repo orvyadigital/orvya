@@ -53,8 +53,8 @@ export default function ResponsesPanel({ assistantId }: { assistantId: string })
     if (q.data && page > lastPage) setPage(lastPage);
   }, [q.data, page, lastPage]);
 
-  const keys = [responsesKey(assistantId, filter, page)];
-  const invalidate = [['captain', 'responses', assistantId] as const, ...keys];
+  // Todos os filtros e páginas: a pergunta muda de lista ao ser aprovada, recusada ou excluída.
+  const invalidate = [['captain', 'responses', assistantId]];
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
   const changeFilter = (next: Filter) => {
     setFilter(next);

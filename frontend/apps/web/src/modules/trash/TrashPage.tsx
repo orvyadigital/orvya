@@ -41,7 +41,7 @@ export default function TrashPage() {
   const qc = useQueryClient();
   const perms = usePerms();
   const [sp, setSp] = useSearchParams();
-  const type = (TABS.find((t) => t.key === sp.get('type'))?.key ?? 'CONTACT') as TrashType;
+  const { key: type, label } = TABS.find((t) => t.key === sp.get('type')) ?? TABS[0];
   const {
     query: q,
     rows: items,
@@ -83,10 +83,10 @@ export default function TrashPage() {
           <Button
             variant="outline"
             iconRight={<Icon name="angle-down" />}
-            aria-label={`Tipo de registro: ${TABS.find((t) => t.key === type)?.label ?? ''}`}
+            aria-label={`Tipo de registro: ${label}`}
             {...p}
           >
-            {TABS.find((t) => t.key === type)?.label}
+            {label}
           </Button>
         )}
         items={TABS.map((t) => ({

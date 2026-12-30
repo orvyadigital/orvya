@@ -102,13 +102,21 @@ const TOP_PAGES = new Set([
   'lawsuit-search/results',
   ...CRM_PAGES.map(({ slug }) => `crm/${slug}`),
 ]);
+/** Módulos em que o segundo elo é um registro: o nome dele vem do h1 e, sem ele, vale o nome genérico daqui. */
+const ENTITIES: Record<string, string> = {
+  contacts: 'Contato',
+  matters: 'Processo',
+  consultations: 'Atendimento',
+  calculos: 'Cálculo',
+  workflows: 'Workflow',
+  publications: 'Publicação',
+};
 type Crumb = { path: string; title: string };
-const normalize = (title: string) => title.trim();
 
 /** Trilha da estrutura da página: filtros, abas em querystring e visitas anteriores não criam repetições. */
 export function NavigationBreadcrumb() {
   const { pathname } = useLocation();
-  const [heading, setHeading] = useState<{ path: string; title: string } | null>(null);
+  const [heading, setHeading] = useState<Crumb | null>(null);
   useEffect(() => {
     const root = document.querySelector('[data-page-content]');
     if (!root) return;
@@ -117,16 +125,14 @@ export function NavigationBreadcrumb() {
       frame = 0;
       // `data-breadcrumb-skip`: cabeçalho repetido de uma seção (o "Configurações" do menu lateral), que não
       // nomeia a página atual.
-      const title = [...root.querySelectorAll('h1')]
-        .find((node) => !node.closest('[role="dialog"], [role="alertdialog"], [data-breadcrumb-skip]'))
-        ?.textContent?.replace(/\s+/g, ' ')
-        .trim();
-      setHeading((previous) => {
-        const next = title ? normalize(title) : '';
-        return previous?.path === pathname && previous.title === next
-          ? previous
-          : { path: pathname, title: next };
-      });
+      const title =
+        [...root.querySelectorAll('h1')]
+          .find((node) => !node.closest('[role="dialog"], [role="alertdialog"], [data-breadcrumb-skip]'))
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? '';
+      setHeading((previous) =>
+        previous?.path === pathname && previous.title === title ? previous : { path: pathname, title },
+      );
     };
     const observer = new MutationObserver(() => {
       frame ||= requestAnimationFrame(read);
@@ -163,39 +169,24 @@ export function NavigationBreadcrumb() {
     SECTIONS[section] ?? (section === 'lawsuit-search' ? 'Consultas judiciais' : currentTitle || 'Página');
   const items: Crumb[] = [{ path: '/app/workspace', title: 'Início' }];
   const add = (path: string, title: string) => {
-    if (!items.some((item) => item.path === path)) items.push({ path, title: normalize(title) });
+    if (!items.some((item) => item.path === path)) items.push({ path, title });
   };
   // Abas de Configurações que moram em outros módulos ficam sob Configurações na trilha.
   const standaloneAdminPage = section === 'workflows' || pathname === '/app/documents/templates';
   if (standaloneAdminPage) add('/app/config', 'Configurações');
   if (section !== 'workspace' && pathname !== '/app/documents/templates')
     add(`/app/${section}`, sectionTitle);
-  const entitySections = ['contacts', 'matters', 'consultations', 'calculos', 'workflows', 'publications'];
   const second = parts.slice(0, 2).join('/');
   // Os detalhes do envelope ficam direto sob Assinatura digital: /app/odsign/envelopes só redireciona para a lista.
   const skipSecond = second === 'odsign/envelopes';
-  if (parts.length > 1) {
-    if (PAGES[second]) add(`/app/${second}`, PAGES[second]);
-    else if (entitySections.includes(section)) {
-      // Na aba do contato o h1 é o nome dele; na edição o h1 é "Editar contato" e o elo do contato fica genérico.
-      const title = parts.length === 2 || (section === 'contacts' && parts[2] !== 'edit') ? currentTitle : '';
-      add(
-        `/app/${second}`,
-        title ||
-          ({
-            contacts: 'Contato',
-            matters: 'Processo',
-            consultations: 'Atendimento',
-            calculos: 'Cálculo',
-            workflows: 'Workflow',
-            publications: 'Publicação',
-          }[section] ??
-            'Detalhes'),
-      );
-    } else if (!skipSecond) add(`/app/${second}`, currentTitle || TABS[parts[1]] || sectionTitle);
-    if (parts.length > 2 && second !== 'workspace/lists')
-      add(pathname, TABS[parts.at(-1)!] || currentTitle || 'Detalhes');
-  }
+  if (PAGES[second]) add(`/app/${second}`, PAGES[second]);
+  else if (ENTITIES[section]) {
+    // Na aba do contato o h1 é o nome dele; na edição o h1 é "Editar contato" e o elo do contato fica genérico.
+    const title = parts.length === 2 || (section === 'contacts' && parts[2] !== 'edit') ? currentTitle : '';
+    add(`/app/${second}`, title || ENTITIES[section]);
+  } else if (!skipSecond) add(`/app/${second}`, currentTitle || TABS[parts[1]] || sectionTitle);
+  if (parts.length > 2 && second !== 'workspace/lists')
+    add(pathname, TABS[parts.at(-1)!] || currentTitle || 'Detalhes');
   // A página raiz é nomeada pelo módulo, evitando duplicar o mesmo h1.
   return (
     <div className="mb-4">

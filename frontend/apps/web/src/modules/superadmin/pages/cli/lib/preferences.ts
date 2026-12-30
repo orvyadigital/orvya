@@ -45,6 +45,8 @@ const isWindows = typeof navigator !== 'undefined' && /Win/.test(navigator.platf
 export const isTouch = (): boolean => window.matchMedia('(pointer: coarse)').matches;
 
 export const SIZES = { least: 8, most: 32, usual: 14 };
+/** A largura do painel lateral, em px. */
+export const PANEL = { least: 280, most: 720, usual: 380 };
 export const LINES = [1, 1.15, 1.3, 1.5];
 export const SCROLLBACK = [1000, 5000, 10_000, 50_000];
 
@@ -77,7 +79,7 @@ const DEFAULTS: Preferences = {
   leave: true,
   idle: 30,
   keep: 480,
-  panel: 380,
+  panel: PANEL.usual,
   keys: {},
 };
 
@@ -98,7 +100,7 @@ const ACCEPTED: Partial<Record<keyof Preferences, (value: never) => boolean>> = 
   bell: (v: string) => ['visual', 'sound', 'off'].includes(v),
   idle: (v: number) => IDLE_MINUTES.includes(v),
   keep: (v: number) => KEEP_MINUTES.includes(v),
-  panel: (v: number) => v >= 280 && v <= 720,
+  panel: (v: number) => v >= PANEL.least && v <= PANEL.most,
   keys: (v: Record<string, unknown>) => v !== null && Object.values(v).every((k) => typeof k === 'string'),
 };
 

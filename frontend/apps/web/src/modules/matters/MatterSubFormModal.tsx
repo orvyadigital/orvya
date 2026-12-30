@@ -36,7 +36,7 @@ import { applyApiErrors } from '@/lib/forms';
 import { isCivilDate, splitDateTime, todayIso } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { CaptainRewriteButton } from '@/modules/captain/CaptainRewrite';
-import { instanceLabel, type MatterInstanceRow, type Movement } from './types';
+import { INSTANCE_KIND_LABEL, instanceLabel, type MatterInstanceRow, type Movement } from './types';
 
 const VALIDATION = 'Revise os campos indicados';
 
@@ -166,11 +166,7 @@ export function MovementModal({
             />
           </Field>
         )}
-        <Field
-          label="Andamento"
-          required
-          error={errors.contentHtml}
-        >
+        <Field label="Andamento" required error={errors.contentHtml}>
           <RichTextEditor
             value={html}
             onChange={setHtml}
@@ -178,12 +174,7 @@ export function MovementModal({
             ariaLabel="Texto do andamento"
           />
           <div className="flex empty:hidden">
-            <CaptainRewriteButton
-              format="html"
-              value={html}
-              onApply={setHtml}
-              matterId={matter?.id ?? null}
-            />
+            <CaptainRewriteButton value={html} onApply={setHtml} matterId={matter?.id ?? null} />
           </div>
         </Field>
         <FormRow>
@@ -242,7 +233,7 @@ function InstanceModal({
   const refreshMe = useRefreshMe();
   const [mode, setMode] = useState<'AUTO' | 'MANUAL'>('AUTO');
   const [parentId, setParentId] = useState('ROOT');
-  const [instance, setInstance] = useState<string>(kind === 'APPEAL' ? 'SECOND' : 'SECOND');
+  const [instance, setInstance] = useState<string>('SECOND');
   const [court, setCourt] = useState<AcOption | null>(null);
   const [searchType, setSearchType] = useState<string>('');
   const [cnj, setCnj] = useState('');
@@ -257,7 +248,8 @@ function InstanceModal({
   const used = me.plan?.usage.monitoredLawsuits ?? 0;
   const noSlots = limit - used < 1;
   const [monitor, setMonitor] = useState(false);
-  const title = kind === 'APPEAL' ? 'Adicionar recurso' : 'Adicionar desdobramento';
+  const kindLabel = INSTANCE_KIND_LABEL[kind];
+  const title = `Adicionar ${kindLabel.toLowerCase()}`;
   const instanceOpts = INSTANCES.filter((i) =>
     kind === 'APPEAL' ? i !== 'FIRST' && i !== 'OTHER' : i !== 'OTHER',
   ).map((i) => ({ value: i, label: INSTANCE_LABEL[i] }));
@@ -265,7 +257,7 @@ function InstanceModal({
     { value: 'ROOT', label: instanceLabel(inst.data?.root.instance) || '1º Grau' },
     ...(inst.data?.items ?? []).map((c) => ({
       value: c.id,
-      label: `${c.kind === 'APPEAL' ? 'Recurso' : 'Desdobramento'} — ${instanceLabel(c.instance)}${c.court ? ` (${c.court.code})` : ''}`,
+      label: `${INSTANCE_KIND_LABEL[c.kind]} — ${instanceLabel(c.instance)}${c.court ? ` (${c.court.code})` : ''}`,
     })),
   ];
 
@@ -284,7 +276,7 @@ function InstanceModal({
       if (Object.keys(errs).length) return toast.error(VALIDATION);
       setBusy(true);
       const toastId = toast.loading(
-        `${mode === 'AUTO' ? 'Buscando no tribunal e adicionando' : 'Adicionando'} ${kind === 'APPEAL' ? 'recurso' : 'desdobramento'}…`,
+        `${mode === 'AUTO' ? 'Buscando no tribunal e adicionando' : 'Adicionando'} ${kindLabel.toLowerCase()}…`,
       );
       try {
         const r = await api.post<{ found?: boolean; isMonitored: boolean }>(
@@ -313,7 +305,7 @@ function InstanceModal({
             'Processo não localizado no tribunal. O vínculo foi registrado com falha de conexão.',
             { id: toastId },
           );
-        else toast.success(`${kind === 'APPEAL' ? 'Recurso' : 'Desdobramento'} adicionado.`, { id: toastId });
+        else toast.success(`${kindLabel} adicionado.`, { id: toastId });
         onSaved?.(r);
         editor.commit();
         onClose();
@@ -464,7 +456,7 @@ export default function MatterSubFormModal({ kind, context, onClose }: QuickAddP
         <Modal
           open
           onClose={onClose}
-          title={kind === 'APPEAL' ? 'Adicionar recurso' : 'Adicionar desdobramento'}
+          title={`Adicionar ${INSTANCE_KIND_LABEL[kind].toLowerCase()}`}
           smallTitle
           footer={<Button onClick={onClose}>Fechar</Button>}
         >

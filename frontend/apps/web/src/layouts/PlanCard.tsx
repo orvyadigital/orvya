@@ -4,6 +4,7 @@ import { Button, Icon, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';
 import { date, plural } from '@/lib/format';
+import { reducedMotion } from '@/lib/reducedMotion';
 import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 import { PhoneReminder, usePhoneReminder } from '@/modules/onboarding/PhoneReminder';
 import { useWelcomeOabReminder, WelcomeOabReminder } from '@/modules/onboarding/WelcomeOabReminder';
@@ -321,9 +322,6 @@ export function OfficePlanCard({
   const notice = useOfficePlanNotice();
   return notice && <PlanCard {...notice} spot={spot} onFront={onFront} />;
 }
-
-const reducedMotion = () =>
-  typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
  * Fim do menu: o card do plano, o lembrete da OAB e as Novidades do Super Admin numa pilha (`noticeDeck`), no desenho do

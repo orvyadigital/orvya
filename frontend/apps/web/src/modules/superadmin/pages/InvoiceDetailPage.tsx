@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cn } from '@orvya/ui/lib/utils';
 import { useQuery } from '@tanstack/react-query';
@@ -25,7 +25,13 @@ import {
   InvoiceActionModal,
   type InvoiceAction,
 } from '../billing/InvoiceActions';
-import { billingTypeLabel, OPEN_STATUSES, webhookEventLabel, type Invoice } from '../billing/shared';
+import {
+  billingTypeLabel,
+  OPEN_STATUSES,
+  PAID_STATUSES,
+  webhookEventLabel,
+  type Invoice,
+} from '../billing/shared';
 import { cycleLabel } from '../format';
 import { billingPath } from '../paths';
 
@@ -44,6 +50,23 @@ interface Detail {
   }[];
   mode: string;
 }
+
+const openLink = (href: string) => (
+  <a href={href} target="_blank" rel="noreferrer">
+    Abrir
+  </a>
+);
+
+/** Dado do provedor com o botão de copiar ao lado, ou travessão quando a fatura não o tem. */
+const copyable = (text: string | null, show: (text: string) => ReactNode, label: string, message: string) =>
+  text ? (
+    <span className="row">
+      {show(text)}
+      <CopyButton iconOnly text={text} label={label} message={message} />
+    </span>
+  ) : (
+    '—'
+  );
 
 export default function InvoiceDetailPage() {
   const { id = '' } = useParams();
@@ -169,12 +192,11 @@ export default function InvoiceDetailPage() {
                 Simular vencimento
               </Button>
             )}
-            {canSimulateRefund(inv, mode) &&
-              ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(inv.status) && (
-                <Button variant="outline" size="sm" onClick={() => setAct('simulateRefund')}>
-                  Simular estorno
-                </Button>
-              )}
+            {canSimulateRefund(inv, mode) && PAID_STATUSES.includes(inv.status) && (
+              <Button variant="outline" size="sm" onClick={() => setAct('simulateRefund')}>
+                Simular estorno
+              </Button>
+            )}
             {OPEN_STATUSES.includes(inv.status) && (
               <Button variant="destructive" size="sm" onClick={() => setAct('cancel')}>
                 Cancelar cobrança
@@ -208,70 +230,25 @@ export default function InvoiceDetailPage() {
               ['Forma', billingTypeLabel(inv.billingType)],
               [
                 'Código no provedor',
-                inv.asaasPaymentId ? (
-                  <span className="row">
-                    <code>{inv.asaasPaymentId}</code>
-                    <CopyButton
-                      iconOnly
-                      text={inv.asaasPaymentId}
-                      label="Copiar código no provedor"
-                      message="Código copiado."
-                    />
-                  </span>
-                ) : (
-                  '—'
+                copyable(
+                  inv.asaasPaymentId,
+                  (code) => <code>{code}</code>,
+                  'Copiar código no provedor',
+                  'Código copiado.',
                 ),
               ],
               [
                 'Link da fatura',
-                inv.invoiceUrl ? (
-                  <span className="row">
-                    <a href={inv.invoiceUrl} target="_blank" rel="noreferrer">
-                      Abrir
-                    </a>
-                    <CopyButton
-                      iconOnly
-                      text={inv.invoiceUrl}
-                      label="Copiar link da fatura"
-                      message="Link copiado."
-                    />
-                  </span>
-                ) : (
-                  '—'
-                ),
+                copyable(inv.invoiceUrl, openLink, 'Copiar link da fatura', 'Link copiado.'),
               ],
-              [
-                'Boleto (PDF)',
-                inv.bankSlipUrl ? (
-                  <span className="row">
-                    <a href={inv.bankSlipUrl} target="_blank" rel="noreferrer">
-                      Abrir
-                    </a>
-                    <CopyButton
-                      iconOnly
-                      text={inv.bankSlipUrl}
-                      label="Copiar link do boleto"
-                      message="Link copiado."
-                    />
-                  </span>
-                ) : (
-                  '—'
-                ),
-              ],
+              ['Boleto (PDF)', copyable(inv.bankSlipUrl, openLink, 'Copiar link do boleto', 'Link copiado.')],
               [
                 'Linha digitável',
-                inv.identificationField ? (
-                  <span className="row">
-                    <code className="break-all">{inv.identificationField}</code>
-                    <CopyButton
-                      iconOnly
-                      text={inv.identificationField}
-                      label="Copiar linha digitável"
-                      message="Linha digitável copiada."
-                    />
-                  </span>
-                ) : (
-                  '—'
+                copyable(
+                  inv.identificationField,
+                  (line) => <code className="break-all">{line}</code>,
+                  'Copiar linha digitável',
+                  'Linha digitável copiada.',
                 ),
               ],
               [

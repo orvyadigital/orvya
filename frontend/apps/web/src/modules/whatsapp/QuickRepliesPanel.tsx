@@ -19,8 +19,8 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { messageTemplatesKey } from '@/modules/messages/api';
-import { keys, useQuickReplies, type QuickReply } from './api';
+import { refreshTemplates } from '@/modules/messages/api';
+import { useQuickReplies, type QuickReply } from './api';
 import { EmojiPicker } from './EmojiPicker';
 import { fileProblem } from './format';
 import { FormattedLine, FormattedText } from './FormattedText';
@@ -47,14 +47,7 @@ export interface ReplyDraft {
 /** Gerenciar respostas rápidas sem sair da conversa: busca, lista, criar, editar, duplicar e excluir. */
 export function QuickRepliesPanel({ initial, onClose }: { initial: ReplyDraft | null; onClose: () => void }) {
   const [editing, setEditing] = useState<ReplyDraft | null>(initial);
-  if (editing)
-    return (
-      <ReplyForm
-        draft={editing}
-        onDone={() => (initial ? onClose() : setEditing(null))}
-        onClose={() => (initial ? onClose() : setEditing(null))}
-      />
-    );
+  if (editing) return <ReplyForm draft={editing} onClose={() => (initial ? onClose() : setEditing(null))} />;
   return <ReplyList onEdit={setEditing} onClose={onClose} />;
 }
 
@@ -68,8 +61,7 @@ function ReplyList({ onEdit, onClose }: { onEdit: (draft: ReplyDraft) => void; o
   const remove = useMutation({
     mutationFn: (r: QuickReply) => api.del(`/quick-replies/${r.id}`),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.quickReplies });
-      void qc.invalidateQueries({ queryKey: messageTemplatesKey });
+      refreshTemplates(qc);
       toast.success('Resposta rápida excluída.');
     },
     onError: (e) => toast.error(errorMessage(e)),
@@ -182,15 +174,7 @@ function ReplyList({ onEdit, onClose }: { onEdit: (draft: ReplyDraft) => void; o
   );
 }
 
-function ReplyForm({
-  draft,
-  onDone,
-  onClose,
-}: {
-  draft: ReplyDraft;
-  onDone: () => void;
-  onClose: () => void;
-}) {
+function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void }) {
   const reply = draft.reply;
   const qc = useQueryClient();
   const toast = useToast();
@@ -231,10 +215,9 @@ function ReplyForm({
       return api.upload<QuickReply>(reply ? `/quick-replies/${reply.id}` : '/quick-replies', form);
     },
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: keys.quickReplies });
-      void qc.invalidateQueries({ queryKey: messageTemplatesKey });
+      refreshTemplates(qc);
       toast.success(`Resposta rápida /${shortcut} salva.`);
-      onDone();
+      onClose();
     },
     onError: (e) => {
       const fields = e instanceof ApiError ? e.fieldErrors : {};

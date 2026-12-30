@@ -124,19 +124,6 @@ export function arrivalOrigin(
   });
 }
 
-/** Acrescenta a origem a um link (sem repetir chaves que o link já traz). */
-export function withOrigin(href: string, origin: Origin): string {
-  const entries = Object.entries(origin).filter(([, v]) => v);
-  if (!entries.length) return href;
-  const hashAt = href.indexOf('#');
-  const hash = hashAt >= 0 ? href.slice(hashAt) : '';
-  const base = hashAt >= 0 ? href.slice(0, hashAt) : href;
-  const [path, query = ''] = base.split('?', 2);
-  const params = new URLSearchParams(query);
-  for (const [key, value] of entries) if (!params.has(key)) params.set(key, value as string);
-  return `${path}?${params.toString()}${hash}`;
-}
-
 /** Plataforma do clique de anúncio, para o relatório e para o destino da conversão. */
 export function clickType(origin: Origin): ClickKey | null {
   for (const key of CLICK_KEYS) if (origin[key]) return key;

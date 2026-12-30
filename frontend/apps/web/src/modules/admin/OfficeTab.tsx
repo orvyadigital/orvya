@@ -412,6 +412,16 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
   const requestClose = () => editor.close(onClose);
   const err = (p: string) => fieldError(formState.errors, p);
   const addrErr = (k: string) => fieldError(formState.errors, `address.${k}`);
+  const addressField = (key: 'street' | 'number' | 'district' | 'city', label: string) => (
+    <Field label={label} error={addrErr(key)}>
+      <TextInput
+        aria-label={label}
+        value={addr[key]}
+        onChange={(e) => setAddr({ ...addr, [key]: e.target.value })}
+        invalid={!!addrErr(key)}
+      />
+    </Field>
+  );
   const onCep = async (v: string) => {
     setAddr((x) => ({ ...x, zipCode: v }));
     const d = onlyDigits(v);
@@ -539,30 +549,9 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
               invalid={!!addrErr('zipCode')}
             />
           </Field>
-          <Field label="Rua" error={addrErr('street')}>
-            <TextInput
-              aria-label="Rua"
-              value={addr.street}
-              onChange={(e) => setAddr({ ...addr, street: e.target.value })}
-              invalid={!!addrErr('street')}
-            />
-          </Field>
-          <Field label="Número" error={addrErr('number')}>
-            <TextInput
-              aria-label="Número"
-              value={addr.number}
-              onChange={(e) => setAddr({ ...addr, number: e.target.value })}
-              invalid={!!addrErr('number')}
-            />
-          </Field>
-          <Field label="Bairro" error={addrErr('district')}>
-            <TextInput
-              aria-label="Bairro"
-              value={addr.district}
-              onChange={(e) => setAddr({ ...addr, district: e.target.value })}
-              invalid={!!addrErr('district')}
-            />
-          </Field>
+          {addressField('street', 'Rua')}
+          {addressField('number', 'Número')}
+          {addressField('district', 'Bairro')}
           <Field label="Complemento">
             <TextInput
               aria-label="Complemento"
@@ -570,14 +559,7 @@ function OfficeModal({ office, onClose }: { office: Office; onClose: () => void 
               onChange={(e) => setAddr({ ...addr, complement: e.target.value })}
             />
           </Field>
-          <Field label="Cidade" error={addrErr('city')}>
-            <TextInput
-              aria-label="Cidade"
-              value={addr.city}
-              onChange={(e) => setAddr({ ...addr, city: e.target.value })}
-              invalid={!!addrErr('city')}
-            />
-          </Field>
+          {addressField('city', 'Cidade')}
           <Field label="Estado" error={addrErr('state')}>
             <Select
               aria-label="Estado"

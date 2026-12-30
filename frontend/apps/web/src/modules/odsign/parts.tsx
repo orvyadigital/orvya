@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import {
   Autocomplete,
   Badge,
@@ -26,7 +26,6 @@ import type {
   EnvelopeRecipient,
   EnvelopeStatus,
 } from './api';
-import { ODSIGN_KEY } from './api';
 import { STATUS_LABEL, STATUS_TONE, VOID_REASONS } from './labels';
 
 export const inProgress = (status: EnvelopeStatus) => status === 'sent' || status === 'delivered';
@@ -111,8 +110,62 @@ export function DateTimeCell({ value }: { value: string | null }) {
 }
 
 /**
- * Anulação (motivos do app do ODSign ou outro, até 200 caracteres). Não dá para desfazer. Com `remove` ("Anular e
- * excluir"), o envelope em curso é anulado no ODSign e, em seguida, sai do Orvya para os Excluídos.
+ * Motivo da anulação, de um envelope ou do lote: os do app do ODSign ou outro, até 200 caracteres. Os campos reiniciam
+ * quando `resetKey` muda; `confirm` devolve o motivo ou aponta o que falta e devolve nulo.
+ */
+export function useVoidReason(resetKey: string | number | undefined) {
+  const [choice, setChoice] = useState<string>(VOID_REASONS[0]);
+  const [other, setOther] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    setChoice(VOID_REASONS[0]);
+    setOther('');
+    setError('');
+  }, [resetKey]);
+  const confirm = () => {
+    const reason = choice === 'other' ? other.trim() : choice;
+    if (reason && reason.length <= 200) return reason;
+    setError(reason ? 'Use até 200 caracteres.' : 'Descreva o motivo da anulação.');
+    return null;
+  };
+  const fields = (
+    <>
+      <Field label="Motivo da anulação" required error={choice !== 'other' ? undefined : error}>
+        <RadioGroup
+          name="void-reason"
+          vertical
+          value={choice}
+          onChange={(v) => {
+            setChoice(v);
+            setError('');
+          }}
+          options={[
+            ...VOID_REASONS.map((r) => ({ value: r, label: r })),
+            { value: 'other', label: 'Outro motivo' },
+          ]}
+        />
+      </Field>
+      {choice === 'other' && (
+        <Field label="Descreva o motivo" required error={error} counter={{ value: other.length, max: 200 }}>
+          <Textarea
+            value={other}
+            maxLength={200}
+            rows={3}
+            onChange={(e) => {
+              setOther(e.target.value);
+              setError('');
+            }}
+          />
+        </Field>
+      )}
+    </>
+  );
+  return { confirm, fields };
+}
+
+/**
+ * Anulação de um envelope. Não dá para desfazer. Com `remove` ("Anular e excluir"), o envelope em curso é anulado no
+ * ODSign e, em seguida, sai do Orvya para os Excluídos. Quem usa atualiza as listas em `onVoided` e `onDeleted`.
  */
 export function VoidModal({
   envelope,
@@ -128,18 +181,11 @@ export function VoidModal({
   onDeleted?: () => void;
 }) {
   const toast = useToast();
-  const qc = useQueryClient();
-  const [choice, setChoice] = useState<string>(VOID_REASONS[0]);
-  const [other, setOther] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    setChoice(VOID_REASONS[0]);
-    setOther('');
-    setError('');
-  }, [envelope?.id]);
-  const reason = choice === 'other' ? other.trim() : choice;
+  const voidReason = useVoidReason(envelope?.id);
   const mutation = useMutation({
-    mutationFn: async (): Promise<{ detail?: EnvelopeDetail; removed?: EnvelopeDeleteResult }> => {
+    mutationFn: async (
+      reason: string,
+    ): Promise<{ detail?: EnvelopeDetail; removed?: EnvelopeDeleteResult }> => {
       if (!remove)
         return {
           detail: await api.post<EnvelopeDetail>(`/odsign/envelopes/${envelope!.id}/void`, { reason }),
@@ -149,7 +195,6 @@ export function VoidModal({
       };
     },
     onSuccess: ({ detail, removed }) => {
-      qc.invalidateQueries({ queryKey: ODSIGN_KEY });
       if (removed) {
         // Sem "Desfazer": a anulação não volta atrás; o envelope anulado pode voltar para a lista pelos Excluídos.
         toast.success(
@@ -181,9 +226,8 @@ export function VoidModal({
           onCancel={onClose}
           confirmLabel={remove ? 'Anular e excluir' : 'Anular'}
           onConfirm={() => {
-            if (!reason) return setError('Descreva o motivo da anulação.');
-            if (reason.length > 200) return setError('Use até 200 caracteres.');
-            mutation.mutate();
+            const reason = voidReason.confirm();
+            if (reason) mutation.mutate(reason);
           }}
           loading={mutation.isPending}
           danger
@@ -203,40 +247,16 @@ export function VoidModal({
             anulação não pode ser desfeita: para enviar de novo, copie o envelope.
           </p>
         )}
-        <Field label="Motivo da anulação" required error={choice !== 'other' ? undefined : error}>
-          <RadioGroup
-            name="void-reason"
-            vertical
-            value={choice}
-            onChange={(v) => {
-              setChoice(v);
-              setError('');
-            }}
-            options={[
-              ...VOID_REASONS.map((r) => ({ value: r, label: r })),
-              { value: 'other', label: 'Outro motivo' },
-            ]}
-          />
-        </Field>
-        {choice === 'other' && (
-          <Field label="Descreva o motivo" required error={error} counter={{ value: other.length, max: 200 }}>
-            <Textarea
-              value={other}
-              maxLength={200}
-              rows={3}
-              onChange={(e) => {
-                setOther(e.target.value);
-                setError('');
-              }}
-            />
-          </Field>
-        )}
+        {voidReason.fields}
       </FormStack>
     </Modal>
   );
 }
 
-/** Vínculos do envelope no Orvya: contato, processo e o arquivamento automático do PDF assinado. */
+/**
+ * Vínculos do envelope no Orvya: contato, processo e o arquivamento automático do PDF assinado. Quem usa atualiza as
+ * listas em `onSaved`.
+ */
 export function LinkModal({
   envelope,
   onClose,
@@ -247,7 +267,6 @@ export function LinkModal({
   onSaved?: (e: EnvelopeDetail) => void;
 }) {
   const toast = useToast();
-  const qc = useQueryClient();
   const [contact, setContact] = useState<AcOption | null>(null);
   const [matter, setMatter] = useState<AcOption | null>(null);
   useEffect(() => {
@@ -267,7 +286,6 @@ export function LinkModal({
       ),
     onSuccess: (data) => {
       toast.success('Vínculos do envelope atualizados.');
-      qc.invalidateQueries({ queryKey: ODSIGN_KEY });
       onSaved?.(data);
       onClose();
     },

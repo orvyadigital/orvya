@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, MatchCase, MatchWord, Regex, X } from '../icons';
-import { Tip } from '../kit/Tip';
+import { UiIconButton } from '../kit/UiIconButton';
 import { observer } from '../lib/reactive';
 import type { SearchOptions, Session } from '../lib/session';
 import { useCli } from './context';
@@ -69,28 +69,21 @@ export const CliSearch = observer(function CliSearch({ session }: { session: Ses
         {!text || !found ? '' : found.count ? `${found.index + 1} de ${found.count}` : 'Nada'}
       </span>
       {TOGGLES.map(({ key, label, icon: Icon }) => (
-        <Tip key={key} text={label} side="bottom">
-          <button
-            type="button"
-            className="ods-icon-button"
-            aria-label={label}
-            aria-pressed={options[key]}
-            onClick={() => setOptions({ ...options, [key]: !options[key] })}
-          >
-            <Icon size={20} />
-          </button>
-        </Tip>
+        <UiIconButton
+          key={key}
+          label={label}
+          aria-pressed={options[key]}
+          onClick={() => setOptions({ ...options, [key]: !options[key] })}
+        >
+          <Icon size={20} />
+        </UiIconButton>
       ))}
-      <Tip text="Anterior" side="bottom">
-        <button type="button" className="ods-icon-button" aria-label="Anterior" onClick={() => go(true)}>
-          <ArrowUp size={20} />
-        </button>
-      </Tip>
-      <Tip text="Seguinte" side="bottom">
-        <button type="button" className="ods-icon-button" aria-label="Seguinte" onClick={() => go(false)}>
-          <ArrowDown size={20} />
-        </button>
-      </Tip>
+      <UiIconButton label="Anterior" onClick={() => go(true)}>
+        <ArrowUp size={20} />
+      </UiIconButton>
+      <UiIconButton label="Seguinte" onClick={() => go(false)}>
+        <ArrowDown size={20} />
+      </UiIconButton>
       <button type="button" className="ods-icon-button" aria-label="Fechar a busca" onClick={close}>
         <X size={20} />
       </button>

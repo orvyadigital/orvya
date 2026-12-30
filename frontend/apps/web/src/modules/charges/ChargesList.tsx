@@ -109,6 +109,11 @@ const ASAAS_VIEW_COLUMNS = [
 const unavailableOf = (headers: Headers) =>
   (headers.get('X-Boletos-Indisponiveis') ?? '').split(',').filter(Boolean);
 type Sort = { key: SortKey; dir: 'asc' | 'desc' };
+/** Emitida fora do Orvya, avulsa, em aberto ou paga: pode ser vinculada a um lançamento. */
+const linkable = (r: ChargeRow) =>
+  r.source === 'PROVIDER' &&
+  !r.installment &&
+  (r.removable || r.group === 'RECEIVED' || r.group === 'CONFIRMED');
 
 const STATUS_ICON: Record<ChargeGroup, 'check-circle' | 'clock' | 'exclamation-circle'> = {
   RECEIVED: 'check-circle',
@@ -123,8 +128,7 @@ const STATUS_COLOR: Record<ChargeGroup, string> = {
   OVERDUE: 'text-destructive',
 };
 
-/** Nome do cliente; vinculado a um contato, abre o cadastro (sem abrir o detalhe da linha). */
-/** Nome do cliente, título da linha da lista (azul, 400), com o link para o contato quando há um vinculado. */
+/** Nome do cliente, título da linha (azul, 400); com contato vinculado, abre o cadastro (sem abrir o detalhe). */
 function CustomerName({ r }: { r: ChargeRow }) {
   if (!r.contactId) return <span className="list-title">{r.customerName}</span>;
   return (
@@ -424,12 +428,11 @@ export function ChargesList({
   };
 
   const boletos = (items: ChargeRow[], mode: 'print' | 'download') => {
-    const eligible = items.filter((r) => r.printable);
-    if (eligible.length > 50) {
-      void boletoBatches(eligible, mode, () => boletos(items, mode));
+    const printable = items.filter((r) => r.printable);
+    if (printable.length > 50) {
+      void boletoBatches(printable, mode, () => boletos(items, mode));
       return;
     }
-    const printable = items.filter((r) => r.printable);
     if (!printable.length) return toast.error('Nenhuma das cobranças selecionadas possui boleto em aberto.');
     const params = { accountId, ids: printable.map((r) => r.id).join(',') };
     // Os boletos abrem no visualizador em tela cheia, sem sair da tela, com Imprimir, Baixar e "Abrir em nova aba" (o PDF
@@ -576,10 +579,7 @@ export function ChargesList({
         detail: () => openDetail(r),
       });
       const link =
-        !perms.readOnly &&
-        r.source === 'PROVIDER' &&
-        !r.installment &&
-        (r.removable || r.group === 'RECEIVED' || r.group === 'CONFIRMED')
+        !perms.readOnly && linkable(r)
           ? [{ label: 'Vincular a lançamento', icon: <Icon name="link" />, onClick: () => setLinking(r) }]
           : [];
       return [
@@ -666,11 +666,7 @@ export function ChargesList({
     !filters.billingType &&
     !filters.source &&
     filters.period === EMPTY_LIST_FILTERS.period;
-  const canLink = (row: ChargeRow) =>
-    row.source === 'PROVIDER' &&
-    !row.installment &&
-    row.kind !== 'CARNET' &&
-    (row.removable || row.group === 'RECEIVED' || row.group === 'CONFIRMED');
+  const canLink = (row: ChargeRow) => row.kind !== 'CARNET' && linkable(row);
   const startReview = (
     mode: BulkChargeReviewMode,
     from: ChargeRow[],

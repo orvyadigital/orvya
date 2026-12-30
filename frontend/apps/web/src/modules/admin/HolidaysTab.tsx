@@ -84,71 +84,69 @@ export default function HolidaysTab() {
   return (
     <>
       {/* Sem quadro (Card) em volta: barra e lista soltas na página, como em Contatos e Processos. */}
-      <>
-        <div className="page-toolbar mb-4">
-          <Select
-            aria-label="Ano"
-            value={String(selected)}
-            onChange={(e) => setSelected(Number(e.target.value))}
-            options={[year - 1, year, year + 1, year + 2].map((y) => ({
-              value: String(y),
-              label: String(y),
-            }))}
-          />
-          <span className="spacer" />
-          <AddButton label="Adicionar feriado" onClick={() => setAdding(true)} />
-        </div>
-        <Table<HolidayRow>
-          caption="Feriados"
-          rows={rows}
-          loading={q.isLoading}
-          error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
-          rowKey={(r) => r.id}
-          columns={[
-            { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => brDate(r.date) },
-            {
-              key: 'name',
-              header: 'Feriado',
-              render: (r) => <span className="list-title">{r.name}</span>,
-            },
-            {
-              key: 'scope',
-              header: 'Abrangência',
-              width: COLUMN_WIDTH.short,
-              render: (r) => (
-                <Badge tone={r.isNational ? 'neutral' : 'info'}>{SCOPE_LABEL[r.scope] ?? r.scope}</Badge>
-              ),
-            },
-            {
-              key: 'place',
-              width: 160,
-              header: 'Local',
-              render: (r) => [r.city, r.uf].filter(Boolean).join('/') || '—',
-            },
-          ]}
-          actions={(r) =>
-            r.isNational ? null : (
-              <CircleIconButton
-                label={`Remover ${r.name}`}
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: 'Remover feriado',
-                      message: `${r.name} (${brDate(r.date)}) deixa de ser pulado nas novas contagens de prazo.`,
-                      confirmLabel: 'Remover',
-                      danger: true,
-                    })
-                  )
-                    remove.mutate(r);
-                }}
-              >
-                <Icon name="trash-alt" />
-              </CircleIconButton>
-            )
-          }
-          empty={<EmptyState compact illustration="calendar" title="Nenhum feriado neste ano" />}
+      <div className="page-toolbar mb-4">
+        <Select
+          aria-label="Ano"
+          value={String(selected)}
+          onChange={(e) => setSelected(Number(e.target.value))}
+          options={[year - 1, year, year + 1, year + 2].map((y) => ({
+            value: String(y),
+            label: String(y),
+          }))}
         />
-      </>
+        <span className="spacer" />
+        <AddButton label="Adicionar feriado" onClick={() => setAdding(true)} />
+      </div>
+      <Table<HolidayRow>
+        caption="Feriados"
+        rows={rows}
+        loading={q.isLoading}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        rowKey={(r) => r.id}
+        columns={[
+          { key: 'date', header: 'Data', width: COLUMN_WIDTH.date, render: (r) => brDate(r.date) },
+          {
+            key: 'name',
+            header: 'Feriado',
+            render: (r) => <span className="list-title">{r.name}</span>,
+          },
+          {
+            key: 'scope',
+            header: 'Abrangência',
+            width: COLUMN_WIDTH.short,
+            render: (r) => (
+              <Badge tone={r.isNational ? 'neutral' : 'info'}>{SCOPE_LABEL[r.scope] ?? r.scope}</Badge>
+            ),
+          },
+          {
+            key: 'place',
+            width: 160,
+            header: 'Local',
+            render: (r) => [r.city, r.uf].filter(Boolean).join('/') || '—',
+          },
+        ]}
+        actions={(r) =>
+          r.isNational ? null : (
+            <CircleIconButton
+              label={`Remover ${r.name}`}
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: 'Remover feriado',
+                    message: `${r.name} (${brDate(r.date)}) deixa de ser pulado nas novas contagens de prazo.`,
+                    confirmLabel: 'Remover',
+                    danger: true,
+                  })
+                )
+                  remove.mutate(r);
+              }}
+            >
+              <Icon name="trash-alt" />
+            </CircleIconButton>
+          )
+        }
+        empty={<EmptyState compact illustration="calendar" title="Nenhum feriado neste ano" />}
+      />
       {adding && (
         <HolidayModal
           place={place}

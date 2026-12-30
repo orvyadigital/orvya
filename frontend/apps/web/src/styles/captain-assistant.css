@@ -1,13 +1,12 @@
 /*
  * Orvya IA no formato do Breeze do HubSpot (16/12/2026; modules/captain/assistant): barra lateral, janela
- * flutuante e tela cheia, a barra do rodapé das páginas e o botão ao lado da pesquisa. Medidas tiradas do Breeze: cartão
+ * flutuante e tela cheia e a barra do rodapé das páginas. Medidas tiradas do Breeze: cartão
  * com raio de 16 px. A saudação, as sugestões e a caixa seguem a identidade do Orvya IA
  * (styles/captain-conversation.css e abaixo). Cores só dos tokens (o lint-hex barra hex aqui).
  */
 :root {
   --captain-breeze-soft-line: color-mix(in srgb, var(--foreground) 9%, transparent);
   --captain-breeze-canvas: var(--muted);
-  --captain-breeze-gap: 12px;
   --captain-breeze-radius: 16px;
   --captain-breeze-ring:
     0 0 0 1px var(--captain-breeze-soft-line), 0 1px 4px color-mix(in srgb, var(--foreground) 6%, transparent);
@@ -113,31 +112,7 @@
 .captain-breeze[data-mode='full'] .captain-breeze-head {
   padding: 14px 16px 6px;
 }
-.captain-breeze-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  border: 0;
-  border-radius: var(--identity-radius-control);
-  background: transparent;
-  color: var(--muted-foreground);
-  cursor: pointer;
-  padding: 0;
-}
-/* Sem fundo no hover nem com o menu aberto (17/12/2026, a pedido do dono): só o tom do ícone escurece. */
-.captain-breeze-icon {
-  transition: color 0.15s ease;
-}
-.captain-breeze-icon:hover,
-.captain-breeze-icon[aria-expanded='true'] {
-  background: transparent;
-  color: var(--foreground);
-}
-.captain-breeze-icon:focus-visible,
-.captain-breeze-brand:focus-visible,
-.captain-breeze-toggle:focus-visible {
+.captain-breeze-brand:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
@@ -406,24 +381,4 @@
   .captain-chat-row > button {
     transition: none;
   }
-}
-
-/* ---------- botão ao lado da pesquisa ---------- */
-
-/* Quadrado, com a mesma altura (38 px), a borda e o raio da caixa de pesquisa ao lado; a marca nas cores dela. */
-.captain-breeze-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  flex: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control-md, 8px);
-  background: var(--background);
-  cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-.captain-breeze-toggle:is(:hover, [aria-pressed='true']) {
-  background: var(--secondary);
 }

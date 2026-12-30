@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ACTIVITY_TITLE_TYPES } from '@orvya/shared';
+import type { ActivityTitleType } from '@orvya/shared';
 import { Icon, PageHeader, SectionsInMenu, Tabs, type IconName, type TabSection } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
@@ -8,14 +8,18 @@ import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
 import { HoverMenu } from '@/layouts/HoverMenu';
 import { useMe, usePerms } from '@/lib/auth';
 import { useCaptainStatus } from '@/modules/captain/api';
-import { CAPTAIN_CONFIG_SECTIONS, KNOWLEDGE_SECTIONS } from '@/modules/captain/configLinks';
+import {
+  CAPTAIN_CONFIG_SECTIONS,
+  KNOWLEDGE_SECTIONS,
+  captainConfigHref,
+} from '@/modules/captain/configLinks';
 import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 
 /** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
 export const TABLE_SECTIONS: {
-  type: (typeof ACTIVITY_TITLE_TYPES)[number];
+  type: ActivityTitleType;
   slug: string;
   label: string;
   icon: IconName;
@@ -39,6 +43,7 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
   const portal = me.features?.customerPortal !== false;
   const clients = new URLSearchParams(search).get('section') === 'clients';
   const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const link = (to: string) => ({ to, active: at(to) });
   return {
     access: [
       {
@@ -62,32 +67,28 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         key: 'whatsapp',
         label: 'WhatsApp',
         icon: <Icon name="whatsapp" />,
-        to: '/app/integrations/whatsapp',
+        ...link('/app/integrations/whatsapp'),
         hidden: !whatsapp || !perms.can('admin.access'),
-        active: at('/app/integrations/whatsapp'),
       },
       {
         key: 'odsign',
         label: 'ODSign',
         icon: <Icon name="file-signature" />,
-        to: '/app/integrations/odsign',
+        ...link('/app/integrations/odsign'),
         hidden: !odsign,
-        active: at('/app/integrations/odsign'),
       },
       {
         key: 'cobrancas',
         label: 'Cobranças',
         icon: <Icon name="hand-holding-usd" />,
-        to: '/app/integrations/cobrancas',
+        ...link('/app/integrations/cobrancas'),
         hidden: !perms.can('financial.access'),
-        active: at('/app/integrations/cobrancas'),
       },
       {
         key: 'agenda',
         label: 'Agenda',
         icon: <Icon name="calendar-alt" />,
-        to: '/app/integrations/agenda',
-        active: at('/app/integrations/agenda'),
+        ...link('/app/integrations/agenda'),
       },
     ],
     captain: [
@@ -95,15 +96,13 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         key: item.key,
         label: item.label,
         icon: <Icon name={item.icon} />,
-        to: `/app/config/captain/${item.key}`,
-        active: at(`/app/config/captain/${item.key}`),
+        ...link(captainConfigHref(item.key)),
       })),
       ...KNOWLEDGE_SECTIONS.map((item, index) => ({
         key: `assistant/${item.key}`,
         label: item.label,
-        to: `/app/config/captain/assistant/${item.key}`,
+        ...link(captainConfigHref('assistant', item.key)),
         divider: index === 0,
-        active: at(`/app/config/captain/assistant/${item.key}`),
       })),
     ],
     tables: TABLE_SECTIONS.map((item) => ({

@@ -16,9 +16,9 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { useWhatsAppSummary } from '@/modules/whatsapp/api';
+import { startConversation, useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { setDraft } from '@/modules/whatsapp/drafts';
-import { canSend, startConversation } from '@/modules/whatsapp/NewConversationPanel';
+import { canSend } from '@/modules/whatsapp/NewConversationPanel';
 import { useMessageContext, useMessageTemplates, type ContactMessage, type MessageChannel } from './api';
 
 const MAX_BODY: Record<MessageChannel, number> = { EMAIL: 5000, WHATSAPP: 2000 };
@@ -185,8 +185,9 @@ export function SendMessageModal({
     onError: (e) => toast.error(errorMessage(e)),
   });
 
+  const busy = send.isPending || openConversation.isPending;
   const submit = () => {
-    if (send.isPending || openConversation.isPending) return;
+    if (busy) return;
     const next: Record<string, string> = {};
     if (!to) next.to = channel === 'EMAIL' ? 'Escolha o e-mail' : 'Escolha o telefone';
     if (channel === 'EMAIL' && !subject.trim()) next.subject = 'Obrigatório';
@@ -220,12 +221,12 @@ export function SendMessageModal({
       footer={
         <ModalActions
           onCancel={onClose}
-          cancelDisabled={send.isPending || openConversation.isPending}
+          cancelDisabled={busy}
           confirmLabel={
             channel === 'EMAIL' ? 'Enviar e-mail' : inCrm ? 'Abrir conversa' : 'Abrir no WhatsApp'
           }
           onConfirm={submit}
-          loading={send.isPending || openConversation.isPending}
+          loading={busy}
           disabled={!!noAddress || !!blockedAll || applyTemplate.isPending}
         />
       }

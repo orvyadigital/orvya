@@ -1,13 +1,12 @@
 import { Icon, RowActionButton } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { orvyaDocumentFileName, type OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { openDocument, viewDocument } from '@/modules/documents/openDocument';
 
 /** Abre o documento do Orvya no visualizador; links e tipos que ele não mostra abrem ou baixam como em Documentos. */
-export const openLinkedDocument = (d: OrvyaDocumentRef) => {
-  if (!viewDocument({ ...d, url: d.url ?? null, canEdit: false }))
-    void openDocument({ ...d, url: d.url ?? null });
+const openLinkedDocument = (d: OrvyaDocumentRef) => {
+  const doc = { ...d, url: d.url ?? null };
+  if (!viewDocument({ ...doc, canEdit: false })) void openDocument(doc);
 };
 
 /**
@@ -51,7 +50,7 @@ export function LinkedDocumentList({
               </span>
             </button>
             {onRemove && (
-              <div className={cn('list-actions flex w-10 shrink-0 justify-end')}>
+              <div className="list-actions flex w-10 shrink-0 justify-end">
                 <RowActionButton
                   label={`Remover ${d.description} da atividade`}
                   disabled={disabled}

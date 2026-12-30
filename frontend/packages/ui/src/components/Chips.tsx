@@ -194,6 +194,13 @@ export function EntityIcon({
 }
 
 /**
+ * Contador sólido no canto de um botão (dias do minicalendário da área de trabalho, sino do cabeçalho): 15 px de altura e
+ * 14 px de largura mínima (cresce com "12" e "99+"), 2 px de lado e 11 px de texto. O `!` vence a altura e o padding do
+ * Badge e o `[&>span]:text-xs` dos botões. Usar com `tone="danger" solid`.
+ */
+export const CORNER_COUNTER = 'h-[15px]! min-w-[14px]! min-h-px px-0.5! pt-0! pb-px! text-[11px]!';
+
+/**
  * Quantidade num selo. O padrão é o neutro da identidade: fundo branco (o fundo da página) com contorno fino e o
  * número em grafite escuro, centralizado, porque quantidade informa, não é ação nem status, e o azul fica para o que
  * é clicável. O fundo branco com contorno também resolve o contraste sobre os dias do calendário, que têm fundo
@@ -202,13 +209,6 @@ export function EntityIcon({
  * vermelho de não lidas no canto do sino); `solid` nos demais tons é o selo cheio, na cor forte do tom com o número
  * branco, sem contorno.
  */
-/**
- * Contador sólido no canto de um botão (dias do minicalendário da área de trabalho, sino do cabeçalho): 15 px de altura e
- * 14 px de largura mínima (cresce com "12" e "99+"), 2 px de lado e 11 px de texto. O `!` vence a altura e o padding do
- * Badge e o `[&>span]:text-xs` dos botões. Usar com `tone="danger" solid`.
- */
-export const CORNER_COUNTER = 'h-[15px]! min-w-[14px]! min-h-px px-0.5! pt-0! pb-px! text-[11px]!';
-
 export function Counter({
   value,
   tone = 'neutral',
@@ -380,7 +380,9 @@ export function Avatar({
         aria-hidden={decorative || undefined}
       >
         {src && <AvatarImage src={src} alt="" className="object-cover" />}
-        <AvatarFallback className={cn(size === 'lg' && 'text-sm', fallbackClassName)}>{icon ?? avatarInitials(name, me)}</AvatarFallback>
+        <AvatarFallback className={cn(size === 'lg' && 'text-sm', fallbackClassName)}>
+          {icon ?? avatarInitials(name, me)}
+        </AvatarFallback>
       </ShadAvatar>
     </Tooltip>
   );

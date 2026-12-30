@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { DocumentProposal, FileProposal } from './api';
+import type { ChatFile, DocumentProposal, FileProposal } from './api';
 import type { Source } from './sources';
 
 export type DocumentLike = DocumentProposal | FileProposal;
@@ -8,6 +8,12 @@ export type DocumentLike = DocumentProposal | FileProposal;
 export type PanelContent =
   | { kind: 'document'; key: string; proposal: DocumentLike }
   | { kind: 'sources'; key: string; sources: Source[] };
+
+export const FORMAT_LABEL: Record<ChatFile['format'], string> = { PDF: 'PDF', DOCX: 'Word' };
+
+/** Boletos e assinados: não são peça para revisar e já vão sozinhos para os documentos do Orvya. */
+export const isAutomatic = (p: DocumentLike): boolean =>
+  p.type === 'FILE' && (p.source?.kind === 'CHARGES' || p.source?.kind === 'SIGNATURES');
 
 /** Nome estável do documento: a resposta troca de id quando termina, o documento não. */
 export const documentKey = (p: DocumentLike): string =>

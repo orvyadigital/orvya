@@ -1,3 +1,5 @@
+import { date } from '@/lib/format';
+
 // Rótulos e formatações comuns às telas do painel.
 
 export const CYCLE_OPTIONS = [
@@ -28,6 +30,16 @@ export function monthLabel(ym: string) {
   const names = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
   return `${names[Number(month) - 1] ?? month}/${year?.slice(2)}`;
 }
+
+/** Período de um filtro: "01/11/2026 a 30/11/2026", "a partir de …" ou "até …" (vazio sem datas). */
+export const periodText = (from?: string, to?: string) =>
+  from && to
+    ? `${date(from)} a ${date(to)}`
+    : from
+      ? `a partir de ${date(from)}`
+      : to
+        ? `até ${date(to)}`
+        : '';
 
 export const pct = (value: number | null | undefined) =>
   `${Number(value ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;

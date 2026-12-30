@@ -28,7 +28,6 @@ import {
   formatBRL,
   formatCpfCnpj,
   hasOrigin,
-  INVOICE_OPEN,
   onlyDigits,
   planBillingType,
   VALIDATION_MESSAGE,
@@ -50,7 +49,7 @@ import {
   type Cycle,
   type PlanCardData,
 } from './PlanCards';
-import { usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
+import { isInvoiceOpen, usePlans, useSubscription, type PlanInvoice, type SubscriptionView } from './shared';
 import { usePlanPriceVersion } from './usePlanPriceVersion';
 import { AbandonCheckoutModal } from './components/AbandonCheckout';
 import {
@@ -80,6 +79,9 @@ interface CheckoutResult {
   invoice: Pick<PlanInvoice, 'id' | 'invoiceUrl' | 'bankSlipUrl' | 'dueDate' | 'value'> | null;
   simulated: boolean;
 }
+
+/** Linha do resumo do pedido: rótulo, valor e o destaque de economia. */
+type SummaryLine = [string, string, 'success'?];
 
 const ADDRESS_KEYS = [
   'postalCode',
@@ -283,7 +285,7 @@ function Checkout({
     suggestedCoupon.current = parsed.data;
     setCoupon(parsed.data);
   }, [suggested.data?.couponCode]);
-  const snapshot = useRef<{ lines: [string, string, 'success'?][]; total: string | null } | null>(null);
+  const snapshot = useRef<{ lines: SummaryLine[]; total: string | null } | null>(null);
   const priceVersion = usePlanPriceVersion(plan ? [plan] : []);
   const quote = useQuery({
     queryKey: ['subscription', 'checkout-preview', planCode, cycle, coupon, priceVersion],
@@ -379,8 +381,7 @@ function Checkout({
     if (!registered) return null;
     if (created?.invoice)
       return invoices.data?.find((i) => i.id === created.invoice!.id) ?? fromCheckout(created.invoice);
-    const isOpen = (i: PlanInvoice) =>
-      i.kind === 'SUBSCRIPTION' && (INVOICE_OPEN as readonly string[]).includes(i.status);
+    const isOpen = (i: PlanInvoice) => i.kind === 'SUBSCRIPTION' && isInvoiceOpen(i);
     return (
       invoices.data?.find(isOpen) ?? (view.openInvoice && isOpen(view.openInvoice) ? view.openInvoice : null)
     );
@@ -608,7 +609,7 @@ function Checkout({
     Number(quote.data?.discount ?? 0) - Number(quote.data?.coupon?.discount ?? 0),
   );
   const mode = quote.data?.mode ?? view.mode;
-  const lines: [string, string, 'success'?][] = [];
+  const lines: SummaryLine[] = [];
   if (registered || quote.data) {
     lines.push([
       `Plano ${planName} ${cycle === 'YEARLY' ? 'anual' : 'mensal'}`,
@@ -628,24 +629,7 @@ function Checkout({
   if (quoted && !paid) snapshot.current = { lines, total };
   const receipt = paid ? snapshot.current : null;
   const summaryBody = receipt ? (
-    <>
-      <dl className="m-0 space-y-2.5 text-sm">
-        {receipt.lines.map(([label, value, tone]) => (
-          <div key={label} className="flex items-baseline justify-between gap-3">
-            <dt className={cn('min-w-0', tone ? 'text-success' : 'text-muted-foreground')}>{label}</dt>
-            <dd className={cn('m-0 shrink-0 tabular-nums', tone ? 'text-success' : 'text-foreground')}>
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
-        <span className="text-base font-semibold">Total pago</span>
-        <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">
-          {money(receipt.total)}
-        </strong>
-      </div>
-    </>
+    <SummaryTotals lines={receipt.lines} label="Total pago" total={receipt.total} />
   ) : paid ? null : !registered && refusedCoupon ? (
     <Skeleton count={4} />
   ) : !registered && quote.isError ? (
@@ -654,22 +638,7 @@ function Checkout({
     <Skeleton count={4} />
   ) : (
     <>
-      <dl className="m-0 space-y-2.5 text-sm">
-        {lines.map(([label, value, tone]) => (
-          <div key={label} className="flex items-baseline justify-between gap-3">
-            <dt className={cn('min-w-0', tone ? 'text-success' : 'text-muted-foreground')}>{label}</dt>
-            <dd className={cn('m-0 shrink-0 tabular-nums', tone ? 'text-success' : 'text-foreground')}>
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
-        <span className="text-base font-semibold">Total hoje</span>
-        <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">
-          {money(total)}
-        </strong>
-      </div>
+      <SummaryTotals lines={lines} label="Total hoje" total={total} />
       <p className="m-0 mt-2 text-xs leading-5 text-muted-foreground">
         {free
           ? 'O plano é ativado na hora, sem cobrança.'
@@ -804,7 +773,7 @@ function Checkout({
         <CardPaymentFields form={card} disabled={busy} />
       </div>
     ) : shown === 'CREDIT_CARD' && openInvoice ? (
-      <InvoicePaymentPanel invoice={openInvoice} preferred="CREDIT_CARD" />
+      <InvoicePaymentPanel invoice={openInvoice} />
     ) : (
       methodInfo(
         <Icon name="credit-card" size="md" />,
@@ -959,6 +928,38 @@ function Checkout({
           }}
         />
       )}
+    </>
+  );
+}
+
+/** Linhas e total do resumo do pedido, antes de pagar e no comprovante. */
+function SummaryTotals({
+  lines,
+  label: totalLabel,
+  total,
+}: {
+  lines: SummaryLine[];
+  label: string;
+  total: string | null;
+}) {
+  return (
+    <>
+      <dl className="m-0 space-y-2.5 text-sm">
+        {lines.map(([label, value, tone]) => (
+          <div key={label} className="flex items-baseline justify-between gap-3">
+            <dt className={cn('min-w-0', tone ? 'text-success' : 'text-muted-foreground')}>{label}</dt>
+            <dd className={cn('m-0 shrink-0 tabular-nums', tone ? 'text-success' : 'text-foreground')}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex items-baseline justify-between gap-3 border-t pt-4">
+        <span className="text-base font-semibold">{totalLabel}</span>
+        <strong className="shrink-0 text-2xl font-semibold whitespace-nowrap tabular-nums">
+          {money(total)}
+        </strong>
+      </div>
     </>
   );
 }

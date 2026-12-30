@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
-import { CaptainFullHost, useCaptainAssistantRoute } from '../assistant/CaptainAssistant';
+import { CaptainFullHost, useCaptainAssistant } from '../assistant/CaptainAssistant';
 
 /**
  * Tela cheia do Orvya IA (/app/captain/:chatId?), como a do Breeze: a conversa é a mesma da barra lateral e da janela
@@ -12,7 +12,7 @@ export default function CaptainChatPage() {
   const { chatId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { syncFromRoute, openCaptain } = useCaptainAssistantRoute();
+  const { syncFromRoute, openCaptain } = useCaptainAssistant();
   const prefill = (location.state as { captain?: CaptainChatPrefill } | null)?.captain;
 
   useEffect(() => {

@@ -77,8 +77,8 @@ interface TextProps {
   onChange: (value: string) => void;
 }
 
-/** Campo de texto de uma linha. Os outros atributos (type, autoComplete, maxLength, placeholder...) vão para o <input>. */
-export function UiInput({
+/** O que o campo de uma linha e o de texto longo têm em comum: a moldura e os atributos do controle. */
+function useTextField<P extends TextProps & { id?: string; required?: boolean }>({
   label,
   error,
   help,
@@ -88,56 +88,45 @@ export function UiInput({
   id,
   required,
   ...rest
-}: TextProps & Omit<ComponentPropsWithoutRef<'input'>, keyof TextProps>) {
+}: P) {
   const uid = useId();
   const fieldId = id ?? `campo-${uid}`;
-  const el = useAutofocus<HTMLInputElement>(autofocus);
+  return {
+    frame: { label, error, help, required, htmlFor: fieldId },
+    control: {
+      ...rest,
+      id: fieldId,
+      value,
+      onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+      required,
+      'data-autofocus': autofocus || undefined,
+      'aria-invalid': error ? true : undefined,
+      'aria-describedby': fieldDescription(fieldId, error, help),
+    },
+  };
+}
+
+/** Campo de texto de uma linha. Os outros atributos (type, autoComplete, maxLength, placeholder...) vão para o <input>. */
+export function UiInput(props: TextProps & Omit<ComponentPropsWithoutRef<'input'>, keyof TextProps>) {
+  const { frame, control } = useTextField(props);
+  const el = useAutofocus<HTMLInputElement>(props.autofocus);
   return (
-    <UiField label={label} error={error} help={help} required={required} htmlFor={fieldId}>
-      <input
-        {...rest}
-        id={fieldId}
-        ref={el}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        data-autofocus={autofocus || undefined}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={fieldDescription(fieldId, error, help)}
-        className="ods-field w-full"
-      />
+    <UiField {...frame}>
+      <input {...control} ref={el} className="ods-field w-full" />
     </UiField>
   );
 }
 
 /** Campo de texto longo. */
 export function UiTextarea({
-  label,
-  error,
-  help,
-  autofocus,
-  value,
-  onChange,
-  required,
   className,
-  ...rest
+  ...props
 }: TextProps & Omit<ComponentPropsWithoutRef<'textarea'>, keyof TextProps>) {
-  const fieldId = `campo-${useId()}`;
-  const el = useAutofocus<HTMLTextAreaElement>(autofocus);
+  const { frame, control } = useTextField(props);
+  const el = useAutofocus<HTMLTextAreaElement>(props.autofocus);
   return (
-    <UiField label={label} error={error} help={help} required={required} htmlFor={fieldId}>
-      <textarea
-        {...rest}
-        id={fieldId}
-        ref={el}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        data-autofocus={autofocus || undefined}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={fieldDescription(fieldId, error, help)}
-        className={cx('ods-field block w-full', className)}
-      />
+    <UiField {...frame}>
+      <textarea {...control} ref={el} className={cx('ods-field block w-full', className)} />
     </UiField>
   );
 }

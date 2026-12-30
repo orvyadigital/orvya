@@ -4,6 +4,9 @@ import { useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import type { Message } from './api';
 
+/** Endereço do arquivo da mensagem. O mesmo em toda a conversa: o que já foi baixado não é pedido de novo. */
+export const mediaPath = (messageId: string) => `/whatsapp/messages/${messageId}/media`;
+
 /**
  * Arquivo da API como endereço local (`blob:`): a rota exige o contexto do escritório no cabeçalho, que uma `<img>` não
  * manda. O endereço é liberado quando o componente sai da tela.
@@ -44,12 +47,7 @@ export function useBlobUrl(blob: Blob | null): string | null {
 export function useDownload(message: Pick<Message, 'id' | 'media'>) {
   const toast = useToast();
   return useMutation({
-    mutationFn: () =>
-      api.download(
-        `/whatsapp/messages/${message.id}/media`,
-        { download: 1 },
-        message.media?.name ?? 'arquivo',
-      ),
+    mutationFn: () => api.download(mediaPath(message.id), { download: 1 }, message.media?.name ?? 'arquivo'),
     onError: (e) => toast.error(errorMessage(e)),
   });
 }

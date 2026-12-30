@@ -5,7 +5,7 @@ import { ActionChip, ActionChipButton, Field, Icon, Modal, ModalActions, Select,
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { dateTime } from '@/lib/format';
+import { date, dateTime } from '@/lib/format';
 import { invalidateActivities } from '../activities/api';
 import type { AlertRow } from './types';
 
@@ -19,12 +19,11 @@ const EVENT = {
   RESCHEDULED: 'Audiência redesignada',
   CANCELED: 'Audiência cancelada',
 } as const;
-const dateLabel = (date: string) => `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 
 export function hearingSuggestionLabel(suggestion: MovementHearingSuggestion) {
   return [
     ACTION[suggestion.action],
-    suggestion.date ? dateLabel(suggestion.date) : null,
+    suggestion.date ? date(suggestion.date) : null,
     suggestion.time,
     suggestion.modality ? MODALITY_LABEL[suggestion.modality] : null,
   ]
@@ -316,7 +315,7 @@ function HearingSuggestionReview({
           <dt>Tipo</dt>
           <dd>{suggestion.title}</dd>
           <dt>Data</dt>
-          <dd>{suggestion.date ? dateLabel(suggestion.date) : 'Não identificada'}</dd>
+          <dd>{suggestion.date ? date(suggestion.date) : 'Não identificada'}</dd>
           <dt>Horário</dt>
           <dd>{suggestion.time ?? 'Não identificado'}</dd>
           {suggestion.modality && (

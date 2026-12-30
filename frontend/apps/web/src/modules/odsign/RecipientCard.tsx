@@ -43,7 +43,8 @@ import {
 } from './labels';
 import { OdsignAppLink } from './parts';
 
-interface ContactDetail {
+/** O que o contato do Orvya preenche no destinatário. */
+export interface ContactDetail {
   id: string;
   name: string;
   emails?: { address: string }[];
@@ -125,7 +126,9 @@ export function NumberInput({
 }
 
 /** Tipos de telefone do contato que recebem o convite por WhatsApp ou SMS, escolhidos antes do fixo. */
-export const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
+const MOBILE = ['MOBILE_BUSINESS', 'MOBILE_PERSONAL', 'WHATSAPP'];
+export const contactPhone = (c: ContactDetail) =>
+  (c.phones?.find((p) => MOBILE.includes(p.type ?? '')) ?? c.phones?.[0])?.number ?? '';
 
 /** Assinatura presencial: mantida no campo Papel só para não perder a escolha de um envelope copiado. */
 const ROLE_IN_PERSON = 'type:in_person_signer';
@@ -252,7 +255,13 @@ function AttachmentsModal({
           </div>
         ))}
         {requests.length < MAX_ATTACHMENT_REQUESTS && (
-          <Button variant="outline" size="sm" className="self-start" icon={<Icon name="paperclip" />} onClick={() => addRequest()}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            icon={<Icon name="paperclip" />}
+            onClick={() => addRequest()}
+          >
             {requests.length ? 'Outro documento' : 'Pedir um documento'}
           </Button>
         )}
@@ -334,9 +343,7 @@ export function RecipientCard({
     const typed = (field: 'email' | 'phone') =>
       !value.contactId && value[field] !== ready.current[field] ? value[field] : '';
     const email = c.emails?.[0]?.address || typed('email');
-    const phone =
-      ((c.phones ?? []).find((p) => MOBILE.includes(p.type ?? ''))?.number ?? c.phones?.[0]?.number) ||
-      typed('phone');
+    const phone = contactPhone(c) || typed('phone');
     ready.current = { email, phone };
     onChange({ name: c.name, email, phone, contactId: c.id }, c.name);
   };
@@ -709,7 +716,7 @@ function PlanReason({
   kind: 'channels' | 'auth_methods';
   value: string;
 }) {
-  const a = value ? planAvailability(plan, kind, value) : undefined;
+  const a = planAvailability(plan, kind, value);
   if (!a || a.available) return null;
   return (
     <p className="m-0 text-xs text-warning-soft-foreground">

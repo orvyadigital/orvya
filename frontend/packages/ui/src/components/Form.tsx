@@ -157,7 +157,7 @@ export const TextInput = forwardRef<
     );
   const align = iconPosition === 'left' ? 'inline-start' : 'inline-end';
   return (
-    <InputGroup data-disabled={rest.disabled || undefined} className={undefined}>
+    <InputGroup data-disabled={rest.disabled || undefined}>
       <Tooltip content={title}>
         <InputGroupInput ref={ref} className={className} {...rest} {...aria} />
       </Tooltip>
@@ -224,7 +224,6 @@ export function SearchField({
   trailing,
   className,
   style,
-  onClear,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & {
   inputLabel: string;
@@ -240,7 +239,7 @@ export function SearchField({
     <div role="search" aria-label={inputLabel} className={cn('page-toolbar', className)} style={style}>
       {filters}
       {actions}
-      <SearchBox {...props} inputLabel={inputLabel} onClear={onClear} />
+      <SearchBox {...props} inputLabel={inputLabel} />
       {trailing}
     </div>
   );

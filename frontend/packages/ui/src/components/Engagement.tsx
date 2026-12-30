@@ -14,7 +14,7 @@ export function AddLink({
   disabled?: boolean;
 }) {
   return (
-    <Button type="button" variant="link" className="" onClick={onClick} disabled={disabled}>
+    <Button type="button" variant="link" onClick={onClick} disabled={disabled}>
       <Plus aria-hidden />
       {children}
     </Button>

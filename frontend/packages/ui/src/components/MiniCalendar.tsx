@@ -279,7 +279,7 @@ export function DateTimeCalendar({
 }
 
 export const addDaysIso = (iso: string, n: number) => {
-  const d = new Date(`${iso}T12:00:00`);
+  const d = dateOf(iso);
   d.setDate(d.getDate() + n);
   return isoOf(d);
 };

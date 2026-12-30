@@ -17,6 +17,15 @@ export interface Transfer {
   error: string | null;
 }
 
+/** Na fila ou a caminho. */
+export const moving = (item: Transfer): boolean => item.state === 'running' || item.state === 'waiting';
+
+/** Cria uma pasta no servidor; a que já existe serve. */
+export const makeFolder = (connection: Connection, path: string, name: string): Promise<void> =>
+  connection.request('mkdir', { path, name }).catch((e: unknown) => {
+    if (!(e instanceof Refused) || e.code !== 'exists') throw e;
+  });
+
 /** O que fazer quando já existe um arquivo com o nome: trocar, deixar como está ou trocar todos os deste envio. */
 export type Choice = 'replace' | 'skip' | 'all';
 type Clash = (name: string, more: boolean) => Promise<Choice>;
@@ -77,7 +86,7 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
   let count = 0;
 
   const find = (id: number) => list.find((item) => item.id === id);
-  const running = computed(() => list.filter((item) => item.state === 'running' || item.state === 'waiting'));
+  const running = computed(() => list.filter(moving));
 
   function add(
     kind: Transfer['kind'],
@@ -197,11 +206,7 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
       }
     };
     for (const item of dropped) await walk(item, folder);
-    for (const [path, name] of folders) {
-      await connection.request('mkdir', { path, name }).catch((e: Refused) => {
-        if (e.code !== 'exists') throw e;
-      });
-    }
+    for (const [path, name] of folders) await makeFolder(connection, path, name);
     const batch = { all: false, left: files.length };
     files.forEach(([file, into]) => send(file, into, batch));
   }
@@ -298,7 +303,7 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
 
   function cancel(id: number): void {
     const item = find(id);
-    if (!item || !['running', 'waiting'].includes(item.state)) return;
+    if (!item || !moving(item)) return;
     if (item.state === 'running') connection.send({ t: 'cancel', id });
     stop(item, 'canceled');
   }
@@ -319,7 +324,7 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
 
   function clear(): void {
     for (let i = list.length - 1; i >= 0; i--) {
-      if (['running', 'waiting'].includes(list[i].state)) continue;
+      if (moving(list[i])) continue;
       jobs.delete(list[i].id);
       list.splice(i, 1);
     }

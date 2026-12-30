@@ -15,13 +15,13 @@ import { Banner, Button, EmptyState, PageHeader, PageLoading, useConfirm, useToa
 import { CONTACT_MERGE_FIELDS, MARITAL_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, plural } from '@/lib/format';
-import { docLabel, type Contact, type ContactSummary } from './types';
+import { docLabel, kindLabel, type Contact, type ContactSummary } from './types';
 
 const show = (c: Contact, key: string): string => {
   const v = (c as unknown as Record<string, unknown>)[key];
   switch (key) {
     case 'kind':
-      return c.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica';
+      return kindLabel(c.kind);
     case 'isClient':
       return c.isClient ? 'Cliente' : 'Contato';
     case 'birthDate':
@@ -162,8 +162,8 @@ export default function ContactMergePage() {
       <PageHeader title="Mesclar contatos" />
       <div className="stack">
         <Banner tone="gray">
-          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites, endereços, RG, CNH e os
-          outros números de documento de todos se somam; do CPF ou CNPJ fica só o escolhido. Processos,
+          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites, endereços, RG, CNH e
+          os outros números de documento de todos se somam; do CPF ou CNPJ fica só o escolhido. Processos,
           atendimentos, documentos, honorários, despesas, lançamentos, comentários e os outros vínculos passam
           para o contato mantido, e os demais contatos vão para a lixeira.
         </Banner>

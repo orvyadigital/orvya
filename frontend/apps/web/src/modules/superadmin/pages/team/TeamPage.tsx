@@ -32,11 +32,13 @@ import { useMe, useRefreshMe } from '@/lib/auth';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard, useSaPerms } from '../../ui';
 
+type AdminRole = 'SUPER_ADMIN' | 'SUPPORT';
+
 interface AdminRow {
   id: string;
   name: string;
   email: string;
-  platformRole: 'SUPER_ADMIN' | 'SUPPORT';
+  platformRole: AdminRole;
   isPrimary: boolean;
   platformAreas: PlatformArea[];
   isActive: boolean;
@@ -46,6 +48,11 @@ interface AdminRow {
   /** A CLI do servidor (docs/modulos/cli.md): nem o acesso total a traz. */
   cliAccess?: boolean;
 }
+
+const ROLE_OPTIONS: { value: AdminRole; label: string }[] = [
+  { value: 'SUPER_ADMIN', label: 'Super Admin' },
+  { value: 'SUPPORT', label: 'Suporte (somente leitura)' },
+];
 
 const lastAdminMsg = (e: unknown) =>
   e instanceof ApiError && e.code === 'LAST_SUPER_ADMIN'
@@ -279,17 +286,11 @@ function CliModal({
   );
 }
 
-function AddAdminModal({
-  onClose,
-  onDone,
-}: {
-  onClose: () => void;
-  onDone: (toastId: ToastId) => void;
-}) {
+function AddAdminModal({ onClose, onDone }: { onClose: () => void; onDone: (toastId: ToastId) => void }) {
   const toast = useToast();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<'SUPER_ADMIN' | 'SUPPORT'>('SUPPORT');
+  const [role, setRole] = useState<AdminRole>('SUPPORT');
   const [platformAreas, setPlatformAreas] = useState<PlatformArea[]>(['CLIENTS']);
   const [found, setFound] = useState<{ id: string; name: string; platformRole: string } | null | 'none'>(
     null,
@@ -302,7 +303,7 @@ function AddAdminModal({
     try {
       const r = await api.get<{ user: { id: string; name: string; platformRole: string } | null }>(
         '/superadmin/admins/lookup',
-        { email: email.trim().toLowerCase() },
+        { email: requested },
       );
       if (currentEmail.current.trim().toLowerCase() === requested) setFound(r.user ?? 'none');
     } catch (e) {
@@ -378,14 +379,7 @@ function AddAdminModal({
       />
       <Disclosure keepMounted title="Personalizar capacidades">
         <Field label="Tipo de acesso" required>
-          <RadioGroup
-            value={role}
-            onChange={setRole}
-            options={[
-              { value: 'SUPER_ADMIN', label: 'Super Admin' },
-              { value: 'SUPPORT', label: 'Suporte (somente leitura)' },
-            ]}
-          />
+          <RadioGroup value={role} onChange={setRole} options={ROLE_OPTIONS} />
         </Field>
         <AreaFields value={platformAreas} onChange={setPlatformAreas} />
       </Disclosure>
@@ -457,15 +451,7 @@ function EditRoleModal({
         }}
       />
       <Disclosure keepMounted title="Personalizar capacidades">
-        <RadioGroup
-          vertical
-          value={role}
-          onChange={setRole}
-          options={[
-            { value: 'SUPER_ADMIN', label: 'Super Admin' },
-            { value: 'SUPPORT', label: 'Suporte (somente leitura)' },
-          ]}
-        />
+        <RadioGroup vertical value={role} onChange={setRole} options={ROLE_OPTIONS} />
         <AreaFields value={platformAreas} onChange={setPlatformAreas} />
       </Disclosure>
       <section
@@ -536,7 +522,7 @@ function AccessPresets({
 }: {
   role: string;
   areas: PlatformArea[];
-  onChange: (role: 'SUPER_ADMIN' | 'SUPPORT', areas: PlatformArea[]) => void;
+  onChange: (role: AdminRole, areas: PlatformArea[]) => void;
 }) {
   const selected =
     Object.entries(PLATFORM_ACCESS_PRESETS).find(

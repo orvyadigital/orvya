@@ -72,6 +72,9 @@ export const ACCESS_PREVIEW_SCREENS: readonly { id: AccessPreviewScreen; label: 
 export const isAccessPreviewScreen = (value: string | null): value is AccessPreviewScreen =>
   ACCESS_PREVIEW_SCREENS.some((screen) => screen.id === value);
 
+/** E-mail de exemplo das telas da prévia. */
+export const PREVIEW_EMAIL = 'maria@escritorio.com.br';
+
 /** Endereço da tela de prévia (aberta num iframe da página do Super Admin). */
 export const ACCESS_PREVIEW_FRAME = '/previa-do-cadastro';
 

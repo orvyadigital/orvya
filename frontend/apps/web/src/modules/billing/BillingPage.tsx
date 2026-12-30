@@ -30,7 +30,7 @@ import {
   COLUMN_WIDTH,
 } from '@orvya/ui';
 import { EXPENSE_STATUS_LABEL, formatBRL, HONORARY_STATUS_LABEL } from '@orvya/shared';
-import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
+import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { date, plural } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
@@ -90,16 +90,15 @@ function BillingPage({ embedded }: { embedded: boolean }) {
     retry: () => void summary.refetch(),
   };
   const empty = s && s.honoraries.count + s.expenses.count + s.advances.count === 0;
-  const add = (k: QuickAddKind) => quickAdd(k);
 
   const actions = (
     <Dropdown
       align="end"
       trigger={(p) => <AddActionButton text="Adicionar" label={ADD_LABEL[tab]} {...p} />}
       items={[
-        { label: 'Honorário', onClick: () => add('HONORARY') },
-        { label: 'Honorário com % no êxito', onClick: () => add('HONORARY_SUCCESS') },
-        { label: 'Despesa', onClick: () => add('EXPENSE') },
+        { label: 'Honorário', onClick: () => quickAdd('HONORARY') },
+        { label: 'Honorário com % no êxito', onClick: () => quickAdd('HONORARY_SUCCESS') },
+        { label: 'Despesa', onClick: () => quickAdd('EXPENSE') },
       ]}
     />
   );
@@ -114,7 +113,7 @@ function BillingPage({ embedded }: { embedded: boolean }) {
           title="Aprimore sua gestão de honorários"
           description="Lance honorários e despesas, acompanhe o que falta faturar e gere faturas para os clientes."
           action={
-            <Button icon={<Icon name="plus" />} onClick={() => add('HONORARY')}>
+            <Button icon={<Icon name="plus" />} onClick={() => quickAdd('HONORARY')}>
               Adicionar honorário
             </Button>
           }
@@ -188,16 +187,14 @@ function useBillingList<T>(path: string, filters: Record<string, string | undefi
   };
 }
 
-function useRemove(path: string, loading: string, message: string) {
-  const qc = useQueryClient();
+function useRemove(path: string, refresh: () => void, loading: string, message: string) {
   const toast = useToast();
   return useMutation({
     mutationFn: (id: string) => api.del(`${path}/${id}`),
     onMutate: () => toast.loading(loading),
     onSuccess: (_r, _v, toastId) => {
       toast.success(message, { id: toastId });
-      qc.invalidateQueries({ queryKey: ['billing'] });
-      qc.invalidateQueries({ queryKey: ['financial'] });
+      refresh();
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
   });
@@ -242,6 +239,34 @@ function Filters({
   );
 }
 
+/** Colunas "Processo/cliente" e "Responsável", iguais nas duas listas. */
+const caseColumns = (memberName: (id: string) => string): Column<Honorary | Expense>[] => [
+  {
+    key: 'case',
+    header: 'Processo/cliente',
+    render: (r) => {
+      const c = caseClient(r);
+      return (
+        <>
+          {c.main}
+          <Sub>{c.sub}</Sub>
+        </>
+      );
+    },
+  },
+  {
+    key: 'resp',
+    header: 'Responsável',
+    width: 152,
+    render: (r) => memberName(r.responsibleId),
+  },
+];
+
+/** Só o honorário fora de fatura pode ser alterado ou excluído. */
+const honoraryEditable = (h: Honorary) => h.status === 'TO_BILL' || h.status === 'PENDING_SUCCESS';
+/** Só a despesa a reembolsar e o adiantamento podem ser alterados ou excluídos. */
+const expenseEditable = (e: Expense) => e.status === 'TO_REIMBURSE' || e.status === 'ADVANCED';
+
 function HonorariesTab({ totals }: { totals: Totals }) {
   const quickAdd = useQuickAdd();
   const confirm = useConfirm();
@@ -251,7 +276,9 @@ function HonorariesTab({ totals }: { totals: Totals }) {
   const dq = useDebounced(q);
   const list = useBillingList<Honorary>('/honoraries', { q: dq || undefined, status: status || undefined });
   const { rows, total } = list;
-  const remove = useRemove('/honoraries', 'Excluindo honorário…', 'O honorário foi excluído.');
+  const remove = useRemove('/honoraries', list.refresh, 'Excluindo honorário…', 'O honorário foi excluído.');
+  const edit = (h: Honorary) =>
+    quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', { editId: h.id });
   const columns: Column<Honorary>[] = [
     {
       key: 'status',
@@ -273,25 +300,7 @@ function HonorariesTab({ totals }: { totals: Totals }) {
         </>
       ),
     },
-    {
-      key: 'case',
-      header: 'Processo/cliente',
-      render: (h) => {
-        const c = caseClient(h);
-        return (
-          <>
-            {c.main}
-            <Sub>{c.sub}</Sub>
-          </>
-        );
-      },
-    },
-    {
-      key: 'resp',
-      header: 'Responsável',
-      width: 152,
-      render: (h) => members.name(h.responsibleId),
-    },
+    ...caseColumns(members.name),
     {
       key: 'value',
       header: 'Valor',
@@ -353,7 +362,7 @@ function HonorariesTab({ totals }: { totals: Totals }) {
                   label: 'Excluir honorários',
                   one: 'Excluir honorário',
                   danger: true,
-                  when: (row) => row.status === 'TO_BILL' || row.status === 'PENDING_SUCCESS',
+                  when: honoraryEditable,
                   run: (row) => api.del(`/honoraries/${row.id}`),
                 },
               ]
@@ -368,20 +377,11 @@ function HonorariesTab({ totals }: { totals: Totals }) {
           ) : undefined
         }
         columns={columns}
-        onRowClick={(h) =>
-          quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', { editId: h.id })
-        }
+        onRowClick={edit}
         actions={(h) =>
-          !list.readOnly && (h.status === 'TO_BILL' || h.status === 'PENDING_SUCCESS') ? (
+          !list.readOnly && honoraryEditable(h) ? (
             <>
-              <CircleIconButton
-                label="Editar"
-                onClick={() =>
-                  quickAdd(h.kind === 'SUCCESS_PERCENTAGE' ? 'HONORARY_SUCCESS' : 'HONORARY', {
-                    editId: h.id,
-                  })
-                }
-              >
+              <CircleIconButton label="Editar" onClick={() => edit(h)}>
                 <Icon name="edit" />
               </CircleIconButton>
               <CircleIconButton
@@ -423,6 +423,7 @@ function ExpensesTab({ totals }: { totals: Totals }) {
   const { rows, total } = list;
   const remove = useRemove(
     '/expenses',
+    list.refresh,
     kind === 'ADVANCE' ? 'Excluindo adiantamento…' : 'Excluindo despesa…',
     kind === 'ADVANCE' ? 'O adiantamento foi excluído.' : 'A despesa foi excluída.',
   );
@@ -497,7 +498,7 @@ function ExpensesTab({ totals }: { totals: Totals }) {
           ? plural(total, 'adiantamento', 'adiantamentos')
           : plural(total, 'despesa', 'despesas')}
       </TableCount>
-      <Table
+      <Table<Expense>
         selectionScope={{ dq, status, kind }}
         selectionTotal={total}
         loadAll={list.loadAll}
@@ -510,7 +511,7 @@ function ExpensesTab({ totals }: { totals: Totals }) {
                   label: kind === 'ADVANCE' ? 'Excluir adiantamentos' : 'Excluir despesas',
                   one: kind === 'ADVANCE' ? 'Excluir adiantamento' : 'Excluir despesa',
                   danger: true,
-                  when: (row) => row.status === 'TO_REIMBURSE' || row.status === 'ADVANCED',
+                  when: expenseEditable,
                   run: (row) => api.del(`/expenses/${row.id}`),
                 },
               ]
@@ -548,31 +549,13 @@ function ExpensesTab({ totals }: { totals: Totals }) {
                   <Icon
                     name="paperclip"
                     size="xs"
-                    aria-label={`${plural(e.attachments.length, 'anexo', 'anexos')}`}
+                    aria-label={plural(e.attachments.length, 'anexo', 'anexos')}
                   />
                 )}
               </span>
             ),
           },
-          {
-            key: 'case',
-            header: 'Processo/cliente',
-            render: (e) => {
-              const c = caseClient(e);
-              return (
-                <>
-                  {c.main}
-                  <Sub>{c.sub}</Sub>
-                </>
-              );
-            },
-          },
-          {
-            key: 'resp',
-            header: 'Responsável',
-            width: 152,
-            render: (e) => members.name(e.responsibleId),
-          },
+          ...caseColumns(members.name),
           {
             key: 'value',
             header: 'Valor',
@@ -582,7 +565,7 @@ function ExpensesTab({ totals }: { totals: Totals }) {
           },
         ]}
         actions={(e) =>
-          !list.readOnly && (e.status === 'TO_REIMBURSE' || e.status === 'ADVANCED') ? (
+          !list.readOnly && expenseEditable(e) ? (
             <>
               <CircleIconButton label="Editar" onClick={() => quickAdd('EXPENSE', { editId: e.id })}>
                 <Icon name="edit" />

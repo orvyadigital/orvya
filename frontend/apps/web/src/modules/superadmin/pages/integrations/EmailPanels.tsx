@@ -23,8 +23,9 @@ import {
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
-import { ErrorCard, useSaPerms } from '../../ui';
+import { ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { useUrlTab } from '../../kit';
+import { lastTestLabel } from './shared';
 
 interface LastRun {
   ok: boolean;
@@ -87,12 +88,6 @@ interface SuppressionRow {
   suppressedUntil: string | null;
   active: boolean;
 }
-interface Page<T> {
-  data: T[];
-  page: number;
-  pageSize: number;
-  total: number;
-}
 
 const KEY = ['sa', 'integrations', 'email'] as const;
 const REASON: Record<SuppressionRow['reason'], string> = {
@@ -101,7 +96,12 @@ const REASON: Record<SuppressionRow['reason'], string> = {
   MANUAL: 'Bloqueio manual',
 };
 const pct = (n: number) => `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
+/** `2026-03-09` → `09/03`. */
+const dayMonth = (day: string) => `${day.slice(8)}/${day.slice(5, 7)}`;
 const num = (n: number | undefined) => (n ?? 0).toLocaleString('pt-BR');
+
+/** Os devolvidos também saíram. */
+const sentCount = ({ byStatus }: EmailOverview['stats']) => (byStatus.SENT ?? 0) + (byStatus.BOUNCED ?? 0);
 
 function useEmailAction<B = void>(
   path: string,
@@ -228,7 +228,7 @@ export function EmailIntegration({
 
 function Overview({ d, go }: { d: EmailOverview; go: (s: Section) => void }) {
   const s = d.stats;
-  const sent = (s.byStatus.SENT ?? 0) + (s.byStatus.BOUNCED ?? 0);
+  const sent = sentCount(s);
   const inbox = d.inbox;
   const steps: { label: string; detail: string; ok: boolean; section: Section }[] = [
     {
@@ -422,17 +422,7 @@ function ApiCard({ d, defaultRecipient }: { d: EmailOverview; defaultRecipient: 
                     : 'Ainda não leu',
                 ],
                 ['Último aviso do webhook', inbox.lastWebhookAt ? dateTime(inbox.lastWebhookAt) : '—'],
-                [
-                  'Último teste',
-                  a.lastTest ? (
-                    <span key="t" className={a.lastTest.ok ? undefined : 'text-destructive'}>
-                      {a.lastTest.ok ? 'Aprovado' : (a.lastTest.error ?? 'Falhou')} ·{' '}
-                      {dateTime(a.lastTest.at)}
-                    </span>
-                  ) : (
-                    'Nunca testado'
-                  ),
-                ],
+                ['Último teste', lastTestLabel(a.lastTest)],
               ] as [string, ReactNode][])
             : []),
         ]}
@@ -558,7 +548,7 @@ function ApiCard({ d, defaultRecipient }: { d: EmailOverview; defaultRecipient: 
 
 function DeliverabilityCard({ d }: { d: EmailOverview }) {
   const s = d.stats;
-  const sent = (s.byStatus.SENT ?? 0) + (s.byStatus.BOUNCED ?? 0);
+  const sent = sentCount(s);
   const columns: Column<EmailOverview['stats']['byTemplate'][number]>[] = [
     { key: 'label', header: 'Modelo', render: (r) => <span title={r.template}>{r.label}</span> },
     {
@@ -614,7 +604,7 @@ function DeliverabilityCard({ d }: { d: EmailOverview }) {
             <div
               className="flex h-40 items-end gap-1.5"
               role="img"
-              aria-label={`E-mails por dia: ${s.daily.map((x) => `${x.day.slice(8)}/${x.day.slice(5, 7)} ${x.count}`).join(', ')}`}
+              aria-label={`E-mails por dia: ${s.daily.map((x) => `${dayMonth(x.day)} ${x.count}`).join(', ')}`}
             >
               {s.daily.map((x) => {
                 const ok = x.count - x.bounced - x.failed;
@@ -622,7 +612,7 @@ function DeliverabilityCard({ d }: { d: EmailOverview }) {
                   <div
                     key={x.day}
                     className="group relative flex h-full min-w-0 flex-1 flex-col justify-end"
-                    title={`${x.day.slice(8)}/${x.day.slice(5, 7)}: ${x.count} e-mails${x.bounced ? `, ${x.bounced} devolvidos` : ''}${x.failed ? `, ${x.failed} com falha` : ''}`}
+                    title={`${dayMonth(x.day)}: ${x.count} e-mails${x.bounced ? `, ${x.bounced} devolvidos` : ''}${x.failed ? `, ${x.failed} com falha` : ''}`}
                   >
                     <div
                       className="flex flex-col overflow-hidden rounded-t-sm"
@@ -639,7 +629,7 @@ function DeliverabilityCard({ d }: { d: EmailOverview }) {
             <div className="mt-1.5 flex gap-1.5 text-[11px] text-muted-foreground">
               {s.daily.map((x) => (
                 <span key={x.day} className="min-w-0 flex-1 truncate text-center">
-                  {x.day.slice(8)}/{x.day.slice(5, 7)}
+                  {dayMonth(x.day)}
                 </span>
               ))}
             </div>
@@ -682,7 +672,7 @@ function Suppressions() {
   const q = useQuery({
     queryKey: [...KEY, 'suppressions', page, status],
     queryFn: ({ signal }) =>
-      api.get<Page<SuppressionRow>>(
+      api.get<AdminPage<SuppressionRow>>(
         '/superadmin/email/suppressions',
         { page: String(page), pageSize: '20', status },
         { signal },

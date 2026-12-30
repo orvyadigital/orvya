@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { SearchBox } from '@orvya/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Autocomplete, Checkbox, Chip, Field, Select, TextInput, type AcOption } from '@orvya/ui';
@@ -334,7 +335,9 @@ export function ReportFilters({
     );
   if (type === 'parties' || type === 'values')
     return <FilterFields>{lookup('matterId', 'Processo', 'matter', false, true)}</FilterFields>;
-  return <FinancialFilters type={type} value={f} onChange={onChange} />;
+  return (
+    <FinancialFilters type={type} value={f} onChange={onChange} fields={{ patch, select, multi, search }} />
+  );
 }
 
 function Lookup({
@@ -386,10 +389,18 @@ function FinancialFilters({
   type,
   value: f,
   onChange,
+  fields: { patch, select, multi, search },
 }: {
   type: ReportType;
   value: Filters;
   onChange: (f: Filters) => void;
+  /** Campos comuns a todos os relatórios, já ligados ao filtro de mesmo nome. */
+  fields: {
+    patch: (key: string, value: unknown) => void;
+    select: (key: string, label: string, options: Option[], allowAll?: boolean) => ReactNode;
+    multi: (key: string, label: string, options: Option[]) => ReactNode;
+    search: ReactNode;
+  };
 }) {
   const accounts = useQuery({
     queryKey: ['financial', 'accounts'],
@@ -400,17 +411,6 @@ function FinancialFilters({
     queryFn: ({ signal }) => api.get<CostCenter[]>('/financial/cost-centers', undefined, { signal }),
     enabled: type === 'cash-flow',
   });
-  const patch = (key: string, value: unknown) => onChange({ ...f, [key]: value === '' ? undefined : value });
-  const select = (key: string, label: string, options: Option[], allOption = true) => (
-    <Field label={label} htmlFor={`rp-${key}`}>
-      <Select
-        id={`rp-${key}`}
-        value={String(f[key] ?? '')}
-        onChange={(e) => patch(key, e.target.value)}
-        options={[...(allOption ? all : []), ...options]}
-      />
-    </Field>
-  );
   if (type === 'cash-flow')
     return (
       <FilterFields>
@@ -424,18 +424,16 @@ function FinancialFilters({
             onChange={(e) => patch('year', e.target.value)}
           />
         </Field>
-        <ReportMultiSelect
-          label="Contas"
-          value={(f.accountIds as string[]) ?? []}
-          options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
-          onChange={(v) => patch('accountIds', v)}
-        />
-        <ReportMultiSelect
-          label="Centros de custo"
-          value={(f.costCenterIds as string[]) ?? []}
-          options={(centers.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
-          onChange={(v) => patch('costCenterIds', v)}
-        />
+        {multi(
+          'accountIds',
+          'Contas',
+          (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })),
+        )}
+        {multi(
+          'costCenterIds',
+          'Centros de custo',
+          (centers.data ?? []).map((a) => ({ value: a.id, label: a.name })),
+        )}
       </FilterFields>
     );
   const credentialed = (accounts.data ?? []).filter(
@@ -490,14 +488,7 @@ function FinancialFilters({
         />
       </FilterFields>
       <MoreFilters count={customFilterCount(type, f, ['q', 'billingType', 'source', 'sort', 'dir'])}>
-        <Field label="Pesquisar" htmlFor="rp-q">
-          <SearchBox
-            inputLabel="Pesquisar"
-            id="rp-q"
-            value={String(f.q ?? '')}
-            onChange={(value) => patch('q', value)}
-          />
-        </Field>
+        {search}
         {type === 'charges' && (
           <>
             {select('billingType', 'Forma de pagamento', entries(CHARGE_BILLING_TYPE_LABEL))}

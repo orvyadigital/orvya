@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { useState, type MouseEvent, type ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import {
   Banner,
   Button,
@@ -19,8 +19,9 @@ import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
+import { useStoredFlag } from '@/lib/storedFlag';
 import { TagDot } from '@/modules/tags/TagChips';
-import { useConversations, type Box, type Conversation, type Summary } from './api';
+import { uniqueById, useConversations, type Box, type Conversation, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { FilterStrip } from './FilterStrip';
 import { listTime } from './format';
@@ -83,9 +84,7 @@ export function ConversationList({
     q: state.q || undefined,
     connectionId: state.connectionId || undefined,
   });
-  const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const seen = new Set<string>();
-  const items = rows.filter((c) => !seen.has(c.id) && !!seen.add(c.id));
+  const items = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? []);
   const many = summary.connections.length > 1;
   const numberName = (id: string) => summary.connections.find((c) => c.id === id)?.name;
   const unread: Partial<Record<Box, number>> = {
@@ -223,22 +222,8 @@ const DISMISSED = 'orvya.whatsapp.push.dismissed';
 function PushInvite() {
   const push = usePushState();
   const toggle = usePushToggle();
-  const [hidden, setHidden] = useState(() => {
-    try {
-      return localStorage.getItem(DISMISSED) === '1';
-    } catch {
-      return false;
-    }
-  });
+  const [hidden, setHidden] = useStoredFlag(DISMISSED, false);
   if (hidden || push !== 'off') return null;
-  const dismiss = () => {
-    setHidden(true);
-    try {
-      localStorage.setItem(DISMISSED, '1');
-    } catch {
-      /* volta a aparecer na próxima vez */
-    }
-  };
   return (
     <Banner
       tone="gray"
@@ -254,7 +239,7 @@ function PushInvite() {
             variant="ghost"
             size="icon-sm"
             className="no-fill wa-mini-button"
-            onClick={dismiss}
+            onClick={() => setHidden(true)}
           >
             <Icon name="times" />
           </IconButton>

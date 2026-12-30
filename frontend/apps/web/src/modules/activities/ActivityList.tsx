@@ -17,6 +17,7 @@ import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { addDaysIso, dateTime, todayIso } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
+import { reducedMotion } from '@/lib/reducedMotion';
 import { ResponsibleEditor, ScheduleButton } from './ActivityOverlay';
 import { activityPermissions, SelectionHeaderCheckbox, useActivitySelection } from './ActivityBulk';
 import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
@@ -159,18 +160,18 @@ export function ActivityList({
       inFlight.current.delete(activity.id);
       return;
     }
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const still = reducedMotion();
     const snapshot: Completion = { phase: 'checking', height, version: activity.version, direction };
     setCompletions((current) => ({ ...current, [activity.id]: snapshot }));
     const toastId = toast.loading(direction === 'reopen' ? 'Reabrindo atividade…' : 'Concluindo atividade…');
     try {
       await Promise.all([
         input ? Promise.resolve() : api.post(`/activities/${activity.id}/reopen`),
-        pause(reducedMotion ? 0 : 1200),
+        pause(still ? 0 : 1200),
       ]);
       if (mounted.current)
         setCompletions((current) => ({ ...current, [activity.id]: { ...snapshot, phase: 'leaving' } }));
-      await pause(reducedMotion ? 0 : 450);
+      await pause(still ? 0 : 450);
       if (mounted.current)
         setCompletions((current) => ({ ...current, [activity.id]: { ...snapshot, phase: 'hidden' } }));
       if (direction === 'reopen') {
@@ -344,7 +345,6 @@ export function ActivityList({
                 <>
                   <ResponsibleEditor
                     compact
-                    icon
                     id={a.responsibleId}
                     teamId={a.responsibleTeamId}
                     meId={me.user.id}

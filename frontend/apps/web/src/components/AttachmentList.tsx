@@ -46,12 +46,13 @@ export function AttachmentList<T extends { id: string; name: string }>({
     disabled,
   });
   if (!files.length) return null;
+  const selectable = !!bulkActions?.length;
   return (
     <>
-      {!!bulkActions?.length && selection.bar}
-      {(!!bulkActions?.length || headerAction) && (
+      {selectable && selection.bar}
+      {(selectable || headerAction) && (
         <div className="mb-2 flex min-w-0 items-center gap-2">
-          {!!bulkActions?.length && selection.pageCheckbox}
+          {selectable && selection.pageCheckbox}
           {headerAction && <div className="ml-auto flex shrink-0 items-center pr-1">{headerAction}</div>}
         </div>
       )}
@@ -59,7 +60,7 @@ export function AttachmentList<T extends { id: string; name: string }>({
         {files.map((file) => (
           <li
             key={file.id}
-            {...(bulkActions?.length ? selection.rowProps(file) : undefined)}
+            {...(selectable ? selection.rowProps(file) : undefined)}
             className={cn(
               'group/row flex min-w-0 items-center gap-2 border-b border-border',
               plain
@@ -67,7 +68,7 @@ export function AttachmentList<T extends { id: string; name: string }>({
                 : 'px-[var(--size-list-inset)] py-1 has-focus-visible:bg-list-hover hover:bg-list-hover',
             )}
           >
-            {!!bulkActions?.length && (
+            {selectable && (
               <Checkbox
                 aria-label={`Selecionar ${file.name}`}
                 checked={selection.selected.includes(file.id)}

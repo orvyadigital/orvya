@@ -198,25 +198,20 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
     },
     { label: 'Encerrar sessões', onClick: () => setBulk({ action: 'revoke-sessions', ids: [row.id] }) },
   ];
+  /** Trocar o filtro troca a lista: a seleção não a acompanha. */
+  const filter = (patch: Parameters<typeof list.setFilter>[0]) => {
+    setSelected([]);
+    list.setFilter(patch);
+  };
   return (
     <>
-      <FilterSectionLayout
-        group={statusGroup}
-        value={status}
-        onChange={(next) => {
-          setSelected([]);
-          list.setFilter({ status: next });
-        }}
-      >
+      <FilterSectionLayout group={statusGroup} value={status} onChange={(next) => filter({ status: next })}>
         <Toolbar>
           <FilterButton
             title="Filtros dos usuários"
             groups={filterGroups}
             value={list.filters}
-            onApply={(next) => {
-              setSelected([]);
-              list.setFilter(next);
-            }}
+            onApply={filter}
           />
           <SearchBox
             autoComplete="off"
@@ -224,10 +219,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
             placeholder="Nome ou e-mail"
             value={list.filters.q}
             minLength={2}
-            onCommit={(value) => {
-              setSelected([]);
-              list.setFilter({ q: value });
-            }}
+            onCommit={(value) => filter({ q: value })}
           />
           {list.hasFilters && (
             <Button
@@ -249,10 +241,7 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
           className="-mt-2 mb-4"
           groups={filterGroups}
           value={list.filters}
-          onRemove={(key) => {
-            setSelected([]);
-            list.setFilter({ [key]: null });
-          }}
+          onRemove={(key) => filter({ [key]: null })}
         >
           {list.filters.tenantId && (
             <Chip

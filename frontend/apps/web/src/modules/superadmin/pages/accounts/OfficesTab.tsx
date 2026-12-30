@@ -300,25 +300,20 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
   const canBulk = perms.canWrite || perms.canBilling;
   const rows = q.data?.data;
   const selectedRows = (rows ?? []).filter((row) => selected.includes(row.id));
+  /** Trocar o filtro troca a lista: a seleção não a acompanha. */
+  const filter = (patch: Parameters<typeof list.setFilter>[0]) => {
+    setSelected([]);
+    list.setFilter(patch);
+  };
   return (
     <>
-      <FilterSectionLayout
-        group={statusGroup}
-        value={status}
-        onChange={(next) => {
-          setSelected([]);
-          list.setFilter({ status: next });
-        }}
-      >
+      <FilterSectionLayout group={statusGroup} value={status} onChange={(next) => filter({ status: next })}>
         <Toolbar>
           <FilterButton
             title="Filtros dos escritórios"
             groups={filterGroups}
             value={list.filters}
-            onApply={(next) => {
-              setSelected([]);
-              list.setFilter(next);
-            }}
+            onApply={filter}
           />
           <SearchBox
             autoComplete="off"
@@ -326,10 +321,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
             placeholder="Nome, CPF/CNPJ, identificador ou e-mail"
             value={rest.q}
             minLength={2}
-            onCommit={(value) => {
-              setSelected([]);
-              list.setFilter({ q: value });
-            }}
+            onCommit={(value) => filter({ q: value })}
           />
           {list.hasFilters && (
             <Button
@@ -351,10 +343,7 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
           className="-mt-2 mb-4"
           groups={filterGroups}
           value={list.filters}
-          onRemove={(key) => {
-            setSelected([]);
-            list.setFilter({ [key]: null });
-          }}
+          onRemove={(key) => filter({ [key]: null })}
         />
         <BulkBar count={selected.length} onClear={() => setSelected([])}>
           {perms.canBilling && (

@@ -430,6 +430,50 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
     const n = Math.max(1, Math.min(20, Number(addCount) || 1));
     set([...rows, ...Array.from({ length: n }, make)]);
   };
+  const setHonRow = (i: number, patch: Partial<HonRow>) =>
+    setHon(hon.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const setExpRow = (i: number, patch: Partial<ExpRow>) =>
+    setExp(exp.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  /** Valor e descrição da linha, iguais no honorário e na despesa. */
+  const valueFields = (
+    r: HonRow | ExpRow,
+    i: number,
+    setRow: (i: number, patch: { value?: string | null; description?: string }) => void,
+    placeholder: string,
+  ) => (
+    <>
+      <Field label="Valor" required error={rowErr(i, 'value')}>
+        <MoneyInput
+          value={r.value}
+          onChange={(value) => setRow(i, { value })}
+          invalid={!!rowErr(i, 'value')}
+          aria-label={`Valor linha ${i + 1}`}
+        />
+      </Field>
+      <Field label="Descrição" required error={rowErr(i, 'description')}>
+        <TextInput
+          value={r.description}
+          onChange={(e) => setRow(i, { description: e.target.value })}
+          placeholder={placeholder}
+          invalid={!!rowErr(i, 'description')}
+          aria-label={`Descrição linha ${i + 1}`}
+        />
+      </Field>
+    </>
+  );
+  const removeControl = <T,>(rows: T[], set: (v: T[]) => void, i: number) =>
+    rows.length > 1 ? (
+      <IconButton
+        label="Remover linha"
+        variant="ghost"
+        onClick={() => set(rows.filter((_, j) => j !== i))}
+        size="icon-sm"
+      >
+        <Icon name="trash-alt" />
+      </IconButton>
+    ) : (
+      <span />
+    );
   const addControl = (onAdd: () => void) =>
     !editId && (
       <div className="row">
@@ -530,56 +574,23 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   <Field label="Vencimento" required error={rowErr(i, 'dueDate')}>
                     <DateInput
                       value={r.dueDate}
-                      onChange={(v) => setHon(hon.map((x, j) => (j === i ? { ...x, dueDate: v } : x)))}
+                      onChange={(dueDate) => setHonRow(i, { dueDate })}
                       invalid={!!rowErr(i, 'dueDate')}
                       aria-label={`Vencimento linha ${i + 1}`}
                     />
                   </Field>
-                  <Field label="Valor" required error={rowErr(i, 'value')}>
-                    <MoneyInput
-                      value={r.value}
-                      onChange={(v) => setHon(hon.map((x, j) => (j === i ? { ...x, value: v } : x)))}
-                      invalid={!!rowErr(i, 'value')}
-                      aria-label={`Valor linha ${i + 1}`}
-                    />
-                  </Field>
-                  <Field label="Descrição" required error={rowErr(i, 'description')}>
-                    <TextInput
-                      value={r.description}
-                      onChange={(e) =>
-                        setHon(hon.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))
-                      }
-                      placeholder="Ex.: Honorários iniciais"
-                      invalid={!!rowErr(i, 'description')}
-                      aria-label={`Descrição linha ${i + 1}`}
-                    />
-                  </Field>
+                  {valueFields(r, i, setHonRow, 'Ex.: Honorários iniciais')}
                   {!editId ? (
                     <Checkbox
                       label="Repetir mensalmente"
                       checked={r.recurringMonthly}
-                      onCheckedChange={(checked) =>
-                        setHon(
-                          hon.map((x, j) => (j === i ? { ...x, recurringMonthly: checked === true } : x)),
-                        )
-                      }
+                      onCheckedChange={(checked) => setHonRow(i, { recurringMonthly: checked === true })}
                       style={{ marginBottom: 'var(--space-2)' }}
                     />
                   ) : (
                     <span />
                   )}
-                  {hon.length > 1 ? (
-                    <IconButton
-                      label="Remover linha"
-                      variant="ghost"
-                      onClick={() => setHon(hon.filter((_, j) => j !== i))}
-                      size="icon-sm"
-                    >
-                      <Icon name="trash-alt" />
-                    </IconButton>
-                  ) : (
-                    <span />
-                  )}
+                  {removeControl(hon, setHon, i)}
                 </FormRow>
               ))}
               {errors.items && (
@@ -700,44 +711,18 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                       <Field label="Data" required error={rowErr(i, 'date')}>
                         <DateInput
                           value={r.date}
-                          onChange={(v) => setExp(exp.map((x, j) => (j === i ? { ...x, date: v } : x)))}
+                          onChange={(date) => setExpRow(i, { date })}
                           invalid={!!rowErr(i, 'date')}
                           aria-label={`Data linha ${i + 1}`}
                         />
                       </Field>
-                      <Field label="Valor" required error={rowErr(i, 'value')}>
-                        <MoneyInput
-                          value={r.value}
-                          onChange={(v) => setExp(exp.map((x, j) => (j === i ? { ...x, value: v } : x)))}
-                          invalid={!!rowErr(i, 'value')}
-                          aria-label={`Valor linha ${i + 1}`}
-                        />
-                      </Field>
-                      <Field label="Descrição" required error={rowErr(i, 'description')}>
-                        <TextInput
-                          value={r.description}
-                          onChange={(e) =>
-                            setExp(exp.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))
-                          }
-                          placeholder={
-                            expKind === 'ADVANCE' ? 'Ex.: Adiantamento para custas' : 'Ex.: Custas iniciais'
-                          }
-                          invalid={!!rowErr(i, 'description')}
-                          aria-label={`Descrição linha ${i + 1}`}
-                        />
-                      </Field>
-                      {exp.length > 1 ? (
-                        <IconButton
-                          label="Remover linha"
-                          variant="ghost"
-                          onClick={() => setExp(exp.filter((_, j) => j !== i))}
-                          size="icon-sm"
-                        >
-                          <Icon name="trash-alt" />
-                        </IconButton>
-                      ) : (
-                        <span />
+                      {valueFields(
+                        r,
+                        i,
+                        setExpRow,
+                        expKind === 'ADVANCE' ? 'Ex.: Adiantamento para custas' : 'Ex.: Custas iniciais',
                       )}
+                      {removeControl(exp, setExp, i)}
                     </FormRow>
                   </fieldset>
                   {i === 0 && attachments.length > 0 && (
@@ -777,7 +762,7 @@ export default function BillingFormModal({ kind, context, onClose }: QuickAddPro
                   {!billed && (
                     <FileDrop
                       files={r.files}
-                      onChange={(f) => setExp(exp.map((x, j) => (j === i ? { ...x, files: f } : x)))}
+                      onChange={(files) => setExpRow(i, { files })}
                       {...UPLOAD_LIMITS}
                       label="Carregar documento (comprovante)"
                     />

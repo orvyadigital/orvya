@@ -74,18 +74,9 @@ export function DrawerContent({
             presentation.contentProps.onFocusCapture(event);
             onFocusCapture?.(event);
           }}
-          onOpenAutoFocus={(event) => {
-            if (presentation.active) props.onOpenAutoFocus?.(event);
-            else event.preventDefault();
-          }}
-          onEscapeKeyDown={(event) => {
-            if (presentation.active) props.onEscapeKeyDown?.(event);
-            else event.preventDefault();
-          }}
-          onPointerDownOutside={(event) => {
-            if (presentation.active) props.onPointerDownOutside?.(event);
-            else event.preventDefault();
-          }}
+          onOpenAutoFocus={presentation.whenActive(props.onOpenAutoFocus)}
+          onEscapeKeyDown={presentation.whenActive(props.onEscapeKeyDown)}
+          onPointerDownOutside={presentation.whenActive(props.onPointerDownOutside)}
         />
       </div>
     </Primitive.Portal>

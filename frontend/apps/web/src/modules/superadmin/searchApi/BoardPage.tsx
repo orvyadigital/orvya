@@ -16,13 +16,17 @@ import { useQueryFilters } from '../ui';
 import {
   BASE,
   BOARD_LABELS,
+  BOARD_STATES,
   PeriodSelect,
   QueryState,
   StateDot,
+  errorsColumn,
+  number,
+  periodOf,
+  totalColumn,
   useData,
   when,
   type BoardState,
-  type Period,
 } from './common';
 
 type Item = {
@@ -50,8 +54,6 @@ type Board = {
   items: Item[];
 };
 
-const STATES: BoardState[] = ['OPERATIONAL', 'SLOW', 'DOWN', 'OFF', 'UNKNOWN'];
-const number = (value: number) => value.toLocaleString('pt-BR');
 /** Problemas primeiro: fora do ar, lentidão, sem verificação, funcionando e desligados por último. */
 const ORDER: Record<BoardState, number> = { DOWN: 0, SLOW: 1, UNKNOWN: 2, OPERATIONAL: 3, OFF: 4 };
 
@@ -61,7 +63,7 @@ const ORDER: Record<BoardState, number> = { DOWN: 0, SLOW: 1, UNKNOWN: 2, OPERAT
  */
 export default function BoardPage() {
   const f = useQueryFilters({ period: 'all', q: '', state: '', group: '' });
-  const period = (['24h', '7d', '30d', 'all'].includes(f.values.period) ? f.values.period : 'all') as Period;
+  const period = periodOf(f.values.period, 'all');
   const { q: search, state, group } = f.values;
   const q = useData<Board>('/board', { period });
   const d = q.data;
@@ -80,7 +82,7 @@ export default function BoardPage() {
       key: 'state',
       title: 'Situação',
       allLabel: 'Todas as situações',
-      options: STATES.map((value) => ({
+      options: BOARD_STATES.map((value) => ({
         value,
         label: BOARD_LABELS[value],
         count: items.filter((r) => r.state === value).length,
@@ -108,10 +110,7 @@ export default function BoardPage() {
       key: 'name',
       header: 'Integração',
       render: (r) => (
-        <Link
-          to={`${BASE}/${r.path}`}
-          className="font-medium text-foreground no-underline hover:underline"
-        >
+        <Link to={`${BASE}/${r.path}`} className="font-medium text-foreground no-underline hover:underline">
           {r.name}
         </Link>
       ),
@@ -122,20 +121,8 @@ export default function BoardPage() {
       hideBelow: 'lg',
       render: (r) => <span className="text-muted-foreground">{label(r.group)}</span>,
     },
-    {
-      key: 'total',
-      header: 'Consultas',
-      width: COLUMN_WIDTH.number,
-      align: 'right',
-      render: (r) => number(r.total),
-    },
-    {
-      key: 'errors',
-      header: 'Erros',
-      width: COLUMN_WIDTH.number,
-      align: 'right',
-      render: (r) => <span className={r.errors ? 'text-destructive' : undefined}>{number(r.errors)}</span>,
-    },
+    totalColumn,
+    errorsColumn,
   ];
   const filtered = !!(search || state || group);
   const counts: Record<BoardState, number> = d
@@ -170,7 +157,7 @@ export default function BoardPage() {
               [
                 'Integrações',
                 <span key="s" className="flex flex-wrap gap-x-5 gap-y-1">
-                  {STATES.filter(
+                  {BOARD_STATES.filter(
                     (value) => ['OPERATIONAL', 'SLOW', 'DOWN'].includes(value) || counts[value] > 0,
                   ).map((value) => (
                     <span key={value} className="inline-flex items-center gap-1.5">

@@ -2,10 +2,8 @@ import { useSearchParams } from 'react-router-dom';
 import { Avatar, Banner, Button, Card, EmptyState } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
-import { usePerms } from '@/lib/auth';
-import { date, dateTime, splitDateTime, todayIso } from '@/lib/format';
+import { date, dateTime, todayIso } from '@/lib/format';
 import type { QuickAddContext, QuickAddKind } from '@/app/quickAdd';
-import { SectionAction } from '@/components/SectionAction';
 import { MatterDataCard, type EditMatterGroup } from './MatterDataCard';
 import {
   MatterAccessCard,
@@ -14,38 +12,17 @@ import {
   MatterRelationships,
 } from './MatterDataSections';
 import { MatterConsultations } from './MatterConsultations';
-import { MovementList, useMovementHearings } from './MatterHistoryTab';
 import { useMediaQuery } from './useMediaQuery';
-import { instanceLabel, type Overview } from './types';
+import type { Overview } from './types';
 
 type Navigate = (tab: string, updates?: Record<string, string>) => void;
 type Add = (kind: QuickAddKind, extra?: QuickAddContext) => void;
 type NextActivity = Overview['nextActivities']['items'][number];
 
-const daysBetween = (from: string, to: string) =>
-  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-
 function activityWhen(a: NextActivity) {
   if (a.startAt && !a.allDay) return dateTime(a.startAt);
   if (a.dueDate) return date(a.dueDate);
   return a.startAt ? date(a.startAt) : 'Sem data';
-}
-
-/** Proximidade da data: prazos vencidos em destaque, hoje/amanhã e a semana corrente. */
-function activityHint(a: NextActivity, today: string) {
-  const day = a.dueDate
-    ? a.dueDate.slice(0, 10)
-    : a.startAt
-      ? a.allDay
-        ? a.startAt.slice(0, 10)
-        : splitDateTime(a.startAt).date
-      : null;
-  if (!day) return null;
-  const diff = daysBetween(today, day);
-  if (diff < 0) return a.dueDate ? { label: 'Vencida', late: true } : null;
-  if (diff === 0) return { label: 'Hoje', soon: true };
-  if (diff === 1) return { label: 'Amanhã', soon: true };
-  return diff <= 7 ? { label: `Em ${diff} dias` } : null;
 }
 
 function UpcomingActivities({ data, onNavigate }: { data: Overview; onNavigate: Navigate }) {
@@ -74,7 +51,7 @@ function UpcomingActivities({ data, onNavigate }: { data: Overview; onNavigate: 
       {items.length ? (
         <ul className="m-0 list-none divide-y divide-border p-0">
           {items.map((a) => {
-            const late = activityHint(a, today)?.late;
+            const late = !!a.dueDate && a.dueDate.slice(0, 10) < today;
             return (
               <li key={a.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
@@ -107,71 +84,8 @@ function UpcomingActivities({ data, onNavigate }: { data: Overview; onNavigate: 
   );
 }
 
-/** Últimas movimentações na própria capa, no mesmo formato da aba Andamentos (como a prévia do e-SAJ). */
-export function RecentMovements({
-  data,
-  onAdd,
-  onNavigate,
-}: {
-  data: Overview;
-  onAdd: Add;
-  onNavigate: Navigate;
-}) {
-  const perms = usePerms();
-  const { total, items } = data.movements;
-  const movementHearings = useMovementHearings(data.matter);
-  const instances = new Map(
-    data.matter.instances.map((i) => [
-      i.id,
-      `${i.kind === 'APPEAL' ? 'Recurso' : 'Desdobramento'} · ${instanceLabel(i.instance)}`,
-    ]),
-  );
-  return (
-    <Card
-      title="Últimos andamentos"
-      action={
-        <div className="flex flex-wrap items-center gap-1">
-          {total > 0 && (
-            // Na altura do texto, como o + ao lado (16 px), sem os 38 px dos botões.
-            <Button variant="link" size="sm" className="h-auto" onClick={() => onNavigate('events')}>
-              Ver todos ({total.toLocaleString('pt-BR')})
-            </Button>
-          )}
-          {/* O + fica sempre por último, à direita. */}
-          {!perms.readOnly && (
-            <SectionAction icon="plus" label="Adicionar andamento manual" onClick={() => onAdd('MOVEMENT')} />
-          )}
-        </div>
-      }
-    >
-      {items.length ? (
-        <MovementList
-          items={items}
-          caption="Últimos andamentos"
-          matterId={data.matter.id}
-          instanceOf={(mv) => (mv.instanceId ? (instances.get(mv.instanceId) ?? null) : null)}
-          // O resumo não traz as permissões de cada andamento: editar e excluir ficam na aba Andamentos.
-          onCreateActivity={(mv, kind) => onAdd(kind, { movementId: mv.id })}
-          rowExtra={movementHearings}
-        />
-      ) : (
-        <EmptyState
-          compact
-          illustration="history"
-          title="Nenhum andamento registrado"
-          description={
-            data.matter.isMonitored
-              ? 'Os andamentos do tribunal aparecem aqui após a coleta automática.'
-              : 'Adicione andamentos manuais ou vincule o processo ao tribunal.'
-          }
-        />
-      )}
-    </Card>
-  );
-}
-
 /**
- * Visão geral: capa (dados, partes, últimos andamentos e assunto) na coluna principal e,
+ * Visão geral: capa (dados, partes e assunto) na coluna principal e,
  * ao lado, o que o escritório acompanha — agenda, responsável, vínculos e atendimentos.
  */
 export function MatterOverview({

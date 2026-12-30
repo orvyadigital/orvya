@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileDrop, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { AttachmentList } from '@/components/AttachmentList';
@@ -8,6 +8,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { plural } from '@/lib/format';
 import type { Entry } from './api';
+import { entryKey, useEntry } from './useEntry';
 
 type Attachment = NonNullable<Entry['attachments']>[number];
 
@@ -26,11 +27,14 @@ export function EntryAttachments({
   const toast = useToast();
   const confirm = useConfirm();
   const busy = useRef(false);
-  const key = ['financial', 'entry', entryId];
-  const entry = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) => api.get<Entry>(`/financial/entries/${entryId}`, undefined, { signal }),
-  });
+  const key = entryKey(entryId);
+  const entry = useEntry(entryId);
+  const base = `/financial/entries/${entryId}/attachments`;
+  const download = (file: Attachment) => api.download(`${base}/${file.id}`, undefined, file.name);
+  const downloadWithNotice = (file: Attachment) =>
+    void toast
+      .promise(download(file), { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' })
+      .catch(() => undefined);
   const finish = () => {
     busy.current = false;
     onPendingChange?.(false);
@@ -43,10 +47,10 @@ export function EntryAttachments({
   const removeSelected = (file: Attachment) => {
     busy.current = true;
     onPendingChange?.(true);
-    return api.del(`/financial/entries/${entryId}/attachments/${file.id}`);
+    return api.del(`${base}/${file.id}`);
   };
   const upload = useMutation({
-    mutationFn: (form: FormData) => api.upload<Entry>(`/financial/entries/${entryId}/attachments`, form),
+    mutationFn: (form: FormData) => api.upload<Entry>(base, form),
     onMutate: () => toast.loading('Enviando documentos…'),
     onSuccess: (value, form, id) => {
       update(value);
@@ -58,7 +62,7 @@ export function EntryAttachments({
     onSettled: finish,
   });
   const remove = useMutation({
-    mutationFn: (file: Attachment) => api.del<Entry>(`/financial/entries/${entryId}/attachments/${file.id}`),
+    mutationFn: (file: Attachment) => api.del<Entry>(`${base}/${file.id}`),
     onMutate: () => toast.loading('Excluindo documento…'),
     onSuccess: (value, _file, id) => {
       update(value);
@@ -109,8 +113,7 @@ export function EntryAttachments({
           {
             label: 'Baixar anexos',
             one: 'Baixar anexo',
-            run: (file) =>
-              api.download(`/financial/entries/${entryId}/attachments/${file.id}`, undefined, file.name),
+            run: download,
           },
           ...(canEdit
             ? [
@@ -129,7 +132,7 @@ export function EntryAttachments({
         onRemove={canEdit ? (file) => void askRemove(file) : undefined}
         onOpen={(file) =>
           canViewDocument(file.name)
-            ? viewApiFile(`/financial/entries/${entryId}/attachments/${file.id}`, {
+            ? viewApiFile(`${base}/${file.id}`, {
                 name: file.name,
                 // Word (.docx): botão Editar no visualizador (desde 17/12/2026).
                 edit:
@@ -138,21 +141,9 @@ export function EntryAttachments({
                     : undefined,
                 onSaved: () => void qc.invalidateQueries({ queryKey: key }),
               })
-            : void toast
-                .promise(
-                  api.download(`/financial/entries/${entryId}/attachments/${file.id}`, undefined, file.name),
-                  { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' },
-                )
-                .catch(() => undefined)
+            : downloadWithNotice(file)
         }
-        onDownload={(file) => {
-          void toast
-            .promise(
-              api.download(`/financial/entries/${entryId}/attachments/${file.id}`, undefined, file.name),
-              { loading: 'Baixando arquivo…', success: 'Arquivo baixado.' },
-            )
-            .catch(() => undefined);
-        }}
+        onDownload={downloadWithNotice}
       />
       {canEdit &&
         (upload.isPending ? (

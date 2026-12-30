@@ -11,9 +11,9 @@ import {
   X,
 } from '../icons';
 import { UiCheckbox } from '../kit/fields';
-import { Tip } from '../kit/Tip';
 import { UiButton } from '../kit/UiButton';
-import type { MenuItem } from '../kit/UiDropdown';
+import { LINE, type MenuItem } from '../kit/UiDropdown';
+import { UiIconButton } from '../kit/UiIconButton';
 import { UiProgress } from '../kit/UiProgress';
 import { UiRowMenu } from '../kit/UiRowMenu';
 import { UiSearchInput } from '../kit/UiSearchInput';
@@ -21,18 +21,18 @@ import { UiSpinner } from '../kit/UiSpinner';
 import type { FileEntry, Folder } from '../lib/protocol';
 import { observer } from '../lib/reactive';
 import { dateAndTime, join, matches, parentOf, quoted, sizeOf } from '../lib/text';
-import { droppedOf, hasFiles, type Transfer } from '../lib/transfers';
+import { droppedOf, hasFiles, moving, type Transfer } from '../lib/transfers';
 import { useCli } from './context';
 
 /** Quantos aparecem: uma pasta com milhares de arquivos travaria a página. */
 const PAGE = 300;
-const LINE: MenuItem = { divider: true, label: '' };
 type Sort = 'name' | 'size' | 'at';
 const ORDER: Record<Sort, (a: FileEntry, b: FileEntry) => number> = {
   name: () => 0,
   size: (a, b) => b.size - a.size,
   at: (a, b) => b.at - a.at,
 };
+const byName = new Intl.Collator('pt-BR', { numeric: true }).compare;
 const leads = (e: FileEntry) => (e.kind === 'l' ? e.leads : e.kind) === 'd';
 
 /** Os arquivos do servidor: a pasta do terminal em uso (ou outra), com envio, download, nova pasta, renomear e excluir. */
@@ -56,12 +56,7 @@ export const CliFiles = observer(function CliFiles() {
 
   const entries = (folder?.entries ?? [])
     .filter((e) => (files.hidden || !e.name.startsWith('.')) && matches(e.name, filter))
-    .sort(
-      (a, b) =>
-        Number(leads(b)) - Number(leads(a)) ||
-        ORDER[sort](a, b) ||
-        a.name.localeCompare(b.name, 'pt-BR', { numeric: true }),
-    );
+    .sort((a, b) => Number(leads(b)) - Number(leads(a)) || ORDER[sort](a, b) || byName(a.name, b.name));
   const where = folder?.path ?? files.path;
   const pathOf = (e: FileEntry) => join(where, e.name);
 
@@ -223,17 +218,9 @@ export const CliFiles = observer(function CliFiles() {
             go(files.path);
           }}
         >
-          <Tip text="Pasta acima" side="bottom">
-            <button
-              type="button"
-              className="ods-icon-button"
-              aria-label="Pasta acima"
-              disabled={where === '/'}
-              onClick={() => go(parentOf(where))}
-            >
-              <ArrowUp size={20} />
-            </button>
-          </Tip>
+          <UiIconButton label="Pasta acima" disabled={where === '/'} onClick={() => go(parentOf(where))}>
+            <ArrowUp size={20} />
+          </UiIconButton>
           <input
             value={files.path}
             onChange={(e) => (files.path = e.target.value)}
@@ -243,16 +230,9 @@ export const CliFiles = observer(function CliFiles() {
             autoComplete="off"
             spellCheck={false}
           />
-          <Tip text="Atualizar" side="bottom">
-            <button
-              type="button"
-              className="ods-icon-button"
-              aria-label="Atualizar"
-              onClick={() => void load()}
-            >
-              <RefreshCw size={20} />
-            </button>
-          </Tip>
+          <UiIconButton label="Atualizar" onClick={() => void load()}>
+            <RefreshCw size={20} />
+          </UiIconButton>
           <UiRowMenu items={more} label="Opções da lista" />
         </form>
         {!chosen.length ? (
@@ -268,11 +248,9 @@ export const CliFiles = observer(function CliFiles() {
               <Upload size={18} />
               Enviar
             </UiButton>
-            <Tip text="Nova pasta" side="bottom">
-              <button type="button" className="ods-icon-button" aria-label="Nova pasta" onClick={create}>
-                <FolderPlus size={20} />
-              </button>
-            </Tip>
+            <UiIconButton label="Nova pasta" onClick={create}>
+              <FolderPlus size={20} />
+            </UiIconButton>
             <input
               ref={(el) => {
                 picker.current = el;
@@ -404,7 +382,6 @@ function detail(t: Transfer): string {
   if (t.state === 'running') return `${sizeOf(t.done)}${t.size === null ? '' : ` de ${sizeOf(t.size)}`}`;
   return `${STATES[t.state]}${t.state === 'done' ? ` · ${sizeOf(t.done || t.size || 0)}` : ''}`;
 }
-const moving = (t: Transfer) => t.state === 'running' || t.state === 'waiting';
 /** O que está a caminho vem antes, e o que falhou logo depois; de uma pasta grande, só o começo da fila aparece. */
 const RANK: Record<Transfer['state'], number> = { running: 0, failed: 1, waiting: 2, done: 3, canceled: 3 };
 const MOST = 100;
@@ -453,16 +430,14 @@ const Transfers = observer(function Transfers() {
                 </button>
               ) : (
                 t.state !== 'done' && (
-                  <Tip text="Tentar de novo" side="left">
-                    <button
-                      type="button"
-                      className="ods-icon-button"
-                      aria-label={`Tentar de novo: ${t.name}`}
-                      onClick={() => transfers.retry(t.id)}
-                    >
-                      <RefreshCw size={20} />
-                    </button>
-                  </Tip>
+                  <UiIconButton
+                    label={`Tentar de novo: ${t.name}`}
+                    tip="Tentar de novo"
+                    side="left"
+                    onClick={() => transfers.retry(t.id)}
+                  >
+                    <RefreshCw size={20} />
+                  </UiIconButton>
                 )
               )}
             </li>

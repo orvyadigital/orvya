@@ -1,5 +1,4 @@
 import { effectivePlanPromo } from '@orvya/shared';
-import { DragHandle, FormModal, SearchBox, type FilterGroup, type MenuItem } from '@orvya/ui';
 import { LayersIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { useEffect, useState, type CSSProperties } from 'react';
@@ -24,15 +23,20 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   Badge,
   Button,
+  DragHandle,
   EmptyState,
   Field,
+  FormModal,
   Modal,
+  SearchBox,
   Segmented,
   Skeleton,
   TextInput,
   Toolbar,
   useConfirm,
   useToast,
+  type FilterGroup,
+  type MenuItem,
 } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -285,7 +289,7 @@ export function PlansTab({
           onClose={() => onPreviewClose()}
         />
       )}
-      {dup && <DuplicateModal plan={dup} onClose={() => setDup(null)} onDone={(id) => onOpen(id)} />}
+      {dup && <DuplicateModal plan={dup} onClose={() => setDup(null)} onDone={onOpen} />}
     </>
   );
 }

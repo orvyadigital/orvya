@@ -23,6 +23,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { useOperationToast, type AdminPage, type OperationTracking } from '../ui';
 import { CYCLE_OPTIONS } from '../format';
+import type { AuditItem } from './shared';
 import { trialActionLabel, trialState } from './tenant';
 
 // Modais das ações sobre o escritório (doc 05 §4.2.4–§4.2.5).
@@ -78,7 +79,7 @@ export interface TenantDetail {
   limits: Record<string, number>;
   usage: Record<string, number>;
   limitSources: Record<string, 'PLAN' | 'CUSTOM'>;
-  recentAudit: import('./shared').AuditItem[];
+  recentAudit: AuditItem[];
   billingSummary?: { nextDueAt: string | null; overdueDays: number; overdueValue: string };
   activeMembers: number;
   recentExport: { id: string; finishedAt: string; expiresAt: string } | null;
@@ -791,7 +792,7 @@ function DeleteModal({
     Date.now() <=
       Math.min(
         new Date(t.recentExport.expiresAt).getTime(),
-        new Date(t.recentExport.finishedAt).getTime() + 7 * 86400000,
+        new Date(t.recentExport.finishedAt).getTime() + 7 * DAY_MS,
       )
       ? t.recentExport
       : null;

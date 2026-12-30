@@ -1,7 +1,6 @@
 import { useRef, useState, type MouseEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Banner } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
 import './GoogleSignIn.css';
 import { currentOrigin } from '@/lib/origin';
 import { useAccessPreview } from '@/pages/access/accessPreview';
@@ -51,8 +50,6 @@ export function GoogleButton({
   next,
   remember,
   invite,
-  disabled,
-  className,
   tile,
   tileText = 'Google',
   onStart,
@@ -62,8 +59,6 @@ export function GoogleButton({
   next?: string | null;
   remember?: boolean;
   invite?: string;
-  disabled?: boolean;
-  className?: string;
   /** Botão com o logo e "Google", na fileira "ou continuar com" das telas de acesso (17/12/2026). */
   tile?: boolean;
   /** Texto do botão em bloco ("Google" na fileira do login; "Continuar com o Google" no cadastro). */
@@ -82,25 +77,22 @@ export function GoogleButton({
   if (purpose !== 'INVITE')
     for (const [key, value] of Object.entries(currentOrigin())) if (value && !q.has(key)) q.set(key, value);
   const content = busy ? 'Redirecionando…' : label;
+  const href = `/api/v1/auth/google/start?${q}`;
   const linkProps = {
-    href: disabled ? undefined : `/api/v1/auth/google/start?${q}`,
-    'aria-disabled': busy || disabled || undefined,
-    onClick: async (event: MouseEvent<HTMLAnchorElement>) => {
+    href,
+    'aria-disabled': busy || undefined,
+    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+      event.preventDefault();
       // Prévia do cadastro no Super Admin: segue para a tela do Google sem sair da página.
       if (preview) {
-        event.preventDefault();
         preview.go('google-identity');
         return;
       }
-      if (lock.current || disabled) {
-        event.preventDefault();
-        return;
-      }
+      if (lock.current) return;
       lock.current = true;
-      event.preventDefault();
       setBusy(true);
       onStart?.();
-      window.location.assign(`/api/v1/auth/google/start?${q}`);
+      window.location.assign(href);
     },
   };
   if (tile)
@@ -110,7 +102,7 @@ export function GoogleButton({
         aria-label={label}
         aria-busy={busy || undefined}
         title={label}
-        className={cn('access-social-tile access-social-tile--google', className)}
+        className="access-social-tile access-social-tile--google"
       >
         <span className="access-social-tile-badge" aria-hidden>
           <GoogleLogo size={14} />
@@ -120,7 +112,7 @@ export function GoogleButton({
     );
   // Todos os propósitos usam o mesmo botão no padrão do Google (GoogleSignIn.css).
   return (
-    <a {...linkProps} className={cn('gsi-material-button w-full', className)}>
+    <a {...linkProps} className="gsi-material-button w-full">
       <span className="gsi-material-button-state" aria-hidden="true" />
       <span className="gsi-material-button-content-wrapper">
         <span className="gsi-material-button-icon" aria-hidden="true">

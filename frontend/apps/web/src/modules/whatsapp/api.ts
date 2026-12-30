@@ -329,14 +329,31 @@ export function useMessagesOf(id: string) {
   });
 }
 
-/** Mensagens na ordem de leitura, sem repetir a que mudou de página entre duas buscas. */
-export function flatten(data: InfiniteData<MessagesPage, unknown> | undefined): Message[] {
+/** Sem repetir o item que mudou de página entre duas buscas: fica o primeiro. */
+export function uniqueById<T extends { id: string }>(items: T[]): T[] {
   const seen = new Set<string>();
-  return [...(data?.pages ?? [])]
-    .reverse()
-    .flatMap((page) => page.items)
-    .filter((m) => !seen.has(m.id) && !!seen.add(m.id));
+  return items.filter((item) => !seen.has(item.id) && !!seen.add(item.id));
 }
+
+/** Mensagens na ordem de leitura. */
+export const flatten = (data: InfiniteData<MessagesPage, unknown> | undefined): Message[] =>
+  uniqueById([...(data?.pages ?? [])].reverse().flatMap((page) => page.items));
+
+/** Começa a conversa com um telefone ou devolve a que já existe. */
+export const startConversation = (body: { connectionId: string; phone: string; contactId?: string | null }) =>
+  api.post<ConversationDetail>('/whatsapp/conversations', body);
+
+/** Guarda a conversa que a API devolveu e atualiza as listas. */
+export function putConversation(qc: QueryClient, conversation: ConversationDetail) {
+  qc.setQueryData(keys.detail(conversation.id), conversation);
+  void qc.invalidateQueries({ queryKey: keys.lists });
+}
+
+/** O processo da conversa num cadastro rápido. Sem o id (segredo de justiça), o título também não vai. */
+export const matterOf = ({ matter }: ConversationDetail) => ({
+  matterId: matter?.id ?? undefined,
+  matterLabel: matter?.id ? matter.title : undefined,
+});
 
 /** Põe na tela a mensagem que o envio devolveu, sem esperar a próxima busca. */
 export function putMessage(qc: QueryClient, conversationId: string, message: Message) {

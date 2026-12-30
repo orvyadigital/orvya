@@ -91,6 +91,13 @@ export function useModalPresentation() {
   }, [state.active]);
   return {
     ...state,
+    /** Com outro modal por cima, o painel não recebe o evento, que é cancelado. */
+    whenActive:
+      <E extends { preventDefault(): void }>(handler?: (event: E) => void) =>
+      (event: E) => {
+        if (state.active) handler?.(event);
+        else event.preventDefault();
+      },
     contentProps: {
       forceMount: true as const,
       hidden: !state.active,

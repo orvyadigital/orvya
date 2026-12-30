@@ -42,12 +42,13 @@ function PolicyForm() {
   });
   const form = useForm<PolicyValues>({ resolver: zodResolver(dunningPolicySchema) });
   const [after, setAfter] = useState('');
+  const fill = (policy: DunningPolicy) => {
+    editor.hydrate();
+    form.reset(policy);
+    setAfter(policy.overdueNoticeDays.join(', '));
+  };
   useEffect(() => {
-    if (q.data && !editor.dirty) {
-      editor.hydrate();
-      form.reset(q.data);
-      setAfter(q.data.overdueNoticeDays.join(', '));
-    }
+    if (q.data && !editor.dirty) fill(q.data);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data]);
   const m = useMutation({
@@ -145,17 +146,7 @@ function PolicyForm() {
         />
         {!ro && (
           <div className="form-actions">
-            <Button
-              variant="cancel"
-              disabled={m.isPending}
-              onClick={() =>
-                editor.close(() => {
-                  editor.hydrate();
-                  form.reset(q.data);
-                  setAfter(q.data!.overdueNoticeDays.join(', '));
-                })
-              }
-            >
+            <Button variant="cancel" disabled={m.isPending} onClick={() => editor.close(() => fill(q.data!))}>
               Cancelar
             </Button>
             <Button type="submit" loading={m.isPending}>

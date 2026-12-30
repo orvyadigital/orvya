@@ -4,7 +4,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
   Banner,
@@ -38,6 +38,7 @@ import { suggest, useMembers } from '@/lib/lookups';
 import { useFormErrors } from '@/lib/forms';
 import {
   categoryOptions,
+  isDeadCharge,
   useAccounts,
   useCategories,
   useCostCenters,
@@ -45,8 +46,9 @@ import {
   type Entry,
 } from './api';
 import { ChargeResultModal } from './ChargeResult';
-import { DetachedChargeNotice } from './common';
+import { DetachedChargeNotice, futureHint } from './common';
 import { EntryAttachments } from './EntryAttachments';
+import { useEntry } from './useEntry';
 import { linkOption } from '../billing/shared';
 
 const DEFAULT_FOR: Record<string, string> = {
@@ -55,16 +57,8 @@ const DEFAULT_FOR: Record<string, string> = {
   CLIENT_EXPENSE: 'EXPENSE',
 };
 
-/** Cobrança que não impede outra emissão (mesma regra do servidor). */
-const DEAD_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
-
 /** Lançamento de fatura emite pela fatura, para a cobrança levar o número e a referência dela. */
 const chargePath = (e: Entry) => `/financial/${e.billId ? `bills/${e.billId}` : `entries/${e.id}`}/charge`;
-
-const futureHint = (date: string | null) =>
-  date && date > todayIso()
-    ? 'Esta data está no futuro, mas o valor já entra no saldo de hoje. Confira o dia e o ano.'
-    : undefined;
 
 /** O lançamento no formato do envio: a edição manda só o que difere disto. */
 const savedValues = (e: Entry) => ({
@@ -144,12 +138,7 @@ function EntryForm({
   // O que estava salvo quando o formulário foi preenchido.
   const loaded = useRef<Entry | null>(null);
 
-  const existing = useQuery({
-    queryKey: ['financial', 'entry', editId],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<Entry>(`/financial/entries/${editId}`, undefined, { signal }),
-    enabled: !!editId,
-  });
+  const existing = useEntry(editId);
   useEffect(() => {
     const e = existing.data;
     if (!e || editor.dirty) return;
@@ -194,7 +183,7 @@ function EntryForm({
     isIn &&
     !settled &&
     !existing.data?.isTransfer &&
-    (!existing.data?.chargeExternalId || DEAD_CHARGE.includes(existing.data.chargeStatus ?? ''));
+    (!existing.data?.chargeExternalId || isDeadCharge(existing.data.chargeStatus));
 
   const payload = () => ({
     direction,
@@ -213,12 +202,16 @@ function EntryForm({
     recurringMonthly: recurring,
   });
 
+  const emitCharge = async (entry: Entry) => {
+    const result = await api.post<ChargeResult>(chargePath(entry), { billingType: 'UNDEFINED' });
+    qc.invalidateQueries({ queryKey: ['financial'] });
+    return result;
+  };
   const save = useMutation({
-    mutationFn: async ({ body }: { body: unknown; withCharge: boolean }) => {
-      return editId
+    mutationFn: ({ body }: { body: unknown; withCharge: boolean }) =>
+      editId
         ? api.put<Entry>(`/financial/entries/${editId}`, body)
-        : api.post<Entry>('/financial/entries', body);
-    },
+        : api.post<Entry>('/financial/entries', body),
     onMutate: () => toast.loading('Salvando lançamento…'),
     onSuccess: async (entry, { withCharge }, id) => {
       qc.invalidateQueries({ queryKey: ['financial'] });
@@ -240,10 +233,7 @@ function EntryForm({
       editor.commit();
       toast.loading('Lançamento salvo. Emitindo boleto…', { id });
       try {
-        const c = await api.post<ChargeResult>(chargePath(entry), {
-          billingType: 'UNDEFINED',
-        });
-        qc.invalidateQueries({ queryKey: ['financial'] });
+        const c = await emitCharge(entry);
         toast.success('Lançamento salvo e cobrança emitida.', { id });
         setCharge(c);
       } catch (e) {
@@ -284,10 +274,7 @@ function EntryForm({
     setChargeBusy(true);
     const id = toast.loading('Emitindo boleto…');
     try {
-      const result = await api.post<ChargeResult>(chargePath(entry), {
-        billingType: 'UNDEFINED',
-      });
-      qc.invalidateQueries({ queryKey: ['financial'] });
+      const result = await emitCharge(entry);
       toast.success('Cobrança emitida.', { id });
       setCharge(result);
       setChargeError(null);

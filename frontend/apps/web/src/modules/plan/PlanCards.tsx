@@ -50,8 +50,6 @@ export function discountView(plan: PlanCardData, cycle: Cycle, now?: number) {
   return cycleDiscount(plan.prices, cycle, now);
 }
 
-export { promotionDeadline };
-
 /**
  * Limites do plano com o número separado do texto: no site ele vem em negrito dentro da linha, e é assim que os cards
  * mostram. `limitLines` segue devolvendo a frase inteira, para o resumo do checkout.
@@ -97,12 +95,15 @@ export function limitLines(p: PlanCardData): string[] {
 
 const functionLabels = new Set(PLAN_FUNCTIONS.map((fn) => fn.label.toLocaleLowerCase('pt-BR')));
 
-export function planSummaryLines(plan: PlanCardData): string[] {
-  const description = (plan.description ?? '')
+/** Linhas da descrição do plano que não repetem uma função do catálogo. */
+const descriptionLines = (plan: PlanCardData) =>
+  (plan.description ?? '')
     .split('\n')
     .map((line) => line.trim())
     .filter((line) => line && !functionLabels.has(line.toLocaleLowerCase('pt-BR')));
-  return [...limitLines(plan), ...description];
+
+export function planSummaryLines(plan: PlanCardData): string[] {
+  return [...limitLines(plan), ...descriptionLines(plan)];
 }
 
 /**
@@ -122,7 +123,6 @@ export function IncludedFunctions({ plan }: { plan: PlanCardData }) {
       Ver funções no site
     </a>
   );
-
 }
 
 export function PlanCards({
@@ -158,9 +158,7 @@ export function PlanCards({
             <div className="plan-title">
               <h3>{p.name}</h3>
             </div>
-            <p className="plan-audience">
-              {p.audience || 'Para organizar a rotina do seu escritório.'}
-            </p>
+            <p className="plan-audience">{p.audience || 'Para organizar a rotina do seu escritório.'}</p>
             <div className="plan-offer">
               {dv.percent > 0 && (
                 <span className="plan-discount">{dv.percent.toLocaleString('pt-BR')}% de desconto</span>
@@ -207,14 +205,12 @@ export function PlanCards({
                   {item.value ? ` ${item.text}` : item.text}
                 </li>
               ))}
-              {planSummaryLines(p)
-                .slice(limitItems(p).length)
-                .map((line, i) => (
-                  <li key={`${i}-${line}`}>
-                    <Icon name="check" size="xs" aria-hidden />
-                    {line}
-                  </li>
-                ))}
+              {descriptionLines(p).map((line, i) => (
+                <li key={`${i}-${line}`}>
+                  <Icon name="check" size="xs" aria-hidden />
+                  {line}
+                </li>
+              ))}
             </ul>
             {/*
              * A faixa do app, que na vitrine leva os selos da App Store e da Play Store. Aqui vai o celular do catálogo

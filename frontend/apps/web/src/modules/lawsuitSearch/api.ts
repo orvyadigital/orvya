@@ -197,7 +197,7 @@ export function searchStatus(search: LawsuitSearch): { label: string; tone: Badg
 
 /** Resumo dos resultados para a coluna da lista. */
 export function searchResultSummary(search: LawsuitSearch) {
-  if (isLink(search)) return `${plural(search.resultCount, 'vínculo', 'vínculos')}`;
+  if (isLink(search)) return plural(search.resultCount, 'vínculo', 'vínculos');
   if (search.autoImport)
     return `${plural(search.importedCount ?? 0, 'adicionado', 'adicionados')} · ${plural(search.resultCount, 'encontrado', 'encontrados')}`;
   if (isSearchPending(search)) return '—';

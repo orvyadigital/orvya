@@ -33,7 +33,7 @@ import {
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { collectCursorResults } from '@/lib/bulkSelection';
+import { collectCursorResults, runBulkItems } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { useMe, usePerms } from '@/lib/auth';
 import { date, dateTime } from '@/lib/format';
@@ -41,13 +41,13 @@ import { BulkPublicationActivities } from './BulkPublicationActivities';
 import { AssignModal } from './AssignModal';
 import { ImportModal } from './ImportModal';
 import { useAutoLinkMatter } from './autoLinkMatter';
+import { matterTitle } from './PublicationMatterCard';
 import { publicationText } from './publicationText';
 import { CaptainButton } from '@/modules/captain/CaptainButton';
 import { CaptainMark } from '@/modules/captain/icons';
 import { useCaptainFeature, usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
-import type { Publication, PublicationCounts } from './types';
+import type { Publication, PublicationCounts, PublicationStatus } from './types';
 
-type Status = 'RECEIVED' | 'ASSIGNED' | 'REJECTED';
 /**
  * Abas da lista: todas (a padrão, desde 15/12/2026), intimações e as demais publicações (pelo tipo da comunicação do
  * DJEN). O `ALL` é o mesmo valor que a API e a página da publicação já tratam como "sem filtro de tipo".
@@ -63,7 +63,7 @@ const KINDS: { key: Kind; label: string; icon: IconName }[] = [
  * barra lateral secundária e, antes dela, as abas da lista). "Recebidas" é a padrão: no filtro ela vale '' (a opção do
  * topo, sem o "Todos").
  */
-const STATUSES: { key: Status; label: string }[] = [
+const STATUSES: { key: PublicationStatus; label: string }[] = [
   { key: 'RECEIVED', label: 'Recebidas' },
   { key: 'ASSIGNED', label: 'Concluídas' },
   { key: 'REJECTED', label: 'Dispensadas' },
@@ -105,11 +105,13 @@ export default function PublicationsPage() {
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const [status, setStatus] = useUrlState<Status>('status', 'RECEIVED', (value): value is Status =>
-    ['RECEIVED', 'ASSIGNED', 'REJECTED'].includes(value),
+  const [status, setStatus] = useUrlState<PublicationStatus>(
+    'status',
+    'RECEIVED',
+    (value): value is PublicationStatus => STATUSES.some(({ key }) => key === value),
   );
   const [kind, setKind] = useUrlState<Kind>('kind', 'ALL', (value): value is Kind =>
-    ['ALL', 'INTIMATION', 'PUBLICATION'].includes(value),
+    KINDS.some(({ key }) => key === value),
   );
   const [term, setTerm] = useUrlState('q', '');
   const [period, setPeriod] = useUrlState('period', 'all', (value): value is string =>
@@ -178,29 +180,20 @@ export default function PublicationsPage() {
   const runBulk = async (action: Action) => {
     if (bulkBusy || perms.readOnly) return;
     const ids = [...selected];
-    const failed: string[] = [];
-    let errorText = '';
     const [running, one, many] = BULK_TEXT[action];
     const toastId = toast.loading(`${running(ids.length)}…`);
     setBulkBusy(true);
-    try {
-      for (let offset = 0; offset < ids.length; offset += 5) {
-        await Promise.all(
-          ids.slice(offset, offset + 5).map((id) =>
-            api.post(`/publications/${id}/${action}`).catch((e) => {
-              failed.push(id);
-              errorText ||= errorMessage(e);
-            }),
-          ),
-        );
-        const done = Math.min(ids.length, offset + 5);
-        if (done < ids.length)
-          toast.loading(`${running(ids.length)}… ${done} de ${ids.length}`, { id: toastId });
-      }
-    } finally {
-      setBulkBusy(false);
-    }
-    const ok = ids.length - failed.length;
+    const { succeeded, failed } = await runBulkItems(
+      ids,
+      (id) => api.post(`/publications/${id}/${action}`),
+      (done, total) => {
+        if (done < total) toast.loading(`${running(total)}… ${done} de ${total}`, { id: toastId });
+      },
+      5,
+    );
+    setBulkBusy(false);
+    const ok = succeeded.length;
+    const errorText = failed.length ? errorMessage(failed[0].error) : '';
     if (!failed.length) toast.success(`${pubs(ok)} ${ok === 1 ? one : many} com sucesso.`, { id: toastId });
     else if (ok)
       toast.warning(
@@ -214,7 +207,7 @@ export default function PublicationsPage() {
           : `Nenhuma das ${failed.length} publicações foi alterada.`,
         { id: toastId, description: errorText },
       );
-    setSelected(failed);
+    setSelected(failed.map(({ id }) => id));
     refresh();
   };
   const confirmDiscard = (count: number) =>
@@ -432,7 +425,7 @@ export default function PublicationsPage() {
                   groups={statusGroups}
                   value={{ status: status === 'RECEIVED' ? '' : status }}
                   count={0}
-                  onApply={(next) => setStatus((next.status || 'RECEIVED') as Status)}
+                  onApply={(next) => setStatus((next.status || 'RECEIVED') as PublicationStatus)}
                 />
               </Toolbar>
               <FilterChips
@@ -682,11 +675,7 @@ function PublicationListItem({
                 número), o número. */}
             {processNumber && (
               <span className="font-normal text-foreground tabular-nums [overflow-wrap:anywhere]">
-                {p.matter
-                  ? [`Ficha ${p.matter.recordNumber}`, processNumber, p.matter.label]
-                      .filter(Boolean)
-                      .join(' - ')
-                  : processNumber}
+                {p.matter ? matterTitle(p.matter, processNumber) : processNumber}
               </span>
             )}
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}

@@ -12,16 +12,10 @@ import { useOdsignConnect } from './useOdsignConnect';
  * enquanto ela está sendo preparada (`PENDING`, a tela espera e abre sozinha) ou quando o e-mail do cadastro já tinha
  * conta no ODSign (`EMAIL_TAKEN`): aí o vínculo é de um clique, pela janela de consentimento.
  */
-export function NotConnected({
-  canManage,
-  available = true,
-  provision,
-}: {
-  canManage: boolean;
-  available?: boolean;
-  provision?: OdsignConnection['provision'];
-}) {
+export function NotConnected({ connection }: { connection: OdsignConnection | undefined }) {
   const connect = useOdsignConnect();
+  const canManage = !!connection?.canManage;
+  const provision = connection?.provision;
 
   if (provision?.status === 'PENDING') {
     return (
@@ -59,7 +53,7 @@ export function NotConnected({
             <OdsignConnectCta
               start={(mode) => void connect.start(mode)}
               busy={connect.busy}
-              available={available}
+              available={connection?.oauthAvailable !== false}
             />
           ) : undefined
         }

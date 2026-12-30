@@ -11,12 +11,12 @@ import {
   Skeleton,
   Textarea,
 } from '@orvya/ui';
-import { INVOICE_OPEN, INVOICE_PAID, isBillingType, planBillingType, type BillingType } from '@orvya/shared';
+import { INVOICE_PAID, isBillingType, planBillingType, type BillingType } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
-import type { PlanInvoice } from '../shared';
+import { isInvoiceOpen, type PlanInvoice } from '../shared';
 import { CardPaymentPanel, PaidBanner, ReviewBanner, type CardHolderDefaults } from './CardPayment';
 import { PaymentMethods } from './PaymentMethods';
 
@@ -36,7 +36,7 @@ function settledBody(invoice: PlanInvoice, method?: BillingType) {
   if ((INVOICE_PAID as readonly string[]).includes(invoice.status))
     return <PaidBanner invoice={invoice} card={method === 'CREDIT_CARD'} />;
   if (invoice.status === 'AWAITING_RISK_ANALYSIS') return <ReviewBanner />;
-  if (!(INVOICE_OPEN as readonly string[]).includes(invoice.status))
+  if (!isInvoiceOpen(invoice))
     return (
       <Banner tone="info" title="Fatura atualizada">
         Esta fatura não está mais em aberto. Confira a situação dela em Faturas e pagamentos.
@@ -62,14 +62,14 @@ export function InvoicePayment({
   compact?: boolean;
 }) {
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const open = (INVOICE_OPEN as readonly string[]).includes(invoice.status);
   const analyzing = invoice.status === 'AWAITING_RISK_ANALYSIS';
+  const payable = isInvoiceOpen(invoice) && !analyzing;
   const method = invoicePayMethod(invoice, preferred);
-  const canPix = open && !analyzing && method === 'PIX';
-  const canSlip = open && !analyzing && method === 'BOLETO' && !!invoice.bankSlipUrl;
+  const canPix = payable && method === 'PIX';
+  const canSlip = payable && method === 'BOLETO' && !!invoice.bankSlipUrl;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {onPay && open && !analyzing ? (
+      {onPay && payable ? (
         <Button size="sm" icon={<Icon name="money-bill" />} onClick={() => onPay(invoice)}>
           Pagar fatura
         </Button>
@@ -77,11 +77,11 @@ export function InvoicePayment({
         invoice.invoiceUrl && (
           <Button
             size="sm"
-            variant={open && !analyzing ? 'default' : 'outline'}
+            variant={payable ? 'default' : 'outline'}
             icon={<Icon name="external-link" />}
             onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
           >
-            {open && !analyzing ? 'Pagar fatura' : 'Ver fatura'}
+            {payable ? 'Pagar fatura' : 'Ver fatura'}
           </Button>
         )
       )}
@@ -317,49 +317,17 @@ export function BoletoPanel({ invoice, activates = false }: { invoice: PlanInvoi
 }
 
 /**
- * Pagamento da fatura dentro da plataforma, na forma escolhida para o plano. PIX e boleto aparecem aqui; o cartão
- * também é digitado aqui (`cardInApp`) e segue direto para o Asaas, sem tokenização e sem ser guardado pelo Orvya.
- * Sem `cardInApp` (API anterior ao pagamento com cartão no Orvya), o cartão vai para a página segura do provedor.
+ * Pagamento da contratação quando a API ainda não aceita o cartão digitado no Orvya: o cartão vai para a página segura
+ * do provedor; a fatura que já saiu em PIX ou boleto é paga aqui.
  */
-export function InvoicePaymentPanel({
-  invoice,
-  preferred,
-  cardInApp = false,
-  holder,
-  email,
-}: {
-  invoice: PlanInvoice;
-  preferred?: string | null;
-  cardInApp?: boolean;
-  holder?: CardHolderDefaults;
-  email?: string | null;
-}) {
-  const chosen = invoicePayMethod(invoice, preferred);
-  const method = chosen === 'CREDIT_CARD' && !cardInApp && !invoice.invoiceUrl ? undefined : chosen;
-  if (invoice.status === 'AWAITING_RISK_ANALYSIS')
-    return (
-      <Banner tone="info" title="Pagamento em análise">
-        O provedor está analisando o pagamento. Assim que for aprovado, o plano é ativado automaticamente.
-      </Banner>
-    );
-  if (!method)
-    return invoice.invoiceUrl ? (
-      <Button
-        block
-        icon={<Icon name="external-link" />}
-        onClick={() => window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer')}
-      >
-        Pagar fatura
-      </Button>
-    ) : null;
+export function InvoicePaymentPanel({ invoice }: { invoice: PlanInvoice }) {
+  const method = invoicePayMethod(invoice, 'CREDIT_CARD');
+  if (method === 'CREDIT_CARD' && !invoice.invoiceUrl) return null;
   return (
     <div className="space-y-5">
       {method === 'PIX' && <PixPanel invoiceId={invoice.id} />}
       {method === 'BOLETO' && <BoletoPanel invoice={invoice} activates />}
-      {method === 'CREDIT_CARD' && cardInApp && (
-        <CardPaymentPanel invoice={invoice} holder={holder} email={email} />
-      )}
-      {method === 'CREDIT_CARD' && !cardInApp && (
+      {method === 'CREDIT_CARD' && (
         <div className="space-y-4 text-center">
           <p className="flex items-start gap-2 rounded-lg border bg-muted/30 p-4 text-left text-sm leading-6 text-muted-foreground">
             <Icon name="lock" size="sm" className="mt-0.5 shrink-0" />

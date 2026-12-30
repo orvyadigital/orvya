@@ -24,6 +24,7 @@ import { dateTime } from '@/lib/format';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { MemberRow, TenantDetail } from '../../components/TenantActionModal';
 import { PROFILE_LABEL } from '../../format';
+import { userPath } from '../../paths';
 
 export function MembersTab({ t }: { t: TenantDetail }) {
   const navigate = useNavigate();
@@ -182,7 +183,7 @@ export function MembersTab({ t }: { t: TenantDetail }) {
                   },
                   {
                     label: 'Abrir cadastro do usuário',
-                    onClick: () => navigate(`/superadmin/users/${m.userId}`),
+                    onClick: () => navigate(userPath(m.userId)),
                   },
                 ]}
               />
@@ -253,38 +254,7 @@ function AddMemberModal({ t, onClose }: { t: TenantDetail; onClose: () => void }
           <TextInput id="am-name" value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} />
         </Field>
       </FormRow>
-      <Field label="Perfil" htmlFor="am-profile">
-        <Select
-          id="am-profile"
-          value={v.profile}
-          onChange={(e) =>
-            setV({
-              ...v,
-              profile: e.target.value,
-              isAdmin: e.target.value === 'COLLABORATOR' ? false : v.isAdmin,
-            })
-          }
-          options={Object.entries(PROFILE_LABEL).map(([value, label]) => ({ value, label }))}
-        />
-      </Field>
-      <div className="row">
-        <Checkbox
-          label="Administrador"
-          disabled={v.profile === 'COLLABORATOR'}
-          checked={v.isAdmin}
-          onCheckedChange={(checked) => setV({ ...v, isAdmin: checked === true })}
-        />
-        <Checkbox
-          label="Financeiro"
-          checked={v.canAccessFinancial}
-          onCheckedChange={(checked) => setV({ ...v, canAccessFinancial: checked === true })}
-        />
-        <Checkbox
-          label="Honorários"
-          checked={v.canAccessHonoraries}
-          onCheckedChange={(checked) => setV({ ...v, canAccessHonoraries: checked === true })}
-        />
-      </div>
+      <MemberAccessFields id="am-profile" value={v} onChange={(patch) => setV({ ...v, ...patch })} />
       {perms.canBilling && (
         <Checkbox
           label="Exceder limite de usuários do plano"
@@ -324,15 +294,33 @@ function EditMemberModal({ t, m, onClose }: { t: TenantDetail; m: MemberRow; onC
       onConfirm={() => mu.mutate()}
       loading={mu.isPending}
     >
-      <Field label="Perfil" htmlFor="em-profile">
+      <MemberAccessFields id="em-profile" value={v} onChange={(patch) => setV({ ...v, ...patch })} />
+    </FormModal>
+  );
+}
+
+type MemberAccess = Pick<MemberRow, 'profile' | 'isAdmin' | 'canAccessFinancial' | 'canAccessHonoraries'>;
+
+/** Perfil e permissões do usuário no escritório, iguais ao adicionar e ao alterar. Colaborador nunca é administrador. */
+function MemberAccessFields({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: MemberAccess;
+  onChange: (patch: Partial<MemberAccess>) => void;
+}) {
+  return (
+    <>
+      <Field label="Perfil" htmlFor={id}>
         <Select
-          id="em-profile"
-          value={v.profile}
+          id={id}
+          value={value.profile}
           onChange={(e) =>
-            setV({
-              ...v,
+            onChange({
               profile: e.target.value,
-              isAdmin: e.target.value === 'COLLABORATOR' ? false : v.isAdmin,
+              isAdmin: e.target.value === 'COLLABORATOR' ? false : value.isAdmin,
             })
           }
           options={Object.entries(PROFILE_LABEL).map(([value, label]) => ({ value, label }))}
@@ -341,21 +329,21 @@ function EditMemberModal({ t, m, onClose }: { t: TenantDetail; m: MemberRow; onC
       <div className="row">
         <Checkbox
           label="Administrador"
-          disabled={v.profile === 'COLLABORATOR'}
-          checked={v.isAdmin}
-          onCheckedChange={(checked) => setV({ ...v, isAdmin: checked === true })}
+          disabled={value.profile === 'COLLABORATOR'}
+          checked={value.isAdmin}
+          onCheckedChange={(checked) => onChange({ isAdmin: checked === true })}
         />
         <Checkbox
           label="Financeiro"
-          checked={v.canAccessFinancial}
-          onCheckedChange={(checked) => setV({ ...v, canAccessFinancial: checked === true })}
+          checked={value.canAccessFinancial}
+          onCheckedChange={(checked) => onChange({ canAccessFinancial: checked === true })}
         />
         <Checkbox
           label="Honorários"
-          checked={v.canAccessHonoraries}
-          onCheckedChange={(checked) => setV({ ...v, canAccessHonoraries: checked === true })}
+          checked={value.canAccessHonoraries}
+          onCheckedChange={(checked) => onChange({ canAccessHonoraries: checked === true })}
         />
       </div>
-    </FormModal>
+    </>
   );
 }

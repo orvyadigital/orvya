@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import { canViewDocument, viewApiFile } from '@/components/document-viewer';
+import { canViewDocument, DOCX_TYPE, viewApiFile } from '@/components/document-viewer/viewerStore';
 import type { DocumentItem } from './types';
 
 type OpenableDocument = Pick<DocumentItem, 'id' | 'kind' | 'url' | 'fileName' | 'description'> & {
@@ -7,9 +7,9 @@ type OpenableDocument = Pick<DocumentItem, 'id' | 'kind' | 'url' | 'fileName' | 
   canEdit?: boolean;
 };
 
-const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-export async function openDocument(d: Pick<DocumentItem, 'id' | 'kind' | 'url' | 'fileName' | 'description'>) {
+export async function openDocument(
+  d: Pick<DocumentItem, 'id' | 'kind' | 'url' | 'fileName' | 'description'>,
+) {
   if (d.kind === 'LINK' && d.url) window.open(d.url, '_blank', 'noopener');
   else if (d.kind === 'STANDARD' && !d.fileName)
     await api.download(`/documents/${d.id}/export`, { format: 'pdf' }, `${d.description}.pdf`);

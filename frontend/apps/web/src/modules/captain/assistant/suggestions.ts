@@ -4,7 +4,7 @@ import { useChatConfig, type ChatMention, type ChatSkill } from '../chat/api';
 import type { CaptainRequest } from './CaptainAssistant';
 
 /** Sugestões gerais (fora das páginas com sugestões próprias), na ordem. */
-export const SUGGESTED_SKILLS = ['agenda', 'publicacoes', 'resumo'];
+const SUGGESTED_SKILLS = ['agenda', 'publicacoes', 'resumo'];
 
 export interface PageSuggestion {
   key: string;
@@ -48,7 +48,10 @@ export function usePageSuggestions(): PageSuggestion[] {
           key: 'matter-summary',
           label: 'Resumir este processo',
           get request() {
-            return ask('Resuma este processo.', { skill: has('resumo') ? 'resumo' : undefined, mentions: [matter()] });
+            return ask('Resuma este processo.', {
+              skill: has('resumo') ? 'resumo' : undefined,
+              mentions: [matter()],
+            });
           },
         },
         {
@@ -62,9 +65,12 @@ export function usePageSuggestions(): PageSuggestion[] {
           key: 'matter-news',
           label: 'O que mudou recentemente?',
           get request() {
-            return ask('O que mudou recentemente neste processo? Resuma as últimas movimentações e publicações.', {
-              mentions: [matter()],
-            });
+            return ask(
+              'O que mudou recentemente neste processo? Resuma as últimas movimentações e publicações.',
+              {
+                mentions: [matter()],
+              },
+            );
           },
         },
       ];
@@ -92,7 +98,9 @@ export function usePageSuggestions(): PageSuggestion[] {
           key: 'contact-matters',
           label: 'Processos e prazos do cliente',
           get request() {
-            return ask('Quais processos e prazos deste cliente pedem atenção agora?', { mentions: [contact()] });
+            return ask('Quais processos e prazos deste cliente pedem atenção agora?', {
+              mentions: [contact()],
+            });
           },
         },
         {
@@ -118,7 +126,13 @@ export function usePageSuggestions(): PageSuggestion[] {
           request: ask('Quais prazos vencem esta semana e em quais processos?'),
         },
         ...(has('publicacoes')
-          ? [{ key: 'matters-publications', label: 'Triagem de publicações', request: { skill: 'publicacoes' } }]
+          ? [
+              {
+                key: 'matters-publications',
+                label: 'Triagem de publicações',
+                request: { skill: 'publicacoes' },
+              },
+            ]
           : []),
       ];
 

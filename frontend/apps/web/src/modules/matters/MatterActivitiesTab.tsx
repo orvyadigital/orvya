@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { EmptyState, FormSection, Skeleton } from '@orvya/ui';
+import type { ActivityStatus } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import type { Activity } from '@/modules/activities/api';
@@ -14,6 +15,11 @@ interface Page {
 }
 
 const PAGE_SIZE = 100;
+const GROUPS: { status: ActivityStatus; title: string }[] = [
+  { status: 'OPEN', title: 'Em aberto' },
+  { status: 'DONE', title: 'Concluídas' },
+  { status: 'CANCELED', title: 'Canceladas' },
+];
 
 /**
  * Atividades do processo em grupos, como na Área de trabalho: sem busca, sem filtros e sem paginação. Atividade
@@ -28,9 +34,7 @@ const PAGE_SIZE = 100;
  */
 export function MatterActivitiesTab({ matterId }: { matterId: string }) {
   const [, setParams] = useSearchParams();
-  const [showOpen, setShowOpen] = useState(true);
-  const [showDone, setShowDone] = useState(false);
-  const [showCanceled, setShowCanceled] = useState(false);
+  const [expanded, setExpanded] = useState({ OPEN: true, DONE: false, CANCELED: false });
 
   // Todas as atividades do processo, página a página até acabar: são poucas, os grupos precisam de todas.
   const list = useInfiniteQuery({
@@ -56,9 +60,6 @@ export function MatterActivitiesTab({ matterId }: { matterId: string }) {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
-  const open = items.filter((i) => i.status === 'OPEN');
-  const done = items.filter((i) => i.status === 'DONE');
-  const canceled = items.filter((i) => i.status === 'CANCELED');
 
   const openActivity = (id: string) =>
     setParams((previous) => {
@@ -76,40 +77,23 @@ export function MatterActivitiesTab({ matterId }: { matterId: string }) {
       ) : items.length === 0 ? (
         <EmptyState compact illustration="tasks" title="Nenhuma atividade neste processo" />
       ) : (
-        <>
-          {open.length > 0 && (
-            <FormSection
-              collapsible
-              title={`Em aberto (${open.length})`}
-              open={showOpen}
-              onOpenChange={setShowOpen}
-            >
-              <ActivityList plain embedded items={open} onOpen={openActivity} />
-            </FormSection>
-          )}
-          {done.length > 0 && (
-            <FormSection
-              collapsible
-              className="mt-6"
-              title={`Concluídas (${done.length})`}
-              open={showDone}
-              onOpenChange={setShowDone}
-            >
-              <ActivityList plain embedded items={done} onOpen={openActivity} />
-            </FormSection>
-          )}
-          {canceled.length > 0 && (
-            <FormSection
-              collapsible
-              className="mt-6"
-              title={`Canceladas (${canceled.length})`}
-              open={showCanceled}
-              onOpenChange={setShowCanceled}
-            >
-              <ActivityList plain embedded items={canceled} onOpen={openActivity} />
-            </FormSection>
-          )}
-        </>
+        GROUPS.map(({ status, title }) => {
+          const group = items.filter((i) => i.status === status);
+          return (
+            group.length > 0 && (
+              <FormSection
+                key={status}
+                collapsible
+                className={status === 'OPEN' ? undefined : 'mt-6'}
+                title={`${title} (${group.length})`}
+                open={expanded[status]}
+                onOpenChange={(open) => setExpanded((current) => ({ ...current, [status]: open }))}
+              >
+                <ActivityList plain embedded items={group} onOpen={openActivity} />
+              </FormSection>
+            )
+          );
+        })
       )}
     </div>
   );

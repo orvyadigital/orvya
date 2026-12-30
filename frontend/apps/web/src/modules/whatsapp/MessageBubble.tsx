@@ -19,7 +19,7 @@ import { hasCover, usePdfCover } from './pdfCover';
 import { Quote } from './Quote';
 import { ReactionBar, ReactorsList, useReaction } from './Reactions';
 import { toneStyle } from './tones';
-import { useDownload, useMedia, useSeen } from './useMedia';
+import { mediaPath, useDownload, useMedia, useSeen } from './useMedia';
 
 function Media({
   message,
@@ -49,7 +49,7 @@ function Media({
   const covered = message.type === 'document' && hasCover(media.name, media.mime, media.size);
   // Vídeo e os demais documentos só são baixados no clique; foto, áudio e PDF pequeno, quando chegam perto da tela.
   const file = useMedia(
-    media.status === 'READY' ? `/whatsapp/messages/${message.id}/media` : null,
+    media.status === 'READY' ? mediaPath(message.id) : null,
     (picture || sound || covered) && seen,
   );
   const cover = usePdfCover(covered ? file.blob : null, 330);
@@ -324,8 +324,9 @@ export function MessageBubble({
     : Object.values(message.reactions).filter(Boolean);
   const text = message.transcript ?? message.body;
   const ready = message.media?.status === 'READY';
-  const reactable =
-    canReact && !message.revoked && !['SENDING', 'FAILED', 'UNCONFIRMED'].includes(message.status);
+  /** Ainda não chegou ao WhatsApp, até onde se sabe. */
+  const unsent = ['SENDING', 'FAILED', 'UNCONFIRMED'].includes(message.status);
+  const reactable = canReact && !message.revoked && !unsent;
   const pick = (emoji: string) => {
     setReacting(null);
     react(emoji);
@@ -334,7 +335,7 @@ export function MessageBubble({
     {
       label: 'Dados da mensagem',
       icon: <Icon name="info-circle" />,
-      hidden: !status || !onReceipts || ['SENDING', 'FAILED', 'UNCONFIRMED'].includes(message.status),
+      hidden: !status || !onReceipts || unsent,
       onClick: onReceipts,
     },
     { label: 'Responder', icon: <Icon name="undo" />, hidden: !onReply, onClick: () => onReply?.(message) },
@@ -646,7 +647,6 @@ export function MessageBubble({
       {reacting === 'bar' && (
         <ReactionBar
           anchor={anchor}
-          open
           current={message.reactions.out}
           align={mine ? 'end' : 'start'}
           onClose={() => setReacting((now) => (now === 'bar' ? null : now))}
@@ -655,12 +655,7 @@ export function MessageBubble({
         />
       )}
       {reacting === 'all' && (
-        <EmojiPicker
-          anchor={anchor}
-          open={reacting === 'all'}
-          onClose={() => setReacting(null)}
-          onPick={pick}
-        />
+        <EmojiPicker anchor={anchor} open onClose={() => setReacting(null)} onPick={pick} />
       )}
       {status && (status === 'FAILED' || status === 'UNCONFIRMED') && (
         <p className={cn('m-0 max-w-80 px-1 pt-1 text-right text-xs', STATUS[status].className)}>

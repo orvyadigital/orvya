@@ -1,11 +1,9 @@
-import { SearchBox, ModalActions } from '@orvya/ui';
 import { BulkTable as Table } from '@/components/BulkTable';
-import { useSearchParams } from 'react-router-dom';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useDebounced } from '@/lib/useDebounced';
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
@@ -20,7 +18,9 @@ import {
   FormRow,
   CircleIconButton,
   Modal,
+  ModalActions,
   RadioGroup,
+  SearchBox,
   SecondarySidebar,
   Sub,
   TextInput,
@@ -70,6 +70,10 @@ const STATUS: Record<Member['status'], { label: string; tone: 'success' | 'warni
   INVITED: { label: 'Convite enviado', tone: 'warning' },
   INACTIVE: { label: 'Inativo', tone: 'neutral' },
 };
+/** Convite pendente ou cancelado: o "Reenviar convite" vale para os dois. */
+const needsInvite = (m: Member) => m.status === 'INVITED' || !!m.inviteCancelled;
+/** Convite cancelado só volta pelo "Reenviar convite": a API recusa a reativação sem aceite. */
+const canReactivate = (m: Member) => m.status === 'INACTIVE' && !m.inviteCancelled;
 const panelLabel = 'text-sm font-normal text-muted-foreground';
 const panelList = 'm-0 flex flex-col gap-0.5 pl-5';
 /** Acessos além do perfil, na linha de baixo do perfil (o financeiro inclui os honorários). */
@@ -233,6 +237,19 @@ function useResend(kind: 'members' | 'portal-clients') {
   });
 }
 
+function ResendButton({ member, resend }: { member: Member; resend: ReturnType<typeof useResend> }) {
+  if (!needsInvite(member)) return null;
+  return (
+    <CircleIconButton
+      loading={resend.isPending && resend.variables === member.id}
+      label="Reenviar convite"
+      onClick={() => resend.mutate(member.id)}
+    >
+      <Icon name="paper-plane" />
+    </CircleIconButton>
+  );
+}
+
 function UsersPane() {
   const navigate = useNavigate();
   const confirm = useConfirm();
@@ -277,7 +294,7 @@ function UsersPane() {
   return (
     <>
       <div className="page-toolbar">
-        <SearchBox inputLabel="Buscar usuário" value={q} onChange={(value) => setQ(value)} />
+        <SearchBox inputLabel="Buscar usuário" value={q} onChange={setQ} />
         <Checkbox
           label="Apenas ativos"
           checked={activeOnly}
@@ -325,7 +342,7 @@ function UsersPane() {
           {
             label: 'Reenviar convites',
             one: 'Reenviar convite',
-            when: (row) => row.status === 'INVITED' || !!row.inviteCancelled,
+            when: needsInvite,
             run: (row) => api.post(`/office/members/${row.id}/resend-invite`),
           },
           {
@@ -357,7 +374,7 @@ function UsersPane() {
           {
             label: 'Reativar usuários',
             one: 'Reativar usuário',
-            when: (row) => row.status === 'INACTIVE' && !row.inviteCancelled,
+            when: canReactivate,
             run: (row) => api.patch(`/office/members/${row.id}`, { status: 'ACTIVE' }),
           },
           {
@@ -451,15 +468,7 @@ function UsersPane() {
                 <Icon name="trash-alt" />
               </CircleIconButton>
             )}
-            {(r.status === 'INVITED' || r.inviteCancelled) && (
-              <CircleIconButton
-                loading={resend.isPending && resend.variables === r.id}
-                label="Reenviar convite"
-                onClick={() => resend.mutate(r.id)}
-              >
-                <Icon name="paper-plane" />
-              </CircleIconButton>
-            )}
+            <ResendButton member={r} resend={resend} />
             {r.status !== 'INACTIVE' && !r.isMe && (
               <CircleIconButton
                 label="Desativar"
@@ -498,7 +507,7 @@ function UsersPane() {
                 <Icon name="exchange" />
               </CircleIconButton>
             )}
-            {r.status === 'INACTIVE' && !r.inviteCancelled && (
+            {canReactivate(r) && (
               <CircleIconButton
                 label="Reativar"
                 onClick={() => status.mutate({ id: r.id, status: 'ACTIVE' })}
@@ -610,6 +619,13 @@ function LeavingModal({
     </FormModal>
   );
 }
+
+const accessLabel = (title: string, hint: string) => (
+  <>
+    {title}
+    <span className="block text-sm font-normal text-muted-foreground">{hint}</span>
+  </>
+);
 
 function MemberModal({ member, onClose }: { member: Member | null; onClose: () => void }) {
   const toast = useToast();
@@ -739,40 +755,28 @@ function MemberModal({ member, onClose }: { member: Member | null; onClose: () =
             <Checkbox
               checked={isAdmin}
               onCheckedChange={(checked) => setIsAdmin(checked === true)}
-              label={
-                <>
-                  Administrador do escritório
-                  <span className="block text-sm font-normal text-muted-foreground">
-                    Pode configurar o Orvya, criar usuários e editar perfis de acesso.
-                  </span>
-                </>
-              }
+              label={accessLabel(
+                'Administrador do escritório',
+                'Pode configurar o Orvya, criar usuários e editar perfis de acesso.',
+              )}
             />
           )}
           {errors.isAdmin && <span className="money-out">{errors.isAdmin}</span>}
           <Checkbox
             checked={fin}
             onCheckedChange={(checked) => setFin(checked === true)}
-            label={
-              <>
-                Acesso ao módulo financeiro
-                <span className="block text-sm font-normal text-muted-foreground">
-                  Lançamentos, faturas, fluxo de caixa, contas e centros de custo.
-                </span>
-              </>
-            }
+            label={accessLabel(
+              'Acesso ao módulo financeiro',
+              'Lançamentos, faturas, fluxo de caixa, contas e centros de custo.',
+            )}
           />
           <Checkbox
             checked={hon}
             onCheckedChange={(checked) => setHon(checked === true)}
-            label={
-              <>
-                Acesso aos honorários fora do módulo financeiro
-                <span className="block text-sm font-normal text-muted-foreground">
-                  Honorários nos contatos e na aba Honorários do Financeiro.
-                </span>
-              </>
-            }
+            label={accessLabel(
+              'Acesso aos honorários fora do módulo financeiro',
+              'Honorários nos contatos e na aba Honorários do Financeiro.',
+            )}
           />
         </div>
         {!member && <p className="muted">O convite chega por e-mail e vale por 7 dias.</p>}
@@ -798,7 +802,7 @@ function ClientsPane() {
     <>
       <p className="muted">Clientes do portal não ocupam vagas de usuário.</p>
       <div className="page-toolbar">
-        <SearchBox inputLabel="Buscar cliente" value={q} onChange={(value) => setQ(value)} />
+        <SearchBox inputLabel="Buscar cliente" value={q} onChange={setQ} />
         <span className="spacer" />
         <AddButton label="Adicionar cliente" onClick={() => setOpen(true)} />
       </div>
@@ -809,7 +813,7 @@ function ClientsPane() {
           {
             label: 'Reenviar convites',
             one: 'Reenviar convite',
-            when: (row) => row.status === 'INVITED' || !!row.inviteCancelled,
+            when: needsInvite,
             run: (row) => api.post(`/office/portal-clients/${row.id}/resend-invite`),
           },
           {
@@ -823,7 +827,7 @@ function ClientsPane() {
           {
             label: 'Reativar acessos',
             one: 'Reativar acesso',
-            when: (row) => row.status === 'INACTIVE' && !row.inviteCancelled,
+            when: canReactivate,
             run: (row) => api.patch(`/office/portal-clients/${row.id}`, { status: 'ACTIVE' }),
           },
         ]}
@@ -864,15 +868,7 @@ function ClientsPane() {
         ]}
         actions={(r) => (
           <>
-            {(r.status === 'INVITED' || r.inviteCancelled) && (
-              <CircleIconButton
-                loading={resend.isPending && resend.variables === r.id}
-                label="Reenviar convite"
-                onClick={() => resend.mutate(r.id)}
-              >
-                <Icon name="paper-plane" />
-              </CircleIconButton>
-            )}
+            <ResendButton member={r} resend={resend} />
             {r.status !== 'INACTIVE' ? (
               <CircleIconButton
                 label="Desativar acesso"

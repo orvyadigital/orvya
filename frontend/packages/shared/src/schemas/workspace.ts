@@ -13,10 +13,6 @@ export const workspaceSummarySchema = z.object({
 });
 export type WorkspaceSummary = z.infer<typeof workspaceSummarySchema>;
 
-export const workspaceCalendarQuery = z.object({
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mês inválido'),
-});
-
 /** Compromissos em aberto por dia do mês; dias sem compromisso ficam de fora. */
 export const workspaceCalendarSchema = z.object({ days: z.record(z.string(), count) });
 export type WorkspaceCalendar = z.infer<typeof workspaceCalendarSchema>;
@@ -36,4 +32,3 @@ export const workspaceStatisticsSchema = z.object({
   movements30d: count,
   updatedAt: isoDateTime,
 });
-export type WorkspaceStatistics = z.infer<typeof workspaceStatisticsSchema>;

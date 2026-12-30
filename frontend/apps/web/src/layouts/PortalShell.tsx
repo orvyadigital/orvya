@@ -1,4 +1,3 @@
-import { draftRegistry, useConfirm } from '@orvya/ui';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { Suspense } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -12,7 +11,6 @@ import {
   Logo,
   LogoSymbol,
   PageLoading,
-  useToast,
 } from '@orvya/ui';
 import {
   DropdownMenu,
@@ -21,10 +19,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
-import { api, errorMessage } from '@/lib/api';
-import { useMe, useSignOut } from '@/lib/auth';
+import { api } from '@/lib/api';
+import { useMe } from '@/lib/auth';
 import { MobileMenuButton, MobileNavigation, useMobileMenu } from './MobileNavigation';
-import { ShellProfileButton } from './ShellUser';
+import { ShellProfileButton, useShellSignOut } from './ShellUser';
 
 const MAIN = 'mx-auto w-full max-w-[1100px] px-4 pt-5 pb-8 md:px-6 md:pt-6 md:pb-10';
 
@@ -33,9 +31,7 @@ export function PortalShell() {
   const me = useMe();
   const menu = useMobileMenu();
   const navigate = useNavigate();
-  const signOut = useSignOut();
-  const confirm = useConfirm();
-  const toast = useToast();
+  const logout = useShellSignOut();
   const isPortal = me.sessionKind === 'PORTAL';
   const available = isPortal && me.features.customerPortal !== false;
   const info = useQuery({
@@ -56,15 +52,6 @@ export function PortalShell() {
     retry: false,
     staleTime: 300_000,
   });
-  const logout = async () => {
-    try {
-      if (!(await draftRegistry.requestExit(confirm))) return;
-      await signOut();
-      navigate('/login');
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  };
   if (!isPortal) {
     if (me.tenant) return <Navigate to="/app/workspace" replace />;
     if (me.user.platformRole !== 'NONE') return <Navigate to="/superadmin" replace />;

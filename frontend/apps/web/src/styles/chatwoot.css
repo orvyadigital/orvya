@@ -25,7 +25,6 @@
   /* Campos sem o fundo cinza (24/12/2026, pedido do dono; antes, 4% da cor do texto): o da página, igual em repouso e no foco. */
   --cw-field-bg: var(--background);
   --cw-alpha-2: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --cw-button-hover: color-mix(in srgb, var(--foreground) 5%, var(--card));
   /* Opções das listas suspensas (30/12/2026, pedido do dono; antes, o raio dos controles): pílula na de uma linha, de até
      44 px; na de duas ou mais, só os cantos arredondados, sem o fundo cortar o texto. */
   --menu-option-radius: 22px;
@@ -106,8 +105,7 @@
 }
 /* Ações secundárias desses grupos ("Cancelar", "Fechar"): o "faded slate" do Chatwoot, cinza translúcido sem borda. */
 :is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-      :is([data-slot='button'], .group\/button),
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
       > :is([data-slot='button'], .group\/button)
   ):is(
@@ -122,8 +120,7 @@
   box-shadow: none;
 }
 :is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'], [data-slot='alert-dialog-footer'])
-      :is([data-slot='button'], .group\/button),
+    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
       > :is([data-slot='button'], .group\/button)
   ):is(
@@ -179,7 +176,10 @@
 /* Nem foco próprio: a linha e o anel ficam só na moldura de fora (ex.: as observações da atividade). O atributo repetido vence
    a regra do campo ativo, porque o controle de dentro também pode ter `data-field-frame`. */
 [data-field-frame][data-field-frame]
-  :is(input:not([type='checkbox'], [type='radio']), textarea, [contenteditable='true']):is(:focus, :focus-visible) {
+  :is(input:not([type='checkbox'], [type='radio']), textarea, [contenteditable='true']):is(
+    :focus,
+    :focus-visible
+  ) {
   background-color: transparent;
   outline: none;
   box-shadow: none;
@@ -226,7 +226,6 @@
 /* ---- Menus, listas de opções e seletores ---- */
 :is(
   [data-slot='dropdown-menu-item'],
-  [data-slot='dropdown-menu-checkbox-item'],
   [data-slot='dropdown-menu-radio-item'],
   [data-slot='dropdown-menu-sub-trigger'],
   [data-slot='select-item'],
@@ -240,18 +239,16 @@
   border-radius: var(--menu-option-radius);
 }
 :is(
-    [data-slot='dropdown-menu-item'],
-    [data-slot='dropdown-menu-checkbox-item'],
-    [data-slot='dropdown-menu-radio-item'],
-    [data-slot='dropdown-menu-sub-trigger'],
-    [data-slot='select-item'],
-    [data-slot='command-item']
-  ):not([data-inset]) {
+  [data-slot='dropdown-menu-item'],
+  [data-slot='dropdown-menu-radio-item'],
+  [data-slot='dropdown-menu-sub-trigger'],
+  [data-slot='select-item'],
+  [data-slot='command-item']
+):not([data-inset]) {
   padding-left: 11px;
 }
 :is(
     [data-slot='dropdown-menu-item'],
-    [data-slot='dropdown-menu-checkbox-item'],
     [data-slot='dropdown-menu-radio-item'],
     [data-slot='dropdown-menu-sub-trigger'],
     [data-slot='command-item'],
@@ -264,7 +261,6 @@
 }
 :is(
     [data-slot='dropdown-menu-item'],
-    [data-slot='dropdown-menu-checkbox-item'],
     [data-slot='dropdown-menu-radio-item'],
     [data-slot='dropdown-menu-sub-trigger'],
     [data-slot='select-item']
@@ -287,9 +283,6 @@
   /* Sem caixa alta desde 17/12/2026, como os cabeçalhos das tabelas do HubSpot (styles/listing.css). */
   text-transform: none;
   color: var(--muted-foreground);
-}
-[data-slot='table-row'] {
-  border-color: var(--border);
 }
 
 /* ---- Selos (etiquetas): a etiqueta do Chatwoot (Label) — texto sem caixa alta, cantos de 6 px, fundo levemente tingido e contorno fino no tom do selo. A cor vem do próprio selo
@@ -329,7 +322,7 @@
 }
 
 /* ---- Abas no formato das do HubSpot (30/12/2026, pedido do dono; de 17/12 a 30/12, com ícone, fundo no hover e traço de
-   2 px): abas de seção e de visões (SavedViewTabs) com o mesmo desenho. Aba de 40 px com 16 px de respiro de cada lado,
+   2 px): abas de seção. Aba de 40 px com 16 px de respiro de cada lado,
    texto de 14 px no cinza e peso 400 (escuro no hover; escuro e 600 na aba atual), sem fundo, e o traço de 4 px sobre a
    linha de 1 px da barra. Numa linha só: as que não cabem vão para o menu "Mais" (Layout.tsx › Tabs). O espaço entre as
    abas é o respiro delas, sem `gap`: o medidor soma só as larguras.
@@ -363,7 +356,15 @@
   font-weight: 400;
 }
 /* O texto escurece no hover e com o menu aberto; na aba atual, também fica mais forte. */
-:is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is(:hover, [aria-expanded='true'], :has([data-tab-sections][data-state='open']), [aria-selected='true'], [aria-current='page']) {
+:is(:root, :root[data-shell])
+  .orvya-tab-bar
+  .orvya-tab:is(
+    :hover,
+    [aria-expanded='true'],
+    :has([data-tab-sections][data-state='open']),
+    [aria-selected='true'],
+    [aria-current='page']
+  ) {
   color: var(--foreground);
 }
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab:is([aria-selected='true'], [aria-current='page']) {
@@ -375,7 +376,7 @@
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab [data-slot='icon'] svg[stroke] {
   stroke-width: 1.5;
 }
-/* Abas de seção só com texto; o ícone continua no menu "Mais". As de visões (SavedViewTabs) mantêm o delas. */
+/* Abas de seção só com texto; o ícone continua no menu "Mais". */
 :is(:root, :root[data-shell]) .orvya-tab-bar .orvya-tab .orvya-tab-icon {
   display: none;
 }
@@ -391,11 +392,16 @@
   pointer-events: none;
   transition: background-color 0.15s ease-out;
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical'])
-  .orvya-tab:is(:hover, [aria-expanded='true'], :has([data-tab-sections][data-state='open'])):not([aria-selected='true'], [aria-current='page'])::after {
+:is(:root, :root[data-shell])
+  .orvya-tab-bar:not([data-orientation='vertical'])
+  .orvya-tab:is(:hover, [aria-expanded='true'], :has([data-tab-sections][data-state='open'])):not(
+    [aria-selected='true'],
+    [aria-current='page']
+  )::after {
   background: color-mix(in srgb, var(--foreground) 50%, var(--background));
 }
-:is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical'])
+:is(:root, :root[data-shell])
+  .orvya-tab-bar:not([data-orientation='vertical'])
   .orvya-tab:is([aria-selected='true'], [aria-current='page'])::after {
   background: var(--primary);
 }

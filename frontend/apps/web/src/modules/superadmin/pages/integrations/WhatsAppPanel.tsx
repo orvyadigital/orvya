@@ -16,15 +16,34 @@ import {
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useSaPerms, type AdminPage } from '../../ui';
-import { useIntegrationTest, type IntegrationTest, type WhatsAppPlatformView } from './shared';
+import {
+  code,
+  useIntegrationMutation,
+  useIntegrationTest,
+  type IntegrationTest,
+  type WhatsAppPlatformView,
+} from './shared';
 
-const RELEASE: Record<WhatsAppPlatformView['release'], string> = {
+type Release = WhatsAppPlatformView['release'];
+type Office = WhatsAppPlatformView['tenants'][number];
+
+const RELEASE: Record<Release, string> = {
   OFF: 'Desligado para todos',
   SELECTED: 'Só os escritórios escolhidos',
   ALL: 'Todos os escritórios com a função no plano',
 };
 
-const code = (value: string | null) => (value ? <code className="text-xs break-all">{value}</code> : '—');
+const releaseRows = ({ release, tenants }: { release: Release; tenants: Office[] }): [string, string][] => [
+  ['Liberação', RELEASE[release]],
+  ...(release === 'SELECTED'
+    ? [['Escritórios', tenants.map((t) => t.name).join(', ') || 'Nenhum'] as [string, string]]
+    : []),
+];
+
+const lastTestText = (last: WhatsAppPlatformView['lastTest']) =>
+  last ? `${last.ok ? 'Aprovado' : (last.error ?? 'Falhou')} · ${dateTime(last.at)}` : 'Nunca testado';
+
+const officeOption = (t: Office): AcOption => ({ id: t.id, label: t.name });
 
 /** Aplicativo da Meta das conversas do CRM: credenciais, liberação por escritório e números conectados. */
 export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test: IntegrationTest }) {
@@ -49,10 +68,7 @@ export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test
         title="Configuração"
         rows={[
           ['Situação', view.configured ? 'Configurado' : 'Não configurado'],
-          ['Liberação', RELEASE[view.release]],
-          ...(view.release === 'SELECTED'
-            ? [['Escritórios', view.tenants.map((t) => t.name).join(', ') || 'Nenhum'] as [string, string]]
-            : []),
+          ...releaseRows(view),
           ['ID do aplicativo', code(view.appId)],
           ['ID da configuração de login', code(view.configId)],
           ['Chave secreta do aplicativo', view.secretMasked ?? '—'],
@@ -73,12 +89,7 @@ export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test
               'Ninguém'
             ),
           ],
-          [
-            'Último teste',
-            view.lastTest
-              ? `${view.lastTest.ok ? 'Aprovado' : (view.lastTest.error ?? 'Falhou')} · ${dateTime(view.lastTest.at)}`
-              : 'Nunca testado',
-          ],
+          ['Último teste', lastTestText(view.lastTest)],
         ]}
         footer={
           perms.canWrite && (
@@ -148,19 +159,11 @@ function QrCard({ qr }: { qr: QrView }) {
             'Situação',
             qr.configured ? 'Configurado' : 'Desligado: falta a WAHA_API_KEY no .env e o serviço waha no ar',
           ],
-          ['Liberação', RELEASE[qr.release]],
-          ...(qr.release === 'SELECTED'
-            ? [['Escritórios', qr.tenants.map((t) => t.name).join(', ') || 'Nenhum'] as [string, string]]
-            : []),
+          ...releaseRows(qr),
           ['Números conectados', String(qr.connections.active)],
           ['Para reconectar', String(qr.connections.reconnect)],
           ['Com restrição do WhatsApp', String(qr.connections.restricted)],
-          [
-            'Último teste',
-            qr.lastTest
-              ? `${qr.lastTest.ok ? 'Aprovado' : (qr.lastTest.error ?? 'Falhou')} · ${dateTime(qr.lastTest.at)}`
-              : 'Nunca testado',
-          ],
+          ['Último teste', lastTestText(qr.lastTest)],
         ]}
         footer={
           perms.canWrite &&
@@ -180,21 +183,12 @@ function QrCard({ qr }: { qr: QrView }) {
 }
 
 function QrReleaseModal({ qr, onClose }: { qr: QrView; onClose: () => void }) {
-  const qc = useQueryClient();
-  const toast = useToast();
   const [release, setRelease] = useState(qr.release);
-  const [tenants, setTenants] = useState<AcOption[]>(qr.tenants.map((t) => ({ id: t.id, label: t.name })));
-  const save = useMutation({
-    mutationFn: () =>
-      api.put('/superadmin/integrations/whatsapp/qr', { release, tenantIds: tenants.map((t) => t.id) }),
-    onMutate: () => toast.loading('Salvando…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Liberação salva.', { id });
-      void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-      onClose();
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+  const [tenants, setTenants] = useState(() => qr.tenants.map(officeOption));
+  const save = useIntegrationMutation(
+    () => api.put('/superadmin/integrations/whatsapp/qr', { release, tenantIds: tenants.map((t) => t.id) }),
+    { loading: 'Salvando…', success: 'Liberação salva.', onDone: onClose },
+  );
   return (
     <FormModal
       open
@@ -208,33 +202,60 @@ function QrReleaseModal({ qr, onClose }: { qr: QrView; onClose: () => void }) {
         A conexão contraria os Termos do WhatsApp. Libere só para quem não consegue usar a oficial. Cada
         administrador lê os riscos e confirma antes de conectar.
       </Banner>
-      <Field label="Quem pode usar">
-        <RadioGroup<QrView['release']>
-          vertical
-          value={release}
-          onChange={setRelease}
-          options={(['OFF', 'SELECTED', 'ALL'] as const).map((value) => ({ value, label: RELEASE[value] }))}
-        />
-      </Field>
-      {release === 'SELECTED' && (
-        <Field label="Escritórios">
-          <MultiAutocomplete
-            aria-label="Escritórios liberados para o QR Code"
-            values={tenants}
-            onChange={setTenants}
-            load={loadOffices}
-            placeholder="Digite para procurar"
-          />
-        </Field>
-      )}
+      <ReleaseFields
+        release={release}
+        onRelease={setRelease}
+        tenants={tenants}
+        onTenants={setTenants}
+        officesLabel="Escritórios liberados para o QR Code"
+      />
     </FormModal>
   );
 }
 
 const loadOffices = async (q: string): Promise<AcOption[]> =>
-  (
-    await api.get<AdminPage<{ id: string; name: string }>>('/superadmin/tenants', { q, pageSize: 20 })
-  ).data.map((t) => ({ id: t.id, label: t.name }));
+  (await api.get<AdminPage<Office>>('/superadmin/tenants', { q, pageSize: 20 })).data.map(officeOption);
+
+/** Quem pode usar: ninguém, os escritórios escolhidos na busca ou todos. */
+function ReleaseFields({
+  release,
+  onRelease,
+  tenants,
+  onTenants,
+  officesLabel,
+  error,
+}: {
+  release: Release;
+  onRelease: (release: Release) => void;
+  tenants: AcOption[];
+  onTenants: (tenants: AcOption[]) => void;
+  officesLabel: string;
+  error?: string;
+}) {
+  return (
+    <>
+      <Field label="Quem pode usar">
+        <RadioGroup<Release>
+          vertical
+          value={release}
+          onChange={onRelease}
+          options={(['OFF', 'SELECTED', 'ALL'] as const).map((value) => ({ value, label: RELEASE[value] }))}
+        />
+      </Field>
+      {release === 'SELECTED' && (
+        <Field label="Escritórios" error={error}>
+          <MultiAutocomplete
+            aria-label={officesLabel}
+            values={tenants}
+            onChange={onTenants}
+            load={loadOffices}
+            placeholder="Digite para procurar"
+          />
+        </Field>
+      )}
+    </>
+  );
+}
 
 function WhatsAppModal({ view, onClose }: { view: WhatsAppPlatformView; onClose: () => void }) {
   const qc = useQueryClient();
@@ -244,7 +265,7 @@ function WhatsAppModal({ view, onClose }: { view: WhatsAppPlatformView; onClose:
   const [appSecret, setAppSecret] = useState('');
   const [transcriptionKey, setTranscriptionKey] = useState('');
   const [release, setRelease] = useState(view.release);
-  const [tenants, setTenants] = useState<AcOption[]>(view.tenants.map((t) => ({ id: t.id, label: t.name })));
+  const [tenants, setTenants] = useState(() => view.tenants.map(officeOption));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () =>
@@ -348,25 +369,14 @@ function WhatsAppModal({ view, onClose }: { view: WhatsAppPlatformView; onClose:
           onChange={(e) => setTranscriptionKey(e.target.value)}
         />
       </Field>
-      <Field label="Quem pode usar">
-        <RadioGroup<WhatsAppPlatformView['release']>
-          vertical
-          value={release}
-          onChange={setRelease}
-          options={(['OFF', 'SELECTED', 'ALL'] as const).map((value) => ({ value, label: RELEASE[value] }))}
-        />
-      </Field>
-      {release === 'SELECTED' && (
-        <Field label="Escritórios" error={errors.tenantIds}>
-          <MultiAutocomplete
-            aria-label="Escritórios liberados"
-            values={tenants}
-            onChange={setTenants}
-            load={loadOffices}
-            placeholder="Digite para procurar"
-          />
-        </Field>
-      )}
+      <ReleaseFields
+        release={release}
+        onRelease={setRelease}
+        tenants={tenants}
+        onTenants={setTenants}
+        officesLabel="Escritórios liberados"
+        error={errors.tenantIds}
+      />
     </FormModal>
   );
 }

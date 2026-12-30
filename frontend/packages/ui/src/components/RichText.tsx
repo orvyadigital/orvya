@@ -54,6 +54,12 @@ const prose = cn(
   '[&_hr]:my-4 [&_hr]:border-0 [&_hr]:border-t [&_hr]:border-border [&_mark]:rounded-xs [&_mark]:px-0.5',
 );
 
+const MARKS = [
+  { value: 'bold', label: 'Negrito', icon: <Bold /> },
+  { value: 'italic', label: 'Itálico', icon: <Italic /> },
+  { value: 'underline', label: 'Sublinhado', icon: <UnderlineIcon /> },
+];
+
 type Align = 'left' | 'center' | 'right' | 'justify';
 const ALIGNMENTS: { value: Align; label: string; icon: React.JSX.Element }[] = [
   { value: 'left', label: 'Alinhar à esquerda', icon: <TextAlignStart /> },
@@ -61,6 +67,34 @@ const ALIGNMENTS: { value: Align; label: string; icon: React.JSX.Element }[] = [
   { value: 'right', label: 'Alinhar à direita', icon: <TextAlignEnd /> },
   { value: 'justify', label: 'Justificar', icon: <TextAlignJustify /> },
 ];
+
+/** Botão da barra que abre o seletor de cores do sistema (cor do texto e cor de fundo). */
+function ColorButton({
+  label,
+  icon,
+  onPick,
+}: {
+  label: string;
+  icon: React.JSX.Element;
+  onPick: (color: string) => void;
+}) {
+  return (
+    <Tooltip content={label}>
+      <ShadcnButton asChild variant="ghost" size="icon-sm">
+        <label data-slot="rich-text-color" className="relative cursor-pointer">
+          {icon}
+          <Input
+            data-slot="rich-text-color-input"
+            type="color"
+            aria-label={label}
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            onChange={(e) => onPick(e.target.value)}
+          />
+        </label>
+      </ShadcnButton>
+    </Tooltip>
+  );
+}
 
 /** Editor rich text (doc 02 §4.2): negrito, itálico, sublinhado, cor, fundo, listas, links. Valor em HTML. */
 export function RichTextEditor({
@@ -116,16 +150,7 @@ export function RichTextEditor({
       editor.commands.setContent(value || '', { emitUpdate: false });
   }, [value, editor]);
   if (!editor) return null;
-  const marks = (['bold', 'italic', 'underline'] as const).filter((mark) => editor.isActive(mark));
-  const toggleMark = (mark: (typeof marks)[number]) => {
-    const chain = editor.chain().focus();
-    (mark === 'bold'
-      ? chain.toggleBold()
-      : mark === 'italic'
-        ? chain.toggleItalic()
-        : chain.toggleUnderline()
-    ).run();
-  };
+  const marks = MARKS.map(({ value: mark }) => mark).filter((mark) => editor.isActive(mark));
   const aligned = ALIGNMENTS.filter(({ value: align }) => editor.isActive({ textAlign: align })).map(
     ({ value: align }) => align,
   );
@@ -135,8 +160,10 @@ export function RichTextEditor({
     setLinkError('');
     setLinkOpen(true);
   };
-  const colorLabel = 'relative cursor-pointer';
-  const colorInput = 'absolute inset-0 size-full cursor-pointer opacity-0';
+  const closeLink = () => {
+    setLinkOpen(false);
+    editor.chain().focus().run();
+  };
   return (
     <InputGroup
       data-slot="rich-text-editor"
@@ -161,56 +188,31 @@ export function RichTextEditor({
             rovingFocus={false}
             value={marks}
             onValueChange={(next) =>
-              (['bold', 'italic', 'underline'] as const).forEach((mark) => {
-                if (next.includes(mark) !== marks.includes(mark)) toggleMark(mark);
+              MARKS.forEach(({ value: mark }) => {
+                if (next.includes(mark) !== marks.includes(mark))
+                  editor.chain().focus().toggleMark(mark).run();
               })
             }
           >
-            <Tooltip content="Negrito">
-              <ToggleGroupItem value="bold" aria-label="Negrito">
-                <Bold />
-              </ToggleGroupItem>
-            </Tooltip>
-            <Tooltip content="Itálico">
-              <ToggleGroupItem value="italic" aria-label="Itálico">
-                <Italic />
-              </ToggleGroupItem>
-            </Tooltip>
-            <Tooltip content="Sublinhado">
-              <ToggleGroupItem value="underline" aria-label="Sublinhado">
-                <UnderlineIcon />
-              </ToggleGroupItem>
-            </Tooltip>
+            {MARKS.map(({ value: mark, label, icon }) => (
+              <Tooltip key={mark} content={label}>
+                <ToggleGroupItem value={mark} aria-label={label}>
+                  {icon}
+                </ToggleGroupItem>
+              </Tooltip>
+            ))}
           </ToggleGroup>
           <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5" />
-          <Tooltip content="Cor do texto">
-            <ShadcnButton asChild variant="ghost" size="icon-sm">
-              <label data-slot="rich-text-color" className={colorLabel}>
-                <Palette aria-hidden />
-                <Input
-                  data-slot="rich-text-color-input"
-                  type="color"
-                  aria-label="Cor do texto"
-                  className={colorInput}
-                  onChange={(e) => editor.chain().focus().setColor(e.target.value).run()}
-                />
-              </label>
-            </ShadcnButton>
-          </Tooltip>
-          <Tooltip content="Cor de fundo">
-            <ShadcnButton asChild variant="ghost" size="icon-sm">
-              <label data-slot="rich-text-color" className={colorLabel}>
-                <Highlighter aria-hidden />
-                <Input
-                  data-slot="rich-text-color-input"
-                  type="color"
-                  aria-label="Cor de fundo"
-                  className={colorInput}
-                  onChange={(e) => editor.chain().focus().toggleHighlight({ color: e.target.value }).run()}
-                />
-              </label>
-            </ShadcnButton>
-          </Tooltip>
+          <ColorButton
+            label="Cor do texto"
+            icon={<Palette aria-hidden />}
+            onPick={(color) => editor.chain().focus().setColor(color).run()}
+          />
+          <ColorButton
+            label="Cor de fundo"
+            icon={<Highlighter aria-hidden />}
+            onPick={(color) => editor.chain().focus().toggleHighlight({ color }).run()}
+          />
           <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-5" />
           <ToggleGroup
             type="multiple"
@@ -263,10 +265,7 @@ export function RichTextEditor({
       <Popover
         anchor={linkAnchor}
         open={linkOpen}
-        onClose={() => {
-          setLinkOpen(false);
-          editor.chain().focus().run();
-        }}
+        onClose={closeLink}
         trapFocus
         role="dialog"
         label="Inserir ou editar link"
@@ -303,13 +302,7 @@ export function RichTextEditor({
           >
             Remover link
           </Button>
-          <Button
-            variant="cancel"
-            onClick={() => {
-              setLinkOpen(false);
-              editor.chain().focus().run();
-            }}
-          >
+          <Button variant="cancel" onClick={closeLink}>
             Cancelar
           </Button>
         </div>

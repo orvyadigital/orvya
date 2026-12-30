@@ -3,8 +3,8 @@ import { FilterCheckboxGroup, Icon, CircleIconButton, Popover } from '@orvya/ui'
 import { useHiddenColumns } from './useListViews';
 
 /**
- * "Colunas": escolhe as colunas visíveis da tabela. A escolha vai para a URL (`cols`) e entra na visão salva junto com
- * os filtros. Ao menos uma coluna fica sempre visível.
+ * "Colunas": escolhe as colunas visíveis da tabela. A escolha vai para a URL (`cols`). Ao menos uma coluna fica
+ * sempre visível.
  */
 export function ColumnsMenu({ columns }: { columns: { key: string; label: string }[] }) {
   const anchor = useRef<HTMLButtonElement>(null);
@@ -17,7 +17,6 @@ export function ColumnsMenu({ columns }: { columns: { key: string; label: string
       <CircleIconButton
         ref={anchor}
         label={hidden.length ? `Colunas (${visible.length} visíveis)` : 'Colunas'}
-        title={hidden.length ? `Colunas (${visible.length} visíveis)` : 'Colunas'}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((value) => !value)}
@@ -50,7 +49,7 @@ export function ColumnsMenu({ columns }: { columns: { key: string; label: string
   );
 }
 
-/** Tira da tabela as colunas escondidas pela visão. */
+/** Tira da tabela as colunas escondidas. */
 export function hideColumns<T extends { key: string }>(columns: T[], hidden: string[]): T[] {
   return hidden.length ? columns.filter((column) => !hidden.includes(column.key)) : columns;
 }

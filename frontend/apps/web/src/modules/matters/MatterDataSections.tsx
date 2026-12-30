@@ -7,7 +7,13 @@ import { Avatar, Badge, Button, Card, Dropdown, EmptyState, useToast } from '@or
 import { matterPartyPole } from '@orvya/shared';
 import { SectionAction } from '@/components/SectionAction';
 import { MatterField, type EditMatterGroup } from './MatterDataCard';
-import { instanceLabel, type MatterDetail, type MatterParty, type Overview } from './types';
+import {
+  INSTANCE_KIND_LABEL,
+  instanceLabel,
+  type MatterDetail,
+  type MatterParty,
+  type Overview,
+} from './types';
 import { docLabel, type ContactDocuments } from '../contacts/types';
 import { fieldGrid } from './styles';
 
@@ -20,6 +26,7 @@ export function MatterRelationships({
 }) {
   const m = data.matter;
   const perms = usePerms();
+  const canEdit = canEditMatter(m, perms.readOnly);
   const instances = data.instances.items;
   const qc = useQueryClient();
   const toast = useToast();
@@ -53,8 +60,7 @@ export function MatterRelationships({
       }
       action={
         m.type === 'LAWSUIT' &&
-        m.permissions.canEdit &&
-        !perms.readOnly && (
+        canEdit && (
           <Dropdown
             align="end"
             trigger={(p) => <SectionAction icon="plus" label="Adicionar processo relacionado" {...p} />}
@@ -66,7 +72,7 @@ export function MatterRelationships({
         )
       }
     >
-      {!data.attachments.parent && !data.attachments.children.length && !instances.length ? (
+      {related === 0 ? (
         <EmptyState compact illustration="appeals" title="Nenhum processo relacionado" />
       ) : (
         <ul className="m-0 list-none divide-y divide-border p-0">
@@ -97,7 +103,7 @@ export function MatterRelationships({
             >
               <div className="min-w-0">
                 <strong className="text-sm font-normal">
-                  {i.kind === 'APPEAL' ? 'Recurso' : 'Desdobramento'} · {instanceLabel(i.instance)}
+                  {INSTANCE_KIND_LABEL[i.kind]} · {instanceLabel(i.instance)}
                 </strong>
                 <p className="m-0 text-sm text-muted-foreground">
                   {i.cnjNumber || 'Número não informado'}
@@ -113,21 +119,18 @@ export function MatterRelationships({
                       ? 'Monitorado'
                       : 'Sem monitoramento'}
                 </Badge>
-                {m.permissions.canEdit &&
-                  !perms.readOnly &&
-                  (i.isMonitored || m.status === 'ACTIVE') &&
-                  i.cnjNumber && (
-                    <Button
-                      variant="link"
-                      size="sm"
-                      loading={monitoring.isPending && monitoring.variables?.id === i.id}
-                      aria-label={i.isMonitored ? 'Desativar monitoramento' : 'Ativar monitoramento'}
-                      disabled={monitoring.isPending}
-                      onClick={() => monitoring.mutate({ id: i.id, enabled: !i.isMonitored })}
-                    >
-                      {i.isMonitored ? 'Desativar' : 'Ativar'}
-                    </Button>
-                  )}
+                {canEdit && (i.isMonitored || m.status === 'ACTIVE') && i.cnjNumber && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    loading={monitoring.isPending && monitoring.variables?.id === i.id}
+                    aria-label={i.isMonitored ? 'Desativar monitoramento' : 'Ativar monitoramento'}
+                    disabled={monitoring.isPending}
+                    onClick={() => monitoring.mutate({ id: i.id, enabled: !i.isMonitored })}
+                  >
+                    {i.isMonitored ? 'Desativar' : 'Ativar'}
+                  </Button>
+                )}
               </div>
             </li>
           ))}

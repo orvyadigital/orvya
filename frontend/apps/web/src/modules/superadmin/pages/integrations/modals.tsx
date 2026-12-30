@@ -23,7 +23,7 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { ErrorCard, TenantLink, type AdminPage } from '../../ui';
-import type { Integrations, StorageView } from './shared';
+import { useIntegrationMutation, type Integrations, type StorageView } from './shared';
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = {
   ACTIVE: 'Ativo',
@@ -233,8 +233,6 @@ export function SmtpModal({ current, onClose }: { current: Integrations['smtp'];
 }
 
 export function StorageModal({ current, onClose }: { current: StorageView; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
   const s3 = current.source === 'db';
   const [v, setV] = useState({
     region: s3 ? current.region : 'sa-east-1',
@@ -245,8 +243,8 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
   });
   const [forcePathStyle, setPathStyle] = useState(s3 ? current.forcePathStyle : false);
   const [copyExisting, setCopy] = useState(!s3);
-  const m = useMutation({
-    mutationFn: () =>
+  const m = useIntegrationMutation(
+    () =>
       api.put('/superadmin/integrations/storage', {
         ...v,
         endpoint: v.endpoint.trim() || null,
@@ -254,20 +252,15 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
         forcePathStyle,
         copyExisting,
       }),
-    onMutate: () => toast.loading('Testando e salvando o Amazon S3…'),
-    // A conexão foi confirmada; a cópia segue em segundo plano e aparece no cartão de armazenamento.
-    onSuccess: (_r, _v, id) => {
-      toast.success(
-        copyExisting
-          ? 'Amazon S3 conectado. A cópia dos arquivos começou e pode ser acompanhada no cartão.'
-          : 'Amazon S3 conectado.',
-        { id },
-      );
-      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-      onClose();
+    {
+      loading: 'Testando e salvando o Amazon S3…',
+      // A conexão foi confirmada; a cópia segue em segundo plano e aparece no cartão de armazenamento.
+      success: copyExisting
+        ? 'Amazon S3 conectado. A cópia dos arquivos começou e pode ser acompanhada no cartão.'
+        : 'Amazon S3 conectado.',
+      onDone: onClose,
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+  );
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) =>
     setV((o) => ({ ...o, [k]: e.target.value }));
   const sameKey = s3 && v.accessKeyId.trim() === current.accessKeyId;
@@ -342,26 +335,22 @@ export function StorageModal({ current, onClose }: { current: StorageView; onClo
 }
 
 export function GoogleModal({ current, onClose }: { current: Integrations['google']; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
   const [enabled, setEnabled] = useState(current.clientId ? current.enabled : true);
   const [clientId, setClientId] = useState(current.clientId ?? '');
   const [clientSecret, setSecret] = useState('');
-  const m = useMutation({
-    mutationFn: () =>
+  const m = useIntegrationMutation(
+    () =>
       api.put('/superadmin/integrations/google', {
         enabled,
         clientId: clientId.trim(),
         clientSecret: clientSecret.trim() || null,
       }),
-    onMutate: () => toast.loading('Salvando Login com Google…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Login com Google salvo.', { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-      onClose();
+    {
+      loading: 'Salvando Login com Google…',
+      success: 'Login com Google salvo.',
+      onDone: onClose,
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+  );
   const idOk = /^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId.trim());
   return (
     <FormModal
@@ -431,26 +420,22 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
 
 /** Credenciais do aplicativo Orvya no ODSign, geradas pelo `php artisan oauth:client` de lá (os segredos aparecem uma vez). */
 export function OdsignModal({ current, onClose }: { current: Integrations['odsign']; onClose: () => void }) {
-  const toast = useToast();
-  const qc = useQueryClient();
   const [clientId, setClientId] = useState(current.clientId ?? '');
   const [clientSecret, setSecret] = useState('');
   const [eventsSecret, setEventsSecret] = useState('');
-  const m = useMutation({
-    mutationFn: () =>
+  const m = useIntegrationMutation(
+    () =>
       api.put('/superadmin/integrations/odsign', {
         clientId: clientId.trim(),
         clientSecret: clientSecret.trim() || null,
         eventsSecret: eventsSecret.trim() || null,
       }),
-    onMutate: () => toast.loading('Salvando o aplicativo do ODSign…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Aplicativo do ODSign salvo.', { id });
-      qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-      onClose();
+    {
+      loading: 'Salvando o aplicativo do ODSign…',
+      success: 'Aplicativo do ODSign salvo.',
+      onDone: onClose,
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+  );
   const idOk = /^[A-Za-z0-9]{20,64}$/.test(clientId.trim());
   return (
     <FormModal

@@ -58,14 +58,7 @@ import { suggest } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { STATUS } from './CalculationsPage';
-
-const today = () =>
-  new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Sao_Paulo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
+import { todayIso } from './rgps/api';
 
 const INTEREST: Record<InterestKind, string> = {
   NONE: 'Sem juros',
@@ -158,7 +151,7 @@ export default function CalculationPage() {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const perms = usePerms();
-  const [input, setInput] = useState(() => defaultInput(today()));
+  const [input, setInput] = useState(() => defaultInput(todayIso()));
   const [matter, setMatter] = useState<AcOption | null>(null);
   const [contact, setContact] = useState<AcOption | null>(null);
   const [busy, setBusy] = useState(false);

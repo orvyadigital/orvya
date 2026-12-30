@@ -7,6 +7,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { usePerms } from '@/lib/auth';
 
 import { AddActionButton } from '@/components/AddButton';
+import { settingsSections } from './settingsSections';
 const EntriesTab = lazy(() => import('./EntriesTab'));
 const BillsTab = lazy(() => import('./BillsTab'));
 const CashFlowTab = lazy(() => import('./CashFlowTab'));
@@ -72,17 +73,7 @@ export default function FinancialPage() {
   const [sp] = useSearchParams();
   // Seções de Configurações no menu da aba (abre com o ponteiro sobre ela, mesmo com a aba fechada).
   const settingsSection = tab === 'settings' ? (sp.get('section') ?? 'accounts') : null;
-  const settingsSections: TabSection[] = [
-    { key: 'accounts', label: 'Contas', icon: <Icon name="money-bill" /> },
-    { key: 'categories', label: 'Categorias', icon: <Icon name="tag" /> },
-    { key: 'cost-centers', label: 'Centros de custo', icon: <Icon name="sitemap" /> },
-    {
-      key: 'billing',
-      label: 'Faturamento',
-      icon: <Icon name="receipt" />,
-      hidden: !perms.can('admin.access'),
-    },
-  ].map((item) => ({
+  const sectionMenu: TabSection[] = settingsSections(perms.can('admin.access')).map((item) => ({
     ...item,
     to: item.key === 'accounts' ? '/app/financial/settings' : `/app/financial/settings?section=${item.key}`,
     active: settingsSection === item.key,
@@ -90,7 +81,7 @@ export default function FinancialPage() {
   const tabs = TABS.filter(
     (item) =>
       included(item.key) && perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'),
-  ).map((item) => (item.key === 'settings' ? { ...item, sectionMenu: settingsSections } : item));
+  ).map((item) => (item.key === 'settings' ? { ...item, sectionMenu } : item));
   // Presente também nos avisos de bloqueio: é por ela que se volta às abas liberadas.
   const nav = tabs.length > 0 && (
     <Tabs
@@ -104,28 +95,24 @@ export default function FinancialPage() {
       ariaLabel="Financeiro"
     />
   );
-  if (!included(tab))
+  const blocked = !included(tab)
+    ? {
+        title: 'Função fora do plano',
+        description: 'Esta função não está incluída no plano do escritório.',
+      }
+    : tab !== 'honoraries' && !perms.can('financial.access')
+      ? {
+          title: 'Acesso restrito',
+          description:
+            'Você não tem permissão para acessar o módulo financeiro. Solicite ao administrador do escritório.',
+        }
+      : null;
+  if (blocked)
     return (
       <>
         <PageHeader title="Financeiro" />
         {nav}
-        <EmptyState
-          illustration="lock"
-          title="Função fora do plano"
-          description="Esta função não está incluída no plano do escritório."
-        />
-      </>
-    );
-  if (tab !== 'honoraries' && !perms.can('financial.access'))
-    return (
-      <>
-        <PageHeader title="Financeiro" />
-        {nav}
-        <EmptyState
-          illustration="lock"
-          title="Acesso restrito"
-          description="Você não tem permissão para acessar o módulo financeiro. Solicite ao administrador do escritório."
-        />
+        <EmptyState illustration="lock" {...blocked} />
       </>
     );
   return (

@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
-import { captureOrigin, currentOrigin, hrefWithOrigin, resetOriginForTests } from './origin';
+import { captureOrigin, currentOrigin, resetOriginForTests } from './origin';
 
 afterEach(() => resetOriginForTests());
 
@@ -17,7 +17,6 @@ it('guarda a origem da chegada em memória e soma a da URL atual', () => {
     utm_medium: 'bio',
     utm_campaign: 'black-november',
   });
-  expect(hrefWithOrigin('/api/v1/auth/google/start?purpose=SIGNUP')).toContain('utm_source=instagram');
 });
 
 it('leva ao cadastro o gbraid e o wbraid do iPhone e a chegada que o site acrescentou ao link', () => {

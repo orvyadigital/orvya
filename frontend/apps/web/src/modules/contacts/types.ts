@@ -126,10 +126,12 @@ export interface ContactSummary {
   honoraries: { gross: string; billedReceived: string; toBill: string } | null;
 }
 
+export const kindLabel = (kind: ContactListItem['kind']) =>
+  kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica';
+export const phoneTypeLabel = (t?: string) =>
+  t ? (CONTACT_PHONE_TYPE_LABEL[t as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? t) : '';
 export const phoneLabel = (p?: Phone) =>
-  p
-    ? `${p.number}${p.type ? ` · ${CONTACT_PHONE_TYPE_LABEL[p.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? p.type}` : ''}`
-    : '';
+  p ? `${p.number}${p.type ? ` · ${phoneTypeLabel(p.type)}` : ''}` : '';
 export const emailTypeLabel = (t?: string) =>
   t ? (CONTACT_EMAIL_TYPE_LABEL[t as keyof typeof CONTACT_EMAIL_TYPE_LABEL] ?? t) : '';
 export const docLabel = (d?: ContactDocuments | null) =>

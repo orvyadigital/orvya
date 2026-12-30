@@ -1,15 +1,13 @@
 import type { ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Badge, EmptyState, Icon, PageHeader, Skeleton, type MenuItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ChartColumnIcon, GithubIcon, LandmarkIcon } from './icons';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
-import { api } from '@/lib/api';
 import { relative } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
 import { integrationPath } from '../../paths';
-import { useConnectionTest, useIntegrationToggle } from './shared';
+import { useConnectionTest, useIntegrationsOverview, useIntegrationToggle } from './shared';
 import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
 
 /** Logo oficial da marca no quadro do cartão (arquivos em public/brand/integrations, baixados dos sites das marcas). */
@@ -58,11 +56,7 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
  */
 export default function IntegrationsOverviewPage() {
   const perms = useSaPerms();
-  const q = useQuery({
-    queryKey: ['sa', 'integrations', 'overview'],
-    queryFn: ({ signal }) =>
-      api.get<{ items: IntegrationSummary[] }>('/superadmin/integrations/overview', undefined, { signal }),
-  });
+  const q = useIntegrationsOverview();
   const test = useConnectionTest();
   const toggle = useIntegrationToggle();
   const items = (q.data?.items ?? []).filter((i) => !['ads-conversions', 'github'].includes(i.key));

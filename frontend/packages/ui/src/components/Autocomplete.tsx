@@ -12,8 +12,10 @@ export interface AcOption {
   [k: string]: unknown;
 }
 
-/** Destaca (600) o trecho pesquisado; usado pelas sugestões do Autocomplete e da pesquisa do cabeçalho. */
-/** Destaca no peso 600 todos os trechos do rótulo iguais ao termo digitado (sem diferenciar maiúsculas). */
+/**
+ * Destaca no peso 600 todos os trechos do rótulo iguais ao termo digitado (sem diferenciar maiúsculas), nas sugestões do
+ * Autocomplete e da pesquisa do cabeçalho.
+ */
 export function highlight(label: string, q: string): ReactNode {
   if (!q) return label;
   const term = q.toLowerCase();

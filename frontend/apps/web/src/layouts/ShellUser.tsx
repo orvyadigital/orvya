@@ -1,12 +1,32 @@
 import { forwardRef, type ComponentProps } from 'react';
-import { Avatar, Button } from '@orvya/ui';
+import { useNavigate } from 'react-router-dom';
+import { Avatar, Button, draftRegistry, useConfirm, useToast } from '@orvya/ui';
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
+import { errorMessage } from '@/lib/api';
+import { useSignOut } from '@/lib/auth';
 
 /*
- * Peças do cabeçalho e do rodapé comuns aos shells (escritório, Super Admin e Portal do Cliente), sem depender do menu
- * lateral: o botão do menu da pessoa e a versão em uso.
+ * Peças da conta da pessoa comuns aos shells (escritório, Super Admin e Portal do Cliente): o botão do menu no cabeçalho
+ * e o "Sair".
  */
+
+/** "Sair": pergunta antes de descartar rascunho, encerra a sessão e vai para o login. */
+export function useShellSignOut() {
+  const navigate = useNavigate();
+  const signOut = useSignOut();
+  const confirm = useConfirm();
+  const toast = useToast();
+  return async () => {
+    try {
+      if (!(await draftRegistry.requestExit(confirm))) return;
+      await signOut();
+      navigate('/login');
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+}
 
 /**
  * Botão do menu da pessoa no cabeçalho, o mesmo no escritório e no Portal do Cliente: o avatar (a foto ou as iniciais), o
@@ -60,16 +80,3 @@ export const ShellProfileButton = forwardRef<
     </Button>
   );
 });
-
-/**
- * Versão em uso no rodapé do menu, com o mesmo texto no escritório, no Super Admin e nas telas públicas
- * (`PublicVersion`): "Versão X", em 12 px e na cor secundária. No menu escuro do Super Admin a cor vem de `className`.
- */
-export function ShellVersion({ version, className }: { version?: string | null; className?: string }) {
-  if (!version) return null;
-  return (
-    <p data-app-footer className={cn('m-0 px-4 py-3 text-center text-xs text-muted-foreground', className)}>
-      Versão {version}
-    </p>
-  );
-}

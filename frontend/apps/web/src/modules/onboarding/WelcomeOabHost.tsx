@@ -29,6 +29,8 @@ type Progress = {
   errorMessage?: string | null;
 };
 
+const isSearching = (search: Progress) => search.pending || ['QUEUED', 'RUNNING'].includes(search.status);
+
 /**
  * Boas-vindas pela OAB: o modal abre só pelo lembrete do fim do menu (`WelcomeOabReminder`), nunca sozinho. A OAB que
  * veio da busca pública do site pelo cadastro (`?oab=&uf=`) importa direto, sem modal. Depois de iniciada, a busca
@@ -60,10 +62,7 @@ function Welcome() {
     queryFn: async ({ signal }) =>
       (await api.get<{ search: Progress | null }>('/lawsuit-monitors/welcome-oab', undefined, { signal }))
         .search,
-    refetchInterval: (query) => {
-      const value = query.state.data;
-      return value && (value.pending || ['QUEUED', 'RUNNING'].includes(value.status)) ? 3000 : false;
-    },
+    refetchInterval: ({ state }) => (state.data && isSearching(state.data) ? 3000 : false),
   });
   const progress = status.data;
   useEffect(() => {
@@ -94,7 +93,7 @@ function Welcome() {
     start.mutate({ oabNumber: fromSite.oab, oabUf: fromSite.uf });
   }, [fromSite?.oab, fromSite?.uf, me.user.welcomeOabPending]);
   const busy = start.isPending || decline.isPending;
-  const searching = progress && (progress.pending || ['QUEUED', 'RUNNING'].includes(progress.status));
+  const searching = progress && isSearching(progress);
   const partial = !searching && progress?.status !== 'FAILED' && progress?.errorCode === 'SEARCH_PARTIAL';
   // Uma falha, uma pausa ou uma busca parcial posterior ainda precisa ser vista, mesmo com o andamento já ocultado.
   const attention =

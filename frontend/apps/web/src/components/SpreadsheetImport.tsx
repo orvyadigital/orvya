@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, FileDrop, Modal, Select, Table, Textarea, useToast } from '@orvya/ui';
 import { api, fileErrorMessage } from '@/lib/api';
+import { saveBlob } from '@/lib/saveBlob';
 
 /** Campo do Orvya que recebe uma coluna da planilha. */
 export interface ImportField {
@@ -65,6 +66,7 @@ export function SpreadsheetImport({
   const toast = useToast();
   const qc = useQueryClient();
   const imported = (n: number) => `${n} ${n === 1 ? noun.imported[0] : noun.imported[1]}`;
+  const rejectedName = `${noun.many}-rejeitados.csv`;
   const lines = (n: number) => `${n} ${n === 1 ? 'linha não importada' : 'linhas não importadas'}`;
 
   // O arquivo da prévia: a importação envia este, mesmo que outro tenha sido escolhido enquanto a prévia carregava.
@@ -88,9 +90,7 @@ export function SpreadsheetImport({
       const f = new FormData();
       f.append(
         'file',
-        result
-          ? new File([rejected], `${noun.many}-rejeitados.csv`, { type: 'text/csv' })
-          : (previewFile ?? files[0]),
+        result ? new File([rejected], rejectedName, { type: 'text/csv' }) : (previewFile ?? files[0]),
       );
       const chosen = Object.fromEntries(Object.entries(mapping).filter(([, v]) => v !== ''));
       f.append('mapping', JSON.stringify(chosen));
@@ -133,14 +133,8 @@ export function SpreadsheetImport({
   });
   const editor = useEditorGuard({ files: files.map((file) => file.name), rejected }, send.isPending);
   const requestClose = () => editor.close(onClose);
-  const downloadRejected = () => {
-    const url = URL.createObjectURL(new Blob([rejected], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${noun.many}-rejeitados.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const downloadRejected = () =>
+    saveBlob(new Blob([rejected], { type: 'text/csv;charset=utf-8' }), rejectedName);
   const template = (format: 'xlsx' | 'csv') =>
     void api.download(`${endpoint}/template`, { format }, `${templateName}.${format}`);
   const missing = fields.filter((field) => field.required && mapping[field.key] === '');

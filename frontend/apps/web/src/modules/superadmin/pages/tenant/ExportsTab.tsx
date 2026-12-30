@@ -47,8 +47,7 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
       width: COLUMN_WIDTH.status,
       render: (e) => (
         <span>
-          {<StatusBadge status={e.status} kind="generic" />}{' '}
-          {e.status === 'RUNNING' ? `${e.progressPct}%` : ''}
+          <StatusBadge status={e.status} kind="generic" /> {e.status === 'RUNNING' ? `${e.progressPct}%` : ''}
           {e.error ? <span className="muted"> {e.error}</span> : null}
         </span>
       ),

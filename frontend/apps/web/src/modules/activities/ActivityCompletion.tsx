@@ -13,11 +13,11 @@ const MAX_RESULT = 5000;
 export type CompletionInput = { result: string; files: File[]; requestKey?: string };
 type Subject = { id: string; type: ActivityType; title: string };
 type Submit = (input: CompletionInput) => Promise<unknown>;
-type Ask = (activity: Subject, submit?: Submit, onCanceled?: () => void) => Promise<CompletionInput | null>;
+type Ask = (activity: Subject, submit?: Submit) => Promise<CompletionInput | null>;
 type AskCancellation = (activity: Subject) => Promise<boolean>;
 type Mode = 'complete' | 'cancel';
 type Outcome = CompletionInput | 'canceled' | null;
-type Pending = { activity: Subject; submit?: Submit; direct?: boolean; settle: (outcome: Outcome) => void };
+type Pending = { activity: Subject; mode: Mode; submit?: Submit; settle: (outcome: Outcome) => void };
 
 /** Sem o provedor (testes isolados), conclui direto, sem resultado nem documentos. */
 const CompletionContext = createContext<Ask>(async (_activity, submit) => {
@@ -31,7 +31,7 @@ const CancellationContext = createContext<AskCancellation>(async (activity) => {
   return true;
 });
 
-/** Pede o resultado (opcional) e documentos antes de concluir; `null` quando o usuário desiste ou cancela a atividade pelo próprio diálogo (`onCanceled`). */
+/** Pede o resultado (opcional) e documentos antes de concluir; `null` quando o usuário desiste. */
 export const useCompletionPrompt = () => useContext(CompletionContext);
 /** Pede o motivo (opcional) e documentos, cancela a atividade e devolve `true` se ela foi cancelada. */
 export const useCancellationPrompt = () => useContext(CancellationContext);
@@ -59,7 +59,6 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
   const qc = useQueryClient();
   const toast = useToast();
   const [pending, setPending] = useState<Pending | null>(null);
-  const [mode, setMode] = useState<Mode>('complete');
   const [result, setResult] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
@@ -69,12 +68,11 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
   const guard = useDraftGuard(!!pending && (!!result || files.length > 0), saving);
   const current = useRef(pending);
   current.current = pending;
-  const open = useCallback((next: Pending, initial: Mode) => {
+  const open = useCallback((next: Pending) => {
     if (current.current) {
       next.settle(null);
       return;
     }
-    setMode(initial);
     setResult('');
     setFiles([]);
     intent.commit();
@@ -83,35 +81,21 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
     setPending(next);
   }, []);
   const ask = useCallback<Ask>(
-    (activity, submit, onCanceled) =>
+    (activity, submit) =>
       new Promise((resolve) =>
-        open(
-          {
-            activity,
-            submit,
-            settle: (outcome) => {
-              if (outcome === 'canceled') {
-                onCanceled?.();
-                resolve(null);
-              } else resolve(outcome);
-            },
-          },
-          'complete',
-        ),
+        open({
+          activity,
+          mode: 'complete',
+          submit,
+          settle: (outcome) => resolve(outcome === 'canceled' ? null : outcome),
+        }),
       ),
     [open],
   );
   const askCancellation = useCallback<AskCancellation>(
     (activity) =>
       new Promise((resolve) =>
-        open(
-          {
-            activity,
-            direct: true,
-            settle: (outcome) => resolve(outcome === 'canceled'),
-          },
-          'cancel',
-        ),
+        open({ activity, mode: 'cancel', settle: (outcome) => resolve(outcome === 'canceled') }),
       ),
     [open],
   );
@@ -121,7 +105,7 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
     setPending(null);
   };
   const noun = pending ? TYPE_NOUN[pending.activity.type] : null;
-  const canceling = mode === 'cancel';
+  const canceling = pending?.mode === 'cancel';
   const requestKey = () => intent.headers({ activity: pending!.activity.id, files })['Idempotency-Key'];
   const dismiss = () => void guard.close(() => finish(null));
   const confirm = () =>
@@ -163,28 +147,17 @@ export function CompletionPromptProvider({ children }: { children: ReactNode }) 
             description={<span className="activity-title">{pending.activity.title}</span>}
             size="narrow"
             footer={
-              canceling ? (
-                // Só a ação do diálogo e o "Cancelar" (27/11/2026): cancelar a atividade tem o próprio diálogo, aberto pelo
-                // "Cancelar …" da atividade.
-                <ModalActions
-                  danger
-                  cancelDisabled={saving}
-                  onCancel={dismiss}
-                  confirmLabel={`Cancelar ${noun.noun}`}
-                  loading={saving}
-                  disabled={result.length > MAX_RESULT}
-                  onConfirm={confirm}
-                />
-              ) : (
-                <ModalActions
-                  cancelDisabled={saving}
-                  onCancel={dismiss}
-                  confirmLabel="Concluir"
-                  loading={saving}
-                  disabled={result.length > MAX_RESULT}
-                  onConfirm={confirm}
-                />
-              )
+              // Só a ação do diálogo e o "Cancelar" (27/11/2026): cancelar a atividade tem o próprio diálogo, aberto pelo
+              // "Cancelar …" da atividade.
+              <ModalActions
+                danger={canceling}
+                cancelDisabled={saving}
+                onCancel={dismiss}
+                confirmLabel={canceling ? `Cancelar ${noun.noun}` : 'Concluir'}
+                loading={saving}
+                disabled={result.length > MAX_RESULT}
+                onConfirm={confirm}
+              />
             }
           >
             <fieldset

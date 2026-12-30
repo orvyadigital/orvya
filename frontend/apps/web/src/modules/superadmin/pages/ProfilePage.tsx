@@ -14,6 +14,12 @@ export default function ProfilePage() {
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errs, setErrs] = useState<Record<string, string>>({});
+  const clear = () => {
+    setCur('');
+    setNext('');
+    setConfirm('');
+    setErrs({});
+  };
   const m = useMutation({
     mutationFn: () => api.put('/auth/password', { currentPassword: cur, newPassword: next }),
     onMutate: () => toast.loading('Alterando senha…'),
@@ -22,10 +28,7 @@ export default function ProfilePage() {
         'Senha alterada. As outras sessões foram encerradas e o link da agenda mudou: atualize a assinatura nos seus calendários.',
         { id },
       );
-      setCur('');
-      setNext('');
-      setConfirm('');
-      setErrs({});
+      clear();
     },
     onError: (e, _v, id) => {
       if (e instanceof ApiError) setErrs(e.fieldErrors);
@@ -112,16 +115,7 @@ export default function ProfilePage() {
                 />
               </Field>
               <div className="form-actions">
-                <Button
-                  variant="outline"
-                  disabled={m.isPending}
-                  onClick={() => {
-                    setCur('');
-                    setNext('');
-                    setConfirm('');
-                    setErrs({});
-                  }}
-                >
+                <Button variant="outline" disabled={m.isPending} onClick={clear}>
                   Cancelar
                 </Button>
                 <Button type="submit" loading={m.isPending} disabled={!cur || !next}>

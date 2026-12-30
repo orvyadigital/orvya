@@ -5,7 +5,8 @@ import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard } from '@/components/ErrorCard';
 import { GitOperations } from '../repository/git';
-import type { AdminTask, GitHubConfig } from '../integrations/types';
+import { useGitHubConfig } from '../integrations/shared';
+import type { AdminTask } from '../integrations/types';
 import type { Release, SystemPanelData } from './types';
 
 function nextPatch(v: string): string {
@@ -22,16 +23,18 @@ interface NotesBody {
 }
 
 /** Pede ao executor do repositório que salve as notas no CHANGELOG.md e acompanha até o desfecho. */
-function useNotesTask<B, R>(
-  request: (body: B) => Promise<AdminTask>,
-  handlers: { onDone: (result: R, body: B) => void; onError?: (e: unknown) => void },
-) {
+function useNotesTask(handlers: {
+  onDone: (result: { message?: string }, body: NotesBody) => void;
+  onError: (e: unknown) => void;
+}) {
   const toast = useToast();
-  const [task, setTask] = useState<{ id: string; body: B } | null>(null);
+  const [task, setTask] = useState<{ id: string; body: NotesBody } | null>(null);
   const poll = useQuery({
     queryKey: ['sa', 'system', 'release-notes', task?.id],
     queryFn: ({ signal }) =>
-      api.get<AdminTask<R>>(`/superadmin/system/releases/notes/${task!.id}`, undefined, { signal }),
+      api.get<AdminTask<{ message?: string }>>(`/superadmin/system/releases/notes/${task!.id}`, undefined, {
+        signal,
+      }),
     enabled: !!task,
     refetchInterval: (query) =>
       ['QUEUED', 'RUNNING'].includes(query.state.data?.status ?? 'QUEUED') ? 2000 : false,
@@ -45,10 +48,10 @@ function useNotesTask<B, R>(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [poll.data?.id, poll.data?.status]);
   const start = useMutation({
-    mutationFn: request,
+    mutationFn: (body: NotesBody) => api.put<AdminTask>('/superadmin/system/releases/notes', body),
     onSuccess: (t, body) => setTask({ id: t.id, body }),
     onError: (e) => {
-      handlers.onError?.(e);
+      handlers.onError(e);
       toast.error(errorMessage(e));
     },
   });
@@ -73,23 +76,17 @@ export function ReleaseDrawer({
     draft ? { version: draft.version, notes: draft.notes, savedAt: draft.savedAt } : null,
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const github = useQuery({
-    queryKey: ['sa', 'integrations', 'github'],
-    queryFn: ({ signal }) => api.get<GitHubConfig>('/superadmin/integrations/github', undefined, { signal }),
-  });
-  const save = useNotesTask<NotesBody, { message?: string }>(
-    (body) => api.put<AdminTask>('/superadmin/system/releases/notes', body),
-    {
-      onDone: (r, body) => {
-        setSaved({ ...body, savedAt: new Date().toISOString() });
-        toast.success(r.message ?? `Notas da versão ${body.version} salvas no CHANGELOG.md.`);
-        // O CHANGELOG.md passa a constar das alterações sem commit, e a gaveta reabre com as notas salvas.
-        void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-        void qc.invalidateQueries({ queryKey: ['sa', 'system'] });
-      },
-      onError: (e) => setErrors(e instanceof ApiError ? e.fieldErrors : {}),
+  const github = useGitHubConfig();
+  const save = useNotesTask({
+    onDone: (r, body) => {
+      setSaved({ ...body, savedAt: new Date().toISOString() });
+      toast.success(r.message ?? `Notas da versão ${body.version} salvas no CHANGELOG.md.`);
+      // O CHANGELOG.md passa a constar das alterações sem commit, e a gaveta reabre com as notas salvas.
+      void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      void qc.invalidateQueries({ queryKey: ['sa', 'system'] });
     },
-  );
+    onError: (e) => setErrors(e instanceof ApiError ? e.fieldErrors : {}),
+  });
   const v = version.trim();
   const n = notes.trim();
   const submit = useMutation({

@@ -14,6 +14,7 @@ import {
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
+import { useIntegrationMutation } from './shared';
 import type { FabricaCalculosConfig } from './types';
 
 /**
@@ -47,14 +48,9 @@ export function FabricaCalculosPanel() {
       toast.error(errorMessage(e), { id });
     },
   });
-  const remove = useMutation({
-    mutationFn: () => api.del('/superadmin/integrations/fabrica-calculos'),
-    onMutate: () => toast.loading('Removendo a chave…'),
-    onSuccess: (_r, _v, id) => {
-      toast.success('Chave removida do painel.', { id });
-      void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
-    },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  const remove = useIntegrationMutation(() => api.del('/superadmin/integrations/fabrica-calculos'), {
+    loading: 'Removendo a chave…',
+    success: 'Chave removida do painel.',
   });
   if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   const c = q.data;

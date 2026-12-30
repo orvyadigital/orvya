@@ -11,6 +11,7 @@ import { integrationPath } from '../../paths';
 import {
   copyActive,
   useConnectionTest,
+  useIntegrationsOverview,
   useIntegrationTest,
   useIntegrationToggle,
   type Integrations,
@@ -18,7 +19,7 @@ import {
 import { AccountsTab, AsaasTab, EmailTab, GoogleTab, OdsignTab, StorageTab } from './tabs';
 import { MailOutbox } from './MailOutbox';
 import { EmailIntegration } from './EmailPanels';
-import { STATE_TONE, type IntegrationKey, type IntegrationSummary } from './types';
+import { STATE_TONE, type IntegrationKey } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
 import { FabricaCalculosPanel } from './FabricaCalculosPanel';
 import { WhatsAppPanel } from './WhatsAppPanel';
@@ -113,11 +114,7 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
 export default function IntegrationDetailPage({ section }: { section?: 'ads-conversions' }) {
   const { key = '' } = useParams();
   const perms = useSaPerms();
-  const q = useQuery({
-    queryKey: ['sa', 'integrations', 'overview'],
-    queryFn: ({ signal }) =>
-      api.get<{ items: IntegrationSummary[] }>('/superadmin/integrations/overview', undefined, { signal }),
-  });
+  const q = useIntegrationsOverview();
   const test = useConnectionTest();
   const toggle = useIntegrationToggle();
   const back =

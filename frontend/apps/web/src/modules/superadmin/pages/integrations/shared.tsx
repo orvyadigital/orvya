@@ -1,7 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import type { IntegrationKey } from './types';
+import { dateTime } from '@/lib/format';
+import type { GitHubConfig, IntegrationKey, IntegrationSummary } from './types';
 import { useTestAction } from '../../ui';
 
 // Tipos e partes comuns às abas de Integrações.
@@ -129,6 +130,49 @@ export const COPY_STATUS_LABEL: Record<NonNullable<StorageView['copy']>['status'
 };
 export const copyActive = (c: StorageView['copy']) => c?.status === 'QUEUED' || c?.status === 'RUNNING';
 export type TestResult = { ok: boolean; error?: string; code?: string; walletId?: string; info?: unknown };
+
+export const code = (value: string | null | undefined) =>
+  value ? <code className="text-xs break-all">{value}</code> : '—';
+export const lastTestLabel = (last: { ok: boolean; at: string; error?: string } | null) =>
+  last ? (
+    <span className={last.ok ? undefined : 'text-destructive'}>
+      {last.ok ? 'Aprovado' : (last.error ?? 'Falhou')} · {dateTime(last.at)}
+    </span>
+  ) : (
+    'Nunca testado'
+  );
+
+export const useIntegrationsOverview = () =>
+  useQuery({
+    queryKey: ['sa', 'integrations', 'overview'],
+    queryFn: ({ signal }) =>
+      api.get<{ items: IntegrationSummary[] }>('/superadmin/integrations/overview', undefined, { signal }),
+  });
+
+export const useGitHubConfig = () =>
+  useQuery({
+    queryKey: ['sa', 'integrations', 'github'],
+    queryFn: ({ signal }) => api.get<GitHubConfig>('/superadmin/integrations/github', undefined, { signal }),
+  });
+
+/** Gravação ou remoção numa integração: um aviso do início ao fim e os cartões atualizados. */
+export function useIntegrationMutation(
+  mutationFn: () => Promise<unknown>,
+  { loading, success, onDone }: { loading: string; success: string; onDone?: () => void },
+) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onMutate: () => toast.loading(loading),
+    onSuccess: (_r, _v, id) => {
+      toast.success(success, { id });
+      void qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
+      onDone?.();
+    },
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+}
 
 /** Teste de integração: andamento e desfecho no mesmo aviso; o cabeçalho da página mostra o último resultado gravado. */
 export function useIntegrationTest(path: string, loading?: string) {

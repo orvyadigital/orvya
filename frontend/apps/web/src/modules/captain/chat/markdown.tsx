@@ -16,8 +16,6 @@ export type Inline =
   | { t: 'link'; href: string; c: Inline[] }
   | { t: 'br' };
 
-type Align = 'left' | 'center' | 'right' | null;
-
 export type Block =
   | { t: 'h'; level: number; c: Inline[] }
   | { t: 'p'; c: Inline[] }
@@ -25,7 +23,7 @@ export type Block =
   | { t: 'quote'; c: Block[] }
   | { t: 'code'; lang: string; v: string }
   | { t: 'hr' }
-  | { t: 'table'; head: Inline[][]; align: Align[]; rows: Inline[][][] };
+  | { t: 'table'; head: Inline[][]; rows: Inline[][][] };
 
 const LIST = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
 const FENCE = /^\s{0,3}(```+|~~~+)\s*([\w+#.-]*)\s*$/;
@@ -97,15 +95,6 @@ export function parseBlocks(source: string): Block[] {
 
     if (isTableStart(lines, i)) {
       const head = splitRow(line);
-      const align = splitRow(lines[i + 1]).map((cell): Align =>
-        cell.startsWith(':') && cell.endsWith(':')
-          ? 'center'
-          : cell.endsWith(':')
-            ? 'right'
-            : cell.startsWith(':')
-              ? 'left'
-              : null,
-      );
       i += 2;
       const rows: Inline[][][] = [];
       while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
@@ -115,7 +104,6 @@ export function parseBlocks(source: string): Block[] {
       out.push({
         t: 'table',
         head: head.map((cell) => parseInline(cell)),
-        align: head.map((_, n) => align[n] ?? null),
         rows,
       });
       continue;

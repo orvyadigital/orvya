@@ -6,10 +6,10 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import type { MatterParty } from '@/modules/matters/types';
 import type { MessageContext } from '@/modules/messages/api';
-import { keys, useWhatsAppSummary, type Conversation, type Summary } from './api';
+import { keys, startConversation, useWhatsAppSummary, type Conversation, type Summary } from './api';
 import { fillDraft } from './drafts';
 import { windowOpen } from './format';
-import { canSend, startConversation } from './NewConversationPanel';
+import { canSend } from './NewConversationPanel';
 import { PickConversationModal } from './PickConversationModal';
 
 export interface WhatsAppTarget {

@@ -1,7 +1,7 @@
 import { Card as CalendarCard } from '@orvya/ui/shadcn/card';
 import { Tooltip } from '@orvya/ui';
 import { Banner } from '@orvya/ui';
-import { combineDateTime, splitDateTime, todayIso, isCivilDate } from '@/lib/format';
+import { addDaysIso, combineDateTime, isCivilDate, plural, splitDateTime, todayIso } from '@/lib/format';
 import { Permissions } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { DEFAULT_PAGE_SIZE, Pagination } from '@orvya/ui';
@@ -13,6 +13,7 @@ import {
   useState,
   type CSSProperties,
   type DragEvent,
+  type MouseEvent,
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,6 +38,7 @@ import {
   useConfirm,
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
+import { TYPE_PLURAL } from '@/lib/activityAppearance';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { useMembers } from '@/lib/lookups';
@@ -112,15 +114,8 @@ const MONTHS = [
 ];
 
 const d0 = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const isoAdd = (iso: string, n: number) =>
-  new Date(d0(iso).getTime() + n * 86400000).toISOString().slice(0, 10);
-const spNow = () => {
-  const p = splitDateTime(new Date().toISOString());
-  return new Date(`${p.date}T${p.time}:00Z`);
-};
-const todaySp = todayIso;
 const dow = (iso: string) => d0(iso).getUTCDay();
-const startOfWeek = (iso: string) => isoAdd(iso, -dow(iso));
+const startOfWeek = (iso: string) => addDaysIso(iso, -dow(iso));
 const startOfMonth = (iso: string) => `${iso.slice(0, 8)}01`;
 const endOfMonth = (iso: string) => {
   const d = d0(iso);
@@ -138,17 +133,17 @@ const minutesOf = (iso: string) => {
   const [hours, minutes] = splitDateTime(iso).time.split(':').map(Number);
   return hours * 60 + minutes;
 };
-const spInstant = (dateIso: string, minutes: number) =>
-  combineDateTime(
-    dateIso,
-    `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
-  );
+const nowMinutes = () => minutesOf(new Date().toISOString());
+/** "HH:mm" de uma quantidade de minutos desde a meia-noite. */
+const clockOf = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+const spInstant = (dateIso: string, minutes: number) => combineDateTime(dateIso, clockOf(minutes));
 const isTimed = (a: Activity) => (a.type === 'EVENT' || a.type === 'HEARING') && !!a.startAt && !a.allDay;
 
 function rangeOf(view: View, date: string) {
-  if (view === 'week') return { from: startOfWeek(date), to: isoAdd(startOfWeek(date), 6) };
+  if (view === 'week') return { from: startOfWeek(date), to: addDaysIso(startOfWeek(date), 6) };
   if (view === 'month')
-    return { from: startOfWeek(startOfMonth(date)), to: isoAdd(startOfWeek(endOfMonth(date)), 6) };
+    return { from: startOfWeek(startOfMonth(date)), to: addDaysIso(startOfWeek(endOfMonth(date)), 6) };
   return { from: startOfMonth(date), to: endOfMonth(date) };
 }
 
@@ -165,7 +160,7 @@ export default function CalendarPage() {
   const view = (
     ['week', 'month', 'list'].includes(params.get('view') ?? '') ? params.get('view') : 'week'
   ) as View;
-  const date = isCivilDate(params.get('date') ?? '') ? params.get('date')! : todaySp();
+  const date = isCivilDate(params.get('date') ?? '') ? params.get('date')! : todayIso();
   const overdueMode = params.get('status') === 'OVERDUE';
   const setParam = (patch: Record<string, string | null>) => {
     const p = new URLSearchParams(params);
@@ -181,7 +176,7 @@ export default function CalendarPage() {
   // Apenas filtros aplicados ficam na URL; os popovers continuam com rascunho local.
   const defaults = {
     people: [] as string[],
-    roles: ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR'],
+    roles: ROLES,
     types: [...ACTIVITY_TYPES],
     status: 'OPEN',
   };
@@ -194,7 +189,7 @@ export default function CalendarPage() {
       parsed.people.length <= 200 &&
       parsed.people.every((id: unknown) => typeof id === 'string' && id.length <= 100) &&
       Array.isArray(parsed.roles) &&
-      parsed.roles.every((role: string) => defaults.roles.includes(role)) &&
+      parsed.roles.every((role: string) => ROLES.includes(role)) &&
       Array.isArray(parsed.types) &&
       parsed.types.every((type: ActivityType) => (ACTIVITY_TYPES as readonly string[]).includes(type)) &&
       ['OPEN', 'DONE', 'CANCELED', 'ALL'].includes(parsed.status)
@@ -247,7 +242,7 @@ export default function CalendarPage() {
   };
   const open = (id: string) => setParam({ activity: id });
   const move = (dir: -1 | 1) => {
-    const next = view === 'week' ? isoAdd(date, 7 * dir) : addMonths(date, dir);
+    const next = view === 'week' ? addDaysIso(date, 7 * dir) : addMonths(date, dir);
     setParam({ date: next });
   };
   const pendingMoves = useRef(new Set<string>());
@@ -288,7 +283,7 @@ export default function CalendarPage() {
   const title = overdueMode
     ? 'Atividades atrasadas'
     : hasCustomRange && from === to
-      ? date === todaySp()
+      ? date === todayIso()
         ? `Hoje, ${longDate(date)}`
         : longDate(date)
       : view === 'week' || hasCustomRange
@@ -310,6 +305,20 @@ export default function CalendarPage() {
           )
           .join(', ');
   const typeLabel = types.map((t) => TYPE_PLURAL[t]).join(', ');
+
+  const filtersPanel = (part: 'filter' | 'show') => (close: () => void) => (
+    <CalendarFiltersPanel
+      part={part}
+      members={activeMembers}
+      meId={me.user.id}
+      value={{ people, roles, types, status: overdueMode ? 'OVERDUE' : status }}
+      onCancel={close}
+      onApply={(next) => {
+        applyFilters(next);
+        close();
+      }}
+    />
+  );
 
   if (anyQ.data && anyQ.data.total === 0)
     return (
@@ -371,34 +380,10 @@ export default function CalendarPage() {
               panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]"
               count={0}
             >
-              {(close) => (
-                <CalendarFiltersPanel
-                  part="filter"
-                  members={activeMembers}
-                  meId={me.user.id}
-                  value={{ people, roles, types, status: overdueMode ? 'OVERDUE' : status }}
-                  onCancel={close}
-                  onApply={(next) => {
-                    applyFilters(next);
-                    close();
-                  }}
-                />
-              )}
+              {filtersPanel('filter')}
             </FilterButton>
             <FilterButton label="Exibir" title="Tipos de atividade exibidos" count={0}>
-              {(close) => (
-                <CalendarFiltersPanel
-                  part="show"
-                  members={activeMembers}
-                  meId={me.user.id}
-                  value={{ people, roles, types, status: overdueMode ? 'OVERDUE' : status }}
-                  onCancel={close}
-                  onApply={(next) => {
-                    applyFilters(next);
-                    close();
-                  }}
-                />
-              )}
+              {filtersPanel('show')}
             </FilterButton>
             {/* O período entre as setas fica ao lado do "Exibir" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
             <PeriodNav
@@ -414,7 +399,7 @@ export default function CalendarPage() {
               <Chip
                 filter
                 onRemove={() =>
-                  setParam({ filters: JSON.stringify({ ...applied, people: [], roles: defaults.roles }) })
+                  setParam({ filters: JSON.stringify({ ...applied, people: [], roles: ROLES }) })
                 }
               >{`Pessoas: ${peopleLabel}`}</Chip>
             )}
@@ -460,7 +445,7 @@ export default function CalendarPage() {
               </div>
             ) : view === 'week' ? (
               <TimeGrid
-                days={Array.from({ length: 7 }, (_, i) => isoAdd(range.from, i))}
+                days={Array.from({ length: 7 }, (_, i) => addDaysIso(range.from, i))}
                 byDay={byDay}
                 onOpen={open}
                 onReschedule={reschedule}
@@ -487,13 +472,6 @@ export default function CalendarPage() {
 /** Atividades por dia na visão mensal (desde 29/11/2026; antes, 4): as demais ficam no link "+ N atividades". */
 const MONTH_DAY_MAX = 3;
 const ROLES = ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR'];
-const TYPE_PLURAL: Record<ActivityType, string> = {
-  TASK: 'Tarefas',
-  EVENT: 'Eventos',
-  DEADLINE: 'Prazos',
-  HEARING: 'Audiências',
-  RECORD: 'Registros',
-};
 const STATUS_OPTIONS = [
   { value: 'OPEN', label: 'A concluir' },
   { value: 'OVERDUE', label: 'Atrasadas' },
@@ -708,6 +686,22 @@ function useDayListHref() {
   };
 }
 
+/** Só as atividades abertas que a pessoa pode editar são arrastadas na grade. */
+function useCanMove() {
+  const perms = usePerms();
+  return (activity: Activity) =>
+    !perms.readOnly &&
+    !!perms.member &&
+    Permissions.canEditActivity(perms.member, activity) &&
+    activity.status === 'OPEN';
+}
+
+/** Minutos do ponto da coluna do dia sob o ponteiro, de 15 em 15; `offset`: onde a atividade arrastada foi pega. */
+function minutesAt(e: MouseEvent<HTMLDivElement>, offset = 0) {
+  const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
+  return Math.max(0, Math.min(24 * 60 - 15, Math.round(((y / HOUR_PX) * 60 - offset) / 15) * 15));
+}
+
 function TimeGrid({
   days,
   byDay,
@@ -721,22 +715,16 @@ function TimeGrid({
   onReschedule: (a: Activity, body: Record<string, unknown>) => void;
   onCreate: (date: string, time?: string) => void;
 }) {
-  const perms = usePerms();
-  const canMove = (activity: Activity) =>
-    !perms.readOnly &&
-    !!perms.member &&
-    Permissions.canEditActivity(perms.member, activity) &&
-    activity.status === 'OPEN';
+  const canMove = useCanMove();
   const dayListHref = useDayListHref();
   const hourlyByDay = new Map(days.map((day) => [day, limitHourlyActivities(byDay.get(day) ?? [])]));
-  const [now, setNow] = useState(spNow());
-  const today = todaySp();
+  const [nowMin, setNowMin] = useState(nowMinutes);
+  const today = todayIso();
   const drag = useRef<{ a: Activity; offsetMin: number } | null>(null);
   useEffect(() => {
-    const t = setInterval(() => setNow(spNow()), 60_000);
+    const t = setInterval(() => setNowMin(nowMinutes()), 60_000);
     return () => clearInterval(t);
   }, []);
-  const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
   const multi = days.length > 1;
   // Com rolagem horizontal (celular), a semana abre com o dia de hoje logo após a coluna das horas.
   const scroller = useRef<HTMLDivElement>(null);
@@ -769,12 +757,10 @@ function TimeGrid({
   useLayoutEffect(() => {
     const frame = scroller.current;
     if (!frame || !hours.current) return;
-    const current = spNow();
-    const minutes = current.getUTCHours() * 60 + current.getUTCMinutes();
     const top = pinned.current?.offsetHeight ?? 0;
     frame.scrollTop = Math.max(
       0,
-      hours.current.offsetTop + (minutes / 60) * HOUR_PX - top - (frame.clientHeight - top) / 2,
+      hours.current.offsetTop + (nowMinutes() / 60) * HOUR_PX - top - (frame.clientHeight - top) / 2,
     );
   }, [days[0]]);
 
@@ -783,12 +769,7 @@ function TimeGrid({
     const d = drag.current;
     drag.current = null;
     if (!d) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const y = e.clientY - rect.top;
-    const minutes = Math.max(
-      0,
-      Math.min(24 * 60 - 15, Math.round(((y / HOUR_PX) * 60 - d.offsetMin) / 15) * 15),
-    );
+    const minutes = minutesAt(e, d.offsetMin);
     if (isTimed(d.a)) {
       const dur = d.a.endAt ? new Date(d.a.endAt).getTime() - new Date(d.a.startAt!).getTime() : 3600000;
       const startAt = spInstant(day, minutes);
@@ -863,9 +844,9 @@ function TimeGrid({
                     <Link
                       to={dayListHref(d)}
                       className="block truncate text-xs text-primary-action hover:underline"
-                      aria-label={`Ver mais ${allDay.length - 4} ${allDay.length === 5 ? 'atividade' : 'atividades'} de ${longDate(d)}`}
+                      aria-label={`Ver mais ${plural(allDay.length - 4, 'atividade', 'atividades')} de ${longDate(d)}`}
                     >
-                      + {allDay.length - 4} {allDay.length === 5 ? 'atividade' : 'atividades'}
+                      + {plural(allDay.length - 4, 'atividade', 'atividades')}
                     </Link>
                   )}
                 </div>
@@ -894,19 +875,7 @@ function TimeGrid({
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => dropOnColumn(e, d)}
                 onDoubleClick={(e) => {
-                  if (e.target !== e.currentTarget) return;
-                  const minutes = Math.max(
-                    0,
-                    Math.min(
-                      1425,
-                      Math.round(((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 4) *
-                        15,
-                    ),
-                  );
-                  onCreate(
-                    d,
-                    `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`,
-                  );
+                  if (e.target === e.currentTarget) onCreate(d, clockOf(minutesAt(e)));
                 }}
               >
                 {Array.from({ length: 24 }, (_, h) => (
@@ -974,9 +943,9 @@ function TimeGrid({
                     to={dayListHref(d)}
                     className="absolute inset-x-1 z-[4] truncate bg-background px-1 text-xs text-primary-action hover:underline"
                     style={{ top: (hour + 1) * HOUR_PX - 20 }}
-                    aria-label={`Ver mais ${count} ${count === 1 ? 'atividade' : 'atividades'} de ${longDate(d)}, às ${hour}:00`}
+                    aria-label={`Ver mais ${plural(count, 'atividade', 'atividades')} de ${longDate(d)}, às ${hour}:00`}
                   >
-                    + {count} {count === 1 ? 'atividade' : 'atividades'}
+                    + {plural(count, 'atividade', 'atividades')}
                   </Link>
                 ))}
               </div>
@@ -1001,18 +970,12 @@ function MonthGrid({
   onDay: (d: string) => void;
   onReschedule: (a: Activity, body: Record<string, unknown>) => void;
 }) {
-  const perms = usePerms();
-  const canMove = (activity: Activity) =>
-    !perms.readOnly &&
-    !!perms.member &&
-    Permissions.canEditActivity(perms.member, activity) &&
-    activity.status === 'OPEN';
+  const canMove = useCanMove();
   const dayListHref = useDayListHref();
-  const start = startOfWeek(startOfMonth(date));
-  const end = isoAdd(startOfWeek(endOfMonth(date)), 6);
+  const { from: start, to: end } = rangeOf('month', date);
   const weeks = Math.round((d0(end).getTime() - d0(start).getTime()) / 86400000 + 1) / 7;
   const month = date.slice(0, 7);
-  const today = todaySp();
+  const today = todayIso();
   const drag = useRef<Activity | null>(null);
   return (
     <div className={cn('grid grid-cols-[repeat(7,minmax(0,1fr))]', gridFrame)}>
@@ -1025,7 +988,7 @@ function MonthGrid({
         </div>
       ))}
       {Array.from({ length: weeks * 7 }, (_, i) => {
-        const d = isoAdd(start, i);
+        const d = addDaysIso(start, i);
         const list = byDay.get(d) ?? [];
         return (
           // Altura fixa, com ou sem atividades (desde 29/11/2026): exatamente o número do dia (28 px), as 3 atividades
@@ -1063,7 +1026,7 @@ function MonthGrid({
               <Link
                 to={dayListHref(d)}
                 className="flex min-h-6 w-full flex-wrap items-center justify-center gap-1 rounded-sm sm:hidden"
-                aria-label={`Ver ${list.length} ${list.length === 1 ? 'atividade' : 'atividades'} de ${longDate(d)}`}
+                aria-label={`Ver ${plural(list.length, 'atividade', 'atividades')} de ${longDate(d)}`}
               >
                 {list.slice(0, 3).map((a) => (
                   <span
@@ -1107,10 +1070,9 @@ function MonthGrid({
               <Link
                 to={dayListHref(d)}
                 className="block truncate text-xs text-primary-action hover:underline max-sm:hidden"
-                aria-label={`Ver mais ${list.length - MONTH_DAY_MAX} ${list.length === MONTH_DAY_MAX + 1 ? 'atividade' : 'atividades'} de ${longDate(d)}`}
+                aria-label={`Ver mais ${plural(list.length - MONTH_DAY_MAX, 'atividade', 'atividades')} de ${longDate(d)}`}
               >
-                + {list.length - MONTH_DAY_MAX}{' '}
-                {list.length === MONTH_DAY_MAX + 1 ? 'atividade' : 'atividades'}
+                + {plural(list.length - MONTH_DAY_MAX, 'atividade', 'atividades')}
               </Link>
             )}
           </div>

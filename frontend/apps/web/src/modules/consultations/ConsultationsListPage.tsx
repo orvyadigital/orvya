@@ -4,7 +4,7 @@ import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { SearchField } from '@orvya/ui';
 import { useDebounced } from '@/lib/useDebounced';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
@@ -35,7 +35,7 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { WAITING_ON_LABEL, type ConsultationListItem, type ConsultationsPage, type WaitingOn } from './types';
 import { WaitingBadge } from './WaitingBadge';
 import { useTags } from '../tags/api';
-import { TagChips, TagDot } from '../tags/TagChips';
+import { TagChips, TagLabel } from '../tags/TagChips';
 import { applyTagChoice } from '../tags/BulkTagModal';
 import { useTagPrompt } from '../tags/useTagPrompt';
 import { titleCell } from '@/modules/matters/styles';
@@ -133,12 +133,7 @@ function ConsultationFiltersPanel({
             {tags.data.map((tag) => (
               <Checkbox
                 key={tag.id}
-                label={
-                  <span className="inline-flex items-center gap-1.5">
-                    <TagDot color={tag.color} />
-                    {tag.name}
-                  </span>
-                }
+                label={<TagLabel tag={tag} />}
                 checked={draft.tagIds.includes(tag.id)}
                 onCheckedChange={(checked) =>
                   set({
@@ -198,27 +193,18 @@ export default function ConsultationsListPage() {
   const waitingOn = url.get('waitingOn') as Waiting;
   const tagIds = url.get('tagIds') ? url.get('tagIds').split(',') : [];
   const mine = url.get('mine') === 'true';
-  const setStatus = (value: Status) => url.set({ status: value === 'ACTIVE' ? null : value });
-  const setClient = (value: AcOption | null) => url.set({ clientId: value?.id, clientName: value?.label });
-  const setPeriod = (start: string | null, end: string | null) => url.set({ from: start, to: end });
-  const setWaitingOn = (value: Waiting) => url.set({ waitingOn: value });
-  const setTagIds = (ids: string[]) => url.set({ tagIds: ids.join(',') });
   const tags = useTags();
   const tagPrompt = useTagPrompt('CONSULTATION');
-  const filters = useMemo(
-    () => ({
-      status,
-      q: urlQ || undefined,
-      clientId: client?.id,
-      from: from ?? undefined,
-      to: to ?? undefined,
-      waitingOn: waitingOn || undefined,
-      tagIds: tagIds.length ? tagIds.join(',') : undefined,
-      mine: mine || undefined,
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, urlQ, client?.id, from, to, waitingOn, tagIds.join(), mine],
-  );
+  const filters = {
+    status,
+    q: urlQ || undefined,
+    clientId: client?.id,
+    from: from ?? undefined,
+    to: to ?? undefined,
+    waitingOn: waitingOn || undefined,
+    tagIds: tagIds.join(',') || undefined,
+    mine: mine || undefined,
+  };
   const {
     query,
     rows: items,
@@ -306,7 +292,7 @@ export default function ConsultationsListPage() {
       <SearchField
         inputLabel="Pesquisar atendimentos"
         value={q}
-        onChange={(value) => setQ(value)}
+        onChange={setQ}
         filters={
           <>
             <FilterButton
@@ -375,22 +361,31 @@ export default function ConsultationsListPage() {
           },
         ]}
         value={{ status: status === 'ALL' ? '' : status }}
-        onRemove={() => setStatus('ALL')}
+        onRemove={() => url.set({ status: 'ALL' })}
       >
         {(from || to) && (
           <Chip
             filter
-            onRemove={() => setPeriod(null, null)}
+            onRemove={() => url.set({ from: null, to: null })}
           >{`Criados ${from && to ? `de ${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : `até ${date(to)}`}`}</Chip>
         )}
-        {client && <Chip filter onRemove={() => setClient(null)}>{`Cliente: ${client.label}`}</Chip>}
+        {client && (
+          <Chip
+            filter
+            onRemove={() => url.set({ clientId: null, clientName: null })}
+          >{`Cliente: ${client.label}`}</Chip>
+        )}
         {waitingOn && (
-          <Chip filter onRemove={() => setWaitingOn('')}>
+          <Chip filter onRemove={() => url.set({ waitingOn: null })}>
             {WAITING.find((x) => x.value === waitingOn)?.label ?? ''}
           </Chip>
         )}
         {tagIds.map((id) => (
-          <Chip key={id} filter onRemove={() => setTagIds(tagIds.filter((x) => x !== id))}>
+          <Chip
+            key={id}
+            filter
+            onRemove={() => url.set({ tagIds: tagIds.filter((x) => x !== id).join(',') })}
+          >
             {`Etiqueta: ${tags.data?.find((tag) => tag.id === id)?.name ?? ''}`}
           </Chip>
         ))}

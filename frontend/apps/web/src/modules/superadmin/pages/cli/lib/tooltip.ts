@@ -42,7 +42,6 @@ export function placeTooltip(
   return { top: `${top}px`, left: `${left}px` };
 }
 
-type TooltipValue = string | null | undefined | false;
 interface TooltipState {
   text: string;
   position: TooltipPosition;
@@ -145,7 +144,7 @@ export function attachTooltip(el: HTMLElement): () => void {
 }
 
 /** O texto e o lado de agora; com a dica à vista, ela muda na hora. */
-export function updateTooltip(el: HTMLElement, text: TooltipValue, position: TooltipPosition): void {
+export function updateTooltip(el: HTMLElement, text: string | null, position: TooltipPosition): void {
   const s = states.get(el);
   if (!s) return;
   Object.assign(s, { text: text || '', position });

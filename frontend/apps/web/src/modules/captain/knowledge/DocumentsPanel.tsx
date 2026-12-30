@@ -33,8 +33,7 @@ const KIND_ICON: Record<DocumentKind, IconName> = {
   TEXT: 'align-left',
 };
 
-const size = (bytes: number | null) => {
-  if (bytes == null) return '—';
+const size = (bytes: number) => {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -266,8 +265,8 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
                 label="Reler a página todo dia, para acompanhar mudanças"
               />
               <p className="-mt-2 mb-0 text-xs text-muted-foreground">
-                Quando a página muda, as perguntas dela que ninguém editou são trocadas pelas novas, que esperam a
-                aprovação da equipe, e a leitura gasta créditos. Sem mudança, nada é gasto.
+                Quando a página muda, as perguntas dela que ninguém editou são trocadas pelas novas, que
+                esperam a aprovação da equipe, e a leitura gasta créditos. Sem mudança, nada é gasto.
               </p>
             </>
           )}

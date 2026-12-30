@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -183,6 +184,16 @@ export function CalendarInput({
     type === 'datetime-local' &&
     !!value &&
     (!isLocalDateTime(value) || (!!min && value < min) || (!!max && value > max));
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    props.onKeyDown?.(event);
+    if (props.readOnly || event.defaultPrevented) return;
+    // No campo com horário, o espaço separa a data da hora.
+    const spaceOpens = type !== 'datetime-local' && event.key === ' ';
+    if (event.key === 'F4' || spaceOpens || (event.altKey && event.key === 'ArrowDown')) {
+      event.preventDefault();
+      setOpen(true);
+    }
+  };
   return (
     <CalendarField
       input={input}
@@ -201,17 +212,7 @@ export function CalendarInput({
             day={day}
             clock={time ?? ''}
             invalid={invalidDateTime || props.invalid}
-            onKeyDown={(event) => {
-              props.onKeyDown?.(event);
-              if (
-                !props.readOnly &&
-                !event.defaultPrevented &&
-                (event.key === 'F4' || (event.altKey && event.key === 'ArrowDown'))
-              ) {
-                event.preventDefault();
-                setOpen(true);
-              }
-            }}
+            onKeyDown={onKeyDown}
             onChange={(date, clock) => onChange(date ? `${date}T${clock}` : '')}
           />
         ) : (
@@ -230,14 +231,7 @@ export function CalendarInput({
               event.preventDefault();
               if (window.matchMedia?.('(pointer: coarse)').matches) setOpen(true);
             }}
-            onKeyDown={(event) => {
-              props.onKeyDown?.(event);
-              if (props.readOnly || event.defaultPrevented) return;
-              if (event.key === 'F4' || event.key === ' ' || (event.altKey && event.key === 'ArrowDown')) {
-                event.preventDefault();
-                setOpen(true);
-              }
-            }}
+            onKeyDown={onKeyDown}
           />
         )
       }

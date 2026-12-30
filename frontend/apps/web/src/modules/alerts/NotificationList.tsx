@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode, type ComponentProps } from 'react';
-import { ALERT_CATEGORY_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
+import { ALERT_CATEGORY_LABEL } from '@orvya/shared';
 import { Checkbox, Icon, RowActionButton, Tooltip } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { dateTime } from '@/lib/format';
@@ -19,21 +19,12 @@ const DAY_LIST_LABEL: Record<AlertDay, string> = {
 const ON_HOVER =
   'opacity-0 transition-opacity group-hover/alert:opacity-100 group-has-focus-visible/alert:opacity-100 pointer-coarse:opacity-100 [@media(hover:none)]:opacity-100';
 
-function NotificationReadButton({
-  unread,
-  className,
-  onClick,
-}: {
-  unread: boolean;
-  className?: string;
-  onClick: () => void;
-}) {
+function NotificationReadButton({ unread, onClick }: { unread: boolean; onClick: () => void }) {
   return (
     <RowActionButton
       label={unread ? 'Marcar como lida' : 'Marcar como não lida'}
       // Marca de estado, sem a caixa das ações de linha, como o círculo de concluir.
       plain
-      className={className}
       onClick={onClick}
     >
       <span
@@ -66,11 +57,11 @@ function byDay(rows: AlertRow[]): { day: AlertDay; rows: AlertRow[] }[] {
  */
 export function NotificationDays({
   rows,
-  stickyTop = 'top-0',
+  stickyTop,
   children,
 }: {
   rows: AlertRow[];
-  stickyTop?: string;
+  stickyTop: string;
   children: (alert: AlertRow) => ReactNode;
 }) {
   const groups = useMemo(() => byDay(rows), [rows]);
@@ -101,15 +92,14 @@ export function NotificationDays({
  * Uma notificação da página Notificações (o painel do sino tem o próprio cartão). A linha inteira abre a notificação; à direita, a
  * bolinha (azul enquanto não lida, só o contorno ao passar o mouse depois de lida) troca entre lida e não lida, e o
  * ponto de exclamação, vermelho nas importantes e visível no hover nas demais, guarda em Importantes. A categoria fica
- * no ícone e no texto para leitores de tela; a data e a hora exatas, na dica da hora. Na página, a caixa de seleção
- * das ações em lote (`selection`) vem antes do ícone.
+ * no ícone e no texto para leitores de tela; a data e a hora exatas, na dica da hora. A caixa de seleção das ações
+ * em lote (`selection`) vem antes do ícone.
  */
 export function NotificationItem({
   alert: a,
   onOpen,
   onToggleRead,
   onToggleImportant,
-  onHearingSuggestion,
   selection,
   rowProps,
 }: {
@@ -117,10 +107,8 @@ export function NotificationItem({
   onOpen: () => void;
   onToggleRead: () => void;
   onToggleImportant: () => void;
-  /** Sem ela, a sugestão de audiência abre o formulário ou a revisão ali mesmo. */
-  onHearingSuggestion?: (suggestion: MovementHearingSuggestion) => void;
-  selection?: { checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void };
-  /** Menu do botão direito, na página Notificações. */
+  selection: { checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void };
+  /** Menu do botão direito. */
   rowProps?: ComponentProps<'li'>;
 }) {
   const unread = !a.readAt;
@@ -128,27 +116,22 @@ export function NotificationItem({
     <li
       {...rowProps}
       data-unread={unread || undefined}
-      data-selected={selection?.checked || undefined}
+      data-selected={selection.checked || undefined}
       className="group/alert relative flex items-start border-b border-border hover:bg-list-hover data-[selected]:bg-list-selected"
     >
-      {selection && (
-        // Centralizada com o ícone (24 px de altura, a 12 px do topo).
-        <div className="flex-none pt-3.5 pl-4">
-          <Checkbox
-            aria-label={`Selecionar ${formatAlertText(a.title)}`}
-            checked={selection.checked}
-            disabled={selection.disabled}
-            onCheckedChange={(checked) => selection.onChange(checked === true)}
-          />
-        </div>
-      )}
+      {/* Centralizada com o ícone (24 px de altura, a 12 px do topo). */}
+      <div className="flex-none pt-3.5 pl-4">
+        <Checkbox
+          aria-label={`Selecionar ${formatAlertText(a.title)}`}
+          checked={selection.checked}
+          disabled={selection.disabled}
+          onCheckedChange={(checked) => selection.onChange(checked === true)}
+        />
+      </div>
       <div className="min-w-0 flex-1">
         <button
           type="button"
-          className={cn(
-            'flex min-h-16 w-full min-w-0 cursor-pointer items-start gap-3 bg-transparent py-3 pr-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-            selection ? 'pl-3' : 'pl-4',
-          )}
+          className="flex min-h-16 w-full min-w-0 cursor-pointer items-start gap-3 bg-transparent py-3 pr-1 pl-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
           onClick={onOpen}
         >
           {/* Ícone da categoria (16 px, `xs`) sem fundo, numa caixa de 24 × 16 px (altura × largura) alinhada à primeira linha. */}
@@ -188,8 +171,8 @@ export function NotificationItem({
         </button>
         {!!a.matter && !!a.hearingSuggestions?.length && (
           // Alinhadas ao texto, depois do ícone.
-          <div className={cn('-mt-2 pr-4 pb-3', selection ? 'pl-10.5' : 'pl-11.5')}>
-            <HearingSuggestions alert={a} onSelect={onHearingSuggestion} />
+          <div className="-mt-2 pr-4 pb-3 pl-10.5">
+            <HearingSuggestions alert={a} />
           </div>
         )}
       </div>

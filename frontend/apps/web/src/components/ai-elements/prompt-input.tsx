@@ -4,15 +4,14 @@
  * AI Elements › Prompt Input (registry.ai-sdk.dev/prompt-input.json), no desenho e nas regras do Orvya:
  * - cada anexo guarda o arquivo original (`file`) e segue assim no envio. O registro converte os anexos para data URL
  *   com fetch() de blob:, que a CSP do app (connect-src) bloqueia; aqui quem envia lê o arquivo;
- * - `filterFiles` confere os arquivos antes de entrarem (tipos, tamanhos e limites de quem usa), e o `accept` também
- *   aceita extensões (.md, .csv), como o seletor de arquivos do navegador;
+ * - o texto e os anexos ficam sempre no PromptInputProvider; o `filterFiles` dele confere os arquivos antes de entrarem
+ *   (tipos, tamanhos e limites de quem usa);
  * - `onSubmit` devolve `false` quando não enviou: a caixa fica como está;
  * - o `onKeyDown` e o `onPaste` de quem usa rodam antes dos da caixa (é por eles que andam as listas de @ e /), e o texto
  *   colado junto com um arquivo (célula de planilha) continua texto;
  * - sem o botão de ditado do registro: o reconhecimento de voz do navegador manda o áudio para servidores de fora.
  */
 import {
-  Children,
   Fragment,
   createContext,
   useCallback,
@@ -25,32 +24,15 @@ import {
   type ChangeEventHandler,
   type ClipboardEventHandler,
   type ComponentProps,
-  type FormEvent,
   type FormEventHandler,
   type HTMLAttributes,
   type KeyboardEventHandler,
   type PropsWithChildren,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import { nanoid } from 'nanoid';
 import { Icon, type IconName } from '@orvya/ui';
 import { Button } from '@orvya/ui/shadcn/button';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-} from '@orvya/ui/shadcn/command';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@orvya/ui/shadcn/dropdown-menu';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '@orvya/ui/shadcn/hover-card';
 import {
   InputGroup,
@@ -58,9 +40,8 @@ import {
   InputGroupButton,
   InputGroupTextarea,
 } from '@orvya/ui/shadcn/input-group';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@orvya/ui/shadcn/select';
 import { cn } from '@orvya/ui/lib/utils';
-import type { ChatStatus, FileUIPart } from './types';
+import type { FileUIPart } from './types';
 
 // ============================================================================
 // Provider Context & Types
@@ -81,7 +62,6 @@ export type AttachmentsContext = {
   remove: (id: string) => void;
   clear: () => void;
   openFileDialog: () => void;
-  fileInputRef: RefObject<HTMLInputElement | null>;
 };
 
 export type TextInputContext = {
@@ -93,12 +73,11 @@ export type TextInputContext = {
 export type PromptInputControllerProps = {
   textInput: TextInputContext;
   attachments: AttachmentsContext;
-  /** INTERNAL: Allows PromptInput to register its file textInput + "open" callback */
-  __registerFileInput: (ref: RefObject<HTMLInputElement | null>, open: () => void) => void;
+  /** INTERNAL: Allows PromptInput to register the "open" callback of its file input */
+  __registerFileInput: (open: () => void) => void;
 };
 
 const PromptInputController = createContext<PromptInputControllerProps | null>(null);
-const ProviderAttachmentsContext = createContext<AttachmentsContext | null>(null);
 
 export const usePromptInputController = () => {
   const ctx = useContext(PromptInputController);
@@ -107,19 +86,6 @@ export const usePromptInputController = () => {
   }
   return ctx;
 };
-
-// Optional variants (do NOT throw). Useful for dual-mode components.
-const useOptionalPromptInputController = () => useContext(PromptInputController);
-
-export const useProviderAttachments = () => {
-  const ctx = useContext(ProviderAttachmentsContext);
-  if (!ctx) {
-    throw new Error('Wrap your component inside <PromptInputProvider> to use useProviderAttachments().');
-  }
-  return ctx;
-};
-
-const useOptionalProviderAttachments = () => useContext(ProviderAttachmentsContext);
 
 /** A URL do objeto para a miniatura (o jsdom dos testes não tem `URL.createObjectURL`). */
 function objectUrl(file: File) {
@@ -145,10 +111,7 @@ export type PromptInputProviderProps = PropsWithChildren<{
   filterFiles?: PromptInputFileFilter;
 }>;
 
-/**
- * Optional global provider that lifts PromptInput state outside of PromptInput.
- * If you don't use it, PromptInput stays fully self-managed.
- */
+/** Guarda o texto e os anexos da caixa: todo PromptInput fica dentro de um. */
 export function PromptInputProvider({
   initialInput: initialTextInput = '',
   filterFiles,
@@ -158,9 +121,8 @@ export function PromptInputProvider({
   const [textInput, setTextInput] = useState(initialTextInput);
   const clearInput = useCallback(() => setTextInput(''), []);
 
-  // ----- attachments state (global when wrapped)
+  // ----- attachments state
   const [attachmentFiles, setAttachmentFiles] = useState<PromptInputFile[]>([]);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const openRef = useRef<() => void>(() => {});
 
   // Keep a ref to attachments for cleanup on unmount (avoids stale closure)
@@ -210,7 +172,7 @@ export function PromptInputProvider({
   }, []);
 
   const openFileDialog = useCallback(() => {
-    openRef.current?.();
+    openRef.current();
   }, []);
 
   const attachments = useMemo<AttachmentsContext>(
@@ -220,13 +182,11 @@ export function PromptInputProvider({
       remove,
       clear,
       openFileDialog,
-      fileInputRef,
     }),
     [attachmentFiles, add, remove, clear, openFileDialog],
   );
 
-  const __registerFileInput = useCallback((ref: RefObject<HTMLInputElement | null>, open: () => void) => {
-    fileInputRef.current = ref.current;
+  const __registerFileInput = useCallback((open: () => void) => {
     openRef.current = open;
   }, []);
 
@@ -243,34 +203,15 @@ export function PromptInputProvider({
     [textInput, clearInput, attachments, __registerFileInput],
   );
 
-  return (
-    <PromptInputController.Provider value={controller}>
-      <ProviderAttachmentsContext.Provider value={attachments}>
-        {children}
-      </ProviderAttachmentsContext.Provider>
-    </PromptInputController.Provider>
-  );
+  return <PromptInputController.Provider value={controller}>{children}</PromptInputController.Provider>;
 }
 
 // ============================================================================
-// Component Context & Hooks
+// Components
 // ============================================================================
 
-const LocalAttachmentsContext = createContext<AttachmentsContext | null>(null);
-
-export const usePromptInputAttachments = () => {
-  // Dual-mode: prefer provider if present, otherwise use local
-  const provider = useOptionalProviderAttachments();
-  const local = useContext(LocalAttachmentsContext);
-  const context = provider ?? local;
-  if (!context) {
-    throw new Error('usePromptInputAttachments must be used within a PromptInput or PromptInputProvider');
-  }
-  return context;
-};
-
-/** Tamanho do arquivo para a prévia (B, KB, MB). */
-function fileSize(bytes: number) {
+/** Tamanho do arquivo (B, KB, MB). */
+export function fileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
@@ -278,30 +219,21 @@ function fileSize(bytes: number) {
 
 export type PromptInputAttachmentProps = HTMLAttributes<HTMLDivElement> & {
   data: PromptInputFile;
-  className?: string;
   /** Ícone dos arquivos que não são imagem (o padrão é o clipe). */
   icon?: IconName;
 };
 
-export function PromptInputAttachment({ data, className, icon, ...props }: PromptInputAttachmentProps) {
-  const attachments = usePromptInputAttachments();
-
+export function PromptInputAttachment({ data, icon, ...props }: PromptInputAttachmentProps) {
+  const { attachments } = usePromptInputController();
   const filename = data.filename || '';
-
-  const mediaType = data.mediaType?.startsWith('image/') && data.url ? 'image' : 'file';
-  const isImage = mediaType === 'image';
-
+  const isImage = data.mediaType.startsWith('image/') && !!data.url;
   const attachmentLabel = filename || (isImage ? 'Imagem' : 'Anexo');
 
   return (
-    <PromptInputHoverCard>
+    <HoverCard openDelay={0} closeDelay={0}>
       <HoverCardTrigger asChild>
         <div
-          className={cn(
-            'group relative flex h-8 cursor-default items-center gap-1.5 rounded-md border border-border px-1.5 text-sm font-medium transition-all select-none hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
-            className,
-          )}
-          key={data.id}
+          className="group relative flex h-8 cursor-default items-center gap-1.5 rounded-md border border-border px-1.5 text-sm font-medium transition-all select-none hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50"
           {...props}
         >
           <div className="relative size-5 shrink-0">
@@ -338,7 +270,7 @@ export function PromptInputAttachment({ data, className, icon, ...props }: Promp
           <span className="max-w-48 flex-1 truncate">{attachmentLabel}</span>
         </div>
       </HoverCardTrigger>
-      <PromptInputHoverCardContent className="w-auto p-2">
+      <HoverCardContent align="start" className="w-auto p-2">
         <div className="w-auto space-y-3">
           {isImage && (
             <div className="flex max-h-96 w-96 items-center justify-center overflow-hidden rounded-md border">
@@ -362,8 +294,8 @@ export function PromptInputAttachment({ data, className, icon, ...props }: Promp
             </div>
           </div>
         </div>
-      </PromptInputHoverCardContent>
-    </PromptInputHoverCard>
+      </HoverCardContent>
+    </HoverCard>
   );
 }
 
@@ -372,7 +304,7 @@ export type PromptInputAttachmentsProps = Omit<HTMLAttributes<HTMLDivElement>, '
 };
 
 export function PromptInputAttachments({ children, className, ...props }: PromptInputAttachmentsProps) {
-  const attachments = usePromptInputAttachments();
+  const { attachments } = usePromptInputController();
 
   if (!attachments.files.length) {
     return null;
@@ -387,202 +319,41 @@ export function PromptInputAttachments({ children, className, ...props }: Prompt
   );
 }
 
-export type PromptInputActionAddAttachmentsProps = ComponentProps<typeof DropdownMenuItem> & {
-  label?: string;
-};
-
-export const PromptInputActionAddAttachments = ({
-  label = 'Anexar imagem ou arquivo',
-  onSelect,
-  ...props
-}: PromptInputActionAddAttachmentsProps) => {
-  const attachments = usePromptInputAttachments();
-
-  return (
-    <DropdownMenuItem
-      {...props}
-      // O menu fecha ao abrir o seletor de arquivos (no registro, ele ficava aberto por trás).
-      onSelect={(e) => {
-        onSelect?.(e);
-        attachments.openFileDialog();
-      }}
-    >
-      <Icon name="paperclip" className="size-4" /> {label}
-    </DropdownMenuItem>
-  );
-};
-
 export type PromptInputMessage = {
   text: string;
   /** Os anexos com o arquivo original; `url` é um blob: que vale até a caixa limpar os anexos. */
   files: (FileUIPart & { file?: File })[];
 };
 
-export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, 'onSubmit' | 'onError'> & {
-  accept?: string; // e.g., "image/*" or leave undefined for any
+export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, 'onSubmit'> & {
+  /** O que o seletor de arquivos mostra; quem confere é o `filterFiles` do provider. */
+  accept?: string;
   multiple?: boolean;
-  // When true, accepts drops anywhere on document. Default false (opt-in).
-  globalDrop?: boolean;
-  // Render a hidden input with given name and keep it in sync for native form posts. Default false.
-  syncHiddenInput?: boolean;
-  // Minimal constraints
-  maxFiles?: number;
-  maxFileSize?: number; // bytes
-  /** Conferência própria dos arquivos (no lugar de accept, maxFiles e maxFileSize) quando a caixa guarda os anexos. */
-  filterFiles?: PromptInputFileFilter;
-  onError?: (err: { code: 'max_files' | 'max_file_size' | 'accept'; message: string }) => void;
   /** Devolve `false` quando não enviou: o texto e os anexos ficam na caixa. */
-  onSubmit: (
-    message: PromptInputMessage,
-    event: FormEvent<HTMLFormElement>,
-  ) => void | boolean | Promise<void>;
+  onSubmit: (message: PromptInputMessage) => void | boolean;
 };
 
 export const PromptInput = ({
   className,
   accept,
   multiple,
-  globalDrop,
-  syncHiddenInput,
-  maxFiles,
-  maxFileSize,
-  filterFiles,
-  onError,
   onSubmit,
   children,
   ...props
 }: PromptInputProps) => {
-  // Try to use a provider controller if present
-  const controller = useOptionalPromptInputController();
-  const usingProvider = !!controller;
-
-  // Refs
+  const { textInput, attachments, __registerFileInput } = usePromptInputController();
+  const { files, add, clear } = attachments;
   const inputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
-  // ----- Local attachments (only used when no provider)
-  const [items, setItems] = useState<PromptInputFile[]>([]);
-  const files = usingProvider ? controller.attachments.files : items;
-
-  // Keep a ref to files for cleanup on unmount (avoids stale closure)
-  const filesRef = useRef(files);
-  filesRef.current = files;
-
-  const openFileDialogLocal = useCallback(() => {
-    inputRef.current?.click();
-  }, []);
-
-  const matchesAccept = useCallback(
-    (f: File) => {
-      if (!accept || accept.trim() === '') {
-        return true;
-      }
-
-      const patterns = accept
-        .split(',')
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean);
-
-      return patterns.some((pattern) => {
-        if (pattern.startsWith('.')) {
-          return f.name.toLowerCase().endsWith(pattern);
-        }
-        if (pattern.endsWith('/*')) {
-          const prefix = pattern.slice(0, -1); // e.g: image/* -> image/
-          return f.type.startsWith(prefix);
-        }
-        return f.type === pattern;
-      });
-    },
-    [accept],
-  );
-
-  const addLocal = useCallback(
-    (fileList: File[] | FileList) => {
-      const incoming = Array.from(fileList);
-      if (filterFiles) {
-        const accepted = filterFiles(incoming, filesRef.current);
-        if (accepted.length) setItems((prev) => prev.concat(accepted.map(toAttachment)));
-        return;
-      }
-      const accepted = incoming.filter((f) => matchesAccept(f));
-      if (incoming.length && accepted.length === 0) {
-        onError?.({
-          code: 'accept',
-          message: 'Nenhum arquivo é de um tipo aceito.',
-        });
-        return;
-      }
-      const withinSize = (f: File) => (maxFileSize ? f.size <= maxFileSize : true);
-      const sized = accepted.filter(withinSize);
-      if (accepted.length > 0 && sized.length === 0) {
-        onError?.({
-          code: 'max_file_size',
-          message: 'Os arquivos passam do tamanho máximo.',
-        });
-        return;
-      }
-
-      setItems((prev) => {
-        const capacity = typeof maxFiles === 'number' ? Math.max(0, maxFiles - prev.length) : undefined;
-        const capped = typeof capacity === 'number' ? sized.slice(0, capacity) : sized;
-        if (typeof capacity === 'number' && sized.length > capacity) {
-          onError?.({
-            code: 'max_files',
-            message: 'Arquivos demais: alguns ficaram de fora.',
-          });
-        }
-        return prev.concat(capped.map(toAttachment));
-      });
-    },
-    [filterFiles, matchesAccept, maxFiles, maxFileSize, onError],
-  );
-
-  const removeLocal = useCallback(
-    (id: string) =>
-      setItems((prev) => {
-        const found = prev.find((file) => file.id === id);
-        revokeUrl(found?.url);
-        return prev.filter((file) => file.id !== id);
-      }),
-    [],
-  );
-
-  const clearLocal = useCallback(
-    () =>
-      setItems((prev) => {
-        for (const file of prev) {
-          revokeUrl(file.url);
-        }
-        return [];
-      }),
-    [],
-  );
-
-  const add = usingProvider ? controller.attachments.add : addLocal;
-  const remove = usingProvider ? controller.attachments.remove : removeLocal;
-  const clear = usingProvider ? controller.attachments.clear : clearLocal;
-  const openFileDialog = usingProvider ? controller.attachments.openFileDialog : openFileDialogLocal;
-
   // Let provider know about our hidden file input so external menus can call openFileDialog()
   useEffect(() => {
-    if (!usingProvider) return;
-    controller.__registerFileInput(inputRef, () => inputRef.current?.click());
-  }, [usingProvider, controller]);
+    __registerFileInput(() => inputRef.current?.click());
+  }, [__registerFileInput]);
 
-  // Note: File input cannot be programmatically set for security reasons
-  // The syncHiddenInput prop is no longer functional
-  useEffect(() => {
-    if (syncHiddenInput && inputRef.current && files.length === 0) {
-      inputRef.current.value = '';
-    }
-  }, [files, syncHiddenInput]);
-
-  // Attach drop handlers on nearest form and document (opt-in)
   useEffect(() => {
     const form = formRef.current;
     if (!form) return;
-    if (globalDrop) return; // when global drop is on, let the document-level handler own drops
 
     const onDragOver = (e: DragEvent) => {
       if (e.dataTransfer?.types?.includes('Files')) {
@@ -603,41 +374,7 @@ export const PromptInput = ({
       form.removeEventListener('dragover', onDragOver);
       form.removeEventListener('drop', onDrop);
     };
-  }, [add, globalDrop]);
-
-  useEffect(() => {
-    if (!globalDrop) return;
-
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-      }
-    };
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-      }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
-      }
-    };
-    document.addEventListener('dragover', onDragOver);
-    document.addEventListener('drop', onDrop);
-    return () => {
-      document.removeEventListener('dragover', onDragOver);
-      document.removeEventListener('drop', onDrop);
-    };
-  }, [add, globalDrop]);
-
-  useEffect(
-    () => () => {
-      if (!usingProvider) {
-        for (const f of filesRef.current) revokeUrl(f.url);
-      }
-    },
-    // cleanup only on unmount; filesRef always current
-    [usingProvider],
-  );
+  }, [add]);
 
   const handleChange: ChangeEventHandler<HTMLInputElement> = (event) => {
     if (event.currentTarget.files) {
@@ -647,61 +384,23 @@ export const PromptInput = ({
     event.currentTarget.value = '';
   };
 
-  const ctx = useMemo<AttachmentsContext>(
-    () => ({
-      files,
-      add,
-      remove,
-      clear,
-      openFileDialog,
-      fileInputRef: inputRef,
-    }),
-    [files, add, remove, clear, openFileDialog],
-  );
-
   const handleSubmit: FormEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
 
-    const form = event.currentTarget;
-    const text = usingProvider
-      ? controller.textInput.value
-      : (() => {
-          const formData = new FormData(form);
-          return (formData.get('message') as string) || '';
-        })();
-
-    const done = () => {
-      clear();
-      if (usingProvider) {
-        controller.textInput.clear();
-      }
-    };
-
     let result: ReturnType<PromptInputProps['onSubmit']>;
     try {
-      result = onSubmit({ text, files: files.map(({ id: _id, ...item }) => item) }, event);
+      result = onSubmit({ text: textInput.value, files: files.map(({ id: _id, ...item }) => item) });
     } catch {
       // Don't clear on error - user may want to retry
       return;
     }
     if (result === false) return;
 
-    if (!usingProvider) {
-      form.reset();
-    }
-
-    // Handle both sync and async onSubmit
-    if (result instanceof Promise) {
-      result.then(done).catch(() => {
-        // Don't clear on error - user may want to retry
-      });
-    } else {
-      done();
-    }
+    clear();
+    textInput.clear();
   };
 
-  // Render with or without local provider
-  const inner = (
+  return (
     <>
       <input
         accept={accept}
@@ -718,18 +417,10 @@ export const PromptInput = ({
       </form>
     </>
   );
-
-  return usingProvider ? (
-    inner
-  ) : (
-    <LocalAttachmentsContext.Provider value={ctx}>{inner}</LocalAttachmentsContext.Provider>
-  );
 };
 
-export type PromptInputBodyProps = HTMLAttributes<HTMLDivElement>;
-
-export const PromptInputBody = ({ className, ...props }: PromptInputBodyProps) => (
-  <div className={cn('contents', className)} {...props} />
+export const PromptInputBody = ({ children }: { children: ReactNode }) => (
+  <div className="contents">{children}</div>
 );
 
 /** Arquivos colados que viram anexo. Texto colado junto (célula de planilha, trecho de página) continua texto. */
@@ -754,11 +445,9 @@ export const PromptInputTextarea = ({
   onKeyDown,
   onPaste,
   className,
-  placeholder = 'O que você quer saber?',
   ...props
 }: PromptInputTextareaProps) => {
-  const controller = useOptionalPromptInputController();
-  const attachments = usePromptInputAttachments();
+  const { textInput, attachments } = usePromptInputController();
   const [isComposing, setIsComposing] = useState(false);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
@@ -812,17 +501,10 @@ export const PromptInputTextarea = ({
     attachments.add(files);
   };
 
-  const controlledProps = controller
-    ? {
-        value: controller.textInput.value,
-        onChange: (e: ChangeEvent<HTMLTextAreaElement>) => {
-          controller.textInput.setInput(e.currentTarget.value);
-          onChange?.(e);
-        },
-      }
-    : {
-        onChange,
-      };
+  const handleChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    textInput.setInput(e.currentTarget.value);
+    onChange?.(e);
+  };
 
   return (
     <InputGroupTextarea
@@ -832,9 +514,9 @@ export const PromptInputTextarea = ({
       onCompositionStart={() => setIsComposing(true)}
       onKeyDown={handleKeyDown}
       onPaste={handlePaste}
-      placeholder={placeholder}
       {...props}
-      {...controlledProps}
+      value={textInput.value}
+      onChange={handleChange}
     />
   );
 };
@@ -845,12 +527,6 @@ export const PromptInputHeader = ({ className, ...props }: PromptInputHeaderProp
   <InputGroupAddon align="block-end" className={cn('order-first flex-wrap gap-1', className)} {...props} />
 );
 
-export type PromptInputFooterProps = Omit<ComponentProps<typeof InputGroupAddon>, 'align'>;
-
-export const PromptInputFooter = ({ className, ...props }: PromptInputFooterProps) => (
-  <InputGroupAddon align="block-end" className={cn('justify-between gap-1', className)} {...props} />
-);
-
 export type PromptInputToolsProps = HTMLAttributes<HTMLDivElement>;
 
 export const PromptInputTools = ({ className, ...props }: PromptInputToolsProps) => (
@@ -859,235 +535,41 @@ export const PromptInputTools = ({ className, ...props }: PromptInputToolsProps)
 
 export type PromptInputButtonProps = ComponentProps<typeof InputGroupButton>;
 
-export const PromptInputButton = ({
-  variant = 'ghost',
-  className,
-  size,
-  ...props
-}: PromptInputButtonProps) => {
-  const newSize = size ?? (Children.count(props.children) > 1 ? 'sm' : 'icon-sm');
-
-  return (
-    <InputGroupButton className={cn(className)} size={newSize} type="button" variant={variant} {...props} />
-  );
-};
-
-export type PromptInputActionMenuProps = ComponentProps<typeof DropdownMenu>;
-export const PromptInputActionMenu = (props: PromptInputActionMenuProps) => <DropdownMenu {...props} />;
-
-export type PromptInputActionMenuTriggerProps = PromptInputButtonProps;
-
-export const PromptInputActionMenuTrigger = ({
-  className,
-  children,
-  ...props
-}: PromptInputActionMenuTriggerProps) => (
-  <DropdownMenuTrigger asChild>
-    <PromptInputButton className={className} {...props}>
-      {children ?? <Icon name="plus" className="size-4" />}
-    </PromptInputButton>
-  </DropdownMenuTrigger>
-);
-
-export type PromptInputActionMenuContentProps = ComponentProps<typeof DropdownMenuContent>;
-export const PromptInputActionMenuContent = ({ className, ...props }: PromptInputActionMenuContentProps) => (
-  <DropdownMenuContent align="start" className={cn(className)} {...props} />
-);
-
-export type PromptInputActionMenuItemProps = ComponentProps<typeof DropdownMenuItem>;
-export const PromptInputActionMenuItem = ({ className, ...props }: PromptInputActionMenuItemProps) => (
-  <DropdownMenuItem className={cn(className)} {...props} />
-);
-
-// Note: Actions that perform side-effects (like opening a file dialog)
-// are provided in opt-in modules (e.g., prompt-input-attachments).
+export const PromptInputButton = InputGroupButton;
 
 export type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton> & {
-  status?: ChatStatus;
-  /** Com a resposta a caminho (`submitted` ou `streaming`), o botão vira Parar e chama isto. */
+  /** Com a resposta a caminho, quem usa passa isto: o botão vira Parar. */
   onStop?: () => void;
-  /** Nome do botão quando vira Parar. */
-  stopLabel?: string;
 };
 
 export const PromptInputSubmit = ({
-  className,
   variant = 'default',
   size = 'icon-sm',
-  status,
   onStop,
-  stopLabel = 'Parar a resposta',
   children,
   'aria-label': label = 'Enviar',
   ...props
 }: PromptInputSubmitProps) => {
-  let icon = <Icon name="arrow-up" className="size-4" />;
-
-  if (status === 'submitted') {
-    icon = <Icon name="spinner-third" className="size-4 animate-spin" />;
-  } else if (status === 'streaming') {
-    icon = <Icon name="square" className="size-4 [&_svg]:fill-current" />;
-  } else if (status === 'error') {
-    icon = <Icon name="times" className="size-4" />;
-  }
-
-  if ((status === 'submitted' || status === 'streaming') && onStop) {
+  if (onStop) {
     return (
       <InputGroupButton
-        className={cn(className)}
         size={size}
         variant={variant}
-        title={stopLabel}
+        title="Parar a resposta"
         {...props}
-        aria-label={stopLabel}
+        aria-label="Parar a resposta"
         type="button"
         disabled={false}
         onClick={onStop}
       >
-        {children ?? icon}
+        <Icon name="square" className="size-4 [&_svg]:fill-current" />
       </InputGroupButton>
     );
   }
 
   return (
-    <InputGroupButton
-      aria-label={label}
-      title={label}
-      className={cn(className)}
-      size={size}
-      type="submit"
-      variant={variant}
-      {...props}
-    >
-      {children ?? icon}
+    <InputGroupButton aria-label={label} title={label} size={size} type="submit" variant={variant} {...props}>
+      {children ?? <Icon name="arrow-up" className="size-4" />}
     </InputGroupButton>
   );
 };
-
-export type PromptInputSelectProps = ComponentProps<typeof Select>;
-
-export const PromptInputSelect = (props: PromptInputSelectProps) => <Select {...props} />;
-
-export type PromptInputSelectTriggerProps = ComponentProps<typeof SelectTrigger>;
-
-export const PromptInputSelectTrigger = ({ className, ...props }: PromptInputSelectTriggerProps) => (
-  <SelectTrigger
-    className={cn(
-      'border-none bg-transparent font-medium text-muted-foreground shadow-none transition-colors',
-      'hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground',
-      className,
-    )}
-    {...props}
-  />
-);
-
-export type PromptInputSelectContentProps = ComponentProps<typeof SelectContent>;
-
-export const PromptInputSelectContent = ({ className, ...props }: PromptInputSelectContentProps) => (
-  <SelectContent className={cn(className)} {...props} />
-);
-
-export type PromptInputSelectItemProps = ComponentProps<typeof SelectItem>;
-
-export const PromptInputSelectItem = ({ className, ...props }: PromptInputSelectItemProps) => (
-  <SelectItem className={cn(className)} {...props} />
-);
-
-export type PromptInputSelectValueProps = ComponentProps<typeof SelectValue>;
-
-export const PromptInputSelectValue = ({ className, ...props }: PromptInputSelectValueProps) => (
-  <SelectValue className={cn(className)} {...props} />
-);
-
-export type PromptInputHoverCardProps = ComponentProps<typeof HoverCard>;
-
-export const PromptInputHoverCard = ({
-  openDelay = 0,
-  closeDelay = 0,
-  ...props
-}: PromptInputHoverCardProps) => <HoverCard closeDelay={closeDelay} openDelay={openDelay} {...props} />;
-
-export type PromptInputHoverCardTriggerProps = ComponentProps<typeof HoverCardTrigger>;
-
-export const PromptInputHoverCardTrigger = (props: PromptInputHoverCardTriggerProps) => (
-  <HoverCardTrigger {...props} />
-);
-
-export type PromptInputHoverCardContentProps = ComponentProps<typeof HoverCardContent>;
-
-export const PromptInputHoverCardContent = ({
-  align = 'start',
-  ...props
-}: PromptInputHoverCardContentProps) => <HoverCardContent align={align} {...props} />;
-
-export type PromptInputTabsListProps = HTMLAttributes<HTMLDivElement>;
-
-export const PromptInputTabsList = ({ className, ...props }: PromptInputTabsListProps) => (
-  <div className={cn(className)} {...props} />
-);
-
-export type PromptInputTabProps = HTMLAttributes<HTMLDivElement>;
-
-export const PromptInputTab = ({ className, ...props }: PromptInputTabProps) => (
-  <div className={cn(className)} {...props} />
-);
-
-export type PromptInputTabLabelProps = HTMLAttributes<HTMLHeadingElement>;
-
-export const PromptInputTabLabel = ({ className, ...props }: PromptInputTabLabelProps) => (
-  <h3 className={cn('mb-2 px-3 text-xs font-medium text-muted-foreground', className)} {...props} />
-);
-
-export type PromptInputTabBodyProps = HTMLAttributes<HTMLDivElement>;
-
-export const PromptInputTabBody = ({ className, ...props }: PromptInputTabBodyProps) => (
-  <div className={cn('space-y-1', className)} {...props} />
-);
-
-export type PromptInputTabItemProps = HTMLAttributes<HTMLDivElement>;
-
-export const PromptInputTabItem = ({ className, ...props }: PromptInputTabItemProps) => (
-  <div className={cn('flex items-center gap-2 px-3 py-2 text-xs hover:bg-accent', className)} {...props} />
-);
-
-export type PromptInputCommandProps = ComponentProps<typeof Command>;
-
-export const PromptInputCommand = ({ className, ...props }: PromptInputCommandProps) => (
-  <Command className={cn(className)} {...props} />
-);
-
-export type PromptInputCommandInputProps = ComponentProps<typeof CommandInput>;
-
-export const PromptInputCommandInput = ({ className, ...props }: PromptInputCommandInputProps) => (
-  <CommandInput className={cn(className)} {...props} />
-);
-
-export type PromptInputCommandListProps = ComponentProps<typeof CommandList>;
-
-export const PromptInputCommandList = ({ className, ...props }: PromptInputCommandListProps) => (
-  <CommandList className={cn(className)} {...props} />
-);
-
-export type PromptInputCommandEmptyProps = ComponentProps<typeof CommandEmpty>;
-
-export const PromptInputCommandEmpty = ({ className, ...props }: PromptInputCommandEmptyProps) => (
-  <CommandEmpty className={cn(className)} {...props} />
-);
-
-export type PromptInputCommandGroupProps = ComponentProps<typeof CommandGroup>;
-
-export const PromptInputCommandGroup = ({ className, ...props }: PromptInputCommandGroupProps) => (
-  <CommandGroup className={cn(className)} {...props} />
-);
-
-export type PromptInputCommandItemProps = ComponentProps<typeof CommandItem>;
-
-export const PromptInputCommandItem = ({ className, ...props }: PromptInputCommandItemProps) => (
-  <CommandItem className={cn(className)} {...props} />
-);
-
-export type PromptInputCommandSeparatorProps = ComponentProps<typeof CommandSeparator>;
-
-export const PromptInputCommandSeparator = ({ className, ...props }: PromptInputCommandSeparatorProps) => (
-  <CommandSeparator className={cn(className)} {...props} />
-);

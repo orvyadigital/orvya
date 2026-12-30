@@ -1,5 +1,8 @@
 /** Tamanhos, tempos, caminhos e a busca nas listas da CLI. */
 
+import { fold } from '@orvya/shared/whatsapp';
+import { saveBlob } from '@/lib/saveBlob';
+
 const number = (value: number, digits: number) =>
   value.toLocaleString('pt-BR', { maximumFractionDigits: digits });
 
@@ -40,12 +43,10 @@ export function uptimeOf(seconds: number): string {
 export const minutesOf = (minutes: number): string =>
   minutes < 60 ? `${minutes} minutos` : minutes === 60 ? '1 hora' : `${minutes / 60} horas`;
 
-export const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
 /** Todas as palavras procuradas aparecem, em qualquer ordem, sem contar acento e maiúscula. */
 export function matches(text: string, query: string): boolean {
-  const target = plain(text);
-  return plain(query)
+  const target = fold(text);
+  return fold(query)
     .split(/\s+/)
     .every((word) => target.includes(word));
 }
@@ -75,13 +76,7 @@ export function pastedName(name: string, key: string): string {
 }
 
 /** Entrega um arquivo montado na página. */
-export function save(content: Blob, name: string): void {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(content);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
+export const save = (content: Blob, name: string): void => saveBlob(content, name, 60_000);
 
 const DATE = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'America/Sao_Paulo',

@@ -10,20 +10,22 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Button, COPY_DONE_MS, Icon, Spinner, copyText, useToast } from '@orvya/ui';
+import { Button, Icon, Spinner, copyText, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { MessageResponse } from '@/components/ai-elements/message';
 import { viewApiFile } from '@/components/document-viewer';
 import { DocxDocument } from '@/components/document-viewer/DocxDocument';
 import { PdfDocument } from '@/components/document-viewer/PdfDocument';
-import { kindOf, saveBlob, type Kind } from '@/components/document-viewer/viewerStore';
+import { kindOf, type Kind } from '@/components/document-viewer/viewerStore';
 import { api, errorMessage } from '@/lib/api';
+import { saveBlob } from '@/lib/saveBlob';
 import type { CaptainMode } from '../assistant/CaptainAssistant';
 import type { ChatFile, DocumentProposal, FileProposal } from './api';
 import { markdownToHtml, markdownToText } from './markdown';
-import { type PanelContent } from './panel';
+import { FORMAT_LABEL, isAutomatic, type PanelContent } from './panel';
 import type { Source } from './sources';
+import { useCopy } from './useCopy';
 
 /**
  * Painel ao lado do chat do Orvya IA (22/12/2026, a pedido do dono, como o do Jus IA): o documento pronto para ler sem
@@ -281,7 +283,15 @@ function PanelResizer({
 }
 
 /** Cabeçalho do painel: fechar à esquerda, o título e as ações do documento. */
-function PanelHead({ title, onClose, children }: { title: string; onClose: () => void; children?: ReactNode }) {
+function PanelHead({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children?: ReactNode;
+}) {
   return (
     <header className="captain-panel-head">
       <PanelButton icon="times" label="Fechar o painel" iconOnly plain onClick={onClose} />
@@ -322,13 +332,16 @@ function PanelButton({
       disabled={disabled || loading}
       onClick={onClick}
     >
-      <Icon name={loading ? 'spinner-third' : icon} className={cn('size-4', loading && 'animate-spin')} aria-hidden />
+      <Icon
+        name={loading ? 'spinner-third' : icon}
+        className={cn('size-4', loading && 'animate-spin')}
+        aria-hidden
+      />
       {!iconOnly && <span aria-hidden>{label}</span>}
     </button>
   );
 }
 
-const FORMAT_LABEL: Record<ChatFile['format'], string> = { PDF: 'PDF', DOCX: 'Word' };
 const fileUrl = (f: ChatFile) => `/captain/chat/files/${encodeURIComponent(f.id)}`;
 
 interface ViewProps {
@@ -362,8 +375,6 @@ function FileView({
   const file = p.files[index];
   const documentOf = (f: ChatFile) => saved[f.id] ?? f.documentId;
   const first = p.files.map(documentOf).find(Boolean);
-  // Boletos e assinados já vão sozinhos para os documentos do Orvya.
-  const automatic = p.source?.kind === 'CHARGES' || p.source?.kind === 'SIGNATURES';
   if (!file)
     return (
       <>
@@ -393,9 +404,12 @@ function FileView({
         onSaved(f.id, doc.id);
       }
       const id = last;
-      toast.success(p.files.length > 1 ? 'Arquivos salvos nos documentos.' : 'Arquivo salvo nos documentos.', {
-        action: id ? { label: 'Abrir', onClick: () => navigate(`/app/documents/${id}/edit`) } : undefined,
-      });
+      toast.success(
+        p.files.length > 1 ? 'Arquivos salvos nos documentos.' : 'Arquivo salvo nos documentos.',
+        {
+          action: id ? { label: 'Abrir', onClick: () => navigate(`/app/documents/${id}/edit`) } : undefined,
+        },
+      );
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -421,8 +435,13 @@ function FileView({
             onClick={() => navigate(`/app/documents/${first}/edit`)}
           />
         ) : (
-          !automatic && (
-            <PanelButton icon="folder" label="Salvar nos documentos" loading={busy} onClick={() => void save()} />
+          !isAutomatic(p) && (
+            <PanelButton
+              icon="folder"
+              label="Salvar nos documentos"
+              loading={busy}
+              onClick={() => void save()}
+            />
           )
         )}
         <PanelButton icon="download" label="Baixar" onClick={() => void download()} />
@@ -439,7 +458,15 @@ function FileView({
 }
 
 /** As páginas do arquivo, lidas pela API e desenhadas pelos mesmos leitores do visualizador em tela cheia. */
-function FilePages({ file, takeFocus, onEscape }: { file: ChatFile; takeFocus: boolean; onEscape: () => void }) {
+function FilePages({
+  file,
+  takeFocus,
+  onEscape,
+}: {
+  file: ChatFile;
+  takeFocus: boolean;
+  onEscape: () => void;
+}) {
   const [loaded, setLoaded] = useState<{ blob: Blob; kind: Kind } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [unreadable, setUnreadable] = useState(false);
@@ -472,7 +499,10 @@ function FilePages({ file, takeFocus, onEscape }: { file: ChatFile; takeFocus: b
     );
   if (unreadable || (loaded && loaded.kind !== 'pdf' && loaded.kind !== 'docx'))
     return (
-      <PanelNotice title="Não foi possível mostrar este arquivo." detail="Baixe o arquivo para abrir no seu computador." />
+      <PanelNotice
+        title="Não foi possível mostrar este arquivo."
+        detail="Baixe o arquivo para abrir no seu computador."
+      />
     );
   return (
     <div className="captain-panel-pages">
@@ -489,7 +519,13 @@ function FilePages({ file, takeFocus, onEscape }: { file: ChatFile; takeFocus: b
           onFailed={() => setUnreadable(true)}
         />
       ) : (
-        <DocxDocument blob={loaded.blob} label={name} fit onFailed={() => setUnreadable(true)} onEscape={onEscape} />
+        <DocxDocument
+          blob={loaded.blob}
+          label={name}
+          fit
+          onFailed={() => setUnreadable(true)}
+          onEscape={onEscape}
+        />
       )}
     </div>
   );
@@ -502,16 +538,15 @@ function DraftView({
   onClose,
   documentId,
   onSaved,
-}: ViewProps & { proposal: DocumentProposal; documentId: string | null; onSaved: (documentId: string) => void }) {
+}: ViewProps & {
+  proposal: DocumentProposal;
+  documentId: string | null;
+  onSaved: (documentId: string) => void;
+}) {
   const toast = useToast();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), COPY_DONE_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const [copied, copy] = useCopy(() => markdownToText(p.content), 'Minuta copiada.');
   const save = async () => {
     setSaving(true);
     try {
@@ -548,16 +583,19 @@ function DraftView({
             onClick={() => navigate(`/app/documents/${documentId}/edit`)}
           />
         ) : (
-          <PanelButton icon="folder" label="Salvar nos documentos" loading={saving} onClick={() => void save()} />
+          <PanelButton
+            icon="folder"
+            label="Salvar nos documentos"
+            loading={saving}
+            onClick={() => void save()}
+          />
         )}
         <PanelButton icon="download" label="Baixar" onClick={download} />
         <PanelButton
           icon={copied ? 'copy-check' : 'copy'}
           label="Copiar tudo"
           iconOnly
-          onClick={() =>
-            void copyText(markdownToText(p.content), toast, 'Minuta copiada.').then((ok) => ok && setCopied(true))
-          }
+          onClick={() => void copy()}
         />
       </PanelHead>
       <div className="captain-panel-scroll">
@@ -601,13 +639,20 @@ function SourcesView({ sources, title, onClose }: ViewProps & { sources: Source[
               .map((s) => (
                 <li key={s.url} className="captain-panel-source">
                   <span className="text-xs text-muted-foreground">{s.host}</span>
-                  <a href={s.url} target="_blank" rel="noopener noreferrer" className="captain-panel-source-title">
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="captain-panel-source-title"
+                  >
                     {s.n}. {s.title}
                   </a>
                   <PanelButton
                     icon="copy"
                     label="Copiar"
-                    onClick={() => void copyText(`${s.title}. Disponível em: ${s.url}`, toast, 'Fonte copiada.')}
+                    onClick={() =>
+                      void copyText(`${s.title}. Disponível em: ${s.url}`, toast, 'Fonte copiada.')
+                    }
                   />
                 </li>
               ))}

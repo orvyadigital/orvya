@@ -31,14 +31,13 @@ export default function SignupScreensPage() {
   const index = ACCESS_PREVIEW_SCREENS.findIndex((item) => item.id === screen);
   const current = ACCESS_PREVIEW_SCREENS[index]!;
 
-  const mark = (next: AccessPreviewScreen) => setParams({ tela: next }, { replace: true });
   const send = (next: AccessPreviewScreen) =>
     frame.current?.contentWindow?.postMessage(
       { type: 'orvya:access-preview', screen: next } satisfies AccessPreviewMessage,
       window.location.origin,
     );
   const open = (next: AccessPreviewScreen) => {
-    mark(next);
+    setParams({ tela: next }, { replace: true });
     send(next);
   };
 

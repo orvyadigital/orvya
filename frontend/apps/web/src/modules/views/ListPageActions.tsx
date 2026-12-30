@@ -5,8 +5,7 @@ import { ColumnsMenu } from './ColumnsMenu';
 /**
  * Ações das páginas de lista (Contatos, Processos, Atendimentos e Cobranças), usadas dentro da barra da pesquisa: a ação
  * principal e o ⋮ da página vão para o cabeçalho (`page-header-actions`), por portal, e na barra fica só o "Colunas", à
- * direita. Sem o cabeçalho na página, tudo fica no lugar. Desde 24/12/2026 (pedido do dono), sem as abas de visões e o
- * "+" que o `SavedViewTabs` punha nessas páginas.
+ * direita. Sem o cabeçalho na página, tudo fica no lugar.
  */
 export function ListPageActions({
   primaryAction,

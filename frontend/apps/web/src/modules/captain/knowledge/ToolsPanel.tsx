@@ -38,11 +38,12 @@ const AUTH = [
   { value: 'header', label: 'Cabeçalho próprio' },
 ];
 
-const SERVER_STATUS: Record<McpServer['status'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
-  ACTIVE: { label: 'Conectado', tone: 'success' },
-  FAILED: { label: 'Não conectou', tone: 'danger' },
-  NEEDS_CREDENTIALS: { label: 'Credencial recusada', tone: 'warning' },
-};
+const SERVER_STATUS: Record<McpServer['status'], { label: string; tone: 'success' | 'warning' | 'danger' }> =
+  {
+    ACTIVE: { label: 'Conectado', tone: 'success' },
+    FAILED: { label: 'Não conectou', tone: 'danger' },
+    NEEDS_CREDENTIALS: { label: 'Credencial recusada', tone: 'warning' },
+  };
 
 /** A API responde com a situação da conexão: a que falhou grava o servidor, mas não o deixa conectado. */
 const ifConnected = (ok: string, failed: string) => (srv: McpServer) =>
@@ -134,6 +135,9 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   const toolKeys = [customToolsKey(assistantId)];
   const serverKeys = [mcpServersKey(assistantId)];
   const setTd = (patch: Partial<ToolDraft>) => setTool((d) => (d ? { ...d, ...patch } : d));
+  const params = tool?.params ?? [];
+  const setParam = (index: number, patch: Partial<ToolDraft['params'][number]>) =>
+    setTd({ params: params.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
   const setSd = (patch: Partial<ServerDraft>) => setServer((d) => (d ? { ...d, ...patch } : d));
 
   const submitTool = async () => {
@@ -444,55 +448,34 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
               />
             </Field>
           )}
-          <Field
-            label="Parâmetros"
-            hint="O que a ferramenta precisa receber. Use {{ nome }} no endereço."
-          >
+          <Field label="Parâmetros" hint="O que a ferramenta precisa receber. Use {{ nome }} no endereço.">
             <div className="flex flex-col gap-2">
-              {(tool?.params ?? []).map((p, i) => (
+              {params.map((p, i) => (
                 <div key={i} className="flex flex-wrap items-center gap-2">
                   <TextInput
                     aria-label={`Nome do parâmetro ${i + 1}`}
                     className="w-40"
                     value={p.name}
-                    onChange={(e) =>
-                      setTd({
-                        params: (tool?.params ?? []).map((q, j) =>
-                          j === i ? { ...q, name: e.target.value } : q,
-                        ),
-                      })
-                    }
+                    onChange={(e) => setParam(i, { name: e.target.value })}
                     placeholder="cpf"
                   />
                   <TextInput
                     aria-label={`Para que serve o parâmetro ${i + 1}`}
                     className="min-w-48 flex-1"
                     value={p.description}
-                    onChange={(e) =>
-                      setTd({
-                        params: (tool?.params ?? []).map((q, j) =>
-                          j === i ? { ...q, description: e.target.value } : q,
-                        ),
-                      })
-                    }
+                    onChange={(e) => setParam(i, { description: e.target.value })}
                     placeholder="CPF do cliente, só números"
                   />
                   <Checkbox
                     id={`tool-param-required-${i}`}
                     label="Obrigatório"
                     checked={p.required}
-                    onCheckedChange={(v) =>
-                      setTd({
-                        params: (tool?.params ?? []).map((q, j) =>
-                          j === i ? { ...q, required: v === true } : q,
-                        ),
-                      })
-                    }
+                    onCheckedChange={(v) => setParam(i, { required: v === true })}
                   />
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => setTd({ params: (tool?.params ?? []).filter((_, j) => j !== i) })}
+                    onClick={() => setTd({ params: params.filter((_, j) => j !== i) })}
                   >
                     Remover
                   </Button>
@@ -504,10 +487,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 className="self-start"
                 onClick={() =>
                   setTd({
-                    params: [
-                      ...(tool?.params ?? []),
-                      { name: '', type: 'string', description: '', required: false },
-                    ],
+                    params: [...params, { name: '', type: 'string', description: '', required: false }],
                   })
                 }
               >

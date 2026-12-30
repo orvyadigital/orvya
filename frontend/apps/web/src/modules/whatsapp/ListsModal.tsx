@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Checkbox, Modal, ModalActions } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { useTags } from '@/modules/tags/api';
-import { TagDot } from '@/modules/tags/TagChips';
+import { TagLabel } from '@/modules/tags/TagChips';
 import type { Conversation } from './api';
 
 /** "Adicionar à lista": as listas são as etiquetas do escritório, e a conversa pode estar em várias. */
@@ -50,12 +50,7 @@ export function ListsModal({
           {list.map((tag) => (
             <Checkbox
               key={tag.id}
-              label={
-                <span className="inline-flex items-center gap-1.5">
-                  <TagDot color={tag.color} />
-                  {tag.name}
-                </span>
-              }
+              label={<TagLabel tag={tag} />}
               checked={chosen.includes(tag.id)}
               disabled={loading}
               onCheckedChange={(checked) =>

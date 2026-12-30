@@ -77,32 +77,3 @@ export interface ReleaseStatusResponse {
   version: string;
   active: Release | null;
 }
-
-export interface HostRequest {
-  id: string;
-  op: 'hostname' | 'dns' | null;
-  label: string;
-  value: string | null;
-  user: string | null;
-  at: string | null;
-  status: 'pending' | 'running' | 'success' | 'failed';
-  statusLabel: string;
-  log: string | null;
-}
-
-export interface VpsData {
-  vps: {
-    hostname: string | null;
-    os: string | null;
-    kernel: string | null;
-    cpu: string | null;
-    cores: number | null;
-    ipv4: string | null;
-    ipv6: string | null;
-    dns: string[];
-    hostMounted: boolean;
-    uptimeSeconds: number | null;
-  };
-  agent: { installed: boolean; maxDns: number };
-  requests: HostRequest[];
-}

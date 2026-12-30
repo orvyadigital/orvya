@@ -2,7 +2,7 @@ import type React from 'react';
 import { Banner, Icon, Button, CopyButton, DescriptionList, Modal } from '@orvya/ui';
 import { CHARGE_STATUS_LABEL } from '@orvya/shared';
 import { date } from '@/lib/format';
-import type { ChargeResult } from './api';
+import { isDeadCharge, type ChargeResult } from './api';
 
 /** Valor longo (linha digitável, código PIX, link) com o botão de copiar ao lado. */
 function CopyLine({ value, label, message }: { value: string; label: string; message: string }) {
@@ -20,15 +20,12 @@ export const chargeStatusLabel = (status: string) =>
   ({ CANCELED: 'Cancelada', DELETED: 'Removida' } as Record<string, string>)[status] ??
   status;
 
-/** Cobrança que não pode mais ser paga: linha digitável, PIX e boleto dela não valem. */
-const isDead = (status: string | null) => ['CANCELED', 'DELETED', 'REFUNDED'].includes(status ?? '');
-
 const isPaid = (status: string | null) =>
   ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH', 'DUNNING_RECEIVED'].includes(status ?? '');
 
 function modalTitle(status: string | null) {
   if (status === 'REFUNDED') return 'Cobrança estornada';
-  if (isDead(status)) return 'Cobrança cancelada';
+  if (isDeadCharge(status)) return 'Cobrança cancelada';
   return isPaid(status) ? 'Cobrança recebida' : 'Cobrança emitida';
 }
 
@@ -52,7 +49,8 @@ export function ChargeInfo({
   >;
 }) {
   const items: [string, React.JSX.Element][] = [];
-  const dead = isDead(c.status);
+  // Linha digitável, PIX e boleto de cobrança encerrada não valem.
+  const dead = isDeadCharge(c.status);
   const late = !!c.chargeDueDate && !!c.dueDate && c.dueDate < c.chargeDueDate;
   if (c.status) items.push(['Situação da cobrança', <span key="s">{chargeStatusLabel(c.status)}</span>]);
   if (c.chargeDueDate) items.push(['Vencimento da cobrança', <span key="d">{date(c.chargeDueDate)}</span>]);

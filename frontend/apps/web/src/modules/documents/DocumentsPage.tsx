@@ -59,8 +59,6 @@ const BATCH_TEXT: Record<DocumentBatchInput['action'], [(n: number) => string, s
 const UNSEEN_HELP =
   'Vincule o documento a um cliente, ou a um processo dele, e libere o acesso dele ao portal em Configurações › Acesso › Clientes.';
 
-export { openDocument } from './openDocument';
-
 const KIND_OPTIONS = Object.entries(DOCUMENT_KIND_LABEL).map(([value, label]) => ({ value, label }));
 /** "de 01/11/2026 a 30/11/2026", "a partir de …" ou "até …". */
 const periodText = (from: string | null, to: string | null) =>
@@ -322,22 +320,13 @@ export default function DocumentsPage() {
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
-  // Links abrem na hora; arquivos aguardam a API no mesmo aviso.
+  // Links abrem na hora; arquivos aguardam a API no mesmo aviso, que também mostra o erro.
   const open = (d: DocumentItem) =>
     d.kind === 'LINK' && d.url
-      ? openDocument(d).then(
-          () => true,
-          (e) => {
-            toast.error(errorMessage(e));
-            return false;
-          },
-        )
+      ? openDocument(d).catch((e) => toast.error(errorMessage(e)))
       : toast
           .promise(openDocument(d), { loading: 'Baixando documento…', success: 'Documento baixado.' })
-          .then(
-            () => true,
-            () => false,
-          );
+          .catch(() => undefined);
   // Clique na linha: PDF, Word e imagens abrem no visualizador em tela cheia (17/12/2026); o botão da linha segue baixando.
   const view = (d: DocumentItem) =>
     viewDocument(d, () => void qc.invalidateQueries({ queryKey: ['documents'] })) ? undefined : open(d);
@@ -353,9 +342,7 @@ export default function DocumentsPage() {
       return;
     setDownloading(true);
     const ids = [...selected];
-    const id = toast.loading(
-      `Baixando arquivos de ${ids.length} ${ids.length === 1 ? 'documento' : 'documentos'}…`,
-    );
+    const id = toast.loading(`Baixando arquivos de ${docs(ids.length)}…`);
     let links = 0;
     try {
       const cached = new Map([...allResults.rows, ...rows].map((doc) => [doc.id, doc]));
@@ -555,7 +542,7 @@ export default function DocumentsPage() {
           <SearchField
             inputLabel="Buscar documentos"
             value={q}
-            onChange={(value) => setQ(value)}
+            onChange={setQ}
             onClear={() => setQ('')}
             filters={
               <>
@@ -695,7 +682,7 @@ export default function DocumentsPage() {
           value={batchResponsible}
           onChange={(e) => setBatchResponsible(e.target.value)}
           placeholder="Escolha o responsável"
-          options={members.members.map((m) => ({ value: m.userId, label: m.name }))}
+          options={memberOptions}
         />
       </Modal>
     </>

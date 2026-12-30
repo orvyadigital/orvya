@@ -28,7 +28,7 @@ import {
   useConfirm,
   useToast,
   type AcOption,
-  type TabItem,
+  type Column,
 } from '@orvya/ui';
 import {
   ACCOUNT_KIND_LABEL,
@@ -55,26 +55,15 @@ import {
 import { AddButton } from '@/components/AddButton';
 import { usePerms } from '@/lib/auth';
 import { BillingSettings } from './BillingSettings';
-
-type Section = 'categories' | 'cost-centers' | 'accounts' | 'billing';
+import { settingsSections, type SettingsSection } from './settingsSections';
 
 export default function SettingsTab() {
   const [sp, setSp] = useSearchParams();
   const perms = usePerms();
-  const sections: TabItem<Section>[] = [
-    { key: 'accounts', label: 'Contas', icon: <Icon name="money-bill" /> },
-    { key: 'categories', label: 'Categorias', icon: <Icon name="tag" /> },
-    { key: 'cost-centers', label: 'Centros de custo', icon: <Icon name="sitemap" /> },
-    {
-      key: 'billing',
-      label: 'Faturamento',
-      icon: <Icon name="receipt" />,
-      hidden: !perms.can('admin.access'),
-    },
-  ];
+  const sections = settingsSections(perms.can('admin.access'));
   const section = sections.find((item) => !item.hidden && item.key === sp.get('section'))?.key ?? 'accounts';
   return (
-    <SecondarySidebar<Section>
+    <SecondarySidebar<SettingsSection>
       value={section}
       onChange={(v) => setSp(v === 'accounts' ? {} : { section: v }, { replace: true })}
       ariaLabel="Configurações do financeiro"
@@ -100,21 +89,66 @@ function useInvalidate() {
   return () => qc.invalidateQueries({ queryKey: ['financial'] });
 }
 
+/** Exclusão de um registro destas listas, depois da confirmação. */
+function useRemoval(path: string, loading: string, done: string) {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const invalidate = useInvalidate();
+  const remove = useMutation({
+    mutationFn: (id: string) => api.del(`${path}/${id}`),
+    onMutate: () => toast.loading(loading),
+    onSuccess: (_r, _v, id) => (toast.success(done, { id }), invalidate()),
+    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+  });
+  return async (id: string, title: string, message: string) => {
+    if (await confirm({ title, message, danger: true, confirmLabel: 'Excluir' })) remove.mutate(id);
+  };
+}
+
+function AddRow({ label, onAdd }: { label: string; onAdd: () => void }) {
+  const { readOnly } = usePerms();
+  return (
+    <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <AddButton label={label} disabled={readOnly} title={readOnly ? READ_ONLY : undefined} onClick={onAdd} />
+    </div>
+  );
+}
+
+function RowActions({ onEdit, onDelete }: { onEdit: () => void; onDelete?: () => void }) {
+  const { readOnly } = usePerms();
+  return (
+    <>
+      <CircleIconButton label="Editar" disabled={readOnly} onClick={onEdit}>
+        <Icon name="edit" />
+      </CircleIconButton>
+      {onDelete && (
+        <CircleIconButton label="Excluir" disabled={readOnly} onClick={onDelete}>
+          <Icon name="trash-alt" />
+        </CircleIconButton>
+      )}
+    </>
+  );
+}
+
+const STATUS_COLUMN: Column<{ status: 'ACTIVE' | 'INACTIVE' }> = {
+  key: 'status',
+  header: 'Status',
+  width: COLUMN_WIDTH.status,
+  render: (r) => (
+    <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
+      {r.status === 'ACTIVE' ? 'Ativo' : 'Inativo'}
+    </Badge>
+  ),
+};
+
 // ------------------------------------------------------------------ Categorias
 
 function Categories() {
   const { readOnly } = usePerms();
   const cats = useCategories();
-  const toast = useToast();
-  const confirm = useConfirm();
   const invalidate = useInvalidate();
   const [editing, setEditing] = useState<Category | null | undefined>(undefined);
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/financial/categories/${id}`),
-    onMutate: () => toast.loading('Excluindo categoria…'),
-    onSuccess: (_r, _v, id) => (toast.success('A categoria foi excluída.', { id }), invalidate()),
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+  const askRemove = useRemoval('/financial/categories', 'Excluindo categoria…', 'A categoria foi excluída.');
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const toggle = (id: string) =>
     setExpanded((prev) => {
@@ -128,14 +162,7 @@ function Categories() {
   ]);
   return (
     <>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton
-          label="Adicionar categoria"
-          disabled={readOnly}
-          title={readOnly ? READ_ONLY : undefined}
-          onClick={() => setEditing(null)}
-        />
-      </div>
+      <AddRow label="Adicionar categoria" onAdd={() => setEditing(null)} />
       <Table
         onBulkComplete={invalidate}
         bulkActions={
@@ -198,40 +225,23 @@ function Categories() {
             width: COLUMN_WIDTH.short,
             render: (c) => (c.allowsEntries ? 'Sim' : 'Não'),
           },
-          {
-            key: 'status',
-            header: 'Status',
-            width: COLUMN_WIDTH.status,
-            render: (c) => (
-              <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                {c.status === 'ACTIVE' ? 'Ativo' : 'Inativo'}
-              </Badge>
-            ),
-          },
+          STATUS_COLUMN,
         ]}
         actionsVisibility="always"
         actions={(c) => (
-          <>
-            <CircleIconButton label="Editar" disabled={readOnly} onClick={() => setEditing(c)}>
-              <Icon name="edit" />
-            </CircleIconButton>
-            {!c.isSystem && (
-              <CircleIconButton
-                label="Excluir"
-                disabled={readOnly}
-                onClick={async () =>
-                  (await confirm({
-                    title: `Excluir a categoria "${c.name}"?`,
-                    message: 'Categorias com lançamentos não podem ser excluídas; desative-as.',
-                    danger: true,
-                    confirmLabel: 'Excluir',
-                  })) && remove.mutate(c.id)
-                }
-              >
-                <Icon name="trash-alt" />
-              </CircleIconButton>
-            )}
-          </>
+          <RowActions
+            onEdit={() => setEditing(c)}
+            onDelete={
+              c.isSystem
+                ? undefined
+                : () =>
+                    askRemove(
+                      c.id,
+                      `Excluir a categoria "${c.name}"?`,
+                      'Categorias com lançamentos não podem ser excluídas; desative-as.',
+                    )
+            }
+          />
         )}
         empty={<EmptyState compact illustration="settings" title="Nenhuma categoria cadastrada" />}
       />
@@ -370,27 +380,17 @@ function CategoryForm({
 function CostCenters() {
   const { readOnly } = usePerms();
   const centers = useCostCenters();
-  const toast = useToast();
-  const confirm = useConfirm();
   const invalidate = useInvalidate();
   const [editing, setEditing] = useState<CostCenter | null | undefined>(undefined);
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/financial/cost-centers/${id}`),
-    onMutate: () => toast.loading('Excluindo centro de custo…'),
-    onSuccess: (_r, _v, id) => (toast.success('O centro de custo foi excluído.', { id }), invalidate()),
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+  const askRemove = useRemoval(
+    '/financial/cost-centers',
+    'Excluindo centro de custo…',
+    'O centro de custo foi excluído.',
+  );
   const rows = centers.data ?? [];
   return (
     <>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton
-          label="Adicionar centro de custo"
-          disabled={readOnly}
-          title={readOnly ? READ_ONLY : undefined}
-          onClick={() => setEditing(null)}
-        />
-      </div>
+      <AddRow label="Adicionar centro de custo" onAdd={() => setEditing(null)} />
       <Table
         onBulkComplete={invalidate}
         bulkActions={
@@ -415,38 +415,20 @@ function CostCenters() {
         onRowClick={readOnly ? undefined : (c) => setEditing(c)}
         columns={[
           { key: 'name', header: 'Nome', render: (c) => <span className="list-title">{c.name}</span> },
-          {
-            key: 'status',
-            header: 'Status',
-            width: COLUMN_WIDTH.status,
-            render: (c) => (
-              <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
-                {c.status === 'ACTIVE' ? 'Ativo' : 'Inativo'}
-              </Badge>
-            ),
-          },
+          STATUS_COLUMN,
         ]}
         actionsVisibility="always"
         actions={(c) => (
-          <>
-            <CircleIconButton label="Editar" disabled={readOnly} onClick={() => setEditing(c)}>
-              <Icon name="edit" />
-            </CircleIconButton>
-            <CircleIconButton
-              label="Excluir"
-              disabled={readOnly}
-              onClick={async () =>
-                (await confirm({
-                  title: `Excluir o centro de custo "${c.name}"?`,
-                  message: 'Centros de custo com lançamentos não podem ser excluídos; desative-os.',
-                  danger: true,
-                  confirmLabel: 'Excluir',
-                })) && remove.mutate(c.id)
-              }
-            >
-              <Icon name="trash-alt" />
-            </CircleIconButton>
-          </>
+          <RowActions
+            onEdit={() => setEditing(c)}
+            onDelete={() =>
+              askRemove(
+                c.id,
+                `Excluir o centro de custo "${c.name}"?`,
+                'Centros de custo com lançamentos não podem ser excluídos; desative-os.',
+              )
+            }
+          />
         )}
         empty={<EmptyState compact illustration="settings" title="Nenhum centro de custo cadastrado" />}
       />
@@ -518,26 +500,12 @@ function CostCenterForm({ center, onClose }: { center: CostCenter | null; onClos
 function Accounts() {
   const { readOnly } = usePerms();
   const accounts = useAccounts();
-  const toast = useToast();
-  const confirm = useConfirm();
   const invalidate = useInvalidate();
   const [editing, setEditing] = useState<Account | null | undefined>(undefined);
-  const remove = useMutation({
-    mutationFn: (id: string) => api.del(`/financial/accounts/${id}`),
-    onMutate: () => toast.loading('Excluindo conta…'),
-    onSuccess: (_r, _v, id) => (toast.success('A conta foi excluída.', { id }), invalidate()),
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
-  });
+  const askRemove = useRemoval('/financial/accounts', 'Excluindo conta…', 'A conta foi excluída.');
   return (
     <>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <AddButton
-          label="Adicionar conta"
-          disabled={readOnly}
-          title={readOnly ? READ_ONLY : undefined}
-          onClick={() => setEditing(null)}
-        />
-      </div>
+      <AddRow label="Adicionar conta" onAdd={() => setEditing(null)} />
       <Table
         onBulkComplete={invalidate}
         bulkActions={
@@ -637,29 +605,21 @@ function Accounts() {
         ]}
         actionsVisibility="always"
         actions={(a) => (
-          <>
-            <CircleIconButton label="Editar" disabled={readOnly} onClick={() => setEditing(a)}>
-              <Icon name="edit" />
-            </CircleIconButton>
-            {!a.isDefault && (
-              <CircleIconButton
-                label="Excluir"
-                disabled={readOnly}
-                onClick={async () =>
-                  (await confirm({
-                    title: `Excluir a conta "${a.name}"?`,
-                    message: a.chargeEnabled
-                      ? 'As cobranças em aberto desta conta continuam válidas no provedor, mas saem da tela Cobranças, e o Orvya deixa de acompanhar os pagamentos. Cancele antes as que não devem mais ser pagas. Contas com lançamentos não podem ser excluídas; desative-as.'
-                      : 'Contas com lançamentos não podem ser excluídas; desative-as.',
-                    danger: true,
-                    confirmLabel: 'Excluir',
-                  })) && remove.mutate(a.id)
-                }
-              >
-                <Icon name="trash-alt" />
-              </CircleIconButton>
-            )}
-          </>
+          <RowActions
+            onEdit={() => setEditing(a)}
+            onDelete={
+              a.isDefault
+                ? undefined
+                : () =>
+                    askRemove(
+                      a.id,
+                      `Excluir a conta "${a.name}"?`,
+                      a.chargeEnabled
+                        ? 'As cobranças em aberto desta conta continuam válidas no provedor, mas saem da tela Cobranças, e o Orvya deixa de acompanhar os pagamentos. Cancele antes as que não devem mais ser pagas. Contas com lançamentos não podem ser excluídas; desative-as.'
+                        : 'Contas com lançamentos não podem ser excluídas; desative-as.',
+                    )
+            }
+          />
         )}
         empty={<EmptyState compact illustration="bank" title="Nenhuma conta cadastrada" />}
       />

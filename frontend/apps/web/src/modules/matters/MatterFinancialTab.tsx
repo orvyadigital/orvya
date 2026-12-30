@@ -10,7 +10,6 @@ import {
   Segmented,
   Table,
   COLUMN_WIDTH,
-  type TabItem,
 } from '@orvya/ui';
 import { formatBRL, HONORARY_STATUS_LABEL, EXPENSE_STATUS_LABEL } from '@orvya/shared';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
@@ -19,6 +18,7 @@ import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import type { Overview } from './types';
 import { SectionAction } from '@/components/SectionAction';
+import { financialSections, type FinancialSection } from './components';
 import { MatterField, type EditMatterGroup } from './MatterDataCard';
 import { fieldGrid, flatCard } from './styles';
 import MatterValuesPage from './MatterValuesPage';
@@ -28,7 +28,6 @@ const kinds = {
   expenses: { label: 'Despesas', add: 'EXPENSE', statuses: EXPENSE_STATUS_LABEL },
 } as const;
 type Kind = keyof typeof kinds;
-type FinancialSection = 'registered' | 'values' | 'records';
 interface Row {
   id: string;
   description: string;
@@ -162,24 +161,11 @@ export function MatterFinancialTab({
   const m = data.matter;
   const canEdit = m.permissions.canEdit && !perms.readOnly;
   // Um bloco por vez, escolhido na coluna do sidebar secundário (27/11/2026); a seção fica na URL.
-  const sections: TabItem<FinancialSection>[] = [
-    {
-      key: 'registered',
-      label: 'Valores cadastrais',
-      icon: <Icon name="file-alt" />,
-      hidden: m.type !== 'LAWSUIT',
-    },
-    { key: 'values', label: 'Valores do processo', icon: <Icon name="chart-line" /> },
-    {
-      key: 'records',
-      label: 'Lançamentos do escritório',
-      icon: <Icon name="receipt" />,
-      hidden: !perms.can('honoraries.access'),
-    },
-  ];
-  const visible = sections.filter((s) => !s.hidden);
-  const raw = params.get('financialSection');
-  const section = visible.find((s) => s.key === raw)?.key ?? visible[0].key;
+  const { items, section } = financialSections(
+    m.type,
+    perms.can('honoraries.access'),
+    params.get('financialSection'),
+  );
   const setSection = (value: FinancialSection) =>
     setParams(
       (previous) => {
@@ -193,7 +179,7 @@ export function MatterFinancialTab({
     <SecondarySidebar<FinancialSection>
       value={section}
       onChange={setSection}
-      items={sections}
+      items={items}
       ariaLabel="Seções do financeiro do processo"
     >
       {section === 'registered' && (

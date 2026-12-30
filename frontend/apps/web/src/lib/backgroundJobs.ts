@@ -98,6 +98,15 @@ function combine(statuses: JobStatus[], last: JobStatus): JobStatus {
   };
 }
 
+/** Desfecho montado aqui, quando o servidor não informou o do job. */
+const untracked = (job: BackgroundJob, state: string, failedReason: string): JobStatus => ({
+  id: job.ids[job.index],
+  state,
+  progress: 0,
+  result: null,
+  failedReason,
+});
+
 function finish(key: string, job: BackgroundJob, result: JobStatus) {
   finished.delete(key);
   jobs.delete(key);
@@ -120,23 +129,18 @@ async function tick() {
         // Job removido da fila, de outro escritório ou de outro usuário (registro restaurado da
         // sessão): não volta mais, então sai do registro em vez de ser consultado para sempre.
         if (error instanceof ApiError && (error.status === 403 || error.status === 404))
-          finish(key, job, {
-            id: job.ids[job.index],
-            state: 'failed',
-            progress: 0,
-            result: null,
-            failedReason: UNAVAILABLE_REASON,
-          });
+          finish(key, job, untracked(job, 'failed', UNAVAILABLE_REASON));
         // Falha passageira: tenta de novo na próxima volta, até o limite.
         else if (job.misses + 1 >= MAX_MISSES)
-          finish(key, job, {
-            id: job.ids[job.index],
-            state: JOB_LOST,
-            progress: 0,
-            result: null,
-            failedReason:
+          finish(
+            key,
+            job,
+            untracked(
+              job,
+              JOB_LOST,
               'Não foi possível acompanhar a conclusão da ação. Ela pode ter terminado; confira os dados em instantes.',
-          });
+            ),
+          );
         else jobs.set(key, { ...job, misses: job.misses + 1 });
         break;
       }

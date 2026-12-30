@@ -18,15 +18,14 @@ import {
   Users,
   X,
 } from '../icons';
-import { Tip } from '../kit/Tip';
 import { UiButton } from '../kit/UiButton';
-import { UiDropdown, type MenuItem } from '../kit/UiDropdown';
+import { LINE, UiDropdown, type MenuItem } from '../kit/UiDropdown';
+import { UiIconButton } from '../kit/UiIconButton';
 import { terminals, type Tab } from '../lib/layout';
 import { nextTick, observer } from '../lib/reactive';
 import { shortcutOf } from '../lib/shortcuts';
 import { useCli } from './context';
 
-const LINE: MenuItem = { divider: true, label: '' };
 const hint = (label: string, key: string) => (shortcutOf(key) ? `${label} (${shortcutOf(key)})` : label);
 
 /**
@@ -205,11 +204,9 @@ export const CliBar = observer(function CliBar() {
           );
         })}
       </div>
-      <Tip text={hint('Nova aba', 'tab.new')} side="bottom">
-        <button type="button" className="ods-icon-button" aria-label="Nova aba" onClick={() => cli.open()}>
-          <Plus size={20} />
-        </button>
-      </Tip>
+      <UiIconButton label="Nova aba" tip={hint('Nova aba', 'tab.new')} onClick={() => cli.open()}>
+        <Plus size={20} />
+      </UiIconButton>
       <UiDropdown items={adding} label="Abrir outro terminal" align="left">
         <button type="button" className="ods-icon-button" aria-label="Abrir outro terminal">
           <ArrowDropDown size={20} />
@@ -217,61 +214,42 @@ export const CliBar = observer(function CliBar() {
       </UiDropdown>
       <div className="ods-cli-tools">
         <div className="ods-cli-wide">
-          <Tip text={hint('Buscar', 'text.search')} side="bottom">
-            <button
-              type="button"
-              className="ods-icon-button"
-              aria-label="Buscar no terminal"
-              aria-pressed={ui.searching}
-              onClick={search}
-            >
-              <Search size={20} />
-            </button>
-          </Tip>
-          <Tip text={hint('Preferências', 'app.preferences')} side="bottom">
-            <button
-              type="button"
-              className="ods-icon-button"
-              aria-label="Preferências"
-              onClick={() => actions.run('app.preferences')}
-            >
-              <Settings size={20} />
-            </button>
-          </Tip>
-          {cli.canFullscreen && (
-            <Tip text={hint(full, 'view.fullscreen')} side="bottom">
-              <button
-                type="button"
-                className="ods-icon-button"
-                aria-label={full}
-                onClick={() => actions.run('view.fullscreen')}
-              >
-                {state.fullscreen ? <FullscreenExit size={20} /> : <Fullscreen size={20} />}
-              </button>
-            </Tip>
-          )}
-          <Tip text={hint('Bloquear', 'app.lock')} side="bottom">
-            <button
-              type="button"
-              className="ods-icon-button"
-              aria-label="Bloquear a CLI"
-              onClick={() => cli.lock()}
-            >
-              <Lock size={20} />
-            </button>
-          </Tip>
-        </div>
-        <Tip text="Arquivos, comandos e histórico" side="bottom">
-          <button
-            type="button"
-            className="ods-icon-button"
-            aria-label="Painel lateral"
-            aria-pressed={!!ui.panel}
-            onClick={() => actions.run(`panel.${ui.panel ?? 'files'}`)}
+          <UiIconButton
+            label="Buscar no terminal"
+            tip={hint('Buscar', 'text.search')}
+            aria-pressed={ui.searching}
+            onClick={search}
           >
-            {ui.panel ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
-          </button>
-        </Tip>
+            <Search size={20} />
+          </UiIconButton>
+          <UiIconButton
+            label="Preferências"
+            tip={hint('Preferências', 'app.preferences')}
+            onClick={() => actions.run('app.preferences')}
+          >
+            <Settings size={20} />
+          </UiIconButton>
+          {cli.canFullscreen && (
+            <UiIconButton
+              label={full}
+              tip={hint(full, 'view.fullscreen')}
+              onClick={() => actions.run('view.fullscreen')}
+            >
+              {state.fullscreen ? <FullscreenExit size={20} /> : <Fullscreen size={20} />}
+            </UiIconButton>
+          )}
+          <UiIconButton label="Bloquear a CLI" tip={hint('Bloquear', 'app.lock')} onClick={() => cli.lock()}>
+            <Lock size={20} />
+          </UiIconButton>
+        </div>
+        <UiIconButton
+          label="Painel lateral"
+          tip="Arquivos, comandos e histórico"
+          aria-pressed={!!ui.panel}
+          onClick={() => actions.run(`panel.${ui.panel ?? 'files'}`)}
+        >
+          {ui.panel ? <PanelRightClose size={20} /> : <PanelRightOpen size={20} />}
+        </UiIconButton>
         <UiDropdown items={everything} label="Mais ações">
           <button type="button" className="ods-icon-button" aria-label="Mais ações">
             <MoreVertical size={20} />

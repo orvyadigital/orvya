@@ -12,6 +12,7 @@ import { chargeAccounts, type ChargeSummary } from '@/modules/charges/api';
 import { GROUP_TONE } from '@/modules/charges/chargeGroups';
 import { financialTotals } from '../financial/financialTotals';
 import { useCardPreference } from './useCardPreference';
+import { weekStartIso } from './useCompletedEnvelopes';
 
 type Period = 'DAY' | 'WEEK' | 'MONTH';
 type View = 'FINANCIAL' | 'CHARGES';
@@ -36,7 +37,7 @@ const differs = (a: number, b: number) => Math.round(a * 100) !== Math.round(b *
 function range(period: Period, today: string) {
   if (period === 'DAY') return { from: today, to: today };
   if (period === 'WEEK') {
-    const from = addDaysIso(today, -new Date(`${today}T12:00:00Z`).getUTCDay());
+    const from = weekStartIso(today);
     return { from, to: addDaysIso(from, 6) };
   }
   const [y, m] = today.split('-').map(Number);
@@ -123,9 +124,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
   const totalValue = groups.reduce((sum, g) => sum + g.value, 0);
   const title = VIEWS.find((v) => v.value === view)!.label;
   // Credencia a conta padrão (ou a primeira ativa) direto; sem conta ativa, abre o cadastro de contas.
-  const target = (accounts.data ?? [])
-    .filter((a) => a.isActive)
-    .sort((a, b) => Number(b.isDefault) - Number(a.isDefault))[0];
+  const target = activeAccounts.find((a) => a.isDefault) ?? activeAccounts[0];
   const canCredential = perms.can('admin.access') && !perms.readOnly;
   return (
     <section className={cn('flex min-w-0 flex-col gap-3', className)} aria-label={title} aria-busy={loading}>

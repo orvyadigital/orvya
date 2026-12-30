@@ -7,6 +7,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactElement,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -42,7 +43,7 @@ import { usePageSuggestions } from '../assistant/suggestions';
 import type { PageContext } from '../assistant/pageContext';
 import { Glyph, type BreezeGlyphName } from '../assistant/glyphs';
 import { OrvyaIA } from '../OrvyaIA';
-import { NavResizer, readNavWidth } from './NavResizer';
+import { EdgeResizer, storedWidth } from '../EdgeResizer';
 import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
 import {
   CHAT_KEYS,
@@ -64,6 +65,7 @@ import { Composer, skillIcon, type ComposerHandle, type ComposerSubmit } from '.
 import { attachmentBody } from './attachments';
 import { DocumentPanel } from './DocumentPanel';
 import { AssistantMessage, UserMessage } from './MessageView';
+import type { ToolPart } from './steps';
 import { PanelContext, documentContent, documentKey, type DocumentLike, type PanelContent } from './panel';
 import {
   WRITING,
@@ -83,6 +85,16 @@ const LOCAL_ASSISTANT = 'captain-local-';
  */
 const PANEL_COLUMN = 'w-full px-4';
 const FULL_COLUMN = 'mx-auto w-full max-w-[768px] px-6 max-md:px-4';
+/**
+ * Largura do menu da tela cheia do Orvya IA, ajustável arrastando a linha da direita (17/12/2026, pedido do dono): 280 px
+ * de partida (a do Breeze).
+ */
+const navWidthStore = storedWidth('orvya.captain.nav.width', { min: 220, max: 440, standard: 280 });
+
+/** O que ocupa o corpo do painel: a conversa, o histórico (como a lista "Chats" do Breeze) ou as habilidades. */
+type Pane = 'chat' | 'history' | 'skills';
+/** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
+type Renaming = { id: string; at: 'list' | 'header' } | null;
 
 type RunRequest =
   | { kind: 'send'; body: SendBody }
@@ -248,12 +260,10 @@ export default function CaptainChat({
     [setProgress],
   );
 
-  // O que ocupa o corpo do painel: a conversa, o histórico (como a lista "Chats" do Breeze) ou as habilidades.
-  const [pane, setPane] = useState<'chat' | 'history' | 'skills'>('chat');
+  const [pane, setPane] = useState<Pane>('chat');
   /** Menu de conversas da tela cheia, aberto ou recolhido pelo botão do topo. */
   const [navOpen, setNavOpen] = useState(true);
-  /** Largura do menu da tela cheia, ajustada arrastando a linha da direita dele. */
-  const [navWidth, setNavWidth] = useState(readNavWidth);
+  const [navWidth, setNavWidth] = useState(navWidthStore.read);
   const [navResizing, setNavResizing] = useState(false);
   const { pathname } = useLocation();
   const root = useRef<HTMLDivElement>(null);
@@ -292,8 +302,7 @@ export default function CaptainChat({
   );
   /** Termo da busca nas conversas guardadas; o campo mora dentro do histórico. */
   const [search, setSearch] = useState('');
-  /** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
-  const [renaming, setRenaming] = useState<{ id: string; at: 'list' | 'header' } | null>(null);
+  const [renaming, setRenaming] = useState<Renaming>(null);
   const chats = useChats(search);
   const recent = useChats('');
   // Sugestões da página aberta por trás do painel (processo, contato, publicações…); nas demais, as gerais.
@@ -320,15 +329,16 @@ export default function CaptainChat({
     },
     [setThread],
   );
-  const replaceAssistant = useCallback(
-    (message: ChatMessage) => {
-      setThread((t) => ({
-        ...t,
-        messages: t.messages.map((m) => (m.id === streamingId.current ? message : m)),
-      }));
-    },
-    [setThread],
-  );
+  /** Guarda o que chegou de uma consulta ou alteração na parte dela. */
+  const patchTool = (index: number, patch: Partial<ToolPart>) =>
+    patchAssistant((m) => {
+      const at = toolIndex.current.get(index);
+      const part = at === undefined ? undefined : m.parts[at];
+      if (at === undefined || part?.type !== 'tool') return m;
+      const parts = [...m.parts];
+      parts[at] = { ...part, ...patch };
+      return { ...m, parts };
+    });
 
   const flushText = useCallback(() => {
     cancelAnimationFrame(frame.current);
@@ -609,14 +619,7 @@ export default function CaptainChat({
         onToolDone: (e) => {
           if (!attached()) return;
           flushText();
-          patchAssistant((m) => {
-            const at = toolIndex.current.get(e.index);
-            const part = at === undefined ? undefined : m.parts[at];
-            if (at === undefined || part?.type !== 'tool') return m;
-            const parts = [...m.parts];
-            parts[at] = { ...part, summary: e.summary };
-            return { ...m, parts };
-          });
+          patchTool(e.index, { summary: e.summary });
         },
         onProposal: (proposal) => {
           if (!attached()) return;
@@ -634,14 +637,7 @@ export default function CaptainChat({
           if (e.approval.state === 'done') wrote = true;
           if (!attached()) return;
           flushText();
-          patchAssistant((m) => {
-            const at = toolIndex.current.get(e.index);
-            const part = at === undefined ? undefined : m.parts[at];
-            if (at === undefined || part?.type !== 'tool') return m;
-            const parts = [...m.parts];
-            parts[at] = { ...part, summary: e.summary, approval: e.approval };
-            return { ...m, parts };
-          });
+          patchTool(e.index, { summary: e.summary, approval: e.approval });
           // Na decisão não há `start`: o primeiro cartão gravado marca o começo.
           if (begun.current !== controller) begin();
         },
@@ -649,7 +645,7 @@ export default function CaptainChat({
           finished = true;
           if (!attached()) return;
           flushText();
-          replaceAssistant(message);
+          patchAssistant(() => message);
           if (chat) setThread((t) => ({ ...t, chat }));
         },
         onChat: ({ chat }) => {
@@ -660,7 +656,7 @@ export default function CaptainChat({
           finished = true;
           if (!attached()) return;
           flushText();
-          if (saved) replaceAssistant(saved);
+          if (saved) patchAssistant(() => saved);
           else patchAssistant((m) => ({ ...m, status: 'FAILED', error: message }));
         },
       };
@@ -859,7 +855,7 @@ export default function CaptainChat({
     }
     if (request.picker) {
       // Depois de o painel se acomodar na moldura: aberta antes, a lista perdia o foco e fechava, e sobrava só o "@".
-      setTimeout(() => composer.current?.openPicker('mention'), 60);
+      setTimeout(() => composer.current?.openPicker(), 60);
       return;
     }
     const prefill = request.prefill;
@@ -908,6 +904,11 @@ export default function CaptainChat({
     } catch (e) {
       toast.error(errorMessage(e));
     }
+  };
+
+  const saveTitle = (chat: ChatSummary, title: string) => {
+    setRenaming(null);
+    if (title !== chat.title) void updateChat(chat, { title });
   };
 
   const removeChat = async (chat: ChatSummary) => {
@@ -1035,14 +1036,10 @@ export default function CaptainChat({
     );
   }
 
-  const groups = groupChats(chats.data ?? []);
   const first = me.user.name.trim().split(/\s+/)[0] ?? '';
   const loadingChat = !!chatId && thread.messages.length === 0 && detail.isPending;
-  const missing =
-    !!chatId &&
-    detail.error instanceof ApiError &&
-    detail.error.status === 404 &&
-    thread.messages.length === 0;
+  const notFound = detail.error instanceof ApiError && detail.error.status === 404;
+  const missing = !!chatId && notFound && thread.messages.length === 0;
   const title = thread.chat?.title ?? (chatId ? (chats.data?.find((c) => c.id === chatId)?.title ?? '') : '');
   const lastIndex = thread.messages.length - 1;
 
@@ -1076,16 +1073,6 @@ export default function CaptainChat({
     return question?.skill ? (skills.find((s) => s.id === question.skill)?.label ?? null) : null;
   };
 
-  const composerProps = {
-    skills,
-    mentionTypes,
-    usable: feature.usable,
-    unusableReason: feature.reason,
-    busy: answering,
-    onSubmit: send,
-    onStop: stop,
-    onNewChat: thread.messages.length ? newChat : undefined,
-  };
   const onPageKeyDown = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     if (pane !== 'chat') setPane('chat');
@@ -1117,25 +1104,29 @@ export default function CaptainChat({
     },
   ];
 
-  const renameInHeader = !!thread.chat && renaming?.at === 'header' && renaming.id === thread.chat.id;
-  const headerTitle =
-    thread.chat && renameInHeader ? (
-      <RenameInput
-        initial={thread.chat.title}
-        onCancel={() => setRenaming(null)}
-        onSave={(value) => {
-          setRenaming(null);
-          if (thread.chat && value !== thread.chat.title) void updateChat(thread.chat, { title: value });
-        }}
-        className="h-7 min-w-24 flex-1 rounded-none border-0 border-b border-primary bg-transparent px-0 text-sm font-medium text-foreground outline-none"
-      />
-    ) : title && pane === 'chat' ? (
-      <p className="m-0 min-w-0 flex-1 truncate text-sm text-muted-foreground" title={title}>
-        {title}
-      </p>
-    ) : (
-      <span className="flex-1" />
-    );
+  /** O que as linhas das duas listas de conversas (Recentes e Conversas) precisam para renomear e abrir o menu. */
+  const rowActions: RowActions = {
+    renaming,
+    onRenameEnd: () => setRenaming(null),
+    onSaveTitle: saveTitle,
+    menu: (chat) => chatMenu(chat, 'list'),
+  };
+
+  const renamed = renaming?.at === 'header' && renaming.id === thread.chat?.id ? thread.chat : null;
+  const headerTitle = renamed ? (
+    <RenameInput
+      initial={renamed.title}
+      onCancel={() => setRenaming(null)}
+      onSave={(value) => saveTitle(renamed, value)}
+      className="h-7 min-w-24 flex-1 rounded-none border-0 border-b border-primary bg-transparent px-0 text-sm font-medium text-foreground outline-none"
+    />
+  ) : title && pane === 'chat' ? (
+    <p className="m-0 min-w-0 flex-1 truncate text-sm text-muted-foreground" title={title}>
+      {title}
+    </p>
+  ) : (
+    <span className="flex-1" />
+  );
 
   const body =
     pane === 'history' ? (
@@ -1143,18 +1134,11 @@ export default function CaptainChat({
         <PaneTitle title="Conversas" onBack={() => setPane('chat')} />
         <HistoryView
           chats={chats}
-          groups={groups}
           search={search}
           chatId={chatId}
-          renaming={renaming}
           onSearch={setSearch}
           onOpen={openChat}
-          onRename={setRenaming}
-          onSaveTitle={(chat, value) => {
-            setRenaming(null);
-            if (value !== chat.title) void updateChat(chat, { title: value });
-          }}
-          menu={(chat) => chatMenu(chat, 'list')}
+          {...rowActions}
         />
       </div>
     ) : pane === 'skills' ? (
@@ -1266,22 +1250,19 @@ export default function CaptainChat({
               action={<Button onClick={newChat}>Começar uma conversa</Button>}
             />
           )}
-          {!missing &&
-            detail.error &&
-            !(detail.error instanceof ApiError && detail.error.status === 404) &&
-            thread.messages.length === 0 && (
-              <Banner
-                tone="danger"
-                title="Não foi possível abrir a conversa."
-                action={
-                  <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>
-                    Tentar de novo
-                  </Button>
-                }
-              >
-                {errorMessage(detail.error)}
-              </Banner>
-            )}
+          {detail.error && !notFound && thread.messages.length === 0 && (
+            <Banner
+              tone="danger"
+              title="Não foi possível abrir a conversa."
+              action={
+                <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>
+                  Tentar de novo
+                </Button>
+              }
+            >
+              {errorMessage(detail.error)}
+            </Banner>
+          )}
           {thread.messages.map((message, n) => {
             // Separador de dia (Hoje, Ontem, 8 de dezembro), só nas conversas de mais de um dia.
             const day = dayLabel(message.createdAt);
@@ -1312,9 +1293,7 @@ export default function CaptainChat({
           })}
         </ConversationContent>
         {/* Ir para o fim: a seta num círculo branco com borda, como o "Mais recente" do Jus IA. */}
-        <ConversationScrollButton variant="outline" className="no-fill captain-latest">
-          <Icon name="arrow-down" className="size-4" />
-        </ConversationScrollButton>
+        <ConversationScrollButton className="no-fill captain-latest" />
       </Conversation>
     );
 
@@ -1348,7 +1327,6 @@ export default function CaptainChat({
                 empty={empty}
                 chatId={chatId}
                 recent={recent.data ?? []}
-                renaming={renaming}
                 onNewChat={newChat}
                 onPane={setPane}
                 onSearch={(value) => {
@@ -1356,18 +1334,16 @@ export default function CaptainChat({
                   if (value) setPane('history');
                 }}
                 onOpen={openChat}
-                onRename={setRenaming}
-                onSaveTitle={(chat, value) => {
-                  setRenaming(null);
-                  if (value !== chat.title) void updateChat(chat, { title: value });
-                }}
-                menu={(chat) => chatMenu(chat, 'list')}
                 onConfig={(href) => navigate(href)}
+                {...rowActions}
               />
             </div>
           )}
           {isFull && navOpen && (
-            <NavResizer
+            <EdgeResizer
+              store={navWidthStore}
+              label="Largura do menu do Orvya IA"
+              className="captain-breeze-nav-edge"
               width={navWidth}
               resizing={navResizing}
               onWidth={setNavWidth}
@@ -1493,9 +1469,14 @@ export default function CaptainChat({
                 <Composer
                   ref={composer}
                   autoFocus={!quiet}
-                  stacked
-                  placeholder="Pergunte ou peça ao Orvya IA"
-                  {...composerProps}
+                  skills={skills}
+                  mentionTypes={mentionTypes}
+                  usable={feature.usable}
+                  unusableReason={feature.reason}
+                  busy={answering}
+                  onSubmit={send}
+                  onStop={stop}
+                  onNewChat={thread.messages.length ? newChat : undefined}
                 />
                 <p className="captain-caution">O Orvya IA pode errar: confira antes de usar.</p>
               </div>
@@ -1531,6 +1512,71 @@ function PaneTitle({ title, onBack }: { title: string; onBack: () => void }) {
   );
 }
 
+interface RowActions {
+  renaming: Renaming;
+  onRenameEnd: () => void;
+  onSaveTitle: (chat: ChatSummary, title: string) => void;
+  menu: (chat: ChatSummary) => MenuItem[];
+}
+
+/** Conversa numa lista: o campo do nome ao renomear ou o botão que a abre (`children`) com o ⋯ no fim da linha. */
+function ChatRow({
+  chat,
+  className,
+  actionsClass,
+  toolClass,
+  renaming,
+  onRenameEnd,
+  onSaveTitle,
+  menu,
+  children,
+}: RowActions & {
+  chat: ChatSummary;
+  className?: string;
+  actionsClass?: string;
+  toolClass?: string;
+  children: (titleRef: (el: HTMLElement | null) => void) => ReactElement;
+}) {
+  return (
+    <ConversationItem className={cn(className, 'group/chat relative')}>
+      {renaming?.at === 'list' && renaming.id === chat.id ? (
+        <RenameInput
+          initial={chat.title}
+          onCancel={onRenameEnd}
+          onSave={(value) => onSaveTitle(chat, value)}
+        />
+      ) : (
+        <>
+          <TitleTip title={chat.title}>{children}</TitleTip>
+          <span
+            className={cn(
+              'absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 has-focus-visible:opacity-100 has-[[aria-expanded=true]]:opacity-100',
+              actionsClass,
+            )}
+          >
+            <Dropdown
+              align="end"
+              trigger={(p) => (
+                <IconButton
+                  {...p}
+                  size="icon-xs"
+                  variant="ghost"
+                  label={`Opções da conversa ${chat.title}`}
+                  title="Opções da conversa"
+                  className={toolClass}
+                >
+                  <Icon name="ellipsis-h" size="sm" aria-hidden />
+                </IconButton>
+              )}
+              items={menu(chat)}
+            />
+          </span>
+        </>
+      )}
+    </ConversationItem>
+  );
+}
+
 /**
  * Menu da tela cheia (280 px, como o do Breeze): a marca, a busca nas conversas, Novo chat, Conversas, Habilidades, a
  * base de conhecimento (para quem administra) e as conversas recentes, com as fixadas primeiro.
@@ -1541,29 +1587,22 @@ function FullNav({
   empty,
   chatId,
   recent,
-  renaming,
   onNewChat,
   onPane,
   onSearch,
   onOpen,
-  onRename,
-  onSaveTitle,
-  menu,
   onConfig,
-}: {
+  ...rowActions
+}: RowActions & {
   admin: boolean;
-  pane: 'chat' | 'history' | 'skills';
+  pane: Pane;
   empty: boolean;
   chatId: string | undefined;
   recent: ChatSummary[];
-  renaming: { id: string; at: 'list' | 'header' } | null;
   onNewChat: () => void;
-  onPane: (pane: 'chat' | 'history' | 'skills') => void;
+  onPane: (pane: Pane) => void;
   onSearch: (value: string) => void;
   onOpen: (id: string) => void;
-  onRename: (value: { id: string; at: 'list' | 'header' } | null) => void;
-  onSaveTitle: (chat: ChatSummary, value: string) => void;
-  menu: (chat: ChatSummary) => MenuItem[];
   onConfig: (href: string) => void;
 }) {
   // O mesmo item do menu lateral do app (AppShell): 36 px, em pílula, peso 400 e ícone de 16 px.
@@ -1617,52 +1656,28 @@ function FullNav({
           <p className="m-0 px-3 pt-6 pb-2 text-xs tracking-wide text-muted-foreground uppercase">Recentes</p>
           <ul className="m-0 flex list-none flex-col gap-px p-0">
             {list.map((chat) => (
-              <ConversationItem key={chat.id} className="captain-breeze-recent-row group/chat relative">
-                {renaming?.at === 'list' && renaming.id === chat.id ? (
-                  <RenameInput
-                    initial={chat.title}
-                    onCancel={() => onRename(null)}
-                    onSave={(value) => onSaveTitle(chat, value)}
-                  />
-                ) : (
-                  <>
-                    <TitleTip title={chat.title}>
-                      {(titleRef) => (
-                        <button
-                          type="button"
-                          aria-current={chat.id === chatId && pane === 'chat' ? 'page' : undefined}
-                          onClick={() => onOpen(chat.id)}
-                          className="captain-breeze-recent"
-                        >
-                          <Glyph name="message" className="shrink-0 text-muted-foreground" />
-                          <span ref={titleRef} className="min-w-0 flex-1 truncate">
-                            {chat.title}
-                          </span>
-                          {chat.pinned && <PinnedMark />}
-                        </button>
-                      )}
-                    </TitleTip>
-                    <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 has-focus-visible:opacity-100 has-[[aria-expanded=true]]:opacity-100">
-                      <Dropdown
-                        align="end"
-                        trigger={(p) => (
-                          <IconButton
-                            {...p}
-                            size="icon-xs"
-                            variant="ghost"
-                            label={`Opções da conversa ${chat.title}`}
-                            title="Opções da conversa"
-                            className={TOOL}
-                          >
-                            <Icon name="ellipsis-h" size="sm" aria-hidden />
-                          </IconButton>
-                        )}
-                        items={menu(chat)}
-                      />
+              <ChatRow
+                key={chat.id}
+                chat={chat}
+                className="captain-breeze-recent-row"
+                toolClass={TOOL}
+                {...rowActions}
+              >
+                {(titleRef) => (
+                  <button
+                    type="button"
+                    aria-current={chat.id === chatId && pane === 'chat' ? 'page' : undefined}
+                    onClick={() => onOpen(chat.id)}
+                    className="captain-breeze-recent"
+                  >
+                    <Glyph name="message" className="shrink-0 text-muted-foreground" />
+                    <span ref={titleRef} className="min-w-0 flex-1 truncate">
+                      {chat.title}
                     </span>
-                  </>
+                    {chat.pinned && <PinnedMark />}
+                  </button>
                 )}
-              </ConversationItem>
+              </ChatRow>
             ))}
           </ul>
         </>
@@ -1721,32 +1736,20 @@ function RenameInput({
   );
 }
 
-/**
- * As conversas guardadas, dentro do modal do botão de busca do cabeçalho (o título e o atalho Novo chat ficam no
- * cabeçalho do modal): a busca, os grupos por data e o menu de cada conversa.
- */
+/** As conversas guardadas, no corpo do painel: a busca, os grupos por data e o menu de cada conversa. */
 function HistoryView({
   chats,
-  groups,
   search,
   chatId,
-  renaming,
   onSearch,
   onOpen,
-  onRename,
-  onSaveTitle,
-  menu,
-}: {
+  ...rowActions
+}: RowActions & {
   chats: ReturnType<typeof useChats>;
-  groups: { label: string; chats: ChatSummary[] }[];
   search: string;
   chatId: string | undefined;
-  renaming: { id: string; at: 'list' | 'header' } | null;
   onSearch: (value: string) => void;
   onOpen: (id: string) => void;
-  onRename: (value: { id: string; at: 'list' | 'header' } | null) => void;
-  onSaveTitle: (chat: ChatSummary, value: string) => void;
-  menu: (chat: ChatSummary) => MenuItem[];
 }) {
   return (
     <div>
@@ -1768,57 +1771,28 @@ function HistoryView({
         </p>
       )}
       <nav aria-label="Histórico de conversas">
-        {groups.map((group) => (
+        {groupChats(chats.data ?? []).map((group) => (
           <section key={group.label} aria-label={group.label} className="mt-4 first:mt-0">
             <h3 className="m-0 px-3 pb-1.5 text-sm font-normal text-muted-foreground">{group.label}</h3>
             <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
               {group.chats.map((chat) => (
-                <ConversationItem key={chat.id} className="group/chat relative">
-                  {renaming?.at === 'list' && renaming.id === chat.id ? (
-                    <RenameInput
-                      initial={chat.title}
-                      onCancel={() => onRename(null)}
-                      onSave={(value) => onSaveTitle(chat, value)}
-                    />
-                  ) : (
-                    <>
-                      <TitleTip title={chat.title}>
-                        {(titleRef) => (
-                          <button
-                            type="button"
-                            onClick={() => onOpen(chat.id)}
-                            className={cn(
-                              'flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-9 pl-3 text-left text-sm text-foreground transition-colors hover:bg-action-hover',
-                              chat.id === chatId && 'bg-accent font-medium text-accent-foreground',
-                            )}
-                          >
-                            <span ref={titleRef} className="min-w-0 flex-1 truncate">
-                              {chat.title}
-                            </span>
-                            {chat.pinned && <PinnedMark />}
-                          </button>
-                        )}
-                      </TitleTip>
-                      <span className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover/chat:opacity-100 has-focus-visible:opacity-100 has-[[aria-expanded=true]]:opacity-100 max-md:opacity-100">
-                        <Dropdown
-                          align="end"
-                          trigger={(p) => (
-                            <IconButton
-                              {...p}
-                              size="icon-xs"
-                              variant="ghost"
-                              label={`Opções da conversa ${chat.title}`}
-                              title="Opções da conversa"
-                            >
-                              <Icon name="ellipsis-h" size="sm" aria-hidden />
-                            </IconButton>
-                          )}
-                          items={menu(chat)}
-                        />
+                <ChatRow key={chat.id} chat={chat} actionsClass="max-md:opacity-100" {...rowActions}>
+                  {(titleRef) => (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(chat.id)}
+                      className={cn(
+                        'flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-9 pl-3 text-left text-sm text-foreground transition-colors hover:bg-action-hover',
+                        chat.id === chatId && 'bg-accent font-medium text-accent-foreground',
+                      )}
+                    >
+                      <span ref={titleRef} className="min-w-0 flex-1 truncate">
+                        {chat.title}
                       </span>
-                    </>
+                      {chat.pinned && <PinnedMark />}
+                    </button>
                   )}
-                </ConversationItem>
+                </ChatRow>
               ))}
             </ul>
           </section>

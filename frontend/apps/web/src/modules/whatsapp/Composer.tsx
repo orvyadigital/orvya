@@ -45,7 +45,7 @@ import { Quote, quoteOf } from './Quote';
 import { breakLine, fromHtml, toggleBlock, toggleStyle, type TextEdit } from './richText';
 import { SendStage, type StageItem } from './SendStage';
 import { useMentions } from './useMentions';
-import { useSlashReplies } from './useSlashReplies';
+import { useSlashReplies, type OpenReplies } from './useSlashReplies';
 import { MAX_SECONDS, useRecorder } from './useRecorder';
 
 const MAX_FILES = 10;
@@ -70,7 +70,7 @@ export interface ComposerProps {
   canSuggest: boolean;
   /** Ausente no número por QR Code, que não envia modelos. */
   onTemplate?: () => void;
-  onManageReplies: (open: { create?: string; edit?: QuickReply } | null) => void;
+  onManageReplies: OpenReplies;
   /** A conversa abaixo do cabeçalho: recebe os arquivos arrastados e é coberta pela tela de envio. */
   stage?: HTMLElement | null;
 }
@@ -385,30 +385,31 @@ function Box({
     picker.current.accept = accept;
     picker.current.click();
   };
+  const full = attached >= MAX_FILES;
   const addOptions: MenuItem[] = [
     {
       label: 'Documento',
       icon: <AttachIcon name="document" />,
-      disabled: attached >= MAX_FILES,
+      disabled: full,
       onClick: attachments.openFileDialog,
     },
     {
       label: 'Fotos e vídeos',
       icon: <AttachIcon name="media" />,
-      disabled: attached >= MAX_FILES,
+      disabled: full,
       onClick: pick('image/*,video/*'),
     },
     {
       label: 'Áudio',
       icon: <AttachIcon name="audio" />,
-      disabled: attached >= MAX_FILES,
+      disabled: full,
       onClick: pick('audio/*'),
     },
     { separator: true },
     {
       label: 'Documento do Orvya',
       icon: <AttachIcon name="orvya" />,
-      disabled: attached >= MAX_FILES,
+      disabled: full,
       onClick: () => setPickingDocuments(true),
     },
   ];

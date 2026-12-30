@@ -54,6 +54,38 @@ const NO_PICK: Pick = { all: false, ids: new Set() };
 const openMatter = (result: SearchResultItem, label = 'Abrir processo') =>
   result.importedMatterId ? <Link to={`/app/matters/${result.importedMatterId}`}>{label}</Link> : null;
 
+/** Falha com a nova tentativa, igual na busca, na importação automática e no vínculo. */
+function FailureBanner({
+  search,
+  canCreate,
+  retryLabel,
+  fallback,
+}: {
+  search: LawsuitSearch;
+  canCreate: boolean;
+  retryLabel: string;
+  fallback: string;
+}) {
+  const retry = useRetrySearch();
+  return (
+    <Banner
+      tone="danger"
+      action={
+        <Button
+          variant="outline"
+          disabled={!canCreate || !canRetrySearch(search)}
+          loading={retry.isPending}
+          onClick={() => retry.mutate(search.id)}
+        >
+          {retryLabel}
+        </Button>
+      }
+    >
+      {search.errorMessage ?? fallback}
+    </Banner>
+  );
+}
+
 /** Detalhe de uma busca (ou vínculo): processos encontrados, importação e nova tentativa. Fechar não interrompe a busca. */
 export function SearchResultModal({
   id,
@@ -81,6 +113,7 @@ export function SearchResultModal({
   });
   const search = details.data?.search;
   const status = search ? searchStatus(search) : null;
+  const pager = <Pagination {...pagination} />;
   return (
     <Modal
       open
@@ -130,25 +163,11 @@ export function SearchResultModal({
             {search.mode === 'LINK' ? (
               <LinkDetail search={search} results={results} canCreate={canCreate} />
             ) : isPaused(search) ? (
-              <PausedSearchDetail
-                search={search}
-                results={results}
-                pagination={<Pagination {...pagination} />}
-              />
+              <PausedSearchDetail search={search} results={results} pagination={pager} />
             ) : search.autoImport ? (
-              <AutoImportDetail
-                search={search}
-                results={results}
-                canCreate={canCreate}
-                pagination={<Pagination {...pagination} />}
-              />
+              <AutoImportDetail search={search} results={results} canCreate={canCreate} pagination={pager} />
             ) : (
-              <SearchDetail
-                search={search}
-                results={results}
-                canCreate={canCreate}
-                pagination={<Pagination {...pagination} />}
-              />
+              <SearchDetail search={search} results={results} canCreate={canCreate} pagination={pager} />
             )}
           </div>
         )
@@ -208,7 +227,6 @@ function LinkDetail({
   results: SearchResultItem[];
   canCreate: boolean;
 }) {
-  const retry = useRetrySearch();
   return (
     <>
       {isSuspended(search) ? (
@@ -223,21 +241,12 @@ function LinkDetail({
         </Banner>
       ) : (
         search.status === 'FAILED' && (
-          <Banner
-            tone="danger"
-            action={
-              <Button
-                variant="outline"
-                disabled={!canCreate || !canRetrySearch(search)}
-                loading={retry.isPending}
-                onClick={() => retry.mutate(search.id)}
-              >
-                Tentar sincronizar novamente
-              </Button>
-            }
-          >
-            {search.errorMessage ?? 'Não foi possível sincronizar os andamentos deste processo.'}
-          </Banner>
+          <FailureBanner
+            search={search}
+            canCreate={canCreate}
+            retryLabel="Tentar sincronizar novamente"
+            fallback="Não foi possível sincronizar os andamentos deste processo."
+          />
         )
       )}
       {!!search.instancesNotFound && (
@@ -296,7 +305,6 @@ function AutoImportDetail({
 }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const retry = useRetrySearch();
   const retryAuto = useMutation({
     mutationFn: () => api.post(`/lawsuit-monitors/${search.id}/retry-auto-import`),
     onMutate: () => toast.loading('Reenviando os processos pendentes…'),
@@ -320,21 +328,12 @@ function AutoImportDetail({
     <>
       {message && <Banner tone={pending ? 'progress' : 'info'}>{message}</Banner>}
       {search.status === 'FAILED' && (
-        <Banner
-          tone="danger"
-          action={
-            <Button
-              variant="outline"
-              disabled={!canCreate || !canRetrySearch(search)}
-              loading={retry.isPending}
-              onClick={() => retry.mutate(search.id)}
-            >
-              Retomar busca
-            </Button>
-          }
-        >
-          {search.errorMessage ?? 'A pesquisa foi interrompida.'}
-        </Banner>
+        <FailureBanner
+          search={search}
+          canCreate={canCreate}
+          retryLabel="Retomar busca"
+          fallback="A pesquisa foi interrompida."
+        />
       )}
       {missing > 0 && (
         <Banner
@@ -423,7 +422,6 @@ function SearchDetail({
   const confirm = useConfirm();
   const qc = useQueryClient();
   const refreshMe = useRefreshMe();
-  const retry = useRetrySearch();
   const monitorsOnImport = lawsuitSearchMonitorsOnImport(search.mode);
   const [monitor, setMonitor] = useState(monitorsOnImport);
   // A busca pelo número monitora por padrão no servidor: desmarcar precisa ir explícito.
@@ -530,21 +528,12 @@ function SearchDetail({
     );
   if (search.status === 'FAILED')
     return (
-      <Banner
-        tone="danger"
-        action={
-          <Button
-            variant="outline"
-            disabled={!canCreate || !canRetrySearch(search)}
-            loading={retry.isPending}
-            onClick={() => retry.mutate(search.id)}
-          >
-            Tentar novamente
-          </Button>
-        }
-      >
-        {search.errorMessage ?? 'Não foi possível concluir a busca.'}
-      </Banner>
+      <FailureBanner
+        search={search}
+        canCreate={canCreate}
+        retryLabel="Tentar novamente"
+        fallback="Não foi possível concluir a busca."
+      />
     );
   if (search.status === 'NOT_FOUND')
     return <EmptyState illustration="search" title="Nenhum processo encontrado" />;
@@ -556,9 +545,8 @@ function SearchDetail({
   const isPicked = (result: SearchResultItem) =>
     !result.importedMatterId &&
     (pick.all ? !pick.ids.has(result.resultIndex) : pick.ids.has(result.resultIndex));
-  const pickedCount = pick.all
-    ? Math.max(0, importable - pick.ids.size)
-    : [...pick.ids].filter((index) => !importedNow.has(index)).length;
+  const pickedIds = [...pick.ids].filter((index) => !importedNow.has(index));
+  const pickedCount = pick.all ? Math.max(0, importable - pick.ids.size) : pickedIds.length;
   const onPickChange = (keys: string[]) => {
     const chosen = new Set(keys.map(Number));
     setPick((current) => {
@@ -583,12 +571,7 @@ function SearchDetail({
     importBatch.mutate(
       pick.all
         ? { ...monitoring, all: true, resultIndexes: [], exclude: [...pick.ids] }
-        : {
-            ...monitoring,
-            all: false,
-            resultIndexes: [...pick.ids].filter((index) => !importedNow.has(index)),
-            exclude: [],
-          },
+        : { ...monitoring, all: false, resultIndexes: pickedIds, exclude: [] },
     );
   };
   const canImport = canCreate && importable > 0;

@@ -20,14 +20,9 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { keys, useWhatsAppEnabled } from '@/modules/whatsapp/api';
+import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { cleanShortcut, SHORTCUT_MAX } from '@/modules/whatsapp/shortcut';
-import {
-  messageTemplatesKey,
-  useMessageTemplates,
-  type MessageTemplate,
-  type MessageTemplateKind,
-} from './api';
+import { refreshTemplates, useMessageTemplates, type MessageTemplate, type MessageTemplateKind } from './api';
 
 const KIND_LABEL: Record<MessageTemplateKind, string> = { TEMPLATE: 'Modelo', QUICK: 'Resposta rápida' };
 
@@ -42,8 +37,7 @@ export default function MessageTemplatesTab() {
     mutationFn: (id: string) => api.del(`/message-templates/${id}`),
     onMutate: () => toast.loading('Excluindo modelo…'),
     onSuccess: (_r, _v, id) => {
-      void qc.invalidateQueries({ queryKey: messageTemplatesKey });
-      void qc.invalidateQueries({ queryKey: keys.quickReplies });
+      refreshTemplates(qc);
       toast.success('Modelo excluído.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
@@ -165,8 +159,7 @@ function MessageTemplateModal({ template, onClose }: { template?: MessageTemplat
     },
     onMutate: () => toast.loading('Salvando modelo…'),
     onSuccess: (_r, _v, id) => {
-      void qc.invalidateQueries({ queryKey: messageTemplatesKey });
-      void qc.invalidateQueries({ queryKey: keys.quickReplies });
+      refreshTemplates(qc);
       toast.success('Modelo salvo.', { id });
       onClose();
     },

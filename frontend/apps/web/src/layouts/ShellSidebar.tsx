@@ -17,7 +17,6 @@ import { Menu } from '@orvya/ui/icons';
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarHeader,
   SidebarProvider,
   SidebarTrigger,
@@ -65,13 +64,11 @@ export function ShellProvider({
   headerHeight,
   topOffset = '0px',
   compact = false,
-  sidebarWidth = 'var(--size-sidebar-w)',
   children,
 }: {
   headerHeight: string;
   topOffset?: string;
   compact?: boolean;
-  sidebarWidth?: string;
   children: ReactNode;
 }) {
   const wide = useWide();
@@ -89,7 +86,7 @@ export function ShellProvider({
       }}
       style={
         {
-          '--sidebar-width': sidebarWidth,
+          '--sidebar-width': 'var(--size-sidebar-w)',
           '--shell-header-h': headerHeight,
           '--shell-top-offset': topOffset,
           '--shell-sidebar-width':
@@ -126,30 +123,21 @@ export function ShellMenuTrigger({ controls }: { controls: string }) {
  * Contador em azul claro de um item do menu lateral, o mesmo no escritório e no Super Admin: à direita do item no menu
  * expandido (desde 08/12/2026; antes, logo depois do rótulo) e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. É o contador sólido
  * (`Counter solid`) em azul claro, o mesmo dos dias do calendário da área de trabalho; o vermelho fica para o sino.
- * `label` completa o nome do item para leitores de tela (ex.: "a tratar"); `className` vai para os dois contadores.
+ * `label` completa o nome do item para leitores de tela.
  */
-
-export function ShellNavCount({
-  count,
-  label,
-  className,
-}: {
-  count?: number;
-  label?: string;
-  className?: string;
-}) {
+export function ShellNavCount({ count, label = 'a tratar' }: { count?: number; label?: string }) {
   if (!count) return null;
   return (
     <>
       <span className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">
-        <Counter value={count} tone="neutral" className={className} />
+        <Counter value={count} tone="neutral" />
         <span className="sr-only"> {label}</span>
       </span>
       <span
         data-slot="nav-badge"
         className="pointer-events-none absolute top-0.5 right-0.5 hidden group-data-[collapsible=icon]:block"
       >
-        <Counter value={count} tone="neutral" className={className} />
+        <Counter value={count} tone="neutral" />
         <span className="sr-only"> {label}</span>
       </span>
     </>
@@ -160,26 +148,15 @@ export function ShellNavCount({
 export function ShellSidebar({
   id,
   label,
-  home = '/app/workspace',
-  homeLabel = 'Orvya — Início',
   className,
-  footer,
   notice,
-  invertedLogo,
-  logo,
-  headerClassName,
   children,
 }: {
   id: string;
   label: string;
-  home?: string;
-  homeLabel?: string;
   className?: string;
-  footer?: ReactNode;
-  /** Aviso no fim do menu, acima do rodapé e visível também no menu recuado (ex.: teste grátis e assinatura). */ notice?: ReactNode;
-  /** Logotipo claro, para menus de fundo escuro. */ invertedLogo?: boolean;
-  /** Outro logo no topo do menu (ex.: SuperAdmin empilhado). */ logo?: ReactNode;
-  headerClassName?: string;
+  /** Aviso no fim do menu, visível também no menu recuado (ex.: teste grátis e assinatura). */
+  notice?: ReactNode;
   children: ReactNode;
 }) {
   const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
@@ -213,7 +190,6 @@ export function ShellSidebar({
         </div>
       )}
       {notice}
-      {footer && <SidebarFooter className="p-0 group-data-[collapsible=icon]:hidden">{footer}</SidebarFooter>}
     </>
   );
   if (isMobile)
@@ -255,20 +231,19 @@ export function ShellSidebar({
           <SidebarHeader
             className={cn(
               'h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-0 pb-2 md:px-6 lg:pr-2',
-              headerClassName,
               'group-data-[collapsible=icon]:h-[calc(var(--shell-header-h)+8px)] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-0 group-data-[collapsible=icon]:pb-2',
             )}
           >
             <Link
-              to={home}
+              to="/app/workspace"
               data-slot="logo-link"
               className={cn(
                 'flex min-w-0 items-center group-data-[collapsible=icon]:hidden',
-                !logo && HEADER_LOGO_OFFSET,
+                HEADER_LOGO_OFFSET,
               )}
-              aria-label={homeLabel}
+              aria-label="Orvya — Início"
             >
-              {logo ?? <Logo width={SIDEBAR_LOGO_WIDTH} inverted={invertedLogo} />}
+              <Logo width={SIDEBAR_LOGO_WIDTH} />
             </Link>
             {wide && (
               <Tooltip content={open ? 'Recolher menu' : 'Expandir menu'} side={open ? 'bottom' : 'right'}>

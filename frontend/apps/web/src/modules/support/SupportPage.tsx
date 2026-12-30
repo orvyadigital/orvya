@@ -199,8 +199,7 @@ function VideoModal({ video, onClose }: { video: Video; onClose: () => void }) {
 export default function SupportPage() {
   const q = useQuery({
     queryKey: ['public', 'settings'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<{ support: SupportLinks }>('/public/settings', undefined, { signal }),
+    queryFn: ({ signal }) => api.get<{ support: SupportLinks }>('/public/settings', undefined, { signal }),
     staleTime: 300_000,
   });
   const videos: Video[] = [...(q.data?.support?.videos ?? []).filter((v) => v?.url), ...SITE_VIDEOS];

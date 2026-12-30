@@ -50,10 +50,5 @@ export const plusMonthsClamped = (d: LocalDate, n: number): LocalDate => {
   const m = (c % 12) + 1;
   return compToDate(c, Math.min(p.d, daysInMonthYM(y, m)));
 };
-/** Dia da semana ISO: 1 = segunda … 6 = sábado, 7 = domingo. */
-export const isoWeekday = (d: LocalDate): number => {
-  const w = new Date(toEpochDay(d) * DAY_MS).getUTCDay();
-  return w === 0 ? 7 : w;
-};
 export const maxDate = (a: LocalDate, b: LocalDate): LocalDate => (a > b ? a : b);
 export const minDate = (a: LocalDate, b: LocalDate): LocalDate => (a < b ? a : b);

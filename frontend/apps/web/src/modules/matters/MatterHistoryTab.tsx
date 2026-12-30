@@ -1,5 +1,5 @@
 import { useRecordSelection } from '@/components/BulkTable';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
@@ -35,10 +35,11 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { usePerms } from '@/lib/auth';
+import { reducedMotion } from '@/lib/reducedMotion';
 import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
-import { instanceLabel, plural } from './types';
+import { INSTANCE_KIND_LABEL, instanceLabel } from './types';
 import { MovementModal } from './MatterSubFormModal';
 import {
   CourtDocumentLinks,
@@ -55,7 +56,7 @@ interface Page {
   total: number;
 }
 
-export type MovementActivityKind = 'DEADLINE' | 'HEARING' | 'TASK';
+type MovementActivityKind = 'DEADLINE' | 'HEARING' | 'TASK';
 
 /** Tempo do realce no andamento aberto pela notificação. */
 const FOCUS_MS = 2000;
@@ -64,7 +65,7 @@ const FOCUS_MS = 2000;
  * Separa o andamento como os tribunais exibem: nome do movimento (1ª linha em negrito no texto
  * importado), complemento e a linha final "Movimentado por", que vira coluna própria.
  */
-export function parseMovement(html: string) {
+function parseMovement(html: string) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const strong = doc.body.querySelector('strong, b')?.textContent?.trim() ?? '';
   doc.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
@@ -96,7 +97,7 @@ const MOVEMENT_KINDS: { label: string; test: RegExp; skip?: RegExp; tone: BadgeT
     tone: 'info',
   },
 ];
-export function movementKind(title: string) {
+function movementKind(title: string) {
   const name = title
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -318,7 +319,7 @@ export function MovementList({
   items: Movement[];
   caption: string;
   /**
-   * Processo dos andamentos (aba Andamentos e Visão geral): com ele, os documentos do tribunal já vêm listados, sem o
+   * Processo dos andamentos (abas Andamentos e Publicações): com ele, os documentos do tribunal já vêm listados, sem o
    * "+". Sem ele (Histórico geral, vários processos), cada andamento abre a sua lista pelo "+".
    */
   matterId?: string;
@@ -355,6 +356,11 @@ export function MovementList({
         ]
       : [],
   });
+  // O HTML só é lido de novo quando a lista muda, não a cada tecla da pesquisa ou linha marcada.
+  const parsedById = useMemo(
+    () => new Map(items.map((mv) => [mv.id, parseMovement(mv.contentHtml)])),
+    [items],
+  );
   const hasEvents = items.some((mv) => mv.eventNumber != null);
   // Recuo da primeira coluna de texto: Evento ou, sem ela, Data.
   const firstInset = canBulkDelete ? 'pl-0' : 'pl-(--movement-inset)';
@@ -370,8 +376,7 @@ export function MovementList({
     });
   useEffect(() => {
     if (!focusedId) return;
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    focusedRow.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+    focusedRow.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [focusedId]);
   return (
     // Sem rolagem horizontal: as colunas se reorganizam pelo container. Fora de cartões, a tabela fica num quadro com
@@ -407,7 +412,7 @@ export function MovementList({
         </TableHeader>
         <TableBody>
           {items.map((mv) => {
-            const parsed = parseMovement(mv.contentHtml);
+            const parsed = parsedById.get(mv.id)!;
             const by = mv.source === 'AUTOMATIC' ? parsed.by : (mv.responsibleName ?? mv.createdByName);
             const [day, time = ''] = dateTime(mv.occurredAt)
               .split(',')
@@ -598,7 +603,7 @@ function MovementActivityLinks({ movement }: { movement: Movement }) {
  * Abaixo de cada andamento do processo: a audiência criada a partir dele e a sugestão de audiência.
  * As sugestões vêm de consulta à parte porque consideram todos os andamentos, não só os listados.
  */
-export function useMovementHearings(matter: { id: string; title: string; cnjNumber: string | null }) {
+function useMovementHearings(matter: { id: string; title: string; cnjNumber: string | null }) {
   const suggestions = useQuery({
     queryKey: ['matters', matter.id, 'hearing-suggestions'],
     queryFn: ({ signal }) =>
@@ -742,10 +747,7 @@ export function MatterEvents({
     return () => window.clearTimeout(timer);
   }, [focusedId]);
   const instances = new Map(
-    matter.instances.map((i) => [
-      i.id,
-      `${i.kind === 'APPEAL' ? 'Recurso' : 'Desdobramento'} · ${instanceLabel(i.instance)}`,
-    ]),
+    matter.instances.map((i) => [i.id, `${INSTANCE_KIND_LABEL[i.kind]} · ${instanceLabel(i.instance)}`]),
   );
   return (
     <div className="min-w-0">

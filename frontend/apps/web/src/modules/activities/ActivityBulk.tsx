@@ -144,18 +144,12 @@ export function ActivityBulkScope({
     [byId],
   );
   const chosen = selected.map((id) => byId.get(id)).filter((a): a is Activity => !!a);
-  const allowed = (
-    rows: Activity[],
-    test: (p: ReturnType<typeof activityPermissions>, a: Activity) => boolean,
-  ) => rows.filter((a) => test(activityPermissions(a, perms), a));
+  type Test = (p: ReturnType<typeof activityPermissions>) => boolean;
+  const allowed = (rows: Activity[], test: Test) => rows.filter((a) => test(activityPermissions(a, perms)));
   /** Separa as atividades em que a ação se aplica (situação/tipo) das que faltam permissão. */
-  const pick = (
-    fits: (a: Activity) => boolean,
-    reason: string,
-    test: (p: ReturnType<typeof activityPermissions>) => boolean,
-  ) => {
+  const pick = (fits: (a: Activity) => boolean, reason: string, test: Test) => {
     const eligible = chosen.filter(fits);
-    const rows = allowed(eligible, (p) => test(p));
+    const rows = allowed(eligible, test);
     return {
       rows,
       skip: { denied: eligible.length - rows.length, ineligible: chosen.length - eligible.length, reason },

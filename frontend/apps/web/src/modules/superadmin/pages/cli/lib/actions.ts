@@ -39,11 +39,12 @@ import {
   X,
   type Icon,
 } from '../icons';
+import { windowOver } from '../kit/dialog';
 import type { MenuItem } from '../kit/UiDropdown';
 import { isMac, preferences, SIZES } from './preferences';
 import { actionOf, hintOf, pressed } from './shortcuts';
 import { SCHEMES } from './themes';
-import type { Workspace } from './workspace';
+import type { PanelName, Workspace } from './workspace';
 import type { Side } from './layout';
 
 /** Tudo o que a CLI faz, uma vez só: os menus, a paleta e o teclado usam a mesma lista. */
@@ -63,10 +64,10 @@ export interface Action {
 export function createActions(cli: Workspace) {
   const { ui, state, tab, session, divided } = cli;
   const term = () => session.value?.term;
-  const panel = (name: 'files' | 'commands' | 'history') => () =>
-    (ui.panel = ui.panel === name ? null : name);
+  const panel = (name: PanelName) => () => (ui.panel = ui.panel === name ? null : name);
   const last = () => session.value?.commands.filter((c) => c.code !== null).pop();
   const recording = () => session.value !== null && session.value.state.recording !== null;
+  const isDivided = () => divided.value;
 
   const list: Action[] = [
     {
@@ -410,11 +411,9 @@ export function createActions(cli: Workspace) {
       words: 'fechar encerrar',
     },
   ];
-  function isDivided() {
-    return divided.value;
-  }
 
-  const shown = computed(() => list.filter((action) => action.when?.() ?? true));
+  const fits = (action: Action) => action.when?.() ?? true;
+  const shown = computed(() => list.filter(fits));
   const byKey = new Map(list.map((action) => [action.key, action]));
 
   /** O foco vai ao terminal antes: a janela que a ação abrir o devolve a ele, e a próxima tecla nunca se perde num botão. */
@@ -430,7 +429,7 @@ export function createActions(cli: Workspace) {
       label: action.label,
       action: () => start(action),
       hint: hintOf(key),
-      hidden: !(action.when?.() ?? true),
+      hidden: !fits(action),
       ...(action.on ? { checked: action.on() } : {}),
       ...over,
     };
@@ -464,7 +463,7 @@ export function createActions(cli: Workspace) {
   /** Os atalhos, antes do terminal. Com uma janela aberta por cima, o teclado é dela. */
   function onKey(e: KeyboardEvent): void {
     const combination = pressed(e);
-    if (!combination || document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 1) return;
+    if (!combination || windowOver()) return;
     const [, alt, key] = /^(Alt|Ctrl)\+(\w+)$/.exec(combination) ?? [];
     let run: (() => void) | undefined;
     if (alt === (isMac ? 'Ctrl' : 'Alt') && /^[1-9]$/.test(key)) {

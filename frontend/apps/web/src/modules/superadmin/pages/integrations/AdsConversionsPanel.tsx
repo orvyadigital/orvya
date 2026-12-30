@@ -242,9 +242,13 @@ export function AdsConversionsPanel() {
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (!form) return <Skeleton count={6} />;
   const ro = !perms.canWrite;
-  const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const { origin } = window.location;
   const g = form.google;
-  const setGoogle = (patch: Partial<GoogleDestination>) => setForm({ ...form, google: { ...g, ...patch } });
+  const setDestination = <K extends 'google' | 'microsoft' | 'meta'>(
+    key: K,
+    patch: Partial<ConversionSettingsView[K]>,
+  ) => setForm({ ...form, [key]: { ...form[key], ...patch } });
+  const setGoogle = (patch: Partial<GoogleDestination>) => setDestination('google', patch);
   const dirty = JSON.stringify(form) !== JSON.stringify(q.data) || Object.values(secrets).some(Boolean);
   const summary = outbox.data?.summary;
   const dot = (on: boolean) => (
@@ -269,7 +273,7 @@ export function AdsConversionsPanel() {
               id={`${key}-user`}
               value={form[key].fileUser}
               disabled={ro}
-              onChange={(e) => setForm({ ...form, [key]: { ...form[key], fileUser: e.target.value } })}
+              onChange={(e) => setDestination(key, { fileUser: e.target.value })}
             />
           </Field>
           <Field
@@ -672,7 +676,7 @@ export function AdsConversionsPanel() {
                 checked={form.meta.enabled}
                 disabled={ro}
                 label="Ligado"
-                onChange={(enabled) => setForm({ ...form, meta: { ...form.meta, enabled } })}
+                onChange={(enabled) => setDestination('meta', { enabled })}
               />
             }
           >
@@ -684,7 +688,7 @@ export function AdsConversionsPanel() {
                     inputMode="numeric"
                     value={form.meta.datasetId}
                     disabled={ro}
-                    onChange={(e) => setForm({ ...form, meta: { ...form.meta, datasetId: e.target.value } })}
+                    onChange={(e) => setDestination('meta', { datasetId: e.target.value })}
                   />
                 </Field>
                 <Field
@@ -709,9 +713,7 @@ export function AdsConversionsPanel() {
                     id="meta-test"
                     value={form.meta.testEventCode}
                     disabled={ro}
-                    onChange={(e) =>
-                      setForm({ ...form, meta: { ...form.meta, testEventCode: e.target.value } })
-                    }
+                    onChange={(e) => setDestination('meta', { testEventCode: e.target.value })}
                   />
                 </Field>
               </FormRow>
@@ -719,16 +721,14 @@ export function AdsConversionsPanel() {
                 label="Enviar só de quem chegou por um anúncio da Meta (fbclid)"
                 checked={form.meta.onlyAdClicks}
                 disabled={ro}
-                onCheckedChange={(checked) =>
-                  setForm({ ...form, meta: { ...form.meta, onlyAdClicks: checked === true } })
-                }
+                onCheckedChange={(checked) => setDestination('meta', { onlyAdClicks: checked === true })}
               />
             </div>
           </Card>
           <EventNames
             value={form.meta.names}
             disabled={ro}
-            onChange={(names) => setForm({ ...form, meta: { ...form.meta, names } })}
+            onChange={(names) => setDestination('meta', { names })}
           />
           {saveBar}
         </>
@@ -744,7 +744,7 @@ export function AdsConversionsPanel() {
                 checked={form.microsoft.enabled}
                 disabled={ro}
                 label="Ligado"
-                onChange={(enabled) => setForm({ ...form, microsoft: { ...form.microsoft, enabled } })}
+                onChange={(enabled) => setDestination('microsoft', { enabled })}
               />
             }
           />
@@ -752,7 +752,7 @@ export function AdsConversionsPanel() {
           <EventNames
             value={form.microsoft.names}
             disabled={ro}
-            onChange={(names) => setForm({ ...form, microsoft: { ...form.microsoft, names } })}
+            onChange={(names) => setDestination('microsoft', { names })}
           />
           {saveBar}
         </>

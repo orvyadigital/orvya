@@ -14,17 +14,15 @@ import { cacheTitleItem, titleItemsPath } from './title-items';
 export function TitleItemModal({
   type,
   item,
-  initialName,
   onClose,
   onSaved,
 }: {
   type: ActivityTitleType;
   item?: ActivityTitleItem;
-  initialName?: string;
   onClose: () => void;
   onSaved?: (item: ActivityTitleItem) => void;
 }) {
-  const [name, setName] = useState(item?.name ?? initialName ?? '');
+  const [name, setName] = useState(item?.name ?? '');
   const [defaultDescription, setDefaultDescription] = useState(item?.defaultDescription ?? '');
   const [descriptionError, setDescriptionError] = useState<string>();
   const [error, setError] = useState<string>();
@@ -45,8 +43,10 @@ export function TitleItemModal({
       onClose();
     },
     onError: (e, _v, id) => {
-      if (e instanceof ApiError) setError(e.fieldErrors.name);
-      if (e instanceof ApiError) setDescriptionError(e.fieldErrors.defaultDescription);
+      if (e instanceof ApiError) {
+        setError(e.fieldErrors.name);
+        setDescriptionError(e.fieldErrors.defaultDescription);
+      }
       toast.error(errorMessage(e), { id });
     },
   });
@@ -103,7 +103,7 @@ export function TitleItemModal({
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                if (!save.isPending) submit();
+                submit();
               }
             }}
           />

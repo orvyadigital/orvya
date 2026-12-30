@@ -27,7 +27,6 @@ import {
   ALL_OFFICES,
   EFFORT_LABEL,
   MODEL_LABEL,
-  POLICY_KEY,
   PRICE_LABEL,
   ROUTE_HINT,
   ROUTE_LABEL,
@@ -41,6 +40,7 @@ import {
   type RouteConfig,
   type RouteName,
 } from './types';
+import { usePolicyDraft, wholeNumber } from './queries';
 
 interface SettingsResponse {
   settings: CaptainSettingsView;
@@ -69,18 +69,42 @@ export function SettingsTab() {
   );
 }
 
+const useCaptainSettings = () =>
+  useQuery({
+    queryKey: SETTINGS_KEY,
+    queryFn: ({ signal }) => api.get<SettingsResponse>('/superadmin/captain/settings', undefined, { signal }),
+  });
+
+/** Teste da chave ou do token salvos: mostra o resultado e atualiza as configurações com o que o servidor devolve. */
+function useSettingsTest(path: string) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [testing, setTesting] = useState(false);
+  const test = async () => {
+    setTesting(true);
+    try {
+      const r = await api.post<TestResponse>(path, {});
+      qc.setQueryData(SETTINGS_KEY, { settings: r.settings });
+      if (r.ok) toast.success(r.message);
+      else toast.error(r.message);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setTesting(false);
+    }
+  };
+  return { testing, test };
+}
+
 function KeyCard() {
   const { canWrite } = useSaPerms();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: SETTINGS_KEY,
-    queryFn: ({ signal }) => api.get<SettingsResponse>('/superadmin/captain/settings', undefined, { signal }),
-  });
+  const q = useCaptainSettings();
   const [key, setKey] = useState('');
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
+  const { testing, test } = useSettingsTest('/superadmin/captain/settings/test');
 
   if (q.isLoading) return <Skeleton height={160} />;
   const s = q.data?.settings;
@@ -106,20 +130,6 @@ function KeyCard() {
       toast.error(errorMessage(e));
     } finally {
       setSaving(false);
-    }
-  };
-
-  const test = async () => {
-    setTesting(true);
-    try {
-      const r = await api.post<TestResponse>('/superadmin/captain/settings/test', {});
-      qc.setQueryData(SETTINGS_KEY, { settings: r.settings });
-      if (r.ok) toast.success(r.message);
-      else toast.error(r.message);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setTesting(false);
     }
   };
 
@@ -218,13 +228,10 @@ function SubscriptionCard() {
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: SETTINGS_KEY,
-    queryFn: ({ signal }) => api.get<SettingsResponse>('/superadmin/captain/settings', undefined, { signal }),
-  });
+  const q = useCaptainSettings();
   const [token, setToken] = useState('');
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
+  const { testing, test } = useSettingsTest('/superadmin/captain/settings/subscription/test');
 
   const sub = q.data?.settings.subscription;
   if (!sub) return null;
@@ -240,20 +247,6 @@ function SubscriptionCard() {
       return false;
     } finally {
       setSaving(false);
-    }
-  };
-
-  const test = async () => {
-    setTesting(true);
-    try {
-      const r = await api.post<TestResponse>('/superadmin/captain/settings/subscription/test', {});
-      qc.setQueryData(SETTINGS_KEY, { settings: r.settings });
-      if (r.ok) toast.success(r.message);
-      else toast.error(r.message);
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setTesting(false);
     }
   };
 
@@ -464,18 +457,8 @@ function MiniField({
 function AnswersCard() {
   const { canWrite } = useSaPerms();
   const toast = useToast();
-  const qc = useQueryClient();
-  const q = useQuery({
-    queryKey: POLICY_KEY,
-    queryFn: ({ signal }) =>
-      api.get<{ policy: OfficePolicyView }>('/superadmin/captain/offices/policy', undefined, { signal }),
-  });
-  const [draft, setDraft] = useState<OfficePolicyView | null>(null);
-  const [saving, setSaving] = useState(false);
+  const { q, draft, setDraft, saving, save } = usePolicyDraft();
   const [refreshing, setRefreshing] = useState(false);
-  useEffect(() => {
-    if (q.data) setDraft(q.data.policy);
-  }, [q.data]);
 
   if (q.isLoading) return <Skeleton height={200} />;
   if (q.isError || !draft)
@@ -494,10 +477,9 @@ function AnswersCard() {
   const setPrice = (model: string, patch: Partial<ModelPrice>) =>
     setDraft((d) => (d ? { ...d, prices: { ...d.prices, [model]: { ...d.prices[model], ...patch } } } : d));
 
-  const save = async () => {
-    setSaving(true);
-    try {
-      const r = await api.put<{ policy: OfficePolicyView }>('/superadmin/captain/offices/policy', {
+  const saveOptions = () =>
+    save(
+      {
         enabled: draft.enabled,
         routes: draft.routes,
         prices: draft.prices,
@@ -505,16 +487,9 @@ function AnswersCard() {
         defaultCredits: draft.defaultCredits,
         defaultDocuments: draft.defaultDocuments,
         defaultAssistants: draft.defaultAssistants,
-      });
-      qc.setQueryData(POLICY_KEY, r);
-      void qc.invalidateQueries({ queryKey: ['sa', 'captain', 'offices', 'list'] });
-      toast.success('Opções do Orvya IA salvas.');
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setSaving(false);
-    }
-  };
+      },
+      'Opções do Orvya IA salvas.',
+    );
 
   /** Busca os modelos na Anthropic; o que a pessoa já mudou na tela e ainda não salvou continua como está. */
   const refreshModels = async () => {
@@ -557,7 +532,7 @@ function AnswersCard() {
   ];
   const routes: RouteName[] = ['standard', 'strong', 'light', 'publications', 'fallback'];
   const saveButton = canWrite && (
-    <Button loading={saving} onClick={() => void save()}>
+    <Button loading={saving} onClick={() => void saveOptions()}>
       Salvar opções
     </Button>
   );
@@ -710,7 +685,7 @@ function AnswersCard() {
                   inputMode="numeric"
                   disabled={!canWrite}
                   value={String(draft.credit.marginPct)}
-                  onChange={(e) => setCredit({ marginPct: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                  onChange={(e) => setCredit({ marginPct: wholeNumber(e.target.value) })}
                 />
               </MiniField>
               <MiniField label="Câmbio" htmlFor="captain-credit-fx" hint="R$ por US$">
@@ -750,7 +725,7 @@ function AnswersCard() {
                   inputMode="numeric"
                   disabled={!canWrite}
                   value={String(draft.defaultCredits)}
-                  onChange={(e) => set({ defaultCredits: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                  onChange={(e) => set({ defaultCredits: wholeNumber(e.target.value) })}
                 />
               </MiniField>
               <MiniField label="Documentos" htmlFor="captain-documents" hint="Na base de conhecimento">
@@ -759,7 +734,7 @@ function AnswersCard() {
                   inputMode="numeric"
                   disabled={!canWrite}
                   value={String(draft.defaultDocuments)}
-                  onChange={(e) => set({ defaultDocuments: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                  onChange={(e) => set({ defaultDocuments: wholeNumber(e.target.value) })}
                 />
               </MiniField>
               <MiniField label="Assistentes" htmlFor="captain-assistants">
@@ -768,7 +743,7 @@ function AnswersCard() {
                   inputMode="numeric"
                   disabled={!canWrite}
                   value={String(draft.defaultAssistants)}
-                  onChange={(e) => set({ defaultAssistants: Number(e.target.value.replace(/\D/g, '') || 0) })}
+                  onChange={(e) => set({ defaultAssistants: wholeNumber(e.target.value) })}
                 />
               </MiniField>
             </div>

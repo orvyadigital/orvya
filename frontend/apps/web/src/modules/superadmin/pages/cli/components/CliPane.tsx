@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { ArrowDown, Maximize, Minimize, Users, X } from '../icons';
 import { UiButton } from '../kit/UiButton';
+import { LINE } from '../kit/UiDropdown';
 import { UiProgress } from '../kit/UiProgress';
 import { preferences } from '../lib/preferences';
 import { observer } from '../lib/reactive';
@@ -63,23 +64,22 @@ const PaneOf = observer(function PaneOf({ session }: { session: Session }) {
       void cli.copy(term.getSelection());
       return term.clearSelection();
     }
-    const line = { divider: true, label: '' };
     cli.popup(e.clientX, e.clientY, [
       actions.item('text.copy', { disabled: !term.hasSelection() }),
       actions.item('text.paste'),
       actions.item('text.all'),
       actions.item('text.search'),
-      line,
+      LINE,
       actions.item('pane.right'),
       actions.item('pane.down'),
       actions.item('pane.zoom', {
         checked: undefined,
         label: cli.tab.value?.zoomed ? 'Voltar aos painéis' : 'Ampliar este painel',
       }),
-      line,
+      LINE,
       actions.item('text.clear'),
       actions.item('text.save'),
-      line,
+      LINE,
       actions.item('pane.close', { danger: true }),
     ]);
   };

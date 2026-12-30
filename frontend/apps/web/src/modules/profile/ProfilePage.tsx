@@ -1,6 +1,5 @@
 import { Input as FileInput } from '@orvya/ui/shadcn/input';
 import { useEditorGuard } from '@/lib/useEditorGuard';
-import { useDraftGuard } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -28,16 +27,12 @@ import {
   TextInput,
   masks,
   useConfirm,
+  useDraftGuard,
   useToast,
 } from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { cn } from '@orvya/ui/lib/utils';
-import {
-  emailPrefEnabled,
-  profileSchema,
-  TIMEZONE_OPTIONS,
-  type ProfileInput,
-} from '@orvya/shared';
+import { emailPrefEnabled, profileSchema, TIMEZONE_OPTIONS, type ProfileInput } from '@orvya/shared';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { myPhotoChanged, useMyPhoto } from '@/lib/myPhoto';
@@ -535,6 +530,14 @@ interface PreferencesDto {
   widgetsConfig: Record<string, boolean>;
 }
 
+const PREFERENCES_KEY = ['me', 'preferences'];
+
+const usePreferences = () =>
+  useQuery({
+    queryKey: PREFERENCES_KEY,
+    queryFn: ({ signal }) => api.get<PreferencesDto>('/me/preferences', undefined, { signal }),
+  });
+
 /** Aviso quando os e-mails do Orvya para o endereço da conta estão voltando (endereço bloqueado por devolução). */
 function EmailBounceNotice() {
   const toast = useToast();
@@ -586,11 +589,7 @@ function NotificationsTab() {
   const prefs = PREFS.filter(
     (p) => (p.key !== 'odsign' || odsignEnabled) && (p.key !== 'whatsapp' || whatsappEnabled),
   );
-  const q = useQuery({
-    queryKey: ['me', 'preferences'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<PreferencesDto>('/me/preferences', undefined, { signal }),
-  });
+  const q = usePreferences();
   const [draft, setDraft] = useState<Prefs | null>(null);
   useEffect(() => {
     if (q.data && !editor.dirty) {
@@ -599,10 +598,11 @@ function NotificationsTab() {
     }
   }, [q.data]);
   const save = useMutation({
-    mutationFn: () => api.put<PreferencesDto>('/me/preferences', { notificationPrefs: withoutPush(draft ?? {}) }),
+    mutationFn: () =>
+      api.put<PreferencesDto>('/me/preferences', { notificationPrefs: withoutPush(draft ?? {}) }),
     onMutate: () => toast.loading('Salvando preferências de notificação…'),
     onSuccess: (d, _v, id) => {
-      qc.setQueryData(['me', 'preferences'], d);
+      qc.setQueryData(PREFERENCES_KEY, d);
       qc.invalidateQueries({ queryKey: ME_KEY });
       editor.commit();
       toast.success('Preferências de notificação salvas.', { id });
@@ -626,13 +626,7 @@ function NotificationsTab() {
       <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {prefs.map((p) => (
-          <Card
-            key={p.key}
-            title={p.label}
-            icon={<Icon name={p.icon} />}
-            meta={p.hint}
-            className="h-full"
-          >
+          <Card key={p.key} title={p.label} icon={<Icon name={p.icon} />} meta={p.hint} className="h-full">
             <RadioGroup
               vertical
               ariaLabel={p.label}
@@ -662,11 +656,7 @@ function NotificationsTab() {
 export function CalendarTab() {
   const toast = useToast();
   const qc = useQueryClient();
-  const prefs = useQuery({
-    queryKey: ['me', 'preferences'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<PreferencesDto>('/me/preferences', undefined, { signal }),
-  });
+  const prefs = usePreferences();
   const ical = useQuery({
     queryKey: ['me', 'ical'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -683,7 +673,7 @@ export function CalendarTab() {
     mutationFn: () => api.put<PreferencesDto>('/me/preferences', { timezone: tz }),
     onMutate: () => toast.loading('Salvando fuso horário…'),
     onSuccess: (d, _v, id) => {
-      qc.setQueryData(['me', 'preferences'], d);
+      qc.setQueryData(PREFERENCES_KEY, d);
       qc.invalidateQueries({ queryKey: ME_KEY });
       editor.commit();
       toast.success('Fuso horário atualizado.', { id });
@@ -692,6 +682,11 @@ export function CalendarTab() {
   });
   const editor = useEditorGuard(tz, saveTz.isPending, true, prefs.data?.timezone);
   if (prefs.isError) return <ErrorCard error={prefs.error} onRetry={() => prefs.refetch()} />;
+  const discard = () =>
+    editor.close(() => {
+      editor.hydrate();
+      setTz(prefs.data?.timezone ?? '');
+    });
   const tzOptions =
     TIMEZONE_OPTIONS.some((o) => o.value === tz) || !tz
       ? TIMEZONE_OPTIONS
@@ -699,15 +694,7 @@ export function CalendarTab() {
   return (
     <>
       <Card title="Fuso horário">
-        <RemoteUpdateNotice
-          visible={editor.remoteChanged}
-          onReview={() =>
-            void editor.close(() => {
-              editor.hydrate();
-              setTz(prefs.data?.timezone ?? '');
-            })
-          }
-        />
+        <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
         <div className="row" style={{ alignItems: 'flex-end' }}>
           {/* No celular o seletor ocupa a linha toda e os botões descem; lado a lado, sobrava pouco para o nome do fuso.
               O título do cartão já nomeia o campo: o rótulo fica só para os leitores de tela. */}
@@ -720,16 +707,7 @@ export function CalendarTab() {
               options={tzOptions}
             />
           </div>
-          <Button
-            variant="cancel"
-            disabled={saveTz.isPending}
-            onClick={() =>
-              editor.close(() => {
-                editor.hydrate();
-                setTz(prefs.data?.timezone ?? '');
-              })
-            }
-          >
+          <Button variant="cancel" disabled={saveTz.isPending} onClick={() => void discard()}>
             Cancelar
           </Button>
           <Button
@@ -919,7 +897,7 @@ function StepsModalButton({
   calendar: string;
   icon: ReactNode;
   steps: { title: string; text: ReactNode }[];
-  note?: string;
+  note: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -969,7 +947,7 @@ function StepsModalButton({
               </li>
             ))}
           </ol>
-          {note && <Banner tone="gray">{note}</Banner>}
+          <Banner tone="gray">{note}</Banner>
         </div>
       </Modal>
     </>

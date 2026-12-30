@@ -10,12 +10,13 @@ import {
   SettingsForm,
   Status,
   TestButton,
+  number,
+  periodOf,
   testRow,
   usd,
   useData,
   when,
   type Page,
-  type Period,
   type Test,
 } from './common';
 type Captcha = {
@@ -49,8 +50,7 @@ type Solve = {
 };
 export default function CaptchaPage() {
   const f = useQueryFilters({ period: '7d' });
-  const period = (['24h', '7d', '30d', 'all'].includes(f.values.period) ? f.values.period : '7d') as Period;
-  const setPeriod = (value: Period) => f.set({ period: value });
+  const period = periodOf(f.values.period);
   const [page, setPage] = useState(1);
   const q = useData<Captcha>('/captcha', { period });
   // O contrato do histórico não recebe período; declarar seu escopo junto à lista.
@@ -89,7 +89,7 @@ export default function CaptchaPage() {
             meta={d.message}
             action={
               <>
-                <PeriodSelect value={period} onChange={setPeriod} />
+                <PeriodSelect value={period} onChange={(value) => f.set({ period: value })} />
                 <OfficialLink href="https://2captcha.com/" label="Abrir 2Captcha" />
               </>
             }
@@ -102,9 +102,9 @@ export default function CaptchaPage() {
               ],
               ['Gasto hoje (US$)', usd(d.budget.spentTodayUsd)],
               ['Gasto no mês (US$)', usd(d.budget.spentMonthUsd)],
-              ['Resolvidos no período', d.stats.solved.toLocaleString('pt-BR')],
-              ['Falhas e recusas no período', d.stats.failed.toLocaleString('pt-BR')],
-              ['Recusados pelo tribunal no período', d.stats.rejected.toLocaleString('pt-BR')],
+              ['Resolvidos no período', number(d.stats.solved)],
+              ['Falhas e recusas no período', number(d.stats.failed)],
+              ['Recusados pelo tribunal no período', number(d.stats.rejected)],
               ['Custo no período (US$)', usd(d.stats.costUsd)],
               ['Último uso', when(d.lastUsedAt)],
               testRow(d.lastTest),

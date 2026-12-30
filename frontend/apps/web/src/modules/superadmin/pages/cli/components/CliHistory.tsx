@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Play, RefreshCw } from '../icons';
-import { Tip } from '../kit/Tip';
 import { UiButton } from '../kit/UiButton';
 import type { MenuItem } from '../kit/UiDropdown';
+import { UiIconButton } from '../kit/UiIconButton';
 import { UiRowMenu } from '../kit/UiRowMenu';
 import { UiSearchInput } from '../kit/UiSearchInput';
 import { UiSpinner } from '../kit/UiSpinner';
@@ -46,16 +46,9 @@ export const CliHistory = observer(function CliHistory() {
             placeholder="Pesquisar"
             label="Pesquisar no histórico"
           />
-          <Tip text="Atualizar" side="bottom">
-            <button
-              type="button"
-              className="ods-icon-button"
-              aria-label="Atualizar o histórico"
-              onClick={load}
-            >
-              <RefreshCw size={20} />
-            </button>
-          </Tip>
+          <UiIconButton label="Atualizar o histórico" tip="Atualizar" onClick={load}>
+            <RefreshCw size={20} />
+          </UiIconButton>
         </div>
       </div>
       <div className="ods-cli-list">
@@ -80,16 +73,14 @@ export const CliHistory = observer(function CliHistory() {
                   {c.at && <span className="ods-list-detail">{dateAndTime(c.at)}</span>}
                 </span>
               </button>
-              <Tip text="Executar" side="left">
-                <button
-                  type="button"
-                  className="ods-icon-button"
-                  aria-label={`Executar ${c.command.slice(0, 60)}`}
-                  onClick={() => cli.run(c.command)}
-                >
-                  <Play size={20} />
-                </button>
-              </Tip>
+              <UiIconButton
+                label={`Executar ${c.command.slice(0, 60)}`}
+                tip="Executar"
+                side="left"
+                onClick={() => cli.run(c.command)}
+              >
+                <Play size={20} />
+              </UiIconButton>
               <UiRowMenu items={menu(c)} label={`Ações para ${c.command.slice(0, 60)}`} />
             </li>
           ))}

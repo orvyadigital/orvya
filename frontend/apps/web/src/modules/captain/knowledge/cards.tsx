@@ -5,7 +5,6 @@
 
 import type { ReactNode } from 'react';
 import { Icon, RowMenu, type IconName, type MenuItem } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
 
 /** A pilha de cartões de uma seção. */
 export function CardList({
@@ -14,15 +13,13 @@ export function CardList({
   children,
 }: {
   label: string;
-  empty?: ReactNode;
-  children: ReactNode;
+  empty: ReactNode;
+  children: ReactNode[];
 }) {
-  const items = Array.isArray(children) ? children.filter(Boolean) : children;
-  const isEmpty = Array.isArray(items) ? items.length === 0 : !items;
-  if (isEmpty && empty) return <>{empty}</>;
+  if (!children.length) return empty;
   return (
     <ul aria-label={label} className="m-0 flex list-none flex-col gap-4 p-0">
-      {items}
+      {children}
     </ul>
   );
 }
@@ -33,25 +30,20 @@ export function CardList({
  */
 export function KnowledgeCard({
   title,
-  titleId,
   onOpen,
   menu,
   menuLabel,
   body,
   meta,
-  footer,
 }: {
   title: ReactNode;
-  titleId?: string;
   onOpen?: () => void;
-  menu?: MenuItem[];
-  menuLabel?: string;
+  menu: MenuItem[];
+  menuLabel: string;
   /** Texto do item, quando ele tem um (a resposta de uma pergunta, por exemplo). */
   body?: ReactNode;
   /** A linha miúda de baixo: quem é o assistente, de onde veio, quando foi. */
   meta?: ReactNode;
-  /** Linha extra no pé do cartão, fora da área de conteúdo (um aviso, um botão). */
-  footer?: ReactNode;
 }) {
   return (
     <li className="flex w-full flex-col rounded-xl border border-border bg-card">
@@ -60,18 +52,15 @@ export function KnowledgeCard({
           {onOpen ? (
             <button
               type="button"
-              id={titleId}
               onClick={onOpen}
               className="m-0 min-w-0 border-0 bg-transparent p-0 text-left text-base font-normal text-primary cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none"
             >
               {title}
             </button>
           ) : (
-            <span id={titleId} className="min-w-0 text-base font-normal text-primary">
-              {title}
-            </span>
+            <span className="min-w-0 text-base font-normal text-primary">{title}</span>
           )}
-          {menu && menu.length > 0 && <RowMenu items={menu} label={menuLabel ?? 'Ações do item'} />}
+          <RowMenu items={menu} label={menuLabel} />
         </div>
         {body}
         {meta && (
@@ -80,26 +69,15 @@ export function KnowledgeCard({
           </div>
         )}
       </div>
-      {footer}
     </li>
   );
 }
 
 /** Um dado na linha de baixo do cartão: ícone e texto, como no Chatwoot. */
-export function CardMeta({
-  icon,
-  children,
-  title,
-  className,
-}: {
-  icon?: IconName;
-  children: ReactNode;
-  title?: string;
-  className?: string;
-}) {
+export function CardMeta({ icon, children, title }: { icon: IconName; children: ReactNode; title?: string }) {
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)} title={title}>
-      {icon && <Icon name={icon} size="xs" aria-hidden className="shrink-0" />}
+    <span className="inline-flex min-w-0 items-center gap-1.5" title={title}>
+      <Icon name={icon} size="xs" aria-hidden className="shrink-0" />
       <span className="truncate">{children}</span>
     </span>
   );

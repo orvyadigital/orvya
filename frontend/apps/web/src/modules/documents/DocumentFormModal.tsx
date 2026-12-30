@@ -12,7 +12,6 @@ import {
   FileDrop,
   Modal,
   RichTextEditor,
-  Select,
   Spinner,
   Textarea,
   TextInput,
@@ -22,7 +21,6 @@ import {
 import {
   DOCUMENT_DESCRIPTION_MAX,
   documentFileFieldsSchema,
-  documentFromTemplateSchema,
   documentLinkSchema,
   documentUpdateSchema,
   UPLOAD_LIMITS,
@@ -33,7 +31,7 @@ import { api } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { LinkFields, linkIds, linkOption, useContextLinks } from '../billing/shared';
 import { changedFields, useFormErrors } from '@/lib/forms';
-import type { DocumentItem, DocumentTemplate } from './types';
+import type { DocumentItem } from './types';
 
 const TITLES = {
   DOCUMENT_FILE: ['Adicionar documento', 'Editar documento'],
@@ -41,7 +39,7 @@ const TITLES = {
   DOCUMENT_STANDARD: ['Adicionar documento padrão', 'Editar documento padrão'],
 } as const;
 
-/** Documento: arquivo (upload múltiplo), link ou documento padrão a partir de modelo (doc 01 §3.15). */
+/** Documento: arquivo (upload múltiplo), link ou documento padrão, que nasce em Gerar documento (doc 01 §3.15). */
 export default function DocumentFormModal(props: QuickAddProps) {
   if (props.kind === 'DOCUMENT_STANDARD' && !props.context.editId)
     return <GeneratedDocumentForm {...props} />;
@@ -60,20 +58,12 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [description, setDescription] = useState('');
   const [url, setUrl] = useState('');
-  const [templateId, setTemplateId] = useState('');
-  const [step, setStep] = useState<1 | 2>(1);
-  const [html, setHtml] = useState('');
-  const [savedId, setSavedId] = useState<string | null>(editId ?? null);
+  // Conteúdo do documento padrão; nulo até o documento aberto preencher o formulário.
+  const [html, setHtml] = useState<string | null>(null);
   // O documento como estava quando preencheu o formulário: a edição manda só o que difere dele.
   const opened = useRef<Partial<DocumentItem>>({});
   const { errors, setErrors, validate, apiError, clear } = useFormErrors();
 
-  const templates = useQuery({
-    queryKey: ['documents', 'templates'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<DocumentTemplate[]>('/document-templates', undefined, { signal }),
-    enabled: kind === 'DOCUMENT_STANDARD' && !editId,
-  });
   const existing = useQuery({
     queryKey: ['documents', 'edit', editId],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -99,10 +89,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     setClient(d.contact ? { id: d.contact.id, label: d.contact.name } : null);
     const m = members.find((x) => x.userId === d.responsibleId);
     setResponsible({ id: d.responsibleId, label: m?.name ?? '' });
-    if (d.kind === 'STANDARD' && !d.fileName) {
-      setHtml(d.contentHtml ?? '');
-      setStep(2);
-    }
+    if (d.kind === 'STANDARD' && !d.fileName) setHtml(d.contentHtml ?? '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [existing.data]);
 
@@ -190,69 +177,24 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     onError: (e) => apiError(e, toastId),
   });
 
-  const render = useMutation({
-    mutationFn: async () => {
-      const errs: Record<string, string> = {};
-      if (!templateId) errs.templateId = 'Obrigatório';
-      if (!description.trim()) errs.title = 'Obrigatório';
-      if (!client) errs.contactId = 'Obrigatório';
-      if (!responsible) errs.responsibleId = 'Obrigatório';
-      if (Object.keys(errs).length) {
-        setErrors(errs);
-        toast.error('Revise os campos indicados');
-        return null;
-      }
-      saving('Preparando o documento a partir do modelo…');
-      return api.post<{ contentHtml: string }>(`/document-templates/${templateId}/render`, {
-        ...linkIds(link),
-        clientId: client!.id,
-      });
-    },
-    onSuccess: (r) => {
-      if (!r) return;
-      // Etapa intermediária: o conteúdo aparece no editor, sem aviso de conclusão.
-      toast.dismiss(toastId);
-      setErrors({});
-      setHtml(r.contentHtml);
-      setStep(2);
-    },
-    onError: (e) => apiError(e, toastId),
-  });
-
-  /** Salva o documento padrão (cria na primeira vez) e devolve o id. */
-  const persistStandard = async (message: string): Promise<string | null> => {
-    if (savedId) {
-      const body = validate(documentUpdateSchema, { description, contentHtml: html, ...links() });
-      if (!body) return null;
-      saving(message);
-      const changes = changedFields(body, opened.current);
-      await api.put(`/documents/${savedId}`, changes);
-      // A próxima gravação (baixar de novo, por exemplo) parte do que ficou salvo agora. Não da resposta: o que outra
-      // pessoa mudou voltaria como alteração daqui.
-      opened.current = { ...opened.current, ...changes } as Partial<DocumentItem>;
-      return savedId;
-    }
-    const body = validate(documentFromTemplateSchema, {
-      templateId,
-      title: description,
-      contentHtml: html,
-      ...linkIds(link),
-      clientId: client?.id ?? '',
-      responsibleId: responsible?.id ?? null,
-    });
-    if (!body) return null;
+  /** Salva o documento padrão aberto; `false` quando a validação local recusa. */
+  const persistStandard = async (message: string) => {
+    const body = validate(documentUpdateSchema, { description, contentHtml: html, ...links() });
+    if (!body) return false;
     saving(message);
-    const d = await api.post<DocumentItem>('/documents/from-template', body);
-    opened.current = d;
-    setSavedId(d.id);
-    return d.id;
+    const changes = changedFields(body, opened.current);
+    await api.put(`/documents/${editId}`, changes);
+    // A próxima gravação (baixar de novo, por exemplo) parte do que ficou salvo agora. Não da resposta: o que outra
+    // pessoa mudou voltaria como alteração daqui.
+    opened.current = { ...opened.current, ...changes } as Partial<DocumentItem>;
+    return true;
   };
 
   const saveStandard = useMutation({
     mutationFn: () => persistStandard('Salvando documento…'),
-    onSuccess: (id) => {
-      if (!id) return;
-      done(editId ? 'O documento foi alterado.' : 'O documento foi salvo.', { id });
+    onSuccess: (saved) => {
+      if (!saved) return;
+      done('O documento foi alterado.', { id: editId });
       editor.commit();
       onClose();
     },
@@ -260,10 +202,13 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   });
   const download = useMutation({
     mutationFn: async (format: 'pdf' | 'docx') => {
-      const id = await persistStandard(`Salvando documento e gerando ${format.toUpperCase()}…`);
-      if (!id) return;
+      if (!(await persistStandard(`Salvando documento e gerando ${format.toUpperCase()}…`))) return;
       qc.invalidateQueries({ queryKey: ['documents'] });
-      await api.download(`/documents/${id}/export`, { format }, `${description || 'documento'}.${format}`);
+      await api.download(
+        `/documents/${editId}/export`,
+        { format },
+        `${description || 'documento'}.${format}`,
+      );
       return true;
     },
     onSuccess: (downloaded) => {
@@ -273,17 +218,17 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   });
 
   const editor = useEditorGuard(
-    { kind, link, client, responsible, files, description, url, templateId, html },
+    { kind, link, client, responsible, files, description, url, html },
     saveFile.isPending || saveLink.isPending || saveStandard.isPending || download.isPending,
   );
   const requestClose = () => editor.close(onClose);
 
   const title = TITLES[kind]?.[editId ? 1 : 0] ?? 'Documento';
-  const descField = (label = 'Descrição') => (
+  const descField = (
     <Field
-      label={label}
+      label="Descrição"
       required
-      error={errors.description ?? errors.title}
+      error={errors.description}
       htmlFor="doc-desc"
       counter={{ value: description.length, max: DOCUMENT_DESCRIPTION_MAX }}
     >
@@ -292,9 +237,9 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         rows={3}
         maxLength={DOCUMENT_DESCRIPTION_MAX}
         value={description}
-        onChange={(e) => (clear('description'), clear('title'), setDescription(e.target.value))}
+        onChange={(e) => (clear('description'), setDescription(e.target.value))}
         placeholder="Ex.: Contrato de honorários assinado"
-        invalid={!!(errors.description ?? errors.title)}
+        invalid={!!errors.description}
       />
     </Field>
   );
@@ -323,7 +268,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         <ErrorCard error={existing.error} onRetry={() => existing.refetch()} />
       </Modal>
     );
-  if (editId && existing.isLoading) {
+  if (editId && (existing.isLoading || (kind === 'DOCUMENT_STANDARD' && html === null))) {
     body = <Spinner />;
     footer = (
       <Button variant="cancel" onClick={requestClose}>
@@ -356,7 +301,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
             />
           </Field>
         )}
-        {descField()}
+        {descField}
         {linkFields}
       </div>
     );
@@ -380,7 +325,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
             invalid={!!errors.url}
           />
         </Field>
-        {descField()}
+        {descField}
         {linkFields}
       </div>
     );
@@ -392,65 +337,26 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
         loading={saveLink.isPending}
       />
     );
-  } else if (step === 1) {
-    body = (
-      <div className="stack-sm">
-        <Field label="Modelo" required error={errors.templateId} htmlFor="doc-tpl">
-          <Select
-            id="doc-tpl"
-            value={templateId}
-            onChange={(e) => (clear('templateId'), setTemplateId(e.target.value))}
-            placeholder={templates.isLoading ? 'Carregando…' : 'Selecione o modelo'}
-            options={(templates.data ?? []).map((t) => ({ value: t.id, label: t.title }))}
-            invalid={!!errors.templateId}
-          />
-        </Field>
-        {linkFields}
-        <Field label="Título" required error={errors.title ?? errors.description} htmlFor="doc-title">
-          <TextInput
-            id="doc-title"
-            maxLength={DOCUMENT_DESCRIPTION_MAX}
-            value={description}
-            onChange={(e) => (clear('title'), setDescription(e.target.value))}
-            placeholder="Ex.: Procuração — Maria Souza"
-            invalid={!!(errors.title ?? errors.description)}
-          />
-        </Field>
-      </div>
-    );
-    footer = (
-      <ModalActions
-        onCancel={requestClose}
-        confirmLabel="Continuar"
-        onConfirm={() => render.mutate()}
-        loading={render.isPending}
-      />
-    );
   } else {
     body = (
       <div className="stack-sm">
-        <Field label="Título" required error={errors.title ?? errors.description} htmlFor="doc-title2">
+        <Field label="Título" required error={errors.description} htmlFor="doc-title2">
           <TextInput
             id="doc-title2"
             maxLength={DOCUMENT_DESCRIPTION_MAX}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            invalid={!!(errors.title ?? errors.description)}
+            invalid={!!errors.description}
           />
         </Field>
-        <RichTextEditor value={html} onChange={setHtml} ariaLabel="Conteúdo do documento" />
-        {editId && linkFields}
+        <RichTextEditor value={html ?? ''} onChange={setHtml} ariaLabel="Conteúdo do documento" />
+        {linkFields}
       </div>
     );
-    // Salvar e baixar criam o documento na primeira vez: enquanto um deles roda, os demais esperam (sem segundo POST).
+    // Baixar também salva: enquanto uma gravação roda, os demais botões esperam.
     const persisting = saveStandard.isPending || download.isPending;
     footer = (
       <>
-        {!editId && !savedId && (
-          <Button variant="outline" className="sm:mr-auto" disabled={persisting} onClick={() => setStep(1)}>
-            Voltar
-          </Button>
-        )}
         <Button
           variant="outline"
           disabled={persisting}
@@ -487,7 +393,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
       open
       onClose={requestClose}
       title={title}
-      size={kind === 'DOCUMENT_STANDARD' && step === 2 ? 'xwide' : 'wide'}
+      size={kind === 'DOCUMENT_STANDARD' && html !== null ? 'xwide' : 'wide'}
       accent="var(--primary)"
       footer={footer}
     >

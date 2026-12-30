@@ -174,34 +174,21 @@ export function QuickAddProvider({ children }: { children: ReactNode }) {
     [navigate, confirm, perms, toast],
   );
   const Comp = current ? MODALS[current.kind] : null;
+  // Só fecha o formulário desta abertura: o aviso atrasado de um anterior não derruba o que está na tela.
+  const close = () => setCurrent((active) => (active?.sessionId === current?.sessionId ? null : active));
   return (
     <Ctx.Provider value={open}>
       <AmbientQuickAddCtx.Provider value={ambientValue}>{children}</AmbientQuickAddCtx.Provider>
       {current && Comp && (
-        <RecoveryBoundary
-          key={current.sessionId}
-          onClose={() => setCurrent((active) => (active?.sessionId === current.sessionId ? null : active))}
-        >
+        <RecoveryBoundary key={current.sessionId} onClose={close}>
           <Suspense
             fallback={
-              <Modal
-                open
-                onClose={() =>
-                  setCurrent((active) => (active?.sessionId === current.sessionId ? null : active))
-                }
-                title="Abrindo formulário"
-              >
+              <Modal open onClose={close} title="Abrindo formulário">
                 <Spinner label="Carregando formulário" />
               </Modal>
             }
           >
-            <Comp
-              kind={current.kind}
-              context={current.context}
-              onClose={() =>
-                setCurrent((active) => (active?.sessionId === current.sessionId ? null : active))
-              }
-            />
+            <Comp kind={current.kind} context={current.context} onClose={close} />
           </Suspense>
         </RecoveryBoundary>
       )}

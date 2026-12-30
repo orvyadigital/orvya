@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { hasFullPlatformAccess, INVOICE_STATUS_LABEL, TENANT_STATUS_LABEL } from '@orvya/shared';
+import { fold } from '@orvya/shared/whatsapp';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { money } from '@/lib/format';
@@ -33,22 +33,15 @@ export interface CommandItem {
   run: () => void;
 }
 
-const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-
 /** Tecla da barra de comandos no sistema do usuário. */
 export const COMMAND_SHORTCUT =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
     ? '⌘K'
     : 'Ctrl K';
 
-export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd
-      className={cn(
-        'inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-border px-1 font-sans text-xs text-muted-foreground',
-        className,
-      )}
-    >
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-border px-1 font-sans text-xs text-muted-foreground">
       {children}
     </kbd>
   );
@@ -56,15 +49,14 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
 
 /** Registros da pesquisa do painel (escritórios, usuários e cobranças), só para quem tem acesso total. */
 function useRecordSearch(term: string, enabled: boolean) {
-  const [state, setState] = useState<{ term: string; data: SearchResults | null; loading: boolean }>({
-    term: '',
+  const [state, setState] = useState<{ data: SearchResults | null; loading: boolean }>({
     data: null,
     loading: false,
   });
   useEffect(() => {
     const query = term.trim();
     if (!enabled || query.length < 2) {
-      setState({ term: query, data: null, loading: false });
+      setState({ data: null, loading: false });
       return;
     }
     setState((previous) => ({ ...previous, loading: true }));
@@ -72,9 +64,9 @@ function useRecordSearch(term: string, enabled: boolean) {
     const timer = window.setTimeout(() => {
       api
         .get<SearchResults>('/superadmin/search', { q: query }, { signal: controller.signal })
-        .then((data) => setState({ term: query, data, loading: false }))
+        .then((data) => setState({ data, loading: false }))
         .catch(() => {
-          if (!controller.signal.aborted) setState({ term: query, data: null, loading: false });
+          if (!controller.signal.aborted) setState({ data: null, loading: false });
         });
     }, 250);
     return () => {
@@ -115,9 +107,9 @@ export function SuperAdminCommandBar({
   }, [open]);
 
   const items = useMemo<CommandItem[]>(() => {
-    const query = normalize(term.trim());
+    const query = fold(term.trim());
     const matches = (item: { label: string; keywords?: string; hint?: string | null }) =>
-      !query || normalize(`${item.label} ${item.keywords ?? ''} ${item.hint ?? ''}`).includes(query);
+      !query || fold(`${item.label} ${item.keywords ?? ''} ${item.hint ?? ''}`).includes(query);
     const go = (to: string) => () => navigate(to);
     const pages: CommandItem[] = visibleNav(me.user, '', me.features).map((item) => ({
       id: `page:${item.to}`,

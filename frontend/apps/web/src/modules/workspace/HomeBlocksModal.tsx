@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -243,20 +243,6 @@ function Wireframe({
     if (zone && zone === zoneOf(layout, block))
       onChange(placeBlock(layout, block, zone, layout[zone].indexOf(over.id as HomeBlock)));
   };
-  const frame = (children: ReactNode) => (
-    <div
-      ref={root}
-      role="group"
-      aria-label="Desenho da página"
-      className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-3"
-    >
-      <span aria-hidden className="mb-1 flex items-center justify-between text-muted-foreground">
-        <span className={cn(bar, 'h-2 w-20')} />
-        <Icon name="th-large" className="size-3!" />
-      </span>
-      {children}
-    </div>
-  );
   return (
     <DndContext
       sensors={sensors}
@@ -275,16 +261,23 @@ function Wireframe({
         onChange(before.current);
       }}
     >
-      {frame(
-        <>
-          <DropZone zone="top" onKey={onKey} items={layout.top} className="min-h-9" />
-          <div className="grid grid-cols-[minmax(0,1fr)_34%] gap-1.5">
-            <DropZone zone="main" onKey={onKey} items={layout.main} className="min-h-24" />
-            <DropZone zone="side" onKey={onKey} items={layout.side} className="min-h-24" />
-          </div>
-          <DropZone zone="bottom" onKey={onKey} items={layout.bottom} className="min-h-9" />
-        </>,
-      )}
+      <div
+        ref={root}
+        role="group"
+        aria-label="Desenho da página"
+        className="flex min-w-0 flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-3"
+      >
+        <span aria-hidden className="mb-1 flex items-center justify-between text-muted-foreground">
+          <span className={cn(bar, 'h-2 w-20')} />
+          <Icon name="th-large" className="size-3!" />
+        </span>
+        <DropZone zone="top" onKey={onKey} items={layout.top} className="min-h-9" />
+        <div className="grid grid-cols-[minmax(0,1fr)_34%] gap-1.5">
+          <DropZone zone="main" onKey={onKey} items={layout.main} className="min-h-24" />
+          <DropZone zone="side" onKey={onKey} items={layout.side} className="min-h-24" />
+        </div>
+        <DropZone zone="bottom" onKey={onKey} items={layout.bottom} className="min-h-9" />
+      </div>
       <span role="status" className="sr-only">
         {status}
       </span>

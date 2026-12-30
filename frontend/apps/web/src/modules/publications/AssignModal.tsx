@@ -10,7 +10,6 @@ import {
 import {
   AddLink,
   Autocomplete,
-  Button,
   Checkbox,
   CodeBlock,
   DateInput,
@@ -181,16 +180,11 @@ export function AssignModal({
   const toast = useToast();
   const { members } = useMembers();
   const active = members.filter((m) => m.status === 'ACTIVE');
-  const [matter, setMatter] = useState<AcOption | null>(
-    publication.matter
-      ? { ...publication.matter }
-      : publication.matterSuggestion
-        ? { ...publication.matterSuggestion }
-        : null,
-  );
+  const ownMatter = publication.matter ?? publication.matterSuggestion;
+  const [matter, setMatter] = useState<AcOption | null>(ownMatter ? { ...ownMatter } : null);
   const [rows, setRows] = useState<Row[] | null>(null);
   // Processo das sugestões (a contagem depende do juízo, da classe e da comarca) e aquele com que a lista foi preenchida.
-  const ownMatterId = publication.matter?.id ?? publication.matterSuggestion?.id ?? null;
+  const ownMatterId = ownMatter?.id ?? null;
   const [sugMatterId, setSugMatterId] = useState(ownMatterId);
   const [filledFor, setFilledFor] = useState<string | null>();
   const [workflowId, setWorkflowId] = useState('');
@@ -199,7 +193,6 @@ export function AssignModal({
   const [submitted, setSubmitted] = useState(false);
 
   // As sugestões do texto já vêm ao abrir: o usuário só revisa.
-  const [analysisRequested, setAnalysisRequested] = useState(true);
   const sug = useQuery({
     queryKey: ['publications', 'suggestions', publication.id, sugMatterId],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -208,7 +201,6 @@ export function AssignModal({
         sugMatterId && sugMatterId !== ownMatterId ? { matterId: sugMatterId } : undefined,
         { signal },
       ),
-    enabled: analysisRequested,
     retry: false,
   });
   const outdated = rows !== null && filledFor !== sugMatterId;
@@ -424,21 +416,11 @@ export function AssignModal({
               Recalculando as datas para o processo escolhido…
             </p>
           )}
-          {!analysisRequested && rows === null ? (
-            <div className="stack-sm">
-              <p>A análise busca prazos e datas no texto da publicação.</p>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button onClick={() => setAnalysisRequested(true)}>Analisar publicação</Button>
-                <Button variant="outline" onClick={() => setRows([])}>
-                  Revisar atividades manualmente
-                </Button>
-              </div>
-            </div>
-          ) : rows === null && !sug.isError ? (
+          {rows === null && !sug.isError ? (
             <Skeleton count={2} height={40} />
           ) : (
             <>
-              {rows?.length === 0 && !sug.isError && analysisRequested && (
+              {rows?.length === 0 && !sug.isError && (
                 <p className="text-sm text-muted-foreground">
                   Nenhum prazo ou audiência encontrado no texto.
                 </p>

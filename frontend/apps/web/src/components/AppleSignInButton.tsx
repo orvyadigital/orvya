@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Banner, Spinner } from '@orvya/ui';
-import { api, ApiError } from '@/lib/api';
+import { api } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
-import { appleSignIn, loadAppleId, type AppleWebStart } from '@/lib/appleId';
-import { cn } from '@orvya/ui/lib/utils';
+import { appleSignIn, loadAppleId, type AppleSignInResponse, type AppleWebStart } from '@/lib/appleId';
 import { useAccessPreview } from '@/pages/access/accessPreview';
 
 /** Logotipo da Apple, exigido pelas diretrizes do botão "Continuar com a Apple". */
@@ -24,12 +23,11 @@ export function AppleLogo({ size = 18, className }: { size?: number; className?:
 }
 
 /** Botão preto no padrão da Apple, na mesma altura e largura máxima do botão do Google. */
-export function AppleButtonBase({
+function AppleButtonBase({
   label = 'Continuar com a Apple',
   busy,
   disabled,
   onClick,
-  className,
   tile,
   tileText = 'Apple',
 }: {
@@ -37,7 +35,6 @@ export function AppleButtonBase({
   busy?: boolean;
   disabled?: boolean;
   onClick: () => void;
-  className?: string;
   /** Botão com o logo e "Apple", na fileira "ou continuar com" das telas de acesso (17/12/2026). */
   tile?: boolean;
   /** Texto do botão em bloco ("Apple" na fileira do login; "Continuar com a Apple" no cadastro). */
@@ -52,7 +49,7 @@ export function AppleButtonBase({
         aria-busy={busy || undefined}
         aria-label={label}
         title={busy ? 'Aguardando a Apple…' : label}
-        className={cn('access-social-tile access-social-tile--apple', className)}
+        className="access-social-tile access-social-tile--apple"
       >
         <AppleLogo size={18} />
         <span>{tileText}</span>
@@ -64,10 +61,7 @@ export function AppleButtonBase({
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={cn(
-        'relative inline-flex h-10 w-full max-w-[400px] items-center justify-center self-center rounded-[4px] bg-black px-10 text-sm font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50',
-        className,
-      )}
+      className="relative inline-flex h-10 w-full max-w-[400px] items-center justify-center self-center rounded-[4px] bg-black px-10 text-sm font-medium text-white transition-colors hover:bg-neutral-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50"
       style={{ fontFamily: "'Inter', var(--identity-font-family), sans-serif" }}
     >
       <AppleLogo size={20} className="absolute left-3 top-1/2 -translate-y-1/2" />
@@ -77,13 +71,12 @@ export function AppleButtonBase({
 }
 
 /** Nonce de uso único para o popup; renovado antes de expirar (10 minutos na API) e depois de cada tentativa. */
-export function useAppleWebStart(enabled = true) {
+export function useAppleWebStart() {
   const sdk = useQuery({
     queryKey: ['apple', 'sdk'],
     queryFn: loadAppleId,
     staleTime: Infinity,
     retry: false,
-    enabled,
   });
   const start = useQuery({
     queryKey: ['apple', 'web', 'start'],
@@ -91,12 +84,88 @@ export function useAppleWebStart(enabled = true) {
     staleTime: 8 * 60_000,
     gcTime: 0,
     retry: false,
-    enabled,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     refetchInterval: 8 * 60_000,
   });
   return { sdk, start, ready: !!sdk.data && !!start.data, error: sdk.error || start.error };
+}
+
+/**
+ * O fluxo comum aos botões de entrar e de cadastrar: abre o popup da Apple, entrega a resposta a `exchange` (que troca o
+ * identity token na API e segue para o destino) e mostra os erros.
+ */
+function AppleFlowButton({
+  scope,
+  exchange,
+  onPreview,
+  loadFailed,
+  failed,
+  tile,
+  tileText,
+  label,
+}: {
+  scope?: string;
+  exchange: (response: AppleSignInResponse) => Promise<void>;
+  /** Na prévia do Super Admin, substitui a ida à Apple. */
+  onPreview?: () => void;
+  /** Aviso quando o SDK ou o nonce não carregam. */
+  loadFailed: string;
+  /** Aviso para um erro sem mensagem própria. */
+  failed: string;
+  tile?: boolean;
+  tileText?: string;
+  label?: string;
+}) {
+  const { sdk, start, ready, error: loadError } = useAppleWebStart();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const lock = useRef(false);
+
+  const click = async () => {
+    if (onPreview) return onPreview();
+    if (lock.current || !sdk.data || !start.data) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    let consumed = false;
+    try {
+      // Sem `await` antes do popup: o Safari só abre a janela dentro do clique.
+      const response = await appleSignIn(sdk.data, start.data, scope);
+      if (!response) return;
+      consumed = true;
+      await exchange(response);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : failed);
+    } finally {
+      lock.current = false;
+      setBusy(false);
+      // O nonce foi consumido (ou pode ter sido): a próxima tentativa recebe outro.
+      if (consumed) void start.refetch();
+    }
+  };
+
+  return (
+    <div className={tile ? 'contents' : 'flex w-full flex-col gap-2'}>
+      {ready || tile ? (
+        <AppleButtonBase
+          tile={tile}
+          tileText={tileText}
+          label={label}
+          busy={busy}
+          disabled={!ready}
+          onClick={() => void click()}
+        />
+      ) : (
+        !loadError && <Spinner compact label="Carregando Apple…" />
+      )}
+      {loadError ? (
+        <Banner tone="danger">{loadFailed}</Banner>
+      ) : (
+        error && <Banner tone="danger">{error}</Banner>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -115,57 +184,20 @@ export function AppleSignInButton({
   onSignedIn: (redirectTo: string) => void;
 }) {
   const refresh = useRefreshMe();
-  const { sdk, start, ready, error: loadError } = useAppleWebStart();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const lock = useRef(false);
-
-  const click = async () => {
-    if (lock.current || !sdk.data || !start.data) return;
-    lock.current = true;
-    setBusy(true);
-    setError('');
-    let consumed = false;
-    try {
-      // Sem `await` antes do popup: o Safari só abre a janela dentro do clique.
-      const response = await appleSignIn(sdk.data, start.data);
-      if (!response) return;
-      consumed = true;
-      const result = await api.post<{ redirectTo: string }>('/auth/apple/web/token', {
-        identityToken: response.authorization.id_token,
-        remember,
-      });
-      await refresh();
-      onSignedIn(result.redirectTo);
-    } catch (cause) {
-      setError(
-        cause instanceof ApiError || cause instanceof Error
-          ? cause.message
-          : 'Não foi possível entrar com a Apple. Tente novamente.',
-      );
-    } finally {
-      lock.current = false;
-      setBusy(false);
-      // O nonce foi consumido (ou pode ter sido): a próxima tentativa recebe outro.
-      if (consumed) void start.refetch();
-    }
-  };
-
   return (
-    <div className={tile ? 'contents' : 'flex w-full flex-col gap-2'}>
-      {ready || tile ? (
-        <AppleButtonBase tile={tile} busy={busy} disabled={!ready} onClick={() => void click()} />
-      ) : (
-        !loadError && <Spinner compact label="Carregando Apple…" />
-      )}
-      {loadError ? (
-        <Banner tone="danger">
-          Não foi possível carregar o login com a Apple. Atualize a página e tente de novo.
-        </Banner>
-      ) : (
-        error && <Banner tone="danger">{error}</Banner>
-      )}
-    </div>
+    <AppleFlowButton
+      tile={tile}
+      loadFailed="Não foi possível carregar o login com a Apple. Atualize a página e tente de novo."
+      failed="Não foi possível entrar com a Apple. Tente novamente."
+      exchange={async (response) => {
+        const result = await api.post<{ redirectTo: string }>('/auth/apple/web/token', {
+          identityToken: response.authorization.id_token,
+          remember,
+        });
+        await refresh();
+        onSignedIn(result.redirectTo);
+      }}
+    />
   );
 }
 
@@ -184,68 +216,29 @@ export function AppleSignupButton({
 }) {
   const refresh = useRefreshMe();
   const preview = useAccessPreview();
-  const { sdk, start, ready, error: loadError } = useAppleWebStart();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const lock = useRef(false);
-
-  const click = async () => {
-    // Prévia do cadastro no Super Admin: segue para a tela da Apple sem abrir o ID Apple.
-    if (preview) return preview.go('apple-identity');
-    if (lock.current || !sdk.data || !start.data) return;
-    lock.current = true;
-    setBusy(true);
-    setError('');
-    let consumed = false;
-    try {
-      const response = await appleSignIn(sdk.data, start.data, 'name email');
-      if (!response) return;
-      consumed = true;
-      // A Apple só manda o nome na primeira autorização.
-      const name = [response.user?.name?.firstName, response.user?.name?.lastName]
-        .filter(Boolean)
-        .join(' ')
-        .trim();
-      const result = await api.post<{ redirectTo: string }>('/auth/apple/web/signup/start', {
-        identityToken: response.authorization.id_token,
-        ...(name ? { name } : {}),
-      });
-      if (!result.redirectTo.startsWith('/signup')) await refresh();
-      onDone(result.redirectTo);
-    } catch (cause) {
-      setError(
-        cause instanceof ApiError || cause instanceof Error
-          ? cause.message
-          : 'Não foi possível continuar com a Apple. Tente novamente.',
-      );
-    } finally {
-      lock.current = false;
-      setBusy(false);
-      if (consumed) void start.refetch();
-    }
-  };
-
   return (
-    <div className={tile ? 'contents' : 'flex w-full flex-col gap-2'}>
-      {ready || tile ? (
-        <AppleButtonBase
-          tile={tile}
-          tileText={tileText}
-          label="Cadastrar com a Apple"
-          busy={busy}
-          disabled={!ready}
-          onClick={() => void click()}
-        />
-      ) : (
-        !loadError && <Spinner compact label="Carregando Apple…" />
-      )}
-      {loadError ? (
-        <Banner tone="danger">
-          Não foi possível carregar o cadastro com a Apple. Atualize a página e tente de novo.
-        </Banner>
-      ) : (
-        error && <Banner tone="danger">{error}</Banner>
-      )}
-    </div>
+    <AppleFlowButton
+      tile={tile}
+      tileText={tileText}
+      label="Cadastrar com a Apple"
+      scope="name email"
+      // Prévia do cadastro no Super Admin: segue para a tela da Apple sem abrir o ID Apple.
+      onPreview={preview ? () => preview.go('apple-identity') : undefined}
+      loadFailed="Não foi possível carregar o cadastro com a Apple. Atualize a página e tente de novo."
+      failed="Não foi possível continuar com a Apple. Tente novamente."
+      exchange={async (response) => {
+        // A Apple só manda o nome na primeira autorização.
+        const name = [response.user?.name?.firstName, response.user?.name?.lastName]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
+        const result = await api.post<{ redirectTo: string }>('/auth/apple/web/signup/start', {
+          identityToken: response.authorization.id_token,
+          ...(name ? { name } : {}),
+        });
+        if (!result.redirectTo.startsWith('/signup')) await refresh();
+        onDone(result.redirectTo);
+      }}
+    />
   );
 }

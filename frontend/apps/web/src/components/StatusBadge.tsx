@@ -67,6 +67,17 @@ const GENERIC_LABEL: Record<string, string> = {
   DONE_WITH_ERRORS: 'Concluído com falhas',
 };
 
+const EVENT_LABEL: Record<string, string> = { ...GENERIC_LABEL, RECEIVED: 'Recebido', ACTIVE: 'Ativo' };
+
+/** Dicionário de rótulos de cada `kind`. */
+const LABEL = {
+  tenant: { ...TENANT_STATUS_LABEL, ...GENERIC_LABEL, ACTIVE: 'Ativo' },
+  subscription: SUBSCRIPTION_STATUS_LABEL,
+  invoice: INVOICE_STATUS_LABEL,
+  webhook: EVENT_LABEL,
+  generic: EVENT_LABEL,
+};
+
 /** Badge de status com as cores do painel (doc 05 §0.3). `kind` escolhe o dicionário de rótulos. */
 export function StatusBadge({
   status,
@@ -75,20 +86,13 @@ export function StatusBadge({
   strike,
 }: {
   status: string;
-  kind?: 'tenant' | 'subscription' | 'invoice' | 'webhook' | 'generic';
+  kind?: keyof typeof LABEL;
   label?: ReactNode;
   strike?: boolean;
 }) {
   const key = kind === 'webhook' && status === 'RECEIVED' ? 'RECEIVED_EVT' : status;
   const tone = BADGE[key] ?? 'neutral';
-  const dict: Record<string, string> =
-    kind === 'tenant'
-      ? { ...TENANT_STATUS_LABEL, ...GENERIC_LABEL, ACTIVE: 'Ativo' }
-      : kind === 'subscription'
-        ? SUBSCRIPTION_STATUS_LABEL
-        : kind === 'invoice'
-          ? INVOICE_STATUS_LABEL
-          : { ...GENERIC_LABEL, RECEIVED: 'Recebido', ACTIVE: 'Ativo' };
+  const dict: Record<string, string> = LABEL[kind];
   return (
     <Badge tone={tone} className={cn(strike && 'line-through')}>
       {label ?? dict[status] ?? status}

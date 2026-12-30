@@ -27,7 +27,6 @@ import {
   BILLING_TYPE_LABEL,
   formatBRL,
   INVOICE_KIND_LABEL,
-  INVOICE_OPEN,
   INVOICE_PAID,
   INVOICE_STATUS_LABEL,
   invoiceBillingTypeLabel,
@@ -46,6 +45,7 @@ import { PlanCards, planCardsGrid, planPrice, priceView, type Cycle, type PlanCa
 import {
   accessEnd,
   cancelEnd,
+  isInvoiceOpen,
   periodAhead,
   usePlans,
   useSubscription,
@@ -67,10 +67,13 @@ const CANCEL_REASONS = [
 ].map((v) => ({ value: v, label: v }));
 const CYCLE_LABEL: Record<string, string> = { MONTHLY: 'Mensal', YEARLY: 'Anual' };
 
+const checkoutPath = (code: string, cycle: Cycle) =>
+  `/app/plan/checkout?plan=${encodeURIComponent(code)}&cycle=${cycle}`;
+
 /** A fatura da lista já não está em aberto (paga, cancelada ou estornada). */
 const settledIn = (list: PlanInvoice[] | undefined, id: string) => {
   const invoice = list?.find((item) => item.id === id);
-  return !!invoice && !(INVOICE_OPEN as readonly string[]).includes(invoice.status);
+  return !!invoice && !isInvoiceOpen(invoice);
 };
 
 export default function PlanPage() {
@@ -119,6 +122,11 @@ export default function PlanPage() {
     setWatched(invoice.id);
     setPayFor(invoice);
   };
+  /** Paga aqui, quando a API aceita o cartão no Orvya; senão, na página do provedor. */
+  const payInvoice = (invoice: PlanInvoice) => {
+    if (sub.data?.cardInApp) openPay(invoice);
+    else window.open(invoice.invoiceUrl!, '_blank', 'noopener,noreferrer');
+  };
   const live = (id: string) => invoices.data?.find((invoice) => invoice.id === id);
   const changePlan = useMutation({
     mutationFn: (p: { planCode: string; cycle: Cycle; quoteToken: string }) =>
@@ -137,10 +145,7 @@ export default function PlanPage() {
           description: 'A diferença do período foi gerada em uma fatura.',
           action: {
             label: 'Pagar diferença',
-            onClick: () =>
-              sub.data?.cardInApp
-                ? openPay(r.prorationInvoice!)
-                : window.open(r.prorationInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer'),
+            onClick: () => payInvoice(r.prorationInvoice!),
           },
         });
       else toast.success('Plano alterado. Os novos limites já estão valendo.', { id });
@@ -210,30 +215,24 @@ export default function PlanPage() {
   const busy = changePlan.isPending || reactivate.isPending || cancelScheduled.isPending;
   const action = (plan: PlanCardData) => {
     if (!canManage) return null;
-    if (!view)
+    const next = priceView(plan, cycle);
+    const blocked = !view
+      ? 'Assinatura indisponível'
+      : busy
+        ? 'Alteração em andamento'
+        : !next.available
+          ? 'Indisponível neste período'
+          : null;
+    if (blocked)
       return (
         <Button block disabled>
-          Assinatura indisponível
-        </Button>
-      );
-    if (busy)
-      return (
-        <Button block disabled>
-          Alteração em andamento
-        </Button>
-      );
-    if (!priceView(plan, cycle).available)
-      return (
-        <Button block disabled>
-          Indisponível neste período
+          {blocked}
         </Button>
       );
     if (currentCode === plan.code && current?.cycle === cycle)
       return pending ? (
         <Button block asChild>
-          <Link to={`/app/plan/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`}>
-            Concluir pagamento
-          </Link>
+          <Link to={checkoutPath(plan.code, cycle)}>Concluir pagamento</Link>
         </Button>
       ) : (
         // O selo no alto do card já diz que é o plano contratado (09/12/2026): aqui fica a ação útil, as faturas.
@@ -247,11 +246,7 @@ export default function PlanPage() {
           Trocar para este plano
         </Button>
       );
-    if (
-      subscribed &&
-      (current?.isComplimentary || current?.asaasSubscriptionId || priceView(plan, cycle).total === 0)
-    ) {
-      const next = priceView(plan, cycle);
+    if (subscribed && (current?.isComplimentary || current?.asaasSubscriptionId || next.total === 0)) {
       const limits = me.plan?.limits;
       // Upgrade só quando o plano custa mais e não reduz nenhum limite; caso contrário é apenas uma mudança.
       const upgrade =
@@ -272,7 +267,7 @@ export default function PlanPage() {
     }
     return (
       <Button block variant="outline" asChild>
-        <Link to={`/app/plan/checkout?plan=${encodeURIComponent(plan.code)}&cycle=${cycle}`}>Contratar</Link>
+        <Link to={checkoutPath(plan.code, cycle)}>Contratar</Link>
       </Button>
     );
   };
@@ -293,9 +288,9 @@ export default function PlanPage() {
   const rows = (invoices.data ?? []).filter(
     (invoice) =>
       (invoiceFilter === 'ALL' ||
-        ((invoiceFilter === 'OPEN' ? INVOICE_OPEN : INVOICE_PAID) as readonly string[]).includes(
-          invoice.status,
-        )) &&
+        (invoiceFilter === 'OPEN'
+          ? isInvoiceOpen(invoice)
+          : (INVOICE_PAID as readonly string[]).includes(invoice.status))) &&
       shownText(invoice).includes(plain(search)),
   );
   const monitored = me.plan?.usage.monitoredLawsuits ?? 0;
@@ -344,17 +339,8 @@ export default function PlanPage() {
             tone="warning"
             title={`Há uma fatura vencida desde ${date(view.overdueInvoice.dueDate)} (${money(view.overdueInvoice.value)})`}
             action={
-              view.cardInApp ? (
-                <Button size="sm" onClick={() => openPay(view.overdueInvoice!)}>
-                  Pagar agora
-                </Button>
-              ) : view.overdueInvoice.invoiceUrl ? (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    window.open(view.overdueInvoice!.invoiceUrl!, '_blank', 'noopener,noreferrer')
-                  }
-                >
+              view.cardInApp || view.overdueInvoice.invoiceUrl ? (
+                <Button size="sm" onClick={() => payInvoice(view.overdueInvoice!)}>
                   Pagar agora
                 </Button>
               ) : undefined
@@ -454,11 +440,7 @@ export default function PlanPage() {
                       title="Falta concluir o pagamento"
                       action={
                         <Button size="sm" asChild>
-                          <Link
-                            to={`/app/plan/checkout?plan=${encodeURIComponent(current.plan.code)}&cycle=${current.cycle}`}
-                          >
-                            Pagar agora
-                          </Link>
+                          <Link to={checkoutPath(current.plan.code, current.cycle)}>Pagar agora</Link>
                         </Button>
                       }
                     >
@@ -738,8 +720,7 @@ export default function PlanPage() {
             current={current}
             cardInApp={!!view?.cardInApp}
             onClose={() => setPaymentOpen(false)}
-            onDone={invalidate}
-            onFailed={invalidate}
+            onSettled={invalidate}
           />
         )}
         {cancelOpen && view && current && (
@@ -777,7 +758,7 @@ export default function PlanPage() {
             onDone={() => {
               const next = abandon.next;
               setAbandon(null);
-              if (next) navigate(`/app/plan/checkout?plan=${encodeURIComponent(next.code)}&cycle=${cycle}`);
+              if (next) navigate(checkoutPath(next.code, cycle));
             }}
           />
         )}
@@ -819,14 +800,13 @@ function PaymentMethodModal({
   current,
   cardInApp,
   onClose,
-  onDone,
-  onFailed,
+  onSettled,
 }: {
   current: NonNullable<SubscriptionView['subscription']>;
   cardInApp: boolean;
   onClose: () => void;
-  onDone: () => void;
-  onFailed: () => void;
+  /** Terminou, com ou sem erro: relê a assinatura e as faturas. */
+  onSettled: () => void;
 }) {
   const [value, setValue] = useState<BillingType>(planBillingType(current.billingType));
   const toast = useToast();
@@ -836,13 +816,13 @@ function PaymentMethodModal({
     onMutate: () => toast.loading('Alterando forma de pagamento…'),
     onSuccess: (_r, _v, id) => {
       editor.commit();
-      onDone();
+      onSettled();
       onClose();
       toast.success('Forma de pagamento alterada. Válida para cobranças pendentes e próximas.', { id });
     },
     onError: (error, _v, id) => {
       toast.error(errorMessage(error), { id });
-      onFailed();
+      onSettled();
     },
   });
   const editor = useEditorGuard(value, mutation.isPending);

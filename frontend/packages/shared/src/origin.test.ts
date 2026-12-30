@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  arrivalOrigin,
-  clickType,
-  originFromSearch,
-  referrerDomain,
-  sanitizeOrigin,
-  withOrigin,
-} from './origin';
+import { arrivalOrigin, clickType, originFromSearch, referrerDomain, sanitizeOrigin } from './origin';
 
 describe('origem do acesso', () => {
   it('lê UTM, cliques e códigos da URL e descarta o que não é válido', () => {
@@ -76,11 +69,7 @@ describe('origem do acesso', () => {
     });
   });
 
-  it('leva a origem nos links sem repetir o que o link já traz', () => {
-    expect(withOrigin('/signup?plan=PROFISSIONAL#topo', { utm_source: 'google', plan: 'X' } as never)).toBe(
-      '/signup?plan=PROFISSIONAL&utm_source=google#topo',
-    );
-    expect(withOrigin('/signup', {})).toBe('/signup');
+  it('reconhece o identificador do clique', () => {
     expect(clickType({ utm_source: 'google', msclkid: 'abc' })).toBe('msclkid');
     expect(clickType({})).toBeNull();
   });

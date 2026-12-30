@@ -270,7 +270,7 @@ function DetailActions({ items, label }: { items: MenuItem[]; label: string }) {
 }
 
 /** Ações de uma cobrança/parcela (as mesmas do painel da Efí). */
-export function useChargeActions(accountId: string, onChanged?: () => void) {
+export function useChargeActions(accountId: string) {
   const whatsapp = useWhatsAppSend();
   const { readOnly } = usePerms();
   const toast = useToast();
@@ -280,7 +280,6 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
   const [emailFor, setEmailFor] = useState<{ path: string; email: string | null } | null>(null);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['financial', 'charges'] });
-    onChanged?.();
   };
   /** Com número conectado, o texto vai para a conversa do cliente no Orvya; sem ele, para o aplicativo, pelo link. */
   const share = (
@@ -423,7 +422,7 @@ export function useChargeActions(accountId: string, onChanged?: () => void) {
       {whatsapp.dialog}
     </>
   );
-  return { items, dialogs, setEmailFor, share, busy: settle.isPending || cancel.isPending };
+  return { items, dialogs, setEmailFor, share };
 }
 
 function DueDateDialog({

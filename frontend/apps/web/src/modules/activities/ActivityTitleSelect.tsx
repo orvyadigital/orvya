@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ActivityTitleItem, ActivityTitleType } from '@orvya/shared';
+import { fold } from '@orvya/shared/whatsapp';
 import { Select } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { TitleItemModal } from './TitleItemModal';
 import { useTitleItems } from './title-items';
 
 /** Compara nomes sem acentos (as marcas que o NFD separa) nem caixa. */
-const normalize = (name: string) => name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+const normalize = (name: string) => fold(name).trim();
 
 /**
  * Título da atividade escolhido no catálogo do tipo. O cadastro fica no botão "+" do `Select`, que abre o

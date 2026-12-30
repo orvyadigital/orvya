@@ -15,9 +15,7 @@ import {
   Field,
   FormRow,
   Modal,
-  MoneyInput,
   PageHeader,
-  PercentInput,
   RadioGroup,
   Select,
   Skeleton,
@@ -38,6 +36,7 @@ import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
 import { ErrorCard } from '@/components/ErrorCard';
+import { AdjustInput } from '../AdjustInput';
 import { EfiCertificateCard } from './EfiCertificateCard';
 
 // Credenciamento do provedor de cobrança da conta financeira: Asaas (chave de API, webhook da conta) ou
@@ -283,7 +282,7 @@ export function ChargeProviderSettings({
     );
 
   const showWizard = !data.enabled || replacing;
-  const canSave = env === 'SIMULATED' ? true : !!test?.ok && credentialsFilled;
+  const canSave = env === 'SIMULATED' || (!!test?.ok && credentialsFilled);
   const envOptions = [
     { value: 'PRODUCTION' as Env, label: 'Produção' },
     { value: 'SANDBOX' as Env, label: efi ? 'Homologação (testes)' : 'Sandbox (testes)' },
@@ -362,23 +361,14 @@ export function ChargeProviderSettings({
             {field.value && (
               <FormRow cols={3}>
                 <Field label="Desconto" error={discountError('value')}>
-                  {field.value.type === 'FIXED' ? (
-                    <MoneyInput
-                      aria-label="Valor do desconto"
-                      disabled={!canEdit}
-                      invalid={!!discountError('value')}
-                      value={field.value.value === '' ? null : String(field.value.value ?? '')}
-                      onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
-                    />
-                  ) : (
-                    <PercentInput
-                      aria-label="Valor do desconto"
-                      disabled={!canEdit}
-                      invalid={!!discountError('value')}
-                      value={field.value.value === '' ? null : String(field.value.value ?? '')}
-                      onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
-                    />
-                  )}
+                  <AdjustInput
+                    fixed={field.value.type === 'FIXED'}
+                    aria-label="Valor do desconto"
+                    disabled={!canEdit}
+                    invalid={!!discountError('value')}
+                    value={field.value.value === '' ? null : String(field.value.value ?? '')}
+                    onChange={(v) => field.onChange({ ...field.value, value: v ?? '' })}
+                  />
                 </Field>
                 <Field label="Tipo">
                   <Select

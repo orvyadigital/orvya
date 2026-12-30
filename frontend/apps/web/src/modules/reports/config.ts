@@ -1,4 +1,4 @@
-import { todayIso } from '@/lib/format';
+import { addDaysIso, todayIso } from '@/lib/format';
 
 export const REPORT_TABS = [
   { key: 'activities', label: 'Atividades', group: 'office' },
@@ -26,10 +26,7 @@ export function defaults(type: ReportType): Filters {
   if (type === 'charges') return { sort: 'dueDate', dir: 'desc' };
   if (type === 'statement') {
     const to = todayIso();
-    return {
-      from: new Date(new Date(`${to}T12:00:00Z`).getTime() - 29 * 86400000).toISOString().slice(0, 10),
-      to,
-    };
+    return { from: addDaysIso(to, -29), to };
   }
   return {};
 }

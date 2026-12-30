@@ -67,12 +67,14 @@ export default function PortalProfilePage() {
   const [emails, setEmails] = useState<Email[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!q.data || editor.dirty) return;
+  const load = () => {
     editor.hydrate();
-    setPhones(q.data.phones ?? []);
-    setEmails(q.data.emails ?? []);
-    setAddresses(q.data.addresses ?? []);
+    setPhones(q.data?.phones ?? []);
+    setEmails(q.data?.emails ?? []);
+    setAddresses(q.data?.addresses ?? []);
+  };
+  useEffect(() => {
+    if (q.data && !editor.dirty) load();
   }, [q.data]);
 
   const flight = useSingleFlight();
@@ -94,6 +96,11 @@ export default function PortalProfilePage() {
   if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (q.isLoading) return <Skeleton count={4} height={48} />;
   const err = (p: string) => errors[p];
+  const discard = () =>
+    editor.close(() => {
+      load();
+      setErrors({});
+    });
 
   return (
     <>
@@ -101,18 +108,7 @@ export default function PortalProfilePage() {
         title="Meu perfil"
         subtitle={`${q.data?.name ?? me.user.name} · acesso com ${me.user.email}`}
       />
-      <RemoteUpdateNotice
-        visible={editor.remoteChanged}
-        onReview={() =>
-          void editor.close(() => {
-            editor.hydrate();
-            setPhones(q.data?.phones ?? []);
-            setEmails(q.data?.emails ?? []);
-            setAddresses(q.data?.addresses ?? []);
-            setErrors({});
-          })
-        }
-      />
+      <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
       <form
         className="stack"
         onSubmit={(e) => {
@@ -188,19 +184,7 @@ export default function PortalProfilePage() {
             title="Endereços"
             footer={
               <>
-                <Button
-                  variant="cancel"
-                  disabled={save.isPending}
-                  onClick={() =>
-                    editor.close(() => {
-                      editor.hydrate();
-                      setPhones(q.data?.phones ?? []);
-                      setEmails(q.data?.emails ?? []);
-                      setAddresses(q.data?.addresses ?? []);
-                      setErrors({});
-                    })
-                  }
-                >
+                <Button variant="cancel" disabled={save.isPending} onClick={discard}>
                   Cancelar
                 </Button>
                 <Button type="submit" loading={save.isPending}>

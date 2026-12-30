@@ -1,7 +1,5 @@
-import { Tooltip } from '@orvya/ui';
-import { draftRegistry } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,8 +15,6 @@ import {
 import { PriorityFlag } from './PriorityFlag';
 import {
   Icon,
-  Avatar,
-  avatarInitials,
   Badge,
   Button,
   DateTimeCalendar,
@@ -33,6 +29,7 @@ import {
   RichTextView,
   Spinner,
   addDaysIso,
+  draftRegistry,
   nextWeekdayIso,
   useConfirm,
   useToast,
@@ -56,7 +53,6 @@ import {
   type Activity,
   type ActivityDetail,
 } from './api';
-import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 import { ActivityAttachments } from './ActivityAttachments';
 import {
@@ -77,6 +73,10 @@ import { deadlineRun, runPath, useDeadlineRun } from './deadlineRun';
 // junto do texto de 14 px), no lugar dos 11 px das etiquetas.
 const fieldBadgeClass =
   'badge-plain justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button)]:-mx-2 [&:is(a,button)]:-my-0.5 [&:is(a,button)]:min-h-6 [&:is(a,button)]:rounded-full [&:is(a,button)]:px-2 [&:is(a,button):hover]:bg-foreground/6 [&:is(a,button):hover]:text-foreground [&:is(a,button)[aria-expanded=true]]:bg-foreground/6 [&:is(a,button)[aria-expanded=true]]:text-foreground';
+
+const metaLinkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
+const toolbarClass =
+  'grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2';
 
 /** Host global: abre a página flutuante quando a URL contém `?activity=<id>` (doc 02 §5). */
 export default function ActivityOverlayHost() {
@@ -294,10 +294,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5">
           {matter && (
             <Meta label="Processo">
-              <Link
-                to={`/app/matters/${matter.id}`}
-                className="text-primary-text no-underline hover:text-primary-text-hover hover:underline"
-              >
+              <Link to={`/app/matters/${matter.id}`} className={metaLinkClass}>
                 {matter.cnjNumber ? formatCnj(matter.cnjNumber) : matter.title}
               </Link>
             </Meta>
@@ -306,20 +303,14 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           {matter?.cnjNumber && matter.title && <Meta label="Partes">{matter.title}</Meta>}
           {a.consultation && (
             <Meta label="Atendimento">
-              <Link
-                to={`/app/consultations/${a.consultation.id}`}
-                className="text-primary-text no-underline hover:text-primary-text-hover hover:underline"
-              >
+              <Link to={`/app/consultations/${a.consultation.id}`} className={metaLinkClass}>
                 {a.consultation.subject}
               </Link>
             </Meta>
           )}
           {a.contact && (
             <Meta label="Contato">
-              <Link
-                to={`/app/contacts/${a.contact.id}`}
-                className="text-primary-text no-underline hover:text-primary-text-hover hover:underline"
-              >
+              <Link to={`/app/contacts/${a.contact.id}`} className={metaLinkClass}>
                 {a.contact.name}
               </Link>
             </Meta>
@@ -422,21 +413,20 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         </Button>
       );
     const p = a.permissions;
+    const deleteButton = (
+      <IconButton
+        label="Excluir"
+        className="size-(--icon-md)! justify-self-start self-center p-0 text-destructive! hover:bg-transparent! hover:text-destructive/80! sm:mr-auto"
+        disabled={!p.canDelete}
+        onClick={remove}
+      >
+        <Icon name="trash-alt" />
+      </IconButton>
+    );
     if (a.type === 'RECORD')
       return (
-        <div
-          role="toolbar"
-          aria-label="Ações do registro"
-          className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2"
-        >
-          <IconButton
-            label="Excluir"
-            className="size-(--icon-md)! justify-self-start self-center p-0 text-destructive! hover:bg-transparent! hover:text-destructive/80! sm:mr-auto"
-            disabled={!p.canDelete}
-            onClick={remove}
-          >
-            <Icon name="trash-alt" />
-          </IconButton>
+        <div role="toolbar" aria-label="Ações do registro" className={toolbarClass}>
+          {deleteButton}
           <Button
             variant="default"
             icon={<Icon name="pen-to-square" />}
@@ -454,23 +444,12 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         if (await confirm(reopenConfirm(a))) reopen(a.id);
         return;
       }
-      const input = await askCompletion(a, (input) => complete(a.id, input), closeOrAdvance);
+      const input = await askCompletion(a, (input) => complete(a.id, input));
       if (input) closeOrAdvance();
     };
     return (
-      <div
-        role="toolbar"
-        aria-label="Ações da atividade"
-        className="grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2"
-      >
-        <IconButton
-          label="Excluir"
-          className="size-(--icon-md)! justify-self-start self-center p-0 text-destructive! hover:bg-transparent! hover:text-destructive/80! sm:mr-auto"
-          disabled={!p.canDelete}
-          onClick={remove}
-        >
-          <Icon name="trash-alt" />
-        </IconButton>
+      <div role="toolbar" aria-label="Ações da atividade" className={toolbarClass}>
+        {deleteButton}
         <Button
           variant="outline"
           icon={<Icon name="pen-to-square" />}
@@ -657,8 +636,17 @@ export function ScheduleButton({
   );
 }
 
-/** Troca o responsável por um usuário ou por uma equipe. */
-/** `icon`: botão de ação da lista (ícone em vez do avatar do responsável atual). */
+/** Gatilho do menu de um campo do painel: o valor atual e a seta. */
+const fieldTrigger = (label: string, props: ComponentProps<'button'>) => (
+  <Badge className={fieldBadgeClass} wrap asChild>
+    <button type="button" {...props}>
+      {label}
+      <Icon name="angle-down" />
+    </button>
+  </Badge>
+);
+
+/** Troca o responsável por um usuário ou por uma equipe. `compact`: botão de ação da lista (só o ícone). */
 export function ResponsibleEditor({
   id,
   teamId,
@@ -667,7 +655,6 @@ export function ResponsibleEditor({
   onChange,
   disabled,
   compact,
-  icon,
 }: {
   id: string | null;
   teamId?: string | null;
@@ -676,7 +663,6 @@ export function ResponsibleEditor({
   onChange: (patch: { responsibleId: string } | { responsibleTeamId: string }) => void;
   disabled?: boolean;
   compact?: boolean;
-  icon?: boolean;
 }) {
   const members = useMembers();
   const { teams } = useTeams();
@@ -692,40 +678,20 @@ export function ResponsibleEditor({
     <Dropdown
       trigger={(props) =>
         compact ? (
-          icon ? (
-            <RowActionButton
-              {...props}
-              label="Alterar responsável"
-              aria-label={`Alterar responsável (atual: ${label})`}
-              disabled={disabled || members.isLoading}
-            >
-              <Icon name="user" />
-            </RowActionButton>
-          ) : (
-            <Tooltip content={label}>
-              <ShadButton
-                {...props}
-                variant="ghost"
-                className="disabled:cursor-default disabled:opacity-100"
-                disabled={disabled || members.isLoading}
-                aria-label={`Trocar responsável ${avatarInitials(label, id === meId)} (atual: ${label})`}
-              >
-                <Avatar name={label} me={id === meId} decorative />
-              </ShadButton>
-            </Tooltip>
-          )
+          <RowActionButton
+            {...props}
+            label="Alterar responsável"
+            aria-label={`Alterar responsável (atual: ${label})`}
+            disabled={disabled || members.isLoading}
+          >
+            <Icon name="user" />
+          </RowActionButton>
         ) : (
-          <Badge className={fieldBadgeClass} wrap asChild>
-            <button
-              type="button"
-              {...props}
-              disabled={members.isLoading}
-              aria-label={`Responsável: ${label}`}
-            >
-              {label}
-              <Icon name="angle-down" />
-            </button>
-          </Badge>
+          fieldTrigger(label, {
+            ...props,
+            disabled: members.isLoading,
+            'aria-label': `Responsável: ${label}`,
+          })
         )
       }
       items={[
@@ -765,7 +731,7 @@ function PriorityEditor({
   disabled?: boolean;
 }) {
   // Só o nome da prioridade, sem a bandeira (desde 29/11/2026); a bandeira continua nas opções do menu.
-  const priority = <>{PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0]}</>;
+  const priority = PRIORITY_LABEL[value] ?? PRIORITY_LABEL[0];
   if (disabled)
     return (
       <Badge className={fieldBadgeClass} wrap>
@@ -774,14 +740,7 @@ function PriorityEditor({
     );
   return (
     <Dropdown
-      trigger={(tp) => (
-        <Badge className={fieldBadgeClass} wrap asChild>
-          <button type="button" {...tp}>
-            {priority}
-            <Icon name="angle-down" />
-          </button>
-        </Badge>
-      )}
+      trigger={(tp) => fieldTrigger(priority, tp)}
       items={PRIORITY_LEVELS.map((v) => ({
         label: PRIORITY_LABEL[v],
         icon: <PriorityFlag value={v} size="sm" />,
@@ -829,14 +788,7 @@ function AlertEditor({
         ];
   return (
     <Dropdown
-      trigger={(tp) => (
-        <Badge className={fieldBadgeClass} wrap asChild>
-          <button type="button" aria-label={`Aviso: ${label}`} {...tp}>
-            {label}
-            <Icon name="angle-down" />
-          </button>
-        </Badge>
-      )}
+      trigger={(tp) => fieldTrigger(label, { 'aria-label': `Aviso: ${label}`, ...tp })}
       items={options.map(([amount, unit]) => ({
         label: alertLabel(amount, unit),
         disabled: amount === (a.alertAmount ?? null) && (amount === null || unit === a.alertUnit),
@@ -866,14 +818,7 @@ function LocalEditor({
   if (disabled) return <>{label}</>;
   return (
     <Dropdown
-      trigger={(tp) => (
-        <Badge className={fieldBadgeClass} wrap asChild>
-          <button type="button" aria-label={`Local: ${label}`} {...tp}>
-            {label}
-            <Icon name="angle-down" />
-          </button>
-        </Badge>
-      )}
+      trigger={(tp) => fieldTrigger(label, { 'aria-label': `Local: ${label}`, ...tp })}
       items={MODALITIES.map((m) => ({
         label: MODALITY_LABEL[m],
         icon: <Icon name="check" className={m === a.modality ? undefined : 'invisible'} />,

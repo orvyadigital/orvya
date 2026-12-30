@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
@@ -24,23 +24,45 @@ const CARE = [
   'Abra o WhatsApp no celular pelo menos uma vez por semana, para manter a conexão.',
 ];
 
+/** Item de lista com o sinal de certo. */
+export const CheckItem = ({ children }: { children: ReactNode }) => (
+  <li className="flex items-start gap-2">
+    <Icon name="check" className="mt-0.5 size-4! shrink-0 text-success" aria-hidden />
+    <span className="min-w-0">{children}</span>
+  </li>
+);
+
+/** Passos numerados. */
+export const Steps = ({ label, steps }: { label: string; steps: string[] }) => (
+  <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label={label}>
+    {steps.map((step, n) => (
+      <li key={step} className="flex items-start gap-3 text-sm">
+        <span
+          aria-hidden
+          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums"
+        >
+          {n + 1}
+        </span>
+        <span className="min-w-0 pt-0.5">{step}</span>
+      </li>
+    ))}
+  </ol>
+);
+
 export function QrCare() {
   return (
     <section aria-label="Boas práticas">
       <h3 className="m-0 mb-2 text-sm font-semibold">Boas práticas</h3>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
         {CARE.map((item) => (
-          <li key={item} className="flex items-start gap-2">
-            <Icon name="check" className="mt-0.5 size-4! shrink-0 text-success" aria-hidden />
-            <span className="min-w-0">{item}</span>
-          </li>
+          <CheckItem key={item}>{item}</CheckItem>
         ))}
       </ul>
     </section>
   );
 }
 
-const STEPS = [
+const PHONE_STEPS = [
   'No celular do número, abra o WhatsApp.',
   'Toque em Configurações (ou nos três pontos) e em Aparelhos conectados.',
   'Toque em Conectar um aparelho e aponte a câmera para o código.',
@@ -119,11 +141,7 @@ export function ConnectQrModal({
             ou diferente do usual. Se preferir uma conexão oficial, use a Coexistência.
           </Banner>
           <QrCare />
-          <Checkbox
-            checked={groups}
-            onCheckedChange={(v) => setGroups(v === true)}
-            label="Importar grupos"
-          />
+          <Checkbox checked={groups} onCheckedChange={(v) => setGroups(v === true)} label="Importar grupos" />
           <Checkbox
             checked={accepted}
             onCheckedChange={(v) => setAccepted(v === true)}
@@ -185,19 +203,7 @@ export function ConnectQrModal({
                   <Spinner aria-label="Gerando o código" />
                 )}
               </div>
-              <ol className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Passos no celular">
-                {STEPS.map((step, n) => (
-                  <li key={step} className="flex items-start gap-3 text-sm">
-                    <span
-                      aria-hidden
-                      className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums"
-                    >
-                      {n + 1}
-                    </span>
-                    <span className="min-w-0 pt-0.5">{step}</span>
-                  </li>
-                ))}
-              </ol>
+              <Steps label="Passos no celular" steps={PHONE_STEPS} />
             </div>
             <p role="status" className="m-0 text-sm text-muted-foreground">
               {pairing.qr

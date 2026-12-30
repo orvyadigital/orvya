@@ -21,7 +21,6 @@ import { Banner, Button, CodeInput, Field, MaskedInput, PasswordInput, Spinner, 
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin, currentOrigin } from '@/lib/origin';
-import { siteUrl } from '@/lib/siteLinks';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { AppleSignupButton } from '@/components/AppleSignInButton';
@@ -30,6 +29,7 @@ import { Turnstile } from '@/components/Turnstile';
 import {
   AccessActions,
   AccessCard,
+  AccessConsent,
   AccessHeaderLink,
   AccessHeading,
   AccessOr,
@@ -48,7 +48,7 @@ import {
   type AccessSettings,
   type PendingSignup,
 } from './accessData';
-import { useAccessPreview, type AccessPreviewScreen } from './accessPreview';
+import { PREVIEW_EMAIL, useAccessPreview, type AccessPreviewScreen } from './accessPreview';
 
 type Offer = AccessSettings['offer'];
 /** O que a pessoa já respondeu: volta preenchido quando ela anda para trás ou recomeça com outro e-mail. */
@@ -81,6 +81,12 @@ const existingAccount = (message?: string) => !!message?.startsWith('Este e-mail
 const phonePayload = (phone: string) => {
   const digits = mobilePhoneDigits(phone);
   return digits ? { phone: digits } : {};
+};
+/** Confere o nome: duas letras no mínimo; devolve a mensagem ou nada. */
+const nameProblem = (name: string) => {
+  const { length } = name.trim();
+  if (length >= 2) return undefined;
+  return length ? 'Escreva o nome completo.' : 'Conte pra gente o seu nome.';
 };
 /** Confere o celular só quando preenchido; devolve a mensagem do schema ou nada. */
 const phoneProblem = (phone: string) => {
@@ -165,25 +171,6 @@ function TrialNote({ offer }: { offer: Offer }) {
   return freeTrial(offer) ? (
     <p className="access-note">Acabou o teste? Nada é cobrado sem você escolher um plano.</p>
   ) : null;
-}
-
-/**
- * Aviso legal da etapa que cria a conta: os Termos e a Política.
- */
-function SignupConsent({ action }: { action: string }) {
-  return (
-    <p className="access-legal">
-      {action}, você aceita os{' '}
-      <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
-        Termos de Uso
-      </a>{' '}
-      e a{' '}
-      <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
-        Política de Privacidade
-      </a>{' '}
-      do Orvya.
-    </p>
-  );
 }
 
 function EmailSignup({
@@ -339,10 +326,15 @@ function PasswordStep({
   onBack: () => void;
   onSend: () => void;
   /** Confirmação de humano do Cloudflare (Turnstile), antes do botão de criar a conta. */
-  human?: { siteKey: string; token: string | null; onToken: (token: string | null) => void; resetKey: number };
+  human?: {
+    siteKey: string;
+    token: string | null;
+    onToken: (token: string | null) => void;
+    resetKey: number;
+  };
 }) {
   return (
-    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
+    <AccessPage brand="login" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Falta pouco: a sua senha">
           Escolha a senha que você vai usar para entrar no Orvya.
@@ -408,7 +400,7 @@ function PasswordStep({
         </form>
         <div className="flex flex-col gap-2">
           <TrialNote offer={offer} />
-          <SignupConsent action="Ao criar a conta" />
+          <AccessConsent action="Ao criar a conta" />
         </div>
       </AccessCard>
       {sending && <ProcessingOverlay label="Um momento, estamos preparando a sua conta…" />}
@@ -450,12 +442,7 @@ function IdentityStep({
   const phoneInput = useRef<HTMLInputElement>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const name =
-      draft.name.trim().length < 2
-        ? draft.name.trim()
-          ? 'Escreva o nome completo.'
-          : 'Conte pra gente o seu nome.'
-        : undefined;
+    const name = nameProblem(draft.name);
     const parsed = emailSchema.safeParse(draft.email);
     const email = parsed.success
       ? undefined
@@ -472,7 +459,7 @@ function IdentityStep({
     onNext();
   };
   return (
-    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
+    <AccessPage brand="login" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
           {offerLine(offer)}
@@ -547,17 +534,7 @@ function IdentityStep({
         </form>
         <div className="flex flex-col gap-2">
           <TrialNote offer={offer} />
-          <p className="access-legal">
-            Ao continuar, você aceita os{' '}
-            <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
-              Termos de Uso
-            </a>{' '}
-            e a{' '}
-            <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
-              Política de Privacidade
-            </a>{' '}
-            do Orvya.
-          </p>
+          <AccessConsent action="Ao continuar" />
         </div>
       </AccessCard>
     </AccessPage>
@@ -589,7 +566,7 @@ function VolumeStep({
   problem?: string;
 }) {
   return (
-    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
+    <AccessPage brand="login" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Qual é o tamanho da sua carteira de processos?">
           Com essa resposta, conhecemos melhor o seu escritório.
@@ -606,7 +583,7 @@ function VolumeStep({
         {creates && (
           <div className="flex flex-col gap-2">
             <TrialNote offer={offer} />
-            <SignupConsent action="Ao escolher o tamanho da carteira" />
+            <AccessConsent action="Ao escolher o tamanho da carteira" />
           </div>
         )}
       </AccessCard>
@@ -621,14 +598,10 @@ function VolumeStep({
  */
 const PhoneField = forwardRef<
   HTMLInputElement,
-  { value: string; error?: string; disabled?: boolean; onChange: (value: string) => void }
->(function PhoneField({ value, error, disabled, onChange }, ref) {
+  { value: string; error?: string; onChange: (value: string) => void }
+>(function PhoneField({ value, error, onChange }, ref) {
   return (
-    <Field
-      htmlFor="signup-phone"
-      label="Celular com DDD"
-      error={error}
-    >
+    <Field htmlFor="signup-phone" label="Celular com DDD" error={error}>
       <MaskedInput
         ref={ref}
         id="signup-phone"
@@ -637,7 +610,6 @@ const PhoneField = forwardRef<
         autoComplete="tel-national"
         placeholder="(00) 00000-0000"
         value={value}
-        disabled={disabled}
         onChange={onChange}
       />
     </Field>
@@ -647,7 +619,7 @@ const PhoneField = forwardRef<
 /** E-mail de uma conta que já existe: entrar, recuperar a senha ou usar outro e-mail. */
 function ExistingAccount({ email, onOtherEmail }: { email: string; onOtherEmail: () => void }) {
   return (
-    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide">
+    <AccessPage brand="login" headerEnd={signInHeader} size="wide">
       <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Esse e-mail já tem conta no Orvya">
           Encontramos uma conta com <strong className="text-foreground">{email}</strong>. Entre para continuar
@@ -766,7 +738,7 @@ function ConfirmEmailStep({
   };
 
   return (
-    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide">
+    <AccessPage brand="login" headerEnd={signInHeader} size="wide">
       <AccessCard progress={{ step: 4, total: 4, label: 'Andamento do cadastro' }} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Confirme o seu e-mail">
           Mandamos um código de 6 dígitos para <strong className="text-foreground">{pending.email}</strong>.
@@ -900,7 +872,7 @@ function ProviderSignup({
 
   if (info.isPending)
     return (
-      <AccessPage brand="login" showcase="signup" headerEnd={signInHeader}>
+      <AccessPage brand="login" headerEnd={signInHeader}>
         <AccessCard>
           <Spinner label={texts.loading} />
         </AccessCard>
@@ -908,7 +880,7 @@ function ProviderSignup({
     );
   if (info.isError) {
     return (
-      <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} aside={signInAside}>
+      <AccessPage brand="login" headerEnd={signInHeader} aside={signInAside}>
         <AccessCard>
           <ErrorCard title={texts.failed} error={info.error} onRetry={() => void info.refetch()} />
           <Button asChild size="lg" variant="outline" block>
@@ -1010,7 +982,7 @@ function ProviderIdentityStep({
   const texts = PROVIDERS[provider];
   const phoneInput = useRef<HTMLInputElement>(null);
   return (
-    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} size="wide" aside={signInAside}>
+    <AccessPage brand="login" headerEnd={signInHeader} size="wide" aside={signInAside}>
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya">
           Você está usando a {texts.account} <strong className="text-foreground">{email}</strong>.
@@ -1024,10 +996,9 @@ function ProviderIdentityStep({
           aria-labelledby="signup-title"
           onSubmit={(event) => {
             event.preventDefault();
-            if (draft.name.trim().length < 2) {
-              setProblems({
-                name: draft.name.trim() ? 'Escreva o nome completo.' : 'Conte pra gente o seu nome.',
-              });
+            const name = nameProblem(draft.name);
+            if (name) {
+              setProblems({ name });
               return;
             }
             const phone = phoneProblem(draft.phone);
@@ -1077,7 +1048,7 @@ function ProviderIdentityStep({
 /** Cadastro desligado no Super Admin. */
 function SignupClosed() {
   return (
-    <AccessPage brand="login" showcase="signup" headerEnd={signInHeader} aside={signInAside}>
+    <AccessPage brand="login" headerEnd={signInHeader} aside={signInAside}>
       <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Cadastro indisponível no momento" />
         <Banner tone="warning">
@@ -1090,8 +1061,6 @@ function SignupClosed() {
     </AccessPage>
   );
 }
-
-const PREVIEW_EMAIL = 'maria@escritorio.com.br';
 
 /**
  * Telas do cadastro na prévia do Super Admin: as mesmas etapas acima, com as condições reais do cadastro (teste grátis,

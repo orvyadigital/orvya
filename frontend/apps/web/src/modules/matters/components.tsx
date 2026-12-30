@@ -1,6 +1,6 @@
-import { Tooltip } from '@orvya/ui';
-import { Icon, type IconSize } from '@orvya/ui';
+import { Icon, Tooltip, type IconSize, type TabItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import type { MatterType } from './types';
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde
@@ -57,6 +57,29 @@ export function MatterSides({ title }: { title: string }) {
       {title}
     </span>
   );
+}
+
+export type FinancialSection = 'registered' | 'values' | 'records';
+/** Seções do Financeiro, no menu da aba e dentro dela; `section` é a aberta (a pedida na URL ou a primeira à vista). */
+export function financialSections(type: MatterType, canSeeRecords: boolean, requested: string | null) {
+  const items: TabItem<FinancialSection>[] = [
+    {
+      key: 'registered',
+      label: 'Valores cadastrais',
+      icon: <Icon name="file-alt" />,
+      hidden: type !== 'LAWSUIT',
+    },
+    { key: 'values', label: 'Valores do processo', icon: <Icon name="chart-line" /> },
+    {
+      key: 'records',
+      label: 'Lançamentos do escritório',
+      icon: <Icon name="receipt" />,
+      hidden: !canSeeRecords,
+    },
+  ];
+  const visible = items.filter((item) => !item.hidden);
+  const section = (visible.find((item) => item.key === requested) ?? visible[0]).key;
+  return { items, section };
 }
 
 // O acompanhamento das ações em segundo plano fica no registro global do app (continua fora da página).

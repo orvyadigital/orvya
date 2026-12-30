@@ -47,12 +47,6 @@ export function useCardForm(holder: CardHolderDefaults = {}) {
   });
 }
 
-/** Valida o cartão e leva o foco ao primeiro campo com erro. */
-export async function validateCard(form: UseFormReturn<CardForm>) {
-  const ok = await form.trigger(undefined, { shouldFocus: true });
-  return ok;
-}
-
 /** Tradução dos erros do pagamento com cartão para o aviso acima do formulário (e para os campos, quando há). */
 function noticeFor(error: unknown, form: UseFormReturn<CardForm>): CardNotice {
   if (error instanceof ApiError) {
@@ -386,13 +380,11 @@ export function CardPaymentPanel({
   invoice,
   holder,
   email,
-  onPaid,
   onBusy,
 }: {
   invoice: PlanInvoice;
   holder?: CardHolderDefaults;
   email?: string | null;
-  onPaid?: (result: CardPaymentResult) => void;
   /** Pagamento em andamento: quem abriu o painel trava a troca de forma e o fechamento até a resposta. */
   onBusy?: (busy: boolean) => void;
 }) {
@@ -411,12 +403,10 @@ export function CardPaymentPanel({
         event.preventDefault();
         if (paying) return;
         void (async () => {
-          if (!(await validateCard(form))) return;
+          // Leva o foco ao primeiro campo com erro.
+          if (!(await form.trigger(undefined, { shouldFocus: true }))) return;
           const paid = await pay(invoice.id, email);
-          if (paid) {
-            setResult(paid);
-            onPaid?.(paid);
-          }
+          if (paid) setResult(paid);
         })();
       }}
     >

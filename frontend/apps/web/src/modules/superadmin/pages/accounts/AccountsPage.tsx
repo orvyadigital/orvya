@@ -1,10 +1,9 @@
-import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Icon, PageHeader, Tabs } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api } from '@/lib/api';
 import { useSaPerms } from '../../ui';
-import { useUrlTab } from '../../kit';
+import { useNewParam, useUrlTab } from '../../kit';
 import { OfficesTab } from './OfficesTab';
 import { UsersTab } from './UsersTab';
 import { OfficeCreateDrawer } from './OfficeCreateDrawer';
@@ -49,18 +48,7 @@ export default function AccountsPage() {
     'sort',
     'pageSize',
   ]);
-  const [params, setParams] = useSearchParams();
-  const creating = params.get('new') === 'office';
-  const setCreating = (open: boolean) =>
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (open) next.set('new', 'office');
-        else next.delete('new');
-        return next;
-      },
-      { replace: true },
-    );
+  const [creating, setCreating] = useNewParam('office');
   const stats = useQuery({
     queryKey: ['sa', 'accounts', 'stats'],
     queryFn: ({ signal }) => api.get<AccountsStats>('/superadmin/accounts/stats', undefined, { signal }),
@@ -88,7 +76,7 @@ export default function AccountsPage() {
             key: 'offices',
             label: 'Escritórios',
             icon: <Icon name="building" />,
-            count: o ? o.total : undefined,
+            count: o?.total,
           },
           { key: 'users', label: 'Usuários', icon: <Icon name="users" />, count: u?.total },
         ]}

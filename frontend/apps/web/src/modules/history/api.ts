@@ -33,11 +33,10 @@ export const SOURCE_LABEL: Record<HistorySource, string> = {
 
 export const historyKey = (entity: HistoryEntity, id: string) => ['history', entity, id] as const;
 
-export function useFieldHistory(entity: HistoryEntity, id: string, enabled = true) {
+export function useFieldHistory(entity: HistoryEntity, id: string) {
   return useQuery({
     queryKey: historyKey(entity, id),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<HistoryItem[]>(`/history/${entity}/${encodeURIComponent(id)}`, undefined, { signal }),
-    enabled,
   });
 }

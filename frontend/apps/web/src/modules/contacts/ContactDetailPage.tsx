@@ -97,7 +97,14 @@ function useRelated<T>(id: string, tab: string, filter?: { kind: string; keep: (
       return toCursorPage(Array.isArray(res) && filter ? res.filter(filter.keep) : res, offset, page.limit);
     },
   });
-  return { ...query, rows, pagination };
+  return {
+    pagination,
+    table: {
+      rows,
+      loading: query.isLoading,
+      error: query.isError ? <ErrorCard error={query.error} onRetry={() => query.refetch()} /> : undefined,
+    },
+  };
 }
 
 /**
@@ -352,7 +359,7 @@ export default function ContactDetailPage() {
               <HonorariesTab id={id} sm={sm} onAdd={() => quickAdd('HONORARY', ctx)} />
             )}
             {tab === 'charges' && canCharges && <ContactChargesTab contactId={id} />}
-            {tab === 'notifications' && <NotificationsTab c={c} onChange={refresh} />}
+            {tab === 'notifications' && <NotificationsTab c={c} />}
             {tab === 'messages' && <MessagesTab contactId={id} />}
             {tab === 'comments' && <CommentsPanel entity="CONTACT" id={id} />}
             {tab === 'signatures' && odsignEnabled && <ContactSignaturesTab contactId={id} />}
@@ -595,9 +602,7 @@ function DocumentsTab({ id }: { id: string }) {
   return (
     <>
       <Table<DocRow>
-        rows={q.rows}
-        loading={q.isLoading}
-        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        {...q.table}
         rowKey={(r) => r.id}
         columns={[
           {
@@ -662,9 +667,7 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
     <>
       <AddBar onAdd={onAdd} label="Adicionar atendimento" />
       <Table<ConsRow>
-        rows={q.rows}
-        loading={q.isLoading}
-        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        {...q.table}
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/consultations/${r.id}`)}
         columns={[
@@ -720,9 +723,7 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
     <>
       <AddBar onAdd={onAdd} label="Adicionar processo" />
       <Table<MatterRow>
-        rows={q.rows}
-        loading={q.isLoading}
-        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        {...q.table}
         rowKey={(r) => r.id}
         onRowClick={(r) => navigate(`/app/matters/${r.id}`)}
         columns={[
@@ -818,9 +819,7 @@ function ExpensesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onAdd
       </div>
       <TabPanel idPrefix="tabs-contactdetailpage-2" value={sub}>
         <Table<ExpRow>
-          rows={q.rows}
-          loading={q.isLoading}
-          error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+          {...q.table}
           rowKey={(r) => r.id}
           columns={[
             {
@@ -904,9 +903,7 @@ function HonorariesTab({ id, sm, onAdd }: { id: string; sm?: ContactSummary; onA
       </KpiRow>
       <AddBar onAdd={onAdd} label="Adicionar honorário" />
       <Table<HonRow>
-        rows={q.rows}
-        loading={q.isLoading}
-        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
+        {...q.table}
         rowKey={(r) => r.id}
         columns={[
           {
@@ -971,7 +968,7 @@ const NOTIFICATION_HINT: Record<string, string> = {
   BILLS: 'As faturas emitidas em nome dele, com o link de pagamento.',
 };
 const NOTIFICATION_SCHEDULE = 'Um e-mail por dia, às 7h30, só quando há novidade.';
-function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void }) {
+function NotificationsTab({ c }: { c: Contact }) {
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -986,11 +983,8 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<NotifRow[]>(`/contacts/${c.id}/notifications`, undefined, { signal }),
   });
-  const done = () => {
-    qc.invalidateQueries({ queryKey: ['contacts', 'notifications', c.id] });
-    qc.invalidateQueries({ queryKey: ['contacts'] });
-    onChange();
-  };
+  // Relê a lista de avisos, os contadores da ficha e a lista de contatos: todos começam por `contacts`.
+  const done = () => void qc.invalidateQueries({ queryKey: ['contacts'] });
   const add = useMutation({
     mutationFn: () => api.post(`/contacts/${c.id}/notifications`, { type, email }),
     onMutate: () => toast.loading('Adicionando notificação…'),
@@ -1041,9 +1035,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
             key: 'type',
             header: 'Tipo',
             width: COLUMN_WIDTH.short,
-            render: (r) =>
-              CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ??
-              r.type,
+            render: (r) => label(CONTACT_NOTIFICATION_TYPE_LABEL, r.type),
           },
           { key: 'email', header: 'Email', render: (r) => r.email },
           {
@@ -1062,7 +1054,7 @@ function NotificationsTab({ c, onChange }: { c: Contact; onChange: () => void })
               if (
                 await confirm({
                   title: 'Remover notificação',
-                  message: `Deixar de enviar "${CONTACT_NOTIFICATION_TYPE_LABEL[r.type as keyof typeof CONTACT_NOTIFICATION_TYPE_LABEL] ?? r.type}" para ${r.email}?`,
+                  message: `Deixar de enviar "${label(CONTACT_NOTIFICATION_TYPE_LABEL, r.type)}" para ${r.email}?`,
                   confirmLabel: 'Remover',
                   danger: true,
                 })

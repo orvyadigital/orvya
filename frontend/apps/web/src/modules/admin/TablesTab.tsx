@@ -1,10 +1,9 @@
 import { BulkTable as Table } from '@/components/BulkTable';
-import { Link } from 'react-router-dom';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
-import { ACTIVITY_TITLE_TYPES, type ActivityTitleItem, type ActivityTitleType } from '@orvya/shared';
+import { Link, useParams } from 'react-router-dom';
+import type { ActivityTitleItem, ActivityTitleType } from '@orvya/shared';
 import {
   Icon,
   Button,
@@ -14,55 +13,39 @@ import {
   useConfirm,
   useToast,
   COLUMN_WIDTH,
-  type IconName,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { TitleItemModal } from '../activities/TitleItemModal';
 import { titleItemsKey, titleItemsPath, useTitleItems } from '../activities/title-items';
+import { TABLE_SECTIONS } from './AdminLayout';
 
-const LABELS: Record<ActivityTitleType, string> = {
-  TASK: 'Tarefas',
-  EVENT: 'Eventos',
-  DEADLINE: 'Prazos',
-  HEARING: 'Audiências',
-};
-const TITLE_ICONS: Record<ActivityTitleType, IconName> = {
-  TASK: 'tasks',
-  EVENT: 'calendar-alt',
-  DEADLINE: 'clock',
-  HEARING: 'gavel',
-};
-const SLUGS: Record<ActivityTitleType, string> = {
-  TASK: 'tasks',
-  EVENT: 'events',
-  DEADLINE: 'deadlines',
-  HEARING: 'hearings',
-};
+const EVENTS = TABLE_SECTIONS.find((item) => item.slug === 'events')!;
 
 export default function TablesTab() {
   const params = useParams();
-  const type = ACTIVITY_TITLE_TYPES.find((kind) => SLUGS[kind] === params['*']) ?? 'EVENT';
+  const { type, slug, label } = TABLE_SECTIONS.find((item) => item.slug === params['*']) ?? EVENTS;
   return (
-    <SecondarySidebar<ActivityTitleType>
-      value={type}
+    <SecondarySidebar
+      value={slug}
       renderLink={(item, props, content) => (
-        <Link to={`/app/config/tables/${SLUGS[item.key]}`} {...props}>
+        <Link to={`/app/config/tables/${item.key}`} {...props}>
           {content}
         </Link>
       )}
       ariaLabel="Tabelas de títulos"
-      items={ACTIVITY_TITLE_TYPES.map((key) => ({
-        key,
-        label: LABELS[key],
-        icon: <Icon name={TITLE_ICONS[key]} />,
+      items={TABLE_SECTIONS.map((item) => ({
+        key: item.slug,
+        label: item.label,
+        icon: <Icon name={item.icon} />,
       }))}
     >
-      <TitleItemsTable key={type} type={type} />
+      <TitleItemsTable key={type} type={type} name={label.toLocaleLowerCase('pt-BR')} />
     </SecondarySidebar>
   );
 }
 
-function TitleItemsTable({ type }: { type: ActivityTitleType }) {
+/** `name`: o nome da tabela no meio da frase ("eventos"). */
+function TitleItemsTable({ type, name }: { type: ActivityTitleType; name: string }) {
   const items = useTitleItems(type);
   const [modal, setModal] = useState<ActivityTitleItem | 'new' | null>(null);
   const toast = useToast();
@@ -99,7 +82,7 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
               run: (row) => api.del(`${titleItemsPath(type)}/${row.id}`),
             },
           ]}
-          caption={`Títulos de ${LABELS[type].toLocaleLowerCase('pt-BR')}`}
+          caption={`Títulos de ${name}`}
           rows={items.data ?? []}
           loading={items.isLoading || items.isPlaceholderData}
           rowKey={(item) => item.id}
@@ -133,7 +116,7 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
                   if (
                     await confirm({
                       title: 'Excluir item',
-                      message: `Excluir “${item.name}” da tabela de ${LABELS[type].toLocaleLowerCase('pt-BR')}? Os títulos das atividades já salvas serão preservados.`,
+                      message: `Excluir “${item.name}” da tabela de ${name}? Os títulos das atividades já salvas serão preservados.`,
                       confirmLabel: 'Excluir',
                       danger: true,
                     })
@@ -150,7 +133,7 @@ function TitleItemsTable({ type }: { type: ActivityTitleType }) {
               compact
               illustration="settings"
               title="Nenhum item cadastrado"
-              description={`Cadastre os títulos que poderão ser selecionados em ${LABELS[type].toLocaleLowerCase('pt-BR')}.`}
+              description={`Cadastre os títulos que poderão ser selecionados em ${name}.`}
             />
           }
         />

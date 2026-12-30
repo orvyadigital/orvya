@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { keys, type ConversationDetail } from './api';
+import { keys, putConversation, startConversation } from './api';
 import type { Mention } from './mentions';
 
 /** Grupos do WhatsApp, só nos números por QR Code: `backend/app/Modules/WhatsApp/GroupsController.php`. */
@@ -101,11 +101,9 @@ export function useStartPrivate(connectionId: string, onOpen: (id: string) => vo
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: (phone: string) =>
-      api.post<ConversationDetail>('/whatsapp/conversations', { connectionId, phone }),
+    mutationFn: (phone: string) => startConversation({ connectionId, phone }),
     onSuccess: (c) => {
-      qc.setQueryData(keys.detail(c.id), c);
-      void qc.invalidateQueries({ queryKey: keys.lists });
+      putConversation(qc, c);
       onOpen(c.id);
     },
     onError: (e) => toast.error(errorMessage(e)),

@@ -10,26 +10,24 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { Bar, BarChart, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
+import { Bar, Cell, Pie, PieChart } from 'recharts';
 import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import { Icon, Segmented, Select, Tabs } from '@orvya/ui';
+import { TYPE_COLOR } from '@/lib/activityAppearance';
 import { api } from '@/lib/api';
-import { CompareTab } from './CompareTab';
+import { CompareTab, variationText } from './CompareTab';
 import {
-  axis,
-  ByResponsibleChart,
-  ByResponsibleTable,
+  ByResponsibleCard,
   ChartCard,
   ChartData,
   dash,
   DashboardFilters,
   DashboardToolbar,
-  grid,
+  PeriodChart,
   type DashboardFilterValue,
   RankingChart,
   SERIES,
   ShareList,
-  TYPE_COLOR,
   TYPE_ORDER,
   TypeKpis,
   type ByResp,
@@ -134,7 +132,7 @@ function Variation({ v }: { v: number }) {
       className={v > 0 ? dash.variationUp : v < 0 ? dash.variationDown : 'text-muted-foreground'}
       title="Comparado ao mês anterior"
     >
-      {`${v > 0 ? '+' : ''}${v.toLocaleString('pt-BR')}%`}
+      {variationText(v)}
       <span className="sr-only"> comparado ao mês anterior</span>
     </span>
   );
@@ -154,27 +152,24 @@ function OverviewTab() {
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   return (
     <>
-      <DashboardToolbar updated={d?.updatedAt}>
+      <DashboardToolbar>
         <DashboardFilters title="Filtros da visão geral" client value={filters} onChange={setFilters} />
       </DashboardToolbar>
       <div className={dash.grid}>
-        <ChartCard
+        <ByResponsibleCard
           title="Atividades atrasadas do escritório"
           loading={q.isLoading}
-          empty={!!d && d.overdue.totals.total === 0}
           emptyText="Nenhuma atividade atrasada."
-          kpis={d && <TypeKpis totals={d.overdue.totals} />}
-          data={d && <ByResponsibleTable rows={d.overdue.byResponsible} />}
-        >
-          {d && <ByResponsibleChart rows={d.overdue.byResponsible} />}
-        </ChartCard>
+          totals={d?.overdue.totals}
+          rows={d?.overdue.byResponsible}
+        />
         <ChartCard
           title="Movimentação de processos do escritório"
           data={
             d && (
               <ChartData
                 caption="Movimentação de processos do escritório"
-                rows={gran === 'weekly' ? d.movement.weekly : d.movement.monthly}
+                rows={d.movement[gran]}
                 columns={[
                   ['label', 'Período'],
                   ['count', 'Andamentos'],
@@ -226,26 +221,15 @@ function OverviewTab() {
           }
         >
           {d && (
-            <div className={dash.chart}>
-              <ChartContainer config={{}} className="h-full w-full aspect-auto">
-                <BarChart
-                  data={gran === 'weekly' ? d.movement.weekly : d.movement.monthly}
-                  margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
-                >
-                  {grid}
-                  <XAxis dataKey="label" {...axis} />
-                  <YAxis allowDecimals={false} {...axis} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Bar
-                    dataKey="count"
-                    name="Andamentos"
-                    fill="var(--chart-3)"
-                    maxBarSize={32}
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ChartContainer>
-            </div>
+            <PeriodChart data={d.movement[gran]}>
+              <Bar
+                dataKey="count"
+                name="Andamentos"
+                fill="var(--chart-3)"
+                maxBarSize={32}
+                radius={[4, 4, 0, 0]}
+              />
+            </PeriodChart>
           )}
         </ChartCard>
         <ChartCard
@@ -294,7 +278,7 @@ function StrategicTab() {
   const periodText = d && `${d.period.label}.`;
   return (
     <>
-      <DashboardToolbar updated={d?.updatedAt}>
+      <DashboardToolbar>
         <DashboardFilters
           title="Filtros da gestão estratégica"
           periods={PERIOD_OPTIONS}
@@ -328,26 +312,16 @@ function StrategicTab() {
               : 'Nenhuma movimentação no período'
           }
         >
-          {d && (
-            <RankingChart
-              rows={d.movementByResponsible.items}
-              dataKey="count"
-              nameKey="name"
-              name="Andamentos"
-            />
-          )}
+          {d && <RankingChart rows={d.movementByResponsible.items} dataKey="count" name="Andamentos" />}
         </ChartCard>
-        <ChartCard
+        <ByResponsibleCard
           title="Atividades a concluir por responsável"
           description={periodText}
           loading={q.isLoading}
-          empty={!!d && d.toDoByResponsible.totals.total === 0}
           emptyText="Nenhuma atividade a concluir no período"
-          kpis={d && <TypeKpis totals={d.toDoByResponsible.totals} />}
-          data={d && <ByResponsibleTable rows={d.toDoByResponsible.items} />}
-        >
-          {d && <ByResponsibleChart rows={d.toDoByResponsible.items} />}
-        </ChartCard>
+          totals={d?.toDoByResponsible.totals}
+          rows={d?.toDoByResponsible.items}
+        />
         <ChartCard
           title="Distribuição de processos ativos por responsável"
           description={
@@ -415,17 +389,14 @@ function StrategicTab() {
               </div>
             ))}
         </ChartCard>
-        <ChartCard
+        <ByResponsibleCard
           title="Atividades concluídas por responsável"
           description={periodText}
           loading={q.isLoading}
-          empty={!!d && d.doneByResponsible.totals.total === 0}
           emptyText="Nenhuma atividade concluída no período"
-          kpis={d && <TypeKpis totals={d.doneByResponsible.totals} />}
-          data={d && <ByResponsibleTable rows={d.doneByResponsible.items} />}
-        >
-          {d && <ByResponsibleChart rows={d.doneByResponsible.items} />}
-        </ChartCard>
+          totals={d?.doneByResponsible.totals}
+          rows={d?.doneByResponsible.items}
+        />
         <ChartCard
           className="col-span-full"
           title="Processos cadastrados e encerrados"
@@ -447,38 +418,27 @@ function StrategicTab() {
           empty={!!d && d.mattersCreatedClosed.every((m) => !m.created && !m.closed)}
         >
           {d && (
-            <div className={dash.chart}>
-              <ChartContainer
-                config={{ created: { label: 'Cadastrados' }, closed: { label: 'Encerrados' } }}
-                className="h-full w-full aspect-auto"
-              >
-                <BarChart
-                  data={d.mattersCreatedClosed}
-                  margin={{ top: 8, right: 8, bottom: 0, left: -16 }}
-                  barGap={2}
-                >
-                  {grid}
-                  <XAxis dataKey="label" {...axis} />
-                  <YAxis allowDecimals={false} {...axis} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <ChartLegend content={<ChartLegendContent />} />
-                  <Bar
-                    dataKey="created"
-                    name="Cadastrados"
-                    fill="var(--chart-2)"
-                    maxBarSize={24}
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <Bar
-                    dataKey="closed"
-                    name="Encerrados"
-                    fill="var(--chart-5)"
-                    maxBarSize={24}
-                    radius={[4, 4, 0, 0]}
-                  />
-                </BarChart>
-              </ChartContainer>
-            </div>
+            <PeriodChart
+              data={d.mattersCreatedClosed}
+              config={{ created: { label: 'Cadastrados' }, closed: { label: 'Encerrados' } }}
+              barGap={2}
+            >
+              <ChartLegend content={<ChartLegendContent />} />
+              <Bar
+                dataKey="created"
+                name="Cadastrados"
+                fill="var(--chart-2)"
+                maxBarSize={24}
+                radius={[4, 4, 0, 0]}
+              />
+              <Bar
+                dataKey="closed"
+                name="Encerrados"
+                fill="var(--chart-5)"
+                maxBarSize={24}
+                radius={[4, 4, 0, 0]}
+              />
+            </PeriodChart>
           )}
         </ChartCard>
       </div>
@@ -496,7 +456,7 @@ function PersonalTab() {
   if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   return (
     <>
-      <DashboardToolbar updated={d?.updatedAt} />
+      <DashboardToolbar />
       <ChartCard
         title="Atividades concluídas de sua responsabilidade"
         description="Últimos 12 meses."
@@ -522,26 +482,18 @@ function PersonalTab() {
         kpis={d && <TypeKpis totals={d.totals} />}
       >
         {d && (
-          <div className={dash.chart}>
-            <ChartContainer config={{}} className="h-full w-full aspect-auto">
-              <BarChart data={d.months} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
-                {grid}
-                <XAxis dataKey="label" {...axis} />
-                <YAxis allowDecimals={false} {...axis} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                {TYPE_ORDER.map((t) => (
-                  <Bar
-                    key={t}
-                    dataKey={t}
-                    name={ACTIVITY_TYPE_LABEL[t]}
-                    stackId="a"
-                    fill={TYPE_COLOR[t]}
-                    maxBarSize={32}
-                  />
-                ))}
-              </BarChart>
-            </ChartContainer>
-          </div>
+          <PeriodChart data={d.months}>
+            {TYPE_ORDER.map((t) => (
+              <Bar
+                key={t}
+                dataKey={t}
+                name={ACTIVITY_TYPE_LABEL[t]}
+                stackId="a"
+                fill={TYPE_COLOR[t]}
+                maxBarSize={32}
+              />
+            ))}
+          </PeriodChart>
         )}
       </ChartCard>
     </>

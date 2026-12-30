@@ -59,6 +59,10 @@ interface CashFlow {
 
 const WINDOW = 5;
 
+/** Primeiro mês à vista: dois antes do atual no ano corrente; nos outros anos, a ponta mais próxima dele. */
+const firstMonth = (year: number, thisYear: number, thisMonth: number) =>
+  year === thisYear ? Math.max(0, Math.min(12 - WINDOW, thisMonth - 2)) : year < thisYear ? 12 - WINDOW : 0;
+
 /** Fluxo de caixa anual: 2 meses realizados + mês atual (realizado e previsto) + 2 previstos (doc 01 §3.12; F-13). */
 export default function CashFlowTab() {
   const accounts = useAccounts();
@@ -68,18 +72,8 @@ export default function CashFlowTab() {
   const [year, setYear] = useState(thisYear);
   const [accountId, setAccountId] = useState('');
   const [costCenterId, setCostCenterId] = useState('');
-  const [start, setStart] = useState(Math.max(0, Math.min(12 - WINDOW, thisMonth - 2)));
-  useEffect(
-    () =>
-      setStart(
-        year === thisYear
-          ? Math.max(0, Math.min(12 - WINDOW, thisMonth - 2))
-          : year < thisYear
-            ? 12 - WINDOW
-            : 0,
-      ),
-    [year, thisYear, thisMonth],
-  );
+  const [start, setStart] = useState(firstMonth(year, thisYear, thisMonth));
+  useEffect(() => setStart(firstMonth(year, thisYear, thisMonth)), [year, thisYear, thisMonth]);
   const params = { year, accountIds: accountId || undefined, costCenterIds: costCenterId || undefined };
   const cf = useQuery({
     queryKey: ['financial', 'cash-flow', params],
@@ -128,6 +122,23 @@ export default function CashFlowTab() {
         </MatrixCell>
       );
     });
+  const categoryRows = (rows: CatRow[], total: Cell[], empty: string) =>
+    rows.length ? (
+      rows.map((r) => (
+        <MatrixRow key={r.categoryId}>
+          <MatrixCell>
+            <span className={cfDot} style={{ background: r.color }} aria-hidden />
+            {r.parentName ? `${r.parentName} › ${r.name}` : r.name}
+          </MatrixCell>
+          {cells(r.values)}
+        </MatrixRow>
+      ))
+    ) : (
+      <MatrixRow>
+        <MatrixCell>{empty}</MatrixCell>
+        {cells(total)}
+      </MatrixRow>
+    );
   return (
     <div className="stack-sm">
       <div>
@@ -210,21 +221,7 @@ export default function CashFlowTab() {
                 <MatrixRow className={cfSection}>
                   <MatrixCell colSpan={cols.length + 1}>Entradas</MatrixCell>
                 </MatrixRow>
-                {d.inflows.map((r) => (
-                  <MatrixRow key={`in-${r.categoryId}`}>
-                    <MatrixCell>
-                      <span className={cfDot} style={{ background: r.color }} aria-hidden />
-                      {r.parentName ? `${r.parentName} › ${r.name}` : r.name}
-                    </MatrixCell>
-                    {cells(r.values)}
-                  </MatrixRow>
-                ))}
-                {!d.inflows.length && (
-                  <MatrixRow>
-                    <MatrixCell className="">Nenhuma entrada no período</MatrixCell>
-                    {cells(d.inflowTotal)}
-                  </MatrixRow>
-                )}
+                {categoryRows(d.inflows, d.inflowTotal, 'Nenhuma entrada no período')}
                 <MatrixRow className={cfTotal}>
                   <MatrixCell>Total</MatrixCell>
                   {cells(d.inflowTotal, 'money-in')}
@@ -232,21 +229,7 @@ export default function CashFlowTab() {
                 <MatrixRow className={cfSection}>
                   <MatrixCell colSpan={cols.length + 1}>Saídas</MatrixCell>
                 </MatrixRow>
-                {d.outflows.map((r) => (
-                  <MatrixRow key={`out-${r.categoryId}`}>
-                    <MatrixCell>
-                      <span className={cfDot} style={{ background: r.color }} aria-hidden />
-                      {r.parentName ? `${r.parentName} › ${r.name}` : r.name}
-                    </MatrixCell>
-                    {cells(r.values)}
-                  </MatrixRow>
-                ))}
-                {!d.outflows.length && (
-                  <MatrixRow>
-                    <MatrixCell className="">Nenhuma saída no período</MatrixCell>
-                    {cells(d.outflowTotal)}
-                  </MatrixRow>
-                )}
+                {categoryRows(d.outflows, d.outflowTotal, 'Nenhuma saída no período')}
                 <MatrixRow className={cfTotal}>
                   <MatrixCell>Total</MatrixCell>
                   {cells(d.outflowTotal, 'money-out')}

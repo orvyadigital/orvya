@@ -51,7 +51,7 @@
 .orvya-tab-bar .orvya-tab [data-slot='icon'] svg[stroke] {
   stroke-width: 1.5;
 }
-/* Abas de seção só com texto; o ícone continua no menu "Mais". As de visões (SavedViewTabs) mantêm o delas. */
+/* Abas de seção só com texto; o ícone continua no menu "Mais". */
 .orvya-tab-bar .orvya-tab .orvya-tab-icon {
   display: none;
 }

@@ -1,23 +1,14 @@
 import {
   Suspense,
-  useCallback,
   useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type ReactNode,
 } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  Avatar,
-  Icon,
-  IconButton,
-  draftRegistry,
-  LogoSymbol,
-  useConfirm,
-  useToast,
-  useToastPosition,
-} from '@orvya/ui';
+import { Avatar, Icon, IconButton, LogoSymbol, useToastPosition } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import {
   DropdownMenu,
@@ -30,12 +21,12 @@ import {
 import { Sheet, SheetContent, SheetTitle } from '@orvya/ui/shadcn/sheet';
 import { hasPlatformArea, hasPlatformPermission, platformHome } from '@orvya/shared';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
-import { errorMessage } from '@/lib/api';
 import { useMyPhoto } from '@/lib/myPhoto';
-import { useMe, useSignOut } from '@/lib/auth';
+import { useMe } from '@/lib/auth';
 import { DARK_MODE_ENABLED, getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
 import { ADMIN_NAV_GROUPS, isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
 import { AdminSectionProvider, type AdminSectionNav } from './superAdminSection';
+import { useShellSignOut } from './ShellUser';
 import { COMMAND_SHORTCUT, Kbd, SuperAdminCommandBar, type CommandItem } from './SuperAdminCommandBar';
 
 /*
@@ -56,45 +47,55 @@ const NAV_ICON =
   'flex text-(--sa-faint) transition-colors group-hover:text-foreground group-aria-[current=page]:text-primary';
 const GROUP_LABEL = 'm-0 mb-1.5 px-2.5 text-xs font-medium tracking-wider text-(--sa-faint) uppercase';
 
-function useAdminSignOut() {
-  const navigate = useNavigate();
-  const signOut = useSignOut();
-  const confirm = useConfirm();
-  const toast = useToast();
-  return useCallback(async () => {
-    try {
-      if (!(await draftRegistry.requestExit(confirm))) return;
-      await signOut();
-      navigate('/login');
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  }, [confirm, navigate, signOut, toast]);
-}
-
-function NavItemLink({ item, onNavigate }: { item: AdminNavItem; onNavigate?: () => void }) {
-  const { pathname } = useLocation();
-  const active = isNavItemActive(item, pathname);
+/** Linha do menu lateral: um destino do painel ou um link da seção que tomou o menu. */
+function NavRow({
+  to,
+  label,
+  icon,
+  active,
+  onNavigate,
+}: {
+  to: string;
+  label: string;
+  icon?: ReactNode;
+  active: boolean;
+  onNavigate?: () => void;
+}) {
   return (
     <li>
-      <Link to={item.to} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={NAV_ITEM}>
-        <span aria-hidden className={NAV_ICON}>
-          {item.icon}
-        </span>
-        <span className="min-w-0 truncate">{item.label}</span>
+      <Link to={to} onClick={onNavigate} aria-current={active ? 'page' : undefined} className={NAV_ITEM}>
+        {icon && (
+          <span aria-hidden className={NAV_ICON}>
+            {icon}
+          </span>
+        )}
+        <span className="min-w-0 truncate">{label}</span>
       </Link>
     </li>
   );
 }
 
+function NavItemLink({ item, onNavigate }: { item: AdminNavItem; onNavigate?: () => void }) {
+  const { pathname } = useLocation();
+  return (
+    <NavRow
+      to={item.to}
+      label={item.label}
+      icon={item.icon}
+      active={isNavItemActive(item, pathname)}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
 /** Destinos agrupados: o Painel sozinho no topo e os demais sob o rótulo do grupo. */
-function NavGroups({ items, onNavigate }: { items: AdminNavItem[]; onNavigate?: () => void }) {
+function NavGroups({ items }: { items: AdminNavItem[] }) {
   const ungrouped = items.filter((item) => !item.group);
   const groups = ADMIN_NAV_GROUPS.map((group) => ({
     group,
     entries: items.filter((item) => item.group === group),
   })).filter((entry) => entry.entries.length);
-  const row = (item: AdminNavItem) => <NavItemLink key={item.to} item={item} onNavigate={onNavigate} />;
+  const row = (item: AdminNavItem) => <NavItemLink key={item.to} item={item} />;
   return (
     <div className="flex flex-col gap-5">
       {ungrouped.length > 0 && (
@@ -111,25 +112,11 @@ function NavGroups({ items, onNavigate }: { items: AdminNavItem[]; onNavigate?: 
 }
 
 /** Links da seção que tomou o menu (ex.: as abas das Configurações). */
-function SectionLinks({ section, onNavigate }: { section: AdminSectionNav; onNavigate?: () => void }) {
+function SectionLinks({ section }: { section: AdminSectionNav }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
       {section.items.map((item) => (
-        <li key={item.key}>
-          <Link
-            to={item.to}
-            onClick={onNavigate}
-            aria-current={item.active ? 'page' : undefined}
-            className={NAV_ITEM}
-          >
-            {item.icon && (
-              <span aria-hidden className={NAV_ICON}>
-                {item.icon}
-              </span>
-            )}
-            <span className="min-w-0 truncate">{item.label}</span>
-          </Link>
-        </li>
+        <NavRow key={item.key} to={item.to} label={item.label} icon={item.icon} active={item.active} />
       ))}
     </ul>
   );
@@ -326,7 +313,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
   const me = useMe();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const signOut = useAdminSignOut();
+  const signOut = useShellSignOut();
   const [commandOpen, setCommandOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const items = visibleNav(me.user, '', me.features);

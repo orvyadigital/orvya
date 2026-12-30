@@ -8,9 +8,9 @@ import { errorMessage } from '@/lib/api';
 import { ASSISTANTS_KEY } from './api';
 
 /**
- * Executa uma gravação, avisa a pessoa do resultado e recarrega o que mudou. Devolve `true` quando deu certo, para o
- * painel fechar o formulário só nesse caso. `message` pode sair do resultado: `{ warning }` é a gravação que deu certo,
- * mas deixou algo a resolver (o servidor salvo que não conectou).
+ * Executa uma gravação, avisa a pessoa do resultado e recarrega o que mudou (a lista de assistentes, sempre). Devolve
+ * `true` quando deu certo, para o painel fechar o formulário só nesse caso. `message` pode sair do resultado:
+ * `{ warning }` é a gravação que deu certo, mas deixou algo a resolver (o servidor salvo que não conectou).
  */
 export function useSave() {
   const toast = useToast();
@@ -18,7 +18,7 @@ export function useSave() {
   const [saving, setSaving] = useState(false);
 
   const save = useCallback(
-    async <T,>(
+    async <T>(
       run: () => Promise<T>,
       message: string | ((result: T) => string | { warning: string }),
       invalidate: QueryKey[] = [],

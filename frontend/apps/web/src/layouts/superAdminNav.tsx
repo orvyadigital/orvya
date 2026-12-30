@@ -18,6 +18,7 @@ import {
   type PlatformArea,
   type PlatformPermission,
 } from '@orvya/shared';
+import { fold } from '@orvya/shared/whatsapp';
 import { Icon } from '@orvya/ui';
 
 /**
@@ -38,8 +39,6 @@ export interface AdminNavItem {
   /** Só aparece para quem tem a CLI ligada (`cliAccess` no /auth/me). */
   cli?: boolean;
   end?: boolean;
-  /** Fica fora do menu lateral (vira botão no cabeçalho), mas continua na pesquisa e nas permissões. */
-  headerOnly?: boolean;
   /** Grupo do menu lateral (rótulo em caixa alta pequena acima do primeiro item, como no console do Chatwoot). */
   group?: AdminNavGroup;
   /** Sempre na barra de abas do celular; os demais ficam em "Mais". */
@@ -157,7 +156,6 @@ export const ADMIN_NAV: AdminNavItem[] = [
 
 type AdminUser = PlatformAccess & { platformRole: string; cliAccess?: boolean };
 
-const normalize = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const under = (to: string, pathname: string) => pathname === to || pathname.startsWith(`${to}/`);
 
 /** O usuário pode abrir este destino? Mesma regra da guarda de rota, acrescida da permissão e das áreas do item. */
@@ -182,12 +180,12 @@ export function visibleNav(
   search = '',
   features: Record<string, boolean> = {},
 ): AdminNavItem[] {
-  const term = normalize(search.trim());
+  const term = fold(search.trim());
   return ADMIN_NAV.filter(
     (item) =>
       canOpen(user, item) &&
       (!item.feature || features[item.feature] === true) &&
-      (!term || normalize(`${item.label} ${item.keywords ?? ''}`).includes(term)),
+      (!term || fold(`${item.label} ${item.keywords ?? ''}`).includes(term)),
   );
 }
 

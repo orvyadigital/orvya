@@ -1,12 +1,13 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Field, Modal, ModalActions, PasswordInput, useToast } from '@orvya/ui';
+import { Button, useToast } from '@orvya/ui';
 import { AppleLogo, useAppleWebStart } from '@/components/AppleSignInButton';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { appleSignIn } from '@/lib/appleId';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { AccessRow } from './AccessRow';
+import { PasswordConfirmModal, passwordError } from './PasswordConfirmModal';
 
 /**
  * Meu perfil › Identificação › Contato e acesso: conectar/desconectar o ID Apple usado no "Continuar com a Apple" (web e
@@ -31,7 +32,13 @@ export function AppleLinkRow() {
       <AccessRow
         logo={<AppleLogo className="text-foreground" />}
         label="ID Apple"
-        value={linked ? (linked.email ?? 'Conectado') : <span className="text-muted-foreground">Não conectado</span>}
+        value={
+          linked ? (
+            (linked.email ?? 'Conectado')
+          ) : (
+            <span className="text-muted-foreground">Não conectado</span>
+          )
+        }
         hint={
           linked
             ? linked.linkedAt
@@ -56,21 +63,14 @@ export function AppleLinkRow() {
   );
 }
 
-const passwordError = (e: unknown) =>
-  e instanceof ApiError ? e.details?.fieldErrors?.find((f) => f.path === 'password')?.message : undefined;
-
 /** Senha atual e, no mesmo clique, o popup da Apple (o Safari só abre a janela dentro do clique). */
 function LinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const { sdk, start, ready, error: loadError } = useAppleWebStart();
-  const [password, setPassword] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const formId = useId();
 
-  const submit = async () => {
-    setFieldError(null);
-    if (!password) return setFieldError('Informe sua senha atual.');
+  const submit = async (password: string) => {
     if (busy || !sdk.data || !start.data) return;
     setBusy(true);
     let consumed = false;
@@ -102,59 +102,27 @@ function LinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => voi
   };
 
   return (
-    <Modal
-      open
-      onClose={onClose}
+    <PasswordConfirmModal
+      id="apple-pw"
       title="Conectar ID Apple"
-      footer={
-        <ModalActions
-          onCancel={onClose}
-          confirmLabel="Continuar com a Apple"
-          form={formId}
-          loading={busy || (!ready && !loadError)}
-        />
-      }
-    >
-      <form
-        id={formId}
-        className="stack-sm"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <p style={{ margin: 0 }}>
-          Confirme sua senha e entre com seu ID Apple. As outras sessões serão encerradas.
-        </p>
-        {loadError && (
-          <p className="text-sm text-destructive" style={{ margin: 0 }}>
-            Não foi possível carregar a Apple. Feche e tente de novo.
-          </p>
-        )}
-        <Field label="Senha atual" required htmlFor="apple-pw" error={fieldError}>
-          <PasswordInput
-            id="apple-pw"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            invalid={!!fieldError}
-          />
-        </Field>
-      </form>
-    </Modal>
+      text="Confirme sua senha e entre com seu ID Apple. As outras sessões serão encerradas."
+      loadError={loadError ? 'Não foi possível carregar a Apple. Feche e tente de novo.' : undefined}
+      confirmLabel="Continuar com a Apple"
+      loading={busy || (!ready && !loadError)}
+      error={fieldError}
+      setError={setFieldError}
+      onSubmit={(password) => void submit(password)}
+      onClose={onClose}
+    />
   );
 }
 
 function UnlinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const toast = useToast();
-  const [password, setPassword] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const formId = useId();
 
-  const submit = async () => {
-    setFieldError(null);
-    if (!password) return setFieldError('Informe sua senha atual.');
+  const submit = async (password: string) => {
     setBusy(true);
     const id = toast.loading('Desconectando ID Apple…');
     try {
@@ -172,35 +140,17 @@ function UnlinkModal({ onClose, onDone }: { onClose: () => void; onDone: () => v
   };
 
   return (
-    <Modal
-      open
-      onClose={onClose}
+    <PasswordConfirmModal
+      id="apple-pw-off"
       title="Desconectar ID Apple"
-      footer={
-        <ModalActions onCancel={onClose} confirmLabel="Desconectar" form={formId} loading={busy} danger />
-      }
-    >
-      <form
-        id={formId}
-        className="stack-sm"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <p style={{ margin: 0 }}>
-          Confirme sua senha. Depois, não será mais possível entrar com a Apple, nem no iPhone.
-        </p>
-        <Field label="Senha atual" required htmlFor="apple-pw-off" error={fieldError}>
-          <PasswordInput
-            id="apple-pw-off"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            invalid={!!fieldError}
-          />
-        </Field>
-      </form>
-    </Modal>
+      text="Confirme sua senha. Depois, não será mais possível entrar com a Apple, nem no iPhone."
+      confirmLabel="Desconectar"
+      loading={busy}
+      danger
+      error={fieldError}
+      setError={setFieldError}
+      onSubmit={(password) => void submit(password)}
+      onClose={onClose}
+    />
   );
 }

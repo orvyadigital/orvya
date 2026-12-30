@@ -16,7 +16,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { useDebounced } from '@/lib/useDebounced';
-import type { EntriesPage } from '@/modules/financial/api';
+import { isDeadCharge, type EntriesPage } from '@/modules/financial/api';
 import type { ChargeRow } from './api';
 
 /**
@@ -56,7 +56,7 @@ export function LinkEntryModal({
     (e) =>
       !e.settled &&
       !e.billId &&
-      (!e.chargeExternalId || ['CANCELED', 'DELETED', 'REFUNDED'].includes(e.chargeStatus ?? '')) &&
+      (!e.chargeExternalId || isDeadCharge(e.chargeStatus)) &&
       cents(e.value) === cents(charge.value),
   );
   const link = useMutation({

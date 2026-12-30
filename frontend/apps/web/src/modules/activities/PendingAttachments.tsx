@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Button, Field, FileDrop } from '@orvya/ui';
+import { Button, Field, FileDrop, type ToastApi } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
-import { api } from '@/lib/api';
+import { api, errorMessage } from '@/lib/api';
 import { OrvyaDocumentPicker, type OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { LinkedDocumentList } from './ActivityDocuments';
 import type { ActivityAttachment } from './api';
@@ -66,16 +66,48 @@ export function PendingAttachmentsField({
   );
 }
 
-/** Vincula os documentos do Orvya escolhidos à atividade recém-criada. */
+/** Vincula documentos do Orvya à atividade. */
 export function linkPendingDocuments(activityId: string, documents: OrvyaDocumentRef[]) {
   return api.post<OrvyaDocumentRef[]>(`/activities/${activityId}/documents`, {
     documentIds: documents.map((d) => d.id),
   });
 }
 
-/** Envia os anexos pendentes para a atividade recém-criada. */
+/** Envia arquivos como anexos da atividade. */
 export function uploadPendingAttachments(activityId: string, files: File[]) {
   const form = new FormData();
   files.forEach((file) => form.append('files', file));
   return api.upload<ActivityAttachment[]>(`/activities/${activityId}/attachments`, form);
+}
+
+/**
+ * Envia os anexos e vincula os documentos escolhidos a uma atividade recém-criada. Ela já existe: uma falha aqui só avisa
+ * (`added` abre a mensagem, ex.: "Tarefa adicionada"), e o que faltou pode ser escolhido de novo ao editar. Devolve os
+ * anexos gravados.
+ */
+export async function savePendingAttachments(
+  toast: ToastApi,
+  activityId: string,
+  files: File[],
+  documents: OrvyaDocumentRef[],
+  added: string,
+) {
+  let attachments: ActivityAttachment[] | undefined;
+  if (files.length) {
+    const id = toast.loading(files.length > 1 ? 'Enviando anexos…' : 'Enviando anexo…');
+    try {
+      attachments = await uploadPendingAttachments(activityId, files);
+      toast.success(files.length > 1 ? 'Anexos enviados.' : 'Anexo enviado.', { id });
+    } catch (error) {
+      toast.error(`${added}, mas os anexos não foram enviados: ${errorMessage(error)}`, { id });
+    }
+  }
+  if (documents.length) {
+    try {
+      await linkPendingDocuments(activityId, documents);
+    } catch (error) {
+      toast.error(`${added}, mas os documentos do Orvya não foram anexados: ${errorMessage(error)}`);
+    }
+  }
+  return attachments;
 }

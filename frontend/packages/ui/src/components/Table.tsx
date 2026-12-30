@@ -149,10 +149,10 @@ export interface TableProps<T> {
   expandAt?: 'start' | 'end';
 }
 
-/** Menu ⋮ das linhas e dos cabeçalhos de detalhe: some quando nenhum item está disponível. */
 /**
- * Botão "Mais ações" (⋮) do app inteiro: listagens, cabeçalhos das páginas de detalhe e cartões. No
- * `CircleIconButton`, como as demais ações só de ícone. `triggerRef` recebe o botão, para devolver o foco a ele.
+ * Botão "Mais ações" (⋮) do app inteiro: listagens, cabeçalhos das páginas de detalhe e cartões; some quando nenhum item
+ * está disponível. No `CircleIconButton`, como as demais ações só de ícone. `triggerRef` recebe o botão, para devolver o
+ * foco a ele.
  */
 export function RowMenu({
   items,
@@ -275,7 +275,8 @@ export function Table<T>({
       return next;
     });
   const expandable = !!renderExpanded;
-  const allIds = rows.filter((row) => !isRowSelectable || isRowSelectable(row)).map(rowKey);
+  const canSelect = (row: T) => !isRowSelectable || isRowSelectable(row);
+  const allIds = rows.filter(canSelect).map(rowKey);
   const selection = new Set(selected);
   const allChecked = allIds.length > 0 && allIds.every((id) => selection.has(id));
   const labels = columns.map((c) => c.label ?? (typeof c.header === 'string' ? c.header : ''));
@@ -380,7 +381,7 @@ export function Table<T>({
         {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
         <TableHeader className={showCardSelection ? 'max-lg:block' : clippedHeader}>
           <TableRow className={showCardSelection ? 'max-lg:block max-lg:border-b-0!' : undefined}>
-            {expandable && expandAt === 'start' && expandHead}
+            {expandable && !atEnd && expandHead}
             {selectable && (
               <TableHead
                 scope="col"
@@ -455,13 +456,13 @@ export function Table<T>({
                 className={cn(showCardSelection && clippedHeader, 'lg:w-px', rowMenu && 'w-12')}
               />
             )}
-            {expandable && expandAt === 'end' && expandHead}
+            {expandable && atEnd && expandHead}
           </TableRow>
         </TableHeader>
         <TableBody className={cardBody}>
           {loading
             ? Array.from({ length: 5 }, (_, i) => (
-                <TableRow key={i} className={cn('', cardRow)}>
+                <TableRow key={i} className={cardRow}>
                   <TableCell colSpan={span} className="max-lg:block">
                     <Skeleton className="h-3.5 w-full" />
                   </TableCell>
@@ -477,7 +478,7 @@ export function Table<T>({
                       data-muted={muted?.(r) || undefined}
                       data-menu-open={context.openKey === id || undefined}
                       onContextMenu={
-                        contextMenu && (!isRowSelectable || isRowSelectable(r))
+                        contextMenu && canSelect(r)
                           ? (e) => context.open(e, id, () => contextMenu(r))
                           : undefined
                       }
@@ -511,7 +512,7 @@ export function Table<T>({
                           : undefined
                       }
                     >
-                      {expandable && expandAt === 'start' && expandCell(r, id, open)}
+                      {expandable && !atEnd && expandCell(r, id, open)}
                       {selectable && (
                         <TableCell
                           className={cn('w-10', cardCell, 'max-lg:w-auto')}
@@ -520,9 +521,7 @@ export function Table<T>({
                           <Checkbox
                             aria-label={`Selecionar ${getRowLabel ? getRowLabel(r) : id}`}
                             checked={selection.has(id)}
-                            disabled={
-                              loading || selectingAllResults || (isRowSelectable && !isRowSelectable(r))
-                            }
+                            disabled={loading || selectingAllResults || !canSelect(r)}
                             onCheckedChange={(checked) =>
                               onSelectedChange?.(
                                 checked === true ? [...selected, id] : selected.filter((x) => x !== id),
@@ -602,7 +601,7 @@ export function Table<T>({
                           )}
                         </TableCell>
                       )}
-                      {expandable && expandAt === 'end' && expandCell(r, id, open)}
+                      {expandable && atEnd && expandCell(r, id, open)}
                     </TableRow>
                     {/* Expansão num degradê do cinza do hover (o da linha aberta) até o fundo da página, sem divisória em
                         cima (16/12/2026; antes, bg-muted/40 com a borda). O hover não muda o fundo. */}
@@ -711,8 +710,7 @@ export function BulkBar({
       bar.current.dataset.fit = fit;
     }
   });
-  const closing = !shown;
-  if (closing) {
+  if (!shown) {
     if (!place || place.inline) return null;
     return createPortal(
       <div

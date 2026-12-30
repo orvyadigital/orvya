@@ -1,20 +1,35 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Icon, IconButton, SearchBox, Select, Skeleton, Spinner, useToast } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import type { ContactListItem, ContactsPage } from '@/modules/contacts/types';
-import { keys, type ConnectionLite, type ConversationDetail } from './api';
+import { putConversation, startConversation, uniqueById, type ConnectionLite } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { fold } from './format';
 import { NewGroupPanel } from './NewGroupPanel';
 
-export const startConversation = (body: { connectionId: string; phone: string; contactId?: string | null }) =>
-  api.post<ConversationDetail>('/whatsapp/conversations', body);
-
 /** Número que está enviando: conectado, dentro do limite do plano e pronto. */
 export const canSend = (c: ConnectionLite) => c.status === 'ACTIVE' && !c.suspended && !c.needsPin;
+
+/** Por qual número do escritório a conversa sai: o escolhido ou, sem ele na lista, o primeiro. */
+export function useNumberChoice(connections: ConnectionLite[], preferred = '') {
+  const [chosen, setChosen] = useState(preferred);
+  const connectionId = (connections.find((c) => c.id === chosen) ?? connections[0])?.id ?? '';
+  return {
+    connectionId,
+    /** O que o campo de escolha recebe. */
+    select: {
+      value: connectionId,
+      onChange: (e: ChangeEvent<HTMLSelectElement>) => setChosen(e.target.value),
+      options: connections.map((c) => ({
+        value: c.id,
+        label: [c.name, c.displayPhone].filter(Boolean).join(' · '),
+      })),
+    },
+  };
+}
 
 export const digits = (phone: string) => phone.replace(/\D/g, '');
 /** Telefone com DDD; o resto da conferência é da API. */
@@ -71,17 +86,15 @@ export function NewConversationPanel({
   const toast = useToast();
   const [q, setQ] = useState('');
   const [dialing, setDialing] = useState<Target | null>(null);
-  const [chosen, setChosen] = useState(preferred);
   const [phoneError, setPhoneError] = useState('');
   const [grouping, setGrouping] = useState(false);
   const usable = connections.filter(canSend);
-  const connectionId = (usable.find((c) => c.id === chosen) ?? usable[0])?.id ?? '';
+  const { connectionId, select } = useNumberChoice(usable, preferred);
   const start = useMutation({
     mutationFn: ({ phone, contact }: Target) =>
       startConversation({ connectionId, phone: phone.trim(), contactId: contact?.id }),
     onSuccess: (c) => {
-      qc.setQueryData(keys.detail(c.id), c);
-      void qc.invalidateQueries({ queryKey: keys.lists });
+      putConversation(qc, c);
       onOpen(c.id);
     },
     onError: (e) => {
@@ -100,15 +113,7 @@ export function NewConversationPanel({
   const back = () => (dialing ? dial(null) : onBack());
   const number = usable.length > 1 && (
     <div className="px-3 pt-2">
-      <Select
-        aria-label="Enviar pelo número"
-        value={connectionId}
-        onChange={(e) => setChosen(e.target.value)}
-        options={usable.map((c) => ({
-          value: c.id,
-          label: [c.name, c.displayPhone].filter(Boolean).join(' · '),
-        }))}
-      />
+      <Select aria-label="Enviar pelo número" {...select} />
     </div>
   );
   if (grouping)
@@ -185,8 +190,8 @@ export function People({
 }: {
   q: string;
   onSearch: (q: string) => void;
-  number: ReactNode;
-  pending: Target | undefined;
+  number?: ReactNode;
+  pending?: Target;
   onPick: (target: Target) => void;
   onGroup?: () => void;
   /** Telefones já escolhidos, só com os dígitos. */
@@ -204,10 +209,7 @@ export function People({
     if (list.hasNextPage && !list.isFetching) void list.fetchNextPage();
   };
   // Um contato cadastrado entre uma página e outra empurra os demais: o repetido sai.
-  const seen = new Set<string>();
-  const entries = (list.data?.pages.flatMap((p) => p.items) ?? [])
-    .filter((c) => !seen.has(c.id) && !!seen.add(c.id))
-    .flatMap(entriesOf);
+  const entries = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? []).flatMap(entriesOf);
   const sections: { letter: string; entries: Entry[] }[] = [];
   for (const entry of entries) {
     const letter = letterOf(entry.contact.name);

@@ -22,12 +22,9 @@ export function TooltipProvider({ children }: { children: ReactNode }) {
 /** Espera que nunca se cumpre (o maior tempo aceito pelo navegador): sem texto, o mouse não abre a dica. */
 const NEVER = 2 ** 31 - 1;
 
-/** Foco, Escape e posicionamento ficam com o Tooltip do shadcn. */
 /**
- * Props extras (ref e handlers de um gatilho `asChild` externo, como o do Dropdown) seguem para o elemento filho;
- * sem isso o menu ficaria sem âncora e não abriria.
- */
-/**
+ * Dica do elemento; foco, Escape e posicionamento ficam com o Tooltip do shadcn. Props extras (ref e handlers de um gatilho
+ * `asChild` externo, como o do Dropdown) seguem para o elemento filho; sem isso o menu ficaria sem âncora e não abriria.
  * `side` escolhe o lado da dica: em cima (o padrão) ou, no menu lateral recuado, à direita do alvo (o aviso do plano e o
  * lembrete da OAB), para não cobrir o item de cima.
  */

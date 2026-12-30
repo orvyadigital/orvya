@@ -180,6 +180,21 @@ export function PeekRow({ main, detail, side }: { main: ReactNode; detail?: Reac
   );
 }
 
+/** Prazo, audiência ou tarefa em aberto; o atraso aparece em vermelho na data. */
+function ActivityRow({ activity: a, href }: { activity: PeekDeadline; href: string }) {
+  return (
+    <PeekRow
+      main={
+        <Link to={href} className={linkClass}>
+          {a.title}
+        </Link>
+      }
+      detail={[ACTIVITY_TYPE_LABEL[a.type], a.responsibleName].filter(Boolean).join(' · ')}
+      side={<span className={a.overdue ? 'text-destructive' : 'text-foreground'}>{peekWhen(a)}</span>}
+    />
+  );
+}
+
 function ChargesCard({
   charges,
   to,
@@ -299,16 +314,7 @@ export function MatterPeek({ id, add = {} }: { id: string; add?: MatterPeekAdd }
         }
       >
         {deadlines.items.map((a) => (
-          <PeekRow
-            key={a.id}
-            main={
-              <Link to={activityHref(a.id)} className={linkClass}>
-                {a.title}
-              </Link>
-            }
-            detail={[ACTIVITY_TYPE_LABEL[a.type], a.responsibleName].filter(Boolean).join(' · ')}
-            side={<span className={a.overdue ? 'text-destructive' : 'text-foreground'}>{peekWhen(a)}</span>}
-          />
+          <ActivityRow key={a.id} activity={a} href={activityHref(a.id)} />
         ))}
       </PeekCard>
       <ChargesCard charges={charges} to={`/app/matters/${id}?tab=financial`} storageKey="matter-charges" />
@@ -390,16 +396,7 @@ function ActivitiesCard({
       }
     >
       {items.map((a) => (
-        <PeekRow
-          key={a.id}
-          main={
-            <Link to={activityHref(a.id)} className={linkClass}>
-              {a.title}
-            </Link>
-          }
-          detail={[ACTIVITY_TYPE_LABEL[a.type], a.responsibleName].filter(Boolean).join(' · ')}
-          side={<span className={a.overdue ? 'text-destructive' : 'text-foreground'}>{peekWhen(a)}</span>}
-        />
+        <ActivityRow key={a.id} activity={a} href={activityHref(a.id)} />
       ))}
     </PeekCard>
   );

@@ -3,7 +3,6 @@ import {
   activityListQuery,
   billListQuery,
   contactSchema,
-  documentFileFieldsSchema,
   documentLinkSchema,
   documentUpdateSchema,
   activityUpdateSchema,

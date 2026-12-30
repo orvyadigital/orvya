@@ -14,7 +14,6 @@ import { ErrorState, PageLoading } from '@orvya/ui';
 import { api, ApiError } from './api';
 import { Banner, Button, Modal, draftRegistry, useConfirm } from '@orvya/ui';
 import { identityOf, sessionContext } from './sessionContext';
-import { disableGoogleAutoSelect } from './googleIdentity';
 
 export interface Me {
   sessionKind: 'APP' | 'PORTAL';
@@ -287,7 +286,6 @@ export function useSignOut() {
     // Não confirma logout local enquanto a sessão no servidor ainda puder ser usada.
     await api.post('/auth/logout');
     draftRegistry.discardAll();
-    disableGoogleAutoSelect();
     await clearSessionData(qc);
     sessionExpired.clear();
     sessionContext.accept(null, true);

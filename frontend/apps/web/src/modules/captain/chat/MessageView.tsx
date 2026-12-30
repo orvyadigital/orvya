@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Banner, Button, COPY_DONE_MS, Icon, copyText, useToast } from '@orvya/ui';
+import { Banner, Button, Icon } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { Checkbox } from '@orvya/ui/shadcn/checkbox';
 import { cn } from '@orvya/ui/lib/utils';
@@ -18,6 +18,7 @@ import {
   MessageContent,
   MessageResponse,
 } from '@/components/ai-elements/message';
+import { fileSize } from '@/components/ai-elements/prompt-input';
 import { useQuickAdd } from '@/app/quickAdd';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
@@ -33,18 +34,25 @@ import {
   type ChatPart,
   type ChatProposal,
   type ChatSkill,
-  type ChatFile,
 } from './api';
-import { attachmentIcon, formatSize } from './attachments';
+import { attachmentIcon } from './attachments';
 import { mentionIcon, skillIcon } from './Composer';
 import { markdownToText } from './markdown';
 import { CAPTAIN_PLUGINS, CAPTAIN_REHYPE, CARD_ROWS } from './ItemCard';
 import { TONE } from './itemBlock';
-import { documentContent, documentKey, usePanel, type DocumentLike } from './panel';
+import {
+  FORMAT_LABEL,
+  documentContent,
+  documentKey,
+  isAutomatic,
+  usePanel,
+  type DocumentLike,
+} from './panel';
 import { formatElapsed, timeOf, type Progress } from './progress';
 import { OrvyaIA, type OrvyaIAEstado } from '../OrvyaIA';
 import { messageSources, splitSources, type Source } from './sources';
 import { isInternal, toSteps, type Step, type ToolPart } from './steps';
+import { useCopy } from './useCopy';
 
 const ACTIVITY_ICON: Record<ActivityKind, IconName> = {
   DEADLINE: 'calendar-check',
@@ -55,21 +63,6 @@ const ACTIVITY_ICON: Record<ActivityKind, IconName> = {
 
 /** Caixa do ícone dos cartões (documento e atividade): 40 px, no cinza claro, como a do Jus IA. */
 const CARD_ICON = 'captain-doc-icon';
-
-/** Copia com o aviso de sempre (copyText) e mostra o ✓ por um instante. */
-function useCopy(text: string, message: string) {
-  const toast = useToast();
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    if (!done) return;
-    const timer = setTimeout(() => setDone(false), COPY_DONE_MS);
-    return () => clearTimeout(timer);
-  }, [done]);
-  const copy = async () => {
-    if (await copyText(text, toast, message)) setDone(true);
-  };
-  return [done, copy] as const;
-}
 
 /** Tipo do arquivo anexado, na linha de baixo do cartão dele ("PDF", "Word", "Imagem"). */
 function fileKind(name: string, mime: string): string {
@@ -94,13 +87,18 @@ export function UserMessage({ message, skills }: { message: ChatMessage; skills:
       {files.length > 0 && (
         <ul aria-label="Arquivos anexados" className="captain-files">
           {files.map((f, n) => (
-            <li key={`${f.name}-${n}`} className="captain-file" title={`${f.name} · ${formatSize(f.size)}`}>
+            <li key={`${f.name}-${n}`} className="captain-file" title={`${f.name} · ${fileSize(f.size)}`}>
               {f.preview ? (
                 <img src={f.preview} alt="" className="size-8 shrink-0 rounded-sm object-cover" />
               ) : /\.(pdf|docx?)$/i.test(f.name) ? (
                 <FileTypeIcon fileName={f.name} size="lg" />
               ) : (
-                <Icon name={attachmentIcon(f.mime)} size="lg" className="shrink-0 text-muted-foreground" aria-hidden />
+                <Icon
+                  name={attachmentIcon(f.mime)}
+                  size="lg"
+                  className="shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
               )}
               <span className="min-w-0">
                 <span className="block truncate text-sm text-foreground">{f.name}</span>
@@ -169,9 +167,7 @@ function segments(parts: ChatPart[]): Segment[] {
     if (part.approval) {
       const group = part.approval.group ?? null;
       const item = { name: part.name, approval: part.approval };
-      const same = group
-        ? out.find((s) => s.kind === 'approvals' && s.group === group)
-        : out.at(-1);
+      const same = group ? out.find((s) => s.kind === 'approvals' && s.group === group) : out.at(-1);
       if (same?.kind === 'approvals' && same.group === group) same.items.push(item);
       else out.push({ kind: 'approvals', group, items: [item] });
       continue;
@@ -184,7 +180,13 @@ function segments(parts: ChatPart[]): Segment[] {
 }
 
 /** Uma etapa da resposta: o ícone, o que foi feito e, em cinza, o contador ou o que a consulta encontrou. */
-function StepRow({ icon, active, note, title, children }: {
+function StepRow({
+  icon,
+  active,
+  note,
+  title,
+  children,
+}: {
   icon?: IconName;
   active?: boolean;
   note?: ReactNode;
@@ -192,7 +194,12 @@ function StepRow({ icon, active, note, title, children }: {
   children: ReactNode;
 }) {
   return (
-    <li className="captain-act" data-state={active ? 'active' : 'done'} aria-current={active ? 'step' : undefined} title={title}>
+    <li
+      className="captain-act"
+      data-state={active ? 'active' : 'done'}
+      aria-current={active ? 'step' : undefined}
+      title={title}
+    >
       {/* Em curso: um ponto parado; quem se move é a marca, ao lado da resposta. */}
       {active ? (
         <span className="captain-act-dot" aria-hidden />
@@ -443,7 +450,9 @@ function ChangeRows({ changes }: { changes: ChatApproval['changes'] }) {
 /** Aviso de uma alteração ("Vai para a lixeira…"), em vermelho nas exclusões. */
 function ApprovalWarning({ danger, children }: { danger?: boolean; children: ReactNode }) {
   return (
-    <p className={cn('m-0 flex items-start gap-1.5 text-xs', danger ? 'text-danger' : 'text-muted-foreground')}>
+    <p
+      className={cn('m-0 flex items-start gap-1.5 text-xs', danger ? 'text-danger' : 'text-muted-foreground')}
+    >
       <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-3! shrink-0" />
       {children}
     </p>
@@ -502,11 +511,25 @@ function BatchRow({
   return (
     <li className="flex items-start gap-2 border-t border-border py-2 first:border-t-0">
       {end ? (
-        <Icon name={ROW_ICON[end]} role="img" aria-label={ROW_LABEL[end]} className={cn('mt-0.5 size-4! shrink-0', ROW_TONE[end])} />
+        <Icon
+          name={ROW_ICON[end]}
+          role="img"
+          aria-label={ROW_LABEL[end]}
+          className={cn('mt-0.5 size-4! shrink-0', ROW_TONE[end])}
+        />
       ) : saving && checked ? (
-        <Icon name="spinner-third" aria-hidden className="mt-0.5 size-4! shrink-0 animate-spin text-muted-foreground" />
+        <Icon
+          name="spinner-third"
+          aria-hidden
+          className="mt-0.5 size-4! shrink-0 animate-spin text-muted-foreground"
+        />
       ) : (
-        <Checkbox aria-label={`Fazer: ${a.title}, ${label}`} checked={checked} disabled={disabled} onCheckedChange={onToggle} />
+        <Checkbox
+          aria-label={`Fazer: ${a.title}, ${label}`}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onToggle}
+        />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <button
@@ -516,13 +539,21 @@ function BatchRow({
           onClick={() => setOpen(!open)}
         >
           <span className="min-w-0 flex-1">
-            <span className={cn('block truncate font-medium', checked || end ? 'text-foreground' : 'text-muted-foreground')}>
+            <span
+              className={cn(
+                'block truncate font-medium',
+                checked || end ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
               {showTitle && (
                 <>
                   <Icon
                     name={approvalIcon(name)}
                     aria-hidden
-                    className={cn('mr-1 inline size-3.5! align-[-2px]', a.danger ? 'text-danger' : 'text-(--captain-accent)')}
+                    className={cn(
+                      'mr-1 inline size-3.5! align-[-2px]',
+                      a.danger ? 'text-danger' : 'text-(--captain-accent)',
+                    )}
                   />
                   <span className="font-normal text-muted-foreground">{a.title} · </span>
                 </>
@@ -542,7 +573,10 @@ function BatchRow({
           <Icon
             name="angle-down"
             aria-hidden
-            className={cn('mt-1 size-3! shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+            className={cn(
+              'mt-1 size-3! shrink-0 text-muted-foreground transition-transform',
+              open && 'rotate-180',
+            )}
           />
         </button>
         {open && <ChangeRows changes={a.changes} />}
@@ -618,7 +652,9 @@ function ApprovalBatch({
         />
         <span className="min-w-0 truncate">
           {sameTitle && <span className="text-muted-foreground">{first} · </span>}
-          <span className="font-medium text-foreground">{sameTitle ? `${total} itens` : changesCount(total)}</span>
+          <span className="font-medium text-foreground">
+            {sameTitle ? `${total} itens` : changesCount(total)}
+          </span>
         </span>
       </p>
       <ul className="m-0 max-h-80 list-none overflow-y-auto overscroll-contain p-0 pr-1">
@@ -645,12 +681,17 @@ function ApprovalBatch({
             </ApprovalWarning>
           ))
         ) : (
-          <ApprovalWarning danger={danger}>Há avisos em vários itens: abra os marcados para ler.</ApprovalWarning>
+          <ApprovalWarning danger={danger}>
+            Há avisos em vários itens: abra os marcados para ler.
+          </ApprovalWarning>
         ))}
       {pending.length === 0 ? (
         <p
           role="status"
-          className={cn('m-0 text-xs font-medium', failed ? 'text-danger' : done ? 'text-success' : 'text-muted-foreground')}
+          className={cn(
+            'm-0 text-xs font-medium',
+            failed ? 'text-danger' : done ? 'text-success' : 'text-muted-foreground',
+          )}
         >
           {done === 0 && failed === 0
             ? 'Nada foi gravado.'
@@ -675,7 +716,9 @@ function ApprovalBatch({
             disabled={disabled || chosen.length === 0}
             onClick={() => answer(true)}
           >
-            {chosen.length === pending.length ? `${verb} tudo (${total})` : `${verb} ${chosen.length} de ${total}`}
+            {chosen.length === pending.length
+              ? `${verb} tudo (${total})`
+              : `${verb} ${chosen.length} de ${total}`}
           </ConfirmationAction>
           <ConfirmationAction size="xs" variant="secondary" disabled={disabled} onClick={() => answer(false)}>
             Não fazer nenhuma
@@ -751,7 +794,9 @@ function ApprovalCard({
         </ConfirmationTitle>
       </div>
       <ChangeRows changes={a.changes} />
-      {a.warning && a.state === 'requested' && <ApprovalWarning danger={a.danger}>{a.warning}</ApprovalWarning>}
+      {a.warning && a.state === 'requested' && (
+        <ApprovalWarning danger={a.danger}>{a.warning}</ApprovalWarning>
+      )}
       {waiting && !sending && (
         <p className="m-0 text-xs text-muted-foreground">
           {choice ? 'Vai ser feita' : 'Não vai ser feita'} · responda as outras para seguir.{' '}
@@ -910,7 +955,10 @@ export function AssistantMessage({
   const lastPart = message.parts.at(-1);
   const thinking = live && message.parts.every((p) => p.type === 'tool' && isInternal(p));
   const analysing =
-    live && !thinking && lastPart?.type === 'tool' && (lastPart.summary !== null || !!lastPart.approval || isInternal(lastPart))
+    live &&
+    !thinking &&
+    lastPart?.type === 'tool' &&
+    (lastPart.summary !== null || !!lastPart.approval || isInternal(lastPart))
       ? lastPart.approval
         ? (progress?.steps.at(-1)?.label ?? 'Retomando a resposta')
         : 'Analisando os resultados'
@@ -925,12 +973,8 @@ export function AssistantMessage({
   const sources = messageSources(message);
   const time = timeOf(message.createdAt);
   const text =
-    message.content ||
-    message.parts
-      .filter((p) => p.type === 'text')
-      .map((p) => (p as { text: string }).text)
-      .join('\n\n');
-  const [copied, copy] = useCopy(markdownToText(text), 'Resposta copiada.');
+    message.content || message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n');
+  const [copied, copy] = useCopy(() => markdownToText(text), 'Resposta copiada.');
   const actions = !live && message.status !== 'FAILED' && (!!text || (last && !!regenerate));
   const suggestions =
     last && onAsk && message.status === 'OK' && !requested.length ? followUps(message, sources) : [];
@@ -944,10 +988,7 @@ export function AssistantMessage({
       className="captain-reply max-w-full gap-3"
     >
       <OrvyaIA tamanho={24} estado={mark} rotulo="" className="captain-reply-mark" />
-      <MessageContent
-        title={time || undefined}
-        className="captain-response w-full gap-3 overflow-visible"
-      >
+      <MessageContent title={time || undefined} className="captain-response w-full gap-3 overflow-visible">
         {skill && firstTools < 0 && <Steps steps={[]} skill={skill} />}
         {parts.map((segment, n) =>
           segment.kind === 'text' ? (
@@ -1082,8 +1123,6 @@ function ProposalCard({ proposal, createdAt }: { proposal: ChatProposal; created
   );
 }
 
-const FILE_LABEL: Record<ChatFile['format'], string> = { PDF: 'PDF', DOCX: 'Word' };
-
 /**
  * Documento pronto, como no Jus IA (22/12/2026): o ícone do tipo, o título, quando foi gerado e "Abrir", que mostra o
  * documento no painel ao lado do chat. Lá ficam baixar, copiar e salvar nos documentos do Orvya. Com o documento aberto,
@@ -1103,8 +1142,7 @@ function ReadyDocument({ proposal: p, createdAt }: { proposal: DocumentLike; cre
         : p.source?.kind === 'SIGNATURES'
           ? 'Assinatura digital'
           : null;
-  const formats = p.type === 'FILE' ? p.files.map((f) => FILE_LABEL[f.format]).join(' e ') : null;
-  const review = p.type === 'DOCUMENT' || !(p.source?.kind === 'CHARGES' || p.source?.kind === 'SIGNATURES');
+  const formats = p.type === 'FILE' ? p.files.map((f) => FORMAT_LABEL[f.format]).join(' e ') : null;
   const main = p.type === 'FILE' ? (p.files.find((f) => f.format === 'PDF') ?? p.files[0]) : null;
   return (
     <div className="flex flex-col gap-2">
@@ -1140,7 +1178,7 @@ function ReadyDocument({ proposal: p, createdAt }: { proposal: DocumentLike; cre
           </span>
         )}
       </button>
-      {review && (
+      {!isAutomatic(p) && (
         <p className="m-0 text-sm">Revise e valide o conteúdo antes de qualquer uso processual.</p>
       )}
     </div>

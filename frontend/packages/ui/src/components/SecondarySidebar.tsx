@@ -109,6 +109,7 @@ export function SecondarySidebar<K extends string>({
 
   const visible = items.filter((item) => !item.hidden);
   const current = visible.find((item) => item.key === value);
+  const menuLabel = current ? `${ariaLabel}: ${current.label}` : ariaLabel;
   const inTab = !!host;
   const menu = (trigger: ReactNode) => (
     <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
@@ -171,7 +172,7 @@ export function SecondarySidebar<K extends string>({
               }}
               role="button"
               tabIndex={0}
-              aria-label={`${ariaLabel}${current ? `: ${current.label}` : ''}`}
+              aria-label={menuLabel}
               {...triggerProps}
             >
               <Icon name="angle-down" aria-hidden />
@@ -191,7 +192,7 @@ export function SecondarySidebar<K extends string>({
               }}
               type="button"
               className="section-menu-button"
-              aria-label={`${ariaLabel}${current ? `: ${current.label}` : ''}`}
+              aria-label={menuLabel}
             >
               {current ? current.label : ariaLabel}
               <Icon name="angle-down" aria-hidden />

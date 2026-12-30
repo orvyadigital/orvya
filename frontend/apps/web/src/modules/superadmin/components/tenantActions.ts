@@ -1,3 +1,5 @@
+import { trialState } from './tenant';
+
 /** Mesma disponibilidade na lista, no detalhe e na entrada por URL; API revalida ao executar. */
 export function getTenantActions(
   t: {
@@ -35,8 +37,7 @@ export function getTenantActions(
     ),
     trial: commercial(
       can(
-        alive &&
-          (t.status === 'TRIAL' || (t.status === 'SUSPENDED' && t.suspendedReason === 'TRIAL_EXPIRED')),
+        alive && trialState(t) !== null,
         'Só escritórios em teste grátis, ou com o teste grátis encerrado, podem receber mais dias de teste.',
       ),
     ),

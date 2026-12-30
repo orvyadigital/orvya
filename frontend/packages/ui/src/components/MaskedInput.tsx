@@ -127,16 +127,6 @@ export function PercentInput(props: Omit<Parameters<typeof MoneyInput>[0], 'lead
   return <MoneyInput {...props} leadingIcon={pctAddon} />;
 }
 
-/** O texto inválido permanece no estado externo: nunca reutilize o ISO anterior. */
-function parseDateInput(raw: string) {
-  const value = brToIso(raw);
-  return {
-    raw,
-    value,
-    validity: !raw ? 'empty' : value ? 'valid' : raw.length < 10 ? 'partial' : 'invalid',
-  } as const;
-}
-
 /** Data civil; valores parciais/inválidos não são valores canônicos ISO. */
 export function DateInput({
   value,
@@ -158,8 +148,9 @@ export function DateInput({
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const errorId = useId();
-  const parsed = parseDateInput(text);
-  const invalidDay = parsed.validity === 'partial' || parsed.validity === 'invalid';
+  // O texto inválido permanece no estado externo: nunca reutilize o ISO anterior.
+  const parsed = brToIso(text);
+  const invalidDay = !!text && !parsed;
   const invalidTime = !!clock?.value && !isClockTime(clock.value);
   const invalid = invalidDay || invalidTime;
   const message = invalidDay
@@ -234,7 +225,7 @@ export function DateInput({
         {(finish) =>
           timeFields?.length ? (
             <DateTimeCalendar
-              value={parsed.value}
+              value={parsed}
               timeFields={timeFields}
               onApply={(day, times) => {
                 selectDay(day);
@@ -244,7 +235,7 @@ export function DateInput({
             />
           ) : (
             <MiniCalendar
-              value={parsed.value}
+              value={parsed}
               onSelect={(day) => {
                 selectDay(day);
                 finish();

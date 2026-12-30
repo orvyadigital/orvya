@@ -33,17 +33,13 @@ import {
   type FilterGroup,
   type MenuItem,
 } from '@orvya/ui';
-import {
-  CONTACT_NOTIFICATION_TYPE_LABEL,
-  CONTACT_PHONE_TYPE_LABEL,
-  type ContactBatchInput,
-} from '@orvya/shared';
+import { CONTACT_NOTIFICATION_TYPE_LABEL, type ContactBatchInput } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { ContactPreview } from './ContactPreview';
 import { useContactOverview } from './useContactOverview';
 import { ImportModal } from './ImportModal';
-import type { ContactListItem, ContactsPage, Phone } from './types';
+import { kindLabel, phoneTypeLabel, type ContactListItem, type ContactsPage, type Phone } from './types';
 
 import { AddActionButton } from '@/components/AddButton';
 import { tagFilterGroup, useTags } from '../tags/api';
@@ -107,14 +103,7 @@ type FilterValues = Record<
 /** Só o número, numa linha: o tipo (celular, fixo…) fica na dica, para a linha da lista não crescer. */
 const PhoneCell = ({ phone }: { phone?: Phone }) =>
   phone ? (
-    <span
-      className="whitespace-nowrap"
-      title={
-        phone.type
-          ? (CONTACT_PHONE_TYPE_LABEL[phone.type as keyof typeof CONTACT_PHONE_TYPE_LABEL] ?? phone.type)
-          : undefined
-      }
-    >
+    <span className="whitespace-nowrap" title={phoneTypeLabel(phone.type) || undefined}>
       {phone.number}
     </span>
   ) : (
@@ -339,6 +328,8 @@ export default function ContactsListPage() {
     ];
   };
 
+  // Só com a janela de etiquetas aberta; num contato que está nas duas listas, vale o da página.
+  const tagsById = new Map((tagging ? [...allResults.rows, ...rows] : []).map((row) => [row.id, row.tags]));
   const contactHref = (r: ContactListItem) => `/app/contacts/${r.id}/${overview ? 'overview' : 'data'}`;
   return (
     <>
@@ -510,23 +501,16 @@ export default function ContactsListPage() {
                 header: 'Tipo',
                 width: 64,
                 render: (r) => (
-                  <Tooltip
-                    content={`${r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'} · ${r.isClient ? 'Cliente' : 'Contato'}`}
-                  >
+                  <Tooltip content={`${kindLabel(r.kind)} · ${r.isClient ? 'Cliente' : 'Contato'}`}>
                     <span className="inline-flex">
                       {/* Ícones preenchidos ("fill") em cinza escuro no tipo do contato; cliente ou contato fica na dica. */}
                       <IconSetProvider value={CONTACT_KIND_ICONS}>
                         <EntityIcon size="sm" className="text-ink-neutral/75">
-                          {r.kind === 'PERSON' ? (
-                            <Icon name="user" className="size-3.5!" />
-                          ) : (
-                            <Icon name="building" className="size-3.5!" />
-                          )}
+                          <Icon name={r.kind === 'PERSON' ? 'user' : 'building'} className="size-3.5!" />
                         </EntityIcon>
                       </IconSetProvider>
                       <span className="sr-only">
-                        {r.kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica'},{' '}
-                        {r.isClient ? 'cliente' : 'contato'}
+                        {kindLabel(r.kind)}, {r.isClient ? 'cliente' : 'contato'}
                       </span>
                     </span>
                   </Tooltip>
@@ -607,7 +591,7 @@ export default function ContactsListPage() {
         <BulkTagModal
           entity="CONTACT"
           ids={tagging}
-          tagsOf={(id) => [...rows, ...allResults.rows].find((row) => row.id === id)?.tags}
+          tagsOf={(id) => tagsById.get(id)}
           onClose={() => setTagging(null)}
           onDone={(failed) => setSelected(settleSelection(tagging, failed))}
         />

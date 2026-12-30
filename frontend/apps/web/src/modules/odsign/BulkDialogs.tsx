@@ -1,16 +1,7 @@
 import { useEffect, useState } from 'react';
-import {
-  Autocomplete,
-  Field,
-  FormStack,
-  Modal,
-  RadioGroup,
-  Textarea,
-  type AcOption,
-  ModalActions,
-} from '@orvya/ui';
+import { Autocomplete, Field, FormStack, Modal, type AcOption, ModalActions } from '@orvya/ui';
 import { suggest } from '@/lib/lookups';
-import { VOID_REASONS } from './labels';
+import { useVoidReason } from './parts';
 
 /** Pedido aberto por uma ação em lote: `id` reinicia o formulário a cada abertura; `finish(null)` cancela. */
 export interface BulkPrompt<V> {
@@ -24,17 +15,9 @@ export type BulkLinkValue = { contactId?: string; matterId?: string };
 
 const envelopes = (n: number) => `${n} ${n === 1 ? 'envelope' : 'envelopes'}`;
 
-/** Um só motivo para anular os envelopes selecionados (os mesmos motivos do app do ODSign ou outro, até 200 caracteres). */
+/** Um só motivo para anular os envelopes selecionados. */
 export function BulkVoidModal({ prompt }: { prompt: BulkPrompt<string> | null }) {
-  const [choice, setChoice] = useState<string>(VOID_REASONS[0]);
-  const [other, setOther] = useState('');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    setChoice(VOID_REASONS[0]);
-    setOther('');
-    setError('');
-  }, [prompt?.id]);
-  const reason = choice === 'other' ? other.trim() : choice;
+  const voidReason = useVoidReason(prompt?.id);
   const cancel = () => prompt?.finish(null);
   return (
     <Modal
@@ -48,9 +31,8 @@ export function BulkVoidModal({ prompt }: { prompt: BulkPrompt<string> | null })
           onCancel={cancel}
           confirmLabel="Anular"
           onConfirm={() => {
-            if (!reason) return setError('Descreva o motivo da anulação.');
-            if (reason.length > 200) return setError('Use até 200 caracteres.');
-            prompt?.finish(reason);
+            const reason = voidReason.confirm();
+            if (reason) prompt?.finish(reason);
           }}
           danger
         />
@@ -61,34 +43,7 @@ export function BulkVoidModal({ prompt }: { prompt: BulkPrompt<string> | null })
           Os links de assinatura deixam de funcionar e quem já recebeu o convite é avisado, com o motivo. Não
           dá para desfazer: para enviar de novo, copie o envelope.
         </p>
-        <Field label="Motivo da anulação" required error={choice !== 'other' ? undefined : error}>
-          <RadioGroup
-            name="bulk-void-reason"
-            vertical
-            value={choice}
-            onChange={(v) => {
-              setChoice(v);
-              setError('');
-            }}
-            options={[
-              ...VOID_REASONS.map((r) => ({ value: r, label: r })),
-              { value: 'other', label: 'Outro motivo' },
-            ]}
-          />
-        </Field>
-        {choice === 'other' && (
-          <Field label="Descreva o motivo" required error={error} counter={{ value: other.length, max: 200 }}>
-            <Textarea
-              value={other}
-              maxLength={200}
-              rows={3}
-              onChange={(e) => {
-                setOther(e.target.value);
-                setError('');
-              }}
-            />
-          </Field>
-        )}
+        {voidReason.fields}
       </FormStack>
     </Modal>
   );

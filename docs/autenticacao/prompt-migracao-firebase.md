@@ -46,7 +46,7 @@ Não comece a escrever código antes de me apresentar o plano detalhado da Fase 
   `verifySignup` e `completeProviderOfficeSignup`). Isso precisa continuar igual.
 
 **Web (`frontend/apps/web/src/pages/access/`)**: `LoginPage`, `SignupPage` (em etapas), `PasswordPages`,
-`InvitePage`, `WelcomePage`, `lastLogin.ts`, prévia no Super Admin (`AccessPreviewPage`/`AccessShowcase`).
+`InvitePage`, `WelcomePage`, `lastLogin.ts`, prévia no Super Admin (`AccessPreviewPage`).
 
 **Apps (`viniciusluconi/orvya_mobile`)**
 - iOS (`ios/Orvya/Features/Auth/`, `ios/OrvyaKit/.../AuthService.swift`): Google por `ASWebAuthenticationSession`

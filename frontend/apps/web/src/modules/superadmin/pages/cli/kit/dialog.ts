@@ -60,6 +60,10 @@ export function trapTabWithin(el: HTMLElement, e: KeyboardEvent) {
   }
 }
 
+/** Há uma janela por cima da CLI, que é ela mesma uma. */
+export const windowOver = (): boolean =>
+  document.querySelectorAll('[role="dialog"][aria-modal="true"]').length > 1;
+
 /** Quem tinha o foco: o botão que carrega antes de abrir a janela perde o dele ao ficar desabilitado. */
 let holder: Element | null = null;
 if (typeof document !== 'undefined') {

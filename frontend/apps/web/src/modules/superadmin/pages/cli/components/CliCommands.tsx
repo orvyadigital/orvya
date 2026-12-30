@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Play, Plus } from '../icons';
 import { UiInput, UiTextarea } from '../kit/fields';
-import { Tip } from '../kit/Tip';
 import { UiButton } from '../kit/UiButton';
-import type { MenuItem } from '../kit/UiDropdown';
+import { LINE, type MenuItem } from '../kit/UiDropdown';
+import { UiIconButton } from '../kit/UiIconButton';
 import { UiModal } from '../kit/UiModal';
 import { UiRowMenu } from '../kit/UiRowMenu';
 import { UiSearchInput } from '../kit/UiSearchInput';
@@ -79,7 +79,7 @@ export const CliCommands = observer(function CliCommands() {
       { label: 'Executar', action: () => cli.launch(c.command) },
       { label: 'Escrever no terminal', action: () => cli.write(c.command) },
       { label: 'Copiar', action: () => void cli.copy(c.command, 'Comando copiado') },
-      { divider: true, label: '' },
+      LINE,
       { label: 'Guardar nos meus', action: () => edit(c), hidden: mine },
       { label: 'Editar', action: () => edit(c, c), hidden: !mine },
       { label: 'Subir', action: () => void save(raised(c)).catch(fail), hidden: !mine || own[0] === c },
@@ -135,16 +135,14 @@ export const CliCommands = observer(function CliCommands() {
                       <code className="ods-list-detail truncate">{c.command}</code>
                     </span>
                   </button>
-                  <Tip text="Executar" side="left">
-                    <button
-                      type="button"
-                      className="ods-icon-button"
-                      aria-label={`Executar ${c.name}`}
-                      onClick={() => cli.launch(c.command)}
-                    >
-                      <Play size={20} />
-                    </button>
-                  </Tip>
+                  <UiIconButton
+                    label={`Executar ${c.name}`}
+                    tip="Executar"
+                    side="left"
+                    onClick={() => cli.launch(c.command)}
+                  >
+                    <Play size={20} />
+                  </UiIconButton>
                   <UiRowMenu items={items(c)} label={`Ações para ${c.name}`} />
                 </li>
               ))}

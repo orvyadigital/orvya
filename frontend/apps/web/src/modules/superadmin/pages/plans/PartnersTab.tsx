@@ -1,5 +1,4 @@
 import { useId, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -19,7 +18,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { EntityCard, ENTITY_CARD_GRID } from '../../kit';
+import { EntityCard, ENTITY_CARD_GRID, useNewParam } from '../../kit';
 
 export interface Partner {
   id: string;
@@ -34,12 +33,7 @@ export interface Partner {
   isActive: boolean;
 }
 
-const KINDS = [
-  { value: 'CAA', label: 'Caixa de Assistência (CAA)' },
-  { value: 'SUBSECAO', label: 'Subseção da OAB' },
-  { value: 'OUTRO', label: 'Outra entidade' },
-];
-const KIND_FULL: Record<string, string> = {
+const KIND_LABEL: Record<Partner['kind'], string> = {
   CAA: 'Caixa de Assistência (CAA)',
   SUBSECAO: 'Subseção da OAB',
   OUTRO: 'Outra entidade',
@@ -67,21 +61,11 @@ export function PartnersTab() {
     queryKey: ['sa', 'partners'],
     queryFn: ({ signal }) => api.get<{ items: Partner[] }>('/superadmin/partners', undefined, { signal }),
   });
-  const [params, setParams] = useSearchParams();
   const [editingState, setEditingState] = useState<Partner | null>(null);
-  const creating = params.get('new') === 'partner';
+  const [creating, setCreating] = useNewParam('partner');
   const editing: Partner | 'new' | null = creating ? 'new' : editingState;
   const setEditing = (value: Partner | 'new' | null) => {
-    if (value === 'new' || (value === null && creating))
-      setParams(
-        (previous) => {
-          const next = new URLSearchParams(previous);
-          if (value === 'new') next.set('new', 'partner');
-          else next.delete('new');
-          return next;
-        },
-        { replace: true },
-      );
+    if (value === 'new' || (value === null && creating)) setCreating(value === 'new');
     setEditingState(value === 'new' ? null : value);
   };
   return (
@@ -112,7 +96,7 @@ export function PartnersTab() {
                 title={r.name}
                 icon={<Icon name="building" />}
                 iconActive={r.isActive}
-                description={KIND_FULL[r.kind] ?? r.kind}
+                description={KIND_LABEL[r.kind] ?? r.kind}
                 onOpen={perms.canWrite ? () => setEditing(r) : undefined}
                 menu={perms.canWrite ? [{ label: 'Editar', onClick: () => setEditing(r) }] : undefined}
                 status={
@@ -207,7 +191,7 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
                 id="p-kind"
                 value={form.kind}
                 onChange={(e) => set('kind', e.target.value as Partner['kind'])}
-                options={KINDS}
+                options={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))}
               />
             </Field>
           </div>

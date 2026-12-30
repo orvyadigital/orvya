@@ -71,7 +71,6 @@ export function useSupportChat(
 }
 
 export const supportChat = {
-  available: () => active !== null,
   open: () => {
     unread = 0;
     emit();
@@ -79,15 +78,15 @@ export const supportChat = {
   },
 };
 
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
+
 /** O chat está pronto e quantas respostas chegaram com a janela fechada. */
 export function useSupportChatState(): { available: boolean; unread: number } {
-  const snapshot = useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => `${active !== null ? 1 : 0}:${unread}`,
-  );
-  const [a, u] = snapshot.split(':');
-  return { available: a === '1', unread: Number(u) };
+  return {
+    available: useSyncExternalStore(subscribe, () => active !== null),
+    unread: useSyncExternalStore(subscribe, () => unread),
+  };
 }

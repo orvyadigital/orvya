@@ -29,11 +29,11 @@ export interface EfiCertificate {
 export const efiBase = (accountId: string) => `/financial/efi/${encodeURIComponent(accountId)}`;
 export const efiKey = (accountId: string, ...rest: unknown[]) => ['efi', accountId, ...rest];
 
-export function useEfiCertificate(accountId: string, enabled = true) {
+export function useEfiCertificate(accountId: string) {
   return useQuery({
     queryKey: efiKey(accountId, 'certificate'),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<EfiCertificate>(`${efiBase(accountId)}/certificate`, undefined, { signal }),
-    enabled: enabled && !!accountId,
+    enabled: !!accountId,
   });
 }

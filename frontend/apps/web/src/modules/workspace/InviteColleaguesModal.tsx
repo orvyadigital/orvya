@@ -1,6 +1,7 @@
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { VALIDATION_MESSAGE } from '@orvya/shared';
 import { Button, Field, FormRow, FormStack, Modal, TextInput, useToast } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 
@@ -26,7 +27,7 @@ export function InviteColleaguesModal({ onClose }: { onClose: () => void }) {
     }
     setErrors(errs);
     if (!filled.length) return toast.error('Informe ao menos um colega.');
-    if (Object.keys(errs).length) return toast.error('Revise os campos indicados');
+    if (Object.keys(errs).length) return toast.error(VALIDATION_MESSAGE);
     lock.current = true;
     setSending(true);
     const n = filled.length;

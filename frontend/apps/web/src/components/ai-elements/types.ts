@@ -15,9 +15,6 @@ export interface FileUIPart {
 /** Quem fala na mensagem. */
 export type UIMessageRole = 'system' | 'user' | 'assistant';
 
-/** Situação da conversa: pronta, pedido enviado, resposta chegando ou erro. */
-export type ChatStatus = 'submitted' | 'streaming' | 'ready' | 'error';
-
 /** Situação de uma chamada de ferramenta, da entrada à saída (com a pausa para a pessoa aprovar). */
 export type ToolState =
   | 'input-streaming'
