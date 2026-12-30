@@ -69,11 +69,6 @@ class InvoicesAdminService
         return B::brDate($d);
     }
 
-    public static function brDateTime(?Carbon $d): string
-    {
-        return $d ? $d->copy()->setTimezone('America/Sao_Paulo')->format('d/m/Y H:i') : '';
-    }
-
     public static function brNum(mixed $v): string
     {
         return $v === null ? '' : str_replace('.', ',', B::fixed2($v));

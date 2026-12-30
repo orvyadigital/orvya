@@ -18,14 +18,10 @@ class Publications
 {
     public const PUBLICATION_STATUSES = ['RECEIVED', 'ASSIGNED', 'REJECTED'];
 
-    public const PUBLICATION_STATUS_LABEL = ['RECEIVED' => 'Recebida', 'ASSIGNED' => 'Concluída', 'REJECTED' => 'Dispensada'];
-
     /** Única modalidade de pesquisa. As intimações eletrônicas individuais (INTIMACAO) foram descontinuadas. */
     public const PUBLICATION_SEARCH_KINDS = ['DIARIO'];
 
     public const PUBLICATION_SCOPES = ['ALL', 'ONE_STATE', 'MANY_STATES'];
-
-    public const PUBLICATION_SCOPE_LABEL = ['ALL' => 'Todos os diários', 'ONE_STATE' => 'Um estado', 'MANY_STATES' => 'Diferentes estados'];
 
     public const PUBLICATION_PERIODS = ['7d', '30d', '90d', '365d', 'all'];
 

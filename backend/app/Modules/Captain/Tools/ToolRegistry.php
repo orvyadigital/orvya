@@ -88,20 +88,6 @@ class ToolRegistry
         return $this->run($entry, $input);
     }
 
-    /** O que a pessoa precisa saber de uma ferramenta antes de confirmar. @return array<string, mixed>|null */
-    public function describe(string $name, ?string $assistantId): ?array
-    {
-        $entry = $this->load($assistantId)[$name] ?? null;
-
-        return $entry === null ? null : [
-            'name' => $name,
-            'title' => $entry['title'],
-            'description' => $entry['description'],
-            'kind' => $entry['kind'],
-            'readOnly' => $entry['readOnly'],
-        ];
-    }
-
     /**
      * @param  array<string, mixed>  $entry
      * @param  array<string, mixed>  $input

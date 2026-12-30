@@ -82,12 +82,6 @@ class MattersService
         return $this->details->get($id);
     }
 
-    /** Monta o detalhe a partir do processo com folder, parties.contact, instances, parentMatter e attached carregados. */
-    public function toDetail(Matter $m): array
-    {
-        return $this->details->toDetail($m);
-    }
-
     // ------------------------------------------------------------------ criação / edição
 
     public function create(array $b): array
@@ -113,14 +107,6 @@ class MattersService
     public function setHonoraryBanner(string $id, bool $dismissed): array
     {
         return $this->writes->setHonoraryBanner($id, $dismissed);
-    }
-
-    // ------------------------------------------------------------------ lista / busca
-
-    /** Filtros da lista (Closure para `->where`). */
-    public function buildWhere(array $f): Closure
-    {
-        return $this->lists->buildWhere($f);
     }
 
     public function search(array $s): array
@@ -194,12 +180,6 @@ class MattersService
         return $this->instances->listInstances($id);
     }
 
-    /** @param iterable<string|null> $ids @return array<string, array{id: string, code: string, name: string}> */
-    public function courtsByIds(iterable $ids): array
-    {
-        return $this->instances->courtsByIds($ids);
-    }
-
     public function addInstance(string $id, array $b): array
     {
         return $this->instances->addInstance($id, $b);
@@ -259,11 +239,5 @@ class MattersService
     public function runAsJobUser(array $data, JobHandle $job, callable $fn): mixed
     {
         return $this->bulk->runAsJobUser($data, $job, $fn);
-    }
-
-    /** Executa cada item da ação em lote com o contexto do escritório e do usuário. */
-    public function runBulk(array $data, ?JobHandle $job = null): array
-    {
-        return $this->bulk->runBulk($data, $job);
     }
 }

@@ -37,20 +37,10 @@ final class Schemas
         'CHARGEBACK_DISPUTE' => 'Disputa de chargeback', 'AWAITING_CHARGEBACK_REVERSAL' => 'Aguardando reversão', 'CANCELED' => 'Cancelada',
     ];
 
-    public const INVOICE_PAID = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
-
-    public const INVOICE_OPEN = ['PENDING', 'AWAITING_RISK_ANALYSIS', 'OVERDUE'];
-
     /** Avisos de atraso que a régua envia antes de suspender. */
     public const DUNNING_NOTICES = 3;
 
     public const INVOICE_KIND_LABEL = ['SUBSCRIPTION' => 'Assinatura', 'PRORATION' => 'Pro-rata', 'MANUAL' => 'Avulsa'];
-
-    public const ADDON_TYPES = ['EXTRA_USER'];
-
-    public const ADDON_LABEL = [
-        'EXTRA_USER' => 'Usuário adicional',
-    ];
 
     /** Rótulos dos limites do plano (schemas/superadmin.ts). */
     public const LIMIT_LABEL = [

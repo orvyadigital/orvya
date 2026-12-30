@@ -87,10 +87,4 @@ final class Crypto
     {
         return hash_equals($a, $b);
     }
-
-    /** Máscara de segredo para exibição: ••••ab12 */
-    public static function mask(?string $value): ?string
-    {
-        return $value ? '••••'.mb_substr($value, -4) : null;
-    }
 }

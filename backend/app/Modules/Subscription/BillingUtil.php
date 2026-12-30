@@ -99,21 +99,6 @@ final class BillingUtil
         return Money::round(((float) $n + PHP_FLOAT_EPSILON) * 100) / 100;
     }
 
-    /** Arredondamento "half-even" em 2 casas (pro-rata, doc 06 §A.5.2). */
-    public static function roundHalfEven(int|float $n): float
-    {
-        $x = (float) $n * 100;
-        $f = floor($x);
-        $diff = $x - $f;
-        if (abs($diff - 0.5) < 1e-9) {
-            $r = fmod($f, 2) == 0 ? $f : $f + 1;
-        } else {
-            $r = Money::round($x);
-        }
-
-        return $r / 100;
-    }
-
     /** Leitura de campo em Model, objeto ou array (os registros chegam das três formas). */
     public static function g(mixed $row, string $key): mixed
     {

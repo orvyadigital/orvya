@@ -102,11 +102,6 @@ class MetricsService
         return array_sum(array_map(static fn ($p) => B::cents($p['monthly']), $paying));
     }
 
-    public function mrr(): float
-    {
-        return self::reais(self::totalCents($this->paying()));
-    }
-
     /** @return array{count: int, value: float} */
     public function complimentary(): array
     {

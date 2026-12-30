@@ -15,11 +15,6 @@ final class Schemas
 
     public const LAWSUIT_MONITOR_STATUSES = ['QUEUED', 'RUNNING', 'PAUSED', 'FOUND', 'NOT_FOUND', 'FAILED', 'LINKED'];
 
-    public const LAWSUIT_MONITOR_STATUS_LABEL = [
-        'QUEUED' => 'Na fila', 'RUNNING' => 'Buscando', 'PAUSED' => 'Pausada', 'FAILED' => 'Falhou',
-        'FOUND' => 'Encontrado', 'NOT_FOUND' => 'Não encontrado', 'LINKED' => 'Vinculado',
-    ];
-
     public const LAWSUIT_MONITOR_PENDING_STATUSES = ['QUEUED', 'RUNNING'];
 
     public const MAX_CNJ_PER_SEARCH = 40;

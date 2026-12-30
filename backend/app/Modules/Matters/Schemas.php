@@ -19,32 +19,13 @@ final class Schemas
 
     public const LAST_MOVEMENT_KINDS = ['LAST_MOVEMENT', 'NO_MOVEMENT', 'CREATED', 'DISTRIBUTED', 'CLOSED'];
 
-    public const LAST_MOVEMENT_KIND_LABEL = [
-        'LAST_MOVEMENT' => 'Último andamento', 'NO_MOVEMENT' => 'Sem movimento', 'CREATED' => 'Cadastrados',
-        'DISTRIBUTED' => 'Distribuídos', 'CLOSED' => 'Encerrados',
-    ];
-
     public const MONITOR_STATUSES = ['LINKED', 'UNLINKED', 'FAILED'];
-
-    public const MONITOR_STATUS_LABEL = ['LINKED' => 'Vinculados', 'UNLINKED' => 'Não vinculados', 'FAILED' => 'Com falha de conexão'];
 
     public const MATTER_BULK_ACTIONS = ['CHANGE_CLIENT', 'CHANGE_RESPONSIBLE', 'CLOSE', 'ACTIVATE', 'DELETE', 'CREATE_MONITORS', 'UNLINK', 'MARK_IMPORTANT', 'UNMARK_IMPORTANT'];
 
-    /** Particípio usado na mensagem "Os processos selecionados estão sendo <ação>…". */
-    public const MATTER_BULK_PROGRESS = [
-        'CHANGE_CLIENT' => 'alterados', 'CHANGE_RESPONSIBLE' => 'alterados', 'CLOSE' => 'encerrados', 'ACTIVATE' => 'ativados', 'DELETE' => 'excluídos',
-        'CREATE_MONITORS' => 'vinculados ao tribunal', 'UNLINK' => 'desvinculados do tribunal', 'MARK_IMPORTANT' => 'marcados como importantes', 'UNMARK_IMPORTANT' => 'desmarcados como importantes',
-    ];
-
     public const INSTANCE_KINDS = ['APPEAL', 'INCIDENT'];
 
-    public const INSTANCE_KIND_LABEL = ['APPEAL' => 'Recurso', 'INCIDENT' => 'Desdobramento'];
-
     public const COURT_SEARCH_TYPES = ['CNJ', 'ORIGIN'];
-
-    public const COURT_SEARCH_TYPE_LABEL = ['CNJ' => 'Pelo número do processo (CNJ)', 'ORIGIN' => 'Pelo número de origem'];
-
-    public const DEMAND_RISKS = [1, 2, 3];
 
     /** Polo da parte: ativo, passivo ou terceiro interessado (vindo da busca no tribunal). */
     public const PARTY_POLES = ['ACTIVE', 'PASSIVE', 'THIRD'];

@@ -130,18 +130,6 @@ final class HostingerMailClient
         $this->read(fn () => $this->http(self::READ_TIMEOUT)->delete($this->url('/mailboxes/'.rawurlencode($mailboxId).'/webhooks/'.rawurlencode($webhookId))), true);
     }
 
-    /** @return array<string, mixed> com o novo `secret` */
-    public function regenerateWebhookSecret(string $mailboxId, string $webhookId): array
-    {
-        return $this->read(fn () => $this->http(self::READ_TIMEOUT)->post($this->url('/mailboxes/'.rawurlencode($mailboxId).'/webhooks/'.rawurlencode($webhookId).'/regenerate-secret')));
-    }
-
-    /** Uso da caixa (armazenamento e número de mensagens). @return array<string, mixed> */
-    public function quota(string $mailboxId): array
-    {
-        return $this->read(fn () => $this->http(self::READ_TIMEOUT)->get($this->url('/mailboxes/'.rawurlencode($mailboxId).'/quota')));
-    }
-
     /** @return array<string, mixed> o `data` da resposta (ou o corpo inteiro, quando não há `data`) */
     private function read(callable $call, bool $allowEmpty = false): array
     {

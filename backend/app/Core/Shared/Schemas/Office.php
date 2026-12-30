@@ -12,25 +12,6 @@ use DateTimeZone;
 /** Administração do escritório e Meu perfil (packages/shared/src/schemas/office.ts). */
 class Office
 {
-    public const NOTIFICATION_CHANNEL_OPTIONS = ['EMAIL_AND_ALERTS', 'ALERTS_ONLY', 'NONE'];
-
-    /** Fusos exibidos no seletor da aba Agenda (Meu perfil). */
-    public const TIMEZONE_OPTIONS = [
-        ['value' => 'America/Sao_Paulo', 'label' => 'São Paulo, Sul e Sudeste do Brasil (BA, GO, DF, MG, ES)'],
-        ['value' => 'America/Fortaleza', 'label' => 'Fortaleza, Nordeste do Brasil (MA, PI, CE, RN, PB)'],
-        ['value' => 'America/Recife', 'label' => 'Recife (PE)'],
-        ['value' => 'America/Maceio', 'label' => 'Maceió (AL, SE)'],
-        ['value' => 'America/Belem', 'label' => 'Belém (PA, AP)'],
-        ['value' => 'America/Araguaina', 'label' => 'Araguaína (TO)'],
-        ['value' => 'America/Cuiaba', 'label' => 'Cuiabá (MT)'],
-        ['value' => 'America/Campo_Grande', 'label' => 'Campo Grande (MS)'],
-        ['value' => 'America/Manaus', 'label' => 'Manaus (AM)'],
-        ['value' => 'America/Porto_Velho', 'label' => 'Porto Velho (RO)'],
-        ['value' => 'America/Boa_Vista', 'label' => 'Boa Vista (RR)'],
-        ['value' => 'America/Rio_Branco', 'label' => 'Rio Branco (AC)'],
-        ['value' => 'America/Noronha', 'label' => 'Fernando de Noronha'],
-    ];
-
     private static function required(): Schema
     {
         return Z::string()->trim()->min(1, 'Obrigatório');

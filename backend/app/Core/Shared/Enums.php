@@ -8,8 +8,6 @@ final class Enums
     /** Tipos agendáveis (agenda, workflows, publicações). O Registro só existe na aba Atividades do processo. */
     public const ACTIVITY_TYPES = ['TASK', 'EVENT', 'DEADLINE', 'HEARING'];
 
-    public const RECORD_TYPE = 'RECORD';
-
     public const ALL_ACTIVITY_TYPES = ['TASK', 'EVENT', 'DEADLINE', 'HEARING', 'RECORD'];
 
     public const ACTIVITY_TYPE_LABEL = ['TASK' => 'Tarefa', 'EVENT' => 'Evento', 'DEADLINE' => 'Prazo', 'HEARING' => 'Audiência', 'RECORD' => 'Registro'];
@@ -21,19 +19,11 @@ final class Enums
     /** Prioridade da atividade: 0 = sem prioridade (padrão), 1 = baixa, 2 = média, 3 = alta. */
     public const PRIORITY_LABEL = [0 => 'Sem prioridade', 1 => 'Baixa', 2 => 'Média', 3 => 'Alta'];
 
-    /** Níveis na ordem das listas de escolha: da mais alta para "sem prioridade". */
-    public const PRIORITY_LEVELS = [3, 2, 1, 0];
-
     public const MODALITIES = ['PRESENCIAL', 'VIRTUAL', 'HIBRIDO', 'NAO_SE_APLICA'];
 
     public const MODALITY_LABEL = ['PRESENCIAL' => 'Presencial', 'VIRTUAL' => 'Virtual', 'HIBRIDO' => 'Semipresencial', 'NAO_SE_APLICA' => 'Não se aplica'];
 
     public const RECURRENCE_RULES = ['DAILY', 'WEEKDAYS', 'WEEKLY', 'MONTHLY', 'YEARLY', 'BIWEEKLY', 'QUARTERLY', 'SEMIANNUAL'];
-
-    public const RECURRENCE_LABEL = [
-        'DAILY' => 'Todos os dias', 'WEEKDAYS' => 'De segunda a sexta', 'WEEKLY' => 'Toda semana', 'MONTHLY' => 'Todo mês',
-        'YEARLY' => 'Todo ano', 'BIWEEKLY' => 'A cada 2 semanas', 'QUARTERLY' => 'A cada 3 meses', 'SEMIANNUAL' => 'A cada 6 meses',
-    ];
 
     public const ACCESS_PROFILES = ['COLLABORATOR', 'SUPERVISED_LAWYER', 'AUTONOMOUS_LAWYER', 'COORDINATOR'];
 

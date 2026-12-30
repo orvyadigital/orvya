@@ -20,11 +20,6 @@ class GitRepository
 
     public function __construct(protected string $path, protected ?string $token = null) {}
 
-    public function withToken(?string $token): self
-    {
-        return new self($this->path, $token);
-    }
-
     public function path(): string
     {
         return rtrim($this->path, '/');

@@ -20,12 +20,6 @@ class TenantChargesService
         private TenantChargeWrites $writes,
     ) {}
 
-    /** Versão do cache da aba por conta: incrementar invalida as consultas em cache (escritas e notificações). */
-    public static function chargesCacheVersionKey(string $accountId): string
-    {
-        return TenantChargeCache::chargesCacheVersionKey($accountId);
-    }
-
     // ------------------------------------------------------------------ situação (bloco 1)
 
     /** @return array<string, mixed> */

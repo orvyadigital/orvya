@@ -93,11 +93,6 @@ final class Schema
         return new self('union', ['options' => [$this, $other]]);
     }
 
-    public function and(self $other): self
-    {
-        return new self('intersection', ['left' => $this, 'right' => $other]);
-    }
-
     /** @param string|array{error?: string|Closure, message?: string, path?: list<string|int>, abort?: bool}|null $params */
     public function refine(callable $fn, string|array|null $params = null): self
     {
@@ -172,16 +167,6 @@ final class Schema
         return $this->withCheck(['type' => 'format', 'format' => 'datetime', 'pattern' => self::datetimeRegex($options), 'error' => self::params($params)['error']]);
     }
 
-    public function includes(string $needle, string|array|null $params = null): self
-    {
-        return $this->withCheck(['type' => 'format', 'format' => 'includes', 'needle' => $needle, 'error' => self::params($params)['error']]);
-    }
-
-    public function startsWith(string $prefix, string|array|null $params = null): self
-    {
-        return $this->withCheck(['type' => 'format', 'format' => 'starts_with', 'needle' => $prefix, 'error' => self::params($params)['error']]);
-    }
-
     // ---------- Números ----------
 
     public function int(string|array|null $params = null): self
@@ -224,11 +209,6 @@ final class Schema
     public function strict(): self
     {
         return $this->withDef(['mode' => 'strict']);
-    }
-
-    public function strip(): self
-    {
-        return $this->withDef(['mode' => 'strip']);
     }
 
     public function passthrough(): self
@@ -274,12 +254,6 @@ final class Schema
     public function shape(): array
     {
         return $this->def['shape'] ?? [];
-    }
-
-    /** O elemento de um esquema de lista. */
-    public function element(): self
-    {
-        return $this->def['element'];
     }
 
     // ---------- Execução interna ----------
@@ -357,17 +331,6 @@ final class Schema
                 return in_array('defaulted', $rungs, true) ? 'defaulted' : (array_filter($rungs) !== [] ? 'optional' : null);
             })($this->def['options']),
             default => null,
-        };
-    }
-
-    public function acceptsUndefined(): bool
-    {
-        return match ($this->kind) {
-            'optional', 'default' => true,
-            'nullable' => $this->def['inner']->acceptsUndefined(),
-            'pipe' => $this->def['in']->acceptsUndefined(),
-            'union' => array_reduce($this->def['options'], static fn ($c, $o) => $c || $o->acceptsUndefined(), false),
-            default => false,
         };
     }
 
@@ -680,8 +643,6 @@ final class Schema
             return;
         }
         $ok = match ($check['format']) {
-            'includes' => str_contains($v, $check['needle']),
-            'starts_with' => str_starts_with($v, $check['needle']),
             'ends_with' => str_ends_with($v, $check['needle']),
             default => (bool) preg_match($check['pattern'], $v),
         };

@@ -14,8 +14,6 @@ final class Schemas
     /** De quem é a vez no atendimento ativo. */
     public const WAITING_ON = ['CLIENT', 'OFFICE'];
 
-    public const WAITING_ON_LABEL = ['CLIENT' => 'Aguardando o cliente', 'OFFICE' => 'Aguardando o escritório'];
-
     private static function clientIds(): Schema
     {
         return Z::array(Z::string())->min(1, 'Informe ao menos um cliente');

@@ -59,12 +59,6 @@ class MonitorsService
         return $this->queries->welcomeOabStatus();
     }
 
-    /** @param list<array<string, mixed>> $fresh @return list<array<string, mixed>> */
-    public static function freshSinceKnown(array $fresh, Carbon $known): array
-    {
-        return MovementAlerts::freshSinceKnown($fresh, $known);
-    }
-
     public function startWelcomeOab(array $input): array
     {
         return $this->autoImport->startWelcomeOab($input);
@@ -155,12 +149,6 @@ class MonitorsService
     public function cronSync(): array
     {
         return $this->scheduler->cronSync();
-    }
-
-    /** Uma coleta por CNJ e escritório, independente do histórico de pesquisas. */
-    public function syncAll(?string $tenantFilter = null): array
-    {
-        return $this->scheduler->syncAll($tenantFilter);
     }
 
     public function jobCollect(array $data): array

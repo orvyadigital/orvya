@@ -151,11 +151,4 @@ final class Schemas
             'totpSecret' => Z::string()->max(500)->optional(),
         ])->strict();
     }
-
-    public static function monitoringQuota(): Schema
-    {
-        $count = static fn () => Z::number()->int()->min(0);
-
-        return Z::object(['limit' => $count(), 'active' => $count(), 'suspended' => $count(), 'available' => $count()]);
-    }
 }

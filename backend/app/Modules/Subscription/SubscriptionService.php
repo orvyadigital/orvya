@@ -2,11 +2,9 @@
 
 namespace App\Modules\Subscription;
 
-use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
 use ArrayObject;
-use Illuminate\Support\Carbon;
 
 /**
  * Assinatura da plataforma (doc 06 §A.4–A.5): contratação, troca de plano, cancelamento, reativação e crons.
@@ -151,16 +149,6 @@ class SubscriptionService
     public function payInvoiceWithCard(string $invoiceId, #[\SensitiveParameter] array $input, ?string $tenantId = null): array
     {
         return $this->cards->payInvoiceWithCard($invoiceId, $input, $tenantId);
-    }
-
-    /**
-     * Excessos de uso em relação aos limites de um plano (downgrade, doc 06 §A.5.2).
-     *
-     * @return list<array{key: string, label: string, used: int|float, max: int|float}>
-     */
-    public function limitExcess(string $tenantId, Plan $plan, ?Carbon $effectiveAt = null): array
-    {
-        return $this->planChange->limitExcess($tenantId, $plan, $effectiveAt);
     }
 
     /** @param array<string, mixed> $input */

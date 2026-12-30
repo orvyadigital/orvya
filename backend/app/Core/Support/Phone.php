@@ -16,11 +16,6 @@ final class Phone
         return strlen($d) > 11 && str_starts_with($d, '55') ? substr($d, 2) : $d;
     }
 
-    public static function isMobile(?string $digits): bool
-    {
-        return is_string($digits) && preg_match(self::MOBILE_PATTERN, $digits) === 1;
-    }
-
     /** "45999991234" → "(45) 99999-1234". */
     public static function format(string $digits): string
     {

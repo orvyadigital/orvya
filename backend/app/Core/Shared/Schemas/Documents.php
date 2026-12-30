@@ -11,10 +11,6 @@ use App\Core\Validation\Z;
 /** Documentos, links, documentos padrão e modelos (packages/shared/src/schemas/documents.ts). */
 class Documents
 {
-    public const DOCUMENT_KINDS = ['FILE', 'LINK', 'STANDARD'];
-
-    public const DOCUMENT_KIND_LABEL = ['FILE' => 'Arquivo', 'LINK' => 'Link', 'STANDARD' => 'Documento padrão'];
-
     public const DOCUMENT_DESCRIPTION_MAX = 500;
 
     /** Variáveis disponíveis nos modelos de documento (`{{grupo.campo}}`). */

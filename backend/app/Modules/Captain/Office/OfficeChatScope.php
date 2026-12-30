@@ -29,11 +29,6 @@ final class OfficeChatScope
         self::$pending = &$proposals;
     }
 
-    public static function chatId(): ?string
-    {
-        return self::$chatId;
-    }
-
     /**
      * Arquivos da conversa, do mais recente para o mais antigo.
      *

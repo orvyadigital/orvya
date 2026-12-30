@@ -177,12 +177,6 @@ class ReleaseService
             ->map(fn (AppRelease $r) => $this->present($r))->values()->all();
     }
 
-    /** Data de início da última troca concluída (base para gerar as notas da próxima). */
-    public function lastSuccessAt(): ?Carbon
-    {
-        return AppRelease::admin()->where('status', 'SUCCESS')->orderBy('createdAt', 'desc')->value('createdAt');
-    }
-
     public function present(AppRelease $r): array
     {
         $iso = static fn ($at) => $at ? Carbon::parse($at)->utc()->format('Y-m-d\TH:i:s.v\Z') : null;

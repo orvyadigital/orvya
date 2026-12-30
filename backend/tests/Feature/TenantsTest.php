@@ -202,15 +202,6 @@ class TenantsTest extends TestCase
         $this->assertSame($big - 10, $used());
     }
 
-    public function test_consume_acumula_o_contador_do_mes(): void
-    {
-        ['tenant' => $tenant] = $this->createTenantWithOwner();
-        $service = app(PlanLimitsService::class);
-        $service->consume('TEST_METRIC', 2, $tenant->id);
-        $service->consume('TEST_METRIC', 3, $tenant->id);
-        $this->assertSame(5, (int) Db::admin()->table('TenantUsageCounter')->where('tenantId', $tenant->id)->where('metric', 'TEST_METRIC')->where('period', gmdate('Y-m'))->value('value'));
-    }
-
     private function cnj(int $seq): string
     {
         $n = str_pad((string) (6500000 + $seq), 7, '0', STR_PAD_LEFT);

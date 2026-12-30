@@ -15,8 +15,6 @@ class Activities
 
     public const HOLIDAY_SCOPES = ['FORENSE', 'MUNICIPAL', 'ESTADUAL'];
 
-    public const HOLIDAY_SCOPE_LABEL = ['NACIONAL' => 'Nacional', 'FORENSE' => 'Forense', 'MUNICIPAL' => 'Municipal', 'ESTADUAL' => 'Estadual'];
-
     public const ACTIVITY_TITLE_TYPES = ['TASK', 'EVENT', 'DEADLINE', 'HEARING'];
 
     /** Aceita `a,b` ou `?x=a&x=b` (query) e devolve lista; ausente continua ausente. */

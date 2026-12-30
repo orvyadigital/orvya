@@ -11,8 +11,6 @@ final class Schemas
     /** TEMPLATE: modelo com assunto e texto; QUICK: resposta rápida, só o texto. */
     public const KINDS = ['TEMPLATE', 'QUICK'];
 
-    public const CHANNELS = ['EMAIL', 'WHATSAPP'];
-
     public const MAX_TEMPLATES = 200;
 
     public const MAX_SUBJECT = 200;

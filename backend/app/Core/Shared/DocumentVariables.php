@@ -113,19 +113,10 @@ final class DocumentVariables
         ],
     ];
 
-    /** Página pública da tabela, aberta pelo "Ver variáveis". */
-    public const TEMPLATE_VARIABLES_HREF = '/variaveis-dos-modelos';
-
     /** Logotipo do escritório: imagem, só vale no arquivo (no nome do arquivo gerado, não). */
     public const LOGO_VARIABLE = 'Logo_escritório';
 
     public const CUSTOM_VARIABLE_NAME_MAX = 60;
-
-    public const CUSTOM_VARIABLES_MAX = 30;
-
-    public const CUSTOM_VARIABLE_LABEL_MAX = 80;
-
-    public const CUSTOM_VARIABLE_VALUE_MAX = 2000;
 
     /** `${…}` num texto (nome do arquivo gerado do modelo ou título do documento gerado). */
     private const TITLE_TOKEN = '/\$\{([^{}]*)\}/u';
@@ -161,12 +152,6 @@ final class DocumentVariables
     private static function isTitleVariable(string $name): bool
     {
         return isset(self::documentVariableNames()[$name]) && $name !== self::LOGO_VARIABLE;
-    }
-
-    /** O título tem alguma variável `${…}`. */
-    public static function hasTitleVariables(string $title): bool
-    {
-        return (bool) preg_match('/\$\{[^{}]*\}/u', $title);
     }
 
     /** Variáveis do título que não valem (inexistentes ou o logotipo), como foram escritas. @return list<string> */

@@ -3,7 +3,6 @@
 namespace App\Modules\Superadmin;
 
 use App\Core\Context\Ctx;
-use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\ResponseCookies;
 use App\Core\Services\AuditService;
@@ -89,12 +88,5 @@ class ImpersonationService
         ResponseCookies::queue(new Cookie(SessionService::SESSION_COOKIE, (string) $parentToken, $parent->remember ? $parent->absoluteExpiresAt : 0, '/', null, SessionService::secureCookies(), true, false, Cookie::SAMESITE_LAX));
 
         return ['redirectTo' => $child->tenantId ? "/superadmin/tenants/{$child->tenantId}" : '/superadmin'];
-    }
-
-    public function assertNotImpersonating(): void
-    {
-        if (Ctx::get()->impersonatedBy) {
-            throw new AppError(404, 'NOT_FOUND', 'Registro não encontrado.');
-        }
     }
 }

@@ -21,8 +21,6 @@ class ConversionSettings
 {
     public const KEY = 'marketing.conversions';
 
-    public const DESTINATIONS = ['GOOGLE_ADS', 'META', 'MICROSOFT_ADS'];
-
     /** Nome de cada evento nas plataformas (a ação de conversão precisa existir com este nome na conta de anúncios). */
     public const DEFAULT_NAMES = [
         'cadastro' => 'Orvya - Cadastro', 'teste_iniciado' => 'Orvya - Início do teste', 'processos_importados' => 'Orvya - Importação de processos',

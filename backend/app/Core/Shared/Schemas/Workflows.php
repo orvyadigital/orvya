@@ -12,11 +12,7 @@ class Workflows
 {
     public const WORKFLOW_BASE_DATES = ['ACTIVITY_DATE', 'CREATION_DATE'];
 
-    public const WORKFLOW_BASE_DATE_LABEL = ['ACTIVITY_DATE' => 'data da atividade', 'CREATION_DATE' => 'data da criação'];
-
     public const WORKFLOW_RESPONSIBLE_MODES = ['CREATOR', 'ACTIVITY_RESPONSIBLE', 'SPECIFIC_USER'];
-
-    public const WORKFLOW_RESPONSIBLE_LABEL = ['CREATOR' => 'Criador da tarefa', 'ACTIVITY_RESPONSIBLE' => 'Responsável pela atividade', 'SPECIFIC_USER' => 'Uma pessoa específica'];
 
     public static function workflowStep(): Schema
     {

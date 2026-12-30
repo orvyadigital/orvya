@@ -7,8 +7,6 @@ use App\Core\Shared\Calc\Engine\LocalDate;
 /** Gerador de datas das parcelas (porte de presentation/date-generator.ts, que saiu do frontend por falta de uso). */
 final class DateGenerator
 {
-    public const PERIODICITIES = ['MONTHLY', 'WEEKLY', 'DAILY', 'YEARLY'];
-
     /** Datas das parcelas 1..count, sempre calculadas a partir da data inicial (conferência GEN-01 a GEN-03). @return list<string> */
     public static function generateDates(string $start, int $count, string $periodicity): array
     {

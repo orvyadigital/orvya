@@ -14,9 +14,6 @@ class AuditService
     // `pass(?!port)`: senha some do log, mas o passaporte do contato (documentos) fica, para o histórico poder restaurá-lo.
     private const SECRET_KEYS = '/pass(?!port)(word)?|secret|token|apiKey|key(Enc)?$|hash/i';
 
-    /** Origens da alteração, para o histórico de cada campo. */
-    public const SOURCES = ['PERSON', 'CAPTAIN', 'MONITOR', 'IMPORT', 'SYSTEM'];
-
     /** Origem marcada por `as` para tudo o que for auditado dentro dela. */
     private static ?string $source = null;
 

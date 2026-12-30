@@ -230,17 +230,6 @@ class PlanLimitsService
         }));
     }
 
-    /** Debita contadores mensais de uso (TenantUsageCounter). */
-    public function consume(string $metric, int $amount = 1, ?string $tenantId = null): void
-    {
-        $tenantId ??= Ctx::tenantId();
-        Db::admin()->statement(
-            'INSERT INTO "TenantUsageCounter" ("tenantId", metric, period, value, "updatedAt") VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT ("tenantId", metric, period) DO UPDATE SET value = "TenantUsageCounter".value + EXCLUDED.value, "updatedAt" = EXCLUDED."updatedAt"',
-            [$tenantId, $metric, self::period(), $amount, Carbon::now()->format('Y-m-d H:i:s.v')],
-        );
-    }
-
     private function monitoringLock(string $tenantId): void
     {
         Db::app()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$tenantId.':monitoring-quota']);

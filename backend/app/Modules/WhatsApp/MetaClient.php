@@ -136,12 +136,6 @@ class MetaClient
         return array_values((array) ($this->get("/$wabaId/phone_numbers", ['fields' => self::PHONE_FIELDS, 'limit' => 100])['data'] ?? []));
     }
 
-    /** @return array<string, mixed> */
-    public function phone(string $phoneNumberId): array
-    {
-        return $this->get("/$phoneNumberId", ['fields' => self::PHONE_FIELDS]);
-    }
-
     /** Endereço próprio que a conta já usa neste aplicativo (outro sistema ligado a ela), ou null. */
     public function wabaOverride(string $wabaId): ?string
     {

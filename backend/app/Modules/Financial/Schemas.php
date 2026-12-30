@@ -18,19 +18,9 @@ final class Schemas
 
     public const ENTRY_OUT_KINDS = ['STANDALONE', 'CLIENT_EXPENSE'];
 
-    public const ENTRY_KIND_LABEL = ['STANDALONE' => 'Avulsa', 'ADVANCE' => 'Adiantamento de despesa', 'HONORARY' => 'Honorário', 'CLIENT_EXPENSE' => 'Despesa de cliente', 'TRANSFER' => 'Transferência'];
-
-    public const ENTRY_IN_KIND_LABEL = ['STANDALONE' => 'Entrada avulsa', 'ADVANCE' => 'Adiantamento de despesa', 'HONORARY' => 'Honorário'];
-
-    public const ENTRY_OUT_KIND_LABEL = ['STANDALONE' => 'Saída avulsa', 'CLIENT_EXPENSE' => 'Despesa de cliente'];
-
     public const ACCOUNT_KINDS = ['CHECKING', 'OTHER'];
 
-    public const ACCOUNT_KIND_LABEL = ['CHECKING' => 'Conta corrente', 'OTHER' => 'Outros'];
-
     public const BILL_STATUS_LABEL = ['OPEN' => 'Em aberto', 'OVERDUE' => 'Vencida', 'PAID' => 'Paga', 'CANCELED' => 'Cancelada'];
-
-    public const FIN_STATUS_LABEL = ['ACTIVE' => 'Ativo', 'INACTIVE' => 'Inativo'];
 
     private static function fId(): Schema
     {

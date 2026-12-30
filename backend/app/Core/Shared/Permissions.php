@@ -12,19 +12,10 @@ final class Permissions
 {
     public const PLATFORM_AREAS = ['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'];
 
-    public const PLATFORM_AREA_LABEL = ['CLIENTS' => 'Clientes', 'BILLING' => 'Cobrança', 'PLATFORM' => 'Plataforma', 'OPERATIONS' => 'Operação'];
-
     public const PLATFORM_ROLE_PERMISSIONS = [
         'SUPER_ADMIN' => ['platform.read', 'platform.write', 'platform.superadmins.manage', 'platform.billing.write', 'platform.impersonate', 'platform.impersonate.readonly', 'platform.ops.read', 'platform.ops.write', 'platform.tenants.delete'],
         // Suporte só lê o painel.
         'SUPPORT' => ['platform.read', 'platform.impersonate.readonly', 'platform.ops.read'],
-    ];
-
-    public const PLATFORM_ACCESS_PRESETS = [
-        'SUPPORT' => ['label' => 'Atendimento', 'description' => 'Consulta de clientes e acesso aos escritórios somente para leitura.', 'role' => 'SUPPORT', 'areas' => ['CLIENTS']],
-        'COMMERCIAL' => ['label' => 'Comercial e cobrança', 'description' => 'Clientes, condições comerciais, planos e cobranças.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING']],
-        'MANAGEMENT' => ['label' => 'Gestão', 'description' => 'Operação comercial, integrações da plataforma, atividades e configurações.', 'role' => 'SUPER_ADMIN', 'areas' => ['CLIENTS', 'BILLING', 'PLATFORM']],
-        'TECHNICAL' => ['label' => 'Operação técnica', 'description' => 'Buscas judiciais, índices, versões do sistema e GitHub.', 'role' => 'SUPER_ADMIN', 'areas' => ['OPERATIONS']],
     ];
 
     private static function isCoordinator(MemberCtx $m): bool

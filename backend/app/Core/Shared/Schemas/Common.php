@@ -22,11 +22,6 @@ final class Common
         return Z::object($shape)->partial();
     }
 
-    public static function req(string $label = 'Campo'): Schema
-    {
-        return Z::string($label.' é obrigatório')->trim()->min(1, 'Obrigatório');
-    }
-
     public static function optStr(): Schema
     {
         return Z::string()->trim()->optional()->nullable()->transform(static fn ($v) => Js::truthy($v) ? $v : null);

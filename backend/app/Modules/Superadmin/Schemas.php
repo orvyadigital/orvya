@@ -330,10 +330,4 @@ final class Schemas
                 ->optional()->nullable()->or(self::blankToNull()),
         ]);
     }
-
-    /** core/app-version.ts */
-    public static function appVersion(): Schema
-    {
-        return Z::object(['version' => Z::string()->trim()->min(1, 'Informe a versão.')->max(32, 'Use no máximo 32 caracteres.')->regex('/^[0-9A-Za-z][0-9A-Za-z.-]*$/D', 'Use apenas letras, números, ponto ou hífen (compatíveis com tags de imagem).')]);
-    }
 }

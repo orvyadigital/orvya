@@ -82,8 +82,6 @@ final class OfficeCharges
     /** Itens por consulta: a lista traz o total para o Orvya IA refinar. */
     private const PAGE = 30;
 
-    private const MIN_VALUE = 5.0;
-
     public function __construct(
         private TenantChargesService $charges,
         private TenantChargeAccount $accounts,

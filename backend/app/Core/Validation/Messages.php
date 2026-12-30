@@ -114,9 +114,7 @@ final class Messages
     private static function format(array $issue): string
     {
         return match ($issue['format']) {
-            'starts_with' => 'Texto inválido: deve começar com "'.$issue['needle'].'"',
             'ends_with' => 'Texto inválido: deve terminar com "'.$issue['needle'].'"',
-            'includes' => 'Texto inválido: deve conter "'.$issue['needle'].'"',
             'regex' => 'Formato inválido: deve corresponder ao padrão '.self::jsPattern((string) $issue['pattern']),
             default => self::FORMATS[$issue['format']] ?? 'Formato inválido',
         };

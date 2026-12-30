@@ -192,18 +192,12 @@ class MattersRulesTest extends TestCase
         $this->assertSame(0, Movement::admin()->where('matterId', $f['matter']->id)->count());
     }
 
-    public function test_partes_de_varias_fontes_e_polos_registraveis(): void
+    public function test_polos_registraveis(): void
     {
         $this->assertTrue(CourtDataUtils::hasRegistrablePoles([['name' => 'A', 'pole' => 'ACTIVE'], ['name' => 'B', 'pole' => 'PASSIVE']]));
         $this->assertTrue(CourtDataUtils::hasRegistrablePoles([['name' => 'A', 'pole' => 'ACTIVE'], ['name' => 'B', 'pole' => 'THIRD']]));
         $this->assertFalse(CourtDataUtils::hasRegistrablePoles([['name' => 'A', 'pole' => 'ACTIVE'], ['name' => 'B', 'pole' => 'ACTIVE']]));
         $this->assertFalse(CourtDataUtils::hasRegistrablePoles([['name' => 'A', 'pole' => 'ACTIVE'], ['name' => '  ', 'pole' => 'PASSIVE']]));
-        $merged = CourtDataUtils::mergeCourtParties(
-            [['name' => 'José  da Silva', 'role' => 'Autor', 'pole' => 'ACTIVE'], ['name' => ' ', 'role' => 'x', 'pole' => 'ACTIVE']],
-            null,
-            [['name' => 'JOSE DA SILVA', 'role' => 'Exequente', 'pole' => 'ACTIVE'], ['name' => 'Jose da Silva', 'role' => 'Réu', 'pole' => 'PASSIVE']],
-        );
-        $this->assertSame(['José  da Silva', 'Jose da Silva'], array_column($merged, 'name'));
     }
 
     public function test_tribunal_do_resultado_e_lista_de_resultados(): void

@@ -16,9 +16,4 @@ final class Uploads
 
     /** 1 MiB abaixo do nginx: reserva para os delimitadores e cabeçalhos do multipart. */
     public const UPLOAD_MAX_TOTAL_BYTES = 29 * 1024 * 1024;
-
-    public const UPLOAD_TOO_LARGE_MESSAGE = 'O envio ultrapassa o limite de 29 MB. Envie menos arquivos por vez ou reduza o tamanho deles.';
-
-    /** Propriedades do `FileDrop` nos envios de documentos e anexos. */
-    public const UPLOAD_LIMITS = ['maxFiles' => self::UPLOAD_MAX_FILES, 'maxSize' => self::UPLOAD_MAX_FILE_BYTES, 'maxTotalSize' => self::UPLOAD_MAX_TOTAL_BYTES];
 }

@@ -7,8 +7,6 @@ final class Coupons
 {
     public const COUPON_DISCOUNT_TYPES = ['PERCENT', 'FIXED'];
 
-    public const COUPON_DISCOUNT_TYPE_LABEL = ['PERCENT' => 'Percentual', 'FIXED' => 'Valor fixo'];
-
     /** Teto do percentual: cupom não concede gratuidade, que é feita por cortesia ou plano gratuito. */
     public const COUPON_MAX_PERCENT = 95;
 

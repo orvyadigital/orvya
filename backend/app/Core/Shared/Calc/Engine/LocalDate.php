@@ -105,12 +105,6 @@ final class LocalDate
         return self::compToDate($c, min($p['d'], self::daysInMonthYM(intdiv($c, 12), ($c % 12) + 1)));
     }
 
-    /** Dia da semana ISO: 1 = segunda … 6 = sábado, 7 = domingo. */
-    public static function isoWeekday(string $d): int
-    {
-        return (int) gmdate('N', self::toEpochDay($d) * 86400);
-    }
-
     public static function maxDate(string $a, string $b): string
     {
         return strcmp($a, $b) > 0 ? $a : $b;

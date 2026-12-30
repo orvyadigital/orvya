@@ -28,11 +28,6 @@ final class LruCache
         return $entry['value'];
     }
 
-    public function has(string $key): bool
-    {
-        return $this->get($key) !== null;
-    }
-
     /** Grava o valor; acima do limite, descarta os itens usados há mais tempo. */
     public function set(string $key, mixed $value, ?int $ttlMs = null): void
     {
@@ -46,26 +41,5 @@ final class LruCache
     public function delete(string $key): void
     {
         unset($this->entries[$key]);
-    }
-
-    public function clear(): void
-    {
-        $this->entries = [];
-    }
-
-    /** Remove os itens vencidos. */
-    public function prune(): void
-    {
-        $now = Js::now();
-        foreach ($this->entries as $key => $entry) {
-            if ($entry['expiresAt'] <= $now) {
-                unset($this->entries[$key]);
-            }
-        }
-    }
-
-    public function size(): int
-    {
-        return count($this->entries);
     }
 }

@@ -107,8 +107,6 @@ class DocumentsFilesTest extends TestCase
         $this->assertSame('A B', DocumentVariables::resolveTitleVariables("A \n\t B", $values));
         // O que não é variável de título fica como está, inclusive o logotipo e as variáveis próprias.
         $this->assertSame('X ${Outra} ${Logo_escritório}', DocumentVariables::resolveTitleVariables('X ${Outra} ${Logo_escritório}', $values));
-        $this->assertTrue(DocumentVariables::hasTitleVariables('a ${x}'));
-        $this->assertFalse(DocumentVariables::hasTitleVariables('a {x}'));
         $this->assertSame('${Nome_pessoa}', DocumentVariables::variableToken('Nome_pessoa'));
     }
 

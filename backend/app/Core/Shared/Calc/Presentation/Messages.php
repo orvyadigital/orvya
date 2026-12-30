@@ -35,15 +35,6 @@ final class Messages
         'JUROS_6_12' => 'juros de 6% e 12% a.a.',
     ];
 
-    /** Rótulo de cada modalidade no formulário. */
-    public const INTEREST_FORM_LABELS = [
-        'COUNTING' => 'Juros de contagem',
-        'LEGAL_RATE_TEMA1368' => 'Taxa Legal (Lei 14.905/2024: SELIC − IPCA), aplicada também a períodos anteriores (STJ, Tema 1368)',
-        'LEGAL_RATE_12_6' => 'Taxa Legal a partir de 30/08/2024; 12% a.a. de 12/02/2003 a 29/08/2024; 6% a.a. antes',
-        'SAVINGS' => 'Juros da poupança (sem TR), capitalização mensal',
-        'SELIC_DAILY' => 'SELIC diária, capitalização composta',
-    ];
-
     private const PERIOD = ['MONTH' => ['mês', 'm'], 'YEAR' => ['ano', 'a'], 'DAY' => ['dia', 'd']];
 
     /** Rótulos dos campos citados em details.field (validação). */
@@ -92,88 +83,6 @@ final class Messages
         'futureNote' => '(*) Parcela com vencimento posterior à data de atualização: sem correção e sem juros.',
         'currencyHelp' => 'Informe o valor na moeda vigente na data da parcela, sem converter nem cortar zeros; a conversão para a moeda da data de atualização é automática.',
         'indexHelp' => 'Sem índice convencionado ou fixado na decisão, o art. 389, parágrafo único, do Código Civil prevê o IPCA (IBGE). A Taxa Legal (CC, art. 406) desconta da SELIC a variação do IPCA-15 (Res. CMN 5.171/2024).',
-    ];
-
-    /** Rótulos fixos de formulário, grade, planilha e impressão (`indexOption`, `rowCounter` e `printFooter` são métodos). */
-    public const FORM_TEXT = [
-        'pageTitle' => 'Cálculo de débitos judiciais',
-        'sections' => ['data' => 'Dados do cálculo', 'interest' => 'Juros moratórios', 'adjustments' => 'Multa, honorários e art. 523 do CPC', 'items' => 'Parcelas'],
-        'description' => 'Descrição',
-        'matter' => 'Processo',
-        'person' => 'Pessoa',
-        'updateDate' => 'Data da correção',
-        'index' => 'Índice',
-        'indexGroups' => ['prices' => 'Índices de preços', 'market' => 'Mercado financeiro', 'none' => 'Sem correção'],
-        'deflate' => 'Deflacionar',
-        'deflateHelp' => 'Aplicar fator menor que 1 quando a inflação acumulada for negativa.',
-        'interestFamily' => ['counting' => 'Juros de contagem', 'special' => 'Juros especiais'],
-        'rate' => 'Taxa (%)',
-        'ratePeriods' => ['MONTH' => 'Mensal', 'YEAR' => 'Anual', 'DAY' => 'Diário'],
-        'proRata' => 'Pró-rata',
-        'capitalization' => ['simple' => 'Capitalização simples', 'compound' => 'Capitalização composta'],
-        'penalty' => 'Multa (%)',
-        'penaltyOnInterest' => 'Incidir sobre os juros',
-        'penaltyOnFuture' => 'Incidir sobre parcelas a vencer',
-        'fees' => 'Honorários',
-        'feeTypes' => ['PERCENT' => 'Percentual (%)', 'FIXED' => 'Valor fixo (R$)'],
-        'feesOnPenalty' => 'Incidir sobre a multa',
-        'art523' => 'Art. 523, §1º, do CPC',
-        'art523Options' => ['FINE_AND_FEES' => 'Multa 10% + honorários 10%', 'FINE' => 'Somente multa 10%', 'NONE' => 'Não aplicar'],
-        'art523Help' => 'Sobre parcelas + honorários; não incide sobre custas.',
-        'generator' => [
-            'title' => 'Gerar parcelas',
-            'count' => 'Quantidade',
-            'start' => 'Data inicial',
-            'periods' => ['MONTHLY' => 'Mensal', 'WEEKLY' => 'Semanal', 'DAILY' => 'Diário', 'YEARLY' => 'Anual'],
-            'button' => 'Gerar',
-        ],
-        'gridColumns' => ['Nº', 'Data', 'Valor (1)', 'Juros a partir de (2)', 'Descrição', 'Tipo (3)', 'Ações'],
-        'itemKinds' => ['DEBIT' => 'Débito / pagamento', 'COST' => 'Custa / despesa'],
-        'addRow' => 'Adicionar parcela',
-        'gridNotes' => [
-            '(1) Valor negativo = pagamento ou abatimento: recebe correção e juros, mas não multa.',
-            '(2) Preencha somente se os juros começarem em data diferente da data da parcela.',
-            '(3) Custas e despesas recebem só correção monetária e aparecem no resumo.',
-        ],
-        'rowActions' => ['up' => 'Mover para cima', 'down' => 'Mover para baixo', 'duplicate' => 'Duplicar parcela', 'remove' => 'Remover parcela'],
-        'formActions' => ['clear' => 'Limpar formulário', 'save' => 'Salvar', 'calculate' => 'Calcular'],
-        'sheetActions' => [
-            'back' => 'Voltar e editar',
-            'save' => 'Salvar',
-            'duplicate' => 'Duplicar',
-            'print' => 'Imprimir',
-            'pdf' => 'Exportar PDF',
-            'saveToDocuments' => 'Salvar em Documentos',
-            'table' => 'Tabela',
-            'vertical' => 'Vertical',
-        ],
-    ];
-
-    /** Lista, vínculos, toasts e documento salvo no Orvya. */
-    public const LIST_TEXT = [
-        'title' => 'Cálculos',
-        'newButton' => 'Cálculo',
-        'searchPlaceholder' => 'Buscar pela descrição',
-        'statusFilter' => 'Situação',
-        'statuses' => ['DRAFT' => 'Rascunho', 'COMPUTED' => 'Calculado', 'STALE' => 'Desatualizado'],
-        'statusAll' => 'Todas',
-        'chips' => ['matter' => 'Processo', 'person' => 'Pessoa', 'status' => 'Situação'],
-        'columns' => ['Descrição', 'Processo ou pessoa', 'Atualizado até', 'Total', 'Situação', 'Criado por', 'Alterado em'],
-        'noDescription' => 'Cálculo sem descrição',
-        'countLabel' => 'cálculos',
-        'emptyTitle' => 'Nenhum cálculo salvo',
-        'emptyText' => 'Atualize débitos judiciais com correção monetária, juros, multa e honorários.',
-        'rowActions' => ['duplicate' => 'Duplicar', 'delete' => 'Excluir'],
-        'deleteTitle' => 'Excluir este cálculo?',
-        'deleteText' => 'O cálculo e todos os resultados salvos serão apagados.',
-        'deleteConfirm' => 'Excluir',
-        'matterLabel' => 'Processo (opcional)',
-        'personLabel' => 'Pessoa (opcional)',
-        'saveFirst' => 'Salve o cálculo antes.',
-        'toasts' => ['saved' => 'Cálculo salvo.', 'duplicated' => 'Cálculo duplicado.', 'deleted' => 'Cálculo excluído.', 'savedToDocuments' => 'PDF salvo em Documentos.'],
-        'pdfFileName' => 'Calculo de debitos',
-        'documentTitle' => 'Cálculo de débitos judiciais',
-        'copySuffix' => ' (cópia)',
     ];
 
     public static function seriesLabel(string $code): string

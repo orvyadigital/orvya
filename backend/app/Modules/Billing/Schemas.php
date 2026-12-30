@@ -14,15 +14,7 @@ final class Schemas
 {
     public const HONORARY_KINDS = ['FIXED', 'SUCCESS_PERCENTAGE'];
 
-    public const HONORARY_KIND_LABEL = ['FIXED' => 'Honorário', 'SUCCESS_PERCENTAGE' => 'Honorário com % no êxito'];
-
-    public const HONORARY_STATUS_LABEL = ['TO_BILL' => 'A faturar', 'BILLED' => 'Faturado', 'RECEIVED' => 'Recebido', 'PENDING_SUCCESS' => 'Aguardando êxito'];
-
     public const EXPENSE_KINDS = ['CLIENT_EXPENSE', 'ADVANCE'];
-
-    public const EXPENSE_KIND_LABEL = ['CLIENT_EXPENSE' => 'Despesa', 'ADVANCE' => 'Adiantamento'];
-
-    public const EXPENSE_STATUS_LABEL = ['TO_REIMBURSE' => 'A reembolsar', 'BILLED' => 'Faturada', 'REIMBURSED' => 'Reembolsada', 'ADVANCED' => 'Adiantado'];
 
     private static function bId(): Schema
     {

@@ -94,9 +94,6 @@ final class OdsignCatalog
         'recipient.sent', 'recipient.delivered', 'recipient.signed', 'recipient.declined',
     ];
 
-    /** Eventos da conexão: desfeita no ODSign e mudança de plano, limites ou situação da conta. */
-    public const CONNECTION_EVENTS = ['connection.revoked', 'account.plan_changed'];
-
     /** Perfis de quem autorizou no ODSign (`User::ROLES` de lá). */
     public const ODSIGN_ROLES = ['admin' => 'Administrador', 'sender' => 'Remetente', 'viewer' => 'Visualizador'];
 
