@@ -205,7 +205,7 @@ export function ContactPanel({
           <p className="m-0 text-xs text-muted-foreground">Nome no perfil do WhatsApp</p>
         )}
         {canEdit && (
-          <div className="mt-3 flex w-full gap-2">
+          <div className="mt-3 flex w-full justify-center gap-2">
             {!contactId && (
               <Tile icon="user-plus" onClick={() => setCreating(true)}>
                 Criar contato

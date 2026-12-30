@@ -269,10 +269,11 @@
   }
 }
 /* Ações em destaque nos dados do contato: a pílula cinza de 60 × 48 px com o ícone e, embaixo, o texto de 12 px. */
+/* Largura do texto mais longo, e não metade do painel: os botões ficam próximos, no centro. */
 .wa-tile {
   display: flex;
   min-width: 0;
-  flex: 1;
+  flex: 0 1 104px;
   flex-direction: column;
   align-items: center;
   gap: 8px;
