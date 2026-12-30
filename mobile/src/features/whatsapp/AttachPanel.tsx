@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import { Glyph } from '@/components/Icon';
+import { Glyph, type IconName } from '@/components/Icon';
 import type { MenuAction } from '@/components/Menu';
 import { PressScale } from '@/components/PressScale';
 import { Text } from '@/components/Text';
@@ -18,7 +18,9 @@ import { useBackClose } from '@/lib/useBackClose';
 import { colors, column, radius, space, type Color } from '@/theme';
 
 /** Uma opção do "+". */
-export interface AttachAction extends MenuAction {
+export interface AttachAction extends Omit<MenuAction, 'icon'> {
+  /** Desenhado pelo app, e não pelo menu do sistema: pode ser qualquer ícone. */
+  icon?: IconName;
   /** O nome embaixo do ícone, quando o do menu é comprido demais para o lugar. */
   short?: string;
   /** Cor do ícone, uma por opção, como no WhatsApp. */
