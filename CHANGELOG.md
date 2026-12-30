@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## [3.14.0] — 30/12/2026
+
+- WhatsApp: grupos completos nos números conectados por QR Code, com filtro próprio, novo grupo, nome e cor de quem escreveu, menções e reações por pessoa.
+- WhatsApp: dados do grupo com foto, descrição, membros, administradores, permissões, pedidos para entrar e link de convite.
+- WhatsApp: nas mensagens enviadas a um grupo, veja quem leu e quem recebeu.
+
 ## [3.13.1] — 30/12/2026
 
 - Cálculos: os cards da página inicial ficaram menores e cabem em uma linha no computador.
