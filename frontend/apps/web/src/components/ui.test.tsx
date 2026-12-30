@@ -840,10 +840,13 @@ it('agrupa mais de um responsável em avatares de 24 px, cinza claro, com inicia
     '**:data-[slot=avatar]:size-6',
     '**:data-[slot=avatar]:ring-1',
     '**:data-[slot=avatar]:ring-white',
-    '**:data-[slot=avatar-fallback]:bg-neutral-200',
-    '**:data-[slot=avatar-fallback]:text-neutral-700',
   ]) {
     expect(stack.className).toContain(name);
+  }
+  // O cinza é o do próprio avatar, o mesmo em todo o app.
+  for (const fallback of stack.querySelectorAll('[data-slot="avatar-fallback"]')) {
+    expect(fallback.className).toContain('text-secondary-foreground');
+    expect(fallback.className).not.toContain('blue');
   }
 });
 

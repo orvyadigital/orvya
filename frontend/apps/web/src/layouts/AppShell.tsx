@@ -87,6 +87,7 @@ import { useMe, usePerms, useRefreshMe, useSignOut } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
+import { useMyPhoto } from '@/lib/myPhoto';
 import { ShellProfileButton } from './ShellUser';
 import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { HoverMenu } from './HoverMenu';
@@ -541,6 +542,7 @@ function MainNavigation() {
 function Header() {
   const { open: sidebarOpen, isMobile } = useSidebar();
   const me = useMe();
+  const photo = useMyPhoto(me.user.hasPhoto);
   const perms = usePerms();
   const location = useLocation();
   const navigate = useNavigate();
@@ -704,7 +706,7 @@ function Header() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             {/* Nome completo visível ao lado da foto e vindo do conteúdo, sem aria-label (WCAG 2.5.3); as iniciais são só decorativas. */}
-            <ShellProfileButton name={me.user.name} showName />
+            <ShellProfileButton name={me.user.name} photo={photo} showName />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
             {isMobile && (

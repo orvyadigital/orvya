@@ -391,7 +391,7 @@ export function MessageBubble({
       <Avatar
         decorative
         className="size-[55px]"
-        fallbackClassName="text-lg"
+        fallbackClassName="bg-blue-100 text-lg text-blue-700"
         name={message.sentBy}
         icon={
           message.origin === 'AI' ? (
@@ -487,7 +487,12 @@ export function MessageBubble({
         {message.type === 'contacts' &&
           message.payload?.contacts?.map((c, n) => (
             <div key={n} className="wa-contact">
-              <Avatar decorative className="size-12" name={c.name || null} />
+              <Avatar
+                decorative
+                className="size-12"
+                fallbackClassName="bg-blue-100 text-sm text-blue-700"
+                name={c.name || null}
+              />
               <span className="min-w-0 [overflow-wrap:anywhere]">
                 <span className="block font-semibold">{c.name || 'Contato'}</span>
                 {c.phones.length > 0 && (

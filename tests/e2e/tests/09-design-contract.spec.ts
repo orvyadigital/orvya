@@ -79,7 +79,7 @@ test('botão de perfil usa o texto visível como nome acessível (WCAG 2.5.3)', 
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/app/contacts');
     const banner = page.getByRole('banner');
-    const profile = banner.locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-symbol="circle-user"]') });
+    const profile = banner.locator('[data-profile-button]');
     await expect(profile).toBeVisible();
     await expect(profile).not.toHaveAttribute('aria-label', /./);
     await expect(profile).toHaveAccessibleName(/\S/);

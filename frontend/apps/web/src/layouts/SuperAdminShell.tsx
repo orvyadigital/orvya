@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Avatar,
   Icon,
   IconButton,
   draftRegistry,
@@ -30,6 +31,7 @@ import { Sheet, SheetContent, SheetTitle } from '@orvya/ui/shadcn/sheet';
 import { hasPlatformArea, hasPlatformPermission, platformHome } from '@orvya/shared';
 import { RecoveryBoundary } from '@/components/RecoveryBoundary';
 import { errorMessage } from '@/lib/api';
+import { useMyPhoto } from '@/lib/myPhoto';
 import { useMe, useSignOut } from '@/lib/auth';
 import { DARK_MODE_ENABLED, getAppTheme, setAppTheme, subscribeAppTheme } from '@/lib/theme';
 import { ADMIN_NAV_GROUPS, isNavItemActive, visibleNav, type AdminNavItem } from './superAdminNav';
@@ -191,17 +193,14 @@ function AccountMenu({ expanded = false, onSignOut }: { expanded?: boolean; onSi
   const navigate = useNavigate();
   const theme = useTheme();
   const hasOffice = me.memberships.length > 0;
-  const initial = (me.user.name || me.user.email || '?').trim().charAt(0).toUpperCase();
+  const photo = useMyPhoto(me.user.hasPhoto);
   const avatar = (
-    <span
-      aria-hidden
-      className={cn(
-        'grid shrink-0 place-items-center rounded-full border border-border bg-muted text-xs font-medium text-muted-foreground uppercase',
-        expanded ? 'size-7' : 'size-9',
-      )}
-    >
-      {initial}
-    </span>
+    <Avatar
+      name={me.user.name || me.user.email}
+      src={photo}
+      decorative
+      className={expanded ? 'size-7' : 'size-9'}
+    />
   );
   return (
     <DropdownMenu modal={false}>

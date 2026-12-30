@@ -89,10 +89,9 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   await expect(page.locator('#p-nick')).toBeHidden();
   await expect(page.locator('#p-nick')).toHaveValue('Apelido preservado');
   const profile = page.getByRole('banner').getByRole('button', { name: session('office').user.name, exact: true });
-  // No cabeçalho, a pessoa é o ícone circle-user (24 px), sem o avatar.
-  await expect(profile.locator('[data-symbol="circle-user"]')).toHaveCSS('width', '24px');
-  await expect(profile.locator('[data-symbol="circle-user"]')).toHaveCSS('height', '24px');
-  await expect(profile.locator('[data-slot="avatar"]')).toHaveCount(0);
+  // No cabeçalho, o avatar de 24 px fica antes do nome.
+  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('width', '24px');
+  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('height', '24px');
   await expect(page.getByRole('banner').locator('button[aria-label="Comentários"]')).toBeHidden();
   const currentTab = page.locator('a[data-slot="navigation-menu-link"]', { hasText: 'Identificação' });
   await expect(currentTab).toHaveAttribute('aria-current', 'page');

@@ -368,8 +368,8 @@ export function ActivityList({
             </div>
           )}
           {/* Envolvido e responsável no grupo sobreposto do design system; com uma pessoa só, o mesmo grupo (mesmo visual). */}
-          {/* Nas listas de atividades, avatares de 32 px num cinza mais claro que o das outras listas. */}
-          <AvatarStack className="**:data-[slot=avatar]:size-8 **:data-[slot=avatar-fallback]:bg-[color-mix(in_srgb,var(--foreground)_10%,var(--background))] **:data-[slot=avatar-fallback]:text-secondary-foreground">
+          {/* Nas listas de atividades, avatares de 32 px. */}
+          <AvatarStack className="**:data-[slot=avatar]:size-8">
             {participants.slice(0, 1).map((id) => (
               <Avatar key={id} name={name(id)} me={id === me.user.id} />
             ))}

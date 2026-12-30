@@ -120,7 +120,7 @@ it('compacta a sidebar temporariamente e restaura a preferência anterior ao sai
   expect(screen.getByRole('button', { name: 'Recolher menu' })).toBeTruthy();
 });
 
-it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, ícone user-circle da v4 e menu', () => {
+it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, avatar e menu', () => {
   const view = (showName?: boolean) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -132,12 +132,12 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
     </DropdownMenu>
   );
   const { rerender } = render(view());
-  // Sem `showName`: o rótulo só para leitores de tela; o ícone de pessoa é decorativo.
+  // Sem `showName`: o rótulo só para leitores de tela; o avatar é decorativo.
   const button = screen.getByRole('button', { name: 'Mari' });
   expect(button.hasAttribute('aria-label')).toBe(false);
   expect(button.getAttribute('aria-haspopup')).toBe('menu');
-  expect(button.querySelector('[data-symbol="circle-user"]')).not.toBeNull();
-  expect(button.querySelector('[data-slot="avatar"]')).toBeNull();
+  expect(button.querySelector('[data-slot="avatar"]')?.textContent).toBe('MS');
+  expect(button.querySelector('[data-slot="avatar"]')?.getAttribute('aria-hidden')).toBe('true');
   expect(button.querySelector('.sr-only')?.textContent).toBe('Mari');
   // Com `showName` (escritório, Super Admin e Portal): o nome visível ao lado da foto (só no celular ele fica para leitores
   // de tela), sem fundo no hover e no azul dos links no hover e com o menu aberto.
@@ -145,12 +145,12 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
   const label = screen.getByRole('button', { name: 'Mari' }).querySelector('span.truncate')!;
   expect(label.classList.contains('sr-only')).toBe(false);
   expect(label.classList.contains('max-md:sr-only')).toBe(true);
-  // Com o nome visível (computador), sem o ícone de pessoa; ele só aparece no celular, onde o nome fica oculto.
+  // Ao lado do nome (computador), o avatar fica menor.
   expect(
     screen
       .getByRole('button', { name: 'Mari' })
-      .querySelector('[data-symbol="circle-user"]')
-      ?.classList.contains('md:hidden'),
+      .querySelector('[data-slot="avatar"]')
+      ?.classList.contains('md:size-6'),
   ).toBe(true);
   expect(label.className).toContain('group-hover/button:text-primary-text');
   expect(screen.getByRole('button', { name: 'Mari' }).className).toContain('hover:bg-transparent!');

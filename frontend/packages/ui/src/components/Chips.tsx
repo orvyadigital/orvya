@@ -337,7 +337,8 @@ export function ActionChipButton({
 }
 
 /**
- * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais brancas sobre o azul do botão primário.
+ * Avatar único do aplicativo, do Super Admin e do site: a foto (`src`) ou as iniciais em cinza
+ * escuro sobre o cinza claro da lista de atividades. As cores por conversa são só do chat do WhatsApp (`fallbackClassName`).
  * `icon` troca as iniciais por um ícone (ex.: equipe). Sem `decorative`, é uma imagem com o nome; com `decorative`, o
  * nome já está no texto ao lado e a dica com o nome não aparece. `tooltip={false}` dispensa a dica também nos demais casos
  * (cabeçalho e menus, onde o nome aparece).
@@ -379,15 +380,15 @@ export function Avatar({
         aria-hidden={decorative || undefined}
       >
         {src && <AvatarImage src={src} alt="" className="object-cover" />}
-        <AvatarFallback className={fallbackClassName}>{icon ?? avatarInitials(name, me)}</AvatarFallback>
+        <AvatarFallback className={cn(size === 'lg' && 'text-sm', fallbackClassName)}>{icon ?? avatarInitials(name, me)}</AvatarFallback>
       </ShadAvatar>
     </Tooltip>
   );
 }
 
 /**
- * Pessoas de um registro nas listas (desde 25/11/2026): avatares de 24 px no cinza claro (token `neutral-200`)
- * com as iniciais de 12 px em 600 no cinza escuro (`neutral-700`), sobrepostos 5 px, cada um com um anel branco de 1 px que o separa do
+ * Pessoas de um registro nas listas (desde 25/11/2026): avatares de 24 px no cinza do `Avatar`, com as iniciais de
+ * 12 px em 600, sobrepostos 5 px, cada um com um anel branco de 1 px que o separa do
  * anterior. Com uma pessoa só, a lista usa o mesmo grupo, para o avatar ter o mesmo visual.
  */
 export function AvatarStack({ children, className }: { children: ReactNode; className?: string }) {
@@ -397,7 +398,6 @@ export function AvatarStack({ children, className }: { children: ReactNode; clas
       className={cn(
         'flex shrink-0 items-center -space-x-[5px]',
         '**:data-[slot=avatar]:size-6 **:data-[slot=avatar]:ring-1 **:data-[slot=avatar]:ring-white',
-        '**:data-[slot=avatar-fallback]:bg-neutral-200 **:data-[slot=avatar-fallback]:text-xs **:data-[slot=avatar-fallback]:text-neutral-700',
         className,
       )}
     >

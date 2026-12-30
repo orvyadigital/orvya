@@ -37,7 +37,8 @@ function AvatarFallback({ className, ...props }: React.ComponentProps<typeof Ava
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        'flex size-full items-center justify-center rounded-full bg-blue-100 text-sm font-semibold text-blue-700 group-data-[size=sm]/avatar:text-xs',
+        // O cinza da lista de atividades em todo o app (30/12/2026, pedido do dono; antes, azul claro).
+        'flex size-full items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--foreground)_10%,var(--background))] text-xs font-semibold text-secondary-foreground',
         className,
       )}
       {...props}

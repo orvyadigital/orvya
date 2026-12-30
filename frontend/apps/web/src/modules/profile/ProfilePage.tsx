@@ -40,6 +40,7 @@ import {
 } from '@orvya/shared';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
+import { myPhotoChanged, useMyPhoto } from '@/lib/myPhoto';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
@@ -96,7 +97,7 @@ function IdentificationTab() {
   const refreshMe = useRefreshMe();
   const [pw, setPw] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
-  const [photoV, setPhotoV] = useState(Date.now());
+  const photo = useMyPhoto(me.user.hasPhoto);
   const fileRef = useRef<HTMLInputElement>(null);
   const photoHintId = useId();
   const { register, handleSubmit, reset, setError, formState } = useForm<
@@ -127,7 +128,7 @@ function IdentificationTab() {
     onMutate: () => toast.loading('Enviando foto…'),
     onSuccess: (_r, _v, id) => {
       toast.success('Foto atualizada.', { id });
-      setPhotoV(Date.now());
+      myPhotoChanged();
       refreshMe();
     },
     onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
@@ -206,7 +207,7 @@ function IdentificationTab() {
               >
                 <Avatar
                   name={me.user.name}
-                  src={me.user.hasPhoto ? `/api/v1/me/photo?v=${photoV}` : undefined}
+                  src={photo}
                   decorative
                   tooltip={false}
                   className="size-18"
