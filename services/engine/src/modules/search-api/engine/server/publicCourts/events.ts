@@ -191,7 +191,7 @@ export function courtStatusFrom(
 const OWN_REFUSALS: PublicCourtErrorCode[] = ['DISABLED', 'DAILY_LIMIT', 'NOT_SUPPORTED'];
 /**
  * Consultas que nem chegaram a um resultado por espera (fila do Orvya, pausa pedida pelo tribunal,
- * intervalo entre logins): são demora, não erro do conector. Ficam fora da página pública de status.
+ * intervalo entre logins): são demora, não erro do conector. Não contam na situação do tribunal.
  */
 export const NOT_CONNECTOR_FAILURES: PublicCourtErrorCode[] = [...OWN_REFUSALS, 'BUSY', 'RATE_LIMITED', 'LOGIN_COOLDOWN'];
 

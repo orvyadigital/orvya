@@ -279,7 +279,7 @@ export const router = createBrowserRouter([
           { path: '/invite/:token', element: <Pw.Invite /> },
           { path: '/signup', element: <Pw.Signup /> },
           { path: '/install', element: <InstallPage /> },
-          // Não há mais página pública de status (18/12/2026): o endereço antigo leva ao site.
+          // Endereço antigo: leva ao site.
           { path: '/status', element: <ExternalRedirect to="https://orvya.net/" /> },
           { path: '*', element: <OutsideApp /> },
         ],

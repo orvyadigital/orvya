@@ -107,7 +107,7 @@ class SearchApiService
         return $this->call('egress');
     }
 
-    /** Página pública de status: só nome e estado, guardada por 60 s (rota sem login). */
+    /** Situação de cada tribunal: só nome e estado, guardada por 60 s. */
     public function publicStatus(): mixed
     {
         return Cache::remember('searchApi:publicStatus', 60, fn () => $this->call('publicStatus', [], true));

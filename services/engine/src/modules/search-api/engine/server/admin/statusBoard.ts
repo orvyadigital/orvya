@@ -395,7 +395,7 @@ async function dailyOutcomes(): Promise<Map<string, Map<string, { ok: number; er
 }
 
 /**
- * Página pública de status (status.orvya.net): só os tribunais ligados e já verificados, pela sigla
+ * Situação dos tribunais, sem detalhe interno: só os tribunais ligados e já verificados, pela sigla
  * (sem o sistema), com o estado atual, as barras dos últimos 90 dias e a disponibilidade no período;
  * sem contagens, mensagens nem endereços internos. Tribunal com mais de um conector (TJPR: eproc e
  * Projudi) aparece uma vez, com o pior estado e os dias somados.

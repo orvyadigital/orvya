@@ -101,7 +101,7 @@ export class SearchApiService {
   egress() {
     return egressStatus();
   }
-  /** Página pública de status: só nome e estado (sem contagens nem mensagens). */
+  /** Situação de cada tribunal: só nome e estado (sem contagens nem mensagens). */
   publicStatus() {
     return publicStatusBoard();
   }
