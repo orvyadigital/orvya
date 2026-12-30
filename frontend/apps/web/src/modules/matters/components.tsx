@@ -1,5 +1,6 @@
 import { Tooltip } from '@orvya/ui';
 import { Icon, type IconSize } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde
@@ -7,17 +8,17 @@ import { Icon, type IconSize } from '@orvya/ui';
  * desativado em cinza claro (Wi-Fi desligado). A situação também vai no nome acessível e na dica. Na lista e na ficha
  * do processo, com 16 px (`xs`), o menor degrau da escala de ícones.
  */
-/** Ícone do vínculo com o tribunal. `iconClassName` ajusta o tamanho fora da escala (ex.: `size-3.5`, 14 px, na lista de processos). */
+/** Ícone do vínculo com o tribunal. `className` dá a ele a caixa em volta (a pílula, na lista de processos). */
 export function MonitorIcon({
   monitored,
   status,
   size = 'xs',
-  iconClassName,
+  className,
 }: {
   monitored: boolean;
   status?: string | null;
   size?: IconSize;
-  iconClassName?: string;
+  className?: string;
 }) {
   const label =
     status === 'SUSPENDED'
@@ -37,14 +38,13 @@ export function MonitorIcon({
         aria-label={label}
         role="img"
         data-state={active ? 'active' : problem ? 'problem' : 'off'}
-        className={active ? 'text-success' : problem ? 'text-warning' : 'text-muted-foreground/70'}
+        className={cn(
+          active ? 'text-success' : problem ? 'text-warning' : 'text-muted-foreground/70',
+          className,
+        )}
         style={{ display: 'inline-flex' }}
       >
-        <Icon
-          name={active ? 'wifi' : problem ? 'wifi-2' : 'wifi-slash'}
-          size={iconClassName ? undefined : size}
-          className={iconClassName}
-        />
+        <Icon name={active ? 'wifi' : problem ? 'wifi-2' : 'wifi-slash'} size={size} />
       </span>
     </Tooltip>
   );
@@ -52,11 +52,7 @@ export function MonitorIcon({
 
 /** Partes abaixo do número do processo, no formato "Autor x Réu", com quebra conforme a largura disponível. */
 export function MatterSides({ title }: { title: string }) {
-  return (
-    <span className="block min-w-0 [contain:inline-size]">
-      {title}
-    </span>
-  );
+  return <span className="block min-w-0 [contain:inline-size]">{title}</span>;
 }
 
 // O acompanhamento das ações em segundo plano fica no registro global do app (continua fora da página).

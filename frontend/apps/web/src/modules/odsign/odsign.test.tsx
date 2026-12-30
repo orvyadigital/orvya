@@ -428,6 +428,31 @@ describe('ODSign › Envelopes', () => {
     expect(router.state.location.search).toBe('');
   });
 
+  it('a prévia do envelope abre pelo botão da linha, com a situação de cada destinatário', async () => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/odsign/connection') return connection() as never;
+      if (path === '/odsign/envelopes/counts') return {} as never;
+      if (path === '/odsign/envelopes')
+        return { items: [envelope({})], nextCursor: null, total: 1 } as never;
+      if (path === '/odsign/envelopes/e1') return detail() as never;
+      throw new Error(path);
+    });
+    renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    const button = await screen.findByRole('button', { name: 'Prévia de Assine: Contrato.pdf' });
+    expect(get.mock.calls.some(([path]) => path === '/odsign/envelopes/e1')).toBe(false);
+    fireEvent.click(button);
+    const drawer = await screen.findByRole('dialog', { name: 'Assine: Contrato.pdf' });
+    const recipients = await within(drawer).findByRole('region', { name: 'Destinatários' });
+    expect(within(recipients).getByText('Erico Henrique')).toBeTruthy();
+    expect(within(recipients).getByText(/^Enviado em /)).toBeTruthy();
+    expect(within(recipients).getByText('Na vez')).toBeTruthy();
+    for (const name of ['Reenviar', 'Lembrar pelo WhatsApp', 'Copiar', 'Histórico'])
+      expect(within(drawer).getByRole('button', { name })).toBeTruthy();
+    expect(within(drawer).getByRole('link', { name: 'Abrir envelope' }).getAttribute('href')).toBe(
+      '/app/odsign/envelopes/e1',
+    );
+  });
+
   it('o envio do rascunho que falha oferece Copiar, pelo Orvya, no lugar de abrir o ODSign', async () => {
     vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/odsign/connection') return connection() as never;

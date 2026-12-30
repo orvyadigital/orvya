@@ -12,13 +12,20 @@ import {
   Textarea,
   useToast,
   type AcOption,
+  type BadgeTone,
   ModalActions,
 } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { changedFields } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
 import { date, time } from '@/lib/format';
-import type { EnvelopeDeleteResult, EnvelopeDetail, EnvelopeItem, EnvelopeStatus } from './api';
+import type {
+  EnvelopeDeleteResult,
+  EnvelopeDetail,
+  EnvelopeItem,
+  EnvelopeRecipient,
+  EnvelopeStatus,
+} from './api';
 import { ODSIGN_KEY } from './api';
 import { STATUS_LABEL, STATUS_TONE, VOID_REASONS } from './labels';
 
@@ -66,6 +73,30 @@ export function StatusCell({
       {label}
     </Badge>
   );
+}
+
+/** Data e hora como nos selos do app do ODSign: 11/11/2026 | 15:10. */
+export const stamp = (iso: string | null) => (iso ? `${date(iso)} | ${time(iso)}` : '');
+
+/** Situação de cada destinatário, com a data, como a aba Destinatários do app do ODSign. */
+export function recipientStatus(r: EnvelopeRecipient): { text: string; tone: BadgeTone } {
+  switch (r.status) {
+    case 'signed':
+      return {
+        text: `${r.type === 'viewer' ? 'Visualizado' : 'Assinado'} em ${stamp(r.signedAt)}`,
+        tone: 'success',
+      };
+    case 'completed':
+      return { text: `Cópia entregue${r.signedAt ? ` em ${stamp(r.signedAt)}` : ''}`, tone: 'success' };
+    case 'declined':
+      return { text: `Recusou em ${stamp(r.declinedAt)}`, tone: 'danger' };
+    case 'delivered':
+      return { text: `Visualizou em ${stamp(r.deliveredAt)}`, tone: 'info' };
+    case 'sent':
+      return { text: r.sentAt ? `Enviado em ${stamp(r.sentAt)}` : 'Enviado', tone: 'neutral' };
+    default:
+      return { text: r.statusLabel ?? 'Aguardando a vez', tone: 'neutral' };
+  }
 }
 
 /** Data e hora em duas linhas, como a coluna Última alteração do app do ODSign. */

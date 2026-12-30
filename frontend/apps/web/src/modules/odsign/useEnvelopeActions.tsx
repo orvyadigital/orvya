@@ -72,6 +72,14 @@ export interface PrimaryAction {
   run: () => void;
 }
 
+/** Ação da prévia: `label` é o nome acessível, com a ação inteira; `text`, o que cabe embaixo do botão. */
+export interface QuickEnvelopeAction {
+  label: string;
+  text: string;
+  icon: IconName;
+  run: () => void;
+}
+
 /**
  * Ações de um envelope na lista, nos detalhes e na aba Assinaturas do contato: botão principal conforme a situação
  * (Enviar no rascunho, Reenviar em curso, Baixar concluído, Copiar nos demais, Restaurar nos excluídos) e o menu Mais
@@ -235,6 +243,44 @@ export function useEnvelopeActions({
     if (e.status === 'completed')
       return connected ? { key: 'download', label: 'Visualizar', icon: 'eye', run: () => view(e) } : null;
     return perms.readOnly ? null : { key: 'copy', label: 'Copiar', icon: 'copy', run: () => copy(e) };
+  };
+
+  /** Fila da prévia: a ação principal da situação e o que mais se faz com o envelope; o resto fica no menu da linha. */
+  const quick = (e: EnvelopeItem): QuickEnvelopeAction[] => {
+    const main = primary(e);
+    const editable = active(e) && !perms.readOnly;
+    return [
+      ...(main ? [{ label: main.label, text: main.label, icon: main.icon, run: main.run }] : []),
+      ...(editable && inProgress(e.status)
+        ? [
+            {
+              label: 'Lembrar pelo WhatsApp',
+              text: 'WhatsApp',
+              icon: 'whatsapp' as const,
+              run: () => remind(e),
+            },
+          ]
+        : []),
+      ...(editable && main?.key !== 'copy'
+        ? [{ label: 'Copiar', text: 'Copiar', icon: 'copy' as const, run: () => copy(e) }]
+        : []),
+      ...(editable
+        ? [
+            {
+              label: 'Vincular contato ou processo',
+              text: 'Vincular',
+              icon: 'link' as const,
+              run: () => void openLink(e),
+            },
+          ]
+        : []),
+      {
+        label: 'Histórico',
+        text: 'Histórico',
+        icon: 'history',
+        run: () => navigate(`${envelopePath(e.id)}?aba=historico`),
+      },
+    ];
   };
 
   /**
@@ -404,6 +450,7 @@ export function useEnvelopeActions({
 
   return {
     primary,
+    quick,
     view,
     menu,
     bulk,

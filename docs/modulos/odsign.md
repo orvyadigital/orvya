@@ -49,6 +49,7 @@ As credenciais do aplicativo vêm de `ODSIGN_OAUTH_CLIENT_ID`, `ODSIGN_OAUTH_CLI
 ## Envelopes
 
 - A lista é uma cópia local (`OdsignEnvelope`), com RLS por escritório. Os detalhes são conferidos no ODSign ao abrir; sem resposta, aparece a última versão conhecida.
+- **Prévia** (botão que surge depois do nome, com o mouse na linha, ou o menu da linha): abre uma gaveta com as ações rápidas, os vínculos, a situação de cada destinatário e os documentos (`EnvelopePreview.tsx`). Usa a mesma consulta dos detalhes.
 - Formatos, quantidade e formas de envio e autenticação seguem o plano do ODSign, mas quem decide no envio é o ODSign.
 - Conta sem plano em dia no ODSign (cobrança vencida ou à espera de um plano) continua `ACTIVE`: só o envio para, e o Configurar envelope diz o motivo pela situação do plano. Nessa hora o ODSign zera os limites da conta, e isso não quer dizer "fora do plano".
 - Com o excedente ligado, os envios seguem depois do limite: `remaining` passa da sobra do plano ou vem nulo, sem teto.

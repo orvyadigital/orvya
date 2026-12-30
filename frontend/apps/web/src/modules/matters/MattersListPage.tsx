@@ -1,7 +1,9 @@
 import { collectCursorResults, runIdBatches, settleSelection } from '@/lib/bulkSelection';
 import { MatterImportModal } from './MatterImportModal';
+import { matterName, MatterPreview } from './MatterPreview';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
+import { NameHoverActions, namePillClass, PreviewButton } from '@/components/RecordPreview';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { SearchField, COLUMN_WIDTH, CopyButton, ModalActions } from '@orvya/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -59,6 +61,7 @@ import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types'
 import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
+import { cn } from '@orvya/ui/lib/utils';
 import { filterChips, titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
@@ -394,6 +397,13 @@ const MATTER_COLUMNS = [
   { key: 'lastMovementAt', label: 'Últ. andamento' },
 ];
 
+/** Ao lado do número, a pílula da prévia com o ícone menor: 14 px no monitoramento e 12 px no copiar. */
+const monitorPillClass = cn(
+  namePillClass,
+  'items-center justify-center rounded-full border border-border bg-background [&_:is(svg,[data-symbol])]:size-3.5!',
+);
+const copyPillClass = cn(namePillClass, '[&_:is(svg,[data-symbol])]:size-3!');
+
 /** Lista de processos (doc 01 §3.8). */
 export default function MattersListPage() {
   const navigate = useNavigate();
@@ -475,6 +485,7 @@ export default function MattersListPage() {
   /** Processos da janela aberta (cliente ou responsável): os selecionados ou só o do botão direito. */
   const [bulkIds, setBulkIds] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
+  const [preview, setPreview] = useState<MatterListItem | null>(null);
   const [bulkClient, setBulkClient] = useState<AcOption | null>(null);
 
   const [bulkResp, setBulkResp] = useState('');
@@ -698,28 +709,33 @@ export default function MattersListPage() {
           <span className={`${titleCell} leading-snug`}>
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
               {/* Link de verdade: abre em outra aba com o botão do meio ou Ctrl+clique. Número do processo em 400, com o
-                  botão de copiar e o vínculo com o tribunal à direita, os dois com 14 px. */}
-              <span className="inline-flex items-center gap-1.5">
+                  vínculo com o tribunal sempre à vista e, no hover, o copiar e a prévia, os três na mesma pílula. */}
+              <span className="inline-flex flex-wrap items-center gap-1.5">
                 <Link
                   to={`/app/matters/${m.id}`}
                   className="list-title whitespace-nowrap tabular-nums no-underline underline-offset-2 hover:underline"
                 >
-                  {m.cnjNumber ? formatCnj(m.cnjNumber) : `Ficha ${m.recordNumber}`}
+                  {matterName(m)}
                 </Link>
-                {m.cnjNumber && (
-                  <CopyButton
-                    iconOnly
-                    icon="copy"
-                    size="inline"
-                    text={formatCnj(m.cnjNumber)}
-                    label="Copiar número do processo"
-                    message="Número do processo copiado."
-                    className="text-muted-foreground hover:text-foreground"
-                  />
-                )}
                 <span className="inline-flex cursor-default" onClick={(event) => event.stopPropagation()}>
-                  <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} iconClassName="size-3.5" />
+                  <MonitorIcon
+                    monitored={m.isMonitored}
+                    status={m.monitorStatus}
+                    className={monitorPillClass}
+                  />
                 </span>
+                {m.cnjNumber && (
+                  <NameHoverActions>
+                    <CopyButton
+                      circle
+                      text={formatCnj(m.cnjNumber)}
+                      label="Copiar número do processo"
+                      message="Número do processo copiado."
+                      className={copyPillClass}
+                    />
+                  </NameHoverActions>
+                )}
+                <PreviewButton name={matterName(m)} onClick={() => setPreview(m)} />
               </span>
               {m.status === 'CLOSED' && <Badge>Encerrado</Badge>}
             </span>
@@ -1020,7 +1036,18 @@ export default function MattersListPage() {
               selectingAllResults={allResults.loading}
               contextMenu={
                 !perms.readOnly && q.trim() === appliedQ && !query.isLoading
-                  ? (m) => (jobs.running ? [] : matterActions([m.id], m))
+                  ? (m) =>
+                      jobs.running
+                        ? []
+                        : [
+                            {
+                              label: 'Prévia',
+                              icon: <Icon name="preview-panel" />,
+                              onClick: () => setPreview(m),
+                            },
+                            { separator: true },
+                            ...matterActions([m.id], m),
+                          ]
                   : undefined
               }
               onRowClick={(m) => navigate(`/app/matters/${m.id}`)}
@@ -1088,6 +1115,7 @@ export default function MattersListPage() {
           onDone={(failed) => setSelected(settleSelection(tagging, failed))}
         />
       )}
+      {preview && <MatterPreview matter={preview} onClose={() => setPreview(null)} />}
       {importing && <MatterImportModal onClose={() => setImporting(false)} />}
     </>
   );

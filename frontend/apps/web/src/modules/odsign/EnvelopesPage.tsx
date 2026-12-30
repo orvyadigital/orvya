@@ -28,6 +28,7 @@ import {
 } from '@orvya/ui';
 import { BulkTable } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
+import { PreviewButton } from '@/components/RecordPreview';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { collectCursorResults } from '@/lib/bulkSelection';
@@ -40,6 +41,7 @@ import { SITUATIONS, type Situation } from './labels';
 import { DateTimeCell, StatusCell } from './parts';
 import { useEnvelopeActions } from './useEnvelopeActions';
 import { ConnectionBanner } from './ConnectionBanner';
+import { EnvelopePreview } from './EnvelopePreview';
 import { NotConnected } from './NotConnected';
 import { OdsignLogo } from './OdsignLogo';
 
@@ -77,22 +79,25 @@ const LINK_ITEM = 'inline-flex min-w-0 items-start gap-1';
 const LINK_ICON = 'flex h-4 shrink-0 items-center [&_svg]:size-3';
 
 /**
- * Assunto, destinatários e os vínculos do Orvya. O contato vinculado só aparece quando não é um dos destinatários (o
- * nome já está em "Para:"), para a linha não repetir o mesmo nome.
+ * Assunto (com a prévia ao lado), destinatários e os vínculos do Orvya. O contato vinculado só aparece quando não é um
+ * dos destinatários (o nome já está em "Para:"), para a linha não repetir o mesmo nome.
  */
-function EnvelopeName({ e }: { e: EnvelopeItem }) {
+function EnvelopeName({ e, onPreview }: { e: EnvelopeItem; onPreview: () => void }) {
   const recipients = e.recipientsText.toLocaleLowerCase('pt-BR');
   const contact =
     e.contact && !recipients.includes(e.contact.name.toLocaleLowerCase('pt-BR')) ? e.contact : null;
   return (
     <>
-      <Link
-        to={envelopePath(e.id)}
-        className="list-title no-underline underline-offset-2 hover:underline"
-        onClick={(ev) => ev.stopPropagation()}
-      >
-        {e.subject}
-      </Link>
+      <span className="flex min-w-0 items-center gap-2">
+        <Link
+          to={envelopePath(e.id)}
+          className="list-title min-w-0 no-underline underline-offset-2 hover:underline"
+          onClick={(ev) => ev.stopPropagation()}
+        >
+          {e.subject}
+        </Link>
+        <PreviewButton name={e.subject} onClick={onPreview} />
+      </span>
       <Sub>{e.recipientsText ? `Para: ${e.recipientsText}` : 'Sem destinatários'}</Sub>
       {(contact || e.matter || e.deletedBy?.name) && (
         <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs leading-4 text-muted-foreground">
@@ -162,6 +167,7 @@ export default function EnvelopesPage() {
   const [sort, setSort] = useState<Sort>({ key: 'updated', dir: 'desc' });
   const dq = useDebounced(q);
   const actions = useEnvelopeActions({ connected });
+  const [preview, setPreview] = useState<EnvelopeItem | null>(null);
 
   // Sem recorte de data: a lista vem da alteração mais recente para a mais antiga, e a paginação cuida do resto.
   const filters = {
@@ -420,7 +426,7 @@ export default function EnvelopesPage() {
               key: 'subject',
               header: 'Nome',
               sortable: true,
-              render: (e) => <EnvelopeName e={e} />,
+              render: (e) => <EnvelopeName e={e} onPreview={() => setPreview(e)} />,
             },
             {
               key: 'status',
@@ -459,7 +465,14 @@ export default function EnvelopesPage() {
                 )}
                 {/* O menu não repete o botão principal da linha. */}
                 <RowMenu
-                  items={actions.menu(e, { withPrimary: true })}
+                  items={[
+                    {
+                      label: 'Prévia',
+                      icon: <Icon name="preview-panel" />,
+                      onClick: () => setPreview(e),
+                    },
+                    ...actions.menu(e, { withPrimary: true }),
+                  ]}
                   label={`Mais ações de ${e.subject}`}
                 />
               </div>
@@ -493,6 +506,14 @@ export default function EnvelopesPage() {
         <Pagination {...pagination} />
       </div>
       {actions.dialogs}
+      {preview && (
+        <EnvelopePreview
+          key={preview.id}
+          envelope={preview}
+          connected={connected}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </>
   );
 }

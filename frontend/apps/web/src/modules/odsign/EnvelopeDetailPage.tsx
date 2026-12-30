@@ -28,7 +28,7 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api } from '@/lib/api';
-import { bytes, date, dateTime, time, plural } from '@/lib/format';
+import { bytes, date, dateTime, plural } from '@/lib/format';
 import {
   downloadEnvelopeFile,
   useOdsignConnection,
@@ -47,38 +47,15 @@ import {
   STATUS_LABEL,
   STATUS_TONE,
 } from './labels';
-import { DateTimeCell, inProgress, OdsignAppLink, waitingText } from './parts';
+import { DateTimeCell, inProgress, OdsignAppLink, recipientStatus, stamp, waitingText } from './parts';
 import { useEnvelopeActions } from './useEnvelopeActions';
 
 type Tab = 'destinatarios' | 'detalhes' | 'historico';
 const TABS: Tab[] = ['destinatarios', 'detalhes', 'historico'];
-/** Data e hora como nos selos do app do ODSign: 11/11/2026 | 15:10. */
-const stamp = (iso: string | null) => (iso ? `${date(iso)} | ${time(iso)}` : '');
 
 /** Situação do envelope no topo dos detalhes, no mesmo tom do selo da lista; em curso, quem está na vez vem logo abaixo. */
 function headline(e: EnvelopeDetail): { text: string; tone: BadgeTone } {
   return { text: e.statusLabel || STATUS_LABEL[e.status], tone: STATUS_TONE[e.status] ?? 'neutral' };
-}
-
-/** Situação de cada destinatário, com a data, como a aba Destinatários do app do ODSign. */
-function recipientStatus(r: EnvelopeRecipient): { text: string; tone: BadgeTone } {
-  switch (r.status) {
-    case 'signed':
-      return {
-        text: `${r.type === 'viewer' ? 'Visualizado' : 'Assinado'} em ${stamp(r.signedAt)}`,
-        tone: 'success',
-      };
-    case 'completed':
-      return { text: `Cópia entregue${r.signedAt ? ` em ${stamp(r.signedAt)}` : ''}`, tone: 'success' };
-    case 'declined':
-      return { text: `Recusou em ${stamp(r.declinedAt)}`, tone: 'danger' };
-    case 'delivered':
-      return { text: `Visualizou em ${stamp(r.deliveredAt)}`, tone: 'info' };
-    case 'sent':
-      return { text: r.sentAt ? `Enviado em ${stamp(r.sentAt)}` : 'Enviado', tone: 'neutral' };
-    default:
-      return { text: r.statusLabel ?? 'Aguardando a vez', tone: 'neutral' };
-  }
 }
 
 /** Como recebe: o WhatsApp/SMS com o telefone ou o e-mail, com o canal embaixo. */

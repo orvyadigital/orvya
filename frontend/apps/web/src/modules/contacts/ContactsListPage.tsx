@@ -4,6 +4,7 @@ import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
+import { PreviewButton } from '@/components/RecordPreview';
 import { useDebounced } from '@/lib/useDebounced';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
@@ -13,7 +14,6 @@ import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import {
-  CircleIconButton,
   RowMenu,
   Icon,
   BulkBar,
@@ -29,12 +29,10 @@ import {
   Table,
   TableCount,
   useConfirm,
-  rowActionsClass,
   useToast,
   type FilterGroup,
   type MenuItem,
 } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
 import {
   CONTACT_NOTIFICATION_TYPE_LABEL,
   CONTACT_PHONE_TYPE_LABEL,
@@ -468,27 +466,12 @@ export default function ContactsListPage() {
           rowKey={(r) => r.id}
           getRowLabel={(r) => r.name}
           caption="Contatos do escritório"
-          // A prévia fica logo depois do nome e só aparece com o mouse ou o foco na linha (sempre, no toque e nos cartões).
           renderRowLink={(row, children) => (
             <div className="flex min-w-0 items-center gap-2">
               <Link to={contactHref(row)} className="min-w-0">
                 {children}
               </Link>
-              <span
-                className={cn(
-                  rowActionsClass,
-                  'shrink-0 max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100',
-                )}
-              >
-                <CircleIconButton
-                  label={`Prévia de ${row.name}`}
-                  title="Prévia"
-                  onClick={() => setPreview(row)}
-                  className="h-6! w-9! [&_:is(svg,[data-symbol])]:size-4!"
-                >
-                  <Icon name="preview-panel" />
-                </CircleIconButton>
-              </span>
+              <PreviewButton name={row.name} onClick={() => setPreview(row)} />
             </div>
           )}
           linkColumnKey="name"

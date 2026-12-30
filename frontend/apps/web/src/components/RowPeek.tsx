@@ -104,14 +104,13 @@ export function useContactPeek(id: string | null) {
 export const peekWhen = (a: Pick<PeekDeadline, 'dueDate' | 'startAt' | 'allDay'>) =>
   a.dueDate ? date(a.dueDate) : a.startAt ? (a.allDay ? date(a.startAt) : dateTime(a.startAt)) : 'Sem data';
 
-const linkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
-const grid = 'grid gap-3 py-1 md:grid-cols-2 xl:grid-cols-3';
+export const linkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
 
 /**
- * Um bloco do resumo: cartão com o título e a quantidade à esquerda, o resumo (total, vencidos) à direita, as linhas e,
- * quando há mais do que cabe, o "Ver todos". Com `storageKey`, é o cartão recolhível das colunas laterais e da prévia.
+ * Um bloco do resumo: o cartão recolhível com o título e a quantidade, o resumo (total, vencidos), as linhas e, quando há
+ * mais do que cabe, o "Ver todos".
  */
-function PeekCard({
+export function PeekCard({
   title,
   total,
   summary,
@@ -125,7 +124,7 @@ function PeekCard({
 }: {
   title: string;
   /** Nome com que o navegador lembra se o cartão está aberto. */
-  storageKey?: string;
+  storageKey: string;
   total: number;
   hideTotal?: boolean;
   /** Embaixo das linhas, quando "Ver todos" não leva a outra página. */
@@ -133,66 +132,43 @@ function PeekCard({
   summary?: ReactNode;
   more?: { shown: number; to: string };
   empty: string;
-  /** "Adicionar" no cabeçalho do cartão recolhível, para criar já ligado ao registro. `label` diz a ação inteira. */
+  /** "Adicionar" no cabeçalho do cartão, para criar já ligado ao registro. `label` diz a ação inteira. */
   add?: { label: string; text?: string; onClick: () => void };
   children: ReactNode;
 }) {
-  const rows = (
-    <>
-      {total === 0 ? (
-        <p className="m-0 text-sm text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">{children}</ul>
-      )}
-      {more && total > more.shown && (
-        <Link to={more.to} className={cn('text-sm', linkClass)}>
-          Ver todos ({total})
-        </Link>
-      )}
-      {footer}
-    </>
-  );
-  if (storageKey)
-    return (
-      <CollapsibleCard
-        title={title}
-        storageKey={storageKey}
-        count={hideTotal ? undefined : total}
-        action={
-          add && (
-            <Button variant="ghost" size="xs" aria-label={add.label} onClick={add.onClick}>
-              {add.text ?? 'Adicionar'}
-            </Button>
-          )
-        }
-      >
-        <div className="flex min-w-0 flex-col gap-2">
-          {summary && <div className="text-sm">{summary}</div>}
-          {rows}
-        </div>
-      </CollapsibleCard>
-    );
   return (
-    <section
-      aria-label={title}
-      className="flex min-w-0 flex-col gap-2 rounded-md border border-border bg-background p-3"
+    <CollapsibleCard
+      title={title}
+      storageKey={storageKey}
+      count={hideTotal ? undefined : total}
+      action={
+        add && (
+          <Button variant="ghost" size="xs" aria-label={add.label} onClick={add.onClick}>
+            {add.text ?? 'Adicionar'}
+          </Button>
+        )
+      }
     >
-      <header className="flex min-w-0 items-baseline justify-between gap-3">
-        <h3 className="m-0 flex items-baseline gap-1.5 text-sm font-semibold text-foreground">
-          {title}
-          {total > 0 && !hideTotal && (
-            <span className="font-normal text-muted-foreground tabular-nums">{total}</span>
-          )}
-        </h3>
-        {summary && <div className="min-w-0 text-right text-sm">{summary}</div>}
-      </header>
-      {rows}
-    </section>
+      <div className="flex min-w-0 flex-col gap-2">
+        {summary && <div className="text-sm">{summary}</div>}
+        {total === 0 ? (
+          <p className="m-0 text-sm text-muted-foreground">{empty}</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">{children}</ul>
+        )}
+        {more && total > more.shown && (
+          <Link to={more.to} className={cn('text-sm', linkClass)}>
+            Ver todos ({total})
+          </Link>
+        )}
+        {footer}
+      </div>
+    </CollapsibleCard>
   );
 }
 
 /** Linha do resumo: o principal e o detalhe embaixo, à esquerda; o valor ou a situação, à direita. */
-function PeekRow({ main, detail, side }: { main: ReactNode; detail?: ReactNode; side?: ReactNode }) {
+export function PeekRow({ main, detail, side }: { main: ReactNode; detail?: ReactNode; side?: ReactNode }) {
   return (
     <li className="flex min-w-0 items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
       <div className="min-w-0">
@@ -213,7 +189,7 @@ function ChargesCard({
   charges: Charges;
   to: string;
   onAdd?: () => void;
-  storageKey?: string;
+  storageKey: string;
 }) {
   const entryHref = useOverlayHref('entry');
   if (!charges) return null;
@@ -267,9 +243,9 @@ function ChargesCard({
   );
 }
 
-function Loading({ className = grid }: { className?: string }) {
+function Loading() {
   return (
-    <div className={className} aria-busy>
+    <div className="grid gap-3" aria-busy>
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
           <Skeleton height={16} width={120} />
@@ -291,8 +267,13 @@ function useOverlayHref(key: 'activity' | 'entry') {
   };
 }
 
-/** Linha que se expande na lista de Processos: prazos e audiências em aberto, cobranças em aberto e partes. */
-export function MatterPeek({ id }: { id: string }) {
+/** Criar a partir de cada bloco do processo; sem a função, o bloco só mostra. */
+export interface MatterPeekAdd {
+  deadline?: () => void;
+}
+
+/** O que está em aberto no processo, na prévia da lista: prazos e audiências, cobranças e, por fim, as partes. */
+export function MatterPeek({ id, add = {} }: { id: string; add?: MatterPeekAdd }) {
   const activityHref = useOverlayHref('activity');
   const q = useQuery({
     queryKey: ['matters', id, 'peek'],
@@ -303,9 +284,11 @@ export function MatterPeek({ id }: { id: string }) {
   const { deadlines, charges, parties } = q.data;
   const late = deadlines.items.filter((a) => a.overdue).length;
   return (
-    <div className={grid}>
+    <div className="grid min-w-0 gap-3">
       <PeekCard
         title="Prazos e audiências"
+        storageKey="matter-deadlines"
+        add={add.deadline && { label: 'Adicionar prazo', onClick: add.deadline }}
         total={deadlines.total}
         empty="Nenhum prazo ou audiência em aberto."
         more={{ shown: deadlines.items.length, to: `/app/matters/${id}?tab=activities` }}
@@ -328,9 +311,10 @@ export function MatterPeek({ id }: { id: string }) {
           />
         ))}
       </PeekCard>
-      <ChargesCard charges={charges} to="/app/financial/entries" />
+      <ChargesCard charges={charges} to={`/app/matters/${id}?tab=financial`} storageKey="matter-charges" />
       <PeekCard
         title="Partes"
+        storageKey="matter-parties"
         total={parties.total}
         empty="Nenhuma parte cadastrada."
         more={{ shown: parties.items.length, to: `/app/matters/${id}` }}
@@ -436,7 +420,7 @@ export interface ContactPeekAdd {
  */
 export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd }) {
   const q = useContactPeek(id);
-  if (q.isLoading) return <Loading className="grid gap-3" />;
+  if (q.isLoading) return <Loading />;
   if (q.isError || !q.data) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   const { matters, consultations, charges, activities, signatures, whatsapp } = q.data;
   const active = matters.active;
