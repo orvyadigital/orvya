@@ -70,6 +70,9 @@ describe('tela inicial de Cálculos', () => {
     ]) {
       expect(screen.getByRole('link', { name: new RegExp(title) })).toBeTruthy();
     }
+    // Cada card traz a sua ilustração, decorativa, e a ação no botão, com o título no nome acessível.
+    expect(nav.querySelectorAll('li > div > svg[aria-hidden]')).toHaveLength(5);
+    expect(screen.getByRole('link', { name: 'Novo cálculo Atualização judicial' })).toBeTruthy();
   });
 
   it('avisa quando a integração com a Fábrica não está ativa', async () => {
