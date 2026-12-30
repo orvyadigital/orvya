@@ -1,14 +1,10 @@
 import {
-  addBusinessDaysIso,
   addMonths,
   addMonthsIso,
   clamp,
-  compareDates,
   dayMonthLabel,
   endOfMonth,
   endOfWeek,
-  holidayName,
-  isCivilMonth,
   isWithin,
   longDateLabel,
   monthLabel,
@@ -18,7 +14,6 @@ import {
   rangeLabel,
   startOfWeek,
   weekDays,
-  weekdayDateLabel,
 } from './calendar';
 
 describe('grade do mês', () => {
@@ -42,7 +37,7 @@ describe('grade do mês', () => {
     const days = monthMatrix('2026-11').flat();
     expect(days[0]).toBe('2026-11-01');
     expect(new Set(days).size).toBe(42);
-    expect(days).toEqual([...days].sort(compareDates));
+    expect(days).toEqual([...days].sort());
   });
 
   it.each([
@@ -95,14 +90,6 @@ describe('contas', () => {
     expect(nextWeekday('2026-12-27', 1)).toBe('2026-12-28');
   });
 
-  it('pula fins de semana e feriados nacionais', () => {
-    expect(addBusinessDaysIso('2026-12-24', 1)).toBe('2026-12-28');
-    expect(addBusinessDaysIso('2026-12-31', 1)).toBe('2027-01-04');
-    expect(addBusinessDaysIso('2027-01-04', -1)).toBe('2026-12-31');
-    expect(holidayName('2026-12-25')).toBe('Natal');
-    expect(holidayName('2026-12-22')).toBeNull();
-  });
-
   it('respeita os limites, inclusive', () => {
     expect(isWithin('2026-12-22', '2026-12-22', '2026-12-22')).toBe(true);
     expect(isWithin('2026-12-21', '2026-12-22')).toBe(false);
@@ -110,19 +97,11 @@ describe('contas', () => {
     expect(clamp('2026-12', '2027-02')).toBe('2027-02');
     expect(clamp('2026-12', undefined, '2026-10')).toBe('2026-10');
   });
-
-  it('reconhece um mês válido', () => {
-    expect(isCivilMonth('2026-12')).toBe(true);
-    expect(isCivilMonth('2026-13')).toBe(false);
-    expect(isCivilMonth('2026-12-01')).toBe(false);
-    expect(isCivilMonth('')).toBe(false);
-  });
 });
 
 it('escreve as datas em português', () => {
   expect(monthLabel('2026-10')).toBe('Outubro de 2026');
   expect(dayMonthLabel('2026-12-22')).toBe('22 de dezembro');
   expect(longDateLabel('2026-03-01')).toBe('1 de março de 2026');
-  expect(weekdayDateLabel('2026-12-22')).toBe('terça-feira, 22/12');
   expect(rangeLabel('2026-12-20', '2026-12-26')).toBe('20/12 – 26/12/2026');
 });

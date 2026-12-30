@@ -9,7 +9,6 @@ import {
   isEmptyHtml,
   parseHtml,
   sameEditable,
-  textToHtml,
   updateEditable,
   type HtmlElement,
   type HtmlNode,
@@ -336,27 +335,6 @@ describe('texto puro', () => {
     '<script>x</script>',
   ])('%j é vazio', (html) => expect(isEmptyHtml(html)).toBe(true));
   test('com uma letra já não é vazio', () => expect(isEmptyHtml('<p><b>a</b></p>')).toBe(false));
-});
-
-describe('textToHtml', () => {
-  test.each([
-    ['', ''],
-    [' \n\n ', ''],
-    ['Olá', '<p>Olá</p>'],
-    ['a\nb\r\n\r\nc', '<p>a</p><p>b</p><p></p><p>c</p>'],
-    ['a < b & "c" > d', '<p>a &lt; b &amp; "c" &gt; d</p>'],
-    ['<script>x</script>', '<p>&lt;script&gt;x&lt;/script&gt;</p>'],
-    ['- a\n* b\n• c\nd', '<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><p>d</p>'],
-    ['1. a\n2) b\n4. c', '<ol><li><p>a</p></li><li><p>b</p></li></ol><p>4. c</p>'],
-    ['1. a\n1. b', '<ol><li><p>a</p></li></ol><ol><li><p>b</p></li></ol>'],
-    ['- a\n1. b', '<ul><li><p>a</p></li></ul><ol><li><p>b</p></li></ol>'],
-    ['3. Dos pedidos', '<p>3. Dos pedidos</p>'],
-    ['-a\n1.a\n10 a\n2026. a', '<p>-a</p><p>1.a</p><p>10 a</p><p>2026. a</p>'],
-    ['- ', ''],
-    ['a\u0000\u0007b', '<p>ab</p>'],
-  ])('%j', (text, html) => {
-    expect(textToHtml(text)).toBe(html);
-  });
 });
 
 describe('edição como texto simples', () => {

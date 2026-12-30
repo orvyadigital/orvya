@@ -122,5 +122,3 @@ export function useDictation({ onEnd }: { onEnd: (dictated: Dictated) => void })
 
   return { phase, text, levels, start, finish, cancel };
 }
-
-export type Dictation = ReturnType<typeof useDictation>;

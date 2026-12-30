@@ -132,13 +132,6 @@ export function Chip({
   );
 }
 
-/** Bolinha de situação, sempre ao lado do texto que a explica. */
-export function StatusDot({ tone }: { tone: BadgeTone | 'off' }) {
-  return (
-    <View style={[styles.dot, { backgroundColor: tone === 'off' ? colors.inactive : TONES[tone].dot }]} />
-  );
-}
-
 const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',

@@ -11,20 +11,12 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { isValidISODate } from '@orvya/shared';
 import { isClockTime } from '@orvya/ui/masks';
-import {
-  clamp,
-  isCivilMonth,
-  isWithin,
-  monthLabel,
-  monthOf,
-  nextWeekday,
-  weekdayLabel,
-} from '@/lib/calendar';
+import { clamp, isWithin, monthOf, nextWeekday, weekdayLabel } from '@/lib/calendar';
 import { addDaysIso, date as formatDate, splitDateTime, todayIso } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
 import { size as sizes, space, typography } from '@/theme';
 import { Button, ButtonRow, IconButton } from './Button';
-import { MonthCalendar, MonthPicker, useToday } from './Calendar';
+import { MonthCalendar, useToday } from './Calendar';
 import { Field, FieldFrame, type FieldProps } from './Field';
 import { Icon, type IconName } from './Icon';
 import { Sheet } from './Sheet';
@@ -387,60 +379,6 @@ export function DateRangeField({
         />
       </View>
     </Field>
-  );
-}
-
-export interface MonthFieldProps extends FieldBase {
-  /** Mês ('AAAA-MM'). */
-  value: string | null;
-  onChange: (value: string | null) => void;
-  /** Primeiro e último mês que podem ser escolhidos, inclusive. */
-  min?: string | null;
-  max?: string | null;
-}
-
-/** Mês e ano. O toque no mês já aplica e fecha. */
-export function MonthField({
-  value,
-  onChange,
-  min,
-  max,
-  clearable,
-  placeholder = 'Escolha o mês',
-  ...field
-}: MonthFieldProps) {
-  const [open, setOpen] = useState(false);
-  const selected = value && isCivilMonth(value) ? value : null;
-  const choose = (next: string | null) => {
-    onChange(next);
-    setOpen(false);
-  };
-  const clear = clearable && selected && !field.disabled ? () => choose(null) : undefined;
-  return (
-    <>
-      <ChoiceField
-        {...field}
-        icon="calendar"
-        value={selected && monthLabel(selected)}
-        placeholder={placeholder}
-        open={open}
-        onClear={clear}
-        onPress={() => {
-          Keyboard.dismiss();
-          setOpen(true);
-        }}
-      />
-      <Sheet
-        open={open}
-        onClose={() => setOpen(false)}
-        title={field.accessibilityLabel ?? field.label}
-        action={clear && <ClearButton onPress={clear} />}
-      >
-        <View style={styles.calendar}>
-          <MonthPicker value={selected} onSelect={choose} min={min} max={max} />
-        </View>
-      </Sheet>
-    </>
   );
 }
 

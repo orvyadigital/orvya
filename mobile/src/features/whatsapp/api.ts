@@ -138,26 +138,6 @@ export function putMessage(client: QueryClient, conversationId: string, message:
   });
 }
 
-/** Muda uma mensagem que já está na tela. */
-export function changeMessage(
-  client: QueryClient,
-  conversationId: string,
-  messageId: string,
-  change: (message: Message) => Message,
-) {
-  client.setQueryData<Pages>(
-    keys.messages(conversationId),
-    (data) =>
-      data && {
-        ...data,
-        pages: data.pages.map((page) => ({
-          ...page,
-          items: page.items.map((message) => (message.id === messageId ? change(message) : message)),
-        })),
-      },
-  );
-}
-
 /** Muda uma conversa em todas as listas e na tela dela, antes de o servidor responder. */
 export function changeConversation(client: QueryClient, id: string, change: Partial<Conversation>) {
   client.setQueriesData<InfiniteData<{ items: Conversation[]; nextCursor: string | null }>>(

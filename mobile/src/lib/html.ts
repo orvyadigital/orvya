@@ -858,9 +858,3 @@ export function editableToHtml(editable: EditableText): string {
   switchTo(null);
   return empty ? '' : html;
 }
-
-/** Texto digitado em HTML, com os mesmos parágrafos e listas que o editor do web gravaria. */
-export function textToHtml(text: string): string {
-  const plain = text.replace(/\r\n?|[\u2028\u2029]/g, '\n');
-  return editableToHtml({ text: plain, marks: new Uint8Array(plain.length) });
-}

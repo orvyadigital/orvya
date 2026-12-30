@@ -1,4 +1,4 @@
-import { addBusinessDays, isValidISODate, nationalHolidays, parseISODate, toISODate } from '@orvya/shared';
+import { parseISODate } from '@orvya/shared';
 import { addDaysIso, date as formatDate } from '@/lib/format';
 
 /**
@@ -40,13 +40,11 @@ const split = (value: string) => value.split('-').map(Number);
 
 export const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
 
-export const isCivilMonth = (value: string) => isValidISODate(`${value}-01`);
 /** Mês ('AAAA-MM') de um dia. */
 export const monthOf = (iso: string) => iso.slice(0, 7);
 /** 0 é domingo. */
 export const weekdayOf = (iso: string) => parseISODate(iso).getUTCDay();
 
-export const compareDates = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 /** O valor está dentro dos limites, que são inclusive. Serve para dias e para meses. */
 export const isWithin = (value: string, min?: string | null, max?: string | null) =>
   !(min && value < min) && !(max && value > max);
@@ -92,23 +90,6 @@ export const monthWeeksRange = (month: string) => ({
 export const nextWeekday = (iso: string, weekday: number) =>
   addDaysIso(iso, (7 + weekday - weekdayOf(iso)) % 7 || 7);
 
-const holidaysAround = (iso: string, days: number) => {
-  // Cada ano tem mais de 200 dias úteis: a margem cobre todos os anos que a contagem pode atravessar.
-  const span = Math.ceil(Math.abs(days) / 200) + 1;
-  const year = split(iso)[0];
-  return new Set(
-    Array.from({ length: span * 2 + 1 }, (_, index) => nationalHolidays(year - span + index))
-      .flat()
-      .map((holiday) => holiday.date),
-  );
-};
-/** Soma dias úteis, sem fins de semana nem feriados nacionais. Feriados do estado e da cidade não entram. */
-export const addBusinessDaysIso = (iso: string, days: number) =>
-  toISODate(addBusinessDays(parseISODate(iso), days, holidaysAround(iso, days)));
-/** Nome do feriado nacional do dia, ou `null`. */
-export const holidayName = (iso: string) =>
-  nationalHolidays(split(iso)[0]).find((holiday) => holiday.date === iso)?.name ?? null;
-
 /** "terça-feira" */
 export const weekdayLabel = (iso: string) => WEEKDAYS[weekdayOf(iso)];
 /** "Outubro de 2026" */
@@ -123,7 +104,5 @@ export const dayMonthLabel = (iso: string) => {
 };
 /** "22 de dezembro de 2026" */
 export const longDateLabel = (iso: string) => `${dayMonthLabel(iso)} de ${split(iso)[0]}`;
-/** "terça-feira, 22/12" */
-export const weekdayDateLabel = (iso: string) => `${weekdayLabel(iso)}, ${formatDate(iso).slice(0, 5)}`;
 /** "20/12 – 26/12/2026" */
 export const rangeLabel = (from: string, to: string) => `${formatDate(from).slice(0, 5)} – ${formatDate(to)}`;

@@ -5,7 +5,6 @@ import { setTimeZone } from '@/lib/format';
 import {
   DateField,
   DateRangeField,
-  MonthField,
   TimeField,
   type DateFieldProps,
   type DateRange,
@@ -223,15 +222,4 @@ describe('DateRangeField', () => {
     await press('Limpar Vencimento');
     expect(onChange).toHaveBeenCalledWith({ from: null, to: null });
   });
-});
-
-it('MonthField escolhe e limpa o mês', async () => {
-  const onChange = jest.fn();
-  await render(<MonthField label="Competência" value="2026-10" clearable onChange={onChange} />);
-  expect(screen.getByText('Outubro de 2026')).toBeOnTheScreen();
-  await press('Competência');
-  await press('Dezembro de 2026');
-  expect(onChange).toHaveBeenLastCalledWith('2026-12');
-  await press('Limpar Competência');
-  expect(onChange).toHaveBeenLastCalledWith(null);
 });
