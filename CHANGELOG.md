@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.15.0] — 30/12/2026
+
+- Orvya IA: faça pelo chat o que antes só dava na tela, sempre com a sua confirmação antes de gravar ou enviar.
+- Orvya IA: nas conversas do WhatsApp, leia, vincule contato e processo, mude responsável e situação, envie mensagens, documentos e modelos e cuide dos grupos.
+- Orvya IA: vincule contatos aos processos, complete a ficha do contato, use etiquetas e comentários, cuide de atendimentos, publicações e documentos e registre lançamentos no financeiro.
+- Aplicativo web mais leve, sem arquivos e trechos que não eram mais usados.
+
 ## [3.14.0] — 30/12/2026
 
 - WhatsApp: grupos completos nos números conectados por QR Code, com filtro próprio, novo grupo, nome e cor de quem escreveu, menções e reações por pessoa.
