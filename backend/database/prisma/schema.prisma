@@ -820,6 +820,7 @@ model UserPreference {
   timezone          String   @default("America/Sao_Paulo")
   notificationPrefs Json
   widgetsConfig     Json
+  navigation        Json?
   icalToken         String   @unique @default(cuid())
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

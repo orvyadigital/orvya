@@ -224,6 +224,9 @@ class MeService
             if (Js::truthy($input['widgetsConfig'] ?? null)) {
                 $data['widgetsConfig'] = array_merge((array) $before->widgetsConfig, (array) $input['widgetsConfig']);
             }
+            if (array_key_exists('navigation', $input)) {
+                $data['navigation'] = $input['navigation'];
+            }
             $beforeState = ['timezone' => $before->timezone, 'notificationPrefs' => $before->notificationPrefs];
             if ($data !== []) {
                 $before->update($data);

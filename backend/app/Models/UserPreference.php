@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $timezone
  * @property mixed $notificationPrefs
  * @property mixed $widgetsConfig
+ * @property mixed|null $navigation
  * @property string $icalToken
  */
 class UserPreference extends Model
@@ -26,6 +27,7 @@ class UserPreference extends Model
     protected $casts = [
         'notificationPrefs' => JsonValue::class,
         'widgetsConfig' => JsonValue::class,
+        'navigation' => JsonValue::class,
     ];
 
     public function user(): BelongsTo

@@ -222,12 +222,30 @@ class Office
         return Z::discriminatedUnion('platform', [$ios, $android]);
     }
 
+    /** Organização do menu lateral no web (frontend/apps/web/src/layouts/navLayout.ts); nula volta ao padrão. */
+    private static function navigation(): Schema
+    {
+        $items = Z::array(Z::string()->min(1)->max(40))->max(60);
+
+        return Z::object([
+            'top' => $items,
+            'groups' => Z::array(Z::object([
+                'id' => Z::string()->min(1)->max(40),
+                'name' => Z::string()->trim()->min(1)->max(40),
+                'closed' => Z::boolean()->optional(),
+                'items' => $items,
+            ]))->max(20),
+            'hidden' => $items,
+        ]);
+    }
+
     public static function preferences(): Schema
     {
         return Z::object([
             'timezone' => Z::string()->min(3)->refine(self::isValidTimeZone(...), 'Fuso horário inválido')->optional(),
             'notificationPrefs' => Z::record(Z::string(), Z::unknown())->optional(),
             'widgetsConfig' => Z::record(Z::string(), Z::boolean())->optional(),
+            'navigation' => self::navigation()->nullable()->optional(),
         ]);
     }
 }

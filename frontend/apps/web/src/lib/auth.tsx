@@ -79,6 +79,8 @@ export interface Me {
     timezone: string;
     notificationPrefs: any;
     widgetsConfig: Record<string, boolean>;
+    /** Organização do menu lateral (layouts/navLayout.ts); nulo no padrão. */
+    navigation?: unknown;
     icalToken?: string;
   } | null;
 }

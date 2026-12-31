@@ -97,11 +97,17 @@ it('compacta a sidebar temporariamente e restaura a preferência anterior ao sai
     removeListener() {},
     dispatchEvent: () => true,
   }));
+  const onCustomize = vi.fn();
   function Layout() {
     const [compact, setCompact] = useState(false);
     return (
       <ShellProvider headerHeight="56px" compact={compact}>
-        <ShellSidebar id="test-navigation" label="Menu de teste">
+        <ShellSidebar
+          id="test-navigation"
+          label="Menu de teste"
+          more={<button>Mais</button>}
+          onCustomize={onCustomize}
+        >
           <Link to="/destino">Destino</Link>
         </ShellSidebar>
         <button onClick={() => setCompact((value) => !value)}>Alternar CLI</button>
@@ -114,6 +120,12 @@ it('compacta a sidebar temporariamente e restaura a preferência anterior ao sai
     </MemoryRouter>,
   );
   expect(screen.getByRole('button', { name: 'Recolher menu' })).toBeTruthy();
+  // O "Mais" e o lápis ficam no fim do menu, fora da lista que rola.
+  const list = document.querySelector('[data-slot="sidebar-content"]')!;
+  expect(list.contains(screen.getByRole('link', { name: 'Destino' }))).toBe(true);
+  expect(list.contains(screen.getByRole('button', { name: 'Mais' }))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Personalizar menu' }));
+  expect(onCustomize).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole('button', { name: 'Alternar CLI' }));
   expect(document.querySelector('[data-slot="sidebar"]')?.getAttribute('data-collapsible')).toBe('icon');
   fireEvent.click(screen.getByRole('button', { name: 'Alternar CLI' }));
@@ -157,7 +169,7 @@ it('o botão da pessoa mostra só o primeiro nome e mantém o completo no nome a
   expect(button.querySelector('span.truncate')?.textContent).toBe('Maria');
 });
 
-it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu recuado ao recarregar', () => {
+it('no desktop, recolhe e expande pelo fim do próprio menu e lembra o menu recuado ao recarregar', () => {
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     matches: query === '(min-width: 1024px)',
     media: query,
@@ -179,7 +191,7 @@ it('no desktop, recolhe e expande pelo topo do próprio menu e lembra o menu rec
     </MemoryRouter>
   );
   const { unmount } = render(shell());
-  // O botão do cabeçalho é só da gaveta (tablet e celular): no desktop há um único controle, no topo do menu.
+  // O botão do cabeçalho é só da gaveta (tablet e celular): no desktop há um único controle, no fim do menu.
   expect(screen.queryByRole('button', { name: 'Abrir menu' })).toBeNull();
   const navigation = screen.getByRole('navigation', { name: 'Menu de teste' });
   const collapse = screen.getByRole('button', { name: 'Recolher menu' });
