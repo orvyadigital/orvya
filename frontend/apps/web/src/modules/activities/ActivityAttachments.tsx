@@ -163,11 +163,11 @@ export function ActivityAttachments({
               {...UPLOAD_LIMITS}
               buttonLabel="Adicionar anexo"
               disabled={locked}
-              className={tabAction}
+              className={`${tabAction} [&_[data-symbol]]:size-3.5!`}
             />
           )}
           <Button variant="link" className={tabAction} disabled={locked} onClick={() => setPicking(true)}>
-            <LogoSymbol size={16} />
+            <LogoSymbol size={14} />
             Escolher no Orvya
           </Button>
         </div>
