@@ -117,7 +117,6 @@ function BillingPage({ embedded }: { embedded: boolean }) {
               Adicionar honorário
             </Button>
           }
-          learnMore={<a href="/app/support">Saiba mais sobre honorários</a>}
         />
       ) : (
         <>

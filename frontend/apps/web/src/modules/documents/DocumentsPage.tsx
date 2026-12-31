@@ -535,7 +535,6 @@ export default function DocumentsPage() {
           title="Crie, padronize e gerencie seus documentos"
           description="Envie arquivos e gere documentos a partir de modelos."
           action={addMenu}
-          learnMore={<a href="/app/support">Saiba mais sobre o módulo de documentos</a>}
         />
       ) : (
         <div className="stack-sm">

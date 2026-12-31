@@ -916,7 +916,6 @@ export default function MattersListPage() {
               items={addMenu}
             />
           }
-          learnMore={<a href="/app/support">Saiba mais sobre o módulo de processos</a>}
         />
       ) : (
         <>

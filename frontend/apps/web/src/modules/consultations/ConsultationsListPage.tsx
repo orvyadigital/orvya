@@ -281,7 +281,6 @@ export default function ConsultationsListPage() {
               Adicionar atendimento
             </Button>
           }
-          learnMore={<a href="/app/support">Saiba mais sobre o módulo de atendimentos</a>}
         />
       </>
     );

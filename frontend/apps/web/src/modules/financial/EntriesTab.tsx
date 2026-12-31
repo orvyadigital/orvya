@@ -217,7 +217,6 @@ export default function EntriesTab() {
         title="Organize o financeiro do escritório"
         description="Registre entradas, saídas e transferências e acompanhe o fluxo de caixa."
         action={<AddEntryMenu />}
-        learnMore={<a href="/app/support">Saiba mais sobre o módulo financeiro</a>}
       />
     );
 

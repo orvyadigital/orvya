@@ -888,7 +888,6 @@ export default function StyleguidePage() {
           title="Comece adicionando suas atividades"
           description="Organize o seu dia a dia e o da sua equipe."
           action={<Button icon={<Icon name="plus" />}>Adicionar atividade</Button>}
-          learnMore={<a href="#saiba">Saiba mais sobre a Área de trabalho</a>}
         />
         <EmptyState compact filtered title="Nenhuma atividade encontrada" />
         {/* Todas as ilustrações, com o nome usado em `illustration`. */}
