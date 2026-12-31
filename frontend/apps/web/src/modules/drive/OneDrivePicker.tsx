@@ -265,7 +265,7 @@ function PickerModal({
                 />
               )}
               {query.hasNextPage && (
-                <div className="px-3 py-2">
+                <div className="flex justify-center px-3 py-2">
                   <Button
                     variant="outline"
                     size="sm"
