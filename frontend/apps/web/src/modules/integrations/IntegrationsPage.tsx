@@ -114,10 +114,10 @@ const Mark = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * O card inteiro abre a integração. O título fica ao lado do logo. Conectada, a borda fica no verde brilhante, o mesmo do número
- * de WhatsApp conectado, sem selo, e o fundo, num verde bem claro, mais forte no hover; nas demais, o hover é cinza claro
- * (31/12/2026, pedido do dono).
- * A situação segue para os leitores de tela. O que pede atenção continua escrito e, sem espaço na linha, desce.
+ * O card inteiro abre a integração. O título fica ao lado do logo (31/12/2026, pedido do dono). Conectada: borda e conector no
+ * verde brilhante, o mesmo do número de WhatsApp conectado, sem selo, e fundo verde bem claro, mais forte no hover; a situação
+ * segue para os leitores de tela. Nas demais, hover cinza claro; o que pede atenção continua escrito e, sem espaço na linha,
+ * desce.
  */
 function IntegrationCard({ item, status }: { item: Integration; status: Status }) {
   const connected = status?.tone === 'success';
@@ -142,7 +142,10 @@ function IntegrationCard({ item, status }: { item: Integration; status: Status }
           </h3>
         </div>
         {connected ? (
-          <span className="sr-only">{status?.label}</span>
+          <>
+            <span className="sr-only">{status?.label}</span>
+            <Icon name="plug" size="lg" className="shrink-0 text-whatsapp" />
+          </>
         ) : (
           status && (
             <Badge status tone={status.tone}>

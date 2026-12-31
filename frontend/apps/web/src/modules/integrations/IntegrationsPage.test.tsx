@@ -150,9 +150,10 @@ describe('integrações do escritório', () => {
     const status = await screen.findByText('Conta credenciada');
     const card = status.closest('article')!;
     expect(within(card).getByRole('link').textContent).toBe('Efí Bank');
-    // Conectada, a borda verde fica no lugar do selo; o texto é só para os leitores de tela.
+    // Conectada, a borda e o conector verdes ficam no lugar do selo; o texto é só para os leitores de tela.
     expect(status.className).toBe('sr-only');
     expect(card.className).toContain('border-whatsapp');
+    expect(card.querySelector('[data-symbol="plug"]')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Asaas' }).closest('article')!.className).not.toContain(
       'border-whatsapp',
     );
