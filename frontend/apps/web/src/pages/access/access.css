@@ -67,7 +67,7 @@
   max-width: 47rem;
 }
 
-/* Acima do cartão: a pergunta na metade esquerda e o botão azul-claro na direita; no celular, um embaixo do outro. */
+/* Acima do cartão: a pergunta na metade esquerda e, na direita, o botão em pílula branca com borda cinza-clara; no celular, um embaixo do outro. */
 .access-prompt {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -81,9 +81,10 @@
   display: inline-flex;
   align-items: center;
   min-height: 2rem;
-  padding: 0.25rem 0.75rem;
-  border-radius: var(--radius-md);
-  background: var(--identity-primary-100);
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
   color: color-mix(in srgb, var(--identity-primary-700) 80%, var(--identity-navy));
   font-size: var(--text-sm);
   font-weight: 600;
@@ -92,11 +93,10 @@
   transition: background-color 0.15s ease;
 }
 .access-prompt-link:hover {
-  background: var(--identity-primary-200);
+  background: var(--identity-gray-light);
 }
 .dark .access-prompt-link {
-  background: var(--primary-soft);
-  color: var(--primary-soft-foreground);
+  color: var(--primary-text);
 }
 .dark .access-prompt-link:hover {
   background: var(--secondary);
