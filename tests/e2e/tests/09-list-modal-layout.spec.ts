@@ -51,6 +51,7 @@ for (const width of [390, 1366]) {
     });
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/app/workspace');
+    await page.getByRole('button', { name: 'Ver atividades de hoje', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Adicionar atividade', exact: true })).toHaveCount(0);
     const completion = page.getByRole('button', { name: 'Concluir tarefa', exact: true });
     await expect(completion).toBeVisible();

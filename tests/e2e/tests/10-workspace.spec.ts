@@ -44,6 +44,7 @@ test('estado vazio → primeira tarefa sem recarregar → sem convite automátic
   });
   await page.route(/\/api\/v1\/activities\?/, (route) => route.fulfill({ json: { items: createdTasks, total: createdTasks.length, nextCursor: null } }));
   await page.goto('/app/workspace');
+  await page.getByRole('button', { name: 'Ver atividades de hoje', exact: true }).click();
   const activities = page.getByRole('region', { name: 'Atividades', exact: true });
   await expect(activities.getByRole('heading', { name: 'Comece adicionando suas atividades' })).toBeVisible();
   await expect(activities.locator('ol')).toHaveCount(0);

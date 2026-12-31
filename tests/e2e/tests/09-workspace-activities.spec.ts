@@ -21,6 +21,9 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
     return route.fulfill({ json: { items, nextCursor: null, total: items.length } });
   });
   await page.goto('/app/workspace');
+  // A abertura do dia vem antes da lista, uma vez por aba.
+  await expect(page.getByRole('heading', { name: 'O que temos para hoje?', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Ver atividades de hoje', exact: true }).click();
   const activities = page.getByRole('region', { name: 'Atividades', exact: true });
   await expect(activities.getByRole('link', { name: records[0].title, exact: true })).toBeVisible();
   await expect(activities.getByRole('button', { name: 'Atividades de hoje', exact: true })).toHaveCount(0);

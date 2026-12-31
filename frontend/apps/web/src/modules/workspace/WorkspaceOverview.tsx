@@ -24,7 +24,7 @@ import { dayLabel, useGreeting } from '@/lib/greeting';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
 import { HomeBlocksModal } from './HomeBlocksModal';
-import { resolveLayout, showBlock } from './homeLayout';
+import { resolveLayout, showBlock, visibleBlocks } from './homeLayout';
 import { RailCommitments, RailLine, RailMatters, RailSignatures } from './SummaryRail';
 import { useCompletedEnvelopes } from './useCompletedEnvelopes';
 import { WorkspaceLayout } from './WorkspaceLayout';
@@ -382,13 +382,16 @@ function CalendarBlock() {
 
 /**
  * Início: a saudação com o botão dos blocos e os blocos nos lugares que a pessoa escolheu. `activities` é a lista de
- * atividades; `pinActivities` a mantém na página quando o endereço pede uma lista de tarefas ou a lixeira.
+ * atividades; `greetingInActivities`, quando a saudação está nesse bloco (a abertura do dia) e sai do cabeçalho;
+ * `pinActivities` a mantém na página quando o endereço pede uma lista de tarefas ou a lixeira.
  */
 export function WorkspaceOverview({
   activities,
+  greetingInActivities,
   pinActivities,
 }: {
   activities: ReactNode;
+  greetingInActivities?: boolean;
   pinActivities?: boolean;
 }) {
   const perms = usePerms();
@@ -398,6 +401,8 @@ export function WorkspaceOverview({
   const [choosing, setChoosing] = useState(false);
   const saved = resolveLayout(me.preferences?.widgetsConfig, me.user.id, canFinance);
   const layout = pinActivities ? showBlock(saved, 'activities') : saved;
+  // Com o bloco das atividades oculto, a abertura não aparece e a saudação continua no cabeçalho.
+  const greetingHere = !greetingInActivities || !visibleBlocks(layout).includes('activities');
   return (
     <>
       <WorkspaceLayout
@@ -405,10 +410,12 @@ export function WorkspaceOverview({
         heading={
           <div className="flex items-center gap-3">
             {/* Saudação de 20 px no peso 600, com o dia ao lado, na mesma linha de base (23/12/2026, pedido do dono). */}
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-              <PageTitle className="min-w-0 text-xl leading-7 font-semibold">{greeting.text}</PageTitle>
-              <span className="text-sm text-muted-foreground">{greeting.today}</span>
-            </div>
+            {greetingHere && (
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <PageTitle className="min-w-0 text-xl leading-7 font-semibold">{greeting.text}</PageTitle>
+                <span className="text-sm text-muted-foreground">{greeting.today}</span>
+              </div>
+            )}
             {/* O botão de ícone das páginas, no fim da linha (30/12/2026, pedido do dono; antes, só o ícone). */}
             <CircleIconButton
               label="Personalizar"

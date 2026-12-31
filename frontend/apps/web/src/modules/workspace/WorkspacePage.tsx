@@ -1,6 +1,6 @@
 import { useRecordSelection } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { date, todayIso } from '@/lib/format';
@@ -27,7 +27,9 @@ import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
+import { DayOpening } from './DayOpening';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
+import { useDayOpening } from './useDayOpening';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { QueuePanel, QueueShortcuts } from './TeamQueues';
 import { cn } from '@orvya/ui/lib/utils';
@@ -39,18 +41,46 @@ export default function WorkspacePage() {
   const [params] = useSearchParams();
   // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
   const pinned = !!params.get('list') || params.get('trash') === '1';
+  const day = useDayOpening();
+  const opening = !pinned && day.closed;
+  // O botão da abertura some com ela: o foco segue para a lista.
+  const [focusList, setFocusList] = useState(false);
   // Distingue o estado inicial do módulo de um dia sem atividades.
   const any = useQuery({
     queryKey: ['activities', 'workspace', 'any'],
     queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
-    enabled: !pinned,
+    enabled: !pinned && !opening,
   });
   const nothing = any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
-  return <WorkspaceOverview activities={<WorkspaceActivities nothing={nothing} />} pinActivities={pinned} />;
+  return (
+    <WorkspaceOverview
+      activities={
+        opening ? (
+          <DayOpening
+            onOpen={() => {
+              setFocusList(true);
+              day.open();
+            }}
+          />
+        ) : (
+          <WorkspaceActivities nothing={nothing} focus={focusList} />
+        )
+      }
+      greetingInActivities={opening}
+      pinActivities={pinned}
+    />
+  );
 }
 
-/** Bloco das atividades: as de hoje, uma lista de tarefas ou a lixeira. `nothing`: o escritório ainda não tem nenhuma atividade. */
-function WorkspaceActivities({ nothing }: { nothing: boolean }) {
+/**
+ * Bloco das atividades: as de hoje, uma lista de tarefas ou a lixeira. `nothing`: o escritório ainda não tem nenhuma
+ * atividade. `focus`: recebe o foco ao aparecer.
+ */
+function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: boolean }) {
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (focus) section.current?.focus({ preventScroll: true });
+  }, [focus]);
   const perms = usePerms();
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
@@ -128,7 +158,13 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
         </Button>
       )}
       <div className="min-w-0">
-        <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
+        <section
+          ref={section}
+          id="workspace-activities"
+          tabIndex={-1}
+          aria-label="Atividades"
+          className="min-w-0 outline-none"
+        >
           {/* Só a lista aberta pela URL (`?list=`) tem título; as atividades do dia, não. */}
           {!trash && listId && (
             <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">
