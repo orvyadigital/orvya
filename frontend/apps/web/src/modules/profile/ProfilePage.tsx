@@ -16,6 +16,7 @@ import {
   Button,
   Checkbox,
   Field,
+  LOCKED_LOOK,
   Select,
   Skeleton,
   Tabs,
@@ -23,7 +24,9 @@ import {
   masks,
   useConfirm,
   useDraftGuard,
+  useFileSources,
   useToast,
+  type FileSource,
 } from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
 import { cn } from '@orvya/ui/lib/utils';
@@ -88,6 +91,10 @@ function DraftActions({ children }: { children: ReactNode }) {
   return <div className="mt-4 flex gap-2">{children}</div>;
 }
 
+/** Formatos da foto, os mesmos que o servidor confere. */
+const PHOTO_ACCEPT = 'image/png,image/jpeg,image/webp';
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
 // ---------------- Identificação ----------------
 function IdentificationTab() {
   const me = useMe();
@@ -98,6 +105,7 @@ function IdentificationTab() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const photo = useMyPhoto(me.user.hasPhoto);
   const fileRef = useRef<HTMLInputElement>(null);
+  const sources = useFileSources();
   const { register, handleSubmit, reset, setError, formState } = useForm<
     z.input<typeof profileSchema>,
     unknown,
@@ -131,6 +139,15 @@ function IdentificationTab() {
     },
     onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
+  const sendPhoto = (f?: File) => {
+    if (!f) return;
+    if (!f.type.startsWith('image/') || f.size > PHOTO_MAX_BYTES)
+      toast.error('Escolha uma imagem de até 5 MB.');
+    else upload.mutate(f);
+  };
+  /** Google Drive ou OneDrive: sem a conta conectada, o clique leva a conectar. */
+  const pickPhoto = async (source: FileSource) =>
+    sendPhoto((await source.pick({ multiple: false, accept: PHOTO_ACCEPT }))[0]);
   const removePhoto = useMutation({
     mutationFn: () => api.del('/me/photo'),
     onMutate: () => toast.loading('Removendo foto…'),
@@ -200,7 +217,7 @@ function IdentificationTab() {
               </button>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="truncate font-medium text-foreground">{me.user.name}</div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -209,6 +226,26 @@ function IdentificationTab() {
                   >
                     {photoLabel}
                   </Button>
+                  {sources.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                      <span>ou selecionar do</span>
+                      {sources.map((source) => (
+                        <Button
+                          key={source.key}
+                          variant="link"
+                          size="sm"
+                          className={cn('h-auto px-0', source.locked && LOCKED_LOOK)}
+                          aria-label={`Selecionar do ${source.label}${source.locked ? ' (conta não conectada)' : ''}`}
+                          disabled={upload.isPending}
+                          onClick={() => void pickPhoto(source)}
+                        >
+                          {source.icon}
+                          {source.label}
+                          {source.locked && <Icon name="lock" size="xs" aria-hidden />}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                   {me.user.hasPhoto && (
                     <Button
                       variant="ghost"
@@ -224,13 +261,10 @@ function IdentificationTab() {
               <FileInput
                 ref={fileRef}
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept={PHOTO_ACCEPT}
                 hidden
                 onChange={(ev) => {
-                  const f = ev.target.files?.[0];
-                  if (f && (!f.type.startsWith('image/') || f.size > 5 * 1024 * 1024))
-                    toast.error('Escolha uma imagem de até 5 MB.');
-                  else if (f) upload.mutate(f);
+                  sendPhoto(ev.target.files?.[0]);
                   ev.target.value = '';
                 }}
               />
