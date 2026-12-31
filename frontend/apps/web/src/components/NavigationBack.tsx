@@ -50,7 +50,7 @@ export function backTarget(pathname: string): Target | null {
   return { to: '/app/workspace', label: SECTIONS.workspace };
 }
 
-/** Seta de voltar acima do título, nas páginas abertas a partir de outra (no lugar do caminho de navegação). */
+/** Seta e nome da tela de cima, acima do título, nas páginas abertas a partir de outra (no lugar do caminho de navegação). */
 export function NavigationBack() {
   const target = backTarget(useLocation().pathname);
   return target && <BackLink to={target.to} label={target.label} className="self-start" />;

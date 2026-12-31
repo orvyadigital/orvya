@@ -46,24 +46,22 @@ export const RouteLink = forwardRef<
 });
 
 /**
- * Volta para a tela de cima (listagem ou área), acima do título da página (31/12/2026, pedido do dono; antes, o caminho de
- * navegação no aplicativo e um link em texto no painel): só a seta, no desenho do `CircleIconButton`. O `label` é o nome
- * dessa tela, dito na dica e aos leitores de tela.
+ * Volta para a tela de cima (listagem ou área), acima do título da página (31/12/2026, pedido do dono): a seta e o nome
+ * dessa tela (`label`), sem borda nem fundo; no hover, só o texto escurece. Os leitores de tela ouvem "Voltar para …".
  */
 export function BackLink({ to, label, className }: { to: string; label: string; className?: string }) {
-  const name = `Voltar para ${label}`;
   return (
     <RouteLink
       to={to}
       data-slot="back-link"
-      aria-label={name}
-      title={name}
+      aria-label={`Voltar para ${label}`}
       className={cn(
-        'mb-4 inline-grid size-(--control-h-md) shrink-0 place-items-center rounded-full border border-border bg-background text-secondary-foreground no-underline transition-colors outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 [&_:is(svg,[data-symbol])]:size-5',
+        'mb-2 inline-flex min-h-(--control-h-sm) w-fit max-w-full items-center gap-2 rounded-sm text-sm text-muted-foreground no-underline transition-colors outline-none hover:text-foreground hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/30 [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0',
         className,
       )}
     >
       <ArrowLeft aria-hidden />
+      <span className="min-w-0 truncate">{label}</span>
     </RouteLink>
   );
 }
