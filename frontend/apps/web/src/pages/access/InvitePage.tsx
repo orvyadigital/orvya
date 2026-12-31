@@ -124,7 +124,7 @@ export function InvitePage() {
           Conta: <strong className="text-foreground">{invite.email}</strong>
         </AccessHeading>
         <GoogleErrorBanner />
-        {google && <GoogleButton purpose="INVITE" invite={token} label="Continuar com o Google" />}
+        {google && <GoogleButton tile purpose="INVITE" invite={token} label="Continuar com o Google" />}
         {invite.requiresGoogle || invite.requiresApple ? (
           <p className="access-legal">
             {invite.requiresGoogle && 'Prefere usar uma senha? '}

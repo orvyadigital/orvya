@@ -113,7 +113,6 @@ export default function LoginPage() {
                 <LastUsed when={last?.method === 'google'}>
                   <GoogleButton
                     tile
-                    tileText="Continuar com o Google"
                     label="Continuar com o Google"
                     next={params.get('next') || '/app'}
                     remember={remember}
@@ -125,7 +124,6 @@ export default function LoginPage() {
                 <LastUsed when={last?.method === 'apple'}>
                   <AppleSignInButton
                     tile
-                    tileText="Continuar com a Apple"
                     remember={remember}
                     onSignedIn={(redirectTo) => {
                       rememberLastLogin('apple');

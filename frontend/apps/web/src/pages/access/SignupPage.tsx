@@ -438,21 +438,9 @@ function IdentityStep({
           <>
             {/* Google e Apple em pílulas da largura do cartão, antes do e-mail. */}
             <div className="access-social">
-              {google && (
-                <GoogleButton
-                  tile
-                  tileText="Continuar com o Google"
-                  purpose="SIGNUP"
-                  label="Cadastrar com o Google"
-                  next="/app"
-                />
-              )}
+              {google && <GoogleButton tile purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />}
               {apple && (
-                <AppleSignupButton
-                  tile
-                  tileText="Continuar com a Apple"
-                  onDone={(redirectTo) => navigate(redirectTo, { replace: true })}
-                />
+                <AppleSignupButton tile onDone={(redirectTo) => navigate(redirectTo, { replace: true })} />
               )}
             </div>
             <AccessOr />
