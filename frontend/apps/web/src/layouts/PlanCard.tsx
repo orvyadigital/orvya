@@ -5,6 +5,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms, type Me } from '@/lib/auth';
 import { date, plural } from '@/lib/format';
 import { reducedMotion } from '@/lib/reducedMotion';
+import { useStepsCard } from '@/modules/firstSteps/api';
 import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 import { PhoneReminder, usePhoneReminder } from '@/modules/onboarding/PhoneReminder';
 import { useWelcomeOabReminder, WelcomeOabReminder } from '@/modules/onboarding/WelcomeOabReminder';
@@ -336,13 +337,16 @@ export function OfficeNotices() {
   const oab = useWelcomeOabReminder();
   const phone = usePhoneReminder();
   const news = useNewsCards();
+  // Com o cartão dos Primeiros passos por concluir, a OAB e o celular já estão nele: os lembretes voltam quando ele sair.
+  const steps = useStepsCard();
+  const reminders = !steps || steps.done === steps.total;
   const dismissNews = useDismissNews();
   const urgent = notice?.tone === 'attention';
   const ids = [
     ...(notice && urgent ? ['plan'] : []),
     ...news.map((item) => `news:${item.id}`),
-    ...(oab.visible ? ['oab'] : []),
-    ...(phone.visible ? ['phone'] : []),
+    ...(reminders && oab.visible ? ['oab'] : []),
+    ...(reminders && phone.visible ? ['phone'] : []),
     ...(notice && !urgent ? ['plan'] : []),
   ];
   const [order, setOrder] = useState<string[]>([]);
@@ -414,18 +418,22 @@ export function OfficeNotices() {
           Dispensar tudo
         </button>
       )}
-      <WelcomeOabReminder
-        spot={spot('oab')}
-        leaving={leaving.includes('oab')}
-        onFront={bring('oab')}
-        onDismiss={() => leave(['oab'])}
-      />
-      <PhoneReminder
-        spot={spot('phone')}
-        leaving={leaving.includes('phone')}
-        onFront={bring('phone')}
-        onDismiss={() => leave(['phone'])}
-      />
+      {reminders && (
+        <>
+          <WelcomeOabReminder
+            spot={spot('oab')}
+            leaving={leaving.includes('oab')}
+            onFront={bring('oab')}
+            onDismiss={() => leave(['oab'])}
+          />
+          <PhoneReminder
+            spot={spot('phone')}
+            leaving={leaving.includes('phone')}
+            onFront={bring('phone')}
+            onDismiss={() => leave(['phone'])}
+          />
+        </>
+      )}
       <OfficePlanCard spot={spot('plan')} onFront={bring('plan')} />
       {news.map((item) => {
         const id = `news:${item.id}`;

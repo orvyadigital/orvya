@@ -42,6 +42,7 @@ import { usePerms } from '@/lib/auth';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { CRM_PAGES } from '@/modules/crm/pages';
+import { FirstStepsCard } from '@/modules/firstSteps/FirstStepsCard';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
@@ -653,7 +654,12 @@ export function MainNavigation() {
         label="Menu principal"
         className="px-1.5"
         more={more}
-        notice={<OfficeNotices />}
+        notice={
+          <>
+            <FirstStepsCard />
+            <OfficeNotices />
+          </>
+        }
         onCustomize={() => openDialog({ kind: 'customize' })}
       >
         <DndContext

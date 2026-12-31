@@ -40,6 +40,8 @@ import { routes as portal } from '@/modules/portal/routes';
 
 import { routes as calculations } from '@/modules/calculations/routes';
 import { routes as reports } from '@/modules/reports/routes';
+import { AppEntry } from '@/modules/firstSteps/AppEntry';
+import { routes as firstSteps } from '@/modules/firstSteps/routes';
 import { routes as captain } from '@/modules/captain/chat/routes';
 
 const LoginPage = lazy(() => import('@/pages/access/LoginPage'));
@@ -218,13 +220,21 @@ function ExternalRedirect({ to }: { to: string }) {
 }
 
 const appRoutes: RouteObject[] = [
-  { index: true, element: <Navigate to="workspace" replace /> },
+  {
+    index: true,
+    element: (
+      <AppEntry>
+        <Navigate to="workspace" replace />
+      </AppEntry>
+    ),
+  },
   { element: <PlanModule name="workflows" />, children: workflows },
   { element: <PlanModule name="publications" />, children: publications },
   { element: <PlanModule name="calculations" />, children: calculations },
   { element: <PlanModule name="reports" />, children: reports },
   { element: <PlanModule name="lawsuitSearch" />, children: lawsuitSearch },
   ...workspace,
+  ...firstSteps,
   ...calendar,
   ...crm,
   ...contacts,

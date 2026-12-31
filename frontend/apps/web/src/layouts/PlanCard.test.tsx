@@ -28,6 +28,10 @@ vi.mock('@/lib/auth', () => ({
   useRefreshMe: () => vi.fn(),
 }));
 
+// O cartão dos Primeiros passos: ausente, salvo no teste dele.
+const firstSteps = vi.hoisted(() => ({ card: null as { done: number; total: number } | null }));
+vi.mock('@/modules/firstSteps/api', () => ({ useStepsCard: () => firstSteps.card }));
+
 // O lembrete da OAB de mentira: só o título, que chama `onFront` como o de verdade.
 const oab = vi.hoisted(() => ({ visible: false, later: vi.fn() }));
 vi.mock('@/modules/onboarding/WelcomeOabReminder', () => ({
@@ -425,4 +429,23 @@ it('usa o escritório atual e some quando a assinatura está ativa', () => {
   Object.assign(auth, { status: 'ACTIVE', subscriptionStatus: 'ACTIVE' });
   renderAt(<OfficePlanCard />);
   expect(card()).toBeNull();
+});
+
+it('com os Primeiros passos por concluir, a OAB e o celular ficam só no cartão deles', () => {
+  oab.visible = true;
+  phone.visible = true;
+  firstSteps.card = { done: 1, total: 4 };
+  try {
+    const { unmount } = renderAt(<OfficeNotices />);
+    expect(screen.queryByText('Cadastre sua OAB')).toBeNull();
+    expect(screen.queryByText('Informe seu celular')).toBeNull();
+    unmount();
+    firstSteps.card = { done: 4, total: 4 };
+    renderAt(<OfficeNotices />);
+    expect(screen.getByText('Cadastre sua OAB')).toBeTruthy();
+  } finally {
+    oab.visible = false;
+    phone.visible = false;
+    firstSteps.card = null;
+  }
 });

@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { PageLoading } from '@orvya/ui';
+import { AppEntry } from '@/modules/firstSteps/AppEntry';
 
 const WorkspacePage = lazy(() => import('./WorkspacePage'));
 const TaskListsPage = lazy(() => import('./TaskListsPage'));
@@ -12,9 +13,11 @@ export const routes: RouteObject[] = [
   {
     path: 'workspace',
     element: (
-      <S>
-        <WorkspacePage />
-      </S>
+      <AppEntry>
+        <S>
+          <WorkspacePage />
+        </S>
+      </AppEntry>
     ),
   },
   {

@@ -69,6 +69,8 @@ import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { APP_NAV_ICONS } from './navIcons';
 import { MainNavigation } from './MainNavigation';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
+import { useMarkInside } from '@/modules/firstSteps/AppEntry';
+import { FIRST_STEPS_PATH, useFirstStepsAvailable } from '@/modules/firstSteps/api';
 
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
 const EntryOverlayHost = lazy(() => import('../modules/financial/EntryOverlay'));
@@ -167,6 +169,7 @@ function Header() {
     setNotificationsOpen(false);
   }, [location.pathname]);
   const signOut = useShellSignOut();
+  const firstSteps = useFirstStepsAvailable();
   const confirm = useConfirm();
   const mobileSearch = useMobileHeaderSearch();
   const switchTenant = async (tenantId: string) => {
@@ -332,6 +335,12 @@ function Header() {
                 Plano de uso
               </DropdownMenuItem>
             )}
+            {firstSteps && (
+              <DropdownMenuItem onSelect={() => navigate(FIRST_STEPS_PATH)}>
+                <Icon name="tasks" aria-hidden />
+                Primeiros passos
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => navigate('/app/support')}>
               <SupportIcon />
               Suporte
@@ -448,6 +457,7 @@ function TopBanners() {
 
 export function AppShell() {
   const notice = useGlobalNotice();
+  useMarkInside();
   return (
     <ShellProvider headerHeight="3rem" topOffset={notice.height}>
       <CompletionPromptProvider>
