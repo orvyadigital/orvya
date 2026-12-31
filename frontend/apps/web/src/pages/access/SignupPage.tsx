@@ -39,7 +39,6 @@ import {
   ProcessingOverlay,
 } from './AccessFrame';
 import {
-  freeTrial,
   keepSiteOab,
   loadPendingSignup,
   storePendingSignup,
@@ -146,32 +145,9 @@ export function SignupPage() {
     );
   }
   if (params.get('google') === '1')
-    return (
-      <ProviderSignup
-        provider="google"
-        offer={settings.data?.offer}
-        notice={params.get('aviso') === 'sem-conta'}
-      />
-    );
-  if (params.get('apple') === '1')
-    return <ProviderSignup provider="apple" offer={settings.data?.offer} notice={false} />;
+    return <ProviderSignup provider="google" notice={params.get('aviso') === 'sem-conta'} />;
+  if (params.get('apple') === '1') return <ProviderSignup provider="apple" notice={false} />;
   return <EmailSignup settings={settings.data} draft={draft} setDraft={setDraft} onPending={updatePending} />;
-}
-
-/** Linha da oferta abaixo do título da primeira etapa; sem teste grátis, nada de "grátis" nem "sem cartão". */
-function offerLine(offer: Offer) {
-  if (offer?.trialEnabled)
-    return offer.cardRequiredForTrial
-      ? `São ${offer.trialDays} dias grátis para conhecer tudo.`
-      : `São ${offer.trialDays} dias grátis para conhecer tudo, sem informar cartão de crédito.`;
-  return 'Crie sua conta e escolha o plano quando quiser.';
-}
-
-/** Lembrete em negrito acima do aviso legal, só quando o teste não pede cartão. */
-function TrialNote({ offer }: { offer: Offer }) {
-  return freeTrial(offer) ? (
-    <p className="access-note">Acabou o teste? Nada é cobrado sem você escolher um plano.</p>
-  ) : null;
 }
 
 function EmailSignup({
@@ -259,7 +235,6 @@ function EmailSignup({
   if (step === 'identity') {
     return (
       <IdentityStep
-        offer={offer}
         google={!!settings?.googleLoginEnabled}
         apple={!!settings?.appleLoginEnabled}
         progress={progress}
@@ -399,10 +374,7 @@ function PasswordStep({
             </Button>
           </AccessActions>
         </form>
-        <div className="flex flex-col gap-2">
-          <TrialNote offer={offer} />
-          <AccessConsent action="Ao criar a conta" />
-        </div>
+        <AccessConsent action="Ao criar a conta" />
       </AccessCard>
       {sending && <ProcessingOverlay label="Um momento, estamos preparando a sua conta…" />}
     </AccessPage>
@@ -417,7 +389,6 @@ type StepProgress = { step: number; total: number; label: string };
  * no envio, na etapa da senha.
  */
 function IdentityStep({
-  offer,
   google,
   apple,
   progress,
@@ -427,7 +398,6 @@ function IdentityStep({
   setProblems,
   onNext,
 }: {
-  offer: Offer;
   google: boolean;
   apple: boolean;
   progress: StepProgress;
@@ -462,9 +432,7 @@ function IdentityStep({
   return (
     <AccessPage brand="login">
       <AccessCard progress={progress} labelledBy="signup-title">
-        <AccessHeading id="signup-title" title="Comece a usar o Orvya" alt={<SignInAlt />}>
-          {offerLine(offer)}
-        </AccessHeading>
+        <AccessHeading id="signup-title" title="Comece a usar o Orvya" alt={<SignInAlt />} />
         <GoogleErrorBanner />
         {(google || apple) && (
           <>
@@ -536,10 +504,7 @@ function IdentityStep({
             Continuar
           </Button>
         </form>
-        <div className="flex flex-col gap-2">
-          <TrialNote offer={offer} />
-          <AccessConsent action="Ao continuar" />
-        </div>
+        <AccessConsent action="Ao continuar" />
       </AccessCard>
     </AccessPage>
   );
@@ -547,7 +512,7 @@ function IdentityStep({
 
 /**
  * 2: tamanho da carteira de processos, num clique. Pelo Google e pela Apple é a última etapa, a que cria a conta: aí o
- * cartão também leva o aviso legal, o lembrete do teste (`creates`) e o aguarde do envio (`sending`).
+ * cartão também leva o aviso legal (`creates`) e o aguarde do envio (`sending`).
  */
 function VolumeStep({
   progress,
@@ -556,17 +521,15 @@ function VolumeStep({
   onPick,
   creates,
   sending,
-  offer,
   problem,
 }: {
   progress: StepProgress;
   value: SignupProcessVolume | '';
   onBack: () => void;
   onPick: (value: SignupProcessVolume) => void;
-  /** A escolha cria a conta (Google e Apple): o cartão ganha o aviso legal e o lembrete do teste. */
+  /** A escolha cria a conta (Google e Apple): o cartão ganha o aviso legal. */
   creates?: boolean;
   sending?: boolean;
-  offer?: Offer;
   problem?: string;
 }) {
   return (
@@ -584,12 +547,7 @@ function VolumeStep({
         />
         {problem && <Banner tone="danger">{problem}</Banner>}
         <AccessActions onBack={onBack} backDisabled={sending} />
-        {creates && (
-          <div className="flex flex-col gap-2">
-            <TrialNote offer={offer} />
-            <AccessConsent action="Ao escolher o tamanho da carteira" />
-          </div>
-        )}
+        {creates && <AccessConsent action="Ao escolher o tamanho da carteira" />}
       </AccessCard>
       {sending && <ProcessingOverlay label="Um momento, estamos preparando a sua conta…" />}
     </AccessPage>
@@ -841,15 +799,7 @@ const PROVIDERS = {
  * Pelo Google (`/signup?google=1`) ou pela Apple (`/signup?apple=1`): identidade e e-mail confirmados pelo provedor.
  * Nome confirmado (com o celular opcional) e carteira de processos, que já cria a conta, sem senha nem código.
  */
-function ProviderSignup({
-  provider,
-  offer,
-  notice,
-}: {
-  provider: keyof typeof PROVIDERS;
-  offer: Offer;
-  notice: boolean;
-}) {
+function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS; notice: boolean }) {
   const texts = PROVIDERS[provider];
   const info = useQuery({
     queryKey: [provider, 'signup'],
@@ -935,7 +885,6 @@ function ProviderSignup({
         value={draft.volume}
         creates
         sending={sending}
-        offer={offer}
         problem={problems.form}
         onBack={() => go('identity')}
         onPick={(volume) => {
@@ -1116,7 +1065,6 @@ export function SignupPreview() {
     case 'signup-identity':
       return (
         <IdentityStep
-          offer={offer}
           google={!!settings?.googleLoginEnabled}
           apple={!!settings?.appleLoginEnabled}
           progress={emailProgress(1)}
@@ -1184,7 +1132,6 @@ export function SignupPreview() {
           progress={providerProgress(2)}
           value={providerDraft.volume}
           creates
-          offer={offer}
           onBack={() => go(provider === 'google' ? 'google-identity' : 'apple-identity')}
           onPick={(volume) => {
             patchProvider({ volume });

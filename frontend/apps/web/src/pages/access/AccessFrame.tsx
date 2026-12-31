@@ -90,7 +90,7 @@ export function AccessAlt({
 
 /** Marca do Orvya: leva ao site, ao login, ao app ou não leva a lugar nenhum. */
 export function AccessBrand({ to }: { to: AccessBrandTarget }) {
-  const logo = <Logo width={112} />;
+  const logo = <Logo width={140} />;
   if (to === 'static') return <span className="access-brand">{logo}</span>;
   if (to === 'site')
     return (

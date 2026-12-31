@@ -365,16 +365,6 @@
   text-underline-offset: 0.2em;
 }
 
-/* Texto curto em negrito acima do aviso legal ("nada é cobrado sem você escolher um plano"). */
-.access-note {
-  margin: 0;
-  text-align: center;
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--secondary-foreground);
-}
-
 /* Aviso legal no tom atenuado; links no meio do texto, sublinhados além da cor (WCAG 1.4.1). */
 .access-legal {
   margin: 0;
