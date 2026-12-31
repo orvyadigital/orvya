@@ -10,8 +10,8 @@ import './access.css';
 
 /**
  * Página de acesso no layout do login da RD Station (31/12/2026, pedido do dono), com os componentes, a fonte e as cores
- * do Orvya: faixa branca com a marca no topo; embaixo, o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, o
- * cartão, a frase com o botão para a outra tela (`prompt`, com `AccessPrompt`) e a assinatura. Nas telas
+ * do Orvya: o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, a
+ * marca no centro, o cartão, a frase com o botão para a outra tela (`prompt`, com `AccessPrompt`) e a assinatura. Nas telas
  * estreitas fica só a coluna do cartão; a instalação (`xwide`) não tem banner.
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
  * site.
@@ -31,7 +31,7 @@ export function AccessPage({
   /** Termos e Política no rodapé, na tela sem o aviso legal no cartão. */
   legal?: boolean;
 }) {
-  // Sem a faixa que o app reserva para a barra de rolagem (global.css): o fundo e o topo vão até a borda.
+  // Sem a faixa que o app reserva para a barra de rolagem (global.css): o fundo vai até a borda.
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.accessPage = '';
@@ -45,11 +45,11 @@ export function AccessPage({
         <a className="skip-link" href="#conteudo">
           Pular para o conteúdo
         </a>
-        <AccessHeader brand={brand} />
         <div className="access-body">
           {size === 'base' && <AccessBanner />}
           <main id="conteudo" tabIndex={-1} className="access-main">
             <div className="access-column" data-size={size}>
+              <AccessBrand to={brand} />
               {children}
               {prompt}
               <AccessFooter legal={legal} />
@@ -63,7 +63,7 @@ export function AccessPage({
 
 type AccessBrandTarget = 'site' | 'login' | 'app' | 'static';
 
-/** Topo das telas de acesso: a marca à esquerda e, quando houver, uma ação à direita. */
+/** Topo da configuração inicial: a marca à esquerda e, quando houver, uma ação à direita. */
 export function AccessHeader({ brand, end }: { brand: AccessBrandTarget; end?: ReactNode }) {
   return (
     <header className="access-header">
@@ -95,7 +95,7 @@ export function AccessPrompt({
   );
 }
 
-/** Marca no topo: leva ao site, ao login, ao app ou não leva a lugar nenhum. */
+/** Marca do Orvya: leva ao site, ao login, ao app ou não leva a lugar nenhum. */
 export function AccessBrand({ to }: { to: AccessBrandTarget }) {
   const logo = <Logo width={112} />;
   if (to === 'static') return <span className="access-brand">{logo}</span>;
