@@ -40,24 +40,6 @@ test('a comparação dos planos rola dentro dela enquanto não cabe na tela', ()
   assert.equal(estilo(titulo, 'position', { largura: 1280 }), 'sticky');
 });
 
-test('nas campanhas, o botão do chat fica acima da barra fixa do celular', () => {
-  const p = abrir('https://orvya.net/campanhas/software-juridico/', { corpo: ler('site/conteudo/gerado/27.html') });
-  p.rodar(`${TEMA}assets/js/orvya/chat.js`);
-  const raiz = p.document.documentElement;
-  const barra = p.document.querySelector('.hs-sticky-cta');
-  const espaco = () => estilo(raiz, '--cta-space', { largura: 375 });
-  assert.equal(espaco(), '', 'barra recolhida');
-  barra.classList.add('is-visible');
-  const altura = parseInt(estilo(barra.querySelector('.hs-btn'), 'min-height', { largura: 375 }), 10) + 2 * 10;
-  assert.equal(espaco(), `calc(${altura}px + env(safe-area-inset-bottom))`);
-  assert.equal(estilo(raiz, '--cta-space', { largura: 1280 }), '', 'no computador a barra não existe');
-  const regras = [...p.document.querySelectorAll('style')].map((s) => s.textContent).join('');
-  for (const alvo of ['.orvya-chat{', 'div:has(> [aria-controls^="libredesk-widget-"]){bottom']) {
-    assert.match(regras.slice(regras.indexOf(alvo)).split('}')[0], /bottom:max\(.*var\(--cta-space,0px\) \+ 8px/, alvo);
-  }
-  p.window.close();
-});
-
 test('com menos movimento, a faixa de diretórios mostra todos os logotipos, sem repetição nem botão de pausa', () => {
   const doc = pagina(ler('site/conteudo/gerado/8.html'));
   doc.body.className = 'hs-site';

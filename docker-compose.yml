@@ -69,11 +69,6 @@ x-php-env: &php-env
   CHATGPT_CLIENT_SECRET: ${CHATGPT_CLIENT_SECRET:-}
   # GitHub (Super Admin › Repositório): em branco, vale o token salvo no painel.
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}
-  # Atendimento (Libredesk): o chat do app e as ferramentas do assistente. Em branco, ficam desligados.
-  LIBREDESK_URL: ${LIBREDESK_URL:-}
-  SUPPORT_LIBREDESK_INBOX_ID: ${SUPPORT_LIBREDESK_INBOX_ID:-}
-  SUPPORT_LIBREDESK_SECRET: ${SUPPORT_LIBREDESK_SECRET:-}
-  ATENDE_TOOLS_TOKEN_HASH: ${ATENDE_TOOLS_TOKEN_HASH:-}
   # Orvya IA: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Orvya IA › Configurações.
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   # Embeddings da base de conhecimento do Captain: o serviço `embeddings` deste compose.

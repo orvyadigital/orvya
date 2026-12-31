@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Icon, Modal, PageHeader } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { siteUrl } from '@/lib/siteLinks';
-import { supportChat, useSupportChatState } from '@/lib/supportChat';
 import { HelpTopicIcon, type HelpIconName } from './HelpTopicIcon';
 
 const SUPPORT_EMAIL = 'suporte@orvya.net';
@@ -209,19 +208,9 @@ export default function SupportPage() {
     youtubeId(v.url) || isVideoFile(v.url)
       ? setPlaying(v)
       : window.open(v.url, '_blank', 'noopener,noreferrer');
-  const chat = useSupportChatState();
   return (
     <>
-      <PageHeader
-        title="Suporte"
-        actions={
-          chat.available && (
-            <Button icon={<Icon name="comment-dot" />} onClick={() => supportChat.open()}>
-              Conversar com o suporte
-            </Button>
-          )
-        }
-      />
+      <PageHeader title="Suporte" />
       <div className="flex max-w-[1100px] flex-col gap-6">
         <section
           aria-labelledby="support-featured"

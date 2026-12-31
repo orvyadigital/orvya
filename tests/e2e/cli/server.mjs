@@ -24,7 +24,7 @@ const ME = {
     id: 'pessoa7', name: 'Ana Prado', nickname: null, email: 'ana@exemplo.test', platformRole: 'SUPER_ADMIN',
     platformAreas: ['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'], isPrimarySuperAdmin: true, cliAccess: true, hasPhoto: false,
   },
-  tenant: null, membership: null, memberships: [], impersonation: null, plan: null, features: {}, supportChat: null, preferences: null,
+  tenant: null, membership: null, memberships: [], impersonation: null, plan: null, features: {}, preferences: null,
 };
 const sign = (kind, text) => createHmac('sha256', KEY).update(`${kind}.${text}`).digest('hex');
 function ticket() {

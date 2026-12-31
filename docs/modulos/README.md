@@ -38,7 +38,6 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Trash` | Lixeira: restauração e expurgo depois do prazo |
 | `Ical` | Agenda em formato iCal, por endereço com token |
 | `Portal` | Portal do cliente |
-| `Atende` | Chat do atendimento no app e as ferramentas de conta e cobrança do assistente dele ([detalhes](atendimento.md)) |
 | `Captain` | Orvya IA: conversa, base de conhecimento, triagem de publicações, ferramentas e [base jurídica](../captain-base-juridica.md). O que ele consulta e altera no chat: [ações do Orvya IA](orvya-ia-acoes.md). Cada escritório pode usar a própria conta do [Claude](claude.md), e cada pessoa, o próprio [ChatGPT](chatgpt.md) |
 
 ## Conta, equipe e plano

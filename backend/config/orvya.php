@@ -137,16 +137,6 @@ return [
         'web_client_id' => env('APPLE_SIGNIN_WEB_CLIENT_ID') ?: null,
     ],
 
-    // Atendimento (Libredesk). O chat do app usa o endereço, a caixa de chat ao vivo e o segredo dela, que assina o login de
-    // quem está no app; sem os três, o app fica sem chat. As ferramentas do assistente (POST /api/atende/ferramentas/{nome})
-    // exigem o token cujo SHA-256 está aqui; em branco, as rotas não existem (404).
-    'atende' => [
-        'url' => rtrim((string) env('LIBREDESK_URL'), '/') ?: null,
-        'inbox_id' => env('SUPPORT_LIBREDESK_INBOX_ID') ?: null,
-        'secret' => env('SUPPORT_LIBREDESK_SECRET') ?: null,
-        'tools_token_hash' => env('ATENDE_TOOLS_TOKEN_HASH') ?: null,
-    ],
-
     // Notificações push do app do iPhone (APNs, autenticação por token). `key_p8`: conteúdo do .p8 (PEM) ou o mesmo em
     // base64. Sem `key_id` ou `key_p8`, o envio fica desligado (App\Modules\Alerts\ApnsClient::configured).
     'fcm' => ['project' => env('FCM_PROJECT_ID'), 'email' => env('FCM_CLIENT_EMAIL'), 'private_key' => env('FCM_PRIVATE_KEY')],

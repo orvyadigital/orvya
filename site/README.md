@@ -20,8 +20,6 @@ símbolo (`orvya-captain.css`; ver `docs/identidade-visual/orvya-ia.md`).
   existia nas páginas (heróis claros, cartões, perguntas, faixa final e planos).
 - `tema-orvya-hs/assets/js/hs.js`: menu, gaveta do celular, carrossel, abas, faixa de logos, chamada fixa no celular,
   tabela de comparação dos planos.
-- O botão do chat aparece depois da primeira interação ou de 12 s, para não cobrir o herói. O atendimento (Libredesk)
-  grava cookies ao carregar e por isso só é buscado no clique, ou quando a pessoa já conversou naquele navegador.
 
 Os módulos compilados que as páginas carregam (`assets/js/orvya/*.astro_*.js` e as dependências deles; o ALTCHA é MIT,
 licença em `/licencas/altcha.txt` do site) também ficam aqui, porque são eles que rodam no site. No servidor há ainda
@@ -38,7 +36,7 @@ edita à mão.
 
 ## Testes
 
-`node --test site/testes/*.test.mjs` (também roda em `scripts/checks.sh frontend-tests`): privacidade, chat, planos, menu,
+`node --test site/testes/*.test.mjs` (também roda em `scripts/checks.sh frontend-tests`): privacidade, planos, menu,
 telas estreitas, listagens, tema, regras do servidor e textos. Precisa das dependências de `frontend/` e do PHP: `tema-de-mentira.php`
 desenha os modelos do tema sem WordPress.
 
