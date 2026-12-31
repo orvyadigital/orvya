@@ -13,12 +13,10 @@ import {
   Checkbox,
   Dropdown,
   EmptyState,
-  FilterButton,
   FormSection,
   rowActionsClass,
   Pagination,
   Skeleton,
-  Tooltip,
   useToast,
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -28,7 +26,6 @@ import { useMe, usePerms } from '@/lib/auth';
 import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
-import { useActivityFilters } from '@/modules/activities/activityFilters';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { WorkspaceOverview } from './WorkspaceOverview';
@@ -65,43 +62,20 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
   const trash = params.get('trash') === '1';
   const list = lists.data?.find((l) => l.id === listId) ?? null;
   const queue = list?.isQueue ? list : null;
-  /** Os filtros e o "+" ficam na barra; a lista de tarefas e a lixeira não têm. */
-  const toolbar = !listId && !trash && !nothing;
   // Título do bloco: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
   const title = listId ? (list?.name ?? 'Lista de tarefas') : 'Atividades de hoje';
 
-  const activityFilters = useActivityFilters({
-    params,
-    defaultStatus: 'ALL',
-    onChange: (patch) => {
-      setDoneOpen(undefined);
-      setCanceledOpen(undefined);
-      setParams(
-        (current) => {
-          const next = new URLSearchParams(current);
-          for (const [key, value] of Object.entries(patch))
-            if (value === null) next.delete(key);
-            else next.set(key, value);
-          return next;
-        },
-        { replace: true },
-      );
-    },
-  });
-  // Recolhidas, a não ser que sejam a situação filtrada.
-  const [doneOpen, setDoneOpen] = useState<boolean>();
-  const [canceledOpen, setCanceledOpen] = useState<boolean>();
-  const showDone = doneOpen ?? (toolbar && activityFilters.status === 'DONE');
-  const showCanceled = canceledOpen ?? (toolbar && activityFilters.status === 'CANCELED');
+  const [showDone, setShowDone] = useState(false);
+  const [showCanceled, setShowCanceled] = useState(false);
   const [invite, setInvite] = useState(false);
 
-  // Sem filtro, a lista mostra as atividades de todos os responsáveis (limitadas só pela visibilidade do membro).
+  // A lista mostra as atividades de todos os responsáveis (limitadas só pela visibilidade do membro).
   // Fora de uma lista de tarefas, as atividades do dia (data no fuso do usuário) e as abertas atrasadas; os
   // outros dias ficam na Agenda.
   const today = todayIso();
   const filters = listId
     ? { types: 'TASK', taskListId: listId }
-    : { ...activityFilters.query, from: today, to: today, includeOverdue: true };
+    : { from: today, to: today, includeOverdue: true };
   const {
     query: q,
     rows: items,
@@ -158,34 +132,6 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
       <div className="min-w-0">
         <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
           {!trash && <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">{title}</h2>}
-          {toolbar && (
-            <div
-              className="mb-2 flex min-w-0 flex-col gap-3 has-[[data-filter-row][data-state=open]]:mb-4"
-              role="group"
-              aria-label="Controles das atividades"
-            >
-              <div className="page-toolbar">
-                <FilterButton
-                  title="Filtros das atividades"
-                  iconOnly
-                  fields={activityFilters.fields}
-                  onClear={activityFilters.onClear}
-                />
-                {addItems.length > 0 && (
-                  <Dropdown
-                    trigger={(tp) => (
-                      <Tooltip content="Adicionar atividade">
-                        <Button variant="filter" size="icon-sm" aria-label="Adicionar atividade" {...tp}>
-                          <Icon name="plus" />
-                        </Button>
-                      </Tooltip>
-                    )}
-                    items={addItems}
-                  />
-                )}
-              </div>
-            </div>
-          )}
           {trash && <h2 className="m-0 mb-3 font-heading text-base text-foreground">Lixeira</h2>}
           {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
           {!trash && !listId && <QueueShortcuts />}
@@ -217,10 +163,7 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
             <ErrorCard error={q.error} onRetry={() => q.refetch()} />
           ) : (
             <>
-              {!items.length && toolbar && activityFilters.custom && (
-                <EmptyState compact filtered illustration="tasks" title="Nenhuma atividade encontrada" />
-              )}
-              {!items.length && !(toolbar && activityFilters.custom) && (
+              {!items.length && (
                 <EmptyState
                   compact
                   illustration="tasks"
@@ -244,7 +187,7 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
                     className="mt-6"
                     title={`Concluídas (${done.length})`}
                     open={showDone}
-                    onOpenChange={setDoneOpen}
+                    onOpenChange={setShowDone}
                   >
                     <ActivityList plain embedded header adaptive items={done} onOpen={openActivity} />
                   </FormSection>
@@ -255,7 +198,7 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
                     className="mt-6"
                     title={`Canceladas (${canceled.length})`}
                     open={showCanceled}
-                    onOpenChange={setCanceledOpen}
+                    onOpenChange={setShowCanceled}
                   >
                     <ActivityList plain embedded header adaptive items={canceled} onOpen={openActivity} />
                   </FormSection>

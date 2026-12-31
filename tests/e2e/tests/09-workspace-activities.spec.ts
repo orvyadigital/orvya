@@ -27,10 +27,9 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
   await expect(activities.getByRole('button', { name: 'Ordenação', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Estatísticas', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Lembretes', exact: true })).toHaveCount(0);
-  // A barra das atividades tem só os filtros e o "+": o Calendário de conteúdo fica na página do calendário.
-  await expect(activities.getByRole('button', { name: 'Calendário de conteúdo', exact: true })).toHaveCount(0);
-  for (const name of ['Filtrar', 'Adicionar atividade'])
-    await expect(activities.getByRole('button', { name, exact: true })).toBeVisible();
+  // O bloco não tem barra: os filtros e o Calendário de conteúdo ficam na página do calendário; adicionar, no cabeçalho.
+  for (const name of ['Calendário de conteúdo', 'Filtrar', 'Adicionar atividade'])
+    await expect(activities.getByRole('button', { name, exact: true })).toHaveCount(0);
   expect(query.has('types')).toBe(false);
   expect(query.has('mine')).toBe(false);
   for (const record of records) {

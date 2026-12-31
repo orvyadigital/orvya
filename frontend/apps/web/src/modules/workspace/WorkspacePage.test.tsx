@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -51,23 +51,19 @@ function open(query = '', total = 1) {
   );
 }
 
-it('leva os filtros do endereço para as atividades de hoje e as atrasadas', async () => {
-  const filters = { people: ['owner'], roles: ['RESPONSIBLE'], types: ['DEADLINE'], status: 'OPEN' };
-  open(new URLSearchParams({ filters: JSON.stringify(filters) }).toString());
+it('mostra as atividades de hoje e as atrasadas sem filtros nem botão de adicionar', async () => {
+  const filters = { people: ['owner'], roles: ['RESPONSIBLE'], types: ['DEADLINE'], status: 'DONE' };
+  open(new URLSearchParams({ filters: JSON.stringify(filters), status: 'OVERDUE' }).toString());
   expect(await screen.findByText('Atividades do dia')).toBeTruthy();
-  expect(api.get).toHaveBeenCalledWith(
-    '/activities',
-    expect.objectContaining({
-      people: 'owner',
-      roles: 'RESPONSIBLE',
-      types: 'DEADLINE',
-      status: 'OPEN',
-      includeOverdue: true,
-    }),
-    { signal: expect.any(AbortSignal) },
-  );
-  expect(screen.getByRole('button', { name: 'Filtros (4)' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Adicionar atividade' })).toBeTruthy();
+  // Um endereço antigo com filtros não esconde nada: não haveria como limpá-los.
+  const day = vi
+    .mocked(api.get)
+    .mock.calls.map(([, query]) => query)
+    .find((query) => query?.includeOverdue);
+  expect(day).toBeTruthy();
+  for (const key of ['people', 'roles', 'types', 'status']) expect(day).not.toHaveProperty(key);
+  expect(screen.queryByRole('button', { name: /^Filtr/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Adicionar atividade' })).toBeNull();
 });
 
 it('mostra só as atividades de hoje, também para quem usava o calendário de conteúdo', async () => {
@@ -81,5 +77,5 @@ it('mostra só as atividades de hoje, também para quem usava o calendário de c
 it('sem nenhuma atividade no escritório, fica só o convite para adicionar', async () => {
   open('', 0);
   expect(await screen.findByText('Comece adicionando suas atividades')).toBeTruthy();
-  await waitFor(() => expect(screen.queryByRole('group', { name: 'Controles das atividades' })).toBeNull());
+  expect(screen.getByRole('button', { name: 'Adicionar atividade' })).toBeTruthy();
 });

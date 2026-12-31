@@ -12,8 +12,8 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   janela). Abre sem nenhuma escolhida, com a saudação e o dia no lugar do conteúdo
   (`DayGreeting`). Vale em qualquer largura; a barra fica abaixo do título, só com ícones e sem as
   visualizações, e o botão passa a ser "Calendário de lista", que abre a Lista no mesmo período.
-- **No Início** (`WorkspacePage`): o bloco mostra só as atividades de hoje e as atrasadas, com os filtros
-  (`useActivityFilters`, os mesmos do calendário) e o "+" numa barra de ícones abaixo do título.
+- **No Início** (`WorkspacePage`): o bloco mostra só as atividades de hoje e as atrasadas, sem filtros
+  nem botão de adicionar; para isso há o calendário e o "Adicionar" do cabeçalho.
 - **Exibição** (`calendarPrefs`): fins de semana, feriados, número da semana e altura das horas, lembrados no navegador.
   Com o fim de semana oculto, a barra avisa quantas atividades ficaram nele.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de

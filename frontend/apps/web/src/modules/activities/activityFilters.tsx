@@ -29,7 +29,7 @@ interface ActivityFilters {
 }
 
 /** Os filtros do endereço (`filters`); o que não é válido vale como nenhum. */
-function readFilters(params: URLSearchParams, defaultStatus: string): ActivityFilters {
+function readFilters(params: URLSearchParams): ActivityFilters {
   try {
     const parsed = JSON.parse(params.get('filters') ?? 'null');
     if (
@@ -47,27 +47,24 @@ function readFilters(params: URLSearchParams, defaultStatus: string): ActivityFi
   } catch {
     /* URL inválida usa os filtros padrão. */
   }
-  return { people: [], roles: ROLES, types: [...ACTIVITY_TYPES], status: defaultStatus };
+  return { people: [], roles: ROLES, types: [...ACTIVITY_TYPES], status: 'OPEN' };
 }
 
 /**
- * Pessoas, atribuição, situação e tipo das atividades, no calendário e em "Atividades de hoje" do Início (31/12/2026). Só o que foi
- * aplicado fica no endereço, e cada escolha vale na hora. "Atrasadas" não é uma situação guardada em `filters`: é `status=OVERDUE`.
+ * Pessoas, atribuição, situação e tipo das atividades no calendário. Só o que foi aplicado fica no endereço, e cada escolha
+ * vale na hora. "Atrasadas" não é uma situação guardada em `filters`: é `status=OVERDUE`.
  */
 export function useActivityFilters({
   params,
-  defaultStatus = 'OPEN',
   onChange,
 }: {
   params: URLSearchParams;
-  /** Situação sem nenhum filtro: as a concluir no calendário, todas em "Atividades de hoje". */
-  defaultStatus?: 'OPEN' | 'ALL';
   /** O que muda no endereço (`filters` e `status`); `null` tira. */
   onChange: (patch: { filters?: string | null; status: string | null }) => void;
 }) {
   const me = useMe();
   const { members } = useMembers();
-  const { people, roles, types, status } = readFilters(params, defaultStatus);
+  const { people, roles, types, status } = readFilters(params);
   const overdue = params.get('status') === 'OVERDUE';
   const apply = (patch: Partial<ActivityFilters>) => {
     const next = { people, roles, types, status: overdue ? 'OVERDUE' : status, ...patch };
@@ -158,7 +155,7 @@ export function useActivityFilters({
     roles.length < ROLES.length ||
     types.length < ACTIVITY_TYPES.length ||
     overdue ||
-    status !== defaultStatus;
+    status !== 'OPEN';
   return {
     people,
     types,
