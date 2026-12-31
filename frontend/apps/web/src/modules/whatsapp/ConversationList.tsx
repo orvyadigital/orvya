@@ -94,7 +94,8 @@ export function ConversationList({
   // Uma API anterior não manda as listas.
   const lists = summary.lists ?? [];
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    // Pesquisa, filtros e avisos rolam junto com as conversas, como no WhatsApp (31/12/2026, pedido do dono).
+    <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="flex flex-col gap-2 px-3 pb-2">
         <SearchBox
           value={state.q}
@@ -144,7 +145,7 @@ export function ConversationList({
           />
         )}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div className="px-2 pb-2">
         {list.isError ? (
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
