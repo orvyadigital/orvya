@@ -10,7 +10,7 @@ const REFRESH_MS = 5 * 60_000;
 /**
  * Botão do Orvya IA no cabeçalho principal, ao lado da pesquisa, como o do HubSpot (30/12/2026, pedido do dono; antes, com
  * o saldo de créditos do mês): uma pílula de tamanho fixo só com a marca, que se mexe no hover (`.captain-launcher`);
- * a do Claude e a do ChatGPT ficam paradas.
+ * a do Claude e a do ChatGPT só ampliam de leve.
  * Quando os créditos do mês estão acabando ou acabaram, um ponto no canto avisa; o saldo aparece no chat. O clique abre um
  * novo chat sempre na barra lateral, na largura padrão. Só aparece para quem usa o chat do Orvya IA.
  */
