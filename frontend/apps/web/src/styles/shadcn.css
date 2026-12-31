@@ -370,8 +370,8 @@
   --activity-deadline: var(--destructive);
   --activity-hearing: var(--identity-navy);
   --sidebar: var(--background);
-  /* Itens do menu lateral em Grafite, como no Astrea; o hover e a página atual escurecem para a cor do texto. */
-  --sidebar-foreground: var(--identity-graphite);
+  /* Itens do menu lateral em cinza-escuro (31/12/2026, pedido do dono; antes, Grafite). */
+  --sidebar-foreground: var(--identity-ink);
   --sidebar-primary: var(--primary-action);
   --sidebar-primary-foreground: var(--primary-foreground);
   /* Item ativo e hover do menu lateral claro: cinza claro neutro (o menu escuro do Super Admin segue em Marinho claro). */
