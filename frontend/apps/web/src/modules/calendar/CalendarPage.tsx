@@ -825,6 +825,16 @@ export default function CalendarPage() {
             Hoje
           </Button>
         )}
+        {/* O período é sempre o último da barra. */}
+        {contentMode && (
+          <Dropdown
+            trigger={(tp) => (
+              <Tooltip content="Adicionar atividade">
+                <Button variant="filter" size="icon-sm" aria-label="Adicionar atividade" {...tp}>
+                  <Icon name="plus" />
+                </Button>
+              </Tooltip>
+            )}
         <PeriodNav
           className={
             contentMode
@@ -885,15 +895,6 @@ export default function CalendarPage() {
             }}
           />
         </Popover>
-        {contentMode && (
-          <Dropdown
-            trigger={(tp) => (
-              <Tooltip content="Adicionar atividade">
-                <Button variant="filter" size="icon-sm" aria-label="Adicionar atividade" {...tp}>
-                  <Icon name="plus" />
-                </Button>
-              </Tooltip>
-            )}
             items={addItems}
           />
         )}
