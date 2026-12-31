@@ -1,28 +1,25 @@
 import type { CSSProperties } from 'react';
-import { Icon, type IconName, type IconSize } from '@orvya/ui';
-
-const FILE_ICON = new Map<string, IconName>([
-  ['xls', 'file-excel'],
-  ['xlsx', 'file-excel'],
-  ['csv', 'file-csv'],
-  ['png', 'file-image'],
-  ['jpg', 'file-image'],
-  ['jpeg', 'file-image'],
-  ['webp', 'file-image'],
-  ['gif', 'file-image'],
-  ['zip', 'file-zipper'],
-]);
+import { Icon, type IconSize } from '@orvya/ui';
 
 /**
- * PDF e Word com os desenhos coloridos próprios (desde 29/11/2026), em public/assets/icons/file-types: o PDF da SVG Repo
- * (svgrepo.com/show/255818) e o Word do vscode-icons (svgrepo.com/show/374187). Os demais tipos seguem o catálogo de
- * ícones do app, na cor do texto.
+ * Ícones de tipo de arquivo da própria Microsoft (os do OneDrive e do Office, do pacote Fluent), em
+ * public/assets/icons/file-types, sem alteração (31/12/2026, pedido do dono). O PDF segue o desenho de antes, da SVG Repo
+ * (svgrepo.com/show/255818). Os demais tipos ficam com o clipe.
  */
-const FILE_IMAGE = new Map<string, string>([
-  ['pdf', '/assets/icons/file-types/pdf.svg'],
-  ['doc', '/assets/icons/file-types/word.svg'],
-  ['docx', '/assets/icons/file-types/word.svg'],
-]);
+const FILE_IMAGE = new Map<string, string>(
+  Object.entries({
+    pdf: ['pdf'],
+    docx: ['doc', 'docx', 'odt', 'rtf'],
+    xlsx: ['xls', 'xlsx', 'xlsm', 'ods'],
+    pptx: ['ppt', 'pptx', 'odp'],
+    csv: ['csv'],
+    txt: ['txt'],
+    zip: ['zip', 'rar', '7z'],
+    photo: ['png', 'jpg', 'jpeg', 'webp', 'gif'],
+  }).flatMap(([file, extensions]) =>
+    extensions.map((ext) => [ext, `/assets/icons/file-types/${file}.svg`] as const),
+  ),
+);
 
 export function FileTypeIcon({ fileName, size = 'md' }: { fileName: string; size?: IconSize }) {
   const ext = /\.([^.]+)$/.exec(fileName)?.[1].toLowerCase() ?? '';
@@ -39,5 +36,5 @@ export function FileTypeIcon({ fileName, size = 'md' }: { fileName: string; size
         <img src={image} alt="" draggable={false} className="block size-full object-contain" />
       </span>
     );
-  return <Icon name={FILE_ICON.get(ext) ?? 'paperclip'} size={size} aria-hidden />;
+  return <Icon name="paperclip" size={size} aria-hidden />;
 }
