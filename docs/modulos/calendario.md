@@ -10,7 +10,7 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
 - **Calendário de conteúdo** (`CalendarContentList`, `?content=<atividade>`): o botão ao lado do "Ocultar painel" troca o
   painel pelos cartões das atividades do mês e a grade pela atividade escolhida (`ActivityPage` com `inline`, a mesma da
   janela). Vale em qualquer largura; a barra fica abaixo do título, só com ícones e sem as
-  visualizações, e clicar de novo no botão volta à grade.
+  visualizações, e o botão passa a ser "Calendário de lista", que abre a Lista no mesmo período.
 - **Exibição** (`calendarPrefs`): fins de semana, feriados, número da semana e altura das horas, lembrados no navegador.
   Com o fim de semana oculto, a barra avisa quantas atividades ficaram nele.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de

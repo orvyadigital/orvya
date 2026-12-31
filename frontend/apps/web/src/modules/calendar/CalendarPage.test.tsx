@@ -195,8 +195,7 @@ it.each([4, 5, 7])(
 it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lado', async () => {
   open('view=week&date=2026-11-03', 'OPEN', 2);
   await screen.findByRole('button', { name: 'Tarefa 1' });
-  const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Calendário de conteúdo' }));
-  toggle();
+  fireEvent.click(screen.getByRole('button', { name: 'Calendário de conteúdo' }));
   // O período passa a ser o mês, e a primeira atividade já abre.
   const list = await screen.findByRole('list', { name: 'Atividades' });
   // Depois da data, o responsável (aqui, sem o nome carregado).
@@ -229,8 +228,10 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
       .getByRole('button', { name: /^Tarefa 2/ })
       .getAttribute('aria-current'),
   ).toBe('true');
-  toggle();
-  expect(await screen.findByRole('button', { name: 'Semana', pressed: true })).toBeTruthy();
+  // Aberto, o botão passa a levar ao calendário de lista.
+  expect(screen.queryByRole('button', { name: 'Calendário de conteúdo' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Calendário de lista' }));
+  expect(await screen.findByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Atividades' })).toBeNull();
 });
 

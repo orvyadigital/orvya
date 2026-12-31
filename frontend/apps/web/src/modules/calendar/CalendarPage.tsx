@@ -180,7 +180,7 @@ export default function CalendarPage() {
   const [params, setParams] = useSearchParams();
   // Sem visão na URL, a agenda abre sempre "Por semana".
   // "Calendário de conteúdo" (`?content=<atividade>`): os cartões no painel e a atividade escolhida ao lado. O período é o
-  // da lista (o mês), e a visualização do endereço fica guardada para a volta.
+  // da lista (o mês), aonde o botão volta.
   const contentMode = params.has('content');
   const contentId = params.get('content') || null;
   const view = (
@@ -318,9 +318,15 @@ export default function CalendarPage() {
     if (keepFocus.current) contentButton.current?.focus();
     keepFocus.current = false;
   }, [contentMode]);
+  /** O botão leva à outra exibição, os cartões ou a lista, no mesmo período. */
+  const contentLabel = contentMode ? 'Calendário de lista' : 'Calendário de conteúdo';
   const toggleContent = () => {
     if (!contentMode) prefs.setPanel(true);
-    setParam({ content: contentMode ? null : '' });
+    setParam(
+      contentMode
+        ? { content: null, view: 'list', from: params.get('from'), to: params.get('to') }
+        : { content: '' },
+    );
   };
   const move = (dir: -1 | 1) => {
     const next =
@@ -770,19 +776,18 @@ export default function CalendarPage() {
             <Icon name="sidebar" />
           </Button>
         </Tooltip>
-        <Tooltip content="Calendário de conteúdo">
+        <Tooltip content={contentLabel}>
           <Button
             variant="filter"
             size="icon-sm"
             ref={contentButton}
-            aria-label="Calendário de conteúdo"
-            aria-pressed={contentMode}
+            aria-label={contentLabel}
             onClick={(event) => {
               keepFocus.current = event.detail === 0;
               toggleContent();
             }}
           >
-            <Icon name="newspaper" />
+            <Icon name={contentMode ? 'list' : 'newspaper'} />
           </Button>
         </Tooltip>
         {!contentMode && (
