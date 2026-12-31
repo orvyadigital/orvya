@@ -20,11 +20,12 @@ for (const width of [390, 768, 1366]) {
     for (const control of [input, select, search]) await expect(control).toHaveCSS('border-top-color', border);
     await expect(page.locator('tbody [data-slot="table-row"]').first()).toHaveCSS('border-bottom-color', border);
     await expect(page.locator('[data-slot="card"]').first()).toHaveCSS('box-shadow', /rgb\(222, 226, 230\)/);
-    // Botões de filtro no cinza claro dos botões do Astrea, sem borda, com o texto no cinza 600 (AA sobre o fundo).
-    await expect(filter).toHaveCSS('background-color', await themeColor(page, '--secondary'));
-    await expect(filter).toHaveCSS('color', await themeColor(page, '--secondary-foreground'));
+    // Botões de filtro em pílula branca de borda cinza-clara, com o texto na cor do texto (31/12/2026).
+    await expect(filter).toHaveCSS('background-color', await themeColor(page, '--card'));
+    await expect(filter).toHaveCSS('color', await themeColor(page, '--foreground'));
     await expect(filter).toHaveCSS('text-transform', 'none');
-    for (const control of [input, select, button, filter]) await expect(control).toHaveCSS('border-radius', '8px');
+    for (const control of [input, select]) await expect(control).toHaveCSS('border-radius', '8px');
+    for (const control of [button, filter]) await expect(control).toHaveCSS('border-radius', '999px');
     // Botão primário em Marinho no tema claro (D-31).
     await expect(button).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
     await expect(button).toHaveCSS('color', await themeColor(page, '--primary-foreground'));

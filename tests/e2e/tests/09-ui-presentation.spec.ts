@@ -16,11 +16,11 @@ test('cabeçalho, indicador de alertas e seletor compacto', async ({ page }, inf
   await expect(add.locator('[data-slot="button-label"]')).toHaveCSS('transform', 'none');
   await expect(add.locator('[data-symbol="angle-down"]')).toBeVisible();
   await expect(add).toHaveCSS('height', '36px');
-  await expect(add).toHaveCSS('border-radius', '8px');
+  await expect(add).toHaveCSS('border-radius', '999px');
   await expect(add).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
-  // Pesquisa do cabeçalho com o raio padrão dos campos.
+  // Pesquisa do cabeçalho em pílula.
   const searchFrame = banner.getByRole('search', { name: 'Pesquisa global' }).locator('[data-field-frame]');
-  await expect(searchFrame).toHaveCSS('border-radius', '8px');
+  await expect(searchFrame).toHaveCSS('border-radius', '999px');
   // Sem recuo próprio no quadro (desde 28/11/2026): a lupa fica a 12 px da borda, como nas buscas das páginas.
   for (const edge of ['padding-left', 'padding-right']) await expect(searchFrame).toHaveCSS(edge, '0px');
   await expect(searchFrame.locator('[data-slot="input-group-addon"]').first()).toHaveCSS('padding-left', '12px');

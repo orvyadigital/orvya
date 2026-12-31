@@ -136,15 +136,10 @@ describe('campo de busca', () => {
     const box = container.querySelector<HTMLElement>('[data-slot="search-box"]')!;
     expect(box.classList.contains('w-(--size-search-box-w)')).toBe(true);
     const group = () => container.querySelector('[data-slot="input-group"]')!;
-    // Páginas (padrão, desde 29/11/2026): o fundo cinza claro do botão Filtrar, sem borda; no hover e no foco só
-    // aparece uma borda cinza, com o mesmo fundo (30/12/2026).
+    // Páginas (padrão, desde 29/11/2026): o desenho do botão Filtrar, branco com a borda cinza-clara (31/12/2026);
+    // no hover e no foco só a borda escurece.
     expect(box.dataset.appearance).toBe('filled');
-    for (const className of [
-      'bg-secondary',
-      'dark:bg-secondary',
-      'border-transparent',
-      'text-secondary-foreground',
-    ])
+    for (const className of ['bg-card', 'dark:bg-card', 'border-border', 'text-foreground'])
       expect(group().classList.contains(className), className).toBe(true);
     expect([...group().classList].some((className) => /^hover:border-/.test(className))).toBe(true);
     expect([...group().classList].some((className) => /^focus-within:border-/.test(className))).toBe(true);

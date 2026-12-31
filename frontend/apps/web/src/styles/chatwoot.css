@@ -67,21 +67,7 @@
   filter: brightness(1.1);
 }
 
-/* Filtro: o mesmo layout dos botões só de ícone (05/12/2026): cinza claro, hover um pouco mais escuro e o raio dos controles. */
-:is([data-slot='button'], .group\/button)[data-variant='filter'] {
-  border-color: transparent;
-  background-color: var(--secondary);
-  color: var(--foreground);
-  border-radius: var(--identity-radius-control);
-}
-:is([data-slot='button'], .group\/button)[data-variant='filter']:is(:hover, [aria-expanded='true']):not(
-    :disabled,
-    [aria-disabled='true']
-  ) {
-  background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
-}
-
-/* Neutros (outline e secundário) só de ícone, com opção marcada ou da paginação: o mesmo layout dos filtros (05/12/2026),
+/* Neutros (outline e secundário) com opção marcada ou da paginação (05/12/2026):
    cinza claro sem borda, hover um pouco mais escuro e o raio dos controles. Os com texto vêm na regra seguinte. */
 :is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']) {
   border-color: transparent;
@@ -96,18 +82,22 @@
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
-/* Primário e destrutivo compactos ("Salvar", "Excluir"): em pílula, com a cor de sempre (31/12/2026, pedido do dono). Os
-   grandes (`lg`) seguem com o raio dos controles. */
-:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='destructive']):is(
-    [data-size='xs'],
-    [data-size='sm']
+/* Primário e destrutivo ("Salvar", "Excluir"): em pílula em todos os tamanhos, com a cor de sempre (31/12/2026, pedido do
+   dono). */
+:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='destructive']):not(
+    [data-size='inline']
   ) {
   border-radius: 999px;
 }
 
-/* Neutros com texto ("Alterar", "Informar", "Exportar"): em pílula, com o fundo branco e a borda cinza-clara (31/12/2026,
-   pedido do dono; antes, cinza claro sem borda). Os filtros (`filter`) e a paginação seguem no cinza. */
-:is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):not(
+/* Neutros com texto ("Alterar", "Exportar") e o Filtrar: em pílula, com o fundo branco e a borda cinza-clara (31/12/2026,
+   pedido do dono; antes, cinza claro sem borda). É o mesmo desenho dos botões só de ícone (logo abaixo) e da pesquisa das
+   páginas. A paginação segue no cinza. */
+:is([data-slot='button'], .group\/button):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter']
+  ):not(
     [data-size^='icon'],
     [data-size='inline'],
     [aria-pressed],
@@ -118,7 +108,11 @@
   background-color: var(--card);
   border-radius: 999px;
 }
-:is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):not(
+:is([data-slot='button'], .group\/button):is(
+    [data-variant='outline'],
+    [data-variant='secondary'],
+    [data-variant='filter']
+  ):not(
     [data-size^='icon'],
     [data-size='inline'],
     [aria-pressed],
@@ -128,20 +122,55 @@
   background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 4%);
 }
 
-/* Só nos modais, gavetas e confirmações (24/12/2026, pedido do dono): os botões cinza ficam sem fundo, com a borda no cinza
-   que era o do fundo; esse cinza volta como fundo no hover. */
-:is([data-slot='dialog-content'], [data-slot='drawer-content'], [data-slot='alert-dialog-content']) {
-  --modal-secondary-border: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
-  --modal-secondary-bg: transparent;
-  --modal-secondary-hover: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+/* Só de ícone: o mesmo desenho, em círculo. Ficam de fora os que o global.css já poupa, os do topo do app, as setas de
+   período, os de dentro dos campos, os sem fundo e os do WhatsApp e do Orvya IA, que têm desenho próprio. */
+:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
+    [data-size='icon-xs'],
+    [data-size='icon-sm'],
+    [data-size='icon-lg']
+  ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
+    [data-slot='calendar'] *,
+    [data-slot='modal-header-actions'] *,
+    [data-app-header] *,
+    [data-slot='period-nav'] *,
+    [data-field-frame] *,
+    [data-slot='pagination'] *,
+    .rdp-nav *,
+    [class*='captain-'] *,
+    .wa-chat *,
+    .wa-dialog *,
+    [class*='bg-transparent!'],
+    .close-button,
+    .no-fill
+  ) {
+  border-color: var(--border);
+  background-color: var(--card) !important;
+  border-radius: 999px !important;
 }
-/* Painel de filtros: o "Cancelar" segue no cinza, como o botão Filtrar. */
-[data-filter-panel] {
-  --modal-secondary-border: transparent;
-  --modal-secondary-bg: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
+    [data-size='icon-xs'],
+    [data-size='icon-sm'],
+    [data-size='icon-lg']
+  ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
+    [data-slot='calendar'] *,
+    [data-slot='modal-header-actions'] *,
+    [data-app-header] *,
+    [data-slot='period-nav'] *,
+    [data-field-frame] *,
+    [data-slot='pagination'] *,
+    .rdp-nav *,
+    [class*='captain-'] *,
+    .wa-chat *,
+    .wa-dialog *,
+    [class*='bg-transparent!'],
+    .close-button,
+    .no-fill
+  ):is(:hover:not(:disabled, [aria-disabled='true']), [aria-expanded='true']) {
+  background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 4%) !important;
 }
-/* Ações secundárias desses grupos ("Cancelar", "Fechar"): nas páginas,
-   a pílula branca acima; nos modais e no painel de filtros, o que as variáveis dizem. */
+
+/* Ações secundárias desses grupos ("Cancelar", "Fechar"), nas páginas, nos modais e no painel de filtros: a mesma
+   pílula branca. */
 :is(
     :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
@@ -152,8 +181,8 @@
     [data-variant='filter'],
     [data-variant='cancel']
   ):not([data-size^='icon'], [data-size='inline']) {
-  border-color: var(--modal-secondary-border, var(--border));
-  background: var(--modal-secondary-bg, var(--card));
+  border-color: var(--border);
+  background: var(--card);
   color: var(--foreground);
   box-shadow: none;
 }
@@ -170,7 +199,7 @@
     :disabled,
     [aria-disabled='true']
   ) {
-  background: var(--modal-secondary-hover, color-mix(in srgb, var(--muted-foreground) 22%, transparent));
+  background: color-mix(in oklch, var(--card), var(--ink-neutral) 4%);
   color: var(--foreground);
 }
 
@@ -236,17 +265,17 @@
 [data-slot='search-box'][data-appearance] [data-slot='input-group-addon'] [data-slot='button'][data-size] {
   border-radius: 999px !important;
 }
-/* Pesquisa das páginas: a busca do cabeçalho das listas do Chatwoot — sem borda em repouso, fundo alpha-2. */
+/* Pesquisa das páginas: o desenho dos botões neutros, com o fundo branco e a borda cinza-clara (31/12/2026, pedido do dono;
+   antes, cinza claro sem borda). */
 [data-slot='search-box'][data-appearance='filled'] [data-field-frame] {
-  border-color: transparent;
-  background-color: var(--cw-alpha-2);
+  border-color: var(--border);
+  background-color: var(--card);
   color: var(--foreground);
 }
-/* No hover e no foco, o fundo não muda: aparece uma borda cinza, um pouco mais escura que ele (30/12/2026, pedido do dono;
-   antes, o fundo escurecia). */
+/* No hover e no foco, o fundo não muda: só a borda escurece. */
 [data-slot='search-box'][data-appearance='filled']
   [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
-  border-color: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
+  border-color: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
   box-shadow: none;
 }
 [data-slot='search-box'][data-appearance='filled'] [data-slot='input-group-control']::placeholder {

@@ -666,7 +666,7 @@
    busca do cabeçalho (`appearance="outline"`) segue a moldura dos campos. */
 [data-slot='search-box'][data-appearance='filled']
   [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
-  border-color: color-mix(in srgb, var(--muted-foreground) 22%, transparent);
+  border-color: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
   box-shadow: none;
   outline: none;
 }
