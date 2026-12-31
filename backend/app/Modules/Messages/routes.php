@@ -17,6 +17,8 @@ Route::get('quick-replies/{id}/file', [M::class, 'quickReplyFile']);
 
 Route::get('messages', [M::class, 'list']);
 Route::get('messages/context', [M::class, 'context']);
+
+// "Enviar mensagem" saiu da web e do código dos aplicativos em 31/12/2026: só os já instalados ainda usam estas quatro.
 Route::post('messages/render', [M::class, 'render']);
 Route::post('messages/email', [M::class, 'email']);
 Route::post('messages/whatsapp', [M::class, 'whatsapp']);

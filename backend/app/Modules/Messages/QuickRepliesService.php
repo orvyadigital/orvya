@@ -19,7 +19,7 @@ use Throwable;
 
 /**
  * Respostas rápidas usadas com a barra nas conversas do WhatsApp: os mesmos `MessageTemplate` do tipo `QUICK` de
- * Configurações › Modelos de mensagem, com atalho e anexo. São do escritório inteiro: quem atende algum número cria e
+ * Configurações › Respostas rápidas, com atalho e anexo. São do escritório inteiro: quem atende algum número cria e
  * edita as próprias; administradores, todas.
  */
 class QuickRepliesService

@@ -2,7 +2,6 @@ import { SettingsActions } from '@/components/SettingsSection';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Badge,
   Button,
   COLUMN_WIDTH,
   EmptyState,
@@ -12,7 +11,6 @@ import {
   CircleIconButton,
   Modal,
   ModalActions,
-  Segmented,
   Table,
   Textarea,
   TextInput,
@@ -21,14 +19,11 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { cleanShortcut, SHORTCUT_MAX } from '@/modules/whatsapp/shortcut';
-import { refreshTemplates, useMessageTemplates, type MessageTemplate, type MessageTemplateKind } from './api';
+import { refreshTemplates, useMessageTemplates, type MessageTemplate } from './api';
 
-const KIND_LABEL: Record<MessageTemplateKind, string> = { TEMPLATE: 'Modelo', QUICK: 'Resposta rápida' };
-
-/** Configurações › Modelos de mensagem: textos prontos para "Enviar mensagem" no contato e no processo. */
-export default function MessageTemplatesTab() {
+/** Configurações › Respostas rápidas: os textos que a barra (/) traz nas conversas do WhatsApp. */
+export default function QuickRepliesTab() {
   const templates = useMessageTemplates();
   const toast = useToast();
   const confirm = useConfirm();
@@ -36,10 +31,10 @@ export default function MessageTemplatesTab() {
   const [modal, setModal] = useState<MessageTemplate | 'new' | null>(null);
   const remove = useMutation({
     mutationFn: (id: string) => api.del(`/message-templates/${id}`),
-    onMutate: () => toast.loading('Excluindo modelo…'),
+    onMutate: () => toast.loading('Excluindo resposta rápida…'),
     onSuccess: (_r, _v, id) => {
       refreshTemplates(qc);
-      toast.success('Modelo excluído.', { id });
+      toast.success('Resposta rápida excluída.', { id });
     },
     onError: (error, _v, id) => toast.error(errorMessage(error), { id }),
   });
@@ -47,15 +42,15 @@ export default function MessageTemplatesTab() {
     <>
       <SettingsActions>
         <Button icon={<Icon name="plus" />} onClick={() => setModal('new')}>
-          Novo modelo
+          Nova resposta rápida
         </Button>
       </SettingsActions>
       {templates.isError ? (
         <ErrorCard error={templates.error} onRetry={() => templates.refetch()} />
       ) : (
         <Table<MessageTemplate>
-          caption="Modelos de mensagem"
-          rows={templates.data ?? []}
+          caption="Respostas rápidas"
+          rows={(templates.data ?? []).filter((t) => t.kind === 'QUICK')}
           loading={templates.isLoading}
           rowKey={(t) => t.id}
           onRowClick={setModal}
@@ -74,19 +69,10 @@ export default function MessageTemplatesTab() {
               ),
             },
             {
-              key: 'kind',
-              header: 'Tipo',
-              render: (t) => (
-                <Badge tone={t.kind === 'QUICK' ? 'info' : 'neutral'}>{KIND_LABEL[t.kind]}</Badge>
-              ),
-            },
-            {
               key: 'body',
               header: 'Texto',
               width: COLUMN_WIDTH.primary,
-              render: (t) => (
-                <span className="line-clamp-2 text-muted-foreground">{t.subject ?? t.body}</span>
-              ),
+              render: (t) => <span className="line-clamp-2 text-muted-foreground">{t.body}</span>,
             },
           ]}
           actions={(t) => (
@@ -100,7 +86,7 @@ export default function MessageTemplatesTab() {
                 onClick={async () => {
                   if (
                     await confirm({
-                      title: 'Excluir modelo',
+                      title: 'Excluir resposta rápida',
                       message: `Excluir “${t.name}”? As mensagens já enviadas continuam no histórico.`,
                       confirmLabel: 'Excluir',
                       danger: true,
@@ -117,47 +103,37 @@ export default function MessageTemplatesTab() {
             <EmptyState
               compact
               illustration="settings"
-              title="Nenhum modelo cadastrado"
-              description="Crie modelos como Boas-vindas ou Documentos pendentes."
+              title="Nenhuma resposta rápida"
+              description="Crie textos como Boas-vindas ou Documentos pendentes."
             />
           }
         />
       )}
       {modal && (
-        <MessageTemplateModal template={modal === 'new' ? undefined : modal} onClose={() => setModal(null)} />
+        <QuickReplyModal template={modal === 'new' ? undefined : modal} onClose={() => setModal(null)} />
       )}
     </>
   );
 }
 
-function MessageTemplateModal({ template, onClose }: { template?: MessageTemplate; onClose: () => void }) {
+function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const [kind, setKind] = useState<MessageTemplateKind>(template?.kind ?? 'TEMPLATE');
   const [name, setName] = useState(template?.name ?? '');
-  const [subject, setSubject] = useState(template?.subject ?? '');
-  const whatsapp = useWhatsAppEnabled();
   const [shortcut, setShortcut] = useState(template?.shortcut ?? '');
   const [body, setBody] = useState(template?.body ?? '');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const save = useMutation({
     mutationFn: () => {
-      const payload = {
-        kind,
-        name,
-        subject: kind === 'QUICK' ? null : subject || null,
-        body,
-        // Só com o campo na tela: sem ele, o atalho salvo fica como está.
-        ...(kind === 'QUICK' && whatsapp ? { shortcut: shortcut || null } : {}),
-      };
+      const payload = { kind: 'QUICK', name, subject: null, body, shortcut: shortcut || null };
       return template
         ? api.put<MessageTemplate>(`/message-templates/${template.id}`, payload)
         : api.post<MessageTemplate>('/message-templates', payload);
     },
-    onMutate: () => toast.loading('Salvando modelo…'),
+    onMutate: () => toast.loading('Salvando resposta rápida…'),
     onSuccess: (_r, _v, id) => {
       refreshTemplates(qc);
-      toast.success('Modelo salvo.', { id });
+      toast.success('Resposta rápida salva.', { id });
       onClose();
     },
     onError: (e, _v, id) => {
@@ -177,7 +153,7 @@ function MessageTemplateModal({ template, onClose }: { template?: MessageTemplat
     <Modal
       open
       onClose={onClose}
-      title={template ? 'Editar modelo' : 'Novo modelo'}
+      title={template ? 'Editar resposta rápida' : 'Nova resposta rápida'}
       footer={
         <ModalActions
           onCancel={onClose}
@@ -189,15 +165,6 @@ function MessageTemplateModal({ template, onClose }: { template?: MessageTemplat
       }
     >
       <FormStack>
-        <Segmented<MessageTemplateKind>
-          ariaLabel="Tipo"
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'TEMPLATE', label: 'Modelo' },
-            { value: 'QUICK', label: 'Resposta rápida' },
-          ]}
-        />
         <Field label="Nome" required htmlFor="mt-name" error={errors.name}>
           <TextInput
             id="mt-name"
@@ -207,33 +174,21 @@ function MessageTemplateModal({ template, onClose }: { template?: MessageTemplat
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        {kind === 'QUICK' && whatsapp && (
-          <Field
-            label="Atalho no WhatsApp"
-            htmlFor="mt-shortcut"
-            error={errors.shortcut}
-            hint="Nas conversas do CRM, digite / e o atalho."
-          >
-            <TextInput
-              id="mt-shortcut"
-              value={shortcut}
-              maxLength={SHORTCUT_MAX}
-              autoComplete="off"
-              invalid={!!errors.shortcut}
-              onChange={(e) => setShortcut(cleanShortcut(e.target.value))}
-            />
-          </Field>
-        )}
-        {kind === 'TEMPLATE' && (
-          <Field label="Assunto" htmlFor="mt-subject" error={errors.subject} hint="Usado no e-mail.">
-            <TextInput
-              id="mt-subject"
-              value={subject}
-              maxLength={200}
-              onChange={(e) => setSubject(e.target.value)}
-            />
-          </Field>
-        )}
+        <Field
+          label="Atalho no WhatsApp"
+          htmlFor="mt-shortcut"
+          error={errors.shortcut}
+          hint="Nas conversas do CRM, digite / e o atalho."
+        >
+          <TextInput
+            id="mt-shortcut"
+            value={shortcut}
+            maxLength={SHORTCUT_MAX}
+            autoComplete="off"
+            invalid={!!errors.shortcut}
+            onChange={(e) => setShortcut(cleanShortcut(e.target.value))}
+          />
+        </Field>
         <Field
           label="Texto"
           required

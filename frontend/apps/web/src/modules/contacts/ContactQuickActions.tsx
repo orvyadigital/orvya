@@ -1,15 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CircleIconButton, Dropdown, Icon, type MenuItem } from '@orvya/ui';
 import { useQuickAdd, type QuickAddContext } from '@/app/quickAdd';
 import { Labeled, QuickAction, QuickActionBar } from '@/components/QuickActions';
 import { usePerms } from '@/lib/auth';
-import { SendMessageModal } from '@/modules/messages/SendMessageModal';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
 
 /**
- * O que mais se faz com um contato, a um clique: conversar, escrever e criar já ligado a ele. A mesma fila aparece na
+ * O que mais se faz com um contato, a um clique: conversar e criar já ligado a ele. A mesma fila aparece na
  * prévia da lista e no cartão do contato da ficha, que ainda passa as etiquetas e, em `more`, o
  * que mais se cria a partir dele.
  */
@@ -28,7 +27,6 @@ export function ContactQuickActions({
   const navigate = useNavigate();
   const odsign = useOdsignEnabled();
   const whatsapp = useWhatsAppSend();
-  const [writing, setWriting] = useState(false);
   if (perms.readOnly) return null;
   const canCreate = perms.can('records.create');
   return (
@@ -48,12 +46,6 @@ export function ContactQuickActions({
           }
         />
       )}
-      <QuickAction
-        icon="paper-plane"
-        label="Enviar mensagem"
-        text="Mensagem"
-        onClick={() => setWriting(true)}
-      />
       {perms.canCreateActivity('TASK') && (
         <QuickAction
           icon="check-square"
@@ -100,7 +92,6 @@ export function ContactQuickActions({
           />
         </Labeled>
       )}
-      {writing && <SendMessageModal contactId={context.contactId} onClose={() => setWriting(false)} />}
       {whatsapp.dialog}
     </QuickActionBar>
   );

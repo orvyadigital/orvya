@@ -114,7 +114,7 @@ Web Push próprio, sem serviço de terceiros além do servidor de cada navegador
 
 ## Respostas rápidas
 
-São os `MessageTemplate` do tipo `QUICK`, os mesmos de Configurações › Modelos de mensagem, com `shortcut` (único no escritório, sem diferenciar maiúsculas) e `attachment`. Quem atende algum número cria, e edita as próprias; administradores, todas. A tela e os aplicativos que não mandam o atalho não o apagam.
+São os `MessageTemplate` do tipo `QUICK`, os mesmos de Configurações › Respostas rápidas, com `shortcut` (único no escritório, sem diferenciar maiúsculas) e `attachment`. Quem atende algum número cria, e edita as próprias; administradores, todas. A tela e os aplicativos que não mandam o atalho não o apagam.
 
 A `/` abre a lista no começo da mensagem ou depois de um espaço. A prévia de cada resposta já aparece formatada (`FormattedLine`). O texto entra na caixa já preenchido; variável sem dado segura o envio. Vale também na legenda dos arquivos (`useSlashReplies.tsx`, comum às duas), só com o texto da resposta, sem o anexo dela.
 

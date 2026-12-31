@@ -6,11 +6,8 @@ import { relative } from '@/lib/format';
 import { useContactOverview } from '@/modules/contacts/useContactOverview';
 import { keys, useWhatsAppEnabled, type Conversation } from '@/modules/whatsapp/api';
 
-/**
- * Conversas do WhatsApp do contato ou vinculadas ao processo, no alto da aba Mensagens: um clique leva à conversa. Sem
- * conversa, nada aparece.
- */
-export function WhatsAppConversations({ contactId, matterId }: { contactId?: string; matterId?: string }) {
+/** Conversas do WhatsApp do contato ou vinculadas ao processo. */
+export function useRecordConversations({ contactId, matterId }: { contactId?: string; matterId?: string }) {
   const enabled = useWhatsAppEnabled();
   // Uma API anterior ignora o processo e devolveria todas as conversas.
   const byMatter = useContactOverview();
@@ -21,7 +18,11 @@ export function WhatsAppConversations({ contactId, matterId }: { contactId?: str
       api.get<{ items: Conversation[] }>('/whatsapp/conversations', { box: 'ANY', ...target }, { signal }),
     enabled: enabled && !!target,
   });
-  const items = list.data?.items ?? [];
+  return { items: list.data?.items ?? [], loading: list.isLoading };
+}
+
+/** As conversas no alto da aba Mensagens: um clique leva à conversa. Sem conversa, nada aparece. */
+export function WhatsAppConversations({ items }: { items: Conversation[] }) {
   if (!items.length) return null;
   return (
     <section aria-label="Conversas do WhatsApp">

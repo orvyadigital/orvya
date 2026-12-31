@@ -4,11 +4,11 @@ import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuer
 import { keys } from '@/modules/whatsapp/api';
 
 export type MessageChannel = 'EMAIL' | 'WHATSAPP';
-export type MessageTemplateKind = 'TEMPLATE' | 'QUICK';
 
 export interface MessageTemplate {
   id: string;
-  kind: MessageTemplateKind;
+  /** `TEMPLATE` é dos modelos do antigo "Enviar mensagem", que a tela não mostra mais. */
+  kind: 'TEMPLATE' | 'QUICK';
   name: string;
   /** Atalho da resposta rápida nas conversas do WhatsApp, sem a barra. Ausente numa API anterior. */
   shortcut?: string | null;
@@ -44,7 +44,7 @@ export interface MessageContext {
 
 const messageTemplatesKey = ['messages', 'templates'] as const;
 
-/** Modelos e respostas rápidas são o mesmo cadastro, lido por duas consultas: mudou um, atualizam as duas. */
+/** As respostas rápidas são lidas por duas consultas, a das Configurações e a da conversa: mudou uma, atualizam as duas. */
 export function refreshTemplates(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: messageTemplatesKey });
   void qc.invalidateQueries({ queryKey: keys.quickReplies });

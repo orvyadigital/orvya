@@ -596,20 +596,7 @@ export default function MatterDetailPage() {
           )}
           {tab === 'documents' && <MatterDocumentsTab matterId={m.id} onAdd={add} canAdd={!perms.readOnly} />}
           {tab === 'financial' && <MatterFinancialTab data={data} onEdit={beginEdit} onAdd={add} />}
-          {tab === 'messages' && (
-            <MessagesTab
-              matterId={m.id}
-              // Clientes primeiro: são os destinatários de quase todas as mensagens do processo.
-              contacts={[...m.parties]
-                .sort(
-                  (a, b) =>
-                    Number(b.isMainClient) - Number(a.isMainClient) ||
-                    Number(b.isClient) - Number(a.isClient),
-                )
-                .filter((p, i, all) => all.findIndex((x) => x.contactId === p.contactId) === i)
-                .map((p) => ({ id: p.contactId, name: p.contactName }))}
-            />
-          )}
+          {tab === 'messages' && <MessagesTab matterId={m.id} />}
           {tab === 'comments' && <CommentsPanel entity="MATTER" id={m.id} />}
           {tab === 'data' && (
             <MatterOverview data={data} onEdit={beginEdit} onAdd={add} onNavigate={navigateTab} />

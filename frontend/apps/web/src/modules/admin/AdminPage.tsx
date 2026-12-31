@@ -10,7 +10,7 @@ const TeamsTab = lazy(() => import('./TeamsTab'));
 const AccessTab = lazy(() => import('./AccessTab'));
 const TablesTab = lazy(() => import('./TablesTab'));
 const TagsTab = lazy(() => import('./TagsTab'));
-const MessageTemplatesTab = lazy(() => import('../messages/MessageTemplatesTab'));
+const QuickRepliesTab = lazy(() => import('../messages/QuickRepliesTab'));
 const HolidaysTab = lazy(() => import('./HolidaysTab'));
 const CaptainTab = lazy(() => import('./CaptainTab'));
 
@@ -42,7 +42,7 @@ export default function AdminPage() {
 
           {tab === 'tables' && <TablesTab />}
           {tab === 'tags' && <TagsTab />}
-          {tab === 'messages' && <MessageTemplatesTab />}
+          {tab === 'messages' && <QuickRepliesTab />}
           {tab === 'holidays' && <HolidaysTab />}
           {tab === 'captain' && <CaptainTab />}
         </Suspense>

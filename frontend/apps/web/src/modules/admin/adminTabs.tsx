@@ -12,6 +12,7 @@ import {
 import { ClaudeIcon } from '@/modules/captain/claude/ClaudeIcon';
 import { INTEGRATIONS_PATH, integrationHref, useIntegrations } from '@/modules/integrations/catalog';
 import { useIaName } from '@/modules/captain/brand';
+import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 
 /** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
 export const TABLE_SECTIONS: {
@@ -142,6 +143,7 @@ export function useAdminTabItems(): AdminTabItem[] {
   const captain = useCaptainStatus(admin);
   const sections = useAdminSections();
   const integrations = useIntegrations();
+  const whatsapp = useWhatsAppEnabled();
   const items: Omit<AdminTabItem, 'groupLabel' | 'sectionMenu'>[] = [
     {
       key: 'profile',
@@ -281,10 +283,10 @@ export function useAdminTabItems(): AdminTabItem[] {
     {
       key: 'messages',
       group: 'records',
-      label: 'Modelos de mensagem',
-      description:
-        'Textos prontos para e-mail e WhatsApp, com variáveis como {{cliente.nome}}. Envio sempre individual.',
+      label: 'Respostas rápidas',
+      description: 'Textos prontos para as conversas do WhatsApp, com variáveis como {{cliente.nome}}.',
       icon: <Icon name="comments" />,
+      hidden: !whatsapp,
     },
     { key: 'tables', group: 'records', label: 'Tabelas', icon: <Icon name="table" /> },
     {

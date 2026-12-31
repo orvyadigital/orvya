@@ -29,7 +29,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Efi` | Cobranças, extrato e certificado da Efí |
 | `Dashboards` | Painéis de produtividade, estratégia e comparação |
 | `Reports` | Exportações e impressões dos relatórios |
-| `Messages` | Mensagens ao cliente, os modelos delas e as respostas rápidas das conversas do WhatsApp |
+| `Messages` | Respostas rápidas das conversas do WhatsApp e histórico do antigo "Enviar mensagem" (o envio saiu das telas em 31/12/2026; as rotas atendem os aplicativos já instalados) |
 | `Comments` | Comentários e quem acompanha cada registro |
 | `History` | Histórico de alterações e volta a um valor anterior |
 | `Tags` | Etiquetas |
