@@ -7,9 +7,9 @@ import { useCodeTimer } from '@/lib/useCodeTimer';
 import {
   AccessActions,
   AccessCard,
-  AccessHeaderLink,
   AccessHeading,
   AccessPage,
+  AccessPrompt,
   PasswordTips,
 } from './AccessFrame';
 import { carriedEmail } from './accessData';
@@ -18,21 +18,14 @@ import { PREVIEW_EMAIL, useAccessPreview, type AccessPreviewScreen } from './acc
 type ResetRequest = PasswordResetChallenge & { email: string };
 type NewPassword = { password: string; confirm: string };
 
-/** "Lembrou a senha? Entrar", abaixo do formulário; na prévia do Super Admin, passa para a tela de login da prévia. */
-function LoginAside() {
+/** "Lembrou a senha? Entrar", acima do cartão; na prévia do Super Admin, passa para a tela de login da prévia. */
+function LoginPrompt() {
   const preview = useAccessPreview();
   return (
-    <>
-      Lembrou a senha?{' '}
-      <Link to="/login" onClick={() => preview?.go('login')}>
-        Entrar
-      </Link>
-    </>
+    <AccessPrompt text="Lembrou a senha?" to="/login" action="Entrar" onClick={() => preview?.go('login')} />
   );
 }
-const loginAside = <LoginAside />;
-/** "Entrar" no canto direito do topo (modelo do Cloudflare, 17/12/2026). */
-const loginHeader = <AccessHeaderLink to="/login">Entrar</AccessHeaderLink>;
+const loginPrompt = <LoginPrompt />;
 
 /** A senha nova também troca o link da agenda (iCal): a assinatura feita em outro calendário para de atualizar. */
 const RESET_DONE =
@@ -222,7 +215,7 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
     }
   };
   return (
-    <AccessPage brand="login" headerEnd={loginHeader} aside={loginAside}>
+    <AccessPage brand="login" prompt={loginPrompt}>
       <AccessCard
         progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -301,7 +294,7 @@ function CodeStep({
     }
   };
   return (
-    <AccessPage brand="login" headerEnd={loginHeader} aside={loginAside}>
+    <AccessPage brand="login" prompt={loginPrompt}>
       <AccessCard
         progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -380,7 +373,7 @@ function NewPasswordStep({
   onCodeRejected: (message: string) => void;
 }) {
   return (
-    <AccessPage brand="login" headerEnd={loginHeader} aside={loginAside}>
+    <AccessPage brand="login" prompt={loginPrompt}>
       <AccessCard
         progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
@@ -420,7 +413,7 @@ export function ResetPasswordPage() {
   const [draft, setDraft] = useState<NewPassword>({ password: '', confirm: '' });
   const preview = useAccessPreview();
   return (
-    <AccessPage brand="login" headerEnd={loginHeader} aside={loginAside}>
+    <AccessPage brand="login" prompt={loginPrompt}>
       <AccessCard labelledBy="reset-title">
         <AccessHeading id="reset-title" title="Criar nova senha">
           Depois de salvar, você entra com a senha nova em qualquer aparelho.

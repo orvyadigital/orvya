@@ -136,7 +136,7 @@ it('entra pelo cartão sem o mural de notícias e mostra a recusa da API junto d
   open('/login');
   const email = await screen.findByLabelText(/^E-mail/);
   expect(screen.queryByText(/Notícias/)).toBeNull();
-  expect(await screen.findByRole('link', { name: 'Teste grátis' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'Comece o teste grátis' })).toBeTruthy();
   vi.mocked(api.post).mockRejectedValueOnce(
     new ApiError(401, 'INVALID_CREDENTIALS', 'E-mail ou senha inválidos.'),
   );
@@ -233,9 +233,7 @@ it('celular recusado pela API volta à etapa da identidade com o aviso', async (
   fireEvent.click(await screen.findByRole('button', { name: 'Até 50 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'abc123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Começar meu teste grátis' }));
-  expect(
-    await screen.findByText('Informe um celular válido com DDD, como (45) 99999-9999.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Informe um celular válido com DDD, como (45) 99999-9999.')).toBeTruthy();
   expect((screen.getByLabelText(/Celular com DDD/) as HTMLInputElement).value).toBe('(45) 99999-1234');
 });
 

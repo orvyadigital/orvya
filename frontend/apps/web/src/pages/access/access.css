@@ -1,29 +1,39 @@
 /*
  * Telas de acesso (entrar, criar conta, recuperar a senha, convite, configuração inicial, instalação e páginas fora do
- * app) no modelo minimalista dos SaaS de referência (Vercel, Linear, Clerk, Stripe): fundo liso, a marca pequena no
- * topo à esquerda, uma coluna estreita centralizada sem cartão nem moldura, títulos grandes e o rodapé discreto. Campos,
- * botões e avisos são os mesmos das telas internas.
+ * app) no layout do login da RD Station (31/12/2026, pedido do dono), medido em accounts.rdstation.com: topo branco de
+ * 64 px, banner à esquerda (metade da tela menos 16 px), fundo cinza e, no centro da direita, a coluna de 412 px com a
+ * pergunta e o botão claro, o cartão branco (cantos de 16 px, respiro de 24 px, 16 no celular) e os links. Campos, botões,
+ * avisos, fonte e cores são os mesmos das telas internas.
  */
 .access-page {
+  display: flex;
+  flex-direction: column;
   min-height: 100svh;
-  background: var(--background);
+  background: var(--identity-gray-light);
   color: var(--foreground);
+}
+.dark .access-page {
+  background: var(--background);
 }
 .access-shell {
   position: relative;
   isolation: isolate;
   overflow: clip;
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
-  min-height: 100svh;
 }
 
 .access-header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  min-height: 4rem;
+  padding: 0 1rem 0 1.5rem;
+  background: var(--card);
 }
 .access-header-end {
   display: flex;
@@ -34,36 +44,273 @@
   display: inline-flex;
   border-radius: var(--radius-sm);
 }
-.access-brand svg {
-  width: 5.5rem;
-  height: auto;
-}
 
-.access-main {
+.access-body {
+  display: flex;
   flex: 1;
-  display: grid;
   min-width: 0;
 }
-
+.access-main {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  padding: 1.5rem 1rem;
+}
 .access-column {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  gap: 0.75rem;
   width: 100%;
+  max-width: 25.75rem;
   min-width: 0;
 }
 .access-column[data-size='xwide'] {
-  max-width: 44rem;
+  max-width: 47rem;
 }
 
-/* Sem cartão: o formulário fica direto no fundo, só com o respiro entre os blocos. */
+/* Acima do cartão: a pergunta na metade esquerda e o botão azul-claro na direita; no celular, um embaixo do outro. */
+.access-prompt {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  place-items: center;
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.5rem;
+  text-align: center;
+}
+.access-prompt-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: var(--identity-primary-100);
+  color: color-mix(in srgb, var(--identity-primary-700) 80%, var(--identity-navy));
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+.access-prompt-link:hover {
+  background: var(--identity-primary-200);
+}
+.dark .access-prompt-link {
+  background: var(--primary-soft);
+  color: var(--primary-soft-foreground);
+}
+.dark .access-prompt-link:hover {
+  background: var(--secondary);
+}
+.access-prompt-link:focus-visible {
+  outline: 1px solid var(--focus-outline);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
 .access-card {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1rem;
   min-width: 0;
-  color: var(--foreground);
+  padding: 1.5rem;
+  border-radius: 1rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--identity-navy) 14%, transparent);
   overflow-wrap: anywhere;
+}
+@media (max-width: 29.99rem) {
+  .access-prompt {
+    grid-template-columns: 1fr;
+  }
+  .access-card {
+    padding: 1rem;
+  }
+}
+
+/* ---- Banner: arte escura entre faixas brancas, com um recorte arredondado em dois cantos ---- */
+.access-banner {
+  display: none;
+  flex: none;
+  width: calc(50% - 1rem);
+  background: var(--card);
+}
+@media (min-width: 56rem) {
+  .access-banner {
+    display: block;
+  }
+}
+.access-banner-stage {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: calc(100svh - 4rem);
+  min-height: 40rem;
+  padding: 2rem 0;
+}
+.access-banner-art {
+  --notch: 1.5rem;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  padding: 5rem 1.5rem 5.5rem;
+  background:
+    linear-gradient(to top, var(--identity-navy) 12%, transparent 62%),
+    radial-gradient(70% 55% at 78% 22%, var(--identity-primary-700), transparent 72%),
+    radial-gradient(60% 45% at 18% 40%, var(--identity-primary-dark-soft), transparent 75%),
+    var(--identity-navy);
+  color: var(--identity-primary-foreground);
+}
+.access-banner-symbol {
+  position: absolute;
+  z-index: -1;
+  top: -3rem;
+  right: -9rem;
+  opacity: 0.14;
+}
+.access-banner-notch {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 3rem;
+  background: var(--card);
+  color: var(--card-foreground);
+  font-size: var(--text-xs);
+}
+.access-banner-notch[data-corner='top'] {
+  top: 0;
+  left: 0;
+  padding: 0 1.75rem 0.25rem 1.5rem;
+  border-end-end-radius: var(--notch);
+}
+.access-banner-notch[data-corner='bottom'] {
+  right: 0;
+  bottom: 0;
+  padding: 0.25rem 1.5rem 0 1.75rem;
+  border-start-start-radius: var(--notch);
+}
+.access-banner-notch strong {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+/* A curva da arte ao lado de cada recorte. */
+.access-banner-notch::after {
+  content: '';
+  position: absolute;
+  width: var(--notch);
+  height: var(--notch);
+}
+.access-banner-notch[data-corner='top']::after {
+  top: 0;
+  left: 100%;
+  background: radial-gradient(
+    circle at 100% 100%,
+    transparent calc(var(--notch) - 0.5px),
+    var(--card) var(--notch)
+  );
+}
+.access-banner-notch[data-corner='bottom']::after {
+  right: 100%;
+  bottom: 0;
+  background: radial-gradient(
+    circle at 0 0,
+    transparent calc(var(--notch) - 0.5px),
+    var(--card) var(--notch)
+  );
+}
+
+.access-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+.access-banner-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: flex-end;
+  gap: 0.375rem;
+  max-width: 100%;
+}
+.access-banner-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--identity-primary-foreground) 20%, transparent);
+  backdrop-filter: blur(8px);
+  font-size: var(--text-sm);
+}
+.access-banner-chip:last-child {
+  margin-inline-start: 0.75rem;
+}
+.access-banner-chip strong {
+  font-weight: 500;
+}
+.access-banner-chip small {
+  font-size: var(--text-xs);
+  color: var(--identity-primary-100);
+}
+.access-banner-dots {
+  height: 1.125rem;
+  margin-inline-start: 1.25rem;
+  border-inline-start: 3px dotted currentcolor;
+}
+.access-banner-title {
+  max-width: 36rem;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: clamp(1.625rem, 2.75vw, 2.5rem);
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: pretty;
+}
+.access-banner-title em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--identity-sky);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.14em;
+}
+.access-banner-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+.access-banner-modules {
+  display: grid;
+  gap: 0.5rem;
+  font-size: var(--text-xs);
+}
+.access-banner-modules ul {
+  display: flex;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.access-banner-modules li {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--identity-primary-foreground) 24%, transparent);
 }
 
 /* Andamento: "Etapa 2 de 4" e um traço fino por etapa. */
@@ -101,6 +348,10 @@
 .access-title {
   margin: 0;
   font-family: var(--font-heading);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: -0.01em;
   color: var(--foreground);
   text-wrap: balance;
 }
@@ -112,6 +363,11 @@
   text-wrap: pretty;
 }
 
+.access-title[data-large] {
+  font-size: 2.25rem;
+  line-height: 2.875rem;
+}
+
 /* Texto curto em negrito acima do aviso legal ("nada é cobrado sem você escolher um plano"). */
 .access-note {
   margin: 0;
@@ -121,81 +377,91 @@
   color: var(--secondary-foreground);
 }
 
+/* Aviso legal no tom atenuado; links no meio do texto, sublinhados além da cor (WCAG 1.4.1). */
 .access-legal {
   margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--muted-foreground);
 }
-/* Links no meio do texto: sublinhados, além da cor (WCAG 1.4.1). */
-.access-aside a,
-.access-inline-link {
+.access-legal a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.access-legal a:hover {
+  color: var(--foreground);
+}
+.access-inline-link,
+.access-legal .access-inline-link {
   color: var(--primary-text);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.access-aside a:hover,
-.access-inline-link:hover {
+.access-inline-link:hover,
+.access-legal .access-inline-link:hover {
   color: var(--primary-text-hover);
 }
-
-/* Frase abaixo do cartão ("Ainda não usa o Orvya? Crie sua conta"). */
-.access-aside {
+.access-help {
   margin: 0;
   text-align: center;
+  font-size: var(--text-sm);
+}
+.access-help a {
+  color: var(--primary-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.access-help a:hover {
+  color: var(--primary-text-hover);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
-/* Botões das telas de acesso (17/12/2026, pedido do dono): a ação principal no azul primário, as outras brancas com
-   contorno fino e fundo cinza claro no hover. As medidas estão no modelo do Cloudflare, abaixo. O botão largo do Google
-   (convite) é uma pílula de 44 px. */
-.access-card [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']) {
-  background: var(--background);
-  color: var(--foreground);
+/* Campos na mesma altura do botão principal (40 px). */
+.access-card [data-slot='input']:not([data-slot='input-group'] *),
+.access-card [data-slot='input-group'] {
+  height: var(--control-h-lg);
 }
-.access-card [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']):hover {
-  background: var(--identity-gray-light);
-}
+
+/* Google e Apple: pílulas de 40 px na largura do cartão, com o logo à esquerda e o texto no centro. Avisos (erro da Apple,
+   dentro do invólucro `contents` dela) ficam embaixo dos botões. */
 .access-card .gsi-material-button {
   max-width: none;
-  height: 44px;
   border-color: var(--border);
   border-radius: 999px;
-  font-weight: 600;
 }
-
-/* Google e Apple lado a lado, cada um com metade da linha, o logo e o nome. Avisos (erro da Apple, dentro do invólucro
-   `contents` dela) descem para a linha de baixo, na largura toda. */
 .access-social {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+  flex-direction: column;
+  gap: 0.625rem;
 }
 .access-social > .contents > :not(.access-social-tile) {
-  flex-basis: 100%;
   order: 1;
 }
-.access-social > .access-last-used {
-  display: flex;
-  flex: 1 1 0;
-  min-width: 0;
-}
 .access-social-tile {
-  display: inline-flex;
-  flex: 1 1 0;
+  position: relative;
+  display: flex;
   align-items: center;
   justify-content: center;
+  width: 100%;
   min-width: 0;
-  background: var(--background);
-  color: var(--foreground);
+  height: var(--control-h-lg);
+  padding: 0 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 500;
   text-decoration: none;
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
-.access-social-tile > svg {
-  flex: none;
-}
-.access-social-tile:hover:not(:disabled, [aria-disabled='true']) {
-  background: var(--identity-gray-light);
+.access-social-tile > :is(svg, .access-social-tile-badge) {
+  position: absolute;
+  left: 0.75rem;
 }
 /* Google em branco, com o texto escuro e contorno fino, e Apple em preto, com o texto branco (17/12/2026, pedido do
-   dono; de tarde o Google foi laranja). */
+   dono), nos dois temas. */
 .access-social-tile--google {
   background: #ffffff; /* lint-allow-hex */
   color: #171717; /* lint-allow-hex */
@@ -204,14 +470,13 @@
   background: #f5f5f5; /* lint-allow-hex */
 }
 .access-social-tile-badge {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #ffffff; /* lint-allow-hex */
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .access-social-tile--apple {
+  border-color: transparent;
   background: #000000; /* lint-allow-hex */
   color: #ffffff; /* lint-allow-hex */
 }
@@ -225,6 +490,24 @@
 .access-social-tile:is(:disabled, [aria-disabled='true'], [aria-busy='true']) {
   cursor: default;
   opacity: 0.6;
+}
+
+/* "ou" entre linhas. */
+.access-or {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.3125rem;
+  color: var(--muted-foreground);
+}
+.access-or::before,
+.access-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
 }
 
 /* "Voltar" à esquerda e a ação principal à direita, como nas etapas do Astrea. */
@@ -369,36 +652,41 @@
   }
 }
 
+/* Abaixo do cartão: documentos à esquerda, ajuda à direita e a assinatura no centro. */
 .access-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.25rem;
-  padding: 1.25rem clamp(1rem, 3vw, 2rem) 1.5rem;
+  display: grid;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 25.75rem;
+  margin: 0 auto;
+  padding: 0.25rem 1rem 0;
   color: var(--muted-foreground);
   font-size: var(--text-xs);
+  text-align: center;
 }
 .access-footer nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  font-weight: 600;
 }
 .access-footer a {
-  color: inherit;
+  color: var(--secondary-foreground);
   text-decoration: none;
 }
+.access-footer .access-footer-help {
+  margin-inline-start: auto;
+  color: var(--primary-text);
+  font-size: var(--text-sm);
+}
 .access-footer a:hover {
-  color: var(--foreground);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-
-@media (max-width: 29.99rem) {
-  .access-footer {
-    justify-content: center;
-    text-align: center;
-  }
+/* Na configuração inicial o rodapé fica fora da coluna. */
+.access-page > .access-footer {
+  padding-bottom: 1.5rem;
 }
 
 /* ---- Configuração inicial (/boas-vindas): etapas no topo e o cartão da etapa ---- */
@@ -492,7 +780,7 @@
 }
 .welcome-stage > .access-card {
   width: 100%;
-  max-width: 26rem;
+  max-width: 30rem;
 }
 .welcome-aside {
   display: none;
@@ -781,217 +1069,7 @@
   pointer-events: none;
 }
 
-/* ==========================================================================================================================
-   Modelo do login e do cadastro do Cloudflare (17/12/2026, pedido do dono), medido no próprio dash.cloudflare.com:
-   fundo #fafafa, coluna de 352 px (login) e 448 px (cadastro), título de 24/32 px (login, centralizado) e 30/36 px lint-allow-hex
-   (cadastro, à esquerda), controles de 40 px com cantos de 8 px e contorno de 1 px em sombra, rótulos de 14 px em 500,
-   "OU" em 12 px maiúsculo entre linhas e os links centralizados embaixo. Fica no fim do arquivo para prevalecer.
-   ========================================================================================================================== */
-:root:not(.dark) .access-page {
-  background: #fafafa; /* lint-allow-hex */
-}
-.access-page {
-  letter-spacing: -0.01em;
-}
-.access-header {
-  min-height: 5.75rem;
-  padding: 0.75rem 1rem 0 1.5rem;
-}
-.access-header-link {
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  background: var(--background);
-  color: var(--foreground);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 20px;
-  text-decoration: none;
-  box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 2px rgb(0 0 0 / 0.05); /* lint-allow-hex */
-}
-.access-header-link:hover {
-  background: var(--identity-gray-light);
-}
-.access-header-link:focus-visible {
-  outline: 1px solid var(--focus-outline);
-  box-shadow: 0 0 0 3px var(--focus-ring);
-}
-.access-main {
-  place-items: start center;
-  padding: 1.75rem 1rem 4rem;
-}
-.access-column {
-  gap: 1.5rem;
-  max-width: 22rem;
-}
-.access-column[data-size='wide'] {
-  max-width: 28rem;
-}
-.access-title {
-  font-size: 1.5rem;
-  line-height: 2rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.access-column[data-size='wide'] .access-title {
-  font-size: 1.875rem;
-  line-height: 2.25rem;
-}
-
-/* Campos: 40 px, cantos de 8 px, fundo branco e contorno de 1 px em sombra; rótulo em 14 px, 500, no tom do texto. */
-.access-card [data-slot='field-label'] {
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--foreground);
-}
-.access-card [data-slot='input']:not([data-slot='input-group'] *),
-.access-card [data-slot='input-group'] {
-  height: 40px;
-  border-color: transparent;
-  border-radius: 8px;
-  background: var(--background);
-  box-shadow: 0 0 0 1px var(--border);
-}
-.access-page .access-card [data-slot='input']:not([data-slot='input-group'] *):focus,
-.access-page .access-card [data-slot='input-group']:focus-within {
-  box-shadow:
-    0 0 0 1px var(--primary-action),
-    0 0 0 3px var(--focus-ring);
-}
-.access-card [data-slot='input-group'] [data-slot='input'] {
-  height: 38px;
-}
-
-/* Botões: 40 px, cantos de 8 px, 14 px em 500. */
-.access-card
-  [data-slot='button']:not(
-    [data-size^='icon'],
-    [data-size='inline'],
-    [data-variant='ghost'],
-    [data-variant='link']
-  ) {
-  height: 40px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  gap: 8px;
-}
-.access-card [data-slot='button']:is([data-variant='outline'], [data-variant='secondary']) {
-  border: 0;
-  box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 2px rgb(0 0 0 / 0.05); /* lint-allow-hex */
-}
-
-/* Google e Apple: lado a lado no login; empilhados e na largura toda no cadastro (`data-stack`). */
-.access-social {
-  gap: 8px;
-}
-.access-social[data-stack] {
-  flex-direction: column;
-}
-.access-social[data-stack] > *,
-.access-social[data-stack] > .contents > * {
-  flex: none;
-  width: 100%;
-}
-.access-social-tile {
-  height: 40px;
-  gap: 8px;
-  padding: 0 16px 0 14px;
-  border-width: 0;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  box-shadow:
-    0 0 0 1px var(--border),
-    0 1px 2px rgb(0 0 0 / 0.05); /* lint-allow-hex */
-}
-.access-social-tile--apple {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); /* lint-allow-hex */
-}
-.access-social-tile-badge {
-  width: 20px;
-  height: 20px;
-}
-
-/* "OU" entre linhas, em 12 px maiúsculo; sem texto, só a linha (cadastro). */
-.access-or {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted-foreground);
-}
-.access-or::before,
-.access-or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-.access-or[data-empty] {
-  gap: 0;
-}
-
-/* Links embaixo, centralizados: "Ainda não usa o Orvya? Teste grátis" e "Esqueceu a senha?". */
-.access-links {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.access-aside {
-  font-size: 14px;
-  color: var(--muted-foreground);
-}
-.access-aside a {
-  font-weight: 500;
-  text-decoration: none;
-}
-.access-aside a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.access-help {
-  margin: 0;
-  text-align: center;
-  font-size: 14px;
-}
-.access-help a {
-  color: var(--primary-text);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.access-help a:hover {
-  color: var(--primary-text-hover);
-}
-
-/* Aviso legal em 14 px, no tom do texto, com os links em cinza sublinhados. */
-.access-legal {
-  font-size: 14px;
-  line-height: 21px;
-  color: var(--foreground);
-}
-.access-legal a {
-  color: var(--muted-foreground);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.access-legal a:hover {
-  color: var(--foreground);
-}
-
-/* Confirmação de humano do Cloudflare (Turnstile) antes de criar a conta, como no cadastro do Cloudflare. */
+/* Confirmação de humano do Cloudflare (Turnstile) antes de criar a conta. */
 .access-human {
   display: flex;
   flex-direction: column;

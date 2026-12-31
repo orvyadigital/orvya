@@ -6,7 +6,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { ErrorCard } from '@/components/ErrorCard';
-import { AccessCard, AccessHeading, AccessOr, AccessPage, PasswordTips } from './AccessFrame';
+import { AccessCard, AccessHeading, AccessOr, AccessPage, AccessPrompt, PasswordTips } from './AccessFrame';
 import { useAccessSettings } from './accessData';
 
 type Invite = {
@@ -53,7 +53,7 @@ export function InvitePage() {
     );
   if (info.isError) {
     return (
-      <AccessPage brand="login" aside={<Link to="/login">Ir para o login</Link>}>
+      <AccessPage brand="login" prompt={<AccessPrompt text="Já tem acesso?" to="/login" action="Entrar" />}>
         <AccessCard>
           <ErrorCard
             title="Não foi possível abrir o convite."
@@ -104,15 +104,7 @@ export function InvitePage() {
   };
 
   return (
-    <AccessPage
-      brand="login"
-      size="wide"
-      aside={
-        <>
-          Já tem acesso? <Link to="/login">Entrar</Link>
-        </>
-      }
-    >
+    <AccessPage brand="login" prompt={<AccessPrompt text="Já tem acesso?" to="/login" action="Entrar" />}>
       <AccessCard labelledBy="invite-title">
         <AccessHeading id="invite-title" title={`Bem-vindo(a) ao ${invite.tenantName}`}>
           {invite.requiresGoogle

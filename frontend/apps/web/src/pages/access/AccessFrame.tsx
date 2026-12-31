@@ -5,28 +5,28 @@ import { Button, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { siteUrl } from '@/lib/siteLinks';
+import { AccessBanner } from './AccessBanner';
 import './access.css';
 
 /**
- * Página de acesso no modelo do login do Cloudflare (17/12/2026, pedido do dono): fundo cinza bem claro, a marca pequena
- * no topo à esquerda e, à direita, o atalho para criar a conta ou entrar (`headerEnd`, com `AccessHeaderLink`); uma
- * coluna estreita centralizada sem cartão e um rodapé discreto com os links legais.
- * `aside` é a frase logo abaixo do formulário ("Ainda não usa o Orvya? Teste grátis"). `brand` diz para onde a marca
- * leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o site.
+ * Página de acesso no layout do login da RD Station (31/12/2026, pedido do dono), com os componentes, a fonte e as cores
+ * do Orvya: faixa branca com a marca no topo; embaixo, o banner à esquerda (`AccessBanner`) e, à direita, sobre o cinza, a
+ * frase com o botão para a outra tela (`prompt`, com `AccessPrompt`), o cartão branco e os links legais. Nas telas
+ * estreitas fica só a coluna do cartão; a instalação (`xwide`) não tem banner.
+ * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
+ * site.
  */
 export function AccessPage({
   children,
-  aside,
+  prompt,
   size = 'base',
   brand = 'site',
-  headerEnd,
 }: {
   children: ReactNode;
-  aside?: ReactNode;
-  size?: 'base' | 'wide' | 'xwide';
+  /** Frase e botão acima do cartão ("Ainda não tem uma conta?"). */
+  prompt?: ReactNode;
+  size?: 'base' | 'xwide';
   brand?: AccessBrandTarget;
-  /** Ação no canto direito do topo (o "Pular" da configuração inicial). */
-  headerEnd?: ReactNode;
 }) {
   return (
     <div className="access-page">
@@ -34,14 +34,17 @@ export function AccessPage({
         <a className="skip-link" href="#conteudo">
           Pular para o conteúdo
         </a>
-        <AccessHeader brand={brand} end={headerEnd} />
-        <main id="conteudo" tabIndex={-1} className="access-main">
-          <div className="access-column" data-size={size}>
-            {children}
-            {aside && <p className="access-aside">{aside}</p>}
-          </div>
-        </main>
-        <AccessFooter />
+        <AccessHeader brand={brand} />
+        <div className="access-body">
+          {size === 'base' && <AccessBanner />}
+          <main id="conteudo" tabIndex={-1} className="access-main">
+            <div className="access-column" data-size={size}>
+              {prompt}
+              {children}
+              <AccessFooter />
+            </div>
+          </main>
+        </div>
       </div>
     </div>
   );
@@ -59,26 +62,31 @@ export function AccessHeader({ brand, end }: { brand: AccessBrandTarget; end?: R
   );
 }
 
-/** Atalho no canto direito do topo ("Criar conta" no login, "Entrar" no cadastro), em botão de contorno fino. */
-export function AccessHeaderLink({
+/** Acima do cartão: a pergunta e, ao lado, o botão claro que leva à outra tela ("Já tem uma conta?" e "Entrar"). */
+export function AccessPrompt({
+  text,
   to,
-  children,
+  action,
   onClick,
 }: {
+  text: string;
   to: string;
-  children: ReactNode;
+  action: string;
   onClick?: () => void;
 }) {
   return (
-    <Link className="access-header-link" to={to} onClick={onClick}>
-      {children}
-    </Link>
+    <p className="access-prompt">
+      <span>{text}</span>
+      <Link className="access-prompt-link" to={to} onClick={onClick}>
+        {action}
+      </Link>
+    </p>
   );
 }
 
 /** Marca no topo: leva ao site, ao login, ao app ou não leva a lugar nenhum. */
 export function AccessBrand({ to }: { to: AccessBrandTarget }) {
-  const logo = <Logo width={88} />;
+  const logo = <Logo width={112} />;
   if (to === 'static') return <span className="access-brand">{logo}</span>;
   if (to === 'site')
     return (
@@ -97,22 +105,22 @@ export function AccessBrand({ to }: { to: AccessBrandTarget }) {
   );
 }
 
-/** Rodapé discreto: os documentos legais e a ajuda, em outra aba. */
+/** Abaixo do cartão: os documentos legais à esquerda, a ajuda à direita (em outra aba) e a assinatura no centro. */
 export function AccessFooter() {
   return (
     <footer className="access-footer">
-      <span>© {new Date().getFullYear()} Orvya Digital Ltda - Todos os direitos reservados.</span>
       <nav aria-label="Links do Orvya">
         <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
           Termos de Uso
         </a>
         <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
-          Privacidade
+          Política de Privacidade
         </a>
-        <a href={siteUrl('/ajuda')} target="_blank" rel="noreferrer">
+        <a className="access-footer-help" href={siteUrl('/ajuda')} target="_blank" rel="noreferrer">
           Ajuda
         </a>
       </nav>
+      <span>© {new Date().getFullYear()} Orvya Digital Ltda - Todos os direitos reservados.</span>
     </footer>
   );
 }
@@ -178,15 +186,18 @@ export function AccessHeading({
   title,
   children,
   center,
+  large,
 }: {
   id?: string;
   title: ReactNode;
   children?: ReactNode;
   center?: boolean;
+  /** Título grande, de uma palavra ("Entrar"). */
+  large?: boolean;
 }) {
   return (
     <header className={cn('flex flex-col gap-2', center && 'items-center text-center')}>
-      <h1 id={id} className="access-title">
+      <h1 id={id} className="access-title" data-large={large || undefined}>
         {title}
       </h1>
       {children && <p className="access-lead">{children}</p>}
@@ -242,13 +253,9 @@ export function AccessConsent({ action, center }: { action: string; center?: boo
   );
 }
 
-/** Separador entre o Google/Apple e o e-mail: uma linha com "ou" no meio; sem texto, só a linha (cadastro). */
-export function AccessOr({ label = 'ou' }: { label?: string }) {
-  return (
-    <p className="access-or" data-empty={label ? undefined : ''} role={label ? undefined : 'separator'}>
-      {label}
-    </p>
-  );
+/** Separador entre o Google/Apple e o e-mail: uma linha com "ou" no meio. */
+export function AccessOr() {
+  return <p className="access-or">ou</p>;
 }
 
 /** Respostas de um clique: escolher uma já leva à etapa seguinte. */

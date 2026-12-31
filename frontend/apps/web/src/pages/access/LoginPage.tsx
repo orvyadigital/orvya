@@ -8,14 +8,7 @@ import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin } from '@/lib/origin';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
-import {
-  AccessCard,
-  AccessConsent,
-  AccessHeaderLink,
-  AccessHeading,
-  AccessOr,
-  AccessPage,
-} from './AccessFrame';
+import { AccessCard, AccessConsent, AccessHeading, AccessOr, AccessPage, AccessPrompt } from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
 import { useAccessPreview } from './accessPreview';
 import { carriedEmail, freeTrial, safeNext, useAccessSettings } from './accessData';
@@ -23,9 +16,9 @@ import { carriedEmail, freeTrial, safeNext, useAccessSettings } from './accessDa
 type Problems = { email?: string; password?: string; form?: string };
 
 /**
- * Entrar: título, e-mail e senha com rótulos visíveis (a recuperação da senha ao lado do rótulo) e "Entrar"; quando
- * ligado no Super Admin, o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O
- * cadastro fica na frase abaixo do cartão. Sem o mural de notícias.
+ * Entrar: título, e-mail e senha com rótulos visíveis, "Entrar" e a recuperação da senha; quando ligado no Super Admin,
+ * o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O cadastro fica na frase com
+ * botão acima do cartão. Sem o mural de notícias.
  */
 export default function LoginPage() {
   // Quem chega pelo "Entrar" de um anúncio e cria a conta pelo Google leva a origem do acesso (lib/origin).
@@ -91,27 +84,21 @@ export default function LoginPage() {
     }
   };
 
-  const signupLink = settings.data?.signupEnabled ? (
-    <>
-      Ainda não usa o Orvya?{' '}
-      <Link to="/signup" onClick={() => preview?.go('signup-identity')}>
-        {freeTrial(offer) ? 'Teste grátis' : 'Crie sua conta'}
-      </Link>
-    </>
-  ) : undefined;
-
   return (
     <AccessPage
-      headerEnd={
+      prompt={
         settings.data?.signupEnabled ? (
-          <AccessHeaderLink to="/signup" onClick={() => preview?.go('signup-identity')}>
-            Criar conta
-          </AccessHeaderLink>
+          <AccessPrompt
+            text="Ainda não tem uma conta?"
+            to="/signup"
+            action={freeTrial(offer) ? 'Comece o teste grátis' : 'Crie sua conta'}
+            onClick={() => preview?.go('signup-identity')}
+          />
         ) : undefined
       }
     >
       <AccessCard labelledBy="login-title">
-        <AccessHeading id="login-title" title="Entrar no Orvya" center />
+        <AccessHeading id="login-title" title="Entrar" large />
         {params.get('expired') && (
           <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
         )}
@@ -121,13 +108,14 @@ export default function LoginPage() {
         <GoogleErrorBanner />
         {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
           <>
-            {/* Google e Apple lado a lado antes do e-mail, como no login do Cloudflare (17/12/2026). */}
+            {/* Google e Apple em pílulas da largura do cartão, antes do e-mail. */}
             <div className="access-social">
               {settings.data?.googleLoginEnabled && (
                 <LastUsed when={last?.method === 'google'}>
                   <GoogleButton
                     tile
-                    label="Entrar com o Google"
+                    tileText="Continuar com o Google"
+                    label="Continuar com o Google"
                     next={params.get('next') || '/app'}
                     remember={remember}
                     onStart={() => rememberLastLogin('google')}
@@ -138,6 +126,7 @@ export default function LoginPage() {
                 <LastUsed when={last?.method === 'apple'}>
                   <AppleSignInButton
                     tile
+                    tileText="Continuar com a Apple"
                     remember={remember}
                     onSignedIn={(redirectTo) => {
                       rememberLastLogin('apple');
@@ -223,15 +212,11 @@ export default function LoginPage() {
             Entrar
           </Button>
         </form>
-        {/* "Ainda não usa o Orvya?" e "Esqueceu a senha?" centralizados embaixo, como no Cloudflare. */}
-        <div className="access-links">
-          {signupLink && <p className="access-aside">{signupLink}</p>}
-          <p className="access-help">
-            <Link to="/forgot-password" state={{ email }} onClick={() => preview?.go('forgot-email')}>
-              Esqueceu a senha?
-            </Link>
-          </p>
-        </div>
+        <p className="access-help">
+          <Link to="/forgot-password" state={{ email }} onClick={() => preview?.go('forgot-email')}>
+            Esqueceu a senha?
+          </Link>
+        </p>
         <AccessConsent action="Ao acessar" center />
       </AccessCard>
     </AccessPage>
