@@ -397,7 +397,7 @@ for (const width of [390, 1366]) {
     await page.mouse.move(0, 0);
     await expect(file).toBeVisible();
     await expect(modal.getByRole('button', { name: /Enviar documentos/ })).toBeVisible();
-    await modal.getByRole('toolbar', { name: 'Ações da atividade' }).getByRole('button', { name: 'Editar', exact: true }).click();
+    await modal.getByRole('button', { name: 'Editar', exact: true }).click();
     const edit = page.getByRole('dialog', { name: 'Editar tarefa', exact: true });
     await expectNoDividers(edit);
     await edit.getByRole('button', { name: 'Cancelar', exact: true }).click();

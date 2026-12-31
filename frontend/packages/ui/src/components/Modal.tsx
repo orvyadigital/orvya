@@ -32,7 +32,7 @@ export interface ModalProps {
   description?: ReactNode;
   role?: 'dialog' | 'alertdialog';
   title?: ReactNode;
-  /** Ação pequena logo depois do título, no alto à direita do texto, como um sobrescrito. */
+  /** Ações logo depois do título, na linha dele. */
   titleAction?: ReactNode;
   headerExtra?: ReactNode;
   /** Ações do cabeçalho, alinhadas ao título e ao botão Fechar. */
@@ -260,9 +260,7 @@ export function Modal({
               >
                 {title ?? ariaLabel ?? 'Detalhes'}
               </Title>
-              {titleAction && (
-                <span className="relative -top-1.5 ml-1.5 inline-flex align-baseline">{titleAction}</span>
-              )}
+              {titleAction && <span className="ml-3 inline-flex align-middle">{titleAction}</span>}
             </div>
             {description && !drawer && (
               <Description className="[overflow-wrap:anywhere]">{description}</Description>

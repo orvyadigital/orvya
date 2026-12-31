@@ -85,10 +85,7 @@ test('título da audiência abre o cadastro pelo botão ao lado e retorna ao for
   const activity = page
     .getByRole('dialog')
     .filter({ has: page.getByRole('tablist', { name: 'Seções da atividade' }) });
-  await activity
-    .getByRole('toolbar', { name: 'Ações da atividade' })
-    .getByRole('button', { name: 'Editar', exact: true })
-    .click();
+  await activity.getByRole('button', { name: 'Editar', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Editar audiência', exact: true });
   const title = edit.getByRole('combobox', { name: 'Título da audiência', exact: true });
   await expect(title).toBeEnabled();

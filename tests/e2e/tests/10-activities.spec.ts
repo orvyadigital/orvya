@@ -174,7 +174,7 @@ test('evento recorrente "toda semana até 31/12" gera ocorrências semanais; "Es
   await page.goto(`/app/workspace?activity=${third.id}`);
   const overlay = page.getByRole('dialog', { name: `Evento: ${title}` });
   await expect(overlay).toBeVisible();
-  await overlay.getByRole('toolbar', { name: 'Ações da atividade' }).getByRole('button', { name: 'Editar', exact: true }).click();
+  await overlay.getByRole('button', { name: 'Editar', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Editar evento' });
   const renamed = `${title} (alterada)`;
   await registerTitle(page, edit.getByLabel('Título do evento'), renamed);

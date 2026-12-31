@@ -101,7 +101,7 @@ for (const width of [1366, 768, 390]) {
         }
         await fits(dialog);
       }
-      await dialog.getByRole('toolbar', { name: 'Ações da atividade' }).getByRole('button', { name: 'Editar', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Editar', exact: true }).click();
       const edit = page.getByRole('dialog', { name: /^Editar (tarefa|evento|prazo|audiência)$/i });
       await expect(edit).toBeVisible();
       await fits(edit);
@@ -114,7 +114,7 @@ for (const width of [1366, 768, 390]) {
   });
 }
 
-test('lembrete fica no cabeçalho e as ações de edição e conclusão ficam no rodapé', async ({ page }, info) => {
+test('lembrete e edição ficam ao lado do título e as ações de conclusão ficam no rodapé', async ({ page }, info) => {
   await login(page);
   const list = await (await page.request.get('/api/v1/activities?types=TASK&limit=1')).json();
   const id = list.items[0].id as string;
@@ -134,8 +134,9 @@ test('lembrete fica no cabeçalho e as ações de edição e conclusão ficam no
   await expect(toolbar.locator('xpath=..')).toHaveAttribute('data-slot', 'dialog-footer');
   await expect(toolbar.getByRole('button').last()).toHaveText('Concluir');
   await expect(dialog.getByRole('button', { name: 'Concluir atividade', exact: true })).toHaveCount(0);
-  for (const name of ['Concluir', 'Editar', 'Excluir', 'Cancelar tarefa']) await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
-  const reminder = dialog.locator('[data-slot="modal-header-actions"]').getByRole('button', { name: 'Lembrar', exact: true });
+  await expect(toolbar.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+  for (const name of ['Concluir', 'Excluir', 'Cancelar tarefa']) await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
+  const reminder = dialog.getByRole('button', { name: 'Lembrar pelo WhatsApp', exact: true });
   await expect(reminder).toBeVisible();
   await page.evaluate(() => {
     (window as any).__reminderUrls = [];
@@ -153,7 +154,7 @@ test('lembrete fica no cabeçalho e as ações de edição e conclusão ficam no
   await expect(dialog).toBeHidden();
   await page.goto(`/app/workspace?activity=${id}`);
   await expect(toolbar.getByRole('button', { name: 'Reabrir', exact: true })).toBeVisible();
-  await toolbar.getByRole('button', { name: 'Editar', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Editar', exact: true }).click();
   const edit = page.getByRole('dialog', { name: 'Editar tarefa', exact: true });
   const save = edit.getByRole('button', { name: 'Salvar', exact: true });
   const footer = save.locator('..');
