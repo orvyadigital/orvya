@@ -33,7 +33,7 @@
 .section-page-title {
   display: flex;
   align-items: center;
-  min-height: 38px;
+  min-height: var(--control-h-md);
   margin: 0;
   font-size: 20px;
   font-weight: 500;
@@ -45,7 +45,7 @@
   align-self: flex-end;
   width: fit-content;
   max-width: 100%;
-  margin-top: calc(-38px - 1rem);
+  margin-top: calc(-1 * var(--control-h-md) - 1rem);
 }
 .section-menu-button {
   display: inline-flex;

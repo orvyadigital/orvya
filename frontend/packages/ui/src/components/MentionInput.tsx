@@ -265,8 +265,8 @@ export function MentionInput({
         data-slot="mention-input-control"
         data-disabled={disabled || undefined}
         className={cn(
-          // Uma linha de 38 px, como os demais campos; quando o texto cresce, o botão acompanha a última linha.
-          'h-auto min-h-9.5 min-w-0 items-end data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
+          // Uma linha de 36 px, como os demais campos; quando o texto cresce, o botão acompanha a última linha.
+          'h-auto min-h-(--control-h-md) min-w-0 items-end data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50',
           // O foco aparece no contorno do grupo, como nos demais campos, e não como borda na linha de digitação.
           '[&_.tiptap]:outline-none has-[.tiptap:focus-visible]:ring-2 has-[.tiptap:focus-visible]:ring-ring/30',
           // Linhas de 20 px com 7 px acima e abaixo; com mais de seis linhas (134 px) o texto rola.
@@ -277,7 +277,7 @@ export function MentionInput({
       >
         <EditorContent editor={editor} data-tiptap-content className="min-w-0 flex-1 self-stretch" />
         {onSubmit && !textSubmit && (
-          // Sem o py-2 do complemento, que deixaria a barra com 49 px: o botão de 31 px fica centrado na linha de 34 px.
+          // Sem o py-2 do complemento, que deixaria a barra com 49 px: o botão de 28 px fica centrado na linha de 34 px.
           <InputGroupAddon align="inline-end" className="h-8.5 py-0">
             <Tooltip content={submitLabel}>
               <InputGroupButton

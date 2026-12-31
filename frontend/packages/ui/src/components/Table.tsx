@@ -214,7 +214,7 @@ export const rowActionsClass =
   '[@media(hover:none)]:pointer-events-auto [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100';
 
 /**
- * Botões só de ícone das ações da linha com 31 px no desktop (eram 38 px e esticavam as linhas de uma linha só além do
+ * Botões só de ícone das ações da linha com 28 px no desktop (eram 38 px e esticavam as linhas de uma linha só além do
  * padrão compacto das listas, desde 12/12/2026). Nos cartões (abaixo de 1024 px) fica o tamanho de toque.
  */
 const compactRowButtons = 'lg:[&_button[data-size^=icon]]:size-(--control-h-sm)';

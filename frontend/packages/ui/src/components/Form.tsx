@@ -509,7 +509,7 @@ export function Segmented<V extends string>({
     <List
       role={idPrefix ? 'tablist' : 'group'}
       aria-label={ariaLabel}
-      // Trilho cinza na altura dos controles (38 px), com 4 px de respiro e a opção atual num cartão branco com sombra leve (desde 29/11/2026; antes,
+      // Trilho cinza na altura dos controles (36 px), com 4 px de respiro e a opção atual num cartão branco com sombra leve (desde 29/11/2026; antes,
       // pílula com a opção atual em cinza). No celular, rótulos que não cabem na largura dividem a linha e quebram (a
       // barra de rolagem fica escondida e a última opção sumiria sem sinal); quando cabem, nada muda.
       className="segmented inline-flex h-(--control-h-md) w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-control-md bg-muted p-1 pointer-coarse:h-10 max-sm:h-auto! max-sm:min-h-(--control-h-md) max-sm:items-stretch max-sm:pointer-coarse:min-h-10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

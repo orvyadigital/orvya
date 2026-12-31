@@ -248,7 +248,7 @@ export function ShellSidebar({
             {wide && (
               <Tooltip content={open ? 'Recolher menu' : 'Expandir menu'} side={open ? 'bottom' : 'right'}>
                 <SidebarTrigger
-                  className="shrink-0 group-data-[collapsible=icon]:size-[38px]"
+                  className="shrink-0 group-data-[collapsible=icon]:size-(--control-h-md)"
                   aria-label={open ? 'Recolher menu' : 'Expandir menu'}
                   aria-controls={id}
                   aria-expanded={open}

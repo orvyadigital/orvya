@@ -3,11 +3,11 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 import { Slot } from 'radix-ui';
 
-// Botões no desenho do Astrea, sem tamanho "default": o compacto (sm) é o padrão, com 38 px de altura e 8 px de raio nos
-// quatro cantos (--radius-control-*); xs com 31 px e lg com 40 px. Os botões com fundo (primário, outline, secundário,
+// Botões no desenho do Astrea, sem tamanho "default": o compacto (sm) é o padrão, com 36 px de altura e 8 px de raio nos
+// quatro cantos (--radius-control-*); xs com 28 px e lg também com 36 px (31/12/2026, pedido do dono; antes, 38, 31 e 40). Os botões com fundo (primário, outline, secundário,
 // filtro e destrutivo) têm 20 px de padding lateral (16 px no xs). Todos os botões, inclusive os de texto (ghost e link),
 // têm texto de 12 px no peso 600, em caixa alta, com 0,7 px entre as letras (styles/global.css); só os
-// `size="inline"` seguem o texto em volta. Só ícone: icon-sm (38 px) é o
+// `size="inline"` seguem o texto em volta. Só ícone: icon-sm (36 px) é o
 // padrão. Ícones pela escala --icon-*: 18 px junto do texto (16 px no xs) e, nos botões só de ícone, 20 px no icon-sm,
 // 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
 // Ação principal no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas), sem borda externa (só o

@@ -444,13 +444,13 @@ html[data-access-page] {
   }
 }
 
-/* Campos na mesma altura do botão principal (40 px). */
+/* Campos na mesma altura do botão principal (36 px). */
 .access-card [data-slot='input']:not([data-slot='input-group'] *),
 .access-card [data-slot='input-group'] {
   height: var(--control-h-lg);
 }
 
-/* Google e Apple: pílulas de 40 px lado a lado, metade do cartão cada (no convite, só o Google, na largura toda). Avisos (erro da Apple,
+/* Google e Apple: pílulas de 36 px lado a lado, metade do cartão cada (no convite, só o Google, na largura toda). Avisos (erro da Apple,
    dentro do invólucro `contents` dela) ficam embaixo dos botões. */
 .access-card .gsi-material-button {
   max-width: none;

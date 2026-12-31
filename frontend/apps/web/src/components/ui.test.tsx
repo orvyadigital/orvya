@@ -148,20 +148,18 @@ describe('campo de busca', () => {
       expect(group().classList.contains(className), className).toBe(true);
     expect([...group().classList].some((className) => /^hover:border-/.test(className))).toBe(true);
     expect([...group().classList].some((className) => /^focus-within:border-/.test(className))).toBe(true);
-    expect([...group().classList].some((className) => /^(hover|focus-within):bg-/.test(className))).toBe(false);
+    expect([...group().classList].some((className) => /^(hover|focus-within):bg-/.test(className))).toBe(
+      false,
+    );
     for (const className of ['bg-field', 'bg-background', 'border-input', 'border-search-border'])
       expect(group().classList.contains(className), className).toBe(false);
-    // Cabeçalho (`outline`, desde 09/12/2026): a barra da Central de Ajuda — 38 px de altura, fundo branco em todos os
+    // Cabeçalho (`outline`, desde 09/12/2026): a barra da Central de Ajuda — 36 px de altura, fundo branco em todos os
     // estados (no escuro, o do tema), borda fina e uma sombra discreta, sem fundo de hover ou de foco.
     rerender(<SearchBox value="" onChange={vi.fn()} inputLabel="Pesquisar registros" appearance="outline" />);
     expect(box.dataset.appearance).toBe('outline');
     expect(box.classList.contains('w-(--size-search-box-w)')).toBe(true);
-    expect(box.classList.contains('h-[38px]')).toBe(true);
-    for (const className of [
-      'bg-white',
-      'dark:bg-background',
-      'border-(--identity-search-border)',
-    ])
+    expect(box.classList.contains('h-(--control-h-md)')).toBe(true);
+    for (const className of ['bg-white', 'dark:bg-background', 'border-(--identity-search-border)'])
       expect(group().classList.contains(className), className).toBe(true);
     expect([...group().classList].some((className) => /^shadow-/.test(className))).toBe(true);
     for (const className of [

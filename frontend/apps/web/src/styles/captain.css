@@ -134,7 +134,7 @@
 :root.dark .captain-generated {
   --captain-edge: var(--identity-ia-spark-dark);
 }
-/* Botão do Orvya IA (30/12/2026, pedido do dono): pílula compacta de 31 px, com a marca de 16 px, o fundo azul bem claro e a
+/* Botão do Orvya IA (30/12/2026, pedido do dono): pílula compacta de 28 px, com a marca de 16 px, o fundo azul bem claro e a
    borda em degradê do azul à Tinta (no escuro, do azul claro ao branco). Também em links e nos botões só com a marca
    (o do cabeçalho e Sugerir resposta do WhatsApp). A classe repetida vence as regras dos botões do global.css. */
 .captain-ask.captain-ask {

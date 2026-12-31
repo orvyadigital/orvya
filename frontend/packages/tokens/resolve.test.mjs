@@ -102,7 +102,7 @@ test('o catálogo exporta as dimensões do design system para controles e barra 
   const flat = flattenTokens(JSON.parse(readFileSync(new URL('./tokens.json', import.meta.url), 'utf8')));
   assert.deepEqual(
     [flat['control-h-sm'], flat['control-h-md'], flat['control-h-lg']],
-    ['31px', '38px', '40px'],
+    ['28px', '36px', '36px'],
   );
   assert.equal(flat['size-sidebar-w'], '240px');
   assert.deepEqual(

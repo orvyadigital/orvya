@@ -9,8 +9,8 @@ test.skip(process.env.ORVYA_DEV_E2E !== '1', 'Auditoria explícita contra dados 
 test('tokens de layout exportados seguem a escala vigente (D-24) e a largura da Sidebar', async ({ page }) => {
   await page.goto('/dev/styleguide');
   const value = (name: string) => page.evaluate((token) => getComputedStyle(document.documentElement).getPropertyValue(token).trim(), name);
-  expect(await value('--control-h-md')).toBe('38px');
-  expect(await value('--control-h-lg')).toBe('40px');
+  expect(await value('--control-h-md')).toBe('36px');
+  expect(await value('--control-h-lg')).toBe('36px');
   expect(await value('--size-sidebar-w')).toBe('255px');
   expect(await value('--size-search-box-w')).toBe('300px');
   const box = page.locator('[data-slot="search-box"]').first();

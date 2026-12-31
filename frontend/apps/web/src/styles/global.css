@@ -93,7 +93,7 @@
     > .app-icon:not([data-symbol^='angle-'], [data-symbol='spinner-third']) {
     display: none;
   }
-  /* Setas de listas: 16 px nos controles de 38 px e 14 px nos controles xs (desde 17/12/2026, na escala menor dos ícones
+  /* Setas de listas: 16 px nos controles de 36 px e 14 px nos controles xs (desde 17/12/2026, na escala menor dos ícones
      do HubSpot; antes 18 e 16 px); para baixo fechadas e para cima abertas. O
      chevron do Lucide ocupa cerca de 64% da caixa, como o do Material (60%): as caixas voltaram às de antes do SF
      Symbols (29/11/2026). */
@@ -178,7 +178,7 @@
   .list-actions :is(button, a):is([data-size='xs'], [data-size='sm'], [data-size='lg']) {
     height: var(--row-action-size);
   }
-  /* O "Mais ações" (`data-more-actions`) fica de fora: tem o tamanho do botão de filtro (38 px, ícone de 20 px) em todo o app. */
+  /* O "Mais ações" (`data-more-actions`) fica de fora: tem o tamanho do botão de filtro (36 px, ícone de 20 px) em todo o app. */
   :is([data-row-action], .list-actions [data-size^='icon']):not([data-more-actions]) {
     width: var(--row-action-size);
     height: var(--row-action-size);
@@ -187,7 +187,7 @@
        não sobe o próprio botão (28/11/2026). */
     vertical-align: middle;
   }
-  /* No toque, a área de cada botão é de 38 px. */
+  /* No toque, a área de cada botão é de 36 px. */
   @media (pointer: coarse) {
     .list-actions,
     [data-row-action] {
@@ -887,7 +887,7 @@ button[aria-current='date']:hover {
   line-height: 1;
 }
 /* Rodapé dos modais, das gavetas e das confirmações, como o DialogFooter do shadcn nas cores do Orvya (desde 04/12/2026;
-   antes, botões só em texto): todos os botões com texto na altura compacta (a do xs, 31 px) e a 8 px um do outro. A ação
+   antes, botões só em texto): todos os botões com texto na altura compacta (a do xs, 28 px) e a 8 px um do outro. A ação
    principal é o botão azul; as secundárias ("Editar", "Fechar", "Cancelar" que só fecha) ficam em contorno (borda fina,
    fundo da página e o hover no fundo de destaque); as destrutivas secundárias — "Excluir…" e "Cancelar …" em contorno
    (`data-delete`, marcado pelo Button) — com o texto em vermelho e o hover num vermelho bem claro, e o "Excluir" como

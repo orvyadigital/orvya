@@ -18,7 +18,7 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
   placeholder?: string;
   /**
    * `filled` (o padrão, nas páginas): o desenho do botão Filtrar. `outline`: o desenho da barra do cabeçalho da Central
-   * de Ajuda — fundo branco, 38 px de altura, sombra discreta e os tokens `identity-search-*` da barra de pesquisa
+   * de Ajuda — fundo branco, 36 px de altura, sombra discreta e os tokens `identity-search-*` da barra de pesquisa
    * (borda, texto, placeholder, ícone e selo).
    */
   appearance?: 'filled' | 'outline';
@@ -106,11 +106,7 @@ export function SearchBox({
     <div
       data-slot="search-box"
       data-appearance={appearance}
-      className={cn(
-        appearance === 'outline' ? 'h-[38px]' : 'h-(--control-h-md)',
-        'w-(--size-search-box-w) max-w-full flex-none',
-        className,
-      )}
+      className={cn('h-(--control-h-md) w-(--size-search-box-w) max-w-full flex-none', className)}
     >
       {/* Nas páginas, o mesmo desenho do botão Filtrar (desde 29/11/2026): cinza claro sem borda, com ícone e texto no
           cinza 600; no hover e no foco, só aparece uma borda cinza, sem anel (30/12/2026). No cabeçalho, sem fundo em nenhum estado: só a borda, em cinza
@@ -118,7 +114,7 @@ export function SearchBox({
       <InputGroup
         className={
           appearance === 'outline'
-            ? 'h-[38px] border-(--identity-search-border) bg-white shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:bg-background [&_[data-slot=input-group-control]]:text-(--identity-search-text) [&_[data-slot=input-group-control]]:placeholder:text-(--identity-search-placeholder)'
+            ? 'border-(--identity-search-border) bg-white shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:bg-background [&_[data-slot=input-group-control]]:text-(--identity-search-text) [&_[data-slot=input-group-control]]:placeholder:text-(--identity-search-placeholder)'
             : 'border-transparent bg-secondary text-secondary-foreground hover:border-[color-mix(in_srgb,var(--muted-foreground)_22%,transparent)] focus-within:border-[color-mix(in_srgb,var(--muted-foreground)_22%,transparent)] dark:bg-secondary [&_[data-slot=input-group-control]]:placeholder:text-secondary-foreground'
         }
       >

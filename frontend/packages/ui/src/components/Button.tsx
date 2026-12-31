@@ -126,7 +126,7 @@ export type CircleIconButtonProps = Omit<ButtonProps, 'variant' | 'icon' | 'icon
  * Botão de ação só com ícone (30/12/2026, pedido do dono): redondo, com o fundo da página, borda cinza, ícone de 20 px e o
  * hover no cinza claro. Só no topo do app ele fica sem a borda (`--circle-border` transparente no cabeçalho do AppShell). É o mesmo no topo do app, no cabeçalho das páginas, nos blocos (`SectionAction`), ao lado dos
  * campos, nas linhas das listas (`RowActionButton`), no "Mais ações" (`RowMenu`) e no quadro do CRM. O desenho muda só
- * aqui. O tamanho vem do `size`: `icon-sm` (38 px) ou `icon-xs` (31 px).
+ * aqui. O tamanho vem do `size`: `icon-sm` (36 px) ou `icon-xs` (28 px).
  */
 export const CircleIconButton = forwardRef<HTMLButtonElement, CircleIconButtonProps>(
   function CircleIconButton({ plain, className, ...props }, ref) {

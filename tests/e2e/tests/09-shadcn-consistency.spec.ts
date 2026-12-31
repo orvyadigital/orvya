@@ -29,11 +29,11 @@ for (const width of [390, 768, 1366]) {
     await expect(button).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
     await expect(button).toHaveCSS('color', await themeColor(page, '--primary-foreground'));
     await expect(page.locator('body')).toHaveCSS('color', await themeColor(page, '--foreground'));
-    for (const control of [input, select, button]) await expect(control).toHaveCSS('height', '38px');
+    for (const control of [input, select, button]) await expect(control).toHaveCSS('height', '36px');
     // Texto de 14 px nos campos e nos botões com fundo, sem caixa alta.
     for (const control of [input, select]) await expect(control).toHaveCSS('font-size', '14px');
     await expect(button).toHaveCSS('font-size', '14px');
-    await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('height', '38px');
+    await expect(page.getByRole('button', { name: 'Contratar', exact: true })).toHaveCSS('height', '36px');
     await expect(page.locator('[data-slot="field-label"]').first()).toHaveCSS('font-size', '14px');
     await expect(page.getByRole('heading', { name: 'Botões', exact: true })).toHaveCSS('font-size', '16px');
     await expect(page.locator('[data-slot="card-content"]').first()).toHaveCSS('font-size', '14px');

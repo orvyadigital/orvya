@@ -15,7 +15,7 @@ test('cabeçalho, indicador de alertas e seletor compacto', async ({ page }, inf
   await expect(add).toHaveCSS('text-transform', 'none');
   await expect(add.locator('[data-slot="button-label"]')).toHaveCSS('transform', 'none');
   await expect(add.locator('[data-symbol="angle-down"]')).toBeVisible();
-  await expect(add).toHaveCSS('height', '38px');
+  await expect(add).toHaveCSS('height', '36px');
   await expect(add).toHaveCSS('border-radius', '8px');
   await expect(add).toHaveCSS('background-color', await themeColor(page, '--button-primary'));
   // Pesquisa do cabeçalho com o raio padrão dos campos.
