@@ -98,7 +98,7 @@ export default function LoginPage() {
       }
     >
       <AccessCard labelledBy="login-title">
-        <AccessHeading id="login-title" title="Entrar" large />
+        <AccessHeading id="login-title" title="Entrar" large center />
         {params.get('expired') && (
           <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
         )}
