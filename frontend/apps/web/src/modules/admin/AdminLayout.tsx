@@ -269,7 +269,7 @@ function AdminMenu({ active, items }: { active: AdminTabKey; items: ReturnType<t
                   <Link
                     to={tabHref(item.key)}
                     aria-current={open ? 'page' : undefined}
-                    className={cn(sidebarNavigationItemClass, 'h-9 px-3 no-underline')}
+                    className={cn(sidebarNavigationItemClass, 'h-8.5 px-3 no-underline')}
                   >
                     {label}
                   </Link>
@@ -286,7 +286,7 @@ function AdminMenu({ active, items }: { active: AdminTabKey; items: ReturnType<t
                       aria-current={open || undefined}
                       className={cn(
                         sidebarNavigationItemClass,
-                        'h-9 cursor-default border-0 bg-transparent px-3 aria-expanded:bg-sidebar-accent',
+                        'h-8.5 cursor-default border-0 bg-transparent px-3 aria-expanded:bg-sidebar-accent',
                       )}
                     >
                       {label}

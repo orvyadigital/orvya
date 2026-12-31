@@ -1611,7 +1611,7 @@ function FullNav({
       type="button"
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item h-9 shrink-0 px-3')}
+      className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item h-8.5 shrink-0 px-3')}
     >
       <Glyph name={glyph} className="size-4!" />
       <span className="min-w-0 truncate">{label}</span>

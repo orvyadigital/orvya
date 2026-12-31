@@ -319,8 +319,8 @@ export function MainNavigation() {
   // Itens do menu principal com 38 px de altura (desde 09/12/2026; antes, 40 px), abertos ou recuados (o menu secundário
   // usa o mesmo item, sem ícone), e os rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de
   // espaço lateral (16 px até 29/11/2026; no menu recuado o botão centraliza o ícone, sem espaço lateral).
-  // Itens de 36 px (30/12/2026, pedido do dono).
-  const navItemClass = cn(sidebarNavigationItemClass, 'h-9 px-3');
+  // Itens de 34 px (31/12/2026, pedido do dono; antes, 36), como nos menus laterais secundários.
+  const navItemClass = cn(sidebarNavigationItemClass, 'h-8.5 px-3');
   const childrenOf = (i: NavItem) => i.children?.filter((child) => !child.hidden) ?? [];
   const isCurrent = (i: NavItem) =>
     isActive(i) || childrenOf(i).some((child) => !pinnedSubs.includes(child.to) && isActive(child, true));

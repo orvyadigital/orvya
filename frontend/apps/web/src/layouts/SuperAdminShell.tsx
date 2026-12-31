@@ -42,7 +42,7 @@ import { COMMAND_SHORTCUT, Kbd, SuperAdminCommandBar, type CommandItem } from '.
 
 /** Item do menu lateral: 32 px, ícone de 16 px em cinza (azul na página atual) e fundo translúcido no hover e na atual. */
 const NAV_ITEM =
-  'group flex min-h-8 items-center gap-2.5 rounded-full px-3 text-sm text-(--sa-sidebar-foreground) no-underline transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground aria-[current=page]:bg-(--sa-alpha-2) aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_12%,transparent)] pointer-coarse:min-h-11 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0';
+  'group flex min-h-8.5 items-center gap-2.5 rounded-full px-3 text-sm text-(--sa-sidebar-foreground) no-underline transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground aria-[current=page]:bg-(--sa-alpha-2) aria-[current=page]:font-medium aria-[current=page]:text-foreground aria-[current=page]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--foreground)_12%,transparent)] pointer-coarse:min-h-11 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0';
 const NAV_ICON =
   'flex text-(--sa-faint) transition-colors group-hover:text-foreground group-aria-[current=page]:text-primary';
 const GROUP_LABEL = 'm-0 mb-1.5 px-2.5 text-xs font-medium tracking-wider text-(--sa-faint) uppercase';

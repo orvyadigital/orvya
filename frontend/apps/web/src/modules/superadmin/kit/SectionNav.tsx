@@ -69,9 +69,9 @@ export function SectionLayout<K extends string>({
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => onChange(item.key)}
-                  // Item do menu do console do Chatwoot: 32 px, fundo translúcido no hover e no atual, ícone azul no atual.
+                  // Item do menu do console do Chatwoot: 34 px (31/12/2026), fundo translúcido no hover e no atual, ícone azul no atual.
                   className={cn(
-                    'group flex min-h-8 w-full cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-left text-sm transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:border max-lg:border-solid max-lg:border-border max-lg:h-9 [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol])]:text-(--sa-faint) aria-[current=page]:[&_:is(svg,[data-symbol])]:text-primary',
+                    'group flex min-h-8.5 w-full cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-left text-sm transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-lg:border max-lg:border-solid max-lg:border-border [&_:is(svg,[data-symbol])]:size-4 [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol])]:text-(--sa-faint) aria-[current=page]:[&_:is(svg,[data-symbol])]:text-primary',
                     active
                       ? 'bg-(--sa-alpha-2) font-medium text-foreground max-lg:border-primary-soft-border max-lg:bg-primary-soft max-lg:text-primary-soft-foreground'
                       : 'text-muted-foreground',
