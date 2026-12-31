@@ -351,7 +351,7 @@ it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arqui
   const link = await screen.findByRole('checkbox', { name: 'Selecionar Pasta na nuvem' });
   expect(link.hasAttribute('disabled')).toBe(true);
   fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Procuração' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Adicionar selecionados (1)' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Escolher' }));
   await screen.findByRole('button', { name: 'Tirar Procuração.pdf' });
   const caption = screen.getByRole('textbox', { name: 'Legenda' });
   expect(caption.textContent).toBe('Segue a procuração');

@@ -13,6 +13,7 @@ import {
   Spinner,
 } from '@orvya/ui';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
+import { PICKER_LIST, PICKER_MODAL, PICKER_ROW, pickerConfirmLabel } from '@/components/filePicker';
 import { api, errorMessage } from '@/lib/api';
 import { bytes } from '@/lib/format';
 import { needsConnection, type PickOptions } from './DriveProvider';
@@ -76,9 +77,6 @@ function problem(service: DriveService, item: Entry, format: 'office' | 'pdf' | 
     return `Acima de ${bytes(ONEDRIVE_CONVERT_MAX_BYTES)}, a Microsoft não converte em PDF.`;
   return item.size > UPLOAD_MAX_FILE_BYTES ? `Acima de ${bytes(UPLOAD_MAX_FILE_BYTES)}.` : null;
 }
-
-const ROW =
-  'flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** Documento do Google não tem extensão nem tamanho: o ícone e a linha de apoio saem do tipo dele. */
 const GOOGLE_EXTENSION: Record<string, string> = {
@@ -152,8 +150,7 @@ function PickerModal({
       onClose={() => onDone([])}
       title={title}
       size="medium"
-      // Menos respiro entre o cabeçalho, a lista e o rodapé (31/12/2026, pedido do dono).
-      className="[&_[data-slot=modal-body]]:py-1!"
+      className={PICKER_MODAL}
       footer={
         foldersOnly ? (
           <ModalActions
@@ -165,7 +162,7 @@ function PickerModal({
         ) : multiple ? (
           <ModalActions
             onCancel={() => onDone([])}
-            confirmLabel={chosen.length > 1 ? `Escolher ${chosen.length} arquivos` : 'Escolher'}
+            confirmLabel={pickerConfirmLabel(chosen.length)}
             disabled={!chosen.length}
             onConfirm={() => onDone(chosen)}
           />
@@ -211,8 +208,7 @@ function PickerModal({
             ))
           )}
         </nav>
-        {/* Altura fixa: a janela não muda de tamanho a cada pasta. */}
-        <div className="-mx-3 h-[min(22rem,45vh)] overflow-y-auto" aria-busy={query.isFetching}>
+        <div className={PICKER_LIST} aria-busy={query.isFetching}>
           {query.isError && !lost ? (
             <ErrorState
               className="mx-3 w-auto"
@@ -227,7 +223,11 @@ function PickerModal({
               <ul className="m-0 flex list-none flex-col p-0">
                 {folders.map((item) => (
                   <li key={item.id}>
-                    <button type="button" className={`${ROW} hover:bg-muted`} onClick={() => enter(item)}>
+                    <button
+                      type="button"
+                      className={`${PICKER_ROW} hover:bg-muted`}
+                      onClick={() => enter(item)}
+                    >
                       <Icon name="folder" size="md" aria-hidden />
                       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.name}</span>
                       <Icon name="angle-right" size="sm" aria-hidden />
@@ -248,7 +248,7 @@ function PickerModal({
                     <li key={item.id}>
                       {multiple ? (
                         <label
-                          className={`${ROW} ${blocked ? 'opacity-60' : 'cursor-pointer hover:bg-muted'}`}
+                          className={`${PICKER_ROW} ${blocked ? 'opacity-60' : 'cursor-pointer hover:bg-muted'}`}
                         >
                           <Checkbox
                             aria-label={item.name}
@@ -262,7 +262,7 @@ function PickerModal({
                       ) : (
                         <button
                           type="button"
-                          className={`${ROW} hover:bg-muted disabled:opacity-60 disabled:hover:bg-transparent`}
+                          className={`${PICKER_ROW} hover:bg-muted disabled:opacity-60 disabled:hover:bg-transparent`}
                           disabled={!!blocked}
                           onClick={() => onDone([item])}
                         >

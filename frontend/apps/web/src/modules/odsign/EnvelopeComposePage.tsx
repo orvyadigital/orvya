@@ -7,7 +7,6 @@ import {
   Banner,
   Button,
   Checkbox,
-  EmptyState,
   Field,
   FileDrop,
   FormErrorSummary,
@@ -16,12 +15,9 @@ import {
   LogoSymbol,
   CircleIconButton,
   RowActionButton,
-  Modal,
   PageHeader,
-  SearchBox,
   Select,
   PageLoading,
-  Spinner,
   TextInput,
   Textarea,
   useDraftGuard,
@@ -31,6 +27,7 @@ import {
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { ErrorCard } from '@/components/ErrorCard';
+import { OrvyaDocumentPicker, orvyaDocumentFileName } from '@/components/OrvyaDocumentPicker';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { suggest } from '@/lib/lookups';
@@ -146,143 +143,6 @@ export const newRecipient = (patch: Partial<RecipientDraft> = {}): RecipientDraf
   saveContact: true,
   ...patch,
 });
-
-type PickedDoc = { id: string; name: string; size: number | null };
-type OrvyaDocument = {
-  id: string;
-  description: string;
-  fileName: string | null;
-  sizeBytes: number | null;
-  kind: string;
-};
-
-/**
- * Documentos do Orvya para incluir no envelope (arquivos e documentos padrão, que vão em PDF): Adicionar inclui um; as
- * caixas de seleção juntam vários, mesmo de buscas diferentes, para incluí-los de uma vez.
- */
-function OrvyaDocumentsModal({
-  open,
-  onClose,
-  onPick,
-  extensions,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onPick: (docs: PickedDoc[]) => void;
-  extensions: string[];
-}) {
-  const [rows, setRows] = useState<OrvyaDocument[]>([]);
-  const [q, setQ] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [picked, setPicked] = useState<Map<string, PickedDoc>>(() => new Map());
-  useEffect(() => {
-    if (open) setPicked(new Map());
-  }, [open]);
-  const toggle = (doc: PickedDoc, checked: boolean) =>
-    setPicked((current) => {
-      const next = new Map(current);
-      if (checked) next.set(doc.id, doc);
-      else next.delete(doc.id);
-      return next;
-    });
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    setLoading(true);
-    const timer = setTimeout(() => {
-      api
-        .get<{ items: OrvyaDocument[] }>(
-          '/documents',
-          { q: q || undefined, limit: 30 },
-          { signal: controller.signal },
-        )
-        .then((r) => setRows(r.items.filter((d) => d.kind !== 'LINK')))
-        .catch(() => setRows([]))
-        .finally(() => setLoading(false));
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, q]);
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Documentos do Orvya"
-      smallTitle
-      footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Fechar
-          </Button>
-          <Button
-            disabled={!picked.size}
-            onClick={() => {
-              onPick([...picked.values()]);
-              onClose();
-            }}
-          >
-            {picked.size ? `Adicionar selecionados (${picked.size})` : 'Adicionar selecionados'}
-          </Button>
-        </>
-      }
-    >
-      <div className="flex flex-col gap-3">
-        <SearchBox
-          inputLabel="Buscar documentos"
-          placeholder="Descrição ou nome do arquivo"
-          value={q}
-          onChange={setQ}
-        />
-        {loading ? (
-          <Spinner label="Buscando documentos…" />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            compact
-            illustration={q ? 'search' : 'documents'}
-            title="Nenhum documento com arquivo encontrado"
-            description={q ? 'Tente outra descrição ou outro nome de arquivo.' : undefined}
-          />
-        ) : (
-          <ul className="m-0 flex list-none flex-col divide-y divide-border p-0">
-            {rows.map((d) => {
-              const name = d.fileName ?? `${d.description}.pdf`;
-              const allowed = extensions.includes(ext(name));
-              const doc = { id: d.id, name, size: d.sizeBytes };
-              return (
-                <li key={d.id} className="flex items-center gap-3 py-2">
-                  <Checkbox
-                    aria-label={`Selecionar ${d.description}`}
-                    checked={picked.has(d.id)}
-                    disabled={!allowed}
-                    onCheckedChange={(c) => toggle(doc, c === true)}
-                  />
-                  <FileTypeIcon fileName={name} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate">{d.description}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {name}
-                      {d.sizeBytes ? ` · ${bytes(d.sizeBytes)}` : ''}
-                      {allowed
-                        ? ''
-                        : EXTENSIONS.includes(ext(name))
-                          ? ' · formato fora do plano do ODSign'
-                          : ' · formato não aceito pelo ODSign'}
-                    </span>
-                  </span>
-                  <Button variant="outline" size="xs" disabled={!allowed} onClick={() => onPick([doc])}>
-                    Adicionar
-                  </Button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-    </Modal>
-  );
-}
 
 /** Largura e altura mínimas de um campo (pontos PDF), as mesmas do servidor. */
 const FIELD_MIN = 8;
@@ -1183,11 +1043,20 @@ export default function EnvelopeComposePage() {
           </Button>
         </div>
       </div>
-      <OrvyaDocumentsModal
+      <OrvyaDocumentPicker
         open={pickingDocs}
         onClose={() => setPickingDocs(false)}
-        extensions={rules.extensions}
-        onPick={(picked) => {
+        excludeIds={docs.flatMap((d) => (d.source === 'document' ? [d.id] : []))}
+        refuse={(d) => {
+          if (d.kind === 'LINK') return 'link, sem arquivo para enviar';
+          const type = ext(orvyaDocumentFileName(d));
+          if (rules.extensions.includes(type)) return null;
+          return EXTENSIONS.includes(type)
+            ? 'formato fora do plano do ODSign'
+            : 'formato não aceito pelo ODSign';
+        }}
+        onPick={(chosen) => {
+          const picked = chosen.map((d) => ({ id: d.id, name: orvyaDocumentFileName(d), size: d.sizeBytes }));
           const fresh = picked.filter((d) => !docs.some((x) => x.source === 'document' && x.id === d.id));
           if (!fresh.length)
             return toast.info(

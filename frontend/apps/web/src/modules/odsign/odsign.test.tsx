@@ -849,14 +849,14 @@ describe('ODSign › Configurar envelope', () => {
     });
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Orvya' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Documentos do Orvya' });
+    const dialog = await screen.findByRole('dialog', { name: 'Escolha os arquivos' });
     fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'Selecionar Contrato social' }));
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Selecionar Procuração' }));
     expect(
       (within(dialog).getByRole('checkbox', { name: 'Selecionar Planilha de custas' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar selecionados (2)' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Escolher 2 arquivos' }));
     const list = await screen.findByRole('list', { name: 'Documentos do envelope' });
     expect(within(list).getByText('contrato.pdf')).toBeTruthy();
     expect(within(list).getByText('procuracao.docx')).toBeTruthy();
@@ -1136,7 +1136,7 @@ describe('ODSign › Plano no Configurar envelope', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Documentos do envelope' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Orvya' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Documentos do Orvya' });
+    const dialog = await screen.findByRole('dialog', { name: 'Escolha os arquivos' });
     expect(
       (await within(dialog).findByRole<HTMLButtonElement>('checkbox', { name: 'Selecionar Procuração' }))
         .disabled,
