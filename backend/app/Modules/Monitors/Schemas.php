@@ -17,7 +17,7 @@ final class Schemas
 
     public const LAWSUIT_MONITOR_PENDING_STATUSES = ['QUEUED', 'RUNNING'];
 
-    public const MAX_CNJ_PER_SEARCH = 40;
+    public const MAX_CNJ_PER_SEARCH = 1;
 
     public const MAX_COURTS_PER_OAB_SEARCH = 40;
 
@@ -117,7 +117,7 @@ final class Schemas
             if ($list === []) {
                 $ctx->addIssue(['message' => 'Informe ao menos um número CNJ']);
             } elseif (count($list) > self::MAX_CNJ_PER_SEARCH) {
-                $ctx->addIssue(['message' => 'Máximo de '.self::MAX_CNJ_PER_SEARCH.' números por busca']);
+                $ctx->addIssue(['message' => 'Informe um número CNJ por vez']);
             } else {
                 $bad = array_values(array_filter($list, static fn ($n) => ! Validators::isValidCnj($n)));
                 if ($bad !== []) {

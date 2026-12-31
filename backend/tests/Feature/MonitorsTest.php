@@ -148,14 +148,17 @@ class MonitorsTest extends TestCase
         $this->assertSame(0, $before->json('used'));
         $this->assertSame('mock', $before->json('provider'));
         $this->assertTrue($before->json('sandbox'));
-        $r = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number().', '.self::number()]);
+        // Um número por vez: a lista é recusada e nada é criado.
+        $many = $client->post('/lawsuit-monitors', ['mode' => 'CNJ', 'cnjNumbers' => self::number().', '.self::number()]);
+        $this->assertSame(422, $many->status());
+        $r = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number()]);
         $this->assertSame(202, $r['status']);
-        $this->assertCount(2, $r['body']['items']);
+        $this->assertCount(1, $r['body']['items']);
         $this->assertSame('FOUND', $r['body']['items'][0]['status']);
         $this->assertStringContainsString(' x ', $r['body']['items'][0]['result'][0]['title']);
         $this->assertArrayNotHasKey('providerSearchId', $r['body']['items'][0]);
         $this->assertArrayNotHasKey('parameters', $r['body']['items'][0]);
-        $this->assertSame(2, $client->get('/lawsuit-monitors?mode=INDIVIDUAL')->json('total'));
+        $this->assertSame(1, $client->get('/lawsuit-monitors?mode=INDIVIDUAL')->json('total'));
         $this->assertSame(200, $client->get('/lawsuit-monitors/quota')->status());
     }
 
@@ -930,7 +933,7 @@ class MonitorsTest extends TestCase
     public function test_importacao_da_busca_por_cnj_pode_dispensar_o_monitoramento(): void
     {
         ['client' => $client, 'tenant' => $tenant] = $this->createTenantWithOwner();
-        [$one, $two, $three] = $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => [self::number(), self::number(), self::number()]])['body']['items'];
+        [$one, $two, $three] = array_map(fn () => $this->complete($client, ['mode' => 'CNJ', 'cnjNumbers' => self::number()])['body']['items'][0], range(1, 3));
         $this->assertFalse($client->post("/lawsuit-monitors/{$one['id']}/import", ['resultIndex' => 0, 'monitor' => false, 'skipMonitoring' => true])->json('monitoring'));
         $this->assertTrue($client->post("/lawsuit-monitors/{$two['id']}/import", ['resultIndex' => 0, 'monitor' => false])->json('monitoring'));
         $queued = $client->post("/lawsuit-monitors/{$three['id']}/import-batch", ['all' => true, 'skipMonitoring' => true]);

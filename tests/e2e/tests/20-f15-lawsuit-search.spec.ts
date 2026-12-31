@@ -26,13 +26,13 @@ test.describe('F-15 Busca automática de processos', () => {
     await expect(panel).toContainText(`${before.available.toLocaleString('pt-BR')} vagas livres`);
 
     // dígito verificador inválido é rejeitado no cliente (sem consumir vaga)
-    const ta = page.locator('#cnj-list');
-    await ta.fill('1234567-00.2026.8.26.0100');
+    const field = page.locator('#cnj-number');
+    await field.fill('1234567-00.2026.8.26.0100');
     await page.getByRole('button', { name: 'Buscar processos' }).click();
     await expect(page.getByText(/Número CNJ inválido/)).toBeVisible();
 
     const num = cnj();
-    await ta.fill(num);
+    await field.fill(num);
     await expect(panel).toContainText('Pesquisar não consome vagas.');
     const resp = page.waitForResponse((r) => r.url().endsWith('/api/v1/lawsuit-monitors') && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Buscar processos' }).click();

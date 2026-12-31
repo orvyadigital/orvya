@@ -27,7 +27,7 @@ export const LAWSUIT_MONITOR_STATUS_LABEL: Record<LawsuitMonitorStatus, string> 
 };
 /** Situações de busca ainda em execução no servidor. */
 export const LAWSUIT_MONITOR_PENDING_STATUSES: readonly LawsuitMonitorStatus[] = ['QUEUED', 'RUNNING'];
-export const MAX_CNJ_PER_SEARCH = 40;
+export const MAX_CNJ_PER_SEARCH = 1;
 export const MAX_COURTS_PER_OAB_SEARCH = 40;
 /** Modalidade do catálogo da API Buscas usada pela busca por OAB (Comunica/DJEN). */
 export const OAB_SEARCH_MODALITY_ID = 'djen.oab';
@@ -39,7 +39,7 @@ export type LawsuitSearchGroup = (typeof LAWSUIT_SEARCH_GROUPS)[number];
 /**
  * Tipos de busca oferecidos ao escritório. Cada tipo tem uma única identidade, finalidade e regra de
  * monitoramento; os modos persistidos (inclusive os legados) pertencem a exatamente um tipo.
- * - CNJ: rota automática pelo número (Comunica/DJEN, conector do tribunal e JUS.BR), em até 40 números.
+ * - CNJ: rota automática pelo número (Comunica/DJEN, conector do tribunal e JUS.BR), um número por vez.
  * - OAB: processos com publicações da inscrição no DJEN, em todos os tribunais ou nos escolhidos.
  * - SOURCE: somente a fonte escolhida no catálogo (sistema do tribunal e instância, JUS.BR ou STF), sem alternativa.
  */
@@ -61,8 +61,7 @@ export interface LawsuitSearchKindInfo {
 export const LAWSUIT_SEARCH_KIND: Record<LawsuitSearchKind, LawsuitSearchKindInfo> = {
   CNJ: {
     label: 'Pelo número CNJ',
-    description:
-      'Identifica o tribunal pelo número e consulta automaticamente as fontes disponíveis.',
+    description: 'Identifica o tribunal pelo número e consulta automaticamente as fontes disponíveis.',
     mode: 'CNJ',
     modes: ['CNJ'],
     group: 'INDIVIDUAL',
@@ -133,7 +132,7 @@ const cnjNumbersSchema = z.union([z.string(), z.array(z.string())]).superRefine(
   const list = [...new Set(splitCnjList(v))];
   if (list.length === 0) ctx.addIssue({ code: 'custom', message: 'Informe ao menos um número CNJ' });
   else if (list.length > MAX_CNJ_PER_SEARCH)
-    ctx.addIssue({ code: 'custom', message: `Máximo de ${MAX_CNJ_PER_SEARCH} números por busca` });
+    ctx.addIssue({ code: 'custom', message: 'Informe um número CNJ por vez' });
   else {
     const bad = list.filter((n) => !isValidCnj(n));
     if (bad.length)

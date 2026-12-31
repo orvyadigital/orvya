@@ -1,14 +1,11 @@
-import { plural } from '@/lib/format';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   isValidCnj,
   lawsuitMonitorCreateSchema,
-  MAX_CNJ_PER_SEARCH,
   MAX_COURTS_PER_OAB_SEARCH,
   OAB_SEARCH_MODALITY_ID,
-  splitCnjList,
   UFS,
   type SearchModality,
 } from '@orvya/shared';
@@ -24,7 +21,6 @@ import {
   Select,
   Skeleton,
   TextInput,
-  Textarea,
   type AcOption,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -114,46 +110,33 @@ function ModalityNotices({ modality }: { modality: SearchModality }) {
   );
 }
 
+/** Um número por vez (31/12/2026, pedido do dono; antes, até 40). */
 export function CnjSearchForm() {
-  const [text, setText] = useState('');
+  const [number, setNumber] = useState('');
   const { errors, validate, apiError, clear } = useFormErrors();
   const create = useCreateSearch(apiError, () => editor.commit());
-  const editor = useEditorGuard(text, create.isPending);
-  const list = useMemo(() => [...new Set(splitCnjList(text))], [text]);
-  const invalid = useMemo(() => list.filter((number) => !isValidCnj(number)).length, [list]);
+  const editor = useEditorGuard(number, create.isPending);
   return (
     <SearchForm
       create={create}
       onSubmit={() => {
-        const body = validate(lawsuitMonitorCreateSchema, { mode: 'CNJ', cnjNumbers: list });
+        const body = validate(lawsuitMonitorCreateSchema, { mode: 'CNJ', cnjNumbers: [number] });
         if (body) return create.mutateAsync(body);
       }}
     >
-      <Field
-        label="Número do processo CNJ"
-        required
-        htmlFor="cnj-list"
-        error={errors.cnjNumbers}
-        hint={`Até ${MAX_CNJ_PER_SEARCH} números, um por linha ou separados por vírgula.`}
-      >
-        <Textarea
-          id="cnj-list"
-          rows={5}
-          value={text}
+      <Field label="Número do processo CNJ" required htmlFor="cnj-number" error={errors.cnjNumbers}>
+        <MaskedInput
+          id="cnj-number"
+          mask="cnj"
+          value={number}
           invalid={!!errors.cnjNumbers}
-          placeholder="0000000-00.0000.0.00.0000, 0000000-00.0000.0.00.0000"
-          onChange={(event) => {
-            setText(event.target.value);
+          placeholder="0000000-00.0000.0.00.0000"
+          onChange={(value) => {
+            setNumber(value);
             clear('cnjNumbers');
           }}
         />
       </Field>
-      {list.length > 0 && (
-        <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
-          {list.length} de {MAX_CNJ_PER_SEARCH} números
-          {invalid ? ` · ${plural(invalid, 'inválido', 'inválidos')}` : ''}
-        </p>
-      )}
     </SearchForm>
   );
 }
