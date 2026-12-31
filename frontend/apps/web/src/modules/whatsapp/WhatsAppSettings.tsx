@@ -6,6 +6,7 @@ import {
   Banner,
   Button,
   Card,
+  CircleIconButton,
   Dropdown,
   EmptyState,
   Field,
@@ -206,12 +207,12 @@ function ConnectionCard({
             {c.suspended ? 'Suspenso pelo plano' : STATUS[c.status].label}
           </Badge>
           {!live && (
-            <IconButton
+            <CircleIconButton
               label={`Excluir caixa de entrada de ${c.name}`}
               title="Excluir caixa de entrada"
               icon={<Icon name="trash-alt" />}
               size="icon-xs"
-              className="no-fill text-destructive"
+              className="text-destructive"
               loading={erase.isPending}
               onClick={async () => {
                 if (
@@ -229,37 +230,29 @@ function ConnectionCard({
             />
           )}
           {live && (
-            <div className="flex shrink-0 items-center">
-              <IconButton
+            <div className="flex shrink-0 items-center gap-1.5">
+              <CircleIconButton
                 label={`Ver conversas de ${c.name}`}
                 title="Ver conversas"
                 size="icon-xs"
-                className="no-fill"
                 onClick={() => navigate(`/app/crm/conversas?numero=${c.id}`)}
               >
                 <Icon name="comments" />
-              </IconButton>
-              <IconButton
+              </CircleIconButton>
+              <CircleIconButton
                 label={`Configurar ${c.name}`}
                 title="Configurar"
                 size="icon-xs"
-                className="no-fill"
                 onClick={onEdit}
               >
                 <Icon name="cog" />
-              </IconButton>
+              </CircleIconButton>
               <Dropdown
                 align="end"
                 trigger={(p) => (
-                  <IconButton
-                    {...p}
-                    label={`Opções de ${c.name}`}
-                    title="Mais opções"
-                    size="icon-xs"
-                    className="no-fill"
-                  >
+                  <CircleIconButton {...p} label={`Opções de ${c.name}`} title="Mais opções" size="icon-xs">
                     <Icon name="ellipsis-v" />
-                  </IconButton>
+                  </CircleIconButton>
                 )}
                 items={[
                   {
