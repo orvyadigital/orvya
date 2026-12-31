@@ -4,7 +4,7 @@ import { namePillClass } from '@/components/RecordPreview';
 import type { MatterType } from './types';
 
 /** O botão de copiar o número, na lista e na ficha: a mesma pílula, com o ícone de 12 px. */
-export const copyPillClass = cn(namePillClass, '[&_:is(svg,[data-symbol])]:size-3!');
+export const copyPillClass = cn(namePillClass, 'text-foreground [&_:is(svg,[data-symbol])]:size-3!');
 
 /** A caixa do ícone de monitoramento, na lista e na ficha: a pílula da prévia, mais larga que alta, com o ícone de 18 px. */
 export const monitorPillClass = cn(
