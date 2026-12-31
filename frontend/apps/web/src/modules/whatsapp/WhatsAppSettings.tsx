@@ -1,8 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Badge,
   Banner,
   Button,
   Card,
@@ -38,14 +36,23 @@ import { ConnectModal, ConnectOptions, WhatsAppLogo } from './ConnectWhatsApp';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
 import { useIaName } from '@/modules/captain/brand';
 
-const STATUS: Record<
-  Connection['status'],
-  { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
-> = {
-  ACTIVE: { label: 'Conectado', tone: 'success' },
-  RECONNECT_REQUIRED: { label: 'Conectar de novo', tone: 'danger' },
-  DISCONNECTED: { label: 'Desconectado', tone: 'neutral' },
+/**
+ * A situação do número, na cor do cartão (31/12/2026, pedido do dono; antes, num selo): verde funcionando, amarelo pedindo
+ * atenção e vermelho parado. O verde é o do logotipo. O contorno do cartão é um anel, não uma borda.
+ */
+const TONE = {
+  success: 'bg-success-soft! ring-whatsapp!',
+  warning: 'bg-warning-soft! ring-warning!',
+  danger: 'bg-destructive-soft! ring-destructive!',
 };
+function situation(c: Connection): { label: string; tone: keyof typeof TONE } {
+  if (c.status === 'DISCONNECTED') return { label: 'Desconectado', tone: 'danger' };
+  if (c.status === 'RECONNECT_REQUIRED') return { label: 'Conectar de novo', tone: 'danger' };
+  if (c.suspended) return { label: 'Suspenso pelo plano', tone: 'warning' };
+  if (c.restriction || c.needsPin || c.paymentIssue)
+    return { label: 'Conectado, pede atenção', tone: 'warning' };
+  return { label: 'Conectado', tone: 'success' };
+}
 const AI_LABEL: Record<AiMode, string> = {
   OFF: 'Desligado',
   SUGGEST: 'Sugere respostas',
@@ -154,11 +161,11 @@ function ConnectionCard({
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const navigate = useNavigate();
   const [pin, setPin] = useState(false);
   const [templates, setTemplates] = useState(false);
   const [care, setCare] = useState(false);
   const live = c.status !== 'DISCONNECTED';
+  const { label: status, tone } = situation(c);
   const qr = c.mode === 'QR';
   const phone = qr || c.mode === 'COEXISTENCE';
   const banned = c.restriction === 'TEMPORARY_BAN' || c.restriction === 'BANNED';
@@ -198,12 +205,7 @@ function ConnectionCard({
     c.lastEventAt ? `Último sinal: ${dateTime(c.lastEventAt)}` : 'Nenhum sinal ainda',
   ];
   return (
-    <Card
-      compact
-      // Número conectado: fundo verde-claro e contorno no verde do logotipo (31/12/2026, pedido do dono). O contorno do
-      // cartão é um anel, não uma borda.
-      className={cn(c.status === 'ACTIVE' && !c.suspended && 'bg-success-soft! ring-whatsapp!')}
-    >
+    <Card compact className={TONE[tone]}>
       <div className="flex flex-col gap-2">
         {/* Em tela estreita, as ações descem para a linha de baixo, à direita. */}
         <div className="flex flex-wrap items-center gap-2">
@@ -214,16 +216,15 @@ function ConnectionCard({
               {[c.displayPhone, c.verifiedName !== c.name && c.verifiedName].filter(Boolean).join(' · ')}
             </p>
           </div>
-          <Badge status tone={c.suspended ? 'warning' : STATUS[c.status].tone}>
-            {c.suspended ? 'Suspenso pelo plano' : STATUS[c.status].label}
-          </Badge>
+          {/* O amarelo e o vermelho têm o motivo escrito no cartão; o leitor de tela ouve a situação aqui. */}
+          {live && <span className="sr-only">{status}</span>}
           {!live && (
             <CircleIconButton
               label={`Excluir caixa de entrada de ${c.name}`}
               title="Excluir caixa de entrada"
               icon={<Icon name="trash-alt" />}
               size="icon-xs"
-              className="text-destructive"
+              className="text-destructive!"
               loading={erase.isPending}
               onClick={async () => {
                 if (
@@ -242,14 +243,6 @@ function ConnectionCard({
           )}
           {live && (
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <CircleIconButton
-                label={`Ver conversas de ${c.name}`}
-                title="Ver conversas"
-                size="icon-xs"
-                onClick={() => navigate(`/app/crm/conversas?numero=${c.id}`)}
-              >
-                <Icon name="comments" />
-              </CircleIconButton>
               <CircleIconButton
                 label={`Configurar ${c.name}`}
                 title="Configurar"
@@ -272,16 +265,18 @@ function ConnectionCard({
                   label={`Modelos de ${c.name}`}
                   title="Modelos"
                   size="icon-xs"
+                  className="text-foreground!"
                   onClick={() => setTemplates(true)}
                 >
-                  <Icon name="file-alt" />
+                  {/* O logo ocupa a caixa inteira; os ícones de traço ao lado, 20 das 22 partes dela. */}
+                  <Icon name="whatsapp" className="scale-[0.91]" />
                 </CircleIconButton>
               )}
               <CircleIconButton
                 label={`Desconectar ${c.name}`}
                 title="Desconectar"
                 size="icon-xs"
-                className="text-destructive"
+                className="text-destructive!"
                 loading={disconnect.isPending}
                 onClick={async () => {
                   if (
@@ -305,7 +300,9 @@ function ConnectionCard({
             </div>
           )}
         </div>
-        {live && <p className="m-0 text-xs text-muted-foreground">{facts.join(' · ')}</p>}
+        <p className="m-0 text-xs text-muted-foreground">
+          {live ? facts.join(' · ') : `${status} · As conversas continuam guardadas`}
+        </p>
         {c.status === 'RECONNECT_REQUIRED' && (
           <Banner
             tone="danger"

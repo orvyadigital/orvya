@@ -91,7 +91,7 @@ it('o card resume o número em uma linha, e as ações são só ícones com nome
   await screen.findByText(
     'QR Code (não oficial) · Todo o escritório · Orvya IA: desligado · Com grupos · Nenhum sinal ainda',
   );
-  for (const name of ['Ver conversas de Recepção', 'Configurar Recepção', 'Desconectar Recepção'])
+  for (const name of ['Configurar Recepção', 'Desconectar Recepção'])
     expect(screen.getByRole('button', { name }).textContent).toBe('');
   fireEvent.click(screen.getByRole('button', { name: 'Configurar Recepção' }));
   expect(await screen.findByRole('dialog')).toBeTruthy();
@@ -106,6 +106,21 @@ it('os modelos e o desconectar ficam no card, e desconectar pede confirmação',
   expect(del).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Desconectar' }));
   await waitFor(() => expect(del).toHaveBeenCalledWith('/whatsapp/connections/n1'));
+});
+
+it('a cor do card diz a situação do número, sem selo', async () => {
+  open([
+    number('n1', 'Recepção', 'ACTIVE'),
+    { ...number('n2', 'Filial', 'ACTIVE'), suspended: true },
+    number('n3', 'Antigo', 'DISCONNECTED'),
+  ]);
+  const card = (name: string) => screen.getByRole('heading', { name }).closest('[data-slot="card"]')!;
+  await screen.findByRole('heading', { name: 'Recepção' });
+  expect(card('Recepção').className).toContain('bg-success-soft!');
+  expect(card('Filial').className).toContain('bg-warning-soft!');
+  expect(card('Antigo').className).toContain('bg-destructive-soft!');
+  expect(screen.getByText(/^Desconectado · /)).toBeTruthy();
+  expect(document.querySelector('[data-slot="badge"]')).toBeNull();
 });
 
 it('número banido mostra o prazo, sem o botão de conectar de novo', async () => {
