@@ -1,12 +1,20 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
 import { Avatar, Checkbox, Icon, MiniCalendar } from '@orvya/ui';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
-import { TYPE_PLURAL } from '@/lib/activityAppearance';
+import { TYPE_COLOR, TYPE_PLURAL } from '@/lib/activityAppearance';
 
 const row =
   'flex h-8 w-full items-center justify-start gap-2.5 rounded-full px-2 text-left text-sm font-normal hover:bg-muted';
+
+/** O Checkbox do Orvya na cor com que o tipo aparece na grade, no lugar do azul. */
+const checkboxColor = (color: string) =>
+  ({
+    color,
+    ['--primary-action' as string]: color,
+    ['--primary-foreground' as string]: 'var(--background)',
+  }) as CSSProperties;
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -66,6 +74,7 @@ export function CalendarSidePanel({
               <Checkbox
                 key={type}
                 label={TYPE_PLURAL[type]}
+                style={checkboxColor(TYPE_COLOR[type])}
                 checked={types.includes(type)}
                 onCheckedChange={(checked) =>
                   onTypes(ACTIVITY_TYPES.filter((t) => (t === type ? checked === true : types.includes(t))))
@@ -74,6 +83,7 @@ export function CalendarSidePanel({
             ))}
             <Checkbox
               label="Feriados"
+              style={checkboxColor('var(--muted-foreground)')}
               checked={holidays}
               onCheckedChange={(checked) => onHolidays(checked === true)}
             />
