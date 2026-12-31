@@ -184,12 +184,14 @@
   width: 2.25rem;
   height: 2.25rem;
   border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary-soft-foreground);
-  transition: background-color 0.15s ease;
+  background: var(--identity-neutral-100);
+  color: var(--identity-neutral-700);
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 .access-banner-social a:hover {
-  background: var(--identity-primary-700);
+  background: var(--identity-primary-900);
   color: var(--identity-primary-foreground);
 }
 .access-banner-social a:focus-visible {
