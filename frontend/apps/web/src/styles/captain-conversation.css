@@ -284,9 +284,12 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
 
 /* Botão do Orvya IA no cabeçalho principal (CaptainLauncher): a pílula dos botões do Orvya IA (.captain-ask) só com a
    marca, de tamanho fixo. No hover e no foco do teclado, só a marca se mexe: dá um quarto de volta, e os arcos se juntam,
-   azuis, e voltam (30/12/2026, pedido do dono). No celular, um círculo. A borda é a da pesquisa, ao lado (31/12/2026). */
+   e voltam (30/12/2026, pedido do dono). No celular, um círculo. A borda é a da pesquisa, ao lado, e as cores são só
+   cinzas e preto, no fundo, na marca e no movimento (31/12/2026); no tema escuro, cinzas e branco. */
 .captain-ask.captain-ask.captain-launcher {
-  --captain-ask-bg: var(--captain-ask-fill);
+  --oia-marca: var(--foreground);
+  --oia-destaque: var(--identity-neutral-500);
+  --captain-ask-bg: var(--background);
   border-color: var(--border);
   position: relative;
   gap: 0;
@@ -299,6 +302,18 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   align-items: center;
   justify-content: center;
   transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+/* As marcas do Claude e do ChatGPT são imagens: em preto e, no escuro, em branco. */
+.captain-launcher-mark img {
+  filter: brightness(0);
+}
+:root.dark .captain-launcher-mark img {
+  filter: brightness(0) invert(1);
+}
+@media (hover: hover) {
+  .captain-ask.captain-ask.captain-launcher:hover {
+    --captain-ask-bg: var(--secondary);
+  }
 }
 /* Ao lado da pesquisa, na altura dela. */
 @media (min-width: 768px) {
