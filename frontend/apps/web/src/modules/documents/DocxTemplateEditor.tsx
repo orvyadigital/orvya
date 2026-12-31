@@ -225,23 +225,32 @@ export default function DocxTemplateEditor({
             <p className="muted">
               Clique para copiar. Para um campo próprio, escreva no Word, por exemplo, {'${Valor_acordado}'}.
             </p>
-            {DOCUMENT_VARIABLE_GROUPS.map((g) => (
-              <Section key={g.title} title={g.title}>
-                {g.variables.map((v) => (
-                  <Button
-                    key={v.name}
-                    variant="link"
-                    size="sm"
-                    block
-                    title={v.hint || variableToken(v.name)}
-                    className="h-auto min-h-8 justify-start py-1 text-left whitespace-normal"
-                    onClick={() => copyText(variableToken(v.name), toast, 'Variável copiada.')}
-                  >
-                    {v.label}
-                  </Button>
-                ))}
-              </Section>
-            ))}
+            {/* Um grupo aberto por vez, com as variáveis em fichas lado a lado (31/12/2026, pedido do dono). */}
+            <div className="flex flex-col divide-y divide-border">
+              {DOCUMENT_VARIABLE_GROUPS.map((g, i) => (
+                <details key={g.title} name="variaveis" open={i === 0} className="group">
+                  <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                    <Icon name="angle-right" size="xs" aria-hidden className="group-open:rotate-90" />
+                    <span className="min-w-0 flex-1">{g.title}</span>
+                    <span className="text-xs font-normal text-muted-foreground">{g.variables.length}</span>
+                  </summary>
+                  <div className="flex flex-wrap gap-1.5 pb-3">
+                    {g.variables.map((v) => (
+                      <Button
+                        key={v.name}
+                        variant="outline"
+                        size="xs"
+                        title={v.hint || variableToken(v.name)}
+                        className="h-auto min-h-7 max-w-full rounded-full text-left whitespace-normal"
+                        onClick={() => copyText(variableToken(v.name), toast, 'Variável copiada.')}
+                      >
+                        {v.label}
+                      </Button>
+                    ))}
+                  </div>
+                </details>
+              ))}
+            </div>
           </Card>
         </aside>
       </FormRow>
