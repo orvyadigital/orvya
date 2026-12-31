@@ -33,6 +33,7 @@ import {
   Popover,
   RichTextView,
   Spinner,
+  Tooltip,
   addDaysIso,
   draftRegistry,
   nextWeekdayIso,
@@ -437,14 +438,16 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
       return (
         <div role="toolbar" aria-label="Ações do registro" className={toolbarClass}>
           {deleteButton}
-          <Button
-            variant="default"
-            icon={<Icon name="pen-to-square" />}
-            disabled={!p.canEdit}
-            onClick={() => quickAdd('RECORD', { editId: a.id })}
-          >
-            Editar
-          </Button>
+          {!inline && (
+            <Button
+              variant="default"
+              icon={<Icon name="pen-to-square" />}
+              disabled={!p.canEdit}
+              onClick={() => quickAdd('RECORD', { editId: a.id })}
+            >
+              Editar
+            </Button>
+          )}
         </div>
       );
     // Concluída ou cancelada: a ação é reabrir (a API devolve as duas para OPEN), como na lista de atividades.
@@ -460,14 +463,17 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
     return (
       <div role="toolbar" aria-label="Ações da atividade" className={toolbarClass}>
         {deleteButton}
-        <Button
-          variant="outline"
-          icon={<Icon name="pen-to-square" />}
-          disabled={!p.canEdit}
-          onClick={() => quickAdd(a.type, { editId: a.id })}
-        >
-          Editar
-        </Button>
+        {/* Na página, "Editar" fica ao lado do título. */}
+        {!inline && (
+          <Button
+            variant="outline"
+            icon={<Icon name="pen-to-square" />}
+            disabled={!p.canEdit}
+            onClick={() => quickAdd(a.type, { editId: a.id })}
+          >
+            Editar
+          </Button>
+        )}
         {a.status !== 'CANCELED' && (
           <Button
             variant="outline"
@@ -540,7 +546,21 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
               <h2 className="m-0 min-w-0 text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">
                 {title}
               </h2>
-              {reminder}
+              <div className="flex shrink-0 items-center gap-2">
+                {reminder}
+                <Tooltip content="Editar">
+                  <Button
+                    variant="filter"
+                    size="icon-sm"
+                    className="size-8! shrink-0"
+                    aria-label="Editar"
+                    disabled={!a.permissions.canEdit}
+                    onClick={() => quickAdd(a.type, { editId: a.id })}
+                  >
+                    <Icon name="pen-to-square" />
+                  </Button>
+                </Tooltip>
+              </div>
             </div>
             {headerExtra}
           </div>
