@@ -226,27 +226,33 @@ function PushInvite() {
   return (
     <section
       aria-label="Notificações"
-      className="flex items-start gap-3 rounded-lg border border-border bg-muted py-3 pr-2 pl-4"
+      className="flex flex-col gap-2 rounded-lg border border-border bg-muted px-4 py-3"
     >
-      {/* Sino e X na altura da primeira linha do título (31/12/2026, pedido do dono). */}
-      <Icon name="bell" className="size-6! shrink-0 text-muted-foreground" />
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-        <p className="m-0 text-sm leading-6 font-semibold text-foreground">
+      {/* Sino e X na altura da primeira linha do título; Ativar embaixo, à direita (31/12/2026, pedido do dono). */}
+      <div className="flex items-start gap-3">
+        <Icon name="bell" className="size-6! shrink-0 text-muted-foreground" />
+        <p className="m-0 min-w-0 flex-1 text-sm leading-6 font-semibold text-foreground">
           Receba notificações de novas mensagens
         </p>
-        <Button size="sm" variant="outline" loading={toggle.isPending} onClick={() => toggle.mutate(true)}>
-          Ativar
-        </Button>
+        <IconButton
+          label="Dispensar"
+          variant="ghost"
+          size="icon-sm"
+          className="no-fill wa-mini-button -mt-0.5 -mr-2"
+          onClick={() => setHidden(true)}
+        >
+          <Icon name="times" />
+        </IconButton>
       </div>
-      <IconButton
-        label="Dispensar"
-        variant="ghost"
-        size="icon-sm"
-        className="no-fill wa-mini-button -mt-0.5"
-        onClick={() => setHidden(true)}
+      <Button
+        size="sm"
+        variant="outline"
+        className="self-end"
+        loading={toggle.isPending}
+        onClick={() => toggle.mutate(true)}
       >
-        <Icon name="times" />
-      </IconButton>
+        Ativar
+      </Button>
     </section>
   );
 }
