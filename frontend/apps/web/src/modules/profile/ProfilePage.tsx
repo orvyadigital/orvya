@@ -15,9 +15,7 @@ import {
   Banner,
   Button,
   Checkbox,
-  CopyButton,
   Field,
-  Modal,
   Select,
   Skeleton,
   Tabs,
@@ -37,13 +35,13 @@ import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
-import { AppleCalendarIcon, GoogleCalendarIcon, OutlookIcon } from '@/components/CalendarBrandIcons';
 import { AccessRow } from './AccessRow';
 import { AdMeasurementCard } from './AdMeasurementCard';
 import { GoogleLinkRow } from './GoogleLinkCard';
 import { AppleLinkRow } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
+import { CalendarList } from './calendars';
 
 type TabKey = 'identification' | 'calendar';
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
@@ -782,16 +780,11 @@ function NotificationRow({ pref: p, draft, set }: { pref: Pref; draft: Prefs; se
 }
 
 // ---------------- Agenda ----------------
-/** Fuso horário e feed iCal da agenda: no Meu perfil e em Configurações › Integrações. */
-export function CalendarTab() {
+/** Fuso horário e os calendários que mostram a agenda do Orvya, também com um card cada em Integrações. */
+function CalendarTab() {
   const toast = useToast();
   const qc = useQueryClient();
   const prefs = usePreferences();
-  const ical = useQuery({
-    queryKey: ['me', 'ical'],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<{ url: string; webcalUrl: string }>('/me/ical-url', undefined, { signal }),
-  });
   const [tz, setTz] = useState('');
   useEffect(() => {
     if (prefs.data && !editor.dirty) {
@@ -852,266 +845,8 @@ export function CalendarTab() {
         title="Outros calendários"
         description="Veja a agenda do Orvya no calendário que você já usa."
       >
-        <ul className="m-0 mb-5 flex list-none flex-col p-0">
-          <CalendarRow
-            title="Google Agenda"
-            icon={<GoogleCalendarIcon />}
-            hint="Somente leitura."
-            steps={
-              <StepsModalButton
-                calendar="Google Agenda"
-                icon={<GoogleCalendarIcon />}
-                note="O Google atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
-                steps={[
-                  {
-                    title: 'Copie o link',
-                    text: (
-                      <>
-                        Na linha do Google Agenda, clique em <strong>Copiar</strong>.
-                      </>
-                    ),
-                  },
-                  {
-                    title: 'Abra o Google Agenda',
-                    text: (
-                      <>
-                        No computador, acesse <strong>calendar.google.com</strong>.
-                      </>
-                    ),
-                  },
-                  {
-                    title: 'Adicione pelo URL',
-                    text: (
-                      <>
-                        No menu lateral, ao lado de <strong>Outras agendas</strong>, clique em{' '}
-                        <strong>+</strong> e escolha <strong>Do URL</strong>.
-                      </>
-                    ),
-                  },
-                  {
-                    title: 'Cole e confirme',
-                    text: (
-                      <>
-                        Cole o link e clique em <strong>Adicionar agenda</strong>.
-                      </>
-                    ),
-                  },
-                ]}
-              />
-            }
-          >
-            {ical.isError ? (
-              <ErrorCard error={ical.error} onRetry={() => ical.refetch()} />
-            ) : ical.isLoading ? (
-              <Skeleton height={40} />
-            ) : (
-              <div className="stack-sm">
-                <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
-                  <TextInput
-                    value={ical.data?.url ?? ''}
-                    readOnly
-                    aria-label="Link do feed iCal"
-                    onFocus={(e) => e.target.select()}
-                  />
-                  <CopyButton
-                    variant="default"
-                    disabled={!ical.data?.url}
-                    text={ical.data?.url}
-                    message="Link copiado."
-                  />
-                </div>
-              </div>
-            )}
-          </CalendarRow>
-          <CalendarRow
-            title="Apple Calendar"
-            icon={<AppleCalendarIcon />}
-            hint="No Mac, no iPhone e no iPad."
-            steps={
-              <StepsModalButton
-                calendar="Apple Calendar"
-                icon={<AppleCalendarIcon />}
-                note="O Calendário atualiza a assinatura periodicamente."
-                steps={[
-                  {
-                    title: 'Abra no Calendário',
-                    text: (
-                      <>
-                        No Mac, no iPhone ou no iPad, clique em <strong>Adicionar ao Apple Calendar</strong>.
-                      </>
-                    ),
-                  },
-                  {
-                    title: 'Confirme a assinatura',
-                    text: (
-                      <>
-                        O Calendário pergunta se você quer assinar a agenda: clique em{' '}
-                        <strong>Assinar</strong>.
-                      </>
-                    ),
-                  },
-                  { title: 'Pronto', text: 'A agenda do Orvya passa a aparecer na lista de calendários.' },
-                ]}
-              />
-            }
-          >
-            <div>
-              <Button
-                variant="outline"
-                disabled={!ical.data}
-                onClick={() => (window.location.href = ical.data!.webcalUrl)}
-              >
-                Adicionar ao Apple Calendar
-              </Button>
-            </div>
-          </CalendarRow>
-          <CalendarRow
-            title="Outlook"
-            icon={<OutlookIcon />}
-            hint="No Outlook na web."
-            steps={
-              <StepsModalButton
-                calendar="Outlook"
-                icon={<OutlookIcon />}
-                note="A Microsoft atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
-                steps={[
-                  {
-                    title: 'Abra o Outlook',
-                    text: (
-                      <>
-                        Clique em <strong>Adicionar ao Outlook</strong>: o Outlook na web abre em outra aba,
-                        já com o link da sua agenda.
-                      </>
-                    ),
-                  },
-                  { title: 'Entre na sua conta', text: 'Se for pedido, entre com a sua conta da Microsoft.' },
-                  { title: 'Confirme', text: 'Confirme a inclusão da agenda.' },
-                ]}
-              />
-            }
-          >
-            <div>
-              <Button
-                variant="outline"
-                disabled={!ical.data}
-                onClick={() =>
-                  window.open(
-                    `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(ical.data!.url)}&name=${encodeURIComponent('Agenda Orvya')}`,
-                    '_blank',
-                    'noopener',
-                  )
-                }
-              >
-                Adicionar ao Outlook
-              </Button>
-            </div>
-          </CalendarRow>
-        </ul>
-        <Banner tone="gray">Não compartilhe este link: quem o tiver vê seus compromissos.</Banner>
+        <CalendarList />
       </SettingsSection>
     </div>
-  );
-}
-
-/** Um calendário da lista: logo, nome e observação, com o passo a passo à direita e a ação embaixo. */
-function CalendarRow({
-  title,
-  icon,
-  hint,
-  steps,
-  children,
-}: {
-  title: string;
-  icon: ReactNode;
-  hint: string;
-  steps: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <li className="flex gap-3 border-b border-border py-4 first:pt-0 last:border-b-0 last:pb-0">
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center [&>svg]:size-6">
-        {icon}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="mb-2 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-sm font-medium text-foreground">{title}</div>
-            <div className="text-xs text-muted-foreground">{hint}</div>
-          </div>
-          {steps}
-        </div>
-        {children}
-      </div>
-    </li>
-  );
-}
-
-/**
- * "Passo a passo" de um calendário (12/12/2026): o botão, na linha do título do bloco, abre os passos num modal, numerados
- * em círculos ligados por uma linha, cada um com um título curto e a explicação; o aviso final fica num quadro neutro.
- */
-function StepsModalButton({
-  calendar,
-  icon,
-  steps,
-  note,
-}: {
-  calendar: string;
-  icon: ReactNode;
-  steps: { title: string; text: ReactNode }[];
-  note: string;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="link" size="sm" onClick={() => setOpen(true)}>
-        Passo a passo
-      </Button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        size="narrow"
-        title={
-          <span className="flex items-center gap-2 [&>svg]:size-5">
-            {icon}
-            {calendar}
-          </span>
-        }
-        description={`Como ver a agenda do Orvya no ${calendar}.`}
-        footer={<Button onClick={() => setOpen(false)}>Entendi</Button>}
-      >
-        <div className="flex flex-col gap-5">
-          <ol className="m-0 flex list-none flex-col p-0">
-            {steps.map((step, index) => (
-              <li key={step.title} className="relative flex gap-3 pb-5 last:pb-0">
-                {/* Linha que liga um passo ao seguinte, do centro do círculo até o próximo. */}
-                {index < steps.length - 1 && (
-                  <span
-                    aria-hidden
-                    className="absolute top-8 bottom-0 left-3.5 w-px -translate-x-1/2 bg-border"
-                  />
-                )}
-                <span
-                  aria-hidden
-                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary tabular-nums"
-                >
-                  {index + 1}
-                </span>
-                <div className="min-w-0 flex-1 pt-0.5">
-                  <div className="text-sm font-medium text-foreground">
-                    <span className="sr-only">Passo {index + 1}: </span>
-                    {step.title}
-                  </div>
-                  <div className="text-sm text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground">
-                    {step.text}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <Banner tone="gray">{note}</Banner>
-        </div>
-      </Modal>
-    </>
   );
 }

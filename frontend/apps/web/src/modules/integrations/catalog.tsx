@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Icon } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { useChatgptStatus } from '@/modules/captain/chatgpt/api';
 import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
@@ -7,9 +6,11 @@ import { DriveIcon } from '@/modules/drive/DriveIcon';
 import { useDrive } from '@/modules/drive/DriveProvider';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
+import { CALENDARS, type CalendarKey } from '@/modules/profile/calendars';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 
-export type IntegrationKey = 'whatsapp' | 'odsign' | 'google-drive' | 'chatgpt' | 'asaas' | 'efi' | 'agenda';
+export type IntegrationKey =
+  'whatsapp' | 'odsign' | 'google-drive' | 'chatgpt' | 'asaas' | 'efi' | CalendarKey;
 
 export interface Integration {
   key: IntegrationKey;
@@ -20,6 +21,8 @@ export interface Integration {
   /** Outros termos que levam a ela na pesquisa de configurações. */
   words?: string;
 }
+
+const CALENDAR_KEYS = Object.keys(CALENDARS) as CalendarKey[];
 
 export const INTEGRATIONS_PATH = '/app/integrations';
 export const integrationHref = (key: IntegrationKey) => `${INTEGRATIONS_PATH}/${key}`;
@@ -84,13 +87,13 @@ export function useIntegrations(): Integration[] {
       words: 'cobranças credenciamento pagamento gerencianet',
       hidden: !financial,
     },
-    {
-      key: 'agenda',
-      label: 'Agenda',
-      description: 'Eventos, audiências e prazos. As tarefas não entram.',
-      icon: <Icon name="calendar-alt" />,
-      words: 'calendário google apple outlook',
-    },
+    ...CALENDAR_KEYS.map((key) => ({
+      key,
+      label: CALENDARS[key].name,
+      description: `Seus eventos, audiências e prazos do Orvya no ${CALENDARS[key].name}. As tarefas não entram.`,
+      icon: CALENDARS[key].icon,
+      words: 'agenda calendário ical',
+    })),
   ];
   return all.filter((entry) => !entry.hidden);
 }

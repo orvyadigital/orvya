@@ -11,7 +11,7 @@ import { DriveSettings } from '@/modules/drive/DriveSettings';
 import { useAccounts } from '@/modules/financial/api';
 import { OdsignSettings } from '@/modules/odsign/OdsignSettingsPage';
 import { useOdsignConnection, useOdsignEnabled } from '@/modules/odsign/api';
-import { CalendarTab } from '@/modules/profile/ProfilePage';
+import { CalendarSettings } from '@/modules/profile/calendars';
 import { useConnections, useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { WhatsAppSettings } from '@/modules/whatsapp/WhatsAppSettings';
 import { ChargesPanel, accountProvider } from './ChargesPanel';
@@ -32,7 +32,9 @@ const SETTINGS: Record<IntegrationKey, ReactNode> = {
   chatgpt: <ChatgptSettings />,
   asaas: <ChargesPanel provider="ASAAS" />,
   efi: <ChargesPanel provider="EFI" />,
-  agenda: <CalendarTab />,
+  'google-agenda': <CalendarSettings calendar="google-agenda" />,
+  'apple-calendar': <CalendarSettings calendar="apple-calendar" />,
+  outlook: <CalendarSettings calendar="outlook" />,
 };
 
 /** Situação de cada conexão. Sem conexão (ou enquanto carrega), nenhuma. */
@@ -80,7 +82,10 @@ function useIntegrationStatus(): Record<IntegrationKey, Status> {
     chatgpt: personal(chatgpt),
     asaas: charges('ASAAS'),
     efi: charges('EFI'),
-    agenda: null,
+    // O link da agenda só é lido pelo calendário: não há conexão para acompanhar.
+    'google-agenda': null,
+    'apple-calendar': null,
+    outlook: null,
   };
 }
 

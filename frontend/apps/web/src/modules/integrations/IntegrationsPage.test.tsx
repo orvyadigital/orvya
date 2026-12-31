@@ -81,6 +81,7 @@ afterEach(() => {
   access.whatsapp = false;
 });
 
+const CALENDARS = ['Google Agenda', 'Apple Calendar', 'Outlook'];
 const cards = async () => {
   const list = await screen.findByRole('list', { name: 'Integrações' });
   return within(list).getAllByRole('link');
@@ -98,18 +99,22 @@ describe('integrações do escritório', () => {
       ['ODSign', '/app/integrations/odsign'],
       ['Asaas', '/app/integrations/asaas'],
       ['Efí Bank', '/app/integrations/efi'],
-      ['Agenda', '/app/integrations/agenda'],
+      ['Google Agenda', '/app/integrations/google-agenda'],
+      ['Apple Calendar', '/app/integrations/apple-calendar'],
+      ['Outlook', '/app/integrations/outlook'],
     ]);
     expect(await screen.findByText('Conectada')).toBeTruthy();
     fireEvent.click(links[4]);
-    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Google Agenda' })).toBeTruthy();
+    expect(await screen.findByDisplayValue('https://app.orvya.test/ical/abc')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Adicionar ao Outlook' })).toBeNull();
     fireEvent.click(screen.getByRole('link', { name: 'Voltar para Integrações' }));
-    expect(await cards()).toHaveLength(5);
+    expect(await cards()).toHaveLength(7);
   });
 
   it('no menu das configurações, Integrações é um link, sem subitens', async () => {
     access.odsign = true;
-    renderPage('/app/integrations/agenda');
+    renderPage('/app/integrations/outlook');
     const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
     const link = within(nav).getByRole('link', { name: 'Integrações' });
     expect(link.getAttribute('href')).toBe('/app/integrations');
@@ -134,7 +139,7 @@ describe('integrações do escritório', () => {
   it('sem acesso ao financeiro, não pede as contas (evita o 403) e esconde Asaas e Efí Bank', async () => {
     access.admin = false;
     const get = renderPage();
-    expect((await cards()).map((link) => link.textContent)).toEqual(['Agenda']);
+    expect((await cards()).map((link) => link.textContent)).toEqual(CALENDARS);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(get.mock.calls.map(([path]) => path)).not.toContain('/financial/accounts');
   });
@@ -166,10 +171,9 @@ describe('integrações do escritório', () => {
     expect(get.mock.calls.map(([path]) => path)).not.toContain('/financial/accounts/a1/charge-provider');
   });
 
-  it('endereço antigo de Cobranças volta para os cards', async () => {
-    access.financial = true;
-    renderPage('/app/integrations/cobrancas', [account]);
-    expect((await cards()).map((link) => link.textContent)).toContain('Asaas');
+  it.each(['cobrancas', 'agenda'])('o endereço antigo %s volta para os cards', async (old) => {
+    renderPage(`/app/integrations/${old}`);
+    expect((await cards()).map((link) => link.textContent)).toEqual(CALENDARS);
   });
 
   it('em tela estreita, as seções das configurações ficam em abas', async () => {
@@ -182,7 +186,7 @@ describe('integrações do escritório', () => {
           removeEventListener() {},
         }) as unknown as MediaQueryList,
     );
-    renderPage('/app/integrations/agenda');
+    renderPage('/app/integrations/outlook');
     const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
     expect(nav.querySelector('.orvya-tab')).toBeTruthy();
     expect(nav.querySelector('.sidebar-nav-item')).toBeNull();
@@ -197,7 +201,7 @@ describe('integrações do escritório', () => {
     cleanup();
     access.admin = false;
     renderPage('/app/integrations/whatsapp');
-    expect((await cards()).map((link) => link.textContent)).toEqual(['Agenda']);
+    expect((await cards()).map((link) => link.textContent)).toEqual(CALENDARS);
     expect(screen.queryByRole('heading', { name: 'Escolha como conectar' })).toBeNull();
   });
 });
