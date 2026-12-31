@@ -378,9 +378,10 @@ test('grupos do menu lateral: título em 13 px e negrito, seta à direita só co
   await expect(arrow).toHaveCSS('opacity', '0');
   await head.hover();
   await expect(arrow).toHaveCSS('opacity', '1');
-  const box = (await head.boundingBox())!;
+  // A seta vem antes das opções ("⋮"), que ficam no fim.
   const at = (await arrow.boundingBox())!;
-  expect(box.x + box.width - at.x - at.width).toBeLessThanOrEqual(13);
+  const options = (await head.locator('xpath=following-sibling::button[@data-nav-options]').boundingBox())!;
+  expect(at.x + at.width).toBeLessThanOrEqual(options.x);
   await expect(head).toHaveAttribute('aria-expanded', 'true');
   const open = (await list.boundingBox())!.height;
   await expect(list.locator('[data-nav-row]').first()).toHaveCSS('transition-duration', /0\.2s/);

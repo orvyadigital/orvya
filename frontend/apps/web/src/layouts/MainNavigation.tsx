@@ -619,11 +619,7 @@ export function MainNavigation() {
         ) : (
           <DropHead
             place={group.id}
-            className={cn(
-              'group/menu-item relative mt-3 mb-px',
-              // As opções ficam à esquerda da seta.
-              !isMobile && cn(ROW_OPTIONS, '[&>[data-nav-options]]:right-8'),
-            )}
+            className={cn('group/menu-item relative mt-3 mb-px', !isMobile && ROW_OPTIONS)}
           >
             <button
               type="button"
@@ -638,14 +634,14 @@ export function MainNavigation() {
             >
               <span className="min-w-0 flex-1 truncate">{group.name}</span>
               <ShellNavCount count={waiting} />
-              {/* A seta à direita, só com o mouse em cima ou no foco; no toque, que não tem isso, sempre à vista. */}
+              {/* A seta à direita, antes das opções, só com o mouse em cima ou no foco; no toque, que não tem isso, sempre à vista. */}
               <span
                 data-nav-arrow=""
                 className={cn(
                   'grid size-4 shrink-0 place-items-center transition-[rotate,opacity] duration-200 [&_[data-symbol]]:size-4',
                   group.closed && '-rotate-90',
                   !isMobile &&
-                    'absolute right-3 opacity-0 group-hover/menu-item:opacity-100 [:focus-visible>&]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100',
+                    'absolute right-8 opacity-0 group-hover/menu-item:opacity-100 [:focus-visible>&]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100',
                 )}
               >
                 <Icon name="angle-down" aria-hidden />
