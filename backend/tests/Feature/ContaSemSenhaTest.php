@@ -63,10 +63,10 @@ class ContaSemSenhaTest extends TestCase
     /** A conta migrada tem senha, só não tem a data dela: errar a senha não vira "sua conta ainda não tem senha". */
     public function test_conta_migrada_que_erra_a_senha_ao_desconectar_o_provedor_le_senha_incorreta(): void
     {
-        foreach (['apple' => 'appleSub', 'google' => 'googleSub'] as $provider => $column) {
+        foreach (['apple' => 'appleSub', 'google' => 'googleSub', 'microsoft' => 'microsoftSub'] as $provider => $column) {
             $office = $this->escritorio();
             $signup = Carbon::now()->subYear();
-            User::admin()->where('id', $office['user']->id)->update(['createdAt' => $signup, 'emailVerifiedAt' => $signup, $column => 'sub-'.self::uid(), $provider.'LinkedAt' => Carbon::now(), 'passwordChangedAt' => $provider === 'google' ? $signup : null]);
+            User::admin()->where('id', $office['user']->id)->update(['createdAt' => $signup, 'emailVerifiedAt' => $signup, $column => 'sub-'.self::uid(), $provider.'LinkedAt' => Carbon::now(), 'passwordChangedAt' => $provider === 'apple' ? null : $signup]);
             $office['agent']->del("/auth/$provider/link", ['password' => 'errada-123'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.message', 'Senha incorreta.');
         }
     }

@@ -3,11 +3,11 @@
  * pediu para manter a conexão, mostrar "Continuar como …" com o e-mail. Só o método e, nesse caso, o e-mail ficam
  * guardados, nunca a senha; "Trocar" apaga o e-mail.
  */
-export type LastLoginMethod = 'password' | 'google' | 'apple';
+export type LastLoginMethod = 'password' | 'google' | 'microsoft' | 'apple';
 export type LastLogin = { method: LastLoginMethod; email?: string };
 
 const KEY = 'orvya.access.last-login';
-const METHODS: readonly LastLoginMethod[] = ['password', 'google', 'apple'];
+const METHODS: readonly LastLoginMethod[] = ['password', 'google', 'microsoft', 'apple'];
 
 export function readLastLogin(): LastLogin | null {
   try {

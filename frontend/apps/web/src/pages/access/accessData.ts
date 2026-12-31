@@ -3,10 +3,12 @@ import { UFS } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { SOCIAL_LOGIN_DEMO } from '@/lib/socialLoginDemo';
 
-/** Condições das telas de acesso (`GET /public/settings`): cadastro aberto, Google e a oferta do teste grátis. */
+/** Condições das telas de acesso (`GET /public/settings`): cadastro aberto, os provedores e a oferta do teste grátis. */
 export type AccessSettings = {
   signupEnabled: boolean;
   googleLoginEnabled?: boolean;
+  /** Ausente numa API anterior. */
+  microsoftLoginEnabled?: boolean;
   /** Iniciar sessão com a Apple no web (Services ID configurado na API). */
   appleLoginEnabled?: boolean;
   offer?: { trialEnabled: boolean; trialDays: number; cardRequiredForTrial?: boolean };
@@ -14,7 +16,7 @@ export type AccessSettings = {
   turnstileSiteKey?: string | null;
 };
 
-/** No ambiente de teste, o Google e a Apple aparecem mesmo sem credenciais (`lib/socialLoginDemo.ts`). */
+/** No ambiente de teste, o Google e a Apple aparecem mesmo sem credenciais (`lib/socialLoginDemo.ts`). A Microsoft não é simulada. */
 const withSocialDemo = (settings: AccessSettings): AccessSettings =>
   SOCIAL_LOGIN_DEMO ? { ...settings, googleLoginEnabled: true, appleLoginEnabled: true } : settings;
 

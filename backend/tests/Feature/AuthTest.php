@@ -421,7 +421,7 @@ class AuthTest extends TestCase
             return User::admin()->findOrFail($id);
         };
         $this->assertTrue($service->isUnclaimedInvitee($shell()));
-        foreach ([['passwordChangedAt' => Carbon::now()], ['googleSub' => 'g-'.self::uid()], ['platformRole' => 'SUPPORT'], ['isActive' => false], ['passwordHash' => '$argon2id$x']] as $extra) {
+        foreach ([['passwordChangedAt' => Carbon::now()], ['googleSub' => 'g-'.self::uid()], ['microsoftSub' => 'm-'.self::uid()], ['platformRole' => 'SUPPORT'], ['isActive' => false], ['passwordHash' => '$argon2id$x']] as $extra) {
             $this->assertFalse($service->isUnclaimedInvitee($shell($extra)), json_encode(array_keys($extra)));
         }
         $active = $shell();

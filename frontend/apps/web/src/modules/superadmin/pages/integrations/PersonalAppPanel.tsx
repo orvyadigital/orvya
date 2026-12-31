@@ -20,13 +20,14 @@ export interface PersonalApp {
 }
 export const personalAppPath = (service: string) => `/superadmin/integrations/${service}`;
 
-/** Painel dessas integrações (Google Drive e ChatGPT): a situação, as credenciais e a remoção. */
+/** Painel dessas integrações (Google Drive, ChatGPT e Login com Microsoft): a situação, as credenciais e a remoção. */
 export function PersonalAppPanel<T extends PersonalApp>({
   service,
   name,
   env,
   rows,
   notice,
+  activeLabel = 'Disponível nos escritórios',
   removal,
   editor: Editor,
 }: {
@@ -39,6 +40,8 @@ export function PersonalAppPanel<T extends PersonalApp>({
   rows?: (app: T) => [ReactNode, ReactNode][];
   /** Aviso enquanto não está disponível nos escritórios. */
   notice?: ReactNode;
+  /** A situação quando está ligado. */
+  activeLabel?: string;
   /** O que acontece ao remover. */
   removal: string;
   editor: (props: { current: T; onClose: () => void }) => ReactNode;
@@ -60,7 +63,7 @@ export function PersonalAppPanel<T extends PersonalApp>({
         rows={[
           [
             'Situação',
-            d.active ? 'Disponível nos escritórios' : d.clientId ? 'Desligado' : 'Não configurado',
+            d.active ? activeLabel : d.clientId ? 'Desligado' : 'Não configurado',
           ],
           ['Pessoas conectadas', d.connections.active],
           ['Precisam reconectar', d.connections.reconnect],

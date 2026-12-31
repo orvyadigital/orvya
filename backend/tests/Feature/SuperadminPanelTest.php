@@ -110,7 +110,7 @@ class SuperadminPanelTest extends TestCase
         $r = $platform['client']->get('/superadmin/integrations/overview');
         $this->assertSame(200, $r->status(), $r->getContent());
         $keys = array_column($r->json('items'), 'key');
-        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'google-drive', 'chatgpt', 'odsign', 'whatsapp', 'ads-conversions', 'fabrica-calculos'], $keys);
+        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'microsoft', 'google-drive', 'chatgpt', 'odsign', 'whatsapp', 'ads-conversions', 'fabrica-calculos'], $keys);
         // Conversões de anúncios: desligadas por padrão, sem pixel.
         $this->assertSame('off', collect($r->json('items'))->firstWhere('key', 'ads-conversions')['state']);
         // Fábrica de Cálculos: nasce desligada e sem chave.
@@ -129,10 +129,10 @@ class SuperadminPanelTest extends TestCase
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'github'], $opsKeys);
-        // As 11 da área Plataforma e as 3 da Operação.
-        $this->assertSame(14, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        // As 12 da área Plataforma e as 3 da Operação.
+        $this->assertSame(15, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         // Quem vê o card abre o painel dele; a outra área, não.
-        foreach (['google-drive', 'chatgpt'] as $key) {
+        foreach (['microsoft', 'google-drive', 'chatgpt'] as $key) {
             $platform['client']->get("/superadmin/integrations/$key")->assertOk();
             $ops['client']->get("/superadmin/integrations/$key")->assertStatus(403);
         }

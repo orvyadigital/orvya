@@ -23,6 +23,7 @@ import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin, currentOrigin } from '@/lib/origin';
 import { useCodeTimer } from '@/lib/useCodeTimer';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { MicrosoftButton, MicrosoftErrorBanner } from '@/components/MicrosoftSignIn';
 import { AppleSignupButton } from '@/components/AppleSignInButton';
 import { ErrorCard } from '@/components/ErrorCard';
 import { Turnstile } from '@/components/Turnstile';
@@ -107,7 +108,7 @@ function SignInAlt() {
 /**
  * Criar conta: nome e e-mail (com o celular opcional), o tamanho da carteira de processos (um clique) e a senha, com a
  * barra de andamento no topo do cartão. Ao enviar, um aguarde cobre a tela; o escritório só é criado depois do código
- * enviado por e-mail, e a pessoa segue para a configuração inicial (`/boas-vindas`). Pelo Google e pela Apple, o e-mail
+ * enviado por e-mail, e a pessoa segue para a configuração inicial (`/boas-vindas`). Pelo Google, pela Microsoft e pela Apple, o e-mail
  * já vem confirmado: nome (com o celular opcional) e carteira, sem senha nem código.
  */
 export function SignupPage() {
@@ -144,9 +145,8 @@ export function SignupPage() {
       />
     );
   }
-  if (params.get('google') === '1')
-    return <ProviderSignup provider="google" notice={params.get('aviso') === 'sem-conta'} />;
-  if (params.get('apple') === '1') return <ProviderSignup provider="apple" notice={false} />;
+  const provider = (['google', 'microsoft', 'apple'] as const).find((name) => params.get(name) === '1');
+  if (provider) return <ProviderSignup provider={provider} notice={params.get('aviso') === 'sem-conta'} />;
   return <EmailSignup settings={settings.data} draft={draft} setDraft={setDraft} onPending={updatePending} />;
 }
 
@@ -235,8 +235,7 @@ function EmailSignup({
   if (step === 'identity') {
     return (
       <IdentityStep
-        google={!!settings?.googleLoginEnabled}
-        apple={!!settings?.appleLoginEnabled}
+        settings={settings}
         progress={progress}
         draft={draft}
         patch={patch}
@@ -384,13 +383,12 @@ function PasswordStep({
 type StepProgress = { step: number; total: number; label: string };
 
 /**
- * 1: nome, e-mail e o celular opcional (ou o Google, ou a Apple). O celular fica aqui, e não em etapa própria: o
+ * 1: nome, e-mail e o celular opcional (ou o Google, a Microsoft ou a Apple). O celular fica aqui, e não em etapa própria: o
  * preenchimento automático do navegador traz os três de uma vez e o cadastro segue sem ele. A API confere o e-mail só
  * no envio, na etapa da senha.
  */
 function IdentityStep({
-  google,
-  apple,
+  settings,
   progress,
   draft,
   patch,
@@ -398,8 +396,7 @@ function IdentityStep({
   setProblems,
   onNext,
 }: {
-  google: boolean;
-  apple: boolean;
+  settings?: AccessSettings;
   progress: StepProgress;
   draft: Draft;
   patch: (value: Partial<Draft>) => void;
@@ -434,12 +431,18 @@ function IdentityStep({
       <AccessCard progress={progress} labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya" alt={<SignInAlt />} />
         <GoogleErrorBanner />
-        {(google || apple) && (
+        <MicrosoftErrorBanner />
+        {(settings?.googleLoginEnabled || settings?.microsoftLoginEnabled || settings?.appleLoginEnabled) && (
           <>
-            {/* Google e Apple lado a lado, antes do e-mail. */}
+            {/* Os provedores lado a lado, antes do e-mail. */}
             <div className="access-social">
-              {google && <GoogleButton tile purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />}
-              {apple && (
+              {settings.googleLoginEnabled && (
+                <GoogleButton tile purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />
+              )}
+              {settings.microsoftLoginEnabled && (
+                <MicrosoftButton purpose="SIGNUP" label="Cadastrar com a Microsoft" next="/app" />
+              )}
+              {settings.appleLoginEnabled && (
                 <AppleSignupButton tile onDone={(redirectTo) => navigate(redirectTo, { replace: true })} />
               )}
             </div>
@@ -499,7 +502,7 @@ function IdentityStep({
 }
 
 /**
- * 2: tamanho da carteira de processos, num clique. Pelo Google e pela Apple é a última etapa, a que cria a conta: aí o
+ * 2: tamanho da carteira de processos, num clique. Pelos provedores é a última etapa, a que cria a conta: aí o
  * cartão também leva o aviso legal (`creates`) e o aguarde do envio (`sending`).
  */
 function VolumeStep({
@@ -515,7 +518,7 @@ function VolumeStep({
   value: SignupProcessVolume | '';
   onBack: () => void;
   onPick: (value: SignupProcessVolume) => void;
-  /** A escolha cria a conta (Google e Apple): o cartão ganha o aviso legal. */
+  /** A escolha cria a conta (provedores): o cartão ganha o aviso legal. */
   creates?: boolean;
   sending?: boolean;
   problem?: string;
@@ -775,16 +778,24 @@ const PROVIDERS = {
     account: 'conta Google',
     loading: 'Buscando os dados da sua conta Google…',
     failed: 'Não deu para continuar o cadastro com o Google.',
+    notice: 'Ainda não há conta Orvya ligada a este Google. Crie a sua agora.',
+  },
+  microsoft: {
+    account: 'conta Microsoft',
+    loading: 'Buscando os dados da sua conta Microsoft…',
+    failed: 'Não deu para continuar o cadastro com a Microsoft.',
+    notice: 'Ainda não há conta Orvya ligada a esta conta Microsoft. Crie a sua agora.',
   },
   apple: {
     account: 'conta Apple',
     loading: 'Buscando os dados do seu ID Apple…',
     failed: 'Não deu para continuar o cadastro com a Apple.',
+    notice: 'Ainda não há conta Orvya ligada a este ID Apple. Crie a sua agora.',
   },
 } as const;
 
 /**
- * Pelo Google (`/signup?google=1`) ou pela Apple (`/signup?apple=1`): identidade e e-mail confirmados pelo provedor.
+ * Pelo Google (`/signup?google=1`), pela Microsoft (`?microsoft=1`) ou pela Apple (`?apple=1`): identidade e e-mail confirmados pelo provedor.
  * Nome confirmado (com o celular opcional) e carteira de processos, que já cria a conta, sem senha nem código.
  */
 function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS; notice: boolean }) {
@@ -839,7 +850,7 @@ function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS
     setSending(true);
     setProblems({});
     try {
-      // No Google, a origem guardada no servidor na ida vale mais; esta cobre o popup e a Apple.
+      // No Google e na Microsoft, a origem guardada no servidor na ida vale mais; esta cobre o popup e a Apple.
       const origin = currentOrigin();
       await api.post<{ redirectTo: string }>(`/auth/${provider}/signup`, {
         name: draft.name.trim(),
@@ -898,7 +909,7 @@ function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS
 
 type ProviderDraft = { name: string; volume: SignupProcessVolume | ''; phone: string };
 
-/** 1 pelo Google ou pela Apple: o nome (já trazido do provedor) e o celular opcional, com o e-mail do provedor. */
+/** 1 pelos provedores: o nome (já trazido do provedor) e o celular opcional, com o e-mail do provedor. */
 function ProviderIdentityStep({
   provider,
   email,
@@ -928,9 +939,7 @@ function ProviderIdentityStep({
         <AccessHeading id="signup-title" title="Comece a usar o Orvya" alt={<SignInAlt />}>
           Você está usando a {texts.account} <strong className="text-foreground">{email}</strong>.
         </AccessHeading>
-        {notice && (
-          <Banner tone="info">Ainda não há conta Orvya ligada a este Google. Crie a sua agora.</Banner>
-        )}
+        {notice && <Banner tone="info">{texts.notice}</Banner>}
         <form
           noValidate
           className="flex flex-col gap-5"
@@ -1005,7 +1014,7 @@ function SignupClosed() {
 
 /**
  * Telas do cadastro na prévia do Super Admin: as mesmas etapas acima, com as condições reais do cadastro (teste grátis,
- * Google e Apple, de `/public/settings`), sem chamar a API. Os botões passam para a tela seguinte da prévia.
+ * provedores, de `/public/settings`), sem chamar a API. Os botões passam para a tela seguinte da prévia.
  */
 export function SignupPreview() {
   const preview = useAccessPreview()!;
@@ -1028,7 +1037,7 @@ export function SignupPreview() {
   const sendingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { screen } = preview;
   const provider =
-    screen === 'apple-identity' ? 'apple' : screen === 'google-identity' ? 'google' : lastProvider;
+    (['google', 'microsoft', 'apple'] as const).find((name) => screen === `${name}-identity`) ?? lastProvider;
   // O aguarde segue para o código como no app; escolher outra tela no meio cancela a troca.
   useEffect(() => {
     if (screen !== 'signup-sending') clearTimeout(sendingTimer.current);
@@ -1053,8 +1062,7 @@ export function SignupPreview() {
     case 'signup-identity':
       return (
         <IdentityStep
-          google={!!settings?.googleLoginEnabled}
-          apple={!!settings?.appleLoginEnabled}
+          settings={settings}
           progress={emailProgress(1)}
           draft={draft}
           patch={patch}
@@ -1100,6 +1108,7 @@ export function SignupPreview() {
     case 'signup-closed':
       return <SignupClosed />;
     case 'google-identity':
+    case 'microsoft-identity':
     case 'apple-identity':
       return (
         <ProviderIdentityStep
@@ -1120,7 +1129,7 @@ export function SignupPreview() {
           progress={providerProgress(2)}
           value={providerDraft.volume}
           creates
-          onBack={() => go(provider === 'google' ? 'google-identity' : 'apple-identity')}
+          onBack={() => go(`${provider}-identity`)}
           onPick={(volume) => {
             patchProvider({ volume });
             go('welcome-goal');

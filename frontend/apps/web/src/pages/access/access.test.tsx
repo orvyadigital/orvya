@@ -280,6 +280,23 @@ it('o rodapé do acesso não consulta nem anuncia a situação dos tribunais', a
   expect(vi.mocked(api.get).mock.calls.map(([url]) => url)).not.toContain('/public/status');
 });
 
+it('Microsoft aparece no login e no cadastro só com o aplicativo configurado', async () => {
+  settings = { ...settings, googleLoginEnabled: true };
+  open('/login');
+  expect(await screen.findByRole('link', { name: 'Continuar com o Google' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Continuar com a Microsoft' })).toBeNull();
+  cleanup();
+  settings = { ...settings, microsoftLoginEnabled: true };
+  open('/login?erroMicrosoft=email-nao-verificado');
+  const button = await screen.findByRole('link', { name: 'Continuar com a Microsoft' });
+  expect(button.getAttribute('href')).toContain('/api/v1/auth/microsoft/start?purpose=LOGIN');
+  expect(screen.getByText(/A Microsoft não confirmou o e-mail desta conta/)).toBeTruthy();
+  cleanup();
+  open('/signup');
+  const signup = await screen.findByRole('link', { name: 'Cadastrar com a Microsoft' });
+  expect(signup.getAttribute('href')).toContain('purpose=SIGNUP');
+});
+
 it('cadastro desligado mostra o aviso e o caminho do login', async () => {
   settings = { ...settings, signupEnabled: false };
   open('/signup');

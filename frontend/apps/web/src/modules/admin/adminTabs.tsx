@@ -161,7 +161,7 @@ export function useAdminTabItems(): AdminTabItem[] {
         },
         {
           key: 'contas',
-          label: 'Conta Google e ID Apple',
+          label: 'Contas Google e Microsoft e ID Apple',
           to: '/app/profile/identification#acesso',
           words: 'entrar login conectar segurança',
         },

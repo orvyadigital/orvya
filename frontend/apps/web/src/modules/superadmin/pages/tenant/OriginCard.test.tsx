@@ -12,6 +12,7 @@ afterEach(() => {
 it.each([
   ['APPLE', 'Cadastro pela Apple'],
   ['GOOGLE', 'Cadastro pelo Google'],
+  ['MICROSOFT', 'Cadastro pela Microsoft'],
   ['EMAIL', 'Cadastro por e-mail'],
 ])('origem do escritório: canal %s aparece como "%s"', async (channel, label) => {
   vi.spyOn(api, 'get').mockResolvedValue({ attribution: { channel, origin: {} }, howHeard: null } as never);

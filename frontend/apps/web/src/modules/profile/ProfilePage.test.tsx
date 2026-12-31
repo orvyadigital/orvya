@@ -202,8 +202,12 @@ it('desligar a área de notificações desliga também o e-mail do aviso', async
   client.clear();
 });
 
-it('Google e Apple ficam em Contato e acesso, inclusive no retorno do Google pelo endereço da antiga aba Segurança', async () => {
-  vi.spyOn(api, 'get').mockResolvedValue({ googleLoginEnabled: true, appleLoginEnabled: true } as never);
+it('Google, Microsoft e Apple ficam em Contato e acesso, inclusive no retorno do Google pelo endereço da antiga aba Segurança', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    googleLoginEnabled: true,
+    microsoftLoginEnabled: true,
+    appleLoginEnabled: true,
+  } as never);
   const open = (path: string) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
@@ -221,6 +225,7 @@ it('Google e Apple ficam em Contato e acesso, inclusive no retorno do Google pel
   open('/app/profile/security?google=conectada');
   expect(await screen.findByText('Contato e acesso')).toBeTruthy();
   expect(await screen.findByRole('button', { name: 'Conectar conta Google' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Conectar conta Microsoft' })).toBeTruthy();
   expect(await screen.findByRole('button', { name: 'Conectar ID Apple' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Alterar senha' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Segurança' })).toBeNull();
@@ -230,6 +235,7 @@ it('Google e Apple ficam em Contato e acesso, inclusive no retorno do Google pel
 it.each([
   ['a Apple', { apple: { email: 'pessoa@privaterelay.appleid.com', linkedAt: null } }],
   ['o Google', { google: { email: 'pessoa@gmail.com', linkedAt: null } }],
+  ['a Microsoft', { microsoft: { email: 'pessoa@outlook.com', linkedAt: null } }],
 ])(
   'conta que só entra com %s não diz que tem senha: leva a definir uma por e-mail',
   async (provider, link) => {

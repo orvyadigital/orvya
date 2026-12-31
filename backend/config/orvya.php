@@ -81,6 +81,13 @@ return [
         'ios_client_id' => env('GOOGLE_IOS_CLIENT_ID') ?: '486408974684-e9sipr5kgctj1hc1anlbdkvmkf139m5s.apps.googleusercontent.com',
     ],
 
+    // Entrar e cadastrar com a Microsoft: aplicativo no Microsoft Entra. As variáveis vencem o salvo em Super Admin ›
+    // Integrações › Login com Microsoft.
+    'microsoft' => [
+        'client_id' => env('MICROSOFT_CLIENT_ID') ?: null,
+        'client_secret' => env('MICROSOFT_CLIENT_SECRET') ?: null,
+    ],
+
     // Google Drive de cada pessoa do escritório: aplicativo no Google Cloud (cliente OAuth, chave do seletor e número do
     // projeto). As variáveis vencem o salvo em Super Admin › Integrações › Google Drive; os endereços só mudam no ambiente
     // de teste, para o simulador.

@@ -299,6 +299,15 @@ final class Schemas
         ]);
     }
 
+    public static function microsoftLoginSettings(): Schema
+    {
+        return Z::object([
+            'enabled' => Z::boolean(),
+            'clientId' => Z::string()->trim()->toLowerCase()->regex('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', 'Copie o ID do aplicativo (cliente), no formato 00000000-0000-0000-0000-000000000000.'),
+            'clientSecret' => Z::string()->trim()->max(300)->optional()->nullable(),
+        ]);
+    }
+
     public static function googleLoginSettings(): Schema
     {
         return Z::object([

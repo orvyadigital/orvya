@@ -35,9 +35,10 @@ export const ACCESS_PREVIEW_GROUPS = [
     ],
   },
   {
-    title: 'Cadastro pelo Google ou pela Apple',
+    title: 'Cadastro pelo Google, pela Microsoft ou pela Apple',
     screens: [
       { id: 'google-identity', label: 'Nome e celular (Google)' },
+      { id: 'microsoft-identity', label: 'Nome e celular (Microsoft)' },
       { id: 'apple-identity', label: 'Nome e celular (Apple)' },
       { id: 'provider-volume', label: 'Tamanho da carteira' },
     ],

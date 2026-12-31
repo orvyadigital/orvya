@@ -3,6 +3,7 @@
 namespace App\Modules\Superadmin;
 
 use App\Core\Context\Ctx;
+use App\Core\Services\MicrosoftOidcService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
@@ -28,7 +29,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'google-drive' => 'PLATFORM', 'chatgpt' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'microsoft' => 'PLATFORM', 'google-drive' => 'PLATFORM', 'chatgpt' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -53,6 +54,7 @@ class IntegrationsOverviewService
                 'smtp' => $this->smtp($platform),
                 'storage' => $this->storage($platform),
                 'google' => $this->google($platform),
+                'microsoft' => self::personal('microsoft', app(MicrosoftOidcService::class)->view(), 'MICROSOFT_CLIENT_ID'),
                 'google-drive' => $this->googleDrive(),
                 'chatgpt' => $this->chatgpt(),
                 'odsign' => $this->odsign($platform),
@@ -75,6 +77,7 @@ class IntegrationsOverviewService
         'smtp' => ['E-mail', 'Envio dos e-mails da plataforma e dos escritórios.'],
         'storage' => ['Armazenamento', 'Bucket S3 compatível dos arquivos e documentos.'],
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
+        'microsoft' => ['Login com Microsoft', 'Entrada e cadastro com a conta Microsoft, de empresa ou pessoal.'],
         'google-drive' => ['Google Drive', 'Cada pessoa conecta o próprio Drive para trazer e guardar arquivos no Orvya.'],
         'chatgpt' => ['ChatGPT', 'Cada pessoa conecta a própria conta e usa o plano dela no lugar do Orvya IA.'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],

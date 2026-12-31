@@ -123,10 +123,10 @@ class AuthService
         return preg_match('/^\$(argon2|2[aby]\$)/', $hash) === 1;
     }
 
-    /** A migração nem sempre trouxe a data da senha. No cadastro só com Google ou só com a Apple o hash é aleatório. */
+    /** A migração nem sempre trouxe a data da senha. No cadastro só com Google, Apple ou Microsoft o hash é aleatório. */
     public static function hasOwnPassword(User $user): bool
     {
-        return $user->passwordChangedAt !== null || (! $user->googleSub && ! self::signedUpWithApple($user) && self::hasVerifiableHash($user->passwordHash));
+        return $user->passwordChangedAt !== null || (! $user->googleSub && ! $user->microsoftSub && ! self::signedUpWithApple($user) && self::hasVerifiableHash($user->passwordHash));
     }
 
     /**
@@ -300,7 +300,7 @@ class AuthService
     }
 
     /**
-     * Regras de acesso comuns ao login por senha e pelo Google: escritório ativo (último usado),
+     * Regras de acesso comuns ao login por senha e pelos provedores: escritório ativo (último usado),
      * Portal do Cliente ou painel da plataforma; sem vínculo ativo responde NO_ACTIVE_MEMBERSHIP.
      *
      * @return array{redirectTo: string}
@@ -313,6 +313,7 @@ class AuthService
             $sameIdentity = match ($method) {
                 'PASSWORD' => $current->passwordHash === $user->passwordHash,
                 'APPLE' => $user->appleSub && $current->appleSub === $user->appleSub,
+                'MICROSOFT' => $user->microsoftSub && $current->microsoftSub === $user->microsoftSub,
                 default => $user->googleSub && $current->googleSub === $user->googleSub,
             };
             if (! $current->isActive || ! $sameIdentity) {
@@ -450,6 +451,7 @@ class AuthService
                 'phoneVerifiedAt' => $user->phone ? $user->phoneVerifiedAt : null,
                 'google' => $user->googleSub ? ['email' => $user->googleEmail, 'linkedAt' => $user->googleLinkedAt] : null,
                 'apple' => $user->appleSub ? ['email' => $user->appleEmail, 'linkedAt' => $user->appleLinkedAt] : null,
+                'microsoft' => $user->microsoftSub ? ['email' => $user->microsoftEmail, 'linkedAt' => $user->microsoftLinkedAt] : null,
             ],
             'tenant' => $tenant,
             'membership' => $c->member,
@@ -677,7 +679,7 @@ class AuthService
      */
     private static function inviteConfirmsPassword(User $user): bool
     {
-        return self::hasOwnPassword($user) || ($user->appleSub && ! $user->googleSub);
+        return self::hasOwnPassword($user) || ($user->appleSub && ! $user->googleSub && ! $user->microsoftSub);
     }
 
     /** @return array<string, mixed> */
@@ -689,9 +691,10 @@ class AuthService
             'email' => $m->user->email, 'name' => MemberIdentity::memberName($m, $m->user), 'tenantName' => $m->tenant->name,
             'hasPassword' => self::inviteConfirmsPassword($m->user),
             'requiresGoogle' => ! $m->user->passwordChangedAt && (bool) $m->user->googleSub,
+            'requiresMicrosoft' => ! $m->user->passwordChangedAt && (bool) $m->user->microsoftSub,
             'portal' => $m->isCustomerPortal,
             // Conta só da Apple: a tela manda definir a senha por e-mail em vez de pedir uma que a pessoa nunca teve.
-            'requiresApple' => $m->user->appleSub && ! $m->user->googleSub && ! self::hasOwnPassword($m->user),
+            'requiresApple' => $m->user->appleSub && ! $m->user->googleSub && ! $m->user->microsoftSub && ! self::hasOwnPassword($m->user),
         ];
     }
 
@@ -703,6 +706,9 @@ class AuthService
         $userHasPassword = self::inviteConfirmsPassword($m->user);
         if (! $userHasPassword && $m->user->googleSub) {
             throw Errors::rule('GOOGLE_SIGNIN_REQUIRED', 'Esta conta usa o Google. Aceite com Google ou defina sua senha por e-mail em "Esqueceu a senha?".');
+        }
+        if (! $userHasPassword && $m->user->microsoftSub) {
+            throw Errors::rule('MICROSOFT_SIGNIN_REQUIRED', 'Esta conta usa a Microsoft. Aceite com a Microsoft ou defina sua senha por e-mail em "Esqueceu a senha?".');
         }
         if (! $userHasPassword) {
             $problem = Password::passwordProblem($password, $m->user->email);
@@ -729,7 +735,7 @@ class AuthService
         $writeCookie = static function (): void {};
         $session = Db::adminTx(function () use ($req, $m, $userData, $check, &$writeCookie) {
             $current = $this->lockIdentity($m->userId);
-            if (! $current->isActive || $current->email !== $m->user->email || $current->passwordHash !== $m->user->passwordHash || $current->googleSub !== $m->user->googleSub) {
+            if (! $current->isActive || $current->email !== $m->user->email || $current->passwordHash !== $m->user->passwordHash || $current->googleSub !== $m->user->googleSub || $current->microsoftSub !== $m->user->microsoftSub) {
                 throw Errors::rule('TOKEN_INVALID', 'Sua conta foi alterada. Abra novamente o convite e confirme sua identidade.');
             }
             if (isset($userData['passwordHash']) && ! $this->isUnclaimedInvitee($current)) {
@@ -896,13 +902,13 @@ class AuthService
     }
 
     /**
-     * Usuário pré-registrado por convite de terceiro: nunca definiu senha nem Google, não tem papel de
-     * plataforma nem vínculo ativo. Quem comprovar o e-mail no cadastro (código por e-mail ou Google) assume a
+     * Usuário pré-registrado por convite de terceiro: nunca definiu senha nem ligou o Google ou a Microsoft, não tem
+     * papel de plataforma nem vínculo ativo. Quem comprovar o e-mail no cadastro (código por e-mail ou provedor) assume a
      * identidade; os convites seguem pendentes.
      */
     public function isUnclaimedInvitee(User $user): bool
     {
-        if (! str_starts_with($user->passwordHash, '!invite:') || $user->passwordChangedAt || $user->googleSub || $user->platformRole !== 'NONE' || ! $user->isActive) {
+        if (! str_starts_with($user->passwordHash, '!invite:') || $user->passwordChangedAt || $user->googleSub || $user->microsoftSub || $user->platformRole !== 'NONE' || ! $user->isActive) {
             return false;
         }
 
@@ -1132,19 +1138,20 @@ class AuthService
     }
 
     /**
-     * Cadastro pelo Google ou pela Apple: o provedor já verificou o e-mail e o estado protegido fornece a identidade.
+     * Cadastro pelo Google, pela Apple ou pela Microsoft: o provedor já verificou o e-mail e o estado protegido fornece a identidade.
      *
      * @param  array{officeName: string, user: array<string, mixed>}  $input
-     * @param  'GOOGLE'|'APPLE'  $provider
+     * @param  'GOOGLE'|'APPLE'|'MICROSOFT'  $provider
      * @return array{redirectTo: string}
      */
     public function completeProviderOfficeSignup(Request $req, array $input, string $provider = 'GOOGLE', bool $remember = false): array
     {
         $this->assertAccessOpen('NONE');
-        $subKey = $provider === 'APPLE' ? 'appleSub' : 'googleSub';
-        [$code, $message] = $provider === 'APPLE'
-            ? ['APPLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com a Apple.']
-            : ['GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.'];
+        [$subKey, $code, $message] = match ($provider) {
+            'APPLE' => ['appleSub', 'APPLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com a Apple.'],
+            'MICROSOFT' => ['microsoftSub', 'MICROSOFT_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com a Microsoft.'],
+            default => ['googleSub', 'GOOGLE_ACCOUNT_EXISTS', 'Sua conta já foi criada. Entre com o Google.'],
+        };
         $writeCookie = static function (): void {};
         $result = Db::adminTx(function () use ($req, $input, $subKey, $provider, $code, $message, $remember, &$writeCookie) {
             Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ['signup-email:'.$input['user']['email']]);
@@ -1235,6 +1242,7 @@ class AuthService
         $channel = match (true) {
             ($input['channel'] ?? null) === 'GOOGLE' || ! empty($input['user']['googleSub']) => 'GOOGLE',
             ! empty($input['user']['appleSub']) => 'APPLE',
+            ! empty($input['user']['microsoftSub']) => 'MICROSOFT',
             default => 'EMAIL',
         };
         app(AttributionService::class)->recordSignup($tenantId, $userId, is_array($input['origin'] ?? null) ? $input['origin'] : [], $channel, $trial);

@@ -33,7 +33,7 @@ class AttributionService
         try {
             Db::admin()->transaction(static function () use ($tenantId, $userId, $clean, $channel, $trial, $now) {
                 TenantAttribution::admin()->create(Origin::columns($clean) + [
-                    'id' => Cuid::generate(), 'tenantId' => $tenantId, 'userId' => $userId, 'channel' => in_array($channel, ['GOOGLE', 'APPLE'], true) ? $channel : 'EMAIL',
+                    'id' => Cuid::generate(), 'tenantId' => $tenantId, 'userId' => $userId, 'channel' => in_array($channel, ['GOOGLE', 'APPLE', 'MICROSOFT'], true) ? $channel : 'EMAIL',
                     'signupAt' => $now, 'trialStartedAt' => $trial ? $now : null,
                 ]);
             });

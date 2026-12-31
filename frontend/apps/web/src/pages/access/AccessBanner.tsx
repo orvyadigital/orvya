@@ -76,7 +76,7 @@ const SOCIAL: readonly { label: string; href: string; mark: ReactNode }[] = [
 function useSignupBanner() {
   const { pathname } = useLocation();
   const screen = useAccessPreview()?.screen;
-  return screen ? /^(signup|google|apple|provider)-/.test(screen) : pathname.startsWith('/signup');
+  return screen ? /^(signup|google|microsoft|apple|provider)-/.test(screen) : pathname.startsWith('/signup');
 }
 
 /**

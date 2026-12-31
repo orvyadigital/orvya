@@ -6,7 +6,7 @@ import { ApiError } from '@/lib/api';
 export const passwordError = (e: unknown) =>
   e instanceof ApiError ? e.details?.fieldErrors?.find((f) => f.path === 'password')?.message : undefined;
 
-/** Senha atual para conectar ou desconectar a conta Google e o ID Apple; `loadError` avisa antes do campo. */
+/** Senha atual para conectar ou desconectar a conta Google ou Microsoft e o ID Apple; `loadError` avisa antes do campo. */
 export function PasswordConfirmModal({
   id,
   title,

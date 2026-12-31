@@ -5,6 +5,7 @@ import { Banner, Button, Field, PasswordInput, Spinner, TextInput } from '@orvya
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { MicrosoftButton, MicrosoftErrorBanner } from '@/components/MicrosoftSignIn';
 import { ErrorCard } from '@/components/ErrorCard';
 import { AccessAlt, AccessCard, AccessHeading, AccessOr, AccessPage, PasswordTips } from './AccessFrame';
 import { useAccessSettings } from './accessData';
@@ -15,13 +16,14 @@ type Invite = {
   tenantName: string;
   hasPassword: boolean;
   requiresGoogle: boolean;
+  requiresMicrosoft?: boolean;
   requiresApple?: boolean;
 };
 type Problems = Partial<Record<'name' | 'password' | 'confirm' | 'form', string>>;
 
 /**
  * Convite de um escritório (`/invite/:token`). Quem ainda não tem senha define o nome e a senha; quem já usa o Orvya
- * confirma a senha atual; contas só do Google aceitam pelo Google; contas só da Apple definem antes uma senha por e-mail.
+ * confirma a senha atual; contas só do Google ou da Microsoft aceitam por lá; contas só da Apple definem antes uma senha por e-mail.
  */
 export function InvitePage() {
   const { token = '' } = useParams();
@@ -69,6 +71,11 @@ export function InvitePage() {
   }
   const invite = info.data;
   const google = !!settings.data?.googleLoginEnabled;
+  const microsoft = !!settings.data?.microsoftLoginEnabled;
+  // Conta sem senha que entra por um deles: o convite também é aceito por lá.
+  const provider = [invite.requiresGoogle && 'pelo Google', invite.requiresMicrosoft && 'pela Microsoft']
+    .filter(Boolean)
+    .join(' ou ');
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -114,8 +121,8 @@ export function InvitePage() {
           title={`Bem-vindo(a) ao ${invite.tenantName}`}
           alt={<AccessAlt to="/login">entre na sua conta</AccessAlt>}
         >
-          {invite.requiresGoogle
-            ? 'Esta conta entra pelo Google. Confirme com ele para aceitar o convite.'
+          {provider
+            ? `Esta conta entra ${provider}. Confirme por lá para aceitar o convite.`
             : invite.requiresApple
               ? 'Esta conta entra pela Apple e ainda não tem senha. Para aceitar o convite, defina uma senha por e-mail.'
               : invite.hasPassword
@@ -124,10 +131,18 @@ export function InvitePage() {
           Conta: <strong className="text-foreground">{invite.email}</strong>
         </AccessHeading>
         <GoogleErrorBanner />
-        {google && <GoogleButton tile purpose="INVITE" invite={token} label="Continuar com o Google" />}
-        {invite.requiresGoogle || invite.requiresApple ? (
+        <MicrosoftErrorBanner />
+        {(google || microsoft) && (
+          <div className="access-social">
+            {google && <GoogleButton tile purpose="INVITE" invite={token} label="Continuar com o Google" />}
+            {microsoft && (
+              <MicrosoftButton purpose="INVITE" invite={token} label="Continuar com a Microsoft" />
+            )}
+          </div>
+        )}
+        {provider || invite.requiresApple ? (
           <p className="access-legal">
-            {invite.requiresGoogle && 'Prefere usar uma senha? '}
+            {provider && 'Prefere usar uma senha? '}
             <Link className="access-inline-link" to="/forgot-password" state={{ email: invite.email }}>
               Defina uma senha por e-mail
             </Link>{' '}
@@ -135,7 +150,7 @@ export function InvitePage() {
           </p>
         ) : (
           <>
-            {google && <AccessOr />}
+            {(google || microsoft) && <AccessOr />}
             <form noValidate className="flex flex-col gap-5" aria-labelledby="invite-title" onSubmit={submit}>
               <Field htmlFor="name" label="Seu nome" required error={problems.name}>
                 <TextInput

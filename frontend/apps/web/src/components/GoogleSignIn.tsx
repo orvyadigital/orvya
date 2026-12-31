@@ -1,10 +1,9 @@
-import { useRef, useState, type MouseEvent } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Banner } from '@orvya/ui';
 import './GoogleSignIn.css';
-import { currentOrigin } from '@/lib/origin';
 import { SOCIAL_LOGIN_DEMO, socialLoginDemoNotice } from '@/lib/socialLoginDemo';
-import { useAccessPreview } from '@/pages/access/accessPreview';
+import { useRedirectSignIn, type RedirectSignIn } from './useRedirectSignIn';
 
 /** Mensagens dos códigos `?erroGoogle=` devolvidos por `/auth/google/callback`. */
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -41,66 +40,25 @@ export function GoogleLogo({ size = 18 }: { size?: number }) {
   return <img src="/google.svg" width={size} height={size} alt="" aria-hidden="true" />;
 }
 
-/**
- * "Fazer login com o Google": navegação de página inteira para `/api/v1/auth/google/start`, que grava o
- * estado do fluxo (state, nonce e PKCE) e redireciona ao Google.
- */
+/** "Fazer login com o Google", pelo redirecionamento de `useRedirectSignIn`. */
 export function GoogleButton({
-  purpose = 'LOGIN',
   label = 'Fazer login com o Google',
-  next,
-  remember,
-  invite,
   tile,
   tileText = 'Google',
-  onStart,
-}: {
-  purpose?: 'LOGIN' | 'SIGNUP' | 'INVITE';
+  ...flow
+}: RedirectSignIn & {
   label?: string;
-  next?: string | null;
-  remember?: boolean;
-  invite?: string;
   /** Botão com o logo e "Google", na fileira "ou continuar com" das telas de acesso (17/12/2026). */
   tile?: boolean;
   /** Texto do botão em bloco ("Google" na fileira do login; "Continuar com o Google" no cadastro). */
   tileText?: string;
-  /** Chamado antes de sair para o Google (ex.: guardar o "usado da última vez"). */
-  onStart?: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
   const [demo, setDemo] = useState(false);
-  const lock = useRef(false);
-  const preview = useAccessPreview();
-  const q = new URLSearchParams({ purpose });
-  if (next) q.set('next', next);
-  if (remember) q.set('remember', '1');
-  if (invite) q.set('invite', invite);
-  // Origem do acesso: o servidor a guarda antes de ir ao Google, para o cadastro que voltar de lá.
-  if (purpose !== 'INVITE')
-    for (const [key, value] of Object.entries(currentOrigin())) if (value && !q.has(key)) q.set(key, value);
+  const { busy, linkProps } = useRedirectSignIn('google', flow, () => {
+    if (SOCIAL_LOGIN_DEMO) setDemo(true);
+    return SOCIAL_LOGIN_DEMO;
+  });
   const content = busy ? 'Redirecionando…' : label;
-  const href = `/api/v1/auth/google/start?${q}`;
-  const linkProps = {
-    href,
-    'aria-disabled': busy || undefined,
-    onClick: (event: MouseEvent<HTMLAnchorElement>) => {
-      event.preventDefault();
-      // Prévia do cadastro no Super Admin: segue para a tela do Google sem sair da página.
-      if (preview) {
-        preview.go('google-identity');
-        return;
-      }
-      if (SOCIAL_LOGIN_DEMO) {
-        setDemo(true);
-        return;
-      }
-      if (lock.current) return;
-      lock.current = true;
-      setBusy(true);
-      onStart?.();
-      window.location.assign(href);
-    },
-  };
   const demoNotice = demo && <Banner tone="info">{socialLoginDemoNotice('do Google')}</Banner>;
   if (tile)
     return (
@@ -110,7 +68,7 @@ export function GoogleButton({
           aria-label={label}
           aria-busy={busy || undefined}
           title={label}
-          className="access-social-tile access-social-tile--google"
+          className="access-social-tile access-social-tile--light"
         >
           <span className="access-social-tile-badge" aria-hidden>
             <GoogleLogo size={14} />

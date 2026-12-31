@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Superadmin\ImpersonationController as I;
+use App\Modules\Superadmin\MicrosoftLoginController as Ms;
 use App\Modules\Superadmin\NoticesAdminController as NA;
 use App\Modules\Superadmin\NoticesController as N;
 use App\Modules\Superadmin\PlatformAdminController as P;
@@ -96,6 +97,11 @@ Route::prefix('superadmin')->group(function () {
     Route::put('integrations/google', [P::class, 'saveGoogle']);
     Route::delete('integrations/google', [P::class, 'removeGoogle']);
     Route::post('integrations/google/test', [P::class, 'testGoogle']);
+    Route::get('integrations/microsoft', [Ms::class, 'view']);
+    Route::put('integrations/microsoft', [Ms::class, 'save']);
+    Route::put('integrations/microsoft/enabled', [Ms::class, 'enabled']);
+    Route::delete('integrations/microsoft', [Ms::class, 'remove']);
+    Route::post('integrations/microsoft/test', [Ms::class, 'test']);
     Route::put('integrations/storage', [P::class, 'saveStorage']);
     Route::delete('integrations/storage', [P::class, 'removeStorage']);
     Route::post('integrations/storage/copy', [P::class, 'copyStorage']);

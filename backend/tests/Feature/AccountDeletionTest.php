@@ -85,10 +85,10 @@ class AccountDeletionTest extends TestCase
 
     public static function acessoPorProvedor(): array
     {
-        return ['Google' => ['googleSub'], 'Apple' => ['appleSub']];
+        return ['Google' => ['googleSub'], 'Apple' => ['appleSub'], 'Microsoft' => ['microsoftSub']];
     }
 
-    /** Cadastro só com Google ou só com a Apple: a senha é aleatória e a pessoa não a conhece, então confirma com o e-mail. */
+    /** Cadastro só com Google, Apple ou Microsoft: a senha é aleatória e a pessoa não a conhece, então confirma com o e-mail. */
     #[DataProvider('acessoPorProvedor')]
     public function test_conta_sem_senha_propria_confirma_com_o_email(string $provider): void
     {

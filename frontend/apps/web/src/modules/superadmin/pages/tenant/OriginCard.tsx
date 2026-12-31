@@ -8,7 +8,7 @@ import { ErrorCard } from '../../ui';
 export interface TenantOrigin {
   attribution: null | {
     origin: Partial<Record<string, string>>;
-    channel: 'EMAIL' | 'GOOGLE' | 'APPLE';
+    channel: 'EMAIL' | 'GOOGLE' | 'APPLE' | 'MICROSOFT';
     clickType: string | null;
     signupAt: string | null;
     trialStartedAt: string | null;
@@ -62,7 +62,9 @@ export function OriginCard({ tenantId }: { tenantId: string }) {
             ? 'Cadastro pelo Google'
             : a.channel === 'APPLE'
               ? 'Cadastro pela Apple'
-              : 'Cadastro por e-mail'
+              : a.channel === 'MICROSOFT'
+                ? 'Cadastro pela Microsoft'
+                : 'Cadastro por e-mail'
           : 'Sem registro de origem'
       }
     >

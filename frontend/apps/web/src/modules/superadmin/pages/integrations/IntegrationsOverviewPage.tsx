@@ -43,6 +43,7 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   smtp: <Logo src={`${BRAND}/hostinger.svg`} />,
   storage: <Logo src={`${BRAND}/amazon-s3.svg`} />,
   google: <Logo src="/google.svg" />,
+  microsoft: <Logo src="/microsoft.svg" />,
   'google-drive': <DriveIcon size={20} />,
   chatgpt: <ChatgptIcon size={20} />,
   odsign: <OdsignSymbol className="size-5" />,
@@ -70,7 +71,7 @@ export default function IntegrationsOverviewPage() {
       onClick: () => test.mutate(i.key),
       hidden:
         !i.testable ||
-        (!perms.canWrite && !['asaas', 'google', 'google-drive', 'chatgpt', 'odsign'].includes(i.key)),
+        (!perms.canWrite && !['asaas', 'google', 'microsoft', 'google-drive', 'chatgpt', 'odsign'].includes(i.key)),
       disabled: test.isPending,
     },
     {

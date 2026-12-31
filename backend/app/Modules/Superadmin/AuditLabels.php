@@ -18,6 +18,8 @@ final class AuditLabels
         'auth.apple.unlink' => 'Login com Apple desvinculado',
         'auth.google.link' => 'Login com Google vinculado',
         'auth.google.unlink' => 'Login com Google desvinculado',
+        'auth.microsoft.link' => 'Login com a Microsoft vinculado',
+        'auth.microsoft.unlink' => 'Login com a Microsoft desvinculado',
         'chatgpt.connect' => 'ChatGPT conectado',
         'chatgpt.disconnect' => 'ChatGPT desconectado',
         'drive.connect' => 'Google Drive conectado',

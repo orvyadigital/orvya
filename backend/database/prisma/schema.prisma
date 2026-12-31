@@ -84,6 +84,10 @@ model User {
   appleEmail              String?
   appleLinkedAt           DateTime?
   appleRefreshTokenEnc    String?
+  /// Login com a Microsoft: diretório e pessoa (`tid.oid`), que não mudam se o aplicativo for recriado; nunca o e-mail.
+  microsoftSub            String?         @unique
+  microsoftEmail          String?
+  microsoftLinkedAt       DateTime?
   createdAt               DateTime        @default(now())
   updatedAt               DateTime        @updatedAt
   memberships             Membership[]

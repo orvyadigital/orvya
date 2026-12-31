@@ -82,7 +82,7 @@ async function request<T>(
 ): Promise<T> {
   // Só o bootstrap da sessão e os fluxos públicos de autenticação dispensam a identidade da aba.
   const publicAuth =
-    /^\/auth\/(?:me|csrf|login|signup|forgot-password|reset-password|invite|accept-invite|google\/(?:identity|callback|start|signup))(?:\/|$)/.test(
+    /^\/auth\/(?:me|csrf|login|signup|forgot-password|reset-password|invite|accept-invite|google\/(?:identity|callback|start|signup)|microsoft\/signup)(?:\/|$)/.test(
       path,
     );
   const contextual =

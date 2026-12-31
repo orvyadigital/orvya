@@ -25,6 +25,7 @@ import { FabricaCalculosPanel } from './FabricaCalculosPanel';
 import { WhatsAppPanel } from './WhatsAppPanel';
 import { ChatgptPanel } from './ChatgptPanel';
 import { DrivePanel } from './DrivePanel';
+import { MicrosoftPanel } from './MicrosoftPanel';
 
 function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const me = useMe();
@@ -182,6 +183,7 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
       )}
       {k === 'ads-conversions' && <AdsConversionsPanel />}
       {k === 'fabrica-calculos' && <FabricaCalculosPanel />}
+      {k === 'microsoft' && <MicrosoftPanel />}
       {k === 'google-drive' && <DrivePanel />}
       {k === 'chatgpt' && <ChatgptPanel />}
     </>

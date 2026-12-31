@@ -11,6 +11,7 @@ use App\Core\Http\Controller;
 use App\Core\Http\Middleware\DatabaseMaintenance;
 use App\Core\Services\AppleIdService;
 use App\Core\Services\GoogleOidcService;
+use App\Core\Services\MicrosoftOidcService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
 use App\Core\Services\TurnstileService;
@@ -71,6 +72,7 @@ class HealthController extends Controller
             'offer' => CommercialOffer::commercialOffer(),
             'signupEnabled' => $this->settings->get('signup.enabled', false),
             'googleLoginEnabled' => $this->google->enabled(),
+            'microsoftLoginEnabled' => app(MicrosoftOidcService::class)->enabled(),
             'appleLoginEnabled' => app(AppleIdService::class)->webClientId() !== null,
             'support' => $this->settings->get('support.links', []) ?: new \stdClass,
             // Confirmação de humano do Cloudflare no cadastro; null quando desligada.

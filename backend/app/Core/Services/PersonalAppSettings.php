@@ -171,7 +171,6 @@ abstract class PersonalAppSettings
     {
         $s = $this->stored();
         $env = self::fromEnv();
-        $byStatus = static::CONNECTION::admin()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return [
             'source' => $env ? 'env' : (! empty($s['clientId']) ? 'db' : null),
@@ -182,8 +181,16 @@ abstract class PersonalAppSettings
             'secretMasked' => $this->masked('clientSecret', 'Definido por variável de ambiente'),
             'redirectUri' => self::redirectUri(),
             'lastTest' => $this->settings->get(static::SETTING_KEY.'.lastTest'),
-            'connections' => ['active' => (int) ($byStatus['ACTIVE'] ?? 0), 'reconnect' => (int) $byStatus->except('ACTIVE')->sum()],
+            'connections' => $this->connections(),
         ];
+    }
+
+    /** @return array{active: int, reconnect: int} pessoas conectadas e as que precisam conectar de novo */
+    protected function connections(): array
+    {
+        $byStatus = static::CONNECTION::admin()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+
+        return ['active' => (int) ($byStatus['ACTIVE'] ?? 0), 'reconnect' => (int) $byStatus->except('ACTIVE')->sum()];
     }
 
     protected function masked(string $secret, string $fromEnv): ?string

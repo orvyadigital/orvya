@@ -3,6 +3,7 @@
 use App\Modules\Auth\AppleAuthController as Ap;
 use App\Modules\Auth\AuthController as A;
 use App\Modules\Auth\GoogleAuthController as G;
+use App\Modules\Auth\MicrosoftAuthController as M;
 use Illuminate\Support\Facades\Route;
 
 Route::get('auth/csrf', [A::class, 'csrf']);
@@ -36,6 +37,13 @@ Route::get('auth/google/signup', [G::class, 'signupInfo']);
 Route::post('auth/google/signup', [G::class, 'signup']);
 Route::post('auth/google/link', [G::class, 'link']);
 Route::delete('auth/google/link', [G::class, 'unlink']);
+
+Route::get('auth/microsoft/start', [M::class, 'start']);
+Route::get('auth/microsoft/callback', [M::class, 'callback']);
+Route::get('auth/microsoft/signup', [M::class, 'signupInfo']);
+Route::post('auth/microsoft/signup', [M::class, 'signup']);
+Route::post('auth/microsoft/link', [M::class, 'link']);
+Route::delete('auth/microsoft/link', [M::class, 'unlink']);
 
 Route::post('auth/apple/app/start', [Ap::class, 'start']);
 Route::post('auth/apple/app/token', [Ap::class, 'token']);

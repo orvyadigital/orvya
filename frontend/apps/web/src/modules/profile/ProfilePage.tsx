@@ -37,7 +37,7 @@ import { useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { AccessRow } from './AccessRow';
 import { AdMeasurementCard } from './AdMeasurementCard';
-import { GoogleLinkRow } from './GoogleLinkCard';
+import { ProviderLinkRow, signInProviders } from './ProviderLinkCard';
 import { AppleLinkRow } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
@@ -294,13 +294,13 @@ function IdentificationTab() {
               )
             }
           />
-          {/* Cadastro só com o Google ou só com a Apple: não há senha atual para informar na troca. */}
+          {/* Cadastro só com o Google, a Microsoft ou a Apple: não há senha atual para informar na troca. */}
           {me.user.hasPassword === false ? (
             <AccessRow
               icon="key"
               label="Senha"
               value={<span className="text-muted-foreground">Não definida</span>}
-              hint={`Você entra com ${[me.user.google && 'o Google', me.user.apple && 'a Apple'].filter(Boolean).join(' e ')}. O código para criar a senha vai por e-mail.`}
+              hint={`Você entra com ${signInProviders(me.user)}. O código para criar a senha vai por e-mail.`}
               action={
                 !me.impersonation && (
                   <Button variant="outline" size="sm" asChild>
@@ -324,7 +324,8 @@ function IdentificationTab() {
               }
             />
           )}
-          <GoogleLinkRow />
+          <ProviderLinkRow provider="google" />
+          <ProviderLinkRow provider="microsoft" />
           <AppleLinkRow />
         </ul>
       </SettingsSection>

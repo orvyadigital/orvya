@@ -47,6 +47,7 @@ class AtendeAccess
                 'ultimo_acesso' => $user->lastLoginAt?->toIso8601String(),
                 'entra_com_google' => $user->googleSub !== null,
                 'entra_com_apple' => $user->appleSub !== null,
+                'entra_com_microsoft' => $user->microsoftSub !== null,
                 'emails_do_orvya_bloqueados' => $email['blocked'],
                 'motivo_do_bloqueio_de_emails' => $email['detail'] ?? null,
             ],

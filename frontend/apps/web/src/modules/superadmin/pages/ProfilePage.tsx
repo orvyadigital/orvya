@@ -6,6 +6,7 @@ import { PLATFORM_ROLE_LABEL } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { AccessRow } from '@/modules/profile/AccessRow';
+import { signInProviders } from '@/modules/profile/ProviderLinkCard';
 
 export default function ProfilePage() {
   const me = useMe();
@@ -53,7 +54,7 @@ export default function ProfilePage() {
             ]}
           />
         </Card>
-        {/* Conta criada só com o Google ou só com a Apple: não há senha atual para informar na troca. */}
+        {/* Conta criada só com o Google, a Microsoft ou a Apple: não há senha atual para informar na troca. */}
         {me.user.hasPassword === false ? (
           <Card title="Senha">
             <ul className="m-0 flex list-none flex-col p-0">
@@ -61,7 +62,7 @@ export default function ProfilePage() {
                 icon="key"
                 label="Senha"
                 value={<span className="text-muted-foreground">Não definida</span>}
-                hint={`Você entra com ${[me.user.google && 'o Google', me.user.apple && 'a Apple'].filter(Boolean).join(' e ')}. O código para criar a senha vai por e-mail.`}
+                hint={`Você entra com ${signInProviders(me.user)}. O código para criar a senha vai por e-mail.`}
                 action={
                   <Button variant="outline" size="sm" asChild>
                     <Link to="/forgot-password" state={{ email: me.user.email }} aria-label="Definir senha">

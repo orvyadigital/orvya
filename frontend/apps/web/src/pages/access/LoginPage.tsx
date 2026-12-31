@@ -7,6 +7,7 @@ import { api, ApiError } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin } from '@/lib/origin';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
+import { MicrosoftButton, MicrosoftErrorBanner } from '@/components/MicrosoftSignIn';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
 import { AccessAlt, AccessCard, AccessConsent, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
@@ -18,7 +19,7 @@ type Problems = { email?: string; password?: string; form?: string };
 /**
  * Entrar: primeiro só o e-mail; com ele em formato válido, aparecem a senha, "Manter conectado" e a recuperação da
  * senha (31/12/2026, pedido do dono). A tela não diz se o e-mail tem conta. Quando ligado no Super Admin,
- * o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O cadastro fica no
+ * o Google e a Microsoft e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O cadastro fica no
  * "Ou crie uma conta", abaixo do título. Sem o mural de notícias.
  */
 export default function LoginPage() {
@@ -116,9 +117,12 @@ export default function LoginPage() {
           <Banner tone="success">Cadastro confirmado. Agora é só entrar.</Banner>
         )}
         <GoogleErrorBanner />
-        {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
+        <MicrosoftErrorBanner />
+        {(settings.data?.googleLoginEnabled ||
+          settings.data?.microsoftLoginEnabled ||
+          settings.data?.appleLoginEnabled) && (
           <>
-            {/* Google e Apple lado a lado, antes do e-mail. */}
+            {/* Os provedores lado a lado, antes do e-mail. */}
             <div className="access-social">
               {settings.data?.googleLoginEnabled && (
                 <LastUsed when={last?.method === 'google'}>
@@ -128,6 +132,16 @@ export default function LoginPage() {
                     next={params.get('next') || '/app'}
                     remember={remember}
                     onStart={() => rememberLastLogin('google')}
+                  />
+                </LastUsed>
+              )}
+              {settings.data?.microsoftLoginEnabled && (
+                <LastUsed when={last?.method === 'microsoft'}>
+                  <MicrosoftButton
+                    label="Continuar com a Microsoft"
+                    next={params.get('next') || '/app'}
+                    remember={remember}
+                    onStart={() => rememberLastLogin('microsoft')}
                   />
                 </LastUsed>
               )}

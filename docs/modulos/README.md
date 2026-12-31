@@ -45,7 +45,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 
 | Módulo | O que faz |
 | --- | --- |
-| `Auth` | Cadastro, login (senha, Google e Apple), convites, sessões e troca de escritório |
+| `Auth` | Cadastro, login (senha, Google, Apple e [Microsoft](login-microsoft.md)), convites, sessões e troca de escritório |
 | `Me` | Perfil, foto, preferências e exclusão da conta |
 | `Office` | Dados do escritório, membros, equipes e logotipo |
 | `Alerts` | Avisos no sino, por e-mail e no celular; lixeira; eventos ao vivo ([detalhes](notificacoes.md)) |

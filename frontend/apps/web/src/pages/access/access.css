@@ -462,9 +462,10 @@ html[data-access-page] {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+/* Três lado a lado; onde não cabem, o terceiro desce. */
 .access-social .access-social-tile,
 .access-social > .access-last-used {
-  flex: 1 1 0;
+  flex: 1 1 7rem;
 }
 .access-social > .access-last-used {
   display: flex;
@@ -503,13 +504,13 @@ html[data-access-page] {
 .access-social .access-social-tile > :is(svg, .access-social-tile-badge) {
   position: static;
 }
-/* Google em branco, com o texto escuro e contorno fino, e Apple em preto, com o texto branco (17/12/2026, pedido do
+/* Google e Microsoft em branco, com o texto escuro e contorno fino, e Apple em preto, com o texto branco (17/12/2026, pedido do
    dono), nos dois temas. */
-.access-social-tile--google {
+.access-social-tile--light {
   background: #ffffff; /* lint-allow-hex */
   color: #171717; /* lint-allow-hex */
 }
-.access-social-tile--google:hover:not(:disabled, [aria-disabled='true']) {
+.access-social-tile--light:hover:not(:disabled, [aria-disabled='true']) {
   background: #f5f5f5; /* lint-allow-hex */
 }
 .access-social-tile-badge {

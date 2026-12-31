@@ -5,6 +5,7 @@ export type IntegrationKey =
   | 'smtp'
   | 'storage'
   | 'google'
+  | 'microsoft'
   | 'google-drive'
   | 'chatgpt'
   | 'odsign'

@@ -261,7 +261,7 @@ export function AccessConsent({ action }: { action: string }) {
   );
 }
 
-/** Separador entre o Google/Apple e o e-mail: uma linha com "ou" no meio. */
+/** Separador entre os provedores e o e-mail: uma linha com "ou" no meio. */
 export function AccessOr() {
   return <p className="access-or">ou</p>;
 }

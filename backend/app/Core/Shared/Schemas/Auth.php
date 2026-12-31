@@ -198,6 +198,17 @@ class Auth
         ]);
     }
 
+    /** Início dos fluxos públicos pela Microsoft (`GET /auth/microsoft/start`). */
+    public static function microsoftStart(): Schema
+    {
+        return Z::object([
+            'purpose' => Z::enum(['LOGIN', 'SIGNUP', 'INVITE'])->default('LOGIN'),
+            'next' => Z::string()->max(512)->optional(),
+            'remember' => Z::string()->max(5)->optional(),
+            'invite' => Z::string()->max(200)->optional(),
+        ]);
+    }
+
     /** Troca de código PKCE no retorno da Custom Tab do Android. */
     public static function googleAppExchange(): Schema
     {
@@ -247,7 +258,7 @@ class Auth
         ]);
     }
 
-    /** Conectar ou desconectar a conta Google em Meu perfil exige a senha atual. */
+    /** Conectar ou desconectar a conta Google ou Microsoft em Meu perfil exige a senha atual. */
     public static function googlePassword(): Schema
     {
         return Z::object(['password' => Z::string()->min(1, 'Informe sua senha atual.')->max(200)]);

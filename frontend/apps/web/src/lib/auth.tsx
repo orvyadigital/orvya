@@ -29,7 +29,7 @@ export interface Me {
     /** A CLI do servidor, ligada por pessoa em Configurações › Equipe (docs/modulos/cli.md). */
     cliAccess?: boolean;
     hasPhoto: boolean;
-    /** Conta com senha própria (contas criadas só com o Google ou só com a Apple não têm). */
+    /** Conta com senha própria (contas criadas só com o Google, a Apple ou a Microsoft não têm). */
     hasPassword?: boolean;
     /** Celular só com dígitos (DDD + número) e a data da confirmação por SMS, anterior à remoção do SMS (11/2026). */
     phone?: string | null;
@@ -37,6 +37,8 @@ export interface Me {
     google?: { email: string | null; linkedAt: string | null } | null;
     /** ID Apple ligado (no iPhone ou no web); o e-mail pode ser o privado do "Ocultar meu e-mail". */
     apple?: { email: string | null; linkedAt: string | null } | null;
+    /** Conta Microsoft ligada; `email` vem vazio quando a empresa não informa um. */
+    microsoft?: { email: string | null; linkedAt: string | null } | null;
   };
   /** Na sessão do Portal do Cliente, `status`, o teste e a assinatura vêm nulos (e `plan` também): o cliente não vê o plano do escritório. */
   tenant: {
