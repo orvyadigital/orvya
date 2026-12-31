@@ -1426,11 +1426,11 @@ a.wa-file:hover {
 }
 
 /* Avisos da Caixa de entrada: fundo azul-claro e borda cinza um pouco mais escura que a dos blocos (31/12/2026, pedido do
-   dono). O tom do aviso fica só no ícone. */
+   dono). O tom do aviso fica só no ícone. O azul é o da marca: no chat, `--primary` é o cinza-escuro dos botões. */
 .wa-chat :is([data-slot='alert'], .wa-invite) {
   --alert-border: color-mix(in srgb, var(--border), var(--foreground) 20%);
   border-color: var(--alert-border);
-  background-color: color-mix(in srgb, var(--primary) 9%, var(--card));
+  background-color: color-mix(in srgb, var(--identity-deep) 12%, var(--card));
 }
 /* Separador de dia e avisos no meio da conversa: a etiqueta centralizada. */
 .wa-chip {
