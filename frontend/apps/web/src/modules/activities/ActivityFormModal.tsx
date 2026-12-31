@@ -965,19 +965,17 @@ function ActivityForm({
                 disabled={saving}
               />
             )}
-            {/* O mesmo rótulo do formulário de inclusão; na edição, cada arquivo é salvo na hora, sem esperar o Salvar. */}
+            {/* Na edição, cada arquivo é salvo na hora, sem esperar o Salvar. */}
             {existing && (
-              <Field label="Anexos">
-                <ActivityAttachments
-                  activityId={existing.id}
-                  attachments={existing.attachments ?? []}
-                  documents={existing.documents ?? []}
-                  canEdit={existing.permissions?.canEdit ?? false}
-                  onUpdated={invalidate}
-                  disabled={saving}
-                  onPendingChange={setAttachmentsPending}
-                />
-              </Field>
+              <ActivityAttachments
+                activityId={existing.id}
+                attachments={existing.attachments ?? []}
+                documents={existing.documents ?? []}
+                canEdit={existing.permissions?.canEdit ?? false}
+                onUpdated={invalidate}
+                disabled={saving}
+                onPendingChange={setAttachmentsPending}
+              />
             )}
           </FormStack>
         </form>

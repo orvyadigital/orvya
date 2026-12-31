@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, FileDrop, LogoSymbol, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { Field, FileDrop, LogoSymbol, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { AttachmentList } from '@/components/AttachmentList';
@@ -12,9 +12,9 @@ import { linkPendingDocuments, uploadPendingAttachments } from './PendingAttachm
 import { tabAction, tabStack } from './tabStyles';
 
 /**
- * Anexos da atividade (aba do modal de visualização e formulário): a lista baixa ou exclui cada arquivo e o envio
- * fica no botão de texto "Enviar", acima da lista, à esquerda, com ou sem anexos (desde 29/11/2026, sem
- * a caixa de arrastar e sem texto de vazio).
+ * Anexos da atividade (modal de visualização e formulário): a lista baixa ou exclui cada arquivo e o envio fica no botão
+ * de texto "Anexos", acima dela, que abre as fontes: computador, Orvya, Google Drive e OneDrive. Quem não pode alterar vê
+ * só o nome do campo.
  */
 export function ActivityAttachments({
   activityId,
@@ -143,81 +143,60 @@ export function ActivityAttachments({
     upload.mutate(files);
   };
   const locked = disabled || upload.isPending || remove.isPending || link.isPending || unlink.isPending;
-  const orvya = (
-    <Button
-      variant="link"
-      className={`${tabAction} [&_svg]:size-3!`}
-      disabled={locked}
-      onClick={() => setPicking(true)}
-    >
-      <LogoSymbol size={12} />
-      Orvya
-    </Button>
-  );
   return (
-    <section aria-label="Anexos da atividade" className={tabStack}>
-      {/* "Enviar" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026); ao lado, a escolha
-          entre os documentos do Orvya (17/12/2026). */}
-      {canEdit && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          {/* A escolha de arquivos é o `FileDrop` em texto (o mesmo das demais telas): mesmos limites (quantidade, tamanho
-              de cada arquivo e do envio), as mesmas mensagens de recusa e o soltar arquivos sobre o texto. */}
-          {upload.isPending ? (
-            <>
-              <Spinner label="Enviando anexos" />
-              {orvya}
-            </>
-          ) : (
-            // Texto com ícone, no azul primário, sem fundo, com o sublinhado dos títulos das listas no hover (31/12/2026).
-            <FileDrop
-              variant="link"
-              files={[]}
-              hideList
-              onChange={choose}
-              {...UPLOAD_LIMITS}
-              buttonLabel="Enviar"
-              icon="upload"
-              disabled={locked}
-              className={`${tabAction} [&_[data-symbol]]:size-3.5!`}
-              afterZone={orvya}
-            />
-          )}
-        </div>
-      )}
-      {/* Sem seleção em lote nos documentos da atividade (desde 29/11/2026): cada arquivo é baixado ou excluído na linha. */}
-      <AttachmentList
-        plain
-        files={attachments.map((file) => ({ ...file, name: file.fileName }))}
-        disabled={locked}
-        onDownload={(file) => void download(file)}
-        onOpen={(file) =>
-          canViewDocument(file.fileName)
-            ? viewApiFile(`/activities/${activityId}/attachments/${file.id}`, {
-                name: file.fileName,
-                // Word (.docx): botão Editar no visualizador, para quem pode alterar a atividade (desde 17/12/2026).
-                edit:
-                  canEdit && /\.docx$/i.test(file.fileName)
-                    ? { type: 'activityAttachment', id: activityId, attachmentId: file.id }
-                    : undefined,
-                onSaved: onUpdated,
-              })
-            : void download(file)
-        }
-        onRemove={canEdit ? (file) => void askRemove(file) : undefined}
-      />
-      <LinkedDocumentList
-        documents={documents}
-        disabled={locked}
-        onRemove={canEdit ? (doc) => void askUnlink(doc) : undefined}
-      />
-      {canEdit && (
-        <OrvyaDocumentPicker
-          open={picking}
-          onClose={() => setPicking(false)}
-          excludeIds={documents.map((d) => d.id)}
-          onPick={pickDocuments}
+    <Field label={canEdit ? undefined : 'Anexos'}>
+      <section aria-label="Anexos da atividade" className={tabStack}>
+        {/* O nome do campo é o próprio botão, com a lista de fontes (31/12/2026). A escolha é o `FileDrop` em texto (o mesmo das
+            demais telas): mesmos limites, as mesmas mensagens de recusa e o soltar arquivos sobre o texto. */}
+        {canEdit && (
+          <FileDrop
+            variant="link"
+            files={[]}
+            hideList
+            onChange={choose}
+            {...UPLOAD_LIMITS}
+            buttonLabel="Anexos"
+            icon="upload"
+            disabled={locked}
+            className={tabAction}
+            menu={[{ label: 'Orvya', icon: <LogoSymbol size={16} />, onClick: () => setPicking(true) }]}
+          />
+        )}
+        {/* Sem seleção em lote nos documentos da atividade (desde 29/11/2026): cada arquivo é baixado ou excluído na linha. */}
+        <AttachmentList
+          plain
+          files={attachments.map((file) => ({ ...file, name: file.fileName }))}
+          disabled={locked}
+          onDownload={(file) => void download(file)}
+          onOpen={(file) =>
+            canViewDocument(file.fileName)
+              ? viewApiFile(`/activities/${activityId}/attachments/${file.id}`, {
+                  name: file.fileName,
+                  // Word (.docx): botão Editar no visualizador, para quem pode alterar a atividade (desde 17/12/2026).
+                  edit:
+                    canEdit && /\.docx$/i.test(file.fileName)
+                      ? { type: 'activityAttachment', id: activityId, attachmentId: file.id }
+                      : undefined,
+                  onSaved: onUpdated,
+                })
+              : void download(file)
+          }
+          onRemove={canEdit ? (file) => void askRemove(file) : undefined}
         />
-      )}
-    </section>
+        <LinkedDocumentList
+          documents={documents}
+          disabled={locked}
+          onRemove={canEdit ? (doc) => void askUnlink(doc) : undefined}
+        />
+        {canEdit && (
+          <OrvyaDocumentPicker
+            open={picking}
+            onClose={() => setPicking(false)}
+            excludeIds={documents.map((d) => d.id)}
+            onPick={pickDocuments}
+          />
+        )}
+      </section>
+    </Field>
   );
 }

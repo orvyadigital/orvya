@@ -22,7 +22,6 @@ import {
   DateTimeCalendar,
   Dropdown,
   EmptyState,
-  Field,
   IconButton,
   RowActionButton,
   MiniCalendar,
@@ -401,15 +400,13 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
         />
         <ActivityResult activity={a} block />
         {/* Só os anexos, no mesmo campo do formulário de edição (desde 29/11/2026, no lugar das abas). */}
-        <Field label="Anexos">
-          <ActivityAttachments
-            activityId={a.id}
-            attachments={a.attachments ?? []}
-            documents={a.documents ?? []}
-            canEdit={p.canEdit}
-            onUpdated={refresh}
-          />
-        </Field>
+        <ActivityAttachments
+          activityId={a.id}
+          attachments={a.attachments ?? []}
+          documents={a.documents ?? []}
+          canEdit={p.canEdit}
+          onUpdated={refresh}
+        />
       </div>
     );
   };

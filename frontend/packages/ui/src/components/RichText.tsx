@@ -7,7 +7,7 @@ import type React from 'react';
 import { Button, IconButton } from './Button';
 import { useFileSources } from './FileSources';
 import { Field, TextInput } from './Form';
-import { Popover } from './Popover';
+import { Dropdown, Popover, type MenuItem } from './Popover';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -344,7 +344,8 @@ const fmtSize = (n: number) =>
  * A caixa é baixa: 12 px acima e abaixo e 8 px entre o texto e o ícone (cerca de 86 px de altura).
  * `variant="link"` é a mesma escolha de arquivos num texto azul com o clipe (ex.: "Adicionar anexo" nas abas da atividade),
  * na mesma linha das outras fontes (Google Drive) e com o mesmo `className` nelas; os limites, as mensagens de recusa e o
- * soltar arquivos são os mesmos; `disabled` trava a escolha (fica focável, com
+ * soltar arquivos são os mesmos; com `menu`, o texto abre uma lista com o envio do computador, os itens de `menu` e as outras
+ * fontes (31/12/2026). `disabled` trava a escolha (fica focável, com
  * `aria-disabled`) e `className` ajusta a zona (ex.: o texto das ações das abas).
  */
 export function FileDrop({
@@ -364,7 +365,7 @@ export function FileDrop({
   asPdf,
   disabled = false,
   className,
-  afterZone,
+  menu,
 }: {
   files: File[];
   onChange: (f: File[]) => void;
@@ -382,7 +383,7 @@ export function FileDrop({
   /** Das outras fontes (Google Drive), os documentos editáveis chegam em PDF. */ asPdf?: boolean;
   disabled?: boolean;
   className?: string;
-  /** No texto (`link`), o que entra entre a escolha do computador e as outras fontes. */ afterZone?: ReactNode;
+  /** No texto (`link`), abre a lista de fontes: estes itens entram entre o computador e as demais. */ menu?: MenuItem[];
 }) {
   const DropZone = variant === 'link' ? 'div' : Empty;
   const input = useRef<HTMLInputElement>(null);
@@ -438,6 +439,36 @@ export function FileDrop({
   // A escolha em outra fonte demora: o que chega entra na lista de agora, e não na do clique.
   const latestAdd = useRef(add);
   latestAdd.current = add;
+  const pickFrom = (source: (typeof sources)[number]) =>
+    void source
+      .pick({ multiple, accept: accept ?? pickerAccept, asPdf })
+      .then((picked) => picked.length && latestAdd.current(picked));
+  const drop = {
+    onDragOver: (e: React.DragEvent) => {
+      e.preventDefault();
+      if (!disabled) setActive(true);
+    },
+    onDragLeave: () => setActive(false),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      setActive(false);
+      add(e.dataTransfer.files);
+    },
+  };
+  const field = (
+    <Input
+      data-slot="file-drop-input"
+      ref={input}
+      type="file"
+      hidden
+      multiple={multiple}
+      accept={accept ?? pickerAccept}
+      onChange={(e) => {
+        add(e.target.files);
+        e.target.value = '';
+      }}
+    />
+  );
   return (
     <div
       data-slot="file-drop"
@@ -467,76 +498,86 @@ export function FileDrop({
           ))}
         </ul>
       )}
-      <DropZone
-        data-slot="file-drop-zone"
-        data-variant={variant === 'link' ? 'link' : undefined}
-        data-active={active || undefined}
-        className={cn(
-          variant === 'link'
-            ? cn(buttonVariants({ variant: 'link', size: 'sm' }), 'cursor-pointer')
-            : // Uma linha (desde 27/11/2026, como no modal da atividade): o texto em 14 px à esquerda, centralizado na altura, e
-              // o ícone de envio de 16 px à direita, em cinza claro (escurece no hover e ao arrastar).
-              'group cursor-pointer flex-row items-center justify-between gap-3 rounded-lg border border-dashed border-input px-4 py-4 text-left transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5',
-          'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
-          className,
-        )}
-        role="button"
-        tabIndex={0}
-        aria-disabled={disabled || undefined}
-        onClick={pick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            pick();
-          }
-        }}
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!disabled) setActive(true);
-        }}
-        onDragLeave={() => setActive(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setActive(false);
-          add(e.dataTransfer.files);
-        }}
-      >
-        {variant === 'default' && (
-          <EmptyHeader className="max-w-none flex-1 items-start">
-            <EmptyDescription className="text-left text-sm leading-normal">{label}</EmptyDescription>
-          </EmptyHeader>
-        )}
-        {/* Só o ícone de envio: a zona inteira é o botão acessível, sem controles aninhados. O rótulo do antigo botão fica
-            para leitores de tela, no nome da zona (ex.: "Enviar documentos" por voz). */}
-        {variant === 'link' ? (
-          <>
-            <Icon name={icon} />
-            {buttonLabel}
-          </>
-        ) : (
-          <span
-            data-slot="file-drop-icon"
-            className="inline-flex text-muted-foreground/50 transition-colors group-hover:text-muted-foreground group-data-active:text-primary"
-          >
-            <Icon name={icon} size="xs" />
-            <span className="sr-only">{buttonLabel}</span>
-          </span>
-        )}
-        <Input
-          data-slot="file-drop-input"
-          ref={input}
-          type="file"
-          hidden
-          multiple={multiple}
-          accept={accept ?? pickerAccept}
-          onChange={(e) => {
-            add(e.target.files);
-            e.target.value = '';
+      {menu ? (
+        <>
+          <Dropdown
+            trigger={(p) => (
+              <Button
+                {...p}
+                {...drop}
+                variant="link"
+                size="sm"
+                className={className}
+                data-active={active || undefined}
+                disabled={disabled}
+              >
+                {buttonLabel}
+                <Icon name="angle-down" size="xs" aria-hidden />
+              </Button>
+            )}
+            items={[
+              { label: 'Enviar', icon: <Icon name={icon} />, onClick: pick },
+              ...menu,
+              ...sources.map((source) => ({
+                label: source.label,
+                icon: source.icon,
+                onClick: () => pickFrom(source),
+              })),
+            ]}
+          />
+          {field}
+        </>
+      ) : (
+        <DropZone
+          data-slot="file-drop-zone"
+          data-variant={variant === 'link' ? 'link' : undefined}
+          data-active={active || undefined}
+          className={cn(
+            variant === 'link'
+              ? cn(buttonVariants({ variant: 'link', size: 'sm' }), 'cursor-pointer')
+              : // Uma linha (desde 27/11/2026, como no modal da atividade): o texto em 14 px à esquerda, centralizado na altura, e
+                // o ícone de envio de 16 px à direita, em cinza claro (escurece no hover e ao arrastar).
+                'group cursor-pointer flex-row items-center justify-between gap-3 rounded-lg border border-dashed border-input px-4 py-4 text-left transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5',
+            'aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+            className,
+          )}
+          role="button"
+          tabIndex={0}
+          aria-disabled={disabled || undefined}
+          onClick={pick}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              pick();
+            }
           }}
-        />
-      </DropZone>
-      {afterZone}
-      {!disabled && sources.length > 0 && (
+          {...drop}
+        >
+          {variant === 'default' && (
+            <EmptyHeader className="max-w-none flex-1 items-start">
+              <EmptyDescription className="text-left text-sm leading-normal">{label}</EmptyDescription>
+            </EmptyHeader>
+          )}
+          {/* Só o ícone de envio: a zona inteira é o botão acessível, sem controles aninhados. O rótulo do antigo botão fica
+            para leitores de tela, no nome da zona (ex.: "Enviar documentos" por voz). */}
+          {variant === 'link' ? (
+            <>
+              <Icon name={icon} />
+              {buttonLabel}
+            </>
+          ) : (
+            <span
+              data-slot="file-drop-icon"
+              className="inline-flex text-muted-foreground/50 transition-colors group-hover:text-muted-foreground group-data-active:text-primary"
+            >
+              <Icon name={icon} size="xs" />
+              <span className="sr-only">{buttonLabel}</span>
+            </span>
+          )}
+          {field}
+        </DropZone>
+      )}
+      {!menu && !disabled && sources.length > 0 && (
         <div className={variant === 'link' ? 'contents' : 'mt-2 flex flex-wrap gap-x-3'}>
           {sources.map((source) => (
             <Button
@@ -544,11 +585,7 @@ export function FileDrop({
               variant="link"
               size="sm"
               className={variant === 'link' ? className : 'h-auto px-0'}
-              onClick={() =>
-                void source
-                  .pick({ multiple, accept: accept ?? pickerAccept, asPdf })
-                  .then((picked) => picked.length && latestAdd.current(picked))
-              }
+              onClick={() => pickFrom(source)}
             >
               {source.icon}
               {source.label}

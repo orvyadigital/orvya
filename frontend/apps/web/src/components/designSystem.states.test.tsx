@@ -636,6 +636,41 @@ describe('envio de arquivos', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('com menu, o texto abre a lista com o computador, os itens da tela e as outras fontes', async () => {
+    const onChange = vi.fn();
+    const other = vi.fn();
+    const file = new File(['a'], 'a.pdf');
+    const source = { key: 'drive', label: 'Drive', icon: null, pick: async () => [file] };
+    const { container } = render(
+      <FileSourcesProvider value={[source]}>
+        <FileDrop
+          variant="link"
+          files={[]}
+          hideList
+          onChange={onChange}
+          buttonLabel="Anexos"
+          menu={[{ label: 'Orvya', onClick: other }]}
+        />
+      </FileSourcesProvider>,
+    );
+    const picker = vi
+      .spyOn(container.querySelector<HTMLInputElement>('input[type="file"]')!, 'click')
+      .mockImplementation(() => undefined);
+    const choose = async (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Anexos' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name }));
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Anexos' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Enviar', 'Orvya', 'Drive']);
+    fireEvent.click(items[0]);
+    expect(picker).toHaveBeenCalledTimes(1);
+    await choose('Orvya');
+    expect(other).toHaveBeenCalledTimes(1);
+    await choose('Drive');
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith([file]));
+  });
+
   it('o que demora a vir de outra fonte entra na lista que a tela tem quando chega', async () => {
     let deliver = (_: File[]) => {};
     const pick = () => new Promise<File[]>((resolve) => (deliver = resolve));
