@@ -24,7 +24,6 @@ function open(
   status = 'OPEN',
   count = 1,
   activityAt?: (index: number) => Record<string, unknown>,
-  page = <CalendarPage />,
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -54,7 +53,9 @@ function open(
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/app/calendar?${query}`]}>
-        <FeedbackProvider>{page}</FeedbackProvider>
+        <FeedbackProvider>
+          <CalendarPage />
+        </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -234,21 +235,6 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
   fireEvent.click(screen.getByRole('button', { name: 'Calendário de lista' }));
   expect(await screen.findByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Atividades' })).toBeNull();
-});
-
-it('no Início, fica só o conteúdo, sem o cabeçalho da página nem os atalhos do teclado, e o botão volta às de hoje', async () => {
-  const onToday = vi.fn();
-  open('date=2026-11-03', 'OPEN', 2, undefined, <CalendarPage home={{ focus: false, onToday }} />);
-  expect(await screen.findByRole('list', { name: 'Atividades' })).toBeTruthy();
-  // A saudação passa a ser o título da página.
-  expect(screen.getByRole('heading', { name: /, Ana$/, level: 1 })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Calendário de conteúdo' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Calendário de lista' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Adicionar atividade' })).toBeTruthy();
-  fireEvent.keyDown(document.body, { key: 'm' });
-  expect(screen.getByRole('list', { name: 'Atividades' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Atividades de hoje' }));
-  expect(onToday).toHaveBeenCalled();
 });
 
 it('filtra as atrasadas na hora, em lista e sem período, e volta ao tirar o filtro', async () => {

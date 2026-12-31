@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import {
   CLASSIC_LAYOUT,
-  defaultDisplay,
   encodeLayout,
   HOME_BLOCKS,
   HOME_ZONES,
@@ -76,10 +75,4 @@ it('as setas levam o bloco a todos os lugares', () => {
   expect(press(['ArrowDown']).main).toEqual(['summary', 'activities', 'finance']);
   expect(press(['ArrowDown', 'ArrowDown']).bottom).toEqual(['finance']);
   expect(press(['ArrowLeft'])).toBe(CLASSIC_LAYOUT);
-});
-
-it('só as contas novas abrem com o calendário de conteúdo', () => {
-  expect(defaultDisplay(id(Date.UTC(2027, 0, 10)))).toBe('content');
-  expect(defaultDisplay(id(Date.UTC(2026, 11, 28)))).toBe('today');
-  expect(defaultDisplay('owner')).toBe('today');
 });

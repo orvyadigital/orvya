@@ -43,7 +43,6 @@ export function CalendarSidePanel({
   people,
   onPeople,
   content,
-  home,
 }: {
   open: boolean;
   date: string;
@@ -57,8 +56,6 @@ export function CalendarSidePanel({
   people: string[];
   onPeople: (people: string[]) => void;
   content?: ReactNode;
-  /** No Início, os limites são os da largura do bloco. */
-  home?: boolean;
 }) {
   return (
     // Abre e recolhe pela largura, com os 24 px até a grade dentro dela; o conteúdo não se espreme no caminho. Recolhido,
@@ -70,22 +67,13 @@ export function CalendarSidePanel({
       className={cn(
         'shrink-0 overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
         // Só sem lugar ao lado (um embaixo do outro) ele some de uma vez: ao lado, a largura anima, como na grade.
-        !(open && content) && (home ? '@max-[720px]/block:hidden' : 'max-xl:hidden'),
-        content &&
-          (home
-            ? '@[720px]/block:sticky @[720px]/block:top-[calc(var(--shell-top-offset)+var(--shell-header-h)+1rem)]'
-            : 'xl:sticky xl:top-[calc(var(--shell-top-offset)+var(--shell-header-h)+1rem)]'),
-        !open
-          ? 'invisible w-0 opacity-0'
-          : content
-            ? home
-              ? 'w-full @[720px]/block:w-83'
-              : 'w-full xl:w-91'
-            : 'w-62',
+        !(open && content) && 'max-xl:hidden',
+        content && 'xl:sticky xl:top-[calc(var(--shell-top-offset)+var(--shell-header-h)+1rem)]',
+        !open ? 'invisible w-0 opacity-0' : content ? 'w-full xl:w-91' : 'w-62',
       )}
     >
       {content ? (
-        <div className={home ? 'w-full @[720px]/block:w-72' : 'w-full xl:w-80'}>{content}</div>
+        <div className="w-full xl:w-80">{content}</div>
       ) : (
         <div className="flex w-56 flex-col gap-5 [&_.rdp-root]:px-0 [&_.rdp-root]:pt-0">
           <MiniCalendar value={date} range={range} onSelect={onDate} />

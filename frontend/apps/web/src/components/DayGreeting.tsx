@@ -39,18 +39,17 @@ function Sky({ part }: { part: DayPart }) {
 
 /**
  * A saudação e o dia no lugar do conteúdo do "Calendário de conteúdo", enquanto nenhuma atividade foi escolhida (31/12/2026, pedido
- * do dono). `main`: no Início ela é o título da página, que sai do topo; no calendário, a página já tem o dela.
+ * do dono).
  */
-export function DayGreeting({ main, hint }: { main?: boolean; hint?: string }) {
+export function DayGreeting({ hint }: { hint?: string }) {
   const { part, text, today } = useGreeting();
-  const Title = main ? 'h1' : 'h2';
   return (
     <div className="flex min-h-80 min-w-0 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
       <Sky part={part} />
       <div className="min-w-0">
-        <Title className="m-0 font-heading text-xl leading-7 font-semibold [overflow-wrap:anywhere] text-foreground">
+        <h2 className="m-0 font-heading text-xl leading-7 font-semibold [overflow-wrap:anywhere] text-foreground">
           {text}
-        </Title>
+        </h2>
         <p className="m-0 mt-1 text-sm text-muted-foreground">{today}</p>
       </div>
       {hint && <p className="m-0 text-sm text-muted-foreground">{hint}</p>}

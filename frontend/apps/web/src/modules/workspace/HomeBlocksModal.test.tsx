@@ -12,18 +12,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const open = (layout: HomeLayout, canFinance = true, onDisplay = vi.fn()) => {
+const open = (layout: HomeLayout, canFinance = true) => {
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
       <FeedbackProvider>
-        <HomeBlocksModal
-          layout={layout}
-          canFinance={canFinance}
-          display="today"
-          onDisplay={onDisplay}
-          onClose={onClose}
-        />
+        <HomeBlocksModal layout={layout} canFinance={canFinance} onClose={onClose} />
       </FeedbackProvider>
     </QueryClientProvider>,
   );
@@ -48,26 +42,15 @@ it('desmarcar o calendário leva os cards para a lateral do desenho e salva a es
 
 it('o último bloco visível fica travado', () => {
   open({ top: [], main: ['activities'], side: [], bottom: [] });
-  expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Atividades' }).disabled).toBe(true);
+  expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Atividades de hoje' }).disabled).toBe(true);
   expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: 'Calendário' }).disabled).toBe(false);
 });
 
-it('escolhe como as atividades aparecem, sem gravar os lugares que não mudaram', async () => {
-  const put = vi.spyOn(api, 'put').mockResolvedValue({ widgetsConfig: {} } as never);
-  const onDisplay = vi.fn();
-  const onClose = open(CLASSIC_LAYOUT, true, onDisplay);
-  expect(screen.getByRole('radio', { name: 'Atividades de hoje' }).getAttribute('aria-checked')).toBe('true');
-  fireEvent.click(screen.getByRole('radio', { name: 'Calendário de conteúdo' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
-  await waitFor(() => expect(onClose).toHaveBeenCalled());
-  expect(onDisplay).toHaveBeenCalledWith('content');
-  expect(put).not.toHaveBeenCalled();
-});
-
-it('com as atividades ocultas, a exibição delas não é oferecida', () => {
+it('as atividades de hoje fecham a lista, sem outra exibição para escolher', () => {
   open(CLASSIC_LAYOUT);
-  expect(screen.getAllByRole('checkbox').at(-1)).toBe(screen.getByRole('checkbox', { name: 'Atividades' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Atividades' }));
+  expect(screen.getAllByRole('checkbox').at(-1)).toBe(
+    screen.getByRole('checkbox', { name: 'Atividades de hoje' }),
+  );
   expect(screen.queryByRole('radio')).toBeNull();
 });
 

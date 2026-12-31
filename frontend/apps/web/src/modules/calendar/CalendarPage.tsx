@@ -1,4 +1,3 @@
-import { createPortal } from 'react-dom';
 import { Card as CalendarCard } from '@orvya/ui/shadcn/card';
 import { Tooltip } from '@orvya/ui';
 import { Banner } from '@orvya/ui';
@@ -168,17 +167,7 @@ function useHolidays(range: { from: string; to: string }, enabled: boolean): Hol
   return byDay;
 }
 
-/**
- * `home`: o "Calendário de conteúdo" dentro do Início (31/12/2026, pedido do dono), sem o cabeçalho da página e sem os atalhos do
- * teclado, com o botão da barra levando às atividades de hoje (`focus`: quem chegou pelo teclado continua nele). Ele se arruma pela
- * largura do bloco (`@container/block`), não pela da tela.
- */
-export default function CalendarPage({
-  home,
-}: {
-  /** `toolbar`: onde a barra fica, no topo da página; sem ele, acima dos cartões. */
-  home?: { focus: boolean; onToday: (byKeyboard: boolean) => void; toolbar?: HTMLElement | null };
-}) {
+export default function CalendarPage() {
   const me = useMe();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
@@ -190,7 +179,7 @@ export default function CalendarPage({
   // Sem visão na URL, a agenda abre sempre "Por semana".
   // "Calendário de conteúdo" (`?content=<atividade>`): os cartões no painel e a atividade escolhida ao lado. O período é o
   // da lista (o mês), aonde o botão volta.
-  const contentMode = !!home || params.has('content');
+  const contentMode = params.has('content');
   const contentId = params.get('content') || null;
   const view = (
     contentMode
@@ -279,17 +268,13 @@ export default function CalendarPage({
   };
   // A barra muda de lugar com o modo: pelo teclado, o foco continua no botão que o trocou.
   const contentButton = useRef<HTMLButtonElement>(null);
-  const keepFocus = useRef(!!home?.focus);
+  const keepFocus = useRef(false);
   useEffect(() => {
     if (keepFocus.current) contentButton.current?.focus();
     keepFocus.current = false;
   }, [contentMode]);
   /** O botão leva à outra exibição, os cartões ou a lista, no mesmo período. */
-  const contentLabel = home
-    ? 'Atividades de hoje'
-    : contentMode
-      ? 'Calendário de lista'
-      : 'Calendário de conteúdo';
+  const contentLabel = contentMode ? 'Calendário de lista' : 'Calendário de conteúdo';
   const toggleContent = () => {
     if (!contentMode) prefs.setPanel(true);
     setParam(
@@ -535,8 +520,7 @@ export default function CalendarPage({
     } else setHelping(true);
     return true;
   };
-  // No Início, as teclas não são do calendário.
-  useCalendarShortcuts((name) => !home && command(name));
+  useCalendarShortcuts(command);
 
   const days = visibleDays(view, date, dayCount, prefs.weekends);
   const title = overdueMode
@@ -612,7 +596,7 @@ export default function CalendarPage({
             consultar as demais.
           </Banner>
         )}
-        {!home && <PageHeader title="Calendário" />}
+        <PageHeader title="Calendário" />
         <EmptyState
           illustration="calendar"
           title="Gerencie todas as atividades do seu escritório"
@@ -670,9 +654,7 @@ export default function CalendarPage({
             ref={contentButton}
             aria-label={contentLabel}
             onClick={(event) => {
-              const byKeyboard = event.detail === 0;
-              if (home) return home.onToday(byKeyboard);
-              keepFocus.current = byKeyboard;
+              keepFocus.current = event.detail === 0;
               toggleContent();
             }}
           >
@@ -804,40 +786,31 @@ export default function CalendarPage({
 
   return (
     <>
-      {!home && (
-        <PageHeader
-          title={contentMode ? 'Calendário de conteúdo' : 'Calendário'}
-          // 16 px do texto do título aos botões, como dos botões aos cartões: o resto é a altura do próprio cabeçalho.
-          className={contentMode ? 'mb-1' : undefined}
-          actions={
-            // No "Calendário de conteúdo", o "+" da barra faz o mesmo.
-            !contentMode && (
-              <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
-                <Dropdown
-                  align="end"
-                  trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}
-                  items={addItems}
-                />
-              </div>
-            )
-          }
-        />
-      )}
+      <PageHeader
+        title={contentMode ? 'Calendário de conteúdo' : 'Calendário'}
+        // 16 px do texto do título aos botões, como dos botões aos cartões: o resto é a altura do próprio cabeçalho.
+        className={contentMode ? 'mb-1' : undefined}
+        actions={
+          // No "Calendário de conteúdo", o "+" da barra faz o mesmo.
+          !contentMode && (
+            <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
+              <Dropdown
+                align="end"
+                trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}
+                items={addItems}
+              />
+            </div>
+          )
+        }
+      />
 
-      {contentMode && (home?.toolbar ? createPortal(controls, home.toolbar) : controls)}
+      {contentMode && controls}
       {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
           setas), a linha que o "Filtrar" abre e as atividades. No "Calendário de conteúdo", as atividades vão para o painel
           e a escolhida ocupa a área delas. */}
-      <div
-        className={cn(
-          'flex min-w-0 items-start',
-          contentMode &&
-            (home ? '@max-[720px]/block:flex-col @max-[720px]/block:gap-4' : 'max-xl:flex-col max-xl:gap-4'),
-        )}
-      >
+      <div className={cn('flex min-w-0 items-start', contentMode && 'max-xl:flex-col max-xl:gap-4')}>
         <CalendarSidePanel
-          home={!!home}
           open={prefs.panel}
           date={date}
           range={timeGrid && !overdueMode ? { from: days[0], to: days.at(-1)! } : undefined}
@@ -854,7 +827,6 @@ export default function CalendarPage({
           content={
             contentMode ? (
               <CalendarContentList
-                home={!!home}
                 items={items}
                 loading={listQ.isLoading}
                 selected={contentId}
@@ -865,12 +837,7 @@ export default function CalendarPage({
             ) : undefined
           }
         />
-        <div
-          className={cn(
-            'flex min-w-0 flex-1 flex-col gap-4',
-            home ? '@container/block @max-[720px]/block:w-full' : 'max-xl:w-full',
-          )}
-        >
+        <div className="flex min-w-0 flex-1 flex-col gap-4 max-xl:w-full">
           {!contentMode && controls}
 
           {contentMode ? (
@@ -881,7 +848,6 @@ export default function CalendarPage({
             ) : (
               // Abre sem atividade escolhida (31/12/2026, pedido do dono): a saudação fica no lugar do conteúdo.
               <DayGreeting
-                main={!!home && !home.toolbar}
                 hint={
                   prefs.panel && items.length ? 'Selecione uma atividade para ver os detalhes.' : undefined
                 }

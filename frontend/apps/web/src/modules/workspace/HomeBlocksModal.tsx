@@ -17,7 +17,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Button, Checkbox, Icon, type IconName, Modal, RadioGroup, Select, useToast } from '@orvya/ui';
+import { Button, Checkbox, Icon, type IconName, Modal, Select, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { api, errorMessage } from '@/lib/api';
@@ -33,7 +33,6 @@ import {
   showBlock,
   visibleBlocks,
   zoneOf,
-  type ActivityDisplay,
   type HomeBlock,
   type HomeLayout,
   type HomeZone,
@@ -42,10 +41,10 @@ import {
 const BLOCK: Record<HomeBlock, { label: string; short: string }> = {
   summary: { label: 'Compromissos, processos e assinaturas', short: 'Resumo' },
   finance: { label: 'Financeiro e cobranças', short: 'Financeiro' },
-  activities: { label: 'Atividades', short: 'Atividades' },
+  activities: { label: 'Atividades de hoje', short: 'Atividades' },
   calendar: { label: 'Calendário', short: 'Calendário' },
 };
-/** A ordem na lista, com as atividades, que trazem as opções de exibição, no fim. A de `HOME_BLOCKS` é a da gravação. */
+/** A ordem na lista, com as atividades no fim. A de `HOME_BLOCKS` é a da gravação. */
 const LISTED: HomeBlock[] = [...HOME_BLOCKS.filter((block) => block !== 'activities'), 'activities'];
 const BLOCK_ICON: Record<HomeBlock, IconName> = {
   summary: APP_NAV_ICONS.matters,
@@ -108,57 +107,6 @@ function Sketch({ block, narrow }: { block: HomeBlock; narrow: boolean }) {
     </span>
   );
 }
-
-const line = 'h-1 rounded-full bg-current opacity-25';
-/** As de hoje: uma lista, com o círculo de concluir em cada linha. */
-const todayArt = (
-  <span className="flex h-16 flex-col justify-center gap-2 rounded-md border border-border bg-background px-2.5 text-secondary-foreground">
-    {['w-3/4', 'w-1/2', 'w-2/3'].map((width) => (
-      <span key={width} className="flex items-center gap-2">
-        <span className="size-2.5 shrink-0 rounded-full border-[1.5px] border-primary-action" />
-        <span className={cn(line, width)} />
-      </span>
-    ))}
-  </span>
-);
-/** O calendário de conteúdo: os cartões à esquerda e, ao lado, o conteúdo do escolhido. */
-const contentArt = (
-  <span className="flex h-16 overflow-hidden rounded-md border border-border bg-background text-secondary-foreground">
-    <span className="flex w-2/5 flex-col justify-center gap-1 border-r border-border p-1.5">
-      {[true, false, false].map((current, index) => (
-        <span
-          key={index}
-          className={cn(
-            'flex h-3.5 items-center rounded-[3px] border px-1',
-            current ? 'border-primary-action bg-primary/10' : 'border-border',
-          )}
-        >
-          <span className={cn(line, 'w-3/4')} />
-        </span>
-      ))}
-    </span>
-    <span className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 px-2.5">
-      <span className="h-1.5 w-1/2 rounded-full bg-primary-action" />
-      <span className={cn(line, 'w-full')} />
-      <span className={cn(line, 'w-full')} />
-      <span className={cn(line, 'w-2/3')} />
-    </span>
-  </span>
-);
-const DISPLAY_OPTIONS = [
-  {
-    value: 'today' as const,
-    label: 'Atividades de hoje',
-    description: 'Uma lista com as de hoje e as atrasadas.',
-    art: todayArt,
-  },
-  {
-    value: 'content' as const,
-    label: 'Calendário de conteúdo',
-    description: 'Escolha à esquerda e veja os detalhes ao lado.',
-    art: contentArt,
-  },
-];
 
 const tileClass =
   'flex w-full min-w-0 flex-col gap-1.5 rounded-control-sm border border-border bg-card p-2 text-left text-secondary-foreground';
@@ -349,33 +297,23 @@ function Wireframe({
   );
 }
 
-/** Os lugares num texto só, para comparar. */
-const placesOf = (layout: HomeLayout) => HOME_ZONES.map((zone) => `${zone}:${layout[zone].join()}`).join(' ');
-
-/** Escolhe os blocos do Início, o lugar de cada um e como as atividades aparecem. Ao menos um fica sempre visível. */
+/** Escolhe os blocos do Início e o lugar de cada um. Ao menos um fica sempre visível. */
 export function HomeBlocksModal({
   layout: initial,
   canFinance,
-  display,
-  onDisplay,
   onClose,
 }: {
   layout: HomeLayout;
   canFinance: boolean;
-  display: ActivityDisplay;
-  onDisplay: (display: ActivityDisplay) => void;
   onClose: () => void;
 }) {
   const toast = useToast();
   const qc = useQueryClient();
   const refreshMe = useRefreshMe();
   const [layout, setLayout] = useState(initial);
-  const [view, setView] = useState(display);
   const visible = visibleBlocks(layout);
   const save = useMutation({
-    mutationFn: async () => {
-      // Só a exibição mudou: os lugares seguem como estão, sem virar uma escolha da pessoa.
-      if (placesOf(layout) === placesOf(initial)) return null;
+    mutationFn: () => {
       const config = encodeLayout(layout);
       // Sem acesso ao Financeiro, a escolha anterior sobre ele fica como está.
       const sent = Object.entries(config).filter(([key]) => canFinance || !key.includes('finance'));
@@ -383,24 +321,22 @@ export function HomeBlocksModal({
         widgetsConfig: Object.fromEntries(sent),
       });
     },
-    onSuccess: (saved) => {
-      if (saved) {
-        const { widgetsConfig } = saved;
-        qc.setQueryData<Me | null>(ME_KEY, (me) =>
-          me?.preferences ? { ...me, preferences: { ...me.preferences, widgetsConfig } } : me,
-        );
-        void refreshMe();
-        void qc.invalidateQueries({ queryKey: ['me', 'preferences'] });
-      }
+    onSuccess: ({ widgetsConfig }) => {
+      qc.setQueryData<Me | null>(ME_KEY, (me) =>
+        me?.preferences ? { ...me, preferences: { ...me.preferences, widgetsConfig } } : me,
+      );
+      void refreshMe();
+      void qc.invalidateQueries({ queryKey: ['me', 'preferences'] });
       toast.success('Início atualizado.');
       editor.commit();
-      // Depois do `commit`: a troca mexe no endereço, e o aviso de mudança sem salvar não pode aparecer.
-      if (view !== display) onDisplay(view);
       onClose();
     },
     onError: (error) => toast.error(errorMessage(error)),
   });
-  const editor = useEditorGuard([placesOf(layout), view], save.isPending);
+  const editor = useEditorGuard(
+    HOME_ZONES.map((zone) => `${zone}:${layout[zone].join()}`),
+    save.isPending,
+  );
   // O Esc que cancela o arraste não fecha o modal junto.
   const dragging = useRef(false);
   const onDragging = (value: boolean) => {
@@ -433,9 +369,9 @@ export function HomeBlocksModal({
             {LISTED.filter((block) => canFinance || block !== 'finance').map((block) => {
               const zone = zoneOf(layout, block);
               return (
-                <li key={block} className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+                <li key={block} className="flex min-w-0 items-center justify-between gap-3">
                   <Checkbox
-                    className="min-w-0 flex-1"
+                    className="min-w-0"
                     label={BLOCK[block].label}
                     checked={!!zone}
                     // O último bloco visível não pode ser desmarcado.
@@ -456,17 +392,6 @@ export function HomeBlocksModal({
                       />
                     )}
                   </div>
-                  {zone && block === 'activities' && (
-                    <div className="w-full">
-                      <RadioGroup
-                        variant="cards"
-                        ariaLabel="Como mostrar as atividades"
-                        value={view}
-                        onChange={setView}
-                        options={DISPLAY_OPTIONS}
-                      />
-                    </div>
-                  )}
                 </li>
               );
             })}

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceCalendar, WorkspaceSummary } from '@orvya/shared';
@@ -24,7 +24,7 @@ import { dayLabel, useGreeting } from '@/lib/greeting';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
 import { HomeBlocksModal } from './HomeBlocksModal';
-import { resolveLayout, showBlock, visibleBlocks, type ActivityDisplay } from './homeLayout';
+import { resolveLayout, showBlock } from './homeLayout';
 import { RailCommitments, RailLine, RailMatters, RailSignatures } from './SummaryRail';
 import { useCompletedEnvelopes } from './useCompletedEnvelopes';
 import { WorkspaceLayout } from './WorkspaceLayout';
@@ -380,9 +380,6 @@ function CalendarBlock() {
   );
 }
 
-/** Largura da página a partir da qual a lateral fica ao lado das atividades (`@[960px]/home`, em WorkspaceLayout). */
-const SPLIT_WIDTH = 960;
-
 /**
  * Início: a saudação com o botão dos blocos e os blocos nos lugares que a pessoa escolheu. `activities` é a lista de
  * atividades; `pinActivities` a mantém na página quando o endereço pede uma lista de tarefas ou a lixeira.
@@ -390,23 +387,9 @@ const SPLIT_WIDTH = 960;
 export function WorkspaceOverview({
   activities,
   pinActivities,
-  display,
-  onDisplay,
-  greets,
-  title,
-  onToolbar,
 }: {
   activities: ReactNode;
   pinActivities?: boolean;
-  /** Como o bloco das atividades aparece, que também se escolhe em "Blocos do Início". */
-  display: ActivityDisplay;
-  onDisplay: (display: ActivityDisplay) => void;
-  /** O bloco das atividades está com a saudação, no lugar do conteúdo: ela sai do topo. */
-  greets: boolean;
-  /** Título do bloco das atividades no topo da página, no lugar da saudação. */
-  title?: string;
-  /** Recebe o lugar da barra das atividades no topo; nulo quando o bloco não abre a página ao lado da lateral. */
-  onToolbar: (element: HTMLElement | null) => void;
 }) {
   const perms = usePerms();
   const me = useMe();
@@ -415,49 +398,26 @@ export function WorkspaceOverview({
   const [choosing, setChoosing] = useState(false);
   const saved = resolveLayout(me.preferences?.widgetsConfig, me.user.id, canFinance);
   const layout = pinActivities ? showBlock(saved, 'activities') : saved;
-  const heading = useRef<HTMLDivElement>(null);
-  const [split, setSplit] = useState(false);
-  useLayoutEffect(() => {
-    const element = heading.current;
-    if (!element) return;
-    const measure = () => setSplit(element.getBoundingClientRect().width >= SPLIT_WIDTH);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  const leads = split && !layout.top.length && layout.main[0] === 'activities' && layout.side.length > 0;
-  const heads = !greets || !visibleBlocks(layout).includes('activities');
   return (
     <>
       <WorkspaceLayout
         layout={layout}
         heading={
-          <div ref={heading}>
-            <div className="flex items-center gap-3">
-              {/* Saudação de 20 px no peso 600, com o dia ao lado, na mesma linha de base (23/12/2026, pedido do dono). */}
-              {title ? (
-                <PageTitle className="min-w-0 text-base leading-10 font-semibold">{title}</PageTitle>
-              ) : (
-                heads && (
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-                    <PageTitle className="min-w-0 text-xl leading-7 font-semibold">{greeting.text}</PageTitle>
-                    <span className="text-sm text-muted-foreground">{greeting.today}</span>
-                  </div>
-                )
-              )}
-              {/* O botão de ícone das páginas, no fim da linha (30/12/2026, pedido do dono; antes, só o ícone). */}
-              <CircleIconButton
-                label="Personalizar"
-                aria-haspopup="dialog"
-                className="ml-auto"
-                onClick={() => setChoosing(true)}
-              >
-                <Icon name="th-large" aria-hidden />
-              </CircleIconButton>
+          <div className="flex items-center gap-3">
+            {/* Saudação de 20 px no peso 600, com o dia ao lado, na mesma linha de base (23/12/2026, pedido do dono). */}
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+              <PageTitle className="min-w-0 text-xl leading-7 font-semibold">{greeting.text}</PageTitle>
+              <span className="text-sm text-muted-foreground">{greeting.today}</span>
             </div>
-            {/* A barra já traz a margem dela: os 16 px do topo da página até os blocos saem daqui. */}
-            {leads && <div ref={onToolbar} className="mt-1 -mb-4 empty:hidden" />}
+            {/* O botão de ícone das páginas, no fim da linha (30/12/2026, pedido do dono; antes, só o ícone). */}
+            <CircleIconButton
+              label="Personalizar"
+              aria-haspopup="dialog"
+              className="ml-auto"
+              onClick={() => setChoosing(true)}
+            >
+              <Icon name="th-large" aria-hidden />
+            </CircleIconButton>
           </div>
         }
         blocks={{
@@ -469,13 +429,7 @@ export function WorkspaceOverview({
         }}
       />
       {choosing && (
-        <HomeBlocksModal
-          layout={saved}
-          canFinance={canFinance}
-          display={display}
-          onDisplay={onDisplay}
-          onClose={() => setChoosing(false)}
-        />
+        <HomeBlocksModal layout={saved} canFinance={canFinance} onClose={() => setChoosing(false)} />
       )}
     </>
   );
