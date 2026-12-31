@@ -703,6 +703,7 @@ export default function SettingsPage() {
       <SettingsSectionNav available={available} tab={tab} />
       {/* A partir de 1024 px as abas vão para o menu lateral (como no console do Chatwoot) e o título é o da aba aberta. */}
       <PageHeader
+        className="max-lg:mb-2"
         title={
           current ? (
             <>

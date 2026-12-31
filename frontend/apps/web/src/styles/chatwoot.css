@@ -388,6 +388,17 @@
   text-transform: none;
 }
 
+/* Cabeçalho da página seguido das abas: 8 px entre eles, em todas as páginas (31/12/2026, pedido do dono; antes, 24). O
+   segundo caso é o das abas dentro de um bloco; o terceiro, o das páginas com coluna lateral.
+   As abas que só aparecem no celular e no tablet ficam de fora: no computador, abaixo do título vem o conteúdo. */
+[data-slot='page-header']:has(
+  + .orvya-tab-bar,
+  + :not(.lg\:hidden) > .orvya-tab-bar:first-child,
+  + .grid-main-side > :first-child > :first-child > .orvya-tab-bar
+) {
+  margin-bottom: 8px;
+}
+
 /* ---- Abas no formato das do HubSpot (30/12/2026, pedido do dono; de 17/12 a 30/12, com ícone, fundo no hover e traço de
    2 px): abas de seção. Aba de 40 px com 16 px de respiro de cada lado,
    texto de 14 px no cinza e peso 400 (escuro no hover; escuro e 600 na aba atual), sem fundo, e o traço de 4 px sobre a
@@ -395,15 +406,6 @@
    abas é o respiro delas, sem `gap`: o medidor soma só as larguras.
    Vale no app e no Super Admin: o `:is(:root, :root[data-shell])` vence o tabs.css, carregado depois (que repete o
    mesmo desenho). ---- */
-/* Cabeçalho da página seguido das abas: 8 px entre eles, em todas as páginas (31/12/2026, pedido do dono; antes, 24). O
-   segundo caso é o das abas dentro de um bloco; o terceiro, o das páginas com coluna lateral. */
-[data-slot='page-header']:has(
-  + .orvya-tab-bar,
-  + * > .orvya-tab-bar:first-child,
-  + .grid-main-side > :first-child > :first-child > .orvya-tab-bar
-) {
-  margin-bottom: 8px;
-}
 :is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical']) {
   flex-wrap: nowrap;
   gap: 0;
