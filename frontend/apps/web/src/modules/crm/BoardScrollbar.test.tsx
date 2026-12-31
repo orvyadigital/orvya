@@ -1,7 +1,15 @@
 import { useRef } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { BoardColumn } from './api';
 import { BoardScrollbar } from './BoardScrollbar';
+
+const columns = ['A concluir', 'Em andamento', 'Aguardando', 'Concluída'].map((name, index) => ({
+  stage: { id: name, name, color: 'blue', status: 'OPEN', isDefault: false },
+  items: [],
+  nextCursor: null,
+  total: index,
+})) as BoardColumn[];
 
 afterEach(cleanup);
 
@@ -13,9 +21,10 @@ function Board({ width = 800 }: { width?: number }) {
     if (!element) return;
     Object.defineProperty(element, 'clientWidth', { configurable: true, value: 400 });
     Object.defineProperty(element, 'scrollWidth', { configurable: true, value: width });
-    [...element.children].forEach((column, index) =>
-      Object.defineProperty(column, 'offsetLeft', { configurable: true, value: index * 200 }),
-    );
+    [...element.children].forEach((column, index) => {
+      Object.defineProperty(column, 'offsetLeft', { configurable: true, value: index * 200 });
+      Object.defineProperty(column, 'offsetWidth', { configurable: true, value: 200 });
+    });
     element.scrollTo = vi.fn((options: ScrollToOptions) => {
       element.scrollLeft = options.left ?? 0;
       fireEvent.scroll(element);
@@ -24,11 +33,11 @@ function Board({ width = 800 }: { width?: number }) {
   return (
     <>
       <div ref={measure} data-testid="board">
-        {[1, 2, 3, 4].map((column) => (
-          <div key={column} />
+        {columns.map(({ stage }) => (
+          <div key={stage.id} />
         ))}
       </div>
-      <BoardScrollbar board={board} columns={4} />
+      <BoardScrollbar board={board} columns={columns} />
     </>
   );
 }
@@ -47,6 +56,26 @@ it('anda uma coluna por vez e para nas pontas', () => {
   expect(next.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(previous);
   expect(board.scrollLeft).toBe(200);
+});
+
+/** O jsdom não tem PointerEvent: a posição só chega por um evento de mouse com o nome do de ponteiro. */
+const point = (element: Element, type: string, clientX: number) =>
+  fireEvent(element, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }));
+
+it('a lente se arrasta, e o clique numa coluna leva até ela', () => {
+  const { container } = render(<Board />);
+  const board = screen.getByTestId('board');
+  const track = container.querySelector('[data-slot="board-scrollbar"]')!;
+  track.getBoundingClientRect = () => ({ left: 0, width: 800 }) as DOMRect;
+  // Pega a lente (0 a 400) e anda 100 px.
+  point(track, 'pointerdown', 100);
+  point(track, 'pointermove', 200);
+  expect(board.scrollLeft).toBe(100);
+  point(track, 'pointerup', 200);
+  // A terceira coluna vai para o meio da tela.
+  point(track, 'pointerdown', 550);
+  point(track, 'pointerup', 550);
+  expect(board.scrollLeft).toBe(300);
 });
 
 it('não aparece quando todas as colunas cabem', () => {

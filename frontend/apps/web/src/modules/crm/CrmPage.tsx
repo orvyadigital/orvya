@@ -357,7 +357,7 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
                       );
                     })}
                   </div>
-                  <BoardScrollbar board={boardArea} columns={columns.length} />
+                  <BoardScrollbar board={boardArea} columns={columns} />
                 </div>
               </div>
               <DragOverlay dropAnimation={null}>
