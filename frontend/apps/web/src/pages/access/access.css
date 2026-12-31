@@ -299,9 +299,6 @@
   font-style: normal;
   font-weight: 600;
   color: var(--identity-sky);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.14em;
 }
 .access-banner-modules {
   display: grid;
