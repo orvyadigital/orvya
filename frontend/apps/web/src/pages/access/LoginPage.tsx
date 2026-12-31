@@ -8,7 +8,7 @@ import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin } from '@/lib/origin';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
-import { AccessCard, AccessConsent, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
+import { AccessAlt, AccessCard, AccessConsent, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
 import { useAccessPreview } from './accessPreview';
 import { carriedEmail, safeNext, useAccessSettings } from './accessData';
@@ -86,16 +86,18 @@ export default function LoginPage() {
   return (
     <AccessPage>
       <AccessCard labelledBy="login-title">
-        <AccessHeading id="login-title" title="Entrar" large center>
-          {settings.data?.signupEnabled && (
-            <>
-              Ou{' '}
-              <Link to="/signup" onClick={() => preview?.go('signup-identity')}>
+        <AccessHeading
+          id="login-title"
+          title="Entrar"
+          large
+          alt={
+            settings.data?.signupEnabled && (
+              <AccessAlt to="/signup" onClick={() => preview?.go('signup-identity')}>
                 crie uma conta
-              </Link>
-            </>
-          )}
-        </AccessHeading>
+              </AccessAlt>
+            )
+          }
+        />
         {params.get('expired') && (
           <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
         )}
@@ -216,7 +218,7 @@ export default function LoginPage() {
             Entrar
           </Button>
         </form>
-        <AccessConsent action="Ao acessar" center />
+        <AccessConsent action="Ao acessar" />
       </AccessCard>
     </AccessPage>
   );

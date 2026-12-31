@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Logo, LogoSymbol } from '@orvya/ui';
+import { LogoSymbol } from '@orvya/ui';
 import {
   CalendarDays,
   CircleCheck,
@@ -95,7 +95,7 @@ export function AccessBanner() {
             <LogoSymbol size={560} tone="white" />
           </span>
           <div className="access-banner-notch" data-corner="top">
-            {signup ? <Logo width={104} /> : <OrvyaIA tamanho={34} />}
+            <OrvyaIA tamanho={34} />
           </div>
           <div className="access-banner-copy">
             {signup ? (

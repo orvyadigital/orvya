@@ -1,5 +1,6 @@
 /* Bricolage Grotesque (Mathieu Triay), licença SIL OFL 1.1 em public/assets/fonts/bricolage-grotesque/OFL.txt, hospedada
- * no Orvya: só os títulos do banner das telas de acesso (.access-banner-title e etiquetas, pages/access/access.css), desde 31/12/2026,
+ * no Orvya: só os títulos das telas
+ * de acesso, no cartão e no banner (pages/access/access.css), desde 31/12/2026,
  * a pedido do dono. O WOFF2 variável (eixos opsz de 12 a 96 e wght de 400 a 700) é o v10 do Google Fonts, no recorte latin
  * (o português inteiro); o navegador só baixa a fonte quando ela aparece na tela. A versão vai no nome do arquivo porque
  * /assets/fonts é servido com cache imutável de um ano. */

@@ -6,7 +6,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { ErrorCard } from '@/components/ErrorCard';
-import { AccessCard, AccessHeading, AccessOr, AccessPage, AccessPrompt, PasswordTips } from './AccessFrame';
+import { AccessAlt, AccessCard, AccessHeading, AccessOr, AccessPage, PasswordTips } from './AccessFrame';
 import { useAccessSettings } from './accessData';
 
 type Invite = {
@@ -53,17 +53,16 @@ export function InvitePage() {
     );
   if (info.isError) {
     return (
-      <AccessPage
-        brand="login"
-        legal
-        prompt={<AccessPrompt text="Já tem acesso?" to="/login" action="Entrar" />}
-      >
+      <AccessPage brand="login" legal>
         <AccessCard>
           <ErrorCard
             title="Não foi possível abrir o convite."
             error={info.error}
             onRetry={() => void info.refetch()}
           />
+          <p className="access-help">
+            <Link to="/login">Entrar na sua conta</Link>
+          </p>
         </AccessCard>
       </AccessPage>
     );
@@ -108,13 +107,13 @@ export function InvitePage() {
   };
 
   return (
-    <AccessPage
-      brand="login"
-      legal
-      prompt={<AccessPrompt text="Já tem acesso?" to="/login" action="Entrar" />}
-    >
+    <AccessPage brand="login" legal>
       <AccessCard labelledBy="invite-title">
-        <AccessHeading id="invite-title" title={`Bem-vindo(a) ao ${invite.tenantName}`}>
+        <AccessHeading
+          id="invite-title"
+          title={`Bem-vindo(a) ao ${invite.tenantName}`}
+          alt={<AccessAlt to="/login">entre na sua conta</AccessAlt>}
+        >
           {invite.requiresGoogle
             ? 'Esta conta entra pelo Google. Confirme com ele para aceitar o convite.'
             : invite.requiresApple

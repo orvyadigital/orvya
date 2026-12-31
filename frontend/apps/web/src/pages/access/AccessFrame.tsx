@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Button, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
-import { cn } from '@orvya/ui/lib/utils';
 import { siteUrl } from '@/lib/siteLinks';
 import { AccessBanner } from './AccessBanner';
 import './access.css';
@@ -11,21 +10,18 @@ import './access.css';
 /**
  * Página de acesso no layout do login da RD Station (31/12/2026, pedido do dono), com os componentes, a fonte e as cores
  * do Orvya: o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, a
- * marca no centro, o cartão, a frase com o botão para a outra tela (`prompt`, com `AccessPrompt`) e a assinatura. Nas telas
+ * marca no centro, o cartão, com o caminho para a outra tela abaixo do título (`AccessAlt`), e a assinatura. Nas telas
  * estreitas fica só a coluna do cartão; a instalação (`xwide`) não tem banner.
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
  * site.
  */
 export function AccessPage({
   children,
-  prompt,
   size = 'base',
   brand = 'site',
   legal,
 }: {
   children: ReactNode;
-  /** Frase e botão abaixo do cartão ("Ainda não tem uma conta?"). */
-  prompt?: ReactNode;
   size?: 'base' | 'xwide';
   brand?: AccessBrandTarget;
   /** Termos e Política no rodapé, na tela sem o aviso legal no cartão. */
@@ -51,7 +47,6 @@ export function AccessPage({
             <div className="access-column" data-size={size}>
               <AccessBrand to={brand} />
               {children}
-              {prompt}
               <AccessFooter legal={legal} />
             </div>
           </main>
@@ -73,25 +68,23 @@ export function AccessHeader({ brand, end }: { brand: AccessBrandTarget; end?: R
   );
 }
 
-/** Abaixo do cartão: a pergunta e, ao lado, o botão claro que leva à outra tela ("Já tem uma conta?" e "Entrar"). */
-export function AccessPrompt({
-  text,
+/** "Ou entre na sua conta", logo abaixo do título (`alt` do AccessHeading): o caminho para a outra tela. */
+export function AccessAlt({
   to,
-  action,
+  children,
   onClick,
 }: {
-  text: string;
   to: string;
-  action: string;
+  children: ReactNode;
   onClick?: () => void;
 }) {
   return (
-    <p className="access-prompt">
-      <span>{text}</span>
-      <Link className="access-prompt-link" to={to} onClick={onClick}>
-        {action}
+    <>
+      Ou{' '}
+      <Link to={to} onClick={onClick}>
+        {children}
       </Link>
-    </p>
+    </>
   );
 }
 
@@ -193,26 +186,28 @@ function AccessProgress({
   );
 }
 
-/** Título da etapa (h1) e a frase de apoio logo abaixo. */
+/** Título da etapa (h1), o caminho para a outra tela (`alt`) e a frase de apoio, tudo no centro. */
 export function AccessHeading({
   id,
   title,
   children,
-  center,
+  alt,
   large,
 }: {
   id?: string;
   title: ReactNode;
   children?: ReactNode;
-  center?: boolean;
+  /** "Ou crie uma conta", com `AccessAlt`. */
+  alt?: ReactNode;
   /** Título grande, de uma palavra ("Entrar"). */
   large?: boolean;
 }) {
   return (
-    <header className={cn('flex flex-col gap-2', center && 'items-center text-center')}>
+    <header className="flex flex-col items-center gap-1.5 text-center">
       <h1 id={id} className="access-title" data-large={large || undefined}>
         {title}
       </h1>
+      {alt && <p className="access-lead">{alt}</p>}
       {children && <p className="access-lead">{children}</p>}
     </header>
   );
@@ -250,9 +245,9 @@ export function AccessActions({
 }
 
 /** Aviso legal das telas que entram ou criam a conta: os Termos e a Política, em outra aba. */
-export function AccessConsent({ action, center }: { action: string; center?: boolean }) {
+export function AccessConsent({ action }: { action: string }) {
   return (
-    <p className={cn('access-legal', center && 'text-center')}>
+    <p className="access-legal">
       {action}, você aceita os{' '}
       <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
         Termos de Uso

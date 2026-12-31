@@ -220,7 +220,7 @@ function GoalStep({ initial, onNext }: { initial: SignupGoal | null; onNext: (go
   const [value, setValue] = useState<SignupGoal | null>(initial);
   return (
     <AccessCard labelledBy="welcome-title">
-      <AccessHeading id="welcome-title" center title="O que você quer resolver primeiro no Orvya?">
+      <AccessHeading id="welcome-title" title="O que você quer resolver primeiro no Orvya?">
         Escolha uma opção e começamos por ela.
       </AccessHeading>
       <form
@@ -279,7 +279,7 @@ function GoalConfirmed({
       <div className="flex justify-center" aria-hidden>
         <Illustration name={content.illustration} size={88} />
       </div>
-      <AccessHeading id="welcome-title" center title="Ótima escolha!">
+      <AccessHeading id="welcome-title" title="Ótima escolha!">
         O Orvya tem o que você precisa para{' '}
         <strong className="font-medium text-primary-text">{content.purpose}</strong>.
       </AccessHeading>
@@ -460,7 +460,7 @@ function ConfirmStep({
 }) {
   return (
     <AccessCard labelledBy="welcome-title">
-      <AccessHeading id="welcome-title" center title="Está tudo certo com estes dados?">
+      <AccessHeading id="welcome-title" title="Está tudo certo com estes dados?">
         Vamos procurar os processos ligados a esta inscrição e acompanhar as publicações dela no Diário de
         Justiça Eletrônico Nacional.
       </AccessHeading>
@@ -545,7 +545,7 @@ function TeamStep({ onDone }: { onDone: () => void }) {
   };
   return (
     <AccessCard labelledBy="welcome-title">
-      <AccessHeading id="welcome-title" center title="Traga a sua equipe para o Orvya">
+      <AccessHeading id="welcome-title" title="Traga a sua equipe para o Orvya">
         Convide quem trabalha com você para dividir processos, prazos, tarefas e a agenda.
       </AccessHeading>
       {full ? (
@@ -641,7 +641,7 @@ function DoneStep({ goal, oab }: { goal: SignupGoal | null; oab: Oab | null }) {
       <span className="welcome-badge" aria-hidden>
         <Check size="lg" />
       </span>
-      <AccessHeading id="welcome-title" center title="Seu Orvya está pronto para usar" />
+      <AccessHeading id="welcome-title" title="Seu Orvya está pronto para usar" />
       {content && <p className="welcome-box">{content.tip}</p>}
       {oab ? (
         <p className="welcome-box" role="status" aria-live="polite">

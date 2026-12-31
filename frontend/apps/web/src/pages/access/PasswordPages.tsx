@@ -4,28 +4,22 @@ import { email as emailSchema, type PasswordResetChallenge } from '@orvya/shared
 import { Banner, Button, CodeInput, Field, PasswordInput, TextInput, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useCodeTimer } from '@/lib/useCodeTimer';
-import {
-  AccessActions,
-  AccessCard,
-  AccessHeading,
-  AccessPage,
-  AccessPrompt,
-  PasswordTips,
-} from './AccessFrame';
+import { AccessActions, AccessAlt, AccessCard, AccessHeading, AccessPage, PasswordTips } from './AccessFrame';
 import { carriedEmail } from './accessData';
 import { PREVIEW_EMAIL, useAccessPreview, type AccessPreviewScreen } from './accessPreview';
 
 type ResetRequest = PasswordResetChallenge & { email: string };
 type NewPassword = { password: string; confirm: string };
 
-/** "Lembrou a senha? Entrar", abaixo do cartão; na prévia do Super Admin, passa para a tela de login da prévia. */
-function LoginPrompt() {
+/** "Ou volte ao login", abaixo do título; na prévia do Super Admin, passa para a tela de login da prévia. */
+function LoginAlt() {
   const preview = useAccessPreview();
   return (
-    <AccessPrompt text="Lembrou a senha?" to="/login" action="Entrar" onClick={() => preview?.go('login')} />
+    <AccessAlt to="/login" onClick={() => preview?.go('login')}>
+      volte ao login
+    </AccessAlt>
   );
 }
-const loginPrompt = <LoginPrompt />;
 
 /** A senha nova também troca o link da agenda (iCal): a assinatura feita em outro calendário para de atualizar. */
 const RESET_DONE =
@@ -215,12 +209,12 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
     }
   };
   return (
-    <AccessPage brand="login" prompt={loginPrompt}>
+    <AccessPage brand="login">
       <AccessCard
         progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
       >
-        <AccessHeading id="reset-title" title="Vamos recuperar o seu acesso">
+        <AccessHeading id="reset-title" title="Vamos recuperar o seu acesso" alt={<LoginAlt />}>
           Informe o e-mail da conta. Enviamos para ele um código e um link para criar uma nova senha.
         </AccessHeading>
         <form noValidate className="flex flex-col gap-5" aria-labelledby="reset-title" onSubmit={submit}>
@@ -244,11 +238,6 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
             Enviar código por e-mail
           </Button>
         </form>
-        <Button variant="link" asChild className="self-center">
-          <Link to="/login" onClick={() => preview?.go('login')}>
-            Voltar ao login
-          </Link>
-        </Button>
       </AccessCard>
     </AccessPage>
   );
@@ -294,12 +283,12 @@ function CodeStep({
     }
   };
   return (
-    <AccessPage brand="login" prompt={loginPrompt}>
+    <AccessPage brand="login">
       <AccessCard
         progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
       >
-        <AccessHeading id="reset-title" title="Digite o código">
+        <AccessHeading id="reset-title" title="Digite o código" alt={<LoginAlt />}>
           Se <strong className="text-foreground">{request.email}</strong> tiver conta no Orvya, o código de
           seis dígitos e o link já estão a caminho. Confira também o spam.
         </AccessHeading>
@@ -373,12 +362,12 @@ function NewPasswordStep({
   onCodeRejected: (message: string) => void;
 }) {
   return (
-    <AccessPage brand="login" prompt={loginPrompt}>
+    <AccessPage brand="login">
       <AccessCard
         progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }}
         labelledBy="reset-title"
       >
-        <AccessHeading id="reset-title" title="Criar nova senha">
+        <AccessHeading id="reset-title" title="Criar nova senha" alt={<LoginAlt />}>
           Escolha a nova senha de <strong className="text-foreground">{request.email}</strong>.
         </AccessHeading>
         <NewPasswordForm
@@ -413,9 +402,9 @@ export function ResetPasswordPage() {
   const [draft, setDraft] = useState<NewPassword>({ password: '', confirm: '' });
   const preview = useAccessPreview();
   return (
-    <AccessPage brand="login" prompt={loginPrompt}>
+    <AccessPage brand="login">
       <AccessCard labelledBy="reset-title">
-        <AccessHeading id="reset-title" title="Criar nova senha">
+        <AccessHeading id="reset-title" title="Criar nova senha" alt={<LoginAlt />}>
           Depois de salvar, você entra com a senha nova em qualquer aparelho.
         </AccessHeading>
         <NewPasswordForm
