@@ -297,6 +297,18 @@ it('Microsoft aparece no login e no cadastro só com o aplicativo configurado', 
   expect(signup.getAttribute('href')).toContain('purpose=SIGNUP');
 });
 
+it.each(['/login', '/signup', '/forgot-password'])('%s traz as redes sociais no rodapé, sem a imagem ao lado', async (path) => {
+  open(path);
+  const social = await screen.findByRole('navigation', { name: 'Orvya nas redes sociais' });
+  expect([...social.querySelectorAll('a')].map((link) => link.getAttribute('aria-label'))).toEqual([
+    'Orvya no WhatsApp',
+    'Orvya no Instagram',
+    'Orvya no Facebook',
+    'Orvya no YouTube',
+  ]);
+  expect(screen.queryByRole('complementary')).toBeNull();
+});
+
 it('cadastro desligado mostra o aviso e o caminho do login', async () => {
   settings = { ...settings, signupEnabled: false };
   open('/signup');

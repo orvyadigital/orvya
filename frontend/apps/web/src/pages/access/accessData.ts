@@ -30,10 +30,6 @@ export const useAccessSettings = () =>
     staleTime: 60_000,
   });
 
-/** Teste grátis sem exigência de cartão: só nesse caso as telas falam em "sem cartão" e em nada ser cobrado no fim. */
-export const freeTrial = (offer?: AccessSettings['offer']) =>
-  offer?.trialEnabled && !offer.cardRequiredForTrial ? offer : null;
-
 /**
  * E-mail levado de uma tela de acesso para outra (cadastro → login, login → recuperar a senha) pelo estado da navegação,
  * nunca pelo endereço: não vai para o histórico, os registros do servidor nem o Referer.

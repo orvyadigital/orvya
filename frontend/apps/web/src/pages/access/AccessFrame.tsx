@@ -4,14 +4,12 @@ import { Link } from 'react-router-dom';
 import { Button, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { siteUrl } from '@/lib/siteLinks';
-import { AccessBanner } from './AccessBanner';
+import { AccessSocial } from './AccessSocial';
 import './access.css';
 
 /**
- * Página de acesso no layout do login da RD Station (31/12/2026, pedido do dono), com os componentes, a fonte e as cores
- * do Orvya: o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, a
- * marca no centro, o cartão, com o caminho para a outra tela abaixo do título (`AccessAlt`), e a assinatura. Nas telas
- * estreitas fica só a coluna do cartão; a instalação (`xwide`) não tem banner.
+ * Página de acesso (31/12/2026, pedido do dono): no centro, a marca, o cartão, com o caminho para a outra tela abaixo do
+ * título (`AccessAlt`), e a assinatura; embaixo, as redes sociais (`AccessSocial`), menos na instalação (`xwide`).
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
  * site.
  */
@@ -41,16 +39,14 @@ export function AccessPage({
         <a className="skip-link" href="#conteudo">
           Pular para o conteúdo
         </a>
-        <div className="access-body">
-          {size === 'base' && <AccessBanner />}
-          <main id="conteudo" tabIndex={-1} className="access-main">
-            <div className="access-column" data-size={size}>
-              <AccessBrand to={brand} />
-              {children}
-              <AccessFooter legal={legal} />
-            </div>
-          </main>
-        </div>
+        <main id="conteudo" tabIndex={-1} className="access-main">
+          <div className="access-column" data-size={size}>
+            <AccessBrand to={brand} />
+            {children}
+            <AccessFooter legal={legal} />
+          </div>
+        </main>
+        {size === 'base' && <AccessSocial />}
       </div>
     </div>
   );
