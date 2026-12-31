@@ -863,6 +863,7 @@ export default function CalendarPage() {
                 trapFocus
               >
                 <MiniCalendar
+                  editable
                   value={date}
                   shortcuts={[{ label: 'Hoje', iso: todayIso() }]}
                   onSelect={(next) => {

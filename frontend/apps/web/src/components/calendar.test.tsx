@@ -17,9 +17,9 @@ it.each(['default', 'lg'] as const)(
     const { container } = render(<MiniCalendar size={size} value={today} onSelect={vi.fn()} />);
     const selected = container.querySelector(`[data-date="${today}"]`)!;
     expect(selected.getAttribute('aria-current')).toBe('date');
-    expect(selected.classList.contains('rounded-full')).toBe(true);
+    expect(selected.classList.contains('rounded-(--cell-radius)')).toBe(true);
     expect(selected.getAttribute('aria-pressed')).toBe('true');
-    expect(selected.closest('td')!.classList.contains('rounded-full')).toBe(true);
+    expect(selected.closest('td')!.classList.contains('rounded-(--cell-radius)')).toBe(true);
     expect(selected.closest('td')!.classList.contains('data-[selected=true]:rounded-none')).toBe(false);
   },
 );

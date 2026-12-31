@@ -26,6 +26,8 @@ import {
   IconButton,
   RowActionButton,
   MiniCalendar,
+  PeriodCalendar,
+  type CalendarPeriod,
   Modal,
   Popover,
   RichTextView,
@@ -48,6 +50,7 @@ import {
   TYPE_COLOR,
   TYPE_NOUN,
   activitySchedule,
+  eventPeriod,
   invalidateActivities,
   reopenConfirm,
   rescheduleActivity,
@@ -181,10 +184,10 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
       fn: () => api.put(`/activities/${id}?scope=this`, body, { 'If-Match': String(q.data?.version ?? '') }),
     });
   // No modo prazo, reagendar pela data do painel é o "Reprogramar": grava e passa à próxima.
-  const reschedule = (day: string, startTime?: string) =>
+  const reschedule = (day: string | null, startTime?: string, period?: CalendarPeriod) =>
     void run
       .mutateAsync({
-        fn: () => rescheduleActivity(id, day, startTime),
+        fn: () => rescheduleActivity(id, day, startTime, period),
         loading: 'Reagendando atividade…',
         done: runIndex >= 0 ? 'Atividade reprogramada.' : undefined,
       })
@@ -657,17 +660,18 @@ export function ScheduleButton({
   compact,
   label,
 }: {
-  activity: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'>;
-  onPick: (day: string, startTime?: string) => void;
+  activity: Pick<Activity, 'type' | 'allDay' | 'dueDate' | 'startAt'> & { endAt?: string | null };
+  /** `day` nulo tira a data da tarefa; `period` vem no evento, com o término e o dia inteiro. */
+  onPick: (day: string | null, startTime?: string, period?: CalendarPeriod) => void;
   compact?: boolean;
   label?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const apply = (day: string, startTime?: string) => {
+  const apply = (day: string | null, startTime?: string, period?: CalendarPeriod) => {
     setOpen(false);
     ref.current?.focus({ preventScroll: true });
-    onPick(day, startTime);
+    onPick(day, startTime, period);
   };
   let calendar: ReactNode;
   if (open) {
@@ -678,11 +682,23 @@ export function ScheduleButton({
       { label: 'Próxima segunda', iso: nextWeekdayIso(1, today) },
     ];
     calendar =
-      startTime === undefined ? (
-        <MiniCalendar value={day} shortcuts={shortcuts} onSelect={apply} />
+      activity.type === 'EVENT' && activity.startAt ? (
+        <PeriodCalendar
+          value={eventPeriod(activity)}
+          shortcuts={shortcuts}
+          onApply={(period) => apply(period.day, period.allDay ? undefined : period.startTime, period)}
+        />
+      ) : startTime === undefined ? (
+        <MiniCalendar
+          editable
+          value={day}
+          shortcuts={shortcuts}
+          onSelect={(next) => apply(next)}
+          // Só a tarefa pode ficar sem data.
+          onClear={activity.type === 'TASK' && day ? () => apply(null) : undefined}
+        />
       ) : (
         <DateTimeCalendar
-          editableDate
           value={day}
           shortcuts={shortcuts}
           timeFields={[{ label: 'Hora de início', value: startTime, required: true }]}

@@ -66,25 +66,101 @@ it('reagenda a audiência no horário local e só grava ao aplicar', async () =>
   );
   const trigger = screen.getByRole('button', { name: 'Reagendar' });
   fireEvent.click(trigger);
-  const hour = await screen.findByLabelText<HTMLInputElement>('Data e hora');
-  expect(hour.value).toBe('01/12/2026 23:30');
+  const hour = await screen.findByLabelText<HTMLInputElement>('Hora de início');
+  expect(hour.value).toBe('23:30');
+  expect(screen.getByLabelText<HTMLInputElement>('Data').value).toBe('01/12/2026');
   expect(screen.getByRole('button', { name: '1 de dezembro de 2026' }).getAttribute('aria-pressed')).toBe(
     'true',
   );
-  fireEvent.change(hour, { target: { value: '011220261015' } });
+  fireEvent.change(hour, { target: { value: '1015' } });
   fireEvent.keyDown(hour, { key: 'Escape' });
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Reagendar' })).toBeNull());
   expect(patch).not.toHaveBeenCalled();
   fireEvent.click(trigger);
-  const reopened = await screen.findByLabelText<HTMLInputElement>('Data e hora');
-  expect(reopened.value).toBe('01/12/2026 23:30');
+  const reopened = await screen.findByLabelText<HTMLInputElement>('Hora de início');
+  expect(reopened.value).toBe('23:30');
   fireEvent.click(screen.getByRole('button', { name: '3 de dezembro de 2026' }));
-  fireEvent.change(reopened, { target: { value: '031220262245' } });
+  expect(screen.getByLabelText<HTMLInputElement>('Data').value).toBe('03/12/2026');
+  fireEvent.change(reopened, { target: { value: '2245' } });
   expect(patch).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
   expect(patch).toHaveBeenCalledExactlyOnceWith('/activities/audiencia/quick', {
     startAt: combineDateTime('2026-12-03', '22:45'),
   });
+});
+
+const field = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
+async function openEvent(put: ReturnType<typeof vi.fn>, allDay = false) {
+  vi.spyOn(api, 'put').mockImplementation(put as never);
+  render(
+    <ScheduleButton
+      compact
+      activity={{
+        type: 'EVENT',
+        allDay,
+        dueDate: '2026-12-01',
+        startAt: allDay ? '2026-12-01T03:00:00.000Z' : combineDateTime('2026-12-01', '09:00'),
+        endAt: allDay ? '2026-12-01T03:00:00.000Z' : combineDateTime('2026-12-01', '10:30'),
+      }}
+      onPick={(...pick) => void rescheduleActivity('evento', ...pick)}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reagendar' }));
+  await screen.findByRole('dialog', { name: 'Reagendar' });
+}
+
+it('no evento, mudar o início leva o término junto e "Vários dias" escolhe a data final no mês', async () => {
+  const put = vi.fn().mockResolvedValue({});
+  await openEvent(put);
+  fireEvent.change(field('Hora de início'), { target: { value: '1400' } });
+  expect(field('Hora de término').value).toBe('15:30');
+  fireEvent.click(screen.getByRole('switch', { name: 'Vários dias' }));
+  expect(field('Data de término').value).toBe('02/12/2026');
+  fireEvent.click(screen.getByRole('button', { name: '4 de dezembro de 2026' }));
+  expect(field('Data de início').value).toBe('01/12/2026');
+  expect(field('Data de término').value).toBe('04/12/2026');
+  expect(put).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  expect(put).toHaveBeenCalledExactlyOnceWith('/activities/evento?scope=this', {
+    allDay: false,
+    startAt: combineDateTime('2026-12-01', '14:00'),
+    endAt: combineDateTime('2026-12-04', '15:30'),
+  });
+});
+
+it('no evento, sem "Incluir hora" grava o dia inteiro, e o término antes do início não é aplicado', async () => {
+  const put = vi.fn().mockResolvedValue({});
+  await openEvent(put);
+  fireEvent.change(field('Hora de término'), { target: { value: '0800' } });
+  expect(screen.getByRole('alert').textContent).toBe('O término deve ser depois do início.');
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Aplicar' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('switch', { name: 'Incluir hora' }));
+  expect(screen.queryByLabelText('Hora de início')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  expect(put).toHaveBeenCalledExactlyOnceWith('/activities/evento?scope=this', {
+    allDay: true,
+    startAt: '2026-12-01T03:00:00.000Z',
+    endAt: '2026-12-01T03:00:00.000Z',
+  });
+});
+
+it('a tarefa aceita a data digitada e pode ficar sem data; o prazo, não', async () => {
+  const onPick = vi.fn();
+  const task = { type: 'TASK', allDay: false, dueDate: '2026-12-01', startAt: null } as const;
+  const { rerender } = render(<ScheduleButton compact activity={task} onPick={onPick} />);
+  const trigger = screen.getByRole('button', { name: 'Reagendar' });
+  fireEvent.click(trigger);
+  fireEvent.change(await screen.findByLabelText('Data'), { target: { value: '05122026' } });
+  expect(onPick).not.toHaveBeenCalled();
+  fireEvent.keyDown(field('Data'), { key: 'Enter' });
+  expect(onPick).toHaveBeenLastCalledWith('2026-12-05', undefined, undefined);
+  fireEvent.click(trigger);
+  fireEvent.click(await screen.findByRole('button', { name: 'Apagar data' }));
+  expect(onPick).toHaveBeenLastCalledWith(null, undefined, undefined);
+  rerender(<ScheduleButton compact activity={{ ...task, type: 'DEADLINE' }} onPick={onPick} />);
+  fireEvent.click(trigger);
+  await screen.findByLabelText('Data');
+  expect(screen.queryByRole('button', { name: 'Apagar data' })).toBeNull();
 });
 
 it('não mostra aviso na tela para andamentos recebidos, que ficam só nas notificações', async () => {

@@ -15,6 +15,10 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de
   baixo muda a duração (menos nas séries e no que termina em outro dia); o botão direito abre as ações. Prazo e audiência
   pedem confirmação ao reagendar. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z.
+- **Seletor de data** (`MiniCalendar`, `DateTimeCalendar` e `PeriodCalendar`, em `packages/ui`): campos no alto, mês com o
+  nome à esquerda e linhas de opção embaixo. No evento, "Incluir hora" e "Vários dias" gravam por
+  `PUT /activities/{id}?scope=this`; só a tarefa tem "Apagar data". Com horário, nada é gravado antes do "Aplicar". Na
+  grade, o evento de vários dias aparece no primeiro dia.
 - **Esmaecidos:** só evento e audiência que já terminaram. Tarefa e prazo vencidos continuam em destaque.
 - **Atalhos** (`CalendarShortcuts`; a lista abre com `?`): `D`, `S`, `M`, `L` e `2` a `9` para a visualização; `T`, `J`,
   `K`, setas e `.` para navegar; `C` cria um evento; `P`, `F`, `+` e `-` mudam a exibição. Não valem em campos nem com

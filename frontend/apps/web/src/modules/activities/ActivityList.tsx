@@ -354,7 +354,7 @@ export function ActivityList({
                   <ScheduleButton
                     compact
                     activity={a}
-                    onPick={(day, startTime) => act.mutate(() => rescheduleActivity(a.id, day, startTime))}
+                    onPick={(...pick) => act.mutate(() => rescheduleActivity(a.id, ...pick))}
                   />
                 </>
               )}

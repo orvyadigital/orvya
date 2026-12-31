@@ -52,7 +52,7 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
     await expect(calendar.locator('[data-slot="floating-panel-arrow"]')).toHaveCount(0);
     await expect(calendar).toHaveCSS('border-width', '1px');
     await expect(calendar).toHaveCSS('border-radius', '2px');
-    const clock = calendar.getByLabel('Data e hora de início');
+    const clock = calendar.getByLabel('Hora de início');
     if (['EVENT', 'HEARING'].includes(record.type) && !record.allDay) await expect(clock).toBeVisible();
     else await expect(clock).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Remover data', exact: true })).toHaveCount(0);

@@ -81,7 +81,16 @@ export function CalendarField({
         collisionPadding={8}
         className="w-auto max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] overflow-auto p-0"
         onOpenAutoFocus={(event) => {
-          if (!focusCalendar) event.preventDefault();
+          event.preventDefault();
+          if (!focusCalendar) return;
+          // O foco vai para o dia (ou o mês) escolhido, e não para o campo: no celular, o campo abriria o teclado.
+          const panel = event.currentTarget as HTMLElement;
+          panel
+            .querySelector<HTMLElement>(
+              '[data-slot="calendar"] td button[tabindex="0"], [aria-pressed="true"]',
+            )
+            ?.focus({ preventScroll: true });
+          if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
         }}
         onInteractOutside={(event) => {
           if (anchor.current?.contains(event.target as Node)) event.preventDefault();
@@ -126,12 +135,14 @@ function MonthCalendar({
     Math.max(firstYear, Math.min(lastYear, Number(value.slice(0, 4)) || new Date().getFullYear())),
   );
   return (
-    <div className="grid gap-2 p-2">
-      <div className="flex items-center justify-between">
+    <div className="grid gap-2 p-3">
+      <div data-slot="period-nav" className="flex items-center">
+        <span aria-live="polite" className="flex-1 pl-2 text-sm font-semibold">
+          {year}
+        </span>
         <IconButton label="Ano anterior" disabled={year <= firstYear} onClick={() => setYear(year - 1)}>
           <ChevronLeftIcon />
         </IconButton>
-        <span aria-live="polite">{year}</span>
         <IconButton label="Próximo ano" disabled={year >= lastYear} onClick={() => setYear(year + 1)}>
           <ChevronRightIcon />
         </IconButton>

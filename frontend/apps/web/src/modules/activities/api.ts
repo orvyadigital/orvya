@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import type { ActivityStatus, ActivityType } from '@orvya/shared';
+import type { CalendarPeriod } from '@orvya/ui';
 import { api } from '@/lib/api';
+import { brasiliaDateTime, brasiliaDayStart } from '@/lib/brasilia';
 import type { Stage } from '@/modules/crm/api';
 import { combineDateTime, date, splitDateTime, time } from '@/lib/format';
 
@@ -198,7 +200,36 @@ export function activitySchedule(a: Pick<Activity, 'type' | 'allDay' | 'dueDate'
   return { day: a.dueDate ?? (start.date || null) };
 }
 
-export function rescheduleActivity(id: string, day: string, startTime?: string) {
+/** Período do evento para o seletor de data. Sem horário (dia inteiro), "Incluir hora" parte das 9h, por 30 minutos. */
+export function eventPeriod(a: Pick<Activity, 'allDay' | 'dueDate' | 'startAt'> & { endAt?: string | null }) {
+  const start = splitDateTime(a.startAt);
+  const day = a.allDay ? (a.dueDate ?? start.date) : start.date;
+  const end = a.allDay && a.endAt ? brasiliaDateTime(a.endAt) : splitDateTime(a.endAt);
+  return {
+    day,
+    startTime: a.allDay ? '09:00' : start.time,
+    endDay: end.date || day,
+    endTime: a.allDay ? '09:30' : end.time || start.time,
+    allDay: a.allDay,
+  } satisfies CalendarPeriod;
+}
+
+/** Sem dia, a tarefa fica sem data. `period` vale para o evento: grava também o término e o dia inteiro. */
+export function rescheduleActivity(
+  id: string,
+  day: string | null,
+  startTime?: string,
+  period?: CalendarPeriod,
+) {
+  if (period) {
+    const { allDay, endDay, endTime } = period;
+    return api.put<ActivityDetail>(`/activities/${id}?scope=this`, {
+      allDay,
+      startAt: allDay ? brasiliaDayStart(period.day) : combineDateTime(period.day, period.startTime),
+      endAt: allDay ? brasiliaDayStart(endDay) : combineDateTime(endDay, endTime),
+    });
+  }
+  if (!day) return api.post<ActivityDetail>(`/activities/${id}/reschedule`, { preset: 'NONE' });
   if (startTime !== undefined) {
     return api.patch<ActivityDetail>(`/activities/${id}/quick`, { startAt: combineDateTime(day, startTime) });
   }
@@ -213,5 +244,11 @@ export function whenLabel(a: Pick<Activity, 'type' | 'startAt' | 'endAt' | 'dueD
     return a.allDay ? day : `${day} ${time(a.startAt)}`;
   }
   const { day, startTime } = activitySchedule(a);
+  // O que termina em outro dia mostra as duas datas.
+  const endDay = a.endAt && (a.allDay ? brasiliaDateTime(a.endAt) : splitDateTime(a.endAt)).date;
+  if (day && endDay && endDay > day)
+    return startTime
+      ? `${date(day)} ${startTime} – ${date(endDay)} ${time(a.endAt)}`
+      : `${date(day)} – ${date(endDay)}`;
   return startTime ? `${date(day)} ${startTime}${a.endAt ? ` – ${time(a.endAt)}` : ''}` : date(day);
 }
