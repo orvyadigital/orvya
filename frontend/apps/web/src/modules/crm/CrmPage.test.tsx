@@ -99,7 +99,7 @@ describe('quadro do CRM', () => {
     expect(screen.getByRole('region', { name: 'Concluída' })).toBeTruthy();
   });
 
-  it('troca a barra do navegador pela do quadro e não mostra a contagem geral', async () => {
+  it('esconde a barra do navegador no quadro e não mostra a contagem geral', async () => {
     open('', { ...board(), total: 3245 });
     const region = await screen.findByRole('region', { name: 'Quadro de atividades' });
     expect(region.classList.contains('[scrollbar-width:none]')).toBe(true);

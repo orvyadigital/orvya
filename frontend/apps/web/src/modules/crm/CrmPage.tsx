@@ -45,8 +45,8 @@ import type { Activity } from '@/modules/activities/api';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
 import { canMoveTo, invalidateStages, useBoard, type BoardFilters, type Stage } from './api';
 import { BoardCard, CardGhost } from './BoardCard';
+import { BoardArrows } from './BoardArrows';
 import { BoardColumn } from './BoardColumn';
-import { BoardScrollbar } from './BoardScrollbar';
 import { ALL_ACTIVITIES, countLabel, type CrmTypePage } from './pages';
 import { StageModal } from './StageModal';
 import { useMoveActivity } from './useMoveActivity';
@@ -313,7 +313,7 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
                     tabIndex={0}
                     data-horizontal-scroll
                     // `relative`: sem ele, os textos só para leitor de tela escapam desta rolagem e alargam a página inteira.
-                    // A barra do navegador dá lugar à do quadro, embaixo (BoardScrollbar).
+                    // A barra do navegador dá lugar às setas dos lados (BoardArrows).
                     className="relative flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                   >
                     {columns.map((column, index) => {
@@ -357,7 +357,7 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
                       );
                     })}
                   </div>
-                  <BoardScrollbar board={boardArea} columns={columns} />
+                  <BoardArrows board={boardArea} columns={columns} />
                 </div>
               </div>
               <DragOverlay dropAnimation={null}>

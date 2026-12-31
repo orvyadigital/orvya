@@ -1239,7 +1239,7 @@ button[aria-current='date']:hover {
 }
 
 /* Barra sempre visível, para a área larga em que o resto do conteúdo precisa ser percebido. Só aparece quando há o que
-   rolar. O quadro do Kanban tem a dele (modules/crm/BoardScrollbar.tsx). */
+   rolar. O quadro do Kanban tem setas nos lados (modules/crm/BoardArrows.tsx). */
 .visible-scrollbar {
   --scrollbar-alpha: 30%;
 }
