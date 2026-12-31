@@ -43,7 +43,7 @@ export function MatterPreview({ matter: m, onClose }: { matter: MatterListItem; 
     <PreviewDrawer
       name={matterName(m)}
       badge={
-        <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
+        <Badge status tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
           {m.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
         </Badge>
       }

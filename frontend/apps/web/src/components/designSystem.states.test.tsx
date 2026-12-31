@@ -221,6 +221,11 @@ describe('selos, contadores, avatares e etiquetas', () => {
     );
     const badge = (text: string) => screen.getByText(text).closest('[data-slot="badge"]')!;
     expect(badge('Ativo').getAttribute('data-tone')).toBe('success');
+    // Situação: a bolinha no tom e o texto, sem o fundo verde do selo.
+    expect(badge('Ativo').querySelector('[data-slot="status-dot"]')!.getAttribute('data-tone')).toBe(
+      'success',
+    );
+    expect(badge('Ativo').className).not.toContain('bg-success-soft');
     expect(badge(INVOICE_STATUS_LABEL.OVERDUE).getAttribute('data-tone')).toBe('caution');
     expect(badge('Recebido').getAttribute('data-tone')).toBe('info');
     expect(badge('DESCONHECIDO').getAttribute('data-tone')).toBe('neutral');

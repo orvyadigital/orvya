@@ -38,7 +38,9 @@ export function GitHubPanel({ config: c }: { config: GitHubConfig }) {
             onChange={(enabled) => toggle.mutate({ key: 'github', enabled })}
           />
         ) : (
-          <Badge>{!c.configured ? 'Não configurada' : c.enabled ? 'Ligada' : 'Desligada'}</Badge>
+          <Badge status tone={c.configured && c.enabled ? 'success' : 'neutral'}>
+            {!c.configured ? 'Não configurada' : c.enabled ? 'Ligada' : 'Desligada'}
+          </Badge>
         )
       }
     >

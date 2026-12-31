@@ -283,7 +283,9 @@ function HonorariesTab({ totals }: { totals: Totals }) {
       header: 'Status',
       width: 112,
       render: (h) => (
-        <Badge tone={STATUS_TONE[h.status] ?? 'neutral'}>{HONORARY_STATUS_LABEL[h.status] ?? h.status}</Badge>
+        <Badge status tone={STATUS_TONE[h.status] ?? 'neutral'}>
+          {HONORARY_STATUS_LABEL[h.status] ?? h.status}
+        </Badge>
       ),
     },
     { key: 'due', header: 'Vencimento', width: COLUMN_WIDTH.date, render: (h) => date(h.dueDate) || '—' },
@@ -530,7 +532,7 @@ function ExpensesTab({ totals }: { totals: Totals }) {
             header: 'Status',
             width: 112,
             render: (e) => (
-              <Badge tone={STATUS_TONE[e.status] ?? 'neutral'}>
+              <Badge status tone={STATUS_TONE[e.status] ?? 'neutral'}>
                 {EXPENSE_STATUS_LABEL[e.status] ?? e.status}
               </Badge>
             ),

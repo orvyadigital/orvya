@@ -363,7 +363,11 @@ function OpenConversation({
               />
             </div>
           </div>
-          {c.status === 'CLOSED' && <Badge tone="neutral">Arquivada</Badge>}
+          {c.status === 'CLOSED' && (
+            <Badge status tone="neutral">
+              Arquivada
+            </Badge>
+          )}
           {canEdit && (
             <Button
               size="sm"

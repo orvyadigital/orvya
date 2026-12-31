@@ -204,8 +204,8 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   return (
     <div className="flex flex-col gap-5">
       <Banner tone="info">
-        As ferramentas ainda não são usadas nas conversas do {ia}. Por enquanto, aqui você as cadastra,
-        testa e aprova.
+        As ferramentas ainda não são usadas nas conversas do {ia}. Por enquanto, aqui você as cadastra, testa
+        e aprova.
       </Banner>
 
       <Card
@@ -332,7 +332,9 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
                 }
                 meta={
                   <>
-                    <Badge tone={SERVER_STATUS[srv.status].tone}>{SERVER_STATUS[srv.status].label}</Badge>
+                    <Badge status tone={SERVER_STATUS[srv.status].tone}>
+                      {SERVER_STATUS[srv.status].label}
+                    </Badge>
                     <CardMeta icon="link" title={srv.url}>
                       {srv.url}
                     </CardMeta>

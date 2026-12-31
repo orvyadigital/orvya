@@ -101,7 +101,11 @@ export default function TeamPanel() {
               <span className="font-medium">{a.name}</span>
               {a.id === me.user.id && <Badge tone="info">Você</Badge>}
               {a.isPrimary && <Badge tone="neutral">Padrão · protegido</Badge>}
-              {!a.isActive && <Badge tone="danger">Inativo</Badge>}
+              {!a.isActive && (
+                <Badge status tone="danger">
+                  Inativo
+                </Badge>
+              )}
             </span>
             <span className="block truncate text-xs text-muted-foreground">{a.email}</span>
           </span>

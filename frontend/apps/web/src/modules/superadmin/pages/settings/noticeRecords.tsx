@@ -90,11 +90,11 @@ export function NoticeRecords({
       width: COLUMN_WIDTH.status,
       render: (item) =>
         !item.enabled ? (
-          <Badge tone="danger">{`Desativad${article}`}</Badge>
+          <Badge status tone="danger">{`Desativad${article}`}</Badge>
         ) : Date.parse(item.expiresAt) <= Date.now() ? (
-          <Badge tone="neutral">{`Expirad${article}`}</Badge>
+          <Badge status tone="neutral">{`Expirad${article}`}</Badge>
         ) : (
-          <Badge tone="success">{`Ativ${article}`}</Badge>
+          <Badge status tone="success">{`Ativ${article}`}</Badge>
         ),
     },
     {

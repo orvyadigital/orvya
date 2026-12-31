@@ -36,7 +36,7 @@ export function EnvelopePreview({
       badge={
         // Em curso, só o selo: quem está na vez aparece nos destinatários.
         inProgress(e.status) ? (
-          <Badge tone="warning" solid>
+          <Badge status tone="warning">
             Pendente
           </Badge>
         ) : (
@@ -119,7 +119,13 @@ export function EnvelopePreview({
                       {status.text}
                     </span>
                   }
-                  side={r.current ? <Badge tone="primary">Na vez</Badge> : undefined}
+                  side={
+                    r.current ? (
+                      <Badge status tone="primary">
+                        Na vez
+                      </Badge>
+                    ) : undefined
+                  }
                 />
               );
             })}

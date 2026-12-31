@@ -131,11 +131,13 @@ function DashboardAside({ problems, loaded }: { problems: number; loaded: boolea
               {!loaded ? (
                 <Skeleton width={96} height={18} />
               ) : problems > 0 ? (
-                <Badge tone="warning">
+                <Badge status tone="warning">
                   {problems === 1 ? '1 item pede atenção' : `${problems} itens pedem atenção`}
                 </Badge>
               ) : (
-                <Badge tone="success">Tudo funcionando</Badge>
+                <Badge status tone="success">
+                  Tudo funcionando
+                </Badge>
               )}
             </dd>
           </div>

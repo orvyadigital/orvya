@@ -403,7 +403,11 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
                   {p.title}
                 </Link>
                 {p.date && <span className="text-muted-foreground">{date(p.date)}</span>}
-                {p.overdue && <Badge tone="danger">Vencida</Badge>}
+                {p.overdue && (
+                  <Badge status tone="danger">
+                    Vencida
+                  </Badge>
+                )}
               </li>
             ))}
           </ul>

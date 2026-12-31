@@ -137,11 +137,17 @@ export default function PortalPaymentsPage() {
               width: COLUMN_WIDTH.status,
               render: (r) =>
                 isPaid(r) ? (
-                  <Badge tone="success">Paga{r.paidAt ? ` em ${date(r.paidAt)}` : ''}</Badge>
+                  <Badge status tone="success">
+                    Paga{r.paidAt ? ` em ${date(r.paidAt)}` : ''}
+                  </Badge>
                 ) : r.overdue ? (
-                  <Badge tone="danger">Vencida</Badge>
+                  <Badge status tone="danger">
+                    Vencida
+                  </Badge>
                 ) : (
-                  <Badge tone="info">{BILL_STATUS_LABEL[r.status] ?? r.status}</Badge>
+                  <Badge status tone="info">
+                    {BILL_STATUS_LABEL[r.status] ?? r.status}
+                  </Badge>
                 ),
             },
             {

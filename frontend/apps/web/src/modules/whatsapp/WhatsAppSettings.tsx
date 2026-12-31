@@ -205,7 +205,7 @@ function ConnectionCard({
               {[c.displayPhone, c.verifiedName !== c.name && c.verifiedName].filter(Boolean).join(' · ')}
             </p>
           </div>
-          <Badge tone={c.suspended ? 'warning' : STATUS[c.status].tone}>
+          <Badge status tone={c.suspended ? 'warning' : STATUS[c.status].tone}>
             {c.suspended ? 'Suspenso pelo plano' : STATUS[c.status].label}
           </Badge>
           {!live && (

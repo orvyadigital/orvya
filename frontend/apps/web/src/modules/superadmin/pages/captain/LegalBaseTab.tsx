@@ -217,7 +217,17 @@ function ActiveCard({
   return (
     <Card
       title="Base jurídica do Orvya IA"
-      action={active ? <Badge tone="success">Ativa</Badge> : <Badge tone="warning">Nenhuma ativa</Badge>}
+      action={
+        active ? (
+          <Badge status tone="success">
+            Ativa
+          </Badge>
+        ) : (
+          <Badge status tone="warning">
+            Nenhuma ativa
+          </Badge>
+        )
+      }
     >
       <FormStack>
         <p className="m-0 text-sm text-muted-foreground">
@@ -467,7 +477,7 @@ function VersionsCard({ versions, onView }: { versions: LegalVersion[]; onView: 
                 {v.version}
                 {v.label ? ` (${v.label})` : ''}
                 {v.isActive && (
-                  <Badge tone="success" className="ml-2">
+                  <Badge status tone="success" className="ml-2">
                     Ativa
                   </Badge>
                 )}

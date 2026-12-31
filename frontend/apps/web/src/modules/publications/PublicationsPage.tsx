@@ -674,7 +674,7 @@ function PublicationListItem({
             )}
             {/* As recebidas não levam selo de situação; concluídas e dispensadas, sim. */}
             {p.status !== 'RECEIVED' && (
-              <Badge tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>
+              <Badge status tone={p.status === 'ASSIGNED' ? 'success' : 'neutral'}>
                 {PUBLICATION_STATUS_LABEL[p.status]}
               </Badge>
             )}

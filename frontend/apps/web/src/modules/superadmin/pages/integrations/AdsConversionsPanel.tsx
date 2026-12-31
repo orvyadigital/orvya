@@ -831,7 +831,11 @@ export function AdsConversionsPanel() {
                   width: COLUMN_WIDTH.status,
                   render: (r) => {
                     const st = STATUS[r.status === 'SENT' && r.confirmedAt ? 'CONFIRMED' : r.status];
-                    return <Badge tone={st?.tone ?? 'neutral'}>{st?.label ?? r.status}</Badge>;
+                    return (
+                      <Badge status tone={st?.tone ?? 'neutral'}>
+                        {st?.label ?? r.status}
+                      </Badge>
+                    );
                   },
                 },
                 {
@@ -919,7 +923,9 @@ function GoogleTestResult({ test }: { test: GoogleTest }) {
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {test.results.map((r) => (
           <li key={r.event} className="flex items-start gap-2">
-            <Badge tone={r.ok ? 'success' : 'danger'}>{r.ok ? 'ok' : 'erro'}</Badge>
+            <Badge status tone={r.ok ? 'success' : 'danger'}>
+              {r.ok ? 'ok' : 'erro'}
+            </Badge>
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {EVENT_LABEL[r.event] ?? r.event}: {r.message}
             </span>

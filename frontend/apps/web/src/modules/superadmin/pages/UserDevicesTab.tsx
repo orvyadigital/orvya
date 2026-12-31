@@ -64,7 +64,7 @@ function AppleMark() {
 
 function ProviderBadge({ label, on }: { label: string; on: boolean }) {
   return (
-    <Badge tone={on ? 'success' : 'neutral'}>
+    <Badge status tone={on ? 'success' : 'neutral'}>
       {label} {on ? 'configurado' : 'não configurado'}
     </Badge>
   );

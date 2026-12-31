@@ -6,7 +6,9 @@ import { WAITING_ON_LABEL, type WaitingOn } from './types';
 export function WaitingBadge({ waitingOn, since }: { waitingOn?: WaitingOn | null; since?: string | null }) {
   if (!waitingOn) return null;
   const badge = (
-    <Badge tone={waitingOn === 'CLIENT' ? 'warning' : 'info'}>{WAITING_ON_LABEL[waitingOn]}</Badge>
+    <Badge status tone={waitingOn === 'CLIENT' ? 'warning' : 'info'}>
+      {WAITING_ON_LABEL[waitingOn]}
+    </Badge>
   );
   return since ? (
     <Tooltip content={`Desde ${date(since.slice(0, 10))}`}>

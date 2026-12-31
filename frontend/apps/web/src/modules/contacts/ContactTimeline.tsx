@@ -139,7 +139,11 @@ function Item({ item, contactId }: { item: TimelineItem; contactId: string }) {
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <span>{details.join(' · ')}</span>
-          {item.status && <Badge>{item.status}</Badge>}
+          {item.status && (
+            <Badge status className="text-xs">
+              {item.status}
+            </Badge>
+          )}
           {item.value && (
             <span className="font-medium text-foreground tabular-nums">{money(item.value)}</span>
           )}

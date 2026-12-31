@@ -213,7 +213,7 @@ export function EntryViewModal({
                   </Meta>
                 )}
                 <Meta label="Situação">
-                  <Badge tone={ENTRY_STATUS_TONE[entry.status]}>
+                  <Badge status tone={ENTRY_STATUS_TONE[entry.status]}>
                     {ENTRY_STATUS_LABEL[entry.status][entry.direction]}
                   </Badge>
                 </Meta>

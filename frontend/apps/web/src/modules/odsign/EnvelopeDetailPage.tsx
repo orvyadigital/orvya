@@ -147,7 +147,11 @@ function RecipientsTable({ e }: { e: EnvelopeDetail }) {
               ) : (
                 <span className="min-w-0 [overflow-wrap:anywhere]">{r.name}</span>
               )}
-              {r.current && <Badge tone="primary">Na vez</Badge>}
+              {r.current && (
+                <Badge status tone="primary">
+                  Na vez
+                </Badge>
+              )}
             </span>
             <span className="text-xs text-muted-foreground">
               {[r.typeLabel, r.roleName].filter(Boolean).join(' · ')}
@@ -172,7 +176,9 @@ function RecipientsTable({ e }: { e: EnvelopeDetail }) {
         const status = recipientStatus(r);
         return (
           <span className="flex min-w-0 flex-col items-start gap-1">
-            <Badge tone={status.tone}>{status.text}</Badge>
+            <Badge status tone={status.tone}>
+              {status.text}
+            </Badge>
             {r.declineReason && (
               <span className="text-xs text-destructive [overflow-wrap:anywhere]">
                 Motivo: {r.declineReason}
@@ -264,11 +270,20 @@ function StackedList({ items }: { items: [ReactNode, ReactNode][] }) {
 }
 
 function ProofBadge({ proof }: { proof: Proof }) {
-  if (proof.issued) return <Badge tone="success">{stamp(proof.issuedAt)}</Badge>;
+  if (proof.issued)
+    return (
+      <Badge status tone="success">
+        {stamp(proof.issuedAt)}
+      </Badge>
+    );
   return proof.status === 'failed' ? (
-    <Badge tone="danger">Falhou</Badge>
+    <Badge status tone="danger">
+      Falhou
+    </Badge>
   ) : (
-    <Badge tone="warning">Pendente</Badge>
+    <Badge status tone="warning">
+      Pendente
+    </Badge>
   );
 }
 
@@ -586,8 +601,14 @@ export default function EnvelopeDetailPage() {
         title={e.subject}
         badges={
           <>
-            <Badge tone={head.tone}>{head.text}</Badge>
-            {e.deletedAt && <Badge tone="neutral">Excluído do Orvya</Badge>}
+            <Badge status tone={head.tone}>
+              {head.text}
+            </Badge>
+            {e.deletedAt && (
+              <Badge status tone="neutral">
+                Excluído do Orvya
+              </Badge>
+            )}
           </>
         }
         subtitle={

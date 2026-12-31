@@ -71,7 +71,7 @@ const tones: Record<
   primary: { variant: 'default' },
 };
 
-/** Fundo dos selos cheios (Badge e contador `solid`): a cor forte do tom, a mesma nos dois temas, sob o texto branco. */
+/** Fundo do contador cheio (`solid`): a cor forte do tom, a mesma nos dois temas, sob o texto branco. */
 const SOLID_COUNTER: Record<BadgeTone, string> = {
   danger: 'bg-(--identity-danger)',
   success: 'bg-(--identity-success)',
@@ -82,20 +82,24 @@ const SOLID_COUNTER: Record<BadgeTone, string> = {
   neutral: 'bg-(--identity-graphite)',
 };
 
+/** Situação: a bolinha no tom e o texto ao lado, sem fundo, contorno nem respiro (31/12/2026, pedido do dono). */
+const STATUS_BADGE =
+  'badge-plain justify-start gap-2 px-0 text-sm font-normal normal-case text-foreground/85 outline-0';
+
 export function Badge({
   tone = 'neutral',
+  status,
   children,
   pill,
   wrap,
-  solid,
   asChild,
   className,
   ...props
 }: Omit<ComponentProps<typeof ShadBadge>, 'variant'> & {
   tone?: BadgeTone;
+  /** O texto é uma situação ("Ativo", "Pago"): bolinha colorida e texto, no lugar do selo. Não combina com `asChild`. */
+  status?: boolean;
   pill?: boolean;
-  /** Selo cheio: fundo na cor forte do tom e texto branco, sem contorno (ex.: a situação "Concluída" das atividades). */
-  solid?: boolean;
   /** Rótulo longo pode quebrar sem esticar a superfície. */
   wrap?: boolean;
 }) {
@@ -104,18 +108,25 @@ export function Badge({
     <ShadBadge
       {...props}
       asChild={asChild}
-      variant={config.variant}
+      variant={status ? 'secondary' : config.variant}
       data-tone={tone}
+      data-status={status ? '' : undefined}
       className={cn(
-        config.className,
-        solid && [SOLID_COUNTER[tone], 'text-white outline-0'],
+        status ? STATUS_BADGE : config.className,
         pill && 'tabular-nums',
         wrap && 'max-w-full whitespace-normal [overflow-wrap:anywhere]',
         asChild && '[&:is(button,a)]:min-h-6 disabled:pointer-events-none disabled:opacity-50',
         className,
       )}
     >
-      {children}
+      {status ? (
+        <>
+          <StatusDot tone={tone} />
+          {children}
+        </>
+      ) : (
+        children
+      )}
     </ShadBadge>
   );
 }

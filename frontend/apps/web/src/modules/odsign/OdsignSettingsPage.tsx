@@ -124,7 +124,7 @@ export function OdsignPlanCard({ plan }: { plan: OdsignPlan }) {
       title="Plano no ODSign"
       icon={<Icon name="receipt" size="lg" />}
       action={
-        <Badge tone={['active', 'free', 'trial'].includes(p.status) ? 'success' : 'warning'}>
+        <Badge status tone={['active', 'free', 'trial'].includes(p.status) ? 'success' : 'warning'}>
           {situation}
         </Badge>
       }
@@ -226,9 +226,13 @@ export function OdsignSettings() {
 
   const start = (mode: ConnectMode) => void connect.start(mode);
   const status: ReactNode = c.status ? (
-    <Badge tone={STATUS_TONE[c.status] ?? 'neutral'}>{c.statusLabel}</Badge>
+    <Badge status tone={STATUS_TONE[c.status] ?? 'neutral'}>
+      {c.statusLabel}
+    </Badge>
   ) : (
-    <Badge tone="neutral">Não conectada</Badge>
+    <Badge status tone="neutral">
+      Não conectada
+    </Badge>
   );
   const stopped = c.status && c.status !== 'ACTIVE';
 

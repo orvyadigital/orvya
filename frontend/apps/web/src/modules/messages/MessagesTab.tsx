@@ -87,7 +87,9 @@ export function MessagesTab({ contactId, matterId }: { contactId?: string; matte
               key: 'status',
               header: 'Situação',
               render: (m) => (
-                <Badge tone={messageStatus(m.status).tone}>{messageStatus(m.status).label}</Badge>
+                <Badge status tone={messageStatus(m.status).tone}>
+                  {messageStatus(m.status).label}
+                </Badge>
               ),
             },
           ]}

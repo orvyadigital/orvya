@@ -46,8 +46,8 @@ export function waitingText(e: Pick<EnvelopeItem, 'waitingFor' | 'senderName'>) 
 }
 
 /**
- * Estado do envelope: em curso, o selo cheio "Pendente" (com o progresso no nome acessível) e quem está na vez; nos
- * demais, o selo do estado no tom do status, sem ícone, cheio só no Concluído (verde), como o app do ODSign.
+ * Estado do envelope: em curso, "Pendente" (com o progresso no nome acessível) e quem está na vez; nos demais, o estado,
+ * com a bolinha no tom dele.
  */
 export function StatusCell({
   e,
@@ -57,8 +57,7 @@ export function StatusCell({
   if (inProgress(e.status)) {
     return (
       <div className="flex min-w-40 max-w-80 flex-col items-start gap-1.5">
-        {/* Em andamento: selo cheio laranja "Pendente", no mesmo formato do "Concluído". */}
-        <Badge tone="warning" solid aria-label={`Pendente, ${e.progress}% assinado`}>
+        <Badge status tone="warning" aria-label={`Pendente, ${e.progress}% assinado`}>
           Pendente
         </Badge>
         <span>{waitingText(e)}</span>
@@ -67,8 +66,7 @@ export function StatusCell({
   }
   const label = e.statusLabel || STATUS_LABEL[e.status] || e.status;
   return (
-    // Sem ícone; o concluído vem cheio (fundo verde, texto branco).
-    <Badge tone={STATUS_TONE[e.status] ?? 'neutral'} solid={STATUS_TONE[e.status] === 'success'}>
+    <Badge status tone={STATUS_TONE[e.status] ?? 'neutral'}>
       {label}
     </Badge>
   );

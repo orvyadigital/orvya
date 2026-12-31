@@ -100,7 +100,11 @@ export default function CalculationsHome() {
                     <h2 id={`${id}-title`} className="m-0 text-base leading-6 font-semibold text-foreground">
                       {card.title}
                     </h2>
-                    {unavailable && <Badge tone="warning">Indisponível</Badge>}
+                    {unavailable && (
+                      <Badge status tone="warning">
+                        Indisponível
+                      </Badge>
+                    )}
                   </div>
                   <p className="mt-1 mb-4 text-sm leading-5 text-foreground">{card.description}</p>
                   {unavailable ? (

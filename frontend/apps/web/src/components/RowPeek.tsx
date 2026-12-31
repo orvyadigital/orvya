@@ -477,7 +477,7 @@ export function ContactPeek({ id, add = {} }: { id: string; add?: ContactPeekAdd
             detail={m.title}
             side={
               m.status === 'CLOSED' ? (
-                <Badge>Encerrado</Badge>
+                <Badge status>Encerrado</Badge>
               ) : m.lastMovementAt ? (
                 <>
                   <div className="text-xs text-muted-foreground">Últ. andamento</div>

@@ -68,7 +68,7 @@ export function IntegrationsTab({ id }: { id: string }) {
       width: COLUMN_WIDTH.status,
       render: (r) =>
         r.status ? (
-          <Badge tone={INTEGRATION_STATUS[r.status]?.tone ?? 'warning'}>
+          <Badge status tone={INTEGRATION_STATUS[r.status]?.tone ?? 'warning'}>
             {INTEGRATION_STATUS[r.status]?.label ?? r.status}
           </Badge>
         ) : (

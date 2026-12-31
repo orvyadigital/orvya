@@ -167,7 +167,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
                 body={d.error ? <span className="text-sm text-danger">{d.error}</span> : undefined}
                 meta={
                   <>
-                    <Badge tone={DOCUMENT_STATUS[d.status]?.tone ?? 'neutral'}>
+                    <Badge status tone={DOCUMENT_STATUS[d.status]?.tone ?? 'neutral'}>
                       {DOCUMENT_STATUS[d.status]?.label ?? d.status}
                     </Badge>
                     <CardMeta icon={KIND_ICON[d.kind]} title={d.sourceUrl ?? undefined}>

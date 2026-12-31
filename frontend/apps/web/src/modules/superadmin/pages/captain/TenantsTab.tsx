@@ -245,7 +245,7 @@ function PlansCard() {
               <span>
                 {p.name}
                 {!p.isActive && (
-                  <Badge tone="neutral" className="ml-2">
+                  <Badge status tone="neutral" className="ml-2">
                     Inativo
                   </Badge>
                 )}

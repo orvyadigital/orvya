@@ -83,7 +83,9 @@ export default function PortalMatterPage() {
         title={d.title}
         back={back}
         subtitle={
-          <Badge tone={d.status === 'ACTIVE' ? 'success' : 'neutral'}>{MATTER_STATUS_LABEL[d.status]}</Badge>
+          <Badge status tone={d.status === 'ACTIVE' ? 'success' : 'neutral'}>
+            {MATTER_STATUS_LABEL[d.status]}
+          </Badge>
         }
       />
       <div className="grid-main-side">

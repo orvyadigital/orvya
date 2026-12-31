@@ -113,7 +113,7 @@ export default function PortalMattersPage() {
                     </div>
                   </div>
                   <div className="row">
-                    <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
+                    <Badge status tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
                       {MATTER_STATUS_LABEL[m.status]}
                     </Badge>
                     <Icon name="angle-right" size="sm" className="text-muted-foreground" aria-hidden />

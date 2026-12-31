@@ -384,7 +384,9 @@ export default function PublicationDetailPage() {
         title={`Publicação de ${date(p.publishedAt)}`}
         badges={
           p.status !== 'RECEIVED' && (
-            <Badge tone={STATUS_TONE[p.status]}>{PUBLICATION_STATUS_LABEL[p.status]}</Badge>
+            <Badge status tone={STATUS_TONE[p.status]}>
+              {PUBLICATION_STATUS_LABEL[p.status]}
+            </Badge>
           )
         }
         subtitle={

@@ -226,7 +226,14 @@ export default function UserDetailPage() {
     {
       key: 'i',
       header: 'Acesso de atendimento',
-      render: (s) => (s.impersonation ? <Badge tone="caution">Em atendimento</Badge> : '—'),
+      render: (s) =>
+        s.impersonation ? (
+          <Badge status tone="caution">
+            Em atendimento
+          </Badge>
+        ) : (
+          '—'
+        ),
     },
   ];
   return (

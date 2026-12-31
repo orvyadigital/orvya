@@ -135,7 +135,7 @@ const STATUS_COLUMN: Column<{ status: 'ACTIVE' | 'INACTIVE' }> = {
   header: 'Status',
   width: COLUMN_WIDTH.status,
   render: (r) => (
-    <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
+    <Badge status tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
       {r.status === 'ACTIVE' ? 'Ativo' : 'Inativo'}
     </Badge>
   ),
@@ -544,7 +544,9 @@ function Accounts() {
               <>
                 <span className="row" style={{ gap: 'var(--space-2)' }}>
                   <span className="list-title">{a.name}</span>
-                  <Badge tone={a.isActive ? 'success' : 'neutral'}>{a.isActive ? 'Ativa' : 'Inativa'}</Badge>
+                  <Badge status tone={a.isActive ? 'success' : 'neutral'}>
+                    {a.isActive ? 'Ativa' : 'Inativa'}
+                  </Badge>
                   {a.isDefault && <Badge tone="primary">Padrão</Badge>}
                 </span>
                 <Sub>
@@ -567,7 +569,7 @@ function Accounts() {
                   to={`/app/financial/accounts/${a.id}/charge-provider`}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <Badge tone="success">
+                  <Badge status tone="success">
                     Credenciada · {chargeProviderLabel(a.chargeProvider)}
                     {a.chargeEnvironment === 'SANDBOX'
                       ? ` (${chargeEnvironmentLabel(a.chargeProvider, 'SANDBOX').toLowerCase()})`

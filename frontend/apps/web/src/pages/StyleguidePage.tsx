@@ -182,7 +182,9 @@ export default function StyleguidePage() {
         title="Silva Advocacia"
         badges={
           <>
-            <Badge tone="success">Ativo</Badge>
+            <Badge status tone="success">
+              Ativo
+            </Badge>
             <Badge tone="info">Smart · mensal</Badge>
           </>
         }
@@ -604,7 +606,9 @@ export default function StyleguidePage() {
             >
               Contato do Orvya: Ana Lima
             </Chip>
-            <Badge tone="success">Ativo</Badge>
+            <Badge status tone="success">
+              Ativo
+            </Badge>
             <Badge tone="neutral">Cliente principal</Badge>
             <Badge asChild tone="info">
               <button type="button" onClick={() => setDrawer(true)}>
@@ -620,8 +624,12 @@ export default function StyleguidePage() {
             <AddLink onClick={() => undefined}>Adicionar cliente</AddLink>
           </div>
           <div className="row" style={{ marginTop: 'var(--space-5)' }}>
-            <Badge tone="warning">Em avaliação</Badge>
-            <Badge tone="danger">Suspenso</Badge>
+            <Badge status tone="warning">
+              Em avaliação
+            </Badge>
+            <Badge status tone="danger">
+              Suspenso
+            </Badge>
             <Badge tone="info">Plano Smart</Badge>
             <span className="row">
               <StatusDot tone="success" />

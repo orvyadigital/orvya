@@ -150,7 +150,11 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
         back={back}
         summary
         title={item.name}
-        badges={<Badge tone={STATE_TONE[item.state]}>{item.stateLabel}</Badge>}
+        badges={
+          <Badge status tone={STATE_TONE[item.state]}>
+            {item.stateLabel}
+          </Badge>
+        }
         subtitle={`${item.description} Fonte: ${item.sourceLabel}${item.lastTest ? ` · último teste ${relative(item.lastTest.at)} (${item.lastTest.ok ? 'aprovado' : 'falhou'})` : ''}.`}
         alert={
           item.lastTest && !item.lastTest.ok

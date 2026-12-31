@@ -158,7 +158,17 @@ function KeyCard() {
     <Card
       className="captain-card"
       title="Chave de API do Claude"
-      action={s.ready ? <Badge tone="success">Configurado</Badge> : <Badge tone="warning">Sem chave</Badge>}
+      action={
+        s.ready ? (
+          <Badge status tone="success">
+            Configurado
+          </Badge>
+        ) : (
+          <Badge status tone="warning">
+            Sem chave
+          </Badge>
+        )
+      }
     >
       <FormStack>
         <p className="m-0 text-sm text-muted-foreground">
@@ -278,11 +288,15 @@ function SubscriptionCard() {
       meta="Claude Code"
       action={
         active ? (
-          <Badge tone="success">Em uso</Badge>
+          <Badge status tone="success">
+            Em uso
+          </Badge>
         ) : sub.configured ? (
-          <Badge tone="warning">Sem escritório</Badge>
+          <Badge status tone="warning">
+            Sem escritório
+          </Badge>
         ) : (
-          <Badge>Desligada</Badge>
+          <Badge status>Desligada</Badge>
         )
       }
     >

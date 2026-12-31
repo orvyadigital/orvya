@@ -693,9 +693,11 @@ function IssuedBills({
             width: COLUMN_WIDTH.status,
             render: (b) => (
               <span className="row" style={{ gap: 'var(--space-2)' }}>
-                <Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>
+                <Badge status tone={STATUS_TONE[b.status] ?? 'neutral'}>
+                  {BILL_STATUS_LABEL[b.status]}
+                </Badge>
                 {b.chargeStatus && (
-                  <Badge tone="info" className="max-lg:max-w-full max-lg:whitespace-normal">
+                  <Badge status tone="info" className="max-lg:max-w-full max-lg:whitespace-normal">
                     Cobrança: {chargeStatusLabel(b.chargeStatus)}
                   </Badge>
                 )}
@@ -829,7 +831,11 @@ function BillDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
       title={b ? `Fatura nº ${b.number}` : 'Fatura'}
       size="xwide"
       headerExtra={
-        b && <Badge tone={STATUS_TONE[b.status] ?? 'neutral'}>{BILL_STATUS_LABEL[b.status]}</Badge>
+        b && (
+          <Badge status tone={STATUS_TONE[b.status] ?? 'neutral'}>
+            {BILL_STATUS_LABEL[b.status]}
+          </Badge>
+        )
       }
       footer={
         b && (

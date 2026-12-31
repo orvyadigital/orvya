@@ -346,7 +346,9 @@ export function ReleaseHistory() {
                 {r.previousVersion && (
                   <span className="text-xs text-muted-foreground">antes {r.previousVersion}</span>
                 )}
-                <Badge tone={RELEASE_TONE[r.status]}>{r.statusLabel}</Badge>
+                <Badge status tone={RELEASE_TONE[r.status]}>
+                  {r.statusLabel}
+                </Badge>
                 <span className="ml-auto text-xs text-muted-foreground">
                   {dateTime(r.createdAt)}
                   {r.requestedBy ? ` · ${r.requestedBy}` : ''}

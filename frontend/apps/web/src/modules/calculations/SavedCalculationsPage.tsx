@@ -104,9 +104,11 @@ export default function SavedCalculationsPage() {
       width: COLUMN_WIDTH.status,
       render: (r) =>
         r.type === 'DEBT' ? (
-          <Badge tone={DEBT_TONE[r.status] ?? 'neutral'}>{DEBT_STATUS[r.status] ?? r.status}</Badge>
+          <Badge status tone={DEBT_TONE[r.status] ?? 'neutral'}>
+            {DEBT_STATUS[r.status] ?? r.status}
+          </Badge>
         ) : (
-          <Badge tone={RGPS_STATUS_TONE[r.status as RgpsStatus] ?? 'neutral'}>
+          <Badge status tone={RGPS_STATUS_TONE[r.status as RgpsStatus] ?? 'neutral'}>
             {RGPS_STATUS_LABEL[r.status as RgpsStatus] ?? r.status}
           </Badge>
         ),

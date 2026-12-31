@@ -94,7 +94,7 @@ export function StatusBadge({
   const tone = BADGE[key] ?? 'neutral';
   const dict: Record<string, string> = LABEL[kind];
   return (
-    <Badge tone={tone} className={cn(strike && 'line-through')}>
+    <Badge status tone={tone} className={cn(strike && 'line-through')}>
       {label ?? dict[status] ?? status}
     </Badge>
   );

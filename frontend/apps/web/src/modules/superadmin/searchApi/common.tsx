@@ -123,7 +123,9 @@ const STATUS_TONE: Record<string, 'success' | 'warning' | 'danger' | 'info'> = {
   REJECTED: 'danger',
 };
 export const Status = ({ value }: { value: string }) => (
-  <Badge tone={STATUS_TONE[value] ?? 'neutral'}>{LABELS[value] ?? value}</Badge>
+  <Badge status tone={STATUS_TONE[value] ?? 'neutral'}>
+    {LABELS[value] ?? value}
+  </Badge>
 );
 export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   return (

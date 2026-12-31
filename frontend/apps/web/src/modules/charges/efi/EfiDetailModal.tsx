@@ -67,19 +67,19 @@ const OPEN = new Set(['PENDING', 'OVERDUE']);
 export function chargeStatusBadge(r: Pick<ChargeRow, 'group' | 'statusLabel' | 'status'>, canceled = false) {
   if (canceled)
     return (
-      <Badge tone="neutral" pill>
+      <Badge status tone="neutral" pill>
         Cancelada
       </Badge>
     );
   return (
-    <Badge tone={(r.group && GROUP_TONE[r.group]) || 'neutral'} pill>
+    <Badge status tone={(r.group && GROUP_TONE[r.group]) || 'neutral'} pill>
       {r.statusLabel}
     </Badge>
   );
 }
 export function carnetStatusBadge(status: string, label: string) {
   return (
-    <Badge tone={CARNET_TONE[status] ?? 'neutral'} pill>
+    <Badge status tone={CARNET_TONE[status] ?? 'neutral'} pill>
       {label}
     </Badge>
   );

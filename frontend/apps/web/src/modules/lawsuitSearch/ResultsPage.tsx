@@ -338,7 +338,11 @@ export default function ResultsPage() {
                   width: COLUMN_WIDTH.status,
                   render: (search) => {
                     const value = searchStatus(search);
-                    return <Badge tone={value.tone}>{value.label}</Badge>;
+                    return (
+                      <Badge status tone={value.tone}>
+                        {value.label}
+                      </Badge>
+                    );
                   },
                 },
                 {

@@ -69,7 +69,9 @@ type EconomicSeries = { code: string; count: number; firstMonth: string | null; 
 type ImportResult = { imported: number; codes: string[]; errors: { line: number; message: string }[] };
 
 const JobStatus = ({ status }: { status: string }) => (
-  <Badge tone={tones[status] ?? 'neutral'}>{labels[status] ?? status}</Badge>
+  <Badge status tone={tones[status] ?? 'neutral'}>
+    {labels[status] ?? status}
+  </Badge>
 );
 
 /** Séries usadas na correção monetária de valores dos processos, carregadas por planilha. */

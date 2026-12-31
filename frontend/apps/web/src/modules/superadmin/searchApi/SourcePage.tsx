@@ -234,15 +234,21 @@ function ConnectionCard({
 }) {
   const configured = !!status?.configured;
   const badge = !configured ? (
-    <Badge tone={number === 1 ? 'warning' : 'neutral'}>
+    <Badge status tone={number === 1 ? 'warning' : 'neutral'}>
       {number === 1 ? 'Não configurada' : 'Não usada'}
     </Badge>
   ) : status.refused ? (
-    <Badge tone="danger">Suspensa · {REFUSAL[status.refused] ?? status.refused}</Badge>
+    <Badge status tone="danger">
+      Suspensa · {REFUSAL[status.refused] ?? status.refused}
+    </Badge>
   ) : status.loggedIn ? (
-    <Badge tone="success">Conectada</Badge>
+    <Badge status tone="success">
+      Conectada
+    </Badge>
   ) : (
-    <Badge tone="info">Sem sessão (entra na próxima consulta)</Badge>
+    <Badge status tone="info">
+      Sem sessão (entra na próxima consulta)
+    </Badge>
   );
   const cert = method === 'CERTIFICATE' ? certificate : null;
   return (
@@ -399,7 +405,7 @@ function SourceContent({ slug }: { slug: string }) {
       header: 'Situação',
       width: COLUMN_WIDTH.status,
       render: (r) => (
-        <Badge tone={r.status === 'DONE' ? 'success' : r.status === 'FAILED' ? 'danger' : 'info'}>
+        <Badge status tone={r.status === 'DONE' ? 'success' : r.status === 'FAILED' ? 'danger' : 'info'}>
           {r.status === 'DONE' ? 'Concluída' : r.status === 'FAILED' ? 'Falhou' : 'Em execução'}
         </Badge>
       ),
@@ -461,6 +467,7 @@ function SourceContent({ slug }: { slug: string }) {
                 [
                   'Situação',
                   <Badge
+                    status
                     key="s"
                     tone={!q.data.configured ? 'warning' : q.data.enabled ? 'success' : 'neutral'}
                   >

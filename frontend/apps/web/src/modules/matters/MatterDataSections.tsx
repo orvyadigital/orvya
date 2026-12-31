@@ -91,7 +91,7 @@ export function MatterRelationships({
                 <span className="block text-xs text-muted-foreground">Apenso</span>
                 <Link to={`/app/matters/${c.id}`}>{c.title}</Link>
               </div>
-              <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
+              <Badge status tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
                 {c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
               </Badge>
             </li>
@@ -112,7 +112,10 @@ export function MatterRelationships({
               </div>
               {/* Coluna lateral estreita: selo e ação curtos; o nome acessível da ação diz o que ela liga ou desliga. */}
               <div className="flex flex-wrap items-center gap-2">
-                <Badge>
+                <Badge
+                  status
+                  tone={i.status === 'SUSPENDED' ? 'warning' : i.isMonitored ? 'success' : 'neutral'}
+                >
                   {i.status === 'SUSPENDED'
                     ? 'Suspenso pela cota'
                     : i.isMonitored

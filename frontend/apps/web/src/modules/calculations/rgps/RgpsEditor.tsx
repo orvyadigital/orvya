@@ -292,7 +292,7 @@ export function RgpsHeaderActions<I extends object>({ editor }: { editor: RgpsEd
   return (
     <>
       {editor.detail.data && (
-        <Badge tone={RGPS_STATUS_TONE[editor.detail.data.status]}>
+        <Badge status tone={RGPS_STATUS_TONE[editor.detail.data.status]}>
           {RGPS_STATUS_LABEL[editor.detail.data.status]}
         </Badge>
       )}

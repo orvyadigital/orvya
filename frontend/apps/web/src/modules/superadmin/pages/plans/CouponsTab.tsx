@@ -437,7 +437,7 @@ function CouponUsage({ id, onClose }: { id: string; onClose: () => void }) {
                   header: 'Situação',
                   width: COLUMN_WIDTH.status,
                   render: (row) => (
-                    <Badge tone={row.releasedAt ? 'neutral' : 'success'}>
+                    <Badge status tone={row.releasedAt ? 'neutral' : 'success'}>
                       {row.releasedAt ? 'Devolvido' : 'Usado'}
                     </Badge>
                   ),
@@ -546,7 +546,11 @@ export function CouponsTab() {
                   iconActive={state.label === 'Disponível'}
                   description={row.description ?? undefined}
                   onOpen={() => setUsage(row.id)}
-                  status={<Badge tone={state.tone}>{state.label}</Badge>}
+                  status={
+                    <Badge status tone={state.tone}>
+                      {state.label}
+                    </Badge>
+                  }
                   menu={[
                     { label: 'Ver usos', onClick: () => setUsage(row.id) },
                     { label: 'Editar', onClick: () => setEditing(row), hidden: !perms.canBilling },

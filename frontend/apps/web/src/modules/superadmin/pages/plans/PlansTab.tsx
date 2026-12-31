@@ -335,7 +335,7 @@ function PlanCard({
         }
         status={
           <>
-            <Badge tone={p.isActive ? 'success' : 'neutral'}>
+            <Badge status tone={p.isActive ? 'success' : 'neutral'}>
               {!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}
             </Badge>
             {promo && <Badge tone="info">Em promoção</Badge>}

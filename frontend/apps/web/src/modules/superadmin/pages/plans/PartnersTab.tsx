@@ -100,7 +100,9 @@ export function PartnersTab() {
                 onOpen={perms.canWrite ? () => setEditing(r) : undefined}
                 menu={perms.canWrite ? [{ label: 'Editar', onClick: () => setEditing(r) }] : undefined}
                 status={
-                  <Badge tone={r.isActive ? 'success' : 'neutral'}>{r.isActive ? 'Ativo' : 'Inativo'}</Badge>
+                  <Badge status tone={r.isActive ? 'success' : 'neutral'}>
+                    {r.isActive ? 'Ativo' : 'Inativo'}
+                  </Badge>
                 }
                 facts={[
                   { label: 'Código', value: <code className="text-xs">{r.code}</code> },

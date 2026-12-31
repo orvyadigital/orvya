@@ -1,11 +1,12 @@
 import { useSearchParams } from 'react-router-dom';
 import { ACTIVITY_TYPE_LABEL, type ActivityType, type PublicationSuggestion } from '@orvya/shared';
-import { Badge, Button, Card, Dropdown, Skeleton } from '@orvya/ui';
+import { Button, Card, Dropdown, Skeleton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { SectionAction } from '@/components/SectionAction';
 import { TYPE_COLOR } from '@/lib/activityAppearance';
 import { date, dateTime, todayIso } from '@/lib/format';
+import { StatusLabel } from '@/modules/crm/StageBadge';
 import type { PublicationActivity, PublicationDetail } from './types';
 
 export type SuggestionItem = PublicationSuggestion;
@@ -181,8 +182,10 @@ export function PublicationActivitiesCard({
                       {[when(a), a.responsibleName].filter(Boolean).join(' · ')}
                     </div>
                   </div>
-                  {a.status === 'DONE' && <Badge tone="success">Concluída</Badge>}
-                  {a.status === 'CANCELED' && <Badge tone="danger">Cancelada</Badge>}
+                  {a.status === 'DONE' && <StatusLabel name="Concluída" color="green" className="shrink-0" />}
+                  {a.status === 'CANCELED' && (
+                    <StatusLabel name="Cancelada" color="red" className="shrink-0" />
+                  )}
                 </li>
               ))}
             </ul>

@@ -102,7 +102,7 @@ export function InvoiceModal({
               ['Cliente', charge.customerName],
               [
                 'Situação',
-                <Badge key="s" tone={INVOICE_TONE[v.invoice.status] ?? 'neutral'}>
+                <Badge status key="s" tone={INVOICE_TONE[v.invoice.status] ?? 'neutral'}>
                   {CHARGE_INVOICE_STATUS_LABEL[v.invoice.status] ?? v.invoice.status}
                 </Badge>,
               ],

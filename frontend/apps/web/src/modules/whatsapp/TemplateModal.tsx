@@ -267,5 +267,9 @@ export function NewTemplateModal({ connectionId, onClose }: { connectionId: stri
 
 export function TemplateBadge({ status }: { status: MetaTemplate['status'] }) {
   const s = TEMPLATE_STATUS[status];
-  return <Badge tone={s.tone}>{s.label}</Badge>;
+  return (
+    <Badge status tone={s.tone}>
+      {s.label}
+    </Badge>
+  );
 }

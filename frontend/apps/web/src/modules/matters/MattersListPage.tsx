@@ -623,7 +623,7 @@ export default function MattersListPage() {
                 )}
                 <PreviewButton name={matterName(m)} onClick={() => setPreview(m)} />
               </span>
-              {m.status === 'CLOSED' && <Badge>Encerrado</Badge>}
+              {m.status === 'CLOSED' && <Badge status>Encerrado</Badge>}
             </span>
             <span className="text-sm text-muted-foreground">
               <MatterSides title={m.title} />
@@ -684,7 +684,11 @@ export default function MattersListPage() {
         return (
           <span className="flex flex-col items-start gap-1">
             <span className="tabular-nums">{m.lastMovementAt ? date(m.lastMovementAt) : '—'}</span>
-            {idle >= 30 && <Badge tone="warning">Parado há {idle} dias</Badge>}
+            {idle >= 30 && (
+              <Badge status tone="warning">
+                Parado há {idle} dias
+              </Badge>
+            )}
           </span>
         );
       },

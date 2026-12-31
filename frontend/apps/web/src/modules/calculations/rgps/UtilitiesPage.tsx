@@ -776,6 +776,7 @@ function PrescriptionInterval() {
                 <>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
+                      status
                       tone={
                         presc.status === 'NONE' ? 'success' : presc.status === 'TOTAL' ? 'danger' : 'warning'
                       }

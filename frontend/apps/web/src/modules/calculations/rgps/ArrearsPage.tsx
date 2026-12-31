@@ -1301,7 +1301,9 @@ function CauseResult({ editor }: { editor: RgpsEditor<ArrearsInput> }) {
       meta="Vencidas até o ajuizamento, atualizadas, mais 12 vincendas (CPC, art. 292, §§ 1º e 2º)."
     >
       <div className="space-y-2">
-        <Badge tone={tone}>{VALOR_CAUSA_SITUACAO[r.situacao ?? 'indisponivel'] ?? r.situacao}</Badge>
+        <Badge status tone={tone}>
+          {VALOR_CAUSA_SITUACAO[r.situacao ?? 'indisponivel'] ?? r.situacao}
+        </Badge>
         {r.situacao !== 'indisponivel' ? (
           <dl className="grid gap-3 sm:grid-cols-3">
             <div>

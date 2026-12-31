@@ -82,7 +82,11 @@ const HON_STATUS: Record<string, { label: string; tone: 'warning' | 'success' | 
 };
 const statusBadge = (st: string) => {
   const x = HON_STATUS[st] ?? { label: st, tone: 'neutral' as const };
-  return <Badge tone={x.tone}>{x.label}</Badge>;
+  return (
+    <Badge status tone={x.tone}>
+      {x.label}
+    </Badge>
+  );
 };
 
 /** Lista de uma aba, em páginas; `keep` recorta por tipo também a lista inteira de uma API anterior à paginação. */
@@ -685,7 +689,7 @@ function ConsultationsTab({ id, onAdd }: { id: string; onAdd: () => void }) {
             header: 'Status',
             width: COLUMN_WIDTH.status,
             render: (r) => (
-              <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
+              <Badge status tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
                 {r.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
               </Badge>
             ),
@@ -764,7 +768,7 @@ function MattersTab({ id, onAdd }: { id: string; onAdd: () => void }) {
             header: 'Status',
             width: COLUMN_WIDTH.status,
             render: (r) => (
-              <Badge tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
+              <Badge status tone={r.status === 'ACTIVE' ? 'success' : 'neutral'}>
                 {MATTER_STATUS_LABEL[r.status]}
               </Badge>
             ),

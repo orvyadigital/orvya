@@ -142,6 +142,7 @@ export default function ResponsesPanel({ assistantId }: { assistantId: string })
                 meta={
                   <>
                     <Badge
+                      status
                       tone={
                         r.status === 'APPROVED' ? 'success' : r.status === 'REJECTED' ? 'neutral' : 'warning'
                       }

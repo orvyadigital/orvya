@@ -41,10 +41,23 @@ export interface UserRow {
 
 /** Situação da pessoa: inativa, bloqueada por tentativas de login ou ativa. */
 export function UserStatusBadge({ u }: { u: Pick<UserRow, 'isActive' | 'lockedUntil'> }) {
-  if (!u.isActive) return <Badge tone="danger">Inativo</Badge>;
+  if (!u.isActive)
+    return (
+      <Badge status tone="danger">
+        Inativo
+      </Badge>
+    );
   if (u.lockedUntil && new Date(u.lockedUntil) > new Date())
-    return <Badge tone="warning">Bloqueado até {time(u.lockedUntil)}</Badge>;
-  return <Badge tone="success">Ativo</Badge>;
+    return (
+      <Badge status tone="warning">
+        Bloqueado até {time(u.lockedUntil)}
+      </Badge>
+    );
+  return (
+    <Badge status tone="success">
+      Ativo
+    </Badge>
+  );
 }
 
 const FILTERS = ['q', 'status', 'role', 'tenantId', 'tenantName'] as const;

@@ -121,7 +121,11 @@ function IntegrationCard({ item, status }: { item: Integration; status: Status }
     >
       <div className="flex items-start justify-between gap-3">
         <Mark>{item.icon}</Mark>
-        {status && <Badge tone={status.tone}>{status.label}</Badge>}
+        {status && (
+          <Badge status tone={status.tone}>
+            {status.label}
+          </Badge>
+        )}
       </div>
       <div className="min-w-0">
         <h3 className="m-0 text-base font-medium">
@@ -173,7 +177,9 @@ export default function IntegrationsPage() {
                   <p className="m-0 text-sm text-muted-foreground">{current.description}</p>
                 </div>
                 {status[current.key] && (
-                  <Badge tone={status[current.key]!.tone}>{status[current.key]!.label}</Badge>
+                  <Badge status tone={status[current.key]!.tone}>
+                    {status[current.key]!.label}
+                  </Badge>
                 )}
               </div>
               <div className="flex min-w-0 flex-col gap-4">{SETTINGS[current.key]}</div>

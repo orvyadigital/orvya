@@ -442,7 +442,7 @@ export default function MatterDetailPage() {
           title={m.title}
           badges={
             <>
-              <Badge tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
+              <Badge status tone={m.status === 'ACTIVE' ? 'success' : 'neutral'}>
                 {m.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
               </Badge>
               {m.isImportant && <Badge tone="danger">Importante</Badge>}

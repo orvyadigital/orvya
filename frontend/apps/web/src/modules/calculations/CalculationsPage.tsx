@@ -109,7 +109,11 @@ export default function CalculationsPage() {
       key: 'status',
       header: 'Situação',
       width: COLUMN_WIDTH.status,
-      render: (r) => <Badge tone={STATUS_TONE[r.status] ?? 'neutral'}>{STATUS[r.status] ?? r.status}</Badge>,
+      render: (r) => (
+        <Badge status tone={STATUS_TONE[r.status] ?? 'neutral'}>
+          {STATUS[r.status] ?? r.status}
+        </Badge>
+      ),
     },
     {
       key: 'updateDate',

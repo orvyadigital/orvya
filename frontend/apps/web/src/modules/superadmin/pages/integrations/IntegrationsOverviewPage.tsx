@@ -73,7 +73,8 @@ export default function IntegrationsOverviewPage() {
       onClick: () => test.mutate(i.key),
       hidden:
         !i.testable ||
-        (!perms.canWrite && !['asaas', 'google', 'microsoft', 'google-drive', 'onedrive', 'chatgpt', 'odsign'].includes(i.key)),
+        (!perms.canWrite &&
+          !['asaas', 'google', 'microsoft', 'google-drive', 'onedrive', 'chatgpt', 'odsign'].includes(i.key)),
       disabled: test.isPending,
     },
     {
@@ -123,7 +124,9 @@ function IntegrationCard({ item: i, menu }: { item: IntegrationSummary; menu: Me
       menu={menu}
       status={
         <>
-          <Badge tone={STATE_TONE[i.state]}>{i.stateLabel}</Badge>
+          <Badge status tone={STATE_TONE[i.state]}>
+            {i.stateLabel}
+          </Badge>
           {i.detail && (
             <span className="min-w-0 truncate text-xs text-muted-foreground" title={i.detail}>
               {i.detail}

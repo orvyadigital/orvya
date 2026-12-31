@@ -373,11 +373,13 @@ function ApiCard({ d, defaultRecipient }: { d: EmailOverview; defaultRecipient: 
         title="Envio pela API da Hostinger"
         action={
           a.connected ? (
-            <Badge tone={a.enabled ? 'success' : 'neutral'}>
+            <Badge status tone={a.enabled ? 'success' : 'neutral'}>
               {a.enabled ? 'Enviando pela API' : 'Envio pela API desligado'}
             </Badge>
           ) : (
-            <Badge tone="warning">Não conectada</Badge>
+            <Badge status tone="warning">
+              Não conectada
+            </Badge>
           )
         }
         rows={[
@@ -723,11 +725,11 @@ function Suppressions() {
       width: COLUMN_WIDTH.status,
       render: (r) =>
         r.active ? (
-          <Badge tone="danger">
+          <Badge status tone="danger">
             {r.suppressedUntil ? `Até ${dateTime(r.suppressedUntil)}` : 'Bloqueado'}
           </Badge>
         ) : (
-          <Badge>Liberado</Badge>
+          <Badge status>Liberado</Badge>
         ),
     },
   ];
@@ -868,11 +870,13 @@ function ReachCard({ d }: { d: EmailOverview }) {
         title="Campanhas (Hostinger Reach)"
         action={
           r.connected ? (
-            <Badge tone={r.enabled ? 'success' : 'neutral'}>
+            <Badge status tone={r.enabled ? 'success' : 'neutral'}>
               {r.enabled ? 'Sincronizando todo dia' : 'Sincronização automática desligada'}
             </Badge>
           ) : (
-            <Badge tone="warning">Não conectado</Badge>
+            <Badge status tone="warning">
+              Não conectado
+            </Badge>
           )
         }
         rows={

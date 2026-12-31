@@ -123,7 +123,9 @@ export function SearchResultModal({
       headerExtra={
         search && status ? (
           <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Badge tone={status.tone}>{status.label}</Badge>
+            <Badge status tone={status.tone}>
+              {status.label}
+            </Badge>
             <span className="text-sm text-muted-foreground">
               {searchKindLabel(search)}
               {search.sourceLabel ? ` · ${search.sourceLabel}` : ''} ·{' '}

@@ -109,7 +109,11 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
                   <CaptainMark size={16} />
                   {a.name}
                   {a.isDefault && <Badge tone="info">Padrão</Badge>}
-                  {!a.enabled && <Badge tone="neutral">Desligado</Badge>}
+                  {!a.enabled && (
+                    <Badge status tone="neutral">
+                      Desligado
+                    </Badge>
+                  )}
                 </span>
               }
               onOpen={() => setDraft(draftOf(a))}

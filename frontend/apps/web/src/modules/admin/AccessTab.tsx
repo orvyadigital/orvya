@@ -429,7 +429,9 @@ function UsersPane() {
             width: COLUMN_WIDTH.status,
             render: (r) => (
               <div>
-                <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>
+                <Badge status tone={STATUS[r.status].tone}>
+                  {STATUS[r.status].label}
+                </Badge>
                 {r.status === 'INVITED' && r.inviteExpiresAt && (
                   <Sub>
                     {new Date(r.inviteExpiresAt) < new Date()
@@ -851,7 +853,11 @@ function ClientsPane() {
             key: 'status',
             header: 'Status',
             width: COLUMN_WIDTH.status,
-            render: (r) => <Badge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Badge>,
+            render: (r) => (
+              <Badge status tone={STATUS[r.status].tone}>
+                {STATUS[r.status].label}
+              </Badge>
+            ),
           },
           {
             key: 'last',

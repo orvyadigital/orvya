@@ -48,7 +48,7 @@ export function AddonsTab({ onOpen }: { onOpen: (id: string) => void }) {
               onOpen={() => onOpen(p.id)}
               status={
                 <>
-                  <Badge tone={p.isActive ? 'success' : 'neutral'}>
+                  <Badge status tone={p.isActive ? 'success' : 'neutral'}>
                     {!p.isActive ? 'Arquivado' : p.isPublic ? 'Vendendo' : 'Interno'}
                   </Badge>
                   {!offered.length && <span className="text-xs text-muted-foreground">Sem adicionais</span>}

@@ -272,7 +272,7 @@ export default function ConsultationDetailPage() {
         title={c.subject}
         badges={
           <>
-            <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
+            <Badge status tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>
               {c.status === 'ACTIVE' ? 'Ativo' : 'Encerrado'}
             </Badge>
             <WaitingBadge waitingOn={c.status === 'ACTIVE' ? c.waitingOn : null} since={c.waitingSince} />

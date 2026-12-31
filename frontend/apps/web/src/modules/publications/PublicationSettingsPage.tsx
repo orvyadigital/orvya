@@ -171,17 +171,23 @@ export default function PublicationSettingsPage() {
                   width: COLUMN_WIDTH.status,
                   render: (r) =>
                     !r.isActive ? (
-                      <Badge>Inativa</Badge>
+                      <Badge status>Inativa</Badge>
                     ) : new Date(r.activeFrom) > new Date() ? (
-                      <Badge tone="warning">Ativa a partir de {dateTime(r.activeFrom)}</Badge>
+                      <Badge status tone="warning">
+                        Ativa a partir de {dateTime(r.activeFrom)}
+                      </Badge>
                     ) : r.lastError ? (
                       <span
                         title={r.lastErrorAt ? `${r.lastError} (${dateTime(r.lastErrorAt)})` : r.lastError}
                       >
-                        <Badge tone="danger">Falha na captura</Badge>
+                        <Badge status tone="danger">
+                          Falha na captura
+                        </Badge>
                       </span>
                     ) : (
-                      <Badge tone="success">Ativa</Badge>
+                      <Badge status tone="success">
+                        Ativa
+                      </Badge>
                     ),
                 },
               ]}

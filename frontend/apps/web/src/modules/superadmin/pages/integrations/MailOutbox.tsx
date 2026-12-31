@@ -96,7 +96,9 @@ export function MailOutbox() {
       header: 'Situação',
       width: COLUMN_WIDTH.status,
       render: (row) => (
-        <Badge tone={STATUS[row.status]?.tone ?? 'neutral'}>{STATUS[row.status]?.label ?? row.status}</Badge>
+        <Badge status tone={STATUS[row.status]?.tone ?? 'neutral'}>
+          {STATUS[row.status]?.label ?? row.status}
+        </Badge>
       ),
     },
     {
