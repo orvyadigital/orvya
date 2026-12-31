@@ -6,4 +6,4 @@ export { cn } from 'cn';
  * de toque cresce por uma camada invisível, sem mudar o desenho.
  */
 export const closeButtonClass =
-  'close-button relative pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5';
+  'close-button relative rounded-full! border-transparent! bg-transparent! hover:bg-secondary! [&_:is(svg,[data-symbol])]:size-[27px]! pointer-coarse:before:absolute pointer-coarse:before:-inset-1.5';
