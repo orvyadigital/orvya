@@ -162,6 +162,7 @@ export function ActivityAttachments({
               onChange={choose}
               {...UPLOAD_LIMITS}
               buttonLabel="Enviar do computador"
+              icon="upload"
               disabled={locked}
               className={`${tabAction} [&_[data-symbol]]:size-3.5!`}
             />
