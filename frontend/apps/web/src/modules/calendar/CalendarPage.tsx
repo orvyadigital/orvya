@@ -58,9 +58,8 @@ import { AddActionButton } from '@/components/AddButton';
 /* Classes compartilhadas da agenda (doc 01 §3.4; doc 02 §4.17; screenshot 12). */
 /** Borda ao redor da grade da semana e do mês; o cabeçalho com a data e as setas fica de fora. */
 const gridFrame = 'overflow-hidden rounded-none border border-border';
-/** Fundo claro com a cor do tipo da atividade (`--type-color`) e borda de 1,5 px num cinza mais claro que o da grade. */
-const typeTint =
-  'border-[1.5px]! border-solid border-[color-mix(in_srgb,var(--border)_60%,var(--background))]! bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))]';
+/** Fundo claro com a cor do tipo da atividade (`--type-color`). */
+const typeTint = 'bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))]';
 /** Atividade sem horário (linha "Dia todo" e mês). */
 /** Hover das atividades: mantém o fundo da cor do tipo, um pouco mais escuro. */
 const chipHover =
@@ -71,8 +70,8 @@ const chipEv = cn(
   typeTint,
 );
 /**
- * Atividade no mês e no "Dia todo" do dia e da semana: pílula com borda cinza-clara (31/12/2026, pedido do dono; antes,
- * cantos de 6 px, sem borda), com texto menor.
+ * Atividade no mês e no "Dia todo" do dia e da semana: pílula (31/12/2026, pedido do dono; antes, cantos de 6 px), com
+ * texto menor.
  */
 const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-full! py-1 text-xs md:text-xs');
 const strike = 'text-muted-foreground line-through';

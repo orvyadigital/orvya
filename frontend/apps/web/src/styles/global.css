@@ -1026,11 +1026,25 @@ button[aria-current='date']:hover {
   color: var(--foreground);
   font-weight: 500;
 }
+/* No hover, o sublinhado de 1,5 px num cinza mais claro que o texto, que aparece aos poucos, como o dos títulos das listas
+   (31/12/2026, pedido do dono). As concluídas e canceladas ficam só com o risco. */
+:is(a, button):not(.line-through) > .activity-title.calendar-activity-title,
+:is(a, button):not(.line-through) > span > .activity-title.calendar-activity-title {
+  text-decoration: underline 1.5px transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 350ms ease;
+}
+:is(a, button):not(.line-through):is(:hover, :focus-visible) > .activity-title.calendar-activity-title,
+:is(a, button):not(.line-through):is(:hover, :focus-visible)
+  > span
+  > .activity-title.calendar-activity-title {
+  text-decoration-color: color-mix(in srgb, currentColor 60%, var(--background));
+}
 .line-through > .activity-title.calendar-activity-title {
   color: inherit;
 }
 :is(a, button).activity-title:is(:hover, :focus-visible),
-:is(a, button):is(:hover, :focus-visible) .activity-title {
+:is(a, button):is(:hover, :focus-visible) .activity-title:not(.calendar-activity-title) {
   text-decoration-line: underline;
 }
 /* Cabeçalhos de listas e tabelas, no app e no Super Admin: 12 px (desde 07/12/2026; antes 11) no Semibold (600; de 17/12/2026 até
