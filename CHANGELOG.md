@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## [3.16.0] — 30/12/2026
+
+- Entrar, criar conta, recuperar senha e convite: telas com novo desenho, mais compactas, com as novidades do Orvya ao lado.
+- Entrar: informe primeiro o e-mail; a senha aparece em seguida.
+- Entrar e criar conta: botões do Google e da Apple lado a lado.
+- Telas de acesso: atalhos para o WhatsApp e as redes sociais do Orvya.
+
 ## [3.15.0] — 30/12/2026
 
 - Orvya IA: faça pelo chat o que antes só dava na tela, sempre com a sua confirmação antes de gravar ou enviar.
