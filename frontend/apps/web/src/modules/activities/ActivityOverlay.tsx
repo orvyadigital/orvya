@@ -610,7 +610,7 @@ function MetaList({ children }: { children: ReactNode }) {
       className={cn(
         'm-0',
         inline
-          ? '-mx-2 flex max-w-2xl! flex-col gap-1'
+          ? '-mx-2 flex max-w-2xl! flex-col'
           : 'grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5',
       )}
     >
@@ -621,7 +621,8 @@ function MetaList({ children }: { children: ReactNode }) {
 
 /**
  * Um dado da atividade. Na janela, "Rótulo: valor" numa linha de 20 px da grade, com 2 px entre as linhas. Na página, o
- * ícone e o rótulo à esquerda, o valor à direita e a moldura da linha no hover.
+ * ícone e o rótulo à esquerda e o valor à direita. O que se edita abre com o clique na linha inteira, que ganha a moldura
+ * no hover: a área do botão do valor cobre a linha, e ele continua um só para o teclado e o leitor de tela.
  */
 function Meta({ label, children }: { label: string; children: ReactNode }) {
   const inline = useContext(InlineContext);
@@ -629,17 +630,18 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
     'm-0 flex min-h-5 min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground [&_button]:h-5 [&_button]:max-w-full [&_button]:whitespace-normal';
   if (inline)
     return (
-      <div className="flex min-h-10 items-center gap-3 rounded-lg border border-transparent px-2 py-2 hover:border-border">
+      <div className="relative flex min-h-8 items-center gap-3 rounded-lg border border-transparent px-2 py-1 has-[button[aria-expanded=true]]:border-border has-[button[aria-haspopup]]:hover:border-border">
         <dt className="flex shrink-0 items-center gap-3 text-sm font-normal text-foreground">
           <Icon name={META_ICON[label] ?? 'info-circle'} className="shrink-0 text-muted-foreground" />
           {label}
         </dt>
         {/* A linha inteira para o valor, senão ele quebra; sem o calendário e a seta dos campos, todos terminam na mesma
-            margem (o fundo no hover mostra os que se editam). */}
+            margem (a moldura no hover mostra os que se editam). */}
         <dd
           className={cn(
             value,
-            'flex-1 justify-end text-right text-foreground/85 [&_.badge-plain>[data-symbol]]:hidden!',
+            'flex-1 justify-end text-right text-foreground/85 [&_.badge-plain>[data-symbol]]:hidden! [&_button.badge-plain]:bg-transparent!',
+            '[&_button[aria-haspopup]]:after:absolute [&_button[aria-haspopup]]:after:inset-0 [&_button[aria-haspopup]]:after:rounded-lg',
           )}
         >
           {children}

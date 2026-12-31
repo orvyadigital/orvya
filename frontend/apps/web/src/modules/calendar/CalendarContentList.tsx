@@ -74,7 +74,8 @@ export function CalendarContentList({
     <ul
       ref={list}
       aria-label="Atividades"
-      className="relative m-0 flex max-h-72 list-none flex-col gap-2.5 overflow-y-auto p-px xl:max-h-[calc(100dvh-var(--shell-header-h)-7rem)]"
+      // A barra fica sempre à vista, no espaço entre os cartões e a atividade, sem encostar neles.
+      className="visible-scrollbar relative m-0 flex max-h-72 list-none flex-col gap-2.5 overflow-y-scroll py-px pr-2 pl-px xl:-mr-3.5 xl:max-h-[calc(100dvh-var(--shell-header-h)-7rem)]"
     >
       {items.map((a) => {
         const current = a.id === selected;
@@ -107,7 +108,7 @@ export function CalendarContentList({
                 <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
                   <span
                     className={cn(
-                      'line-clamp-2 max-w-full text-sm font-semibold [overflow-wrap:anywhere] text-primary-text',
+                      'line-clamp-2 max-w-full text-sm font-semibold [overflow-wrap:anywhere] text-foreground',
                       a.status === 'DONE' && 'line-through',
                     )}
                   >
