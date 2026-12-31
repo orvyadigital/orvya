@@ -42,7 +42,7 @@ const openList = (answers = {}, options = {}) =>
       ...answers,
     },
     {
-      others: ['contatos/[id]/index', 'contatos/[id]/editar', 'contatos/novo', 'contatos/mensagem'],
+      others: ['contatos/[id]/index', 'contatos/[id]/editar', 'contatos/novo'],
       ...options,
     },
   );
@@ -121,17 +121,19 @@ test('abrir uma visão troca todos os filtros', async () => {
   expect(await screen.findByText('Etiquetas: VIP')).toBeTruthy();
 });
 
-test('segurar a linha oferece cada número para ligar, sem o fax, e o WhatsApp vai para a mensagem', async () => {
+test('segurar a linha oferece cada número para ligar, sem o fax, e para o WhatsApp', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await openList();
   await screen.findByText('Ana Souza Lima');
-  const menus = chooseFromMenus(`Ligar para ${MOBILE}`, 'WhatsApp');
+  const menus = chooseFromMenus(`Ligar para ${MOBILE}`, `WhatsApp para ${WHATSAPP}`);
   await hold();
   expect(menus[0].options).toEqual([
     `Ligar para ${MOBILE}`,
     `Ligar para ${WHATSAPP}`,
-    'WhatsApp',
-    'Enviar e-mail',
+    `WhatsApp para ${MOBILE}`,
+    `WhatsApp para ${WHATSAPP}`,
+    'Enviar e-mail para ana.lima@exemplo.com.br',
+    'Enviar e-mail para ana@arquitetura.exemplo.com.br',
     'Editar',
     'Excluir',
   ]);
@@ -139,8 +141,7 @@ test('segurar a linha oferece cada número para ligar, sem o fax, e o WhatsApp v
   expect(open).toHaveBeenCalledWith('tel:11987654321');
 
   await hold();
-  await waitFor(() => expect(screen).toHavePathname('/contatos/mensagem'));
-  expect(screen).toHaveSearchParams({ contato: 'c-ana', contatoNome: 'Ana Souza Lima', canal: 'whatsapp' });
+  expect(open).toHaveBeenLastCalledWith('https://wa.me/5511912345678');
 });
 
 test('com um número só, o menu diz "Ligar" e já liga', async () => {
@@ -149,7 +150,14 @@ test('com um número só, o menu diz "Ligar" e já liga', async () => {
   await screen.findByText('Ana Souza Lima');
   const menus = chooseFromMenus('Ligar');
   await hold();
-  expect(menus[0].options).toEqual(['Ligar', 'WhatsApp', 'Enviar e-mail', 'Editar', 'Excluir']);
+  expect(menus[0].options).toEqual([
+    'Ligar',
+    'WhatsApp',
+    'Enviar e-mail para ana.lima@exemplo.com.br',
+    'Enviar e-mail para ana@arquitetura.exemplo.com.br',
+    'Editar',
+    'Excluir',
+  ]);
   expect(open).toHaveBeenCalledWith('tel:11987654321');
 });
 
@@ -206,8 +214,10 @@ test('sem permissão no contato, não oferece editar nem excluir', async () => {
   expect(menus[0].options).toEqual([
     `Ligar para ${MOBILE}`,
     `Ligar para ${WHATSAPP}`,
-    'WhatsApp',
-    'Enviar e-mail',
+    `WhatsApp para ${MOBILE}`,
+    `WhatsApp para ${WHATSAPP}`,
+    'Enviar e-mail para ana.lima@exemplo.com.br',
+    'Enviar e-mail para ana@arquitetura.exemplo.com.br',
   ]);
 });
 

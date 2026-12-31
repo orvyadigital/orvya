@@ -42,9 +42,9 @@ export function ContactHeader({ contact }: { contact: Contact }) {
 
 /** Falar com o contato num toque. Sem o dado no cadastro, o botão fica apagado. */
 function QuickActions({ contact }: { contact: Contact }) {
-  const { call, whatsapp, email, message } = useContactActions(contact);
+  const { call, whatsapp, email } = useContactActions(contact);
   const chat = useWhatsAppSend();
-  // Com número conectado, o toque já abre a conversa no Orvya; sem ele, o formulário leva ao aplicativo.
+  // Com número conectado, o toque já abre a conversa no Orvya; sem ele, abre o aplicativo do WhatsApp.
   const talk =
     chat.available && whatsapp.length > 0
       ? {
@@ -57,7 +57,6 @@ function QuickActions({ contact }: { contact: Contact }) {
       <QuickAction icon="phone" label="Ligar" {...buttonOf(call)} missing="Sem telefone no cadastro" />
       <QuickAction icon="whatsapp" label="WhatsApp" {...talk} missing="Sem celular com DDD no cadastro" />
       <QuickAction icon="envelope" label="E-mail" {...buttonOf(email)} missing="Sem e-mail no cadastro" />
-      {message && <QuickAction icon="paper-plane" label="Mensagem" onPress={message} />}
       {chat.sheet}
     </View>
   );

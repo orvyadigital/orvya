@@ -40,14 +40,7 @@ const openContact = (
     },
     {
       me,
-      others: [
-        'contatos/index',
-        'contatos/[id]/editar',
-        'contatos/mensagem',
-        'processos/novo',
-        'honorarios/novo',
-        'agenda',
-      ],
+      others: ['contatos/index', 'contatos/[id]/editar', 'processos/novo', 'honorarios/novo', 'agenda'],
     },
   );
 
@@ -126,27 +119,22 @@ test('os dados se copiam com um toque e cada canal abre o próprio aplicativo', 
   );
 
   await fireEvent.press(screen.getByRole('button', { name: 'WhatsApp para (11) 91234-5678' }));
-  expect(screen).toHavePathname('/contatos/mensagem');
-  expect(screen).toHaveSearchParams({
-    contato: 'c-ana',
-    contatoNome: 'Ana Souza Lima',
-    canal: 'whatsapp',
-    para: '(11) 91234-5678',
-  });
+  expect(open).toHaveBeenLastCalledWith('https://wa.me/5511912345678');
 });
 
-test('com mais de um número, "Ligar" abre a lista deles no próprio botão', async () => {
+test('com mais de um número ou endereço, "Ligar", "WhatsApp" e "E-mail" abrem a lista no próprio botão', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await openContact();
-  const menus = chooseFromMenus('(11) 91234-5678');
+  const menus = chooseFromMenus('(11) 91234-5678', '(11) 91234-5678', 'ana.lima@exemplo.com.br');
   await fireEvent.press(await screen.findByRole('button', { name: 'Ligar' }));
   // O fax não recebe ligação.
   expect(menus[0].options).toEqual(['(11) 98765-4321', '(11) 91234-5678']);
   expect(open).toHaveBeenLastCalledWith('tel:11912345678');
-  // O WhatsApp vai direto: quem escolhe o número é o formulário da mensagem.
   await fireEvent.press(screen.getByRole('button', { name: 'WhatsApp' }));
-  expect(screen).toHavePathname('/contatos/mensagem');
-  expect(menus).toHaveLength(1);
+  expect(menus[1].options).toEqual(['(11) 98765-4321', '(11) 91234-5678']);
+  expect(open).toHaveBeenLastCalledWith('https://wa.me/5511912345678');
+  await fireEvent.press(screen.getByRole('button', { name: 'E-mail' }));
+  expect(open).toHaveBeenLastCalledWith('mailto:ana.lima@exemplo.com.br');
 });
 
 test('as seções do web, com as quantidades, e a seção pedida no endereço', async () => {

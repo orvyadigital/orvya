@@ -171,17 +171,6 @@ export const CONTEXT = {
   ],
 };
 
-export const TEMPLATES = [
-  {
-    id: 'tpl-novidade',
-    kind: 'TEMPLATE',
-    name: 'Novidade no processo',
-    subject: 'Novidade: {{processo.titulo}}',
-    body: 'Olá, {{cliente.nome}}. Novidade em {{processo.titulo}}.',
-  },
-  { id: 'tpl-docs', kind: 'QUICK', name: 'Pedir documentos', subject: null, body: 'Envie uma foto do RG.' },
-];
-
 export const MESSAGES = [
   {
     id: 'msg-1',

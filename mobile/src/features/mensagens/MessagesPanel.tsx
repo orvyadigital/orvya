@@ -2,14 +2,13 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Badge, Counter } from '@/components/Badge';
-import { Button } from '@/components/Button';
 import { Icon } from '@/components/Icon';
 import { MenuGroup, MenuRow, Row, RowMeta, RowText } from '@/components/Row';
 import { ListHeader, PagedList } from '@/components/Screen';
 import { Sheet } from '@/components/Sheet';
 import { EmptyState } from '@/components/States';
 import { Text } from '@/components/Text';
-import { openForm, type RecordRef } from '@/features/comum/context';
+import type { RecordRef } from '@/features/comum/context';
 import { spoken } from '@/features/contatos/labels';
 import { useConversations } from '@/features/whatsapp/api';
 import type { Conversation } from '@/features/whatsapp/types';
@@ -17,17 +16,16 @@ import { usePerms } from '@/lib/auth';
 import { dateTime, plural, relative } from '@/lib/format';
 import { useRefetchOnFocus } from '@/lib/lists';
 import { colors, space } from '@/theme';
-import { useMatterRecipients, useMessages } from './queries';
+import { useMessages } from './queries';
 import { CHANNEL_LABEL, messageStatus, type ContactMessage } from './types';
 
-/** E-mails e conversas de WhatsApp com o cliente, com "Enviar mensagem". Ocupa a área que recebe e rola sozinho. */
+/**
+ * Conversas do WhatsApp com o cliente e o histórico do que o escritório mandou pelo antigo "Enviar mensagem", só para
+ * consulta. Ocupa a área que recebe e rola sozinho.
+ */
 export function MessagesPanel({ contact, matter }: { contact?: RecordRef; matter?: RecordRef }) {
-  const perms = usePerms();
   const list = useMessages(matter ? { matterId: matter.id } : { contactId: contact?.id });
   useRefetchOnFocus(list.query);
-  // No processo, a mensagem vai para uma das partes; sem partes, não há para quem enviar.
-  const recipients = useMatterRecipients(contact ? undefined : matter?.id);
-  const canSend = !perms.readOnly && (!!contact || !!recipients.data?.length);
   const chats = useChats({ contact, matter });
   const [shown, setShown] = useState<ContactMessage | null>(null);
   const [open, setOpen] = useState(false);
@@ -38,17 +36,6 @@ export function MessagesPanel({ contact, matter }: { contact?: RecordRef; matter
         onRefresh={() => Promise.all([list.query.refetch(), ...(chats.enabled ? [chats.refetch()] : [])])}
         header={
           <ListHeader>
-            <View style={styles.intro}>
-              <Text tone="muted" style={styles.introText}>
-                E-mails e conversas de WhatsApp com o cliente, um por vez.
-              </Text>
-              {canSend && (
-                <Button
-                  title="Enviar mensagem"
-                  onPress={() => openForm('/contatos/mensagem', { contact, matter })}
-                />
-              )}
-            </View>
             <Chats conversations={chats.items} />
           </ListHeader>
         }
@@ -63,13 +50,12 @@ export function MessagesPanel({ contact, matter }: { contact?: RecordRef; matter
           />
         )}
         empty={
-          <EmptyState
-            illustration="inbox"
-            title="Nenhuma mensagem enviada"
-            description={
-              canSend ? 'Envie e-mails ou abra conversas de WhatsApp com o cliente por aqui.' : undefined
-            }
-          />
+          // Com conversa do WhatsApp logo acima, não falta mensagem.
+          chats.items.length > 0 ? (
+            <View />
+          ) : (
+            <EmptyState illustration="inbox" title="Nenhuma mensagem com o cliente" />
+          )
         }
       />
       <MessageSheet message={shown} open={open} inMatter={!!matter} onClose={() => setOpen(false)} />
@@ -213,8 +199,6 @@ function MessageSheet({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  intro: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.md },
-  introText: { flexGrow: 1, flexBasis: 160, flexShrink: 1 },
   icon: { marginTop: 1 },
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   message: { gap: space.lg, paddingHorizontal: space.lg, paddingBottom: space.sm },

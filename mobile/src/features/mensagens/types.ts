@@ -2,15 +2,6 @@ import type { BadgeTone } from '@/components/Badge';
 
 export type MessageChannel = 'EMAIL' | 'WHATSAPP';
 
-/** Modelo com assunto e texto (`TEMPLATE`) ou resposta rápida, só o texto (`QUICK`). */
-export interface MessageTemplate {
-  id: string;
-  kind: 'TEMPLATE' | 'QUICK';
-  name: string;
-  subject: string | null;
-  body: string;
-}
-
 /** Item de GET /messages. */
 export interface ContactMessage {
   id: string;
@@ -25,7 +16,7 @@ export interface ContactMessage {
   matter: { id: string; title: string } | null;
 }
 
-/** Para quem dá para enviar: endereços do cadastro e processos do contato que a pessoa vê. */
+/** Endereços do cadastro e processos do contato que a pessoa vê. */
 export interface MessageContext {
   contact: { id: string; name: string };
   /** O cliente pediu para não receber e-mails. */
@@ -37,10 +28,6 @@ export interface MessageContext {
 }
 
 export const CHANNEL_LABEL: Record<MessageChannel, string> = { EMAIL: 'E-mail', WHATSAPP: 'WhatsApp' };
-
-export const MAX_SUBJECT = 200;
-/** O texto do WhatsApp vai no endereço da conversa: longo demais, o aplicativo corta. */
-export const MAX_BODY: Record<MessageChannel, number> = { EMAIL: 5000, WHATSAPP: 2000 };
 
 const UNKNOWN = { label: 'Sem situação', tone: 'neutral' } as const;
 

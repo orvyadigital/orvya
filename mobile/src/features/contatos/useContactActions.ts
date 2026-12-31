@@ -2,7 +2,6 @@ import { router, type Href } from 'expo-router';
 import { Linking } from 'react-native';
 import type { MenuAction, MenuContent } from '@/components/Menu';
 import { useToast } from '@/components/Toast';
-import { openForm } from '@/features/comum/context';
 import { whatsAppNumber } from '@/features/mensagens/whatsapp';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -27,7 +26,7 @@ export const buttonOf = (items: MenuAction[]): { onPress?: () => void; menu?: Me
 
 /**
  * O que dá para fazer com um contato, na lista e na ficha. Falta a ação que a pessoa não pode fazer. `call`, `whatsapp` e
- * `email` trazem um item por número ou endereço, e nenhum quando o cadastro não tem o dado.
+ * `email` abrem o aplicativo do aparelho: um item por número ou endereço, e nenhum quando o cadastro não tem o dado.
  */
 export function useContactActions(contact: ContactListItem) {
   const perms = usePerms();
@@ -38,10 +37,6 @@ export function useContactActions(contact: ContactListItem) {
   const chats = phones.filter(({ number }) => whatsAppNumber(number));
   const emails = contact.emails.filter(({ address }) => address);
   const open = (url: string, failure: string) => void Linking.openURL(url).catch(() => toast.error(failure));
-  // Mensagens passam pelo Orvya, que as guarda no histórico. Só para consulta, nada pode ser gravado: abre o aplicativo.
-  const compose = (canal?: string, para?: string) =>
-    openForm('/contatos/mensagem', { contact: { id, label: name } }, { canal, para });
-
   const restore = async () => {
     const notice = toast.loading('Restaurando…');
     try {
@@ -60,28 +55,14 @@ export function useContactActions(contact: ContactListItem) {
     ),
   );
 
-  // Pelo Orvya, há um item só: o número ou o endereço se escolhe no formulário da mensagem.
-  const whatsapp: MenuAction[] = perms.readOnly
-    ? eachPhone(chats, (number) =>
-        open(`https://wa.me/${whatsAppNumber(number)}`, 'Não foi possível abrir o WhatsApp.'),
-      )
-    : chats.length > 0
-      ? [
-          {
-            label: 'WhatsApp',
-            onPress: () => compose('whatsapp', chats.length === 1 ? chats[0].number : undefined),
-          },
-        ]
-      : [];
+  const whatsapp = eachPhone(chats, (number) =>
+    open(`https://wa.me/${whatsAppNumber(number)}`, 'Não foi possível abrir o WhatsApp.'),
+  );
 
-  const email: MenuAction[] = perms.readOnly
-    ? emails.map(({ address }) => ({
-        label: address,
-        onPress: () => open(`mailto:${address}`, 'Não foi possível abrir o aplicativo de e-mail.'),
-      }))
-    : emails.length > 0
-      ? [{ label: 'E-mail', onPress: () => compose('email') }]
-      : [];
+  const email: MenuAction[] = emails.map(({ address }) => ({
+    label: address,
+    onPress: () => open(`mailto:${address}`, 'Não foi possível abrir o aplicativo de e-mail.'),
+  }));
 
   /** `true` quando excluiu. */
   const remove = async () => {
@@ -111,7 +92,6 @@ export function useContactActions(contact: ContactListItem) {
     call,
     whatsapp,
     email,
-    message: perms.readOnly ? undefined : () => compose(),
     edit:
       contact.canEdit && !perms.readOnly ? () => router.push(`/contatos/${id}/editar` as Href) : undefined,
     remove: contact.canDelete && !perms.readOnly ? remove : undefined,
