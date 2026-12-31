@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { MouseEvent, ReactNode } from 'react';
 import {
-  Banner,
   Button,
   Counter,
   Dropdown,
@@ -225,27 +224,30 @@ function PushInvite() {
   const [hidden, setHidden] = useStoredFlag(DISMISSED, false);
   if (hidden || push !== 'off') return null;
   return (
-    <Banner
-      tone="gray"
-      icon={<Icon name="bell" className="size-5 text-muted-foreground" />}
-      title="Receba notificações de novas mensagens"
-      action={
-        <span className="flex items-center gap-1">
-          <Button size="sm" variant="outline" loading={toggle.isPending} onClick={() => toggle.mutate(true)}>
-            Ativar
-          </Button>
-          <IconButton
-            label="Dispensar"
-            variant="ghost"
-            size="icon-sm"
-            className="no-fill wa-mini-button"
-            onClick={() => setHidden(true)}
-          >
-            <Icon name="times" />
-          </IconButton>
-        </span>
-      }
-    />
+    <section
+      aria-label="Notificações"
+      className="flex items-start gap-3 rounded-lg border border-border bg-muted py-3 pr-2 pl-4"
+    >
+      {/* Sino e X na altura da primeira linha do título (31/12/2026, pedido do dono). */}
+      <Icon name="bell" className="size-6! shrink-0 text-muted-foreground" />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <p className="m-0 text-sm leading-6 font-semibold text-foreground">
+          Receba notificações de novas mensagens
+        </p>
+        <Button size="sm" variant="outline" loading={toggle.isPending} onClick={() => toggle.mutate(true)}>
+          Ativar
+        </Button>
+      </div>
+      <IconButton
+        label="Dispensar"
+        variant="ghost"
+        size="icon-sm"
+        className="no-fill wa-mini-button -mt-0.5"
+        onClick={() => setHidden(true)}
+      >
+        <Icon name="times" />
+      </IconButton>
+    </section>
   );
 }
 
