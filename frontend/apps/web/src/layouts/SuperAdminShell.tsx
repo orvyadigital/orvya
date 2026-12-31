@@ -524,7 +524,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
       <main
         id="conteudo"
         tabIndex={-1}
-        className="mx-auto w-full max-w-[120rem] min-w-0 flex-1 p-[clamp(1rem,3.5vw,4.5rem)] outline-none has-[>[data-full-bleed]]:max-w-none has-[>[data-full-bleed]]:p-0"
+        className="mx-auto w-full max-w-[120rem] min-w-0 flex-1 px-[clamp(1rem,3.5vw,4.5rem)] py-4 outline-none md:py-6 lg:py-8 has-[>[data-full-bleed]]:max-w-none has-[>[data-full-bleed]]:p-0"
       >
         <RecoveryBoundary>
           <Suspense fallback={<RouteProgress />}>
