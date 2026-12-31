@@ -710,23 +710,22 @@ export default function CalendarPage() {
       {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
           setas), a linha que o "Filtrar" abre e as atividades. */}
-      <div className="flex min-w-0 items-start gap-6">
-        {prefs.panel && (
-          <CalendarSidePanel
-            date={date}
-            range={timeGrid && !overdueMode ? { from: days[0], to: days.at(-1)! } : undefined}
-            onDate={(next) => setParam({ date: next, ...(overdueMode ? { status: null } : {}) })}
-            types={types}
-            onTypes={(next) => apply({ types: next.length ? next : [...ACTIVITY_TYPES] })}
-            holidays={prefs.holidays}
-            onHolidays={prefs.setHolidays}
-            members={[...activeMembers]
-              .sort((a, b) => Number(b.userId === me.user.id) - Number(a.userId === me.user.id))
-              .map((m) => ({ id: m.userId, name: m.name, me: m.userId === me.user.id }))}
-            people={people}
-            onPeople={(next) => apply({ people: next })}
-          />
-        )}
+      <div className="flex min-w-0 items-start">
+        <CalendarSidePanel
+          open={prefs.panel}
+          date={date}
+          range={timeGrid && !overdueMode ? { from: days[0], to: days.at(-1)! } : undefined}
+          onDate={(next) => setParam({ date: next, ...(overdueMode ? { status: null } : {}) })}
+          types={types}
+          onTypes={(next) => apply({ types: next.length ? next : [...ACTIVITY_TYPES] })}
+          holidays={prefs.holidays}
+          onHolidays={prefs.setHolidays}
+          members={[...activeMembers]
+            .sort((a, b) => Number(b.userId === me.user.id) - Number(a.userId === me.user.id))
+            .map((m) => ({ id: m.userId, name: m.name, me: m.userId === me.user.id }))}
+          people={people}
+          onPeople={(next) => apply({ people: next })}
+        />
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles do calendário">
             {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}

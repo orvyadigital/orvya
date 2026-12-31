@@ -22,6 +22,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * grade e as pessoas. Grava nos mesmos filtros do "Filtrar"; abaixo de 1280 px, quem navega é o período da barra.
  */
 export function CalendarSidePanel({
+  open,
   date,
   range,
   onDate,
@@ -33,6 +34,7 @@ export function CalendarSidePanel({
   people,
   onPeople,
 }: {
+  open: boolean;
   date: string;
   range?: { from: string; to: string };
   onDate: (iso: string) => void;
@@ -45,52 +47,63 @@ export function CalendarSidePanel({
   onPeople: (people: string[]) => void;
 }) {
   return (
+    // Abre e recolhe pela largura, com os 24 px até a grade dentro dela; o conteúdo não se espreme no caminho. Recolhido,
+    // fica fora do Tab e dos leitores de tela.
     <aside
       aria-label="Painel do calendário"
-      className="flex w-56 shrink-0 flex-col gap-5 max-xl:hidden [&_.rdp-root]:px-0 [&_.rdp-root]:pt-0"
+      inert={!open}
+      data-state={open ? 'open' : 'closed'}
+      className={cn(
+        'shrink-0 overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out motion-reduce:transition-none max-xl:hidden',
+        open ? 'w-62' : 'invisible w-0 opacity-0',
+      )}
     >
-      <MiniCalendar value={date} range={range} onSelect={onDate} />
-      <Section title="Mostrar">
-        <div className="flex flex-col gap-3 px-2 pt-1">
-          {ACTIVITY_TYPES.map((type) => (
+      <div className="flex w-56 flex-col gap-5 [&_.rdp-root]:px-0 [&_.rdp-root]:pt-0">
+        <MiniCalendar value={date} range={range} onSelect={onDate} />
+        <Section title="Mostrar">
+          <div className="flex flex-col gap-3 px-2 pt-1">
+            {ACTIVITY_TYPES.map((type) => (
+              <Checkbox
+                key={type}
+                label={TYPE_PLURAL[type]}
+                checked={types.includes(type)}
+                onCheckedChange={(checked) =>
+                  onTypes(ACTIVITY_TYPES.filter((t) => (t === type ? checked === true : types.includes(t))))
+                }
+              />
+            ))}
             <Checkbox
-              key={type}
-              label={TYPE_PLURAL[type]}
-              checked={types.includes(type)}
-              onCheckedChange={(checked) =>
-                onTypes(ACTIVITY_TYPES.filter((t) => (t === type ? checked === true : types.includes(t))))
-              }
+              label="Feriados"
+              checked={holidays}
+              onCheckedChange={(checked) => onHolidays(checked === true)}
             />
-          ))}
-          <Checkbox
-            label="Feriados"
-            checked={holidays}
-            onCheckedChange={(checked) => onHolidays(checked === true)}
-          />
-        </div>
-      </Section>
-      {members.length > 1 && (
-        <Section title="Pessoas">
-          <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-            {members.map((m) => {
-              const selected = people.includes(m.id);
-              return (
-                <ShadButton
-                  key={m.id}
-                  variant={null}
-                  aria-pressed={selected}
-                  className={cn(row, 'shrink-0', selected && 'bg-muted')}
-                  onClick={() => onPeople(selected ? people.filter((id) => id !== m.id) : [...people, m.id])}
-                >
-                  <Avatar size="sm" name={m.name} me={m.me} decorative />
-                  <span className="min-w-0 flex-1 truncate">{m.me ? `${m.name} (eu)` : m.name}</span>
-                  {selected && <Icon name="check" className="shrink-0" />}
-                </ShadButton>
-              );
-            })}
           </div>
         </Section>
-      )}
+        {members.length > 1 && (
+          <Section title="Pessoas">
+            <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+              {members.map((m) => {
+                const selected = people.includes(m.id);
+                return (
+                  <ShadButton
+                    key={m.id}
+                    variant={null}
+                    aria-pressed={selected}
+                    className={cn(row, 'shrink-0', selected && 'bg-muted')}
+                    onClick={() =>
+                      onPeople(selected ? people.filter((id) => id !== m.id) : [...people, m.id])
+                    }
+                  >
+                    <Avatar size="sm" name={m.name} me={m.me} decorative />
+                    <span className="min-w-0 flex-1 truncate">{m.me ? `${m.name} (eu)` : m.name}</span>
+                    {selected && <Icon name="check" className="shrink-0" />}
+                  </ShadButton>
+                );
+              })}
+            </div>
+          </Section>
+        )}
+      </div>
     </aside>
   );
 }
