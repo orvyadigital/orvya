@@ -194,8 +194,8 @@
 }
 .captain-panel-button[data-icon-only] > :is(svg, .app-icon),
 .captain-panel-button[data-icon-only] > .app-icon > svg {
-  width: 16px !important;
-  height: 16px !important;
+  width: 20px !important;
+  height: 20px !important;
 }
 .captain-panel-button[data-plain] {
   border-color: transparent;

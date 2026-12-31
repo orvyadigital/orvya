@@ -185,11 +185,11 @@
     width: 100% !important;
     height: 100% !important;
   }
-  /* No chat do Orvya IA, no tamanho dos botões circulares das listas: 32 px, com o ícone de 16 px (31/12/2026, pedido do
+  /* No chat do Orvya IA, no tamanho dos botões circulares das listas: 32 px, com o ícone de 20 px (31/12/2026, pedido do
      dono). No toque, seguem com 40 px. */
   .captain-breeze .wa-head-button > :is(.app-icon, svg) {
-    width: 16px !important;
-    height: 16px !important;
+    width: 20px !important;
+    height: 20px !important;
   }
   @media not (pointer: coarse) {
     .captain-breeze .wa-head-button[data-slot] {
