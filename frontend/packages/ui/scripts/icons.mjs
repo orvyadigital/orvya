@@ -310,7 +310,12 @@ if (!folder) throw new Error('Informe a pasta icons/ do pacote lucide-static.');
 const source = lucide(folder);
 
 const entries = [];
-for (const [name, symbol] of Object.entries(SYMBOLS)) entries.push([name, source.load(symbol)]);
+// O desenho do Wi-Fi não ocupa o meio da grade: a moldura de cada um acompanha o desenho, para ficar centralizado.
+const FRAMES = { wifi: '1 1.5 22 22', 'wifi-2': '1 4 22 22' };
+for (const [name, symbol] of Object.entries(SYMBOLS)) {
+  const icon = source.load(symbol);
+  entries.push([name, FRAMES[name] ? { ...icon, viewBox: FRAMES[name] } : icon]);
+}
 for (const [name, icon] of Object.entries(BRANDS)) entries.push([name, icon]);
 
 entries.sort(([a], [b]) => (a < b ? -1 : 1));

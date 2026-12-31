@@ -1040,7 +1040,6 @@ export const ICON_PATHS = {
     d: 'M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9zM12.769 13.919a.42 .42 0 0 0 .51-.127l.149-.196A.84 .84 0 0 1 14.1 13.26h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.84 .84A7.56 7.56 0 0 1 7.8 8.64a.84 .84 0 0 1 .84-.84h1.26a.84 .84 0 0 1 .84 .84v1.26a.84 .84 0 0 1-.336 .672l-.197 .147a.42 .42 0 0 0-.122 .518a5.88 5.88 0 0 0 2.684 2.682',
     stroke: true,
   },
-  // O desenho do Wi-Fi não ocupa o meio da grade: a moldura de cada um acompanha o desenho, para ficar centralizado.
   wifi: {
     viewBox: '1 1.5 22 22',
     d: 'M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.859a10 10 0 0 1 14 0M8.5 16.429a5 5 0 0 1 7 0',
