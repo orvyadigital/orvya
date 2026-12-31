@@ -301,9 +301,12 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   flex: none;
   align-items: center;
   justify-content: center;
+}
+.captain-launcher-mark .oia {
   transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-/* As marcas do Claude e do ChatGPT são imagens: em preto e, no escuro, em branco. */
+/* As marcas do Claude e do ChatGPT são imagens: em preto e, no escuro, em branco. Ficam sempre paradas (31/12/2026, pedido do
+   dono): só o símbolo do Orvya IA se mexe. */
 .captain-launcher-mark img {
   filter: brightness(0);
 }
@@ -326,7 +329,7 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .captain-launcher:is(:hover, :focus-visible) .captain-launcher-mark {
+  .captain-launcher:is(:hover, :focus-visible) .oia {
     transform: rotate(90deg);
   }
   .captain-launcher:is(:hover, :focus-visible) .oia-arco {
