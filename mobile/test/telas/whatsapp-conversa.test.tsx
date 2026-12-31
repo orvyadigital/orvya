@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
+import { FlatList } from 'react-native';
 import { answer, ATTENDANT, group, message, opened, openedGroup, summary, thread } from '../dados/whatsapp';
 import { act, fireEvent, openScreen, screen, server, waitFor } from '../telas';
 import { ConversationScreen } from '@/features/whatsapp/ConversationScreen';
@@ -75,6 +76,43 @@ describe('caixa', () => {
     await press('Anexar e mais opções');
     expect(await screen.findByRole('button', { name: 'Enviar modelo' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sugerir resposta' })).toBeTruthy();
+  });
+});
+
+describe('rolagem', () => {
+  const scroll = (y: number, top: number) =>
+    fireEvent.scroll(screen.getByTestId('mensagens'), {
+      nativeEvent: {
+        contentOffset: { x: 0, y },
+        contentInset: { top, left: 0, bottom: 0, right: 0 },
+        contentSize: { width: 393, height: 3000 },
+        layoutMeasurement: { width: 393, height: 700 },
+      },
+    });
+
+  test('com o teclado aberto, enviar leva ao fim de verdade, e não ao ponto zero', async () => {
+    const to = jest.spyOn(FlatList.prototype, 'scrollToOffset');
+    await open(opened());
+    await fireEvent.changeText(await box(), 'Bom dia, Marina');
+    await scroll(-300, 300);
+    to.mockClear();
+    await press('Enviar');
+    await waitFor(() => expect(to).toHaveBeenCalled());
+    // O fim fica 300 pontos abaixo do zero, e o aparelho para nele.
+    for (const [{ offset }] of to.mock.calls) expect(offset).toBeLessThan(-300);
+    to.mockRestore();
+  });
+
+  test('a lista não vai sozinha ao zero, e o botão de descer conta do fim que o teclado empurrou', async () => {
+    await open(opened());
+    await box();
+    expect(screen.getByTestId('mensagens').props.maintainVisibleContentPosition).toEqual({
+      minIndexForVisible: 0,
+    });
+    await scroll(-300, 300);
+    expect(screen.queryByRole('button', { name: 'Ir para o fim da conversa' })).toBeNull();
+    await scroll(0, 300);
+    expect(screen.getByRole('button', { name: 'Ir para o fim da conversa' })).toBeTruthy();
   });
 });
 

@@ -2,15 +2,16 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
   type Ref,
+  type RefObject,
 } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Platform,
   StyleSheet,
   View,
   type NativeScrollEvent,
@@ -38,6 +39,15 @@ import { floatingDay, type Entry } from './timeline';
 
 /** Até esta distância do fim, a pessoa está no fim. */
 const NEAR_END = 120;
+/**
+ * O fim da conversa. No iPhone, o teclado aberto o põe num ponto negativo, e o zero esconderia as últimas mensagens atrás dele;
+ * o aparelho para no fim de verdade, então basta pedir um ponto bem depois. No Android, ele é sempre o zero.
+ */
+const END = Platform.OS === 'ios' ? -100_000 : 0;
+const scrollToEnd = (list: RefObject<FlatList<Entry> | null>, animated: boolean) =>
+  list.current?.scrollToOffset({ offset: END, animated });
+/** O que a pessoa lê não sai do lugar quando chega uma mensagem. */
+const KEEP_PLACE = { minIndexForVisible: 0 };
 /** Quanto a data fica no alto depois que a conversa para de rolar. */
 const DAY_LINGERS = 1100;
 /** Altura suposta de uma linha que ainda não foi desenhada. */
@@ -95,7 +105,12 @@ export function Thread({
   useEffect(() => {
     latest.current = entries;
   });
-  const toEnd = () => list.current?.scrollToOffset({ offset: 0, animated: true });
+  /** Presa ao fim: desce sozinha com o que chega, até a pessoa rolar para cima. */
+  const pinned = useRef(true);
+  const toEnd = () => {
+    pinned.current = true;
+    scrollToEnd(list, true);
+  };
   useImperativeHandle(ref, () => ({
     toEnd,
     show: async (id) => {
@@ -110,18 +125,25 @@ export function Thread({
       await new Promise((resolve) => setTimeout(resolve, 60));
       const index = latest.current.findIndex(({ message }) => message?.id === id);
       if (index < 0) return false;
+      pinned.current = false;
       list.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
       return true;
     },
   }));
 
-  // Quem envia quer ver a própria mensagem, mesmo que estivesse lendo mais acima.
+  // Quem envia quer ver a própria mensagem, mesmo que estivesse lendo mais acima. Quem está no fim continua nele quando chega
+  // outra ou a caixa muda de altura. A lista não faz isso sozinha: com o teclado aberto, ela iria ao zero, e não ao fim.
   const sending = entries.filter(({ pending }) => pending).length;
-  const before = useRef(sending);
+  const before = useRef({ newest, sending, bottom });
   useEffect(() => {
-    if (sending > before.current) list.current?.scrollToOffset({ offset: 0, animated: true });
-    before.current = sending;
-  }, [sending]);
+    const last = before.current;
+    before.current = { newest, sending, bottom };
+    const sent = sending > last.sending;
+    const arrived = newest !== last.newest;
+    if (sent) pinned.current = true;
+    if (sent || ((arrived || bottom !== last.bottom) && (pinned.current || !away)))
+      scrollToEnd(list, sent || arrived);
+  }, [newest, sending, bottom, away]);
 
   const renderScroll = useCallback(
     // A rolagem sobe junto com o teclado, no mesmo passo da caixa.
@@ -167,8 +189,9 @@ export function Thread({
   }));
   const scrolled = ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
     floatDay(nativeEvent);
-    // Com o teclado aberto, o fim fica num ponto negativo.
-    const next = nativeEvent.contentOffset.y > NEAR_END;
+    // Com o teclado aberto no iPhone, a distância conta do fim que ele empurrou.
+    const next = nativeEvent.contentOffset.y + (nativeEvent.contentInset?.top ?? 0) > NEAR_END;
+    if (dragged.current) pinned.current = !next;
     if (next !== away) setAway(next);
   };
   const lifted = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.get() }] }));
@@ -186,7 +209,6 @@ export function Thread({
     waiting.current = false;
     if (canLoad) void fetchNextPage();
   }, [canLoad, isFetching, fetchNextPage]);
-  const maintain = useMemo(() => ({ minIndexForVisible: 0, autoscrollToTopThreshold: NEAR_END }), []);
 
   if (!entries.length)
     return (
@@ -226,7 +248,7 @@ export function Thread({
           </View>
         )}
         renderScrollComponent={renderScroll}
-        maintainVisibleContentPosition={maintain}
+        maintainVisibleContentPosition={KEEP_PLACE}
         initialNumToRender={18}
         maxToRenderPerBatch={12}
         windowSize={11}
