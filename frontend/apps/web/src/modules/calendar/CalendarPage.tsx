@@ -835,6 +835,9 @@ export default function CalendarPage() {
                 </Button>
               </Tooltip>
             )}
+            items={addItems}
+          />
+        )}
         <PeriodNav
           className={
             contentMode
@@ -895,9 +898,6 @@ export default function CalendarPage() {
             }}
           />
         </Popover>
-            items={addItems}
-          />
-        )}
         {/* Nada some sem aviso: um prazo no sábado continua a um clique. */}
         {!contentMode && hiddenOnWeekend > 0 && (
           <Button variant="link" size="sm" onClick={() => prefs.setWeekends(true)}>
