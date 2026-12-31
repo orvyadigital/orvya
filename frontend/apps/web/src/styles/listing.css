@@ -178,8 +178,8 @@
   overflow-clip-margin: 3px;
   padding-inline: 3px;
 }
-/* Cada filtro numa pílula com a borda dos demais controles da barra (31/12/2026, pedido do dono; antes, só o texto, com
-   cantos de 6 px no aplicado); aplicado ou aberto, com fundo cinza no lugar da borda. O contorno não soma altura. */
+/* Cada filtro em pílula, sem borda (31/12/2026, pedido do dono; antes, cantos de 6 px): só o texto e a seta; aplicado ou
+   aberto, com fundo cinza. */
 [data-filter-item] {
   display: inline-flex;
   align-items: center;
@@ -187,14 +187,9 @@
   max-width: 100%;
   min-height: 32px;
   border-radius: 9999px;
-  outline: 1px solid var(--border);
-  outline-offset: -1px;
-  transition:
-    background-color 0.15s ease,
-    outline-color 0.15s ease;
+  transition: background-color 0.15s ease;
 }
 [data-filter-item]:is([data-applied], :has(> [aria-expanded='true'])) {
-  outline-color: transparent;
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 /* O painel de um filtro: cantos de 16 px, a entrada em 0,2 s e a altura do conteúdo, sem rolagem (só rola quando a lista
