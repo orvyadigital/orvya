@@ -31,6 +31,8 @@ import {
   captainConfigHref,
 } from '@/modules/captain/configLinks';
 
+import { CHATGPT_KEY } from '@/modules/captain/chatgpt/api';
+
 import { OfficeLegalSection } from './OfficeLegalCard';
 
 // A base de conhecimento é uma área por si: carrega só quando o escritório a tem ligada.
@@ -69,6 +71,11 @@ const FEATURES: { key: CaptainFeature; label: string; hint: string }[] = [
     key: 'knowledge',
     label: 'Base de conhecimento',
     hint: 'O Orvya IA aprende com os documentos do escritório e responde pelas perguntas que a equipe aprovou.',
+  },
+  {
+    key: 'chatgpt',
+    label: 'ChatGPT de cada pessoa',
+    hint: 'Cada pessoa pode conectar a própria assinatura do ChatGPT em Integrações e usá-la no lugar do Orvya IA. Os dados que ela consultar vão para a conta dela na OpenAI.',
   },
   {
     key: 'whatsapp',
@@ -151,6 +158,7 @@ export default function CaptainTab() {
     try {
       qc.setQueryData(KEY, await api.put<CaptainAccountView>('/captain/account', body));
       void qc.invalidateQueries({ queryKey: STATUS_KEY });
+      void qc.invalidateQueries({ queryKey: CHATGPT_KEY });
       toast.success(message);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -217,7 +225,7 @@ export default function CaptainTab() {
             {a.triagePaused && <TriagePaused />}
             <SettingsSection className="captain-card">
               <FormStack>
-                {FEATURES.map((f) => (
+                {FEATURES.filter((f) => f.key !== 'chatgpt' || a.chatgptAvailable).map((f) => (
                   <div key={f.key}>
                     <Switch
                       checked={a.features[f.key]}

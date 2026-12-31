@@ -6,6 +6,7 @@ export type IntegrationKey =
   | 'storage'
   | 'google'
   | 'google-drive'
+  | 'chatgpt'
   | 'odsign'
   | 'whatsapp'
   | 'ads-conversions'

@@ -8,6 +8,7 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Models\OutboundMessage;
 use App\Modules\Calculations\CalculationIndicesService;
+use App\Modules\Captain\Chatgpt\ChatgptPlatform;
 use App\Modules\Drive\DrivePlatform;
 use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Repository\GitHubSettingsService;
@@ -27,7 +28,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'google-drive' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'google-drive' => 'PLATFORM', 'chatgpt' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -53,6 +54,7 @@ class IntegrationsOverviewService
                 'storage' => $this->storage($platform),
                 'google' => $this->google($platform),
                 'google-drive' => $this->googleDrive(),
+                'chatgpt' => $this->chatgpt(),
                 'odsign' => $this->odsign($platform),
                 'whatsapp' => $this->whatsapp(),
                 'courts' => $this->courts(),
@@ -74,6 +76,7 @@ class IntegrationsOverviewService
         'storage' => ['Armazenamento', 'Bucket S3 compatível dos arquivos e documentos.'],
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
         'google-drive' => ['Google Drive', 'Cada pessoa conecta o próprio Drive para trazer e guardar arquivos no Orvya.'],
+        'chatgpt' => ['ChatGPT', 'Cada pessoa conecta a própria conta e usa o plano dela no lugar do Orvya IA.'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'whatsapp' => ['WhatsApp dos escritórios', 'Aplicativo da Meta que conecta os números dos escritórios às conversas do CRM.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
@@ -233,20 +236,34 @@ class IntegrationsOverviewService
 
     private function googleDrive(): array
     {
-        $g = app(DrivePlatform::class)->view();
+        return self::personal('google-drive', app(DrivePlatform::class)->view(), 'GOOGLE_DRIVE_CLIENT_ID');
+    }
+
+    private function chatgpt(): array
+    {
+        return self::personal('chatgpt', app(ChatgptPlatform::class)->view(), 'CHATGPT_CLIENT_ID');
+    }
+
+    /**
+     * Integração em que cada pessoa conecta a própria conta.
+     *
+     * @param  array<string, mixed>  $v
+     */
+    private static function personal(string $key, array $v, string $env): array
+    {
         [$state, $label] = match (true) {
-            ! $g['source'] => ['off', 'Não configurado'],
-            ! $g['enabled'] => ['off', 'Desligado'],
-            ! $g['active'] => ['error', 'Confira as credenciais'],
-            default => self::byTest($g['lastTest']),
+            ! $v['source'] => ['off', 'Não configurado'],
+            ! $v['enabled'] => ['off', 'Desligado'],
+            ! $v['active'] => ['error', 'Confira as credenciais'],
+            default => self::byTest($v['lastTest']),
         };
-        if ($state === 'untested' && $g['source'] === 'env') {
+        if ($state === 'untested' && $v['source'] === 'env') {
             [$state, $label] = ['env', 'Definido no servidor'];
         }
-        $n = $g['connections']['active'];
+        $n = $v['connections']['active'];
 
-        return self::item('google-drive', ...self::NAMES['google-drive'], state: $state, stateLabel: $label, detail: $n.($n === 1 ? ' pessoa conectada' : ' pessoas conectadas').($g['connections']['reconnect'] ? " · {$g['connections']['reconnect']} para reconectar" : ''),
-            source: $g['source'], sourceLabel: $g['source'] === 'env' ? 'Servidor (GOOGLE_DRIVE_CLIENT_ID)' : ($g['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $g['lastTest'], testable: (bool) $g['source'], toggle: $g['source'] === 'db' ? ['enabled' => (bool) $g['enabled']] : null);
+        return self::item($key, ...self::NAMES[$key], state: $state, stateLabel: $label, detail: $n.($n === 1 ? ' pessoa conectada' : ' pessoas conectadas').($v['connections']['reconnect'] ? " · {$v['connections']['reconnect']} para reconectar" : ''),
+            source: $v['source'], sourceLabel: $v['source'] === 'env' ? "Servidor ($env)" : ($v['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $v['lastTest'], testable: (bool) $v['source'], toggle: $v['source'] === 'db' ? ['enabled' => (bool) $v['enabled']] : null);
     }
 
     private function odsign(?array $p): ?array

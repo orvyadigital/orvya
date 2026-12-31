@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Banner } from '@orvya/ui';
-import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime, money } from '@/lib/format';
 import {
@@ -14,6 +13,7 @@ import {
   type MatterCaptainResult,
   type PublicationCaptainResult,
 } from './api';
+import { AssistantMark, ENGINE_NAME, engineOf, type AssistantEngine } from './brand';
 import { CaptainButton } from './CaptainButton';
 import { CaptainChatLink } from './CaptainChatButton';
 
@@ -50,18 +50,18 @@ function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
       <p className="m-0 text-xs text-muted-foreground">
         {data.automatic
           ? `Triagem automática do Orvya IA${data.at ? `, ${dateTime(data.at)}` : ''}. Confira antes de usar.`
-          : 'Gerado pelo Orvya IA. Confira antes de usar.'}
+          : `Gerado pelo ${ENGINE_NAME[engineOf(data.model)]}. Confira antes de usar.`}
       </p>
     </>
   );
 }
 
-/** O que o Orvya IA escreveu, num quadro no fim do bloco da página. */
-function CaptainResult({ children }: { children: ReactNode }) {
+/** O que o Orvya IA (ou o ChatGPT da pessoa) escreveu, num quadro no fim do bloco da página. */
+function CaptainResult({ engine, children }: { engine: AssistantEngine; children: ReactNode }) {
   return (
     <div className="captain-generated flex flex-col gap-2 rounded-lg border px-4 py-3 text-sm [overflow-wrap:anywhere]">
       <span className="flex items-center gap-2">
-        <CaptainMark /> <span className="captain-text">Orvya IA</span>
+        <AssistantMark engine={engine} /> <span className="captain-text">{ENGINE_NAME[engine]}</span>
       </span>
       {children}
     </div>
@@ -104,7 +104,7 @@ function CaptainAsk({
 
 /** Motivo de a funcionalidade estar desligada, com um texto de reserva para o botão nunca ficar mudo. */
 const offReason = (f: { usable: boolean; reason?: string | null }) =>
-  f.usable ? null : (f.reason ?? 'O Orvya IA não está disponível agora.');
+  f.usable ? null : (f.reason ?? 'A IA não está disponível agora.');
 
 /**
  * Pedido de uma tarefa do Orvya IA (publicação ou processo): o resultado fica na sessão (cache do React Query) e só
@@ -186,7 +186,7 @@ export function PublicationCaptainCard({
       />
     );
   return (
-    <CaptainResult>
+    <CaptainResult engine={engineOf(t.data?.model)}>
       {t.data && (
         <>
           {r.actDescription && <p className="m-0 text-sm font-medium">{r.actDescription}</p>}
@@ -260,18 +260,14 @@ export function MatterCaptainSummary({
       <CaptainAsk
         label="Resumir processo"
         hint="Situação, linha do tempo e próximos passos, a partir dos andamentos e publicações."
-        off={
-          secret
-            ? 'Processo em segredo de justiça: o Orvya IA fica desligado para ele.'
-            : offReason(t.feature)
-        }
+        off={secret ? 'Processo em segredo de justiça: a IA fica desligada para ele.' : offReason(t.feature)}
         error={t.error}
         loading={t.busy}
         onClick={() => void t.run()}
       />
     );
   return (
-    <CaptainResult>
+    <CaptainResult engine={engineOf(t.data?.model)}>
       {t.data && (
         <>
           {r.summary && <p className="m-0 text-sm">{r.summary}</p>}
@@ -352,7 +348,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
       />
     );
   return (
-    <CaptainResult>
+    <CaptainResult engine={engineOf(insight.model)}>
       {run.isError && <Banner tone="danger">{errorMessage(run.error)}</Banner>}
       {stored.isError && <Banner tone="danger">{errorMessage(stored.error)}</Banner>}
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
@@ -381,7 +377,8 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
       <Notes items={insight.notes} />
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>
-          Gerado pelo Orvya IA{insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.
+          Gerado pelo {ENGINE_NAME[engineOf(insight.model)]}
+          {insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.
         </span>
         <CaptainButton
           loading={run.isPending}

@@ -117,7 +117,11 @@ export interface FileProposal {
   type: 'FILE';
   title: string;
   /** De onde saiu: a peça no timbrado (PIECE) ou um modelo do escritório (TEMPLATE). */
-  source: { kind?: 'PIECE' | 'TEMPLATE' | 'CHARGES' | 'SIGNATURES'; letterhead?: string | null; template?: string | null };
+  source: {
+    kind?: 'PIECE' | 'TEMPLATE' | 'CHARGES' | 'SIGNATURES';
+    letterhead?: string | null;
+    template?: string | null;
+  };
   matterId: string | null;
   matterTitle: string | null;
   contactId: string | null;
@@ -139,6 +143,8 @@ export interface ChatMessage {
   status: 'OK' | 'FAILED' | 'STOPPED' | 'STREAMING';
   error: string | null;
   createdAt: string | null;
+  /** Quem escreveu a resposta; ausente enquanto ela chega. */
+  engine?: 'orvya' | 'chatgpt' | null;
   /** Resposta que o servidor ainda está escrevendo (a pessoa voltou à conversa): a tela a relê até terminar. */
   live?: boolean;
   /** Quando a resposta em curso começou (só com `live`). */
@@ -334,10 +340,10 @@ export const MENTION_META: Record<MentionType, { label: string; plural: string }
 
 /** Textos de cada tipo de atividade proposta, com a concordância de cada um ("tarefa proposta", "prazo proposto"). */
 export const ACTIVITY_COPY: Record<ActivityKind, { proposed: string; plural: string }> = {
-  DEADLINE: { proposed: 'Prazo proposto pelo Orvya IA', plural: 'prazos' },
-  TASK: { proposed: 'Tarefa proposta pelo Orvya IA', plural: 'tarefas' },
-  HEARING: { proposed: 'Audiência proposta pelo Orvya IA', plural: 'audiências' },
-  EVENT: { proposed: 'Evento proposto pelo Orvya IA', plural: 'eventos' },
+  DEADLINE: { proposed: 'Prazo proposto', plural: 'prazos' },
+  TASK: { proposed: 'Tarefa proposta', plural: 'tarefas' },
+  HEARING: { proposed: 'Audiência proposta', plural: 'audiências' },
+  EVENT: { proposed: 'Evento proposto', plural: 'eventos' },
 };
 
 /** Página do item citado (a atividade abre por cima da página atual, como no resto do app). */

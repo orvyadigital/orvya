@@ -3,7 +3,15 @@ import type { PublicationSuggestion } from '@orvya/shared';
 import { api } from '@/lib/api';
 
 export type CaptainFeature =
-  'editor' | 'publications' | 'matters' | 'copilot' | 'knowledge' | 'research' | 'triage' | 'whatsapp';
+  | 'editor'
+  | 'publications'
+  | 'matters'
+  | 'copilot'
+  | 'knowledge'
+  | 'research'
+  | 'triage'
+  | 'whatsapp'
+  | 'chatgpt';
 
 /**
  * Créditos do Orvya IA no mês: os do plano (ou o teto do escritório, se for menor), os gastos e o que sobra. `low` a
@@ -19,6 +27,8 @@ export interface CaptainCredits {
 
 export interface CaptainStatus {
   available: boolean;
+  /** Quem responde a esta pessoa: o Orvya IA ou o ChatGPT que ela conectou. */
+  engine?: 'orvya' | 'chatgpt';
   ready?: boolean;
   canUse?: boolean;
   features?: Record<CaptainFeature, boolean>;
@@ -37,6 +47,8 @@ export interface CaptainAccountView {
   available: boolean;
   ready: boolean;
   features: Record<CaptainFeature, boolean>;
+  /** O ChatGPT está ligado na plataforma: o escritório decide se cada pessoa pode conectar o dela. */
+  chatgptAvailable?: boolean;
   members: 'ALL' | 'ADMINS';
   /** Teto do próprio escritório, em créditos por mês (null: só os do plano). */
   monthlyCreditLimit: number | null;
@@ -120,6 +132,7 @@ export interface PublicationTriageItem {
   summary: string;
   deadline: { title: string; dueDate: string } | null;
   automatic: boolean;
+  model?: string | null;
 }
 
 export const STATUS_KEY = ['captain', 'status'] as const;

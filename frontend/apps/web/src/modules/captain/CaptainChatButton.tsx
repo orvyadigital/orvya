@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { CaptainMark } from '@/modules/captain/icons';
 import { useCaptainFeature } from './api';
+import { AssistantMark } from './brand';
 import { useOptionalCaptainAssistant } from './assistant/CaptainAssistant';
 import type { ChatMention } from './chat/api';
 
@@ -34,7 +34,7 @@ export function CaptainChatLink({ prefill, children }: { prefill: CaptainChatPre
       }}
       className="captain-ask self-start"
     >
-      <CaptainMark />
+      <AssistantMark />
       {children}
     </Link>
   );

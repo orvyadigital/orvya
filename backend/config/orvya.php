@@ -96,6 +96,19 @@ return [
         'picker_url' => env('GOOGLE_DRIVE_PICKER_URL') ?: 'https://apis.google.com/js/api.js',
     ],
 
+    // ChatGPT de cada pessoa ("Entrar com o ChatGPT", com o uso do plano dela). As variáveis vencem o salvo em Super Admin ›
+    // Integrações › ChatGPT; os endereços só mudam no ambiente de teste, para o simulador.
+    'chatgpt' => [
+        'client_id' => env('CHATGPT_CLIENT_ID') ?: null,
+        'client_secret' => env('CHATGPT_CLIENT_SECRET') ?: null,
+        'issuer' => env('CHATGPT_ISSUER') ?: 'https://auth.openai.com',
+        'auth_url' => env('CHATGPT_AUTH_URL') ?: 'https://auth.openai.com/api/accounts/authorize',
+        'token_url' => env('CHATGPT_TOKEN_URL') ?: 'https://auth.openai.com/api/accounts/oauth/token',
+        'revoke_url' => env('CHATGPT_REVOKE_URL') ?: 'https://auth.openai.com/api/accounts/oauth/revoke',
+        'resource' => env('CHATGPT_RESOURCE') ?: 'https://api.openai.com/v1',
+        'api_url' => env('CHATGPT_API_URL') ?: 'https://api.openai.com/v1',
+    ],
+
     // Iniciar sessão com a Apple (app do iPhone, bundle net.orvya.ios). A chave do Sign in with Apple (Keys › Sign in with
     // Apple, App ID primário net.orvya.ios) assina o client secret usado para obter e revogar o refresh token da Apple, como
     // exige a App Store na desconexão e na exclusão da conta. Sem a chave, o login funciona e a revogação fica desligada.

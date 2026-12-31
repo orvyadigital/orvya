@@ -33,7 +33,7 @@ import {
   type OrvyaDocumentRef,
 } from '@/components/OrvyaDocumentPicker';
 import { api, errorMessage } from '@/lib/api';
-import { OrvyaIA } from '@/modules/captain/OrvyaIA';
+import { AssistantLogo } from '@/modules/captain/brand';
 import type { ConversationDetail, Message, QuickReply } from './api';
 import { AttachIcon } from './AttachIcon';
 import { AudioPlayer } from './AudioPlayer';
@@ -623,7 +623,7 @@ function Box({
               aria-busy={suggest.isPending || undefined}
               onClick={() => suggest.mutate(text)}
             >
-              <OrvyaIA tamanho={16} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
+              <AssistantLogo tamanho={16} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
             </ToolButton>
           )}
           {/* A voz vai sozinha: com a caixa vazia, o microfone fica no lugar do enviar, como no WhatsApp. */}

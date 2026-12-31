@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAssistantBrand } from '../brand';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import { CaptainFullHost, useCaptainAssistant } from '../assistant/CaptainAssistant';
 
@@ -9,6 +10,7 @@ import { CaptainFullHost, useCaptainAssistant } from '../assistant/CaptainAssist
  * no estado da navegação (links antigos) abre a conversa nova com ele citado.
  */
 export default function CaptainChatPage() {
+  const { name } = useAssistantBrand();
   const { chatId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -27,7 +29,7 @@ export default function CaptainChatPage() {
 
   return (
     <>
-      <h1 className="sr-only">Orvya IA</h1>
+      <h1 className="sr-only">{name}</h1>
       <CaptainFullHost />
     </>
   );

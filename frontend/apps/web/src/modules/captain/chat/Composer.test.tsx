@@ -235,7 +235,7 @@ it('colar um print ou arquivo vira anexo, texto colado continua texto e tipos n�
       getData: () => '',
     },
   });
-  expect(await screen.findByText(/o Orvya IA lê imagens/)).toBeTruthy();
+  expect(await screen.findByText(/envie imagens/)).toBeTruthy();
 
   // Só com anexo já dá para enviar.
   fireEvent.keyDown(box, { key: 'Enter' });

@@ -22,6 +22,7 @@ import { isNewUser } from '@/modules/workspace/homeLayout';
 import { useCaptainFeature } from '../api';
 import type { CaptainChatPrefill } from '../CaptainChatButton';
 import type { ChatMention } from '../chat/api';
+import { useAssistantBrand } from '../brand';
 import { EdgeResizer, storedWidth } from '../EdgeResizer';
 import { pageContext, type PageContext } from './pageContext';
 
@@ -425,6 +426,7 @@ const sideWidth = storedWidth('orvya.captain.side.width', { min: 360, max: 720, 
  */
 export function CaptainSideDock() {
   const { panelOpen, mode, available, widthKey } = useCaptainAssistant();
+  const ia = useAssistantBrand().name;
   const [width, setWidth] = useState(sideWidth.read);
   // O botão do cabeçalho pede a largura padrão, já gravada: a barra a relê, também quando já está aberta.
   useLayoutEffect(() => setWidth(sideWidth.read()), [widthKey]);
@@ -432,7 +434,7 @@ export function CaptainSideDock() {
   if (!available || !panelOpen || mode !== 'side') return null;
   return (
     <aside
-      aria-label="Orvya IA"
+      aria-label={ia}
       data-resizing={resizing ? '' : undefined}
       style={{ '--captain-side-w': `${width}px` } as CSSProperties}
       className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] w-(--captain-side-w) shrink-0 self-start border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
@@ -440,7 +442,7 @@ export function CaptainSideDock() {
       <Host className="h-full bg-background" />
       <EdgeResizer
         store={sideWidth}
-        label="Largura do Orvya IA"
+        label={`Largura do ${ia}`}
         className="captain-breeze-dock-edge"
         width={width}
         onWidth={setWidth}
@@ -472,6 +474,7 @@ function readFloat(): FloatRect {
 
 /** Flutuante: janela sobre a página (por cima do menu, como no HubSpot), arrastável pelo topo e redimensionável. */
 function FloatingHost() {
+  const ia = useAssistantBrand().name;
   const [rect, setRect] = useState<FloatRect>(readFloat);
   const [, setViewport] = useState(0);
   useEffect(() => {
@@ -546,7 +549,7 @@ function FloatingHost() {
     <div
       ref={box}
       role="dialog"
-      aria-label="Orvya IA"
+      aria-label={ia}
       data-floating=""
       // Sobre o canto do botão do chat: ele sai enquanto a janela estiver ali (captain-conversation.css).
       data-over-support={left + w > vw - 84 && top + h > vh - 84 ? '' : undefined}

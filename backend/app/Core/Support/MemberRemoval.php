@@ -12,6 +12,7 @@ use App\Models\Activity;
 use App\Models\ActivityParticipant;
 use App\Models\ActivitySeries;
 use App\Models\Alert;
+use App\Models\ChatgptConnection;
 use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Document;
@@ -119,6 +120,7 @@ final class MemberRemoval
         WhatsAppConversation::admin()->where('tenantId', $tenantId)->where('assignedToId', $member->userId)->update(['assignedToId' => null]);
         WhatsAppConversationState::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         GoogleDriveConnection::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
+        ChatgptConnection::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         ActivityParticipant::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         Alert::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();

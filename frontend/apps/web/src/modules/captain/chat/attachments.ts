@@ -90,7 +90,7 @@ export function checkAttachments(
   for (const file of files) {
     const type = attachmentType(file);
     if (!type) {
-      error ??= `«${file.name || 'arquivo'}»: o Orvya IA lê imagens (PNG, JPEG, WebP, GIF), PDF e arquivos de texto.`;
+      error ??= `«${file.name || 'arquivo'}»: envie imagens (PNG, JPEG, WebP, GIF), PDF ou arquivos de texto.`;
       continue;
     }
     if (count >= MAX_ATTACHMENTS) {

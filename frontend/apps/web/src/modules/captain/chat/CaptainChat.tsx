@@ -42,7 +42,9 @@ import type { CaptainMode, CaptainRequest, CaptainRequestEnvelope } from '../ass
 import { usePageSuggestions } from '../assistant/suggestions';
 import type { PageContext } from '../assistant/pageContext';
 import { Glyph, type BreezeGlyphName } from '../assistant/glyphs';
-import { OrvyaIA } from '../OrvyaIA';
+import { AssistantLogo, useAssistantBrand } from '../brand';
+import { CHATGPT_PATH, useChatgptStatus } from '../chatgpt/api';
+import { ChatgptIcon } from '../chatgpt/ChatgptIcon';
 import { EdgeResizer, storedWidth } from '../EdgeResizer';
 import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
 import {
@@ -214,6 +216,8 @@ export default function CaptainChat({
   const perms = usePerms();
   const status = useCaptainStatus();
   const feature = useCaptainFeature('copilot');
+  const brand = useAssistantBrand();
+  const chatgpt = useChatgptStatus().data;
   const config = useChatConfig();
   const composer = useRef<ComposerHandle>(null);
 
@@ -441,7 +445,7 @@ export default function CaptainChat({
   const wasFollowing = useRef(false);
   useEffect(() => {
     if (wasFollowing.current && !following && !busy) {
-      setAnnounce('Resposta do Orvya IA pronta.');
+      setAnnounce('Resposta pronta.');
       void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
       void qc.invalidateQueries({ queryKey: STATUS_KEY });
     }
@@ -511,7 +515,7 @@ export default function CaptainChat({
     pendingText.current = '';
     void conversation.current?.scrollToBottom();
     setBusy(true);
-    setAnnounce('O Orvya IA está respondendo…');
+    setAnnounce('Respondendo…');
     setProgress(
       startProgress(
         request.kind === 'send'
@@ -703,7 +707,7 @@ export default function CaptainChat({
       const mine = attached();
       if (mine) {
         release();
-        if (finished) setAnnounce('Resposta do Orvya IA pronta.');
+        if (finished) setAnnounce('Resposta pronta.');
       } else if (answered) void qc.invalidateQueries({ queryKey: CHAT_KEYS.detail(answered) });
       void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
       // A página aberta ao lado do chat mostra na hora o que o Orvya IA gravou nela.
@@ -995,7 +999,13 @@ export default function CaptainChat({
   const headTools = (
     <>
       {layoutMenu}
-      <IconButton size="icon-sm" variant="ghost" label="Fechar o Orvya IA" className={TOOL} onClick={onClose}>
+      <IconButton
+        size="icon-sm"
+        variant="ghost"
+        label={`Fechar o ${brand.name}`}
+        className={TOOL}
+        onClick={onClose}
+      >
         <Icon name="times" aria-hidden />
       </IconButton>
     </>
@@ -1087,7 +1097,13 @@ export default function CaptainChat({
     { label: 'Novo chat', icon: <Glyph name="newChat" />, onClick: newChat },
     { label: 'Conversas', icon: <Glyph name="chats" />, onClick: () => setPane('history') },
     { label: 'Habilidades', icon: <Glyph name="skills" />, onClick: () => setPane('skills') },
-    { separator: true, hidden: !admin },
+    { separator: true, hidden: !admin && !chatgpt?.enabled },
+    {
+      label: chatgpt?.connected ? 'Meu ChatGPT' : 'Usar o meu ChatGPT',
+      icon: <ChatgptIcon />,
+      hidden: !chatgpt?.enabled,
+      onClick: () => navigate(CHATGPT_PATH),
+    },
     {
       label: 'Base de conhecimento',
       icon: <Glyph name="knowledge" />,
@@ -1177,7 +1193,7 @@ export default function CaptainChat({
           )}
         >
           <div className="captain-start-hello">
-            <OrvyaIA estado="abertura" tamanho={40} rotulo="" className="captain-start-mark" />
+            <AssistantLogo estado="abertura" tamanho={40} rotulo="" className="captain-start-mark" />
             <h2 className="captain-start-title">Por onde começamos{first ? `, ${first}` : ''}?</h2>
           </div>
           {feature.usable && pageSuggestions.length > 0 && (
@@ -1244,7 +1260,7 @@ export default function CaptainChat({
             <EmptyState
               compact
               title="Conversa não encontrada"
-              description="Ela pode ter sido excluída. As conversas com o Orvya IA são só de quem as começou."
+              description="Ela pode ter sido excluída. As conversas são só de quem as começou."
               action={<Button onClick={newChat}>Começar uma conversa</Button>}
             />
           )}
@@ -1340,7 +1356,7 @@ export default function CaptainChat({
           {isFull && navOpen && (
             <EdgeResizer
               store={navWidthStore}
-              label="Largura do menu do Orvya IA"
+              label={`Largura do menu do ${brand.name}`}
               className="captain-breeze-nav-edge"
               width={navWidth}
               resizing={navResizing}
@@ -1350,7 +1366,7 @@ export default function CaptainChat({
           )}
           <section
             className="relative flex min-h-0 min-w-0 flex-1 flex-col"
-            aria-label="Conversa com o Orvya IA"
+            aria-label={`Conversa com o ${brand.name}`}
           >
             {/* Topo: na tela cheia, o botão do menu e o título da conversa; no painel, o "Orvya IA ▾" (que arrasta a janela
               flutuante). À direita, as opções da conversa, o layout e fechar. */}
@@ -1374,9 +1390,14 @@ export default function CaptainChat({
                 <Dropdown
                   align="start"
                   trigger={(p) => (
-                    <button {...p} type="button" aria-label="Orvya IA" className="captain-breeze-brand">
-                      <OrvyaIA forma="horizontal" tamanho={112} rotulo="" className="captain-brand-full" />
-                      <OrvyaIA tamanho={24} rotulo="" className="captain-brand-symbol" />
+                    <button {...p} type="button" aria-label={brand.name} className="captain-breeze-brand">
+                      <AssistantLogo
+                        forma="horizontal"
+                        tamanho={112}
+                        rotulo=""
+                        className="captain-brand-full"
+                      />
+                      <AssistantLogo tamanho={24} rotulo="" className="captain-brand-symbol" />
                       <Glyph name="chevron" className="text-muted-foreground" />
                     </button>
                   )}
@@ -1444,7 +1465,7 @@ export default function CaptainChat({
 
             {!feature.usable && feature.reason && (
               <div className={cn(col, 'pt-2')}>
-                <Banner tone="warning" title="O Orvya IA não pode responder agora">
+                <Banner tone="warning" title={`O ${brand.name} não pode responder agora`}>
                   {feature.reason}
                 </Banner>
               </div>
@@ -1466,6 +1487,7 @@ export default function CaptainChat({
               <div className={cn(col, 'captain-dock relative shrink-0 pb-2', pane !== 'chat' && 'hidden')}>
                 <Composer
                   ref={composer}
+                  name={brand.name}
                   autoFocus={!quiet}
                   skills={skills}
                   mentionTypes={mentionTypes}
@@ -1476,7 +1498,10 @@ export default function CaptainChat({
                   onStop={stop}
                   onNewChat={thread.messages.length ? newChat : undefined}
                 />
-                <p className="captain-caution">O Orvya IA pode errar: confira antes de usar.</p>
+                <p className="captain-caution">
+                  O {brand.name} pode errar: confira antes de usar.
+                  {brand.engine === 'chatgpt' && ' Usando o seu plano do ChatGPT.'}
+                </p>
               </div>
             )}
           </section>
@@ -1614,11 +1639,12 @@ function FullNav({
     </button>
   );
   const list = recent.slice(0, 20);
+  const brand = useAssistantBrand();
   return (
-    <nav aria-label="Menu do Orvya IA" className="captain-breeze-nav">
+    <nav aria-label={`Menu do ${brand.name}`} className="captain-breeze-nav">
       <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
         <span className="captain-brand">
-          <OrvyaIA forma="horizontal" tamanho={112} />
+          <AssistantLogo forma="horizontal" tamanho={112} />
           <Badge
             tone="neutral"
             className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] text-foreground! [text-box:trim-both_cap_alphabetic]"
@@ -1755,9 +1781,7 @@ function HistoryView({
       {chats.error && <p className="m-0 px-1 text-sm text-destructive">{errorMessage(chats.error)}</p>}
       {chats.data && !chats.data.length && (
         <p className="m-0 px-1 py-4 text-sm text-muted-foreground">
-          {search
-            ? `Nenhuma conversa com “${search}”.`
-            : 'Suas conversas com o Orvya IA aparecem aqui. Só você as vê.'}
+          {search ? `Nenhuma conversa com “${search}”.` : 'Suas conversas aparecem aqui. Só você as vê.'}
         </p>
       )}
       <nav aria-label="Histórico de conversas">

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -27,9 +28,11 @@ function show(approval: ChatApproval, name = 'excluir_cobranca') {
   };
   render(
     <MemoryRouter>
-      <FeedbackProvider>
-        <AssistantMessage message={message} last onDecide={vi.fn()} />
-      </FeedbackProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <FeedbackProvider>
+          <AssistantMessage message={message} last onDecide={vi.fn()} />
+        </FeedbackProvider>
+      </QueryClientProvider>
     </MemoryRouter>,
   );
 }
@@ -116,9 +119,11 @@ function batch(patch: (n: number) => Partial<ChatApproval> = () => ({})) {
   };
   render(
     <MemoryRouter>
-      <FeedbackProvider>
-        <AssistantMessage message={message} last onDecide={onDecide} />
-      </FeedbackProvider>
+      <QueryClientProvider client={new QueryClient()}>
+        <FeedbackProvider>
+          <AssistantMessage message={message} last onDecide={onDecide} />
+        </FeedbackProvider>
+      </QueryClientProvider>
     </MemoryRouter>,
   );
   return onDecide;

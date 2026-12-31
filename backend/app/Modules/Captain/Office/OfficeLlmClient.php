@@ -141,7 +141,7 @@ class OfficeLlmClient implements OfficeLlm
      *
      * @return string|list<array<string, mixed>>
      */
-    private static function resultContent(mixed $result): string|array
+    public static function resultContent(mixed $result): string|array
     {
         $file = is_array($result) && is_array($result['__anexo'] ?? null) ? $result['__anexo'] : null;
         if ($file === null) {

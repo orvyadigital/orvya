@@ -22,6 +22,7 @@ use App\Models\Document;
 use App\Models\Matter;
 use App\Models\Publication;
 use App\Modules\Activities\ActivityUtils;
+use App\Modules\Captain\Chatgpt\ChatgptLlm;
 use App\Modules\Captain\LegalBase\LegalBaseService;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
 use App\Modules\Publications\PublicationRules;
@@ -299,7 +300,7 @@ class OfficeChat
         return [
             'id' => $m->id, 'role' => $m->role, 'content' => $m->content, 'parts' => OfficeChatAttachments::view($m->parts), 'mentions' => is_array($m->mentions) ? $m->mentions : [],
             'skill' => $m->skill, 'proposals' => is_array($m->proposals) ? array_map(OfficeDocuments::view(...), $m->proposals) : [], 'status' => $m->status, 'error' => $m->error,
-            'createdAt' => $m->createdAt?->toIso8601String(),
+            'createdAt' => $m->createdAt?->toIso8601String(), 'engine' => ChatgptLlm::engineOf($m->model),
         ];
     }
 

@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
-import { CaptainMark } from '@/modules/captain/icons';
 import { api, errorMessage } from '@/lib/api';
 import { STATUS_KEY, useCaptainFeature } from './api';
+import { AssistantMark, useAssistantBrand } from './brand';
 import { CaptainButton } from './CaptainButton';
 
 type RewriteOperation =
@@ -58,6 +58,7 @@ export function CaptainRewriteButton({
   matterId: string | null;
 }) {
   const feature = useCaptainFeature('editor');
+  const ia = useAssistantBrand().name;
   const toast = useToast();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -71,12 +72,10 @@ export function CaptainRewriteButton({
   });
   if (!feature.visible) return null;
   if (matterId && matter.data?.judicialSecrecy)
-    return (
-      <span className="text-xs text-muted-foreground">Segredo de justiça: o Orvya IA fica desligado</span>
-    );
+    return <span className="text-xs text-muted-foreground">Segredo de justiça: o {ia} fica desligado</span>;
   const plain = htmlToText(value);
   const run = async (op: RewriteOperation) => {
-    if (!plain) return toast.error('Escreva o texto antes de usar o Orvya IA.');
+    if (!plain) return toast.error(`Escreva o texto antes de usar o ${ia}.`);
     setBusy(true);
     try {
       const r = await api.post<{ text: string }>('/captain/tasks/rewrite', {
@@ -92,7 +91,7 @@ export function CaptainRewriteButton({
       void qc.invalidateQueries({ queryKey: STATUS_KEY });
     }
   };
-  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? 'Orvya IA';
+  const label = OPERATIONS.find((o) => o.key === preview?.op)?.label ?? ia;
   return (
     <>
       <Dropdown
@@ -109,13 +108,13 @@ export function CaptainRewriteButton({
             disabled={busy || !matterId || matter.isPending}
             title={
               !matterId
-                ? 'Escolha o processo para usar o Orvya IA.'
+                ? `Escolha o processo para usar o ${ia}.`
                 : feature.usable
                   ? undefined
                   : (feature.reason ?? undefined)
             }
           >
-            {busy ? 'Reescrevendo…' : 'Orvya IA'}
+            {busy ? 'Reescrevendo…' : ia}
           </CaptainButton>
         )}
       />
@@ -124,7 +123,7 @@ export function CaptainRewriteButton({
         onClose={() => setPreview(null)}
         title={
           <span className="flex items-center gap-2">
-            <CaptainMark /> {label}
+            <AssistantMark /> {label}
           </span>
         }
         footer={
@@ -144,13 +143,13 @@ export function CaptainRewriteButton({
         }
       >
         <Textarea
-          aria-label="Texto sugerido pelo Orvya IA"
+          aria-label={`Texto sugerido pelo ${ia}`}
           rows={10}
           value={preview?.text ?? ''}
           onChange={(e) => setPreview((p) => (p ? { ...p, text: e.target.value } : p))}
         />
         <p className="mt-2 text-xs text-muted-foreground">
-          Gerado pelo Orvya IA. Confira e ajuste antes de usar.
+          Gerado pelo {ia}. Confira e ajuste antes de usar.
         </p>
       </Modal>
     </>

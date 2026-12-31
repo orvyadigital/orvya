@@ -803,6 +803,11 @@ ALTER TABLE "GoogleDriveFolder" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "GoogleDriveFolder";
 CREATE POLICY tenant_isolation ON "GoogleDriveFolder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+ALTER TABLE "ChatgptConnection" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ChatgptConnection" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "ChatgptConnection";
+CREATE POLICY tenant_isolation ON "ChatgptConnection" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 -- Última etapa: o GRANT geral do início alcança qualquer tabela criada por migração. Tudo no schema sem RLS
 -- fecha para o runtime, exceto os dados de referência somente leitura abaixo. Tabela nova de leitura global
 -- entra nesta lista de propósito. REVOKE em vez de erro: esquecer um item nega acesso, não impede o boot.

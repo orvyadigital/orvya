@@ -49,7 +49,8 @@ import {
   type DocumentLike,
 } from './panel';
 import { formatElapsed, timeOf, type Progress } from './progress';
-import { OrvyaIA, type OrvyaIAEstado } from '../OrvyaIA';
+import { AssistantLogo, ENGINE_NAME, useAssistantBrand } from '../brand';
+import type { OrvyaIAEstado } from '../OrvyaIA';
 import { messageSources, splitSources, type Source } from './sources';
 import { isInternal, toSteps, type Step, type ToolPart } from './steps';
 import { useCopy } from './useCopy';
@@ -828,7 +829,7 @@ function ApprovalCard({
       {waiting && sending && (
         <p className="m-0 flex items-center gap-1.5 text-xs text-muted-foreground">
           <Icon name="spinner-third" aria-hidden className="size-3! animate-spin" />
-          {choice ? 'Gravando…' : 'Avisando o Orvya IA…'}
+          {choice ? 'Gravando…' : 'Enviando a sua resposta…'}
         </p>
       )}
       <ConfirmationAccepted>
@@ -925,6 +926,8 @@ export function AssistantMessage({
   onAsk?: (text: string) => void;
 }) {
   const panel = usePanel();
+  const current = useAssistantBrand().engine;
+  const engine = message.engine ?? current;
   const live = message.status === 'STREAMING';
   const parts = segments(message.parts);
   const approvals = message.parts.flatMap((p) => (p.type === 'tool' && p.approval ? [p.approval] : []));
@@ -978,12 +981,12 @@ export function AssistantMessage({
     <Message
       from="assistant"
       data-role="assistant"
-      aria-label={`Resposta do Orvya IA${time ? `, ${time}` : ''}`}
+      aria-label={`Resposta do ${ENGINE_NAME[engine]}${time ? `, ${time}` : ''}`}
       role="group"
       aria-busy={live || undefined}
       className="captain-reply max-w-full gap-3"
     >
-      <OrvyaIA tamanho={24} estado={mark} rotulo="" className="captain-reply-mark" />
+      <AssistantLogo engine={engine} tamanho={24} estado={mark} rotulo="" className="captain-reply-mark" />
       <MessageContent title={time || undefined} className="captain-response w-full gap-3 overflow-visible">
         {skill && firstTools < 0 && <Steps steps={[]} skill={skill} />}
         {parts.map((segment, n) =>
@@ -1043,7 +1046,7 @@ export function AssistantMessage({
         {message.status === 'FAILED' && (
           <Banner
             tone="danger"
-            title={message.error ?? 'O Orvya IA não conseguiu responder agora.'}
+            title={message.error ?? `O ${ENGINE_NAME[engine]} não conseguiu responder agora.`}
             action={
               last && regenerate ? (
                 <Button size="sm" variant="outline" onClick={regenerate}>

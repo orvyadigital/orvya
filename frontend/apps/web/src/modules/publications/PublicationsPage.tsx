@@ -44,7 +44,7 @@ import { useAutoLinkMatter } from './autoLinkMatter';
 import { matterTitle } from './PublicationMatterCard';
 import { publicationText } from './publicationText';
 import { CaptainButton } from '@/modules/captain/CaptainButton';
-import { CaptainMark } from '@/modules/captain/icons';
+import { AssistantMark, engineOf } from '@/modules/captain/brand';
 import { useCaptainFeature, usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
 import type { Publication, PublicationCounts, PublicationStatus } from './types';
 
@@ -539,7 +539,7 @@ export default function PublicationsPage() {
               type: 'DEADLINE',
               title: suggestedFor.deadline.title,
               dueDate: suggestedFor.deadline.dueDate,
-              reason: 'Sugerida pelo Orvya IA.',
+              reason: 'Sugerida pela IA.',
             },
           ]}
           onClose={() => setSuggestedFor(null)}
@@ -716,7 +716,7 @@ function PublicationListItem({
         {triage && (triage.actDescription || triage.actLabel || triage.summary) && (
           <div className="captain-generated flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 text-sm leading-[1.5]">
             <span className="flex items-center gap-1.5 text-xs font-normal text-foreground">
-              <CaptainMark />
+              <AssistantMark engine={engineOf(triage.model)} />
               Gerado por IA
             </span>
             <p className="m-0 line-clamp-2 min-w-0 [overflow-wrap:anywhere]">

@@ -123,7 +123,7 @@ it('o mesmo prazo com datas diferentes no Orvya IA e nas regras vem marcado uma 
   expect(checked()).toEqual([false, true]);
   expect(
     screen.getAllByText(
-      /O Orvya IA e as regras chegaram a datas diferentes para este prazo: 05\/11\/2026 e 03\/11\/2026/,
+      /A IA e as regras chegaram a datas diferentes para este prazo: 05\/11\/2026 e 03\/11\/2026/,
     ),
   ).toHaveLength(2);
 });
@@ -143,7 +143,7 @@ it('o par é o prazo com o mesmo número de dias, não o primeiro da lista', asy
 
 it('sem o número de dias, o par é o prazo do mesmo ato', async () => {
   setup({
-    captain: [deadline('2026-11-12', 'Contestação', 'Sugerida pelo Orvya IA.')],
+    captain: [deadline('2026-11-12', 'Contestação', 'Sugerida pela IA.')],
     rules: [
       deadline('2026-11-10', 'Prazo para pagamento', byRules(13)),
       deadline('2026-11-16', 'Prazo para contestação', byRules(15)),
@@ -163,9 +163,7 @@ it.each([
   await screen.findByRole('checkbox', { name: 'Criar atividade 2' });
   expect(checked()).toEqual([true, true]);
   expect(
-    screen.getAllByText(
-      /O Orvya IA indicou 12\/11\/2026 e as regras, 29\/10\/2026: podem ser prazos distintos/,
-    ),
+    screen.getAllByText(/A IA indicou 12\/11\/2026 e as regras, 29\/10\/2026: podem ser prazos distintos/),
   ).toHaveLength(2);
 });
 

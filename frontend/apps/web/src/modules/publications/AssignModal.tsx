@@ -118,8 +118,8 @@ function mergeSuggestions(captain: PublicationSuggestion[], rules: PublicationSu
     if (!y) continue;
     if (pair) unchecked.add(x.dueDate! <= y.dueDate! ? y : x);
     const note = pair
-      ? `O Orvya IA e as regras chegaram a datas diferentes para este prazo: ${date(x.dueDate)} e ${date(y.dueDate)}. Confira no texto e marque só a certa.`
-      : `O Orvya IA indicou ${date(x.dueDate)} e as regras, ${date(y.dueDate)}: podem ser prazos distintos. Confira no texto e, se for o mesmo, desmarque a data errada.`;
+      ? `A IA e as regras chegaram a datas diferentes para este prazo: ${date(x.dueDate)} e ${date(y.dueDate)}. Confira no texto e marque só a certa.`
+      : `A IA indicou ${date(x.dueDate)} e as regras, ${date(y.dueDate)}: podem ser prazos distintos. Confira no texto e, se for o mesmo, desmarque a data errada.`;
     notes.set(x, note);
     notes.set(y, note);
   }

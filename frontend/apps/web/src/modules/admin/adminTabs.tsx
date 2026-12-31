@@ -9,6 +9,8 @@ import {
   KNOWLEDGE_SECTIONS,
   captainConfigHref,
 } from '@/modules/captain/configLinks';
+import { useChatgptStatus } from '@/modules/captain/chatgpt/api';
+import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { DriveIcon } from '@/modules/drive/DriveIcon';
 import { useDrive } from '@/modules/drive/DriveProvider';
@@ -37,6 +39,7 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
   const perms = usePerms();
   const odsign = useOdsignEnabled();
   const drive = useDrive().enabled;
+  const chatgpt = !!useChatgptStatus().data?.enabled;
   const whatsapp = useWhatsAppEnabled();
   const portal = me.features?.customerPortal !== false;
   const clients = new URLSearchParams(search).get('section') === 'clients';
@@ -81,6 +84,13 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         icon: <DriveIcon />,
         ...link('/app/integrations/google-drive'),
         hidden: !drive,
+      },
+      {
+        key: 'chatgpt',
+        label: 'ChatGPT',
+        icon: <ChatgptIcon />,
+        ...link('/app/integrations/chatgpt'),
+        hidden: !chatgpt,
       },
       {
         key: 'cobrancas',

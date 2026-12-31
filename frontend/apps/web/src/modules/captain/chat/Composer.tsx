@@ -95,7 +95,7 @@ const MENTION_TRIGGER = /(?:^|\s)@((?:[^\s@]+(?: [^\s@]+){0,4} ?)?)$/u;
 const SKILL_TRIGGER = /(?:^|\s)\/([\p{L}\p{N}-]{0,30})$/u;
 const MAX_MENTIONS = 6;
 /** Texto do campo vazio, quando não há habilidade escolhida. */
-const PLACEHOLDER = 'Pergunte ou peça ao Orvya IA';
+const placeholderFor = (name: string) => `Pergunte ou peça ao ${name}`;
 /** O que a caixa aceita, para a leitura de tela. */
 const HINTS =
   'Pergunte qualquer coisa... Digite @ para selecionar processos, pessoas, atividades... Digite / para usar uma habilidade';
@@ -125,6 +125,8 @@ export interface ComposerHandle {
 }
 
 interface ComposerProps {
+  /** Quem responde: o Orvya IA ou o ChatGPT da pessoa. */
+  name?: string;
   skills: ChatSkill[];
   mentionTypes: MentionType[];
   /** O Orvya IA pode responder agora (configurado, permissão e teto do mês). */
@@ -165,7 +167,18 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 });
 
 const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerBox(
-  { skills, mentionTypes, usable, unusableReason, busy, autoFocus, onSubmit, onStop, onNewChat },
+  {
+    name = 'Orvya IA',
+    skills,
+    mentionTypes,
+    usable,
+    unusableReason,
+    busy,
+    autoFocus,
+    onSubmit,
+    onStop,
+    onNewChat,
+  },
   ref,
 ) {
   const sources = useFileSources();
@@ -528,8 +541,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
 
   // Indisponível, o campo vazio diz o motivo; com habilidade, vale a pergunta dela.
   const placeholder = !usable
-    ? (unusableReason ?? 'O Orvya IA não está disponível agora.')
-    : (skill?.placeholder ?? PLACEHOLDER);
+    ? (unusableReason ?? `O ${name} não está disponível agora.`)
+    : (skill?.placeholder ?? placeholderFor(name));
 
   let optionIndex = -1;
   const option = (content: ReactNode, value: ChatMention | ChatSkill, key: string) => {
@@ -578,7 +591,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           <ul
             id={listId}
             role="listbox"
-            aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : 'Habilidades do Orvya IA'}
+            aria-label={picker.kind === 'mention' ? 'Itens do Orvya' : `Habilidades do ${name}`}
             className="m-0 max-h-[min(20rem,42dvh)] list-none overflow-y-auto p-2"
           >
             {/* Nome e descrição, sem ícone nem grupos, como a lista de habilidades do Jus IA (22/12/2026). */}
@@ -706,7 +719,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
           <PromptInputTextarea
             ref={input}
             rows={1}
-            aria-label="Mensagem para o Orvya IA"
+            aria-label={`Mensagem para o ${name}`}
             aria-autocomplete="list"
             aria-controls={picker ? listId : undefined}
             aria-activedescendant={picker && options.length ? optionId(activeIndex) : undefined}

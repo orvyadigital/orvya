@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Badge, EmptyState, Icon, PageHeader, Skeleton, type MenuItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { ChartColumnIcon, GithubIcon, LandmarkIcon } from './icons';
+import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { relative } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -42,6 +43,7 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   storage: <Logo src={`${BRAND}/amazon-s3.svg`} />,
   google: <Logo src="/google.svg" />,
   'google-drive': <Logo src={`${BRAND}/google-drive.png`} />,
+  chatgpt: <ChatgptIcon size={20} />,
   odsign: <OdsignSymbol className="size-5" />,
   whatsapp: <Icon name="whatsapp" />,
   'ads-conversions': <ChartColumnIcon />,
@@ -66,7 +68,8 @@ export default function IntegrationsOverviewPage() {
       label: 'Testar conexão',
       onClick: () => test.mutate(i.key),
       hidden:
-        !i.testable || (!perms.canWrite && !['asaas', 'google', 'google-drive', 'odsign'].includes(i.key)),
+        !i.testable ||
+        (!perms.canWrite && !['asaas', 'google', 'google-drive', 'chatgpt', 'odsign'].includes(i.key)),
       disabled: test.isPending,
     },
     {

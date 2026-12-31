@@ -220,7 +220,7 @@ class OfficeTasks
         }
         $rows = CaptainPublicationTriage::query()->whereIn('publicationId', array_slice(array_values(array_unique($ids)), 0, 200))->where('status', 'OK')
             ->whereIn('publicationId', Publication::query()->select('id')->where(OfficeSecrecy::openPublications()))
-            ->get(['publicationId', 'urgency', 'result', 'automatic']);
+            ->get(['publicationId', 'urgency', 'result', 'automatic', 'model']);
         $out = [];
         foreach ($rows as $t) {
             $r = is_array($t->result) ? $t->result : [];
@@ -238,6 +238,7 @@ class OfficeTasks
                 'summary' => mb_substr((string) ($r['summary'] ?? ''), 0, 400),
                 'deadline' => $deadline,
                 'automatic' => $t->automatic,
+                'model' => $t->model,
             ];
         }
 

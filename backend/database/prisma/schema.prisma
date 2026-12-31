@@ -3689,6 +3689,27 @@ model GoogleDriveConnection {
   @@unique([tenantId, userId])
 }
 
+/// ChatGPT de cada pessoa do escritório (tokens cifrados): as perguntas dela à IA usam o plano dela.
+model ChatgptConnection {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  userId               String
+  email                String
+  name                 String?
+  /// ACTIVE ou RECONNECT_REQUIRED (acesso retirado ou vencido na OpenAI).
+  status               String    @default("ACTIVE")
+  /// Modelo escolhido pela pessoa; vazio, o primeiro do plano dela.
+  model                String?
+  refreshTokenEnc      String
+  accessTokenEnc       String?
+  accessTokenExpiresAt DateTime?
+  connectedAt          DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([tenantId, userId])
+}
+
 /// Pasta do Google Drive de um processo, contato ou atendimento (exatamente um deles). É só o vínculo.
 model GoogleDriveFolder {
   id             String   @id @default(cuid())

@@ -9,8 +9,12 @@ use App\Core\Services\FeatureAccess;
 use App\Core\Services\MailTemplates;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
+use App\Models\ChatgptConnection;
 use App\Models\User;
 use App\Modules\Captain\CaptainSettings;
+use App\Modules\Captain\Chatgpt\ChatgptConnections;
+use App\Modules\Captain\Chatgpt\ChatgptLlm;
+use App\Modules\Captain\Chatgpt\ChatgptPlatform;
 use App\Modules\Captain\Tools\RunService;
 use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,9 +35,9 @@ class OfficeAccountService
     /**
      * `research`: a pesquisa em sites oficiais no chat. `triage`: a triagem automática das publicações que chegam
      * ({@see OfficeTriage}), que usa só a franquia do plano. `whatsapp`: as respostas nas conversas do CRM, sugeridas ou
-     * automáticas, conforme cada número.
+     * automáticas, conforme cada número. `chatgpt`: cada pessoa pode conectar a própria conta ({@see ChatgptConnections}).
      */
-    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge', 'research', 'triage', 'whatsapp'];
+    public const FEATURES = ['editor', 'publications', 'matters', 'copilot', 'knowledge', 'research', 'triage', 'whatsapp', 'chatgpt'];
 
     public const FEATURE_KIND = ['editor' => 'EDITOR', 'publications' => 'PUBLICATIONS', 'matters' => 'MATTERS', 'copilot' => 'COPILOT', 'knowledge' => 'KNOWLEDGE', 'whatsapp' => 'WHATSAPP'];
 
@@ -55,6 +59,8 @@ class OfficeAccountService
         private CaptainSettings $platform,
         private AuditService $audit,
         private TenantLifecycleService $lifecycle,
+        private ChatgptConnections $chatgpt,
+        private ChatgptLlm $chatgptLlm,
     ) {}
 
     public function account(): CaptainAccount
@@ -71,7 +77,7 @@ class OfficeAccountService
         return $a === null || self::features($a)[$feature];
     }
 
-    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool, whatsapp: bool} */
+    /** @return array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool, whatsapp: bool, chatgpt: bool} */
     public static function features(CaptainAccount $a): array
     {
         $f = is_array($a->features) ? $a->features : [];
@@ -80,7 +86,7 @@ class OfficeAccountService
             $out[$k] = ($f[$k] ?? true) !== false;
         }
 
-        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool, whatsapp: bool} $out */
+        /** @var array{editor: bool, publications: bool, matters: bool, copilot: bool, knowledge: bool, research: bool, triage: bool, whatsapp: bool, chatgpt: bool} $out */
         return $out;
     }
 
@@ -148,9 +154,18 @@ class OfficeAccountService
         $allowed = $a->members === 'ALL' || Ctx::member()->isAdmin;
         $ready = $this->platform->readyFor($tenantId);
         $credits = $this->balance($tenantId, $a);
+        // Com o ChatGPT da pessoa conectado, nem a credencial da plataforma nem o saldo do escritório a param.
+        if ($this->chatgpt->current() !== null) {
+            return [
+                'available' => true, 'ready' => true, 'canUse' => $allowed, 'features' => self::features($a), 'engine' => 'chatgpt',
+                'credits' => ['low' => false, 'blocked' => false] + $credits, 'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
+                'reason' => $allowed ? null : 'Só os administradores do escritório usam o Orvya IA.',
+            ];
+        }
 
         return [
             'available' => true,
+            'engine' => 'orvya',
             'ready' => $ready,
             'canUse' => $allowed && ! $credits['blocked'],
             'features' => self::features($a),
@@ -173,6 +188,7 @@ class OfficeAccountService
             'available' => $this->policy->availableFor($tenantId),
             'ready' => $this->platform->readyFor($tenantId),
             'features' => self::features($a),
+            'chatgptAvailable' => app(ChatgptPlatform::class)->enabled(),
             'members' => $a->members,
             'monthlyCreditLimit' => $a->monthlyCreditLimit,
             'triagePaused' => $this->triagePaused($tenantId, $a),
@@ -247,7 +263,8 @@ class OfficeAccountService
      * Pode usar a funcionalidade agora? Lança o motivo quando não. `$credits = false` deixa passar sem saldo: a
      * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Orvya IA trabalhando sozinho (a triagem
      * automática das publicações ou a resposta automática do WhatsApp), sem pessoa: não confere quem usa. A triagem fica
-     * dentro de {@see triageRoom()}; a resposta a um cliente, dentro do saldo do mês, como a de quem pergunta.
+     * dentro de {@see triageRoom()}; a resposta a um cliente, dentro do saldo do mês, como a de quem pergunta. Quem
+     * conectou o próprio ChatGPT não depende do saldo.
      */
     public function assertCanUse(string $feature, bool $credits = true, bool $system = false): CaptainAccount
     {
@@ -272,11 +289,70 @@ class OfficeAccountService
 
             return $a;
         }
-        if ($credits && $this->balance($tenantId, $a)['blocked']) {
+        if ($credits && $this->balance($tenantId, $a)['blocked'] && $this->personal($feature, $system) === null) {
             throw Errors::planLimit(self::blockedMessage());
         }
 
         return $a;
+    }
+
+    /**
+     * A conta do ChatGPT que responde pela pessoa, se ela conectou uma. O que o Orvya IA faz sozinho e a leitura dos
+     * documentos da base são do escritório: nunca saem do plano de alguém.
+     */
+    private function personal(string $feature, bool $automatic = false): ?ChatgptConnection
+    {
+        return $automatic || $feature === 'knowledge' ? null : $this->chatgpt->current();
+    }
+
+    /**
+     * A resposta pelo ChatGPT da pessoa: sem custo para a plataforma e sem créditos, e as falhas são dela, não da Orvya.
+     *
+     * @param  list<array<string, mixed>>  $messages
+     * @param  list<array<string, mixed>>  $tools
+     * @return array<string, mixed> como {@see run()}
+     */
+    private function runPersonal(CaptainAccount $a, ChatgptConnection $c, string $feature, string $task, string $system, array $messages, array $tools, ?callable $execute, ?callable $onEvent, string $route): array
+    {
+        $model = $this->chatgpt->model($c);
+        try {
+            $r = $this->chatgptLlm->run($this->chatgpt->accessToken($c), $model, $system, $messages, $tools, $execute, $onEvent);
+        } catch (OfficeLlmException $e) {
+            $this->record($a, $feature, $task, $model, $route, 'FAILED', $e->usage['inputTokens'] ?? 0, $e->usage['outputTokens'] ?? 0, $e->usage['cacheReadTokens'] ?? 0, error: $e->getMessage());
+            if ($e->kind === 'AUTH') {
+                $this->chatgpt->refused($c);
+            }
+            throw match ($e->kind) {
+                'AUTH' => Errors::rule('CHATGPT_RECONNECT', (string) $e->userMessage),
+                'LIMIT' => Errors::rateLimited((string) $e->userMessage),
+                default => Errors::upstream($e->userMessage ?? 'O ChatGPT não conseguiu responder agora. Tente de novo.'),
+            };
+        }
+        $this->record($a, $feature, $task, $model, $route, 'OK', $r['inputTokens'], $r['outputTokens'], $r['cacheReadTokens']);
+
+        return self::answer($r, $model, $route, 0.0);
+    }
+
+    /**
+     * @param  array<string, mixed>  $r  como {@see OfficeLlm::run()}
+     * @return array<string, mixed> como {@see run()}
+     */
+    private static function answer(array $r, string $model, string $route, float $credits): array
+    {
+        $result = [
+            'text' => $r['text'], 'tools' => $r['tools'], 'model' => $model, 'route' => $route, 'credits' => $credits,
+            'stopped' => (bool) ($r['stopped'] ?? false), 'inputTokens' => (int) $r['inputTokens'], 'outputTokens' => (int) $r['outputTokens'],
+        ];
+        if (($r['paused'] ?? false) === true) {
+            $result += [
+                'paused' => true,
+                'transcript' => $r['transcript'] ?? [],
+                'results' => $r['results'] ?? [],
+                'pending' => $r['pending'] ?? [],
+            ];
+        }
+
+        return $result;
     }
 
     /**
@@ -308,6 +384,8 @@ class OfficeAccountService
      * Uma ferramenta que altera dados pausa a execução: a resposta volta com `paused` e o que a tela precisa para
      * pedir a confirmação ({@see RunService}). O que foi gasto até ali já foi cobrado.
      *
+     * Para quem conectou o próprio ChatGPT, quem responde é ele ({@see runPersonal()}).
+     *
      * @param  list<array{role: string, content: string|list<array<string, mixed>>}>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
      * @return array{text: string, tools: list<string>, model: string, route: string, credits: float, stopped: bool, inputTokens: int, outputTokens: int, paused?: bool, transcript?: list<array<string, mixed>>, results?: list<array<string, mixed>>, pending?: list<array<string, mixed>>}
@@ -315,6 +393,9 @@ class OfficeAccountService
     public function run(string $feature, string $task, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, string $route = OfficePolicy::STANDARD, string $charge = self::CHARGE_QUESTION, bool $automatic = false): array
     {
         $a = $this->assertCanUse($feature, $charge !== self::CHARGE_NONE, $automatic);
+        if (($personal = $this->personal($feature, $automatic)) !== null) {
+            return $this->runPersonal($a, $personal, $feature, $task, $system, $messages, $tools, $execute, $onEvent, $route);
+        }
         [$llm, $key, $subscription] = $this->engine();
         $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Orvya IA está indisponível no momento. Tente mais tarde.');
         $emitted = false;
@@ -373,20 +454,8 @@ class OfficeAccountService
         $credits = $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
         $this->record($a, $feature, $task, $target['model'], $route, 'OK', $in, $out, $cacheRead, $cacheWrite, $cost, $credits);
         $this->platform->clearFailure($subscription);
-        $result = [
-            'text' => $r['text'], 'tools' => $r['tools'], 'model' => $target['model'], 'route' => $route, 'credits' => $credits,
-            'stopped' => (bool) ($r['stopped'] ?? false), 'inputTokens' => $in, 'outputTokens' => $out,
-        ];
-        if (($r['paused'] ?? false) === true) {
-            $result += [
-                'paused' => true,
-                'transcript' => $r['transcript'] ?? [],
-                'results' => $r['results'] ?? [],
-                'pending' => $r['pending'] ?? [],
-            ];
-        }
 
-        return $result;
+        return self::answer($r, $target['model'], $route, $credits);
     }
 
     /**
@@ -396,6 +465,10 @@ class OfficeAccountService
     public function light(string $task, string $system, string $content, int $maxTokens = 1024): ?string
     {
         try {
+            if (($personal = $this->personal('copilot')) !== null) {
+                // O modelo é o que a pessoa escolheu: não há rota a decidir.
+                return $task === 'rota' ? null : trim($this->runPersonal($this->account(), $personal, 'copilot', $task, $system, [['role' => 'user', 'content' => $content]], [], null, null, OfficePolicy::LIGHT)['text']);
+            }
             [$llm, $key] = $this->engine();
             $target = $this->policy->route(OfficePolicy::LIGHT);
             if ($key === null || $target === null) {

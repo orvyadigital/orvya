@@ -17,6 +17,9 @@ import { usePerms } from '@/lib/auth';
 import { useAccounts, type Account } from '@/modules/financial/api';
 import { ChargeProviderSettings } from '@/modules/financial/charge-provider/ChargeProviderPage';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
+import { useChatgptStatus } from '@/modules/captain/chatgpt/api';
+import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
+import { ChatgptSettings } from '@/modules/captain/chatgpt/ChatgptSettings';
 import { DriveIcon } from '@/modules/drive/DriveIcon';
 import { useDrive } from '@/modules/drive/DriveProvider';
 import { DriveSettings } from '@/modules/drive/DriveSettings';
@@ -26,7 +29,7 @@ import { CalendarTab } from '@/modules/profile/ProfilePage';
 import { useConnections, useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { WhatsAppSettings } from '@/modules/whatsapp/WhatsAppSettings';
 
-type Item = 'whatsapp' | 'odsign' | 'google-drive' | 'cobrancas' | 'agenda';
+type Item = 'whatsapp' | 'odsign' | 'google-drive' | 'chatgpt' | 'cobrancas' | 'agenda';
 type Status = { tone: StatusTone; label: string } | null;
 
 /** Uma frase sobre a integração escolhida, acima das configurações dela. O nome já é o título da seção (SecondarySidebar). */
@@ -122,6 +125,8 @@ export default function IntegrationsPage() {
 
   // Google Drive: a conta de cada pessoa.
   const drive = useDrive();
+  // ChatGPT: a conta de cada pessoa, que responde no lugar do Orvya IA.
+  const chatgpt = useChatgptStatus().data;
 
   // WhatsApp do CRM: só administradores conectam números.
   const whatsappEnabled = useWhatsAppEnabled() && perms.can('admin.access');
@@ -145,6 +150,11 @@ export default function IntegrationsPage() {
     'google-drive': drive.status?.connected
       ? { tone: 'success', label: 'Conectado' }
       : drive.status?.email
+        ? { tone: 'danger', label: 'Reconexão necessária' }
+        : null,
+    chatgpt: chatgpt?.connected
+      ? { tone: 'success', label: 'Conectado' }
+      : chatgpt?.email
         ? { tone: 'danger', label: 'Reconexão necessária' }
         : null,
     cobrancas: credentialed
@@ -176,6 +186,13 @@ export default function IntegrationsPage() {
       icon: <DriveIcon />,
       hidden: !drive.enabled,
       status: status['google-drive'],
+    },
+    {
+      key: 'chatgpt',
+      label: 'ChatGPT',
+      icon: <ChatgptIcon />,
+      hidden: !chatgpt?.enabled,
+      status: status.chatgpt,
     },
     {
       key: 'cobrancas',
@@ -218,6 +235,11 @@ export default function IntegrationsPage() {
         {active === 'google-drive' && (
           <Panel description="Seus arquivos do Google Drive em todo o Orvya. Cada pessoa conecta a própria conta.">
             <DriveSettings />
+          </Panel>
+        )}
+        {active === 'chatgpt' && (
+          <Panel description="Use a sua assinatura do ChatGPT no lugar do Orvya IA. Cada pessoa conecta a própria conta.">
+            <ChatgptSettings />
           </Panel>
         )}
         {active === 'cobrancas' && (

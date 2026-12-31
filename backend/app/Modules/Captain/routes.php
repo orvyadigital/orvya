@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Captain\CaptainController as C;
+use App\Modules\Captain\Chatgpt\ChatgptAdminController as GA;
+use App\Modules\Captain\Chatgpt\ChatgptController as G;
 use App\Modules\Captain\Knowledge\KnowledgeController as K;
 use App\Modules\Captain\LegalBase\LegalBaseController as LB;
 use App\Modules\Captain\Office\OfficeAdminController as OA;
@@ -14,6 +16,24 @@ Route::prefix('superadmin/captain')->group(function () {
     Route::put('settings', [C::class, 'saveSettings']);
     Route::post('settings/test', [C::class, 'testSettings']);
     Route::post('settings/subscription/test', [C::class, 'testSubscription']);
+});
+
+// ChatGPT de cada pessoa: responde no lugar do Orvya IA para quem conectou a própria conta.
+Route::prefix('chatgpt')->group(function () {
+    Route::get('status', [G::class, 'status']);
+    Route::post('connect', [G::class, 'connect']);
+    Route::get('callback', [G::class, 'callback']);
+    Route::delete('connection', [G::class, 'disconnect']);
+    Route::get('models', [G::class, 'models']);
+    Route::put('model', [G::class, 'setModel']);
+});
+
+Route::prefix('superadmin/integrations/chatgpt')->group(function () {
+    Route::get('', [GA::class, 'view']);
+    Route::put('', [GA::class, 'save']);
+    Route::put('enabled', [GA::class, 'enabled']);
+    Route::delete('', [GA::class, 'remove']);
+    Route::post('test', [GA::class, 'test']);
 });
 
 // Super Admin › Orvya IA: política (rotas, preços, créditos por plano), consumo por escritório e gasto por rota.
