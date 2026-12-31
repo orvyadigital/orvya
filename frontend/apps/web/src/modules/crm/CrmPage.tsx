@@ -313,8 +313,9 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
                     tabIndex={0}
                     data-horizontal-scroll
                     // `relative`: sem ele, os textos só para leitor de tela escapam desta rolagem e alargam a página inteira.
-                    // A barra do navegador dá lugar às setas dos lados (BoardArrows).
-                    className="relative flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    // A barra do navegador dá lugar às setas dos lados (BoardArrows). À direita, o quadro passa por cima da margem
+                    // da página e se apaga em degradê (`data-more`); no fim dele, a última coluna para antes da margem.
+                    className="relative -mr-4 flex min-h-0 min-w-0 flex-1 scroll-pr-4 gap-2 overflow-x-auto pr-4 [scrollbar-width:none] data-more:mask-r-from-[calc(100%-7rem)] data-more:mask-r-to-100% md:-mr-7 md:scroll-pr-7 md:pr-7 [&::-webkit-scrollbar]:hidden"
                   >
                     {columns.map((column, index) => {
                       const { stage } = column;
