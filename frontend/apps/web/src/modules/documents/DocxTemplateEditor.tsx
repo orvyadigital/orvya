@@ -228,9 +228,9 @@ export default function DocxTemplateEditor({
             {/* Um grupo aberto por vez, com as variáveis em fichas lado a lado (31/12/2026, pedido do dono). */}
             <div className="flex flex-col divide-y divide-border">
               {DOCUMENT_VARIABLE_GROUPS.map((g, i) => (
-                <details key={g.title} name="variaveis" open={i === 0} className="group">
+                <details key={g.title} name="variaveis" open={i === 0} className="group [interpolate-size:allow-keywords] [&::details-content]:h-0 [&::details-content]:overflow-hidden [&::details-content]:[transition:height_200ms_ease,content-visibility_200ms_allow-discrete] open:[&::details-content]:h-auto motion-reduce:[&::details-content]:transition-none">
                   <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-                    <Icon name="angle-right" size="xs" aria-hidden className="group-open:rotate-90" />
+                    <Icon name="angle-right" size="xs" aria-hidden className="transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none" />
                     <span className="min-w-0 flex-1">{g.title}</span>
                     <span className="text-xs font-normal text-muted-foreground">{g.variables.length}</span>
                   </summary>
