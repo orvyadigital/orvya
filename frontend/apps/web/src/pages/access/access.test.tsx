@@ -313,6 +313,16 @@ it.each(['/login', '/signup', '/forgot-password'])(
   },
 );
 
+it('no login, o aviso dos Termos fica no pé da página, fora do cartão', async () => {
+  open('/login');
+  const terms = await screen.findByRole('link', { name: 'Termos de Uso' });
+  expect(terms.closest('p')!.textContent).toBe(
+    'Ao acessar, você aceita os Termos de Uso e a Política de Privacidade do Orvya.',
+  );
+  expect(terms.closest('.access-card')).toBeNull();
+  expect(terms.closest('main')).toBeNull();
+});
+
 it('cadastro desligado mostra o aviso e o caminho do login', async () => {
   settings = { ...settings, signupEnabled: false };
   open('/signup');

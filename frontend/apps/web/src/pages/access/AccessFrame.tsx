@@ -8,7 +8,7 @@ import './access.css';
 
 /**
  * Página de acesso (31/12/2026, pedido do dono): no centro, a marca, o cartão, com o caminho para a outra tela abaixo do
- * título (`AccessAlt`), e a assinatura.
+ * título (`AccessAlt`), e a assinatura; no login, o aviso legal fica no pé da página (`consent`).
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
  * site.
  */
@@ -17,12 +17,15 @@ export function AccessPage({
   size = 'base',
   brand = 'site',
   legal,
+  consent,
 }: {
   children: ReactNode;
   size?: 'base' | 'xwide';
   brand?: AccessBrandTarget;
   /** Termos e Política no rodapé, na tela sem o aviso legal no cartão. */
   legal?: boolean;
+  /** A ação do aviso legal (`AccessConsent`) no pé da página, em vez de no cartão. */
+  consent?: string;
 }) {
   // Sem a faixa que o app reserva para a barra de rolagem (global.css): o fundo vai até a borda.
   useEffect(() => {
@@ -45,6 +48,11 @@ export function AccessPage({
             <AccessFooter legal={legal} />
           </div>
         </main>
+        {consent && (
+          <div className="access-consent">
+            <AccessConsent action={consent} />
+          </div>
+        )}
       </div>
     </div>
   );

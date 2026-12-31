@@ -9,7 +9,7 @@ import { captureOrigin } from '@/lib/origin';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { MicrosoftButton, MicrosoftErrorBanner } from '@/components/MicrosoftSignIn';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
-import { AccessAlt, AccessCard, AccessConsent, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
+import { AccessAlt, AccessCard, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
 import { useAccessPreview } from './accessPreview';
 import { carriedEmail, safeNext, useAccessSettings } from './accessData';
@@ -96,7 +96,7 @@ export default function LoginPage() {
   };
 
   return (
-    <AccessPage>
+    <AccessPage consent="Ao acessar">
       <AccessCard labelledBy="login-title">
         <AccessHeading
           id="login-title"
@@ -251,7 +251,6 @@ export default function LoginPage() {
             {askPassword ? 'Entrar' : 'Continuar'}
           </Button>
         </form>
-        <AccessConsent action="Ao acessar" />
       </AccessCard>
     </AccessPage>
   );

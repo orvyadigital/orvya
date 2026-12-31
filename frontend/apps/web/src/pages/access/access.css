@@ -179,6 +179,11 @@
 .access-legal a:hover {
   color: var(--foreground);
 }
+/* No login, no pé da página. */
+.access-consent {
+  flex: none;
+  padding: 0.5rem 1rem 1.5rem;
+}
 .access-inline-link,
 .access-legal .access-inline-link {
   color: var(--primary-text);
@@ -957,5 +962,8 @@ html[data-access-page] {
   }
   .access-column .access-footer > span {
     display: none;
+  }
+  .access-consent {
+    padding-block: 0.25rem 0.5rem;
   }
 }
