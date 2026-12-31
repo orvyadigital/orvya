@@ -31,7 +31,7 @@ class ChatgptConnections
     public function __construct(private ChatgptPlatform $platform, private PersonalOauth $oauth, private OfficePolicy $policy, private AuditService $audit) {}
 
     /** Ligado na plataforma, e para a própria pessoa, se ela pode usar a IA no escritório. */
-    private function available(): bool
+    public function available(): bool
     {
         $c = Ctx::get();
         if (! PersonalOauth::ownAccount() || ! $c->userId || ! $c->member || ! $this->platform->enabled() || ! $this->policy->availableFor(Ctx::tenantId())) {

@@ -3,6 +3,7 @@ import { Badge, EmptyState, Icon, PageHeader, Skeleton, type MenuItem } from '@o
 import { cn } from '@orvya/ui/lib/utils';
 import { ChartColumnIcon, GithubIcon, LandmarkIcon } from './icons';
 import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
+import { DriveIcon } from '@/modules/drive/DriveIcon';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { relative } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -42,7 +43,7 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   smtp: <Logo src={`${BRAND}/hostinger.svg`} />,
   storage: <Logo src={`${BRAND}/amazon-s3.svg`} />,
   google: <Logo src="/google.svg" />,
-  'google-drive': <Logo src={`${BRAND}/google-drive.png`} />,
+  'google-drive': <DriveIcon size={20} />,
   chatgpt: <ChatgptIcon size={20} />,
   odsign: <OdsignSymbol className="size-5" />,
   whatsapp: <Icon name="whatsapp" />,

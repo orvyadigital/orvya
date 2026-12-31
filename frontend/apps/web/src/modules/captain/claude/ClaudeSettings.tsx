@@ -1,8 +1,9 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Field, FormModal, TextInput, useConfirm, useToast } from '@orvya/ui';
+import { Button, Field, FormModal, TextInput, useToast } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
+import { PersonalAccountCard } from '@/modules/connections/PersonalAccountCard';
 import { popupFeatures } from '@/modules/connections/popup';
 import { STATUS_KEY } from '../api';
 import { CLAUDE_KEY, useClaudeConnection, type ClaudeConnection } from './api';
@@ -15,7 +16,6 @@ const COMPLETE = /^[^\s#]+#[^\s#]+$/;
 /** Integrações › Claude: a conta do Claude do escritório, que responde pelo Orvya IA de toda a equipe. */
 export function ClaudeSettings() {
   const toast = useToast();
-  const confirm = useConfirm();
   const qc = useQueryClient();
   const account = useClaudeConnection().data;
   const popup = useRef<Window | null>(null);
@@ -82,45 +82,25 @@ export function ClaudeSettings() {
     close();
     void api.del('/captain/claude/connection/start').catch(() => undefined);
   };
-  const askDisconnect = async () => {
-    const ok = await confirm({
-      title: 'Desconectar o Claude?',
-      message: 'O Orvya IA do escritório volta a usar os créditos do plano. As conversas continuam.',
-      confirmLabel: 'Desconectar',
-    });
-    if (ok) disconnect.mutate();
-  };
 
-  const connected = !!account?.connected;
   const incomplete = !COMPLETE.test(code.trim());
   return (
     <div className="flex max-w-[960px] flex-col gap-6">
-      <Card>
-        <div className="flex flex-wrap items-center gap-4">
-          <ClaudeIcon size={32} />
-          <div className="min-w-0 flex-1">
-            <p className="m-0 font-medium">
-              {connected ? 'Conta do Claude conectada' : 'Nenhuma conta conectada'}
-            </p>
-            <p className="m-0 text-sm text-muted-foreground">
-              {connected
-                ? `Em uso por todo o escritório desde ${date(account?.connectedAt)}. Chave com final ${account?.tokenLast4}.`
-                : account?.refused
-                  ? 'O acesso venceu ou foi retirado. Conecte de novo.'
-                  : 'Use uma conta do Claude com assinatura. Ela vale só para este escritório.'}
-            </p>
-          </div>
-          {connected ? (
-            <Button variant="outline" loading={disconnect.isPending} onClick={() => void askDisconnect()}>
-              Desconectar
-            </Button>
-          ) : (
-            <Button loading={start.isPending} onClick={connect}>
-              Conectar o Claude
-            </Button>
-          )}
-        </div>
-      </Card>
+      <PersonalAccountCard
+        icon={<ClaudeIcon size={32} />}
+        account={account && { ...account, name: 'Conta do Claude' }}
+        emptyText="Use uma conta do Claude com assinatura. Ela vale só para este escritório."
+        connectedText={`Em uso por todo o escritório desde ${date(account?.connectedAt)}. Chave com final ${account?.tokenLast4}.`}
+        connectLabel="Conectar o Claude"
+        connecting={start.isPending}
+        onConnect={connect}
+        disconnect={{
+          title: 'Desconectar o Claude?',
+          message: 'O Orvya IA do escritório volta a usar os créditos do plano. As conversas continuam.',
+          run: () => disconnect.mutate(),
+          loading: disconnect.isPending,
+        }}
+      />
       <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
         <li>
           O Orvya IA de toda a equipe passa a usar o plano desta conta, sem gastar os créditos do escritório.

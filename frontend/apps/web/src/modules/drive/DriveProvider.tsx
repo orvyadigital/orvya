@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSourcesProvider, useToast, type FileSource, type FileSourceRequest } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -22,6 +22,8 @@ type ToastId = ReturnType<ReturnType<typeof useToast>['error']>;
 interface Drive {
   /** O Google Drive está ligado na plataforma: sem isso, nada dele aparece no app. */
   enabled: boolean;
+  /** Ainda não se sabe se está ligado. */
+  loading: boolean;
   status: PersonalAccount | null;
   /** Conecta a conta da pessoa. Chame no clique. */
   connect: () => Promise<boolean>;
@@ -43,6 +45,7 @@ const STATUS_KEY = [...DRIVE_KEY, 'status'];
 const none = async () => undefined;
 const OFF: Drive = {
   enabled: false,
+  loading: false,
   status: null,
   connect: async () => false,
   connecting: false,
@@ -81,8 +84,7 @@ function Provider({ children }: { children: ReactNode }) {
     staleTime: 5 * 60_000,
   });
   const status = query.data ?? null;
-  const current = useRef(status);
-  current.current = status;
+  const loading = query.isLoading;
   const refresh = useCallback(() => void qc.invalidateQueries({ queryKey: DRIVE_KEY }), [qc]);
   const {
     connect,
@@ -97,7 +99,7 @@ function Provider({ children }: { children: ReactNode }) {
   });
 
   const drive = useMemo<Drive>(() => {
-    const ensure = async () => current.current?.connected || (await connect());
+    const ensure = async () => status?.connected || (await connect());
     const failed: Drive['failed'] = (e, id) => {
       if (needsConnection(e)) refresh();
       toast.error(errorMessage(e), {
@@ -116,6 +118,7 @@ function Provider({ children }: { children: ReactNode }) {
     };
     return {
       enabled: !!status?.enabled,
+      loading,
       status,
       connect,
       connecting,
@@ -174,7 +177,7 @@ function Provider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [status, connect, connecting, toast, qc, refresh]);
+  }, [status, loading, connect, connecting, toast, qc, refresh]);
 
   const sources = useMemo<FileSource[]>(
     () =>

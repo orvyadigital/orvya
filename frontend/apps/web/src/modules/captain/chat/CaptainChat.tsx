@@ -43,7 +43,7 @@ import { usePageSuggestions } from '../assistant/suggestions';
 import type { PageContext } from '../assistant/pageContext';
 import { Glyph, type BreezeGlyphName } from '../assistant/glyphs';
 import { AssistantLogo, useAssistantBrand } from '../brand';
-import { CHATGPT_PATH, useChatgptStatus } from '../chatgpt/api';
+import { CHATGPT_PATH } from '../chatgpt/api';
 import { ChatgptIcon } from '../chatgpt/ChatgptIcon';
 import { EdgeResizer, storedWidth } from '../EdgeResizer';
 import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
@@ -217,7 +217,7 @@ export default function CaptainChat({
   const status = useCaptainStatus();
   const feature = useCaptainFeature('copilot');
   const brand = useAssistantBrand();
-  const chatgpt = useChatgptStatus().data;
+  const chatgpt = !!status.data?.chatgptEnabled;
   const config = useChatConfig();
   const composer = useRef<ComposerHandle>(null);
 
@@ -1097,11 +1097,11 @@ export default function CaptainChat({
     { label: 'Novo chat', icon: <Glyph name="newChat" />, onClick: newChat },
     { label: 'Conversas', icon: <Glyph name="chats" />, onClick: () => setPane('history') },
     { label: 'Habilidades', icon: <Glyph name="skills" />, onClick: () => setPane('skills') },
-    { separator: true, hidden: !admin && !chatgpt?.enabled },
+    { separator: true, hidden: !admin && !chatgpt },
     {
-      label: chatgpt?.connected ? 'Meu ChatGPT' : 'Usar o meu ChatGPT',
+      label: brand.engine === 'chatgpt' ? 'Meu ChatGPT' : 'Usar o meu ChatGPT',
       icon: <ChatgptIcon />,
-      hidden: !chatgpt?.enabled,
+      hidden: !chatgpt,
       onClick: () => navigate(CHATGPT_PATH),
     },
     {

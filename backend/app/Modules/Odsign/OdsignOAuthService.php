@@ -72,7 +72,7 @@ class OdsignOAuthService
         $credentials = $this->platform->credentials() ?? throw Errors::rule('ODSIGN_OAUTH_UNAVAILABLE', self::MESSAGES['indisponivel']);
         $mode = ['signup' => 'SIGNUP', 'switch' => 'SWITCH'][$input['mode'] ?? 'connect'] ?? 'CONNECT';
         $state = Crypto::token(32);
-        $verifier = Crypto::token(48);
+        ['verifier' => $verifier, 'challenge' => $challenge] = Crypto::pkce();
         $attempt = OdsignOauthAttempt::query()->create([
             'tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'sessionId' => (string) $c->sessionId,
             'stateHash' => Crypto::sha256($state), 'verifierEnc' => Crypto::encrypt($verifier), 'mode' => $mode, 'status' => 'PENDING',
@@ -83,7 +83,7 @@ class OdsignOAuthService
             'redirect_uri' => OdsignPlatform::redirectUri(),
             'scope' => implode(' ', OdsignPlatform::SCOPES),
             'state' => $state,
-            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
+            'code_challenge' => $challenge,
             'code_challenge_method' => 'S256',
         ];
         if ($mode === 'SIGNUP') {

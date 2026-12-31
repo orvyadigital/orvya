@@ -15,7 +15,7 @@ final class DriveClient
 {
     public const FOLDER = 'application/vnd.google-apps.folder';
 
-    private const FIELDS = 'id,name,mimeType,size,webViewLink,trashed,capabilities(canDownload,canAddChildren)';
+    private const FIELDS = 'id,name,mimeType,size,webViewLink,trashed,capabilities(canDownload)';
 
     /** @param \Closure(bool): string $token devolve o token de acesso; com `true`, um novo (o atual foi recusado) */
     public function __construct(private \Closure $token) {}

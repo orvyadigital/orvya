@@ -89,19 +89,6 @@ class GoogleOidcService
         return $this->credentials() !== null;
     }
 
-    /** PKCE (RFC 7636) S256. @return array{verifier: string, challenge: string} */
-    public function pkce(): array
-    {
-        $verifier = Crypto::token(48);
-
-        return ['verifier' => $verifier, 'challenge' => self::base64Url(hash('sha256', $verifier, true))];
-    }
-
-    private static function base64Url(string $value): string
-    {
-        return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
-    }
-
     /** @param array{state: string, nonce: string, challenge: string, loginHint?: ?string} $p */
     public function authorizationUrl(array $creds, array $p): string
     {

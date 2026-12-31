@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
+import { BrandIcon } from '@/components/BrandIcon';
 import { usePerms } from '@/lib/auth';
-import { useChatgptStatus } from '@/modules/captain/chatgpt/api';
+import { useCaptainStatus } from '@/modules/captain/api';
 import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
-import { useClaudeConnection } from '@/modules/captain/claude/api';
 import { ClaudeIcon } from '@/modules/captain/claude/ClaudeIcon';
 import { DriveIcon } from '@/modules/drive/DriveIcon';
 import { useDrive } from '@/modules/drive/DriveProvider';
@@ -29,18 +29,11 @@ const CALENDAR_KEYS = Object.keys(CALENDARS) as CalendarKey[];
 export const INTEGRATIONS_PATH = '/app/integrations';
 export const integrationHref = (key: IntegrationKey) => `${INTEGRATIONS_PATH}/${key}`;
 
-/** Logo oficial da marca (public/brand/integrations), só no tamanho do quadro. */
-const Logo = ({ file, className = '' }: { file: string; className?: string }) => (
-  <img src={`/brand/integrations/${file}`} alt="" className={`size-6 shrink-0 object-contain ${className}`} />
-);
-
 /** Integrações que a pessoa pode abrir: a página de cards e a pesquisa de configurações usam a mesma lista. */
 export function useIntegrations(): Integration[] {
   const perms = usePerms();
   const drive = useDrive().enabled;
-  const chatgpt = !!useChatgptStatus().data?.enabled;
-  // Só administradores conectam a conta do Claude do escritório.
-  const claude = !!useClaudeConnection().data?.enabled;
+  const captain = useCaptainStatus().data;
   const odsign = useOdsignEnabled();
   // Só administradores conectam números.
   const whatsapp = useWhatsAppEnabled() && perms.can('admin.access');
@@ -50,7 +43,7 @@ export function useIntegrations(): Integration[] {
       key: 'whatsapp',
       label: 'WhatsApp',
       description: 'Os clientes conversam pelo WhatsApp e a equipe responde no CRM.',
-      icon: <Logo file="whatsapp.svg" />,
+      icon: <BrandIcon file="whatsapp.svg" size={24} />,
       hidden: !whatsapp,
     },
     {
@@ -73,7 +66,8 @@ export function useIntegrations(): Integration[] {
       description: 'O Orvya IA de toda a equipe pelo plano do Claude do escritório, sem gastar créditos.',
       icon: <ClaudeIcon size={24} />,
       words: 'anthropic inteligência artificial assinatura',
-      hidden: !claude,
+      // Só administradores conectam a conta do escritório.
+      hidden: !captain?.available || !perms.can('admin.access'),
     },
     {
       key: 'chatgpt',
@@ -81,13 +75,13 @@ export function useIntegrations(): Integration[] {
       description:
         'Use a sua assinatura do ChatGPT no lugar do Orvya IA. Cada pessoa conecta a própria conta.',
       icon: <ChatgptIcon size={24} />,
-      hidden: !chatgpt,
+      hidden: !captain?.chatgptEnabled,
     },
     {
       key: 'asaas',
       label: 'Asaas',
       description: 'Boletos e Pix dos clientes pela conta do escritório no Asaas.',
-      icon: <Logo file="asaas.ico" className="rounded-[4px]" />,
+      icon: <BrandIcon file="asaas.ico" size={24} className="rounded-[4px]" />,
       words: 'cobranças credenciamento pagamento',
       hidden: !financial,
     },
@@ -95,7 +89,7 @@ export function useIntegrations(): Integration[] {
       key: 'efi',
       label: 'Efí Bank',
       description: 'Boletos e Pix dos clientes pela conta do escritório no Efí Bank.',
-      icon: <Logo file="efi.png" className="rounded-[4px]" />,
+      icon: <BrandIcon file="efi.png" size={24} className="rounded-[4px]" />,
       words: 'cobranças credenciamento pagamento gerencianet',
       hidden: !financial,
     },

@@ -27,15 +27,19 @@ class ClaudeConnections
         private AuditService $audit,
     ) {}
 
-    /** O token do escritório dito, ou null. Lido com o escritório explícito: a triagem roda fora da sessão dele. */
-    public function token(?string $tenantId): ?string
+    /** O escritório destas preferências tem a conta dele conectada? */
+    public static function connected(CaptainAccount $a): bool
     {
-        $enc = $tenantId === null ? null : CaptainAccount::admin()->where('tenantId', $tenantId)->value('claudeTokenEnc');
-
-        return is_string($enc) && $enc !== '' ? Crypto::decrypt($enc) : null;
+        return $a->claudeTokenEnc !== null;
     }
 
-    public function connected(?string $tenantId): bool
+    public static function token(CaptainAccount $a): string
+    {
+        return Crypto::decrypt((string) $a->claudeTokenEnc);
+    }
+
+    /** O mesmo, para quem só tem o escritório, dentro ou fora da sessão dele. */
+    public function connectedTo(?string $tenantId): bool
     {
         return $tenantId !== null && CaptainAccount::admin()->where('tenantId', $tenantId)->whereNotNull('claudeTokenEnc')->exists();
     }
@@ -46,16 +50,16 @@ class ClaudeConnections
         return CaptainAccount::admin()->whereNotNull('claudeTokenEnc')->exists();
     }
 
-    /** @return array{enabled: bool, connected: bool, refused: bool, tokenLast4: ?string, connectedAt: ?string} */
+    /** @return array{enabled: bool, connected: bool, status: ?string, tokenLast4: ?string, connectedAt: ?string} */
     public function status(): array
     {
         $a = CaptainAccount::query()->first();
-        $connected = $a !== null && is_string($a->claudeTokenEnc) && $a->claudeTokenEnc !== '';
+        $connected = $a !== null && self::connected($a);
 
         return [
             'enabled' => $this->policy->availableFor(Ctx::tenantId()),
             'connected' => $connected,
-            'refused' => $a?->claudeRefusedAt !== null,
+            'status' => $connected ? 'ACTIVE' : ($a?->claudeRefusedAt !== null ? 'RECONNECT_REQUIRED' : null),
             'tokenLast4' => $connected ? $a->claudeTokenLast4 : null,
             'connectedAt' => $connected ? $a->claudeConnectedAt?->toIso8601String() : null,
         ];
@@ -127,12 +131,12 @@ class ClaudeConnections
     }
 
     /**
-     * A Anthropic recusou o token deste escritório: ele sai, e a tela pede para conectar de novo. `$token` é o recusado:
-     * se o administrador já conectou outro nesse meio-tempo, o novo fica.
+     * A Anthropic recusou o token deste escritório: ele sai, e a tela pede para conectar de novo. `$a` tem o recusado: se o
+     * administrador já conectou outro nesse meio-tempo, o novo fica.
      */
-    public function refused(CaptainAccount $a, string $token): void
+    public function refused(CaptainAccount $a): void
     {
-        if ($this->token($a->tenantId) !== $token) {
+        if (CaptainAccount::admin()->where('id', $a->id)->value('claudeTokenEnc') !== $a->claudeTokenEnc) {
             return;
         }
         $a->update(['claudeTokenEnc' => null, 'claudeTokenLast4' => null, 'claudeConnectedAt' => null, 'claudeRefusedAt' => Carbon::now()]);

@@ -46,12 +46,12 @@ final class PersonalOauth
             throw Errors::forbidden('Encerre o acesso como outra pessoa antes de conectar uma conta.');
         }
         $this->rate->hit("oauth-pessoal:$service:{$c->userId}", 30, 600);
-        [$state, $nonce, $verifier] = [Crypto::token(32), Crypto::token(16), Crypto::token(48)];
+        [$state, $nonce, $pkce] = [Crypto::token(32), Crypto::token(16), Crypto::pkce()];
         Cache::put(self::key($service, $state), [
-            'tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'sessionId' => (string) $c->sessionId, 'nonce' => $nonce, 'verifierEnc' => Crypto::encrypt($verifier),
+            'tenantId' => Ctx::tenantId(), 'userId' => Ctx::userId(), 'sessionId' => (string) $c->sessionId, 'nonce' => $nonce, 'verifierEnc' => Crypto::encrypt($pkce['verifier']),
         ], self::TTL_S);
 
-        return ['state' => $state, 'nonce' => $nonce, 'challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=')];
+        return ['state' => $state, 'nonce' => $nonce, 'challenge' => $pkce['challenge']];
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Modules\Captain\Claude;
 
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
+use App\Modules\Captain\Office\OfficeLlmCli;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -44,7 +45,7 @@ class ClaudeSetup
         }
         touch($dir.'/out');
         // Terminal largo: o token e o endereço saem em uma linha só, sem quebra no meio.
-        file_put_contents($dir.'/run.sh', "stty cols 1000 rows 60 2>/dev/null\nexec ".escapeshellarg($this->bin())." setup-token\n");
+        file_put_contents($dir.'/run.sh', "stty cols 1000 rows 60 2>/dev/null\nexec ".escapeshellarg(OfficeLlmCli::bin())." setup-token\n");
 
         $env = 'env -i HOME='.escapeshellarg($dir.'/home').' PATH='.escapeshellarg((string) getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin')
             .' TERM=xterm-256color LANG=C.UTF-8 ';
@@ -137,13 +138,6 @@ class ClaudeSetup
     private static function expired(): AppError
     {
         return Errors::rule('CLAUDE_SESSAO_EXPIRADA', 'A conexão com o Claude venceu ou foi interrompida. Comece de novo.');
-    }
-
-    private function bin(): string
-    {
-        $bin = config('orvya.captain.claude_bin');
-
-        return is_string($bin) && $bin !== '' ? $bin : 'claude';
     }
 
     /**

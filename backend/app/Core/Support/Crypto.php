@@ -78,6 +78,14 @@ final class Crypto
         return rtrim(strtr(base64_encode(random_bytes($bytes)), '+/', '-_'), '=');
     }
 
+    /** PKCE (RFC 7636) S256. @return array{verifier: string, challenge: string} */
+    public static function pkce(): array
+    {
+        $verifier = self::token(48);
+
+        return ['verifier' => $verifier, 'challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=')];
+    }
+
     public static function hmac(string $secret, string $value): string
     {
         return hash_hmac('sha256', $value, $secret);

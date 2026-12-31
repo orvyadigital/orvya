@@ -10,8 +10,6 @@ interface Folder {
   id: string;
   name: string;
   url: string;
-  createdByName: string | null;
-  createdAt: string;
 }
 
 /**

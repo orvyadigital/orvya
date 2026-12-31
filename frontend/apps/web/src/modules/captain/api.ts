@@ -32,6 +32,8 @@ export interface CaptainStatus {
   available: boolean;
   /** Quem responde a esta pessoa: o Orvya IA ou o ChatGPT que ela conectou. */
   engine?: AssistantEngine;
+  /** A pessoa pode conectar (ou já conectou) o próprio ChatGPT. */
+  chatgptEnabled?: boolean;
   ready?: boolean;
   canUse?: boolean;
   features?: Record<CaptainFeature, boolean>;

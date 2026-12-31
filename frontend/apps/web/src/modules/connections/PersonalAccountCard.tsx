@@ -1,21 +1,27 @@
 import type { ReactNode } from 'react';
 import { Button, Card, useConfirm } from '@orvya/ui';
 
+/** Situação de uma conta conectada num serviço. */
+export interface ConnectionState {
+  connected: boolean;
+  /** `null`: nenhuma conta. */
+  status: 'ACTIVE' | 'RECONNECT_REQUIRED' | null;
+}
+
 /** Conta que a própria pessoa conectou num serviço, como a API a devolve. */
-export interface PersonalAccount {
+export interface PersonalAccount extends ConnectionState {
   /** O serviço está disponível para ela: sem isso, nada dele aparece no app. */
   enabled: boolean;
-  connected: boolean;
-  status: 'ACTIVE' | 'RECONNECT_REQUIRED' | null;
   email: string | null;
   name: string | null;
   connectedAt: string | null;
 }
 
-/** Cartão da conta pessoal na página da integração: quem está conectado, conectar e desconectar. */
+/** Cartão da conta (da pessoa ou, no Claude, do escritório) na página da integração: quem está conectado, conectar e desconectar. */
 export function PersonalAccountCard({
   icon,
   account,
+  emptyText = 'Só você usa a conta que conectar.',
   connectedText,
   connectLabel,
   connecting,
@@ -24,7 +30,9 @@ export function PersonalAccountCard({
   children,
 }: {
   icon: ReactNode;
-  account: PersonalAccount | null | undefined;
+  account: (ConnectionState & Partial<Pick<PersonalAccount, 'email' | 'name'>>) | null | undefined;
+  /** Sem conta conectada. */
+  emptyText?: string;
   connectedText: string;
   connectLabel: string;
   connecting: boolean;
@@ -47,14 +55,14 @@ export function PersonalAccountCard({
         {icon}
         <div className="min-w-0 flex-1">
           <p className="m-0 font-medium [overflow-wrap:anywhere]">
-            {exists ? account.email || account.name || 'Conta conectada' : 'Nenhuma conta conectada'}
+            {exists ? account.email || account.name || 'Sua conta' : 'Nenhuma conta conectada'}
           </p>
           <p className="m-0 text-sm text-muted-foreground">
             {account?.connected
               ? connectedText
               : exists
                 ? 'O acesso venceu ou foi retirado. Conecte de novo.'
-                : 'Só você usa a conta que conectar.'}
+                : emptyText}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

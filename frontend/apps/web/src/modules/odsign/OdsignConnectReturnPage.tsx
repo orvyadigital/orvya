@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button, PageTitle, Spinner } from '@orvya/ui';
-import { AccessCard, AccessPage } from '@/pages/access/AccessFrame';
+import { useSearchParams } from 'react-router-dom';
+import { ConnectReturn } from '@/modules/connections/ConnectReturn';
 import { CONNECT_CHANNEL, CONNECT_MESSAGE } from './useOdsignConnect';
 
 const MESSAGES: Record<string, string> = {
@@ -18,55 +16,21 @@ const MESSAGES: Record<string, string> = {
 };
 
 /**
- * Volta da janela do ODSign (`/app/odsign/conexao?resultado=…&tentativa=…`, fora do menu do app e servida sem COOP):
- * avisa a tela que abriu a janela pelo BroadcastChannel e pelo postMessage (só para a própria origem) e tenta fechar.
- * Se a janela não fechar (fluxo na mesma aba, com a janela bloqueada), mostra o resultado e leva às configurações,
+ * Volta da janela do ODSign (`/app/odsign/conexao?resultado=…&tentativa=…`). Se a janela não fechar, leva às configurações,
  * que terminam a conexão pela tentativa.
  */
 export default function OdsignConnectReturnPage() {
   const [params] = useSearchParams();
-  const navigate = useNavigate();
   const result = params.get('resultado') ?? 'falhou';
   const attemptId = params.get('tentativa');
-  const [stayed, setStayed] = useState(false);
-
-  useEffect(() => {
-    const message = { type: CONNECT_MESSAGE, attemptId, result };
-    try {
-      const channel = new BroadcastChannel(CONNECT_CHANNEL);
-      channel.postMessage(message);
-      channel.close();
-    } catch {
-      /* navegador sem BroadcastChannel: a tela consulta a tentativa */
-    }
-    try {
-      window.opener?.postMessage(message, window.location.origin);
-    } catch {
-      /* vínculo cortado por COOP */
-    }
-    window.close();
-    const t = window.setTimeout(() => setStayed(true), 600);
-    return () => window.clearTimeout(t);
-  }, [attemptId, result]);
-
-  const settings = `/app/odsign/settings${attemptId ? `?tentativa=${encodeURIComponent(attemptId)}` : ''}`;
   return (
-    <AccessPage brand="static">
-      <AccessCard>
-        {stayed ? (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <PageTitle>{result === 'conectado' ? 'ODSign conectado' : 'Conexão com o ODSign'}</PageTitle>
-            <p className="m-0 text-sm text-muted-foreground" role="status">
-              {MESSAGES[result] ?? MESSAGES.falhou}
-            </p>
-            <Button onClick={() => navigate(settings, { replace: true })}>
-              Ir para as configurações do ODSign
-            </Button>
-          </div>
-        ) : (
-          <Spinner label="Voltando ao Orvya…" />
-        )}
-      </AccessCard>
-    </AccessPage>
+    <ConnectReturn
+      channel={CONNECT_CHANNEL}
+      message={{ type: CONNECT_MESSAGE, attemptId, result }}
+      title={result === 'conectado' ? 'ODSign conectado' : 'Conexão com o ODSign'}
+      text={MESSAGES[result] ?? MESSAGES.falhou}
+      to={`/app/odsign/settings${attemptId ? `?tentativa=${encodeURIComponent(attemptId)}` : ''}`}
+      action="Ir para as configurações do ODSign"
+    />
   );
 }

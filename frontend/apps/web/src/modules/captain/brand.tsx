@@ -23,15 +23,12 @@ export function useAssistantBrand(): { engine: AssistantEngine; name: string } {
  * uma resposta já escrita; sem ele, vale quem responde agora. O que é do escritório (configurações, base de conhecimento,
  * triagem automática) usa o `OrvyaIA` direto.
  */
-export function AssistantLogo({ engine, ...props }: LogoProps & { engine?: AssistantEngine }) {
-  return engine ? <EngineLogo engine={engine} {...props} /> : <CurrentLogo {...props} />;
-}
-
-type LogoProps = ComponentProps<typeof OrvyaIA>;
-const CurrentLogo = (props: LogoProps) => <EngineLogo engine={useAssistantEngine()} {...props} />;
-
-function EngineLogo({ engine, ...props }: LogoProps & { engine: AssistantEngine }) {
-  if (engine === 'orvya') return <OrvyaIA {...props} />;
+export function AssistantLogo({
+  engine,
+  ...props
+}: ComponentProps<typeof OrvyaIA> & { engine?: AssistantEngine }) {
+  const current = useAssistantEngine();
+  if ((engine ?? current) === 'orvya') return <OrvyaIA {...props} />;
   if (!props.forma || props.forma === 'simbolo')
     return <ChatgptIcon size={props.tamanho} className={props.className} />;
   return (
@@ -43,14 +40,6 @@ function EngineLogo({ engine, ...props }: LogoProps & { engine: AssistantEngine 
 }
 
 /** A marca parada ao lado do nome escrito ou num botão com rótulo. */
-export function AssistantMark({
-  size = 16,
-  engine,
-  className,
-}: {
-  size?: number;
-  engine?: AssistantEngine;
-  className?: string;
-}) {
-  return <AssistantLogo engine={engine} tamanho={Math.max(16, size)} rotulo="" className={className} />;
-}
+export const AssistantMark = ({ size = 16, engine }: { size?: number; engine?: AssistantEngine }) => (
+  <AssistantLogo engine={engine} tamanho={size} rotulo="" />
+);

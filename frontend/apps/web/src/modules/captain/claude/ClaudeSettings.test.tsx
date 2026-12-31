@@ -16,8 +16,8 @@ afterEach(() => {
 });
 
 it('abre a página do Claude numa janela e conecta com o código colado', async () => {
-  const off = { enabled: true, connected: false, refused: false, tokenLast4: null, connectedAt: null };
-  const on = { ...off, connected: true, tokenLast4: 'fim9', connectedAt: '2026-12-31T12:00:00Z' };
+  const off = { enabled: true, connected: false, status: null, tokenLast4: null, connectedAt: null };
+  const on = { ...off, connected: true, status: 'ACTIVE', tokenLast4: 'fim9', connectedAt: '2026-12-31T12:00:00Z' };
   const popup = { closed: false, close: vi.fn(), location: { href: '' } };
   const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
   vi.spyOn(api, 'get').mockResolvedValue(off as never);
@@ -43,7 +43,7 @@ it('abre a página do Claude numa janela e conecta com o código colado', async 
   expect(confirm.disabled).toBe(true);
   fireEvent.change(field, { target: { value: ' codigo#estado ' } });
   fireEvent.click(confirm);
-  expect(await screen.findByText('Conta do Claude conectada')).toBeTruthy();
+  expect(await screen.findByText('Conta do Claude')).toBeTruthy();
   expect(post).toHaveBeenLastCalledWith('/captain/claude/connection/code', { code: 'codigo#estado' });
   await waitFor(() => expect(popup.close).toHaveBeenCalled());
 });

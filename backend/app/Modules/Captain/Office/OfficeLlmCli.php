@@ -40,7 +40,7 @@ class OfficeLlmCli implements OfficeLlm
     /** Tamanho máximo de cada resultado de ferramenta no histórico em texto. */
     private const HISTORY_RESULT_MAX = 20000;
 
-    private static function bin(): string
+    public static function bin(): string
     {
         $bin = config('orvya.captain.claude_bin');
 

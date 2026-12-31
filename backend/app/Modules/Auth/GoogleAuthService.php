@@ -498,7 +498,7 @@ class GoogleAuthService
     /** @param array<string, mixed> $extra */
     private function redirectToGoogle(array $creds, array $extra, ?string $loginHint = null): string
     {
-        ['verifier' => $verifier, 'challenge' => $challenge] = $this->google->pkce();
+        ['verifier' => $verifier, 'challenge' => $challenge] = Crypto::pkce();
         $st = ['v' => 1] + $extra + ['state' => (($extra['app'] ?? null) !== null ? self::APP_STATE_PREFIX : '').Crypto::token(24), 'nonce' => Crypto::token(24), 'verifier' => $verifier, 'iat' => Js::now()];
         $this->setCookie(self::OAUTH_COOKIE, $this->seal($st), self::OAUTH_MAX_AGE_MS);
 

@@ -7,13 +7,13 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Services\AuditService;
+use App\Core\Shared\Uploads;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\GoogleDriveFolder;
 use App\Models\Matter;
 use App\Models\OdsignEnvelope;
-use App\Models\User;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Documents\DocumentsService;
 use App\Modules\Documents\Files;
@@ -26,16 +26,12 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class DriveFiles
 {
-    private const MAX_BYTES = 25 * 1024 * 1024;
-
-    private const OFFICE = 'application/vnd.openxmlformats-officedocument.';
-
     /** Documentos do próprio Google não têm arquivo: saem no formato do Office ou em PDF. */
     private const EXPORT = [
-        'application/vnd.google-apps.document' => ['docx', self::OFFICE.'wordprocessingml.document'],
-        'application/vnd.google-apps.spreadsheet' => ['xlsx', self::OFFICE.'spreadsheetml.sheet'],
-        'application/vnd.google-apps.presentation' => ['pptx', self::OFFICE.'presentationml.presentation'],
-        'application/vnd.google-apps.drawing' => ['pdf', 'application/pdf'],
+        'application/vnd.google-apps.document' => ['docx', Http::DOCX],
+        'application/vnd.google-apps.spreadsheet' => ['xlsx', Http::XLSX],
+        'application/vnd.google-apps.presentation' => ['pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+        'application/vnd.google-apps.drawing' => ['pdf', Http::PDF],
     ];
 
     /** Campo do vínculo => modelo e coluna com o nome do registro. */
@@ -52,23 +48,28 @@ class DriveFiles
         $mime = (string) ($f['mimeType'] ?? '');
         if (str_starts_with($mime, 'application/vnd.google-apps.')) {
             $as = self::EXPORT[$mime] ?? throw Errors::rule('DRIVE_UNSUPPORTED', "«{$name}» não é um arquivo que possa ser trazido. Guarde o link dele nos documentos.");
-            [$ext, $target] = $pdf ? ['pdf', 'application/pdf'] : $as;
+            [$ext, $target] = $pdf ? ['pdf', Http::PDF] : $as;
             $bytes = $drive->export($id, $target);
             $name .= ".$ext";
         } else {
             if (($f['capabilities']['canDownload'] ?? true) === false) {
                 throw Errors::forbidden("O dono de «{$name}» não permite baixar o arquivo.", 'DRIVE_FORBIDDEN');
             }
-            if ((int) ($f['size'] ?? 0) > self::MAX_BYTES) {
-                throw Errors::rule('DRIVE_TOO_LARGE', "«{$name}» passa de 25 MB. Guarde o link dele nos documentos.");
+            if ((int) ($f['size'] ?? 0) > Uploads::UPLOAD_MAX_FILE_BYTES) {
+                throw self::tooLarge($name);
             }
             $bytes = $drive->download($id);
         }
-        if (strlen($bytes) > self::MAX_BYTES) {
-            throw Errors::rule('DRIVE_TOO_LARGE', "«{$name}» passa de 25 MB. Guarde o link dele nos documentos.");
+        if (strlen($bytes) > Uploads::UPLOAD_MAX_FILE_BYTES) {
+            throw self::tooLarge($name);
         }
 
         return Http::sendFile($bytes, $name, Files::detectContentType($bytes, $target ?? $mime, $name));
+    }
+
+    private static function tooLarge(string $name): AppError
+    {
+        return Errors::rule('DRIVE_TOO_LARGE', "«{$name}» passa de ".intdiv(Uploads::UPLOAD_MAX_FILE_BYTES, 1024 * 1024).' MB. Guarde o link dele nos documentos.');
     }
 
     /**
@@ -82,7 +83,7 @@ class DriveFiles
     {
         $drive = $this->connections->client();
         if (! empty($input['documentId'])) {
-            $file = $this->documents->fileToSend($input['documentId'], self::MAX_BYTES);
+            $file = $this->documents->fileToSend($input['documentId'], Uploads::UPLOAD_MAX_FILE_BYTES);
             $links = Document::query()->findOrFail($input['documentId'], ['matterId', 'consultationId', 'contactId'])->only(['matterId', 'consultationId', 'contactId']);
             $entity = ['Document', $input['documentId']];
         } else {
@@ -151,7 +152,7 @@ class DriveFiles
 
     private static function view(?GoogleDriveFolder $f): ?array
     {
-        return $f ? ['id' => $f->id, 'name' => $f->name, 'url' => $f->url, 'createdByName' => User::admin()->where('id', $f->createdById)->value('name'), 'createdAt' => $f->createdAt->toIso8601String()] : null;
+        return $f ? ['id' => $f->id, 'name' => $f->name, 'url' => $f->url] : null;
     }
 
     /** Vincula a pasta escolhida (`folderId`) ou, sem ela, cria uma com o nome do registro. Substitui a que houver. */

@@ -87,7 +87,7 @@ class ClaudeOfficeTest extends TestCase
         $t = $this->createTenantWithOwner();
         $t['client']->post('/captain/claude/connection/code', ['code' => 'codigo#estado'])->assertOk();
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(422)->assertJsonPath('error.code', 'CLAUDE_RECONNECT');
-        $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('refused', true);
+        $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('status', 'RECONNECT_REQUIRED');
     }
 
     /** Um CLI falso num terminal de verdade: a tentativa nova encerra a anterior, e só ela. */

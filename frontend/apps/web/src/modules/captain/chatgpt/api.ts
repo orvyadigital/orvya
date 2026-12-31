@@ -19,10 +19,11 @@ export const fetchChatgptStatus = (signal?: AbortSignal) =>
   api.get<PersonalAccount>('/chatgpt/status', undefined, { signal });
 
 /** A conta do ChatGPT de quem está no app. */
-export function useChatgptStatus() {
+export function useChatgptStatus(enabled = true) {
   return useQuery({
     queryKey: CHATGPT_STATUS_KEY,
     queryFn: ({ signal }) => fetchChatgptStatus(signal),
+    enabled,
     staleTime: 5 * 60_000,
     retry: false,
   });

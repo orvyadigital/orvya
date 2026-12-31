@@ -79,7 +79,7 @@ class CaptainSettings
     /** O Orvya IA pode responder neste escritório (pela conta do Claude dele, pela assinatura da plataforma ou pela chave de API)? */
     public function readyFor(?string $tenantId): bool
     {
-        return $this->usesSubscription($tenantId) || $this->ready() || app(ClaudeConnections::class)->connected($tenantId);
+        return $this->usesSubscription($tenantId) || $this->ready() || app(ClaudeConnections::class)->connectedTo($tenantId);
     }
 
     /** Algum escritório pode ser atendido (a chave de API, a assinatura ligada ou a conta do Claude de um deles)? */

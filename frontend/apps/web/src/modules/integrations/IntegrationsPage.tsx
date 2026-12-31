@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
-import { useIsFetching } from '@tanstack/react-query';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { BackLink, Badge, Icon, PageHeader, Panel, Skeleton } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
+import { useCaptainStatus } from '@/modules/captain/api';
 import { useChatgptStatus } from '@/modules/captain/chatgpt/api';
 import { ChatgptSettings } from '@/modules/captain/chatgpt/ChatgptSettings';
 import { useClaudeConnection } from '@/modules/captain/claude/api';
 import { ClaudeSettings } from '@/modules/captain/claude/ClaudeSettings';
-import { DRIVE_KEY, useDrive } from '@/modules/drive/DriveProvider';
+import type { ConnectionState } from '@/modules/connections/PersonalAccountCard';
+import { useDrive } from '@/modules/drive/DriveProvider';
 import { DriveSettings } from '@/modules/drive/DriveSettings';
 import { useAccounts } from '@/modules/financial/api';
 import { OdsignSettings } from '@/modules/odsign/OdsignSettingsPage';
@@ -53,13 +54,14 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
   const odsignEnabled = useOdsignEnabled();
   const odsign = useOdsignConnection(wanted('odsign') && odsignEnabled).data;
   const drive = useDrive().status;
-  const claude = useClaudeConnection().data;
-  const chatgpt = useChatgptStatus().data;
+  const captain = useCaptainStatus().data;
+  const claude = useClaudeConnection(wanted('claude') && !!captain?.available).data;
+  const chatgpt = useChatgptStatus(wanted('chatgpt') && !!captain?.chatgptEnabled).data;
 
-  const personal = (account?: { connected: boolean; status: string | null } | null): Status =>
-    account?.connected
+  const account = (state?: ConnectionState | null): Status =>
+    state?.connected
       ? { tone: 'success', label: 'Conectado' }
-      : account?.status
+      : state?.status
         ? { tone: 'danger', label: 'Reconexão necessária' }
         : null;
   const charges = (provider: string): Status => {
@@ -85,13 +87,9 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
         : odsign.status === 'ACCOUNT_INACTIVE'
           ? { tone: 'warning', label: 'Conta parada no ODSign' }
           : { tone: 'danger', label: odsign.statusLabel ?? 'Reconexão necessária' },
-    'google-drive': personal(drive),
-    claude: claude?.connected
-      ? { tone: 'success', label: 'Conectado' }
-      : claude?.refused
-        ? { tone: 'danger', label: 'Reconexão necessária' }
-        : null,
-    chatgpt: personal(chatgpt),
+    'google-drive': account(drive),
+    claude: account(claude),
+    chatgpt: account(chatgpt),
     asaas: charges('ASAAS'),
     efi: charges('EFI'),
     // O link da agenda só é lido pelo calendário: não há conexão para acompanhar.
@@ -146,10 +144,8 @@ export default function IntegrationsPage() {
   const admin = usePerms().can('admin.access');
   const items = useIntegrations();
   const status = useIntegrationStatus(item);
-  const drive = useDrive().status;
-  const chatgptLoading = useChatgptStatus().isLoading;
-  const claudeLoading = useClaudeConnection().isLoading;
-  const driveLoading = useIsFetching({ queryKey: DRIVE_KEY }) > 0 && !drive;
+  const driveLoading = useDrive().loading;
+  const captainLoading = useCaptainStatus().isLoading;
   // A Conta Google fica só em Meu perfil › Identificação (22/12/2026): o endereço antigo leva para lá.
   if (item === 'google') return <Navigate to="/app/profile/identification" replace />;
 
@@ -157,8 +153,7 @@ export default function IntegrationsPage() {
   // Ao voltar da conexão, a página pode abrir antes de o app saber que a integração está ligada.
   const waiting =
     (item === 'google-drive' && driveLoading) ||
-    (item === 'claude' && claudeLoading) ||
-    (item === 'chatgpt' && chatgptLoading);
+    ((item === 'claude' || item === 'chatgpt') && captainLoading);
   if (item && !current && !waiting) return <Navigate to={INTEGRATIONS_PATH} replace />;
 
   return (

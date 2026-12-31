@@ -1,7 +1,8 @@
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { CHARGE_PROVIDER_LABEL } from '@orvya/shared';
 import { Button, EmptyState, Field, Select, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
+import { useUrlState } from '@/lib/useUrlState';
 import { useAccounts, type Account } from '@/modules/financial/api';
 import {
   ChargeProviderSettings,
@@ -20,7 +21,7 @@ const accountLabel = (a: Account) =>
  */
 export function ChargesPanel({ provider }: { provider: ChargeProviderKey }) {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const [accountId, setAccountId] = useUrlState('conta', '');
   const accounts = useAccounts();
   if (accounts.isLoading) return <Skeleton height={160} />;
   if (accounts.isError) return <ErrorCard error={accounts.error} onRetry={() => accounts.refetch()} />;
@@ -49,7 +50,7 @@ export function ChargesPanel({ provider }: { provider: ChargeProviderKey }) {
     list.find((a) => a.chargeStatus === 'WEBHOOK_PENDING') ??
     list.find((a) => a.isActive) ??
     list[0];
-  const current = list.find((a) => a.id === params.get('conta')) ?? preferred;
+  const current = list.find((a) => a.id === accountId) ?? preferred;
   return (
     <>
       {list.length > 1 ? (
@@ -57,16 +58,7 @@ export function ChargesPanel({ provider }: { provider: ChargeProviderKey }) {
           <Field label="Conta financeira">
             <Select
               value={current.id}
-              onChange={(e) =>
-                setParams(
-                  (p) => {
-                    const next = new URLSearchParams(p);
-                    next.set('conta', e.target.value);
-                    return next;
-                  },
-                  { replace: true },
-                )
-              }
+              onChange={(e) => setAccountId(e.target.value)}
               options={list.map((a) => ({ value: a.id, label: accountLabel(a) }))}
             />
           </Field>
