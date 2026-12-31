@@ -92,6 +92,8 @@ export function CalendarContentList({
             >
               <ShadButton
                 variant={null}
+                // Sem isto, o botão com texto esconde o ícone do tipo (styles/global.css).
+                data-with-icon=""
                 aria-current={current || undefined}
                 className="h-auto w-full items-start justify-start gap-2.5 rounded-lg p-3 text-left font-normal whitespace-normal"
                 onClick={() => onSelect(a.id)}
