@@ -32,7 +32,6 @@ import {
 } from '@/components/ai-elements/prompt-input';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { errorMessage } from '@/lib/api';
-import { Glyph } from '../assistant/glyphs';
 import { MENTION_META, searchMentions, type ChatMention, type ChatSkill, type MentionType } from './api';
 import {
   ATTACHMENT_ACCEPT,
@@ -419,20 +418,10 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   /** Só o "@" ou o "/" no campo (a lista fechou sem escolher): nunca vira mensagem (17/12/2026). */
   const onlyTrigger = /^[@/]$/.test(text.trim()) && !skill && files.length === 0;
 
-  /** O botão Habilidades: abre a lista ou fecha a que já está aberta, tirando o "/" que ele pôs. */
-  const togglePicker = (kind: 'mention' | 'skill') => {
-    if (picker?.kind === kind) {
-      if (!picker.query) {
-        replaceRange(picker.start, picker.end, '');
-        autoAt.current = null;
-        setPicker(null);
-      } else closePicker();
-      return;
-    }
-    // Um "@" ou "/" que ficou sozinho no campo dá lugar ao novo.
+  /** "Usar habilidade", no "+": abre a lista de quando se digita "/". Um "@" ou "/" sozinho no campo dá lugar ao novo. */
+  const openSkills = () => {
     const [base, caret] = onlyTrigger ? ['', 0] : [text, undefined];
-    if (kind === 'mention') openMentionFor(null, base, caret);
-    else autoAt.current = insertTrigger('skill', base, caret);
+    autoAt.current = insertTrigger('skill', base, caret);
   };
 
   const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
@@ -738,6 +727,12 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
                 onClick: () => openMentionFor(null),
               },
               {
+                label: 'Usar habilidade',
+                icon: <Icon name="bolt" aria-hidden />,
+                disabled: !!skill,
+                onClick: openSkills,
+              },
+              {
                 label: 'Análise profunda',
                 icon: <Icon name={deep ? 'check' : 'layer-group'} aria-hidden />,
                 onClick: () => {
@@ -754,29 +749,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               },
             ]}
           />
-          {/* O "@" e o "/" abrem as mesmas listas de quando são digitados: processo ou cliente e habilidades. */}
-          <PromptInputButton
-            aria-label="Escolher processo ou cliente"
-            title="Escolher processo ou cliente"
-            size="icon-xs"
-            aria-expanded={picker?.kind === 'mention'}
-            disabled={!usable || mentions.length >= MAX_MENTIONS}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => togglePicker('mention')}
-          >
-            <Glyph name="at" className="size-[18px]!" />
-          </PromptInputButton>
-          <PromptInputButton
-            aria-label="Habilidades"
-            title="Habilidades"
-            size="icon-xs"
-            aria-expanded={picker?.kind === 'skill'}
-            disabled={!usable || !!skill}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => togglePicker('skill')}
-          >
-            <Glyph name="slash" className="size-[18px]!" />
-          </PromptInputButton>
           {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
           {deep && (
             <button
@@ -815,7 +787,7 @@ function MoreOptions({ disabled, items }: { disabled: boolean; items: MenuItem[]
           size="icon-xs"
           disabled={disabled}
         >
-          <Icon name="plus" className="size-[18px]!" aria-hidden />
+          <Icon name="plus" className="size-[22px]!" aria-hidden />
         </PromptInputButton>
       )}
       items={items}

@@ -210,10 +210,11 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(await screen.findByRole('heading', { name: 'Por onde começamos, Ana?' })).toBeTruthy();
   const suggestions = await screen.findByRole('list', { name: 'Sugerido' });
   expect(within(suggestions).getByText('Minha semana')).toBeTruthy();
-  // As sugestões vêm antes da caixa, que é a última parte da tela, com o botão de citar um processo ou cliente.
+  // As sugestões vêm antes da caixa, que é a última parte da tela, com processo, cliente e habilidade no "+".
   const boxAtStart = screen.getByLabelText('Mensagem para o Orvya IA');
   expect(suggestions.compareDocumentPosition(boxAtStart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Escolher processo ou cliente' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Mais opções' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Escolher processo ou cliente' })).toBeNull();
   // As conversas guardadas não ficam à vista: abrem em "Conversas", no menu da tela cheia.
   expect(screen.queryByText('Suas conversas com o Orvya IA aparecem aqui. Só você as vê.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
