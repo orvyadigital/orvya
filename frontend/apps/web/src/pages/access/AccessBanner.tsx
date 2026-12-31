@@ -84,7 +84,7 @@ export function AccessBanner() {
             <LogoSymbol size={560} tone="white" />
           </span>
           <div className="access-banner-notch" data-corner="top">
-            {signup ? <Logo width={104} /> : <OrvyaIA forma="horizontal" tamanho={144} />}
+            {signup ? <Logo width={104} /> : <OrvyaIA tamanho={34} />}
           </div>
           <div className="access-banner-copy">
             {signup ? (
