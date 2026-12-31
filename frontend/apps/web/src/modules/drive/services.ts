@@ -1,7 +1,16 @@
 import type { ComponentType } from 'react';
+import { BoxIcon } from './BoxIcon';
 import { DriveIcon } from './DriveIcon';
+import { DropboxIcon } from './DropboxIcon';
 import { OneDriveIcon } from './OneDriveIcon';
-import type { DriveKey } from './formats';
+import {
+  boxFormat,
+  dropboxFormat,
+  googleFormat,
+  oneDriveFormat,
+  type DriveKey,
+  type Format,
+} from './formats';
 
 export interface DriveService {
   key: DriveKey;
@@ -10,6 +19,8 @@ export interface DriveService {
   /** Começo das rotas na API. */
   api: string;
   Icon: ComponentType<{ size?: number; className?: string }>;
+  /** Como cada arquivo escolhido chega à tela. */
+  format: Format;
   /** Nome do começo das pastas na janela de escolha. */
   root: string;
   /** Onde fica o que é salvo fora de uma pasta vinculada. */
@@ -27,6 +38,7 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     name: 'Google Drive',
     api: '/drive',
     Icon: DriveIcon,
+    format: googleFormat,
     root: 'Meu Drive',
     home: 'Em Meu Drive',
     access: [
@@ -38,6 +50,7 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     name: 'OneDrive',
     api: '/onedrive',
     Icon: OneDriveIcon,
+    format: oneDriveFormat,
     root: 'Meus arquivos',
     home: 'Em Meus arquivos',
     access: [
@@ -47,5 +60,31 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     ],
     leaving:
       'Para tirar o Orvya também da sua conta da Microsoft, abra account.live.com/consent/Manage (conta pessoal) ou myapps.microsoft.com (empresa).',
+  },
+  dropbox: {
+    key: 'dropbox',
+    name: 'Dropbox',
+    api: '/dropbox',
+    Icon: DropboxIcon,
+    format: dropboxFormat,
+    root: 'Meu Dropbox',
+    home: 'No início do seu Dropbox',
+    access: [
+      'O Dropbox pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
+      'Documentos do Dropbox Paper não aparecem na janela de escolha.',
+    ],
+  },
+  box: {
+    key: 'box',
+    name: 'Box',
+    api: '/box',
+    Icon: BoxIcon,
+    format: boxFormat,
+    root: 'Todos os arquivos',
+    home: 'Em Todos os arquivos',
+    access: [
+      'O Box pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
+      'Numa conta de empresa, o administrador do Box pode precisar autorizar o Orvya antes.',
+    ],
   },
 };

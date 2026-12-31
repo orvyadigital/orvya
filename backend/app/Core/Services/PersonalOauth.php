@@ -6,7 +6,9 @@ use App\Core\Context\Ctx;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Support\Crypto;
+use App\Models\BoxConnection;
 use App\Models\ChatgptConnection;
+use App\Models\DropboxConnection;
 use App\Models\GoogleDriveConnection;
 use App\Models\Membership;
 use App\Models\OneDriveConnection;
@@ -148,7 +150,7 @@ final class PersonalOauth
      * @param  AppError  $reconnect  o erro do serviço para "conecte de novo": com ele, a conexão fica marcada
      * @param  ?string  $failed  o token que o serviço acabou de recusar, que não volta a ser usado
      */
-    public static function accessToken(ChatgptConnection|GoogleDriveConnection|OneDriveConnection $c, \Closure $renew, AppError $reconnect, ?string $failed = null): string
+    public static function accessToken(ChatgptConnection|GoogleDriveConnection|OneDriveConnection|DropboxConnection|BoxConnection $c, \Closure $renew, AppError $reconnect, ?string $failed = null): string
     {
         $current = static function () use ($c, $failed): ?string {
             $token = $c->accessTokenEnc && $c->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5)) ? Crypto::tryDecrypt($c->accessTokenEnc) : null;
@@ -172,9 +174,11 @@ final class PersonalOauth
                     }
                     throw $e;
                 }
-                $c->update(self::tokens($t));
+                // Conectada de novo enquanto o serviço respondia: vale a conexão nova, e não estes tokens.
+                $saved = $c::query()->where('id', $c->id)->where('refreshTokenEnc', $c->refreshTokenEnc)->update(self::tokens($t));
+                $c->refresh();
 
-                return (string) $t['access_token'];
+                return $saved > 0 ? (string) $t['access_token'] : ($current() ?? throw $reconnect);
             });
         } catch (LockTimeoutException) {
             throw Errors::upstream('A sua conta demorou a responder. Tente de novo em instantes.');
@@ -185,19 +189,19 @@ final class PersonalOauth
     }
 
     /** O serviço recusou a conta (acesso retirado ou vencido): a pessoa conecta de novo. Se ela já conectou outra vez nesse meio-tempo, a nova fica. */
-    public static function refused(ChatgptConnection|GoogleDriveConnection|OneDriveConnection $c): void
+    public static function refused(ChatgptConnection|GoogleDriveConnection|OneDriveConnection|DropboxConnection|BoxConnection $c): void
     {
         $c::query()->where('id', $c->id)->where('refreshTokenEnc', $c->refreshTokenEnc)->update(['status' => 'RECONNECT_REQUIRED', 'accessTokenEnc' => null]);
     }
 
     /** A conexão responde? Recusada pelo serviço, ou com o token cifrado por outra chave, a pessoa conecta de novo. */
-    public static function active(ChatgptConnection|GoogleDriveConnection|OneDriveConnection|null $c): bool
+    public static function active(ChatgptConnection|GoogleDriveConnection|OneDriveConnection|DropboxConnection|BoxConnection|null $c): bool
     {
         return $c?->status === 'ACTIVE' && Crypto::tryDecrypt($c->refreshTokenEnc) !== null;
     }
 
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string} */
-    public static function status(bool $enabled, ChatgptConnection|GoogleDriveConnection|OneDriveConnection|null $c): array
+    public static function status(bool $enabled, ChatgptConnection|GoogleDriveConnection|OneDriveConnection|DropboxConnection|BoxConnection|null $c): array
     {
         $active = self::active($c);
 

@@ -62,13 +62,4 @@ class OneDriveConnections extends CloudConnections
     {
         return new OneDriveClient($token, $refused);
     }
-
-    /** Uma página da janela de escolha. @param  array{folderId?: ?string, q?: ?string, next?: ?string}  $input */
-    public function browse(array $input): array
-    {
-        /** @var OneDriveClient $client */
-        $client = $this->client();
-
-        return $client->browse($input['folderId'] ?? null, (string) ($input['q'] ?? ''), $input['next'] ?? null);
-    }
 }

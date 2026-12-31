@@ -3778,3 +3778,79 @@ model OneDriveFolder {
   @@unique([tenantId, contactId])
   @@unique([tenantId, consultationId])
 }
+
+/// Dropbox de uma pessoa do escritório: cada um conecta a própria conta, e só ele a usa.
+model DropboxConnection {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  userId               String
+  email                String
+  name                 String?
+  /// ACTIVE ou RECONNECT_REQUIRED (acesso retirado ou vencido no Dropbox).
+  status               String    @default("ACTIVE")
+  refreshTokenEnc      String
+  accessTokenEnc       String?
+  accessTokenExpiresAt DateTime?
+  connectedAt          DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([tenantId, userId])
+}
+
+/// Pasta do Dropbox de um processo, contato ou atendimento (exatamente um deles). É só o vínculo.
+model DropboxFolder {
+  id             String   @id @default(cuid())
+  tenantId       String
+  matterId       String?
+  contactId      String?
+  consultationId String?
+  folderId       String
+  name           String
+  url            String
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, matterId])
+  @@unique([tenantId, contactId])
+  @@unique([tenantId, consultationId])
+}
+
+/// Box de uma pessoa do escritório: cada um conecta a própria conta, e só ele a usa.
+model BoxConnection {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  userId               String
+  email                String
+  name                 String?
+  /// ACTIVE ou RECONNECT_REQUIRED (acesso retirado ou vencido no Box).
+  status               String    @default("ACTIVE")
+  refreshTokenEnc      String
+  accessTokenEnc       String?
+  accessTokenExpiresAt DateTime?
+  connectedAt          DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([tenantId, userId])
+}
+
+/// Pasta do Box de um processo, contato ou atendimento (exatamente um deles). É só o vínculo.
+model BoxFolder {
+  id             String   @id @default(cuid())
+  tenantId       String
+  matterId       String?
+  contactId      String?
+  consultationId String?
+  folderId       String
+  name           String
+  url            String
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, matterId])
+  @@unique([tenantId, contactId])
+  @@unique([tenantId, consultationId])
+}

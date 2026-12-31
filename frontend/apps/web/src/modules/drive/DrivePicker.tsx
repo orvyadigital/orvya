@@ -33,14 +33,11 @@ interface Pending extends PickOptions {
   reject: (e: unknown) => void;
 }
 
-/** Como o arquivo chega à tela (como é ou em PDF); `null`: não serve a ela. */
-export type Format = (item: DriveItem, accept?: string, asPdf?: boolean) => 'office' | 'pdf' | null;
-
 /**
- * Janela de escolha do Google Drive e do OneDrive, do próprio Orvya. Lista as pastas pelo servidor, sem trazer o acesso da
+ * Janela de escolha dos serviços de arquivos, do próprio Orvya. Lista as pastas pelo servidor, sem trazer o acesso da
  * pessoa para o navegador.
  */
-export function useDrivePicker(service: DriveService, format: Format) {
+export function useDrivePicker(service: DriveService) {
   const [pending, setPending] = useState<Pending | null>(null);
   const current = useRef<Pending | null>(null);
   const open = useCallback(
@@ -62,7 +59,6 @@ export function useDrivePicker(service: DriveService, format: Format) {
   const dialog = pending && (
     <PickerModal
       service={service}
-      formatOf={format}
       options={pending}
       onDone={(items) => close((p) => p.resolve(items))}
       onDisconnected={(e) => close((p) => p.reject(e))}
@@ -87,13 +83,11 @@ const GOOGLE_EXTENSION: Record<string, string> = {
 
 function PickerModal({
   service,
-  formatOf,
   options: { title, folder: foldersOnly = false, multiple = false, bring },
   onDone,
   onDisconnected,
 }: {
   service: DriveService;
-  formatOf: Format;
   options: PickOptions;
   onDone: (items: DriveItem[]) => void;
   onDisconnected: (e: unknown) => void;
@@ -128,7 +122,7 @@ function PickerModal({
     : all
         .filter((item) => !item.folder)
         .map((item) => {
-          const format = bring ? formatOf(item, bring.accept, bring.asPdf) : 'office';
+          const format = bring ? service.format(item, bring.accept, bring.asPdf) : 'office';
           return { item, format, blocked: bring ? problem(service, item, format) : null };
         })
         .filter(({ format }) => format);

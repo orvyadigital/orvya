@@ -20,7 +20,7 @@ export interface PersonalApp {
 }
 export const personalAppPath = (service: string) => `/superadmin/integrations/${service}`;
 
-/** Painel dessas integrações (Google Drive, OneDrive, ChatGPT e Login com Microsoft): a situação, as credenciais e a remoção. */
+/** Painel dessas integrações (Google Drive, OneDrive, Dropbox, Box, ChatGPT e Login com Microsoft): a situação, as credenciais e a remoção. */
 export function PersonalAppPanel<T extends PersonalApp>({
   service,
   name,

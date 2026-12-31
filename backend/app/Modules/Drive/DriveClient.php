@@ -53,19 +53,14 @@ final class DriveClient extends CloudClient
         return ['email' => mb_substr((string) ($u['emailAddress'] ?? ''), 0, 320), 'name' => isset($u['displayName']) ? mb_substr((string) $u['displayName'], 0, 200) : null];
     }
 
-    /**
-     * Uma página de uma pasta (sem ela, o Meu Drive) ou da pesquisa. A pasta, a pesquisa e a marca da página seguinte vão
-     * cifradas para a tela e voltam.
-     *
-     * @return array{items: list<array{id: string, name: string, url: string, folder: bool, size: int, mimeType: string}>, next: ?string}
-     */
+    /** A página seguinte pede de novo a pasta e a pesquisa, junto com a marca do Google. */
     public function browse(?string $folderId, string $search = '', ?string $next = null): array
     {
         $page = null;
         if ($next !== null) {
             $saved = json_decode((string) Crypto::tryDecrypt($next), true);
             if (! is_array($saved)) {
-                throw Errors::field('next', 'A lista mudou. Abra a pasta de novo.');
+                throw self::changed();
             }
             [$folderId, $search, $page] = $saved;
         }

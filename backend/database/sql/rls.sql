@@ -793,7 +793,7 @@ ALTER TABLE "WhatsAppTemplate" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppTemplate";
 CREATE POLICY tenant_isolation ON "WhatsAppTemplate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
--- Google Drive e OneDrive de cada pessoa e a pasta dos cadastros.
+-- Google Drive, OneDrive, Dropbox e Box de cada pessoa e a pasta dos cadastros.
 ALTER TABLE "GoogleDriveConnection" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "GoogleDriveConnection" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "GoogleDriveConnection";
@@ -811,6 +811,24 @@ ALTER TABLE "OneDriveFolder" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "OneDriveFolder" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "OneDriveFolder";
 CREATE POLICY tenant_isolation ON "OneDriveFolder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+ALTER TABLE "DropboxConnection" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DropboxConnection" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "DropboxConnection";
+CREATE POLICY tenant_isolation ON "DropboxConnection" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "DropboxFolder" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "DropboxFolder" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "DropboxFolder";
+CREATE POLICY tenant_isolation ON "DropboxFolder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+ALTER TABLE "BoxConnection" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "BoxConnection" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "BoxConnection";
+CREATE POLICY tenant_isolation ON "BoxConnection" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "BoxFolder" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "BoxFolder" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "BoxFolder";
+CREATE POLICY tenant_isolation ON "BoxFolder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 ALTER TABLE "ChatgptConnection" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ChatgptConnection" FORCE ROW LEVEL SECURITY;

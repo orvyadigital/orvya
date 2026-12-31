@@ -111,6 +111,26 @@ return [
         'api_url' => env('ONEDRIVE_API_URL') ?: 'https://graph.microsoft.com/v1.0',
     ],
 
+    // Dropbox e Box de cada pessoa: um aplicativo em cada serviço. As variáveis vencem o salvo em Super Admin › Integrações; os
+    // endereços só mudam no ambiente de teste, para o simulador.
+    'dropbox' => [
+        'client_id' => env('DROPBOX_CLIENT_ID') ?: null,
+        'client_secret' => env('DROPBOX_CLIENT_SECRET') ?: null,
+        'auth_url' => env('DROPBOX_AUTH_URL') ?: 'https://www.dropbox.com/oauth2/authorize',
+        'token_url' => env('DROPBOX_TOKEN_URL') ?: 'https://api.dropboxapi.com/oauth2/token',
+        'api_url' => env('DROPBOX_API_URL') ?: 'https://api.dropboxapi.com',
+        'content_url' => env('DROPBOX_CONTENT_URL') ?: 'https://content.dropboxapi.com',
+    ],
+    'box' => [
+        'client_id' => env('BOX_CLIENT_ID') ?: null,
+        'client_secret' => env('BOX_CLIENT_SECRET') ?: null,
+        'auth_url' => env('BOX_AUTH_URL') ?: 'https://account.box.com/api/oauth2/authorize',
+        'token_url' => env('BOX_TOKEN_URL') ?: 'https://api.box.com/oauth2/token',
+        'revoke_url' => env('BOX_REVOKE_URL') ?: 'https://api.box.com/oauth2/revoke',
+        'api_url' => env('BOX_API_URL') ?: 'https://api.box.com',
+        'upload_url' => env('BOX_UPLOAD_URL') ?: 'https://upload.box.com/api/2.0',
+    ],
+
     // ChatGPT de cada pessoa ("Entrar com o ChatGPT", com o uso do plano dela). As variáveis vencem o salvo em Super Admin ›
     // Integrações › ChatGPT; os endereços só mudam no ambiente de teste, para o simulador.
     'chatgpt' => [

@@ -22,6 +22,7 @@ use App\Core\Support\SheetReader;
 use App\Models\Activity;
 use App\Models\AuditLog;
 use App\Models\Bill;
+use App\Models\BoxFolder;
 use App\Models\CaptainContactInsight;
 use App\Models\Comment;
 use App\Models\Consultation;
@@ -30,6 +31,7 @@ use App\Models\ContactMessage;
 use App\Models\ContactNotification;
 use App\Models\DebtCalculation;
 use App\Models\Document;
+use App\Models\DropboxFolder;
 use App\Models\Expense;
 use App\Models\FinancialAccount;
 use App\Models\FinancialEntry;
@@ -518,8 +520,8 @@ class ContactsService
             AND EXISTS (SELECT 1 FROM "CaptainContactInsight" o WHERE o."tenantId" = i."tenantId" AND o."userId" = i."userId"
               AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."updatedAt", o.id) > (i."updatedAt", i.id))))', [$tenantId, $merge, $keepId, $merge]);
         CaptainContactInsight::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-        // Pastas do Google Drive e do OneDrive: uma de cada por contato. Fica a do mantido, senão a mais antiga dos mesclados.
-        foreach ([GoogleDriveFolder::class, OneDriveFolder::class] as $folder) {
+        // Pastas do Google Drive, do OneDrive, do Dropbox e do Box: uma de cada por contato. Fica a do mantido, senão a mais antiga dos mesclados.
+        foreach ([GoogleDriveFolder::class, OneDriveFolder::class, DropboxFolder::class, BoxFolder::class] as $folder) {
             $table = class_basename($folder);
             Db::app()->delete("DELETE FROM \"$table\" f WHERE f.\"tenantId\" = ? AND f.\"contactId\" = ANY(?::text[])
                 AND EXISTS (SELECT 1 FROM \"$table\" o WHERE o.\"tenantId\" = f.\"tenantId\"

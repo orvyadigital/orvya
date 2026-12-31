@@ -24,6 +24,7 @@ import { AdsConversionsPanel } from './AdsConversionsPanel';
 import { FabricaCalculosPanel } from './FabricaCalculosPanel';
 import { WhatsAppPanel } from './WhatsAppPanel';
 import { ChatgptPanel } from './ChatgptPanel';
+import { BoxPanel, DropboxPanel } from './CloudAppPanels';
 import { DrivePanel } from './DrivePanel';
 import { MicrosoftPanel } from './MicrosoftPanel';
 import { OneDrivePanel } from './OneDrivePanel';
@@ -191,6 +192,8 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
       {k === 'microsoft' && <MicrosoftPanel />}
       {k === 'google-drive' && <DrivePanel />}
       {k === 'onedrive' && <OneDrivePanel />}
+      {k === 'dropbox' && <DropboxPanel />}
+      {k === 'box' && <BoxPanel />}
       {k === 'chatgpt' && <ChatgptPanel />}
     </>
   );

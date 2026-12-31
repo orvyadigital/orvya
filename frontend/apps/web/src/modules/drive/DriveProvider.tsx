@@ -5,8 +5,8 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import type { PersonalAccount } from '../connections/PersonalAccountCard';
 import { usePersonalConnect } from '../connections/usePersonalConnect';
-import { googleFormat, oneDriveFormat, type DriveItem, type DriveKey } from './formats';
-import { useDrivePicker, type Format } from './DrivePicker';
+import type { DriveItem, DriveKey } from './formats';
+import { useDrivePicker } from './DrivePicker';
 import { DRIVE_SERVICES, type DriveService } from './services';
 
 export type DriveSaveInput = { documentId: string } | { envelopeId: string; kind: string };
@@ -74,6 +74,8 @@ const off = (service: DriveService): Drive => ({
 const DriveContext = createContext<Record<DriveKey, Drive>>({
   'google-drive': off(DRIVE_SERVICES['google-drive']),
   onedrive: off(DRIVE_SERVICES.onedrive),
+  dropbox: off(DRIVE_SERVICES.dropbox),
+  box: off(DRIVE_SERVICES.box),
 });
 /** Um serviço de arquivos, ligado ou não. */
 export const useDrive = (key: DriveKey) => useContext(DriveContext)[key];
@@ -88,7 +90,7 @@ export const needsConnection = (e: unknown) =>
   e instanceof ApiError && ['DRIVE_RECONNECT', 'DRIVE_NOT_CONNECTED'].includes(e.code);
 
 /**
- * Google Drive e OneDrive em todo o app: a conta de cada pessoa, a escolha de arquivos (nos campos de anexo, pelo
+ * Google Drive, OneDrive, Dropbox e Box em todo o app: a conta de cada pessoa, a escolha de arquivos (nos campos de anexo, pelo
  * `FileSourcesProvider`) e o envio de documentos para lá. Fora de um escritório, não existem.
  */
 export function DriveProvider({ children }: { children: ReactNode }) {
@@ -98,10 +100,11 @@ export function DriveProvider({ children }: { children: ReactNode }) {
 
 type Open = (options: PickOptions) => Promise<DriveItem[]>;
 
-function useDriveService(service: DriveService, open: Open, format: Format) {
+function useDriveService(service: DriveService) {
   const toast = useToast();
   const qc = useQueryClient();
   const { name } = service;
+  const { open, dialog: picker } = useDrivePicker(service);
   const statusKey = useMemo(() => [...driveKey(service), 'status'], [service]);
   const fetchStatus = useCallback(
     (signal?: AbortSignal) => api.get<PersonalAccount>(`${service.api}/status`, undefined, { signal }),
@@ -182,7 +185,7 @@ function useDriveService(service: DriveService, open: Open, format: Format) {
             if (items.length > 1) toast.loading(`Trazendo do ${name} (${i + 1} de ${items.length})…`, { id });
             const f = await api.file(
               `${service.api}/files/${encodeURIComponent(item.id)}`,
-              { format: format(item, accept, asPdf) ?? 'office' },
+              { format: service.format(item, accept, asPdf) ?? 'office' },
               item.name,
             );
             files.push(new File([f.blob], f.name, { type: f.blob.type || f.type || '' }));
@@ -211,19 +214,32 @@ function useDriveService(service: DriveService, open: Open, format: Format) {
         }
       },
     };
-  }, [service, name, status, statusKey, loading, connect, connecting, open, format, toast, qc, refresh]);
-  return { drive, dialog };
+  }, [service, name, status, statusKey, loading, connect, connecting, open, toast, qc, refresh]);
+  return {
+    drive,
+    dialogs: (
+      <>
+        {dialog}
+        {picker}
+      </>
+    ),
+  };
 }
 
 function Provider({ children }: { children: ReactNode }) {
-  const googlePicker = useDrivePicker(DRIVE_SERVICES['google-drive'], googleFormat);
-  const oneDrivePicker = useDrivePicker(DRIVE_SERVICES.onedrive, oneDriveFormat);
-  const google = useDriveService(DRIVE_SERVICES['google-drive'], googlePicker.open, googleFormat);
-  const onedrive = useDriveService(DRIVE_SERVICES.onedrive, oneDrivePicker.open, oneDriveFormat);
+  const google = useDriveService(DRIVE_SERVICES['google-drive']);
+  const onedrive = useDriveService(DRIVE_SERVICES.onedrive);
+  const dropbox = useDriveService(DRIVE_SERVICES.dropbox);
+  const box = useDriveService(DRIVE_SERVICES.box);
 
   const drives = useMemo(
-    () => ({ 'google-drive': google.drive, onedrive: onedrive.drive }),
-    [google.drive, onedrive.drive],
+    () => ({
+      'google-drive': google.drive,
+      onedrive: onedrive.drive,
+      dropbox: dropbox.drive,
+      box: box.drive,
+    }),
+    [google.drive, onedrive.drive, dropbox.drive, box.drive],
   );
   const sources = useMemo<FileSource[]>(
     () =>
@@ -242,10 +258,10 @@ function Provider({ children }: { children: ReactNode }) {
     <DriveContext.Provider value={drives}>
       <FileSourcesProvider value={sources}>
         {children}
-        {google.dialog}
-        {onedrive.dialog}
-        {googlePicker.dialog}
-        {oneDrivePicker.dialog}
+        {google.dialogs}
+        {onedrive.dialogs}
+        {dropbox.dialogs}
+        {box.dialogs}
       </FileSourcesProvider>
     </DriveContext.Provider>
   );

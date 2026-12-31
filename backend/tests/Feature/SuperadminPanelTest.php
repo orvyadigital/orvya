@@ -110,7 +110,7 @@ class SuperadminPanelTest extends TestCase
         $r = $platform['client']->get('/superadmin/integrations/overview');
         $this->assertSame(200, $r->status(), $r->getContent());
         $keys = array_column($r->json('items'), 'key');
-        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'microsoft', 'google-drive', 'onedrive', 'chatgpt', 'odsign', 'whatsapp', 'ads-conversions', 'fabrica-calculos'], $keys);
+        $this->assertSame(['asaas', 'office-charges', 'smtp', 'storage', 'google', 'microsoft', 'google-drive', 'onedrive', 'dropbox', 'box', 'chatgpt', 'odsign', 'whatsapp', 'ads-conversions', 'fabrica-calculos'], $keys);
         // Conversões de anúncios: desligadas por padrão, sem pixel.
         $this->assertSame('off', collect($r->json('items'))->firstWhere('key', 'ads-conversions')['state']);
         // Fábrica de Cálculos: nasce desligada e sem chave.
@@ -129,10 +129,10 @@ class SuperadminPanelTest extends TestCase
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'github'], $opsKeys);
-        // As 13 da área Plataforma e as 3 da Operação.
-        $this->assertSame(16, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        // As 15 da área Plataforma e as 3 da Operação.
+        $this->assertSame(18, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
         // Quem vê o card abre o painel dele; a outra área, não.
-        foreach (['microsoft', 'google-drive', 'onedrive', 'chatgpt'] as $key) {
+        foreach (['microsoft', 'google-drive', 'onedrive', 'dropbox', 'box', 'chatgpt'] as $key) {
             $platform['client']->get("/superadmin/integrations/$key")->assertOk();
             $ops['client']->get("/superadmin/integrations/$key")->assertStatus(403);
         }

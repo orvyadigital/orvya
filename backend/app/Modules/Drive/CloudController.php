@@ -10,12 +10,12 @@ use App\Core\Services\PersonalOauth;
 use App\Core\Services\RateLimitService;
 use Illuminate\Http\Request;
 
-/** Google Drive ou OneDrive no app: a conexão de cada pessoa, os arquivos e a pasta dos cadastros. */
+/** Google Drive, OneDrive, Dropbox ou Box no app: a conexão de cada pessoa, os arquivos e a pasta dos cadastros. */
 abstract class CloudController extends Controller
 {
     public function __construct(protected CloudConnections $connections, protected CloudFiles $files, private RateLimitService $rate) {}
 
-    protected function limit(string $what, int $max): void
+    private function limit(string $what, int $max): void
     {
         $this->rate->hit($this->connections::AUDIT.":$what:".Ctx::userId(), $max, 600);
     }
@@ -42,6 +42,15 @@ abstract class CloudController extends Controller
     public function disconnect()
     {
         return $this->connections->disconnect();
+    }
+
+    /** Uma página da janela de escolha. Por POST: a pesquisa não fica nos registros de acesso. */
+    #[HttpCode(200)]
+    public function browse()
+    {
+        $this->limit('browse', 600);
+
+        return $this->connections->browse($this->body(Schemas::browse()));
     }
 
     public function download(string $id)

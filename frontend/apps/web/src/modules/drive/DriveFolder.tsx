@@ -22,7 +22,7 @@ interface Folder {
 }
 
 /**
- * Pasta do Google Drive e do OneDrive do processo, do contato ou do atendimento: abre com um clique, e os documentos salvos
+ * Pasta do processo, do contato ou do atendimento em cada serviço de arquivos: abre com um clique, e os documentos salvos
  * dali vão para ela. Sem pasta, oferece vincular uma ou criar. Só aparece a dos serviços ligados.
  */
 export function DriveFolder({ target, className }: { target: Target; className?: string }) {

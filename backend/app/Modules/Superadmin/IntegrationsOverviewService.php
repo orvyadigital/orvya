@@ -10,7 +10,9 @@ use App\Core\Shared\Permissions;
 use App\Models\OutboundMessage;
 use App\Modules\Calculations\CalculationIndicesService;
 use App\Modules\Captain\Chatgpt\ChatgptPlatform;
+use App\Modules\Drive\BoxPlatform;
 use App\Modules\Drive\DrivePlatform;
+use App\Modules\Drive\DropboxPlatform;
 use App\Modules\Drive\OneDrivePlatform;
 use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Repository\GitHubSettingsService;
@@ -30,7 +32,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'microsoft' => 'PLATFORM', 'google-drive' => 'PLATFORM', 'onedrive' => 'PLATFORM', 'chatgpt' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'microsoft' => 'PLATFORM', 'google-drive' => 'PLATFORM', 'onedrive' => 'PLATFORM', 'dropbox' => 'PLATFORM', 'box' => 'PLATFORM', 'chatgpt' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -58,6 +60,8 @@ class IntegrationsOverviewService
                 'microsoft' => self::personal('microsoft', app(MicrosoftOidcService::class)->view(), 'MICROSOFT_CLIENT_ID'),
                 'google-drive' => $this->googleDrive(),
                 'onedrive' => $this->oneDrive(),
+                'dropbox' => self::personal('dropbox', app(DropboxPlatform::class)->view(), 'DROPBOX_CLIENT_ID'),
+                'box' => self::personal('box', app(BoxPlatform::class)->view(), 'BOX_CLIENT_ID'),
                 'chatgpt' => $this->chatgpt(),
                 'odsign' => $this->odsign($platform),
                 'whatsapp' => $this->whatsapp(),
@@ -82,6 +86,8 @@ class IntegrationsOverviewService
         'microsoft' => ['Login com Microsoft', 'Entrada e cadastro com a conta Microsoft, de empresa ou pessoal.'],
         'google-drive' => ['Google Drive', 'Cada pessoa conecta o próprio Drive para trazer e guardar arquivos no Orvya.'],
         'onedrive' => ['OneDrive', 'Cada pessoa conecta o próprio OneDrive, pessoal ou de empresa, para trazer e guardar arquivos no Orvya.'],
+        'dropbox' => ['Dropbox', 'Cada pessoa conecta o próprio Dropbox para trazer e guardar arquivos no Orvya.'],
+        'box' => ['Box', 'Cada pessoa conecta o próprio Box para trazer e guardar arquivos no Orvya.'],
         'chatgpt' => ['ChatGPT', 'Cada pessoa conecta a própria conta e usa o plano dela no lugar do Orvya IA.'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'whatsapp' => ['WhatsApp dos escritórios', 'Aplicativo da Meta que conecta os números dos escritórios às conversas da Caixa de entrada.'],

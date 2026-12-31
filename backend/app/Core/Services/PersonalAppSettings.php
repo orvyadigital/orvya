@@ -7,7 +7,9 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
+use App\Models\BoxConnection;
 use App\Models\ChatgptConnection;
+use App\Models\DropboxConnection;
 use App\Models\GoogleDriveConnection;
 use App\Models\OneDriveConnection;
 use Illuminate\Http\Client\ConnectionException;
@@ -39,7 +41,7 @@ abstract class PersonalAppSettings
 
     protected const NOT_CONFIGURED = '';
 
-    /** @var class-string<ChatgptConnection|GoogleDriveConnection|OneDriveConnection> */
+    /** @var class-string<ChatgptConnection|GoogleDriveConnection|OneDriveConnection|DropboxConnection|BoxConnection> */
     protected const CONNECTION = ChatgptConnection::class;
 
     /** @var array<string, string> credencial à vista => nome no config */

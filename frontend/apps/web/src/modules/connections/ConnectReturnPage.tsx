@@ -5,6 +5,8 @@ import { CONNECTION_RESULTS, CONNECTIONS_CHANNEL, type ConnectionMessage } from 
 const SERVICES: Record<string, string> = {
   'google-drive': 'Google Drive',
   onedrive: 'OneDrive',
+  dropbox: 'Dropbox',
+  box: 'Box',
   chatgpt: 'ChatGPT',
 };
 

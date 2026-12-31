@@ -8,8 +8,8 @@ use App\Core\Validation\Z;
 
 final class Schemas
 {
-    /** ID de arquivo ou pasta: os do OneDrive pessoal têm `!`. */
-    private const ITEM_ID = '/^[A-Za-z0-9_-][A-Za-z0-9_.!-]{4,199}$/D';
+    /** ID de arquivo ou pasta: os do OneDrive pessoal têm `!`, os do Dropbox começam com `id:` e os do Box são números. */
+    private const ITEM_ID = '/^[A-Za-z0-9_-][A-Za-z0-9_.!:-]{0,199}$/D';
 
     public static function itemId(): Schema
     {
@@ -21,7 +21,7 @@ final class Schemas
         return Z::object(['format' => Z::enum(['office', 'pdf'])->default('office')]);
     }
 
-    /** Janela de escolha do OneDrive: uma pasta (sem ela, a raiz), a pesquisa ou a página seguinte. */
+    /** Janela de escolha: uma pasta (sem ela, a raiz), a pesquisa ou a página seguinte. */
     public static function browse(): Schema
     {
         return Z::object([
@@ -45,6 +45,16 @@ final class Schemas
     public static function folder(): Schema
     {
         return Z::object(['matterId' => Common::optId(), 'contactId' => Common::optId(), 'consultationId' => Common::optId(), 'folderId' => self::itemId()->optional()->nullable()]);
+    }
+
+    /** Aplicativo no Dropbox ou no Box (Super Admin): segredo vazio mantém o salvo. */
+    public static function keyPair(): Schema
+    {
+        return Z::object([
+            'enabled' => Z::boolean(),
+            'clientId' => Z::string()->trim()->regex('/^[a-z0-9]{10,64}$/iD', 'O Client ID só tem letras e números.'),
+            'clientSecret' => Z::string()->trim()->max(300)->optional()->nullable(),
+        ]);
     }
 
     /** Aplicativo no Google Cloud (Super Admin): segredos vazios mantêm os salvos. */

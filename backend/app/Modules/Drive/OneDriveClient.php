@@ -6,8 +6,6 @@ use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Support\Crypto;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
-use Throwable;
 
 /**
  * API do OneDrive, pessoal ou de empresa, pelo Microsoft Graph (v1.0). Só o armazenamento da própria pessoa: os atalhos para o
@@ -57,18 +55,13 @@ final class OneDriveClient extends CloudClient
         }
     }
 
-    /**
-     * Uma página de uma pasta (sem ela, a raiz) ou da pesquisa no OneDrive todo. O endereço da página seguinte é o que a
-     * Microsoft devolve, cifrado para ir à tela e voltar.
-     *
-     * @return array{items: list<array{id: string, name: string, url: string, folder: bool, size: int, mimeType: string}>, next: ?string}
-     */
+    /** A página seguinte é o endereço que a Microsoft devolve. */
     public function browse(?string $folderId, string $search = '', ?string $next = null): array
     {
         if ($next !== null) {
             $url = (string) Crypto::tryDecrypt($next);
             if (! str_starts_with($url, self::url('/'))) {
-                throw Errors::field('next', 'A lista mudou. Abra a pasta de novo.');
+                throw self::changed();
             }
         } else {
             $path = $search !== '' ? "/me/drive/root/search(q='".rawurlencode(str_replace("'", "''", $search))."')" : self::at($folderId).'/children';
@@ -134,26 +127,6 @@ final class OneDriveClient extends CloudClient
         }
     }
 
-    /** Baixa de um endereço já autorizado pela Microsoft, em outro servidor dela: sem o token, e só por HTTPS. */
-    private static function fetch(mixed $url): ?string
-    {
-        $scheme = is_string($url) ? parse_url($url, PHP_URL_SCHEME) : null;
-        if ($scheme === null || ($scheme !== 'https' && ! str_starts_with($url, self::url('/')))) {
-            return null;
-        }
-        try {
-            $r = Http::timeout(90)->withOptions(['allow_redirects' => false])->get($url);
-        } catch (Throwable) {
-            throw self::unreachable();
-        }
-
-        return match (true) {
-            $r->successful() => $r->body(),
-            $r->serverError(), $r->status() === 429 => throw self::busy(),
-            default => null,
-        };
-    }
-
     public function createFolder(string $name): array
     {
         return self::view((array) $this->send(static fn ($h) => $h->post(self::url(self::at(null).'/children'), ['name' => self::cleanName($name), 'folder' => new \stdClass, '@microsoft.graph.conflictBehavior' => 'rename']))->json());
@@ -165,15 +138,5 @@ final class OneDriveClient extends CloudClient
         $url = self::url(self::at($folderId).':/'.rawurlencode(self::cleanName($name)).':/content').'?'.http_build_query(['@microsoft.graph.conflictBehavior' => 'rename']);
 
         return self::view((array) $this->send(static fn ($h) => $h->withBody($bytes, $mime)->put($url), 120)->json());
-    }
-
-    /** O OneDrive recusa alguns caracteres e os nomes que o Windows reserva. */
-    private static function cleanName(string $name): string
-    {
-        $ext = preg_match('/\.[A-Za-z0-9]{1,5}$/D', $name, $m) ? $m[0] : '';
-        $base = (string) preg_replace('~["*:<>?/\\\\|\x00-\x1F]+~', '-', substr($name, 0, strlen($name) - strlen($ext)));
-        $base = trim(mb_substr((string) preg_replace('/^[~$\s.]+/', '', $base), 0, 180), " .\t");
-
-        return ($base === '' || preg_match('/^(con|prn|aux|nul|com\d|lpt\d|desktop)$/iD', $base) ? trim("Documento $base") : $base).$ext;
     }
 }

@@ -8,10 +8,11 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\Mime\MimeTypes;
 use Throwable;
 
 /**
- * API de um serviço de arquivos (Google Drive ou OneDrive) em nome da pessoa. As mensagens são para a tela; o corpo do erro do
+ * API de um serviço de arquivos (Google Drive, OneDrive, Dropbox ou Box) em nome da pessoa. As mensagens são para a tela; o corpo do erro do
  * serviço nunca sai daqui. Um item é sempre `['id', 'name', 'url', 'folder']`.
  */
 abstract class CloudClient
@@ -28,7 +29,19 @@ abstract class CloudClient
      */
     public function __construct(private \Closure $token, private ?\Closure $refused = null) {}
 
-    /** O arquivo ou a pasta, se ainda existe. @return array{id: string, name: string, url: string, folder: bool} */
+    /**
+     * Uma página de uma pasta (sem ela, o início do armazenamento) ou da pesquisa. O que o serviço pede para a página seguinte
+     * vai cifrado à tela e volta.
+     *
+     * @return array{items: list<array{id: string, name: string, url: string, folder: bool, size: int, mimeType: string}>, next: ?string}
+     */
+    abstract public function browse(?string $folderId, string $search = '', ?string $next = null): array;
+
+    /**
+     * O arquivo ou a pasta, se ainda existe. `writable`, quando o serviço diz se a pessoa pode gravar ali.
+     *
+     * @return array{id: string, name: string, url: string, folder: bool, writable?: bool}
+     */
     abstract public function item(string $id): array;
 
     /** Pasta nova no início do armazenamento da pessoa. @return array{id: string, name: string, url: string, folder: bool} */
@@ -51,8 +64,9 @@ abstract class CloudClient
     /**
      * @param  callable(PendingRequest): Response  $send
      * @param  bool  $redirect  a resposta certa é um redirecionamento, que quem chamou segue sem o token
+     * @param  list<int>  $accept  situações de erro que quem chamou trata
      */
-    protected function send(callable $send, int $timeout = 20, bool $redirect = false): Response
+    protected function send(callable $send, int $timeout = 20, bool $redirect = false, array $accept = []): Response
     {
         $token = null;
         for ($try = 0; $try < 2; $try++) {
@@ -68,16 +82,23 @@ abstract class CloudClient
                 break;
             }
         }
-        if ($r->successful() || ($redirect && $r->redirect())) {
+        if ($r->successful() || ($redirect && $r->redirect()) || in_array($r->status(), $accept, true)) {
             return $r;
         }
         if ($r->status() === 401 && $this->refused !== null) {
             ($this->refused)();
         }
+
+        throw self::failure($r);
+    }
+
+    /** O erro da recusa, já com a mensagem para a tela. */
+    protected static function failure(Response $r): AppError
+    {
         $reason = static::reason($r);
         Log::info('['.static::NAME.'] Pedido recusado', ['status' => $r->status(), 'motivo' => $reason]);
 
-        throw static::refusal($r, $reason) ?? match ($r->status()) {
+        return static::refusal($r, $reason) ?? match ($r->status()) {
             401 => Errors::rule('DRIVE_RECONNECT', 'Conecte o '.static::NAME.' de novo para continuar.'),
             403 => Errors::forbidden('O '.static::NAME.' não permitiu esta ação na sua conta.', 'DRIVE_FORBIDDEN'),
             429 => self::busy(),
@@ -103,5 +124,65 @@ abstract class CloudClient
     protected static function notFound(string $message): AppError
     {
         return Errors::notFound($message, 'DRIVE_NOT_FOUND');
+    }
+
+    protected static function preparing(): AppError
+    {
+        return Errors::rule('DRIVE_CONVERTING', 'O '.static::NAME.' ainda está preparando este arquivo. Tente de novo em instantes.');
+    }
+
+    protected static function changed(): AppError
+    {
+        return Errors::field('next', 'A lista mudou. Abra a pasta de novo.');
+    }
+
+    /** O arquivo cabe num envio só, que é como o Orvya manda? */
+    protected static function fitsUpload(string $bytes, int $mb): void
+    {
+        if (strlen($bytes) > $mb * 1024 * 1024) {
+            throw Errors::rule('DRIVE_TOO_LARGE', "O arquivo passa de $mb MB, o limite do ".static::NAME.' para receber de uma vez. Baixe-o e envie pelo '.static::NAME.'.');
+        }
+    }
+
+    /** O tipo pela extensão, para os serviços que não o dizem. */
+    protected static function mimeOf(string $name): string
+    {
+        return MimeTypes::getDefault()->getMimeTypes(mb_strtolower(pathinfo($name, PATHINFO_EXTENSION)))[0] ?? 'application/octet-stream';
+    }
+
+    /** Baixa de um endereço já autorizado pelo serviço, em outro servidor dele: sem o token, e só por HTTPS. */
+    protected static function fetch(mixed $url): ?string
+    {
+        $scheme = is_string($url) ? parse_url($url, PHP_URL_SCHEME) : null;
+        if ($scheme === null || ($scheme !== 'https' && ! str_starts_with($url, self::url('/')))) {
+            return null;
+        }
+        try {
+            $r = Http::timeout(90)->withOptions(['allow_redirects' => false])->get($url);
+        } catch (Throwable) {
+            throw self::unreachable();
+        }
+
+        return match (true) {
+            $r->successful() => $r->body(),
+            $r->serverError(), $r->status() === 429 => throw self::busy(),
+            default => null,
+        };
+    }
+
+    /** A extensão com o ponto, ou vazio. */
+    protected static function extension(string $name): string
+    {
+        return preg_match('/\.[A-Za-z0-9]{1,5}$/D', $name, $m) ? $m[0] : '';
+    }
+
+    /** Os serviços recusam alguns caracteres e os nomes que o Windows reserva. */
+    protected static function cleanName(string $name): string
+    {
+        $ext = self::extension($name);
+        $base = (string) preg_replace('~["*:<>?/\\\\|\x00-\x1F\x7F]+~', '-', substr($name, 0, strlen($name) - strlen($ext)));
+        $base = trim(mb_substr((string) preg_replace('/^[~$\s.]+/', '', $base), 0, 180), " .\t");
+
+        return ($base === '' || preg_match('/^(con|prn|aux|nul|com\d|lpt\d|desktop)$/iD', $base) ? trim("Documento $base") : $base).$ext;
     }
 }

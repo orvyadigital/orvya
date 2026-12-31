@@ -5,6 +5,8 @@ namespace App\Modules\Drive;
 use App\Core\Services\AuditService;
 use App\Core\Services\PersonalOauth;
 use App\Core\Support\Crypto;
+use App\Models\BoxConnection;
+use App\Models\DropboxConnection;
 use App\Models\GoogleDriveConnection;
 use App\Models\OneDriveConnection;
 use Illuminate\Support\Facades\Http;
@@ -50,17 +52,8 @@ class DriveConnections extends CloudConnections
         return new DriveClient($token, $refused);
     }
 
-    /** Uma página da janela de escolha. @param  array{folderId?: ?string, q?: ?string, next?: ?string}  $input */
-    public function browse(array $input): array
-    {
-        /** @var DriveClient $client */
-        $client = $this->client();
-
-        return $client->browse($input['folderId'] ?? null, (string) ($input['q'] ?? ''), $input['next'] ?? null);
-    }
-
     /** O Google retira a autorização da conta inteira: só quando nenhum outro escritório a usa. */
-    protected static function revoke(GoogleDriveConnection|OneDriveConnection $c): void
+    protected function revoke(GoogleDriveConnection|OneDriveConnection|DropboxConnection|BoxConnection $c): void
     {
         if (GoogleDriveConnection::admin()->where('email', $c->email)->where('status', 'ACTIVE')->where('id', '!=', $c->id)->exists()) {
             return;

@@ -3,7 +3,7 @@ import { PersonalAccountCard } from '@/modules/connections/PersonalAccountCard';
 import type { DriveKey } from './formats';
 import { useDrive } from './DriveProvider';
 
-/** Integrações › Google Drive e OneDrive: a conta da própria pessoa. */
+/** Integrações › Google Drive, OneDrive, Dropbox e Box: a conta da própria pessoa. */
 export function DriveSettings({ service: key }: { service: DriveKey }) {
   const drive = useDrive(key);
   const { name, Icon, access, leaving } = drive.service;

@@ -8,9 +8,11 @@ use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Services\AuditService;
 use App\Core\Shared\Uploads;
+use App\Models\BoxFolder;
 use App\Models\Consultation;
 use App\Models\Contact;
 use App\Models\Document;
+use App\Models\DropboxFolder;
 use App\Models\GoogleDriveFolder;
 use App\Models\Matter;
 use App\Models\OdsignEnvelope;
@@ -22,12 +24,12 @@ use App\Modules\Odsign\OdsignEnvelopesService;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Arquivos entre o Orvya e o Google Drive ou o OneDrive da pessoa: trazer o que ela escolheu, guardar um documento lá e a pasta
- * de cada processo, contato e atendimento.
+ * Arquivos entre o Orvya e o Google Drive, o OneDrive, o Dropbox ou o Box da pessoa: trazer o que ela escolheu, guardar um
+ * documento lá e a pasta de cada processo, contato e atendimento.
  */
 abstract class CloudFiles
 {
-    /** @var class-string<GoogleDriveFolder|OneDriveFolder> */
+    /** @var class-string<GoogleDriveFolder|OneDriveFolder|DropboxFolder|BoxFolder> */
     protected const FOLDER = GoogleDriveFolder::class;
 
     /** Campo do vínculo => modelo e coluna com o nome do registro. */
@@ -136,7 +138,7 @@ abstract class CloudFiles
         return ['folder' => self::view(static::FOLDER::query()->where($field, $id)->first())];
     }
 
-    private static function view(GoogleDriveFolder|OneDriveFolder|null $f): ?array
+    private static function view(GoogleDriveFolder|OneDriveFolder|DropboxFolder|BoxFolder|null $f): ?array
     {
         return $f ? ['id' => $f->id, 'name' => $f->name, 'url' => $f->url] : null;
     }
@@ -150,6 +152,9 @@ abstract class CloudFiles
             $f = $drive->item($input['folderId']);
             if (! $f['folder']) {
                 throw Errors::field('folderId', 'Escolha uma pasta.');
+            }
+            if (($f['writable'] ?? true) === false) {
+                throw Errors::field('folderId', 'Você não pode salvar arquivos nesta pasta. Escolha outra.');
             }
         } else {
             $f = $drive->createFolder(mb_substr($name, 0, 200));

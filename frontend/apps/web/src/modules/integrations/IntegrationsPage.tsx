@@ -12,6 +12,8 @@ import { ClaudeSettings } from '@/modules/captain/claude/ClaudeSettings';
 import type { ConnectionState } from '@/modules/connections/PersonalAccountCard';
 import { useDrive } from '@/modules/drive/DriveProvider';
 import { DriveSettings } from '@/modules/drive/DriveSettings';
+import type { DriveKey } from '@/modules/drive/formats';
+import { DRIVE_SERVICES } from '@/modules/drive/services';
 import { useAccounts } from '@/modules/financial/api';
 import { OdsignSettings } from '@/modules/odsign/OdsignSettingsPage';
 import { useOdsignConnection, useOdsignEnabled } from '@/modules/odsign/api';
@@ -34,6 +36,8 @@ const SETTINGS: Record<IntegrationKey, ReactNode> = {
   odsign: <OdsignSettings />,
   'google-drive': <DriveSettings service="google-drive" />,
   onedrive: <DriveSettings service="onedrive" />,
+  dropbox: <DriveSettings service="dropbox" />,
+  box: <DriveSettings service="box" />,
   claude: <ClaudeSettings />,
   chatgpt: <ChatgptSettings />,
   asaas: <ChargesPanel provider="ASAAS" />,
@@ -57,6 +61,8 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
   const odsign = useOdsignConnection(wanted('odsign') && odsignEnabled).data;
   const drive = useDrive('google-drive').status;
   const onedrive = useDrive('onedrive').status;
+  const dropbox = useDrive('dropbox').status;
+  const box = useDrive('box').status;
   const captain = useCaptainStatus().data;
   const claude = useClaudeConnection(wanted('claude') && !!captain?.available).data;
   const chatgpt = useChatgptStatus(wanted('chatgpt') && !!captain?.chatgptEnabled).data;
@@ -92,6 +98,8 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
           : { tone: 'danger', label: odsign.statusLabel ?? 'Reconexão necessária' },
     'google-drive': account(drive),
     onedrive: account(onedrive),
+    dropbox: account(dropbox),
+    box: account(box),
     claude: account(claude),
     chatgpt: account(chatgpt),
     asaas: charges('ASAAS'),
@@ -168,7 +176,8 @@ export default function IntegrationsPage() {
   const admin = usePerms().can('admin.access');
   const items = useIntegrations();
   const status = useIntegrationStatus(item);
-  const driveLoading = useDrive(item === 'onedrive' ? 'onedrive' : 'google-drive').loading;
+  const driveItem = DRIVE_SERVICES[item as DriveKey]?.key as DriveKey | undefined;
+  const driveLoading = useDrive(driveItem ?? 'google-drive').loading;
   const captainLoading = useCaptainStatus().isLoading;
   // A Conta Google fica só em Meu perfil › Identificação (22/12/2026): o endereço antigo leva para lá.
   if (item === 'google') return <Navigate to="/app/profile/identification" replace />;
@@ -176,8 +185,7 @@ export default function IntegrationsPage() {
   const current = items.find((entry) => entry.key === item);
   // Ao voltar da conexão, a página pode abrir antes de o app saber que a integração está ligada.
   const waiting =
-    ((item === 'google-drive' || item === 'onedrive') && driveLoading) ||
-    ((item === 'claude' || item === 'chatgpt') && captainLoading);
+    (driveItem && driveLoading) || ((item === 'claude' || item === 'chatgpt') && captainLoading);
   if (item && !current && !waiting) return <Navigate to={INTEGRATIONS_PATH} replace />;
 
   return (

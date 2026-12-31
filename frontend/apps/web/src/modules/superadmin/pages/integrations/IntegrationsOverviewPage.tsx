@@ -3,7 +3,9 @@ import { Badge, EmptyState, Icon, PageHeader, Skeleton, type MenuItem } from '@o
 import { cn } from '@orvya/ui/lib/utils';
 import { ChartColumnIcon, GithubIcon, LandmarkIcon } from './icons';
 import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
+import { BoxIcon } from '@/modules/drive/BoxIcon';
 import { DriveIcon } from '@/modules/drive/DriveIcon';
+import { DropboxIcon } from '@/modules/drive/DropboxIcon';
 import { OneDriveIcon } from '@/modules/drive/OneDriveIcon';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { relative } from '@/lib/format';
@@ -47,6 +49,8 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   microsoft: <Logo src="/microsoft.svg" />,
   'google-drive': <DriveIcon size={20} />,
   onedrive: <OneDriveIcon size={20} />,
+  dropbox: <DropboxIcon size={20} />,
+  box: <BoxIcon size={20} />,
   chatgpt: <ChatgptIcon size={20} />,
   odsign: <OdsignSymbol className="size-5" />,
   whatsapp: <Icon name="whatsapp" />,
@@ -74,7 +78,17 @@ export default function IntegrationsOverviewPage() {
       hidden:
         !i.testable ||
         (!perms.canWrite &&
-          !['asaas', 'google', 'microsoft', 'google-drive', 'onedrive', 'chatgpt', 'odsign'].includes(i.key)),
+          ![
+            'asaas',
+            'google',
+            'microsoft',
+            'google-drive',
+            'onedrive',
+            'dropbox',
+            'box',
+            'chatgpt',
+            'odsign',
+          ].includes(i.key)),
       disabled: test.isPending,
     },
     {

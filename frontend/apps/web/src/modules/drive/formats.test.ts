@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driveOfUrl, formatOf, oneDriveFormat, pickerMimeTypes } from './formats';
+import { boxFormat, driveOfUrl, dropboxFormat, formatOf, oneDriveFormat, pickerMimeTypes } from './formats';
 
 const GOOGLE_DOC = 'application/vnd.google-apps.document';
 const GOOGLE_SHEET = 'application/vnd.google-apps.spreadsheet';
@@ -46,11 +46,30 @@ describe('formatos do OneDrive', () => {
   });
 });
 
+describe('formatos do Dropbox e do Box', () => {
+  const file = (name: string, size = 1000) => ({ name, mimeType: 'application/x', size });
+  it('o Dropbox converte textos e apresentações em PDF, e não planilhas', () => {
+    expect(dropboxFormat(file('Petição.docx'), '.pdf')).toBe('pdf');
+    expect(dropboxFormat(file('Slides.pptx'), '.pdf')).toBe('pdf');
+    expect(dropboxFormat(file('Custas.xlsx'), '.pdf')).toBeNull();
+    expect(dropboxFormat(file('Custas.xlsx'), '.pdf,.xlsx', true)).toBe('office');
+  });
+  it('o Box converte também as planilhas, de qualquer tamanho', () => {
+    expect(boxFormat(file('Custas.xlsx', 5_000_000), '.pdf')).toBe('pdf');
+    expect(boxFormat(file('Petição.docx', 5_000_000), '.pdf,.docx', true)).toBe('pdf');
+    expect(boxFormat(file('Petição.docx'), '.pdf,.docx')).toBe('office');
+  });
+});
+
 it('reconhece de qual serviço é o endereço', () => {
   expect(driveOfUrl('https://docs.google.com/document/d/1')).toBe('google-drive');
   expect(driveOfUrl('https://onedrive.live.com/?id=1')).toBe('onedrive');
   expect(driveOfUrl('https://escritorio-my.sharepoint.com/personal/x')).toBe('onedrive');
   expect(driveOfUrl('https://escritorio.sharepoint.com/sites/x')).toBeNull();
+  expect(driveOfUrl('https://www.dropbox.com/home/Clientes?preview=a.pdf')).toBe('dropbox');
+  expect(driveOfUrl('https://app.box.com/file/1')).toBe('box');
+  expect(driveOfUrl('https://escritorio.app.box.com/folder/1')).toBe('box');
+  expect(driveOfUrl('https://outrobox.com/file/1')).toBeNull();
   expect(driveOfUrl('https://drive.google.com.exemplo.com/1')).toBeNull();
   expect(driveOfUrl(null)).toBeNull();
 });

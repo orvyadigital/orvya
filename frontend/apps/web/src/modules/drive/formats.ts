@@ -1,6 +1,6 @@
-export type DriveKey = 'google-drive' | 'onedrive';
+export type DriveKey = 'google-drive' | 'onedrive' | 'dropbox' | 'box';
 
-/** Arquivo ou pasta escolhido no Google Drive ou no OneDrive. */
+/** Arquivo ou pasta escolhido num serviço de arquivos. */
 export interface DriveItem {
   id: string;
   name: string;
@@ -8,6 +8,13 @@ export interface DriveItem {
   url: string;
   size?: number;
 }
+
+/** Como o arquivo chega à tela (como é ou em PDF); `null`: não serve a ela. */
+export type Format = (
+  item: Pick<DriveItem, 'name' | 'mimeType' | 'size'>,
+  accept?: string,
+  asPdf?: boolean,
+) => 'office' | 'pdf' | null;
 
 /** Formatos do campo de arquivos traduzidos para o Google Drive, onde os documentos do próprio Google não têm extensão. */
 const GOOGLE = 'application/vnd.google-apps.';
@@ -71,41 +78,41 @@ export function formatOf(mimeType: string, accept?: string, asPdf = false): 'off
   return asPdf || (!!ext && !accepts(rulesOf(accept), ext)) ? 'pdf' : 'office';
 }
 
-/** Como um arquivo do Google Drive chega à tela; `null`: não serve a ela. */
-export function googleFormat(
-  { mimeType }: Pick<DriveItem, 'mimeType'>,
-  accept?: string,
-  asPdf = false,
-): 'office' | 'pdf' | null {
+export const googleFormat: Format = ({ mimeType }, accept, asPdf = false) => {
   const types = pickerMimeTypes(accept);
   return types.length && !types.includes(mimeType) ? null : formatOf(mimeType, accept, asPdf);
-}
+};
 
-/** O que a Microsoft converte em PDF, e até que tamanho. */
-const OFFICE_FILES = ['.doc', '.docx', '.odt', '.rtf', '.xls', '.xlsx', '.ods', '.ppt', '.pptx', '.odp'];
+const TEXTS_AND_SLIDES = ['.doc', '.docx', '.odt', '.rtf', '.ppt', '.pptx', '.odp'];
+const OFFICE_FILES = [...TEXTS_AND_SLIDES, '.xls', '.xlsx', '.ods'];
+/** Acima disto, a Microsoft não converte em PDF. */
 export const ONEDRIVE_CONVERT_MAX_BYTES = 2 * 1024 * 1024;
 
 /**
- * Como um arquivo do OneDrive chega à tela: como é, ou em PDF, quando ela pede ou não aceita o formato do Office. `null`: não
- * serve a ela. Grande demais para a conversão pedida, vai como é, se a tela aceitar.
+ * Formatos dos serviços em que todo arquivo tem extensão: chega como é, ou em PDF, quando a tela pede ou não aceita o formato do
+ * Office. Grande demais para a conversão pedida, vai como é, se a tela aceitar.
  */
-export function oneDriveFormat(
-  { name, mimeType, size = 0 }: Pick<DriveItem, 'name' | 'mimeType' | 'size'>,
-  accept?: string,
-  asPdf = false,
-): 'office' | 'pdf' | null {
-  const rules = rulesOf(accept);
-  const ext = /\.[^.]+$/.exec(name)?.[0].toLowerCase() ?? '';
-  const asIs =
-    !rules.length ||
-    rules.some(
-      (rule) =>
-        rule === ext || rule === mimeType || (rule.endsWith('/*') && mimeType.startsWith(rule.slice(0, -1))),
-    );
-  const converts = OFFICE_FILES.includes(ext) && accepts(rules, '.pdf');
-  if (converts && (!asIs || (asPdf && size <= ONEDRIVE_CONVERT_MAX_BYTES))) return 'pdf';
-  return asIs ? 'office' : null;
-}
+const fileFormat =
+  (convertible: string[], maxBytes = Infinity): Format =>
+  ({ name, mimeType, size = 0 }, accept, asPdf = false) => {
+    const rules = rulesOf(accept);
+    const ext = /\.[^.]+$/.exec(name)?.[0].toLowerCase() ?? '';
+    const asIs =
+      !rules.length ||
+      rules.some(
+        (rule) =>
+          rule === ext ||
+          rule === mimeType ||
+          (rule.endsWith('/*') && mimeType.startsWith(rule.slice(0, -1))),
+      );
+    const converts = convertible.includes(ext) && accepts(rules, '.pdf');
+    if (converts && (!asIs || (asPdf && size <= maxBytes))) return 'pdf';
+    return asIs ? 'office' : null;
+  };
+export const oneDriveFormat = fileFormat(OFFICE_FILES, ONEDRIVE_CONVERT_MAX_BYTES);
+/** O Dropbox não converte planilhas em PDF. */
+export const dropboxFormat = fileFormat(TEXTS_AND_SLIDES);
+export const boxFormat = fileFormat(OFFICE_FILES);
 
 /** De qual serviço é o endereço de um arquivo ou pasta (no Google, inclui Documentos, Planilhas e Apresentações). */
 export function driveOfUrl(url?: string | null): DriveKey | null {
@@ -113,6 +120,9 @@ export function driveOfUrl(url?: string | null): DriveKey | null {
   try {
     const { hostname } = new URL(url);
     if (['drive.google.com', 'docs.google.com'].includes(hostname)) return 'google-drive';
+    if (['www.dropbox.com', 'dropbox.com'].includes(hostname)) return 'dropbox';
+    // As empresas têm endereço próprio no Box (`escritorio.app.box.com`).
+    if (hostname === 'box.com' || hostname.endsWith('.box.com')) return 'box';
     // `-my.sharepoint.com`: o OneDrive de uma conta de empresa.
     return ['onedrive.live.com', '1drv.ms'].includes(hostname) || hostname.endsWith('-my.sharepoint.com')
       ? 'onedrive'
