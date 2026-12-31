@@ -63,9 +63,13 @@ it('o primeiro clique no cabeçalho abre as caixas sem marcar; depois marca toda
   fireEvent.click(box('Selecionar atividades'));
   expect(screen.getAllByRole('checkbox')).toHaveLength(4);
   expect(screen.queryByRole('checkbox', { checked: true })).toBeNull();
+  // Seleção aberta e nada marcado: só o cabeçalho tem o check em fundo cinza-claro.
+  expect(box(PAGE).hasAttribute('data-soft-check')).toBe(true);
+  expect(document.querySelectorAll('[data-soft-check]')).toHaveLength(1);
   expect(screen.queryByRole('button', { name: 'Concluir tarefa' })).toBeNull();
   fireEvent.click(box(PAGE));
   expect(screen.getByRole('region', { name: 'Ações em lote' }).textContent).toContain('3 selecionados');
+  expect(document.querySelector('[data-soft-check]')).toBeNull();
   fireEvent.click(box('Cancelar seleção'));
   expect(screen.getAllByRole('checkbox')).toHaveLength(1);
   expect(screen.queryByRole('region', { name: 'Ações em lote' })).toBeNull();

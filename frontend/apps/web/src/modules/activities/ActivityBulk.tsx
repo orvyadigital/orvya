@@ -57,8 +57,8 @@ const SelectionContext = createContext<Selection | null>(null);
 export const useActivitySelection = () => useContext(SelectionContext);
 
 /**
- * Caixa do cabeçalho da lista: o primeiro clique só abre as caixas das linhas, sem marcar nada; com elas abertas, marca
- * todas as da página e, com todas marcadas, limpa e fecha.
+ * Caixa do cabeçalho da lista: o primeiro clique só abre as caixas das linhas, sem marcar nada, e ela mostra um check em
+ * fundo cinza-claro; com elas abertas, marca todas as da página e, com todas marcadas, limpa e fecha.
  */
 export function SelectionHeaderCheckbox({ items }: { items: Activity[] }) {
   const selection = useActivitySelection();
@@ -74,6 +74,7 @@ export function SelectionHeaderCheckbox({ items }: { items: Activity[] }) {
     <Checkbox
       aria-label={label}
       title={label}
+      data-soft-check={(selection.active && count === 0) || undefined}
       checked={all ? true : count > 0 ? 'indeterminate' : false}
       disabled={selection.busy}
       onCheckedChange={() => {
