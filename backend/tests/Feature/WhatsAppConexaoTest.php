@@ -16,6 +16,8 @@ use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\WhatsApp\MediaService;
+use App\Modules\WhatsApp\MetaClient;
+use App\Modules\WhatsApp\MetaException;
 use App\Modules\WhatsApp\ReminderTemplates;
 use App\Modules\WhatsApp\TemplatesService;
 use App\Modules\WhatsApp\WhatsAppPlatform;
@@ -389,5 +391,22 @@ class WhatsAppConexaoTest extends TestCase
         Ctx::runAsTenant($t['tenant']->id, fn () => app(ReminderTemplates::class)->submit($qr->id));
         $this->assertCount($total, $sent);
         $this->assertTrue($t['client']->get("/whatsapp/connections/{$n->id}/templates")->assertOk()->json('items.0.reminder'));
+    }
+
+    public function test_o_endereco_da_api_muda_so_pela_configuracao_e_vale_para_o_arquivo_recebido(): void
+    {
+        config(['whatsapp.graph_url' => 'http://meta-simulada:3000']);
+        $file = 'http://meta-simulada:3000/arquivo/a.pdf';
+        Http::fake([
+            'http://meta-simulada:3000/v*' => static function () use (&$file) {
+                return Http::response(['url' => $file, 'mime_type' => 'application/pdf']);
+            },
+            'http://meta-simulada:3000/arquivo/*' => Http::response('conteudo'),
+        ]);
+        $meta = (new MetaClient(self::APP_ID, 'segredo'))->withToken('token');
+        $this->assertSame('conteudo', $meta->download('1')['bytes']);
+        $file = 'http://meta-simulada:3000.exemplo.com/a.pdf';
+        $this->expectException(MetaException::class);
+        $meta->download('1');
     }
 }

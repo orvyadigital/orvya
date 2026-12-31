@@ -38,6 +38,22 @@ const SDK_WAIT_MS = 15_000;
 let loading: Promise<FacebookSdk> | null = null;
 
 /**
+ * Ambiente de teste sem o aplicativo da Meta: com `VITE_SIMULAR_WHATSAPP=1` no servidor de desenvolvimento, a janela não abre e
+ * o código vem pronto, para a API simulada. No build de produção (`import.meta.env.DEV` falso) fica sempre desligado.
+ */
+const SIMULATED: FacebookSdk | null =
+  import.meta.env.DEV && import.meta.env.VITE_SIMULAR_WHATSAPP === '1'
+    ? {
+        init: () => undefined,
+        login: (callback, options) => {
+          const phone = 'features' in ((options.extras as object | undefined) ?? {});
+          const code = phone ? 'simulado-coexistencia' : 'simulado-cloud';
+          setTimeout(() => callback({ authResponse: { code } }), 1000);
+        },
+      }
+    : null;
+
+/**
  * Baixa o componente da Meta só na tela de conexão, antes do clique: o navegador bloqueia a janela que abre com atraso.
  *
  * O arquivo é um carregador: quando ele termina, `window.FB` ainda é um objeto provisório, trocado por outro assim que o
@@ -45,6 +61,7 @@ let loading: Promise<FacebookSdk> | null = null;
  * `fbAsyncInit`, e não pelo `onload`.
  */
 export function loadSdk(app: SignupApp): Promise<FacebookSdk> {
+  if (SIMULATED) return Promise.resolve(SIMULATED);
   loading ??= new Promise<FacebookSdk>((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('SDK não respondeu')), SDK_WAIT_MS);
     window.fbAsyncInit = () => {

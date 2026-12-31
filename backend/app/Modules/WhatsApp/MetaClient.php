@@ -13,8 +13,6 @@ class MetaClient
 {
     public const VERSION = 'v27.0';
 
-    public const BASE_URL = 'https://graph.facebook.com/'.self::VERSION;
-
     private const PHONE_FIELDS = 'id,display_phone_number,verified_name,quality_rating,status,platform_type,is_on_biz_app,webhook_configuration';
 
     /** Limite de arquivo que passa pela memória do processo (baixar e enviar). */
@@ -29,7 +27,7 @@ class MetaClient
 
     private function http(int $timeout = 20): PendingRequest
     {
-        $http = Http::baseUrl(self::BASE_URL)->acceptJson()->connectTimeout(10)->timeout($timeout)->withHeaders(['User-Agent' => 'Orvya']);
+        $http = Http::baseUrl(config('whatsapp.graph_url').'/'.self::VERSION)->acceptJson()->connectTimeout(10)->timeout($timeout)->withHeaders(['User-Agent' => 'Orvya']);
 
         // Toda chamada com token leva a prova dele, exigida quando o aplicativo ativa "Exigir chave secreta".
         return $this->token === null ? $http : $http->withToken($this->token)->withQueryParameters(['appsecret_proof' => hash_hmac('sha256', $this->token, $this->appSecret)]);
@@ -217,8 +215,9 @@ class MetaClient
         $info = $this->get("/$mediaId");
         $url = (string) ($info['url'] ?? '');
         $host = (string) parse_url($url, PHP_URL_HOST);
-        // O token vai junto no download: só para os endereços da própria Meta.
-        if (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! preg_match('/(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net|whatsapp\.com)$/D', $host)) {
+        // O token vai junto no download: só para os endereços da própria Meta (ou do simulador, no ambiente de teste).
+        $sameApi = str_starts_with($url, config('whatsapp.graph_url').'/');
+        if (! $sameApi && (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! preg_match('/(^|\.)(fbsbx\.com|facebook\.com|fbcdn\.net|whatsapp\.net|whatsapp\.com)$/D', $host))) {
             throw new MetaException('Endereço de arquivo inesperado.', httpStatus: 400);
         }
         if ((int) ($info['file_size'] ?? 0) > self::MAX_MEDIA_BYTES) {
