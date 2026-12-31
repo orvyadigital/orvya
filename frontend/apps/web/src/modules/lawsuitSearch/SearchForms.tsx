@@ -30,7 +30,10 @@ import { useCreateSearch, useSearchCatalog } from './api';
 
 type CreateSearch = ReturnType<typeof useCreateSearch>;
 
-/** Formulário com a ação principal alinhada à direita, no padrão dos blocos de edição. */
+/**
+ * Formulário de busca, com a largura de uma coluna de campos e a ação principal abaixo deles, à esquerda. Com um campo só,
+ * `children` recebe o botão para colocá-lo ao lado do campo.
+ */
 function SearchForm({
   onSubmit,
   create,
@@ -40,12 +43,18 @@ function SearchForm({
   onSubmit: () => void | Promise<unknown>;
   create: CreateSearch;
   disabled?: boolean;
-  children: ReactNode;
+  children: ReactNode | ((submit: ReactNode) => ReactNode);
 }) {
   const flight = useSingleFlight();
+  const submit = (
+    <Button type="submit" loading={create.isPending} disabled={disabled}>
+      Buscar processos
+    </Button>
+  );
   return (
     <form
       noValidate
+      className="max-w-2xl"
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
         void flight(async () => {
@@ -64,12 +73,14 @@ function SearchForm({
         }}
       >
         <FormStack>
-          {children}
-          <div className="flex justify-end">
-            <Button type="submit" loading={create.isPending} disabled={disabled}>
-              Buscar processos
-            </Button>
-          </div>
+          {typeof children === 'function' ? (
+            children(submit)
+          ) : (
+            <>
+              {children}
+              <div className="flex">{submit}</div>
+            </>
+          )}
         </FormStack>
       </fieldset>
     </form>
@@ -124,19 +135,27 @@ export function CnjSearchForm() {
         if (body) return create.mutateAsync(body);
       }}
     >
-      <Field label="Número do processo CNJ" required htmlFor="cnj-number" error={errors.cnjNumbers}>
-        <MaskedInput
-          id="cnj-number"
-          mask="cnj"
-          value={number}
-          invalid={!!errors.cnjNumbers}
-          placeholder="0000000-00.0000.0.00.0000"
-          onChange={(value) => {
-            setNumber(value);
-            clear('cnjNumbers');
-          }}
-        />
-      </Field>
+      {(submit) => (
+        <Field label="Número do processo CNJ" required htmlFor="cnj-number" error={errors.cnjNumbers}>
+          {/* No celular, o botão desce para baixo do campo. */}
+          <div className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch">
+            <div className="min-w-0 flex-1">
+              <MaskedInput
+                id="cnj-number"
+                mask="cnj"
+                value={number}
+                invalid={!!errors.cnjNumbers}
+                placeholder="0000000-00.0000.0.00.0000"
+                onChange={(value) => {
+                  setNumber(value);
+                  clear('cnjNumbers');
+                }}
+              />
+            </div>
+            {submit}
+          </div>
+        </Field>
+      )}
     </SearchForm>
   );
 }

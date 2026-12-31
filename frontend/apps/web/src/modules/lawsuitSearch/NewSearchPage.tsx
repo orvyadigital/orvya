@@ -5,7 +5,7 @@ import {
   lawsuitSearchKindOf,
   type LawsuitSearchKind,
 } from '@orvya/shared';
-import { Button, Card, EmptyState, Icon, PageHeader, TabPanel, Tabs, type IconName } from '@orvya/ui';
+import { Button, EmptyState, Icon, PageHeader, TabPanel, Tabs, type IconName } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { CreditsPanel } from './CreditsPanel';
 import { CnjSearchForm, OabSearchForm, SourceSearchForm } from './SearchForms';
@@ -76,43 +76,42 @@ export default function NewSearchPage() {
   return (
     <>
       {header}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(260px,1fr)]">
-        <Card>
-          <div className="flex flex-col gap-5">
-            <Tabs<LawsuitSearchKind>
-              idPrefix={TABS}
-              ariaLabel="Tipo de busca"
-              value={kind}
-              onChange={(next) =>
-                setSp(
-                  (current) => {
-                    const params = new URLSearchParams(current);
-                    params.set('mode', next);
-                    return params;
-                  },
-                  { replace: true },
-                )
-              }
-              items={LAWSUIT_SEARCH_KINDS.map((key) => ({
-                key,
-                label: LAWSUIT_SEARCH_KIND[key].label,
-                icon: <Icon name={KIND_ICON[key]} />,
-              }))}
-            />
-            <TabPanel idPrefix={TABS} value={kind}>
-              <div className="flex flex-col gap-5">
-                {LAWSUIT_SEARCH_KINDS.map((key) => {
-                  const Form = FORMS[key];
-                  return (
-                    <div key={key} hidden={key !== kind}>
-                      <Form />
-                    </div>
-                  );
-                })}
-              </div>
-            </TabPanel>
-          </div>
-        </Card>
+      {/* Abas e campos soltos na página, sem moldura (31/12/2026, pedido do dono). */}
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(260px,1fr)]">
+        <div className="flex flex-col gap-5">
+          <Tabs<LawsuitSearchKind>
+            idPrefix={TABS}
+            ariaLabel="Tipo de busca"
+            value={kind}
+            onChange={(next) =>
+              setSp(
+                (current) => {
+                  const params = new URLSearchParams(current);
+                  params.set('mode', next);
+                  return params;
+                },
+                { replace: true },
+              )
+            }
+            items={LAWSUIT_SEARCH_KINDS.map((key) => ({
+              key,
+              label: LAWSUIT_SEARCH_KIND[key].label,
+              icon: <Icon name={KIND_ICON[key]} />,
+            }))}
+          />
+          <TabPanel idPrefix={TABS} value={kind}>
+            <div className="flex flex-col gap-5">
+              {LAWSUIT_SEARCH_KINDS.map((key) => {
+                const Form = FORMS[key];
+                return (
+                  <div key={key} hidden={key !== kind}>
+                    <Form />
+                  </div>
+                );
+              })}
+            </div>
+          </TabPanel>
+        </div>
         <CreditsPanel />
       </div>
     </>
