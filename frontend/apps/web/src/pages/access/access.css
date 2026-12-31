@@ -356,6 +356,14 @@ html[data-access-page] {
   background: #000000; /* lint-allow-hex */
   color: #ffffff; /* lint-allow-hex */
 }
+/* Alinhado pelo corpo da maçã, na altura das maiúsculas do texto: a folha fica acima. O deslocamento é no desenho (em
+   unidades do viewBox de 24), e não no svg, para o arredondamento de pixel ser o mesmo do texto. */
+.access-social-tile--apple > svg {
+  overflow: visible;
+}
+.access-social-tile--apple path {
+  transform: translateY(-2.25px);
+}
 .access-social-tile--apple:hover:not(:disabled, [aria-disabled='true']) {
   background: #262626; /* lint-allow-hex */
 }

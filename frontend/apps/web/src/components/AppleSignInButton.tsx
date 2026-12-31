@@ -52,7 +52,7 @@ function AppleButtonBase({
         title={busy ? 'Aguardando a Apple…' : label}
         className="access-social-tile access-social-tile--apple"
       >
-        <AppleLogo size={18} />
+        <AppleLogo size={16} />
         <span>{tileText}</span>
       </button>
     );
