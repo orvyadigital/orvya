@@ -461,8 +461,8 @@ it('edita os anexos imediatamente sem salvar ou perder as observações da ativi
   open('TASK', { editId: 'task-files' });
   const field = await screen.findByRole('textbox', { name: 'Observações' });
   fireEvent.change(field, { target: { value: 'Observações ainda não salvas' } });
-  // Desde 29/11/2026 a escolha é o texto "Enviar do computador" (o FileDrop em texto), que também aceita soltar arquivos.
-  const zone = await screen.findByRole('button', { name: 'Enviar do computador' });
+  // Desde 29/11/2026 a escolha é o texto "Enviar" (o FileDrop em texto), que também aceita soltar arquivos.
+  const zone = await screen.findByRole('button', { name: 'Enviar' });
   fireEvent.drop(zone, {
     dataTransfer: { files: [new File(['pdf'], 'novo.pdf', { type: 'application/pdf' })] },
   });
