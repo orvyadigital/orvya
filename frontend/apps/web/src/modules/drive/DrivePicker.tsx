@@ -101,7 +101,9 @@ function PickerModal({
   const query = useInfiniteQuery({
     queryKey: ['drive', service.key, 'items', where],
     queryFn: ({ pageParam, signal }) =>
-      api.post<Page>(`${service.api}/items`, pageParam ? { next: pageParam } : where, { signal }),
+      api.post<Page>(`${service.api}/items`, pageParam ? { next: pageParam } : where, undefined, {
+        signal,
+      }),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next,
     // A pasta pode ter mudado desde a última vez.
