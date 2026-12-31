@@ -37,7 +37,7 @@ const Label = ({ logo, name }: { logo: ReactNode; name: string }) => (
 );
 
 /**
- * O logo e o nome, na cor do texto, são o link que conecta, sem botão (31/12/2026, pedido do dono): `onConnect` abre a
+ * O logo e o nome, em cinza-escuro, são o link que conecta, sem botão (31/12/2026, pedido do dono): `onConnect` abre a
  * janela da conexão; sem ele, a página da integração. Conectado, mostra o conector verde de Integrações e abre a página.
  */
 function ServiceRow({
@@ -64,7 +64,8 @@ function ServiceRow({
   /** Por que não dá para conectar agora. */
   blocked?: string;
 }) {
-  const className = 'min-w-0 gap-2 text-foreground no-underline hover:underline pointer-coarse:min-h-11';
+  const className =
+    'min-w-0 gap-2 text-secondary-foreground no-underline hover:underline pointer-coarse:min-h-11';
   return (
     <li className="flex min-h-7 items-center justify-between gap-2 text-sm">
       {connected || reconnect || !onConnect ? (
