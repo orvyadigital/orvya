@@ -4,9 +4,11 @@ import { Button } from '@orvya/ui/shadcn/button';
 import { normalizeOption } from '@orvya/ui/shadcn/option-search';
 import { cn } from '@orvya/ui/lib/utils';
 import { IconButton } from './Button';
+import { CORNER_COUNTER, Counter } from './Chips';
 import { Checkbox, RadioGroup, TextInput } from './Form';
 import { DateInput } from './MaskedInput';
 import { Popover } from './Popover';
+import { Tooltip } from './Tooltip';
 
 /*
  * Filtros das páginas (31/12/2026, pedido do dono; antes, um painel único com Cancelar e Aplicar). O "Filtrar" desliza uma
@@ -386,6 +388,8 @@ export interface FilterButtonProps {
   fields?: FilterField[];
   /** Tira todos os filtros de uma vez. Com `fields`, sem ele não há "Limpar filtros". */
   onClear?: () => void;
+  /** Só o funil, com a quantidade no canto; a linha começa fechada mesmo com filtros aplicados. */
+  iconOnly?: boolean;
 }
 
 /**
@@ -400,6 +404,7 @@ export function FilterButton({
   onApply,
   fields = [],
   onClear,
+  iconOnly,
 }: FilterButtonProps) {
   const id = useId();
   const current = Object.fromEntries(groups.map((group) => [group.key, value[group.key] ?? '']));
@@ -410,22 +415,32 @@ export function FilterButton({
     ...fields,
   ];
   const count = all.filter((field) => field.value).length;
-  const [open, setOpen] = useState(count > 0);
+  const [open, setOpen] = useState(count > 0 && !iconOnly);
+  const label = count === 0 ? 'Filtrar' : `${count === 1 ? 'Filtro' : 'Filtros'} (${count})`;
   return (
     <>
-      <Button
-        type="button"
-        variant="filter"
-        size="sm"
-        data-filter-trigger=""
-        aria-expanded={open}
-        aria-controls={id}
-        className={className}
-        onClick={() => setOpen((shown) => !shown)}
-      >
-        <Funnel aria-hidden />
-        {count === 0 ? 'Filtrar' : `${count === 1 ? 'Filtro' : 'Filtros'} (${count})`}
-      </Button>
+      <Tooltip content={iconOnly ? label : undefined}>
+        <Button
+          type="button"
+          variant="filter"
+          size={iconOnly ? 'icon-sm' : 'sm'}
+          data-filter-trigger=""
+          aria-label={iconOnly ? label : undefined}
+          aria-expanded={open}
+          aria-controls={id}
+          className={cn(iconOnly && 'relative', className)}
+          onClick={() => setOpen((shown) => !shown)}
+        >
+          <Funnel aria-hidden />
+          {iconOnly
+            ? count > 0 && (
+                <span aria-hidden className="absolute -top-1 -right-1 flex">
+                  <Counter value={count} tone="neutral" className={CORNER_COUNTER} />
+                </span>
+              )
+            : label}
+        </Button>
+      </Tooltip>
       <div
         id={id}
         role="group"

@@ -311,6 +311,13 @@ export default function CalendarPage() {
     setLeft(shownId);
     setParam({ content: (items[at + 1] ?? items[at - 1])?.id ?? '' });
   };
+  // A barra muda de lugar com o modo: pelo teclado, o foco continua no botão que o trocou.
+  const contentButton = useRef<HTMLButtonElement>(null);
+  const keepFocus = useRef(false);
+  useEffect(() => {
+    if (keepFocus.current) contentButton.current?.focus();
+    keepFocus.current = false;
+  }, [contentMode]);
   const toggleContent = () => {
     if (!contentMode) prefs.setPanel(true);
     setParam({ content: contentMode ? null : '' });
@@ -730,6 +737,152 @@ export default function CalendarPage() {
       </>
     );
 
+  const periodTitle = title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1);
+  // Na grade, a barra fica acima dela, ao lado do painel. No "Calendário de conteúdo", logo abaixo do título, só com ícones
+  // e sem as visualizações: o próprio botão dele volta à grade.
+  const controls = (
+    <div
+      className={cn('flex min-w-0 flex-col gap-3', contentMode && 'mb-4')}
+      role="group"
+      aria-label="Controles do calendário"
+    >
+      {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
+      <div className="page-toolbar">
+        <Tooltip content={prefs.panel ? 'Ocultar painel' : 'Mostrar painel'}>
+          <Button
+            variant="filter"
+            size="icon-sm"
+            className={cn(!contentMode && 'max-xl:hidden')}
+            aria-label="Painel lateral"
+            aria-pressed={prefs.panel}
+            onClick={() => prefs.setPanel(!prefs.panel)}
+          >
+            <Icon name="sidebar" />
+          </Button>
+        </Tooltip>
+        <Tooltip content="Calendário de conteúdo">
+          <Button
+            variant="filter"
+            size="icon-sm"
+            ref={contentButton}
+            aria-label="Calendário de conteúdo"
+            aria-pressed={contentMode}
+            onClick={(event) => {
+              keepFocus.current = event.detail === 0;
+              toggleContent();
+            }}
+          >
+            <Icon name="newspaper" />
+          </Button>
+        </Tooltip>
+        {!contentMode && (
+          <>
+            {/* Com um número de dias escolhido em "Exibição", nenhuma das quatro fica marcada. */}
+            <Segmented<View>
+              ariaLabel="Visualização do calendário"
+              value={view}
+              onChange={(v) => showView(v)}
+              options={(Object.keys(VIEW_LABEL) as (keyof typeof VIEW_LABEL)[]).map((v) => ({
+                value: v,
+                label: VIEW_LABEL[v],
+              }))}
+            />
+            <Dropdown
+              trigger={(tp) => (
+                <Button variant="filter" size="sm" icon={<Icon name="sliders-h" />} {...tp}>
+                  {view === 'days' ? `${dayCount} dias` : 'Exibição'}
+                </Button>
+              )}
+              items={displayItems}
+            />
+          </>
+        )}
+        <FilterButton
+          title="Filtros do calendário"
+          iconOnly={contentMode}
+          fields={filterFields}
+          onClear={customFilters ? () => setParam({ filters: null, status: null }) : undefined}
+        />
+        {/* O período entre as setas fica ao lado do "Filtrar" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
+        {contentMode ? (
+          <Tooltip content="Hoje">
+            <Button variant="filter" size="icon-sm" aria-label="Hoje" onClick={goToday}>
+              <Icon name="calendar-check" />
+            </Button>
+          </Tooltip>
+        ) : (
+          <Button variant="filter" size="sm" onClick={goToday}>
+            Hoje
+          </Button>
+        )}
+        <PeriodNav
+          className={
+            contentMode
+              ? '[&>span]:min-w-0'
+              : '[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!'
+          }
+          // O período abre o mês para ir direto a uma data.
+          label={
+            contentMode ? (
+              <Tooltip content={periodTitle}>
+                <Button
+                  ref={periodButton}
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Período: ${periodTitle}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={picking}
+                  onClick={() => setPicking((shown) => !shown)}
+                >
+                  <Icon name="calendar-alt" />
+                </Button>
+              </Tooltip>
+            ) : (
+              <ShadButton
+                ref={periodButton}
+                variant={null}
+                className="h-8! w-auto! min-w-0 rounded-full px-3 text-sm font-normal text-foreground! hover:bg-muted!"
+                aria-haspopup="dialog"
+                aria-expanded={picking}
+                onClick={() => setPicking((shown) => !shown)}
+              >
+                {periodTitle}
+              </ShadButton>
+            )
+          }
+          onPrevious={() => move(-1)}
+          onNext={() => move(1)}
+          disabled={overdueMode}
+        />
+        <Popover
+          anchor={periodButton}
+          open={picking}
+          onClose={() => setPicking(false)}
+          variant="calendar"
+          role="dialog"
+          label="Ir para a data"
+          trapFocus
+        >
+          <MiniCalendar
+            editable
+            value={date}
+            shortcuts={[{ label: 'Hoje', iso: todayIso() }]}
+            onSelect={(next) => {
+              setPicking(false);
+              setParam({ date: next, ...(overdueMode ? { status: null } : {}) });
+            }}
+          />
+        </Popover>
+        {/* Nada some sem aviso: um prazo no sábado continua a um clique. */}
+        {!contentMode && hiddenOnWeekend > 0 && (
+          <Button variant="link" size="sm" onClick={() => prefs.setWeekends(true)}>
+            {plural(hiddenOnWeekend, 'atividade', 'atividades')} no fim de semana
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <PageHeader
@@ -745,6 +898,7 @@ export default function CalendarPage() {
         }
       />
 
+      {contentMode && controls}
       {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
           setas), a linha que o "Filtrar" abre e as atividades. No "Calendário de conteúdo", as atividades vão para o painel
@@ -778,108 +932,7 @@ export default function CalendarPage() {
           }
         />
         <div className="flex min-w-0 flex-1 flex-col gap-4 max-xl:w-full">
-          <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles do calendário">
-            {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
-            <div className="page-toolbar">
-              <Tooltip content={prefs.panel ? 'Ocultar painel' : 'Mostrar painel'}>
-                <Button
-                  variant="filter"
-                  size="icon-sm"
-                  className={cn(!contentMode && 'max-xl:hidden')}
-                  aria-label="Painel lateral"
-                  aria-pressed={prefs.panel}
-                  onClick={() => prefs.setPanel(!prefs.panel)}
-                >
-                  <Icon name="sidebar" />
-                </Button>
-              </Tooltip>
-              <Tooltip content="Calendário de conteúdo">
-                <Button
-                  variant="filter"
-                  size="icon-sm"
-                  aria-label="Calendário de conteúdo"
-                  aria-pressed={contentMode}
-                  onClick={toggleContent}
-                >
-                  <Icon name="newspaper" />
-                </Button>
-              </Tooltip>
-              {/* Com um número de dias escolhido em "Exibição" ou no "Calendário de conteúdo", nenhuma das quatro fica
-                  marcada. */}
-              <Segmented<View>
-                ariaLabel="Visualização do calendário"
-                value={contentMode ? 'days' : view}
-                onChange={(v) => showView(v)}
-                options={(Object.keys(VIEW_LABEL) as (keyof typeof VIEW_LABEL)[]).map((v) => ({
-                  value: v,
-                  label: VIEW_LABEL[v],
-                }))}
-              />
-              {!contentMode && (
-                <Dropdown
-                  trigger={(tp) => (
-                    <Button variant="filter" size="sm" icon={<Icon name="sliders-h" />} {...tp}>
-                      {view === 'days' ? `${dayCount} dias` : 'Exibição'}
-                    </Button>
-                  )}
-                  items={displayItems}
-                />
-              )}
-              <FilterButton
-                title="Filtros do calendário"
-                fields={filterFields}
-                onClear={customFilters ? () => setParam({ filters: null, status: null }) : undefined}
-              />
-              {/* O período entre as setas fica ao lado do "Filtrar" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
-              <Button variant="filter" size="sm" onClick={goToday}>
-                Hoje
-              </Button>
-              <PeriodNav
-                className="[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!"
-                // O período abre o mês para ir direto a uma data.
-                label={
-                  <ShadButton
-                    ref={periodButton}
-                    variant={null}
-                    className="h-8! w-auto! min-w-0 rounded-full px-3 text-sm font-normal text-foreground! hover:bg-muted!"
-                    aria-haspopup="dialog"
-                    aria-expanded={picking}
-                    onClick={() => setPicking((shown) => !shown)}
-                  >
-                    {title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)}
-                  </ShadButton>
-                }
-                onPrevious={() => move(-1)}
-                onNext={() => move(1)}
-                disabled={overdueMode}
-              />
-              <Popover
-                anchor={periodButton}
-                open={picking}
-                onClose={() => setPicking(false)}
-                variant="calendar"
-                role="dialog"
-                label="Ir para a data"
-                trapFocus
-              >
-                <MiniCalendar
-                  editable
-                  value={date}
-                  shortcuts={[{ label: 'Hoje', iso: todayIso() }]}
-                  onSelect={(next) => {
-                    setPicking(false);
-                    setParam({ date: next, ...(overdueMode ? { status: null } : {}) });
-                  }}
-                />
-              </Popover>
-              {/* Nada some sem aviso: um prazo no sábado continua a um clique. */}
-              {hiddenOnWeekend > 0 && (
-                <Button variant="link" size="sm" onClick={() => prefs.setWeekends(true)}>
-                  {plural(hiddenOnWeekend, 'atividade', 'atividades')} no fim de semana
-                </Button>
-              )}
-            </div>
-          </div>
+          {!contentMode && controls}
 
           {contentMode ? (
             listQ.isError ? (

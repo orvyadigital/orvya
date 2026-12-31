@@ -137,7 +137,7 @@
   padding: 3px;
 }
 /* "Filtrar" com o funil e o texto. */
-[data-filter-trigger] {
+[data-filter-trigger]:not([data-size^='icon']) {
   gap: 8px;
   padding-inline: 12px 16px;
   font-size: 14px;

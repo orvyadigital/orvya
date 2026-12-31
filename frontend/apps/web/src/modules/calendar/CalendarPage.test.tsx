@@ -195,11 +195,23 @@ it.each([4, 5, 7])(
 it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lado', async () => {
   open('view=week&date=2026-11-03', 'OPEN', 2);
   await screen.findByRole('button', { name: 'Tarefa 1' });
-  const toggle = screen.getByRole('button', { name: 'Calendário de conteúdo' });
-  fireEvent.click(toggle);
+  const toggle = () => fireEvent.click(screen.getByRole('button', { name: 'Calendário de conteúdo' }));
+  toggle();
   // O período passa a ser o mês, e a primeira atividade já abre.
   const list = await screen.findByRole('list', { name: 'Atividades' });
   expect(screen.getByRole('heading', { name: 'Calendário de conteúdo' })).toBeTruthy();
+  // Abaixo do título, a barra fica só com ícones e sem as visualizações.
+  const controls = within(screen.getByRole('group', { name: 'Controles do calendário' }));
+  expect(controls.queryByRole('button', { name: 'Semana' })).toBeNull();
+  for (const name of [
+    'Painel lateral',
+    'Filtro (1)',
+    'Hoje',
+    'Período: Novembro de 2026',
+    'Anterior',
+    'Próximo',
+  ])
+    expect(controls.getByRole('button', { name }).textContent).toBe(name === 'Filtro (1)' ? '1' : '');
   expect(api.get).toHaveBeenCalledWith(
     '/activities',
     expect.objectContaining({ from: '2026-11-01', to: '2026-11-30' }),
@@ -221,7 +233,7 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
       .getByRole('button', { name: /^Tarefa 2/ })
       .getAttribute('aria-current'),
   ).toBe('true');
-  fireEvent.click(toggle);
+  toggle();
   expect(await screen.findByRole('button', { name: 'Semana', pressed: true })).toBeTruthy();
   expect(screen.queryByRole('list', { name: 'Atividades' })).toBeNull();
 });
