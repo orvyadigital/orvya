@@ -123,6 +123,11 @@
 .page-toolbar button[data-size='icon-sm'] {
   width: 32px;
 }
+/* Lista suspensa da barra (ex.: "Ordenar" do Kanban) em pílula, como os filtros ao lado (31/12/2026, pedido do dono). */
+.page-toolbar [data-slot='native-select'] {
+  padding-left: 14px;
+  border-radius: 9999px;
+}
 /* Pesquisa primeiro, com 224 px, só com o fundo cinza claro, sem borda (23/12/2026, pedido do dono; antes, contorno cinza). */
 .page-toolbar > [data-slot='search-box'] {
   order: -1;
