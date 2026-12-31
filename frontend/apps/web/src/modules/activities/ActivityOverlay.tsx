@@ -631,7 +631,16 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
           <Icon name={META_ICON[label] ?? 'info-circle'} className="shrink-0 text-muted-foreground" />
           {label}
         </dt>
-        <dd className={cn(value, 'ml-auto justify-end text-right')}>{children}</dd>
+        {/* A linha inteira para o valor, senão ele quebra; sem o calendário e a seta dos campos, todos terminam na mesma
+            margem (o fundo no hover mostra os que se editam). */}
+        <dd
+          className={cn(
+            value,
+            'flex-1 justify-end text-right text-foreground/85 [&_.badge-plain>[data-symbol]]:hidden!',
+          )}
+        >
+          {children}
+        </dd>
       </div>
     );
   return (
