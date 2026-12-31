@@ -224,6 +224,8 @@ export interface MetaTemplate {
   buttons: string[];
   variables: string[];
   sendable: boolean;
+  /** Criado pelo Orvya para o "Lembrar pelo WhatsApp". Ausente numa API anterior. */
+  reminder?: boolean;
 }
 
 export interface QuickReply {
@@ -382,15 +384,16 @@ export function useQuickReplies(enabled = true) {
   });
 }
 
+export interface MetaTemplates {
+  items: MetaTemplate[];
+  syncedAt: string | null;
+}
+
 export function useMetaTemplates(connectionId: string | undefined) {
   return useQuery({
     queryKey: keys.templates(connectionId ?? ''),
     queryFn: ({ signal }) =>
-      api.get<{ items: MetaTemplate[]; syncedAt: string | null }>(
-        `/whatsapp/connections/${connectionId}/templates`,
-        undefined,
-        { signal },
-      ),
+      api.get<MetaTemplates>(`/whatsapp/connections/${connectionId}/templates`, undefined, { signal }),
     enabled: !!connectionId,
     staleTime: 60_000,
   });

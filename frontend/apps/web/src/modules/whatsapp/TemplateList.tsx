@@ -38,7 +38,8 @@ export function TemplateList({
   const admin = perms.can('admin.access') && !perms.readOnly;
   const listing = !chosen && !creating;
 
-  const usable = (templates.data?.items ?? []).filter((t) => t.sendable);
+  // Os de lembrete têm caminho próprio, que os preenche: "Lembrar pelo WhatsApp", na atividade.
+  const usable = (templates.data?.items ?? []).filter((t) => t.sendable && !t.reminder);
   const term = fold(query.trim());
   const options = term ? usable.filter((t) => fold(`${t.title} ${t.body}`).includes(term)) : usable;
   const activeIndex = Math.min(active, Math.max(0, options.length - 1));

@@ -23,6 +23,7 @@ class WhatsAppModule extends ServiceProvider
         $make = fn (string $class) => $this->app->make($class);
         $jobs->register(WebhookService::JOB, static fn (array $d, JobHandle $job) => $make(WebhookService::class)->process((string) $d['id'], $job));
         $jobs->register(ConnectionService::JOB_START, static fn (array $d) => $make(ConnectionService::class)->start((string) $d['id']));
+        $jobs->register(ReminderTemplates::JOB, static fn (array $d) => $make(ReminderTemplates::class)->submit((string) $d['id']));
         $jobs->register(MediaService::JOB, static fn (array $d, JobHandle $job) => $make(MediaService::class)->download((string) $d['id'], $job));
         $jobs->register(MediaService::JOB_REMOVE, static fn (array $d) => $make(MediaService::class)->remove((array) $d['keys']));
         $jobs->register(Transcriber::JOB, static fn (array $d, JobHandle $job) => $make(Transcriber::class)->run((string) $d['id'], $job));
@@ -42,6 +43,7 @@ class WhatsAppModule extends ServiceProvider
             $make(WebhookService::class)->retryStuck();
             $make(SendService::class)->expireStuck();
         });
+        $jobs->cron('whatsapp.reminders', '50 * * * *', static fn () => $make(ReminderTemplates::class)->pending());
         // Exceção de limite que venceu ou mudança de plano que não conseguiu conferir na hora.
         $jobs->cron('whatsapp.capacity', '25 * * * *', static function () use ($make) {
             foreach (WhatsAppConnection::admin()->where('status', '<>', 'DISCONNECTED')->distinct()->pluck('tenantId') as $tenantId) {

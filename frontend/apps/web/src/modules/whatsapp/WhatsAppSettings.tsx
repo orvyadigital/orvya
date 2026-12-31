@@ -24,7 +24,15 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime, plural } from '@/lib/format';
-import { isImporting, keys, useConnections, useMetaTemplates, type AiMode, type Connection } from './api';
+import {
+  isImporting,
+  keys,
+  useConnections,
+  useMetaTemplates,
+  type AiMode,
+  type Connection,
+  type MetaTemplate,
+} from './api';
 import { ConnectionModal } from './ConnectionModal';
 import { QrCare, ConnectQrModal } from './ConnectQrModal';
 import { ConnectModal, ConnectOptions, WhatsAppLogo } from './ConnectWhatsApp';
@@ -464,6 +472,11 @@ function TemplatesModal({ connection, onClose }: { connection: Connection; onClo
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const items = templates.data?.items ?? [];
+  const reminders = items.filter((t) => t.reminder);
+  const count = (...status: MetaTemplate['status'][]) =>
+    reminders.filter((t) => status.includes(t.status)).length;
+  const refused = count('REJECTED', 'PAUSED', 'DISABLED');
   if (creating) return <NewTemplateModal connectionId={connection.id} onClose={() => setCreating(false)} />;
   return (
     <Modal
@@ -492,45 +505,65 @@ function TemplatesModal({ connection, onClose }: { connection: Connection; onClo
           />
         )}
         <ul className="m-0 flex list-none flex-col p-0">
-          {templates.data?.items.map((t) => (
-            <li key={t.id} className="flex items-start gap-3 border-b border-border py-3 last:border-b-0">
-              <div className="min-w-0 flex-1">
-                <p className="m-0 flex flex-wrap items-center gap-2 text-sm font-medium">
-                  {t.title} <TemplateBadge status={t.status} />
-                  <span className="font-normal text-muted-foreground">
-                    {CATEGORY_LABEL[t.category] ?? 'Outro'}
-                  </span>
-                </p>
-                <p className="m-0 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground">
-                  {t.body}
-                </p>
-                {t.status === 'APPROVED' && !t.sendable && (
-                  <p className="m-0 text-xs text-muted-foreground">
-                    Usa recursos que o Orvya ainda não envia, como imagem no topo.
-                  </p>
-                )}
-              </div>
-              <IconButton
-                label={`Excluir ${t.title}`}
-                variant="ghost"
-                size="icon-sm"
-                disabled={remove.isPending}
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: 'Excluir modelo',
-                      message: `Excluir “${t.title}” também na Meta? Outros sistemas que usam este modelo deixam de enviá-lo.`,
-                      confirmLabel: 'Excluir',
-                      danger: true,
-                    })
-                  )
-                    remove.mutate(t.id);
-                }}
-              >
-                <Icon name="trash-alt" />
-              </IconButton>
+          {reminders.length > 0 && (
+            <li className="border-b border-border py-3 last:border-b-0">
+              <p className="m-0 text-sm font-medium">Lembretes de atividades</p>
+              <p className="m-0 text-sm text-muted-foreground">
+                Criados pelo Orvya, um para cada combinação de dados. O botão Lembrar pelo WhatsApp, na
+                atividade, escolhe e preenche o modelo.
+              </p>
+              <p className="m-0 text-xs text-muted-foreground">
+                {[
+                  `${count('APPROVED')} de ${reminders.length} com aprovação da Meta`,
+                  count('PENDING') > 0 && `${count('PENDING')} em análise`,
+                  refused > 0 && `${refused} sem liberação`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
             </li>
-          ))}
+          )}
+          {items
+            .filter((t) => !t.reminder)
+            .map((t) => (
+              <li key={t.id} className="flex items-start gap-3 border-b border-border py-3 last:border-b-0">
+                <div className="min-w-0 flex-1">
+                  <p className="m-0 flex flex-wrap items-center gap-2 text-sm font-medium">
+                    {t.title} <TemplateBadge status={t.status} />
+                    <span className="font-normal text-muted-foreground">
+                      {CATEGORY_LABEL[t.category] ?? 'Outro'}
+                    </span>
+                  </p>
+                  <p className="m-0 text-sm [overflow-wrap:anywhere] whitespace-pre-wrap text-muted-foreground">
+                    {t.body}
+                  </p>
+                  {t.status === 'APPROVED' && !t.sendable && (
+                    <p className="m-0 text-xs text-muted-foreground">
+                      Usa recursos que o Orvya ainda não envia, como imagem no topo.
+                    </p>
+                  )}
+                </div>
+                <IconButton
+                  label={`Excluir ${t.title}`}
+                  variant="ghost"
+                  size="icon-sm"
+                  disabled={remove.isPending}
+                  onClick={async () => {
+                    if (
+                      await confirm({
+                        title: 'Excluir modelo',
+                        message: `Excluir “${t.title}” também na Meta? Outros sistemas que usam este modelo deixam de enviá-lo.`,
+                        confirmLabel: 'Excluir',
+                        danger: true,
+                      })
+                    )
+                      remove.mutate(t.id);
+                  }}
+                >
+                  <Icon name="trash-alt" />
+                </IconButton>
+              </li>
+            ))}
         </ul>
       </div>
     </Modal>

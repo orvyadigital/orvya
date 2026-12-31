@@ -14,7 +14,7 @@ vi.mock('@/lib/auth', () => ({
   usePerms: () => ({ readOnly: false, can: () => true }),
 }));
 
-const TEXT = '*Lembrete*\n\nTarefa: Enviar petição\nProcesso/caso: Inventário';
+const TEXT = '*Lembrete*\n\nTarefa: Enviar petição\nData: 20/11/2026\nProcesso/caso: Inventário';
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const number = (id: string) => ({ id, name: id, mode: 'QR', status: 'ACTIVE', suspended: false });
+const number = (id: string, mode: string) => ({ id, name: id, mode, status: 'ACTIVE', suspended: false });
 const conversation = (id: string, name: string) => ({
   id,
   connectionId: 'n1',
@@ -45,6 +45,9 @@ interface Answers {
   recent?: object[];
   phones?: object[];
   numbers?: string[];
+  mode?: string;
+  /** Modelos do número: a lista guardada e a lida de novo na Meta. */
+  templates?: object[][];
 }
 
 /** `client`: as conversas do cliente do processo; `recent`: as da janela de escolha. */
@@ -54,10 +57,16 @@ async function setup({
   recent = [],
   phones = [],
   numbers = ['n1'],
+  mode = 'QR',
+  templates = [[]],
 }: Answers) {
   const post = vi.spyOn(api, 'post').mockResolvedValue(conversation('c1', 'Ana Souza') as never);
-  vi.spyOn(api, 'get').mockImplementation((async (path: string, query?: { contactId?: string }) => {
-    if (path === '/whatsapp/summary') return { connections: numbers.map(number) };
+  vi.spyOn(api, 'get').mockImplementation((async (
+    path: string,
+    query?: { contactId?: string; refresh?: 1 },
+  ) => {
+    if (path === '/whatsapp/summary') return { connections: numbers.map((id) => number(id, mode)) };
+    if (path.endsWith('/templates')) return { items: templates[query?.refresh ? 1 : 0] ?? [] };
     if (path === '/matters/m1') return { parties };
     if (path === '/messages/context') return { phones };
     return { items: query?.contactId ? client : recent, nextCursor: null };
@@ -74,6 +83,7 @@ async function setup({
               {
                 type: 'TASK',
                 title: 'Enviar petição',
+                dueDate: '2026-11-20',
                 matter: { id: 'm1', title: 'Inventário', parties: [] },
               } as unknown as ActivityDetail
             }
@@ -132,6 +142,56 @@ it('com mais de um número e sem conversa, a pessoa diz por qual número começa
   expect(await screen.findByText(/ainda não tem conversa/)).toBeTruthy();
   expect(post).not.toHaveBeenCalled();
   expect(where()).toBe('/app/workspace');
+});
+
+const REMINDER = {
+  id: 't1',
+  title: 'Lembrete de atividade, com processo',
+  body: '*Lembrete*\n\n{{atividade}}\nData: {{data}}\nProcesso: {{processo}}\n\nEm caso de dúvida, responda.',
+  header: null,
+  footer: null,
+  buttons: [],
+  variables: ['atividade', 'data', 'processo'],
+  reminder: true,
+  sendable: true,
+};
+
+it('número da API oficial: a pessoa escolhe o contato, e o modelo aprovado vem preenchido', async () => {
+  const { post } = await setup({
+    mode: 'COEXISTENCE',
+    client: [conversation('c1', 'Ana Souza')],
+    recent: [conversation('c1', 'Ana Souza')],
+    templates: [[REMINDER]],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }));
+  const field = await screen.findByRole<HTMLInputElement>('textbox', { name: /Atividade/ });
+  expect(field.value).toBe('Tarefa: Enviar petição');
+  expect(screen.getByText(/Processo: Inventário/)).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/whatsapp/conversations/c1/template',
+      expect.objectContaining({
+        templateId: 't1',
+        values: { atividade: 'Tarefa: Enviar petição', data: '20/11/2026', processo: 'Inventário' },
+      }),
+    ),
+  );
+  expect(where()).toBe('/app/crm/conversas/c1');
+  expect(getDraft('c1')).toBe('');
+});
+
+it('número da API oficial sem modelo aprovado: relê na Meta e deixa o texto na caixa', async () => {
+  const { post } = await setup({
+    mode: 'CLOUD',
+    recent: [conversation('c1', 'Ana Souza')],
+    templates: [[{ ...REMINDER, sendable: false }], []],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: /Ana Souza/ }));
+  await waitFor(() => expect(where()).toBe('/app/crm/conversas/c1'));
+  expect(getDraft('c1')).toBe(TEXT);
+  expect(post).not.toHaveBeenCalled();
 });
 
 it('sem WhatsApp conectado, abre a página do próprio WhatsApp com o lembrete', async () => {

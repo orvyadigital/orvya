@@ -79,11 +79,14 @@ class TemplatesService
     public static function view(WhatsAppTemplate $t): array
     {
         $p = self::parts($t);
+        $reminder = ReminderTemplates::is($t->name);
 
         return [
-            'id' => $t->id, 'name' => $t->name, 'title' => Str::ucfirst(str_replace('_', ' ', (string) preg_replace('/_[a-z0-9]{5}$/D', '', $t->name))), 'language' => $t->language, 'category' => $t->category,
+            'id' => $t->id, 'name' => $t->name, 'title' => $reminder ? ReminderTemplates::title($t->name) : Str::ucfirst(str_replace('_', ' ', (string) preg_replace('/_[a-z0-9]{5}$/D', '', $t->name))), 'language' => $t->language, 'category' => $t->category,
             'status' => $t->status, 'rejectedReason' => $t->rejectedReason, 'header' => $p['header'], 'body' => $p['body'], 'footer' => $p['footer'], 'buttons' => $p['buttons'],
             'variables' => self::variables($p['body']), 'sendable' => $t->status === 'APPROVED' && $p['supported'],
+            // Criado pelo Orvya para o "Lembrar pelo WhatsApp", que escolhe e preenche sozinho.
+            'reminder' => $reminder,
         ];
     }
 

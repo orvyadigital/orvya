@@ -45,7 +45,7 @@ class ConnectionService
 
     /** O que `store` grava ao conectar, devolvido se a Meta não concluir. */
     private const CONNECTION_COLUMNS = ['mode', 'wabaId', 'businessId', 'displayPhone', 'verifiedName', 'qualityRating', 'tokenEnc', 'pinEnc', 'status', 'statusReason', 'paymentIssueAt',
-        'disconnectedAt', 'connectedById', 'connectedAt', 'contactsSync', 'historySync', 'historyProgress', 'syncDeadlineAt'];
+        'disconnectedAt', 'connectedById', 'connectedAt', 'contactsSync', 'historySync', 'historyProgress', 'syncDeadlineAt', 'remindersAt'];
 
     public function __construct(
         private WhatsAppPlatform $platform,
@@ -222,7 +222,7 @@ class ConnectionService
                     'tokenEnc' => Crypto::encrypt($token), 'status' => 'ACTIVE', 'statusReason' => null, 'paymentIssueAt' => null, 'disconnectedAt' => null,
                     'connectedById' => Ctx::userId(), 'connectedAt' => $now,
                     'contactsSync' => $coexistence ? 'REQUESTED' : 'NONE', 'historySync' => $coexistence ? 'REQUESTED' : 'NONE', 'historyProgress' => 0,
-                    'syncDeadlineAt' => $coexistence ? $now->copy()->addHours(self::SYNC_HOURS) : null,
+                    'syncDeadlineAt' => $coexistence ? $now->copy()->addHours(self::SYNC_HOURS) : null, 'remindersAt' => null,
                     // Já ativo na Cloud API: não há PIN a pedir. Fora dela, o número precisa ser ativado de novo, mesmo que já tenha sido.
                     'pinEnc' => ($phone['platform_type'] ?? null) === 'CLOUD_API' && ! $coexistence ? Crypto::encrypt('') : null,
                 ];
@@ -272,7 +272,7 @@ class ConnectionService
         return self::view($this->fresh($id));
     }
 
-    /** Depois de conectar: contatos e histórico do celular (uma vez cada, em até 24 h) e os modelos aprovados. */
+    /** Depois de conectar: contatos e histórico do celular (uma vez cada, em até 24 h), os modelos aprovados e os de lembrete do Orvya. */
     public function start(string $id): void
     {
         $c = WhatsAppConnection::query()->where('id', $id)->where('status', 'ACTIVE')->first();
@@ -300,6 +300,8 @@ class ConnectionService
             }
         }
         app(TemplatesService::class)->sync($c);
+        // Depois da leitura acima, que apaga daqui o modelo que a Meta ainda não listou.
+        app(ReminderTemplates::class)->enqueue($c);
         $this->access->changed($c);
         if ($failed) {
             throw $failed;

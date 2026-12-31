@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Core\Services\StorageService;
@@ -12,8 +13,11 @@ use App\Models\WebhookEvent;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
+use App\Models\WhatsAppTemplate;
 use App\Modules\Tenants\PlanLimitsService;
 use App\Modules\WhatsApp\MediaService;
+use App\Modules\WhatsApp\ReminderTemplates;
+use App\Modules\WhatsApp\TemplatesService;
 use App\Modules\WhatsApp\WhatsAppPlatform;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -345,5 +349,45 @@ class WhatsAppConexaoTest extends TestCase
         $t['client']->post('/whatsapp/connections', self::CODE)->assertSuccessful()->assertJsonPath('status', 'ACTIVE')->assertJsonPath('needsPin', false);
         Http::assertSent(static fn (Request $q) => str_contains($q->url(), "/{$phone['id']}/register") && $q['pin'] === '123456');
         $this->assertSame('123456', Crypto::decrypt($n->refresh()->pinEnc));
+    }
+
+    public function test_modelos_de_lembrete_vao_para_a_analise_da_meta_uma_vez(): void
+    {
+        $this->platform();
+        $t = $this->office();
+        $n = $this->number($t);
+        $sent = [];
+        Http::fake(['*/message_templates*' => static function (Request $r) use (&$sent) {
+            if ($r->method() === 'GET') {
+                return Http::response(['data' => array_map(static fn (array $x, int $i) => ['id' => (string) (100 + $i), 'status' => 'PENDING'] + $x, $sent, array_keys($sent))]);
+            }
+            // Um texto recusado não impede os outros.
+            if ($r['name'] === 'lembrete_orvya_atividade') {
+                return Http::response(['error' => ['code' => 100, 'message' => 'recusado']], 400);
+            }
+            $sent[] = $r->data();
+
+            return Http::response(['id' => (string) (99 + count($sent)), 'status' => 'PENDING', 'category' => 'UTILITY']);
+        }]);
+        $submit = fn () => Ctx::runAsTenant($t['tenant']->id, fn () => app(ReminderTemplates::class)->submit($n->id));
+        $submit();
+        $this->assertCount(count(ReminderTemplates::all()) - 1, $sent);
+        foreach ($sent as $x) {
+            $body = $x['components'][0]['text'];
+            // Regras da Meta: sem campo no começo nem no fim, e um exemplo para cada um.
+            $this->assertDoesNotMatchRegularExpression('/^\{\{|\}\}\W*$/D', $body);
+            $this->assertSame(TemplatesService::variables($body), array_column($x['components'][0]['example']['body_text_named_params'], 'param_name'));
+            $this->assertSame(['UTILITY', 'pt_BR', 'named'], [$x['category'], $x['language'], $x['parameter_format']]);
+        }
+        $this->assertNotNull($n->refresh()->remindersAt);
+        $this->assertSame(count($sent), WhatsAppTemplate::admin()->where('connectionId', $n->id)->where('status', 'PENDING')->count());
+
+        // De novo, ou num número por QR Code, nada é enviado.
+        $total = count($sent);
+        $submit();
+        $qr = $this->number($t, ['mode' => 'QR']);
+        Ctx::runAsTenant($t['tenant']->id, fn () => app(ReminderTemplates::class)->submit($qr->id));
+        $this->assertCount($total, $sent);
+        $this->assertTrue($t['client']->get("/whatsapp/connections/{$n->id}/templates")->assertOk()->json('items.0.reminder'));
     }
 }

@@ -12,7 +12,7 @@ import {
   useToast,
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { keys, type ConversationDetail, type MetaTemplate } from './api';
+import { keys, type Conversation, type MetaTemplate } from './api';
 import { send } from './outbox';
 
 export const TEMPLATE_STATUS: Record<
@@ -40,15 +40,30 @@ export const templateVariables = (body: string) => [
 export const fillTemplate = (body: string, values: Record<string, string>) =>
   body.replace(VARIABLE, (token, name: string) => values[name]?.trim() || token);
 
+/** Campos sem acento no modelo, porque a Meta só aceita letras simples no nome deles. */
+const FIELD_LABEL: Record<string, string> = { horario: 'Horário', titulo: 'Título' };
+const fieldLabel = (name: string) => {
+  if (/^\d+$/.test(name)) return `Campo ${name}`;
+  const text = name.replace(/_/g, ' ');
+  return FIELD_LABEL[name] ?? text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1);
+};
+
 /** Conferência do modelo escolhido na lista: os campos, a prévia e o envio. */
 export function TemplateModal({
   conversation,
   template,
+  title = template.title,
+  description,
+  initial,
   onBack,
   onSent,
 }: {
-  conversation: ConversationDetail;
+  conversation: Pick<Conversation, 'id' | 'name'>;
   template: MetaTemplate;
+  title?: string;
+  description?: string;
+  /** Campos já preenchidos por quem escolheu o modelo. */
+  initial?: Record<string, string>;
   onBack: () => void;
   onSent: () => void;
 }) {
@@ -56,7 +71,10 @@ export function TemplateModal({
   // O nome do cliente é o campo mais comum: já vem preenchido quando o modelo o pede pelo nome.
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(
-      template.variables.map((v) => [v, /^(nome|cliente|nome_cliente)$/i.test(v) ? conversation.name : '']),
+      template.variables.map((v) => [
+        v,
+        initial?.[v] ?? (/^(nome|cliente|nome_cliente)$/i.test(v) ? conversation.name : ''),
+      ]),
     ),
   );
   return (
@@ -64,7 +82,8 @@ export function TemplateModal({
       open
       className="wa-dialog"
       onClose={onBack}
-      title={template.title}
+      title={title}
+      description={description}
       footer={
         <ModalActions
           cancelLabel="Voltar"
@@ -85,12 +104,7 @@ export function TemplateModal({
     >
       <FormStack>
         {template.variables.map((name) => (
-          <Field
-            key={name}
-            label={/^\d+$/.test(name) ? `Campo ${name}` : name.replace(/_/g, ' ')}
-            required
-            htmlFor={`tpl-${name}`}
-          >
+          <Field key={name} label={fieldLabel(name)} required htmlFor={`tpl-${name}`}>
             <TextInput
               id={`tpl-${name}`}
               value={values[name] ?? ''}

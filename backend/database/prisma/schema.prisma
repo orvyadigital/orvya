@@ -3451,6 +3451,8 @@ model WhatsAppConnection {
   /// A Meta só aceita o pedido de importação até 24 h depois da conexão.
   syncDeadlineAt    DateTime?
   templatesSyncedAt DateTime?
+  /// Modelos de lembrete do Orvya enviados à análise da Meta. Nulo: ainda faltam.
+  remindersAt       DateTime?
   lastWebhookAt     DateTime?
   /// Restrição do WhatsApp ao número, só no modo QR: NEW_CHATS, QUOTA, TEMPORARY_BAN ou BANNED.
   restriction       String?

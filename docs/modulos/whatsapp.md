@@ -124,13 +124,23 @@ A `/` abre a lista no começo da mensagem ou depois de um espaço. A prévia de 
 
 | De onde | O que leva |
 | --- | --- |
-| Atividade (`ActivityReminderButton.tsx`) | O lembrete, para o contato da atividade ou o cliente do processo |
+| Atividade (`ActivityReminderButton.tsx`) | O lembrete, para o contato da atividade ou o cliente do processo; na API oficial, pelo modelo aprovado (abaixo) |
 | Cobrança e carnê (`EfiDetailModal.tsx`) | O link de pagamento |
 | Envelope (`useEnvelopeActions.tsx`) | O aviso de que falta assinar. O link de quem assina é pessoal e só vai no convite |
 | Ficha e prévia do contato, processo | Só abre a conversa |
 
 - Sem conversa com o cliente, começa uma pelo celular do cadastro. Sem cliente, sem celular ou com mais de um número no escritório, a pessoa escolhe (`PickConversationModal.tsx`).
 - Sem número conectado, ou sem permissão para escrever, abre a página do próprio WhatsApp com o texto.
+
+### Lembrete nos números da API oficial
+
+Na Coexistência e na Cloud API, a pessoa sempre escolhe o contato e confere o lembrete, já preenchido em um modelo aprovado, antes de enviar. Com número por QR Code, o texto vai para a caixa, como nas outras telas.
+
+- **Criação** (`ReminderTemplates.php`): ao conectar, o Orvya envia à análise da Meta 16 modelos (`lembrete_orvya_…`), com o desenho do lembrete do QR Code. São tantos porque a Meta não aceita campo vazio: há um para cada combinação de horário, processo, partes, local e link. Todos terminam com a mesma frase, porque o texto não pode acabar em um campo.
+- `WhatsAppConnection.remindersAt` marca o envio. Os números conectados antes, ou que a Meta não atendeu na hora, entram pela rotina `whatsapp.reminders`, uma tentativa por dia. O modelo recusado ou apagado não é reenviado, a não ser que o número seja conectado de novo.
+- **Escolha** (`activityReminderTemplate`, em `activities/reminder.ts`): o aprovado que cobre mais dados da atividade, na ordem horário, link, local, processo e partes. Ficam de fora a modalidade, o atendimento, os outros envolvidos e as observações.
+- Sem modelo aprovado que sirva, a situação é relida na Meta; se continuar assim, o texto vai para a caixa.
+- Em Integrações › WhatsApp › Modelos, eles aparecem em uma linha só, com a situação. Na lista de modelos da conversa, não aparecem.
 
 ## Da conversa para as outras telas
 

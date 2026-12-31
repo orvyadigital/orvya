@@ -6,15 +6,36 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import type { MatterParty } from '@/modules/matters/types';
 import type { MessageContext } from '@/modules/messages/api';
-import { keys, startConversation, useWhatsAppSummary, type Conversation, type Summary } from './api';
+import {
+  keys,
+  startConversation,
+  useWhatsAppSummary,
+  type ConnectionLite,
+  type Conversation,
+  type MetaTemplate,
+  type MetaTemplates,
+  type Summary,
+} from './api';
 import { fillDraft } from './drafts';
 import { windowOpen } from './format';
 import { canSend } from './NewConversationPanel';
 import { PickConversationModal } from './PickConversationModal';
+import { TemplateModal } from './TemplateModal';
+
+/** Modelo aprovado e os campos dele. */
+interface Filled {
+  template: MetaTemplate;
+  values: Record<string, string>;
+}
 
 export interface WhatsAppTarget {
   /** Texto que fica na caixa da conversa; sem ele, só abre a conversa. */
   text?: string;
+  /**
+   * Nos números da API oficial, a pessoa escolhe o contato, e o texto sai pelo modelo que esta função escolhe e preenche.
+   * `null`: nenhum aprovado serve, e o texto fica na caixa.
+   */
+  template?: (templates: MetaTemplate[]) => Filled | null;
   /** Como o aviso chama o texto: "O lembrete", "A cobrança". */
   subject?: string;
   /** Título da janela de escolha da conversa. */
@@ -27,6 +48,8 @@ export interface WhatsAppTarget {
 
 /** A conversa pronta ou, sem ela, o que a janela de escolha mostra. */
 type Destination = { conversation: Conversation } | { note?: string; search?: string };
+
+const official = (number: ConnectionLite | undefined) => !!number && number.mode !== 'QR';
 
 /** Quem recebe e como a nota da janela chama essa pessoa. */
 async function person(
@@ -53,6 +76,8 @@ async function findConversation(target: WhatsAppTarget, summary: Summary): Promi
     return { note: who || undefined, search: target.contactName?.trim() || undefined };
 
   const numbers = summary.connections.filter(canSend);
+  const choose = { note: 'Escolha quem recebe a mensagem.', search: who.name || undefined };
+  if (target.template && numbers.every(official)) return choose;
   const { items } = await api.get<{ items: Conversation[] }>('/whatsapp/conversations', {
     box: 'ANY',
     contactId: who.id,
@@ -61,7 +86,10 @@ async function findConversation(target: WhatsAppTarget, summary: Summary): Promi
     (c) => !c.isGroup && !c.blocked && numbers.some((number) => number.id === c.connectionId),
   );
   const conversation = known.find((c) => c.lastMessageAt) ?? known[0];
-  if (conversation) return { conversation };
+  if (conversation)
+    return target.template && official(numbers.find((number) => number.id === conversation.connectionId))
+      ? choose
+      : { conversation };
 
   const { phones } = await api.get<MessageContext>('/messages/context', { contactId: who.id });
   const phone = (phones.find((p) => p.type === 'WHATSAPP') ?? phones[0])?.number;
@@ -97,6 +125,7 @@ export interface WhatsAppSend {
 /**
  * Leva um texto à conversa do WhatsApp do escritório a partir de qualquer tela: acha ou começa a conversa do contato (ou
  * do cliente do processo) e deixa o texto na caixa, sem enviar. Quando não dá para saber a conversa, a pessoa escolhe.
+ * Com `template`, nos números da API oficial, ela sempre escolhe e confere o modelo antes de enviar.
  */
 export function useWhatsAppSend(): WhatsAppSend {
   const navigate = useNavigate();
@@ -107,21 +136,49 @@ export function useWhatsAppSend(): WhatsAppSend {
   const [picking, setPicking] = useState<{ target: WhatsAppTarget; note?: string; search?: string } | null>(
     null,
   );
+  const [confirming, setConfirming] = useState<
+    ({ conversation: Conversation; target: WhatsAppTarget } & Filled) | null
+  >(null);
   const connected =
     !perms.readOnly && perms.can('records.create') && summary?.connections.some(canSend) ? summary : null;
 
-  const open = (conversation: Conversation, { text, subject = 'O texto' }: WhatsAppTarget) => {
+  const numberOf = (conversation: Conversation) =>
+    connected?.connections.find((c) => c.id === conversation.connectionId);
+
+  const open = (
+    conversation: Conversation,
+    { text, subject = 'O texto' }: WhatsAppTarget,
+    why = 'Esta conversa só aceita um modelo agora.',
+  ) => {
     void qc.invalidateQueries({ queryKey: keys.lists });
     if (text) fillDraft(conversation.id, text);
     setPicking(null);
     navigate(`/app/crm/conversas/${conversation.id}`);
-    const number = connected?.connections.find((c) => c.id === conversation.connectionId);
     // Fora do prazo da Meta a caixa não aparece: o texto espera a resposta do cliente ao modelo.
-    if (text && number?.mode !== 'QR' && !windowOpen(conversation.windowEndsAt))
-      toast.info(
-        `Esta conversa só aceita um modelo agora. ${subject} aparece na caixa quando o cliente responder.`,
-      );
+    if (text && numberOf(conversation)?.mode !== 'QR' && !windowOpen(conversation.windowEndsAt))
+      toast.info(`${why} ${subject} aparece na caixa quando o cliente responder.`);
   };
+  const prepare = useMutation({
+    mutationFn: async ({ conversation, target }: { conversation: Conversation; target: WhatsAppTarget }) => {
+      const read = async (refresh?: 1) => {
+        const path = `/whatsapp/connections/${conversation.connectionId}/templates`;
+        const data = await api.get<MetaTemplates>(path, { refresh });
+        qc.setQueryData(keys.templates(conversation.connectionId), data);
+        return target.template?.(data.items) ?? null;
+      };
+      // A aprovação pode ter saído há pouco: sem modelo na lista guardada, a situação é lida de novo na Meta.
+      return (await read()) ?? (await read(1));
+    },
+    onSuccess: (filled, { conversation, target }) =>
+      filled
+        ? setConfirming({ conversation, target, ...filled })
+        : open(conversation, target, 'A Meta ainda não aprovou um modelo para esta mensagem.'),
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const pick = (conversation: Conversation, target: WhatsAppTarget) =>
+    target.template && official(numberOf(conversation))
+      ? prepare.mutate({ conversation, target })
+      : open(conversation, target);
   const find = useMutation({
     mutationFn: ({ target, current }: { target: WhatsAppTarget; current: Summary }) =>
       findConversation(target, current),
@@ -137,15 +194,40 @@ export function useWhatsAppSend(): WhatsAppSend {
     available: !!connected,
     pending: isLoading || find.isPending,
     send: (target, otherwise) => (connected ? find.mutate({ target, current: connected }) : otherwise?.()),
-    dialog: picking && connected && (
-      <PickConversationModal
-        title={picking.target.title}
-        note={picking.note}
-        search={picking.search}
-        summary={connected}
-        onClose={() => setPicking(null)}
-        onPick={(conversation) => open(conversation, picking.target)}
+    dialog: confirming ? (
+      <TemplateModal
+        conversation={confirming.conversation}
+        template={confirming.template}
+        initial={confirming.values}
+        title={confirming.target.title}
+        description={`Para ${[
+          confirming.conversation.name,
+          confirming.conversation.phone !== confirming.conversation.name && confirming.conversation.phone,
+        ]
+          .filter(Boolean)
+          .join(' · ')}. Cada envio de modelo é cobrado pela Meta no cartão do escritório.`}
+        onBack={() => setConfirming(null)}
+        onSent={() => {
+          const { id } = confirming.conversation;
+          setConfirming(null);
+          setPicking(null);
+          void qc.invalidateQueries({ queryKey: keys.lists });
+          navigate(`/app/crm/conversas/${id}`);
+        }}
       />
+    ) : (
+      picking &&
+      connected && (
+        <PickConversationModal
+          title={picking.target.title}
+          note={picking.note}
+          search={picking.search}
+          summary={connected}
+          onClose={() => setPicking(null)}
+          busy={prepare.isPending}
+          onPick={(conversation) => pick(conversation, picking.target)}
+        />
+      )
     ),
   };
 }

@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int $historyProgress
  * @property \Illuminate\Support\Carbon|null $syncDeadlineAt
  * @property \Illuminate\Support\Carbon|null $templatesSyncedAt
+ * @property \Illuminate\Support\Carbon|null $remindersAt
  * @property \Illuminate\Support\Carbon|null $lastWebhookAt
  * @property string|null $restriction
  * @property \Illuminate\Support\Carbon|null $restrictedUntil
@@ -62,6 +63,7 @@ class WhatsAppConnection extends Model
         'historyProgress' => 'integer',
         'syncDeadlineAt' => 'datetime',
         'templatesSyncedAt' => 'datetime',
+        'remindersAt' => 'datetime',
         'lastWebhookAt' => 'datetime',
         'restrictedUntil' => 'datetime',
         'groupsEnabled' => 'boolean',

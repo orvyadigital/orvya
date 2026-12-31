@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { setTimeZone } from '@/lib/format';
-import { activityReminderMessage, activityReminderUrl } from './reminder';
+import type { MetaTemplate } from '@/modules/whatsapp/api';
+import { activityReminderMessage, activityReminderTemplate, activityReminderUrl } from './reminder';
 
 const hearing = {
   type: 'HEARING' as const,
@@ -74,6 +75,64 @@ it('monta o evento com todas as partes por polo e campos opcionais preenchidos',
       'Observações:\nTrazer RG.\nChegar com antecedência.',
     ].join('\n'),
   );
+});
+
+const template = (id: string, variables: string[], extra: Partial<MetaTemplate> = {}) =>
+  ({ id, variables, reminder: true, sendable: true, ...extra }) as MetaTemplate;
+const TEMPLATES = [
+  template('simples', ['atividade', 'data']),
+  template('horario', ['atividade', 'data', 'horario']),
+  template('horario-link', ['atividade', 'data', 'horario', 'link']),
+  template('processo-link', ['atividade', 'data', 'horario', 'processo', 'link']),
+  template('partes-link', ['atividade', 'data', 'horario', 'processo', 'polo_ativo', 'polo_passivo', 'link']),
+  template('audiencia', ['titulo', 'data', 'horario']),
+  template('audiencia-completa', ['titulo', 'data', 'horario', 'processo', 'link']),
+  template('do-escritorio', ['data'], { reminder: false }),
+];
+
+it('modelo aprovado: escolhe o mais completo e preenche os campos', () => {
+  expect(activityReminderTemplate(event, TEMPLATES)).toMatchObject({
+    template: { id: 'partes-link' },
+    values: {
+      atividade: 'Evento: Conciliação',
+      data: '20/11/2026',
+      horario: '14:30 às 15:30',
+      processo: '123',
+      polo_ativo: 'Ana, Bruna',
+      polo_passivo: 'Banco',
+      link: 'https://audiencia.test/sala?a=1&b=2',
+    },
+  });
+  expect(activityReminderTemplate(hearing, TEMPLATES)).toMatchObject({
+    template: { id: 'audiencia-completa' },
+    values: { titulo: 'Conciliação', horario: '14:30', processo: '123 - Ana e Outro x Banco' },
+  });
+});
+
+it('modelo ainda sem aprovação fica de fora, e o link vale mais que as partes', () => {
+  const approved = TEMPLATES.filter(({ id }) => !['partes-link', 'processo-link'].includes(id));
+  const noLink = template('partes', [
+    'atividade',
+    'data',
+    'horario',
+    'processo',
+    'polo_ativo',
+    'polo_passivo',
+  ]);
+  expect(activityReminderTemplate(event, [...approved, noLink])?.template.id).toBe('horario-link');
+  const task = {
+    ...event,
+    type: 'TASK' as const,
+    startAt: null,
+    endAt: null,
+    meetingUrl: null,
+    matter: null,
+  };
+  expect(activityReminderTemplate(task, TEMPLATES)?.template.id).toBe('simples');
+  expect(activityReminderTemplate({ ...task, dueDate: null }, TEMPLATES)).toBeNull();
+  expect(
+    activityReminderTemplate(event, [template('analise', ['atividade'], { sendable: false })]),
+  ).toBeNull();
 });
 
 it('gera um link do wa.me sem destinatário, preservando acentos, quebras e parâmetros', () => {

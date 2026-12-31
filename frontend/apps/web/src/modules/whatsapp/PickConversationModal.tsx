@@ -17,6 +17,7 @@ export function PickConversationModal({
   note,
   search = '',
   summary,
+  busy = false,
   onClose,
   onPick,
 }: {
@@ -26,6 +27,8 @@ export function PickConversationModal({
   /** Pesquisa já preenchida. */
   search?: string;
   summary: Summary;
+  /** A escolha já foi feita e está sendo preparada. */
+  busy?: boolean;
   onClose: () => void;
   onPick: (conversation: Conversation) => void;
 }) {
@@ -52,6 +55,7 @@ export function PickConversationModal({
     onSuccess: onPick,
     onError: (e) => toast.error((e instanceof ApiError && e.fieldErrors.phone) || errorMessage(e)),
   });
+  const waiting = start.isPending || busy;
   const loading = list.isLoading || (!!q && contacts.isLoading);
   const failed = list.isError ? list : contacts.isError ? contacts : null;
   return (
@@ -82,7 +86,7 @@ export function PickConversationModal({
                       <button
                         type="button"
                         className="wa-new-row"
-                        disabled={start.isPending}
+                        disabled={waiting}
                         onClick={() => onPick(c)}
                       >
                         <ContactAvatar size="list" conversation={c} />
@@ -129,7 +133,7 @@ export function PickConversationModal({
                       <button
                         type="button"
                         className="wa-new-row"
-                        disabled={start.isPending}
+                        disabled={waiting}
                         onClick={() => start.mutate({ key, phone, contactId: contact.id })}
                       >
                         <Face id={contact.id} name={contact.name} />
