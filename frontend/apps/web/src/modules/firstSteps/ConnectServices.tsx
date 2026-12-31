@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, CircleIconButton, Icon, Panel } from '@orvya/ui';
+import { Badge, Button, CircleIconButton, Icon, Panel } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { BrandIcon } from '@/components/BrandIcon';
 import { usePerms } from '@/lib/auth';
@@ -27,39 +27,78 @@ function ServiceCard({ title, text, children }: { title: string; text: string; c
   );
 }
 
-/** O logo, o nome e, à direita, o Conectar; conectado, o conector verde de Integrações, e o nome abre a página dele. */
+/** O logo com o tamanho da linha: dentro de um botão, os ícones seguiriam a escala dele. */
+const Label = ({ logo, name }: { logo: ReactNode; name: string }) => (
+  <>
+    <span aria-hidden className="grid shrink-0 place-items-center [&_:is(svg,img)]:size-5!">
+      {logo}
+    </span>
+    <span className="min-w-0 truncate">{name}</span>
+  </>
+);
+
+/**
+ * O logo e o nome são o link que conecta, sem botão (31/12/2026, pedido do dono): `onConnect` abre a janela da conexão; sem
+ * ele, a página da integração. Conectado, o nome fica na cor do texto, com o conector verde de Integrações, e abre a página.
+ */
 function ServiceRow({
   logo,
   name,
+  label,
   page,
   connected,
-  action,
+  reconnect,
+  onConnect,
+  loading,
+  blocked,
 }: {
   logo: ReactNode;
   name: string;
+  /** O nome acessível, com a ação inteira. */
+  label: string;
   page: IntegrationKey;
   connected: boolean;
-  action: ReactNode;
+  /** A conexão caiu: volta pela página dela. */
+  reconnect?: boolean;
+  onConnect?: () => void;
+  loading?: boolean;
+  /** Por que não dá para conectar agora. */
+  blocked?: string;
 }) {
+  const className = cn(
+    'min-w-0 gap-2 no-underline hover:underline pointer-coarse:min-h-11',
+    connected && 'text-foreground',
+  );
   return (
-    <li className="flex min-h-(--control-h-sm) items-center gap-2 text-sm">
-      {logo}
-      <span className="min-w-0 flex-1 truncate" title={name}>
-        {connected ? (
-          <Link to={integrationHref(page)} className="text-foreground">
-            {name}
+    <li className="flex min-h-7 items-center justify-between gap-2 text-sm">
+      {connected || reconnect || !onConnect ? (
+        <Button asChild variant="link" size="inline" className={className}>
+          <Link to={integrationHref(page)} aria-label={connected ? `${name}, conectado` : label}>
+            <Label logo={logo} name={name} />
           </Link>
-        ) : (
-          name
-        )}
-      </span>
-      {connected ? (
-        <>
-          <span className="sr-only">Conectado</span>
-          <Icon name="plug" aria-hidden className="shrink-0 text-whatsapp" />
-        </>
+        </Button>
       ) : (
-        action
+        <Button
+          variant="link"
+          size="inline"
+          className={className}
+          aria-label={label}
+          loading={loading}
+          disabled={!!blocked}
+          title={blocked}
+          onClick={onConnect}
+        >
+          <Label logo={logo} name={name} />
+        </Button>
+      )}
+      {connected ? (
+        <Icon name="plug" aria-hidden className="shrink-0 text-whatsapp" />
+      ) : (
+        reconnect && (
+          <Badge status tone="danger">
+            Reconectar
+          </Badge>
+        )
       )}
     </li>
   );
@@ -71,18 +110,11 @@ function CloudRow({ drive: { service, status, connect, connecting } }: { drive: 
     <ServiceRow
       logo={<Logo size={20} />}
       name={name}
+      label={`Conectar com o ${name}`}
       page={key}
       connected={!!status?.connected}
-      action={
-        <Button
-          size="xs"
-          aria-label={`Conectar com o ${name}`}
-          loading={connecting}
-          onClick={() => void connect()}
-        >
-          Conectar
-        </Button>
-      }
+      loading={connecting}
+      onConnect={() => void connect()}
     />
   );
 }
@@ -99,34 +131,17 @@ function WhatsAppCard({ overview }: { overview: NonNullable<ReturnType<typeof us
     <ServiceCard {...SERVICES.whatsapp}>
       {WHATSAPP_MODES.filter(({ key }) => key !== 'QR' || qr).map(({ key, name, logo }) => {
         const number = items.find((item) => item.mode === key && item.status !== 'DISCONNECTED');
-        const reason = blocked(key);
         return (
           <ServiceRow
             key={key}
             logo={<BrandIcon file={logo} size={20} />}
             name={name}
+            label={`${number ? 'Reconectar' : 'Conectar'} o WhatsApp, ${name}`}
             page="whatsapp"
             connected={number?.status === 'ACTIVE'}
-            action={
-              // O número que caiu volta pela página dele, com as mesmas conversas.
-              number ? (
-                <Button asChild size="xs">
-                  <Link to={integrationHref('whatsapp')} aria-label={`Reconectar o WhatsApp, ${name}`}>
-                    Reconectar
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  size="xs"
-                  aria-label={`Conectar o WhatsApp, ${name}`}
-                  disabled={!!reason}
-                  title={reason}
-                  onClick={() => setMode(key)}
-                >
-                  Conectar
-                </Button>
-              )
-            }
+            reconnect={!!number}
+            blocked={blocked(key)}
+            onConnect={() => setMode(key)}
           />
         );
       })}
@@ -216,14 +231,8 @@ function ServicesBlock({
                 logo={<BrandIcon file={logo} size={20} className="rounded-[4px]" />}
                 name={name}
                 page={key}
+                label={`Conectar com o ${name}`}
                 connected={charging.includes(provider)}
-                action={
-                  <Button asChild size="xs">
-                    <Link to={integrationHref(key)} aria-label={`Conectar com o ${name}`}>
-                      Conectar
-                    </Link>
-                  </Button>
-                }
               />
             ))}
           </ServiceCard>
