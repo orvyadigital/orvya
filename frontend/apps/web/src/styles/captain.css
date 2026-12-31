@@ -241,13 +241,13 @@
   line-height: 1.3;
 }
 
-/* Letra das respostas do Orvya IA (.captain-response, a MessageContent do MessageView): a do app (Inter), no texto e nos
+/* Letra das respostas do Orvya IA (.captain-response, a MessageContent do MessageView): a do app (DM Sans), no texto e nos
    títulos. Os negritos e títulos vão até 600 (22/12/2026). */
 .captain-response {
   font-family: var(--identity-font-family);
 }
 .captain-response :is([data-streamdown^='heading-'], h1, h2, h3, h4, h5, h6) {
-  /* A letra do app também nos títulos (hoje a Inter, 17/12/2026); antes, a Source Serif 4. */
+  /* A letra do app também nos títulos (17/12/2026); antes, a Source Serif 4. */
   font-family: var(--identity-font-family);
   font-optical-sizing: auto;
 }

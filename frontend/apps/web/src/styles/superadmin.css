@@ -447,7 +447,7 @@
     height: 1rem;
   }
 
-  /* Indicadores em faixa única: células brancas separadas por 1 px de borda, valor grande na Inter. */
+  /* Indicadores em faixa única: células brancas separadas por 1 px de borda, valor grande na letra do app. */
   :root[data-shell='superadmin'] [data-slot='kpi-row'] {
     gap: 1px;
     overflow: hidden;

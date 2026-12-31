@@ -32,16 +32,16 @@ function loadDocsApi(): Promise<void> {
 }
 
 /**
- * Interface do editor na Inter, a fonte do app, e sem o logo do ONLYOFFICE (decisão do dono em 17/12/2026, ciente de
+ * Interface do editor na DM Sans, a fonte do app, e sem o logo do ONLYOFFICE (decisão do dono em 17/12/2026, ciente de
  * que a licença gratuita do ONLYOFFICE pede o logo). O ONLYOFFICE só troca fonte e logo pela licença de white label;
  * como o quadro dele é da mesma origem (/office/), a folha entra direto no documento do quadro. O texto do documento é
  * desenhado em canvas e não muda.
  */
 const FRAME_STYLE_ID = 'orvya-doc-editor-style';
 const FRAME_CSS = `
-@font-face { font-family: 'Inter'; src: url('/assets/fonts/inter/inter-4.1-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 900; font-display: swap; }
-@font-face { font-family: 'Inter'; src: url('/assets/fonts/inter/inter-4.1-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 900; font-display: swap; }
-body, body *:not(canvas) { font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif !important; }
+@font-face { font-family: 'DM Sans'; src: url('/assets/fonts/dm-sans/dm-sans-5.3.1-latin-variable.woff2') format('woff2'); font-style: normal; font-weight: 100 1000; font-display: swap; }
+@font-face { font-family: 'DM Sans'; src: url('/assets/fonts/dm-sans/dm-sans-5.3.1-latin-italic-variable.woff2') format('woff2'); font-style: italic; font-weight: 100 1000; font-display: swap; }
+body, body *:not(canvas) { font-family: 'DM Sans', -apple-system, 'Segoe UI', sans-serif !important; }
 #header-logo, section.logo { display: none !important; }
 `;
 /** Documento do quadro; nulo sem quadro ou sem acesso a ele. */

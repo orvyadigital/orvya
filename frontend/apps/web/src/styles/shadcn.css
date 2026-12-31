@@ -1,5 +1,5 @@
-/* Preset shadcn com a tipografia Inter no texto (desde 17/12/2026), a Bricolage Grotesque nos títulos (desde
-   31/12/2026), a pedido do dono, e os ícones Lucide. */
+/* Preset shadcn com a tipografia DM Sans no texto e a Bricolage Grotesque nos títulos (desde
+   31/12/2026, no lugar da Inter), a pedido do dono, e os ícones Lucide. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -7,7 +7,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import '@orvya/tokens/identity.css';
-@import './fonts/inter.css';
+@import './fonts/dm-sans.css';
 @import './fonts/plus-jakarta-sans.css';
 @import './fonts/source-serif-4.css';
 @import './fonts/bricolage-grotesque.css';
@@ -570,7 +570,7 @@
   input[type='search']::-webkit-search-decoration {
     appearance: none;
   }
-  /* Destaques no texto em 600 (o 500 quase não se distingue do 400 na Inter); cabeçalhos de tabela seguem a regra das listas. */
+  /* Destaques no texto em 600 (o 500 quase não se distingue do 400); cabeçalhos de tabela seguem a regra das listas. */
   b,
   strong {
     font-weight: 600;
