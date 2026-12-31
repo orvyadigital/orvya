@@ -166,7 +166,7 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
   fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
   expect(await screen.findByText('Conte pra gente o seu nome.')).toBeTruthy();
   fireEvent.change(screen.getByLabelText(/^Como você se chama\?/), { target: { value: 'Mariana Costa' } });
-  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
+  fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999991234' } });
@@ -212,7 +212,7 @@ it('e-mail com conta leva ao login com o endereço preenchido', async () => {
   fireEvent.change(await screen.findByLabelText(/^Como você se chama\?/), {
     target: { value: 'Mariana Costa' },
   });
-  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
+  fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
@@ -232,7 +232,7 @@ it('celular recusado pela API volta à etapa da identidade com o aviso', async (
   fireEvent.change(await screen.findByLabelText(/^Como você se chama\?/), {
     target: { value: 'Mariana Costa' },
   });
-  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
+  fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999991234' } });
@@ -249,7 +249,7 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
   fireEvent.change(await screen.findByLabelText(/^Como você se chama\?/), {
     target: { value: 'Mariana Costa' },
   });
-  fireEvent.change(screen.getByLabelText(/^Qual é o seu melhor e-mail\?/), {
+  fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
   fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999' } });

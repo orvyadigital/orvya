@@ -460,7 +460,7 @@ function IdentityStep({
               setProblems((current) => ({ ...current, phone: undefined }));
             }}
           />
-          <Field htmlFor="signup-email" label="Qual é o seu melhor e-mail?" required error={problems.email}>
+          <Field htmlFor="signup-email" label="Qual é seu e-mail?" required error={problems.email}>
             <TextInput
               ref={emailInput}
               id="signup-email"
