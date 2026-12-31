@@ -32,7 +32,10 @@ export function useNavLayout() {
         while (pending) {
           const body: { navigation: NavLayout | null } = pending;
           pending = null;
-          await api.put('/me/preferences', body);
+          // A API ainda pede a lista de grupos, que o menu não usa mais: segue vazia.
+          await api.put('/me/preferences', {
+            navigation: body.navigation && { ...body.navigation, groups: [] },
+          });
           stored = body.navigation;
         }
       } catch (error) {

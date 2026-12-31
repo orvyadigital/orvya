@@ -20,11 +20,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuPortal,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import {
@@ -46,15 +42,11 @@ import { FirstStepsCard } from '@/modules/firstSteps/FirstStepsCard';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
-import GroupNameModal from './GroupNameModal';
 import { HoverMenu } from './HoverMenu';
 import NavCustomizeModal from './NavCustomizeModal';
 import { APP_NAV_ICONS } from './navIcons';
 import {
-  addGroup,
   dropItem,
-  MAX_GROUPS,
-  moveGroup,
   isSubKey,
   NAV_CATALOG,
   NAV_KEYS,
@@ -63,11 +55,7 @@ import {
   pinItem,
   placeItem,
   placeOf,
-  removeGroup,
-  updateGroup,
-  type NavGroup,
   type NavKey,
-  type NavPlace,
   type NavSubKey,
 } from './navLayout';
 import { OfficeNotices } from './PlanCard';
@@ -118,25 +106,9 @@ function RowOptions({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-/**
- * Linha que se arrasta com o mouse; no toque e no teclado, a ordem muda pelas opções e em "Personalizar menu". Recolhida
- * com o grupo, segue montada para a altura ter transição (`data-nav-row`, em styles/global.css), fora do foco e da leitura.
- */
-function SortableRow({
-  id,
-  disabled,
-  collapsed,
-  children,
-}: {
-  id: NavKey;
-  disabled: boolean;
-  collapsed: boolean;
-  children: ReactNode;
-}) {
-  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
-    id,
-    disabled: disabled || collapsed,
-  });
+/** Linha que se arrasta com o mouse; no toque e no teclado, a ordem muda pelas opções e em "Personalizar menu". */
+function SortableRow({ id, disabled, children }: { id: NavKey; disabled: boolean; children: ReactNode }) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id, disabled });
   // Na captura, porque os itens que abrem ao lado cancelam o clique do mouse; as listas abertas ficam fora da linha.
   const start = (event: PointerEvent<HTMLLIElement>) => {
     const target = event.target as HTMLElement;
@@ -151,56 +123,33 @@ function SortableRow({
       style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
       className={cn(!disabled && ROW_OPTIONS, isDragging && 'z-10 opacity-60')}
     >
-      {/* Dentro do <li>, porque a linha que se arrasta grava a própria transição nele. */}
-      <div data-nav-row={collapsed ? 'closed' : 'open'} inert={collapsed}>
-        <div className="min-h-0 min-w-0">
-          {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px), por dentro para recolher junto. */}
-          <div className="pb-px">{children}</div>
-        </div>
-      </div>
+      {children}
     </SidebarMenuItem>
   );
 }
 
-const HEAD = 'place:';
-const headId = (place: NavPlace) => HEAD + place;
-/** O lugar de um cabeçalho, ou null quando o alvo é um item. */
-const headPlace = (id: string | number) =>
-  String(id).startsWith(HEAD) ? String(id).slice(HEAD.length) : null;
-/** Cabeçalho que também recebe o item solto nele (no começo do grupo). */
-function DropHead({
-  place,
-  className,
-  children,
-}: {
-  place: NavPlace;
-  className?: string;
-  children: ReactNode;
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: headId(place) });
+/** O alvo do Início: o item solto nele vai para o começo do menu. */
+const START = 'start';
+function DropStart({ children }: { children: ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id: START });
   return (
-    <div ref={setNodeRef} className={cn('rounded-full', isOver && 'bg-sidebar-accent', className)}>
+    <div ref={setNodeRef} className={cn('rounded-full', isOver && 'bg-sidebar-accent')}>
       {children}
     </div>
   );
 }
 
-type Dialog =
-  | { kind: 'customize' }
-  | { kind: 'new'; key?: NavKey; back?: boolean }
-  | { kind: 'rename'; group: Pick<NavGroup, 'id' | 'name'>; back?: boolean };
-
 /**
- * Menu principal do escritório (31/12/2026, pedido do dono, no método do HubSpot): o Início, os itens fixados soltos, os
- * grupos que recolhem e, sempre à vista no fim, o "Mais", com todas as páginas por assunto. A pessoa fixa, desafixa,
- * arrasta e agrupa do jeito dela, e a escolha fica na conta (navLayout.ts). Quando não cabe, a lista rola.
+ * Menu principal do escritório (31/12/2026, pedido do dono): o Início, os itens fixados, todos em sequência e sem grupos, e,
+ * sempre à vista no fim, o "Mais", com todas as páginas por assunto. A pessoa fixa, desafixa e arrasta do jeito dela, e a
+ * escolha fica na conta (navLayout.ts). Quando não cabe, a lista rola.
  */
 export function MainNavigation() {
   const perms = usePerms();
   useLiveEvents();
   useBrowserPush();
   const loc = useLocation();
-  const { isMobile, setOpen, setOpenMobile, state } = useSidebar();
+  const { isMobile, setOpen, setOpenMobile } = useSidebar();
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
   const publicationCounts = useQuery({
     queryKey: ['publications', 'counts'],
@@ -357,8 +306,7 @@ export function MainNavigation() {
   );
   const confirm = useConfirm();
   const wide = useShellWide();
-  const iconOnly = wide && state === 'collapsed';
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [customizing, setCustomizing] = useState(false);
   const [category, setCategory] = useState(NAV_CATALOG[0].id);
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -375,12 +323,10 @@ export function MainNavigation() {
     if (isMobile) setOpenMobile(false);
     else if (!wide) setOpen(false);
   };
-  const openDialog = (next: Dialog) => {
+  const customize = () => {
     closeMenu();
-    setDialog(next);
+    setCustomizing(true);
   };
-  const closeDialog = () =>
-    setDialog((now) => (now && now.kind !== 'customize' && now.back ? { kind: 'customize' } : null));
   const unpin = (key: NavKey) => void saveNav(placeItem(nav, key, 'hidden'));
 
   // Só depois do clique que o navegador dispara ao soltar: antes, ele abriria o link que ficou embaixo do mouse.
@@ -389,15 +335,10 @@ export function MainNavigation() {
     endDrag();
     if (!over || over.id === active.id) return;
     const key = active.id as NavKey;
-    const place = headPlace(over.id);
-    void saveNav(place ? placeItem(nav, key, place, 0) : dropItem(nav, key, over.id as NavKey));
+    void saveNav(over.id === START ? placeItem(nav, key, 'top', 0) : dropItem(nav, key, over.id as NavKey));
   };
-  const nameOf = (id: string | number) => {
-    const place = headPlace(id);
-    if (place === 'top') return 'começo do menu';
-    if (place) return nav.groups.find((group) => group.id === place)?.name ?? '';
-    return items[id as NavKey]?.label ?? '';
-  };
+  const nameOf = (id: string | number) =>
+    id === START ? 'começo do menu' : (items[id as NavKey]?.label ?? '');
   const announcements: Announcements = {
     onDragStart: ({ active }) => `${nameOf(active.id)}: movendo.`,
     onDragOver: ({ active, over }) => (over ? `${nameOf(active.id)} sobre ${nameOf(over.id)}.` : undefined),
@@ -407,7 +348,6 @@ export function MainNavigation() {
   };
 
   const itemOptions = (key: NavKey) => {
-    const place = placeOf(nav, key);
     const step = (direction: -1 | 1, label: string, icon: 'arrow-up' | 'arrow-down') => {
       const other = neighbor(nav, key, direction, shown);
       return (
@@ -419,39 +359,6 @@ export function MainNavigation() {
     };
     return (
       <RowOptions label={`Opções de ${items[key].label}`}>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <Icon name="folder" aria-hidden />
-            Mover para
-          </DropdownMenuSubTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuSubContent>
-              {place !== 'top' && (
-                <DropdownMenuItem onSelect={() => void saveNav(placeItem(nav, key, 'top'))}>
-                  Fora de grupos
-                </DropdownMenuItem>
-              )}
-              {nav.groups
-                .filter((group) => group.id !== place)
-                .map((group) => (
-                  <DropdownMenuItem
-                    key={group.id}
-                    onSelect={() => void saveNav(placeItem(nav, key, group.id))}
-                  >
-                    {group.name}
-                  </DropdownMenuItem>
-                ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={nav.groups.length >= MAX_GROUPS}
-                onSelect={() => openDialog({ kind: 'new', key })}
-              >
-                <Icon name="plus" aria-hidden />
-                Criar grupo
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuPortal>
-        </DropdownMenuSub>
         {step(-1, 'Mover para cima', 'arrow-up')}
         {step(1, 'Mover para baixo', 'arrow-down')}
         <DropdownMenuSeparator />
@@ -462,101 +369,6 @@ export function MainNavigation() {
       </RowOptions>
     );
   };
-  const groupOptions = (group: NavGroup) => {
-    const index = nav.groups.indexOf(group);
-    const step = (other: NavGroup | undefined, label: string, icon: 'arrow-up' | 'arrow-down') => (
-      <DropdownMenuItem
-        disabled={!other}
-        onSelect={() => other && void saveNav(moveGroup(nav, group.id, other.id))}
-      >
-        <Icon name={icon} aria-hidden />
-        {label}
-      </DropdownMenuItem>
-    );
-    return (
-      <RowOptions label={`Opções do grupo ${group.name}`}>
-        <DropdownMenuItem onSelect={() => openDialog({ kind: 'rename', group })}>
-          <Icon name="edit" aria-hidden />
-          Renomear grupo
-        </DropdownMenuItem>
-        {step(nav.groups[index - 1], 'Mover para cima', 'arrow-up')}
-        {step(nav.groups[index + 1], 'Mover para baixo', 'arrow-down')}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => void saveNav(removeGroup(nav, group.id))}>
-          <Icon name="times" aria-hidden />
-          Desagrupar
-        </DropdownMenuItem>
-      </RowOptions>
-    );
-  };
-
-  /** As linhas de um grupo; as que não estão em `open` ficam recolhidas. */
-  const rows = (keys: NavKey[], open = keys) => (
-    <SortableContext items={open} strategy={verticalListSortingStrategy}>
-      <SidebarMenu className="gap-0">
-        {keys.map((key) => (
-          <SortableRow key={key} id={key} disabled={isMobile} collapsed={!open.includes(key)}>
-            {render(items[key])}
-            {!isMobile && itemOptions(key)}
-          </SortableRow>
-        ))}
-      </SidebarMenu>
-    </SortableContext>
-  );
-  const renderNavGroup = (group: NavGroup) => {
-    const visible = group.items.filter(shown);
-    // Sem nenhum item fixado, o título também sai (31/12/2026, pedido do dono); o grupo segue em "Mover para" e em
-    // "Personalizar menu".
-    if (!visible.length) return null;
-    // Recolhido, segue à vista só a página aberta. No menu recuado, sem os títulos, aparecem todos.
-    const keys = group.closed && !iconOnly ? visible.filter((key) => isActive(items[key])) : visible;
-    const waiting = group.closed
-      ? visible.filter((key) => !keys.includes(key)).reduce((sum, key) => sum + (items[key].count ?? 0), 0)
-      : 0;
-    const listId = `nav-group-${group.id}`;
-    return (
-      <SidebarGroup key={group.id} className="px-0.5 py-0">
-        {iconOnly ? (
-          <hr className="mx-auto my-2 h-px w-6 border-0 bg-border" />
-        ) : (
-          <DropHead
-            place={group.id}
-            className={cn('group/menu-item relative mt-3 mb-px', !isMobile && ROW_OPTIONS)}
-          >
-            <button
-              type="button"
-              aria-expanded={!group.closed}
-              aria-controls={listId}
-              onClick={() => void saveNav(updateGroup(nav, group.id, { closed: !group.closed }))}
-              className={cn(
-                'flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-3 text-left text-[13px] font-bold text-(--identity-neutral-500) outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-                // Espaço das opções e da seta, que só aparecem com o mouse em cima.
-                !isMobile && 'group-hover/menu-item:pr-15 focus-visible:pr-15',
-              )}
-            >
-              <span className="min-w-0 flex-1 truncate">{group.name}</span>
-              <ShellNavCount count={waiting} />
-              {/* A seta à direita, antes das opções, só com o mouse em cima ou no foco; no toque, que não tem isso, sempre à vista. */}
-              <span
-                data-nav-arrow=""
-                className={cn(
-                  'grid size-4 shrink-0 place-items-center transition-[rotate,opacity] duration-200 [&_[data-symbol]]:size-4',
-                  group.closed && '-rotate-90',
-                  !isMobile &&
-                    'absolute right-8 opacity-0 group-hover/menu-item:opacity-100 [:focus-visible>&]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100',
-                )}
-              >
-                <Icon name="angle-down" aria-hidden />
-              </span>
-            </button>
-            {!isMobile && groupOptions(group)}
-          </DropHead>
-        )}
-        <div id={listId}>{rows(visible, keys)}</div>
-      </SidebarGroup>
-    );
-  };
-
   // "Mais": todas as páginas por assunto, com o alfinete de fixar e desafixar.
   const catalog = NAV_CATALOG.map(({ id, name, items: keys }) => ({
     id,
@@ -644,8 +456,7 @@ export function MainNavigation() {
     </SidebarGroup>
   );
 
-  // Os itens fora de grupos; no padrão, nenhum.
-  const loose = nav.top.filter(shown);
+  const pinnedKeys = nav.top.filter(shown);
 
   return (
     <>
@@ -660,7 +471,7 @@ export function MainNavigation() {
             <OfficeNotices />
           </>
         }
-        onCustomize={() => openDialog({ kind: 'customize' })}
+        onCustomize={customize}
       >
         <DndContext
           sensors={sensors}
@@ -673,55 +484,42 @@ export function MainNavigation() {
           <div className={cn(dragging && 'cursor-grabbing select-none [&_a]:pointer-events-none')}>
             {/* Itens a 8 px das bordas do menu (6 px da navegação + 2 px do grupo; 17/12/2026, antes 14 px). */}
             <SidebarGroup className="px-0.5 py-0">
-              <DropHead place="top">
-                <SidebarMenu>
-                  <SidebarMenuItem>{render(home)}</SidebarMenuItem>
-                </SidebarMenu>
-              </DropHead>
-              {loose.length > 0 && (
-                <>
-                  <hr className="mx-3 my-2 h-px border-0 bg-border group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
-                  {rows(loose)}
-                </>
-              )}
+              {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
+              <div className="flex flex-col gap-px">
+                <DropStart>
+                  <SidebarMenu>
+                    <SidebarMenuItem>{render(home)}</SidebarMenuItem>
+                  </SidebarMenu>
+                </DropStart>
+                <SortableContext items={pinnedKeys} strategy={verticalListSortingStrategy}>
+                  <SidebarMenu className="gap-px">
+                    {pinnedKeys.map((key) => (
+                      <SortableRow key={key} id={key} disabled={isMobile}>
+                        {render(items[key])}
+                        {!isMobile && itemOptions(key)}
+                      </SortableRow>
+                    ))}
+                  </SidebarMenu>
+                </SortableContext>
+              </div>
             </SidebarGroup>
-            {nav.groups.map(renderNavGroup)}
           </div>
         </DndContext>
       </ShellSidebar>
-      {dialog?.kind === 'customize' && (
+      {customizing && (
         <NavCustomizeModal
           nav={nav}
           labels={labels}
           onChange={(next) => void saveNav(next)}
-          onNewGroup={() => setDialog({ kind: 'new', back: true })}
-          onRename={(group) => setDialog({ kind: 'rename', group, back: true })}
           onReset={async () => {
             const ok = await confirm({
               title: 'Restaurar o menu padrão?',
-              message: 'Os grupos que você criou, os nomes e a ordem dos itens serão desfeitos.',
+              message: 'A ordem e a escolha dos itens fixados serão desfeitas.',
               confirmLabel: 'Restaurar',
             });
             if (ok) void saveNav(null);
           }}
-          onClose={closeDialog}
-        />
-      )}
-      {dialog?.kind === 'new' && (
-        <GroupNameModal
-          title="Novo grupo"
-          confirmLabel="Criar"
-          onSave={(name) => void saveNav(addGroup(nav, `g${Date.now().toString(36)}`, name, dialog.key))}
-          onClose={closeDialog}
-        />
-      )}
-      {dialog?.kind === 'rename' && (
-        <GroupNameModal
-          title="Renomear grupo"
-          initial={dialog.group.name}
-          confirmLabel="Salvar"
-          onSave={(name) => void saveNav(updateGroup(nav, dialog.group.id, { name }))}
-          onClose={closeDialog}
+          onClose={() => setCustomizing(false)}
         />
       )}
     </>

@@ -366,29 +366,11 @@ test('faturamento: formulários repetíveis cabem no celular', async ({ page }) 
   }
 });
 
-test('grupos do menu lateral: título em 13 px e negrito, seta à direita só com o mouse e recolher com transição', async ({ page }) => {
+test('menu lateral: itens em sequência, sem grupos', async ({ page }) => {
   await login(page, 'coordenador@silva.demo');
   const nav = page.locator('#main-navigation');
-  const head = nav.locator('button[aria-controls^="nav-group-"]').first();
-  const list = page.locator(`#${await head.getAttribute('aria-controls')}`);
-  await expect(head).toHaveCSS('font-size', '13px');
-  await expect(head).toHaveCSS('font-weight', '700');
-  const arrow = head.locator('[data-nav-arrow]');
-  await page.mouse.move(900, 500);
-  await expect(arrow).toHaveCSS('opacity', '0');
-  await head.hover();
-  await expect(arrow).toHaveCSS('opacity', '1');
-  // A seta vem antes das opções ("⋮"), que ficam no fim.
-  const at = (await arrow.boundingBox())!;
-  const options = (await head.locator('xpath=following-sibling::button[@data-nav-options]').boundingBox())!;
-  expect(at.x + at.width).toBeLessThanOrEqual(options.x);
-  await expect(head).toHaveAttribute('aria-expanded', 'true');
-  const open = (await list.boundingBox())!.height;
-  await expect(list.locator('[data-nav-row]').first()).toHaveCSS('transition-duration', /0\.2s/);
-  await head.click();
-  await expect(head).toHaveAttribute('aria-expanded', 'false');
-  await expect.poll(async () => (await list.boundingBox())?.height ?? 0).toBeLessThan(open);
-  await expect(list.locator('[data-nav-row="closed"]').first()).toHaveAttribute('inert', '');
-  await head.click();
-  await expect.poll(async () => (await list.boundingBox())!.height).toBe(open);
+  await expect(nav.getByRole('link', { name: 'Início', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Processos', exact: true })).toBeVisible();
+  for (const name of ['Atividades', 'Clientes', 'Jurídico', 'Finanças', 'Gestão'])
+    await expect(nav.getByRole('button', { name, exact: true })).toHaveCount(0);
 });
