@@ -401,7 +401,7 @@ export function GroupedList<T extends { id: string }>({
   error?: unknown;
   onRefresh: () => Promise<unknown>;
   /** Lista paginada: pede a próxima página ao chegar perto do fim. */
-  more?: Pick<CursorList<T>, 'query' | 'loadMore'>;
+  more?: Pick<CursorList<{ id: string }>, 'query' | 'loadMore'>;
   /** Depois das linhas, junto da rolagem. */
   footer?: ReactElement;
   /** Para rolar a lista de fora (ex.: `useScrollToTop`, na abertura de uma aba). */
