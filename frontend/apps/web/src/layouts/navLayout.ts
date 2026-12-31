@@ -55,7 +55,7 @@ export const NAV_CATALOG: { id: string; name: string; items: NavKey[] }[] = [
   {
     id: 'atividades',
     name: 'Atividades',
-    items: ['calendar', 'crm/audiencias', 'crm/prazos', 'crm/tarefas', 'crm/eventos', 'crm'],
+    items: ['calendar', 'crm', 'crm/audiencias', 'crm/prazos', 'crm/tarefas', 'crm/eventos'],
   },
   { id: 'clientes', name: 'Clientes', items: ['inbox', 'contacts', 'consultations'] },
   {
@@ -69,8 +69,10 @@ export const NAV_CATALOG: { id: string; name: string; items: NavKey[] }[] = [
 
 /** Os menos usados no dia a dia começam só no "Mais". */
 const UNPINNED: NavKey[] = [
+  'crm/audiencias',
+  'crm/prazos',
+  'crm/tarefas',
   'crm/eventos',
-  'crm',
   'documents',
   'calculations',
   'reports',

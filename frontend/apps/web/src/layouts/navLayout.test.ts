@@ -25,7 +25,7 @@ it('no padrão, tudo fica no grupo da função dele, com os menos usados só no 
   expect(NAV_CATALOG.flatMap(({ items }) => items).sort()).toEqual([...NAV_KEYS].sort());
   expect(DEFAULT_NAV.top).toEqual([]);
   expect(Object.fromEntries(DEFAULT_NAV.groups.map(({ name, items }) => [name, items]))).toEqual({
-    Atividades: ['calendar', 'crm/audiencias', 'crm/prazos', 'crm/tarefas'],
+    Atividades: ['calendar', 'crm'],
     Clientes: ['inbox', 'contacts'],
     Jurídico: ['matters', 'publications', 'signatures'],
     Finanças: ['charges', 'financial'],
