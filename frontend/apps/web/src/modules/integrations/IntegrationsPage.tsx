@@ -103,11 +103,11 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
   };
 }
 
-/** Quadro com o logo, o mesmo no card e no título da página da integração. */
+/** O logo, sem quadro em volta, o mesmo no card e no título da página da integração. */
 const Mark = ({ children }: { children: ReactNode }) => (
   <span
     aria-hidden
-    className="grid size-11 shrink-0 place-items-center rounded-xl border border-border bg-background text-primary [&_:is(svg,[data-symbol])]:size-6"
+    className="grid shrink-0 place-items-center text-primary [&_:is(svg,[data-symbol])]:size-6"
   >
     {children}
   </span>
@@ -115,8 +115,8 @@ const Mark = ({ children }: { children: ReactNode }) => (
 
 /**
  * O card inteiro abre a integração. O título fica ao lado do logo. Conectada, a borda fica no verde brilhante, o mesmo do número
- * de WhatsApp conectado, sem selo, e o fundo fica verde claro no hover; nas demais, cinza claro (31/12/2026, pedido do dono); a situação segue para os
- * leitores de tela. O que pede atenção continua escrito e, sem espaço na linha, desce.
+ * de WhatsApp conectado, sem selo, e o fundo fica verde claro no hover; nas demais, cinza claro (31/12/2026, pedido do dono).
+ * A situação segue para os leitores de tela. O que pede atenção continua escrito e, sem espaço na linha, desce.
  */
 function IntegrationCard({ item, status }: { item: Integration; status: Status }) {
   const connected = status?.tone === 'success';
