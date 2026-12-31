@@ -918,7 +918,7 @@ html[data-access-page] {
   white-space: nowrap;
 }
 
-/* "Usado da última vez": selo embaixo do botão, centralizado. */
+/* "Usado da última vez": selo azul-escuro embaixo do botão, centralizado; o contorno claro o separa do botão. */
 .access-last-used {
   position: relative;
 }
@@ -932,11 +932,11 @@ html[data-access-page] {
   left: 50%;
   transform: translate(-50%, 60%);
   white-space: nowrap;
-  padding: 0.0625rem 0.5rem;
-  border: 1px solid var(--identity-primary-100);
+  padding: 0.0625rem 0.3125rem;
+  border: 1px solid var(--card);
   border-radius: 999px;
-  background: var(--identity-primary-50);
-  color: var(--primary-text);
+  background: var(--identity-captain-900);
+  color: var(--identity-primary-foreground);
   font-size: 0.6875rem;
   font-weight: 500;
   line-height: 1.5;
