@@ -46,7 +46,7 @@ export function PendingAttachmentsField({
             onClick={() => setPicking(true)}
           >
             <LogoSymbol size={12} />
-            Documento no Orvya
+            Orvya
           </Button>
           <LinkedDocumentList
             documents={documents}

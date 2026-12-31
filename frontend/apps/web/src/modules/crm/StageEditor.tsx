@@ -3,7 +3,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import type { Activity, Perms } from '@/modules/activities/api';
 import { tagBadgeClass } from '@/modules/tags/api';
 import { TagDot } from '@/modules/tags/TagChips';
-import { canMoveTo, useStages, type Stage } from './api';
+import { canMoveTo, stagePillClass, useStages, type Stage } from './api';
 import { StageBadge } from './StageBadge';
 import { useMoveActivity } from './useMoveActivity';
 
@@ -22,13 +22,13 @@ export function StageEditor({
   const editable = permissions.canEdit || permissions.canComplete;
   const stages = useStages();
   const move = useMoveActivity();
-  if (!editable) return <StageBadge stage={stage} />;
+  if (!editable) return <StageBadge stage={stage} className={stagePillClass} />;
   return (
     <Dropdown
       trigger={(props) => (
         <Badge
           tone="neutral"
-          className={cn('max-w-full rounded-full font-semibold outline-0', tagBadgeClass(stage.color))}
+          className={cn('max-w-full outline-0', tagBadgeClass(stage.color), stagePillClass)}
           asChild
         >
           <button type="button" {...props} aria-label={`Alterar status (atual: ${stage.name})`}>

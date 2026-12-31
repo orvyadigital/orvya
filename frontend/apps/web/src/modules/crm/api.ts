@@ -145,3 +145,7 @@ export const canMoveTo = (
   permissions: Pick<Perms, 'canEdit' | 'canComplete'>,
   to: Stage,
 ) => permissions.canComplete || (permissions.canEdit && to.status === activity.status);
+
+/** Status e "Atrasada" no painel da atividade: cápsula do tamanho das demais (a da prioridade), sem caixa alta. */
+export const stagePillClass =
+  'min-h-6 rounded-full px-2 text-sm font-normal normal-case! [&>:is(svg,[data-symbol])]:size-3!';

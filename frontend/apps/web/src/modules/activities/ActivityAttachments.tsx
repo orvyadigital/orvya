@@ -144,9 +144,14 @@ export function ActivityAttachments({
   };
   const locked = disabled || upload.isPending || remove.isPending || link.isPending || unlink.isPending;
   const orvya = (
-    <Button variant="link" className={`${tabAction} [&_svg]:size-3!`} disabled={locked} onClick={() => setPicking(true)}>
+    <Button
+      variant="link"
+      className={`${tabAction} [&_svg]:size-3!`}
+      disabled={locked}
+      onClick={() => setPicking(true)}
+    >
       <LogoSymbol size={12} />
-      Documento no Orvya
+      Orvya
     </Button>
   );
   return (

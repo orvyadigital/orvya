@@ -41,6 +41,7 @@ import { useMe } from '@/lib/auth';
 import { dateTime, todayIso } from '@/lib/format';
 import { useMembers, useTeams } from '@/lib/lookups';
 import { useLiveEvents } from '@/modules/alerts/live';
+import { stagePillClass } from '@/modules/crm/api';
 import { StageEditor } from '@/modules/crm/StageEditor';
 import {
   TYPE_COLOR,
@@ -80,7 +81,7 @@ const toolbarClass =
 
 /** "Atrasada" no desenho do selo do status, com o fundo vermelho. */
 const OverdueBadge = () => (
-  <Badge tone="danger" solid className="min-h-6 rounded-full font-semibold uppercase!">
+  <Badge tone="danger" solid className={stagePillClass}>
     Atrasada
   </Badge>
 );

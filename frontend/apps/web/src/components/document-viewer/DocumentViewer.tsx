@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button, Icon, IconButton, Logo, Modal, Spinner, useToast } from '@orvya/ui';
+import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { errorMessage } from '@/lib/api';
 import { saveBlob } from '@/lib/saveBlob';
@@ -20,6 +21,9 @@ import {
 } from './viewerStore';
 
 type Loaded = { blob: Blob; name: string; kind: Kind };
+
+/** Ações do cabeçalho no desenho do X do modal; o ícone é menor que o dele para os traços ficarem do mesmo tamanho. */
+const headerButton = cn(closeButtonClass, '[&_:is(svg,[data-symbol])]:size-[19px]!');
 
 /** Visualizador em tela cheia (PDF, Word e imagens), montado uma vez na raiz do app. */
 export function DocumentViewerHost() {
@@ -186,6 +190,7 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
               ))}
             {source.tabUrl && !editing && (
               <IconButton
+                className={headerButton}
                 label="Abrir em nova aba (para imprimir)"
                 onClick={() => window.open(source.tabUrl, '_blank', 'noopener')}
               >
@@ -193,11 +198,21 @@ function DocumentViewer({ source, onClose }: { source: DocumentViewerSource; onC
               </IconButton>
             )}
             {loaded?.kind === 'pdf' && !unreadable && (
-              <IconButton label="Imprimir" loading={printing} onClick={() => void print()}>
+              <IconButton
+                className={headerButton}
+                label="Imprimir"
+                loading={printing}
+                onClick={() => void print()}
+              >
                 <Icon name="print" />
               </IconButton>
             )}
-            <IconButton label="Baixar" disabled={!loaded || editing} onClick={download}>
+            <IconButton
+              className={headerButton}
+              label="Baixar"
+              disabled={!loaded || editing}
+              onClick={download}
+            >
               <Icon name="download" />
             </IconButton>
           </>
