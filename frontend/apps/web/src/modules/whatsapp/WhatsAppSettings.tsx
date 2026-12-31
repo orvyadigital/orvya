@@ -201,8 +201,9 @@ function ConnectionCard({
   return (
     <Card
       compact
-      // Número conectado: fundo verde-claro e borda num verde mais escuro (31/12/2026, pedido do dono).
-      className={cn(c.status === 'ACTIVE' && !c.suspended && 'border-success! bg-success-soft!')}
+      // Número conectado: fundo verde-claro e contorno no verde do logotipo (31/12/2026, pedido do dono). O contorno do
+      // cartão é um anel, não uma borda.
+      className={cn(c.status === 'ACTIVE' && !c.suspended && 'bg-success-soft! ring-whatsapp!')}
     >
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
