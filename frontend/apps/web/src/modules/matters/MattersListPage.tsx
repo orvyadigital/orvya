@@ -395,7 +395,7 @@ const oneLine = 'block min-w-0 truncate [contain:inline-size]';
 /** Ao lado do número, a pílula da prévia com o ícone menor: 14 px no monitoramento e 12 px no copiar. */
 const monitorPillClass = cn(
   namePillClass,
-  'items-center justify-center rounded-full border border-border bg-background [&_:is(svg,[data-symbol])]:size-3.5!',
+  'items-center justify-center rounded-full border border-border bg-background [&_:is(svg,[data-symbol])]:size-4.5!',
 );
 const copyPillClass = cn(namePillClass, '[&_:is(svg,[data-symbol])]:size-3!');
 

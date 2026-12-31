@@ -12,7 +12,7 @@ import type { MatterType } from './types';
 export function MonitorIcon({
   monitored,
   status,
-  size = 'xs',
+  size = 'sm',
   className,
 }: {
   monitored: boolean;
