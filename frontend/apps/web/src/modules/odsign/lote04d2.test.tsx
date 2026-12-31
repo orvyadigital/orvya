@@ -79,7 +79,7 @@ const compose = async (
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  await screen.findByRole('button', { name: 'Escolher do Orvya' });
+  await screen.findByRole('button', { name: 'Escolher no Orvya' });
   return router;
 };
 

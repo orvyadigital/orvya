@@ -13,6 +13,7 @@ import {
   FormErrorSummary,
   FormSection,
   Icon,
+  LogoSymbol,
   CircleIconButton,
   RowActionButton,
   Modal,
@@ -890,8 +891,8 @@ export default function EnvelopeComposePage() {
             />
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button variant="link" size="sm" className="h-auto" onClick={() => setPickingDocs(true)}>
-                <Icon name="file-alt" />
-                Escolher do Orvya
+                <LogoSymbol size={16} />
+                Escolher no Orvya
               </Button>
             </div>
           </div>

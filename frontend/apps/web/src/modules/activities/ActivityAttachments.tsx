@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, FileDrop, Icon, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { Button, FileDrop, LogoSymbol, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { AttachmentList } from '@/components/AttachmentList';
@@ -167,8 +167,8 @@ export function ActivityAttachments({
             />
           )}
           <Button variant="link" className={tabAction} disabled={locked} onClick={() => setPicking(true)}>
-            <Icon name="file-alt" />
-            Escolher do Orvya
+            <LogoSymbol size={16} />
+            Escolher no Orvya
           </Button>
         </div>
       )}

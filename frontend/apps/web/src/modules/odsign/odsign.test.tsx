@@ -846,7 +846,7 @@ describe('ODSign › Configurar envelope', () => {
       throw new Error(path);
     });
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Escolher do Orvya' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Escolher no Orvya' }));
     const dialog = await screen.findByRole('dialog', { name: 'Documentos do Orvya' });
     fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'Selecionar Contrato social' }));
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Selecionar Procuração' }));
@@ -1123,7 +1123,7 @@ describe('ODSign › Plano no Configurar envelope', () => {
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
     // A linha com os tipos e os limites saiu da tela em afd8f35; o que o plano aceita segue conferido pelo `accept`
     // do campo de arquivo e pela recusa explicada, abaixo.
-    await screen.findByRole('button', { name: 'Escolher do Orvya' });
+    await screen.findByRole('button', { name: 'Escolher no Orvya' });
     const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
     expect(input.accept).toBe('.pdf,.jpg,.jpeg,.png');
     fireEvent.change(input, { target: { files: [new File(['PK'], 'contrato.docx')] } });
@@ -1133,7 +1133,7 @@ describe('ODSign › Plano no Configurar envelope', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Documentos do envelope' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Escolher do Orvya' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher no Orvya' }));
     const dialog = await screen.findByRole('dialog', { name: 'Documentos do Orvya' });
     expect(
       (await within(dialog).findByRole<HTMLButtonElement>('checkbox', { name: 'Selecionar Procuração' }))
