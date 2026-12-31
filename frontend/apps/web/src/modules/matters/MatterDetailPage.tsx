@@ -1,6 +1,7 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { FieldHistoryModal } from '@/modules/history/FieldHistory';
-import { financialSections, MonitorIcon } from './components';
+import { cn } from '@orvya/ui/lib/utils';
+import { financialSections, MonitorIcon, monitorPillClass } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName, type TabSection } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
 import { Link } from 'react-router-dom';
@@ -449,8 +450,9 @@ export default function MatterDetailPage() {
           }
           subtitle={
             <>
-              {/* Identificação na ordem da capa dos tribunais: número, tribunal, classe (ação) e ficha. */}
+              {/* Ficha, número, tribunal, classe (ação) e monitoramento, nesta ordem (31/12/2026, pedido do dono). */}
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>Ficha {m.recordNumber}</span>
                 {m.cnjFormatted && (
                   // No toque, os ícones (cópia com 12 px, link com 16 px) ganham área de clique invisível e se afastam para não se sobrepor.
                   <span className="inline-flex items-center gap-1 pointer-coarse:gap-3">
@@ -477,9 +479,15 @@ export default function MatterDetailPage() {
                   </span>
                 )}
                 {m.court && <span>{m.court.code}</span>}
-                {!isCase && <MonitorIcon monitored={m.isMonitored} status={m.monitorStatus} />}
                 {m.actionType && <span>{m.actionType}</span>}
-                <span>Ficha {m.recordNumber}</span>
+                {/* Em cinza-escuro em todas as situações: o desenho e a dica dizem qual é. */}
+                {!isCase && (
+                  <MonitorIcon
+                    monitored={m.isMonitored}
+                    status={m.monitorStatus}
+                    className={cn(monitorPillClass, 'text-foreground')}
+                  />
+                )}
               </span>
               <span className="mt-1 flex empty:hidden">
                 <TagPicker part="chips" entity="MATTER" id={m.id} tags={m.tags} />

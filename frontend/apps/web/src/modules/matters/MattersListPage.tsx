@@ -54,7 +54,7 @@ import { api, errorMessage } from '@/lib/api';
 import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
-import { MatterSides, MonitorIcon, useJobPolling } from './components';
+import { MatterSides, MonitorIcon, monitorPillClass, useJobPolling } from './components';
 import { jobSummary, jobToastId, type JobMessages } from '@/lib/backgroundJobs';
 import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types';
 import { ListPageActions } from '@/modules/views/ListPageActions';
@@ -392,11 +392,7 @@ const MATTER_COLUMNS = [
 /** Uma linha só, como as partes: o que não cabe na coluna vira "…" (inteiro na dica). */
 const oneLine = 'block min-w-0 truncate [contain:inline-size]';
 
-/** Ao lado do número, a pílula da prévia com o ícone menor: 14 px no monitoramento e 12 px no copiar. */
-const monitorPillClass = cn(
-  namePillClass,
-  'items-center justify-center rounded-full border border-border bg-background [&_:is(svg,[data-symbol])]:size-4.5!',
-);
+/** Ao lado do número, a pílula da prévia com o ícone menor: 12 px no copiar. */
 const copyPillClass = cn(namePillClass, '[&_:is(svg,[data-symbol])]:size-3!');
 
 /** Lista de processos (doc 01 §3.8). */

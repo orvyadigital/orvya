@@ -1,6 +1,13 @@
 import { Icon, Tooltip, type IconSize, type TabItem } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { namePillClass } from '@/components/RecordPreview';
 import type { MatterType } from './types';
+
+/** A caixa do ícone de monitoramento, na lista e na ficha: a pílula da prévia, mais larga que alta, com o ícone de 18 px. */
+export const monitorPillClass = cn(
+  namePillClass,
+  'items-center justify-center rounded-full border border-border bg-background [&_:is(svg,[data-symbol])]:size-4.5!',
+);
 
 /**
  * Ícone do monitoramento automático do processo (vínculo com o tribunal), com um desenho por situação: ativo em verde
