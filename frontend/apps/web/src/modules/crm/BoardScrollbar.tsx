@@ -101,7 +101,11 @@ export function BoardScrollbar({
         label={direction === 1 ? 'Próxima coluna' : 'Coluna anterior'}
         // Na ponta, o botão continua com o foco do teclado.
         aria-disabled={end || undefined}
-        className={cn('shrink-0', end && 'cursor-default opacity-40')}
+        // Setas de 24 px, sem fundo ao passar o mouse (31/12/2026, pedido do dono).
+        className={cn(
+          'shrink-0 hover:bg-transparent! active:bg-transparent! [&_:is(svg,[data-symbol])]:size-6!',
+          end && 'cursor-default opacity-40',
+        )}
         onClick={() => !end && step(direction)}
       >
         <Icon name={direction === 1 ? 'angle-right' : 'angle-left'} />
