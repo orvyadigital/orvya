@@ -78,13 +78,21 @@ export default function WorkspacePage() {
   });
   const nothing = any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
   const calendar = !pinned && !nothing && display === 'content';
+  // Com o bloco no começo da página, ao lado da lateral, o título e a barra do calendário vão para o topo: os cartões começam na
+  // altura do primeiro bloco da lateral (31/12/2026, pedido do dono).
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  const lifted = calendar && !!toolbar;
   return (
     <WorkspaceOverview
-      activities={<WorkspaceActivities nothing={nothing} calendar={calendar} onDisplay={show} />}
+      activities={
+        <WorkspaceActivities nothing={nothing} calendar={calendar} toolbar={toolbar} onDisplay={show} />
+      }
       pinActivities={pinned}
       display={display}
       onDisplay={show}
       greets={calendar && !params.get('content')}
+      title={lifted ? 'Calendário de conteúdo' : undefined}
+      onToolbar={setToolbar}
     />
   );
 }
@@ -93,12 +101,15 @@ export default function WorkspacePage() {
 function WorkspaceActivities({
   nothing,
   calendar,
+  toolbar: topToolbar,
   onDisplay,
 }: {
   /** O escritório ainda não tem nenhuma atividade. */
   nothing: boolean;
   /** O calendário de conteúdo no lugar das de hoje. */
   calendar: boolean;
+  /** Onde a barra do calendário fica, no topo da página, que mostra também o título dele. */
+  toolbar: HTMLElement | null;
   onDisplay: (display: ActivityDisplay) => void;
 }) {
   const perms = usePerms();
@@ -220,7 +231,9 @@ function WorkspaceActivities({
       )}
       <div className="min-w-0">
         <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
-          {!trash && <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">{title}</h2>}
+          {!trash && !(calendar && topToolbar) && (
+            <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">{title}</h2>
+          )}
           {/* A barra do Calendário de conteúdo, com o que cabe num dia só: sem o painel, o "Hoje" e o período. */}
           {toolbar && (
             <div
@@ -270,7 +283,7 @@ function WorkspaceActivities({
           {!trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {calendar ? (
             <Suspense fallback={<Skeleton height={48} count={5} />}>
-              <CalendarPage home={{ focus: byKeyboard.current, onToday: showToday }} />
+              <CalendarPage home={{ focus: byKeyboard.current, onToday: showToday, toolbar: topToolbar }} />
             </Suspense>
           ) : empty && !trash ? (
             <EmptyState

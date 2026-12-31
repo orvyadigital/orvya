@@ -15,7 +15,9 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
 - **No Início** (`WorkspacePage`): o bloco mostra as atividades de hoje ou o Calendário de conteúdo (`CalendarPage` com `home`),
   e a escolha fica na conta (`activities_display`). As duas têm a barra de ícones abaixo do título: a troca de exibição, os
   filtros (`useActivityFilters`, os mesmos do calendário, que seguem de uma para a outra) e o "+"; o painel, o "Hoje" e o
-  período, só no calendário. Lá não há os atalhos do teclado, e o painel lateral segue a largura do bloco.
+  período, só no calendário. Lá não há os atalhos do teclado, e o painel lateral segue a largura do bloco. Com o bloco no
+  começo da página, ao lado da lateral, o título e a barra do calendário ficam no topo, e os cartões começam na altura do
+  primeiro bloco da lateral; nos outros arranjos, eles ficam no próprio bloco.
 - **Exibição** (`calendarPrefs`): fins de semana, feriados, número da semana e altura das horas, lembrados no navegador.
   Com o fim de semana oculto, a barra avisa quantas atividades ficaram nele.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de

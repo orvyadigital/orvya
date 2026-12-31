@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Card as CalendarCard } from '@orvya/ui/shadcn/card';
 import { Tooltip } from '@orvya/ui';
 import { Banner } from '@orvya/ui';
@@ -175,7 +176,8 @@ function useHolidays(range: { from: string; to: string }, enabled: boolean): Hol
 export default function CalendarPage({
   home,
 }: {
-  home?: { focus: boolean; onToday: (byKeyboard: boolean) => void };
+  /** `toolbar`: onde a barra fica, no topo da página; sem ele, acima dos cartões. */
+  home?: { focus: boolean; onToday: (byKeyboard: boolean) => void; toolbar?: HTMLElement | null };
 }) {
   const me = useMe();
   const perms = usePerms();
@@ -822,7 +824,7 @@ export default function CalendarPage({
         />
       )}
 
-      {contentMode && controls}
+      {contentMode && (home?.toolbar ? createPortal(controls, home.toolbar) : controls)}
       {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
           setas), a linha que o "Filtrar" abre e as atividades. No "Calendário de conteúdo", as atividades vão para o painel
@@ -879,7 +881,7 @@ export default function CalendarPage({
             ) : (
               // Abre sem atividade escolhida (31/12/2026, pedido do dono): a saudação fica no lugar do conteúdo.
               <DayGreeting
-                main={!!home}
+                main={!!home && !home.toolbar}
                 hint={
                   prefs.panel && items.length ? 'Selecione uma atividade para ver os detalhes.' : undefined
                 }
