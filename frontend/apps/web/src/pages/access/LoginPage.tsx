@@ -165,6 +165,7 @@ export default function LoginPage() {
                   setLast(readLastLogin());
                   setAsKnown(false);
                   setAskPassword(false);
+                  setPassword('');
                   setEmail('');
                   setTimeout(() => emailInput.current?.focus());
                 }}
@@ -178,7 +179,8 @@ export default function LoginPage() {
                 ref={emailInput}
                 id="email"
                 type="email"
-                autoComplete="username"
+                // Sem preenchimento automático do navegador (31/12/2026, pedido do dono).
+                autoComplete="off"
                 placeholder="voce@escritorio.com.br"
                 value={email}
                 disabled={busy}
@@ -190,30 +192,26 @@ export default function LoginPage() {
               />
             </Field>
           )}
-          {/* Fica na página mesmo escondida, para o gerenciador de senhas preencher os dois campos de uma vez. */}
-          <div
-            className="access-password"
-            data-hidden={!askPassword || undefined}
-            aria-hidden={!askPassword || undefined}
-          >
-            <Field htmlFor="password" label="Senha" required error={problems.password}>
-              <PasswordInput
-                ref={passwordInput}
-                id="password"
-                autoComplete="current-password"
-                autoFocus={!!arrivedEmail || asKnown}
-                tabIndex={askPassword ? undefined : -1}
-                value={password}
-                disabled={busy}
-                invalid={!!problems.form || undefined}
-                aria-describedby={problems.form ? 'login-problem' : undefined}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  setProblems((current) => ({ ...current, password: undefined, form: undefined }));
-                }}
-              />
-            </Field>
-          </div>
+          {askPassword && (
+            <div className="access-password">
+              <Field htmlFor="password" label="Senha" required error={problems.password}>
+                <PasswordInput
+                  ref={passwordInput}
+                  id="password"
+                  autoComplete="current-password"
+                  autoFocus={!!arrivedEmail || asKnown}
+                  value={password}
+                  disabled={busy}
+                  invalid={!!problems.form || undefined}
+                  aria-describedby={problems.form ? 'login-problem' : undefined}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setProblems((current) => ({ ...current, password: undefined, form: undefined }));
+                  }}
+                />
+              </Field>
+            </div>
+          )}
           {problems.form && (
             <FieldError id="login-problem" role="alert">
               {problems.form}
