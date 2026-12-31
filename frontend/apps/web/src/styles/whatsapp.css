@@ -626,13 +626,14 @@
 
 /*
  * Caixa do WhatsApp Business Web (29/12/2026, pedido do dono): 52 px em uma linha, que cresce com o texto, sem contorno e com
- * sombra leve; "+" e emojis à esquerda e, à direita, o microfone, que vira o enviar redondo quando há texto. O raio de 16 px e
- * as cores são os do Orvya.
+ * sombra leve; "+" e emojis à esquerda e, à direita, o microfone, que vira o enviar redondo quando há texto. As pontas são
+ * redondas (31/12/2026, pedido do dono): o raio é metade da altura de uma linha e não muda quando a caixa cresce. As cores são
+ * as do Orvya.
  */
 .wa-foot .captain-composer > [data-slot='input-group'],
 .wa-voice {
   border: 1px solid transparent !important;
-  border-radius: 16px;
+  border-radius: 26px;
   background-color: var(--wa-in);
   box-shadow: 0 1px 6px color-mix(in srgb, black 12%, transparent) !important;
 }
