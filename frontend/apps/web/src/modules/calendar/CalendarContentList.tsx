@@ -77,7 +77,7 @@ export function CalendarContentList({
           <li key={a.id} data-selected={current ? '' : undefined} className="shrink-0">
             <Card
               className={cn(
-                'group/row relative gap-0 py-0 transition-shadow hover:shadow-sm',
+                'group/row relative gap-0 py-0 transition-shadow hover:shadow-sm hover:ring-primary-action dark:hover:ring-primary-action',
                 current && 'bg-muted/40 ring-foreground/30',
               )}
             >
