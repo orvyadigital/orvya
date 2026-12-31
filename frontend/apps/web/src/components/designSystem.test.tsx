@@ -218,7 +218,7 @@ describe('cabeçalho, cartão e lista de chave e valor', () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: 'Contas e usuários' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Voltar para Contas e usuários' }).getAttribute('href')).toBe(
       '/superadmin/accounts',
     );
     const summary = within(screen.getByRole('region', { name: 'Resumo' }));
@@ -327,11 +327,13 @@ describe('links do design system', () => {
         </LinkProvider>
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('link', { name: 'Contas e usuários' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Voltar para Contas e usuários' }));
     await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/accounts'));
     cleanup();
     render(<BackLink to="/app/contacts" label="Contatos" />);
-    expect(screen.getByRole('link', { name: 'Contatos' }).getAttribute('href')).toBe('/app/contacts');
+    expect(screen.getByRole('link', { name: 'Voltar para Contatos' }).getAttribute('href')).toBe(
+      '/app/contacts',
+    );
   });
 });
 

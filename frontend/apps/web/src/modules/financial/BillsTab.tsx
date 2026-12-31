@@ -1,6 +1,7 @@
 import {
   Dropdown,
   FilterButton,
+  CircleIconButton,
   FilterChips,
   SearchBox,
   Toolbar,
@@ -305,9 +306,9 @@ function ToBillClientView({
   }, [d, hon, exp]);
   const back = (
     <div className="row">
-      <Button variant="link" size="sm" icon={<Icon name="arrow-left" />} onClick={onBack}>
-        A faturar
-      </Button>
+      <CircleIconButton label="Voltar para A faturar" onClick={onBack}>
+        <Icon name="arrow-left" />
+      </CircleIconButton>
     </div>
   );
   if (!d)

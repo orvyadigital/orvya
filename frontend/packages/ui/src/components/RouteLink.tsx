@@ -45,19 +45,25 @@ export const RouteLink = forwardRef<
   return <a ref={ref} href={to} {...props} />;
 });
 
-/** Volta para a tela de origem (listagem ou área) acima do cabeçalho da página, igual no aplicativo, no painel e no portal. */
+/**
+ * Volta para a tela de cima (listagem ou área), acima do título da página (31/12/2026, pedido do dono; antes, o caminho de
+ * navegação no aplicativo e um link em texto no painel): só a seta, no desenho do `CircleIconButton`. O `label` é o nome
+ * dessa tela, dito na dica e aos leitores de tela.
+ */
 export function BackLink({ to, label, className }: { to: string; label: string; className?: string }) {
+  const name = `Voltar para ${label}`;
   return (
     <RouteLink
       to={to}
       data-slot="back-link"
+      aria-label={name}
+      title={name}
       className={cn(
-        'mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground no-underline hover:text-foreground focus-visible:text-foreground',
+        'mb-4 inline-grid size-(--control-h-md) shrink-0 place-items-center rounded-full border border-border bg-background text-secondary-foreground no-underline transition-colors outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/30 [&_:is(svg,[data-symbol])]:size-5',
         className,
       )}
     >
-      <ArrowLeft size="sm" className="shrink-0" aria-hidden />
-      {label}
+      <ArrowLeft aria-hidden />
     </RouteLink>
   );
 }

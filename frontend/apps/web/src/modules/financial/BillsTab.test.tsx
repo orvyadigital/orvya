@@ -302,7 +302,7 @@ it('itens do cliente: falha ao carregar mostra o erro e a volta, não um carrega
   mount('/app/financial/bills?client=c');
   await screen.findByText('Cliente não encontrado.');
   expect(button('Tentar novamente')).toBeTruthy();
-  expect(button('A faturar')).toBeTruthy();
+  expect(button('Voltar para A faturar')).toBeTruthy();
 });
 
 it('detalhe da fatura: falha ao carregar mostra o erro, não um carregamento sem fim', async () => {

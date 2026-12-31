@@ -80,7 +80,7 @@ import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { useLiveEvents } from '@/modules/alerts/live';
-import { NavigationBreadcrumb } from '@/components/NavigationBreadcrumb';
+import { NavigationBack } from '@/components/NavigationBack';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
@@ -853,7 +853,7 @@ export function AppShell() {
             >
               <div className="flex min-w-0 flex-1 flex-col">
                 <TopBanners />
-                <NavigationBreadcrumb />
+                <NavigationBack />
                 <div
                   data-page-content
                   className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"

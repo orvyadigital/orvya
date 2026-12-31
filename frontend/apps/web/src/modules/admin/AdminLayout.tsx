@@ -198,9 +198,8 @@ export function AdminLayout({ active, children }: { active: AdminTabKey; childre
   const items = useAdminTabItems();
   const wide = useMediaQuery(WIDE);
   if (!perms.can('admin.access')) return <>{children}</>;
-  // A trilha nomeia a página pelo h1 dela (ex.: "Novo workflow"), e não por este título comum.
   const title = (
-    <div data-breadcrumb-skip className="contents">
+    <div className="contents">
       <PageHeader title="Configurações" className={wide ? 'mb-3 px-3' : undefined} />
     </div>
   );

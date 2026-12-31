@@ -59,7 +59,7 @@ function open(isPrimary = false) {
 
 it('volta para Contas e usuários, na aba de usuários', async () => {
   open();
-  const back = await screen.findByRole('link', { name: 'Contas e usuários' });
+  const back = await screen.findByRole('link', { name: 'Voltar para Contas e usuários' });
   expect(back.getAttribute('href')).toBe('/superadmin/accounts?tab=users');
   expect(screen.getByRole('heading', { level: 1, name: 'Ana' })).toBeTruthy();
 });

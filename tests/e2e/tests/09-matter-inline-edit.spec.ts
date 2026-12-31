@@ -422,12 +422,7 @@ test('ícones da navegação e botão de copiar usam as proporções ajustadas',
   await expect(copy).toHaveCSS('height', '16px');
   await expect(copy.locator('[data-symbol="copy"]')).toHaveCSS('width', '16px');
   await expect(copy.locator('[data-symbol="copy"]')).toHaveCSS('height', '16px');
-  // O caminho vem da rota (Área de trabalho > Processos > Processo), não do histórico da sessão.
-  const separators = page.locator('[data-slot="breadcrumb"] li[role="presentation"] [data-symbol]');
-  await expect(separators).toHaveCount(2);
-  for (const icon of await separators.all()) {
-    await expect(icon).toHaveCSS('width', '16px');
-    await expect(icon).toHaveCSS('height', '16px');
-  }
+  // A seta de voltar vem da rota, não do histórico da sessão.
+  await expect(page.getByRole('link', { name: 'Voltar para Processos', exact: true })).toHaveAttribute('href', '/app/matters');
   await page.screenshot({ path: '/tmp/orvya-processo-atividades-icones.png', fullPage: true });
 });

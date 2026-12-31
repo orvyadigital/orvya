@@ -111,7 +111,7 @@ describe('detalhe da integração', () => {
     // O bucket aparece direto nas linhas do cartão, sem detalhe escondido.
     expect(screen.getByText('orvya-documentos')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Asaas (plataforma)' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Integrações' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Voltar para Integrações' }).getAttribute('href')).toBe(
       '/superadmin/integrations',
     );
     // Os cartões só informativos ("Saúde da conexão", "Como funciona") saíram: a situação fica no cabeçalho.
