@@ -82,9 +82,8 @@ it('número por QR Code restrito avisa para não reconectar e não oferece model
   await screen.findByText('O WhatsApp restringiu este número.');
   expect(screen.getByText(/Não\s+desconecte nem conecte de novo/)).toBeTruthy();
   expect(screen.queryByText('Limite de envio')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Opções de Celular' }));
-  await screen.findByRole('menuitem', { name: 'Cuidados com o número' });
-  expect(screen.queryByRole('menuitem', { name: 'Modelos' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Cuidados com Celular' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Modelos de Celular' })).toBeNull();
 });
 
 it('o card resume o número em uma linha, e as ações são só ícones com nome', async () => {
@@ -92,10 +91,21 @@ it('o card resume o número em uma linha, e as ações são só ícones com nome
   await screen.findByText(
     'QR Code (não oficial) · Todo o escritório · Orvya IA: desligado · Com grupos · Nenhum sinal ainda',
   );
-  for (const name of ['Ver conversas de Recepção', 'Configurar Recepção', 'Opções de Recepção'])
+  for (const name of ['Ver conversas de Recepção', 'Configurar Recepção', 'Desconectar Recepção'])
     expect(screen.getByRole('button', { name }).textContent).toBe('');
   fireEvent.click(screen.getByRole('button', { name: 'Configurar Recepção' }));
   expect(await screen.findByRole('dialog')).toBeTruthy();
+});
+
+it('os modelos e o desconectar ficam no card, e desconectar pede confirmação', async () => {
+  const del = vi.spyOn(api, 'del').mockResolvedValue({} as never);
+  open([number('n1', 'Recepção', 'ACTIVE')]);
+  expect(await screen.findByRole('button', { name: 'Modelos de Recepção' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Desconectar Recepção' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Desconectar Recepção?' });
+  expect(del).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Desconectar' }));
+  await waitFor(() => expect(del).toHaveBeenCalledWith('/whatsapp/connections/n1'));
 });
 
 it('número banido mostra o prazo, sem o botão de conectar de novo', async () => {

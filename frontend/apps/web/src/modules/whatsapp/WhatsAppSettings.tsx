@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   CircleIconButton,
-  Dropdown,
   EmptyState,
   Field,
   Icon,
@@ -206,9 +205,10 @@ function ConnectionCard({
       className={cn(c.status === 'ACTIVE' && !c.suspended && 'bg-success-soft! ring-whatsapp!')}
     >
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
+        {/* Em tela estreita, as ações descem para a linha de baixo, à direita. */}
+        <div className="flex flex-wrap items-center gap-2">
           <WhatsAppLogo mode={c.mode} className={cn('mr-1', !live && 'opacity-50')} />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-24 flex-1">
             <h4 className="m-0 truncate text-sm font-semibold">{c.name}</h4>
             <p className="m-0 truncate text-xs text-muted-foreground">
               {[c.displayPhone, c.verifiedName !== c.name && c.verifiedName].filter(Boolean).join(' · ')}
@@ -241,7 +241,7 @@ function ConnectionCard({
             />
           )}
           {live && (
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
               <CircleIconButton
                 label={`Ver conversas de ${c.name}`}
                 title="Ver conversas"
@@ -258,50 +258,50 @@ function ConnectionCard({
               >
                 <Icon name="cog" />
               </CircleIconButton>
-              <Dropdown
-                align="end"
-                trigger={(p) => (
-                  <CircleIconButton {...p} label={`Opções de ${c.name}`} title="Mais opções" size="icon-xs">
-                    <Icon name="ellipsis-v" />
-                  </CircleIconButton>
-                )}
-                items={[
-                  {
-                    label: 'Modelos',
-                    icon: <Icon name="file-alt" />,
-                    hidden: qr,
-                    onClick: () => setTemplates(true),
-                  },
-                  {
-                    label: 'Cuidados com o número',
-                    icon: <Icon name="info-circle" />,
-                    hidden: !qr,
-                    onClick: () => setCare(true),
-                  },
-                  {
-                    label: 'Desconectar',
-                    icon: <Icon name="plug" />,
-                    danger: true,
-                    disabled: disconnect.isPending,
-                    onClick: async () => {
-                      if (
-                        await confirm({
-                          title: `Desconectar ${c.name}?`,
-                          message: phone
-                            ? 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas, e o aplicativo do celular segue funcionando.'
-                            : 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas.',
-                          warning: qr
-                            ? 'Conectar e desconectar várias vezes aumenta o risco de banimento.'
-                            : undefined,
-                          confirmLabel: 'Desconectar',
-                          danger: true,
-                        })
-                      )
-                        disconnect.mutate();
-                    },
-                  },
-                ]}
-              />
+              {qr ? (
+                <CircleIconButton
+                  label={`Cuidados com ${c.name}`}
+                  title="Cuidados com o número"
+                  size="icon-xs"
+                  onClick={() => setCare(true)}
+                >
+                  <Icon name="info-circle" />
+                </CircleIconButton>
+              ) : (
+                <CircleIconButton
+                  label={`Modelos de ${c.name}`}
+                  title="Modelos"
+                  size="icon-xs"
+                  onClick={() => setTemplates(true)}
+                >
+                  <Icon name="file-alt" />
+                </CircleIconButton>
+              )}
+              <CircleIconButton
+                label={`Desconectar ${c.name}`}
+                title="Desconectar"
+                size="icon-xs"
+                className="text-destructive"
+                loading={disconnect.isPending}
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: `Desconectar ${c.name}?`,
+                      message: phone
+                        ? 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas, e o aplicativo do celular segue funcionando.'
+                        : 'O Orvya para de receber e enviar por este número. As conversas ficam guardadas.',
+                      warning: qr
+                        ? 'Conectar e desconectar várias vezes aumenta o risco de banimento.'
+                        : undefined,
+                      confirmLabel: 'Desconectar',
+                      danger: true,
+                    })
+                  )
+                    disconnect.mutate();
+                }}
+              >
+                <Icon name="plug" />
+              </CircleIconButton>
             </div>
           )}
         </div>
