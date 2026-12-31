@@ -217,7 +217,7 @@ export const rowActionsClass =
  * Botões só de ícone das ações da linha com 28 px no desktop (eram 38 px e esticavam as linhas de uma linha só além do
  * padrão compacto das listas, desde 12/12/2026). Nos cartões (abaixo de 1024 px) fica o tamanho de toque.
  */
-const compactRowButtons = 'lg:[&_button[data-size^=icon]]:size-(--control-h-sm)';
+export const compactRowButtons = 'lg:[&_button[data-size^=icon]]:size-(--control-h-sm)';
 
 /** Na tabela, as ações também ficam visíveis no modo cartão (abaixo de 1024 px). */
 const rowActions = `flex justify-end gap-1 [&_.row]:gap-1 ${rowActionsClass} ${compactRowButtons} max-lg:pointer-events-auto max-lg:translate-x-0 max-lg:opacity-100`;

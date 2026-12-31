@@ -1,6 +1,15 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { ACTIVITY_STATUS_LABEL, type ActivityStatus } from '@orvya/shared';
-import { Badge, Icon, RowActionButton, RowMenu, Skeleton, rowActionsClass, type MenuItem } from '@orvya/ui';
+import {
+  Badge,
+  Icon,
+  RowActionButton,
+  RowMenu,
+  Skeleton,
+  compactRowButtons,
+  rowActionsClass,
+  type MenuItem,
+} from '@orvya/ui';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Card } from '@orvya/ui/shadcn/card';
 import { cn } from '@orvya/ui/lib/utils';
@@ -112,10 +121,16 @@ export function CalendarContentList({
                   </span>
                 </span>
               </ShadButton>
-              <div className={cn(rowActionsClass, 'absolute top-1.5 right-1.5 flex items-center gap-1')}>
+              <div
+                className={cn(
+                  rowActionsClass,
+                  compactRowButtons,
+                  'absolute top-1.5 right-1.5 flex items-center gap-1',
+                )}
+              >
                 {edit && (
                   <RowActionButton label={`Editar ${a.title}`} onClick={edit}>
-                    <Icon name="pen-to-square" />
+                    <Icon name="edit" />
                   </RowActionButton>
                 )}
                 <RowMenu label={`Mais ações de ${a.title}`} items={menuOf(a)} />
