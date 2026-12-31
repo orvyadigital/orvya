@@ -11,24 +11,29 @@ export type NavSubKey = `crm/${string}`;
 export const NAV_SUBKEYS: NavSubKey[] = CRM_PAGES.map(({ slug }): NavSubKey => `crm/${slug}`);
 export const isSubKey = (key: string): key is NavSubKey => key.startsWith('crm/');
 
-const MAIN_KEYS = [
+/** Todas as páginas, na sequência do "Mais" e do menu padrão. */
+const ALL_KEYS = [
   'calendar',
-  'inbox',
   'crm',
+  'crm/audiencias',
+  'crm/prazos',
+  'crm/tarefas',
+  'crm/eventos',
+  'inbox',
   'contacts',
-  'matters',
   'consultations',
-  'financial',
-  'charges',
+  'matters',
   'publications',
-  'documents',
   'signatures',
+  'documents',
   'calculations',
+  'charges',
+  'financial',
   'reports',
   'settings',
 ] as const;
-export type NavKey = (typeof MAIN_KEYS)[number] | NavSubKey;
-export const NAV_KEYS: readonly NavKey[] = [...MAIN_KEYS, ...NAV_SUBKEYS];
+export type NavKey = (typeof ALL_KEYS)[number] | NavSubKey;
+export const NAV_KEYS: readonly NavKey[] = ALL_KEYS;
 
 export interface NavLayout {
   top: NavKey[];
@@ -36,26 +41,6 @@ export interface NavLayout {
 }
 /** Lugar de um item: `top` (fixado no menu) ou `hidden` (só no "Mais"). */
 export type NavPlace = keyof NavLayout;
-
-/**
- * Todas as páginas, cada uma no assunto da função dela (31/12/2026, pedido do dono): são os assuntos do "Mais" e, em
- * sequência, a ordem do menu padrão.
- */
-export const NAV_CATALOG: { id: string; name: string; items: NavKey[] }[] = [
-  {
-    id: 'atividades',
-    name: 'Atividades',
-    items: ['calendar', 'crm', 'crm/audiencias', 'crm/prazos', 'crm/tarefas', 'crm/eventos'],
-  },
-  { id: 'clientes', name: 'Clientes', items: ['inbox', 'contacts', 'consultations'] },
-  {
-    id: 'juridico',
-    name: 'Jurídico',
-    items: ['matters', 'publications', 'signatures', 'documents', 'calculations'],
-  },
-  { id: 'financas', name: 'Finanças', items: ['charges', 'financial'] },
-  { id: 'gestao', name: 'Gestão', items: ['reports', 'settings'] },
-];
 
 /** Os menos usados no dia a dia começam só no "Mais". */
 const UNPINNED: NavKey[] = [
@@ -70,9 +55,9 @@ const UNPINNED: NavKey[] = [
   'consultations',
 ];
 
-/** O menu padrão de todas as contas: os itens mais usados fixados, na sequência dos assuntos. */
+/** O menu padrão de todas as contas: os itens mais usados fixados, na mesma sequência. */
 export const DEFAULT_NAV: NavLayout = {
-  top: NAV_CATALOG.flatMap(({ items }) => items).filter((key) => !UNPINNED.includes(key)),
+  top: NAV_KEYS.filter((key) => !UNPINNED.includes(key)),
   hidden: UNPINNED,
 };
 

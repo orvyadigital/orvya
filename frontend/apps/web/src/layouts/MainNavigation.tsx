@@ -48,7 +48,6 @@ import { APP_NAV_ICONS } from './navIcons';
 import {
   dropItem,
   isSubKey,
-  NAV_CATALOG,
   NAV_KEYS,
   NAV_SUBKEYS,
   neighbor,
@@ -141,7 +140,7 @@ function DropStart({ children }: { children: ReactNode }) {
 
 /**
  * Menu principal do escritório (31/12/2026, pedido do dono): o Início, os itens fixados, todos em sequência e sem grupos, e,
- * sempre à vista no fim, o "Mais", com todas as páginas por assunto. A pessoa fixa, desafixa e arrasta do jeito dela, e a
+ * sempre à vista no fim, o "Mais", com todas as páginas. A pessoa fixa, desafixa e arrasta do jeito dela, e a
  * escolha fica na conta (navLayout.ts). Quando não cabe, a lista rola.
  */
 export function MainNavigation() {
@@ -307,7 +306,6 @@ export function MainNavigation() {
   const confirm = useConfirm();
   const wide = useShellWide();
   const [customizing, setCustomizing] = useState(false);
-  const [category, setCategory] = useState(NAV_CATALOG[0].id);
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -369,13 +367,6 @@ export function MainNavigation() {
       </RowOptions>
     );
   };
-  // "Mais": todas as páginas por assunto, com o alfinete de fixar e desafixar.
-  const catalog = NAV_CATALOG.map(({ id, name, items: keys }) => ({
-    id,
-    label: name,
-    keys: keys.filter(shown),
-  })).filter(({ keys }) => keys.length > 0);
-  const current = catalog.find(({ id }) => id === category) ?? catalog[0];
   // O quadro de um tipo, desafixado, já marca o Kanban.
   const hiddenItems = nav.hidden.filter((key) => !isSubKey(key) && shown(key)).map((key) => items[key]);
   const pinToggle = (key: NavKey) => {
@@ -396,8 +387,7 @@ export function MainNavigation() {
       </DropdownMenuItem>
     );
   };
-  // A altura do assunto com mais linhas, para a lista não mudar de tamanho ao passar de um para outro (31/12/2026).
-  const moreRows = Math.max(catalog.length, ...catalog.map(({ keys }) => keys.length));
+  // "Mais": todas as páginas numa lista só, sem assuntos (31/12/2026, pedido do dono), com o alfinete de fixar e desafixar.
   const more = (
     <SidebarGroup className="px-0.5 pt-1 pb-0">
       <SidebarMenu>
@@ -407,7 +397,7 @@ export function MainNavigation() {
           <HoverMenu
             side={isMobile ? 'top' : 'right'}
             align={isMobile ? 'start' : 'end'}
-            className="w-[min(24rem,calc(100vw-1.5rem))]"
+            className="w-[min(16rem,calc(100vw-1.5rem))]"
             trigger={
               <SidebarMenuButton
                 className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
@@ -420,36 +410,12 @@ export function MainNavigation() {
               </SidebarMenuButton>
             }
           >
-            <div
-              className="grid grid-cols-[2fr_3fr]"
-              style={{ minHeight: `calc(${moreRows} * (var(--menu-option-height) + 2px) - 2px)` }}
-            >
-              <div className="flex min-w-0 flex-col gap-0.5 border-r border-border pr-1">
-                {catalog.map(({ id, label }) => (
-                  <DropdownMenuItem
-                    key={id}
-                    data-active={id === current?.id}
-                    className={cn(overflowItemClass, 'min-h-9')}
-                    onFocus={() => setCategory(id)}
-                    onSelect={(event) => {
-                      event.preventDefault();
-                      setCategory(id);
-                    }}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{label}</span>
-                    <ChevronRightIcon aria-hidden className="size-4! shrink-0" />
-                  </DropdownMenuItem>
-                ))}
+            {NAV_KEYS.filter(shown).map((key) => (
+              <div key={key} className="flex min-w-0 items-center gap-0.5">
+                {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
+                {pinToggle(key)}
               </div>
-              <div className="flex min-w-0 flex-col gap-0.5 pl-1">
-                {current?.keys.map((key) => (
-                  <div key={key} className="flex min-w-0 items-center gap-0.5">
-                    {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
-                    {pinToggle(key)}
-                  </div>
-                ))}
-              </div>
-            </div>
+            ))}
           </HoverMenu>
         </SidebarMenuItem>
       </SidebarMenu>

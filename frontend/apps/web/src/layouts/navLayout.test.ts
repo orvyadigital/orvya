@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import {
   DEFAULT_NAV,
   dropItem,
-  NAV_CATALOG,
   NAV_KEYS,
+  NAV_SUBKEYS,
   neighbor,
   pinItem,
   placeItem,
@@ -15,7 +15,7 @@ const all = (nav: typeof DEFAULT_NAV) => [...nav.top, ...nav.hidden];
 
 it('o padrão traz todos os itens, uma vez cada', () => {
   expect(all(DEFAULT_NAV).sort()).toEqual([...NAV_KEYS].sort());
-  expect(NAV_CATALOG.flatMap(({ items }) => items).sort()).toEqual([...NAV_KEYS].sort());
+  expect(NAV_KEYS).toEqual(expect.arrayContaining(NAV_SUBKEYS));
   expect(resolveNav(null)).toBe(DEFAULT_NAV);
 });
 
