@@ -201,22 +201,24 @@ export default function LoginPage() {
               {problems.form}
             </FieldError>
           )}
-          <Checkbox
-            id="remember"
-            label="Manter conectado neste aparelho"
-            checked={remember}
-            disabled={busy}
-            onCheckedChange={(checked) => setRemember(checked === true)}
-          />
+          <div className="access-row">
+            <Checkbox
+              id="remember"
+              label="Manter conectado"
+              checked={remember}
+              disabled={busy}
+              onCheckedChange={(checked) => setRemember(checked === true)}
+            />
+            <p className="access-help">
+              <Link to="/forgot-password" state={{ email }} onClick={() => preview?.go('forgot-email')}>
+                Esqueceu a senha?
+              </Link>
+            </p>
+          </div>
           <Button type="submit" size="lg" block loading={busy}>
             Entrar
           </Button>
         </form>
-        <p className="access-help">
-          <Link to="/forgot-password" state={{ email }} onClick={() => preview?.go('forgot-email')}>
-            Esqueceu a senha?
-          </Link>
-        </p>
         <AccessConsent action="Ao acessar" center />
       </AccessCard>
     </AccessPage>

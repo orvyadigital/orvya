@@ -28,6 +28,14 @@ export function AccessPage({
   size?: 'base' | 'xwide';
   brand?: AccessBrandTarget;
 }) {
+  // Sem a faixa que o app reserva para a barra de rolagem (global.css): o cinza e o topo vão até a borda.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.accessPage = '';
+    return () => {
+      delete root.dataset.accessPage;
+    };
+  }, []);
   return (
     <div className="access-page">
       <div className="access-shell">
