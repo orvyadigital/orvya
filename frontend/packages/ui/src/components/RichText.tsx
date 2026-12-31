@@ -456,10 +456,11 @@ export function FileDrop({
       )}
       <DropZone
         data-slot="file-drop-zone"
+        data-variant={variant === 'link' ? 'link' : undefined}
         data-active={active || undefined}
         className={cn(
           variant === 'link'
-            ? cn(buttonVariants({ variant: 'link', size: 'sm' }), 'cursor-pointer data-active:underline')
+            ? cn(buttonVariants({ variant: 'link', size: 'sm' }), 'cursor-pointer')
             : // Uma linha (desde 27/11/2026, como no modal da atividade): o texto em 14 px à esquerda, centralizado na altura, e
               // o ícone de envio de 16 px à direita, em cinza claro (escurece no hover e ao arrastar).
               'group cursor-pointer flex-row items-center justify-between gap-3 rounded-lg border border-dashed border-input px-4 py-4 text-left transition-colors outline-none hover:border-primary hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/30 data-active:border-primary data-active:bg-primary/5',

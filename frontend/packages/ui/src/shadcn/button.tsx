@@ -41,7 +41,7 @@ const buttonVariants = cva(
           'bg-transparent text-secondary-foreground hover:text-foreground aria-expanded:text-foreground',
         destructive:
           'bg-[color:var(--identity-danger)] text-[color:var(--identity-primary-foreground)] transition-opacity [&:hover:not([aria-disabled=true])]:opacity-80 aria-expanded:opacity-80',
-        link: 'text-primary hover:text-primary-text-hover',
+        link: 'text-primary',
         'icon-link': 'rounded-control-md text-primary hover:text-blue-500 dark:hover:text-blue-200',
       },
       size: {

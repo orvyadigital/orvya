@@ -154,7 +154,7 @@ export function ActivityAttachments({
           {upload.isPending ? (
             <Spinner label="Enviando anexos" />
           ) : (
-            // Só texto, no azul primário, sem fundo: o hover escurece o texto (desde 29/11/2026).
+            // Só texto, no azul primário, sem fundo, com o sublinhado dos títulos das listas no hover (31/12/2026).
             <FileDrop
               variant="link"
               files={[]}
