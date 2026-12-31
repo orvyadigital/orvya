@@ -454,7 +454,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
         data-app-header=""
         className="sticky -top-14 z-30 border-0 border-b border-solid border-border bg-background lg:hidden"
       >
-        <div className="flex flex-wrap items-center gap-x-3 px-[clamp(1rem,4.5vw,6rem)]">
+        <div className="flex flex-wrap items-center gap-x-3 px-[clamp(1rem,3.5vw,4.5rem)]">
           <Brand home={home} />
           <IconButton
             label="Buscar ou ir para"
@@ -509,7 +509,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
       </header>
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetContent side="top" className="rounded-b-2xl px-[clamp(1rem,4.5vw,6rem)] pt-2 pb-4">
+        <SheetContent side="top" className="rounded-b-2xl px-[clamp(1rem,3.5vw,4.5rem)] pt-2 pb-4">
           <SheetTitle className="flex h-11 items-center text-xs font-medium tracking-wider text-(--sa-faint) uppercase">
             Mais
           </SheetTitle>
@@ -524,7 +524,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
       <main
         id="conteudo"
         tabIndex={-1}
-        className="mx-auto w-full max-w-[120rem] min-w-0 flex-1 px-[clamp(1rem,4.5vw,6rem)] pt-6 pb-12 outline-none lg:pt-8 has-[>[data-full-bleed]]:max-w-none has-[>[data-full-bleed]]:p-0"
+        className="mx-auto w-full max-w-[120rem] min-w-0 flex-1 p-[clamp(1rem,3.5vw,4.5rem)] outline-none has-[>[data-full-bleed]]:max-w-none has-[>[data-full-bleed]]:p-0"
       >
         <RecoveryBoundary>
           <Suspense fallback={<RouteProgress />}>
