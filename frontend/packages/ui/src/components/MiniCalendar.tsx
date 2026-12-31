@@ -252,15 +252,24 @@ function ClockField({
   );
 }
 
+/**
+ * Largura do seletor com campos: a do mês (7 dias de 32 px e as margens), com folga para a barra de rolagem. Sem ela, a
+ * largura natural dos campos de texto alargava o painel.
+ */
+const pickerWidth = 'w-64 max-w-full';
+
 /** Campos no alto do seletor, separados do mês por uma divisória. */
 function Fields({ children }: { children: ReactNode }) {
   return <div className="grid gap-2 border-b border-border p-3">{children}</div>;
 }
 
-/** "Aplicar" só em texto, como nos modais (styles/global.css, `data-text-actions`). */
+/** "Aplicar" só em texto, como nos modais (styles/global.css, `data-text-actions`). Fica à vista se o painel rolar. */
 function ApplyRow({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) {
   return (
-    <div data-text-actions="" className="flex justify-end border-t border-border px-3 py-2">
+    <div
+      data-text-actions=""
+      className="sticky bottom-0 z-20 flex justify-end border-t border-border bg-popover px-3 py-2"
+    >
       <Button type="button" size="xs" disabled={disabled} onClick={onClick}>
         Aplicar
       </Button>
@@ -343,7 +352,7 @@ export function MiniCalendar({
   const typed = !!draft && draft !== value && !outsideLimits(draft) ? draft : null;
   const applyTyped = () => typed && onSelect(typed);
   return (
-    <div className={cn('max-w-full select-none', fill ? 'w-full' : 'w-fit')}>
+    <div className={cn('max-w-full select-none', editable ? pickerWidth : fill ? 'w-full' : 'w-fit')}>
       {editable && (
         <Fields>
           <DayField label="Data" value={draft} onChange={setDraft} onSubmit={applyTyped} />
@@ -355,7 +364,7 @@ export function MiniCalendar({
             large
               ? '[--cell-size:--spacing(8)] min-[360px]:[--cell-size:--spacing(9)] p-3'
               : 'px-3 py-2 [--cell-size:--spacing(8)]',
-            fill && 'mx-auto w-fit',
+            (fill || editable) && 'mx-auto w-fit',
           )}
           classNames={large ? LG_CLASS_NAMES : CLASS_NAMES}
           mode="single"
@@ -457,7 +466,7 @@ export function DateTimeCalendar({
     if (canApply && day) onApply(day, times);
   };
   return (
-    <div className="w-fit max-w-full">
+    <div className={pickerWidth}>
       <Fields>
         <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] gap-2">
           <DayField label="Data" value={day} onChange={setDay} onSubmit={apply} />
@@ -574,7 +583,7 @@ export function PeriodCalendar({
     if (isComplete(draft) && isOrdered(draft)) onApply(draft);
   };
   return (
-    <div className="w-fit max-w-full">
+    <div className={pickerWidth}>
       <Fields>
         {!draft.allDay && (
           <div className="grid grid-cols-2 gap-2">
