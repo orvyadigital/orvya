@@ -23,6 +23,7 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
 import { ErrorCard, TenantLink, type AdminPage } from '../../ui';
+import { ClientCredentialsFields } from './ClientCredentialsFields';
 import { useIntegrationMutation, type Integrations, type StorageView } from './shared';
 
 const ACCOUNT_STATUS_LABEL: Record<string, string> = {
@@ -382,38 +383,15 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
           ]}
         />
       </Field>
-      <Field
-        label="Client ID"
-        required
-        htmlFor="gg-id"
-        error={clientId && !idOk ? 'O Client ID termina em .apps.googleusercontent.com.' : null}
-      >
-        <TextInput
-          id="gg-id"
-          autoComplete="off"
-          value={clientId}
-          onChange={(e) => setClientId(e.target.value)}
-          invalid={!!clientId && !idOk}
-        />
-      </Field>
-      <Field
-        label="Client Secret"
-        required={!current.secretMasked}
-        htmlFor="gg-secret"
-        hint={
-          current.secretMasked
-            ? 'Deixe em branco para manter o atual.'
-            : 'Guardado cifrado; nunca é exibido novamente.'
-        }
-      >
-        <TextInput
-          id="gg-secret"
-          type="password"
-          autoComplete="new-password"
-          value={clientSecret}
-          onChange={(e) => setSecret(e.target.value)}
-        />
-      </Field>
+      <ClientCredentialsFields
+        idPrefix="gg"
+        clientId={clientId}
+        onClientId={setClientId}
+        invalidId={!idOk ? 'O Client ID termina em .apps.googleusercontent.com.' : null}
+        secret={clientSecret}
+        onSecret={setSecret}
+        secretSaved={!!current.secretMasked}
+      />
     </FormModal>
   );
 }
@@ -458,40 +436,16 @@ export function OdsignModal({ current, onClose }: { current: Integrations['odsig
           ['URL dos eventos (--events-url)', <code className="break-all">{current.eventsUrl}</code>],
         ]}
       />
-      <Field
-        label="Client ID"
-        required
-        htmlFor="ods-id"
-        error={
-          clientId && !idOk ? 'Copie o client_id exibido pelo php artisan oauth:client do ODSign.' : null
-        }
-      >
-        <TextInput
-          id="ods-id"
-          autoComplete="off"
-          value={clientId}
-          onChange={(e) => setClientId(e.target.value)}
-          invalid={!!clientId && !idOk}
-        />
-      </Field>
-      <Field
-        label="Client Secret"
-        required={!current.secretMasked}
-        htmlFor="ods-secret"
-        hint={
-          current.secretMasked
-            ? 'Deixe em branco para manter o atual.'
-            : 'Começa com odcs_. Guardado cifrado; nunca é exibido novamente.'
-        }
-      >
-        <TextInput
-          id="ods-secret"
-          type="password"
-          autoComplete="new-password"
-          value={clientSecret}
-          onChange={(e) => setSecret(e.target.value)}
-        />
-      </Field>
+      <ClientCredentialsFields
+        idPrefix="ods"
+        clientId={clientId}
+        onClientId={setClientId}
+        invalidId={!idOk ? 'Copie o client_id exibido pelo php artisan oauth:client do ODSign.' : null}
+        secret={clientSecret}
+        onSecret={setSecret}
+        secretSaved={!!current.secretMasked}
+        secretHint="Começa com odcs_. Guardado cifrado; nunca é exibido novamente."
+      />
       <Field
         label="Segredo dos eventos do aplicativo"
         htmlFor="ods-events"

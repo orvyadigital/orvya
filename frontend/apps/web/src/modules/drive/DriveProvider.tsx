@@ -3,19 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSourcesProvider, useToast, type FileSource, type FileSourceRequest } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import type { PersonalAccount } from '../connections/PersonalAccountCard';
 import { usePersonalConnect } from '../connections/usePersonalConnect';
 import { DriveIcon } from './DriveIcon';
 import { formatOf, pickerMimeTypes } from './formats';
 import { openDrivePicker, type DriveItem, type PickerSession } from './picker';
 
-export interface DriveStatus {
-  enabled: boolean;
-  connected: boolean;
-  status: 'ACTIVE' | 'RECONNECT_REQUIRED' | null;
-  email: string | null;
-  name: string | null;
-  connectedAt: string | null;
-}
 export type DriveSaveInput = { documentId: string } | { envelopeId: string; kind: string };
 interface Saved {
   id: string;
@@ -27,7 +20,7 @@ interface Saved {
 interface Drive {
   /** O Google Drive está ligado na plataforma: sem isso, nada dele aparece no app. */
   enabled: boolean;
-  status: DriveStatus | null;
+  status: PersonalAccount | null;
   /** Conecta a conta da pessoa. Chame no clique. */
   connect: () => Promise<boolean>;
   connecting: boolean;
@@ -58,7 +51,8 @@ const OFF: Drive = {
 const DriveContext = createContext<Drive>(OFF);
 export const useDrive = () => useContext(DriveContext);
 
-const fetchStatus = (signal?: AbortSignal) => api.get<DriveStatus>('/drive/status', undefined, { signal });
+const fetchStatus = (signal?: AbortSignal) =>
+  api.get<PersonalAccount>('/drive/status', undefined, { signal });
 const startConnection = () => api.post<{ url: string }>('/drive/connect');
 /** A conta precisa ser conectada de novo: a tela oferece isso no próprio aviso. */
 const needsConnection = (e: unknown) =>
@@ -123,7 +117,7 @@ function Provider({ children }: { children: ReactNode }) {
       ensure,
       disconnect: async () => {
         try {
-          qc.setQueryData(STATUS_KEY, await api.del<DriveStatus>('/drive/connection'));
+          qc.setQueryData(STATUS_KEY, await api.del<PersonalAccount>('/drive/connection'));
           toast.success('Google Drive desconectado.');
         } catch (e) {
           failed(e);

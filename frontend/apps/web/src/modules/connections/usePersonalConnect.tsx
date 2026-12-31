@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, ModalActions, useToast } from '@orvya/ui';
+import { useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
+import { ConnectWaitModal, popupFeatures } from './popup';
 
 /** Canal entre a página de volta (/app/conexao/:service) e a tela que abriu a janela. */
 export const CONNECTIONS_CHANNEL = 'orvya:conexoes';
@@ -22,13 +23,6 @@ export const CONNECTION_RESULTS: Record<string, string> = {
 
 const POLL_MS = 3000;
 const MAX_WAIT_MS = 10 * 60 * 1000;
-
-function popupFeatures() {
-  const [width, height] = [520, 720];
-  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
-  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
-  return `popup,width=${width},height=${height},left=${left},top=${top}`;
-}
 
 /**
  * Conexão da conta da própria pessoa num serviço, por janela. `connect` precisa ser chamado no clique: a janela abre em
@@ -125,26 +119,13 @@ export function usePersonalConnect({
   useEffect(() => () => pending.current?.(false), []);
 
   const dialog = (
-    <Modal
-      open={!!url}
-      onClose={() => settle('desistiu')}
-      title={`Conclua a conexão na janela do ${name}`}
-      description="Entre na sua conta e permita o acesso. Esta tela segue sozinha quando você terminar."
-      size="narrow"
-      footer={
-        <ModalActions
-          onCancel={() => settle('desistiu')}
-          confirmLabel="Abrir de novo"
-          onConfirm={() => {
-            if (url) window.open(url, `orvya-${service}`, popupFeatures());
-          }}
-        />
-      }
-    >
-      <p className="m-0 text-sm text-muted-foreground">
-        Não encontrou a janela? Ela pode ter ficado atrás desta.
-      </p>
-    </Modal>
+    <ConnectWaitModal
+      name={name}
+      description="Entre na sua conta e permita o acesso."
+      url={url}
+      windowName={`orvya-${service}`}
+      onCancel={() => settle('desistiu')}
+    />
   );
   return { connect, busy, dialog };
 }

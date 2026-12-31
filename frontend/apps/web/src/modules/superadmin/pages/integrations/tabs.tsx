@@ -64,17 +64,17 @@ export function RemovalModal({
 
 /**
  * Rodapé das integrações por Client ID e Client Secret: configurar, testar e remover. É uma função, e não um
- * componente, para o `Card` enxergar quando não há ação a mostrar e dispensar o rodapé.
+ * componente, para o `Card` enxergar quando não há ação a mostrar e dispensar o rodapé. `test` null: o teste fica fora dele.
  */
-const credentialsFooter = (
-  item: Integrations['google'] | Integrations['odsign'],
-  test: IntegrationTest,
+export const credentialsFooter = (
+  item: Pick<Integrations['google'], 'source' | 'clientId'>,
+  test: IntegrationTest | null,
   canWrite: boolean,
   onOpen: (modal: 'edit' | 'remove') => void,
 ) => (
   <>
     {canWrite && item.source !== 'env' && <Button onClick={() => onOpen('edit')}>Configurar</Button>}
-    {item.clientId && (
+    {test && item.clientId && (
       <Button variant="outline" loading={test.pending} onClick={() => test.run(undefined)}>
         Testar credenciais
       </Button>

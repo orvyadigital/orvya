@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Modal, useToast, ModalActions } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
+import { ConnectWaitModal, popupFeatures } from '@/modules/connections/popup';
 import { ODSIGN_KEY, type OdsignAttempt } from './api';
 
 /** Conectar, criar conta no ODSign (cadastro direto) ou trocar de conta (login de novo). */
@@ -14,15 +15,6 @@ export const CONNECT_MESSAGE = 'odsign:oauth';
 const WINDOW_NAME = 'odsign-connect';
 const POLL_MS = 2000;
 const MAX_WAIT_MS = 10 * 60 * 1000;
-
-/** Janela de 520 × 720, centralizada sobre a do Orvya. */
-function popupFeatures() {
-  const width = 520;
-  const height = 720;
-  const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - width) / 2));
-  const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - height) / 2));
-  return `popup,width=${width},height=${height},left=${left},top=${top}`;
-}
 
 /**
  * "Conectar com ODSign" no estilo do Entrar com o Google: a janela abre em branco no próprio clique (o navegador não
@@ -176,27 +168,14 @@ export function useOdsignConnect() {
 
   const dialogs = (
     <>
-      <Modal
-        open={!!waiting}
-        onClose={() => void cancel()}
-        title="Conclua a conexão na janela do ODSign"
-        description="Entre no ODSign (ou crie a conta) e clique em Permitir. Esta tela segue sozinha quando você terminar."
-        size="narrow"
-        footer={
-          <ModalActions
-            onCancel={() => void cancel()}
-            cancelLoading={deciding}
-            confirmLabel="Abrir de novo"
-            onConfirm={() => {
-              if (waiting) window.open(waiting.url, WINDOW_NAME, popupFeatures());
-            }}
-          />
-        }
-      >
-        <p className="m-0 text-sm text-muted-foreground">
-          Não encontrou a janela? Ela pode ter ficado atrás desta.
-        </p>
-      </Modal>
+      <ConnectWaitModal
+        name="ODSign"
+        description="Entre no ODSign (ou crie a conta) e clique em Permitir."
+        url={waiting?.url ?? null}
+        windowName={WINDOW_NAME}
+        canceling={deciding}
+        onCancel={() => void cancel()}
+      />
       <Modal
         open={!!confirming}
         onClose={() => void cancel()}

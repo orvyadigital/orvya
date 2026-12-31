@@ -37,15 +37,18 @@ const SETTINGS: Record<IntegrationKey, ReactNode> = {
   outlook: <CalendarSettings calendar="outlook" />,
 };
 
-/** Situação de cada conexão. Sem conexão (ou enquanto carrega), nenhuma. */
-function useIntegrationStatus(): Record<IntegrationKey, Status> {
+/** Situação de cada conexão. Sem conexão (ou enquanto carrega), nenhuma. Na página de uma, só a dela é consultada. */
+function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
   const perms = usePerms();
+  const wanted = (...keys: IntegrationKey[]) => !only || keys.some((key) => key === only);
   // Sem acesso ao financeiro ou às configurações, a API recusaria (403): nem consulta.
-  const accounts = useAccounts(perms.can('financial.access')).data ?? [];
-  const numbers = useConnections(useWhatsAppEnabled() && perms.can('admin.access')).data?.items.filter(
-    (c) => c.status !== 'DISCONNECTED',
-  );
-  const odsign = useOdsignConnection(useOdsignEnabled()).data;
+  const accounts = useAccounts(wanted('asaas', 'efi') && perms.can('financial.access')).data ?? [];
+  const whatsapp = useWhatsAppEnabled();
+  const numbers = useConnections(
+    wanted('whatsapp') && whatsapp && perms.can('admin.access'),
+  ).data?.items.filter((c) => c.status !== 'DISCONNECTED');
+  const odsignEnabled = useOdsignEnabled();
+  const odsign = useOdsignConnection(wanted('odsign') && odsignEnabled).data;
   const drive = useDrive().status;
   const chatgpt = useChatgptStatus().data;
 
@@ -133,7 +136,7 @@ export default function IntegrationsPage() {
   const { item } = useParams();
   const admin = usePerms().can('admin.access');
   const items = useIntegrations();
-  const status = useIntegrationStatus();
+  const status = useIntegrationStatus(item);
   const drive = useDrive().status;
   const chatgptLoading = useChatgptStatus().isLoading;
   const driveLoading = useIsFetching({ queryKey: DRIVE_KEY }) > 0 && !drive;

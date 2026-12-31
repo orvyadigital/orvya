@@ -1,99 +1,40 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Button, Card, DescriptionList, Field, FormModal, Skeleton, TextInput } from '@orvya/ui';
+import { DescriptionList, Field, FormModal, TextInput } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { ErrorCard, useSaPerms } from '../../ui';
-import { code, lastTestLabel, useIntegrationMutation } from './shared';
-import { RemovalModal } from './tabs';
+import { ClientCredentialsFields } from './ClientCredentialsFields';
+import { PersonalAppPanel, personalAppPath, type PersonalApp } from './PersonalAppPanel';
+import { code, useIntegrationMutation } from './shared';
 
-interface DriveConfig {
-  source: 'env' | 'db' | null;
-  enabled: boolean;
-  active: boolean;
-  clientId: string | null;
-  secretMasked: string | null;
+interface DriveApp extends PersonalApp {
   apiKeyMasked: string | null;
   projectNumber: string | null;
-  redirectUri: string;
   javascriptOrigin: string;
-  scopes: string[];
-  lastTest: { ok: boolean; at: string; error?: string } | null;
-  connections: { active: number; reconnect: number };
 }
-const PATH = '/superadmin/integrations/google-drive';
 
 /** Integrações › Google Drive: o aplicativo do Orvya no Google Cloud, que as pessoas dos escritórios autorizam. */
-export function DrivePanel() {
-  const perms = useSaPerms();
-  const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
-  const q = useQuery({
-    queryKey: ['sa', 'integrations', 'google-drive'],
-    queryFn: ({ signal }) => api.get<DriveConfig>(PATH, undefined, { signal }),
-  });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
-  if (!q.data) return <Skeleton count={6} height={22} />;
-  const d = q.data;
-  return (
-    <>
-      <Card
-        title="Configuração"
-        rows={[
-          [
-            'Situação',
-            d.active ? 'Disponível nos escritórios' : d.clientId ? 'Desligado' : 'Não configurado',
-          ],
-          ['Pessoas conectadas', d.connections.active],
-          ['Precisam reconectar', d.connections.reconnect],
-          ['Último teste', lastTestLabel(d.lastTest)],
-          [
-            'Origem',
-            d.source === 'env' ? 'Servidor (GOOGLE_DRIVE_CLIENT_ID)' : d.source === 'db' ? 'Painel' : '—',
-          ],
-          ['Client ID', code(d.clientId)],
-          ['Client Secret', d.secretMasked ?? '—'],
-          ['Chave de API', d.apiKeyMasked ?? '—'],
-          ['Número do projeto', code(d.projectNumber)],
-          ['URI de redirecionamento', code(d.redirectUri)],
-          ['Origem JavaScript', code(d.javascriptOrigin)],
-          ['Escopos', d.scopes.join(', ')],
-        ]}
-        footer={
-          perms.canWrite && d.source !== 'env' ? (
-            <>
-              <Button onClick={() => setModal('edit')}>Configurar</Button>
-              {d.source === 'db' && (
-                <Button variant="destructive" onClick={() => setModal('remove')}>
-                  Remover
-                </Button>
-              )}
-            </>
-          ) : undefined
-        }
-      />
-      {modal === 'edit' && <DriveModal current={d} onClose={() => setModal(null)} />}
-      <RemovalModal
-        open={modal === 'remove'}
-        onClose={() => setModal(null)}
-        path={PATH}
-        loading="Removendo o Google Drive…"
-        success="Google Drive desligado e credenciais removidas."
-        title="Remover o Google Drive?"
-      >
-        O Google Drive deixa de aparecer nos escritórios. As contas conectadas e as pastas vinculadas voltam
-        se as mesmas credenciais forem configuradas de novo.
-      </RemovalModal>
-    </>
-  );
-}
+export const DrivePanel = () => (
+  <PersonalAppPanel<DriveApp>
+    service="google-drive"
+    name="Google Drive"
+    env="GOOGLE_DRIVE_CLIENT_ID"
+    rows={(d) => [
+      ['Chave de API', d.apiKeyMasked ?? '—'],
+      ['Número do projeto', code(d.projectNumber)],
+      ['Origem JavaScript', code(d.javascriptOrigin)],
+    ]}
+    removal="O Google Drive deixa de aparecer nos escritórios. As contas conectadas e as pastas vinculadas voltam se as mesmas credenciais forem configuradas de novo."
+    editor={DriveModal}
+  />
+);
 
-function DriveModal({ current, onClose }: { current: DriveConfig; onClose: () => void }) {
+function DriveModal({ current, onClose }: { current: DriveApp; onClose: () => void }) {
   const [clientId, setClientId] = useState(current.clientId ?? '');
   const [clientSecret, setSecret] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [projectNumber, setProject] = useState(current.projectNumber ?? '');
   const m = useIntegrationMutation(
     () =>
-      api.put(PATH, {
+      api.put(personalAppPath('google-drive'), {
         enabled: current.clientId ? current.enabled : true,
         clientId: clientId.trim(),
         clientSecret: clientSecret.trim() || null,
@@ -104,7 +45,6 @@ function DriveModal({ current, onClose }: { current: DriveConfig; onClose: () =>
   );
   const idOk = /^[\w.-]+\.apps\.googleusercontent\.com$/.test(clientId.trim());
   const projectOk = /^\d{6,20}$/.test(projectNumber.trim());
-  const keep = 'Deixe em branco para manter o atual.';
   return (
     <FormModal
       open
@@ -131,39 +71,24 @@ function DriveModal({ current, onClose }: { current: DriveConfig; onClose: () =>
           ['Origem JavaScript autorizada', <code className="break-all">{current.javascriptOrigin}</code>],
         ]}
       />
-      <Field
-        label="Client ID"
-        required
-        htmlFor="gd-id"
-        error={clientId && !idOk ? 'O Client ID termina em .apps.googleusercontent.com.' : null}
-      >
-        <TextInput
-          id="gd-id"
-          autoComplete="off"
-          value={clientId}
-          onChange={(e) => setClientId(e.target.value)}
-          invalid={!!clientId && !idOk}
-        />
-      </Field>
-      <Field
-        label="Client Secret"
-        required={!current.secretMasked}
-        htmlFor="gd-secret"
-        hint={current.secretMasked ? keep : 'Guardado cifrado; nunca é exibido novamente.'}
-      >
-        <TextInput
-          id="gd-secret"
-          type="password"
-          autoComplete="new-password"
-          value={clientSecret}
-          onChange={(e) => setSecret(e.target.value)}
-        />
-      </Field>
+      <ClientCredentialsFields
+        idPrefix="gd"
+        clientId={clientId}
+        onClientId={setClientId}
+        invalidId={!idOk ? 'O Client ID termina em .apps.googleusercontent.com.' : null}
+        secret={clientSecret}
+        onSecret={setSecret}
+        secretSaved={!!current.secretMasked}
+      />
       <Field
         label="Chave de API"
         required={!current.apiKeyMasked}
         htmlFor="gd-key"
-        hint={current.apiKeyMasked ? keep : 'Abre a janela de escolha de arquivos.'}
+        hint={
+          current.apiKeyMasked
+            ? 'Deixe em branco para manter a atual.'
+            : 'Abre a janela de escolha de arquivos.'
+        }
       >
         <TextInput
           id="gd-key"

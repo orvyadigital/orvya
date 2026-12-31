@@ -1,17 +1,9 @@
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import type { PersonalAccount } from '@/modules/connections/PersonalAccountCard';
 import { STATUS_KEY } from '../api';
 
-export interface ChatgptStatus {
-  /** Ligado na plataforma e no escritório, e a pessoa pode usar a IA: sem isso, nada do ChatGPT aparece. */
-  enabled: boolean;
-  connected: boolean;
-  status: 'ACTIVE' | 'RECONNECT_REQUIRED' | null;
-  email: string | null;
-  name: string | null;
-  connectedAt: string | null;
-}
 export interface ChatgptModels {
   models: { id: string; name: string }[];
   model: string;
@@ -24,7 +16,7 @@ export const CHATGPT_STATUS_KEY = [...STATUS_KEY, 'chatgpt'] as const;
 export const CHATGPT_MODELS_KEY = [...CHATGPT_KEY, 'models'] as const;
 
 export const fetchChatgptStatus = (signal?: AbortSignal) =>
-  api.get<ChatgptStatus>('/chatgpt/status', undefined, { signal });
+  api.get<PersonalAccount>('/chatgpt/status', undefined, { signal });
 
 /** A conta do ChatGPT de quem está no app. */
 export function useChatgptStatus() {
