@@ -635,7 +635,7 @@ export function MainNavigation() {
         aria-label={label}
         title={text ? undefined : label}
         className={
-          text ? 'justify-between pr-1.75!' : 'size-(--menu-option-height) shrink-0 justify-center p-0!'
+          text ? cn(overflowItemClass, 'pr-1.75!') : 'size-(--menu-option-height) shrink-0 justify-center p-0!'
         }
         onSelect={(event) => {
           event.preventDefault();
@@ -643,7 +643,8 @@ export function MainNavigation() {
           else void saveNav(pinItem(nav, key));
         }}
       >
-        {text && <span className="min-w-0 truncate">{label}</span>}
+        {text && items[key].icon}
+        {text && <span className="min-w-0 flex-1 truncate">{label}</span>}
         <PinIcon pinned={pinned} className="size-4.5! text-foreground" />
       </DropdownMenuItem>
     );
