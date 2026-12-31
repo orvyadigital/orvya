@@ -56,7 +56,7 @@ class OfficeLlmClient implements OfficeLlm
     public const CACHE_BREAK = "\n\n<!-- captain:cache -->\n\n";
 
     /** Voltas ao modelo por resposta: analisar um processo e redigir a peça passa por andamentos, documentos, base e modelo. */
-    private const MAX_TURNS = 16;
+    public const MAX_TURNS = 16;
 
     /** Páginas citadas listadas no fim da resposta. */
     private const MAX_SOURCES = 8;
@@ -141,7 +141,7 @@ class OfficeLlmClient implements OfficeLlm
      *
      * @return string|list<array<string, mixed>>
      */
-    public static function resultContent(mixed $result): string|array
+    private static function resultContent(mixed $result): string|array
     {
         $file = is_array($result) && is_array($result['__anexo'] ?? null) ? $result['__anexo'] : null;
         if ($file === null) {
@@ -407,19 +407,8 @@ class OfficeLlmClient implements OfficeLlm
                 return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h];
             }
             $msgs[] = ['role' => 'assistant', 'content' => $content];
-            $results = [];
-            $pending = [];
-            foreach ($calls as $c) {
-                $used[] = (string) $c['name'];
-                $input = is_array($c['input'] ?? null) ? $c['input'] : [];
-                try {
-                    $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => self::resultContent($execute((string) $c['name'], $input))];
-                } catch (ToolApprovalRequired $needsApproval) {
-                    $pending[] = ['id' => (string) $c['id'], 'name' => (string) $c['name'], 'input' => $input, 'summary' => $needsApproval->summary, 'detail' => $needsApproval->detail];
-                } catch (Throwable $t) {
-                    $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => 'Erro: '.$t->getMessage(), 'is_error' => true];
-                }
-            }
+            array_push($used, ...array_map(strval(...), array_column($calls, 'name')));
+            [$results, $pending] = self::runTools($calls, $execute);
             // Alguma ferramenta desta volta altera dados: a execução para e volta ao chamador com o que já tem. A
             // Messages API exige um resultado para cada pedido da volta, então a volta inteira só segue depois de a
             // pessoa decidir — e é por isso que os resultados já calculados vão junto, em vez de serem refeitos.
@@ -435,6 +424,29 @@ class OfficeLlmClient implements OfficeLlm
 
         $message = 'O Orvya IA usou ferramentas demais nesta pergunta. Reformule de forma mais específica.';
         throw new OfficeLlmException('UPSTREAM', $message, $message);
+    }
+
+    /**
+     * Executa os pedidos de ferramenta de uma volta. A que altera dados não roda: fica à espera da autorização da pessoa.
+     *
+     * @param  list<array<string, mixed>>  $calls
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>} blocos `tool_result` e alterações a autorizar
+     */
+    public static function runTools(array $calls, callable $execute): array
+    {
+        [$results, $pending] = [[], []];
+        foreach ($calls as $c) {
+            $input = is_array($c['input'] ?? null) ? $c['input'] : [];
+            try {
+                $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => self::resultContent($execute((string) $c['name'], $input))];
+            } catch (ToolApprovalRequired $needsApproval) {
+                $pending[] = ['id' => (string) $c['id'], 'name' => (string) $c['name'], 'input' => $input, 'summary' => $needsApproval->summary, 'detail' => $needsApproval->detail];
+            } catch (Throwable $t) {
+                $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => 'Erro: '.$t->getMessage(), 'is_error' => true];
+            }
+        }
+
+        return [$results, $pending];
     }
 
     /**

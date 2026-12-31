@@ -5,9 +5,9 @@ namespace App\Modules\Captain\Chatgpt;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Controller;
+use App\Core\Services\PersonalOauth;
 use App\Core\Validation\Z;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /** ChatGPT de cada pessoa: conectar, escolher o modelo e desconectar. */
 class ChatgptController extends Controller
@@ -29,9 +29,7 @@ class ChatgptController extends Controller
     #[PublicRoute]
     public function callback(Request $request)
     {
-        return new RedirectResponse(rtrim((string) config('orvya.app_url'), '/').$this->connections->callback($request->query->all()), 302, [
-            'Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer', 'Cross-Origin-Opener-Policy' => 'unsafe-none',
-        ]);
+        return PersonalOauth::redirect($this->connections->callback($request->query->all()));
     }
 
     #[HttpCode(200)]

@@ -6,7 +6,6 @@ use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\ToolInputStream;
-use App\Modules\Captain\Tools\ToolApprovalRequired;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -21,12 +20,10 @@ class ChatgptLlm
 {
     private const NAMESPACE = 'orvya';
 
-    private const MAX_TURNS = 16;
-
     /** Quem responde é o ChatGPT da pessoa: as instruções do escritório valem, o nome não. */
     private const IDENTITY = 'Nesta conversa você responde pela conta do ChatGPT da própria pessoa, dentro do Orvya. Se perguntarem quem você é, diga que é o ChatGPT; não se apresente como Orvya IA. Se as instruções citarem uma ferramenta que você não tem, siga sem ela.';
 
-    /** Quem escreveu uma resposta guardada, pelo modelo dela: o ChatGPT da pessoa ou o Orvya IA. */
+    /** Quem escreveu uma resposta guardada, pelo modelo dela: o ChatGPT da pessoa ou o Orvya IA (a mesma regra de `engineOf`, em captain/brand.tsx). */
     public static function engineOf(?string $model): ?string
     {
         return $model === null ? null : (str_starts_with($model, 'claude') ? 'orvya' : 'chatgpt');
@@ -57,7 +54,7 @@ class ChatgptLlm
         $usage = ['inputTokens' => 0, 'outputTokens' => 0, 'cacheReadTokens' => 0];
         $transcript = [];
         try {
-            for ($turn = 0; $turn < self::MAX_TURNS; $turn++) {
+            for ($turn = 0; $turn < OfficeLlmClient::MAX_TURNS; $turn++) {
                 [$emitted, $stopped] = [false, false];
                 $request = $body + ['input' => self::input($msgs)];
                 $bearer = $token(null);
@@ -90,18 +87,8 @@ class ChatgptLlm
                     return $result;
                 }
                 $msgs[] = ['role' => 'assistant', 'content' => $res['content']];
-                [$results, $pending] = [[], []];
-                foreach ($calls as $c) {
-                    $used[] = $c['name'];
-                    $input = (array) $c['input'];
-                    try {
-                        $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => OfficeLlmClient::resultContent($execute($c['name'], $input))];
-                    } catch (ToolApprovalRequired $needsApproval) {
-                        $pending[] = ['id' => $c['id'], 'name' => $c['name'], 'input' => $input, 'summary' => $needsApproval->summary, 'detail' => $needsApproval->detail];
-                    } catch (Throwable $t) {
-                        $results[] = ['type' => 'tool_result', 'tool_use_id' => $c['id'], 'content' => 'Erro: '.$t->getMessage(), 'is_error' => true];
-                    }
-                }
+                array_push($used, ...array_column($calls, 'name'));
+                [$results, $pending] = OfficeLlmClient::runTools($calls, $execute);
                 if ($pending !== []) {
                     return $result + ['paused' => true, 'transcript' => $msgs, 'results' => $results, 'pending' => $pending];
                 }

@@ -50,9 +50,4 @@ final class Schemas
             'projectNumber' => Z::string()->trim()->regex('/^\d{6,20}$/D', 'O número do projeto só tem algarismos.'),
         ]);
     }
-
-    public static function enabled(): Schema
-    {
-        return Z::object(['enabled' => Z::boolean()]);
-    }
 }

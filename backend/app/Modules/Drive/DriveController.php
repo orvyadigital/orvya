@@ -6,9 +6,9 @@ use App\Core\Context\Ctx;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\PublicRoute;
 use App\Core\Http\Controller;
+use App\Core\Services\PersonalOauth;
 use App\Core\Services\RateLimitService;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /** Google Drive no app: a conexão de cada pessoa, os arquivos e a pasta dos cadastros. */
 class DriveController extends Controller
@@ -35,9 +35,7 @@ class DriveController extends Controller
     #[PublicRoute]
     public function callback(Request $request)
     {
-        return new RedirectResponse(rtrim((string) config('orvya.app_url'), '/').$this->connections->callback($request->query->all()), 302, [
-            'Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer', 'Cross-Origin-Opener-Policy' => 'unsafe-none',
-        ]);
+        return PersonalOauth::redirect($this->connections->callback($request->query->all()));
     }
 
     #[HttpCode(200)]

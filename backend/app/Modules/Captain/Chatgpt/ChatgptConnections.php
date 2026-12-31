@@ -28,20 +28,18 @@ class ChatgptConnections
 {
     private const SERVICE = 'chatgpt';
 
-    public const RESULT_PATH = '/app/conexao/chatgpt';
-
     public function __construct(private ChatgptPlatform $platform, private PersonalOauth $oauth, private OfficePolicy $policy, private AuditService $audit) {}
 
-    /** Quem acessa como outra pessoa nunca usa a conta dela; e só conecta quem pode usar a IA no escritório. */
+    /** Ligado na plataforma, e para a própria pessoa, se ela pode usar a IA no escritório. */
     private function available(): bool
     {
         $c = Ctx::get();
-        if ($c->impersonatedBy !== null || ! $c->userId || ! $c->member || ! $this->platform->enabled() || ! $this->policy->availableFor(Ctx::tenantId())) {
+        if (! PersonalOauth::ownAccount() || ! $c->userId || ! $c->member || ! $this->platform->enabled() || ! $this->policy->availableFor(Ctx::tenantId())) {
             return false;
         }
         $a = CaptainAccount::query()->first();
 
-        return $a === null || (OfficeAccountService::features($a)['chatgpt'] && ($a->members === 'ALL' || $c->member->isAdmin));
+        return $a === null || (OfficeAccountService::features($a)['chatgpt'] && OfficeAccountService::allowsMember($a));
     }
 
     private function connection(): ?ChatgptConnection
@@ -54,12 +52,10 @@ class ChatgptConnections
     /** A conexão que responde pela pessoa do contexto, ou null: quem responde é a Orvya IA. */
     public function current(): ?ChatgptConnection
     {
-        if (! $this->available()) {
-            return null;
-        }
-        $c = $this->connection();
+        // A conexão vem primeiro: a maioria não tem uma, e o plano e as preferências nem chegam a ser lidos.
+        $c = PersonalOauth::ownAccount() && $this->platform->enabled() ? $this->connection() : null;
 
-        return $c?->status === 'ACTIVE' ? $c : null;
+        return $c?->status === 'ACTIVE' && $this->available() ? $c : null;
     }
 
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string, model: ?string} */
@@ -68,13 +64,10 @@ class ChatgptConnections
         $enabled = $this->available();
         $c = $enabled ? $this->connection() : null;
 
-        return [
-            'enabled' => $enabled, 'connected' => $c?->status === 'ACTIVE', 'status' => $c?->status,
-            'email' => $c?->email, 'name' => $c?->name, 'connectedAt' => $c?->connectedAt?->toIso8601String(), 'model' => $c?->model,
-        ];
+        return PersonalOauth::status($enabled, $c) + ['model' => $c?->model];
     }
 
-    /** @return array{clientId: string, clientSecret: string} */
+    /** @return array<string, string> */
     private function credentials(): array
     {
         return ($this->available() ? $this->platform->credentials() : null) ?? throw Errors::rule('CHATGPT_UNAVAILABLE', 'O ChatGPT não está disponível no momento.');
@@ -93,42 +86,26 @@ class ChatgptConnections
         return ['url' => config('orvya.chatgpt.auth_url').'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986)];
     }
 
-    /** Volta da janela: grava a conexão e devolve o caminho da página de resultado, sem código nem token no endereço. */
+    /** Volta da janela: grava a conexão e devolve o caminho da página de resultado. */
     public function callback(array $q): string
     {
-        $result = static fn (string $code) => self::RESULT_PATH.'?resultado='.$code;
-        $attempt = $this->oauth->finish(self::SERVICE, $q['state'] ?? null);
-        if (is_string($attempt)) {
-            return $result($attempt);
-        }
-        if (isset($q['error'])) {
-            return $result($q['error'] === 'access_denied' ? 'cancelado' : 'falhou');
-        }
-        $creds = $this->platform->credentials();
-        if (! $creds || ! is_string($q['code'] ?? null)) {
-            return $result($creds ? 'falhou' : 'indisponivel');
-        }
-        try {
-            $t = $this->token($creds, ['grant_type' => 'authorization_code', 'code' => $q['code'], 'code_verifier' => $attempt['verifier'], 'redirect_uri' => ChatgptPlatform::redirectUri()]);
+        return $this->oauth->complete(self::SERVICE, $q, $this->platform, function (array $creds, array $body, array $attempt): string {
+            $t = $this->token($creds, $body);
             if (! in_array(ChatgptPlatform::PLAN_SCOPE, explode(' ', (string) ($t['scope'] ?? '')), true)) {
-                return $result('sem-acesso');
+                return 'sem-acesso';
             }
             $person = self::person((string) ($t['id_token'] ?? ''), $creds['clientId'], $attempt['nonce']);
             if ($person === null || ! is_string($t['access_token'] ?? null) || ! is_string($t['refresh_token'] ?? null)) {
-                return $result('falhou');
+                return 'falhou';
             }
 
-            return Ctx::runAsTenant($attempt['tenantId'], function () use ($attempt, $t, $person, $result) {
-                $c = ChatgptConnection::query()->updateOrCreate(['tenantId' => $attempt['tenantId'], 'userId' => $attempt['userId']], $person + self::tokens($t) + ['status' => 'ACTIVE', 'model' => null, 'connectedAt' => Carbon::now()]);
+            return Ctx::runAsTenant($attempt['tenantId'], function () use ($attempt, $t, $person) {
+                $c = ChatgptConnection::query()->updateOrCreate(['tenantId' => $attempt['tenantId'], 'userId' => $attempt['userId']], $person + PersonalOauth::tokens($t) + ['status' => 'ACTIVE', 'model' => null, 'connectedAt' => Carbon::now()]);
                 $this->audit->log(['action' => 'chatgpt.connect', 'entity' => 'ChatgptConnection', 'entityId' => $c->id, 'after' => ['email' => $person['email']]]);
 
-                return $result('conectado');
+                return 'conectado';
             });
-        } catch (Throwable $e) {
-            Log::warning('[ChatGPT] Conexão não concluída: '.($e instanceof AppError ? $e->errorCode : get_class($e)));
-
-            return $result('falhou');
-        }
+        });
     }
 
     /**
@@ -148,16 +125,8 @@ class ChatgptConnections
         return ['email' => mb_substr((string) ($p['email'] ?? ''), 0, 320), 'name' => isset($p['name']) ? mb_substr((string) $p['name'], 0, 200) : null];
     }
 
-    /** @param array<string, mixed> $t @return array<string, mixed> */
-    private static function tokens(array $t): array
-    {
-        return [
-            'accessTokenEnc' => Crypto::encrypt((string) $t['access_token']), 'accessTokenExpiresAt' => Carbon::now()->addSeconds((int) ($t['expires_in'] ?? 3000)),
-        ] + (is_string($t['refresh_token'] ?? null) ? ['refreshTokenEnc' => Crypto::encrypt($t['refresh_token'])] : []);
-    }
-
     /**
-     * @param  array{clientId: string, clientSecret: string}  $creds
+     * @param  array<string, string>  $creds
      * @param  array<string, string>  $body
      * @return array<string, mixed>
      */
@@ -195,7 +164,7 @@ class ChatgptConnections
                 $c->refresh();
                 if (! $valid($c)) {
                     try {
-                        $c->update(self::tokens($this->token($this->credentials(), ['grant_type' => 'refresh_token', 'refresh_token' => Crypto::decrypt($c->refreshTokenEnc)])));
+                        $c->update(PersonalOauth::tokens($this->token($this->credentials(), ['grant_type' => 'refresh_token', 'refresh_token' => Crypto::decrypt($c->refreshTokenEnc)])));
                     } catch (AppError $e) {
                         if ($e->errorCode === 'CHATGPT_RECONNECT') {
                             $this->refused($c);
@@ -290,7 +259,7 @@ class ChatgptConnections
     /** Desconecta: retira o acesso na OpenAI (se ela responder) e apaga os tokens. As conversas ficam. */
     public function disconnect(): array
     {
-        $c = Ctx::get()->impersonatedBy === null ? $this->connection() : null;
+        $c = PersonalOauth::ownAccount() ? $this->connection() : null;
         if ($c) {
             $creds = $this->platform->credentials(true);
             try {

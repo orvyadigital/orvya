@@ -43,6 +43,8 @@ class OfficeAccountService
 
     public const TZ = 'America/Sao_Paulo';
 
+    private const ADMINS_ONLY = 'Só os administradores do escritório usam o Orvya IA.';
+
     /** Cobra o custo real, com o mínimo por pergunta. */
     public const CHARGE_QUESTION = 'question';
 
@@ -138,6 +140,12 @@ class OfficeAccountService
         return ['total' => $total, 'used' => $used, 'left' => $left, 'low' => $left <= $total * OfficePolicy::LOW_CREDITS, 'blocked' => $left <= 0];
     }
 
+    /** As preferências do escritório deixam a pessoa do contexto usar a IA? */
+    public static function allowsMember(CaptainAccount $a): bool
+    {
+        return $a->members === 'ALL' || Ctx::member()->isAdmin;
+    }
+
     private static function blockedMessage(): string
     {
         return 'Os créditos do Orvya IA deste mês acabaram. Eles voltam no dia 1º do próximo mês.';
@@ -151,7 +159,7 @@ class OfficeAccountService
             return ['available' => false];
         }
         $a = $this->account();
-        $allowed = $a->members === 'ALL' || Ctx::member()->isAdmin;
+        $allowed = self::allowsMember($a);
         $ready = $this->platform->readyFor($tenantId);
         $credits = $this->balance($tenantId, $a);
         // Com o ChatGPT da pessoa conectado, nem a credencial da plataforma nem o saldo do escritório a param.
@@ -159,7 +167,7 @@ class OfficeAccountService
             return [
                 'available' => true, 'ready' => true, 'canUse' => $allowed, 'features' => self::features($a), 'engine' => 'chatgpt',
                 'credits' => ['low' => false, 'blocked' => false] + $credits, 'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
-                'reason' => $allowed ? null : 'Só os administradores do escritório usam o Orvya IA.',
+                'reason' => $allowed ? null : self::ADMINS_ONLY,
             ];
         }
 
@@ -173,7 +181,7 @@ class OfficeAccountService
             'triagePaused' => $ready && $this->triagePaused($tenantId, $a),
             'reason' => ! $ready
                 ? 'O Orvya IA está indisponível no momento. Tente mais tarde.'
-                : (! $allowed ? 'Só os administradores do escritório usam o Orvya IA.' : ($credits['blocked'] ? self::blockedMessage() : null)),
+                : (! $allowed ? self::ADMINS_ONLY : ($credits['blocked'] ? self::blockedMessage() : null)),
         ];
     }
 
@@ -275,8 +283,8 @@ class OfficeAccountService
         $a = $this->account();
         // O documento da base é lido no job, sem pessoa no contexto; quem o cadastra é sempre administrador.
         $job = $feature === 'knowledge' && Ctx::get()->member === null;
-        if (! $system && ! $job && $a->members === 'ADMINS' && ! Ctx::member()->isAdmin) {
-            throw Errors::forbidden('Só os administradores do escritório usam o Orvya IA.');
+        if (! $system && ! $job && ! self::allowsMember($a)) {
+            throw Errors::forbidden(self::ADMINS_ONLY);
         }
         $triage = $system && $feature !== 'whatsapp';
         if (! self::features($a)[$feature] || ($triage && ! self::features($a)['triage'])) {

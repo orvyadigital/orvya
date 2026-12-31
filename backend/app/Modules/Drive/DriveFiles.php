@@ -38,7 +38,8 @@ class DriveFiles
         'application/vnd.google-apps.drawing' => ['pdf', 'application/pdf'],
     ];
 
-    private const LINKS = ['matterId' => Matter::class, 'contactId' => Contact::class, 'consultationId' => Consultation::class];
+    /** Campo do vínculo => modelo e coluna com o nome do registro. */
+    private const LINKS = ['matterId' => [Matter::class, 'title'], 'contactId' => [Contact::class, 'name'], 'consultationId' => [Consultation::class, 'subject']];
 
     public function __construct(private DriveConnections $connections, private DocumentsService $documents, private AuditService $audit) {}
 
@@ -130,13 +131,14 @@ class DriveFiles
             throw Errors::field('matterId', 'Informe o processo, o contato ou o atendimento.');
         }
         $field = (string) array_key_first($given);
-        $q = self::LINKS[$field]::query()->where('id', $given[$field])->whereNull('deletedAt');
+        [$model, $name] = self::LINKS[$field];
+        $q = $model::query()->where('id', $given[$field])->whereNull('deletedAt');
         if ($field !== 'contactId') {
             $q->where($field === 'matterId' ? ActivityUtils::visibleMatterWhere(Ctx::member()) : ActivityUtils::visibleConsultationWhere(Ctx::member()));
         }
-        $row = $q->first() ?? throw Errors::notFound();
+        $row = $q->first(['id', $name]) ?? throw Errors::notFound();
 
-        return [$field, $row->id, (string) ($field === 'contactId' ? $row->name : ($field === 'matterId' ? $row->title : $row->subject))];
+        return [$field, $row->id, (string) $row->$name];
     }
 
     /** @return array{folder: ?array<string, mixed>} */

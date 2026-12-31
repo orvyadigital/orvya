@@ -11,8 +11,8 @@ use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
 use App\Core\Http\UploadFile;
 use App\Core\Services\FeatureAccess;
+use App\Core\Services\PersonalOauth;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\RedirectResponse;
 
 /**
  * ODSign no escritório: conexão da conta pelo "Conectar com ODSign" (administradores) e envelopes (todos os membros).
@@ -85,11 +85,7 @@ class OdsignController extends Controller
     #[PublicRoute]
     public function oauthCallback(Request $request, OdsignOAuthService $oauth)
     {
-        $path = $oauth->callback($request->query->all());
-
-        return new RedirectResponse(rtrim((string) config('orvya.app_url'), '/').$path, 302, [
-            'Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer', 'Cross-Origin-Opener-Policy' => 'unsafe-none',
-        ]);
+        return PersonalOauth::redirect($oauth->callback($request->query->all()));
     }
 
     public function oauthAttempt(OdsignOAuthService $oauth, string $id)

@@ -2,43 +2,20 @@
 
 namespace App\Modules\Drive;
 
-use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequirePlatform;
-use App\Core\Http\Controller;
+use App\Core\Http\PersonalAppAdminController;
 
 /** Super Admin › Integrações › Google Drive. */
-class DriveAdminController extends Controller
+class DriveAdminController extends PersonalAppAdminController
 {
-    public function __construct(private DrivePlatform $platform) {}
-
-    #[RequirePlatform('platform.read')]
-    public function view()
+    public function __construct(DrivePlatform $platform)
     {
-        return $this->platform->view();
+        parent::__construct($platform);
     }
 
     #[RequirePlatform('platform.write')]
     public function save()
     {
         return $this->platform->save($this->body(Schemas::platform()));
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function enabled()
-    {
-        return $this->platform->setEnabled($this->body(Schemas::enabled())['enabled']);
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function remove()
-    {
-        return $this->platform->remove();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[HttpCode(200)]
-    public function test()
-    {
-        return $this->platform->test();
     }
 }

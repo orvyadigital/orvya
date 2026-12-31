@@ -22,14 +22,12 @@ class DriveConnections
 {
     private const SERVICE = 'google-drive';
 
-    public const RESULT_PATH = '/app/conexao/google-drive';
-
     public function __construct(private DrivePlatform $platform, private PersonalOauth $oauth, private AuditService $audit) {}
 
-    /** Ligado na plataforma, e para a própria pessoa: quem acessa como outra nunca usa a conta dela. */
+    /** Ligado na plataforma, e para a própria pessoa. */
     private function available(): bool
     {
-        return Ctx::get()->impersonatedBy === null && $this->platform->enabled();
+        return PersonalOauth::ownAccount() && $this->platform->enabled();
     }
 
     private function connection(): ?GoogleDriveConnection
@@ -41,12 +39,8 @@ class DriveConnections
     public function status(): array
     {
         $enabled = $this->available();
-        $c = $enabled ? $this->connection() : null;
 
-        return [
-            'enabled' => $enabled, 'connected' => $c?->status === 'ACTIVE', 'status' => $c?->status,
-            'email' => $c?->email, 'name' => $c?->name, 'connectedAt' => $c?->connectedAt?->toIso8601String(),
-        ];
+        return PersonalOauth::status($enabled, $enabled ? $this->connection() : null);
     }
 
     private function credentials(): array
@@ -69,53 +63,35 @@ class DriveConnections
         return ['url' => config('orvya.google_drive.auth_url').'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986)];
     }
 
-    /** Volta da janela: grava a conexão e devolve o caminho da página de resultado, sem código nem token no endereço. */
+    /** Volta da janela: grava a conexão e devolve o caminho da página de resultado. */
     public function callback(array $q): string
     {
-        $result = static fn (string $code) => self::RESULT_PATH.'?resultado='.$code;
-        $attempt = $this->oauth->finish(self::SERVICE, $q['state'] ?? null);
-        if (is_string($attempt)) {
-            return $result($attempt);
-        }
-        if (isset($q['error'])) {
-            return $result($q['error'] === 'access_denied' ? 'cancelado' : 'falhou');
-        }
-        $creds = $this->platform->credentials();
-        if (! $creds || ! is_string($q['code'] ?? null)) {
-            return $result($creds ? 'falhou' : 'indisponivel');
-        }
-        try {
-            $t = $this->token($creds, ['grant_type' => 'authorization_code', 'code' => $q['code'], 'code_verifier' => $attempt['verifier'], 'redirect_uri' => DrivePlatform::redirectUri()]);
+        return $this->oauth->complete(self::SERVICE, $q, $this->platform, function (array $creds, array $body, array $attempt): string {
+            $t = $this->token($creds, $body);
             // A pessoa pode desmarcar o acesso ao Drive no consentimento: sem ele, a conexão não serve.
             if (! in_array(DrivePlatform::SCOPE, explode(' ', (string) ($t['scope'] ?? '')), true)) {
-                return $result('sem-acesso');
+                return 'sem-acesso';
             }
             if (! is_string($t['access_token'] ?? null) || ! is_string($t['refresh_token'] ?? null)) {
-                return $result('falhou');
+                return 'falhou';
             }
             $account = (new DriveClient(static fn () => $t['access_token']))->account();
 
-            return Ctx::runAsTenant($attempt['tenantId'], function () use ($attempt, $t, $account, $result) {
+            return Ctx::runAsTenant($attempt['tenantId'], function () use ($attempt, $t, $account) {
                 $c = GoogleDriveConnection::query()->updateOrCreate(['tenantId' => $attempt['tenantId'], 'userId' => $attempt['userId']], [
-                    'email' => $account['email'], 'name' => $account['name'], 'status' => 'ACTIVE', 'refreshTokenEnc' => Crypto::encrypt($t['refresh_token']),
-                    'accessTokenEnc' => Crypto::encrypt($t['access_token']), 'accessTokenExpiresAt' => Carbon::now()->addSeconds((int) ($t['expires_in'] ?? 3000)), 'connectedAt' => Carbon::now(),
-                ]);
+                    'email' => $account['email'], 'name' => $account['name'], 'status' => 'ACTIVE', 'connectedAt' => Carbon::now(),
+                ] + PersonalOauth::tokens($t));
                 $this->audit->log(['action' => 'drive.connect', 'entity' => 'GoogleDriveConnection', 'entityId' => $c->id, 'after' => ['email' => $account['email']]]);
 
-                return $result('conectado');
+                return 'conectado';
             });
-        } catch (Throwable $e) {
-            Log::warning('[Google Drive] Conexão não concluída: '.($e instanceof AppError ? $e->errorCode : get_class($e)));
-
-            return $result('falhou');
-        }
+        });
     }
 
     /** @param array<string, string> $body @return array<string, mixed> */
     private function token(array $creds, array $body): array
     {
-        $r = Http::asForm()->acceptJson()->timeout(15)->withOptions(['allow_redirects' => false])
-            ->post((string) config('orvya.google_drive.token_url'), ['client_id' => $creds['clientId'], 'client_secret' => $creds['clientSecret']] + $body);
+        $r = $this->platform->tokenRequest($creds, $body);
         if (! $r->successful()) {
             // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel.
             throw in_array($r->json('error'), ['invalid_grant', 'unauthorized_client'], true)
@@ -154,7 +130,7 @@ class DriveConnections
             }
             throw $e;
         }
-        $c->update(['accessTokenEnc' => Crypto::encrypt((string) $t['access_token']), 'accessTokenExpiresAt' => Carbon::now()->addSeconds((int) ($t['expires_in'] ?? 3000))]);
+        $c->update(PersonalOauth::tokens($t));
 
         return (string) $t['access_token'];
     }
@@ -183,7 +159,7 @@ class DriveConnections
     /** Desconecta: retira o acesso no Google (se ele responder) e apaga os tokens. Pastas vinculadas e documentos ficam. */
     public function disconnect(): array
     {
-        $c = Ctx::get()->impersonatedBy === null ? $this->connection() : null;
+        $c = PersonalOauth::ownAccount() ? $this->connection() : null;
         if ($c) {
             self::revoke($c);
             $c->delete();

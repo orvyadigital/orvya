@@ -2,20 +2,16 @@
 
 namespace App\Modules\Captain\Chatgpt;
 
-use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequirePlatform;
-use App\Core\Http\Controller;
+use App\Core\Http\PersonalAppAdminController;
 use App\Core\Validation\Z;
 
 /** Super Admin › Integrações › ChatGPT. */
-class ChatgptAdminController extends Controller
+class ChatgptAdminController extends PersonalAppAdminController
 {
-    public function __construct(private ChatgptPlatform $platform) {}
-
-    #[RequirePlatform('platform.read')]
-    public function view()
+    public function __construct(ChatgptPlatform $platform)
     {
-        return $this->platform->view();
+        parent::__construct($platform);
     }
 
     #[RequirePlatform('platform.write')]
@@ -25,24 +21,5 @@ class ChatgptAdminController extends Controller
             'clientId' => Z::string()->trim()->max(200)->regex('/^oaiapp_[\w-]+$/D', 'O Client ID começa com oaiapp_.'),
             'clientSecret' => Z::string()->trim()->max(300)->optional()->nullable(),
         ])));
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function enabled()
-    {
-        return $this->platform->setEnabled($this->body(Z::object(['enabled' => Z::boolean()]))['enabled']);
-    }
-
-    #[RequirePlatform('platform.write')]
-    public function remove()
-    {
-        return $this->platform->remove();
-    }
-
-    #[RequirePlatform('platform.read')]
-    #[HttpCode(200)]
-    public function test()
-    {
-        return $this->platform->test();
     }
 }
