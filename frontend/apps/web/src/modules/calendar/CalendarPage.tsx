@@ -859,7 +859,7 @@ export default function CalendarPage({
             .sort((a, b) => Number(b.userId === me.user.id) - Number(a.userId === me.user.id))
             .map((m) => ({ id: m.userId, name: m.name, me: m.userId === me.user.id }))}
           people={people}
-          onPeople={(next) => apply({ people: next })}
+          onPeople={(next) => activityFilters.apply({ people: next })}
           content={
             contentMode ? (
               <CalendarContentList
