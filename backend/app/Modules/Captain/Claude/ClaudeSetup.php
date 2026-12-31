@@ -2,6 +2,7 @@
 
 namespace App\Modules\Captain\Claude;
 
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use Illuminate\Support\Facades\Cache;
 
@@ -51,20 +52,20 @@ class ClaudeSetup
             .' <'.escapeshellarg($dir.'/in').' >>'.escapeshellarg($dir.'/out').' 2>&1';
         // Segura a ponta de escrita da entrada: sem ela, o terminal lê o fim do arquivo e o CLI encerra.
         $keep = 'exec sleep '.self::TTL.' >'.escapeshellarg($dir.'/in');
-        $cmd = $env.'setsid sh -c '.escapeshellarg($term).' </dev/null >/dev/null 2>&1 & echo $!; '
-            .$env.'setsid sh -c '.escapeshellarg($keep).' </dev/null >/dev/null 2>&1 & echo $!';
-        $pids = array_map('intval', array_filter(explode("\n", (string) shell_exec($cmd))));
-        Cache::put(self::KEY.$tenant, ['dir' => $dir, 'pids' => $pids], self::TTL);
+        $cmd = $env.'setsid sh -c '.escapeshellarg($term).' </dev/null >/dev/null 2>&1 & '
+            .$env.'setsid sh -c '.escapeshellarg($keep).' </dev/null >/dev/null 2>&1 &';
+        shell_exec($cmd);
+        Cache::put(self::KEY.$tenant, $dir, self::TTL);
 
         $deadline = microtime(true) + 25;
         do {
-            $url = self::url((string) file_get_contents($dir.'/out'));
+            $url = self::url(self::read($dir));
             if ($url !== null) {
                 return $url;
             }
             usleep(250_000);
         } while (microtime(true) < $deadline);
-        $this->cancel($tenant);
+        self::close($tenant, $dir);
 
         throw Errors::upstream('Não foi possível abrir a conexão com o Claude agora. Tente de novo.');
     }
@@ -72,15 +73,10 @@ class ClaudeSetup
     /** Manda o código colado pela pessoa ao terminal e devolve o token que o CLI emitir. */
     public function submit(string $tenant, string $code): string
     {
-        $s = Cache::get(self::KEY.$tenant);
-        $expired = Errors::rule('CLAUDE_SESSAO_EXPIRADA', 'A conexão com o Claude venceu. Comece de novo.');
-        if (! is_array($s)) {
-            throw $expired;
-        }
-        $in = @fopen($s['dir'].'/in', 'r+');
+        $dir = Cache::get(self::KEY.$tenant);
+        $in = is_string($dir) ? @fopen($dir.'/in', 'r+') : false;
         if ($in === false) {
-            $this->cancel($tenant);
-            throw $expired;
+            throw self::expired();
         }
         fwrite($in, $code."\r");
         fclose($in);
@@ -88,12 +84,12 @@ class ClaudeSetup
         $sent = microtime(true);
         do {
             usleep(300_000);
-            $screen = self::screen((string) file_get_contents($s['dir'].'/out'));
+            $screen = self::screen(self::read($dir));
             if (preg_match(self::TOKEN, $screen) === 1) {
                 // Mais uma leitura: a primeira pode ter pegado o token ainda sendo escrito.
                 usleep(500_000);
-                preg_match(self::TOKEN, self::screen((string) file_get_contents($s['dir'].'/out')), $m);
-                $this->cancel($tenant);
+                preg_match(self::TOKEN, self::screen(self::read($dir)), $m);
+                self::close($tenant, $dir);
 
                 return $m[0] ?? throw Errors::upstream('Não foi possível concluir a conexão com o Claude. Comece de novo.');
             }
@@ -106,7 +102,7 @@ class ClaudeSetup
                 throw Errors::rule('CLAUDE_CODIGO_INCOMPLETO', 'Este código está incompleto. Copie tudo, inclusive o # do meio.');
             }
         } while (microtime(true) - $sent < 30);
-        $this->cancel($tenant);
+        self::close($tenant, $dir);
 
         throw Errors::rule('CLAUDE_CODIGO_RECUSADO', 'O Claude não aceitou o código. Comece de novo.');
     }
@@ -114,14 +110,33 @@ class ClaudeSetup
     /** Encerra a tentativa do escritório: o terminal, o processo e a pasta com o que ele escreveu. */
     public function cancel(string $tenant): void
     {
-        $s = Cache::pull(self::KEY.$tenant);
-        if (! is_array($s)) {
-            return;
+        $dir = Cache::get(self::KEY.$tenant);
+        if (is_string($dir)) {
+            self::close($tenant, $dir);
         }
-        foreach ($s['pids'] ?? [] as $pid) {
-            self::kill((int) $pid);
+    }
+
+    /** Encerra esta tentativa. Outra, que já a tenha substituído, continua. */
+    private static function close(string $tenant, string $dir): void
+    {
+        if (Cache::get(self::KEY.$tenant) === $dir) {
+            Cache::forget(self::KEY.$tenant);
         }
-        self::remove((string) $s['dir']);
+        self::kill($dir);
+        self::remove($dir);
+    }
+
+    /** O que o terminal escreveu até agora. Sem a pasta, a tentativa foi cancelada ou substituída durante a espera. */
+    private static function read(string $dir): string
+    {
+        $out = @file_get_contents($dir.'/out');
+
+        return $out !== false ? $out : throw self::expired();
+    }
+
+    private static function expired(): AppError
+    {
+        return Errors::rule('CLAUDE_SESSAO_EXPIRADA', 'A conexão com o Claude venceu ou foi interrompida. Comece de novo.');
     }
 
     private function bin(): string
@@ -131,21 +146,16 @@ class ClaudeSetup
         return is_string($bin) && $bin !== '' ? $bin : 'claude';
     }
 
-    /** O processo e tudo o que ele abriu (o `script` e o CLI), pela árvore de processos. */
-    private static function kill(int $root): void
+    /**
+     * Os processos da tentativa (o terminal, o CLI e o que ele abriu), achados pela pasta de HOME, que só eles têm.
+     * Guardar os números não serve: depois de um reinício do contêiner, eles são de outros processos.
+     */
+    private static function kill(string $dir): void
     {
-        $children = [];
-        foreach (explode("\n", (string) shell_exec('ps -eo pid=,ppid= 2>/dev/null')) as $line) {
-            if (preg_match('/^\s*(\d+)\s+(\d+)/', $line, $m) === 1) {
-                $children[(int) $m[2]][] = (int) $m[1];
+        foreach (glob('/proc/[0-9]*', GLOB_ONLYDIR) ?: [] as $proc) {
+            if (str_starts_with((string) @file_get_contents($proc.'/environ'), 'HOME='.$dir."/home\0")) {
+                @posix_kill((int) basename($proc), 15);
             }
-        }
-        $queue = [$root];
-        for ($i = 0; $i < count($queue); $i++) {
-            array_push($queue, ...($children[$queue[$i]] ?? []));
-        }
-        foreach ($queue as $pid) {
-            @posix_kill($pid, 15);
         }
     }
 

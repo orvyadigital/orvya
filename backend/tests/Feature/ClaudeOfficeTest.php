@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Errors\AppError;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\CaptainAccount;
@@ -66,9 +67,10 @@ class ClaudeOfficeTest extends TestCase
         $this->assertSame(self::TOKEN, Crypto::decrypt($saved->claudeTokenEnc));
 
         // Sem saldo, o escritório que conectou continua, sem custo para a plataforma e sem créditos.
-        $a['client']->put('/captain/account', ['monthlyCreditLimit' => 0])->assertOk();
+        CaptainUsage::admin()->create(['tenantId' => $a['tenant']->id, 'feature' => 'COPILOT', 'task' => 'chat', 'model' => 'claude-opus-5-5', 'route' => 'STANDARD', 'status' => 'OK', 'costUsd' => '0.1', 'credits' => '8']);
+        $a['client']->put('/captain/account', ['monthlyCreditLimit' => 1])->assertOk()->assertJsonPath('usage.left', 0)->assertJsonPath('usage.blocked', false);
         $a['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertOk();
-        $usage = CaptainUsage::admin()->where('tenantId', $a['tenant']->id)->first();
+        $usage = CaptainUsage::admin()->where('tenantId', $a['tenant']->id)->where('feature', 'EDITOR')->firstOrFail();
         $this->assertSame([0.0, 0.0], [(float) $usage->credits, (float) $usage->costUsd]);
 
         $b['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false);
@@ -86,6 +88,37 @@ class ClaudeOfficeTest extends TestCase
         $t['client']->post('/captain/claude/connection/code', ['code' => 'codigo#estado'])->assertOk();
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(422)->assertJsonPath('error.code', 'CLAUDE_RECONNECT');
         $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('refused', true);
+    }
+
+    /** Um CLI falso num terminal de verdade: a tentativa nova encerra a anterior, e só ela. */
+    public function test_recomecar_encerra_so_a_tentativa_anterior(): void
+    {
+        $bin = sys_get_temp_dir().'/claude-falso-'.bin2hex(random_bytes(6));
+        file_put_contents($bin, "#!/bin/sh\necho 'https://claude.ai/oauth/authorize?code=true&n='$$\nread -r codigo\necho ".self::TOKEN."\nsleep 60\n");
+        chmod($bin, 0700);
+        config(['orvya.captain.claude_bin' => $bin]);
+        [$setup, $tenant, $other] = [new ClaudeSetup, 'escritorio-'.self::uid(), 'outro-'.self::uid()];
+        $pid = static fn (string $url) => (int) substr((string) strrchr($url, '='), 1);
+        try {
+            $first = $pid($setup->start($tenant));
+            $neighbour = $pid($setup->start($other));
+            $this->assertTrue(posix_kill($first, 0));
+            $second = $pid($setup->start($tenant));
+            usleep(500_000);
+            $this->assertSame([false, true, true], [posix_kill($first, 0), posix_kill($second, 0), posix_kill($neighbour, 0)]);
+            $this->assertSame(self::TOKEN, $setup->submit($tenant, 'codigo#estado'));
+            $setup->cancel($other);
+            try {
+                $setup->submit($other, 'codigo#estado');
+                $this->fail('A tentativa cancelada não aceita o código.');
+            } catch (AppError $e) {
+                $this->assertSame('CLAUDE_SESSAO_EXPIRADA', $e->errorCode);
+            }
+        } finally {
+            $setup->cancel($tenant);
+            $setup->cancel($other);
+            @unlink($bin);
+        }
     }
 
     /** O CLI move o cursor no lugar dos espaços e redesenha só o que mudou: as letras que já estavam na tela não voltam. */

@@ -143,6 +143,18 @@ class OfficeAccountService
         return ['total' => $total, 'used' => $used, 'left' => $left, 'low' => $left <= $total * OfficePolicy::LOW_CREDITS, 'blocked' => $left <= 0];
     }
 
+    /**
+     * O saldo como as telas o mostram: com a conta do Claude do escritório conectada, ele não acaba nem bloqueia.
+     *
+     * @return array{total: int, used: float, left: float, low: bool, blocked: bool}
+     */
+    private function credits(string $tenantId, CaptainAccount $a): array
+    {
+        $balance = $this->balance($tenantId, $a);
+
+        return $this->claude->connected($tenantId) ? ['low' => false, 'blocked' => false] + $balance : $balance;
+    }
+
     /** As preferências do escritório deixam a pessoa do contexto usar a IA? */
     public static function allowsMember(CaptainAccount $a): bool
     {
@@ -164,10 +176,7 @@ class OfficeAccountService
         $a = $this->account();
         $allowed = self::allowsMember($a);
         $ready = $this->platform->readyFor($tenantId);
-        $credits = $this->balance($tenantId, $a);
-        if ($this->claude->connected($tenantId)) {
-            $credits = ['low' => false, 'blocked' => false] + $credits;
-        }
+        $credits = $this->credits($tenantId, $a);
         // Com o ChatGPT da pessoa conectado, nem a credencial da plataforma nem o saldo do escritório a param.
         if ($this->chatgpt->current() !== null) {
             return [
@@ -210,7 +219,7 @@ class OfficeAccountService
                 'month' => Carbon::now(self::TZ)->format('Y-m'),
                 'actions' => self::monthActions($tenantId),
                 'planCredits' => $plan['credits'],
-                ...$this->balance($tenantId, $a),
+                ...$this->credits($tenantId, $a),
             ],
         ];
     }
