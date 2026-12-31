@@ -7,7 +7,7 @@ test('login adia gráficos e editor; as estatísticas carregam ao navegar', asyn
   page.on('request', (request) => { if (request.resourceType() === 'script') scripts.push(request.url()); });
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/login');
-  await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continuar', exact: true })).toBeVisible();
   expect(scripts.filter((url) => /\/(charts|RichText)-/.test(url))).toEqual([]);
   expect(await uiLogin(page, coordinator.email, coordinator.password)).toBe(200);
   await expect(page.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite), /, level: 1 })).toBeVisible();

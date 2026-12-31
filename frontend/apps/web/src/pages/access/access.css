@@ -432,6 +432,33 @@ html[data-access-page] {
   }
 }
 
+/* Login: a senha escondida até o e-mail ficar correto, fora do caminho do teclado; se o navegador preencheu o e-mail ao
+   abrir a página, ela já aparece. */
+.access-password[data-hidden] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.access-password[data-hidden] button {
+  visibility: hidden;
+}
+.access-password:not([data-hidden]) {
+  animation: access-fade-in 0.16s ease-out;
+}
+form:has(#email:autofill) > .access-password[data-hidden] {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .access-password:not([data-hidden]) {
+    animation: none;
+  }
+}
+
 /* Campos na mesma altura do botão principal (40 px). */
 .access-card [data-slot='input']:not([data-slot='input-group'] *),
 .access-card [data-slot='input-group'] {

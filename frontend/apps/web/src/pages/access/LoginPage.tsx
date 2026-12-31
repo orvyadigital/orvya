@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { loginSchema } from '@orvya/shared';
+import { email as emailSchema, loginSchema } from '@orvya/shared';
 import { Banner, Button, Checkbox, Field, PasswordInput, TextInput } from '@orvya/ui';
 import { FieldError } from '@orvya/ui/shadcn/field';
 import { api, ApiError } from '@/lib/api';
@@ -16,7 +16,8 @@ import { carriedEmail, safeNext, useAccessSettings } from './accessData';
 type Problems = { email?: string; password?: string; form?: string };
 
 /**
- * Entrar: título, e-mail e senha com rótulos visíveis, "Entrar" e a recuperação da senha; quando ligado no Super Admin,
+ * Entrar: primeiro só o e-mail; com ele em formato válido, aparecem a senha, "Manter conectado" e a recuperação da
+ * senha (31/12/2026, pedido do dono). A tela não diz se o e-mail tem conta. Quando ligado no Super Admin,
  * o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O cadastro fica no
  * "Ou crie uma conta", abaixo do título. Sem o mural de notícias.
  */
@@ -42,6 +43,8 @@ export default function LoginPage() {
   const knownEmail = !arrivedEmail && last?.method === 'password' ? (last.email ?? '') : '';
   const [email, setEmail] = useState(arrivedEmail || knownEmail);
   const [asKnown, setAsKnown] = useState(!!knownEmail);
+  // A senha aparece quando o e-mail fica correto e não some mais enquanto a pessoa o corrige.
+  const [askPassword, setAskPassword] = useState(!!email);
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -52,6 +55,14 @@ export default function LoginPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || preview) return;
+    if (emailSchema.safeParse(email).success) {
+      setAskPassword(true);
+      // Enter no e-mail (ou "Continuar") sem a senha digitada: segue para ela, sem acusar erro.
+      if (!password && (!askPassword || document.activeElement === emailInput.current)) {
+        setTimeout(() => passwordInput.current?.focus());
+        return;
+      }
+    }
     const parsed = loginSchema.safeParse({ email, password, remember });
     if (!parsed.success) {
       const fields = new Set(parsed.error.issues.map((issue) => issue.path[0]));
@@ -61,7 +72,7 @@ export default function LoginPage() {
             ? 'Confira o e-mail digitado.'
             : 'Informe seu e-mail.'
           : undefined,
-        password: fields.has('password') ? 'Informe sua senha.' : undefined,
+        password: askPassword && fields.has('password') ? 'Informe sua senha.' : undefined,
       });
       (fields.has('email') ? emailInput : passwordInput).current?.focus();
       return;
@@ -153,6 +164,7 @@ export default function LoginPage() {
                   forgetLastEmail();
                   setLast(readLastLogin());
                   setAsKnown(false);
+                  setAskPassword(false);
                   setEmail('');
                   setTimeout(() => emailInput.current?.focus());
                 }}
@@ -172,48 +184,59 @@ export default function LoginPage() {
                 disabled={busy}
                 onChange={(event) => {
                   setEmail(event.target.value);
+                  if (emailSchema.safeParse(event.target.value).success) setAskPassword(true);
                   setProblems((current) => ({ ...current, email: undefined, form: undefined }));
                 }}
               />
             </Field>
           )}
-          <Field htmlFor="password" label="Senha" required error={problems.password}>
-            <PasswordInput
-              ref={passwordInput}
-              id="password"
-              autoComplete="current-password"
-              autoFocus={!!arrivedEmail || asKnown}
-              value={password}
-              disabled={busy}
-              invalid={!!problems.form || undefined}
-              aria-describedby={problems.form ? 'login-problem' : undefined}
-              onChange={(event) => {
-                setPassword(event.target.value);
-                setProblems((current) => ({ ...current, password: undefined, form: undefined }));
-              }}
-            />
-          </Field>
+          {/* Fica na página mesmo escondida, para o gerenciador de senhas preencher os dois campos de uma vez. */}
+          <div
+            className="access-password"
+            data-hidden={!askPassword || undefined}
+            aria-hidden={!askPassword || undefined}
+          >
+            <Field htmlFor="password" label="Senha" required error={problems.password}>
+              <PasswordInput
+                ref={passwordInput}
+                id="password"
+                autoComplete="current-password"
+                autoFocus={!!arrivedEmail || asKnown}
+                tabIndex={askPassword ? undefined : -1}
+                value={password}
+                disabled={busy}
+                invalid={!!problems.form || undefined}
+                aria-describedby={problems.form ? 'login-problem' : undefined}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setProblems((current) => ({ ...current, password: undefined, form: undefined }));
+                }}
+              />
+            </Field>
+          </div>
           {problems.form && (
             <FieldError id="login-problem" role="alert">
               {problems.form}
             </FieldError>
           )}
-          <div className="access-row">
-            <Checkbox
-              id="remember"
-              label="Manter conectado"
-              checked={remember}
-              disabled={busy}
-              onCheckedChange={(checked) => setRemember(checked === true)}
-            />
-            <p className="access-help">
-              <Link to="/forgot-password" state={{ email }} onClick={() => preview?.go('forgot-email')}>
-                Esqueceu a senha?
-              </Link>
-            </p>
-          </div>
+          {askPassword && (
+            <div className="access-row">
+              <Checkbox
+                id="remember"
+                label="Manter conectado"
+                checked={remember}
+                disabled={busy}
+                onCheckedChange={(checked) => setRemember(checked === true)}
+              />
+              <p className="access-help">
+                <Link to="/forgot-password" state={{ email }} onClick={() => preview?.go('forgot-email')}>
+                  Esqueceu a senha?
+                </Link>
+              </p>
+            </div>
+          )}
           <Button type="submit" size="lg" block loading={busy}>
-            Entrar
+            {askPassword ? 'Entrar' : 'Continuar'}
           </Button>
         </form>
         <AccessConsent action="Ao acessar" />

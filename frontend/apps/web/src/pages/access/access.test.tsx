@@ -140,7 +140,15 @@ it('entra pelo cartão sem o mural de notícias e mostra a recusa da API junto d
   vi.mocked(api.post).mockRejectedValueOnce(
     new ApiError(401, 'INVALID_CREDENTIALS', 'E-mail ou senha inválidos.'),
   );
+  // Só o e-mail no começo; a senha aparece quando ele fica correto.
+  const senha = screen.getByLabelText(/^Senha/).closest('.access-password')!;
+  expect(senha.hasAttribute('data-hidden')).toBe(true);
+  fireEvent.change(email, { target: { value: 'mariana@' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  expect(await screen.findByText('Confira o e-mail digitado.')).toBeTruthy();
+  expect(senha.hasAttribute('data-hidden')).toBe(true);
   fireEvent.change(email, { target: { value: 'mariana@example.com' } });
+  expect(senha.hasAttribute('data-hidden')).toBe(false);
   fireEvent.change(screen.getByLabelText(/^Senha/), { target: { value: 'Senha@2026' } });
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
   expect((await screen.findByRole('alert')).textContent).toBe('E-mail ou senha inválidos.');
