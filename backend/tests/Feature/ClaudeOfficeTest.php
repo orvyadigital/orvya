@@ -110,7 +110,7 @@ class ClaudeOfficeTest extends TestCase
     public function test_recomecar_encerra_so_a_tentativa_anterior(): void
     {
         $bin = sys_get_temp_dir().'/claude-falso-'.bin2hex(random_bytes(6));
-        file_put_contents($bin, "#!/bin/sh\necho 'https://claude.ai/oauth/authorize?code=true&n='$$\nread -r codigo\necho ".self::TOKEN."\nsleep 60\n");
+        file_put_contents($bin, "#!/bin/sh\necho 'https://claude.ai/oauth/authorize?code=true&n='$$\nstty -icanon -icrnl min 1 time 0\ncase \$(dd bs=4096 count=1 2>/dev/null; echo .) in *\$(printf '\\r')*) echo 'OAuth error';; *) dd bs=1 count=1 >/dev/null 2>&1; echo ".self::TOKEN.";; esac\nsleep 60\n");
         chmod($bin, 0700);
         config(['orvya.captain.claude_bin' => $bin]);
         [$setup, $tenant, $other] = [new ClaudeSetup, 'escritorio-'.self::uid(), 'outro-'.self::uid()];

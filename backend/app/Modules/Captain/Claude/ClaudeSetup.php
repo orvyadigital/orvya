@@ -79,7 +79,11 @@ class ClaudeSetup
         if ($in === false) {
             throw self::expired();
         }
-        fwrite($in, $code."\r");
+        // O Enter vai depois, sozinho: junto do código, o CLI o lê como parte do texto colado e não envia nada.
+        fwrite($in, $code);
+        fflush($in);
+        usleep(1_000_000);
+        fwrite($in, "\r");
         fclose($in);
 
         $sent = microtime(true);
