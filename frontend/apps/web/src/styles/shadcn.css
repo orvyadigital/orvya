@@ -1,5 +1,5 @@
-/* Preset shadcn com a tipografia DM Sans no texto e a Bricolage Grotesque nos títulos (desde
-   31/12/2026, no lugar da Inter), a pedido do dono, e os ícones Lucide. */
+/* Preset shadcn com a tipografia DM Sans no texto e nos títulos (desde 31/12/2026, no lugar da Inter), a pedido do dono,
+   e os ícones Lucide. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -10,7 +10,6 @@
 @import './fonts/dm-sans.css';
 @import './fonts/plus-jakarta-sans.css';
 @import './fonts/source-serif-4.css';
-@import './fonts/bricolage-grotesque.css';
 
 @import '../../../../packages/ui/icons.css' layer(components);
 @import '../../../../packages/ui/illustrations.css' layer(components);
@@ -532,8 +531,8 @@
   [role='heading'] {
     font-weight: 600;
   }
-  /* Letra dos títulos (--font-heading, token font-family-heading), no app e no Super Admin: a Bricolage
-     Grotesque desde 31/12/2026, a pedido do dono (antes, a mesma do texto). Vale para os títulos em h1–h6 e para os títulos dos componentes
+  /* Letra dos títulos (--font-heading, token font-family-heading), no app e no Super Admin: a mesma do texto.
+     Vale para os títulos em h1–h6 e para os títulos dos componentes
      (modais, painéis, cartões, cabeçalho da página, seções e estados vazios). Com :where, uma classe da tela ainda vence. */
   :where(
     h1,

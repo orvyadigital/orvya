@@ -253,7 +253,7 @@
   margin-inline-start: 0.75rem;
 }
 .access-banner-chip strong {
-  font-family: 'Bricolage Grotesque', var(--font-heading);
+  font-family: var(--font-heading);
   font-weight: 500;
 }
 .access-banner-chip small {
@@ -268,7 +268,7 @@
 .access-banner-title {
   max-width: 36rem;
   margin: 0;
-  font-family: 'Bricolage Grotesque', var(--font-heading);
+  font-family: var(--font-heading);
   font-size: clamp(1.625rem, 2.75vw, 2.5rem);
   font-weight: 500;
   line-height: 1.12;
@@ -335,7 +335,7 @@
 
 .access-title {
   margin: 0;
-  font-family: 'Bricolage Grotesque', var(--font-heading);
+  font-family: var(--font-heading);
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 2rem;
