@@ -13,15 +13,14 @@ import { CHARGE_PROVIDERS, GROUPS, SERVICES, STEPS_SURFACE, WHATSAPP_MODES } fro
 
 const WhatsAppConnectHost = lazy(() => import('./WhatsAppConnectHost'));
 
-/** Um assunto: o título, a frase e uma linha para cada forma de conectar. */
-function ServiceCard({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+/** Um assunto: o título e uma linha para cada forma de conectar. */
+function ServiceCard({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
     <Panel as="article" aria-labelledby={id} className="flex h-full flex-col rounded-2xl p-3">
-      <h3 id={id} className="m-0 text-sm font-medium">
+      <h3 id={id} className="m-0 text-base font-semibold">
         {title}
       </h3>
-      <p className="m-0 text-xs text-muted-foreground">{text}</p>
       <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">{children}</ul>
     </Panel>
   );
@@ -125,7 +124,7 @@ function WhatsAppCard({ overview }: { overview: NonNullable<ReturnType<typeof us
     return key === 'QR' || signup ? undefined : 'A conexão oficial ainda não está disponível';
   };
   return (
-    <ServiceCard {...SERVICES.whatsapp}>
+    <ServiceCard title={SERVICES.whatsapp}>
       {WHATSAPP_MODES.filter(({ key }) => key !== 'QR' || qr).map(({ key, name, logo }) => {
         const number = items.find((item) => item.mode === key && item.status !== 'DISCONNECTED');
         return (
@@ -202,7 +201,7 @@ function ServicesBlock({
   return (
     <section aria-labelledby={title} className={cn(STEPS_SURFACE, 'min-w-0 px-4 pt-3 pb-4')}>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 id={title} className="m-0 text-sm font-semibold text-foreground">
+        <h2 id={title} className="m-0 text-lg font-semibold text-foreground">
           {GROUPS.connect}
         </h2>
         {onClose && (
@@ -213,7 +212,7 @@ function ServicesBlock({
       </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
         {drives.length > 0 && (
-          <ServiceCard {...SERVICES.cloud}>
+          <ServiceCard title={SERVICES.cloud}>
             {drives.map((drive) => (
               <CloudRow key={drive.service.key} drive={drive} />
             ))}
@@ -221,7 +220,7 @@ function ServicesBlock({
         )}
         {numbers && <WhatsAppCard overview={numbers} />}
         {charging && (
-          <ServiceCard {...SERVICES.charges}>
+          <ServiceCard title={SERVICES.charges}>
             {CHARGE_PROVIDERS.map(({ key, provider, name, logo }) => (
               <ServiceRow
                 key={key}
