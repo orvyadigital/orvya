@@ -18,16 +18,13 @@ import {
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
+import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES } from '@orvya/shared';
 import {
   Icon,
   Button,
   Dropdown,
   EmptyState,
   FilterButton,
-  FilterChecklist,
-  FilterChoice,
-  type FilterField,
   type MenuItem,
   MiniCalendar,
   PageHeader,
@@ -41,7 +38,6 @@ import {
   useToast,
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
-import { TYPE_PLURAL } from '@/lib/activityAppearance';
 import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { useMembers } from '@/lib/lookups';
@@ -55,6 +51,7 @@ import {
   type Page,
 } from '@/modules/activities/api';
 import { ActivityList } from '@/modules/activities/ActivityList';
+import { useActivityFilters } from '@/modules/activities/activityFilters';
 import { ActivityPage } from '@/modules/activities/ActivityOverlay';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
 import {
@@ -170,10 +167,15 @@ function useHolidays(range: { from: string; to: string }, enabled: boolean): Hol
 }
 
 /**
- * `home`: o "Calendário de conteúdo" dentro do Início (31/12/2026, pedido do dono), sem o cabeçalho da página, sem a troca para a
- * grade e sem os atalhos do teclado, e arrumado pela largura do bloco (`@container/block`), não pela da tela.
+ * `home`: o "Calendário de conteúdo" dentro do Início (31/12/2026, pedido do dono), sem o cabeçalho da página e sem os atalhos do
+ * teclado, com o botão da barra levando às atividades de hoje (`focus`: quem chegou pelo teclado continua nele). Ele se arruma pela
+ * largura do bloco (`@container/block`), não pela da tela.
  */
-export default function CalendarPage({ home = false }: { home?: boolean }) {
+export default function CalendarPage({
+  home,
+}: {
+  home?: { focus: boolean; onToday: (byKeyboard: boolean) => void };
+}) {
   const me = useMe();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
@@ -185,7 +187,7 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
   // Sem visão na URL, a agenda abre sempre "Por semana".
   // "Calendário de conteúdo" (`?content=<atividade>`): os cartões no painel e a atividade escolhida ao lado. O período é o
   // da lista (o mês), aonde o botão volta.
-  const contentMode = home || params.has('content');
+  const contentMode = !!home || params.has('content');
   const contentId = params.get('content') || null;
   const view = (
     contentMode
@@ -220,32 +222,13 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
     setParams(p, { replace: true });
   };
 
-  // Apenas filtros aplicados ficam na URL; cada escolha vale na hora.
-  const defaults = {
-    people: [] as string[],
-    roles: ROLES,
-    types: [...ACTIVITY_TYPES],
-    status: 'OPEN',
-  };
-  let applied = defaults;
-  try {
-    const parsed = JSON.parse(params.get('filters') ?? 'null');
-    if (
-      parsed &&
-      Array.isArray(parsed.people) &&
-      parsed.people.length <= 200 &&
-      parsed.people.every((id: unknown) => typeof id === 'string' && id.length <= 100) &&
-      Array.isArray(parsed.roles) &&
-      parsed.roles.every((role: string) => ROLES.includes(role)) &&
-      Array.isArray(parsed.types) &&
-      parsed.types.every((type: ActivityType) => (ACTIVITY_TYPES as readonly string[]).includes(type)) &&
-      ['OPEN', 'DONE', 'CANCELED', 'ALL'].includes(parsed.status)
-    )
-      applied = parsed;
-  } catch {
-    /* URL inválida usa os filtros padrão. */
-  }
-  const { people, roles, types, status } = applied;
+  const activityFilters = useActivityFilters({
+    params,
+    // "Atrasadas" é um modo do endereço, sem período e em lista.
+    onChange: (patch) =>
+      setParam({ ...patch, ...(patch.status === 'OVERDUE' && !overdueMode ? { view: 'list' } : {}) }),
+  });
+  const { people, types } = activityFilters;
 
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
@@ -255,10 +238,7 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
     view: 'calendar',
     from: overdueMode ? undefined : range.from,
     to: overdueMode ? undefined : range.to,
-    types: types.length && types.length < 4 ? types.join(',') : undefined,
-    status: overdueMode ? 'OVERDUE' : status === 'ALL' ? undefined : status,
-    people: people.length ? people.join(',') : undefined,
-    roles: people.length && roles.length < 3 ? roles.join(',') : undefined,
+    ...activityFilters.query,
   };
   const listQ = useQuery({
     queryKey: ['activities', 'calendar', filters],
@@ -288,15 +268,6 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
     return m;
   }, [items]);
 
-  // "Atrasadas" não é uma situação guardada nos filtros: é o modo do endereço (`status=OVERDUE`), sem período e em lista.
-  const applyFilters = (next: CalendarFilters) => {
-    const overdue = next.status === 'OVERDUE';
-    setParam({
-      filters: JSON.stringify({ ...next, status: overdue ? status : next.status }),
-      status: overdue ? 'OVERDUE' : null,
-      ...(overdue && !overdueMode ? { view: 'list' } : {}),
-    });
-  };
   const open = (id: string) => setParam({ [contentMode ? 'content' : 'activity']: id });
   /** A atividade que acabou de sair (concluída, cancelada ou excluída) não volta a ser escolhida sozinha. */
   const [left, setLeft] = useState<string | null>(null);
@@ -317,13 +288,17 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
   };
   // A barra muda de lugar com o modo: pelo teclado, o foco continua no botão que o trocou.
   const contentButton = useRef<HTMLButtonElement>(null);
-  const keepFocus = useRef(false);
+  const keepFocus = useRef(!!home?.focus);
   useEffect(() => {
     if (keepFocus.current) contentButton.current?.focus();
     keepFocus.current = false;
   }, [contentMode]);
   /** O botão leva à outra exibição, os cartões ou a lista, no mesmo período. */
-  const contentLabel = contentMode ? 'Calendário de lista' : 'Calendário de conteúdo';
+  const contentLabel = home
+    ? 'Atividades de hoje'
+    : contentMode
+      ? 'Calendário de lista'
+      : 'Calendário de conteúdo';
   const toggleContent = () => {
     if (!contentMode) prefs.setPanel(true);
     setParam(
@@ -591,90 +566,6 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
     hidden: !perms.canCreateActivity(t),
   }));
   const activeMembers = members.filter((m) => m.status === 'ACTIVE');
-  const peopleLabel =
-    people.length === 1 && people[0] === me.user.id
-      ? 'minhas atribuições'
-      : people
-          .map((id) =>
-            id === me.user.id ? 'eu' : (members.find((m) => m.userId === id)?.name ?? 'pessoa removida'),
-          )
-          .join(', ');
-  const typeLabel = types.map((t) => TYPE_PLURAL[t]).join(', ');
-
-  const apply = (patch: Partial<CalendarFilters>) =>
-    applyFilters({ people, roles, types, status: overdueMode ? 'OVERDUE' : status, ...patch });
-  // Tudo marcado é o mesmo que sem filtro: a lista aparece desmarcada, e desmarcar o último volta a mostrar tudo.
-  const filterFields: FilterField[] = [
-    {
-      key: 'people',
-      title: 'Pessoas',
-      value: people.length ? peopleLabel : '',
-      onClear: () => apply({ people: [], roles: ROLES }),
-      children: (
-        <FilterChecklist
-          label="Pessoas"
-          options={[...activeMembers]
-            .sort((a, b) => Number(b.userId === me.user.id) - Number(a.userId === me.user.id))
-            .map((m) => ({ value: m.userId, label: m.userId === me.user.id ? `${m.name} (eu)` : m.name }))}
-          value={people}
-          onChange={(next) => apply({ people: next })}
-        />
-      ),
-    },
-    {
-      key: 'roles',
-      title: 'Atribuição',
-      value:
-        roles.length < ROLES.length
-          ? ROLE_OPTIONS.filter((o) => roles.includes(o.value))
-              .map((o) => o.label)
-              .join(', ')
-          : '',
-      onClear: () => apply({ roles: ROLES }),
-      children: (
-        <FilterChecklist
-          label="Atribuição"
-          options={ROLE_OPTIONS}
-          value={roles.length < ROLES.length ? roles : []}
-          onChange={(next) => apply({ roles: next.length ? next : ROLES })}
-        />
-      ),
-    },
-    {
-      key: 'status',
-      title: 'Situação',
-      value: overdueMode ? STATUS_LABEL.OVERDUE : status === 'ALL' ? '' : (STATUS_LABEL[status] ?? status),
-      onClear: () => (overdueMode ? setParam({ status: null }) : apply({ status: 'ALL' })),
-      children: (
-        <FilterChoice
-          label="Situação"
-          options={STATUS_OPTIONS}
-          value={overdueMode ? 'OVERDUE' : status}
-          onChange={(next) => apply({ status: next })}
-        />
-      ),
-    },
-    {
-      key: 'types',
-      title: 'Exibir',
-      value: types.length < ACTIVITY_TYPES.length ? typeLabel : '',
-      onClear: () => apply({ types: [...ACTIVITY_TYPES] }),
-      children: (
-        <FilterChecklist
-          label="Tipos de atividade"
-          options={ACTIVITY_TYPES.map((type) => ({ value: type, label: TYPE_PLURAL[type] }))}
-          value={types.length < ACTIVITY_TYPES.length ? types : []}
-          onChange={(next) => apply({ types: next.length ? (next as ActivityType[]) : [...ACTIVITY_TYPES] })}
-        />
-      ),
-    },
-  ];
-  const customFilters =
-    people.length > 0 ||
-    roles.length < ROLES.length ||
-    types.length < ACTIVITY_TYPES.length ||
-    overdueMode ||
-    status !== 'OPEN';
 
   const checked = (on: boolean) => <Icon name="check" className={cn(!on && 'invisible')} />;
   const option = (label: string, on: boolean, toggle: (next: boolean) => void): MenuItem => ({
@@ -781,22 +672,22 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
             <Icon name="sidebar" />
           </Button>
         </Tooltip>
-        {!home && (
-          <Tooltip content={contentLabel}>
-            <Button
-              variant="filter"
-              size="icon-sm"
-              ref={contentButton}
-              aria-label={contentLabel}
-              onClick={(event) => {
-                keepFocus.current = event.detail === 0;
-                toggleContent();
-              }}
-            >
-              <Icon name={contentMode ? 'list' : 'newspaper'} />
-            </Button>
-          </Tooltip>
-        )}
+        <Tooltip content={contentLabel}>
+          <Button
+            variant="filter"
+            size="icon-sm"
+            ref={contentButton}
+            aria-label={contentLabel}
+            onClick={(event) => {
+              const byKeyboard = event.detail === 0;
+              if (home) return home.onToday(byKeyboard);
+              keepFocus.current = byKeyboard;
+              toggleContent();
+            }}
+          >
+            <Icon name={contentMode ? 'list' : 'newspaper'} />
+          </Button>
+        </Tooltip>
         {!contentMode && (
           <>
             {/* Com um número de dias escolhido em "Exibição", nenhuma das quatro fica marcada. */}
@@ -822,8 +713,8 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
         <FilterButton
           title="Filtros do calendário"
           iconOnly={contentMode}
-          fields={filterFields}
-          onClear={customFilters ? () => setParam({ filters: null, status: null }) : undefined}
+          fields={activityFilters.fields}
+          onClear={activityFilters.onClear}
         />
         {/* O período entre as setas fica ao lado do "Filtrar" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
         {contentMode ? (
@@ -955,13 +846,13 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
         )}
       >
         <CalendarSidePanel
-          home={home}
+          home={!!home}
           open={prefs.panel}
           date={date}
           range={timeGrid && !overdueMode ? { from: days[0], to: days.at(-1)! } : undefined}
           onDate={(next) => setParam({ date: next, ...(overdueMode ? { status: null } : {}) })}
           types={types}
-          onTypes={(next) => apply({ types: next.length ? next : [...ACTIVITY_TYPES] })}
+          onTypes={(next) => activityFilters.apply({ types: next.length ? next : [...ACTIVITY_TYPES] })}
           holidays={prefs.holidays}
           onHolidays={prefs.setHolidays}
           members={[...activeMembers]
@@ -972,7 +863,7 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
           content={
             contentMode ? (
               <CalendarContentList
-                home={home}
+                home={!!home}
                 items={items}
                 loading={listQ.isLoading}
                 selected={shownId}
@@ -1060,29 +951,6 @@ export default function CalendarPage({ home = false }: { home?: boolean }) {
 
 /** Atividades por dia na visão mensal (desde 29/11/2026; antes, 4): as demais ficam no link "+ N atividades". */
 const MONTH_DAY_MAX = 3;
-const ROLE_OPTIONS = [
-  { value: 'RESPONSIBLE', label: 'Responsáveis' },
-  { value: 'PARTICIPANT', label: 'Envolvidos' },
-  { value: 'CREATOR', label: 'Quem criou' },
-];
-const ROLES = ROLE_OPTIONS.map((o) => o.value);
-const STATUS_OPTIONS = [
-  { value: 'OPEN', label: 'A concluir' },
-  { value: 'OVERDUE', label: 'Atrasadas' },
-  { value: 'DONE', label: 'Concluídas' },
-  { value: 'CANCELED', label: 'Canceladas' },
-  { value: 'ALL', label: 'Todas' },
-];
-const STATUS_LABEL: Record<string, string> = Object.fromEntries(
-  STATUS_OPTIONS.map((o) => [o.value, o.label]),
-);
-
-interface CalendarFilters {
-  people: string[];
-  roles: string[];
-  types: ActivityType[];
-  status: string;
-}
 
 interface Placed {
   a: Activity;

@@ -15,12 +15,15 @@ const readHour = () => {
   }
 };
 
+/** Painel do calendário: no "Calendário de conteúdo", são os cartões. */
+export const useCalendarPanel = () => useStoredFlag('orvya:calendar-panel', true);
+
 /** Como a pessoa prefere ver o calendário, lembrado neste navegador. */
 export function useCalendarPrefs() {
   const [weekends, setWeekends] = useStoredFlag('orvya:calendar-weekends', true);
   const [holidays, setHolidays] = useStoredFlag('orvya:calendar-holidays', true);
   const [weekNumbers, setWeekNumbers] = useStoredFlag('orvya:calendar-week-numbers', false);
-  const [panel, setPanel] = useStoredFlag('orvya:calendar-panel', true);
+  const [panel, setPanel] = useCalendarPanel();
   const [hourPx, setHourPx] = useState(readHour);
   const index = HOUR_SIZES.indexOf(hourPx);
   const zoom = (step: -1 | 1) => {

@@ -1,6 +1,6 @@
 import { useRecordSelection } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { date, todayIso } from '@/lib/format';
@@ -11,13 +11,14 @@ import {
   Icon,
   Button,
   Checkbox,
-  CircleIconButton,
   Dropdown,
   EmptyState,
+  FilterButton,
   FormSection,
   rowActionsClass,
   Pagination,
   Skeleton,
+  Tooltip,
   useToast,
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
@@ -27,6 +28,8 @@ import { useMe, usePerms } from '@/lib/auth';
 import { ResponsibleAvatar } from '@/modules/activities/ResponsibleAvatar';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
+import { useActivityFilters } from '@/modules/activities/activityFilters';
+import { useCalendarPanel } from '@/modules/calendar/calendarPrefs';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { useCardPreference } from './useCardPreference';
@@ -41,19 +44,8 @@ const CalendarPage = lazy(() => import('@/modules/calendar/CalendarPage'));
 
 /** Como o bloco mostra as atividades: as de hoje ou o calendário de conteúdo. */
 const DISPLAYS = ['today', 'content'] as const;
-/** O que o calendário guarda no endereço, tirado na volta às atividades de hoje. */
-const CALENDAR_PARAMS = [
-  'content',
-  'view',
-  'date',
-  'days',
-  'from',
-  'to',
-  'filters',
-  'status',
-  'calendar.page',
-  'calendar.size',
-];
+/** O que o calendário guarda no endereço, tirado na volta às atividades de hoje; os filtros valem nas duas exibições. */
+const CALENDAR_PARAMS = ['content', 'view', 'date', 'days', 'from', 'to', 'calendar.page', 'calendar.size'];
 
 export default function WorkspacePage() {
   const [params] = useSearchParams();
@@ -83,13 +75,32 @@ function WorkspaceActivities() {
     'today',
     `orvya.workspace.activities:${me.user.id}:${me.tenant?.id ?? ''}`,
   );
-  const calendar = !listId && !trash && display === 'content';
+  // Distingue o estado inicial do módulo de um dia sem atividades.
+  const any = useQuery({
+    queryKey: ['activities', 'workspace', 'any'],
+    queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
+    enabled: !trash && !listId,
+  });
+  const nothing = any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
+  const calendar = !listId && !trash && !nothing && display === 'content';
+  /** As exibições e os filtros ficam numa barra igual nas duas; a lista de tarefas e a lixeira não têm. */
+  const toolbar = !listId && !trash && !nothing && !calendar;
+  const [, showPanel] = useCalendarPanel();
+  // A barra é outra em cada exibição: pelo teclado, o foco continua no botão que a trocou.
+  const displayButton = useRef<HTMLButtonElement>(null);
+  const byKeyboard = useRef(false);
+  useEffect(() => {
+    if (calendar) return;
+    if (byKeyboard.current) displayButton.current?.focus();
+    byKeyboard.current = false;
+  }, [calendar]);
   const title = listId
     ? (list?.name ?? 'Lista de tarefas')
     : calendar
       ? 'Calendário de conteúdo'
       : 'Atividades de hoje';
-  const backToToday = () => {
+  const showToday = (keyboard: boolean) => {
+    byKeyboard.current = keyboard;
     setDisplay('today');
     setParams(
       (current) => {
@@ -101,21 +112,38 @@ function WorkspaceActivities() {
     );
   };
 
-  const [showDone, setShowDone] = useState(false);
-  const [showCanceled, setShowCanceled] = useState(false);
+  const activityFilters = useActivityFilters({
+    params,
+    defaultStatus: 'ALL',
+    onChange: (patch) => {
+      setDoneOpen(undefined);
+      setCanceledOpen(undefined);
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          for (const [key, value] of Object.entries(patch))
+            if (value === null) next.delete(key);
+            else next.set(key, value);
+          return next;
+        },
+        { replace: true },
+      );
+    },
+  });
+  // Recolhidas, a não ser que sejam a situação filtrada.
+  const [doneOpen, setDoneOpen] = useState<boolean>();
+  const [canceledOpen, setCanceledOpen] = useState<boolean>();
+  const showDone = doneOpen ?? (toolbar && activityFilters.status === 'DONE');
+  const showCanceled = canceledOpen ?? (toolbar && activityFilters.status === 'CANCELED');
   const [invite, setInvite] = useState(false);
 
-  // Sem filtro por pessoa: a lista mostra as atividades de todos os responsáveis (limitadas só pela visibilidade do membro).
+  // Sem filtro, a lista mostra as atividades de todos os responsáveis (limitadas só pela visibilidade do membro).
   // Fora de uma lista de tarefas, as atividades do dia (data no fuso do usuário) e as abertas atrasadas; os
   // outros dias ficam na Agenda.
   const today = todayIso();
-  const filters = {
-    types: listId ? 'TASK' : undefined,
-    taskListId: listId || undefined,
-    from: listId ? undefined : today,
-    to: listId ? undefined : today,
-    includeOverdue: listId ? undefined : true,
-  };
+  const filters = listId
+    ? { types: 'TASK', taskListId: listId }
+    : { ...activityFilters.query, from: today, to: today, includeOverdue: true };
   const {
     query: q,
     rows: items,
@@ -132,14 +160,7 @@ function WorkspaceActivities() {
       api.get<Page<Activity & { purgeAt: string }>>('/activities/trash', undefined, { signal }),
     enabled: trash,
   });
-  // Distingue o estado inicial do módulo de um dia sem atividades.
-  const any = useQuery({
-    queryKey: ['activities', 'workspace', 'any'],
-    queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
-    enabled: !trash && !listId && !calendar,
-  });
-  const empty =
-    q.isSuccess && !listId && total === 0 && any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
+  const empty = q.isSuccess && !listId && total === 0 && nothing;
   const open = items.filter((i) => i.status === 'OPEN');
   const done = items.filter((i) => i.status === 'DONE');
   const canceled = items.filter((i) => i.status === 'CANCELED');
@@ -164,16 +185,10 @@ function WorkspaceActivities() {
   };
 
   const creatableTypes = ACTIVITY_TYPES.filter((type) => perms.canCreateActivity(type));
-  const addActivity = () =>
-    creatableTypes.length > 0 && (
-      <Dropdown
-        trigger={(props) => <AddButton label="Adicionar atividade" {...props} />}
-        items={creatableTypes.map((type) => ({
-          label: ACTIVITY_TYPE_LABEL[type],
-          onClick: () => quickAdd(type),
-        }))}
-      />
-    );
+  const addItems = creatableTypes.map((type) => ({
+    label: ACTIVITY_TYPE_LABEL[type],
+    onClick: () => quickAdd(type, { date: today }),
+  }));
 
   return (
     <>
@@ -184,23 +199,49 @@ function WorkspaceActivities() {
       )}
       <div className="min-w-0">
         <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
-          {!trash && (
-            <div className="mb-1 flex items-center gap-2">
-              <h2 className="m-0 min-w-0 flex-1 text-base leading-10 font-semibold text-foreground">
-                {title}
-              </h2>
-              {calendar ? (
-                <CircleIconButton label="Atividades de hoje" onClick={backToToday}>
-                  <Icon name="calendar-check" />
-                </CircleIconButton>
-              ) : (
-                !listId &&
-                !empty && (
-                  <CircleIconButton label="Calendário de conteúdo" onClick={() => setDisplay('content')}>
+          {!trash && <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">{title}</h2>}
+          {/* A barra do Calendário de conteúdo, com o que cabe num dia só: sem o painel, o "Hoje" e o período. */}
+          {toolbar && (
+            <div
+              className="mb-2 flex min-w-0 flex-col gap-3 has-[[data-filter-row][data-state=open]]:mb-4"
+              role="group"
+              aria-label="Controles das atividades"
+            >
+              <div className="page-toolbar">
+                <Tooltip content="Calendário de conteúdo">
+                  <Button
+                    variant="filter"
+                    size="icon-sm"
+                    ref={displayButton}
+                    aria-label="Calendário de conteúdo"
+                    onClick={(event) => {
+                      byKeyboard.current = event.detail === 0;
+                      showPanel(true);
+                      setDisplay('content');
+                    }}
+                  >
                     <Icon name="newspaper" />
-                  </CircleIconButton>
-                )
-              )}
+                  </Button>
+                </Tooltip>
+                <FilterButton
+                  title="Filtros das atividades"
+                  iconOnly
+                  fields={activityFilters.fields}
+                  onClear={activityFilters.onClear}
+                />
+                {addItems.length > 0 && (
+                  <Dropdown
+                    trigger={(tp) => (
+                      <Tooltip content="Adicionar atividade">
+                        <Button variant="filter" size="icon-sm" aria-label="Adicionar atividade" {...tp}>
+                          <Icon name="plus" />
+                        </Button>
+                      </Tooltip>
+                    )}
+                    items={addItems}
+                  />
+                )}
+              </div>
             </div>
           )}
           {trash && <h2 className="m-0 mb-3 font-heading text-base text-foreground">Lixeira</h2>}
@@ -209,13 +250,20 @@ function WorkspaceActivities() {
           {!trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {calendar ? (
             <Suspense fallback={<Skeleton height={48} count={5} />}>
-              <CalendarPage home />
+              <CalendarPage home={{ focus: byKeyboard.current, onToday: showToday }} />
             </Suspense>
           ) : empty && !trash ? (
             <EmptyState
               illustration="tasks"
               title="Comece adicionando suas atividades"
-              action={addActivity()}
+              action={
+                addItems.length > 0 && (
+                  <Dropdown
+                    trigger={(props) => <AddButton label="Adicionar atividade" {...props} />}
+                    items={addItems}
+                  />
+                )
+              }
             />
           ) : trash && trashQ.isError && !trashQ.data ? (
             <ErrorCard error={trashQ.error} onRetry={() => trashQ.refetch()} />
@@ -231,7 +279,10 @@ function WorkspaceActivities() {
             <ErrorCard error={q.error} onRetry={() => q.refetch()} />
           ) : (
             <>
-              {!items.length && (
+              {!items.length && toolbar && activityFilters.custom && (
+                <EmptyState compact filtered illustration="tasks" title="Nenhuma atividade encontrada" />
+              )}
+              {!items.length && !(toolbar && activityFilters.custom) && (
                 <EmptyState
                   compact
                   illustration="tasks"
@@ -255,7 +306,7 @@ function WorkspaceActivities() {
                     className="mt-6"
                     title={`Concluídas (${done.length})`}
                     open={showDone}
-                    onOpenChange={setShowDone}
+                    onOpenChange={setDoneOpen}
                   >
                     <ActivityList plain embedded header adaptive items={done} onOpen={openActivity} />
                   </FormSection>
@@ -266,7 +317,7 @@ function WorkspaceActivities() {
                     className="mt-6"
                     title={`Canceladas (${canceled.length})`}
                     open={showCanceled}
-                    onOpenChange={setShowCanceled}
+                    onOpenChange={setCanceledOpen}
                   >
                     <ActivityList plain embedded header adaptive items={canceled} onOpen={openActivity} />
                   </FormSection>

@@ -27,8 +27,9 @@ test('Área de trabalho inclui os quatro tipos e usa as ações de cada atividad
   await expect(activities.getByRole('button', { name: 'Ordenação', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Estatísticas', exact: true })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Lembretes', exact: true })).toHaveCount(0);
-  // Com atividades, adicionar fica só no botão do cabeçalho.
-  await expect(page.getByRole('button', { name: 'Adicionar atividade', exact: true })).toHaveCount(0);
+  // A barra das atividades tem as ações do Calendário de conteúdo que cabem num dia só.
+  for (const name of ['Calendário de conteúdo', 'Filtrar', 'Adicionar atividade'])
+    await expect(activities.getByRole('button', { name, exact: true })).toBeVisible();
   expect(query.has('types')).toBe(false);
   expect(query.has('mine')).toBe(false);
   for (const record of records) {
