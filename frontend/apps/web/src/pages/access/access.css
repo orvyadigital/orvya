@@ -326,8 +326,7 @@ html[data-access-page] {
 .access-social .access-social-tile > :is(svg, .access-social-tile-badge) {
   position: static;
 }
-/* Google e Microsoft em branco, com o texto escuro e contorno fino, e Apple em preto, com o texto branco (17/12/2026, pedido do
-   dono), nos dois temas. */
+/* Google, Microsoft e Apple em branco, com o texto escuro e contorno fino, nos dois temas (31/12/2026, pedido do dono). */
 .access-social-tile--light {
   background: #ffffff; /* lint-allow-hex */
   color: #171717; /* lint-allow-hex */
@@ -341,11 +340,6 @@ html[data-access-page] {
   width: 1.25rem;
   height: 1.25rem;
 }
-.access-social-tile--apple {
-  border-color: transparent;
-  background: #000000; /* lint-allow-hex */
-  color: #ffffff; /* lint-allow-hex */
-}
 /* Alinhado pelo corpo da maçã, na altura das maiúsculas do texto: a folha fica acima. O deslocamento é no desenho (em
    unidades do viewBox de 24), e não no svg, para o arredondamento de pixel ser o mesmo do texto. */
 .access-social-tile--apple > svg {
@@ -353,9 +347,6 @@ html[data-access-page] {
 }
 .access-social-tile--apple path {
   transform: translateY(-2.25px);
-}
-.access-social-tile--apple:hover:not(:disabled, [aria-disabled='true']) {
-  background: #262626; /* lint-allow-hex */
 }
 .access-social-tile:focus-visible {
   outline: 1px solid var(--focus-outline);

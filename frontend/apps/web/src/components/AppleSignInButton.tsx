@@ -50,7 +50,7 @@ function AppleButtonBase({
         aria-busy={busy || undefined}
         aria-label={label}
         title={busy ? 'Aguardando a Apple…' : label}
-        className="access-social-tile access-social-tile--apple"
+        className="access-social-tile access-social-tile--light access-social-tile--apple"
       >
         <AppleLogo size={16} />
         <span>{tileText}</span>
