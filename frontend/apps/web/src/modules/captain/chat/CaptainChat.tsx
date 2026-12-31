@@ -1363,12 +1363,12 @@ export default function CaptainChat({
                 <IconButton
                   size="icon-sm"
                   variant="ghost"
-                  label={navOpen ? 'Recolher o menu' : 'Abrir o menu'}
+                  label={navOpen ? 'Recolher o menu' : 'Expandir o menu'}
                   aria-expanded={navOpen}
                   className={TOOL}
                   onClick={() => setNavOpen((v) => !v)}
                 >
-                  <Icon name="bars" aria-hidden />
+                  <Icon name="sidebar" aria-hidden />
                 </IconButton>
               ) : (
                 <Dropdown
