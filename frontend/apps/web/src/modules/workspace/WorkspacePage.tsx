@@ -12,7 +12,6 @@ import {
   Button,
   Checkbox,
   Dropdown,
-  EmptyState,
   FormSection,
   rowActionsClass,
   Pagination,
@@ -28,6 +27,8 @@ import { ActivityList } from '@/modules/activities/ActivityList';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { DayOpening } from './DayOpening';
+import { DoneScene, FreeScene, ListScene, TrashScene } from './HomeScenes';
+import { HomeState } from './HomeState';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
 import { useDayOpening } from './useDayOpening';
 import { WorkspaceOverview } from './WorkspaceOverview';
@@ -37,13 +38,11 @@ import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from
 
 import { AddButton } from '@/components/AddButton';
 
-/** Dia sem atividades de hoje nem atrasadas, também no escritório que ainda não tem nenhuma (31/12/2026, pedido do dono). */
+/** Dia sem atividades (ou só com canceladas), também no escritório que ainda não tem nenhuma (31/12/2026, pedido do dono). */
 const FREE_DAY = {
-  title: (
-    <>
-      Tudo em dia por aqui <span aria-hidden>☕</span>
-    </>
-  ),
+  scene: <FreeScene />,
+  title: 'Tudo em dia por aqui',
+  emoji: '☕',
   description: 'Você não tem atividades para hoje.',
 };
 
@@ -134,8 +133,8 @@ function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: bool
   const open = items.filter((i) => i.status === 'OPEN');
   const done = items.filter((i) => i.status === 'DONE');
   const canceled = items.filter((i) => i.status === 'CANCELED');
-  // As abertas vêm primeiro na API: sem nenhuma na primeira página, não há outra nas seguintes.
-  const allDone = !listId && pagination.page === 1 && !open.length && done.length > 0;
+  // Nada em aberto. As abertas vêm primeiro na API: sem nenhuma na primeira página, não há outra nas seguintes.
+  const settled = !open.length && (pagination.page === 1 || !items.length);
 
   // Seleção em lote: só o que está à vista. As seções recolhidas (concluídas e canceladas) ficam de fora.
   const selectable = [...open, ...(showDone ? done : []), ...(showCanceled ? canceled : [])];
@@ -188,8 +187,7 @@ function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: bool
           {!trash && !listId && <QueueShortcuts />}
           {!trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {empty && !trash ? (
-            <EmptyState
-              illustration="tasks"
+            <HomeState
               {...FREE_DAY}
               action={
                 addItems.length > 0 && (
@@ -214,30 +212,32 @@ function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: bool
             <ErrorCard error={q.error} onRetry={() => q.refetch()} />
           ) : (
             <>
-              {!items.length && (
-                <EmptyState
-                  compact
-                  illustration="tasks"
-                  {...(listId ? { title: 'Nenhuma tarefa nesta lista.' } : FREE_DAY)}
-                  action={
-                    !listId && (
-                      <Button variant="link" onClick={() => navigate('/app/calendar?view=week')}>
-                        Ver o calendário da semana
-                      </Button>
-                    )
+              {settled && done.length > 0 && (
+                <HomeState
+                  scene={<DoneScene />}
+                  title={
+                    listId ? 'Todas as tarefas desta lista concluídas' : 'Todas as atividades do dia concluídas'
+                  }
+                  emoji="🎉"
+                  description={
+                    listId ? 'Bom trabalho!' : 'Bom trabalho! Não há mais nada pendente para hoje.'
                   }
                 />
               )}
-              {allDone && (
-                <EmptyState
-                  compact
-                  illustration="alerts-ok"
-                  title={
-                    <>
-                      Todas as atividades do dia concluídas <span aria-hidden>🎉</span>
-                    </>
+              {settled && !done.length && listId && (
+                <HomeState
+                  scene={<ListScene />}
+                  title={items.length ? 'Nenhuma tarefa em aberto nesta lista' : 'Nenhuma tarefa nesta lista'}
+                />
+              )}
+              {settled && !done.length && !listId && (
+                <HomeState
+                  {...FREE_DAY}
+                  action={
+                    <Button variant="link" onClick={() => navigate('/app/calendar?view=week')}>
+                      Ver o calendário da semana
+                    </Button>
                   }
-                  description="Bom trabalho! Não há mais nada pendente para hoje."
                 />
               )}
               <ActivityBulkScope items={selectable} selectAll={false}>
@@ -311,7 +311,7 @@ function TrashList({
         As atividades ficam aqui por 30 dias e depois são removidas definitivamente.
       </p>
       {!items.length ? (
-        <EmptyState compact illustration="tasks" title="A lixeira está vazia." />
+        <HomeState scene={<TrashScene />} title="A lixeira está vazia" />
       ) : (
         <>
           {selection.bar}

@@ -44,14 +44,16 @@ function open(query = '', total = 1, statuses = ['OPEN']) {
   clients.push(client);
   vi.spyOn(api, 'put').mockResolvedValue({} as never);
   vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
-    path === '/activities'
-      ? {
-          items: total
-            ? statuses.map((status, i) => ({ id: `a${i}`, title: 'Prazo', type: 'DEADLINE', status }))
-            : [],
-          total,
-        }
-      : []) as typeof api.get);
+    path === '/activities/trash'
+      ? { items: [] }
+      : path === '/activities'
+        ? {
+            items: total
+              ? statuses.map((status, i) => ({ id: `a${i}`, title: 'Prazo', type: 'DEADLINE', status }))
+              : [],
+            total,
+          }
+        : []) as typeof api.get);
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/app/workspace?${query}`]}>
@@ -141,12 +143,30 @@ it('com todas as atividades do dia concluídas, comemora e mantém as concluída
 });
 
 it.each([
-  ['ainda há uma aberta', '', ['OPEN', 'DONE']],
-  ['só há canceladas', '', ['CANCELED']],
-  ['é uma lista de tarefas', 'list=l1', ['DONE']],
-])('não comemora quando %s', async (_case, query, statuses) => {
-  open(query, statuses.length, statuses);
-  if (!query) see();
-  await screen.findAllByRole('button', { name: /^(Concluídas|Canceladas) \(1\)$/ });
+  ['a lista toda concluída', ['DONE'], 'Todas as tarefas desta lista concluídas'],
+  ['a lista só com canceladas', ['CANCELED'], 'Nenhuma tarefa em aberto nesta lista'],
+  ['a lista vazia', [], 'Nenhuma tarefa nesta lista'],
+])('avisa n%s', async (_case, statuses, name) => {
+  open('list=l1', statuses.length, statuses);
+  expect(await screen.findByRole('heading', { name })).toBeTruthy();
+});
+
+it('avisa na lixeira vazia', async () => {
+  open('trash=1');
+  expect(await screen.findByRole('heading', { name: 'A lixeira está vazia' })).toBeTruthy();
+});
+
+it('só com atividades canceladas, o dia está livre', async () => {
+  open('', 1, ['CANCELED']);
+  see();
+  expect(await screen.findByRole('heading', { name: 'Tudo em dia por aqui' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Canceladas (1)' })).toBeTruthy();
+});
+
+it('com uma atividade aberta, não comemora nem diz que o dia está livre', async () => {
+  open('', 2, ['OPEN', 'DONE']);
+  see();
+  expect(await screen.findByRole('button', { name: 'Concluídas (1)' })).toBeTruthy();
   expect(screen.queryByRole('heading', ALL_DONE)).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Tudo em dia por aqui' })).toBeNull();
 });
