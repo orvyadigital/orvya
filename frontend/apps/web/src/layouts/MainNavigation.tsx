@@ -42,7 +42,8 @@ import {
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useLiveEvents } from '@/modules/alerts/live';
-import { CRM_MENU } from '@/modules/crm/pages';
+import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
+import { CRM_MENU, CRM_PAGES } from '@/modules/crm/pages';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
@@ -55,7 +56,9 @@ import {
   dropItem,
   MAX_GROUPS,
   moveGroup,
+  isSubKey,
   NAV_KEYS,
+  NAV_SUBKEYS,
   neighbor,
   pinItem,
   placeItem,
@@ -65,6 +68,7 @@ import {
   type NavGroup,
   type NavKey,
   type NavPlace,
+  type NavSubKey,
 } from './navLayout';
 import { OfficeNotices } from './PlanCard';
 import { ShellNavCount, ShellSidebar, useShellWide } from './ShellSidebar';
@@ -85,7 +89,7 @@ interface NavItem {
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
   /** Caminho dentro do de cima que é de outro item. */
-  except?: string;
+  except?: string | string[];
 }
 
 /** Item da lista do "Mais": a altura, o ícone e o fundo do item do menu lateral. */
@@ -217,13 +221,24 @@ export function MainNavigation() {
     count: whatsapp.data?.unread,
     countLabel: 'não lidas',
   };
+  const [nav, saveNav] = useNavLayout();
+  // Subitens do CRM, que também podem ser fixados como itens próprios. Fixado, é ele que fica marcado na página, e não o CRM.
+  const crmItems = Object.fromEntries(
+    CRM_PAGES.map(({ slug, title, type }) => [
+      `crm/${slug}`,
+      { to: `/app/crm/${slug}`, label: title, icon: <ActivityTypeIcon type={type} /> },
+    ]),
+  ) as Record<NavSubKey, NavItem>;
+  const pinnedSubs = NAV_SUBKEYS.filter((key) => placeOf(nav, key) !== 'hidden').map(
+    (key) => crmItems[key].to,
+  );
   // CRM: um subitem por tipo de atividade (29/12/2026).
   const crm: NavItem = {
     to: '/app/crm',
     label: 'CRM',
     beta: true,
     icon: <Icon name={APP_NAV_ICONS.crm} />,
-    except: inbox.to,
+    except: [inbox.to, ...pinnedSubs],
     children: CRM_MENU,
   };
   const home: NavItem = {
@@ -232,6 +247,7 @@ export function MainNavigation() {
     icon: <Icon name={APP_NAV_ICONS.workspace} />,
   };
   const items: Record<NavKey, NavItem> = {
+    ...crmItems,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     calendar: {
       to: '/app/calendar?view=list',
@@ -294,7 +310,7 @@ export function MainNavigation() {
     const [to, search] = i.to.split('?');
     const paths = Array.isArray(i.match) ? i.match : [i.match ?? to];
     const within = (path: string) => loc.pathname === path || loc.pathname.startsWith(`${path}/`);
-    if (!paths.some(within) || (i.except && within(i.except))) return false;
+    if (!paths.some(within) || [i.except ?? []].flat().some(within)) return false;
     // A visão na consulta (`?view=`) só distingue subitens; o item simples vale para todas.
     const view = child ? new URLSearchParams(search).get('view') : null;
     return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
@@ -305,7 +321,8 @@ export function MainNavigation() {
   // Itens de 36 px (30/12/2026, pedido do dono).
   const navItemClass = cn(sidebarNavigationItemClass, 'h-9 px-3');
   const childrenOf = (i: NavItem) => i.children?.filter((child) => !child.hidden) ?? [];
-  const isCurrent = (i: NavItem) => isActive(i) || childrenOf(i).some((child) => isActive(child, true));
+  const isCurrent = (i: NavItem) =>
+    isActive(i) || childrenOf(i).some((child) => !pinnedSubs.includes(child.to) && isActive(child, true));
   /** Item dentro de uma lista suspensa: a do "Mais" e a dos grupos no menu recuado. */
   const menuLink = (i: NavItem, child = false, className?: string) => {
     const active = isActive(i, child);
@@ -424,7 +441,6 @@ export function MainNavigation() {
         </NavLink>
       </SidebarMenuButton>
     );
-  const [nav, saveNav] = useNavLayout();
   const confirm = useConfirm();
   const wide = useShellWide();
   const { setOpen, setOpenMobile, state } = useSidebar();
@@ -438,7 +454,13 @@ export function MainNavigation() {
     const item = items[key];
     return !item.hidden && (!item.children || childrenOf(item).length > 0);
   };
-  const labels = Object.fromEntries(NAV_KEYS.filter(shown).map((key) => [key, items[key].label]));
+  // Em "Personalizar menu", o subitem diz de onde é.
+  const labels = Object.fromEntries(
+    NAV_KEYS.filter(shown).map((key) => [
+      key,
+      isSubKey(key) ? `${items.crm.label} › ${items[key].label}` : items[key].label,
+    ]),
+  );
   const closeMenu = () => {
     if (isMobile) setOpenMobile(false);
     else if (!wide) setOpen(false);
@@ -623,7 +645,8 @@ export function MainNavigation() {
     .map((entry) => ({ ...entry, keys: entry.keys.filter(shown) }))
     .filter((entry) => entry.keys.length > 0);
   const current = catalog.find(({ id }) => id === category) ?? catalog[0];
-  const hiddenItems = nav.hidden.filter(shown).map((key) => items[key]);
+  // O subitem desafixado já está no item dele.
+  const hiddenItems = nav.hidden.filter((key) => !isSubKey(key) && shown(key)).map((key) => items[key]);
   const pinToggle = (key: NavKey, text = false) => {
     const pinned = placeOf(nav, key) !== 'hidden';
     const label = `${pinned ? 'Desafixar' : 'Fixar'} ${items[key].label} ${pinned ? 'do' : 'no'} menu`;
@@ -643,7 +666,7 @@ export function MainNavigation() {
           aria-hidden
           className={cn('size-4! text-foreground', pinned && '[&_svg]:fill-current')}
         />
-        {text && (pinned ? 'Desafixar do menu' : 'Fixar no menu')}
+        {text && label}
       </DropdownMenuItem>
     );
   };
@@ -691,7 +714,12 @@ export function MainNavigation() {
                 {current?.keys.map((key) =>
                   items[key].children ? (
                     <div key={key} className="flex flex-col gap-0.5">
-                      {childrenOf(items[key]).map((child) => menuLink(child, true, 'min-h-9'))}
+                      {NAV_SUBKEYS.map((sub) => (
+                        <div key={sub} className="flex min-w-0 items-center gap-0.5">
+                          {menuLink({ ...items[sub], icon: undefined }, true, 'min-h-9 min-w-0 flex-1')}
+                          {pinToggle(sub)}
+                        </div>
+                      ))}
                       <DropdownMenuSeparator />
                       {pinToggle(key, true)}
                     </div>

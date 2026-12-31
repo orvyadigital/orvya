@@ -51,6 +51,16 @@ it('desafixa, fixa de volta no grupo e mantém o item quando o destino não exis
   expect(placeItem(DEFAULT_NAV, 'charges', 'nenhum')).toBe(DEFAULT_NAV);
 });
 
+it('o subitem começa só no "Mais" e, fixado, entra logo depois do CRM', () => {
+  expect(placeOf(resolveNav({ top: ['matters'] }), 'crm/tarefas')).toBe('hidden');
+  const one = pinItem(DEFAULT_NAV, 'crm/tarefas');
+  const two = pinItem(one, 'crm/prazos');
+  expect(two.top.slice(2, 6)).toEqual(['crm', 'crm/tarefas', 'crm/prazos', 'contacts']);
+  expect(resolveNav(two)).toMatchObject({ top: two.top, hidden: two.hidden });
+  // Com o CRM fora do menu, o subitem fica solto no topo.
+  expect(pinItem(placeItem(DEFAULT_NAV, 'crm', 'hidden'), 'crm/prazos').top.at(-1)).toBe('crm/prazos');
+});
+
 it('o vizinho pula o que a pessoa não vê', () => {
   expect(neighbor(DEFAULT_NAV, 'calendar', 1, (key) => key !== 'inbox')).toBe('crm');
   expect(neighbor(DEFAULT_NAV, 'calendar', -1, () => true)).toBeUndefined();

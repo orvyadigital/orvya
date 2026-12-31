@@ -1,9 +1,16 @@
+import { CRM_PAGES } from '@/modules/crm/pages';
+
 /**
  * Organização do menu lateral de cada pessoa (31/12/2026, pedido do dono, no método do HubSpot): os itens fixados soltos no
  * topo, os grupos com nome próprio e o que ela desafixou, que segue no "Mais". Fica em `preferences.navigation`, na conta.
  * O Início não entra aqui: é sempre o primeiro.
  */
-export const NAV_KEYS = [
+/** Subitens do CRM (`crm/{slug}`): cada um também pode ser fixado como item próprio (31/12/2026, pedido do dono). */
+export type NavSubKey = `crm/${string}`;
+export const NAV_SUBKEYS: NavSubKey[] = CRM_PAGES.map(({ slug }): NavSubKey => `crm/${slug}`);
+export const isSubKey = (key: string): key is NavSubKey => key.startsWith('crm/');
+
+const MAIN_KEYS = [
   'calendar',
   'inbox',
   'crm',
@@ -19,7 +26,8 @@ export const NAV_KEYS = [
   'reports',
   'settings',
 ] as const;
-export type NavKey = (typeof NAV_KEYS)[number];
+export type NavKey = (typeof MAIN_KEYS)[number] | NavSubKey;
+export const NAV_KEYS: readonly NavKey[] = [...MAIN_KEYS, ...NAV_SUBKEYS];
 
 export interface NavGroup {
   id: string;
@@ -45,7 +53,7 @@ export const DEFAULT_NAV: NavLayout = {
     { id: 'juridico', name: 'Jurídico', items: ['publications', 'documents', 'signatures', 'calculations'] },
     { id: 'gestao', name: 'Gestão', items: ['reports', 'settings'] },
   ],
-  hidden: [],
+  hidden: [...NAV_SUBKEYS],
 };
 
 const isKey = (value: unknown): value is NavKey => NAV_KEYS.includes(value as NavKey);
@@ -71,6 +79,10 @@ export function resolveNav(saved: unknown): NavLayout {
   };
   for (const key of NAV_KEYS) {
     if (seen.has(key)) continue;
+    if (isSubKey(key)) {
+      nav.hidden.push(key);
+      continue;
+    }
     const home = DEFAULT_NAV.groups.find((group) => group.items.includes(key))?.id;
     const group = nav.groups.find(({ id }) => id === home);
     (group?.items ?? nav.top).push(key);
@@ -127,8 +139,18 @@ export function neighbor(
   return items[items.indexOf(key) + step];
 }
 
-/** Fixa o item de volta onde ele fica no padrão, ou solto no topo quando o grupo não existe mais. */
+/**
+ * Fixa o item de volta onde ele fica no padrão, ou solto no topo quando o grupo não existe mais. O subitem fica logo depois
+ * do item dele e dos outros subitens já fixados ali.
+ */
 export function pinItem(nav: NavLayout, key: NavKey): NavLayout {
+  const place = placeOf(nav, 'crm');
+  if (isSubKey(key) && place !== 'hidden') {
+    const items = itemsOf(nav, place).filter((item) => item !== key);
+    let index = items.indexOf('crm') + 1;
+    while (index < items.length && isSubKey(items[index])) index += 1;
+    return placeItem(nav, key, place, index);
+  }
   const home = DEFAULT_NAV.groups.find(({ items }) => items.includes(key))?.id;
   return placeItem(nav, key, nav.groups.some(({ id }) => id === home) ? home! : 'top');
 }
