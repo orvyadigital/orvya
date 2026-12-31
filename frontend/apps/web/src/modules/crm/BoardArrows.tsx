@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { CircleIconButton, Icon } from '@orvya/ui';
+import { Icon, IconButton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { reducedMotion } from '@/lib/reducedMotion';
 import type { BoardColumn } from './api';
@@ -10,7 +10,6 @@ type Direction = 'previous' | 'next';
 type Neighbors = Record<Direction, number>;
 
 const DIRECTIONS: Direction[] = ['previous', 'next'];
-const NONE: Neighbors = { previous: -1, next: -1 };
 
 /** O começo e o fim de cada coluna no quadro, em px. */
 const edges = (board: HTMLElement) =>
@@ -19,9 +18,10 @@ const edges = (board: HTMLElement) =>
     return { start: offsetLeft, end: offsetLeft + offsetWidth };
   });
 
-function read(board: HTMLElement): Neighbors {
+/** Nada quando todas as colunas cabem na tela. */
+function read(board: HTMLElement): Neighbors | null {
   const { scrollLeft, scrollWidth, clientWidth } = board;
-  if (scrollWidth - clientWidth <= 1) return NONE;
+  if (scrollWidth - clientWidth <= 1) return null;
   const columns = edges(board);
   return {
     previous: columns.filter(({ start }) => start < scrollLeft - 1).length - 1,
@@ -29,10 +29,23 @@ function read(board: HTMLElement): Neighbors {
   };
 }
 
+/** A opacidade da seta com o mouse longe e a distância, em px, em que ela começa a ficar mais nítida. */
+const REST = 0.35;
+const REACH = 200;
+
+/** A opacidade pela distância do ponteiro à seta: 1 em cima dela, `REST` a partir de `REACH`. */
+function nearness(button: HTMLElement, x: number, y: number) {
+  const { left, right, top, bottom } = button.getBoundingClientRect();
+  const distance = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
+  return 1 - (1 - REST) * Math.min(distance / REACH, 1);
+}
+
 /**
- * Setas do Kanban (31/12/2026, pedido do dono), uma de cada lado do quadro, a meia altura e sobre a borda dele. Cada uma traz
- * inteira para a tela a coluna que vem daquele lado, com o nome e o total dela na dica, e some quando não há mais nenhuma. O
- * quadro continua rolando pelo toque, pela roda do mouse e pelo teclado; a barra do navegador fica escondida nele.
+ * Setas do Kanban (31/12/2026, pedido do dono), uma de cada lado do quadro, a meia altura, na margem da página: só o ícone,
+ * em cinza-escuro e meio transparente, mais nítido conforme o mouse se aproxima e opaco com ele em cima. Cada uma traz
+ * inteira para a tela a coluna que vem daquele lado, com o nome e o total dela na dica. As duas ficam sempre à vista enquanto
+ * as colunas não cabem na tela; na ponta, a daquele lado não faz nada. O quadro continua rolando pelo toque, pela roda do
+ * mouse e pelo teclado; a barra do navegador fica escondida nele.
  */
 export function BoardArrows({
   board,
@@ -41,20 +54,17 @@ export function BoardArrows({
   board: RefObject<HTMLElement | null>;
   columns: BoardColumn[];
 }) {
-  const [neighbors, setNeighbors] = useState(NONE);
+  const [neighbors, setNeighbors] = useState<Neighbors | null>(null);
   const buttons = useRef<Record<Direction, HTMLButtonElement | null>>({ previous: null, next: null });
   const order = columns.map(({ stage }) => stage.id).join();
+  const shown = !!neighbors;
 
   useEffect(() => {
     const element = board.current;
     if (!element) return;
     const update = () => {
       const found = read(element);
-      // A seta que vai sumir passa o foco ao quadro, que também rola pelo teclado.
-      for (const direction of DIRECTIONS)
-        if (found[direction] < 0 && buttons.current[direction]?.matches(':focus'))
-          element.focus({ preventScroll: true });
-      setNeighbors((now) => (now.previous === found.previous && now.next === found.next ? now : found));
+      setNeighbors((now) => (now?.previous === found?.previous && now?.next === found?.next ? now : found));
     };
     update();
     element.addEventListener('scroll', update, { passive: true });
@@ -68,6 +78,30 @@ export function BoardArrows({
     };
   }, [board, order]);
 
+  // Direto no estilo do botão: o quadro não é desenhado de novo a cada movimento do mouse.
+  useEffect(() => {
+    if (!shown) return;
+    const paint = (opacityOf: (button: HTMLElement) => number) => {
+      for (const direction of DIRECTIONS) {
+        const button = buttons.current[direction];
+        if (button) button.style.setProperty('--near', opacityOf(button).toFixed(2));
+      }
+    };
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') paint((button) => nearness(button, event.clientX, event.clientY));
+    };
+    const leave = () => paint(() => REST);
+    const page = document.documentElement;
+    window.addEventListener('pointermove', move, { passive: true });
+    page.addEventListener('pointerleave', leave);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      page.removeEventListener('pointerleave', leave);
+    };
+  }, [shown]);
+
+  if (!neighbors) return null;
+
   const goTo = (direction: Direction) => {
     const element = board.current;
     const column = element && edges(element)[neighbors[direction]];
@@ -80,27 +114,34 @@ export function BoardArrows({
 
   return DIRECTIONS.map((direction) => {
     const column = columns[neighbors[direction]];
-    if (!column) return null;
     const previous = direction === 'previous';
+    const action = previous ? 'Coluna anterior' : 'Próxima coluna';
     return (
       // Quem posiciona é a faixa, que não recebe o ponteiro: os cartões embaixo dela continuam clicáveis.
       <div
         key={direction}
         className={cn(
           'pointer-events-none absolute inset-y-0 z-[2] flex items-center',
-          previous ? '-left-3.5' : '-right-3.5',
+          previous ? '-left-4 md:-left-7' : '-right-4 md:-right-7',
         )}
       >
-        <CircleIconButton
+        <IconButton
           ref={(button) => {
             buttons.current[direction] = button;
           }}
-          label={`${previous ? 'Coluna anterior' : 'Próxima coluna'}: ${column.stage.name}, ${column.total.toLocaleString('pt-BR')}`}
-          className="pointer-events-auto shadow-md"
+          label={column ? `${action}: ${column.stage.name}, ${column.total.toLocaleString('pt-BR')}` : action}
+          // Na ponta, o botão continua no lugar e com o foco do teclado.
+          aria-disabled={!column || undefined}
+          className={cn(
+            'no-fill pointer-events-auto h-20! w-10! border-0 bg-transparent! p-0 text-foreground transition-opacity duration-150 hover:bg-transparent! active:bg-transparent! [&_:is(svg,[data-symbol])]:size-10!',
+            column
+              ? 'opacity-(--near,0.35)! focus-visible:opacity-100! pointer-coarse:opacity-60!'
+              : 'cursor-default opacity-35!',
+          )}
           onClick={() => goTo(direction)}
         >
           <Icon name={previous ? 'angle-left' : 'angle-right'} />
-        </CircleIconButton>
+        </IconButton>
       </div>
     );
   });

@@ -32,7 +32,7 @@ function Board({ width = 800 }: { width?: number }) {
   };
   return (
     <>
-      <div ref={measure} tabIndex={0} data-testid="board">
+      <div ref={measure} data-testid="board">
         {columns.map(({ stage }) => (
           <div key={stage.id} />
         ))}
@@ -42,28 +42,35 @@ function Board({ width = 800 }: { width?: number }) {
   );
 }
 
-it('as setas dizem a coluna de cada lado, a trazem para a tela e somem nas pontas', () => {
+it('as setas dizem a coluna de cada lado, a trazem para a tela e continuam à vista nas pontas', () => {
   render(<Board />);
   const board = screen.getByTestId('board');
-  expect(screen.queryByRole('button', { name: /^Coluna anterior/ })).toBeNull();
+  const previous = screen.getByRole('button', { name: 'Coluna anterior' });
+  expect(previous.getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: 'Próxima coluna: Aguardando, 2' }));
   expect(board.scrollLeft).toBe(200);
-  expect(screen.getByRole('button', { name: 'Coluna anterior: A concluir, 0' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Coluna anterior: A concluir, 0' })).toBe(previous);
   fireEvent.click(screen.getByRole('button', { name: 'Próxima coluna: Concluída, 3' }));
   expect(board.scrollLeft).toBe(400);
-  expect(screen.queryByRole('button', { name: /^Próxima coluna/ })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Próxima coluna' }).getAttribute('aria-disabled')).toBe('true');
   fireEvent.click(screen.getByRole('button', { name: 'Coluna anterior: Em andamento, 1' }));
   expect(board.scrollLeft).toBe(200);
 });
 
-it('a seta que some passa o foco ao quadro', () => {
+it('a seta fica mais nítida conforme o mouse se aproxima', () => {
   render(<Board />);
-  const board = screen.getByTestId('board');
-  fireEvent.click(screen.getByRole('button', { name: /^Próxima coluna/ }));
   const next = screen.getByRole('button', { name: /^Próxima coluna/ });
-  next.focus();
-  fireEvent.click(next);
-  expect(document.activeElement).toBe(board);
+  next.getBoundingClientRect = () => ({ left: 400, right: 440, top: 100, bottom: 180 }) as DOMRect;
+  // O jsdom não tem PointerEvent: a posição só chega por um evento de mouse com o nome do de ponteiro.
+  const at = (clientX: number) => {
+    fireEvent(window, new MouseEvent('pointermove', { clientX, clientY: 140 }));
+    return Number(next.style.getPropertyValue('--near'));
+  };
+  expect(at(100)).toBe(0.35);
+  const near = at(300);
+  expect(near).toBeGreaterThan(0.35);
+  expect(at(380)).toBeGreaterThan(near);
+  expect(at(420)).toBe(1);
 });
 
 it('não aparecem quando todas as colunas cabem', () => {
