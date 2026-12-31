@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
 import { Icon, type IconName } from '@orvya/ui';
 
-/** Linha de Contato e acesso: ícone, rótulo e valor (com observação opcional) à esquerda; a ação à direita. */
+/**
+ * Linha de Contato e acesso, e a dos Primeiros passos: ícone, rótulo e valor (com observação opcional) à esquerda; a ação à
+ * direita.
+ */
 export function AccessRow({
   icon,
   logo,
@@ -13,7 +16,7 @@ export function AccessRow({
   icon?: IconName;
   /** Logo no lugar do ícone (ex.: Google). */
   logo?: ReactNode;
-  label: string;
+  label?: string;
   value: ReactNode;
   hint?: string;
   action?: ReactNode;
@@ -24,7 +27,7 @@ export function AccessRow({
         {logo ?? (icon && <Icon name={icon} />)}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-xs text-muted-foreground">{label}</div>
+        {label && <div className="text-xs text-muted-foreground">{label}</div>}
         <div className="text-sm text-foreground [overflow-wrap:anywhere]">{value}</div>
         {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
       </div>

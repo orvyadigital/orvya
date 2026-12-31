@@ -65,5 +65,5 @@ export function useOpenStep() {
     }
   };
 
-  return { short, open, connect };
+  return { short, open };
 }

@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Icon, Tooltip } from '@orvya/ui';
-import { Progress } from '@orvya/ui/shadcn/progress';
+import { CircleIconButton, Icon, ProgressBar, Tooltip } from '@orvya/ui';
 import { useSidebar } from '@orvya/ui/shadcn/sidebar';
 import { cn } from '@orvya/ui/lib/utils';
 import { api } from '@/lib/api';
@@ -70,20 +69,22 @@ export function FirstStepsCard() {
               {finished ? 'Tudo pronto' : 'Primeiros passos'}
             </Link>
           </h2>
-          <button
-            type="button"
-            aria-label="Ocultar os primeiros passos"
+          <CircleIconButton
+            plain
+            size="icon-xs"
+            label="Ocultar os primeiros passos"
             title="Ocultar"
             onClick={() => hide(true)}
-            className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent p-0 text-muted-foreground opacity-0 transition-opacity group-focus-within/steps:opacity-100 group-hover/steps:opacity-100 hover:bg-sidebar-accent hover:text-foreground pointer-coarse:opacity-100"
+            className="-mr-1 opacity-0 group-focus-within/steps:opacity-100 group-hover/steps:opacity-100 pointer-coarse:opacity-100"
           >
-            <Icon name="times" className="size-4!" aria-hidden />
-          </button>
+            <Icon name="times" aria-hidden />
+          </CircleIconButton>
         </header>
-        <Progress
+        <ProgressBar
           value={(card.done / card.total) * 100}
-          aria-label={`Primeiros passos, ${progress}`}
-          className="mx-1.5 mt-1.5 mb-2 w-auto bg-primary/15"
+          label="Primeiros passos"
+          valueText={progress}
+          className="mx-1.5 mt-1.5 mb-2 w-auto"
         />
         <ul className="m-0 list-none p-0">
           {card.steps.map(({ key, done }) => (

@@ -24,7 +24,7 @@ vi.mock('./api', () => ({
   useFirstStepsRefresh: () => undefined,
 }));
 vi.mock('./useOpenStep', () => ({
-  useOpenStep: () => ({ short: (key: string) => `Passo ${key}`, open: state.open, connect: vi.fn() }),
+  useOpenStep: () => ({ short: (key: string) => `Passo ${key}`, open: state.open }),
 }));
 
 const some: StepsCard = {
