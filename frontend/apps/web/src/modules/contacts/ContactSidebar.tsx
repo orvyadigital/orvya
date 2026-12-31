@@ -64,14 +64,7 @@ export function ContactIdentityCard({
         <Dropdown
           align="end"
           trigger={(p) => (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconRight={<Icon name="angle-down" />}
-              // Como os botões redondos da ficha: fundo cinza claro no hover e com o menu aberto, sem sublinhar.
-              className="rounded-full! hover:bg-secondary! hover:no-underline! aria-expanded:bg-secondary!"
-              {...p}
-            >
+            <Button variant="outline" size="xs" iconRight={<Icon name="angle-down" />} {...p}>
               Ações
             </Button>
           )}
