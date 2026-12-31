@@ -5,9 +5,8 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import type { PersonalAccount } from '../connections/PersonalAccountCard';
 import { usePersonalConnect } from '../connections/usePersonalConnect';
-import { formatOf, oneDriveFormat, pickerMimeTypes, type DriveItem, type DriveKey } from './formats';
-import { useOneDrivePicker } from './OneDrivePicker';
-import { openDrivePicker, type PickerSession } from './picker';
+import { googleFormat, oneDriveFormat, type DriveItem, type DriveKey } from './formats';
+import { useDrivePicker, type Format } from './DrivePicker';
 import { DRIVE_SERVICES, type DriveService } from './services';
 
 export type DriveSaveInput = { documentId: string } | { envelopeId: string; kind: string };
@@ -95,15 +94,6 @@ export function DriveProvider({ children }: { children: ReactNode }) {
 }
 
 type Open = (options: PickOptions) => Promise<DriveItem[]>;
-type Format = (item: DriveItem, accept?: string, asPdf?: boolean) => 'office' | 'pdf' | null;
-
-/** A janela do próprio Google. */
-const openGooglePicker: Open = async ({ bring, ...options }) =>
-  openDrivePicker(await api.post<PickerSession>('/drive/picker'), {
-    ...options,
-    mimeTypes: pickerMimeTypes(bring?.accept),
-  });
-const googleFormat: Format = (item, accept, asPdf) => formatOf(item.mimeType, accept, asPdf);
 
 function useDriveService(service: DriveService, open: Open, format: Format) {
   const toast = useToast();
@@ -121,7 +111,10 @@ function useDriveService(service: DriveService, open: Open, format: Format) {
   });
   const status = query.data ?? null;
   const loading = query.isLoading;
-  const refresh = useCallback(() => void qc.invalidateQueries({ queryKey: driveKey(service) }), [qc, service]);
+  const refresh = useCallback(
+    () => void qc.invalidateQueries({ queryKey: driveKey(service) }),
+    [qc, service],
+  );
   const start = useCallback(() => api.post<{ url: string }>(`${service.api}/connect`), [service]);
   const {
     connect,
@@ -182,8 +175,7 @@ function useDriveService(service: DriveService, open: Open, format: Format) {
         const id = toast.loading(`Trazendo do ${name}…`);
         try {
           for (const [i, item] of items.entries()) {
-            if (items.length > 1)
-              toast.loading(`Trazendo do ${name} (${i + 1} de ${items.length})…`, { id });
+            if (items.length > 1) toast.loading(`Trazendo do ${name} (${i + 1} de ${items.length})…`, { id });
             const f = await api.file(
               `${service.api}/files/${encodeURIComponent(item.id)}`,
               { format: format(item, accept, asPdf) ?? 'office' },
@@ -220,9 +212,10 @@ function useDriveService(service: DriveService, open: Open, format: Format) {
 }
 
 function Provider({ children }: { children: ReactNode }) {
-  const picker = useOneDrivePicker();
-  const google = useDriveService(DRIVE_SERVICES['google-drive'], openGooglePicker, googleFormat);
-  const onedrive = useDriveService(DRIVE_SERVICES.onedrive, picker.open, oneDriveFormat);
+  const googlePicker = useDrivePicker(DRIVE_SERVICES['google-drive'], googleFormat);
+  const oneDrivePicker = useDrivePicker(DRIVE_SERVICES.onedrive, oneDriveFormat);
+  const google = useDriveService(DRIVE_SERVICES['google-drive'], googlePicker.open, googleFormat);
+  const onedrive = useDriveService(DRIVE_SERVICES.onedrive, oneDrivePicker.open, oneDriveFormat);
 
   const drives = useMemo(
     () => ({ 'google-drive': google.drive, onedrive: onedrive.drive }),
@@ -234,7 +227,7 @@ function Provider({ children }: { children: ReactNode }) {
         .filter((drive) => drive.enabled)
         .map(({ service: { key, name, Icon }, pickFiles }) => ({
           key,
-          label: `Escolher no ${name}`,
+          label: name,
           icon: <Icon />,
           pick: pickFiles,
         })),
@@ -246,7 +239,8 @@ function Provider({ children }: { children: ReactNode }) {
         {children}
         {google.dialog}
         {onedrive.dialog}
-        {picker.dialog}
+        {googlePicker.dialog}
+        {oneDrivePicker.dialog}
       </FileSourcesProvider>
     </DriveContext.Provider>
   );

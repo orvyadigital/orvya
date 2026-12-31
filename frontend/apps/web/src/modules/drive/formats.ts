@@ -49,7 +49,7 @@ const rulesOf = (accept?: string) =>
 const accepts = (rules: string[], ext: string) =>
   !rules.length || rules.includes(ext) || rules.includes(MIME[ext]);
 
-/** Tipos que a janela do Google mostra; vazio quando o campo aceita tudo ou um formato que o Google não descreve. */
+/** Tipos do Google Drive que o campo aceita; vazio quando o campo aceita tudo ou um formato que o Google não descreve. */
 export function pickerMimeTypes(accept?: string): string[] {
   const rules = rulesOf(accept);
   if (!rules.length) return [];
@@ -69,6 +69,16 @@ export function pickerMimeTypes(accept?: string): string[] {
 export function formatOf(mimeType: string, accept?: string, asPdf = false): 'office' | 'pdf' {
   const ext = NATIVE[mimeType];
   return asPdf || (!!ext && !accepts(rulesOf(accept), ext)) ? 'pdf' : 'office';
+}
+
+/** Como um arquivo do Google Drive chega à tela; `null`: não serve a ela. */
+export function googleFormat(
+  { mimeType }: Pick<DriveItem, 'mimeType'>,
+  accept?: string,
+  asPdf = false,
+): 'office' | 'pdf' | null {
+  const types = pickerMimeTypes(accept);
+  return types.length && !types.includes(mimeType) ? null : formatOf(mimeType, accept, asPdf);
 }
 
 /** O que a Microsoft converte em PDF, e até que tamanho. */

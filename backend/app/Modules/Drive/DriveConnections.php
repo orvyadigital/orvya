@@ -37,7 +37,7 @@ class DriveConnections extends CloudConnections
 
     protected static function granted(array $scopes): bool
     {
-        return in_array(DrivePlatform::SCOPE, $scopes, true);
+        return array_diff(explode(' ', DrivePlatform::SCOPE), $scopes) === [];
     }
 
     protected function account(array $t): array
@@ -50,18 +50,13 @@ class DriveConnections extends CloudConnections
         return new DriveClient($token, $refused);
     }
 
-    /**
-     * O que a janela de escolha do Google precisa no navegador: um token de curta duração, que só alcança os arquivos já
-     * escolhidos, e as chaves públicas do aplicativo.
-     */
-    public function picker(): array
+    /** Uma página da janela de escolha. @param  array{folderId?: ?string, q?: ?string, next?: ?string}  $input */
+    public function browse(array $input): array
     {
-        $creds = $this->credentials();
+        /** @var DriveClient $client */
+        $client = $this->client();
 
-        return [
-            'accessToken' => $this->accessToken($this->active()), 'apiKey' => $creds['apiKey'], 'appId' => $creds['projectNumber'],
-            'scriptUrl' => (string) config('orvya.google_drive.picker_url'),
-        ];
+        return $client->browse($input['folderId'] ?? null, (string) ($input['q'] ?? ''), $input['next'] ?? null);
     }
 
     /** O Google retira a autorização da conta inteira: só quando nenhum outro escritório a usa. */

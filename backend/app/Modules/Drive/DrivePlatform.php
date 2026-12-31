@@ -17,8 +17,12 @@ class DrivePlatform extends PersonalAppSettings
 {
     public const SETTING_KEY = 'google.drive';
 
-    /** Só os arquivos que a pessoa escolhe no seletor ou que o Orvya cria: nada do resto do Drive dela. */
-    public const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+    /**
+     * `drive.readonly` para a janela de escolha do Orvya listar as pastas (31/12/2026, pedido do dono; antes, a janela do
+     * Google, só com `drive.file`), e `drive.file` para gravar. O Google trata a leitura como permissão restrita: fora do
+     * ambiente de teste, o aplicativo precisa passar pela verificação dele.
+     */
+    public const SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
 
     protected const NAME = 'Google Drive';
 
@@ -42,7 +46,7 @@ class DrivePlatform extends PersonalAppSettings
         return parent::view() + [
             'apiKeyMasked' => $this->masked('apiKey', 'Definida por variável de ambiente'),
             'javascriptOrigin' => ($url['scheme'] ?? 'http').'://'.($url['host'] ?? '').(isset($url['port']) ? ":{$url['port']}" : ''),
-            'scopes' => ['drive.file'],
+            'scopes' => ['drive.file', 'drive.readonly'],
         ];
     }
 

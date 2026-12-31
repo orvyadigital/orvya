@@ -16,14 +16,15 @@ import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { api, errorMessage } from '@/lib/api';
 import { bytes } from '@/lib/format';
 import { needsConnection, type PickOptions } from './DriveProvider';
-import { ONEDRIVE_CONVERT_MAX_BYTES, oneDriveFormat, type DriveItem } from './formats';
+import type { DriveService } from './services';
+import { ONEDRIVE_CONVERT_MAX_BYTES, type DriveItem } from './formats';
 
-interface OneDriveItem extends DriveItem {
+interface Entry extends DriveItem {
   folder: boolean;
   size: number;
 }
 interface Page {
-  items: OneDriveItem[];
+  items: Entry[];
   next: string | null;
 }
 interface Pending extends PickOptions {
@@ -31,11 +32,14 @@ interface Pending extends PickOptions {
   reject: (e: unknown) => void;
 }
 
+/** Como o arquivo chega à tela (como é ou em PDF); `null`: não serve a ela. */
+export type Format = (item: DriveItem, accept?: string, asPdf?: boolean) => 'office' | 'pdf' | null;
+
 /**
- * Janela de escolha do OneDrive, do próprio Orvya: a da Microsoft exige permissões que, numa empresa, só o administrador
- * libera. Lista as pastas pelo servidor, sem trazer o acesso da pessoa para o navegador.
+ * Janela de escolha do Google Drive e do OneDrive, do próprio Orvya. Lista as pastas pelo servidor, sem trazer o acesso da
+ * pessoa para o navegador.
  */
-export function useOneDrivePicker() {
+export function useDrivePicker(service: DriveService, format: Format) {
   const [pending, setPending] = useState<Pending | null>(null);
   const current = useRef<Pending | null>(null);
   const open = useCallback(
@@ -56,6 +60,8 @@ export function useOneDrivePicker() {
   useEffect(() => () => current.current?.resolve([]), []);
   const dialog = pending && (
     <PickerModal
+      service={service}
+      formatOf={format}
       options={pending}
       onDone={(items) => close((p) => p.resolve(items))}
       onDisconnected={(e) => close((p) => p.reject(e))}
@@ -65,8 +71,8 @@ export function useOneDrivePicker() {
 }
 
 /** O que impede de trazer o arquivo, dito já na lista. */
-function problem(item: OneDriveItem, format: 'office' | 'pdf' | null): string | null {
-  if (format === 'pdf' && item.size > ONEDRIVE_CONVERT_MAX_BYTES)
+function problem(service: DriveService, item: Entry, format: 'office' | 'pdf' | null): string | null {
+  if (service.key === 'onedrive' && format === 'pdf' && item.size > ONEDRIVE_CONVERT_MAX_BYTES)
     return `Acima de ${bytes(ONEDRIVE_CONVERT_MAX_BYTES)}, a Microsoft não converte em PDF.`;
   return item.size > UPLOAD_MAX_FILE_BYTES ? `Acima de ${bytes(UPLOAD_MAX_FILE_BYTES)}.` : null;
 }
@@ -74,28 +80,39 @@ function problem(item: OneDriveItem, format: 'office' | 'pdf' | null): string | 
 const ROW =
   'flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/** Documento do Google não tem extensão nem tamanho: o ícone e a linha de apoio saem do tipo dele. */
+const GOOGLE_EXTENSION: Record<string, string> = {
+  'application/vnd.google-apps.document': '.docx',
+  'application/vnd.google-apps.spreadsheet': '.xlsx',
+  'application/vnd.google-apps.presentation': '.pptx',
+};
+
 function PickerModal({
+  service,
+  formatOf,
   options: { title, folder: foldersOnly = false, multiple = false, bring },
   onDone,
   onDisconnected,
 }: {
+  service: DriveService;
+  formatOf: Format;
   options: PickOptions;
   onDone: (items: DriveItem[]) => void;
   onDisconnected: (e: unknown) => void;
 }) {
-  const [path, setPath] = useState<Pick<OneDriveItem, 'id' | 'name' | 'url'>[]>([]);
+  const [path, setPath] = useState<Pick<Entry, 'id' | 'name' | 'url'>[]>([]);
   const [search, setSearch] = useState('');
   // Os marcados continuam ao trocar de pasta.
-  const [chosen, setChosen] = useState<OneDriveItem[]>([]);
+  const [chosen, setChosen] = useState<Entry[]>([]);
   const here = path.at(-1);
   const where = search ? { q: search } : { folderId: here?.id ?? null };
   const query = useInfiniteQuery({
-    queryKey: ['drive', 'onedrive', 'items', where],
+    queryKey: ['drive', service.key, 'items', where],
     queryFn: ({ pageParam, signal }) =>
-      api.post<Page>('/onedrive/items', pageParam ? { next: pageParam } : where, { signal }),
+      api.post<Page>(`${service.api}/items`, pageParam ? { next: pageParam } : where, { signal }),
     initialPageParam: null as string | null,
     getNextPageParam: (page) => page.next,
-    // A pasta pode ter mudado no OneDrive desde a última vez.
+    // A pasta pode ter mudado desde a última vez.
     gcTime: 0,
     retry: false,
   });
@@ -113,11 +130,11 @@ function PickerModal({
     : all
         .filter((item) => !item.folder)
         .map((item) => {
-          const format = bring ? oneDriveFormat(item, bring.accept, bring.asPdf) : 'office';
-          return { item, format, blocked: bring ? problem(item, format) : null };
+          const format = bring ? formatOf(item, bring.accept, bring.asPdf) : 'office';
+          return { item, format, blocked: bring ? problem(service, item, format) : null };
         })
         .filter(({ format }) => format);
-  const enter = (item: OneDriveItem) => {
+  const enter = (item: Entry) => {
     // Pela pesquisa, não se sabe o caminho até a pasta: fica só ela depois do início.
     setPath(search ? [item] : [...path, item]);
     setSearch('');
@@ -126,7 +143,7 @@ function PickerModal({
     setPath(path.slice(0, depth));
     setSearch('');
   };
-  const toggle = (item: OneDriveItem, on: boolean) =>
+  const toggle = (item: Entry, on: boolean) =>
     setChosen((list) => [...list.filter((i) => i.id !== item.id), ...(on ? [item] : [])]);
 
   return (
@@ -142,7 +159,7 @@ function PickerModal({
           <ModalActions
             onCancel={() => onDone([])}
             confirmLabel="Usar esta pasta"
-            disabled={!here || !!search}
+            disabled={!here || !!search || here.id === 'shared'}
             onConfirm={() => here && onDone([{ ...here, mimeType: '' }])}
           />
         ) : multiple ? (
@@ -166,14 +183,14 @@ function PickerModal({
           onCommit={setSearch}
           minLength={2}
           maxLength={100}
-          inputLabel="Pesquisar no OneDrive"
-          placeholder="Pesquisar no OneDrive"
+          inputLabel={`Pesquisar no ${service.name}`}
+          placeholder={`Pesquisar no ${service.name}`}
         />
         <nav aria-label="Pastas" className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
           {search ? (
-            <span className="text-muted-foreground">Resultados em todo o OneDrive</span>
+            <span className="text-muted-foreground">Resultados em todo o {service.name}</span>
           ) : (
-            [{ id: 'root', name: 'Meus arquivos' }, ...path].map((step, depth) => (
+            [{ id: 'root', name: service.root }, ...path].map((step, depth) => (
               <span key={step.id} className="flex min-w-0 items-center gap-1">
                 {depth > 0 && <Icon name="angle-right" size="sm" aria-hidden />}
                 {depth === path.length ? (
@@ -181,7 +198,12 @@ function PickerModal({
                     {step.name}
                   </span>
                 ) : (
-                  <Button variant="link" size="sm" className="h-auto min-w-0 px-0" onClick={() => goTo(depth)}>
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto min-w-0 px-0"
+                    onClick={() => goTo(depth)}
+                  >
                     {step.name}
                   </Button>
                 )}
@@ -194,12 +216,12 @@ function PickerModal({
           {query.isError && !lost ? (
             <ErrorState
               className="mx-3 w-auto"
-              title="Não foi possível abrir o OneDrive."
+              title={`Não foi possível abrir o ${service.name}.`}
               description={errorMessage(query.error)}
               onRetry={() => void query.refetch()}
             />
           ) : query.isPending || lost ? (
-            <Spinner label="Abrindo o OneDrive…" />
+            <Spinner label={`Abrindo o ${service.name}…`} />
           ) : (
             <>
               <ul className="m-0 flex list-none flex-col p-0">
@@ -217,7 +239,8 @@ function PickerModal({
                     <span className="min-w-0 flex-1">
                       <span className="block [overflow-wrap:anywhere]">{item.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {blocked ?? `${bytes(item.size)}${bring && format === 'pdf' ? ' · vem em PDF' : ''}`}
+                        {blocked ??
+                          `${GOOGLE_EXTENSION[item.mimeType] ? 'Documento do Google' : bytes(item.size)}${bring && format === 'pdf' ? ' · vem em PDF' : ''}`}
                       </span>
                     </span>
                   );
@@ -233,7 +256,7 @@ function PickerModal({
                             checked={chosen.some((i) => i.id === item.id)}
                             onCheckedChange={(on) => toggle(item, on === true)}
                           />
-                          <FileTypeIcon fileName={item.name} />
+                          <FileTypeIcon fileName={item.name + (GOOGLE_EXTENSION[item.mimeType] ?? '')} />
                           {text}
                         </label>
                       ) : (
@@ -243,7 +266,7 @@ function PickerModal({
                           disabled={!!blocked}
                           onClick={() => onDone([item])}
                         >
-                          <FileTypeIcon fileName={item.name} />
+                          <FileTypeIcon fileName={item.name + (GOOGLE_EXTENSION[item.mimeType] ?? '')} />
                           {text}
                         </button>
                       )}

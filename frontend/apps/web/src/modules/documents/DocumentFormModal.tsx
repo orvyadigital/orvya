@@ -344,7 +344,7 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
                   onClick={() => void linkFrom(drive)}
                 >
                   <drive.service.Icon />
-                  Escolher no {drive.service.name}
+                  {drive.service.name}
                 </Button>
               ))}
             </div>

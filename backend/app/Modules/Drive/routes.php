@@ -19,8 +19,8 @@ foreach (['drive' => DriveController::class, 'onedrive' => OneDriveController::c
         Route::delete('folder', [$c, 'removeFolder']);
     });
 }
-// A janela de escolha: a do próprio Google e, no OneDrive, a do Orvya.
-Route::post('drive/picker', [DriveController::class, 'picker']);
+// A janela de escolha é a do Orvya nos dois.
+Route::post('drive/items', [DriveController::class, 'browse']);
 Route::post('onedrive/items', [OneDriveController::class, 'browse']);
 
 Route::prefix('superadmin/integrations/google-drive')->group(function () {

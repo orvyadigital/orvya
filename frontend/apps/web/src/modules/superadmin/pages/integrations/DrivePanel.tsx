@@ -63,7 +63,7 @@ function DriveModal({ current, onClose }: { current: DriveApp; onClose: () => vo
       <p className="muted m-0">
         No Google Cloud, ative a Google Drive API e a Google Picker API, crie um ID do cliente OAuth do tipo
         “Aplicativo da Web” com os endereços abaixo e uma chave de API. Restrinja a chave a este site e a
-        https://docs.google.com. Escopo usado: drive.file.
+        https://docs.google.com. Escopos usados: drive.file e drive.readonly.
       </p>
       <DescriptionList
         items={[

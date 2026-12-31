@@ -12,11 +12,12 @@ class DriveController extends CloudController
         parent::__construct($drive, $files, $rate);
     }
 
+    /** Uma página da janela de escolha. Por POST: a pesquisa não fica nos registros de acesso. */
     #[HttpCode(200)]
-    public function picker()
+    public function browse()
     {
-        $this->limit('picker', 120);
+        $this->limit('browse', 600);
 
-        return $this->drive->picker();
+        return $this->drive->browse($this->body(Schemas::browse()));
     }
 }

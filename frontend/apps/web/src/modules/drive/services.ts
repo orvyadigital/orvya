@@ -10,6 +10,8 @@ export interface DriveService {
   /** Começo das rotas na API. */
   api: string;
   Icon: ComponentType<{ size?: number; className?: string }>;
+  /** Nome do começo das pastas na janela de escolha. */
+  root: string;
   /** Onde fica o que é salvo fora de uma pasta vinculada. */
   home: string;
   /** Até onde vai o acesso, na página da integração. */
@@ -25,14 +27,18 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     name: 'Google Drive',
     api: '/drive',
     Icon: DriveIcon,
+    root: 'Meu Drive',
     home: 'Em Meu Drive',
-    access: ['O Orvya só acessa os arquivos que você escolher e os que ele mesmo salvar.'],
+    access: [
+      'O Google pede a permissão para ler todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
+    ],
   },
   onedrive: {
     key: 'onedrive',
     name: 'OneDrive',
     api: '/onedrive',
     Icon: OneDriveIcon,
+    root: 'Meus arquivos',
     home: 'Em Meus arquivos',
     access: [
       'A Microsoft pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',

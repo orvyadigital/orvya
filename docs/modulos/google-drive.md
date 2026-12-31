@@ -12,7 +12,7 @@ Cada pessoa do escritório conecta a própria conta em Configurações › Integ
 
 ## Como funciona
 
-- Escopo `drive.file`: o Orvya só alcança o que a pessoa escolhe na janela do Google ou o que ele mesmo salva.
+- Escopos `drive.file` (gravar) e `drive.readonly` (a janela de escolha do Orvya lista as pastas pelo servidor, em `POST /drive/items`). A leitura é permissão restrita: fora do teste, o Google exige verificar o aplicativo. Contas conectadas antes precisam conectar de novo. Drives compartilhados não aparecem como pasta, só pela pesquisa.
 - OAuth 2.0 com PKCE por janela (`PersonalOauth`, `usePersonalConnect`), com volta em `/api/v1/drive/callback` e
   `/app/conexao/google-drive`. Tokens cifrados em `GoogleDriveConnection`; acesso retirado vira `RECONNECT_REQUIRED`.
 - A janela de escolha é o Google Picker, que recebe um token de curta duração.
