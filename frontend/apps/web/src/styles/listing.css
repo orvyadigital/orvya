@@ -215,8 +215,26 @@
 [data-slot='table-cell'] a:not([data-slot='button']) .text-foreground {
   color: inherit;
 }
-[data-slot='table-cell'] a:not([data-slot='button']):hover {
-  text-decoration: underline;
+/* Sublinhado dos títulos e nomes nas tabelas e nas listas de atividades (31/12/2026, pedido do dono): um pouco mais grosso,
+   num tom mais escuro que o do texto, e aparece aos poucos. Está sempre na linha, transparente em repouso, porque só a
+   cor dele aceita transição. */
+:is(
+  [data-slot='table-cell'] a:not([data-slot='button']),
+  [data-slot='table-cell'] :is(a, button).list-title,
+  .list-frame a.activity-title
+) {
+  text-decoration: underline 1.5px transparent;
+  text-underline-offset: 3px;
+  transition:
+    color 150ms ease,
+    text-decoration-color 350ms ease;
+}
+:is(
+  [data-slot='table-cell'] a:not([data-slot='button']),
+  [data-slot='table-cell'] :is(a, button).list-title,
+  .list-frame a.activity-title
+):is(:hover, :focus-visible) {
+  text-decoration-color: color-mix(in srgb, currentColor 75%, var(--ink-neutral));
 }
 
 /* Título da linha nas listas (23/12/2026, pedido do dono): azul primário no peso 400. Os outros links da mesma linha também
