@@ -2,58 +2,92 @@ import { Button, PageTitle } from '@orvya/ui';
 import { todayIso } from '@/lib/format';
 import { useGreeting, type DayPart } from '@/lib/greeting';
 
-/** A folha do dia na mesa, em traço fino, com o céu do momento atrás: o sol nascendo, o sol alto ou a lua. */
-function DayScene({ part, day }: { part: DayPart; day: number }) {
+/**
+ * A folha do dia na mesa, em traço fino, com o céu do momento atrás: o sol nascendo, o sol alto ou a lua. A folha traz o
+ * dia da semana e o número de hoje.
+ */
+function DayScene({ part, weekday, day }: { part: DayPart; weekday: string; day: number }) {
   return (
     <svg
-      viewBox="0 0 360 220"
+      viewBox="0 0 440 264"
       aria-hidden
-      className="h-auto w-full max-w-90 fill-none stroke-primary"
+      className="h-auto w-full max-w-115 fill-none stroke-primary"
       strokeWidth={2.5}
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path className="stroke-border" d="M28 196h304M96 210h168" />
+      <circle className="fill-primary/5 stroke-none" cx="220" cy="130" r="122" />
       {part === 'morning' && (
         <>
-          <path className="fill-primary/10" d="M236 196a42 42 0 0 1 84 0Z" />
-          <path d="M278 140v-13M317.6 156.4l9.2-9.2" />
+          <circle className="fill-primary/15" cx="306" cy="126" r="36" />
+          <path d="M306 78V66M340 92l8.5-8.5M354 126h12" />
         </>
       )}
       {part === 'afternoon' && (
         <>
-          <circle className="fill-primary/10" cx="262" cy="66" r="32" />
-          <path d="M262 20V8M308 66h12M294.5 33.5l8.5-8.5M294.5 98.5l8.5 8.5M229.5 33.5 221 25" />
+          <circle className="fill-primary/15" cx="312" cy="70" r="36" />
+          <path d="M312 22V10M346 36l8.5-8.5M360 70h12M278 36l-8.5-8.5" />
         </>
       )}
       {part === 'night' ? (
         <>
-          <path className="fill-primary/10" d="M268 26a36 36 0 1 0 34 50 30 30 0 0 1-34-50Z" />
-          <path d="M308 24v10M303 29h10M326 56v6M323 59h6" />
-          <path className="stroke-border" d="M58 52v8M54 56h8M92 84v6M89 87h6" />
+          <path className="fill-primary/15" d="M316 30a40 40 0 1 0 38 56 33 33 0 0 1-38-56Z" />
+          <path d="M362 30v12M356 36h12M386 74v8M382 78h8" />
+          <path className="stroke-border" d="M84 60v10M79 65h10M118 96v6M115 99h6M56 112v6M53 115h6" />
         </>
       ) : (
-        <path
-          className="stroke-border"
-          d="M38 84h52a11 11 0 0 0 1-22 17 17 0 0 0-32-6 14 14 0 0 0-21 6 11 11 0 0 0 0 22Z"
-        />
+        <>
+          <path
+            className="fill-background stroke-border"
+            d="M56 106h62a13 13 0 0 0 1-26 20 20 0 0 0-38-7 16 16 0 0 0-25 7 13 13 0 0 0 0 26Z"
+          />
+          {part === 'afternoon' && (
+            <path
+              className="fill-background stroke-border"
+              d="M336 112h44a10 10 0 0 0 1-20 15 15 0 0 0-28-5 12 12 0 0 0-17 5 10 10 0 0 0 0 20Z"
+            />
+          )}
+        </>
       )}
-      {/* A folha cobre parte do céu: o fundo é o da página. */}
-      <rect className="fill-background" x="118" y="52" width="124" height="144" rx="14" />
-      <path className="fill-primary/10" d="M118 88V66a14 14 0 0 1 14-14h96a14 14 0 0 1 14 14v22Z" />
-      <path d="M152 42v20M208 42v20" />
+      {/* A mesa. */}
+      <path className="stroke-border" d="M28 228h384M128 244h184" />
+      {/* A folha, com o canto de baixo virado, cobre parte do céu. */}
+      <path
+        className="fill-background"
+        d="M162 66h116a18 18 0 0 1 18 18v114l-30 30H162a18 18 0 0 1-18-18V84a18 18 0 0 1 18-18Z"
+      />
+      <path className="fill-primary/15" d="M296 198h-18a12 12 0 0 0-12 12v18Z" />
+      <path className="fill-primary" d="M144 106V84a18 18 0 0 1 18-18h116a18 18 0 0 1 18 18v22Z" />
+      <rect className="fill-background" x="175" y="54" width="10" height="24" rx="5" />
+      <rect className="fill-background" x="255" y="54" width="10" height="24" rx="5" />
       <text
-        x="180"
-        y="160"
+        x="220"
+        y="96"
         textAnchor="middle"
-        fontSize={56}
+        fontSize={15}
+        letterSpacing={1.5}
+        className="fill-primary-foreground stroke-none font-heading font-semibold"
+      >
+        {weekday}
+      </text>
+      <text
+        x="220"
+        y="188"
+        textAnchor="middle"
+        fontSize={72}
         className="fill-foreground stroke-none font-heading font-semibold"
       >
         {day}
       </text>
-      <path className="fill-background" d="M50 164h40v18a14 14 0 0 1-14 14H64a14 14 0 0 1-14-14Z" />
-      <path d="M90 169h5a8 8 0 0 1 0 16h-5" />
-      <path className="stroke-border" d="M63 153c-4-5 4-8 0-13M77 153c-4-5 4-8 0-13" />
+      {/* A xícara no pires. */}
+      <path className="fill-background" d="M62 186h46v20a16 16 0 0 1-16 16H78a16 16 0 0 1-16-16Z" />
+      <path d="M108 192h5a9 9 0 0 1 0 18h-6M56 228h58" />
+      <path className="stroke-border" d="M77 174c-5-6 5-9 0-15M93 174c-5-6 5-9 0-15" />
+      {/* O vaso. */}
+      <path className="fill-primary/15" d="M354 196c-16-2-22-12-21-25 14 1 21 10 21 25Z" />
+      <path className="fill-primary/15" d="M354 188c-3-17 4-28 18-33 5 15-2 28-18 33Z" />
+      <path d="M354 200v-12" />
+      <path className="fill-background" d="M336 200h36l-4 24a5 5 0 0 1-5 4h-18a5 5 0 0 1-5-4Z" />
     </svg>
   );
 }
@@ -66,7 +100,7 @@ export function DayOpening({ onOpen }: { onOpen: () => void }) {
   const { part, text, today } = useGreeting();
   return (
     <div className="flex min-w-0 flex-col items-center px-4 pt-4 pb-10 text-center">
-      <DayScene part={part} day={Number(todayIso().slice(8))} />
+      <DayScene part={part} weekday={today.slice(0, 3).toUpperCase()} day={Number(todayIso().slice(8))} />
       <PageTitle className="mt-6 text-xl leading-7 font-semibold">{text}</PageTitle>
       <p className="m-0 mt-1 text-sm text-muted-foreground">{today}</p>
       <h2 className="m-0 mt-6 font-heading text-3xl leading-tight font-semibold tracking-tight text-balance text-foreground @lg/block:text-4xl">
