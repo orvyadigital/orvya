@@ -140,8 +140,8 @@ function DropStart({ children }: { children: ReactNode }) {
 
 /**
  * Menu principal do escritório (31/12/2026, pedido do dono): o Início, os itens fixados, todos em sequência e sem grupos, e,
- * sempre à vista no fim, o "Mais", com todas as páginas. A pessoa fixa, desafixa e arrasta do jeito dela, e a
- * escolha fica na conta (navLayout.ts). Quando não cabe, a lista rola.
+ * sempre à vista no fim, o "Mais", com as páginas que não estão fixadas. A pessoa fixa, desafixa e arrasta do jeito dela, e
+ * a escolha fica na conta (navLayout.ts). Quando não cabe, a lista rola.
  */
 export function MainNavigation() {
   const perms = usePerms();
@@ -367,28 +367,25 @@ export function MainNavigation() {
       </RowOptions>
     );
   };
+  // "Mais": só o que não está fixado no menu, numa lista só e sem assuntos (31/12/2026, pedido do dono), com o alfinete de
+  // fixar. Com tudo fixado, ele não aparece; desafixar é pelas opções do item ou em "Personalizar menu".
+  const moreKeys = NAV_KEYS.filter((key) => shown(key) && placeOf(nav, key) === 'hidden');
   // O quadro de um tipo, desafixado, já marca o Kanban.
-  const hiddenItems = nav.hidden.filter((key) => !isSubKey(key) && shown(key)).map((key) => items[key]);
-  const pinToggle = (key: NavKey) => {
-    const pinned = placeOf(nav, key) !== 'hidden';
-    const label = `${pinned ? 'Desafixar' : 'Fixar'} ${items[key].label} ${pinned ? 'do' : 'no'} menu`;
-    return (
-      <DropdownMenuItem
-        aria-label={label}
-        title={label}
-        className="size-(--menu-option-height) shrink-0 justify-center p-0!"
-        onSelect={(event) => {
-          event.preventDefault();
-          if (pinned) unpin(key);
-          else void saveNav(pinItem(nav, key));
-        }}
-      >
-        <PinIcon pinned={pinned} className="size-4! text-foreground" />
-      </DropdownMenuItem>
-    );
-  };
-  // "Mais": todas as páginas numa lista só, sem assuntos (31/12/2026, pedido do dono), com o alfinete de fixar e desafixar.
-  const more = (
+  const hiddenItems = moreKeys.filter((key) => !isSubKey(key)).map((key) => items[key]);
+  const pinButton = (key: NavKey) => (
+    <DropdownMenuItem
+      aria-label={`Fixar ${items[key].label} no menu`}
+      title={`Fixar ${items[key].label} no menu`}
+      className="size-(--menu-option-height) shrink-0 justify-center p-0!"
+      onSelect={(event) => {
+        event.preventDefault();
+        void saveNav(pinItem(nav, key));
+      }}
+    >
+      <PinIcon pinned={false} className="size-4! text-foreground" />
+    </DropdownMenuItem>
+  );
+  const more = moreKeys.length > 0 && (
     <SidebarGroup className="px-0.5 pt-1 pb-0">
       <SidebarMenu>
         <SidebarMenuItem>
@@ -410,10 +407,10 @@ export function MainNavigation() {
               </SidebarMenuButton>
             }
           >
-            {NAV_KEYS.filter(shown).map((key) => (
+            {moreKeys.map((key) => (
               <div key={key} className="flex min-w-0 items-center gap-0.5">
                 {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
-                {pinToggle(key)}
+                {pinButton(key)}
               </div>
             ))}
           </HoverMenu>
