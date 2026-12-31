@@ -654,22 +654,32 @@ export function MainNavigation() {
       <DropdownMenuItem
         aria-label={label}
         title={text ? undefined : label}
-        className={text ? undefined : 'size-9 shrink-0 justify-center p-0'}
+        className={
+          text ? 'justify-between pr-1.75!' : 'size-(--menu-option-height) shrink-0 justify-center p-0!'
+        }
         onSelect={(event) => {
           event.preventDefault();
           if (pinned) unpin(key);
           else void saveNav(pinItem(nav, key));
         }}
       >
+        {text && <span className="min-w-0 truncate">{label}</span>}
         <Icon
           name={pinned ? 'pin' : 'pin-off'}
           aria-hidden
           className={cn('size-4! text-foreground', pinned && '[&_svg]:fill-current')}
         />
-        {text && label}
       </DropdownMenuItem>
     );
   };
+  // A altura do assunto com mais linhas, para a lista não mudar de tamanho ao passar de um para outro (31/12/2026). O CRM
+  // tem uma linha por subitem e a dele mesmo.
+  const moreRows = Math.max(
+    catalog.length,
+    ...catalog.map(({ keys }) =>
+      keys.reduce((sum, key) => sum + (items[key].children ? NAV_SUBKEYS.length + 1 : 1), 0),
+    ),
+  );
   const more = (
     <SidebarGroup className="px-0.5 pt-1 pb-0">
       <SidebarMenu>
@@ -692,7 +702,10 @@ export function MainNavigation() {
               </SidebarMenuButton>
             }
           >
-            <div className="grid grid-cols-[2fr_3fr]">
+            <div
+              className="grid grid-cols-[2fr_3fr]"
+              style={{ minHeight: `calc(${moreRows} * (var(--menu-option-height) + 2px) - 2px)` }}
+            >
               <div className="flex min-w-0 flex-col gap-0.5 border-r border-border pr-1">
                 {catalog.map(({ id, label }) => (
                   <DropdownMenuItem
@@ -720,7 +733,6 @@ export function MainNavigation() {
                           {pinToggle(sub)}
                         </div>
                       ))}
-                      <DropdownMenuSeparator />
                       {pinToggle(key, true)}
                     </div>
                   ) : (
