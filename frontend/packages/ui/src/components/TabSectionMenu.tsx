@@ -7,7 +7,6 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { cn } from '@orvya/ui/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -119,7 +118,8 @@ export function TabSectionItems({
               </span>
             )}
             <span className="min-w-0 flex-1 truncate">{section.label}</span>
-            <Icon name="check" className={cn('ml-1 shrink-0', !section.active && 'invisible')} aria-hidden />
+            {/* Só na seção aberta: nas demais, o espaço dela alargaria a lista à toa. */}
+            {section.active && <Icon name="check" className="ml-1 shrink-0" aria-hidden />}
           </RouteLink>
         </DropdownMenuItem>
       </Fragment>

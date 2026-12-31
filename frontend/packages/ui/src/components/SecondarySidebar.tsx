@@ -128,7 +128,7 @@ export function SecondarySidebar<K extends string>({
           const content = (
             <>
               <TabContent item={item} sidebar />
-              <Icon name="check" className={cn('ml-1 shrink-0', !active && 'invisible')} aria-hidden />
+              {active && <Icon name="check" className="ml-1 shrink-0" aria-hidden />}
             </>
           );
           return (

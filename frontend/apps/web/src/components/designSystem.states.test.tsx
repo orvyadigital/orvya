@@ -675,14 +675,10 @@ describe('estruturas de lista e navegação secundária', () => {
     const office = menu.getByRole('menuitem', { name: /^Escritório/ });
     const security = menu.getByRole('menuitem', { name: /^Segurança/ });
     expect(office.getAttribute('aria-current')).toBe('true');
-    // O item traz o ícone que a seção informa e o visto de seção aberta, que nos outros fica invisível.
+    // O item traz o ícone que a seção informa e o visto de seção aberta, que os outros não têm.
     expect(office.querySelector('[data-symbol="building"]')).not.toBeNull();
-    expect(office.querySelector('[data-symbol="check"]')!.closest('.app-icon')!.classList.contains('invisible')).toBe(
-      false,
-    );
-    expect(security.querySelector('[data-symbol="check"]')!.closest('.app-icon')!.classList.contains('invisible')).toBe(
-      true,
-    );
+    expect(office.querySelector('[data-symbol="check"]')).not.toBeNull();
+    expect(security.querySelector('[data-symbol="check"]')).toBeNull();
     // A seção atual não muda o peso do rótulo.
     expect(office.classList.contains('font-medium')).toBe(false);
     expect(security.getAttribute('aria-current')).toBeNull();
