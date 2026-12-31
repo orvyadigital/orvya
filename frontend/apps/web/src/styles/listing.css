@@ -217,11 +217,17 @@
 }
 /* Sublinhado dos títulos e nomes nas tabelas e nas listas de atividades (31/12/2026, pedido do dono): um pouco mais grosso,
    num tom mais escuro que o do texto, e aparece aos poucos. Está sempre na linha, transparente em repouso, porque só a
-   cor dele aceita transição. */
+   cor dele aceita transição. Vale também para todo link ou botão de texto em azul que se sublinha no hover, em qualquer tela
+   (o último seletor): basta usar `text-primary…` com `hover:underline`. */
 :is(
   [data-slot='table-cell'] a:not([data-slot='button']),
   [data-slot='table-cell'] :is(a, button).list-title,
-  .list-frame a.activity-title
+  .list-frame a.activity-title,
+  :is(a, button)[class~='hover:underline'][class*='text-primary']:not(
+      .underline,
+      .line-through,
+      [class*='hover:no-underline']
+    )
 ) {
   text-decoration: underline 1.5px transparent;
   text-underline-offset: 3px;
@@ -232,7 +238,12 @@
 :is(
   [data-slot='table-cell'] a:not([data-slot='button']),
   [data-slot='table-cell'] :is(a, button).list-title,
-  .list-frame a.activity-title
+  .list-frame a.activity-title,
+  :is(a, button)[class~='hover:underline'][class*='text-primary']:not(
+      .underline,
+      .line-through,
+      [class*='hover:no-underline']
+    )
 ):is(:hover, :focus-visible) {
   text-decoration-color: color-mix(in srgb, currentColor 75%, var(--ink-neutral));
 }
