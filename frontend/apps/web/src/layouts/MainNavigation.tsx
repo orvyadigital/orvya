@@ -222,7 +222,7 @@ export function MainNavigation() {
     count: whatsapp.data?.unread,
     countLabel: 'não lidas',
   };
-  const [nav, saveNav] = useNavLayout();
+  const [nav, saveNav, defaults] = useNavLayout();
   // Subitens do CRM, que também podem ser fixados como itens próprios. Fixado, é ele que fica marcado na página, e não o CRM.
   const crmItems = Object.fromEntries(
     CRM_PAGES.map(({ slug, title, type }) => [
@@ -661,7 +661,7 @@ export function MainNavigation() {
         onSelect={(event) => {
           event.preventDefault();
           if (pinned) unpin(key);
-          else void saveNav(pinItem(nav, key));
+          else void saveNav(pinItem(nav, key, defaults));
         }}
       >
         {text && <span className="min-w-0 truncate">{label}</span>}
@@ -783,6 +783,7 @@ export function MainNavigation() {
       {dialog?.kind === 'customize' && (
         <NavCustomizeModal
           nav={nav}
+          defaults={defaults}
           labels={labels}
           onChange={(next) => void saveNav(next)}
           onNewGroup={() => setDialog({ kind: 'new', back: true })}

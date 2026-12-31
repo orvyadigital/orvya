@@ -2,10 +2,12 @@ import { expect, it } from 'vitest';
 import {
   addGroup,
   DEFAULT_NAV,
+  defaultNav,
   dropItem,
   moveGroup,
   NAV_KEYS,
   neighbor,
+  NEW_USER_NAV,
   pinItem,
   placeItem,
   placeOf,
@@ -18,6 +20,19 @@ const all = (nav: typeof DEFAULT_NAV) => [...nav.top, ...nav.groups.flatMap((g) 
 it('o padrão traz todos os itens, uma vez cada', () => {
   expect(all(DEFAULT_NAV).sort()).toEqual([...NAV_KEYS].sort());
   expect(resolveNav(null)).toBe(DEFAULT_NAV);
+});
+
+it('a conta nova começa com o menu novo, e a anterior mantém o dela', () => {
+  const id = (date: number) => `c${date.toString(36).padStart(8, '0')}${'0'.repeat(16)}`;
+  expect(defaultNav(id(Date.UTC(2027, 0, 5)))).toBe(NEW_USER_NAV);
+  expect(defaultNav(id(Date.UTC(2026, 11, 1)))).toBe(DEFAULT_NAV);
+  expect(all(NEW_USER_NAV).sort()).toEqual([...NAV_KEYS].sort());
+  // De volta ao menu, cada item vai para o lugar dele no padrão da conta.
+  const hidden = placeItem(NEW_USER_NAV, 'contacts', 'hidden');
+  expect(placeOf(pinItem(hidden, 'contacts', NEW_USER_NAV), 'contacts')).toBe('juridico');
+  expect(placeOf(pinItem(NEW_USER_NAV, 'crm/eventos', NEW_USER_NAV), 'crm/eventos')).toBe('crm');
+  expect(placeOf(pinItem(NEW_USER_NAV, 'reports', NEW_USER_NAV), 'reports')).toBe('top');
+  expect(placeOf(resolveNav({ top: ['matters'] }, NEW_USER_NAV), 'reports')).toBe('hidden');
 });
 
 it('a escolha gravada perde repetidos e desconhecidos, e o item novo entra no lugar dele', () => {
