@@ -303,13 +303,6 @@
   text-decoration-thickness: 2px;
   text-underline-offset: 0.14em;
 }
-.access-banner-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
-}
 .access-banner-modules {
   display: grid;
   gap: 0.5rem;

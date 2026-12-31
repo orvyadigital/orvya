@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Button, Logo, LogoSymbol } from '@orvya/ui';
+import { Logo, LogoSymbol } from '@orvya/ui';
 import {
   CalendarDays,
   CircleCheck,
@@ -10,7 +10,6 @@ import {
   Wallet,
   type AppIcon,
 } from '@orvya/ui/icons';
-import { siteUrl } from '@/lib/siteLinks';
 import { OrvyaIA } from '@/modules/captain/OrvyaIA';
 import { freeTrial, useAccessSettings } from './accessData';
 import { useAccessPreview } from './accessPreview';
@@ -83,7 +82,7 @@ function useSignupBanner() {
 /**
  * Banner à esquerda das telas de acesso, no layout do login da RD Station (31/12/2026, pedido do dono), com a marca e as
  * cores do Orvya: arte escura entre faixas brancas, um recorte arredondado no alto à esquerda e outro embaixo à direita,
- * a chamada com o começo em destaque, o botão para o site, a fileira de ícones e as redes sociais. Some nas telas estreitas (access.css).
+ * a chamada com o começo em destaque, a fileira de ícones e as redes sociais. Some nas telas estreitas (access.css).
  */
 export function AccessBanner() {
   const signup = useSignupBanner();
@@ -134,23 +133,16 @@ export function AccessBanner() {
                 </p>
               </>
             )}
-            <div className="access-banner-foot">
-              <Button asChild size="lg">
-                <a href={siteUrl('/recursos/')} target="_blank" rel="noreferrer">
-                  Veja como o Orvya ajuda você
-                </a>
-              </Button>
-              <div className="access-banner-modules">
-                <span>Tudo em um só lugar:</span>
-                <ul>
-                  {MODULES.map(({ label, icon: Icon }) => (
-                    <li key={label} title={label}>
-                      <Icon size="sm" aria-hidden />
-                      <span className="sr-only">{label}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <div className="access-banner-modules">
+              <span>Tudo em um só lugar:</span>
+              <ul>
+                {MODULES.map(({ label, icon: Icon }) => (
+                  <li key={label} title={label}>
+                    <Icon size="sm" aria-hidden />
+                    <span className="sr-only">{label}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
           <div className="access-banner-notch" data-corner="bottom">
