@@ -738,6 +738,12 @@ export default function CalendarPage() {
     );
 
   const periodTitle = title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1);
+  /** "Dez 26", na barra só com ícones; o período por extenso fica na dica. */
+  const shownMonth = hasCustomRange ? range.from : date;
+  const monthName = MONTHS[Number(shownMonth.slice(5, 7)) - 1];
+  const periodShort = overdueMode
+    ? 'Atrasadas'
+    : `${monthName.charAt(0).toLocaleUpperCase('pt-BR')}${monthName.slice(1, 3)} ${shownMonth.slice(2, 4)}`;
   // Na grade, a barra fica acima dela, ao lado do painel. No "Calendário de conteúdo", logo abaixo do título, só com ícones
   // e sem as visualizações: o próprio botão dele volta à grade.
   const controls = (
@@ -823,7 +829,7 @@ export default function CalendarPage() {
           className={
             contentMode
               ? // As setas e o período numa cápsula só, com a borda e a altura dos botões ao lado.
-                'h-8 gap-0.5 rounded-full border border-border bg-card px-0.5 [&_[data-slot=button]]:size-7! [&_[data-slot=button]]:rounded-full! [&>span]:flex [&>span]:min-w-0'
+                'h-8 gap-0.5 rounded-full border border-border bg-card px-0.5 [&_[data-size=icon-sm]]:size-7! [&_[data-size=icon-sm]]:rounded-full! [&>span]:flex [&>span]:min-w-0'
               : '[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!'
           }
           // O período abre o mês para ir direto a uma data.
@@ -833,13 +839,14 @@ export default function CalendarPage() {
                 <Button
                   ref={periodButton}
                   variant="ghost"
-                  size="icon-sm"
+                  size="sm"
+                  className="h-7! rounded-full! px-2! font-normal text-foreground tabular-nums"
                   aria-label={`Período: ${periodTitle}`}
                   aria-haspopup="dialog"
                   aria-expanded={picking}
                   onClick={() => setPicking((shown) => !shown)}
                 >
-                  <Icon name="calendar-alt" />
+                  {periodShort}
                 </Button>
               </Tooltip>
             ) : (

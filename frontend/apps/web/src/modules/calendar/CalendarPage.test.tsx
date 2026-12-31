@@ -203,16 +203,9 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
   // Abaixo do título, a barra fica só com ícones e sem as visualizações.
   const controls = within(screen.getByRole('group', { name: 'Controles do calendário' }));
   expect(controls.queryByRole('button', { name: 'Semana' })).toBeNull();
-  for (const name of [
-    'Painel lateral',
-    'Filtro (1)',
-    'Hoje',
-    'Período: Novembro de 2026',
-    'Anterior',
-    'Próximo',
-    'Adicionar atividade',
-  ])
+  for (const name of ['Painel lateral', 'Filtro (1)', 'Hoje', 'Anterior', 'Próximo', 'Adicionar atividade'])
     expect(controls.getByRole('button', { name }).textContent).toBe(name === 'Filtro (1)' ? '1' : '');
+  expect(controls.getByRole('button', { name: 'Período: Novembro de 2026' }).textContent).toBe('Nov 26');
   expect(api.get).toHaveBeenCalledWith(
     '/activities',
     expect.objectContaining({ from: '2026-11-01', to: '2026-11-30' }),
