@@ -688,7 +688,7 @@ html[data-access-page] {
   }
 }
 
-/* Abaixo do cartão: documentos à esquerda, ajuda à direita e a assinatura no centro. */
+/* Abaixo do cartão, no centro: a assinatura e, no convite, os documentos legais. */
 .access-footer {
   display: grid;
   gap: 0.25rem;
@@ -704,17 +704,13 @@ html[data-access-page] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 0.25rem 1rem;
   font-weight: 600;
 }
 .access-footer a {
   color: var(--secondary-foreground);
   text-decoration: none;
-}
-.access-footer .access-footer-help {
-  margin-inline-start: auto;
-  color: var(--primary-text);
-  font-size: var(--text-sm);
 }
 .access-footer a:hover {
   text-decoration: underline;

@@ -11,7 +11,7 @@ import './access.css';
 /**
  * Página de acesso no layout do login da RD Station (31/12/2026, pedido do dono), com os componentes, a fonte e as cores
  * do Orvya: faixa branca com a marca no topo; embaixo, o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, a
- * frase com o botão para a outra tela (`prompt`, com `AccessPrompt`), o cartão branco e os links legais. Nas telas
+ * frase com o botão para a outra tela (`prompt`, com `AccessPrompt`), o cartão branco e a assinatura. Nas telas
  * estreitas fica só a coluna do cartão; a instalação (`xwide`) não tem banner.
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
  * site.
@@ -21,12 +21,15 @@ export function AccessPage({
   prompt,
   size = 'base',
   brand = 'site',
+  legal,
 }: {
   children: ReactNode;
   /** Frase e botão acima do cartão ("Ainda não tem uma conta?"). */
   prompt?: ReactNode;
   size?: 'base' | 'xwide';
   brand?: AccessBrandTarget;
+  /** Termos e Política no rodapé, na tela sem o aviso legal no cartão. */
+  legal?: boolean;
 }) {
   // Sem a faixa que o app reserva para a barra de rolagem (global.css): o fundo e o topo vão até a borda.
   useEffect(() => {
@@ -49,7 +52,7 @@ export function AccessPage({
             <div className="access-column" data-size={size}>
               {prompt}
               {children}
-              <AccessFooter />
+              <AccessFooter legal={legal} />
             </div>
           </main>
         </div>
@@ -113,21 +116,23 @@ export function AccessBrand({ to }: { to: AccessBrandTarget }) {
   );
 }
 
-/** Abaixo do cartão: os documentos legais à esquerda, a ajuda à direita (em outra aba) e a assinatura no centro. */
-export function AccessFooter() {
+/**
+ * Abaixo do cartão, a assinatura. Os Termos e a Política já estão no aviso legal do login e do cadastro (`AccessConsent`);
+ * `legal` os põe aqui na tela que não tem esse aviso (convite).
+ */
+export function AccessFooter({ legal }: { legal?: boolean }) {
   return (
     <footer className="access-footer">
-      <nav aria-label="Links do Orvya">
-        <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
-          Termos de Uso
-        </a>
-        <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
-          Política de Privacidade
-        </a>
-        <a className="access-footer-help" href={siteUrl('/ajuda')} target="_blank" rel="noreferrer">
-          Ajuda
-        </a>
-      </nav>
+      {legal && (
+        <nav aria-label="Documentos legais">
+          <a href={siteUrl('/termos')} target="_blank" rel="noreferrer">
+            Termos de Uso
+          </a>
+          <a href={siteUrl('/privacidade')} target="_blank" rel="noreferrer">
+            Política de Privacidade
+          </a>
+        </nav>
+      )}
       <span>© {new Date().getFullYear()} Orvya Digital Ltda - Todos os direitos reservados.</span>
     </footer>
   );
