@@ -538,19 +538,18 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
     'Atividade'
   );
   const label = a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade';
-  const reminder = a && a.type !== 'RECORD' ? <ActivityReminderButton activity={a} /> : undefined;
+  const reminder =
+    a && a.type !== 'RECORD' ? <ActivityReminderButton activity={a} outlined={inline} /> : undefined;
   if (inline)
     return (
       <Card role="region" aria-label={label} data-activity-inline="" className="min-w-0 gap-0 py-0">
         {a && (
           <div className="flex min-w-0 flex-col gap-2 p-4 sm:px-6 sm:pt-5">
-            <div>
-              <h2 className="m-0 inline text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">
+            <div className="flex items-start gap-3">
+              <h2 className="m-0 min-w-0 text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">
                 {title}
               </h2>
-              {reminder && (
-                <span className="relative -top-1.5 ml-1.5 inline-flex align-baseline">{reminder}</span>
-              )}
+              {reminder}
             </div>
             {headerExtra}
           </div>

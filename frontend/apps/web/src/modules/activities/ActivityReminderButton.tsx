@@ -1,4 +1,4 @@
-import { Icon, IconButton } from '@orvya/ui';
+import { Button, Icon, IconButton, Tooltip } from '@orvya/ui';
 import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
 import type { ActivityDetail } from './api';
 import { activityReminderMessage, activityReminderUrl } from './reminder';
@@ -10,29 +10,47 @@ import { activityReminderMessage, activityReminderUrl } from './reminder';
  * Ícone pequeno no alto à direita do título do modal (24/12/2026, pedido do dono): cinza escuro, num círculo de 18 px
  * em cinza claro, com uma camada invisível que aumenta a área de clique. No hover e no foco, fundo verde do WhatsApp,
  * ícone branco e um leve aumento (31/12/2026, pedido do dono).
+ * `outlined`, no "Calendário de conteúdo": o círculo branco com borda de 32 px dos botões da barra dele.
  */
-export function ActivityReminderButton({ activity }: { activity: ActivityDetail }) {
+export function ActivityReminderButton({
+  activity,
+  outlined,
+}: {
+  activity: ActivityDetail;
+  outlined?: boolean;
+}) {
   const whatsapp = useWhatsAppSend();
+  const label = 'Lembrar pelo WhatsApp';
+  const send = () =>
+    whatsapp.send(
+      {
+        title: 'Enviar lembrete',
+        subject: 'O lembrete',
+        text: activityReminderMessage(activity),
+        contactId: activity.contact?.id,
+        contactName: activity.contact?.name,
+        matterId: activity.matter?.id,
+      },
+      () => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer'),
+    );
+  const props = { disabled: whatsapp.pending, 'aria-busy': whatsapp.pending || undefined, onClick: send };
+  if (outlined)
+    return (
+      <>
+        <Tooltip content={label}>
+          <Button {...props} variant="filter" size="icon-sm" className="size-8! shrink-0" aria-label={label}>
+            <Icon name="whatsapp-line" />
+          </Button>
+        </Tooltip>
+        {whatsapp.dialog}
+      </>
+    );
   return (
     <>
       <IconButton
-        label="Lembrar pelo WhatsApp"
-        disabled={whatsapp.pending}
-        aria-busy={whatsapp.pending || undefined}
+        {...props}
+        label={label}
         className="no-fill relative size-4.5! min-w-0 rounded-full! border-0 bg-[color-mix(in_srgb,var(--foreground)_10%,var(--background))]! p-0 text-secondary-foreground! after:absolute after:-inset-1 after:content-[''] transition-[background-color,color,scale]! duration-250! ease-out! not-disabled:hover:bg-whatsapp! not-disabled:hover:text-(--identity-primary-foreground)! focus-visible:bg-whatsapp! focus-visible:text-(--identity-primary-foreground)! motion-safe:not-disabled:hover:scale-115 motion-safe:focus-visible:scale-115 pointer-coarse:after:-inset-2.5 [&_:is(svg,[data-symbol])]:size-3!"
-        onClick={() =>
-          whatsapp.send(
-            {
-              title: 'Enviar lembrete',
-              subject: 'O lembrete',
-              text: activityReminderMessage(activity),
-              contactId: activity.contact?.id,
-              contactName: activity.contact?.name,
-              matterId: activity.matter?.id,
-            },
-            () => window.open(activityReminderUrl(activity), '_blank', 'noopener,noreferrer'),
-          )
-        }
       >
         <Icon name="whatsapp" />
       </IconButton>
