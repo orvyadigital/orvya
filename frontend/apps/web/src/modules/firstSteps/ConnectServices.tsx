@@ -18,7 +18,7 @@ function ServiceCard({ title, children }: { title: string; children: ReactNode }
   const id = useId();
   return (
     <Panel as="article" aria-labelledby={id} className="flex h-full flex-col rounded-2xl p-3">
-      <h3 id={id} className="m-0 text-sm font-semibold">
+      <h3 id={id} className="m-0 text-sm font-medium">
         {title}
       </h3>
       <ul className="m-0 mt-2 flex list-none flex-col gap-1.5 p-0">{children}</ul>
