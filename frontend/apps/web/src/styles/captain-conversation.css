@@ -284,8 +284,10 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
 
 /* Botão do Orvya IA no cabeçalho principal (CaptainLauncher): a pílula dos botões do Orvya IA (.captain-ask) só com a
    marca, de tamanho fixo. No hover e no foco do teclado, só a marca se mexe: dá um quarto de volta, e os arcos se juntam,
-   azuis, e voltam (30/12/2026, pedido do dono). No celular, um círculo. */
+   azuis, e voltam (30/12/2026, pedido do dono). No celular, um círculo. A borda é a da pesquisa, ao lado (31/12/2026). */
 .captain-ask.captain-ask.captain-launcher {
+  --captain-ask-bg: var(--captain-ask-fill);
+  border-color: var(--border);
   position: relative;
   gap: 0;
   padding: 0;
