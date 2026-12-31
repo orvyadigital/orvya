@@ -266,20 +266,23 @@ function FilterItem({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={open ? id : undefined}
-          className="min-w-0 shrink gap-1.5 px-2 font-semibold text-foreground hover:text-foreground hover:no-underline"
+          className={cn(
+            'min-w-0 shrink gap-1.5 rounded-full! px-3.5 font-semibold text-foreground hover:text-foreground hover:no-underline',
+            field.value && field.onClear && 'pr-1.5',
+          )}
           onClick={onToggle}
         >
           <span className="max-w-80 truncate">{text}</span>
           <ChevronDownIcon aria-hidden />
         </Button>
       ) : (
-        <span className="max-w-80 truncate px-2 text-sm font-semibold">{text}</span>
+        <span className="max-w-80 truncate px-3.5 text-sm font-semibold">{text}</span>
       )}
       {field.value && field.onClear && (
         <IconButton
           label={`Remover ${text}`}
           size="icon-xs"
-          className="no-fill mr-1 rounded-full! bg-transparent!"
+          className="no-fill mr-1.5 rounded-full! bg-transparent!"
           onClick={() => {
             // O "×" some com o filtro: o foco fica no botão dele.
             anchor.current?.focus({ preventScroll: true });
