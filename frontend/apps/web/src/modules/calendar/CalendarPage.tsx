@@ -96,8 +96,6 @@ import { CalendarShortcutsModal, useCalendarShortcuts, type CalendarCommand } fr
 import { CalendarSidePanel } from './CalendarSidePanel';
 
 /* Classes compartilhadas da agenda (doc 01 §3.4; doc 02 §4.17; screenshot 12). */
-/** Borda ao redor da grade da semana e do mês; o cabeçalho com a data e as setas fica de fora. */
-const gridFrame = 'overflow-hidden rounded-none border border-border';
 /** Fundo claro com a cor do tipo da atividade (`--type-color`). */
 const typeTint = 'bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))]';
 /** Atividade sem horário (linha "Dia todo" e mês). */
@@ -1469,11 +1467,11 @@ function MonthGrid({
   return (
     <div
       className={cn(
-        'grid',
+        'grid overflow-hidden',
         weekends ? 'grid-cols-[repeat(7,minmax(0,1fr))]' : 'grid-cols-[repeat(5,minmax(0,1fr))]',
-        gridFrame,
       )}
     >
+      {/* Os dias da semana só têm a linha de baixo; a moldura começa nos dias do mês (31/12/2026). */}
       {days.slice(0, perWeek).map((d) => (
         <div
           key={d}
@@ -1493,9 +1491,7 @@ function MonthGrid({
             key={d}
             className={cn(
               'flex h-[147px] min-w-0 flex-col gap-1 overflow-hidden border-r border-b border-border p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center',
-              weekends
-                ? '[&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0'
-                : '[&:nth-child(5n)]:border-r-0 [&:nth-last-child(-n+5)]:border-b-0',
+              i % perWeek === 0 && 'border-l',
               isWeekend(d) && weekendTint,
               d.slice(0, 7) !== month && 'bg-muted/40',
             )}
