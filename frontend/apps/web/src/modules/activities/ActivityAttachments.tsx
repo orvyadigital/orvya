@@ -13,7 +13,7 @@ import { tabAction, tabStack } from './tabStyles';
 
 /**
  * Anexos da atividade (aba do modal de visualização e formulário): a lista baixa ou exclui cada arquivo e o envio
- * fica no botão de texto "Adicionar anexo", acima da lista, à esquerda, com ou sem anexos (desde 29/11/2026, sem
+ * fica no botão de texto "Enviar do computador", acima da lista, à esquerda, com ou sem anexos (desde 29/11/2026, sem
  * a caixa de arrastar e sem texto de vazio).
  */
 export function ActivityAttachments({
@@ -145,7 +145,7 @@ export function ActivityAttachments({
   const locked = disabled || upload.isPending || remove.isPending || link.isPending || unlink.isPending;
   return (
     <section aria-label="Anexos da atividade" className={tabStack}>
-      {/* "Adicionar anexo" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026); ao lado, a escolha
+      {/* "Enviar do computador" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026); ao lado, a escolha
           entre os documentos do Orvya (17/12/2026). */}
       {canEdit && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -161,13 +161,13 @@ export function ActivityAttachments({
               hideList
               onChange={choose}
               {...UPLOAD_LIMITS}
-              buttonLabel="Adicionar anexo"
+              buttonLabel="Enviar do computador"
               disabled={locked}
               className={`${tabAction} [&_[data-symbol]]:size-3.5!`}
             />
           )}
           <Button variant="link" className={tabAction} disabled={locked} onClick={() => setPicking(true)}>
-            <LogoSymbol size={14} />
+            <LogoSymbol size={12} />
             Escolher no Orvya
           </Button>
         </div>
