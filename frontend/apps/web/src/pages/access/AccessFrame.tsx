@@ -10,7 +10,7 @@ import './access.css';
 
 /**
  * Página de acesso no layout do login da RD Station (31/12/2026, pedido do dono), com os componentes, a fonte e as cores
- * do Orvya: faixa branca com a marca no topo; embaixo, o banner à esquerda (`AccessBanner`) e, à direita, sobre o cinza, a
+ * do Orvya: faixa branca com a marca no topo; embaixo, o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, a
  * frase com o botão para a outra tela (`prompt`, com `AccessPrompt`), o cartão branco e os links legais. Nas telas
  * estreitas fica só a coluna do cartão; a instalação (`xwide`) não tem banner.
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
@@ -28,7 +28,7 @@ export function AccessPage({
   size?: 'base' | 'xwide';
   brand?: AccessBrandTarget;
 }) {
-  // Sem a faixa que o app reserva para a barra de rolagem (global.css): o cinza e o topo vão até a borda.
+  // Sem a faixa que o app reserva para a barra de rolagem (global.css): o fundo e o topo vão até a borda.
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.accessPage = '';
