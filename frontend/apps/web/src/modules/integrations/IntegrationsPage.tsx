@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { BackLink, Badge, Icon, PageHeader, Panel, Skeleton } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { usePerms } from '@/lib/auth';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
 import { useCaptainStatus } from '@/modules/captain/api';
@@ -112,12 +113,21 @@ const Mark = ({ children }: { children: ReactNode }) => (
   </span>
 );
 
-/** O card inteiro abre a integração. O título fica ao lado do logo; sem espaço na linha, a situação desce. */
+/**
+ * O card inteiro abre a integração. O título fica ao lado do logo. Conectada, a borda fica verde, sem selo (31/12/2026, pedido
+ * do dono), e a situação segue para os leitores de tela; o que pede atenção continua escrito e, sem espaço na linha, desce.
+ */
 function IntegrationCard({ item, status }: { item: Integration; status: Status }) {
+  const connected = status?.tone === 'success';
   return (
     <Panel
       as="article"
-      className="relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors hover:border-primary-soft-border hover:bg-primary-soft/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
+      className={cn(
+        'relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
+        connected
+          ? 'border-success hover:bg-success-soft/40'
+          : 'hover:border-primary-soft-border hover:bg-primary-soft/40',
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 items-center gap-3">
@@ -131,10 +141,14 @@ function IntegrationCard({ item, status }: { item: Integration; status: Status }
             </Link>
           </h3>
         </div>
-        {status && (
-          <Badge status tone={status.tone}>
-            {status.label}
-          </Badge>
+        {connected ? (
+          <span className="sr-only">{status?.label}</span>
+        ) : (
+          status && (
+            <Badge status tone={status.tone}>
+              {status.label}
+            </Badge>
+          )
         )}
       </div>
       <p className="m-0 text-sm text-muted-foreground">{item.description}</p>

@@ -148,7 +148,14 @@ describe('integrações do escritório', () => {
     access.financial = true;
     renderPage('/app/integrations', [{ ...account, chargeEnabled: true, chargeProvider: 'EFI' }]);
     const status = await screen.findByText('Conta credenciada');
-    expect(within(status.closest('article')!).getByRole('link').textContent).toBe('Efí Bank');
+    const card = status.closest('article')!;
+    expect(within(card).getByRole('link').textContent).toBe('Efí Bank');
+    // Conectada, a borda verde fica no lugar do selo; o texto é só para os leitores de tela.
+    expect(status.className).toBe('sr-only');
+    expect(card.className).toContain('border-success');
+    expect(screen.getByRole('link', { name: 'Asaas' }).closest('article')!.className).not.toContain(
+      'border-success',
+    );
   });
 
   it('Asaas e Efí Bank abrem o credenciamento da conta já no provedor, sem perguntar qual', async () => {
