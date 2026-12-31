@@ -41,11 +41,11 @@ export function PendingAttachmentsField({
           <Button
             variant="link"
             size="sm"
-            className="h-auto self-start px-0"
+            className="h-auto self-start px-0 [&_svg]:size-3!"
             disabled={disabled}
             onClick={() => setPicking(true)}
           >
-            <LogoSymbol size={10} />
+            <LogoSymbol size={12} />
             Escolher no Orvya
           </Button>
           <LinkedDocumentList

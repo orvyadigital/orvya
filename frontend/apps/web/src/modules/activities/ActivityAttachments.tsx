@@ -166,8 +166,8 @@ export function ActivityAttachments({
               className={`${tabAction} [&_[data-symbol]]:size-3.5!`}
             />
           )}
-          <Button variant="link" className={tabAction} disabled={locked} onClick={() => setPicking(true)}>
-            <LogoSymbol size={10} />
+          <Button variant="link" className={`${tabAction} [&_svg]:size-3!`} disabled={locked} onClick={() => setPicking(true)}>
+            <LogoSymbol size={12} />
             Escolher no Orvya
           </Button>
         </div>
