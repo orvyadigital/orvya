@@ -55,8 +55,8 @@ function DropdownMenuGroup({ ...props }: React.ComponentProps<typeof DropdownMen
 }
 
 /*
- * Ícone das opções: 18 px ao lado do texto de 14 px (29/12/2026, pedido do dono; antes, 12 px), no desenho dos menus do
- * chat do WhatsApp (MenuIcons).
+ * Ícone das opções: 16 px, o tamanho dos ícones do menu lateral (31/12/2026, pedido do dono; antes, 18 px), no desenho dos
+ * menus do chat do WhatsApp (MenuIcons).
  */
 function DropdownMenuItem({
   className,
@@ -73,7 +73,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex cursor-default items-center gap-2.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md px-3 py-1.5 text-left text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
+        "group/dropdown-menu-item relative flex cursor-default items-center gap-2.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md px-3 py-1.5 text-left text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4 data-[variant=destructive]:*:[:is(svg,[data-symbol])]:text-destructive",
         className,
       )}
       {...props}
@@ -98,7 +98,7 @@ function DropdownMenuRadioItem({
       data-slot="dropdown-menu-radio-item"
       data-inset={inset}
       className={cn(
-        "relative flex cursor-default items-center gap-2.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md py-1.5 pr-8 pl-3 text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        "relative flex cursor-default items-center gap-2.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md py-1.5 pr-8 pl-3 text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -163,7 +163,7 @@ function DropdownMenuSubTrigger({
       data-slot="dropdown-menu-sub-trigger"
       data-inset={inset}
       className={cn(
-        "flex cursor-default items-center gap-2.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md px-3 py-1.5 text-left text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-open:bg-accent data-open:text-accent-foreground [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4.5",
+        "flex cursor-default items-center gap-2.5 whitespace-nowrap max-sm:whitespace-normal max-sm:[overflow-wrap:anywhere] rounded-md px-3 py-1.5 text-left text-sm leading-5 outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-open:bg-accent data-open:text-accent-foreground [&_:is(svg,[data-symbol])]:pointer-events-none [&_:is(svg,[data-symbol])]:shrink-0 [&_:is(svg,[data-symbol]):not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

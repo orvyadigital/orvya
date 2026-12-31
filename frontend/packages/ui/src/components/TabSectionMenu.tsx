@@ -113,7 +113,7 @@ export function TabSectionItems({
             onClick={onPick}
           >
             {section.icon && (
-              <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-4.5!">
+              <span aria-hidden className="flex shrink-0 [&_:is(svg,[data-symbol])]:size-4!">
                 {section.icon}
               </span>
             )}

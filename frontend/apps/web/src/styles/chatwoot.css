@@ -263,7 +263,7 @@
   min-height: var(--menu-option-height);
   /* Com a linha de 20 px do texto, dá os 30 px. */
   padding-block: 5px;
-  /* O layout dos menus do chat do WhatsApp (30/12/2026, pedido do dono): ícone de 18 px a 11 px da borda e do texto. */
+  /* O layout dos menus do chat do WhatsApp (30/12/2026, pedido do dono): ícone a 11 px da borda e do texto. */
   column-gap: 11px;
   border-radius: var(--menu-option-radius);
 }
@@ -276,6 +276,7 @@
 ):not([data-inset]) {
   padding-left: 11px;
 }
+/* Ícones das listas com 16 px, como os do menu lateral (31/12/2026, pedido do dono; antes, 18 px). */
 :is(
     [data-slot='dropdown-menu-item'],
     [data-slot='dropdown-menu-radio-item'],
@@ -284,8 +285,8 @@
     .field-option
   )
   > :is(.app-icon, svg):first-child {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 :is(

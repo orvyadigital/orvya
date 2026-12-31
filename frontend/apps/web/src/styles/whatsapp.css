@@ -721,7 +721,7 @@
   }
 }
 /*
- * Lista do + com as medidas do WhatsApp Business Web: raio de 16 px, opções na altura e na pílula das do app e o ícone de 18 px, na
+ * Lista do + com as medidas do WhatsApp Business Web: raio de 16 px, opções na altura e na pílula das do app e o ícone de 16 px, na
  * cor dele, numa coluna de 40 px. O painel abre fora de `.wa-chat`.
  */
 .wa-attach.wa-attach[data-floating-panel] {
@@ -740,8 +740,8 @@
   line-height: 20px;
 }
 .wa-attach.wa-attach [data-slot='dropdown-menu-item'] > svg {
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   flex: none;
 }
 .wa-attach.wa-attach [data-slot='dropdown-menu-separator'] {

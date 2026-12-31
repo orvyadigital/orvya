@@ -645,7 +645,7 @@ export function MainNavigation() {
       >
         {text && items[key].icon}
         {text && <span className="min-w-0 flex-1 truncate">{label}</span>}
-        <PinIcon pinned={pinned} className="size-4.5! text-foreground" />
+        <PinIcon pinned={pinned} className="size-4! text-foreground" />
       </DropdownMenuItem>
     );
   };
