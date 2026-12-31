@@ -642,6 +642,8 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
           className={cn(
             value,
             'text-foreground/85 [&_.badge-plain>[data-symbol]]:hidden! [&_button.badge-plain]:bg-transparent!',
+            // Os 8 px de respiro do botão passam da coluna de cada lado: sem somá-los ao limite, o texto quebraria.
+            '[&_button.badge-plain]:max-w-[calc(100%+1rem)]!',
             '[&_button[aria-haspopup]]:after:absolute [&_button[aria-haspopup]]:after:inset-0 [&_button[aria-haspopup]]:after:rounded-lg',
           )}
         >
