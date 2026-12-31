@@ -191,7 +191,7 @@
     color 0.15s ease;
 }
 .access-banner-social a:hover {
-  background: var(--identity-primary-900);
+  background: var(--identity-captain-900);
   color: var(--identity-primary-foreground);
 }
 .access-banner-social a:focus-visible {
