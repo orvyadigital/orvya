@@ -62,12 +62,12 @@ it('anda uma coluna por vez e para nas pontas', () => {
 const point = (element: Element, type: string, clientX: number) =>
   fireEvent(element, new MouseEvent(type, { bubbles: true, cancelable: true, clientX }));
 
-it('a lente se arrasta, e o clique numa coluna leva até ela', () => {
+it('arrastar a onda rola o quadro, e o clique leva à coluna', () => {
   const { container } = render(<Board />);
   const board = screen.getByTestId('board');
   const track = container.querySelector('[data-slot="board-scrollbar"]')!;
   track.getBoundingClientRect = () => ({ left: 0, width: 800 }) as DOMRect;
-  // Pega a lente (0 a 400) e anda 100 px.
+  // Pega a parte à vista (0 a 400) e anda 100 px.
   point(track, 'pointerdown', 100);
   point(track, 'pointermove', 200);
   expect(board.scrollLeft).toBe(100);
@@ -76,6 +76,18 @@ it('a lente se arrasta, e o clique numa coluna leva até ela', () => {
   point(track, 'pointerdown', 550);
   point(track, 'pointerup', 550);
   expect(board.scrollLeft).toBe(300);
+});
+
+it('sob o ponteiro, aparecem o nome e o total da coluna', () => {
+  const { container } = render(<Board />);
+  const track = container.querySelector('[data-slot="board-scrollbar"]')!;
+  track.getBoundingClientRect = () => ({ left: 0, width: 800 }) as DOMRect;
+  expect(screen.queryByText('Concluída')).toBeNull();
+  point(track, 'pointermove', 700);
+  expect(screen.getByText('Concluída').nextSibling?.textContent).toBe('3');
+  // O React ouve a saída do ponteiro pelo `pointerout`.
+  point(track, 'pointerout', 700);
+  expect(screen.queryByText('Concluída')).toBeNull();
 });
 
 it('não aparece quando todas as colunas cabem', () => {
