@@ -27,7 +27,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * Coluna à esquerda do calendário (31/12/2026): o mês para navegar, com o período aberto em destaque, o que aparece na
- * grade e as pessoas. Grava nos mesmos filtros do "Filtrar"; abaixo de 1280 px, quem navega é o período da barra.
+ * grade e as pessoas. Grava nos mesmos filtros do "Filtrar"; abaixo de 1280 px, quem navega é o período da barra. Com
+ * `content` (o "Calendário de conteúdo"), dá lugar a ele, mais largo, e aparece em qualquer largura.
  */
 export function CalendarSidePanel({
   open,
@@ -41,6 +42,7 @@ export function CalendarSidePanel({
   members,
   people,
   onPeople,
+  content,
 }: {
   open: boolean;
   date: string;
@@ -53,6 +55,7 @@ export function CalendarSidePanel({
   members: { id: string; name: string; me: boolean }[];
   people: string[];
   onPeople: (people: string[]) => void;
+  content?: ReactNode;
 }) {
   return (
     // Abre e recolhe pela largura, com os 24 px até a grade dentro dela; o conteúdo não se espreme no caminho. Recolhido,
@@ -62,58 +65,64 @@ export function CalendarSidePanel({
       inert={!open}
       data-state={open ? 'open' : 'closed'}
       className={cn(
-        'shrink-0 overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out motion-reduce:transition-none max-xl:hidden',
-        open ? 'w-62' : 'invisible w-0 opacity-0',
+        'shrink-0 overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
+        !(open && content) && 'max-xl:hidden',
+        content && 'xl:sticky xl:top-[calc(var(--shell-top-offset)+var(--shell-header-h)+1rem)]',
+        !open ? 'invisible w-0 opacity-0' : content ? 'w-full xl:w-86' : 'w-62',
       )}
     >
-      <div className="flex w-56 flex-col gap-5 [&_.rdp-root]:px-0 [&_.rdp-root]:pt-0">
-        <MiniCalendar value={date} range={range} onSelect={onDate} />
-        <Section title="Mostrar">
-          <div className="flex flex-col gap-3 px-2 pt-1">
-            {ACTIVITY_TYPES.map((type) => (
+      {content ? (
+        <div className="w-full xl:w-80">{content}</div>
+      ) : (
+        <div className="flex w-56 flex-col gap-5 [&_.rdp-root]:px-0 [&_.rdp-root]:pt-0">
+          <MiniCalendar value={date} range={range} onSelect={onDate} />
+          <Section title="Mostrar">
+            <div className="flex flex-col gap-3 px-2 pt-1">
+              {ACTIVITY_TYPES.map((type) => (
+                <Checkbox
+                  key={type}
+                  label={TYPE_PLURAL[type]}
+                  style={checkboxColor(TYPE_COLOR[type])}
+                  checked={types.includes(type)}
+                  onCheckedChange={(checked) =>
+                    onTypes(ACTIVITY_TYPES.filter((t) => (t === type ? checked === true : types.includes(t))))
+                  }
+                />
+              ))}
               <Checkbox
-                key={type}
-                label={TYPE_PLURAL[type]}
-                style={checkboxColor(TYPE_COLOR[type])}
-                checked={types.includes(type)}
-                onCheckedChange={(checked) =>
-                  onTypes(ACTIVITY_TYPES.filter((t) => (t === type ? checked === true : types.includes(t))))
-                }
+                label="Feriados"
+                style={checkboxColor('var(--muted-foreground)')}
+                checked={holidays}
+                onCheckedChange={(checked) => onHolidays(checked === true)}
               />
-            ))}
-            <Checkbox
-              label="Feriados"
-              style={checkboxColor('var(--muted-foreground)')}
-              checked={holidays}
-              onCheckedChange={(checked) => onHolidays(checked === true)}
-            />
-          </div>
-        </Section>
-        {members.length > 1 && (
-          <Section title="Pessoas">
-            <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
-              {members.map((m) => {
-                const selected = people.includes(m.id);
-                return (
-                  <ShadButton
-                    key={m.id}
-                    variant={null}
-                    aria-pressed={selected}
-                    className={cn(row, 'shrink-0', selected && 'bg-muted')}
-                    onClick={() =>
-                      onPeople(selected ? people.filter((id) => id !== m.id) : [...people, m.id])
-                    }
-                  >
-                    <Avatar size="sm" name={m.name} me={m.me} decorative />
-                    <span className="min-w-0 flex-1 truncate">{m.me ? `${m.name} (eu)` : m.name}</span>
-                    {selected && <Icon name="check" className="shrink-0" />}
-                  </ShadButton>
-                );
-              })}
             </div>
           </Section>
-        )}
-      </div>
+          {members.length > 1 && (
+            <Section title="Pessoas">
+              <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+                {members.map((m) => {
+                  const selected = people.includes(m.id);
+                  return (
+                    <ShadButton
+                      key={m.id}
+                      variant={null}
+                      aria-pressed={selected}
+                      className={cn(row, 'shrink-0', selected && 'bg-muted')}
+                      onClick={() =>
+                        onPeople(selected ? people.filter((id) => id !== m.id) : [...people, m.id])
+                      }
+                    >
+                      <Avatar size="sm" name={m.name} me={m.me} decorative />
+                      <span className="min-w-0 flex-1 truncate">{m.me ? `${m.name} (eu)` : m.name}</span>
+                      {selected && <Icon name="check" className="shrink-0" />}
+                    </ShadButton>
+                  );
+                })}
+              </div>
+            </Section>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

@@ -45,6 +45,8 @@ export interface Activity {
   descriptionUpdatedAt?: string | null;
   descriptionUpdatedById?: string | null;
   version: number;
+  /** Status do quadro do CRM; nulo é o padrão da situação. */
+  stageId?: string | null;
   createdAt: string;
   updatedAt: string;
   overdue: boolean;

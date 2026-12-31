@@ -55,6 +55,7 @@ import {
   type Page,
 } from '@/modules/activities/api';
 import { ActivityList } from '@/modules/activities/ActivityList';
+import { ActivityPage } from '@/modules/activities/ActivityOverlay';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
 import {
   completeActivity,
@@ -93,6 +94,7 @@ import {
 } from './calendarDates';
 import { useCalendarPrefs } from './calendarPrefs';
 import { CalendarShortcutsModal, useCalendarShortcuts, type CalendarCommand } from './CalendarShortcuts';
+import { CalendarContentList } from './CalendarContentList';
 import { CalendarSidePanel } from './CalendarSidePanel';
 
 /* Classes compartilhadas da agenda (doc 01 §3.4; doc 02 §4.17; screenshot 12). */
@@ -177,8 +179,16 @@ export default function CalendarPage() {
   const { members } = useMembers();
   const [params, setParams] = useSearchParams();
   // Sem visão na URL, a agenda abre sempre "Por semana".
+  // "Calendário de conteúdo" (`?content=<atividade>`): os cartões no painel e a atividade escolhida ao lado. O período é o
+  // da lista (o mês), e a visualização do endereço fica guardada para a volta.
+  const contentMode = params.has('content');
+  const contentId = params.get('content') || null;
   const view = (
-    ['day', 'days', 'week', 'month', 'list'].includes(params.get('view') ?? '') ? params.get('view') : 'week'
+    contentMode
+      ? 'list'
+      : ['day', 'days', 'week', 'month', 'list'].includes(params.get('view') ?? '')
+        ? params.get('view')
+        : 'week'
   ) as View;
   const dayCount = Math.min(MAX_DAYS, Math.max(MIN_DAYS, Math.trunc(Number(params.get('days'))) || 3));
   const prefs = useCalendarPrefs();
@@ -197,7 +207,11 @@ export default function CalendarPage() {
       p.delete('from');
       p.delete('to');
     }
-    if (['date', 'view', 'filters', 'status'].some((key) => key in patch)) p.delete('calendar.page');
+    if (['date', 'view', 'filters', 'status'].some((key) => key in patch)) {
+      p.delete('calendar.page');
+      // Outro período ou filtro traz outras atividades: a escolha recomeça.
+      if (contentMode) p.set('content', '');
+    }
     for (const [k, v] of Object.entries(patch)) v === null ? p.delete(k) : p.set(k, v);
     setParams(p, { replace: true });
   };
@@ -279,7 +293,28 @@ export default function CalendarPage() {
       ...(overdue && !overdueMode ? { view: 'list' } : {}),
     });
   };
-  const open = (id: string) => setParam({ activity: id });
+  const open = (id: string) => setParam({ [contentMode ? 'content' : 'activity']: id });
+  /** A atividade que acabou de sair (concluída, cancelada ou excluída) não volta a ser escolhida sozinha. */
+  const [left, setLeft] = useState<string | null>(null);
+  // Sem escolha, abre a próxima a partir de hoje; se todas já passaram, a primeira.
+  const suggested = useMemo(() => {
+    const rest = items.filter((a) => a.id !== left);
+    const today = todayIso();
+    return (rest.find((a) => a.dueDate && a.dueDate >= today) ?? rest[0])?.id ?? null;
+  }, [items, left]);
+  const shownId = contentId ?? suggested;
+  useEffect(() => {
+    if (contentMode && !contentId && suggested) setParam({ content: suggested });
+  }, [contentMode, contentId, suggested]);
+  const nextContent = () => {
+    const at = items.findIndex((a) => a.id === shownId);
+    setLeft(shownId);
+    setParam({ content: (items[at + 1] ?? items[at - 1])?.id ?? '' });
+  };
+  const toggleContent = () => {
+    if (!contentMode) prefs.setPanel(true);
+    setParam({ content: contentMode ? null : '' });
+  };
   const move = (dir: -1 | 1) => {
     const next =
       view === 'day'
@@ -296,7 +331,12 @@ export default function CalendarPage() {
     setRecenter((n) => n + 1);
   };
   const showView = (next: View, days?: number) =>
-    setParam({ view: next, status: null, days: next === 'days' ? String(days ?? dayCount) : null });
+    setParam({
+      view: next,
+      status: null,
+      days: next === 'days' ? String(days ?? dayCount) : null,
+      content: null,
+    });
 
   const canEdit = (a: Activity) =>
     !perms.readOnly && !!perms.member && Permissions.canEditActivity(perms.member, a);
@@ -707,8 +747,9 @@ export default function CalendarPage() {
 
       {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
-          setas), a linha que o "Filtrar" abre e as atividades. */}
-      <div className="flex min-w-0 items-start">
+          setas), a linha que o "Filtrar" abre e as atividades. No "Calendário de conteúdo", as atividades vão para o painel
+          e a escolhida ocupa a área delas. */}
+      <div className={cn('flex min-w-0 items-start', contentMode && 'max-xl:flex-col max-xl:gap-4')}>
         <CalendarSidePanel
           open={prefs.panel}
           date={date}
@@ -723,8 +764,20 @@ export default function CalendarPage() {
             .map((m) => ({ id: m.userId, name: m.name, me: m.userId === me.user.id }))}
           people={people}
           onPeople={(next) => apply({ people: next })}
+          content={
+            contentMode ? (
+              <CalendarContentList
+                items={items}
+                loading={listQ.isLoading}
+                selected={shownId}
+                onSelect={open}
+                onEdit={(a) => (canEdit(a) ? () => quickAdd(a.type, { editId: a.id }) : undefined)}
+                menuOf={menuOf}
+              />
+            ) : undefined
+          }
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 max-xl:w-full">
           <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles do calendário">
             {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
             <div className="page-toolbar">
@@ -732,7 +785,7 @@ export default function CalendarPage() {
                 <Button
                   variant="filter"
                   size="icon-sm"
-                  className="max-xl:hidden"
+                  className={cn(!contentMode && 'max-xl:hidden')}
                   aria-label="Painel lateral"
                   aria-pressed={prefs.panel}
                   onClick={() => prefs.setPanel(!prefs.panel)}
@@ -740,24 +793,38 @@ export default function CalendarPage() {
                   <Icon name="sidebar" />
                 </Button>
               </Tooltip>
-              {/* Com um número de dias escolhido em "Exibição", nenhuma das quatro fica marcada. */}
+              <Tooltip content="Calendário de conteúdo">
+                <Button
+                  variant="filter"
+                  size="icon-sm"
+                  aria-label="Calendário de conteúdo"
+                  aria-pressed={contentMode}
+                  onClick={toggleContent}
+                >
+                  <Icon name="newspaper" />
+                </Button>
+              </Tooltip>
+              {/* Com um número de dias escolhido em "Exibição" ou no "Calendário de conteúdo", nenhuma das quatro fica
+                  marcada. */}
               <Segmented<View>
                 ariaLabel="Visualização do calendário"
-                value={view}
+                value={contentMode ? 'days' : view}
                 onChange={(v) => showView(v)}
                 options={(Object.keys(VIEW_LABEL) as (keyof typeof VIEW_LABEL)[]).map((v) => ({
                   value: v,
                   label: VIEW_LABEL[v],
                 }))}
               />
-              <Dropdown
-                trigger={(tp) => (
-                  <Button variant="filter" size="sm" icon={<Icon name="sliders-h" />} {...tp}>
-                    {view === 'days' ? `${dayCount} dias` : 'Exibição'}
-                  </Button>
-                )}
-                items={displayItems}
-              />
+              {!contentMode && (
+                <Dropdown
+                  trigger={(tp) => (
+                    <Button variant="filter" size="sm" icon={<Icon name="sliders-h" />} {...tp}>
+                      {view === 'days' ? `${dayCount} dias` : 'Exibição'}
+                    </Button>
+                  )}
+                  items={displayItems}
+                />
+              )}
               <FilterButton
                 title="Filtros do calendário"
                 fields={filterFields}
@@ -813,53 +880,65 @@ export default function CalendarPage() {
             </div>
           </div>
 
-          <section className="min-w-0" aria-label="Calendário">
-            <CalendarCard
-              className={cn(
-                'min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0',
-                view === 'list' && 'py-0',
-              )}
-              aria-label="Calendário"
-            >
-              {listQ.isError ? (
-                <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} />
-              ) : listQ.isLoading ? (
-                <div className="p-4">
-                  <Skeleton height={40} count={6} />
-                </div>
-              ) : timeGrid ? (
-                <TimeGrid
-                  days={days}
-                  byDay={byDay}
-                  holidays={holidays}
-                  hourPx={prefs.hourPx}
-                  weekNumbers={prefs.weekNumbers}
-                  recenter={recenter}
-                  onOpen={open}
-                  onMenu={openMenu}
-                  onDay={(d) => setParam({ view: 'day', date: d })}
-                  onReschedule={reschedule}
-                  onResize={resize}
-                  onCreate={canCreateEvent ? createEvent : undefined}
-                />
-              ) : view === 'month' ? (
-                <MonthGrid
-                  date={date}
-                  byDay={byDay}
-                  holidays={holidays}
-                  weekends={prefs.weekends}
-                  weekNumbers={prefs.weekNumbers}
-                  onOpen={open}
-                  onMenu={openMenu}
-                  onDay={(d) => setParam({ view: 'day', date: d })}
-                  onMove={moveToDay}
-                  onCreate={canCreateEvent ? createEvent : undefined}
-                />
-              ) : (
-                <ListView key={JSON.stringify(filters)} items={items} onOpen={open} />
-              )}
-            </CalendarCard>
-          </section>
+          {contentMode ? (
+            listQ.isError ? (
+              <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} />
+            ) : shownId ? (
+              <ActivityPage key={shownId} id={shownId} inline onClose={nextContent} />
+            ) : listQ.isLoading ? (
+              <Skeleton height={40} count={6} />
+            ) : (
+              <EmptyState compact filtered illustration="calendar" title="Nenhuma atividade encontrada" />
+            )
+          ) : (
+            <section className="min-w-0" aria-label="Calendário">
+              <CalendarCard
+                className={cn(
+                  'min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0',
+                  view === 'list' && 'py-0',
+                )}
+                aria-label="Calendário"
+              >
+                {listQ.isError ? (
+                  <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} />
+                ) : listQ.isLoading ? (
+                  <div className="p-4">
+                    <Skeleton height={40} count={6} />
+                  </div>
+                ) : timeGrid ? (
+                  <TimeGrid
+                    days={days}
+                    byDay={byDay}
+                    holidays={holidays}
+                    hourPx={prefs.hourPx}
+                    weekNumbers={prefs.weekNumbers}
+                    recenter={recenter}
+                    onOpen={open}
+                    onMenu={openMenu}
+                    onDay={(d) => setParam({ view: 'day', date: d })}
+                    onReschedule={reschedule}
+                    onResize={resize}
+                    onCreate={canCreateEvent ? createEvent : undefined}
+                  />
+                ) : view === 'month' ? (
+                  <MonthGrid
+                    date={date}
+                    byDay={byDay}
+                    holidays={holidays}
+                    weekends={prefs.weekends}
+                    weekNumbers={prefs.weekNumbers}
+                    onOpen={open}
+                    onMenu={openMenu}
+                    onDay={(d) => setParam({ view: 'day', date: d })}
+                    onMove={moveToDay}
+                    onCreate={canCreateEvent ? createEvent : undefined}
+                  />
+                ) : (
+                  <ListView key={JSON.stringify(filters)} items={items} onOpen={open} />
+                )}
+              </CalendarCard>
+            </section>
+          )}
         </div>
       </div>
       {contextMenu.menu}

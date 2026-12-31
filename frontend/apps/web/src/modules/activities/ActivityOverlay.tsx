@@ -55,6 +55,7 @@ import {
   type Activity,
   type ActivityDetail,
 } from './api';
+import { Card } from '@orvya/ui/shadcn/card';
 import { cn } from '@orvya/ui/lib/utils';
 import { ActivityAttachments } from './ActivityAttachments';
 import {
@@ -128,11 +129,16 @@ export default function ActivityOverlayHost() {
   return <ActivityPage key={id} id={id} onClose={close} />;
 }
 
-function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
+/**
+ * A atividade inteira: na janela ou, com `inline`, dentro da página (o "Calendário de conteúdo"), sem o botão de fechar e
+ * fora do modo prazo. `onClose` também é chamado ao concluir, cancelar ou excluir.
+ */
+export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () => void; inline?: boolean }) {
   const qc = useQueryClient();
   const toast = useToast();
   const navigate = useNavigate();
-  const runState = useDeadlineRun();
+  const deadlines = useDeadlineRun();
+  const runState = inline ? null : deadlines;
   const runIndex = runState ? runState.items.findIndex((item) => item.id === id) : -1;
   const confirm = useConfirm();
   const requestClose = async () => {
@@ -521,23 +527,44 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
     ) : undefined;
 
   const accent = a ? TYPE_COLOR[a.type] : 'var(--primary)';
+  const title = a ? (
+    <span className={cn('activity-title', a.status === 'DONE' && 'line-through')}>{a.title}</span>
+  ) : (
+    'Atividade'
+  );
+  const label = a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade';
+  const reminder = a && a.type !== 'RECORD' ? <ActivityReminderButton activity={a} /> : undefined;
+  if (inline)
+    return (
+      <Card role="region" aria-label={label} className="min-w-0 gap-0 py-0">
+        {a && (
+          <div className="flex min-w-0 flex-col gap-2 p-4 sm:px-6 sm:pt-5">
+            <div>
+              <h2 className="m-0 inline text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">
+                {title}
+              </h2>
+              {reminder && (
+                <span className="relative -top-1.5 ml-1.5 inline-flex align-baseline">{reminder}</span>
+              )}
+            </div>
+            {headerExtra}
+          </div>
+        )}
+        {a ? content() : <div className="p-6">{content()}</div>}
+        {a && <div className="px-4 pb-4 sm:px-6">{footer()}</div>}
+      </Card>
+    );
   return (
     <Modal
       dividers={false}
       align="top"
       open
       onClose={requestClose}
-      title={
-        a ? (
-          <span className={cn('activity-title', a.status === 'DONE' && 'line-through')}>{a.title}</span>
-        ) : (
-          'Atividade'
-        )
-      }
-      titleAction={a && a.type !== 'RECORD' ? <ActivityReminderButton activity={a} /> : undefined}
+      title={title}
+      titleAction={reminder}
       headerExtra={headerExtra}
       headerActions={headerActions}
-      ariaLabel={a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade'}
+      ariaLabel={label}
       accent={accent}
       unpadded
       footer={footer()}

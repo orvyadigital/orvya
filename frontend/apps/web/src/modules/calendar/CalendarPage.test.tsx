@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -28,25 +28,28 @@ function open(
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
-    path === '/activities'
-      ? {
-          items: Array.from({ length: count }, (_, i) => ({
-            id: `activity-${i}`,
-            title: count === 1 ? 'Tarefa de teste' : `Tarefa ${i + 1}`,
-            type: 'TASK',
-            status,
-            dueDate: '2026-11-03',
-            startAt: null,
-            endAt: null,
-            allDay: true,
-            participantIds: [],
-            responsibleId: 'owner',
-            createdById: 'owner',
-            ...activityAt?.(i),
-          })),
-          total: count,
-        }
-      : []) as typeof api.get);
+    // O painel da atividade tem os testes dele: aqui basta saber qual foi pedida.
+    path.startsWith('/activities/')
+      ? Promise.reject(new Error('Atividade fora do teste.'))
+      : path === '/activities'
+        ? {
+            items: Array.from({ length: count }, (_, i) => ({
+              id: `activity-${i}`,
+              title: count === 1 ? 'Tarefa de teste' : `Tarefa ${i + 1}`,
+              type: 'TASK',
+              status,
+              dueDate: '2026-11-03',
+              startAt: null,
+              endAt: null,
+              allDay: true,
+              participantIds: [],
+              responsibleId: 'owner',
+              createdById: 'owner',
+              ...activityAt?.(i),
+            })),
+            total: count,
+          }
+        : []) as typeof api.get);
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/app/calendar?${query}`]}>
@@ -188,6 +191,39 @@ it.each([4, 5, 7])(
     );
   },
 );
+
+it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lado', async () => {
+  open('view=week&date=2026-11-03', 'OPEN', 2);
+  await screen.findByRole('button', { name: 'Tarefa 1' });
+  const toggle = screen.getByRole('button', { name: 'Calendário de conteúdo' });
+  fireEvent.click(toggle);
+  // O período passa a ser o mês, e a primeira atividade já abre.
+  const list = await screen.findByRole('list', { name: 'Atividades' });
+  expect(api.get).toHaveBeenCalledWith(
+    '/activities',
+    expect.objectContaining({ from: '2026-11-01', to: '2026-11-30' }),
+    { signal: expect.any(AbortSignal) },
+  );
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith('/activities/activity-0', undefined, {
+      signal: expect.any(AbortSignal),
+    }),
+  );
+  fireEvent.click(within(list).getByRole('button', { name: /^Tarefa 2/ }));
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith('/activities/activity-1', undefined, {
+      signal: expect.any(AbortSignal),
+    }),
+  );
+  expect(
+    within(list)
+      .getByRole('button', { name: /^Tarefa 2/ })
+      .getAttribute('aria-current'),
+  ).toBe('true');
+  fireEvent.click(toggle);
+  expect(await screen.findByRole('button', { name: 'Semana', pressed: true })).toBeTruthy();
+  expect(screen.queryByRole('list', { name: 'Atividades' })).toBeNull();
+});
 
 it('filtra as atrasadas na hora, em lista e sem período, e volta ao tirar o filtro', async () => {
   open('view=week&date=2026-11-03');
