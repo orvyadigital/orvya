@@ -46,8 +46,8 @@ it('a resposta guardada fica com a marca de quem a escreveu', () => {
   expect(show({ available: true, engine: 'chatgpt' }, 'orvya').querySelector('.oia')).toBeTruthy();
 });
 
-it('com o Claude do escritório conectado, fica o nome e troca a marca', () => {
+it('com o Claude do escritório conectado, troca o nome e a marca', () => {
   const container = show({ available: true, engine: 'orvya', claude: true });
-  expect(screen.getByText('Orvya IA')).toBeTruthy();
+  expect(screen.getByText('Claude')).toBeTruthy();
   expect(container.querySelector('img')?.getAttribute('src')).toBe('/brand/integrations/claude.svg');
 });

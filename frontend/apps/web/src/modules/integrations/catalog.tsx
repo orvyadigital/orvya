@@ -10,6 +10,7 @@ import { useOdsignEnabled } from '@/modules/odsign/api';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { CALENDARS, type CalendarKey } from '@/modules/profile/calendars';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
+import { useIaName } from '@/modules/captain/brand';
 
 export type IntegrationKey =
   'whatsapp' | 'odsign' | 'google-drive' | 'claude' | 'chatgpt' | 'asaas' | 'efi' | CalendarKey;
@@ -31,6 +32,7 @@ export const integrationHref = (key: IntegrationKey) => `${INTEGRATIONS_PATH}/${
 
 /** Integrações que a pessoa pode abrir: a página de cards e a pesquisa de configurações usam a mesma lista. */
 export function useIntegrations(): Integration[] {
+  const ia = useIaName();
   const perms = usePerms();
   const drive = useDrive().enabled;
   const captain = useCaptainStatus().data;
@@ -73,7 +75,7 @@ export function useIntegrations(): Integration[] {
       key: 'chatgpt',
       label: 'ChatGPT',
       description:
-        'Use a sua assinatura do ChatGPT no lugar do Orvya IA. Cada pessoa conecta a própria conta.',
+        `Use a sua assinatura do ChatGPT no lugar do ${ia}. Cada pessoa conecta a própria conta.`,
       icon: <ChatgptIcon size={24} />,
       hidden: !captain?.chatgptEnabled,
     },

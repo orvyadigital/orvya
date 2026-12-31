@@ -49,7 +49,7 @@ import {
   type DocumentLike,
 } from './panel';
 import { formatElapsed, timeOf, type Progress } from './progress';
-import { AssistantLogo, ENGINE_NAME, useAssistantBrand } from '../brand';
+import { AssistantLogo, useEngineNames, useAssistantBrand } from '../brand';
 import type { OrvyaIAEstado } from '../OrvyaIA';
 import { messageSources, splitSources, type Source } from './sources';
 import { isInternal, toSteps, type Step, type ToolPart } from './steps';
@@ -925,6 +925,7 @@ export function AssistantMessage({
   /** Envia uma das sugestões de continuação; ausente quando não dá para perguntar agora. */
   onAsk?: (text: string) => void;
 }) {
+  const names = useEngineNames();
   const panel = usePanel();
   const current = useAssistantBrand().engine;
   const engine = message.engine ?? current;
@@ -981,7 +982,7 @@ export function AssistantMessage({
     <Message
       from="assistant"
       data-role="assistant"
-      aria-label={`Resposta do ${ENGINE_NAME[engine]}${time ? `, ${time}` : ''}`}
+      aria-label={`Resposta do ${names[engine]}${time ? `, ${time}` : ''}`}
       role="group"
       aria-busy={live || undefined}
       className="captain-reply max-w-full gap-3"
@@ -1046,7 +1047,7 @@ export function AssistantMessage({
         {message.status === 'FAILED' && (
           <Banner
             tone="danger"
-            title={message.error ?? `O ${ENGINE_NAME[engine]} não conseguiu responder agora.`}
+            title={message.error ?? `O ${names[engine]} não conseguiu responder agora.`}
             action={
               last && regenerate ? (
                 <Button size="sm" variant="outline" onClick={regenerate}>

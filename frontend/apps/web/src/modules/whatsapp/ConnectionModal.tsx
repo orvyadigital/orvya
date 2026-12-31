@@ -20,6 +20,7 @@ import { useMembers, useTeams } from '@/lib/lookups';
 import { ASSISTANTS_KEY, knowledgeApi } from '@/modules/captain/knowledge/api';
 import { isImporting, keys, type AiMode, type Connection } from './api';
 import { fold } from './format';
+import { useIaName } from '@/modules/captain/brand';
 
 /** Quem atende o número e o papel do Orvya IA nele. Abre sozinho logo depois de conectar. */
 export function ConnectionModal({
@@ -31,6 +32,7 @@ export function ConnectionModal({
   fresh: boolean;
   onClose: () => void;
 }) {
+  const ia = useIaName();
   const qc = useQueryClient();
   const toast = useToast();
   const perms = usePerms();
@@ -103,7 +105,7 @@ export function ConnectionModal({
       title={fresh ? 'WhatsApp conectado' : c.name}
       description={
         fresh
-          ? 'Falta só dizer quem atende este número e como o Orvya IA ajuda. Dá para mudar depois.'
+          ? `Falta só dizer quem atende este número e como o ${ia} ajuda. Dá para mudar depois.`
           : undefined
       }
       footer={
@@ -175,7 +177,7 @@ export function ConnectionModal({
             </p>
           </>
         )}
-        <Field label="Orvya IA neste número">
+        <Field label={`${ia} neste número`}>
           <RadioGroup<AiMode>
             variant="cards"
             value={aiMode}
@@ -230,7 +232,7 @@ export function ConnectionModal({
         {aiMode === 'AUTO' && (
           <Banner tone="warning" title="O cliente recebe o que está na base deste assistente">
             Use um assistente só com o que pode ser dito a qualquer pessoa: endereço, horário, documentos e
-            serviços. Ele não vê processos nem dados de clientes. Cada resposta usa créditos do Orvya IA.
+            serviços. Ele não vê processos nem dados de clientes. Cada resposta usa créditos do {ia}.
           </Banner>
         )}
       </FormStack>

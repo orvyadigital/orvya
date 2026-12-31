@@ -78,6 +78,7 @@ import {
   startProgress,
   type Progress,
 } from './progress';
+import { useIaName } from '@/modules/captain/brand';
 
 /** Mensagens do Orvya IA montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
@@ -207,6 +208,7 @@ export default function CaptainChat({
   onMode,
   onClose,
 }: CaptainChatProps) {
+  const ia = useIaName();
   const chatId = currentChat ?? undefined;
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -1027,14 +1029,14 @@ export default function CaptainChat({
           {headTools}
         </div>
         <div className="px-4 py-10">
-          <h1 className="sr-only">Orvya IA</h1>
+          <h1 className="sr-only">{ia}</h1>
           <EmptyState
-            title="O Orvya IA não está ativo neste escritório"
-            description="O Orvya IA responde perguntas sobre processos, prazos, publicações e clientes, calcula prazos e redige minutas. Quem administra o escritório liga em Configurações › Orvya IA."
+            title={`O ${ia} não está ativo neste escritório`}
+            description={`O ${ia} responde perguntas sobre processos, prazos, publicações e clientes, calcula prazos e redige minutas. Quem administra o escritório liga em Configurações › ${ia}.`}
             action={
               admin ? (
                 <Button onClick={() => navigate('/app/config/captain')}>
-                  Abrir as configurações do Orvya IA
+                  Abrir as configurações do {ia}
                 </Button>
               ) : undefined
             }
@@ -1111,7 +1113,7 @@ export default function CaptainChat({
       onClick: () => navigate(captainConfigHref('assistant')),
     },
     {
-      label: 'Configurações do Orvya IA',
+      label: `Configurações do ${ia}`,
       icon: <Glyph name="settings" />,
       hidden: !admin,
       onClick: () => navigate(captainConfigHref(CAPTAIN_CONFIG_SECTIONS[0].key)),
@@ -1474,7 +1476,7 @@ export default function CaptainChat({
               <div className={cn(col, 'pt-2')}>
                 <Banner tone="warning">
                   Restam {formatCredits(status.data.credits.left)} dos{' '}
-                  {formatCredits(status.data.credits.total)} créditos do Orvya IA neste mês. Quando acabarem,
+                  {formatCredits(status.data.credits.total)} créditos do {ia} neste mês. Quando acabarem,
                   ele volta a responder no dia 1º.
                 </Banner>
               </div>

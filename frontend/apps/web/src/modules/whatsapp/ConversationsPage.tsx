@@ -41,6 +41,7 @@ import { canSend, NewConversationPanel } from './NewConversationPanel';
 import { NotificationsPanel } from './NotificationsPanel';
 import { QuickRepliesPanel, type ReplyDraft } from './QuickRepliesPanel';
 import { Thread } from './Thread';
+import { useIaName } from '@/modules/captain/brand';
 
 const WIDE = '(min-width: 1280px)';
 
@@ -269,6 +270,7 @@ function OpenConversation({
   back: () => void;
   openOther: (id: string) => void;
 }) {
+  const ia = useIaName();
   const perms = usePerms();
   const detail = useConversation(id);
   const update = useUpdateConversation(id);
@@ -378,7 +380,7 @@ function OpenConversation({
           )}
         </header>
         {c.handoffReason && (
-          <Banner tone="warning" className="m-3 mb-0" title="O Orvya IA passou esta conversa para a equipe">
+          <Banner tone="warning" className="m-3 mb-0" title={`O ${ia} passou esta conversa para a equipe`}>
             {c.handoffReason}
           </Banner>
         )}

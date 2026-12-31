@@ -11,6 +11,7 @@ import type { Message } from './api';
 import { ContactAvatar, type AvatarOf } from './ContactAvatar';
 import { dayTitle, hour, MEDIA_LABEL } from './format';
 import { mediaPath, useDownload, useMedia, useSeen } from './useMedia';
+import { useIaName } from '@/modules/captain/brand';
 
 const inGallery = (m: Message) =>
   (m.type === 'image' || m.type === 'video') && m.media?.status === 'READY' && !m.revoked;
@@ -42,6 +43,7 @@ export function MediaViewer({
   onReply?: (message: Message) => void;
   onForward?: (message: Message) => void;
 }) {
+  const ia = useIaName();
   const [id, setId] = useState(openId);
   const [zoom, setZoom] = useState(1);
   const [printable, setPrintable] = useState<Blob | null>(null);
@@ -80,7 +82,7 @@ export function MediaViewer({
   const name = m.media?.name ?? MEDIA_LABEL[m.type] ?? 'Arquivo';
   const who = mine
     ? m.origin === 'AI'
-      ? 'Orvya IA'
+      ? ia
       : (m.sentBy ?? 'Escritório')
     : (m.author ?? contactName);
   const picture = m.type === 'image' || m.type === 'sticker';

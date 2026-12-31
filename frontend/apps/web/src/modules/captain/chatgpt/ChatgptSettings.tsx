@@ -15,12 +15,14 @@ import {
   type ChatgptModels,
 } from './api';
 import { ChatgptIcon } from './ChatgptIcon';
+import { useIaName } from '@/modules/captain/brand';
 
 const start = () => api.post<{ url: string }>('/chatgpt/connect');
 const check = async () => (await fetchChatgptStatus()).connected;
 
 /** Integrações › ChatGPT: a conta da própria pessoa, que responde no lugar do Orvya IA enquanto estiver conectada. */
 export function ChatgptSettings() {
+  const ia = useIaName();
   const toast = useToast();
   const qc = useQueryClient();
   const refresh = useRefreshChatgpt();
@@ -72,7 +74,7 @@ export function ChatgptSettings() {
         onConnect={() => void connect()}
         disconnect={{
           title: 'Desconectar o ChatGPT?',
-          message: 'Quem responde volta a ser o Orvya IA. Suas conversas continuam.',
+          message: `Quem responde volta a ser o ${ia}. Suas conversas continuam.`,
           run: () => disconnect.mutate(),
           loading: disconnect.isPending,
         }}

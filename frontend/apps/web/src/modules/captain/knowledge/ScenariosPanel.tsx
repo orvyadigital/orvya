@@ -16,6 +16,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { CardList, KnowledgeCard } from './cards';
 import { knowledgeApi, scenariosKey, type Scenario } from './api';
 import { useSave } from './useKnowledge';
+import { useIaName } from '@/modules/captain/brand';
 
 interface Draft {
   id: string | null;
@@ -38,6 +39,7 @@ const draftOf = (s: Scenario): Draft => ({
  * é uma resposta pronta, um cenário é uma orientação — o Orvya IA reconhece a situação e segue o passo a passo.
  */
 export default function ScenariosPanel({ assistantId }: { assistantId: string }) {
+  const ia = useIaName();
   const { save, saving } = useSave();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Scenario | null>(null);
@@ -139,7 +141,7 @@ export default function ScenariosPanel({ assistantId }: { assistantId: string })
         placement="drawer"
         onClose={() => setDraft(null)}
         title={draft?.id ? 'Editar cenário' : 'Novo cenário'}
-        description="Quando esta situação aparecer, o Orvya IA segue a orientação que você escrever."
+        description={`Quando esta situação aparecer, o ${ia} segue a orientação que você escrever.`}
         confirmLabel={draft?.id ? 'Salvar' : 'Criar cenário'}
         loading={saving}
         disabled={(draft?.title.trim().length ?? 0) < 3 || (draft?.instruction.trim().length ?? 0) < 10}
@@ -166,7 +168,7 @@ export default function ScenariosPanel({ assistantId }: { assistantId: string })
             />
           </Field>
           <Field
-            label="O que o Orvya IA deve fazer"
+            label={`O que o ${ia} deve fazer`}
             htmlFor="scenario-instruction"
             hint="Escreva o passo a passo, como orientaria alguém da equipe."
           >
@@ -185,7 +187,7 @@ export default function ScenariosPanel({ assistantId }: { assistantId: string })
         open={removing !== null}
         onClose={() => setRemoving(null)}
         title="Excluir cenário"
-        description={removing ? `«${removing.title}» deixa de orientar o Orvya IA.` : ''}
+        description={removing ? `«${removing.title}» deixa de orientar o ${ia}.` : ''}
         confirmLabel="Excluir"
         danger
         loading={saving}

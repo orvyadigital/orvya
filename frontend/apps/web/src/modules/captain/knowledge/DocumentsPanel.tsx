@@ -19,6 +19,7 @@ import { CardList, CardMeta, KnowledgeCard } from './cards';
 import type { IconName } from '@orvya/ui';
 import { documentsKey, knowledgeApi, type DocumentKind, type KnowledgeDocument } from './api';
 import { DOCUMENT_KIND, DOCUMENT_STATUS, readAsBase64, useSave } from './useKnowledge';
+import { useIaName } from '@/modules/captain/brand';
 
 const KINDS: { value: DocumentKind; label: string }[] = [
   { value: 'UPLOAD', label: 'Arquivo' },
@@ -44,6 +45,7 @@ const size = (bytes: number) => {
  * respostas que a equipe revisa. É de propósito que nada entra na base sem passar por essa revisão.
  */
 export default function DocumentsPanel({ assistantId }: { assistantId: string }) {
+  const ia = useIaName();
   const { save, saving } = useSave();
   const q = useQuery({
     queryKey: documentsKey(assistantId),
@@ -145,7 +147,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
                 compact
                 illustration="documents"
                 title="Nenhum documento na base"
-                description="Adicione um arquivo, um endereço ou um texto para o Orvya IA aprender com ele."
+                description={`Adicione um arquivo, um endereço ou um texto para o ${ia} aprender com ele.`}
               />
             }
           >
@@ -206,7 +208,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
           reset();
         }}
         title="Adicionar documento"
-        description="O Orvya IA lê o documento e propõe perguntas e respostas. Nada vai ao ar antes de a equipe aprovar."
+        description={`O ${ia} lê o documento e propõe perguntas e respostas. Nada vai ao ar antes de a equipe aprovar.`}
         confirmLabel="Adicionar"
         loading={saving}
         disabled={!ready}
@@ -271,7 +273,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
             </>
           )}
           {kind === 'TEXT' && (
-            <Field label="Texto" htmlFor="document-content" hint="Cole o texto que o Orvya IA deve conhecer.">
+            <Field label="Texto" htmlFor="document-content" hint={`Cole o texto que o ${ia} deve conhecer.`}>
               <Textarea
                 id="document-content"
                 rows={10}
@@ -296,7 +298,7 @@ export default function DocumentsPanel({ assistantId }: { assistantId: string })
         title="Ler de novo"
         description={
           rereading
-            ? `As perguntas de «${rereading.title}» que ninguém editou saem da base, inclusive as que estão no ar, e as novas esperam a aprovação da equipe. As editadas continuam. A leitura gasta créditos do Orvya IA.`
+            ? `As perguntas de «${rereading.title}» que ninguém editou saem da base, inclusive as que estão no ar, e as novas esperam a aprovação da equipe. As editadas continuam. A leitura gasta créditos do ${ia}.`
             : ''
         }
         confirmLabel="Ler de novo"

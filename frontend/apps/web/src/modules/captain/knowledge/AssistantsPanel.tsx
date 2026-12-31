@@ -14,6 +14,7 @@ import { CaptainMark } from '@/modules/captain/icons';
 import { knowledgeApi, type Assistant } from './api';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import { useSave } from './useKnowledge';
+import { useIaName } from '@/modules/captain/brand';
 
 /** Uma linha por instrução, uma por linha do campo: a pessoa escreve a lista, não um JSON. */
 const toLines = (text: string) =>
@@ -54,6 +55,7 @@ const draftOf = (a: Assistant): Draft => ({
  * responde (OfficeCopilot::officeAssistant).
  */
 export default function AssistantsPanel({ items, limit }: { items: Assistant[]; limit: number }) {
+  const ia = useIaName();
   const { save, saving } = useSave();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [removing, setRemoving] = useState<Assistant | null>(null);
@@ -152,7 +154,7 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
                     onChange={(v) =>
                       void save(
                         () => knowledgeApi.updateAssistant(a.id, { enabled: v }),
-                        v ? 'Orvya IA ligado.' : 'Orvya IA desligado.',
+                        v ? `${ia} ligado.` : `${ia} desligado.`,
                       )
                     }
                     label={a.enabled ? 'Ligado' : 'Desligado'}
@@ -169,7 +171,7 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
         placement="drawer"
         onClose={() => setDraft(null)}
         title={draft?.id ? 'Editar assistente' : 'Novo assistente'}
-        description="Quem o Orvya IA é para a sua equipe e para quem pergunta a ele."
+        description={`Quem o ${ia} é para a sua equipe e para quem pergunta a ele.`}
         confirmLabel={draft?.id ? 'Salvar' : 'Criar assistente'}
         loading={saving}
         disabled={(draft?.name.trim().length ?? 0) < 2}
@@ -220,7 +222,7 @@ export default function AssistantsPanel({ items, limit }: { items: Assistant[]; 
           <Field
             label="O que não fazer"
             htmlFor="assistant-guardrails"
-            hint="Uma por linha. O Orvya IA recusa esses assuntos e orienta procurar a equipe."
+            hint={`Uma por linha. O ${ia} recusa esses assuntos e orienta procurar a equipe.`}
           >
             <Textarea
               id="assistant-guardrails"

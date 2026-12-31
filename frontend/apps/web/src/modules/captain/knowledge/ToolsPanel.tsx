@@ -28,6 +28,7 @@ import {
   type McpServer,
 } from './api';
 import { useSave } from './useKnowledge';
+import { useIaName } from '@/modules/captain/brand';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
@@ -114,6 +115,7 @@ const EMPTY_SERVER: ServerDraft = {
  * vez. O chat ainda não as usa (OfficeChat::tools): esta tela cadastra, testa e aprova, e diz isso.
  */
 export default function ToolsPanel({ assistantId }: { assistantId: string }) {
+  const ia = useIaName();
   const { save, saving } = useSave();
   const [tool, setTool] = useState<ToolDraft | null>(null);
   const [server, setServer] = useState<ServerDraft | null>(null);
@@ -202,7 +204,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
   return (
     <div className="flex flex-col gap-5">
       <Banner tone="info">
-        As ferramentas ainda não são usadas nas conversas do Orvya IA. Por enquanto, aqui você as cadastra,
+        As ferramentas ainda não são usadas nas conversas do {ia}. Por enquanto, aqui você as cadastra,
         testa e aprova.
       </Banner>
 
@@ -379,7 +381,7 @@ export default function ToolsPanel({ assistantId }: { assistantId: string }) {
           <Field
             label="Para que serve"
             htmlFor="tool-description"
-            hint="Descreva bem: é por este texto que o Orvya IA vai saber quando usar a ferramenta."
+            hint={`Descreva bem: é por este texto que o ${ia} vai saber quando usar a ferramenta.`}
           >
             <TextInput
               id="tool-description"
@@ -668,6 +670,7 @@ function ToolTestModal({ tool, onClose }: { tool: CustomTool; onClose: () => voi
 
 /** As ferramentas de um servidor, uma a uma, com o aval do administrador em cada uma. */
 function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () => void }) {
+  const ia = useIaName();
   const { save, saving } = useSave();
   const q = useQuery({
     queryKey: mcpToolsKey(server.id),
@@ -681,7 +684,7 @@ function ServerToolsModal({ server, onClose }: { server: McpServer; onClose: () 
       placement="drawer"
       onClose={onClose}
       title={`Ferramentas de ${server.name}`}
-      description="Aprove só as ferramentas que o escritório quer liberar ao Orvya IA."
+      description={`Aprove só as ferramentas que o escritório quer liberar ao ${ia}.`}
       confirmLabel="Fechar"
       onConfirm={onClose}
       footerStart={

@@ -20,6 +20,7 @@ import { Quote } from './Quote';
 import { ReactionBar, ReactorsList, useReaction } from './Reactions';
 import { toneStyle } from './tones';
 import { mediaPath, useDownload, useMedia, useSeen } from './useMedia';
+import { useIaName } from '@/modules/captain/brand';
 
 function Media({
   message,
@@ -289,6 +290,7 @@ export function MessageBubble({
   /** Em grupo: abre a conversa só com quem escreveu. */
   onPrivate?: () => void;
 }) {
+  const ia = useIaName();
   const toast = useToast();
   const anchor = useRef<HTMLSpanElement>(null);
   const [reacting, setReacting] = useState<'bar' | 'all' | null>(null);
@@ -298,7 +300,7 @@ export function MessageBubble({
   const status = mine && !message.revoked && message.status !== 'RECEIVED' ? message.status : null;
   const from =
     message.origin === 'AI'
-      ? 'Orvya IA'
+      ? ia
       : message.origin === 'PHONE'
         ? 'Pelo celular'
         : message.origin === 'OFFICE'

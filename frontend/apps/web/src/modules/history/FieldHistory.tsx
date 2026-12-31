@@ -16,6 +16,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
+import { useIaName } from '@/modules/captain/brand';
 import { historyKey, SOURCE_LABEL, useFieldHistory, type HistoryEntity, type HistoryItem } from './api';
 
 /** Chaves da consulta da ficha, para recarregar o valor restaurado. */
@@ -39,6 +40,7 @@ function Value({ text }: { text: string | null }) {
  * monitoramento, importação ou sistema). "Restaurar" volta o valor anterior e também fica no histórico.
  */
 export function FieldHistory({ entity, id }: { entity: HistoryEntity; id: string }) {
+  const sourceLabel = { ...SOURCE_LABEL, CAPTAIN: useIaName() };
   const toast = useToast();
   const confirm = useConfirm();
   const perms = usePerms();
@@ -111,8 +113,8 @@ export function FieldHistory({ entity, id }: { entity: HistoryEntity; id: string
                   </div>
                 )}
                 <span className="text-sm text-muted-foreground">
-                  {dateTime(item.at)} · {item.actorName ?? SOURCE_LABEL[item.source]}
-                  {item.source !== 'PERSON' && item.actorName ? ` · ${SOURCE_LABEL[item.source]}` : ''}
+                  {dateTime(item.at)} · {item.actorName ?? sourceLabel[item.source]}
+                  {item.source !== 'PERSON' && item.actorName ? ` · ${sourceLabel[item.source]}` : ''}
                 </span>
               </div>
               {item.restorable && !perms.readOnly && (

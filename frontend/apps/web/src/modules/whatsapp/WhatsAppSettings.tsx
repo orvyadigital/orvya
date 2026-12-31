@@ -29,6 +29,7 @@ import { ConnectionModal } from './ConnectionModal';
 import { QrCare, ConnectQrModal } from './ConnectQrModal';
 import { ConnectModal, ConnectOptions, WhatsAppLogo } from './ConnectWhatsApp';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
+import { useIaName } from '@/modules/captain/brand';
 
 const STATUS: Record<
   Connection['status'],
@@ -142,6 +143,7 @@ function ConnectionCard({
   onEdit: () => void;
   onReconnect: () => void;
 }) {
+  const ia = useIaName();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -180,7 +182,7 @@ function ConnectionCard({
   const facts = [
     qr ? 'QR Code (não oficial)' : phone ? 'Celular + Orvya' : 'Só no Orvya',
     people,
-    `Orvya IA: ${AI_LABEL[c.aiMode].toLowerCase()}${c.aiMode === 'AUTO' && c.aiAssistantName ? `, com ${c.aiAssistantName}` : ''}`,
+    `${ia}: ${AI_LABEL[c.aiMode].toLowerCase()}${c.aiMode === 'AUTO' && c.aiAssistantName ? `, com ${c.aiAssistantName}` : ''}`,
     qr
       ? c.groupsEnabled
         ? 'Com grupos'

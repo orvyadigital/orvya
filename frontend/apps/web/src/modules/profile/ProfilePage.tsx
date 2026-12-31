@@ -42,6 +42,7 @@ import { AppleLinkRow } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
 import { CalendarList } from './calendars';
+import { useIaName } from '@/modules/captain/brand';
 
 type TabKey = 'identification' | 'calendar';
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
@@ -737,12 +738,13 @@ function NotificationsTable({
 }
 
 function NotificationRow({ pref: p, draft, set }: { pref: Pref; draft: Prefs; set: (patch: Prefs) => void }) {
+  const ia = useIaName();
   const now = p.read(draft);
   return (
     <tr className="border-b border-border align-top last:border-b-0">
       <td className="py-3 pr-4">
         <div className="font-medium text-foreground">{p.label}</div>
-        {p.hint && <p className="m-0 mt-0.5 text-muted-foreground">{p.hint}</p>}
+        {p.hint && <p className="m-0 mt-0.5 text-muted-foreground">{p.hint.replaceAll('Orvya IA', ia)}</p>}
         {p.frequency && now.email && (
           <div className="mt-2 max-w-48">
             <Select

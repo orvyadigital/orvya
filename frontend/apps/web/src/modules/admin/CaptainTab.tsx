@@ -32,6 +32,7 @@ import {
 } from '@/modules/captain/configLinks';
 
 import { OfficeLegalSection } from './OfficeLegalCard';
+import { useIaName } from '@/modules/captain/brand';
 
 // A base de conhecimento é uma área por si: carrega só quando o escritório a tem ligada.
 const KnowledgePage = lazy(() => import('@/modules/captain/knowledge/KnowledgePage'));
@@ -100,6 +101,7 @@ const TriagePaused = () => (
 
 /** A base jurídica do Orvya IA, comum a todos os escritórios: só a versão e a data. */
 function LegalBaseCard() {
+  const ia = useIaName();
   const q = useQuery({
     queryKey: ['captain', 'legal-base'],
     queryFn: ({ signal }) =>
@@ -112,9 +114,9 @@ function LegalBaseCard() {
   const b = q.data?.legalBase;
   if (!b) return null;
   return (
-    <SettingsSection title="Base jurídica do Orvya IA">
+    <SettingsSection title={`Base jurídica do ${ia}`}>
       <p className="m-0 text-sm">
-        O Orvya IA redige e analisa peças seguindo a própria base jurídica, versão {b.version}, de{' '}
+        O {ia} redige e analisa peças seguindo a própria base jurídica, versão {b.version}, de{' '}
         {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
       </p>
       <p className="mb-0 text-xs text-muted-foreground">
@@ -131,6 +133,8 @@ function LegalBaseCard() {
  * administrador.
  */
 export default function CaptainTab() {
+  const ia = useIaName();
+  const comNome = (texto: string) => texto.replaceAll('Orvya IA', ia);
   const path = (useParams()['*'] ?? '').split('/').filter(Boolean);
   const section = CAPTAIN_CONFIG_SECTIONS.find((s) => s.key === path[0])?.key ?? null;
   const sub = KNOWLEDGE_SECTIONS.find((s) => s.key === path[1])?.key ?? null;
@@ -172,7 +176,7 @@ export default function CaptainTab() {
   if (q.isError || !a)
     return (
       <ErrorCard
-        title="Não foi possível carregar o Orvya IA."
+        title={`Não foi possível carregar o ${ia}.`}
         error={q.error}
         onRetry={() => void q.refetch()}
       />
@@ -180,7 +184,7 @@ export default function CaptainTab() {
   if (!a.available)
     return (
       <Banner tone="info">
-        O Orvya IA não está disponível no plano do escritório. Fale com o suporte do Orvya para saber como
+        O {ia} não está disponível no plano do escritório. Fale com o suporte do Orvya para saber como
         incluir.
       </Banner>
     );
@@ -190,7 +194,7 @@ export default function CaptainTab() {
     // As seções são subitens do menu das configurações (AdminLayout, 28/12/2026): as partes da configuração e, depois de
     // uma linha, os subitens da base de conhecimento.
     <SecondarySidebar<string>
-      ariaLabel="Configurações do Orvya IA"
+      ariaLabel={`Configurações do ${ia}`}
       value={section === 'assistant' ? `assistant/${sub}` : section}
       items={[
         ...CAPTAIN_CONFIG_SECTIONS.filter((item) => item.key !== 'assistant').map((item) => ({
@@ -213,7 +217,7 @@ export default function CaptainTab() {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         {!a.ready && (
           <Banner tone="warning">
-            O Orvya IA está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do
+            O {ia} está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do
             Orvya.
           </Banner>
         )}
@@ -229,12 +233,12 @@ export default function CaptainTab() {
                       onChange={(v) =>
                         void save(
                           { features: { [f.key]: v } },
-                          v ? `${f.label}: ligado.` : `${f.label}: desligado.`,
+                          v ? `${comNome(f.label)}: ligado.` : `${comNome(f.label)}: desligado.`,
                         )
                       }
-                      label={f.label}
+                      label={comNome(f.label)}
                     />
-                    <p className="m-0 ml-12 text-xs text-muted-foreground">{f.hint}</p>
+                    <p className="m-0 ml-12 text-xs text-muted-foreground">{comNome(f.hint)}</p>
                   </div>
                 ))}
                 <p className="m-0 text-xs text-muted-foreground">
@@ -250,12 +254,12 @@ export default function CaptainTab() {
             <SettingsSection>
               <FormStack>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium">Quem pode usar o Orvya IA</span>
+                  <span className="text-sm font-medium">Quem pode usar o {ia}</span>
                   {/* Dois checkboxes que se excluem: um dos dois fica sempre marcado. */}
                   <div
                     className="flex flex-wrap gap-x-6 gap-y-2"
                     role="group"
-                    aria-label="Quem pode usar o Orvya IA"
+                    aria-label={`Quem pode usar o ${ia}`}
                   >
                     <Checkbox
                       id="captain-members-all"
@@ -263,7 +267,7 @@ export default function CaptainTab() {
                       checked={a.members === 'ALL'}
                       onCheckedChange={(v) => {
                         if (v === true && a.members !== 'ALL')
-                          void save({ members: 'ALL' }, 'Toda a equipe pode usar o Orvya IA.');
+                          void save({ members: 'ALL' }, `Toda a equipe pode usar o ${ia}.`);
                       }}
                     />
                     <Checkbox
@@ -272,7 +276,7 @@ export default function CaptainTab() {
                       checked={a.members === 'ADMINS'}
                       onCheckedChange={(v) => {
                         if (v === true && a.members !== 'ADMINS')
-                          void save({ members: 'ADMINS' }, 'Só os administradores usam o Orvya IA.');
+                          void save({ members: 'ADMINS' }, `Só os administradores usam o ${ia}.`);
                       }}
                     />
                   </div>
@@ -306,7 +310,7 @@ export default function CaptainTab() {
                 </Field>
                 <p className="mb-0 -mt-2 text-[12px] text-muted-foreground">
                   Em branco: valem só os créditos do plano. Cada pergunta gasta créditos conforme o tamanho do
-                  trabalho; acabados os do mês, o Orvya IA para até o dia 1º.
+                  trabalho; acabados os do mês, o {ia} para até o dia 1º.
                 </p>
               </FormStack>
             </SettingsSection>
@@ -339,7 +343,7 @@ export default function CaptainTab() {
                   </p>
                   {u.blocked ? (
                     <Banner tone="danger">
-                      Os créditos deste mês acabaram. O Orvya IA volta a responder no dia 1º.
+                      Os créditos deste mês acabaram. O {ia} volta a responder no dia 1º.
                     </Banner>
                   ) : u.low ? (
                     <Banner tone="warning">Restam menos de 20% dos créditos do mês.</Banner>
@@ -379,7 +383,7 @@ export default function CaptainTab() {
                           ))}
                         </ul>
                       ) : (
-                        <p className="m-0 text-muted-foreground">Ninguém usou o Orvya IA neste mês.</p>
+                        <p className="m-0 text-muted-foreground">Ninguém usou o {ia} neste mês.</p>
                       )}
                       {usage.data.failed > 0 && (
                         <p className="m-0 mt-2 text-xs text-muted-foreground">
@@ -403,7 +407,7 @@ export default function CaptainTab() {
             </Suspense>
           ) : (
             <Banner tone="info">
-              A Base de conhecimento está desligada: o Orvya IA não consulta os documentos nem as perguntas do
+              A Base de conhecimento está desligada: o {ia} não consulta os documentos nem as perguntas do
               escritório. As instruções e os cenários do assistente continuam valendo; para mudá-los, ligue a
               base em <Link to={captainConfigHref('features')}>Funcionalidades</Link>.
             </Banner>

@@ -21,6 +21,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { SectionAction } from '@/components/SectionAction';
 import { api, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
+import { useIaName } from '@/modules/captain/brand';
 
 export interface LegalSigner {
   name: string;
@@ -84,6 +85,7 @@ export function OfficeLegalSection() {
  * alvará. O Orvya IA usa esses dados nas peças; campo vazio, ele pergunta.
  */
 function OfficeLegalCard({ office }: { office: OfficeLegal }) {
+  const ia = useIaName();
   const [edit, setEdit] = useState(false);
   const p = profileOf(office.legalProfile);
   const account = p.payoutAccount;
@@ -100,7 +102,7 @@ function OfficeLegalCard({ office }: { office: OfficeLegal }) {
     <>
       <SettingsSection
         title="Dados usados nas peças"
-        description="O Orvya IA usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
+        description={`O ${ia} usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar.`}
         action={<SectionAction label="Editar peças e assinaturas" onClick={() => setEdit(true)} />}
       >
         <DescriptionList

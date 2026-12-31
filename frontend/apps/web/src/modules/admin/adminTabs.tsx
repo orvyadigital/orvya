@@ -11,6 +11,7 @@ import {
 } from '@/modules/captain/configLinks';
 import { ClaudeIcon } from '@/modules/captain/claude/ClaudeIcon';
 import { INTEGRATIONS_PATH, integrationHref, useIntegrations } from '@/modules/integrations/catalog';
+import { useIaName } from '@/modules/captain/brand';
 
 /** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
 export const TABLE_SECTIONS: {
@@ -135,6 +136,7 @@ export interface AdminTabItem {
 }
 
 export function useAdminTabItems(): AdminTabItem[] {
+  const ia = useIaName();
   const perms = usePerms();
   const admin = perms.can('admin.access');
   const captain = useCaptainStatus(admin);
@@ -257,7 +259,7 @@ export function useAdminTabItems(): AdminTabItem[] {
     {
       key: 'captain',
       group: 'tools',
-      label: 'Orvya IA',
+      label: ia,
       icon: captain.data?.claude ? <ClaudeIcon /> : <Icon name="captain" />,
       hidden: !captain.data?.available,
     },

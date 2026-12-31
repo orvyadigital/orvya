@@ -13,10 +13,18 @@ export const ENGINE_NAME: Record<AssistantEngine, string> = { orvya: 'Orvya IA',
 export const engineOf = (model: string | null | undefined): AssistantEngine =>
   model && !model.startsWith('claude') ? 'chatgpt' : 'orvya';
 
+/** O nome do Orvya IA nas telas: com a conta do Claude do escritório conectada, Claude. */
+export const useIaName = () => (useOfficeClaude() ? 'Claude' : ENGINE_NAME.orvya);
+
+/** Os nomes de quem pode ter respondido, como aparecem na tela. */
+export function useEngineNames(): Record<AssistantEngine, string> {
+  return { ...ENGINE_NAME, orvya: useIaName() };
+}
+
 /** Quem responde agora para quem está no app; antes de saber, o Orvya IA. */
 export function useAssistantBrand(): { engine: AssistantEngine; name: string } {
   const engine = useAssistantEngine();
-  return { engine, name: ENGINE_NAME[engine] };
+  return { engine, name: useEngineNames()[engine] };
 }
 
 /**
@@ -30,6 +38,7 @@ export function AssistantLogo({
 }: ComponentProps<typeof OrvyaIA> & { engine?: AssistantEngine }) {
   const current = useAssistantEngine();
   const claude = useOfficeClaude();
+  const names = useEngineNames();
   const chatgpt = (engine ?? current) === 'chatgpt';
   if (!chatgpt && !claude) return <OrvyaIA {...props} />;
   const Icon = chatgpt ? ChatgptIcon : ClaudeIcon;
@@ -38,7 +47,7 @@ export function AssistantLogo({
   return (
     <span className={cn('inline-flex items-center gap-2 text-base font-medium', props.className)}>
       <Icon size={20} />
-      {ENGINE_NAME[chatgpt ? 'chatgpt' : 'orvya']}
+      {names[chatgpt ? 'chatgpt' : 'orvya']}
     </span>
   );
 }

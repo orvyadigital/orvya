@@ -13,7 +13,7 @@ import {
   type MatterCaptainResult,
   type PublicationCaptainResult,
 } from './api';
-import { AssistantMark, ENGINE_NAME, engineOf, type AssistantEngine } from './brand';
+import { AssistantMark, useEngineNames, engineOf, type AssistantEngine, useIaName } from './brand';
 import { CaptainButton } from './CaptainButton';
 import { CaptainChatLink } from './CaptainChatButton';
 
@@ -44,13 +44,15 @@ function Notes({ items }: { items: string[] }) {
 }
 
 function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
+  const names = useEngineNames();
+  const ia = useIaName();
   return (
     <>
       <Notes items={data.notes} />
       <p className="m-0 text-xs text-muted-foreground">
         {data.automatic
-          ? `Triagem automática do Orvya IA${data.at ? `, ${dateTime(data.at)}` : ''}. Confira antes de usar.`
-          : `Gerado pelo ${ENGINE_NAME[engineOf(data.model)]}. Confira antes de usar.`}
+          ? `Triagem automática do ${ia}${data.at ? `, ${dateTime(data.at)}` : ''}. Confira antes de usar.`
+          : `Gerado pelo ${names[engineOf(data.model)]}. Confira antes de usar.`}
       </p>
     </>
   );
@@ -58,10 +60,11 @@ function Footer({ data }: { data: CaptainTaskResponse<unknown> }) {
 
 /** O que o Orvya IA (ou o ChatGPT da pessoa) escreveu, num quadro no fim do bloco da página. */
 function CaptainResult({ engine, children }: { engine: AssistantEngine; children: ReactNode }) {
+  const names = useEngineNames();
   return (
     <div className="captain-generated flex flex-col gap-2 rounded-lg border px-4 py-3 text-sm [overflow-wrap:anywhere]">
       <span className="flex items-center gap-2">
-        <AssistantMark engine={engine} /> <span className="captain-text">{ENGINE_NAME[engine]}</span>
+        <AssistantMark engine={engine} /> <span className="captain-text">{names[engine]}</span>
       </span>
       {children}
     </div>
@@ -310,6 +313,7 @@ export function MatterCaptainSummary({
  * de novo. Pendências e cobranças vencidas vêm da leitura, sem gastar resposta, e aparecem junto dos tópicos.
  */
 export function ContactCaptainCard({ contactId }: { contactId: string }) {
+  const names = useEngineNames();
   const f = useCaptainFeature('matters');
   const qc = useQueryClient();
   const key = ['captain', 'contact-insights', contactId];
@@ -377,7 +381,7 @@ export function ContactCaptainCard({ contactId }: { contactId: string }) {
       <Notes items={insight.notes} />
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span>
-          Gerado pelo {ENGINE_NAME[engineOf(insight.model)]}
+          Gerado pelo {names[engineOf(insight.model)]}
           {insight.at ? ` em ${dateTime(insight.at)}` : ''}. Confira antes de usar.
         </span>
         <CaptainButton

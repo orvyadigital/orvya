@@ -29,6 +29,7 @@ import type { z } from 'zod';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { applyApiErrors, fieldError, onInvalid } from '@/lib/forms';
+import { useIaName } from '@/modules/captain/brand';
 
 interface Office {
   id: string;
@@ -164,6 +165,7 @@ function OfficeLogo({ hasLogo }: { hasLogo: boolean }) {
 
 /** Admin › Escritório: dados do escritório, logotipo e manutenção de conta. */
 export default function OfficeTab() {
+  const ia = useIaName();
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
@@ -306,7 +308,7 @@ export default function OfficeTab() {
                   await confirm({
                     title: 'Limpeza de conta',
                     message:
-                      'Processos, contatos, atividades, atendimentos, publicações, documentos, envelopes, cálculos, conversas do Orvya IA e o financeiro serão excluídos definitivamente. Usuários, equipes, modelos e configurações ficam. Esta ação é irreversível e será registrada na auditoria.',
+                      `Processos, contatos, atividades, atendimentos, publicações, documentos, envelopes, cálculos, conversas do ${ia} e o financeiro serão excluídos definitivamente. Usuários, equipes, modelos e configurações ficam. Esta ação é irreversível e será registrada na auditoria.`,
                     warning:
                       'Recomendamos exportar seus dados antes de continuar. As cobranças no provedor e os envelopes no ODSign continuam lá, e as cobranças voltam a aparecer enquanto a conta financeira estiver conectada.',
                     typeToConfirm: o!.name,

@@ -44,7 +44,7 @@ import { useAutoLinkMatter } from './autoLinkMatter';
 import { matterTitle } from './PublicationMatterCard';
 import { publicationText } from './publicationText';
 import { CaptainButton } from '@/modules/captain/CaptainButton';
-import { AssistantMark, engineOf } from '@/modules/captain/brand';
+import { AssistantMark, engineOf, useIaName } from '@/modules/captain/brand';
 import { useCaptainFeature, usePublicationTriage, type PublicationTriageItem } from '@/modules/captain/api';
 import type { Publication, PublicationCounts, PublicationStatus } from './types';
 
@@ -99,6 +99,7 @@ const ROW_CONTROLS =
 
 /** Publicações — tratamento (doc 01 §3.11): Recebidas → Concluídas | Dispensadas; as que não são do escritório saem do app. */
 export default function PublicationsPage() {
+  const ia = useIaName();
   const me = useMe();
   const perms = usePerms();
   const navigate = useNavigate();
@@ -370,7 +371,7 @@ export default function PublicationsPage() {
       )}
       {captain.visible && captain.status?.triagePaused && (
         <Banner tone="warning">
-          A triagem automática parou até o dia 1º: acabaram os créditos do Orvya IA que ela pode usar no mês.
+          A triagem automática parou até o dia 1º: acabaram os créditos do {ia} que ela pode usar no mês.
           As publicações chegam sem urgência, resumo nem prazo sugerido, inclusive as urgentes.
           {captain.usable && ' Para analisar uma delas, abra-a e use «Resumir e sugerir prazo».'}
         </Banner>

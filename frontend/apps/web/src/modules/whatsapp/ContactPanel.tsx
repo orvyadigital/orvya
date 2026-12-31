@@ -36,6 +36,7 @@ import {
 import { ContactAvatar } from './ContactAvatar';
 import { fillDraft } from './drafts';
 import { windowOpen } from './format';
+import { useIaName } from '@/modules/captain/brand';
 
 type Patch = {
   assignedToId?: string | null;
@@ -397,6 +398,7 @@ export function ConversationCare({
   conversation: ConversationDetail;
   aiMode: AiMode;
 }) {
+  const ia = useIaName();
   const perms = usePerms();
   const update = useUpdateConversation(c.id);
   const [linking, setLinking] = useState(false);
@@ -433,7 +435,7 @@ export function ConversationCare({
               checked={c.aiState !== 'HUMAN'}
               disabled={!canEdit || update.isPending}
               onChange={(ai) => update.mutate({ ai })}
-              label="Orvya IA responde esta conversa"
+              label={`${ia} responde esta conversa`}
             />
           </div>
         )}
@@ -449,7 +451,7 @@ export function ConversationCare({
         )}
         {c.secrecy && (
           <div className="px-5 py-1.5">
-            <Banner tone="info">Segredo de justiça: o Orvya IA e a transcrição ficam desligados aqui.</Banner>
+            <Banner tone="info">Segredo de justiça: o {ia} e a transcrição ficam desligados aqui.</Banner>
           </div>
         )}
         {canEditMatter && (
