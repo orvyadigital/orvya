@@ -611,7 +611,8 @@ function MetaList({ children }: { children: ReactNode }) {
       className={cn(
         'm-0',
         inline
-          ? '-mx-2 grid max-w-2xl! grid-cols-[max-content_minmax(0,1fr)] gap-x-6'
+          ? // Só a largura do maior item; o texto longo quebra ao chegar ao limite.
+            '-mx-2 grid w-fit max-w-2xl! grid-cols-[max-content_minmax(0,max-content)] gap-x-6'
           : 'grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5',
       )}
     >
@@ -622,8 +623,8 @@ function MetaList({ children }: { children: ReactNode }) {
 
 /**
  * Um dado da atividade. Na janela, "Rótulo: valor" numa linha de 20 px da grade, com 2 px entre as linhas. Na página, o
- * ícone, o rótulo e, logo ao lado, o valor, todos na mesma coluna. O que se edita abre com o clique na linha inteira, que ganha a moldura
- * no hover: a área do botão do valor cobre a linha, e ele continua um só para o teclado e o leitor de tela.
+ * ícone, o rótulo e, logo ao lado, o valor, todos na mesma coluna. O que se edita abre com o clique na linha inteira, que
+ * ganha a moldura no hover: a área do botão do valor cobre a linha, e ele continua um só para o teclado e o leitor de tela.
  */
 function Meta({ label, children }: { label: string; children: ReactNode }) {
   const inline = useContext(InlineContext);
