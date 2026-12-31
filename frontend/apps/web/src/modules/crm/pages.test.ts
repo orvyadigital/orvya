@@ -1,9 +1,9 @@
 import { ACTIVITY_TYPES } from '@orvya/shared';
 import { expect, it } from 'vitest';
-import { countLabel, CRM_MENU, CRM_PAGES } from './pages';
+import { countLabel, CRM_PAGES } from './pages';
 
-it('os subitens do CRM seguem a ordem pedida, sem a Caixa de entrada', () => {
-  expect(CRM_MENU.map(({ label }) => label)).toEqual(['Tarefas', 'Audiências', 'Prazos', 'Eventos']);
+it('os quadros de um tipo seguem a ordem pedida, sem a Caixa de entrada', () => {
+  expect(CRM_PAGES.map(({ title }) => title)).toEqual(['Tarefas', 'Audiências', 'Prazos', 'Eventos']);
 });
 
 it('cada tipo agendável tem uma página só dele', () => {

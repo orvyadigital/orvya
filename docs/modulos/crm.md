@@ -6,7 +6,7 @@ Quadros das atividades do escritório, uma coluna por status. O código fica em 
 
 ## Páginas
 
-No menu, na ordem: **Tarefas**, **Audiências**, **Prazos** e **Eventos**. As quatro são o mesmo quadro (`CrmPage`) preso a um tipo, com `types` fixo no pedido: só aparece, conta e se adiciona aquele tipo. Endereços, ordem e textos ficam em `pages.ts`. `/app/crm` é o quadro com todos os tipos: fora do menu, o endereço continua valendo. Os status são os mesmos em todos.
+No menu, **Kanban** abre `/app/crm`, o quadro com todos os tipos, que o filtro "Tipo" separa. **Tarefas**, **Audiências**, **Prazos** e **Eventos** ficam no "Mais" e podem ser fixadas: são o mesmo quadro (`CrmPage`) preso a um tipo, com `types` fixo no pedido: só aparece, conta e se adiciona aquele tipo. Endereços, ordem e textos ficam em `pages.ts`. Os status são os mesmos em todos.
 
 ## Status e situação
 

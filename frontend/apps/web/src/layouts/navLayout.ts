@@ -6,7 +6,7 @@ import { CRM_PAGES } from '@/modules/crm/pages';
  * O Início não entra aqui: é sempre o primeiro.
  */
 
-/** Subitens do CRM (`crm/{slug}`): cada um também pode ser fixado como item próprio (31/12/2026, pedido do dono). */
+/** Quadros de um tipo só (`crm/{slug}`): ficam no "Mais" e podem ser fixados (31/12/2026, pedido do dono). */
 export type NavSubKey = `crm/${string}`;
 export const NAV_SUBKEYS: NavSubKey[] = CRM_PAGES.map(({ slug }): NavSubKey => `crm/${slug}`);
 export const isSubKey = (key: string): key is NavSubKey => key.startsWith('crm/');

@@ -14,9 +14,8 @@ import {
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Icon, IconSetProvider, useConfirm } from '@orvya/ui';
-import { ChevronDownIcon, ChevronRightIcon } from '@orvya/ui/icons';
+import { ChevronRightIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,9 +33,6 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   useSidebar,
 } from '@orvya/ui/shadcn/sidebar';
 import { BetaBadge } from '@/components/BetaBadge';
@@ -45,7 +41,7 @@ import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useLiveEvents } from '@/modules/alerts/live';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
-import { CRM_MENU, CRM_PAGES } from '@/modules/crm/pages';
+import { CRM_PAGES } from '@/modules/crm/pages';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
@@ -87,8 +83,6 @@ interface NavItem {
   countLabel?: string;
   /** Selo "Beta" logo depois do rótulo; no menu recuado, só com o ícone, ele não aparece. */
   beta?: boolean;
-  /** Subitens: o item vira um grupo, que abre ao lado (no celular, embaixo). */
-  children?: NavItem[];
   /** Caminho que destaca o item (padrão: o de `to`, sem a consulta). */
   match?: string | string[];
   /** Caminho dentro do de cima que é de outro item. */
@@ -100,11 +94,11 @@ const overflowItemClass =
   'text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent';
 
 /**
- * As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. Com o
+ * As opções da linha ("⋮") tomam o lugar do contador com o mouse em cima, com o foco nelas ou abertas. Com o
  * mouse no próprio botão, ou com as opções abertas, o item continua com o fundo cinza do hover.
  */
 const ROW_OPTIONS =
-  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_:is(.sidebar-nav-item,[data-slot=sidebar-menu-button])]:bg-sidebar-accent';
+  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_[data-slot=nav-count]]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_:is(.sidebar-nav-item,[data-slot=sidebar-menu-button])]:bg-sidebar-accent';
 const OPTIONS_BUTTON =
   'absolute top-1/2 right-1.5 z-10 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-transparent bg-transparent p-0 text-muted-foreground opacity-0 outline-none group-hover/menu-item:opacity-100 hover:border-border hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:border-border data-[state=open]:opacity-100 group-data-[collapsible=icon]:hidden [&_[data-symbol]]:size-4';
 
@@ -205,7 +199,6 @@ export function MainNavigation() {
   useLiveEvents();
   useBrowserPush();
   const loc = useLocation();
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const { isMobile, setOpen, setOpenMobile, state } = useSidebar();
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
   const publicationCounts = useQuery({
@@ -244,7 +237,7 @@ export function MainNavigation() {
     countLabel: 'não lidas',
   };
   const [nav, saveNav] = useNavLayout();
-  // Subitens do CRM, que também podem ser fixados como itens próprios. Fixado, é ele que fica marcado na página, e não o CRM.
+  // Os quadros de um tipo só ficam no "Mais" e podem ser fixados. Fixado, é ele que fica marcado na página, e não o Kanban.
   const crmItems = Object.fromEntries(
     CRM_PAGES.map(({ slug, title, type }) => [
       `crm/${slug}`,
@@ -254,14 +247,13 @@ export function MainNavigation() {
   const pinnedSubs = NAV_SUBKEYS.filter((key) => placeOf(nav, key) !== 'hidden').map(
     (key) => crmItems[key].to,
   );
-  // CRM, que na tela é "Kanban" (31/12/2026, pedido do dono): um subitem por tipo de atividade (29/12/2026).
+  // CRM, que na tela é "Kanban": sem subitens, abre o quadro com todos os tipos de atividade (31/12/2026, pedido do dono).
   const crm: NavItem = {
     to: '/app/crm',
     label: 'Kanban',
     beta: true,
     icon: <Icon name={APP_NAV_ICONS.crm} />,
     except: [inbox.to, ...pinnedSubs],
-    children: CRM_MENU,
   };
   const home: NavItem = {
     to: '/app/workspace',
@@ -332,14 +324,12 @@ export function MainNavigation() {
     const within = (path: string) => loc.pathname === path || loc.pathname.startsWith(`${path}/`);
     return [i.match ?? i.to.split('?')[0]].flat().some(within) && ![i.except ?? []].flat().some(within);
   };
-  const isCurrent = (i: NavItem) =>
-    isActive(i) || !!i.children?.some((child) => !pinnedSubs.includes(child.to) && isActive(child));
-  /** Item dentro de uma lista suspensa: a do "Mais" e a dos grupos no menu recuado. */
+  /** Item da lista do "Mais". */
   const menuLink = (i: NavItem, className?: string) => {
     const active = isActive(i);
     return (
       <DropdownMenuItem key={i.to} asChild className={cn(overflowItemClass, className)} data-active={active}>
-        <NavLink to={i.to} aria-current={active ? 'page' : 'false'} onClick={() => setExpandedGroup(null)}>
+        <NavLink to={i.to} aria-current={active ? 'page' : 'false'}>
           {i.icon}
           <span className="min-w-0 truncate">{i.label}</span>
           <ShellNavCount count={i.count} label={i.countLabel} />
@@ -347,112 +337,23 @@ export function MainNavigation() {
       </DropdownMenuItem>
     );
   };
-  // O grupo abre ao lado, com o mouse em cima e sem ação no clique, no menu aberto e no recuado (30/12/2026, pedido do dono).
-  const renderHoverGroup = (i: NavItem) => (
-    <HoverMenu
-      trigger={
-        <SidebarMenuButton
-          className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
-          isActive={isCurrent(i)}
-        >
-          {i.icon}
-          <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-            <span className="truncate">{i.label}</span>
-            {i.beta && <BetaBadge />}
-          </span>
-          <ShellNavCount count={i.count} label={i.countLabel} />
-          <ChevronRightIcon
-            data-slot="nav-chevron"
-            className="ml-auto group-data-[collapsible=icon]:hidden"
-          />
-        </SidebarMenuButton>
-      }
+  const render = (i: NavItem) => (
+    <SidebarMenuButton
+      tooltip={i.label}
+      asChild
+      className={sidebarNavigationItemClass}
+      isActive={isActive(i)}
     >
-      {/* Na altura dos subitens do celular. */}
-      {i.children?.map((child) => menuLink(child, 'min-h-8 py-0'))}
-    </HoverMenu>
+      <NavLink to={i.to} draggable={false} aria-current={isActive(i) ? 'page' : 'false'}>
+        {i.icon}
+        <span className="flex min-w-0 items-center gap-2 text-sm">
+          <span className="truncate">{i.label}</span>
+          {i.beta && <BetaBadge />}
+        </span>
+        <ShellNavCount count={i.count} label={i.countLabel} />
+      </NavLink>
+    </SidebarMenuButton>
   );
-  /** No celular, sem mouse, o grupo abre embaixo do item, ao tocar. */
-  const renderGroup = (i: NavItem) => {
-    return (
-      <Collapsible
-        asChild
-        open={expandedGroup === i.to}
-        onOpenChange={(open) => setExpandedGroup(open ? i.to : null)}
-        className="group/nav-section"
-      >
-        <div>
-          <CollapsibleTrigger asChild>
-            {/* Aberto, quem fica marcado é só o subitem (29/12/2026, pedido do dono); fechado, o grupo mostra onde se está. */}
-            <SidebarMenuButton
-              tooltip={i.label}
-              className={sidebarNavigationItemClass}
-              isActive={isCurrent(i) && expandedGroup !== i.to}
-            >
-              {i.icon}
-              <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                <span className="truncate">{i.label}</span>
-                {i.beta && <BetaBadge />}
-              </span>
-              {/* Aberto, o contador fica só no subitem. */}
-              {expandedGroup !== i.to && <ShellNavCount count={i.count} label={i.countLabel} />}
-              <ChevronDownIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
-            </SidebarMenuButton>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            {/* Subitens de 30 px, com 1 px entre eles; o fundo começa no recuo, e não na borda do menu (29/12/2026). */}
-            <SidebarMenuSub className="mx-0 translate-x-0 gap-px border-l-0 px-0">
-              {i.children?.map((child) => (
-                <SidebarMenuSubItem key={child.to}>
-                  <SidebarMenuSubButton
-                    asChild
-                    className="ml-7.5 h-7.5 translate-x-0 rounded-full px-3 py-0 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
-                    isActive={isActive(child)}
-                  >
-                    <NavLink
-                      to={child.to}
-                      className={() => undefined}
-                      aria-current={isActive(child) ? 'page' : 'false'}
-                    >
-                      <span>{child.label}</span>
-                      <ShellNavCount count={child.count} label={child.countLabel} />
-                    </NavLink>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              ))}
-            </SidebarMenuSub>
-          </CollapsibleContent>
-        </div>
-      </Collapsible>
-    );
-  };
-  const render = (i: NavItem) =>
-    i.children ? (
-      isMobile ? (
-        renderGroup(i)
-      ) : (
-        renderHoverGroup(i)
-      )
-    ) : (
-      <SidebarMenuButton
-        tooltip={i.label}
-        asChild
-        className={sidebarNavigationItemClass}
-        isActive={isActive(i)}
-      >
-        <NavLink
-          to={i.to}
-          draggable={false}
-          aria-current={isActive(i) ? 'page' : 'false'}
-          // Ir para outro item recolhe o grupo aberto (CRM).
-          onClick={() => setExpandedGroup(null)}
-        >
-          {i.icon}
-          <span className="min-w-0 truncate text-sm">{i.label}</span>
-          <ShellNavCount count={i.count} label={i.countLabel} />
-        </NavLink>
-      </SidebarMenuButton>
-    );
   const confirm = useConfirm();
   const wide = useShellWide();
   const iconOnly = wide && state === 'collapsed';
@@ -607,7 +508,7 @@ export function MainNavigation() {
     // "Personalizar menu".
     if (!visible.length) return null;
     // Recolhido, segue à vista só a página aberta. No menu recuado, sem os títulos, aparecem todos.
-    const keys = group.closed && !iconOnly ? visible.filter((key) => isCurrent(items[key])) : visible;
+    const keys = group.closed && !iconOnly ? visible.filter((key) => isActive(items[key])) : visible;
     const waiting = group.closed
       ? visible.filter((key) => !keys.includes(key)).reduce((sum, key) => sum + (items[key].count ?? 0), 0)
       : 0;
@@ -655,47 +556,35 @@ export function MainNavigation() {
     );
   };
 
-  // "Mais": todas as páginas por assunto, com o alfinete de fixar e desafixar. Os subitens do CRM vêm com ele.
+  // "Mais": todas as páginas por assunto, com o alfinete de fixar e desafixar.
   const catalog = NAV_CATALOG.map(({ id, name, items: keys }) => ({
     id,
     label: name,
-    keys: keys.filter((key) => !isSubKey(key) && shown(key)),
+    keys: keys.filter(shown),
   })).filter(({ keys }) => keys.length > 0);
   const current = catalog.find(({ id }) => id === category) ?? catalog[0];
-  // O subitem desafixado já está no item dele.
+  // O quadro de um tipo, desafixado, já marca o Kanban.
   const hiddenItems = nav.hidden.filter((key) => !isSubKey(key) && shown(key)).map((key) => items[key]);
-  const pinToggle = (key: NavKey, text = false) => {
+  const pinToggle = (key: NavKey) => {
     const pinned = placeOf(nav, key) !== 'hidden';
     const label = `${pinned ? 'Desafixar' : 'Fixar'} ${items[key].label} ${pinned ? 'do' : 'no'} menu`;
     return (
       <DropdownMenuItem
         aria-label={label}
-        title={text ? undefined : label}
-        className={
-          text
-            ? cn(overflowItemClass, 'pr-1.75!')
-            : 'size-(--menu-option-height) shrink-0 justify-center p-0!'
-        }
+        title={label}
+        className="size-(--menu-option-height) shrink-0 justify-center p-0!"
         onSelect={(event) => {
           event.preventDefault();
           if (pinned) unpin(key);
           else void saveNav(pinItem(nav, key));
         }}
       >
-        {text && items[key].icon}
-        {text && <span className="min-w-0 flex-1 truncate">{label}</span>}
         <PinIcon pinned={pinned} className="size-4! text-foreground" />
       </DropdownMenuItem>
     );
   };
-  // A altura do assunto com mais linhas, para a lista não mudar de tamanho ao passar de um para outro (31/12/2026). O CRM
-  // tem uma linha por subitem e a dele mesmo.
-  const moreRows = Math.max(
-    catalog.length,
-    ...catalog.map(({ keys }) =>
-      keys.reduce((sum, key) => sum + (items[key].children ? NAV_SUBKEYS.length + 1 : 1), 0),
-    ),
-  );
+  // A altura do assunto com mais linhas, para a lista não mudar de tamanho ao passar de um para outro (31/12/2026).
+  const moreRows = Math.max(catalog.length, ...catalog.map(({ keys }) => keys.length));
   const more = (
     <SidebarGroup className="px-0.5 pt-1 pb-0">
       <SidebarMenu>
@@ -709,7 +598,7 @@ export function MainNavigation() {
             trigger={
               <SidebarMenuButton
                 className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
-                isActive={hiddenItems.some(isCurrent)}
+                isActive={hiddenItems.some(isActive)}
               >
                 <Icon name="ellipsis-h" />
                 <span className="min-w-0 flex-1 truncate text-sm">Mais</span>
@@ -740,24 +629,12 @@ export function MainNavigation() {
                 ))}
               </div>
               <div className="flex min-w-0 flex-col gap-0.5 pl-1">
-                {current?.keys.map((key) =>
-                  items[key].children ? (
-                    <div key={key} className="flex flex-col gap-0.5">
-                      {NAV_SUBKEYS.map((sub) => (
-                        <div key={sub} className="flex min-w-0 items-center gap-0.5">
-                          {menuLink(items[sub], 'min-h-9 min-w-0 flex-1')}
-                          {pinToggle(sub)}
-                        </div>
-                      ))}
-                      {pinToggle(key, true)}
-                    </div>
-                  ) : (
-                    <div key={key} className="flex min-w-0 items-center gap-0.5">
-                      {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
-                      {pinToggle(key)}
-                    </div>
-                  ),
-                )}
+                {current?.keys.map((key) => (
+                  <div key={key} className="flex min-w-0 items-center gap-0.5">
+                    {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
+                    {pinToggle(key)}
+                  </div>
+                ))}
               </div>
             </div>
           </HoverMenu>

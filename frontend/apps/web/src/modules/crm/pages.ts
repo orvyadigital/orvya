@@ -56,7 +56,7 @@ export const CRM_PAGES: CrmTypePage[] = [
   },
 ];
 
-/** O quadro com todos os tipos, em /app/crm: fora do menu desde 29/12/2026, o endereço continua valendo. */
+/** O quadro com todos os tipos, em /app/crm: é o que o Kanban abre no menu (31/12/2026, pedido do dono). */
 export const ALL_ACTIVITIES: Omit<CrmTypePage, 'type' | 'slug'> = {
   title: 'Kanban',
   one: 'atividade',
@@ -67,6 +67,3 @@ export const ALL_ACTIVITIES: Omit<CrmTypePage, 'type' | 'slug'> = {
 
 export const countLabel = (total: number, { one, many }: Pick<CrmTypePage, 'one' | 'many'>) =>
   plural(total, one, many);
-
-/** Subitens do CRM no menu. A Caixa de entrada é um item próprio (30/12/2026, pedido do dono). */
-export const CRM_MENU = CRM_PAGES.map(({ slug, title }) => ({ to: `/app/crm/${slug}`, label: title }));
