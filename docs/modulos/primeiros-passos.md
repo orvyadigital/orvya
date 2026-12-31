@@ -8,7 +8,7 @@ Ninguém marca nada: cada passo lê a situação de verdade. O que não vale par
 
 - **Página** (`/app/primeiros-passos`): numa coluna de leitura, a faixa "Traga sua nuvem para o Orvya", com um cartão por nuvem, e os grupos "Traga o seu trabalho", "Prepare o escritório" e "Complete a sua conta". O passo feito fica riscado, com a situação "Concluído". No fim, "Continue explorando", só com o que a pessoa tem. Fica sempre no menu do perfil.
 - **Cartão do menu lateral**: o andamento e três linhas, com o último passo feito e os próximos. A linha abre direto a etapa. Some no X, e volta por "Mostrar no menu", na página, ou quando tudo está feito. No menu recuado, só o ícone. Enquanto ele tem passos por fazer, os lembretes da OAB e do celular não aparecem no fim do menu, porque são os mesmos passos.
-- **Início**: a faixa das nuvens, logo abaixo da saudação, até a primeira conexão ou o X.
+- **Início**: o bloco das nuvens, no topo da coluna principal, até a primeira conexão ou o X.
 - **Entrada do app**: `/app` e o Início abrem na página enquanto nenhum passo foi começado. Vale só para a primeira tela da visita: dentro do app, o Início abre normalmente. Endereço de outra página, ou do Início com consulta, segue como veio.
 
 ## Passos

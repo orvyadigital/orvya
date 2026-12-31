@@ -409,28 +409,26 @@ export function WorkspaceOverview({
       <WorkspaceLayout
         layout={layout}
         heading={
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3">
-              {/* Saudação de 20 px no peso 600, com o dia ao lado, na mesma linha de base (23/12/2026, pedido do dono). */}
-              {greetingHere && (
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-                  <PageTitle className="min-w-0 text-xl leading-7 font-semibold">{greeting.text}</PageTitle>
-                  <span className="text-sm text-muted-foreground">{greeting.today}</span>
-                </div>
-              )}
-              {/* O botão de ícone das páginas, no fim da linha (30/12/2026, pedido do dono; antes, só o ícone). */}
-              <CircleIconButton
-                label="Personalizar"
-                aria-haspopup="dialog"
-                className="ml-auto"
-                onClick={() => setChoosing(true)}
-              >
-                <Icon name="th-large" aria-hidden />
-              </CircleIconButton>
-            </div>
-            <HomeConnectCloud />
+          <div className="flex items-center gap-3">
+            {/* Saudação de 20 px no peso 600, com o dia ao lado, na mesma linha de base (23/12/2026, pedido do dono). */}
+            {greetingHere && (
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <PageTitle className="min-w-0 text-xl leading-7 font-semibold">{greeting.text}</PageTitle>
+                <span className="text-sm text-muted-foreground">{greeting.today}</span>
+              </div>
+            )}
+            {/* O botão de ícone das páginas, no fim da linha (30/12/2026, pedido do dono; antes, só o ícone). */}
+            <CircleIconButton
+              label="Personalizar"
+              aria-haspopup="dialog"
+              className="ml-auto"
+              onClick={() => setChoosing(true)}
+            >
+              <Icon name="th-large" aria-hidden />
+            </CircleIconButton>
           </div>
         }
+        lead={<HomeConnectCloud />}
         blocks={{
           // Só ao lado do conteúdo: sozinha na linha, a lateral ocupa a largura toda e os cards são os de sempre.
           summary: <SummaryCards rail={layout.side.includes('summary') && layout.main.length > 0} />,

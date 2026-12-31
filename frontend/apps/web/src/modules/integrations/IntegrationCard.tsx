@@ -20,31 +20,34 @@ export const IntegrationMark = ({ children }: { children: ReactNode }) => (
  * O card inteiro abre a integração. O título fica ao lado do logo (31/12/2026, pedido do dono). Conectada: borda e conector no
  * verde brilhante, o mesmo do número de WhatsApp conectado, sem selo, e fundo verde bem claro, mais forte no hover; a situação
  * segue para os leitores de tela. Sem conexão: conector riscado em cinza claro. O que pede atenção continua escrito, no lugar
- * do conector, e, sem espaço na linha, desce. Nos dois casos, hover cinza claro. Com `action` (Primeiros passos), quem age é o
- * botão do rodapé, e o card não é um link.
+ * do conector, e, sem espaço na linha, desce. Nos dois casos, hover cinza claro. Com `action` (Primeiros passos), o card é
+ * compacto, o botão toma o lugar do conector e o card não é um link.
  */
 export function IntegrationCard({
   item,
   status,
   action,
+  compact = !!action,
 }: {
   item: Pick<Integration, 'key' | 'label' | 'description' | 'icon'>;
   status: IntegrationStatus;
   action?: ReactNode;
+  compact?: boolean;
 }) {
   const connected = status?.tone === 'success';
   return (
     <Panel
       as="article"
       className={cn(
-        'relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
+        'relative flex h-full flex-col rounded-2xl transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
+        compact ? 'gap-1 px-3 py-2.5' : 'gap-3 p-4',
         connected ? 'border-whatsapp bg-success-soft/40 hover:bg-success-soft' : !action && 'hover:bg-muted',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className={cn('flex min-w-0 items-center', compact ? 'gap-2' : 'gap-3')}>
           <IntegrationMark>{item.icon}</IntegrationMark>
-          <h3 className="m-0 min-w-0 text-base font-medium">
+          <h3 className={cn('m-0 min-w-0 font-medium', compact ? 'text-sm' : 'text-base')}>
             {action ? (
               item.label
             ) : (
@@ -57,7 +60,9 @@ export function IntegrationCard({
             )}
           </h3>
         </div>
-        {connected ? (
+        {action ? (
+          action
+        ) : connected ? (
           <>
             <span className="sr-only">{status?.label}</span>
             <Icon name="plug" size="lg" className="shrink-0 text-whatsapp" />
@@ -70,8 +75,7 @@ export function IntegrationCard({
           <Icon name="plug-slash" size="lg" className="shrink-0 text-neutral-400 dark:text-neutral-600" />
         )}
       </div>
-      <p className="m-0 text-sm text-muted-foreground">{item.description}</p>
-      {action && <div className="mt-auto flex justify-end pt-1">{action}</div>}
+      <p className={cn('m-0 text-muted-foreground', compact ? 'text-xs' : 'text-sm')}>{item.description}</p>
     </Panel>
   );
 }

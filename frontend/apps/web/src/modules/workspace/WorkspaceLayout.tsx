@@ -5,14 +5,17 @@ import type { HomeBlock, HomeLayout, HomeZone } from './homeLayout';
 /**
  * A página do Início em quatro lugares: em cima e embaixo na largura toda e, no meio, a coluna principal com a lateral de
  * 280 px (340 px quando ela tem só os cards de resumo). Lugar vazio não ocupa espaço: sem a lateral (ou sem a principal), a outra usa a largura toda. Cada bloco fica num
- * contêiner (`@container/block`) e se arruma pela largura do lugar, não pela da tela.
+ * contêiner (`@container/block`) e se arruma pela largura do lugar, não pela da tela. `lead` abre a coluna principal, sem
+ * empurrar a lateral para baixo (31/12/2026, pedido do dono).
  */
 export function WorkspaceLayout({
   heading,
+  lead,
   layout,
   blocks,
 }: {
   heading: ReactNode;
+  lead?: ReactNode;
   layout: HomeLayout;
   blocks: Record<HomeBlock, ReactNode>;
 }) {
@@ -26,6 +29,7 @@ export function WorkspaceLayout({
   const zone = (name: HomeZone, className?: string) =>
     layout[name].length > 0 && (
       <div data-home-zone={name} className={cn('flex min-w-0 flex-col gap-6', className)}>
+        {name === 'main' && lead}
         {layout[name].map((block) => (
           <div key={block} data-home-block={block} className="@container/block min-w-0">
             {blocks[block]}
@@ -63,6 +67,7 @@ export function WorkspaceLayout({
             'side',
             split ? cn(sideOrder, roomy ? '@[960px]/home:order-0' : 'min-[901px]:order-0') : undefined,
           )}
+          {!layout.main.length && lead}
         </div>
         {zone('bottom')}
       </div>
