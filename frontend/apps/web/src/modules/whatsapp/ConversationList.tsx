@@ -224,10 +224,7 @@ function PushInvite() {
   const [hidden, setHidden] = useStoredFlag(DISMISSED, false);
   if (hidden || push !== 'off') return null;
   return (
-    <section
-      aria-label="Notificações"
-      className="flex flex-col gap-2 rounded-lg border border-border bg-muted px-4 py-3"
-    >
+    <section aria-label="Notificações" className="wa-invite flex flex-col gap-2 rounded-lg border px-4 py-3">
       {/* Sino e X na altura da primeira linha do título; Ativar embaixo, à direita (31/12/2026, pedido do dono). */}
       <div className="flex items-start gap-3">
         <Icon name="bell" className="size-6! shrink-0 text-muted-foreground" />
