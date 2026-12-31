@@ -742,7 +742,11 @@ export default function CalendarPage() {
   // e sem as visualizações: o próprio botão dele volta à grade.
   const controls = (
     <div
-      className={cn('flex min-w-0 flex-col gap-3', contentMode && 'mb-4')}
+      className={cn(
+        'flex min-w-0 flex-col gap-3',
+        // A linha de filtros fechada ainda ocupa os 8 px do intervalo da barra; aberta, a margem é inteira.
+        contentMode && 'mb-2 has-[[data-filter-row][data-state=open]]:mb-4',
+      )}
       role="group"
       aria-label="Controles do calendário"
     >
@@ -888,6 +892,8 @@ export default function CalendarPage() {
     <>
       <PageHeader
         title={contentMode ? 'Calendário de conteúdo' : 'Calendário'}
+        // 16 px do texto do título aos botões, como dos botões aos cartões: o resto é a altura do próprio cabeçalho.
+        className={contentMode ? 'mb-1' : undefined}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
             <Dropdown
