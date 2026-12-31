@@ -167,6 +167,16 @@ test('lembrete fica no cabeçalho e as ações de edição e conclusão ficam no
   await page.screenshot({ path: info.outputPath('activity-toolbar.png') });
 });
 
+test('no Calendário de conteúdo, Editar fica ao lado do título, só com o ícone', async ({ page }) => {
+  await login(page);
+  const list = await (await page.request.get('/api/v1/activities?types=TASK&limit=1')).json();
+  await page.goto(`/app/calendar?content=${list.items[0].id}`);
+  const activity = page.locator('[data-activity-inline]');
+  await expect(activity.getByRole('toolbar').getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+  await activity.getByRole('button', { name: 'Editar', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Editar tarefa', exact: true })).toBeVisible();
+});
+
 test('observações editáveis no lugar: salvam com Ctrl+Enter, persistem e entram no histórico', async ({ page }) => {
   await login(page);
   const list = await (await page.request.get('/api/v1/activities?types=TASK&limit=1')).json();
