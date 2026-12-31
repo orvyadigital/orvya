@@ -17,17 +17,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import {
-  Button,
-  Checkbox,
-  Disclosure,
-  Icon,
-  type IconName,
-  Modal,
-  RadioGroup,
-  Select,
-  useToast,
-} from '@orvya/ui';
+import { Button, Checkbox, Icon, type IconName, Modal, RadioGroup, Select, useToast } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { api, errorMessage } from '@/lib/api';
@@ -55,7 +45,7 @@ const BLOCK: Record<HomeBlock, { label: string; short: string }> = {
   activities: { label: 'Atividades', short: 'Atividades' },
   calendar: { label: 'Calendário', short: 'Calendário' },
 };
-/** A ordem na lista, com as atividades, que abrem as opções de exibição, no fim. A de `HOME_BLOCKS` é a da gravação. */
+/** A ordem na lista, com as atividades, que trazem as opções de exibição, no fim. A de `HOME_BLOCKS` é a da gravação. */
 const LISTED: HomeBlock[] = [...HOME_BLOCKS.filter((block) => block !== 'activities'), 'activities'];
 const BLOCK_ICON: Record<HomeBlock, IconName> = {
   summary: APP_NAV_ICONS.matters,
@@ -467,10 +457,7 @@ export function HomeBlocksModal({
                     )}
                   </div>
                   {zone && block === 'activities' && (
-                    <Disclosure
-                      className="w-full"
-                      title={`Exibição: ${DISPLAY_OPTIONS.find(({ value }) => value === view)?.label}`}
-                    >
+                    <div className="w-full">
                       <RadioGroup
                         variant="cards"
                         ariaLabel="Como mostrar as atividades"
@@ -478,7 +465,7 @@ export function HomeBlocksModal({
                         onChange={setView}
                         options={DISPLAY_OPTIONS}
                       />
-                    </Disclosure>
+                    </div>
                   )}
                 </li>
               );
