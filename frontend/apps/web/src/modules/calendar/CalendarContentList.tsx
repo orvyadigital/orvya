@@ -21,6 +21,15 @@ import { TagDot } from '@/modules/tags/TagChips';
 
 const STATUS_COLOR: Record<ActivityStatus, string> = { OPEN: 'gray', DONE: 'green', CANCELED: 'red' };
 
+/**
+ * O título numa linha só, com reticências. Com os botões à vista (nas mesmas condições de `rowActionsClass` ou com o menu
+ * aberto), ele termina antes deles.
+ */
+const titleClass =
+  'w-full truncate text-sm font-semibold text-foreground ' +
+  'group-hover/row:pr-(--actions-w) group-has-focus-visible/row:pr-(--actions-w) group-has-[button[aria-expanded=true]]/row:pr-(--actions-w) ' +
+  'max-md:pr-(--actions-w) pointer-coarse:pr-(--actions-w) [@media(hover:none)]:pr-(--actions-w)';
+
 /** Situação num selo claro, com a bolinha na cor dela. */
 function StatusPill({ name, color }: { name: string; color: string }) {
   return (
@@ -108,7 +117,11 @@ export function CalendarContentList({
                 <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
                   <span
                     className={cn(
-                      'line-clamp-2 max-w-full text-sm font-semibold [overflow-wrap:anywhere] text-foreground',
+                      titleClass,
+                      // Um ou dois botões; abaixo de 1024 px, no tamanho de toque.
+                      edit
+                        ? '[--actions-w:5.5rem] lg:[--actions-w:4.5rem]'
+                        : '[--actions-w:3rem] lg:[--actions-w:2.25rem]',
                       a.status === 'DONE' && 'line-through',
                     )}
                   >
