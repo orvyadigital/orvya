@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -46,6 +46,7 @@ import { useUrlFilters } from '@/modules/views/useUrlFilters';
 import { canMoveTo, invalidateStages, useBoard, type BoardFilters, type Stage } from './api';
 import { BoardCard, CardGhost } from './BoardCard';
 import { BoardColumn } from './BoardColumn';
+import { BoardScrollbar } from './BoardScrollbar';
 import { ALL_ACTIVITIES, countLabel, type CrmTypePage } from './pages';
 import { StageModal } from './StageModal';
 import { useMoveActivity } from './useMoveActivity';
@@ -68,6 +69,7 @@ const foldName = (stage: Stage) => `crm_${stage.id}`;
 /** CRM: as atividades do escritório em quadro, uma coluna por status. Com `page`, só as de um tipo. */
 export default function CrmPage({ page }: { page?: CrmTypePage }) {
   const text = page ?? ALL_ACTIVITIES;
+  const boardArea = useRef<HTMLDivElement>(null);
   const types = page ? [page.type] : ACTIVITY_TYPES;
   const me = useMe();
   const perms = usePerms();
@@ -254,7 +256,7 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
           </>
         }
       />
-      <div className="flex min-w-0 flex-col gap-4">
+      <div data-fill-page className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="page-toolbar" role="group" aria-label="Controles do quadro">
           <SearchBox
             value={get('q')}
@@ -299,49 +301,64 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
               onDragCancel={() => setDragging(null)}
               onDragEnd={drop}
             >
-              <div
-                role="region"
-                aria-label={`Quadro de ${text.many}`}
-                aria-busy={board.isPlaceholderData || undefined}
-                tabIndex={0}
-                data-horizontal-scroll
-                // `relative`: sem ele, os textos só para leitor de tela escapam desta rolagem e alargam a página inteira.
-                className="visible-scrollbar relative flex h-[max(20rem,calc(100dvh-15rem))] min-w-0 gap-2 overflow-x-auto pb-2"
-              >
-                {columns.map((column, index) => {
-                  const { stage } = column;
-                  return (
-                    <BoardColumn
-                      key={stage.id}
-                      column={column}
-                      types={types}
-                      text={text}
-                      collapsed={isFolded(stage)}
-                      onCollapse={(collapsed) => fold(stage, collapsed)}
-                      blocked={
-                        !!dragging &&
-                        !canMoveTo(dragging.activity, activityPermissions(dragging.activity, perms), stage)
-                      }
-                      manageItems={manageItems(stage, index)}
-                      canCreate={canCreate}
-                      onCreate={(type) => quickAdd(type, { stageId: stage.isDefault ? undefined : stage.id })}
-                      onLoadMore={() => board.loadMore(column)}
-                    >
-                      {column.items.map((activity) => (
-                        <BoardCard
-                          key={activity.id}
-                          activity={activity}
-                          stage={stage}
-                          stages={stages}
-                          permissions={activityPermissions(activity, perms)}
-                          people={people}
-                          onOpen={() => set({ activity: activity.id })}
-                          onMove={(to) => void move(activity, to)}
-                        />
-                      ))}
-                    </BoardColumn>
-                  );
-                })}
+              {/* Do fim dos filtros ao fim da janela, sem a página rolar (31/12/2026, pedido do dono): a área cresce com o que sobra, e
+                  o quadro, fora do fluxo, não a aumenta com os cartões. Em janela baixa, 320 px. */}
+              <div className="relative min-h-80 min-w-0 grow basis-0">
+                <div className="absolute inset-0 flex flex-col">
+                  <div
+                    ref={boardArea}
+                    role="region"
+                    aria-label={`Quadro de ${text.many}`}
+                    aria-busy={board.isPlaceholderData || undefined}
+                    tabIndex={0}
+                    data-horizontal-scroll
+                    // `relative`: sem ele, os textos só para leitor de tela escapam desta rolagem e alargam a página inteira.
+                    // A barra do navegador dá lugar à do quadro, embaixo (BoardScrollbar).
+                    className="relative flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    {columns.map((column, index) => {
+                      const { stage } = column;
+                      return (
+                        <BoardColumn
+                          key={stage.id}
+                          column={column}
+                          types={types}
+                          text={text}
+                          collapsed={isFolded(stage)}
+                          onCollapse={(collapsed) => fold(stage, collapsed)}
+                          blocked={
+                            !!dragging &&
+                            !canMoveTo(
+                              dragging.activity,
+                              activityPermissions(dragging.activity, perms),
+                              stage,
+                            )
+                          }
+                          manageItems={manageItems(stage, index)}
+                          canCreate={canCreate}
+                          onCreate={(type) =>
+                            quickAdd(type, { stageId: stage.isDefault ? undefined : stage.id })
+                          }
+                          onLoadMore={() => board.loadMore(column)}
+                        >
+                          {column.items.map((activity) => (
+                            <BoardCard
+                              key={activity.id}
+                              activity={activity}
+                              stage={stage}
+                              stages={stages}
+                              permissions={activityPermissions(activity, perms)}
+                              people={people}
+                              onOpen={() => set({ activity: activity.id })}
+                              onMove={(to) => void move(activity, to)}
+                            />
+                          ))}
+                        </BoardColumn>
+                      );
+                    })}
+                  </div>
+                  <BoardScrollbar board={boardArea} columns={columns.length} />
+                </div>
               </div>
               <DragOverlay dropAnimation={null}>
                 {dragging && <CardGhost activity={dragging.activity} people={people} />}

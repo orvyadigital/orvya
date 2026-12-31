@@ -482,9 +482,10 @@ export function AppShell() {
               <div className="flex min-w-0 flex-1 flex-col">
                 <TopBanners />
                 <NavigationBack />
+                {/* `data-fill-page`: a parte da página que ocupa o que sobra da altura (o quadro do Kanban). */}
                 <div
                   data-page-content
-                  className="has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
+                  className="has-[>[data-fill-page]]:flex has-[>[data-fill-page]]:flex-1 has-[>[data-fill-page]]:flex-col has-[>[data-slot=loading]]:flex has-[>[data-slot=loading]]:flex-1 has-[>[data-slot=loading]]:items-center has-[>[data-slot=loading]]:justify-center"
                 >
                   <RecoveryBoundary>
                     <Suspense fallback={<PageLoading />}>

@@ -8,6 +8,8 @@ Quadros das atividades do escritório, uma coluna por status. O código fica em 
 
 No menu, **Kanban** abre `/app/crm`, o quadro com todos os tipos, que o filtro "Tipo" separa. **Tarefas**, **Audiências**, **Prazos** e **Eventos** ficam no "Mais" e podem ser fixadas: são o mesmo quadro (`CrmPage`) preso a um tipo, com `types` fixo no pedido: só aparece, conta e se adiciona aquele tipo. Endereços, ordem e textos ficam em `pages.ts`. Os status são os mesmos em todos.
 
+O quadro vai até o fim da janela, sem a página rolar (`data-fill-page`, no `AppShell`). As colunas rolam para os lados por uma barra própria (`BoardScrollbar`), com botões que andam uma coluna; ela some quando todas cabem na tela. Dentro da coluna, a barra aparece com o ponteiro nela.
+
 ## Status e situação
 
 O status do quadro (`ActivityStage`) é do escritório: nome, cor e posição. Cada um pertence a uma situação da atividade (`Activity.status`: a concluir, concluída ou cancelada), e é ela que continua mandando na agenda, nos avisos, nos relatórios e nos aplicativos instalados.

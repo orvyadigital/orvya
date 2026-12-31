@@ -136,7 +136,7 @@ export function BoardColumn({
           </CircleIconButton>
         </span>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div className="board-column-scroll min-h-0 flex-1 overflow-y-auto pr-0.5 pb-2 pl-2 pointer-coarse:pr-2">
         {items.length > 0 ? (
           <ul className="m-0 flex flex-col gap-2 p-0">{children}</ul>
         ) : (
