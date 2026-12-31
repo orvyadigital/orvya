@@ -733,7 +733,7 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader
-        title="Calendário"
+        title={contentMode ? 'Calendário de conteúdo' : 'Calendário'}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
             <Dropdown

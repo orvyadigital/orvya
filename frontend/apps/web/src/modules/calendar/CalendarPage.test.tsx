@@ -199,6 +199,7 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
   fireEvent.click(toggle);
   // O período passa a ser o mês, e a primeira atividade já abre.
   const list = await screen.findByRole('list', { name: 'Atividades' });
+  expect(screen.getByRole('heading', { name: 'Calendário de conteúdo' })).toBeTruthy();
   expect(api.get).toHaveBeenCalledWith(
     '/activities',
     expect.objectContaining({ from: '2026-11-01', to: '2026-11-30' }),
