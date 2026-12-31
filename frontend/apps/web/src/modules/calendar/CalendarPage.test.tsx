@@ -210,6 +210,7 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
     'Período: Novembro de 2026',
     'Anterior',
     'Próximo',
+    'Adicionar atividade',
   ])
     expect(controls.getByRole('button', { name }).textContent).toBe(name === 'Filtro (1)' ? '1' : '');
   expect(api.get).toHaveBeenCalledWith(

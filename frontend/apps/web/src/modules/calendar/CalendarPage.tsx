@@ -878,6 +878,18 @@ export default function CalendarPage() {
             }}
           />
         </Popover>
+        {contentMode && (
+          <Dropdown
+            trigger={(tp) => (
+              <Tooltip content="Adicionar atividade">
+                <Button variant="filter" size="icon-sm" aria-label="Adicionar atividade" {...tp}>
+                  <Icon name="plus" />
+                </Button>
+              </Tooltip>
+            )}
+            items={addItems}
+          />
+        )}
         {/* Nada some sem aviso: um prazo no sábado continua a um clique. */}
         {!contentMode && hiddenOnWeekend > 0 && (
           <Button variant="link" size="sm" onClick={() => prefs.setWeekends(true)}>
@@ -895,13 +907,16 @@ export default function CalendarPage() {
         // 16 px do texto do título aos botões, como dos botões aos cartões: o resto é a altura do próprio cabeçalho.
         className={contentMode ? 'mb-1' : undefined}
         actions={
-          <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
-            <Dropdown
-              align="end"
-              trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}
-              items={addItems}
-            />
-          </div>
+          // No "Calendário de conteúdo", o "+" da barra faz o mesmo.
+          !contentMode && (
+            <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
+              <Dropdown
+                align="end"
+                trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}
+                items={addItems}
+              />
+            </div>
+          )
         }
       />
 
