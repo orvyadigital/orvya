@@ -45,13 +45,15 @@ import { useMe } from '@/lib/auth';
 import { dateTime, todayIso } from '@/lib/format';
 import { useMembers, useTeams } from '@/lib/lookups';
 import { useLiveEvents } from '@/modules/alerts/live';
-import { stagePillClass } from '@/modules/crm/api';
+import { STATUS_COLOR } from '@/modules/crm/api';
+import { StatusLabel } from '@/modules/crm/StageBadge';
 import { StageEditor } from '@/modules/crm/StageEditor';
 import {
   TYPE_COLOR,
   TYPE_NOUN,
   activitySchedule,
   eventPeriod,
+  fieldBadgeClass,
   invalidateActivities,
   reopenConfirm,
   rescheduleActivity,
@@ -75,22 +77,11 @@ import { ActivityReminderButton } from './ActivityReminderButton';
 import { DeadlineRunArrows, DeadlineRunPosition } from './DeadlineRunNav';
 import { deadlineRun, runPath, useDeadlineRun } from './deadlineRun';
 
-// Data, responsável e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis (com a seta), o hover e a lista
-// aberta dão o fundo cinza claro (24/12/2026, pedido do dono), que passa 8 px do texto de cada lado sem deslocá-lo.
-// Campos do painel (data, responsável, prioridade): texto e ícones em cinza escuro, ícones e seta com 16 px (a escala `xs`,
-// junto do texto de 14 px), no lugar dos 11 px das etiquetas.
-const fieldBadgeClass =
-  'badge-plain justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button)]:-mx-2 [&:is(a,button)]:-my-0.5 [&:is(a,button)]:min-h-6 [&:is(a,button)]:rounded-full [&:is(a,button)]:px-2 [&:is(a,button):hover]:bg-foreground/6 [&:is(a,button):hover]:text-foreground [&:is(a,button)[aria-expanded=true]]:bg-foreground/6 [&:is(a,button)[aria-expanded=true]]:text-foreground';
-
 const toolbarClass =
   'grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2';
 
-/** "Atrasada" no desenho do selo do status, com o fundo vermelho. */
-const OverdueBadge = () => (
-  <Badge tone="danger" solid className={stagePillClass}>
-    Atrasada
-  </Badge>
-);
+/** "Atrasada" no desenho do status, com a bolinha vermelha. */
+const OverdueBadge = () => <StatusLabel name="Atrasada" color="red" />;
 
 /** Host global: abre a página flutuante quando a URL contém `?activity=<id>` (doc 02 §5). */
 export default function ActivityOverlayHost() {
@@ -350,7 +341,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
           </Meta>
           <Meta label="Status">
             {a.stage ? (
-              <span className="flex flex-wrap items-center gap-x-2">
+              <span className="flex flex-wrap items-center gap-x-4">
                 <StageEditor
                   activity={a}
                   stage={a.stage}
@@ -365,7 +356,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
             ) : a.overdue ? (
               <OverdueBadge />
             ) : (
-              ACTIVITY_STATUS_LABEL[a.status]
+              <StatusLabel name={ACTIVITY_STATUS_LABEL[a.status]} color={STATUS_COLOR[a.status]} />
             )}
           </Meta>
           <Meta label="Prioridade">

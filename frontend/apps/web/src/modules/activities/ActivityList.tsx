@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   Avatar,
   AvatarStack,
-  Badge,
   Checkbox,
   Icon,
   rowActionsClass,
@@ -18,6 +17,7 @@ import { useMe, usePerms } from '@/lib/auth';
 import { addDaysIso, dateTime, todayIso } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
 import { reducedMotion } from '@/lib/reducedMotion';
+import { StatusLabel } from '@/modules/crm/StageBadge';
 import { ResponsibleEditor, ScheduleButton } from './ActivityOverlay';
 import { activityPermissions, SelectionHeaderCheckbox, useActivitySelection } from './ActivityBulk';
 import { completeActivity, useCompletionPrompt } from './ActivityCompletion';
@@ -296,14 +296,10 @@ export function ActivityList({
                 </span>
               </a>
               {isCanceled && !reopening && (
-                <Badge tone="danger" solid className="self-center">
-                  Cancelada
-                </Badge>
+                <StatusLabel name="Cancelada" color="red" className="shrink-0 self-center" />
               )}
               {isDone && !reopening && (
-                <Badge tone="success" solid className="self-center">
-                  Concluída
-                </Badge>
+                <StatusLabel name="Concluída" color="green" className="shrink-0 self-center" />
               )}
             </div>
             {isRecord && (

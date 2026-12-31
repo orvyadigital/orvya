@@ -252,3 +252,10 @@ export function whenLabel(a: Pick<Activity, 'type' | 'startAt' | 'endAt' | 'dueD
       : `${date(day)} – ${date(endDay)}`;
   return startTime ? `${date(day)} ${startTime}${a.endAt ? ` – ${time(a.endAt)}` : ''}` : date(day);
 }
+
+// Data, responsável, status e prioridade sem moldura nem fundo, alinhados ao rótulo; nos editáveis (com a seta), o hover e a lista
+// aberta dão o fundo cinza claro (24/12/2026, pedido do dono), que passa 8 px do texto de cada lado sem deslocá-lo.
+// Campos do painel (data, responsável, status, prioridade): texto e ícones em cinza escuro, ícones e seta com 16 px (a escala `xs`,
+// junto do texto de 14 px), no lugar dos 11 px das etiquetas.
+export const fieldBadgeClass =
+  'badge-plain justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button)]:-mx-2 [&:is(a,button)]:-my-0.5 [&:is(a,button)]:min-h-6 [&:is(a,button)]:rounded-full [&:is(a,button)]:px-2 [&:is(a,button):hover]:bg-foreground/6 [&:is(a,button):hover]:text-foreground [&:is(a,button)[aria-expanded=true]]:bg-foreground/6 [&:is(a,button)[aria-expanded=true]]:text-foreground';

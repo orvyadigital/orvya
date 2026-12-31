@@ -102,7 +102,10 @@ export function BoardColumn({
         <span className="text-sm font-semibold text-muted-foreground tabular-nums">
           {total.toLocaleString('pt-BR')}
         </span>
-        <StageBadge stage={stage} className="h-auto max-h-60 px-0.5 py-2 [writing-mode:vertical-rl]" />
+        <StageBadge
+          stage={stage}
+          className="max-h-60 font-semibold text-foreground [writing-mode:vertical-rl]"
+        />
       </section>
     );
 
@@ -110,7 +113,7 @@ export function BoardColumn({
     <section ref={setNodeRef} aria-label={stage.name} className={cn(frame, 'group/column w-[280px]')}>
       <header className="flex min-h-12 items-center gap-2 px-3 py-2">
         <h2 className="m-0 flex min-w-0 text-sm leading-none">
-          <StageBadge stage={stage} />
+          <StageBadge stage={stage} className="font-semibold text-foreground" />
         </h2>
         <span className="text-sm font-semibold text-muted-foreground tabular-nums">
           <span aria-hidden>{total.toLocaleString('pt-BR')}</span>

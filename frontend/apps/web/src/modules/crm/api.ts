@@ -146,6 +146,9 @@ export const canMoveTo = (
   to: Stage,
 ) => permissions.canComplete || (permissions.canEdit && to.status === activity.status);
 
-/** Status e "Atrasada" no painel da atividade: cápsula do tamanho das demais (a da prioridade), sem caixa alta. */
-export const stagePillClass =
-  'min-h-6 rounded-full px-2 text-sm font-normal normal-case! [&>:is(svg,[data-symbol])]:size-3!';
+/** Cor da situação quando a atividade não tem um status do quadro. */
+export const STATUS_COLOR: Record<Activity['status'], string> = {
+  OPEN: 'gray',
+  DONE: 'green',
+  CANCELED: 'red',
+};

@@ -1,16 +1,24 @@
-import { Badge } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { tagBadgeClass } from '@/modules/tags/api';
+import { TagDot } from '@/modules/tags/TagChips';
 import type { Stage } from './api';
 
-/** Selo do status, na cor escolhida para ele. */
-export function StageBadge({ stage, className }: { stage: Stage; className?: string }) {
+/** Situação da atividade (31/12/2026, pedido do dono): a bolinha na cor dela e o nome, sem fundo nem contorno. */
+export function StatusLabel({ name, color, className }: { name: string; color: string; className?: string }) {
   return (
-    <Badge
-      tone="neutral"
-      className={cn('max-w-full rounded-full font-semibold outline-0', tagBadgeClass(stage.color), className)}
+    <span
+      data-slot="status-label"
+      className={cn(
+        'inline-flex max-w-full min-w-0 items-center gap-2 text-sm font-normal text-foreground/85',
+        className,
+      )}
     >
-      <span className="truncate">{stage.name}</span>
-    </Badge>
+      <TagDot color={color} />
+      <span className="truncate">{name}</span>
+    </span>
   );
 }
+
+/** O status do quadro, na cor escolhida para ele. */
+export const StageBadge = ({ stage, className }: { stage: Stage; className?: string }) => (
+  <StatusLabel name={stage.name} color={stage.color} className={className} />
+);

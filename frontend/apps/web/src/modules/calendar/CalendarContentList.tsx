@@ -1,7 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
-import { ACTIVITY_STATUS_LABEL, type ActivityStatus } from '@orvya/shared';
+import { ACTIVITY_STATUS_LABEL } from '@orvya/shared';
 import {
-  Badge,
   Icon,
   RowActionButton,
   RowMenu,
@@ -15,11 +14,8 @@ import { Card } from '@orvya/ui/shadcn/card';
 import { cn } from '@orvya/ui/lib/utils';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
 import { TYPE_COLOR, whenLabel, type Activity } from '@/modules/activities/api';
-import { useStages } from '@/modules/crm/api';
-import { tagDotClass } from '@/modules/tags/api';
-import { TagDot } from '@/modules/tags/TagChips';
-
-const STATUS_COLOR: Record<ActivityStatus, string> = { OPEN: 'gray', DONE: 'green', CANCELED: 'red' };
+import { STATUS_COLOR, useStages } from '@/modules/crm/api';
+import { StatusLabel } from '@/modules/crm/StageBadge';
 
 /**
  * O título numa linha só, com reticências. Com os botões à vista (nas mesmas condições de `rowActionsClass` ou com o menu
@@ -29,17 +25,6 @@ const titleClass =
   'w-full truncate text-sm font-semibold text-foreground ' +
   'group-hover/row:pr-(--actions-w) group-has-focus-visible/row:pr-(--actions-w) group-has-[button[aria-expanded=true]]/row:pr-(--actions-w) ' +
   'max-md:pr-(--actions-w) pointer-coarse:pr-(--actions-w) [@media(hover:none)]:pr-(--actions-w)';
-
-/** Situação num selo claro, com a bolinha na cor dela. */
-function StatusPill({ name, color }: { name: string; color: string }) {
-  return (
-    <Badge className="relative isolate max-w-full gap-1.5 overflow-hidden rounded-full px-2 text-xs text-foreground normal-case outline-0">
-      <span className={cn('absolute inset-0 -z-10 opacity-15', tagDotClass(color))} aria-hidden />
-      <TagDot color={color} />
-      <span className="truncate">{name}</span>
-    </Badge>
-  );
-}
 
 /**
  * As atividades do período em cartões, no painel do "Calendário de conteúdo" (31/12/2026): o clique mostra a atividade na
@@ -128,12 +113,13 @@ export function CalendarContentList({
                     {a.title}
                   </span>
                   <span className="text-xs text-foreground/85">{whenLabel(a) || 'Sem data'}</span>
-                  <span className="flex max-w-full flex-wrap gap-1.5">
-                    <StatusPill
+                  <span className="flex max-w-full flex-wrap gap-x-3 gap-y-1">
+                    <StatusLabel
+                      className="text-xs"
                       name={stage?.name ?? ACTIVITY_STATUS_LABEL[a.status]}
                       color={stage?.color ?? STATUS_COLOR[a.status]}
                     />
-                    {a.overdue && <StatusPill name="Atrasada" color="red" />}
+                    {a.overdue && <StatusLabel className="text-xs" name="Atrasada" color="red" />}
                   </span>
                 </span>
               </ShadButton>
