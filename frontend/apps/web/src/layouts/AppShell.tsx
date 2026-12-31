@@ -845,8 +845,12 @@ export function AppShell() {
           >
             <MainNavigation />
             <CaptainSideDock />
-            {/* Página de altura total (`data-full-bleed`, ex.: o chat do Orvya IA): sem o espaçamento das demais. */}
-            <SidebarInset id="conteudo" className="min-w-0 p-4 md:p-6 has-[[data-full-bleed]]:p-0">
+            {/* Página de altura total (`data-full-bleed`, ex.: o chat do Orvya IA): sem o espaçamento das demais, que no
+                computador têm de 40 a 96 px de cada lado (31/12/2026, pedido do dono; antes, 24 px). */}
+            <SidebarInset
+              id="conteudo"
+              className="min-w-0 p-4 md:p-6 lg:px-[clamp(2.5rem,4vw,6rem)] has-[[data-full-bleed]]:p-0"
+            >
               <div className="flex min-w-0 flex-1 flex-col">
                 <TopBanners />
                 <NavigationBreadcrumb />
