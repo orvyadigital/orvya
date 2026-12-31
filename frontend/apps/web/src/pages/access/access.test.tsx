@@ -136,7 +136,7 @@ it('entra pelo cartão sem o mural de notícias e mostra a recusa da API junto d
   open('/login');
   const email = await screen.findByLabelText(/^E-mail/);
   expect(screen.queryByText(/Notícias/)).toBeNull();
-  expect(await screen.findByRole('link', { name: 'Comece o teste grátis' })).toBeTruthy();
+  expect(await screen.findByRole('link', { name: 'crie uma conta' })).toBeTruthy();
   vi.mocked(api.post).mockRejectedValueOnce(
     new ApiError(401, 'INVALID_CREDENTIALS', 'E-mail ou senha inválidos.'),
   );

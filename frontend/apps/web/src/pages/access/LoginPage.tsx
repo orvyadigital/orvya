@@ -8,17 +8,17 @@ import { useRefreshMe } from '@/lib/auth';
 import { captureOrigin } from '@/lib/origin';
 import { GoogleButton, GoogleErrorBanner } from '@/components/GoogleSignIn';
 import { AppleSignInButton } from '@/components/AppleSignInButton';
-import { AccessCard, AccessConsent, AccessHeading, AccessOr, AccessPage, AccessPrompt } from './AccessFrame';
+import { AccessCard, AccessConsent, AccessHeading, AccessOr, AccessPage } from './AccessFrame';
 import { forgetLastEmail, readLastLogin, rememberLastLogin } from './lastLogin';
 import { useAccessPreview } from './accessPreview';
-import { carriedEmail, freeTrial, safeNext, useAccessSettings } from './accessData';
+import { carriedEmail, safeNext, useAccessSettings } from './accessData';
 
 type Problems = { email?: string; password?: string; form?: string };
 
 /**
  * Entrar: título, e-mail e senha com rótulos visíveis, "Entrar" e a recuperação da senha; quando ligado no Super Admin,
- * o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O cadastro fica na frase com
- * botão abaixo do cartão. Sem o mural de notícias.
+ * o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O cadastro fica no
+ * "Ou crie uma conta", abaixo do título. Sem o mural de notícias.
  */
 export default function LoginPage() {
   // Quem chega pelo "Entrar" de um anúncio e cria a conta pelo Google leva a origem do acesso (lib/origin).
@@ -48,7 +48,6 @@ export default function LoginPage() {
   const [problems, setProblems] = useState<Problems>({});
   const emailInput = useRef<HTMLInputElement>(null);
   const passwordInput = useRef<HTMLInputElement>(null);
-  const offer = settings.data?.offer;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -85,20 +84,18 @@ export default function LoginPage() {
   };
 
   return (
-    <AccessPage
-      prompt={
-        settings.data?.signupEnabled ? (
-          <AccessPrompt
-            text="Ainda não tem uma conta?"
-            to="/signup"
-            action={freeTrial(offer) ? 'Comece o teste grátis' : 'Crie sua conta'}
-            onClick={() => preview?.go('signup-identity')}
-          />
-        ) : undefined
-      }
-    >
+    <AccessPage>
       <AccessCard labelledBy="login-title">
-        <AccessHeading id="login-title" title="Entrar" large center />
+        <AccessHeading id="login-title" title="Entrar" large center>
+          {settings.data?.signupEnabled && (
+            <>
+              Ou{' '}
+              <Link to="/signup" onClick={() => preview?.go('signup-identity')}>
+                crie uma conta
+              </Link>
+            </>
+          )}
+        </AccessHeading>
         {params.get('expired') && (
           <Banner tone="warning">Sua sessão terminou. Entre de novo para continuar de onde parou.</Banner>
         )}

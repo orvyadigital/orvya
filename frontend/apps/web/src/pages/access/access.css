@@ -376,6 +376,17 @@
   line-height: 2.25rem;
 }
 
+/* "Ou crie uma conta", abaixo do título do login. */
+.access-lead a {
+  color: var(--primary-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.access-lead a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* Texto curto em negrito acima do aviso legal ("nada é cobrado sem você escolher um plano"). */
 .access-note {
   margin: 0;
