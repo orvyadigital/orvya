@@ -128,8 +128,8 @@ export function AccessFooter({ legal }: { legal?: boolean }) {
 }
 
 /**
- * Bloco do formulário. `progress` põe o andamento das etapas no topo (cadastro e recuperação da senha): "Etapa 2 de 4"
- * e um traço fino por etapa, lido pelos leitores de tela como "Etapa 2 de 4 (50%)".
+ * Bloco do formulário. `progress` põe o andamento das etapas no topo (só na instalação): "Etapa 2 de 6"
+ * e um traço fino por etapa, lido pelos leitores de tela como "Etapa 2 de 6 (33%)".
  */
 export function AccessCard({
   children,

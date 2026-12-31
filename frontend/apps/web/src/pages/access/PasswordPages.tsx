@@ -127,7 +127,7 @@ function NewPasswordForm({
 }
 
 /**
- * Recuperar a senha em três etapas, no cartão com a barra de andamento: o e-mail da conta, o código de seis dígitos que
+ * Recuperar a senha em três etapas: o e-mail da conta, o código de seis dígitos que
  * chega por e-mail (junto com um link) e a nova senha. A API confere o código ao salvar a senha; código recusado volta à
  * etapa do código com o aviso, sem perder a senha digitada.
  */
@@ -210,10 +210,7 @@ function EmailStep({ initial, onReceived }: { initial: string; onReceived: (valu
   };
   return (
     <AccessPage brand="login">
-      <AccessCard
-        progress={{ step: 1, total: 3, label: 'Andamento da recuperação' }}
-        labelledBy="reset-title"
-      >
+      <AccessCard labelledBy="reset-title">
         <AccessHeading id="reset-title" title="Vamos recuperar o seu acesso" alt={<LoginAlt />}>
           Informe o e-mail da conta. Enviamos para ele um código e um link para criar uma nova senha.
         </AccessHeading>
@@ -284,10 +281,7 @@ function CodeStep({
   };
   return (
     <AccessPage brand="login">
-      <AccessCard
-        progress={{ step: 2, total: 3, label: 'Andamento da recuperação' }}
-        labelledBy="reset-title"
-      >
+      <AccessCard labelledBy="reset-title">
         <AccessHeading id="reset-title" title="Digite o código" alt={<LoginAlt />}>
           Se <strong className="text-foreground">{request.email}</strong> tiver conta no Orvya, o código de
           seis dígitos e o link já estão a caminho. Confira também o spam.
@@ -363,10 +357,7 @@ function NewPasswordStep({
 }) {
   return (
     <AccessPage brand="login">
-      <AccessCard
-        progress={{ step: 3, total: 3, label: 'Andamento da recuperação' }}
-        labelledBy="reset-title"
-      >
+      <AccessCard labelledBy="reset-title">
         <AccessHeading id="reset-title" title="Criar nova senha" alt={<LoginAlt />}>
           Escolha a nova senha de <strong className="text-foreground">{request.email}</strong>.
         </AccessHeading>

@@ -132,7 +132,7 @@
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
-/* Andamento: "Etapa 2 de 4" e um traço fino por etapa. */
+/* Andamento da instalação: "Etapa 2 de 6" e um traço fino por etapa. */
 .access-progress {
   display: flex;
   flex-direction: column;

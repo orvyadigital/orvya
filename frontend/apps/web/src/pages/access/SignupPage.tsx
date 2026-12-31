@@ -106,8 +106,8 @@ function SignInAlt() {
 }
 
 /**
- * Criar conta: nome e e-mail (com o celular opcional), o tamanho da carteira de processos (um clique) e a senha, com a
- * barra de andamento no topo do cartão. Ao enviar, um aguarde cobre a tela; o escritório só é criado depois do código
+ * Criar conta: nome e e-mail (com o celular opcional), o tamanho da carteira de processos (um clique) e a senha, sem
+ * mostrar as etapas (31/12/2026, pedido do dono). Ao enviar, um aguarde cobre a tela; o escritório só é criado depois do código
  * enviado por e-mail, e a pessoa segue para a configuração inicial (`/boas-vindas`). Pelo Google, pela Microsoft e pela Apple, o e-mail
  * já vem confirmado: nome (com o celular opcional) e carteira, sem senha nem código.
  */
@@ -227,16 +227,10 @@ function EmailSignup({
       />
     );
   }
-  const progress = {
-    step: { identity: 1, volume: 2, password: 3 }[step],
-    total: 4,
-    label: 'Andamento do cadastro',
-  };
   if (step === 'identity') {
     return (
       <IdentityStep
         settings={settings}
-        progress={progress}
         draft={draft}
         patch={patch}
         problems={problems}
@@ -248,7 +242,6 @@ function EmailSignup({
   if (step === 'volume') {
     return (
       <VolumeStep
-        progress={progress}
         value={draft.volume}
         onBack={() => go('identity')}
         onPick={(volume) => {
@@ -261,7 +254,6 @@ function EmailSignup({
   return (
     <PasswordStep
       offer={offer}
-      progress={progress}
       password={draft.password}
       problems={problems}
       setProblems={setProblems}
@@ -281,7 +273,6 @@ function EmailSignup({
 /** 3: a senha, que cria a conta; ao enviar, um aguarde cobre a tela até o código sair por e-mail. */
 function PasswordStep({
   offer,
-  progress,
   password,
   problems,
   setProblems,
@@ -292,7 +283,6 @@ function PasswordStep({
   human,
 }: {
   offer: Offer;
-  progress: StepProgress;
   password: string;
   problems: Problems;
   setProblems: Dispatch<SetStateAction<Problems>>;
@@ -310,7 +300,7 @@ function PasswordStep({
 }) {
   return (
     <AccessPage brand="login">
-      <AccessCard progress={progress} labelledBy="signup-title">
+      <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Falta pouco: a sua senha">
           Escolha a senha que você vai usar para entrar no Orvya.
         </AccessHeading>
@@ -380,8 +370,6 @@ function PasswordStep({
   );
 }
 
-type StepProgress = { step: number; total: number; label: string };
-
 /**
  * 1: nome, e-mail e o celular opcional (ou o Google, a Microsoft ou a Apple). O celular fica aqui, e não em etapa própria: o
  * preenchimento automático do navegador traz os três de uma vez e o cadastro segue sem ele. A API confere o e-mail só
@@ -389,7 +377,6 @@ type StepProgress = { step: number; total: number; label: string };
  */
 function IdentityStep({
   settings,
-  progress,
   draft,
   patch,
   problems,
@@ -397,7 +384,6 @@ function IdentityStep({
   onNext,
 }: {
   settings?: AccessSettings;
-  progress: StepProgress;
   draft: Draft;
   patch: (value: Partial<Draft>) => void;
   problems: Problems;
@@ -428,7 +414,7 @@ function IdentityStep({
   };
   return (
     <AccessPage brand="login">
-      <AccessCard progress={progress} labelledBy="signup-title">
+      <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya" alt={<SignInAlt />} />
         <GoogleErrorBanner />
         <MicrosoftErrorBanner />
@@ -506,7 +492,6 @@ function IdentityStep({
  * cartão também leva o aviso legal (`creates`) e o aguarde do envio (`sending`).
  */
 function VolumeStep({
-  progress,
   value,
   onBack,
   onPick,
@@ -514,7 +499,6 @@ function VolumeStep({
   sending,
   problem,
 }: {
-  progress: StepProgress;
   value: SignupProcessVolume | '';
   onBack: () => void;
   onPick: (value: SignupProcessVolume) => void;
@@ -525,7 +509,7 @@ function VolumeStep({
 }) {
   return (
     <AccessPage brand="login">
-      <AccessCard progress={progress} labelledBy="signup-title">
+      <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Qual é o tamanho da sua carteira de processos?">
           Com essa resposta, conhecemos melhor o seu escritório.
         </AccessHeading>
@@ -692,7 +676,7 @@ function ConfirmEmailStep({
 
   return (
     <AccessPage brand="login">
-      <AccessCard progress={{ step: 4, total: 4, label: 'Andamento do cadastro' }} labelledBy="signup-title">
+      <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Confirme o seu e-mail">
           Mandamos um código de 6 dígitos para <strong className="text-foreground">{pending.email}</strong>.
           Se não aparecer, olhe também o spam.
@@ -872,15 +856,9 @@ function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS
     }
   };
 
-  const progress = {
-    step: { identity: 1, volume: 2 }[step],
-    total: 2,
-    label: 'Andamento do cadastro',
-  };
   if (step === 'volume')
     return (
       <VolumeStep
-        progress={progress}
         value={draft.volume}
         creates
         sending={sending}
@@ -897,7 +875,6 @@ function ProviderSignup({ provider, notice }: { provider: keyof typeof PROVIDERS
       provider={provider}
       email={info.data.email}
       notice={notice}
-      progress={progress}
       draft={draft}
       patch={patch}
       problems={problems}
@@ -914,7 +891,6 @@ function ProviderIdentityStep({
   provider,
   email,
   notice,
-  progress,
   draft,
   patch,
   problems,
@@ -924,7 +900,6 @@ function ProviderIdentityStep({
   provider: keyof typeof PROVIDERS;
   email: string;
   notice: boolean;
-  progress: StepProgress;
   draft: ProviderDraft;
   patch: (value: Partial<ProviderDraft>) => void;
   problems: Problems;
@@ -935,7 +910,7 @@ function ProviderIdentityStep({
   const phoneInput = useRef<HTMLInputElement>(null);
   return (
     <AccessPage brand="login">
-      <AccessCard progress={progress} labelledBy="signup-title">
+      <AccessCard labelledBy="signup-title">
         <AccessHeading id="signup-title" title="Comece a usar o Orvya" alt={<SignInAlt />}>
           Você está usando a {texts.account} <strong className="text-foreground">{email}</strong>.
         </AccessHeading>
@@ -1051,8 +1026,6 @@ export function SignupPreview() {
   const patch = (value: Partial<Draft>) => setDraft((current) => ({ ...current, ...value }));
   const patchProvider = (value: Partial<ProviderDraft>) =>
     setProviderDraft((current) => ({ ...current, ...value }));
-  const emailProgress = (step: number) => ({ step, total: 4, label: 'Andamento do cadastro' });
-  const providerProgress = (step: number) => ({ step, total: 2, label: 'Andamento do cadastro' });
   const restart = () => {
     patch({ email: '', password: '' });
     go('signup-identity');
@@ -1063,7 +1036,6 @@ export function SignupPreview() {
       return (
         <IdentityStep
           settings={settings}
-          progress={emailProgress(1)}
           draft={draft}
           patch={patch}
           problems={problems}
@@ -1074,7 +1046,6 @@ export function SignupPreview() {
     case 'signup-volume':
       return (
         <VolumeStep
-          progress={emailProgress(2)}
           value={draft.volume}
           onBack={() => go('signup-identity')}
           onPick={(volume) => {
@@ -1088,7 +1059,6 @@ export function SignupPreview() {
       return (
         <PasswordStep
           offer={offer}
-          progress={emailProgress(3)}
           password={draft.password}
           problems={problems}
           setProblems={setProblems}
@@ -1115,7 +1085,6 @@ export function SignupPreview() {
           provider={provider}
           email={PREVIEW_EMAIL}
           notice={false}
-          progress={providerProgress(1)}
           draft={providerDraft}
           patch={patchProvider}
           problems={problems}
@@ -1126,7 +1095,6 @@ export function SignupPreview() {
     case 'provider-volume':
       return (
         <VolumeStep
-          progress={providerProgress(2)}
           value={providerDraft.volume}
           creates
           onBack={() => go(`${provider}-identity`)}
