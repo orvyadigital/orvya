@@ -107,7 +107,7 @@ export function CalendarContentList({
                 <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
                   <span
                     className={cn(
-                      'line-clamp-2 max-w-full text-sm font-semibold [overflow-wrap:anywhere] text-foreground',
+                      'line-clamp-2 max-w-full text-sm font-semibold [overflow-wrap:anywhere] text-primary-text',
                       a.status === 'DONE' && 'line-through',
                     )}
                   >
