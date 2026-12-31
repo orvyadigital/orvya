@@ -27,8 +27,9 @@ function DropdownMenuContent({
   return (
     <DropdownMenuPrimitive.Portal>
       <FloatingPanel
+        // A largura é a dos itens, sem mínimo (31/12/2026, pedido do dono).
         className={cn(
-          'relative z-50 w-max min-w-40 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-visible data-[state=closed]:overflow-hidden',
+          'relative z-50 w-max max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-visible data-[state=closed]:overflow-hidden',
           className,
         )}
       >
@@ -181,7 +182,7 @@ function DropdownMenuSubContent({
   return (
     <FloatingPanel
       className={cn(
-        'z-50 max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-32 max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto overscroll-contain p-1',
+        'z-50 max-h-(--radix-dropdown-menu-content-available-height) w-max max-w-[calc(100vw-1rem)] origin-(--radix-dropdown-menu-content-transform-origin) overflow-auto overscroll-contain p-1',
         className,
       )}
     >

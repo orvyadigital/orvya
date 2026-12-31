@@ -218,10 +218,7 @@ function AccountMenu({ expanded = false, onSignOut }: { expanded?: boolean; onSi
         side={expanded ? 'top' : 'bottom'}
         align={expanded ? 'start' : 'end'}
         sideOffset={8}
-        className={cn(
-          'rounded-floating p-1',
-          expanded ? 'w-(--radix-dropdown-menu-trigger-width) min-w-56' : 'w-64',
-        )}
+        className="max-w-64 rounded-floating p-1"
       >
         <DropdownMenuLabel className="border-b border-border px-2.5 py-2 font-normal tracking-normal normal-case">
           <span className="block truncate text-sm font-medium text-foreground">{me.user.name}</span>

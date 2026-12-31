@@ -121,7 +121,7 @@ function RowOptions({ label, children }: { label: string; children: ReactNode })
           <Icon name="ellipsis-v" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="start" className="min-w-52">
+      <DropdownMenuContent side="right" align="start">
         <IconSetProvider value={null}>{children}</IconSetProvider>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -686,7 +686,7 @@ export function MainNavigation() {
           <HoverMenu
             side={isMobile ? 'top' : 'right'}
             align={isMobile ? 'start' : 'end'}
-            className="w-[min(30rem,calc(100vw-1.5rem))]"
+            className="w-[min(24rem,calc(100vw-1.5rem))]"
             trigger={
               <SidebarMenuButton
                 className={cn(navItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}

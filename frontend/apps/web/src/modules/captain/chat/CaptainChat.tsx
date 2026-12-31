@@ -961,7 +961,7 @@ export default function CaptainChat({
 
   /** Botões do topo do painel: o layout (barra lateral, flutuante, tela cheia) e fechar, como no Breeze. */
   const layoutLabel = (value: CaptainMode, label: string) => (
-    <span className="flex w-full min-w-40 items-center gap-6">
+    <span className="flex w-full items-center gap-6">
       {label}
       {mode === value && <Glyph name="check" className="ml-auto" />}
     </span>

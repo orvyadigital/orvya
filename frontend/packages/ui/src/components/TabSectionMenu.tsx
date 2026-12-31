@@ -168,7 +168,7 @@ export function TabSectionTab({
         sideOffset={4}
         collisionPadding={8}
         aria-label={`Seções de ${label}`}
-        className="z-50 min-w-56 max-w-[calc(100vw-var(--space-5))]"
+        className="z-50 max-w-[calc(100vw-var(--space-5))]"
         {...contentProps}
       >
         <TabSectionItems sections={sections} onPick={close} itemProps={itemProps} />
@@ -230,7 +230,7 @@ export function TabSectionMenu({ sections, label }: { sections: TabSection[]; la
         alignOffset={offsets.align}
         collisionPadding={8}
         aria-label={`Seções de ${label}`}
-        className="z-50 min-w-56 max-w-[calc(100vw-var(--space-5))]"
+        className="z-50 max-w-[calc(100vw-var(--space-5))]"
         {...contentProps}
       >
         <TabSectionItems sections={sections} onPick={close} itemProps={itemProps} />

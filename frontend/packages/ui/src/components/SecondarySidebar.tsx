@@ -120,7 +120,7 @@ export function SecondarySidebar<K extends string>({
         alignOffset={inTab ? offsets.align : 0}
         collisionPadding={8}
         aria-label={ariaLabel}
-        className="z-50 min-w-56 max-w-[calc(100vw-var(--space-5))]"
+        className="z-50 max-w-[calc(100vw-var(--space-5))]"
         {...contentProps}
       >
         {visible.map((item, index) => {

@@ -312,7 +312,7 @@ function Header() {
             {/* Primeiro nome ao lado do ícone; o completo fica no nome acessível, vindo do conteúdo (WCAG 2.5.3). */}
             <ShellProfileButton name={me.user.name} showName />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-56">
+          <DropdownMenuContent align="end">
             {isMobile && (
               <>
                 <DropdownMenuSub>

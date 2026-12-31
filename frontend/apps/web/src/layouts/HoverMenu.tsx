@@ -23,7 +23,7 @@ export function HoverMenu({
   children,
   side = 'right',
   align = 'start',
-  className = 'min-w-44',
+  className,
 }: {
   trigger: ReactElement;
   children: ReactNode;

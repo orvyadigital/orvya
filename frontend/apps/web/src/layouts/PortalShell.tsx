@@ -133,7 +133,7 @@ export function PortalShell() {
               {/* O mesmo botão da pessoa do aplicativo e do Super Admin, com o nome visível ao lado das iniciais. */}
               <ShellProfileButton name={me.user.name} showName />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => navigate('/portal/profile')}>
                 <UserIcon />
                 Meu perfil
