@@ -1375,7 +1375,7 @@ export default function CaptainChat({
                   align="start"
                   trigger={(p) => (
                     <button {...p} type="button" aria-label="Orvya IA" className="captain-breeze-brand">
-                      <OrvyaIA forma="horizontal" tamanho={144} rotulo="" className="captain-brand-full" />
+                      <OrvyaIA forma="horizontal" tamanho={112} rotulo="" className="captain-brand-full" />
                       <OrvyaIA tamanho={24} rotulo="" className="captain-brand-symbol" />
                       <Glyph name="chevron" className="text-muted-foreground" />
                     </button>
@@ -1618,7 +1618,7 @@ function FullNav({
     <nav aria-label="Menu do Orvya IA" className="captain-breeze-nav">
       <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
         <span className="captain-brand">
-          <OrvyaIA forma="horizontal" tamanho={144} />
+          <OrvyaIA forma="horizontal" tamanho={112} />
           <Badge
             tone="neutral"
             className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] text-foreground! [text-box:trim-both_cap_alphabetic]"
