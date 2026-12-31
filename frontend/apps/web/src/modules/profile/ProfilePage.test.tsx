@@ -315,9 +315,7 @@ it('a foto também vem do Google Drive ou do OneDrive', async () => {
     </QueryClientProvider>,
   );
   // Conta não conectada: a escolha leva a conectar, e nada é enviado se a pessoa desistir.
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Selecionar do OneDrive (conta não conectada)' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Conectar o OneDrive para escolher a foto' }));
   await waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
   expect(upload).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Selecionar do Google Drive' }));

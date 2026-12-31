@@ -15,6 +15,7 @@ import {
   Banner,
   Button,
   Checkbox,
+  CircleIconButton,
   Field,
   LOCKED_LOOK,
   Select,
@@ -167,7 +168,6 @@ function IdentificationTab() {
     if (!formState.isDirty) reset({ name: me.user.name, nickname: me.user.nickname ?? '' });
   }, [me.user.name, me.user.nickname, reset]);
   const e = formState.errors;
-  const photoLabel = me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto';
   const phone = me.user.phone ? masks.phone(me.user.phone) : null;
   const askRemovePhoto = async () => {
     if (
@@ -217,44 +217,38 @@ function IdentificationTab() {
               </button>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="truncate font-medium text-foreground">{me.user.name}</div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
+                {/* Só ícones, nos botões redondos das listagens (31/12/2026, pedido do dono): o computador e cada serviço ligado. */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <CircleIconButton
+                    label={me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto'}
                     loading={upload.isPending}
                     onClick={() => fileRef.current?.click()}
                   >
-                    {photoLabel}
-                  </Button>
-                  {sources.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                      <span>ou selecionar do</span>
-                      {sources.map((source) => (
-                        <Button
-                          key={source.key}
-                          variant="link"
-                          size="sm"
-                          className={cn('h-auto px-0', source.locked && LOCKED_LOOK)}
-                          aria-label={`Selecionar do ${source.label}${source.locked ? ' (conta não conectada)' : ''}`}
-                          disabled={upload.isPending}
-                          onClick={() => void pickPhoto(source)}
-                        >
-                          {source.icon}
-                          {source.label}
-                          {source.locked && <Icon name="lock" size="xs" aria-hidden />}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
+                    <Icon name="upload" />
+                  </CircleIconButton>
+                  {sources.map((source) => (
+                    <CircleIconButton
+                      key={source.key}
+                      label={
+                        source.locked
+                          ? `Conectar o ${source.label} para escolher a foto`
+                          : `Selecionar do ${source.label}`
+                      }
+                      className={source.locked ? LOCKED_LOOK : undefined}
+                      disabled={upload.isPending}
+                      onClick={() => void pickPhoto(source)}
+                    >
+                      {source.icon}
+                    </CircleIconButton>
+                  ))}
                   {me.user.hasPhoto && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
+                    <CircleIconButton
+                      label="Remover foto"
                       loading={removePhoto.isPending}
                       onClick={askRemovePhoto}
                     >
-                      Remover
-                    </Button>
+                      <Icon name="trash-alt" />
+                    </CircleIconButton>
                   )}
                 </div>
               </div>
