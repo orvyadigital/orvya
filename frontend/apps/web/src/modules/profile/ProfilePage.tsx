@@ -2,7 +2,7 @@ import { Input as FileInput } from '@orvya/ui/shadcn/input';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
 import { SettingsSection } from '@/components/SettingsSection';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
@@ -98,7 +98,6 @@ function IdentificationTab() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const photo = useMyPhoto(me.user.hasPhoto);
   const fileRef = useRef<HTMLInputElement>(null);
-  const photoHintId = useId();
   const { register, handleSubmit, reset, setError, formState } = useForm<
     z.input<typeof profileSchema>,
     unknown,
@@ -200,17 +199,11 @@ function IdentificationTab() {
                 </span>
               </button>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="min-w-0">
-                  <div className="truncate font-medium text-foreground">{me.user.name}</div>
-                  <div id={photoHintId} className="text-xs text-muted-foreground">
-                    JPG, PNG ou WEBP de até 5 MB.
-                  </div>
-                </div>
+                <div className="truncate font-medium text-foreground">{me.user.name}</div>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    aria-describedby={photoHintId}
                     loading={upload.isPending}
                     onClick={() => fileRef.current?.click()}
                   >
