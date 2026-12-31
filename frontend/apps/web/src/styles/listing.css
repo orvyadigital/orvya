@@ -216,7 +216,7 @@
   color: inherit;
 }
 /* Sublinhado dos títulos e nomes nas tabelas e nas listas de atividades (31/12/2026, pedido do dono): um pouco mais grosso,
-   num tom mais escuro que o do texto, e aparece aos poucos. Está sempre na linha, transparente em repouso, porque só a
+   num tom mais escuro que o do texto, e aparece aos poucos; o texto, no peso 600. Está sempre na linha, transparente em repouso, porque só a
    cor dele aceita transição. Vale também para todo link ou botão de texto em azul que se sublinha no hover, em qualquer tela
    (o último seletor): basta usar `text-primary…` com `hover:underline`. */
 :is(
@@ -230,6 +230,7 @@
       [class*='hover:no-underline']
     )
 ) {
+  font-weight: 600;
   text-decoration: underline 1.5px transparent;
   text-underline-offset: 3px;
   transition:
@@ -250,19 +251,16 @@
   text-decoration-color: color-mix(in srgb, currentColor 75%, var(--ink-neutral));
 }
 
-/* Título da linha nas listas (23/12/2026, pedido do dono): azul primário no peso 400. Os outros links da mesma linha também
-   ficam em 400, para não pesarem mais que o título. A classe repetida vence o 600 dos nomes clicáveis (global.css). */
+/* Título da linha nas listas: azul primário (23/12/2026) no peso 600 (31/12/2026, pedido do dono; antes, 400), como os links
+   com o sublinhado acima. */
 [data-slot='table-cell'] .list-title.list-title {
   color: var(--primary);
-  font-weight: 400;
-}
-[data-slot='table-row']:has(.list-title) [data-slot='table-cell'] a:not([data-slot='button']) {
-  font-weight: 400;
+  font-weight: 600;
 }
 
 /* Lista de atividades com a linha de títulos (Agenda em lista): os títulos no formato dos cabeçalhos das tabelas. Em todas
    as listas de atividades (Agenda, Área de trabalho, aba Atividades do processo), o nome da atividade como o título
-   das outras listas (azul, 400). */
+   das outras listas (azul, 600). */
 .activity-list-head {
   min-height: 40px;
   border-bottom: 1px solid var(--border);
@@ -272,7 +270,7 @@
 }
 .list-frame .activity-title {
   color: var(--primary);
-  font-weight: 400;
+  font-weight: 600;
 }
 
 /* ---------- ações em lote ---------- */
