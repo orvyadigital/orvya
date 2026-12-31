@@ -57,13 +57,17 @@ it('as setas dizem a coluna de cada lado, a trazem para a tela e continuam à vi
   expect(board.scrollLeft).toBe(200);
 });
 
-it('o quadro só se apaga à direita enquanto há mais colunas daquele lado', () => {
+it('o quadro só se apaga de cada lado enquanto há mais colunas ali', () => {
   render(<Board />);
   const board = screen.getByTestId('board');
-  expect(board.hasAttribute('data-more')).toBe(true);
+  const fades = () => ['data-more-left', 'data-more-right'].map((name) => board.hasAttribute(name));
+  expect(fades()).toEqual([false, true]);
+  board.scrollLeft = 200;
+  fireEvent.scroll(board);
+  expect(fades()).toEqual([true, true]);
   board.scrollLeft = 400;
   fireEvent.scroll(board);
-  expect(board.hasAttribute('data-more')).toBe(false);
+  expect(fades()).toEqual([true, false]);
 });
 
 it('a seta fica mais nítida conforme o mouse se aproxima', () => {

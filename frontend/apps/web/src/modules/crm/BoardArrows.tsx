@@ -18,18 +18,21 @@ const edges = (board: HTMLElement) =>
     return { start: offsetLeft, end: offsetLeft + offsetWidth };
   });
 
-/** Onde termina a área livre do quadro, em px: depois dela vem a margem da página, sobre a qual as colunas se apagam. */
-const freeWidth = (board: HTMLElement) =>
-  board.clientWidth - (parseFloat(getComputedStyle(board).paddingRight) || 0);
+/** Onde começa e termina a área livre do quadro, em px: fora dela fica a margem da página, sobre a qual as colunas se apagam. */
+function freeArea(board: HTMLElement) {
+  const { paddingLeft, paddingRight } = getComputedStyle(board);
+  return { from: parseFloat(paddingLeft) || 0, to: board.clientWidth - (parseFloat(paddingRight) || 0) };
+}
 
 /** Nada quando todas as colunas cabem na tela. */
 function read(board: HTMLElement): Neighbors | null {
   const { scrollLeft, scrollWidth, clientWidth } = board;
   if (scrollWidth - clientWidth <= 1) return null;
   const columns = edges(board);
+  const { from, to } = freeArea(board);
   return {
-    previous: columns.filter(({ start }) => start < scrollLeft - 1).length - 1,
-    next: columns.findIndex(({ end }) => end > scrollLeft + freeWidth(board) + 1),
+    previous: columns.filter(({ start }) => start < scrollLeft + from - 1).length - 1,
+    next: columns.findIndex(({ end }) => end > scrollLeft + to + 1),
   };
 }
 
@@ -68,8 +71,9 @@ export function BoardArrows({
     if (!element) return;
     const update = () => {
       const found = read(element);
-      // O degradê do fim do quadro (CrmPage) só aparece com mais colunas à direita.
-      element.toggleAttribute('data-more', !!found && found.next >= 0);
+      // O degradê de cada lado do quadro (CrmPage) só aparece com mais colunas daquele lado.
+      element.toggleAttribute('data-more-left', !!found && found.previous >= 0);
+      element.toggleAttribute('data-more-right', !!found && found.next >= 0);
       setNeighbors((now) => (now?.previous === found?.previous && now?.next === found?.next ? now : found));
     };
     update();
@@ -112,8 +116,9 @@ export function BoardArrows({
     const element = board.current;
     const column = element && edges(element)[neighbors[direction]];
     if (!column) return;
+    const { from, to } = freeArea(element);
     element.scrollTo({
-      left: direction === 'previous' ? column.start : column.end - freeWidth(element),
+      left: direction === 'previous' ? column.start - from : column.end - to,
       behavior: reducedMotion() ? 'auto' : 'smooth',
     });
   };
