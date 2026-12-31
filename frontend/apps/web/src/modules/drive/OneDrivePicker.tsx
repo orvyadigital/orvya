@@ -135,6 +135,8 @@ function PickerModal({
       onClose={() => onDone([])}
       title={title}
       size="medium"
+      // Menos respiro entre o cabeçalho, a lista e o rodapé (31/12/2026, pedido do dono).
+      className="[&_[data-slot=modal-body]]:py-1!"
       footer={
         foldersOnly ? (
           <ModalActions
