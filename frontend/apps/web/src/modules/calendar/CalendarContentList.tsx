@@ -13,7 +13,8 @@ import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { Card } from '@orvya/ui/shadcn/card';
 import { cn } from '@orvya/ui/lib/utils';
 import { ActivityTypeIcon } from '@/components/ActivityTypeIcon';
-import { TYPE_COLOR, whenLabel, type Activity } from '@/modules/activities/api';
+import { useMembers } from '@/lib/lookups';
+import { TYPE_COLOR, responsibleName, whenLabel, type Activity } from '@/modules/activities/api';
 import { STATUS_COLOR, useStages } from '@/modules/crm/api';
 import { StatusLabel } from '@/modules/crm/StageBadge';
 
@@ -48,6 +49,7 @@ export function CalendarContentList({
 }) {
   const list = useRef<HTMLUListElement>(null);
   const { data: stages } = useStages();
+  const { name } = useMembers();
   const shown = items.some((a) => a.id === selected);
   // A escolhida fica à vista, sem rolar a página.
   useEffect(() => {
@@ -112,7 +114,9 @@ export function CalendarContentList({
                   >
                     {a.title}
                   </span>
-                  <span className="text-xs text-foreground/85">{whenLabel(a) || 'Sem data'}</span>
+                  <span className="text-xs [overflow-wrap:anywhere] text-foreground/85">
+                    {whenLabel(a) || 'Sem data'} · {responsibleName(a, name)}
+                  </span>
                   <span className="flex max-w-full flex-wrap gap-x-3 gap-y-1">
                     <StatusLabel
                       className="text-xs"

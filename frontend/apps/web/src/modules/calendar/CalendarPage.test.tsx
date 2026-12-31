@@ -199,6 +199,8 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
   toggle();
   // O período passa a ser o mês, e a primeira atividade já abre.
   const list = await screen.findByRole('list', { name: 'Atividades' });
+  // Depois da data, o responsável (aqui, sem o nome carregado).
+  expect(within(list).getAllByText(/ · —$/)).toHaveLength(2);
   expect(screen.getByRole('heading', { name: 'Calendário de conteúdo' })).toBeTruthy();
   // Abaixo do título, a barra fica só com ícones e sem as visualizações.
   const controls = within(screen.getByRole('group', { name: 'Controles do calendário' }));
