@@ -11,7 +11,7 @@ test('login adia gráficos e editor; as estatísticas carregam ao navegar', asyn
   expect(scripts.filter((url) => /\/(charts|RichText)-/.test(url))).toEqual([]);
   expect(await uiLogin(page, coordinator.email, coordinator.password)).toBe(200);
   await expect(page.getByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite), /, level: 1 })).toBeVisible();
-  await page.getByRole('link', { name: 'Agenda', exact: true }).first().click();
+  await page.getByRole('link', { name: 'Calendário', exact: true }).first().click();
   await page.getByRole('link', { name: 'Business Intelligence', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/dashboards\/overview/);
   await expect(page.getByRole('link', { name: 'Visão geral', exact: true })).toHaveAttribute('aria-current', 'page');

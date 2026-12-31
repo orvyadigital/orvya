@@ -329,7 +329,7 @@ export default function CalendarPage() {
             consultar as demais.
           </Banner>
         )}
-        <PageHeader title="Agenda" />
+        <PageHeader title="Calendário" />
         <EmptyState
           illustration="calendar"
           title="Gerencie todas as atividades do seu escritório"
@@ -350,7 +350,7 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader
-        title="Agenda"
+        title="Calendário"
         actions={
           <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
             <Dropdown
@@ -366,17 +366,17 @@ export default function CalendarPage() {
           visualização (Lista, Semana, Mês), o "Filtrar" (só ícone; atribuição, pessoas e situação) e o "Exibir" (tipos de
           atividade); ao lado, o período entre as setas; abaixo, os selos dos filtros ativos e as atividades. */}
       <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles da agenda">
+        <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles do calendário">
           {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
           <div className="page-toolbar">
             <Segmented<View>
-              ariaLabel="Visualização da agenda"
+              ariaLabel="Visualização do calendário"
               value={view}
               onChange={(v) => setParam({ view: v, status: null })}
               options={(Object.keys(VIEW_LABEL) as View[]).map((v) => ({ value: v, label: VIEW_LABEL[v] }))}
             />
             <FilterButton
-              title="Filtros da agenda"
+              title="Filtros do calendário"
               panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]"
               count={0}
             >

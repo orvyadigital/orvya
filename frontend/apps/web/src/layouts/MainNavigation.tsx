@@ -251,7 +251,7 @@ export function MainNavigation() {
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     calendar: {
       to: '/app/calendar?view=list',
-      label: 'Agenda',
+      label: 'Calendário',
       icon: <Icon name={APP_NAV_ICONS.calendar} />,
     },
     inbox,

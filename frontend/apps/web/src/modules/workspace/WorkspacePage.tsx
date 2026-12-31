@@ -173,7 +173,7 @@ function WorkspaceActivities() {
                   action={
                     !listId && (
                       <Button variant="link" onClick={() => navigate('/app/calendar?view=week')}>
-                        Ver a agenda da semana
+                        Ver o calendário da semana
                       </Button>
                     )
                   }

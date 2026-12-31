@@ -13,7 +13,7 @@ test.afterAll(async () => {
 
 for (const [name, path, ready] of [
   ['Área de trabalho', '/app/workspace', /^(Bom dia|Boa tarde|Boa noite), /],
-  ['Agenda', '/app/calendar', 'Agenda'],
+  ['Calendário', '/app/calendar', 'Calendário'],
 ] as const) {
   test(`axe: ${name} sem violações críticas`, async () => {
     const page = await coord.newPage();

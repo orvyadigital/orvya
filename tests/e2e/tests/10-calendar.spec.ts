@@ -109,7 +109,7 @@ test('filtros combinam (atribuição + tipos + status) e o vazio mostra a mensag
 
   // Os filtros da agenda ficam num só botão ("Filtrar", com a contagem), como nas listagens.
   const filters = page.getByRole('button', { name: /^Filtrar/ });
-  const panel = page.getByRole('dialog', { name: 'Filtros da agenda' });
+  const panel = page.getByRole('dialog', { name: 'Filtros do calendário' });
   // A situação padrão (a concluir) aparece como etiqueta do filtro em vigor.
   await expect(page.getByText('Situação: A concluir', { exact: true })).toBeVisible();
 
