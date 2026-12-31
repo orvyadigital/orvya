@@ -631,6 +631,27 @@ describe('envio de arquivos', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('o que demora a vir de outra fonte entra na lista que a tela tem quando chega', async () => {
+    let deliver = (_: File[]) => {};
+    const pick = () => new Promise<File[]>((resolve) => (deliver = resolve));
+    const source = { key: 'nuvem', label: 'Escolher na nuvem', icon: <Icon name="folder" />, pick };
+    function View() {
+      const [names, setNames] = useState<string[]>([]);
+      return (
+        <FileSourcesProvider value={[source]}>
+          <button onClick={() => setNames([...names, 'do Orvya'])}>Escolher no Orvya</button>
+          <FileDrop files={[]} onChange={(added) => setNames([...names, ...added.map((f) => f.name)])} />
+          <output>{names.join(', ')}</output>
+        </FileSourcesProvider>
+      );
+    }
+    render(<View />);
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher na nuvem' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher no Orvya' }));
+    deliver([new File(['a'], 'da nuvem.pdf')]);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('do Orvya, da nuvem.pdf'));
+  });
+
   it('em texto, as outras fontes ficam na linha da escolha, com o mesmo tamanho', () => {
     const source = { key: 'nuvem', label: 'Escolher na nuvem', icon: <Icon name="folder" />, pick: vi.fn() };
     render(

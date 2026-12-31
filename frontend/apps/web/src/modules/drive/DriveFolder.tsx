@@ -38,7 +38,7 @@ export function DriveFolder({ target, className }: { target: Target; className?:
       qc.setQueryData(key, data);
       toast.success(`Pasta ${data.folder.name} vinculada.`, { id });
     },
-    onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
+    onError: (e, _v, id) => drive.failed(e, id),
   });
   if (!drive.enabled || !query.data) return null;
   const { folder } = query.data;

@@ -35,6 +35,8 @@ export function PersonalAccountCard({
   children?: ReactNode;
 }) {
   const confirm = useConfirm();
+  // Há serviço que não informa o e-mail: quem diz se existe conta é a situação dela.
+  const exists = !!account?.status;
   const askDisconnect = async () => {
     const { title, message, run } = disconnect;
     if (await confirm({ title, message, confirmLabel: 'Desconectar' })) run();
@@ -45,12 +47,12 @@ export function PersonalAccountCard({
         {icon}
         <div className="min-w-0 flex-1">
           <p className="m-0 font-medium [overflow-wrap:anywhere]">
-            {account?.email ?? 'Nenhuma conta conectada'}
+            {exists ? account.email || account.name || 'Conta conectada' : 'Nenhuma conta conectada'}
           </p>
           <p className="m-0 text-sm text-muted-foreground">
             {account?.connected
               ? connectedText
-              : account?.email
+              : exists
                 ? 'O acesso venceu ou foi retirado. Conecte de novo.'
                 : 'Só você usa a conta que conectar.'}
           </p>
@@ -63,7 +65,7 @@ export function PersonalAccountCard({
               {connectLabel}
             </Button>
           )}
-          {account?.email && (
+          {exists && (
             <Button variant="outline" loading={disconnect.loading} onClick={() => void askDisconnect()}>
               Desconectar
             </Button>

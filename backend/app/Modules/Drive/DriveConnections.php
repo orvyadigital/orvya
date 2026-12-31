@@ -161,12 +161,15 @@ class DriveConnections
         ];
     }
 
-    /** Desconecta: retira o acesso no Google (se ele responder) e apaga os tokens. Pastas vinculadas e documentos ficam. */
+    /** Desconecta: retira o acesso no Google (se ele responder e a conta não servir a outro escritório) e apaga os tokens. Pastas vinculadas e documentos ficam. */
     public function disconnect(): array
     {
         $c = PersonalOauth::ownAccount() ? $this->connection() : null;
         if ($c) {
-            self::revoke($c);
+            // O Google retira a autorização da conta inteira: só quando nenhum outro escritório a usa.
+            if (! GoogleDriveConnection::admin()->where('email', $c->email)->where('status', 'ACTIVE')->where('id', '!=', $c->id)->exists()) {
+                self::revoke($c);
+            }
             $c->delete();
             $this->audit->log(['action' => 'drive.disconnect', 'entity' => 'GoogleDriveConnection', 'entityId' => $c->id, 'before' => ['email' => $c->email]]);
         }

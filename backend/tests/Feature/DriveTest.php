@@ -84,9 +84,9 @@ class DriveTest extends TestCase
         });
     }
 
-    private function connect(array $o): void
+    private function connect(array $o, string $email = 'ana@exemplo.com.br'): void
     {
-        GoogleDriveConnection::admin()->create(['tenantId' => $o['tenant']->id, 'userId' => $o['user']->id, 'email' => 'ana@exemplo.com.br', 'refreshTokenEnc' => Crypto::encrypt('renovacao'),
+        GoogleDriveConnection::admin()->create(['tenantId' => $o['tenant']->id, 'userId' => $o['user']->id, 'email' => $email, 'refreshTokenEnc' => Crypto::encrypt('renovacao'),
             'accessTokenEnc' => Crypto::encrypt('acesso'), 'accessTokenExpiresAt' => Carbon::now()->addHour()]);
     }
 
@@ -190,10 +190,15 @@ class DriveTest extends TestCase
 
     public function test_desconectar_apaga_os_tokens(): void
     {
-        $o = $this->createTenantWithOwner();
-        $this->connect($o);
+        [$o, $other] = [$this->createTenantWithOwner(), $this->createTenantWithOwner()];
+        $email = self::uid(8).'@exemplo.com.br';
+        $this->connect($o, $email);
+        $this->connect($other, $email);
+        // A mesma conta serve a outro escritório: retirar o acesso no Google derrubaria os dois.
         $o['client']->delete('/drive/connection')->assertOk()->assertJson(['connected' => false]);
         $this->assertSame(0, GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->count());
+        $this->assertSame([], $this->sent);
+        $other['client']->delete('/drive/connection')->assertOk()->assertJson(['connected' => false]);
         $this->assertStringEndsWith('/revoke', end($this->sent)->url());
     }
 

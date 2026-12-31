@@ -387,15 +387,12 @@ export function FileDrop({
   const [active, setActive] = useState(false);
   const [rejections, setRejections] = useState<string[]>([]);
   const sources = useFileSources();
-  // A escolha em outra fonte demora: o que chega entra na lista de agora, e não na do clique.
-  const latest = useRef(files);
-  latest.current = files;
   const pick = () => {
     if (!disabled) input.current?.click();
   };
   const add = (list: FileList | File[] | null) => {
     if (!list || disabled) return;
-    const accepted = multiple ? [...latest.current] : [];
+    const accepted = multiple ? [...files] : [];
     const rejected: string[] = [];
     let total = accepted.reduce((sum, item) => sum + item.size, 0);
     const rules =
@@ -436,6 +433,9 @@ export function FileDrop({
     setRejections(rejected);
     onChange(accepted);
   };
+  // A escolha em outra fonte demora: o que chega entra na lista de agora, e não na do clique.
+  const latestAdd = useRef(add);
+  latestAdd.current = add;
   return (
     <div
       data-slot="file-drop"
@@ -544,7 +544,7 @@ export function FileDrop({
               onClick={() =>
                 void source
                   .pick({ multiple, accept: accept ?? pickerAccept, asPdf })
-                  .then((picked) => picked.length && add(picked))
+                  .then((picked) => picked.length && latestAdd.current(picked))
               }
             >
               {source.icon}

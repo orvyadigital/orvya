@@ -56,10 +56,10 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
   const claude = useClaudeConnection().data;
   const chatgpt = useChatgptStatus().data;
 
-  const personal = (account?: { connected: boolean; email: string | null } | null): Status =>
+  const personal = (account?: { connected: boolean; status: string | null } | null): Status =>
     account?.connected
       ? { tone: 'success', label: 'Conectado' }
-      : account?.email
+      : account?.status
         ? { tone: 'danger', label: 'Reconexão necessária' }
         : null;
   const charges = (provider: string): Status => {

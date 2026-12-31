@@ -17,6 +17,8 @@ interface Saved {
   folder: string | null;
 }
 
+type ToastId = ReturnType<ReturnType<typeof useToast>['error']>;
+
 interface Drive {
   /** O Google Drive está ligado na plataforma: sem isso, nada dele aparece no app. */
   enabled: boolean;
@@ -32,6 +34,8 @@ interface Drive {
   save: (input: DriveSaveInput) => Promise<void>;
   /** Garante a conta conectada antes de uma ação. */
   ensure: () => Promise<boolean>;
+  /** Avisa que uma ação falhou (no aviso `id`, se já houver um) e oferece conectar de novo quando é esse o motivo. */
+  failed: (e: unknown, id?: ToastId) => void;
 }
 
 export const DRIVE_KEY = ['drive'];
@@ -47,6 +51,7 @@ const OFF: Drive = {
   pickFiles: async () => [],
   save: none,
   ensure: async () => false,
+  failed: () => undefined,
 };
 const DriveContext = createContext<Drive>(OFF);
 export const useDrive = () => useContext(DriveContext);
@@ -93,7 +98,7 @@ function Provider({ children }: { children: ReactNode }) {
 
   const drive = useMemo<Drive>(() => {
     const ensure = async () => current.current?.connected || (await connect());
-    const failed = (e: unknown, id?: ReturnType<typeof toast.error>) => {
+    const failed: Drive['failed'] = (e, id) => {
       if (needsConnection(e)) refresh();
       toast.error(errorMessage(e), {
         id,
@@ -115,6 +120,7 @@ function Provider({ children }: { children: ReactNode }) {
       connect,
       connecting,
       ensure,
+      failed,
       disconnect: async () => {
         try {
           qc.setQueryData(STATUS_KEY, await api.del<PersonalAccount>('/drive/connection'));
