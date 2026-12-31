@@ -436,33 +436,30 @@ function IdentityStep({
           </>
         )}
         <form noValidate className="flex flex-col gap-5" aria-labelledby="signup-title" onSubmit={submit}>
-          {/* Nome e celular lado a lado, para a etapa caber na tela sem rolagem. */}
-          <div className="access-pair">
-            <Field htmlFor="signup-name" label="Como você se chama?" required error={problems.name}>
-              <TextInput
-                ref={nameInput}
-                id="signup-name"
-                autoComplete="name"
-                autoFocus
-                placeholder="Nome e sobrenome"
-                maxLength={120}
-                value={draft.name}
-                onChange={(event) => {
-                  patch({ name: event.target.value });
-                  setProblems((current) => ({ ...current, name: undefined }));
-                }}
-              />
-            </Field>
-            <PhoneField
-              ref={phoneInput}
-              value={draft.phone}
-              error={problems.phone}
-              onChange={(phone) => {
-                patch({ phone });
-                setProblems((current) => ({ ...current, phone: undefined }));
+          <Field htmlFor="signup-name" label="Como você se chama?" required error={problems.name}>
+            <TextInput
+              ref={nameInput}
+              id="signup-name"
+              autoComplete="name"
+              autoFocus
+              placeholder="Nome e sobrenome"
+              maxLength={120}
+              value={draft.name}
+              onChange={(event) => {
+                patch({ name: event.target.value });
+                setProblems((current) => ({ ...current, name: undefined }));
               }}
             />
-          </div>
+          </Field>
+          <PhoneField
+            ref={phoneInput}
+            value={draft.phone}
+            error={problems.phone}
+            onChange={(phone) => {
+              patch({ phone });
+              setProblems((current) => ({ ...current, phone: undefined }));
+            }}
+          />
           <Field htmlFor="signup-email" label="Qual é o seu melhor e-mail?" required error={problems.email}>
             <TextInput
               ref={emailInput}
