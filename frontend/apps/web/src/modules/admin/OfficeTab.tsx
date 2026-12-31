@@ -71,7 +71,6 @@ const addressText = (a: Office['address']) =>
     : null;
 
 const LOGO_MAX_BYTES = 1024 * 1024;
-const LOGO_HINT = 'PNG, JPG ou GIF de até 1 MB, usado nos modelos em Word';
 /**
  * Logotipo do escritório, na primeira linha dos dados (30/12/2026, pedido do dono; antes, um bloco só dele): a imagem
  * pequena com Trocar e Remover ao lado. Entra no lugar de ${Logo_escritório} nos modelos em Word.
@@ -81,7 +80,6 @@ function OfficeLogo({ hasLogo }: { hasLogo: boolean }) {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
-  const hintId = useId();
   const [version, setVersion] = useState(() => Date.now());
   const upload = useMutation({
     mutationFn: (file: File) => {
@@ -117,13 +115,7 @@ function OfficeLogo({ hasLogo }: { hasLogo: boolean }) {
             alt="Logotipo do escritório"
             className="box-border h-10 max-w-44 min-w-0 rounded-md border border-border bg-white object-contain px-2 py-1"
           />
-          <CircleIconButton
-            size="icon-xs"
-            label="Trocar logotipo"
-            title={`Trocar logotipo (${LOGO_HINT})`}
-            loading={upload.isPending}
-            onClick={pick}
-          >
+          <CircleIconButton size="icon-xs" label="Trocar logotipo" loading={upload.isPending} onClick={pick}>
             <Icon name="upload" />
           </CircleIconButton>
           <CircleIconButton
@@ -147,18 +139,9 @@ function OfficeLogo({ hasLogo }: { hasLogo: boolean }) {
         </>
       ) : (
         <>
-          <Button
-            variant="outline"
-            size="xs"
-            aria-describedby={hintId}
-            loading={upload.isPending}
-            onClick={pick}
-          >
+          <Button variant="outline" size="xs" loading={upload.isPending} onClick={pick}>
             Enviar logotipo
           </Button>
-          <span id={hintId} className="text-xs text-muted-foreground">
-            {LOGO_HINT}
-          </span>
         </>
       )}
       <FileInput
