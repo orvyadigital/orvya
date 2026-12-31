@@ -100,6 +100,24 @@
     oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
     oia-abertura-cor 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
+/*
+ * Começo do chat (31/12/2026, pedido do dono): depois da abertura, o movimento se repete com 5 s de pausa. O ciclo tem 6,4 s:
+ * 1,4 s de movimento (até 22%) e o resto parado; sai da marca inteira, sem apagar.
+ */
+.captain-start-mark.oia[data-estado='abertura'] .oia-arco {
+  animation:
+    oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-repete 6.4s cubic-bezier(0.4, 0, 0.2, 1) 6.4s infinite;
+}
+.captain-start-mark.oia[data-estado='abertura'] .oia-arco:not(.oia-a1) {
+  animation:
+    oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-abertura-cor 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
+    oia-repete 6.4s cubic-bezier(0.4, 0, 0.2, 1) 6.4s infinite,
+    oia-repete-cor 6.4s cubic-bezier(0.4, 0, 0.2, 1) 6.4s infinite;
+}
 .oia[data-estado='abertura'] .oia-nome {
   animation: oia-abertura-nome 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
@@ -184,6 +202,30 @@
   82%,
   100% {
     fill: var(--oia-marca);
+  }
+}
+@keyframes oia-repete {
+  0%,
+  22%,
+  100% {
+    transform: none;
+  }
+  6% {
+    transform: translate(calc(var(--oia-x) * -7.17px), calc(var(--oia-y) * -7.17px));
+  }
+  14% {
+    transform: translate(calc(var(--oia-x) * 4.4px), calc(var(--oia-y) * 4.4px));
+  }
+}
+@keyframes oia-repete-cor {
+  0%,
+  20%,
+  100% {
+    fill: var(--oia-marca);
+  }
+  6%,
+  11% {
+    fill: var(--oia-destaque);
   }
 }
 @keyframes oia-abertura-nome {
