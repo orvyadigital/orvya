@@ -56,8 +56,11 @@ it('escolhe como as atividades aparecem, sem gravar os lugares que não mudaram'
   const put = vi.spyOn(api, 'put').mockResolvedValue({ widgetsConfig: {} } as never);
   const onDisplay = vi.fn();
   const onClose = open(CLASSIC_LAYOUT, true, onDisplay);
+  expect(screen.queryByRole('radio')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Exibição: Atividades de hoje' }));
   expect(screen.getByRole('radio', { name: 'Atividades de hoje' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(screen.getByRole('radio', { name: 'Calendário de conteúdo' }));
+  expect(screen.getByRole('button', { name: 'Exibição: Calendário de conteúdo' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(onDisplay).toHaveBeenCalledWith('content');
@@ -66,8 +69,9 @@ it('escolhe como as atividades aparecem, sem gravar os lugares que não mudaram'
 
 it('com as atividades ocultas, a exibição delas não é oferecida', () => {
   open(CLASSIC_LAYOUT);
+  expect(screen.getAllByRole('checkbox').at(-1)).toBe(screen.getByRole('checkbox', { name: 'Atividades' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Atividades' }));
-  expect(screen.queryByRole('radio')).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Exibição/ })).toBeNull();
 });
 
 it('sem acesso ao Financeiro, o bloco não é oferecido', () => {

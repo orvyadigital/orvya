@@ -17,7 +17,17 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Button, Checkbox, Icon, type IconName, Modal, RadioGroup, Select, useToast } from '@orvya/ui';
+import {
+  Button,
+  Checkbox,
+  Disclosure,
+  Icon,
+  type IconName,
+  Modal,
+  RadioGroup,
+  Select,
+  useToast,
+} from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { api, errorMessage } from '@/lib/api';
@@ -45,6 +55,8 @@ const BLOCK: Record<HomeBlock, { label: string; short: string }> = {
   activities: { label: 'Atividades', short: 'Atividades' },
   calendar: { label: 'Calendário', short: 'Calendário' },
 };
+/** A ordem na lista, com as atividades, que abrem as opções de exibição, no fim. A de `HOME_BLOCKS` é a da gravação. */
+const LISTED: HomeBlock[] = [...HOME_BLOCKS.filter((block) => block !== 'activities'), 'activities'];
 const BLOCK_ICON: Record<HomeBlock, IconName> = {
   summary: APP_NAV_ICONS.matters,
   finance: APP_NAV_ICONS.financial,
@@ -428,7 +440,7 @@ export function HomeBlocksModal({
       <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
         <div className="min-w-0">
           <ul className="m-0 flex list-none flex-col gap-4 p-0" aria-label="Blocos">
-            {HOME_BLOCKS.filter((block) => canFinance || block !== 'finance').map((block) => {
+            {LISTED.filter((block) => canFinance || block !== 'finance').map((block) => {
               const zone = zoneOf(layout, block);
               return (
                 <li key={block} className="flex min-w-0 flex-wrap items-center justify-between gap-3">
@@ -455,7 +467,10 @@ export function HomeBlocksModal({
                     )}
                   </div>
                   {zone && block === 'activities' && (
-                    <div className="w-full">
+                    <Disclosure
+                      className="w-full"
+                      title={`Exibição: ${DISPLAY_OPTIONS.find(({ value }) => value === view)?.label}`}
+                    >
                       <RadioGroup
                         variant="cards"
                         ariaLabel="Como mostrar as atividades"
@@ -463,7 +478,7 @@ export function HomeBlocksModal({
                         onChange={setView}
                         options={DISPLAY_OPTIONS}
                       />
-                    </div>
+                    </Disclosure>
                   )}
                 </li>
               );
