@@ -611,7 +611,7 @@ function MetaList({ children }: { children: ReactNode }) {
       className={cn(
         'm-0',
         inline
-          ? '-mx-2 flex max-w-2xl! flex-col'
+          ? '-mx-2 grid max-w-2xl! grid-cols-[max-content_minmax(0,1fr)] gap-x-6'
           : 'grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5',
       )}
     >
@@ -622,7 +622,7 @@ function MetaList({ children }: { children: ReactNode }) {
 
 /**
  * Um dado da atividade. Na janela, "Rótulo: valor" numa linha de 20 px da grade, com 2 px entre as linhas. Na página, o
- * ícone e o rótulo à esquerda e o valor à direita. O que se edita abre com o clique na linha inteira, que ganha a moldura
+ * ícone, o rótulo e, logo ao lado, o valor, todos na mesma coluna. O que se edita abre com o clique na linha inteira, que ganha a moldura
  * no hover: a área do botão do valor cobre a linha, e ele continua um só para o teclado e o leitor de tela.
  */
 function Meta({ label, children }: { label: string; children: ReactNode }) {
@@ -631,17 +631,16 @@ function Meta({ label, children }: { label: string; children: ReactNode }) {
     'm-0 flex min-h-5 min-w-0 flex-wrap items-center gap-2 text-sm [overflow-wrap:anywhere] text-foreground [&_button]:h-5 [&_button]:max-w-full [&_button]:whitespace-normal';
   if (inline)
     return (
-      <div className="relative flex min-h-8 items-center gap-3 rounded-lg border border-transparent px-2 py-1 has-[button[aria-expanded=true]]:border-border has-[button[aria-haspopup]]:hover:border-border">
+      <div className="relative col-span-2 grid min-h-8 grid-cols-subgrid items-center rounded-lg border border-transparent px-2 py-1 has-[button[aria-expanded=true]]:border-border has-[button[aria-haspopup]]:hover:border-border">
         <dt className="flex shrink-0 items-center gap-3 text-sm font-normal text-foreground">
           <Icon name={META_ICON[label] ?? 'info-circle'} className="shrink-0 text-muted-foreground" />
           {label}
         </dt>
-        {/* A linha inteira para o valor, senão ele quebra; sem o calendário e a seta dos campos, todos terminam na mesma
-            margem (a moldura no hover mostra os que se editam). */}
+        {/* Sem o calendário e a seta dos campos: a moldura no hover mostra os que se editam. */}
         <dd
           className={cn(
             value,
-            'flex-1 justify-end text-right text-foreground/85 [&_.badge-plain>[data-symbol]]:hidden! [&_button.badge-plain]:bg-transparent!',
+            'text-foreground/85 [&_.badge-plain>[data-symbol]]:hidden! [&_button.badge-plain]:bg-transparent!',
             '[&_button[aria-haspopup]]:after:absolute [&_button[aria-haspopup]]:after:inset-0 [&_button[aria-haspopup]]:after:rounded-lg',
           )}
         >
