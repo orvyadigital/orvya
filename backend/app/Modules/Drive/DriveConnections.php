@@ -9,7 +9,6 @@ use App\Core\Services\AuditService;
 use App\Core\Services\PersonalOauth;
 use App\Core\Support\Crypto;
 use App\Models\GoogleDriveConnection;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -68,7 +67,7 @@ class DriveConnections
     public function callback(array $q): string
     {
         return $this->oauth->complete(self::SERVICE, $q, $this->platform, function (array $creds, array $body, array $attempt): string {
-            $t = $this->token($creds, $body);
+            $t = $this->platform->exchange($creds, $body, self::reconnect());
             // A pessoa pode desmarcar o acesso ao Drive no consentimento: sem ele, a conexão não serve.
             if (! in_array(DrivePlatform::SCOPE, explode(' ', (string) ($t['scope'] ?? '')), true)) {
                 return 'sem-acesso';
@@ -89,24 +88,6 @@ class DriveConnections
         });
     }
 
-    /** @param array<string, string> $body @return array<string, mixed> */
-    private function token(array $creds, array $body): array
-    {
-        try {
-            $r = $this->platform->tokenRequest($creds, $body);
-        } catch (ConnectionException) {
-            throw Errors::upstream('Não foi possível falar com o Google Drive. Tente de novo em instantes.');
-        }
-        if (! $r->successful()) {
-            // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel.
-            throw in_array($r->json('error'), ['invalid_grant', 'unauthorized_client'], true)
-                ? self::reconnect()
-                : Errors::upstream('Não foi possível falar com o Google Drive. Tente de novo em instantes.');
-        }
-
-        return (array) $r->json();
-    }
-
     private function active(): GoogleDriveConnection
     {
         $this->credentials();
@@ -121,24 +102,9 @@ class DriveConnections
         return $c;
     }
 
-    private function accessToken(GoogleDriveConnection $c, bool $fresh = false): string
+    private function accessToken(GoogleDriveConnection $c, ?string $failed = null): string
     {
-        $current = ! $fresh && $c->accessTokenEnc && $c->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5)) ? Crypto::tryDecrypt($c->accessTokenEnc) : null;
-        if ($current !== null) {
-            return $current;
-        }
-        try {
-            $refresh = Crypto::tryDecrypt($c->refreshTokenEnc) ?? throw self::reconnect();
-            $t = $this->token($this->credentials(), ['grant_type' => 'refresh_token', 'refresh_token' => $refresh]);
-        } catch (AppError $e) {
-            if ($e->errorCode === 'DRIVE_RECONNECT') {
-                self::refused($c);
-            }
-            throw $e;
-        }
-        $c->update(PersonalOauth::tokens($t));
-
-        return (string) $t['access_token'];
+        return PersonalOauth::accessToken($c, fn (array $body) => $this->platform->exchange($this->credentials(), $body, self::reconnect()), self::reconnect(), $failed);
     }
 
     private static function reconnect(): AppError
@@ -146,18 +112,11 @@ class DriveConnections
         return Errors::rule('DRIVE_RECONNECT', 'Conecte o Google Drive de novo para continuar.');
     }
 
-    /** Acesso retirado na conta Google, ou vencido: a pessoa conecta de novo. Se ela já conectou outra vez nesse meio-tempo, a nova fica. */
-    private static function refused(GoogleDriveConnection $c): void
-    {
-        GoogleDriveConnection::query()->where('id', $c->id)->where('refreshTokenEnc', $c->refreshTokenEnc)
-            ->update(['status' => 'RECONNECT_REQUIRED', 'accessTokenEnc' => null]);
-    }
-
     public function client(): DriveClient
     {
         $c = $this->active();
 
-        return new DriveClient(fn (bool $fresh = false) => $this->accessToken($c, $fresh), static fn () => self::refused($c));
+        return new DriveClient(fn (?string $failed) => $this->accessToken($c, $failed), static fn () => PersonalOauth::refused($c));
     }
 
     /**

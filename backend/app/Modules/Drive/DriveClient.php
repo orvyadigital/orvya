@@ -18,7 +18,7 @@ final class DriveClient
     private const FIELDS = 'id,name,mimeType,size,webViewLink,trashed,capabilities(canDownload)';
 
     /**
-     * @param  \Closure(bool): string  $token  devolve o token de acesso; com `true`, um novo (o atual foi recusado)
+     * @param  \Closure(?string): string  $token  devolve um token de acesso válido; com o que foi recusado, um novo
      * @param  (\Closure(): void)|null  $refused  o Google recusou também o token novo: a conta precisa ser conectada de novo
      */
     public function __construct(private \Closure $token, private ?\Closure $refused = null) {}
@@ -31,9 +31,11 @@ final class DriveClient
     /** @param callable(PendingRequest): Response $send */
     private function send(callable $send, int $timeout = 20): Response
     {
-        foreach ([false, true] as $fresh) {
+        $token = null;
+        for ($try = 0; $try < 2; $try++) {
             try {
-                $r = $send(Http::withToken(($this->token)($fresh))->acceptJson()->timeout($timeout)->withOptions(['allow_redirects' => false]));
+                $token = ($this->token)($token);
+                $r = $send(Http::withToken($token)->acceptJson()->timeout($timeout)->withOptions(['allow_redirects' => false]));
             } catch (AppError $e) {
                 throw $e;
             } catch (Throwable) {

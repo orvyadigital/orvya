@@ -3,11 +3,14 @@
 namespace App\Core\Services;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Models\ChatgptConnection;
 use App\Models\GoogleDriveConnection;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -59,6 +62,39 @@ abstract class PersonalAppSettings
      * @return array{ok: bool, error?: string, code?: string}
      */
     abstract protected function check(array $creds): array;
+
+    /**
+     * Pedido ao endereço de tokens do serviço, com o aplicativo identificado.
+     *
+     * @param  array<string, string>  $c
+     * @param  array<string, string>  $body
+     */
+    abstract public function tokenRequest(array $c, array $body): Response;
+
+    /**
+     * Troca o código ou o token de renovação por tokens novos.
+     *
+     * @param  array<string, string>  $creds
+     * @param  array<string, string>  $body
+     * @param  AppError  $reconnect  o erro para quando o serviço recusa a conta
+     * @return array<string, mixed>
+     */
+    public function exchange(array $creds, array $body, AppError $reconnect): array
+    {
+        $unavailable = Errors::upstream('Não foi possível falar com o '.static::NAME.'. Tente de novo em instantes.');
+        try {
+            $r = $this->tokenRequest($creds, $body);
+        } catch (ConnectionException) {
+            throw $unavailable;
+        }
+        if (! $r->successful()) {
+            // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel.
+            $error = (string) $r->json('error');
+            throw in_array($error, ['invalid_grant', 'unauthorized_client'], true) || str_starts_with($error, 'refresh_token_') ? $reconnect : $unavailable;
+        }
+
+        return (array) $r->json();
+    }
 
     public static function redirectUri(): string
     {

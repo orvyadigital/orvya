@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Core\Context\Ctx;
+use App\Core\Errors\Errors;
+use App\Core\Services\PersonalOauth;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
 use App\Models\CaptainUsage;
@@ -37,6 +40,9 @@ class ChatgptTest extends TestCase
 
     /** @var list<Request> */
     private array $sent = [];
+
+    /** @var list<string> tokens de renovação usados */
+    private array $renewals = [];
 
     protected function setUp(): void
     {
@@ -189,6 +195,30 @@ class ChatgptTest extends TestCase
         ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenEnc' => self::unreadableSecret(), 'refreshTokenEnc' => self::unreadableSecret()]);
         $o['client']->get('/chatgpt/models')->assertStatus(422)->assertJsonPath('error.code', 'CHATGPT_RECONNECT');
         $o['client']->get('/chatgpt/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+    }
+
+    public function test_duas_acoes_ao_mesmo_tempo_renovam_uma_vez_e_a_conexao_refeita_fica(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        $row = static fn () => ChatgptConnection::query()->where('tenantId', $o['tenant']->id);
+        ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+        Ctx::runAsTenant($o['tenant']->id, function () use ($row) {
+            [$a, $b] = [$row()->sole(), $row()->sole()];
+            $renew = function (array $body) {
+                $this->renewals[] = $body['refresh_token'];
+
+                return ['access_token' => 'novo', 'refresh_token' => 'renovacao-2', 'expires_in' => 3600];
+            };
+            $reconnect = Errors::rule('CHATGPT_RECONNECT', 'Conecte de novo.');
+            $this->assertSame(['novo', 'novo'], [PersonalOauth::accessToken($a, $renew, $reconnect), PersonalOauth::accessToken($b, $renew, $reconnect)]);
+            $this->assertSame(['renovacao'], $this->renewals);
+
+            // A recusa de um token antigo não derruba a conexão feita depois dele.
+            $row()->update(['refreshTokenEnc' => Crypto::encrypt('de outra conexão')]);
+            PersonalOauth::refused($a);
+            $this->assertSame('ACTIVE', $row()->sole()->status);
+        });
     }
 
     public function test_escolhe_so_um_modelo_do_plano(): void

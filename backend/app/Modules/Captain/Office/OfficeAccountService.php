@@ -8,6 +8,7 @@ use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\FeatureAccess;
 use App\Core\Services\MailTemplates;
+use App\Core\Services\PersonalOauth;
 use App\Models\CaptainAccount;
 use App\Models\CaptainUsage;
 use App\Models\ChatgptConnection;
@@ -354,7 +355,7 @@ class OfficeAccountService
         } catch (OfficeLlmException $e) {
             $this->record($a, $feature, $task, $model, $route, $e->usage, error: $e->getMessage());
             if ($e->kind === 'AUTH') {
-                $this->chatgpt->refused($c);
+                PersonalOauth::refused($c);
             }
             throw match ($e->kind) {
                 'AUTH' => Errors::rule('CHATGPT_RECONNECT', (string) $e->userMessage),

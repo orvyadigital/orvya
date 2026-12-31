@@ -10,6 +10,8 @@ use App\Models\ChatgptConnection;
 use App\Models\GoogleDriveConnection;
 use App\Models\Membership;
 use App\Models\Session;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -135,6 +137,54 @@ final class PersonalOauth
         return [
             'accessTokenEnc' => Crypto::encrypt((string) $t['access_token']), 'accessTokenExpiresAt' => Carbon::now()->addSeconds((int) ($t['expires_in'] ?? 3000)),
         ] + (is_string($t['refresh_token'] ?? null) ? ['refreshTokenEnc' => Crypto::encrypt($t['refresh_token'])] : []);
+    }
+
+    /**
+     * Token de acesso válido da conexão, renovado quando faltam cinco minutos. O de renovação pode ser trocado a cada uso, e
+     * o antigo deixa de valer: uma renovação por vez, e quem esperou lê o que a outra gravou.
+     *
+     * @param  \Closure(array<string, string>): array<string, mixed>  $renew  troca o corpo do pedido por tokens novos
+     * @param  AppError  $reconnect  o erro do serviço para "conecte de novo": com ele, a conexão fica marcada
+     * @param  ?string  $failed  o token que o serviço acabou de recusar, que não volta a ser usado
+     */
+    public static function accessToken(ChatgptConnection|GoogleDriveConnection $c, \Closure $renew, AppError $reconnect, ?string $failed = null): string
+    {
+        $current = static function () use ($c, $failed): ?string {
+            $token = $c->accessTokenEnc && $c->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5)) ? Crypto::tryDecrypt($c->accessTokenEnc) : null;
+
+            return $token !== $failed ? $token : null;
+        };
+
+        try {
+            return $current() ?? Cache::lock("orvya:oauth-pessoal:renovar:{$c->id}", 40)->block(20, static function () use ($c, $renew, $reconnect, $current): string {
+                $c->refresh();
+                if (($token = $current()) !== null) {
+                    return $token;
+                }
+                try {
+                    $t = $renew(['grant_type' => 'refresh_token', 'refresh_token' => Crypto::tryDecrypt($c->refreshTokenEnc) ?? throw $reconnect]);
+                } catch (AppError $e) {
+                    if ($e->errorCode === $reconnect->errorCode) {
+                        self::refused($c);
+                    }
+                    throw $e;
+                }
+                $c->update(self::tokens($t));
+
+                return (string) $t['access_token'];
+            });
+        } catch (LockTimeoutException) {
+            throw Errors::upstream('A sua conta demorou a responder. Tente de novo em instantes.');
+        } catch (ModelNotFoundException) {
+            // Desconectada enquanto a ação esperava.
+            throw $reconnect;
+        }
+    }
+
+    /** O serviço recusou a conta (acesso retirado ou vencido): a pessoa conecta de novo. Se ela já conectou outra vez nesse meio-tempo, a nova fica. */
+    public static function refused(ChatgptConnection|GoogleDriveConnection $c): void
+    {
+        $c::query()->where('id', $c->id)->where('refreshTokenEnc', $c->refreshTokenEnc)->update(['status' => 'RECONNECT_REQUIRED', 'accessTokenEnc' => null]);
     }
 
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string} */
