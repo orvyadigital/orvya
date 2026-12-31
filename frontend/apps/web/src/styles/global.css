@@ -905,8 +905,9 @@ button[aria-current='date']:hover {
     > :is([data-slot='button'], .group\/button)
 ):not([data-size^='icon'], [data-size='inline']) {
   height: var(--control-h-sm);
-  padding-inline: 0.75rem;
-  border-radius: var(--identity-radius-control);
+  padding-inline: 1rem;
+  /* Em pílula, como os demais botões compactos (31/12/2026, pedido do dono). */
+  border-radius: 999px;
   font-weight: 400;
 }
 :is(

@@ -96,6 +96,15 @@
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
+/* Primário e destrutivo compactos ("Salvar", "Excluir"): em pílula, com a cor de sempre (31/12/2026, pedido do dono). Os
+   grandes (`lg`) seguem com o raio dos controles. */
+:is([data-slot='button'], .group\/button):is([data-variant='default'], [data-variant='destructive']):is(
+    [data-size='xs'],
+    [data-size='sm']
+  ) {
+  border-radius: 999px;
+}
+
 /* Neutros com texto ("Alterar", "Informar", "Exportar"): em pílula, com o fundo branco e a borda cinza-clara (31/12/2026,
    pedido do dono; antes, cinza claro sem borda). Os filtros (`filter`) e a paginação seguem no cinza. */
 :is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):not(
@@ -125,13 +134,11 @@
   --modal-secondary-border: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
   --modal-secondary-bg: transparent;
   --modal-secondary-hover: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
-  --modal-secondary-radius: var(--identity-radius-control);
 }
 /* Painel de filtros: o "Cancelar" segue no cinza, como o botão Filtrar. */
 [data-filter-panel] {
   --modal-secondary-border: transparent;
   --modal-secondary-bg: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
-  --modal-secondary-radius: var(--identity-radius-control);
 }
 /* Ações secundárias desses grupos ("Cancelar", "Fechar"): nas páginas,
    a pílula branca acima; nos modais e no painel de filtros, o que as variáveis dizem. */
@@ -146,7 +153,6 @@
     [data-variant='cancel']
   ):not([data-size^='icon'], [data-size='inline']) {
   border-color: var(--modal-secondary-border, var(--border));
-  border-radius: var(--modal-secondary-radius, 999px);
   background: var(--modal-secondary-bg, var(--card));
   color: var(--foreground);
   box-shadow: none;
