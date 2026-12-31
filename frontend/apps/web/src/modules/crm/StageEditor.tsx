@@ -28,7 +28,7 @@ export function StageEditor({
       trigger={(props) => (
         <Badge
           tone="neutral"
-          className={cn('max-w-full rounded-md font-semibold outline-0', tagBadgeClass(stage.color))}
+          className={cn('max-w-full rounded-full font-semibold outline-0', tagBadgeClass(stage.color))}
           asChild
         >
           <button type="button" {...props} aria-label={`Alterar status (atual: ${stage.name})`}>

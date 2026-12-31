@@ -8,7 +8,7 @@ export function StageBadge({ stage, className }: { stage: Stage; className?: str
   return (
     <Badge
       tone="neutral"
-      className={cn('max-w-full rounded-md font-semibold outline-0', tagBadgeClass(stage.color), className)}
+      className={cn('max-w-full rounded-full font-semibold outline-0', tagBadgeClass(stage.color), className)}
     >
       <span className="truncate">{stage.name}</span>
     </Badge>

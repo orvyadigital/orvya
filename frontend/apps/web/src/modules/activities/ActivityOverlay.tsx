@@ -80,7 +80,7 @@ const toolbarClass =
 
 /** "Atrasada" no desenho do selo do status, com o fundo vermelho. */
 const OverdueBadge = () => (
-  <Badge tone="danger" solid className="min-h-6 rounded-md font-semibold uppercase!">
+  <Badge tone="danger" solid className="min-h-6 rounded-full font-semibold uppercase!">
     Atrasada
   </Badge>
 );
