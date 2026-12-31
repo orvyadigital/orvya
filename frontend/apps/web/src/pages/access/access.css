@@ -1,8 +1,8 @@
 /*
  * Telas de acesso (entrar, criar conta, recuperar a senha, convite, configuração inicial, instalação e páginas fora do
  * app) no layout do login da RD Station (31/12/2026, pedido do dono), medido em accounts.rdstation.com: topo branco de
- * 64 px, banner à esquerda (metade da tela menos 16 px), fundo branco (lá, cinza) e, no centro da direita, a coluna de 412 px com a
- * pergunta e o botão claro, o cartão branco (cantos de 16 px, respiro de 24 px, 16 no celular) e os links. Campos, botões,
+ * 64 px, banner à esquerda (metade da tela menos 16 px), fundo branco (lá, cinza) e, no centro da direita, a coluna de 412 px com o
+ * cartão branco (cantos de 16 px, respiro de 24 px, 16 no celular) e, embaixo (lá, em cima), a pergunta e o botão claro. Campos, botões,
  * avisos, fonte e cores são os mesmos das telas internas.
  */
 .access-page {
@@ -67,12 +67,12 @@
   max-width: 47rem;
 }
 
-/* Acima do cartão: a pergunta na metade esquerda e, na direita, o botão em pílula branca com borda cinza-clara; no celular, um embaixo do outro. */
+/* Abaixo do cartão: a pergunta na metade esquerda e, na direita, o botão em pílula branca com borda cinza-clara; no celular, um embaixo do outro. */
 .access-prompt {
   display: grid;
   grid-template-columns: 1fr 1fr;
   place-items: center;
-  margin: 0;
+  margin: 0.5rem 0 0;
   font-size: var(--text-base);
   line-height: 1.5rem;
   text-align: center;

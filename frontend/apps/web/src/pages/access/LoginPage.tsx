@@ -18,7 +18,7 @@ type Problems = { email?: string; password?: string; form?: string };
 /**
  * Entrar: título, e-mail e senha com rótulos visíveis, "Entrar" e a recuperação da senha; quando ligado no Super Admin,
  * o Google e, com o Services ID configurado, a Apple (só contas já ligadas ao ID Apple). O cadastro fica na frase com
- * botão acima do cartão. Sem o mural de notícias.
+ * botão abaixo do cartão. Sem o mural de notícias.
  */
 export default function LoginPage() {
   // Quem chega pelo "Entrar" de um anúncio e cria a conta pelo Google leva a origem do acesso (lib/origin).

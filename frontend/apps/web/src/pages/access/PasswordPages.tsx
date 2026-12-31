@@ -18,7 +18,7 @@ import { PREVIEW_EMAIL, useAccessPreview, type AccessPreviewScreen } from './acc
 type ResetRequest = PasswordResetChallenge & { email: string };
 type NewPassword = { password: string; confirm: string };
 
-/** "Lembrou a senha? Entrar", acima do cartão; na prévia do Super Admin, passa para a tela de login da prévia. */
+/** "Lembrou a senha? Entrar", abaixo do cartão; na prévia do Super Admin, passa para a tela de login da prévia. */
 function LoginPrompt() {
   const preview = useAccessPreview();
   return (

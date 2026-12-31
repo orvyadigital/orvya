@@ -95,7 +95,7 @@ const phoneProblem = (phone: string) => {
   return parsed.success ? undefined : (parsed.error.issues[0]?.message ?? 'Informe um celular válido.');
 };
 
-/** "Já tem uma conta? Entrar", acima do cartão em todas as etapas do cadastro. */
+/** "Já tem uma conta? Entrar", abaixo do cartão em todas as etapas do cadastro. */
 function SignInPrompt() {
   const preview = useAccessPreview();
   return (

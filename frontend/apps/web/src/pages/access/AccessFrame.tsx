@@ -10,8 +10,8 @@ import './access.css';
 
 /**
  * Página de acesso no layout do login da RD Station (31/12/2026, pedido do dono), com os componentes, a fonte e as cores
- * do Orvya: faixa branca com a marca no topo; embaixo, o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, a
- * frase com o botão para a outra tela (`prompt`, com `AccessPrompt`), o cartão branco e a assinatura. Nas telas
+ * do Orvya: faixa branca com a marca no topo; embaixo, o banner à esquerda (`AccessBanner`) e, à direita, sobre o branco, o
+ * cartão, a frase com o botão para a outra tela (`prompt`, com `AccessPrompt`) e a assinatura. Nas telas
  * estreitas fica só a coluna do cartão; a instalação (`xwide`) não tem banner.
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
  * site.
@@ -24,7 +24,7 @@ export function AccessPage({
   legal,
 }: {
   children: ReactNode;
-  /** Frase e botão acima do cartão ("Ainda não tem uma conta?"). */
+  /** Frase e botão abaixo do cartão ("Ainda não tem uma conta?"). */
   prompt?: ReactNode;
   size?: 'base' | 'xwide';
   brand?: AccessBrandTarget;
@@ -50,8 +50,8 @@ export function AccessPage({
           {size === 'base' && <AccessBanner />}
           <main id="conteudo" tabIndex={-1} className="access-main">
             <div className="access-column" data-size={size}>
-              {prompt}
               {children}
+              {prompt}
               <AccessFooter legal={legal} />
             </div>
           </main>
@@ -73,7 +73,7 @@ export function AccessHeader({ brand, end }: { brand: AccessBrandTarget; end?: R
   );
 }
 
-/** Acima do cartão: a pergunta e, ao lado, o botão claro que leva à outra tela ("Já tem uma conta?" e "Entrar"). */
+/** Abaixo do cartão: a pergunta e, ao lado, o botão claro que leva à outra tela ("Já tem uma conta?" e "Entrar"). */
 export function AccessPrompt({
   text,
   to,
