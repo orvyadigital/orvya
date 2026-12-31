@@ -39,6 +39,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '@orvya/ui/shadcn/sidebar';
+import { PinIcon } from '@/components/PinIcon';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { useLiveEvents } from '@/modules/alerts/live';
@@ -550,7 +551,7 @@ export function MainNavigation() {
         {step(1, 'Mover para baixo', 'arrow-down')}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => unpin(key)}>
-          <Icon name="pin-off" aria-hidden />
+          <PinIcon pinned={false} />
           Desafixar do menu
         </DropdownMenuItem>
       </RowOptions>
@@ -664,11 +665,7 @@ export function MainNavigation() {
         }}
       >
         {text && <span className="min-w-0 truncate">{label}</span>}
-        <Icon
-          name={pinned ? 'pin' : 'pin-off'}
-          aria-hidden
-          className={cn('size-4! text-foreground', pinned && '[&_svg]:fill-current')}
-        />
+        <PinIcon pinned={pinned} className="size-4.5! text-foreground" />
       </DropdownMenuItem>
     );
   };
