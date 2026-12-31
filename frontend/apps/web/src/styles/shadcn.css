@@ -1,5 +1,5 @@
-/* Preset shadcn com a tipografia Inter em todo o app (desde 17/12/2026 ~15:23 UTC, a pedido do dono) e os ícones
-   Lucide. */
+/* Preset shadcn com a tipografia Inter no texto (desde 17/12/2026), a Bricolage Grotesque nos títulos (desde
+   31/12/2026), a pedido do dono, e os ícones Lucide. */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
@@ -532,8 +532,8 @@
   [role='heading'] {
     font-weight: 600;
   }
-  /* Letra dos títulos (--font-heading, token font-family-heading), no app e no Super Admin: a HubSpot Sans desde
-     16/12/2026, a mesma do texto (antes a Plus Jakarta Sans, desde 10/12/2026). Vale para os títulos em h1–h6 e para os títulos dos componentes
+  /* Letra dos títulos (--font-heading, token font-family-heading), no app e no Super Admin: a Bricolage
+     Grotesque desde 31/12/2026, a pedido do dono (antes, a mesma do texto). Vale para os títulos em h1–h6 e para os títulos dos componentes
      (modais, painéis, cartões, cabeçalho da página, seções e estados vazios). Com :where, uma classe da tela ainda vence. */
   :where(
     h1,
@@ -557,7 +557,7 @@
   :where(legend) {
     font-weight: 500;
   }
-  /* Títulos e destaques (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
+  /* Títulos (classe font-heading), com o espaçamento de -1% da escala tipográfica da marca. */
   :where(.font-heading) {
     letter-spacing: -0.01em;
   }
@@ -716,4 +716,10 @@
   :is([data-sidebar='trigger'], [data-slot='button']):hover {
   background-color: var(--sa-sidebar-hover);
   color: var(--identity-primary-foreground);
+}
+
+/* Valores em destaque (preços, indicadores) usam font-heading com tabular-nums: seguem na letra do texto, porque a dos
+   títulos é só para títulos. Fora das camadas, para vencer a utilitária. */
+.font-heading.tabular-nums:not(h1, h2, h3, h4, h5, h6) {
+  font-family: var(--font-sans);
 }
