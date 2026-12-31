@@ -56,25 +56,25 @@ import { cn } from '@orvya/ui/lib/utils';
 
 import { AddActionButton } from '@/components/AddButton';
 /* Classes compartilhadas da agenda (doc 01 §3.4; doc 02 §4.17; screenshot 12). */
-/** Fundo claro com a cor do tipo da atividade (`--type-color`) e faixa à esquerda. */
 /** Borda ao redor da grade da semana e do mês; o cabeçalho com a data e as setas fica de fora. */
 const gridFrame = 'overflow-hidden rounded-none border border-border';
+/** Fundo claro com a cor do tipo da atividade (`--type-color`) e borda de 1,5 px num cinza mais claro que o da grade. */
 const typeTint =
-  'border-l-[3px] border-l-[var(--type-color)] bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))]';
+  'border-[1.5px]! border-solid border-[color-mix(in_srgb,var(--border)_60%,var(--background))]! bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))]';
 /** Atividade sem horário (linha "Dia todo" e mês). */
 /** Hover das atividades: mantém o fundo da cor do tipo, um pouco mais escuro. */
 const chipHover =
   'hover:brightness-[0.97] hover:bg-[color-mix(in_srgb,var(--type-color)_15%,var(--background))] hover:text-foreground dark:hover:bg-muted/50';
 const chipEv = cn(
-  'block h-auto w-full justify-start overflow-hidden rounded-sm px-2 py-0.5 text-left text-xs text-ellipsis whitespace-nowrap text-foreground md:text-sm',
+  'block h-auto w-full justify-start overflow-hidden px-2.5 py-0.5 text-left text-xs text-ellipsis whitespace-nowrap text-foreground md:text-sm',
   chipHover,
   typeTint,
 );
 /**
- * Atividade no mês e no "Dia todo" do dia e da semana: etiqueta de cantos levemente arredondados (6 px, desde 28/11/2026;
- * antes, pílula), sem a faixa lateral, com texto menor.
+ * Atividade no mês e no "Dia todo" do dia e da semana: pílula com borda cinza-clara (31/12/2026, pedido do dono; antes,
+ * cantos de 6 px, sem borda), com texto menor.
  */
-const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-md border-l-0 py-1 text-xs md:text-xs');
+const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-full! py-1 text-xs md:text-xs');
 const strike = 'text-muted-foreground line-through';
 /** Concluída/cancelada aparece só riscada na grade: o texto oculto leva a situação ao nome acessível. */
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) =>
@@ -911,7 +911,8 @@ function TimeGrid({
                         'absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]',
                         chipHover,
                         typeTint,
-                        'rounded-md border-l-0 px-2 py-1 text-xs text-foreground',
+                        // 16 px: a de meia hora vira pílula e a mais alta continua um cartão.
+                        'rounded-[16px]! px-2.5 py-1 text-xs text-foreground',
                         p.a.status !== 'OPEN' && strike,
                       )}
                       style={
