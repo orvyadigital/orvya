@@ -68,7 +68,7 @@ export function CalendarSidePanel({
         'shrink-0 overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
         !(open && content) && 'max-xl:hidden',
         content && 'xl:sticky xl:top-[calc(var(--shell-top-offset)+var(--shell-header-h)+1rem)]',
-        !open ? 'invisible w-0 opacity-0' : content ? 'w-full xl:w-86' : 'w-62',
+        !open ? 'invisible w-0 opacity-0' : content ? 'w-full xl:w-91' : 'w-62',
       )}
     >
       {content ? (
