@@ -536,7 +536,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
   const reminder = a && a.type !== 'RECORD' ? <ActivityReminderButton activity={a} /> : undefined;
   if (inline)
     return (
-      <Card role="region" aria-label={label} className="min-w-0 gap-0 py-0">
+      <Card role="region" aria-label={label} data-activity-inline="" className="min-w-0 gap-0 py-0">
         {a && (
           <div className="flex min-w-0 flex-col gap-2 p-4 sm:px-6 sm:pt-5">
             <div>

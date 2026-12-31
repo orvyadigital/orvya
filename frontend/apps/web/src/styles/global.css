@@ -1026,7 +1026,7 @@ button[aria-current='date']:hover {
   color: var(--primary);
   font-weight: 400;
 }
-:is([data-slot='dialog-content'], [data-slot='drawer-content']) .activity-title {
+:is([data-slot='dialog-content'], [data-slot='drawer-content'], [data-activity-inline]) .activity-title {
   color: var(--foreground);
 }
 /* Atividades da agenda (semana e mês): título na cor do texto (preto) e no peso 500, desde 29/11/2026. As concluídas e
