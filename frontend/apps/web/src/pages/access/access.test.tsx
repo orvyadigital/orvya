@@ -169,7 +169,7 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
   fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
-  fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999991234' } });
+  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), { target: { value: '45999991234' } });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'De 51 a 150 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'Senha@2026' } });
@@ -235,13 +235,13 @@ it('celular recusado pela API volta à etapa da identidade com o aviso', async (
   fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
-  fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999991234' } });
+  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), { target: { value: '45999991234' } });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Até 50 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'abc123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Começar meu teste grátis' }));
   expect(await screen.findByText('Informe um celular válido com DDD, como (45) 99999-9999.')).toBeTruthy();
-  expect((screen.getByLabelText(/Celular com DDD/) as HTMLInputElement).value).toBe('(45) 99999-1234');
+  expect((screen.getByLabelText(/^Qual seu celular com DDD\?/) as HTMLInputElement).value).toBe('(45) 99999-1234');
 });
 
 it('celular em branco não vai no cadastro e o número digitado torto trava antes do envio', async () => {
@@ -252,10 +252,10 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
   fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
-  fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '45999' } });
+  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), { target: { value: '45999' } });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   expect(await screen.findByText('Informe um celular válido com DDD, como (45) 99999-9999.')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText(/Celular com DDD/), { target: { value: '' } });
+  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), { target: { value: '' } });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Até 50 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'Senha@2026' } });

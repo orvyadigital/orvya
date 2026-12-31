@@ -535,7 +535,7 @@ const PhoneField = forwardRef<
   { value: string; error?: string; onChange: (value: string) => void }
 >(function PhoneField({ value, error, onChange }, ref) {
   return (
-    <Field htmlFor="signup-phone" label="Celular com DDD" error={error}>
+    <Field htmlFor="signup-phone" label="Qual seu celular com DDD?" error={error}>
       <MaskedInput
         ref={ref}
         id="signup-phone"
