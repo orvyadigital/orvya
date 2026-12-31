@@ -36,23 +36,11 @@ function read(board: HTMLElement): Neighbors | null {
   };
 }
 
-/** A opacidade da seta com o mouse longe e a distância, em px, em que ela começa a ficar mais nítida. */
-const REST = 0.35;
-const REACH = 200;
-
-/** A opacidade pela distância do ponteiro à seta: 1 em cima dela, `REST` a partir de `REACH`. */
-function nearness(button: HTMLElement, x: number, y: number) {
-  const { left, right, top, bottom } = button.getBoundingClientRect();
-  const distance = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom));
-  return 1 - (1 - REST) * Math.min(distance / REACH, 1);
-}
-
 /**
  * Setas do Kanban (31/12/2026, pedido do dono), uma de cada lado do quadro, a meia altura, na margem da página: só o ícone,
- * em cinza-escuro e meio transparente, mais nítido conforme o mouse se aproxima e opaco com ele em cima. Cada uma traz
- * inteira para a tela a coluna que vem daquele lado, com o nome e o total dela na dica. As duas ficam sempre à vista enquanto
- * as colunas não cabem na tela; na ponta, a daquele lado não faz nada. O quadro continua rolando pelo toque, pela roda do
- * mouse e pelo teclado; a barra do navegador fica escondida nele.
+ * em cinza-escuro. Cada uma traz inteira para a tela a coluna que vem daquele lado, com o nome e o total dela na dica, e só
+ * aparece enquanto há uma. O quadro continua rolando pelo toque, pela roda do mouse e pelo teclado; a barra do navegador fica
+ * escondida nele.
  */
 export function BoardArrows({
   board,
@@ -64,7 +52,6 @@ export function BoardArrows({
   const [neighbors, setNeighbors] = useState<Neighbors | null>(null);
   const buttons = useRef<Record<Direction, HTMLButtonElement | null>>({ previous: null, next: null });
   const order = columns.map(({ stage }) => stage.id).join();
-  const shown = !!neighbors;
 
   useEffect(() => {
     const element = board.current;
@@ -74,6 +61,10 @@ export function BoardArrows({
       // O degradê de cada lado do quadro (CrmPage) só aparece com mais colunas daquele lado.
       element.toggleAttribute('data-more-left', !!found && found.previous >= 0);
       element.toggleAttribute('data-more-right', !!found && found.next >= 0);
+      // A seta que vai sumir passa o foco ao quadro, que também rola pelo teclado.
+      for (const direction of DIRECTIONS)
+        if ((found?.[direction] ?? -1) < 0 && buttons.current[direction]?.matches(':focus'))
+          element.focus({ preventScroll: true });
       setNeighbors((now) => (now?.previous === found?.previous && now?.next === found?.next ? now : found));
     };
     update();
@@ -87,28 +78,6 @@ export function BoardArrows({
       observer.disconnect();
     };
   }, [board, order]);
-
-  // Direto no estilo do botão: o quadro não é desenhado de novo a cada movimento do mouse.
-  useEffect(() => {
-    if (!shown) return;
-    const paint = (opacityOf: (button: HTMLElement) => number) => {
-      for (const direction of DIRECTIONS) {
-        const button = buttons.current[direction];
-        if (button) button.style.setProperty('--near', opacityOf(button).toFixed(2));
-      }
-    };
-    const move = (event: PointerEvent) => {
-      if (event.pointerType !== 'touch') paint((button) => nearness(button, event.clientX, event.clientY));
-    };
-    const leave = () => paint(() => REST);
-    const page = document.documentElement;
-    window.addEventListener('pointermove', move, { passive: true });
-    page.addEventListener('pointerleave', leave);
-    return () => {
-      window.removeEventListener('pointermove', move);
-      page.removeEventListener('pointerleave', leave);
-    };
-  }, [shown]);
 
   if (!neighbors) return null;
 
@@ -125,8 +94,8 @@ export function BoardArrows({
 
   return DIRECTIONS.map((direction) => {
     const column = columns[neighbors[direction]];
+    if (!column) return null;
     const previous = direction === 'previous';
-    const action = previous ? 'Coluna anterior' : 'Próxima coluna';
     return (
       // Quem posiciona é a faixa, que não recebe o ponteiro: os cartões embaixo dela continuam clicáveis.
       <div
@@ -140,15 +109,8 @@ export function BoardArrows({
           ref={(button) => {
             buttons.current[direction] = button;
           }}
-          label={column ? `${action}: ${column.stage.name}, ${column.total.toLocaleString('pt-BR')}` : action}
-          // Na ponta, o botão continua no lugar e com o foco do teclado.
-          aria-disabled={!column || undefined}
-          className={cn(
-            'no-fill pointer-events-auto h-20! w-10! border-0 bg-transparent! p-0 text-foreground transition-opacity duration-150 hover:bg-transparent! active:bg-transparent! [&_:is(svg,[data-symbol])]:size-10!',
-            column
-              ? 'opacity-(--near,0.35)! focus-visible:opacity-100! pointer-coarse:opacity-60!'
-              : 'cursor-default opacity-35!',
-          )}
+          label={`${previous ? 'Coluna anterior' : 'Próxima coluna'}: ${column.stage.name}, ${column.total.toLocaleString('pt-BR')}`}
+          className="no-fill pointer-events-auto h-20! w-10! border-0 bg-transparent! p-0 text-foreground hover:bg-transparent! active:bg-transparent! [&_:is(svg,[data-symbol])]:size-10!"
           onClick={() => goTo(direction)}
         >
           <Icon name={previous ? 'angle-left' : 'angle-right'} />
