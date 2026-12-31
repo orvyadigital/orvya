@@ -143,6 +143,12 @@ export function ActivityAttachments({
     upload.mutate(files);
   };
   const locked = disabled || upload.isPending || remove.isPending || link.isPending || unlink.isPending;
+  const orvya = (
+    <Button variant="link" className={`${tabAction} [&_svg]:size-3!`} disabled={locked} onClick={() => setPicking(true)}>
+      <LogoSymbol size={12} />
+      Documento no Orvya
+    </Button>
+  );
   return (
     <section aria-label="Anexos da atividade" className={tabStack}>
       {/* "Enviar do computador" fica entre as abas e a lista, à esquerda, em 14 px (desde 29/11/2026); ao lado, a escolha
@@ -152,7 +158,10 @@ export function ActivityAttachments({
           {/* A escolha de arquivos é o `FileDrop` em texto (o mesmo das demais telas): mesmos limites (quantidade, tamanho
               de cada arquivo e do envio), as mesmas mensagens de recusa e o soltar arquivos sobre o texto. */}
           {upload.isPending ? (
-            <Spinner label="Enviando anexos" />
+            <>
+              <Spinner label="Enviando anexos" />
+              {orvya}
+            </>
           ) : (
             // Texto com ícone, no azul primário, sem fundo, com o sublinhado dos títulos das listas no hover (31/12/2026).
             <FileDrop
@@ -165,12 +174,9 @@ export function ActivityAttachments({
               icon="upload"
               disabled={locked}
               className={`${tabAction} [&_[data-symbol]]:size-3.5!`}
+              afterZone={orvya}
             />
           )}
-          <Button variant="link" className={`${tabAction} [&_svg]:size-3!`} disabled={locked} onClick={() => setPicking(true)}>
-            <LogoSymbol size={12} />
-            Documento no Orvya
-          </Button>
         </div>
       )}
       {/* Sem seleção em lote nos documentos da atividade (desde 29/11/2026): cada arquivo é baixado ou excluído na linha. */}

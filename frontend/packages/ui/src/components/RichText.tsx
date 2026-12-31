@@ -8,7 +8,7 @@ import { Button, IconButton } from './Button';
 import { useFileSources } from './FileSources';
 import { Field, TextInput } from './Form';
 import { Popover } from './Popover';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -364,6 +364,7 @@ export function FileDrop({
   asPdf,
   disabled = false,
   className,
+  afterZone,
 }: {
   files: File[];
   onChange: (f: File[]) => void;
@@ -381,6 +382,7 @@ export function FileDrop({
   /** Das outras fontes (Google Drive), os documentos editáveis chegam em PDF. */ asPdf?: boolean;
   disabled?: boolean;
   className?: string;
+  /** No texto (`link`), o que entra entre a escolha do computador e as outras fontes. */ afterZone?: ReactNode;
 }) {
   const DropZone = variant === 'link' ? 'div' : Empty;
   const input = useRef<HTMLInputElement>(null);
@@ -533,6 +535,7 @@ export function FileDrop({
           }}
         />
       </DropZone>
+      {afterZone}
       {!disabled && sources.length > 0 && (
         <div className={variant === 'link' ? 'contents' : 'mt-2 flex flex-wrap gap-x-3'}>
           {sources.map((source) => (
