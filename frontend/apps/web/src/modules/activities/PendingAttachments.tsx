@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Field, FileDrop, type ToastApi } from '@orvya/ui';
+import { Button, Field, FileDrop, Icon, type ToastApi } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { OrvyaDocumentPicker, type OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
@@ -45,6 +45,7 @@ export function PendingAttachmentsField({
             disabled={disabled}
             onClick={() => setPicking(true)}
           >
+            <Icon name="file-alt" />
             Escolher dos documentos do Orvya
           </Button>
           <LinkedDocumentList

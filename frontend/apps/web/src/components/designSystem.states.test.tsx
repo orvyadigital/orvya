@@ -19,6 +19,7 @@ import {
   ErrorState,
   Field,
   FileDrop,
+  FileSourcesProvider,
   FormSection,
   Icon,
   PeriodNav,
@@ -597,6 +598,7 @@ describe('envio de arquivos', () => {
     );
     const zone = screen.getByRole('button', { name: 'Adicionar anexo' });
     expect(zone.getAttribute('aria-disabled')).toBeNull();
+    expect(zone.querySelector('[data-symbol="paperclip"]')).toBeTruthy();
     const picker = vi
       .spyOn(zone.querySelector<HTMLInputElement>('input[type="file"]')!, 'click')
       .mockImplementation(() => undefined);
@@ -627,6 +629,26 @@ describe('envio de arquivos', () => {
     fireEvent.drop(zone, { dataTransfer: { files: [ok] } });
     expect(picker).toHaveBeenCalledTimes(1);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('em texto, as outras fontes ficam na linha da escolha, com o mesmo tamanho', () => {
+    const source = { key: 'nuvem', label: 'Escolher na nuvem', icon: <Icon name="folder" />, pick: vi.fn() };
+    render(
+      <FileSourcesProvider value={[source]}>
+        <FileDrop
+          variant="link"
+          files={[]}
+          hideList
+          onChange={vi.fn()}
+          buttonLabel="Adicionar anexo"
+          className="h-5"
+        />
+      </FileSourcesProvider>,
+    );
+    const zone = screen.getByRole('button', { name: 'Adicionar anexo' });
+    const other = screen.getByRole('button', { name: 'Escolher na nuvem' });
+    expect(zone.parentElement!.classList.contains('items-center')).toBe(true);
+    for (const button of [zone, other]) expect(button.classList.contains('h-5')).toBe(true);
   });
 });
 

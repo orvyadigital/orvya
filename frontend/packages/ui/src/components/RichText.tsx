@@ -342,8 +342,9 @@ const fmtSize = (n: number) =>
  * Lista de arquivos com remoção acima da caixa tracejada de arrastar e soltar (doc 02 §4.2). No centro, só o ícone de envio
  * (`upload`, 32 px) na cor do botão primário, com o mesmo hover do botão (desde 25/11/2026, no lugar do botão com texto).
  * A caixa é baixa: 12 px acima e abaixo e 8 px entre o texto e o ícone (cerca de 86 px de altura).
- * `variant="link"` é a mesma escolha de arquivos num texto azul (ex.: "Adicionar anexo" nas abas da atividade), com os
- * mesmos limites, as mesmas mensagens de recusa e o soltar arquivos; `disabled` trava a escolha (fica focável, com
+ * `variant="link"` é a mesma escolha de arquivos num texto azul com o clipe (ex.: "Adicionar anexo" nas abas da atividade),
+ * na mesma linha das outras fontes (Google Drive) e com o mesmo `className` nelas; os limites, as mensagens de recusa e o
+ * soltar arquivos são os mesmos; `disabled` trava a escolha (fica focável, com
  * `aria-disabled`) e `className` ajusta a zona (ex.: o texto das ações das abas).
  */
 export function FileDrop({
@@ -358,7 +359,7 @@ export function FileDrop({
   label = 'Arraste o arquivo aqui ou clique para carregar',
   buttonLabel = multiple ? 'Enviar documentos' : 'Enviar documento',
   hideList = false,
-  icon = 'file-upload',
+  icon = variant === 'link' ? 'paperclip' : 'file-upload',
   pickerAccept,
   asPdf,
   disabled = false,
@@ -375,7 +376,7 @@ export function FileDrop({
   label?: string;
   buttonLabel?: string;
   /** A tela mostra os arquivos na própria lista. */ hideList?: boolean;
-  /** Ícone da caixa (o arquivo com a seta de envio, por padrão). */ icon?: IconName;
+  /** Ícone da caixa (o arquivo com a seta de envio, por padrão) ou do texto (o clipe). */ icon?: IconName;
   /** Só filtra o seletor do sistema; os formatos ficam a cargo da tela (com mensagens próprias). */ pickerAccept?: string;
   /** Das outras fontes (Google Drive), os documentos editáveis chegam em PDF. */ asPdf?: boolean;
   disabled?: boolean;
@@ -436,9 +437,12 @@ export function FileDrop({
     onChange(accepted);
   };
   return (
-    <div data-slot="file-drop">
+    <div
+      data-slot="file-drop"
+      className={variant === 'link' ? 'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1' : undefined}
+    >
       {files.length > 0 && !hideList && (
-        <ul className="mt-0 mb-3 flex list-none flex-col gap-2 p-0">
+        <ul className="mt-0 mb-3 flex w-full list-none flex-col gap-2 p-0">
           {files.map((f, i) => (
             <li
               key={`${f.name}-${i}`}
@@ -503,7 +507,10 @@ export function FileDrop({
         {/* Só o ícone de envio: a zona inteira é o botão acessível, sem controles aninhados. O rótulo do antigo botão fica
             para leitores de tela, no nome da zona (ex.: "Enviar documentos" por voz). */}
         {variant === 'link' ? (
-          buttonLabel
+          <>
+            <Icon name={icon} />
+            {buttonLabel}
+          </>
         ) : (
           <span
             data-slot="file-drop-icon"
@@ -527,13 +534,13 @@ export function FileDrop({
         />
       </DropZone>
       {!disabled && sources.length > 0 && (
-        <div className={variant === 'link' ? 'inline-flex flex-wrap' : 'mt-2 flex flex-wrap gap-x-3'}>
+        <div className={variant === 'link' ? 'contents' : 'mt-2 flex flex-wrap gap-x-3'}>
           {sources.map((source) => (
             <Button
               key={source.key}
               variant="link"
               size="sm"
-              className={variant === 'link' ? undefined : 'h-auto px-0'}
+              className={variant === 'link' ? className : 'h-auto px-0'}
               onClick={() =>
                 void source
                   .pick({ multiple, accept: accept ?? pickerAccept, asPdf })
@@ -547,7 +554,7 @@ export function FileDrop({
         </div>
       )}
       {rejections.length > 0 && (
-        <ul role="alert" className="mt-2 mb-0 list-disc pl-5 text-sm text-destructive">
+        <ul role="alert" className="mt-2 mb-0 w-full list-disc pl-5 text-sm text-destructive">
           {rejections.map((message) => (
             <li key={message}>{message}</li>
           ))}

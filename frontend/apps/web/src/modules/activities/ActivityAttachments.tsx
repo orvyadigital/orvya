@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, FileDrop, Spinner, useConfirm, useToast } from '@orvya/ui';
+import { Button, FileDrop, Icon, Spinner, useConfirm, useToast } from '@orvya/ui';
 import { UPLOAD_LIMITS } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { AttachmentList } from '@/components/AttachmentList';
@@ -154,7 +154,7 @@ export function ActivityAttachments({
           {upload.isPending ? (
             <Spinner label="Enviando anexos" />
           ) : (
-            // Só texto, no azul primário, sem fundo, com o sublinhado dos títulos das listas no hover (31/12/2026).
+            // Texto com ícone, no azul primário, sem fundo, com o sublinhado dos títulos das listas no hover (31/12/2026).
             <FileDrop
               variant="link"
               files={[]}
@@ -167,6 +167,7 @@ export function ActivityAttachments({
             />
           )}
           <Button variant="link" className={tabAction} disabled={locked} onClick={() => setPicking(true)}>
+            <Icon name="file-alt" />
             Escolher dos documentos do Orvya
           </Button>
         </div>
