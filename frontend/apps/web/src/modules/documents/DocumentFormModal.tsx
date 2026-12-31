@@ -339,9 +339,9 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
               variant="link"
               size="sm"
               className="h-auto self-start px-0"
-              icon={<DriveIcon />}
               onClick={() => void linkFromDrive()}
             >
+              <DriveIcon />
               Escolher no Google Drive
             </Button>
           )}

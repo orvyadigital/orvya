@@ -534,13 +534,13 @@ export function FileDrop({
               variant="link"
               size="sm"
               className={variant === 'link' ? undefined : 'h-auto px-0'}
-              icon={source.icon}
               onClick={() =>
                 void source
                   .pick({ multiple, accept: accept ?? pickerAccept, asPdf })
                   .then((picked) => picked.length && add(picked))
               }
             >
+              {source.icon}
               {source.label}
             </Button>
           ))}
