@@ -95,6 +95,7 @@ export function MiniCalendar({
   showMonthCount = true,
   onMonthChange,
   fill,
+  range,
 }: {
   /** Ocupa a largura do contêiner, com a grade centralizada (no calendário com horário, mais largo que a grade). */
   fill?: boolean;
@@ -108,6 +109,8 @@ export function MiniCalendar({
   counts?: Record<string, number>;
   /** Mostra o contador de compromissos ao lado do mês e ano. */
   showMonthCount?: boolean;
+  /** Período aberto na tela (ISO), numa faixa cinza atrás dos dias. */
+  range?: { from: string; to: string };
   /** Recebe o mês visível (`AAAA-MM`). */
   onMonthChange?: (month: string) => void;
 }) {
@@ -130,6 +133,7 @@ export function MiniCalendar({
     onMonthChange?.(isoOf(month).slice(0, 7));
   }, [month, onMonthChange]);
   const outsideLimits = (iso: string) => (min !== undefined && iso < min) || (!!max && iso > max);
+  const inRange = (day: Date) => !!range && isoOf(day) >= range.from && isoOf(day) <= range.to;
   const large = size === 'lg';
   const prefix = `${isoOf(month).slice(0, 7)}-`;
   const total = Object.entries(counts ?? {}).reduce(
@@ -153,6 +157,21 @@ export function MiniCalendar({
           month={month}
           onMonthChange={setMonth}
           selected={selected}
+          modifiers={
+            range
+              ? {
+                  period: { from: dateOf(range.from), to: dateOf(range.to) },
+                  // As pontas da faixa: as do período e as de cada linha.
+                  periodStart: (day) => inRange(day) && (isoOf(day) === range.from || day.getDay() === 0),
+                  periodEnd: (day) => inRange(day) && (isoOf(day) === range.to || day.getDay() === 6),
+                }
+              : undefined
+          }
+          modifiersClassNames={{
+            period: 'rounded-none! bg-muted',
+            periodStart: 'rounded-l-full!',
+            periodEnd: 'rounded-r-full!',
+          }}
           disabled={min || max ? (day) => outsideLimits(isoOf(day)) : undefined}
           // A seleção é publicada em todo clique (inclusive no dia já escolhido), como no legado.
           onSelect={() => undefined}

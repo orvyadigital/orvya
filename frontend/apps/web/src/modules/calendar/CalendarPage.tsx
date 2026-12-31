@@ -1,7 +1,7 @@
 import { Card as CalendarCard } from '@orvya/ui/shadcn/card';
 import { Tooltip } from '@orvya/ui';
 import { Banner } from '@orvya/ui';
-import { addDaysIso, combineDateTime, isCivilDate, plural, splitDateTime, todayIso } from '@/lib/format';
+import { addDaysIso, isCivilDate, plural, splitDateTime, todayIso } from '@/lib/format';
 import { Permissions } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { DEFAULT_PAGE_SIZE, Pagination } from '@orvya/ui';
@@ -14,9 +14,10 @@ import {
   type CSSProperties,
   type DragEvent,
   type MouseEvent,
+  type PointerEvent,
 } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type ActivityType } from '@orvya/shared';
 import {
   Icon,
@@ -27,12 +28,17 @@ import {
   FilterChecklist,
   FilterChoice,
   type FilterField,
+  type MenuItem,
+  MiniCalendar,
   PageHeader,
   PeriodNav,
+  Popover,
   Skeleton,
   Segmented,
-  useToast,
+  nextWeekdayIso,
   useConfirm,
+  useContextMenu,
+  useToast,
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { TYPE_PLURAL } from '@/lib/activityAppearance';
@@ -42,16 +48,53 @@ import { useMembers } from '@/lib/lookups';
 import {
   TYPE_COLOR,
   invalidateActivities,
+  reopenConfirm,
   whenLabel,
   type Activity,
+  type ActivityDetail,
   type Page,
 } from '@/modules/activities/api';
 import { ActivityList } from '@/modules/activities/ActivityList';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
+import {
+  completeActivity,
+  useCancellationPrompt,
+  useCompletionPrompt,
+} from '@/modules/activities/ActivityCompletion';
 import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 
 import { AddActionButton } from '@/components/AddButton';
+import {
+  DOW,
+  MAX_DAYS,
+  MIN_DAYS,
+  MONTHS,
+  addMinutes,
+  addMonths,
+  clockOf,
+  d0,
+  dow,
+  durationOf,
+  fullDate,
+  hasEnded,
+  isTimed,
+  isWeekend,
+  longDate,
+  minutesOf,
+  nowMinutes,
+  rangeOf,
+  shiftDays,
+  shortDate,
+  spInstant,
+  visibleDays,
+  weekNumber,
+  type View,
+} from './calendarDates';
+import { useCalendarPrefs } from './calendarPrefs';
+import { CalendarShortcutsModal, useCalendarShortcuts, type CalendarCommand } from './CalendarShortcuts';
+import { CalendarSidePanel } from './CalendarSidePanel';
+
 /* Classes compartilhadas da agenda (doc 01 §3.4; doc 02 §4.17; screenshot 12). */
 /** Borda ao redor da grade da semana e do mês; o cabeçalho com a data e as setas fica de fora. */
 const gridFrame = 'overflow-hidden rounded-none border border-border';
@@ -72,6 +115,8 @@ const chipEv = cn(
  */
 const chipPill = cn(chipEv, 'flex items-center gap-1 rounded-full! py-1 text-xs md:text-xs');
 const strike = 'text-muted-foreground line-through';
+/** Sábado e domingo num fundo um pouco mais escuro. */
+const weekendTint = 'bg-muted/25';
 /** Concluída/cancelada aparece só riscada na grade: o texto oculto leva a situação ao nome acessível. */
 const statusNote = (a: { status: keyof typeof ACTIVITY_STATUS_LABEL }) =>
   a.status !== 'OPEN' ? <span className="sr-only">{` (${ACTIVITY_STATUS_LABEL[a.status]})`}</span> : null;
@@ -90,57 +135,38 @@ const gutter =
 /** No celular a grade da semana rola na horizontal: a coluna das horas fica presa à esquerda, acima das atividades. */
 const stickyGutter = 'max-md:sticky max-md:left-0 max-md:z-[5] max-md:bg-background';
 
-type View = 'list' | 'week' | 'month';
-const VIEW_LABEL: Record<View, string> = { list: 'Lista', week: 'Semana', month: 'Mês' };
-const HOUR_PX = 60;
-const DOW = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-const MONTHS = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
+/** Evento e audiência que já terminaram ficam mais claros. */
+const ended = 'opacity-70';
+/** Feriado: informa o dia, sem ser uma atividade. */
+const holidayChip =
+  'block min-w-0 truncate rounded-full bg-muted px-2.5 py-1 text-xs leading-4 text-muted-foreground';
 
-const d0 = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const dow = (iso: string) => d0(iso).getUTCDay();
-const startOfWeek = (iso: string) => addDaysIso(iso, -dow(iso));
-const startOfMonth = (iso: string) => `${iso.slice(0, 8)}01`;
-const endOfMonth = (iso: string) => {
-  const d = d0(iso);
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+const VIEW_LABEL: Record<Exclude<View, 'days'>, string> = {
+  list: 'Lista',
+  day: 'Dia',
+  week: 'Semana',
+  month: 'Mês',
 };
-const addMonths = (iso: string, n: number) => {
-  const d = d0(startOfMonth(iso));
-  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)).toISOString().slice(0, 10);
-};
-const longDate = (iso: string) =>
-  `${Number(iso.slice(8, 10))} de ${MONTHS[Number(iso.slice(5, 7)) - 1]} de ${iso.slice(0, 4)}`;
-const shortDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-/** Minutos desde a meia-noite (SP) de um instante. */
-const minutesOf = (iso: string) => {
-  const [hours, minutes] = splitDateTime(iso).time.split(':').map(Number);
-  return hours * 60 + minutes;
-};
-const nowMinutes = () => minutesOf(new Date().toISOString());
-/** "HH:mm" de uma quantidade de minutos desde a meia-noite. */
-const clockOf = (minutes: number) =>
-  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-const spInstant = (dateIso: string, minutes: number) => combineDateTime(dateIso, clockOf(minutes));
-const isTimed = (a: Activity) => (a.type === 'EVENT' || a.type === 'HEARING') && !!a.startAt && !a.allDay;
+type OpenMenu = (event: MouseEvent<HTMLElement>, a: Activity) => void;
+type Holidays = Map<string, string[]>;
 
-function rangeOf(view: View, date: string) {
-  if (view === 'week') return { from: startOfWeek(date), to: addDaysIso(startOfWeek(date), 6) };
-  if (view === 'month')
-    return { from: startOfWeek(startOfMonth(date)), to: addDaysIso(startOfWeek(endOfMonth(date)), 6) };
-  return { from: startOfMonth(date), to: endOfMonth(date) };
+/** Feriados nacionais e os cadastrados pelo escritório, por dia, nos anos do período. */
+function useHolidays(range: { from: string; to: string }, enabled: boolean): Holidays {
+  const years = [...new Set([range.from.slice(0, 4), range.to.slice(0, 4)])].map(Number);
+  const queries = useQueries({
+    queries: years.map((year) => ({
+      queryKey: ['holidays', year],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        api.get<{ date: string; name: string }[]>('/holidays', { year }, { signal }),
+      staleTime: 60 * 60_000,
+      enabled,
+    })),
+  });
+  const byDay: Holidays = new Map();
+  if (enabled)
+    for (const q of queries)
+      for (const h of q.data ?? []) byDay.set(h.date, [...(byDay.get(h.date) ?? []), h.name]);
+  return byDay;
 }
 
 export default function CalendarPage() {
@@ -154,8 +180,17 @@ export default function CalendarPage() {
   const [params, setParams] = useSearchParams();
   // Sem visão na URL, a agenda abre sempre "Por semana".
   const view = (
-    ['week', 'month', 'list'].includes(params.get('view') ?? '') ? params.get('view') : 'week'
+    ['day', 'days', 'week', 'month', 'list'].includes(params.get('view') ?? '') ? params.get('view') : 'week'
   ) as View;
+  const dayCount = Math.min(MAX_DAYS, Math.max(MIN_DAYS, Math.trunc(Number(params.get('days'))) || 3));
+  const prefs = useCalendarPrefs();
+  const askCompletion = useCompletionPrompt();
+  const askCancellation = useCancellationPrompt();
+  const contextMenu = useContextMenu();
+  const [recenter, setRecenter] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [helping, setHelping] = useState(false);
+  const periodButton = useRef<HTMLButtonElement>(null);
   const date = isCivilDate(params.get('date') ?? '') ? params.get('date')! : todayIso();
   const overdueMode = params.get('status') === 'OVERDUE';
   const setParam = (patch: Record<string, string | null>) => {
@@ -199,7 +234,7 @@ export default function CalendarPage() {
   const from = params.get('from') ?? '';
   const to = params.get('to') ?? '';
   const hasCustomRange = view === 'list' && isCivilDate(from) && isCivilDate(to) && from <= to;
-  const range = hasCustomRange ? { from, to } : rangeOf(view, date);
+  const range = hasCustomRange ? { from, to } : rangeOf(view, date, dayCount, prefs.weekends);
   const filters = {
     view: 'calendar',
     from: overdueMode ? undefined : range.from,
@@ -220,7 +255,17 @@ export default function CalendarPage() {
       api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
     staleTime: 60_000,
   });
-  const items = listQ.data?.items ?? [];
+  // Enquanto a mudança de horário é gravada, a atividade já aparece no lugar novo.
+  const [moved, setMoved] = useState<Record<string, Partial<Activity>>>({});
+  const items = useMemo(
+    () => (listQ.data?.items ?? []).map((a) => (moved[a.id] ? { ...a, ...moved[a.id] } : a)),
+    [listQ.data, moved],
+  );
+  const holidays = useHolidays(range, prefs.holidays && view !== 'list');
+  const hiddenOnWeekend =
+    prefs.weekends || view === 'list' || view === 'day'
+      ? 0
+      : items.filter((a) => a.dueDate && isWeekend(a.dueDate)).length;
   const byDay = useMemo(() => {
     const m = new Map<string, Activity[]>();
     for (const a of items) if (a.dueDate) m.set(a.dueDate, [...(m.get(a.dueDate) ?? []), a]);
@@ -238,53 +283,251 @@ export default function CalendarPage() {
   };
   const open = (id: string) => setParam({ activity: id });
   const move = (dir: -1 | 1) => {
-    const next = view === 'week' ? addDaysIso(date, 7 * dir) : addMonths(date, dir);
+    const next =
+      view === 'day'
+        ? shiftDays(date, dir, prefs.weekends)
+        : view === 'days'
+          ? shiftDays(date, dir * dayCount, prefs.weekends)
+          : view === 'week'
+            ? addDaysIso(date, 7 * dir)
+            : addMonths(date, dir);
     setParam({ date: next });
   };
+  const goToday = () => {
+    setParam({ date: null, ...(overdueMode ? { status: null } : {}) });
+    setRecenter((n) => n + 1);
+  };
+  const showView = (next: View, days?: number) =>
+    setParam({ view: next, status: null, days: next === 'days' ? String(days ?? dayCount) : null });
+
+  const canEdit = (a: Activity) =>
+    !perms.readOnly && !!perms.member && Permissions.canEditActivity(perms.member, a);
+  const canCreateEvent = !perms.readOnly && perms.canCreateActivity('EVENT');
+  const createEvent = (day: string, time?: string, durationMinutes?: number) => {
+    if (canCreateEvent) quickAdd('EVENT', { date: day, time, durationMinutes });
+  };
+
+  /** A última mudança feita na grade pode ser desfeita pelo aviso ou com Ctrl+Z. */
+  const lastChange = useRef<(() => Promise<void>) | null>(null);
+  const offerUndo = (message: string, back: () => Promise<unknown>) => {
+    const id = 'calendar-undo';
+    const undo = async () => {
+      if (lastChange.current !== undo) return;
+      lastChange.current = null;
+      try {
+        await back();
+        toast.success('Mudança desfeita.', { id });
+      } catch (e) {
+        toast.error(errorMessage(e), { id });
+      }
+      invalidateActivities(qc);
+    };
+    lastChange.current = undo;
+    toast.success(message, { id, action: { label: 'Desfazer', onClick: () => void undo() } });
+  };
+
   const pendingMoves = useRef(new Set<string>());
-  const reschedule = async (a: Activity, body: Record<string, unknown>) => {
-    if (
-      perms.readOnly ||
-      !perms.member ||
-      !Permissions.canEditActivity(perms.member, a) ||
-      pendingMoves.current.has(a.id)
-    )
-      return;
-    if (a.recurrenceParentId || a.recurrenceRule) {
-      quickAdd(a.type, { editId: a.id });
-      return;
-    }
+  /** Grava uma mudança da grade, que já aparece aplicada, e oferece desfazer. */
+  const change = async (
+    a: Activity,
+    shown: Partial<Activity>,
+    message: string,
+    save: () => Promise<() => Promise<unknown>>,
+    confirmed?: () => Promise<boolean>,
+  ) => {
+    if (!canEdit(a) || pendingMoves.current.has(a.id)) return;
     pendingMoves.current.add(a.id);
     try {
-      if (a.type === 'DEADLINE' || a.type === 'HEARING') {
-        const next = { ...a, ...body } as Activity;
-        if (
-          !(await confirm({
-            title: `Reagendar ${ACTIVITY_TYPE_LABEL[a.type].toLowerCase()}`,
-            message: `${a.title}. De ${whenLabel(a)} para ${whenLabel(next)}.`,
-            confirmLabel: 'Reagendar',
-          }))
-        )
-          return;
-      }
-      await api.patch(`/activities/${a.id}/quick`, body);
+      if (confirmed && !(await confirmed())) return;
+      setMoved((current) => ({ ...current, [a.id]: shown }));
+      const back = await save();
+      offerUndo(message, back);
       invalidateActivities(qc);
+      // Espera a consulta que a linha acima já disparou, para a atividade não voltar ao lugar antigo por um instante.
+      await qc.refetchQueries(
+        { queryKey: ['activities', 'calendar'], type: 'active' },
+        { cancelRefetch: false },
+      );
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       pendingMoves.current.delete(a.id);
+      setMoved(({ [a.id]: _done, ...rest }) => rest);
     }
   };
+  const reschedule = (a: Activity, to: { startAt: string } | { dueDate: string }) => {
+    const timed = 'startAt' in to;
+    if (
+      timed ? new Date(to.startAt).getTime() === new Date(a.startAt ?? 0).getTime() : to.dueDate === a.dueDate
+    )
+      return;
+    if (canEdit(a) && (a.recurrenceParentId || a.recurrenceRule)) {
+      quickAdd(a.type, { editId: a.id });
+      return;
+    }
+    const shown: Partial<Activity> = timed
+      ? {
+          startAt: to.startAt,
+          endAt: a.endAt && addMinutes(to.startAt, durationOf(a)),
+          dueDate: splitDateTime(to.startAt).date,
+        }
+      : to;
+    void change(
+      a,
+      shown,
+      'Atividade reagendada.',
+      async () => {
+        await api.patch(`/activities/${a.id}/quick`, to);
+        return () =>
+          api.patch(`/activities/${a.id}/quick`, timed ? { startAt: a.startAt } : { dueDate: a.dueDate });
+      },
+      a.type === 'DEADLINE' || a.type === 'HEARING'
+        ? () =>
+            confirm({
+              title: `Reagendar ${ACTIVITY_TYPE_LABEL[a.type].toLowerCase()}`,
+              message: `${a.title}. De ${whenLabel(a)} para ${whenLabel({ ...a, ...shown })}.`,
+              confirmLabel: 'Reagendar',
+            })
+        : undefined,
+    );
+  };
+  /** Outro dia, no mesmo horário. */
+  const moveToDay = (a: Activity, day: string) =>
+    reschedule(a, isTimed(a) ? { startAt: spInstant(day, minutesOf(a.startAt!)) } : { dueDate: day });
+  const resize = (a: Activity, minutes: number) => {
+    const endAt = addMinutes(a.startAt!, minutes);
+    const save = (version: number, end: string | null) =>
+      api.put<ActivityDetail>(
+        `/activities/${a.id}?scope=this`,
+        { endAt: end },
+        { 'If-Match': String(version) },
+      );
+    void change(a, { endAt }, 'Duração alterada.', async () => {
+      const saved = await save(a.version, endAt);
+      return () => save(saved.version, a.endAt);
+    });
+  };
 
+  const run = async (loading: string, done: string, task: () => Promise<unknown>) => {
+    const id = toast.loading(loading);
+    try {
+      await task();
+      toast.success(done, { id });
+      invalidateActivities(qc);
+    } catch (e) {
+      toast.error(errorMessage(e), { id });
+      throw e;
+    }
+  };
+  const menuOf = (a: Activity): MenuItem[] => {
+    const editable = canEdit(a);
+    const closable = !perms.readOnly && !!perms.member && Permissions.canCompleteActivity(perms.member, a);
+    const start = isTimed(a) ? splitDateTime(a.startAt) : null;
+    const today = todayIso();
+    return [
+      { label: 'Abrir', icon: <Icon name="expand" />, onClick: () => open(a.id) },
+      {
+        label: 'Editar',
+        icon: <Icon name="pen-to-square" />,
+        hidden: !editable,
+        onClick: () => quickAdd(a.type, { editId: a.id }),
+      },
+      {
+        label: 'Duplicar',
+        icon: <Icon name="clone" />,
+        hidden: perms.readOnly || !perms.canCreateActivity(a.type),
+        onClick: () =>
+          quickAdd(a.type, {
+            date: a.dueDate ?? undefined,
+            time: start?.time,
+            durationMinutes: start && a.endAt ? durationOf(a) : undefined,
+            title: a.title,
+            titleItemId: a.titleItemId ?? undefined,
+            description: a.description ?? undefined,
+            ...(a.matter ? { matterId: a.matter.id, matterLabel: a.matter.title } : {}),
+            ...(a.consultation
+              ? { consultationId: a.consultation.id, consultationLabel: a.consultation.subject }
+              : {}),
+            ...(a.contact ? { contactId: a.contact.id, contactLabel: a.contact.name } : {}),
+          }),
+      },
+      {
+        label: 'Reagendar',
+        icon: <Icon name="calendar" />,
+        hidden: !editable || a.status !== 'OPEN',
+        items: [
+          { label: 'Hoje', disabled: a.dueDate === today, onClick: () => moveToDay(a, today) },
+          { label: 'Amanhã', onClick: () => moveToDay(a, addDaysIso(today, 1)) },
+          { label: 'Próxima segunda', onClick: () => moveToDay(a, nextWeekdayIso(1, today)) },
+        ],
+      },
+      { separator: true },
+      {
+        label: 'Concluir',
+        icon: <Icon name="check" />,
+        hidden: !closable || a.status !== 'OPEN',
+        onClick: () =>
+          void askCompletion(a, (input) =>
+            run('Concluindo atividade…', 'Atividade concluída.', () => completeActivity(a.id, input)),
+          ),
+      },
+      {
+        label: 'Reabrir',
+        icon: <Icon name="undo" />,
+        hidden: !closable || a.status === 'OPEN',
+        onClick: () =>
+          void (async () => {
+            if (await confirm(reopenConfirm(a)))
+              await run('Reabrindo atividade…', 'Atividade reaberta.', () =>
+                api.post(`/activities/${a.id}/reopen`),
+              ).catch(() => undefined);
+          })(),
+      },
+      {
+        label: 'Cancelar',
+        icon: <Icon name="times-circle" />,
+        hidden: !closable || a.status !== 'OPEN',
+        onClick: () => void askCancellation(a),
+      },
+    ];
+  };
+  const openMenu: OpenMenu = (event, a) => contextMenu.open(event, a.id, () => menuOf(a));
+
+  const command = (name: CalendarCommand) => {
+    const grid = view !== 'list' && view !== 'month';
+    if (name === 'day' || name === 'week' || name === 'month' || name === 'list') showView(name);
+    else if (name.startsWith('days-')) showView('days', Number(name.slice(5)));
+    else if (name === 'today') goToday();
+    else if (name === 'previous' || name === 'next') {
+      if (overdueMode) return false;
+      move(name === 'next' ? 1 : -1);
+    } else if (name === 'goto') setPicking(true);
+    else if (name === 'create') createEvent(date);
+    else if (name === 'panel') prefs.setPanel(!prefs.panel);
+    else if (name === 'weekends') prefs.setWeekends(!prefs.weekends);
+    else if (name === 'zoom-in' || name === 'zoom-out') {
+      if (!grid) return false;
+      prefs.zoom(name === 'zoom-in' ? 1 : -1);
+    } else if (name === 'undo') {
+      if (!lastChange.current) return false;
+      void lastChange.current();
+    } else setHelping(true);
+    return true;
+  };
+  useCalendarShortcuts(command);
+
+  const days = visibleDays(view, date, dayCount, prefs.weekends);
   const title = overdueMode
     ? 'Atividades atrasadas'
     : hasCustomRange && from === to
       ? date === todayIso()
         ? `Hoje, ${longDate(date)}`
         : longDate(date)
-      : view === 'week' || hasCustomRange
-        ? `${shortDate(range.from)} – ${shortDate(range.to)}/${range.to.slice(0, 4)}`
-        : `${MONTHS[Number(date.slice(5, 7)) - 1]} de ${date.slice(0, 4)}`;
+      : view === 'day'
+        ? fullDate(date)
+        : view === 'week' || view === 'days' || hasCustomRange
+          ? `${shortDate(hasCustomRange ? range.from : days[0])} – ${shortDate(hasCustomRange ? range.to : days.at(-1)!)}/${range.to.slice(0, 4)}`
+          : `${MONTHS[Number(date.slice(5, 7)) - 1]} de ${date.slice(0, 4)}`;
 
   const addItems = ACTIVITY_TYPES.map((t) => ({
     label: ACTIVITY_TYPE_LABEL[t],
@@ -377,6 +620,51 @@ export default function CalendarPage() {
     overdueMode ||
     status !== 'OPEN';
 
+  const checked = (on: boolean) => <Icon name="check" className={cn(!on && 'invisible')} />;
+  const option = (label: string, on: boolean, toggle: (next: boolean) => void): MenuItem => ({
+    label: (
+      <>
+        {label}
+        <span className="sr-only">{on ? ' (ativado)' : ' (desativado)'}</span>
+      </>
+    ),
+    icon: checked(on),
+    onClick: () => toggle(!on),
+  });
+  const timeGrid = view === 'day' || view === 'days' || view === 'week';
+  const displayItems: MenuItem[] = [
+    {
+      label: 'Número de dias',
+      icon: checked(view === 'days'),
+      items: Array.from({ length: MAX_DAYS - MIN_DAYS + 1 }, (_, i) => i + MIN_DAYS).map((n) => ({
+        label: `${n} dias`,
+        icon: checked(view === 'days' && n === dayCount),
+        onClick: () => showView('days', n),
+      })),
+    },
+    { separator: true },
+    option('Fins de semana', prefs.weekends, prefs.setWeekends),
+    option('Feriados', prefs.holidays, prefs.setHolidays),
+    option('Número da semana', prefs.weekNumbers, prefs.setWeekNumbers),
+    { separator: true, hidden: !timeGrid },
+    {
+      label: 'Horas maiores',
+      icon: <Icon name="plus" />,
+      hidden: !timeGrid,
+      disabled: !prefs.canZoomIn,
+      onClick: () => prefs.zoom(1),
+    },
+    {
+      label: 'Horas menores',
+      icon: <Icon name="minus" />,
+      hidden: !timeGrid,
+      disabled: !prefs.canZoomOut,
+      onClick: () => prefs.zoom(-1),
+    },
+    { separator: true },
+    { label: 'Atalhos do teclado', icon: <Icon name="key" />, onClick: () => setHelping(true) },
+  ];
+
   if (anyQ.data && anyQ.data.total === 0)
     return (
       <>
@@ -419,71 +707,166 @@ export default function CalendarPage() {
         }
       />
 
-      {/* Uma coluna só (desde 29/11/2026, à noite; antes, controles numa coluna à esquerda): na primeira linha a
-          visualização (Lista, Semana, Mês), o "Filtrar" e o período entre as setas; abaixo, a linha que o "Filtrar" abre
-          (pessoas, atribuição, situação e tipos de atividade) e as atividades. */}
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles do calendário">
-          {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
-          <div className="page-toolbar">
-            <Segmented<View>
-              ariaLabel="Visualização do calendário"
-              value={view}
-              onChange={(v) => setParam({ view: v, status: null })}
-              options={(Object.keys(VIEW_LABEL) as View[]).map((v) => ({ value: v, label: VIEW_LABEL[v] }))}
-            />
-            <FilterButton
-              title="Filtros do calendário"
-              fields={filterFields}
-              onClear={customFilters ? () => setParam({ filters: null, status: null }) : undefined}
-            />
-            {/* O período entre as setas fica ao lado do "Filtrar" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
-            <PeriodNav
-              className="[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!"
-              label={title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)}
-              onPrevious={() => move(-1)}
-              onNext={() => move(1)}
-              disabled={overdueMode}
-            />
+      {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
+          só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
+          setas), a linha que o "Filtrar" abre e as atividades. */}
+      <div className="flex min-w-0 items-start gap-6">
+        {prefs.panel && (
+          <CalendarSidePanel
+            date={date}
+            range={timeGrid && !overdueMode ? { from: days[0], to: days.at(-1)! } : undefined}
+            onDate={(next) => setParam({ date: next, ...(overdueMode ? { status: null } : {}) })}
+            types={types}
+            onTypes={(next) => apply({ types: next.length ? next : [...ACTIVITY_TYPES] })}
+            holidays={prefs.holidays}
+            onHolidays={prefs.setHolidays}
+            members={[...activeMembers]
+              .sort((a, b) => Number(b.userId === me.user.id) - Number(a.userId === me.user.id))
+              .map((m) => ({ id: m.userId, name: m.name, me: m.userId === me.user.id }))}
+            people={people}
+            onPeople={(next) => apply({ people: next })}
+          />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles do calendário">
+            {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
+            <div className="page-toolbar">
+              <Tooltip content={prefs.panel ? 'Ocultar painel' : 'Mostrar painel'}>
+                <Button
+                  variant="filter"
+                  size="icon-sm"
+                  className="max-xl:hidden"
+                  aria-label="Painel lateral"
+                  aria-pressed={prefs.panel}
+                  onClick={() => prefs.setPanel(!prefs.panel)}
+                >
+                  <Icon name="sidebar" />
+                </Button>
+              </Tooltip>
+              {/* Com um número de dias escolhido em "Exibição", nenhuma das quatro fica marcada. */}
+              <Segmented<View>
+                ariaLabel="Visualização do calendário"
+                value={view}
+                onChange={(v) => showView(v)}
+                options={(Object.keys(VIEW_LABEL) as (keyof typeof VIEW_LABEL)[]).map((v) => ({
+                  value: v,
+                  label: VIEW_LABEL[v],
+                }))}
+              />
+              <Dropdown
+                trigger={(tp) => (
+                  <Button variant="filter" size="sm" icon={<Icon name="sliders-h" />} {...tp}>
+                    {view === 'days' ? `${dayCount} dias` : 'Exibição'}
+                  </Button>
+                )}
+                items={displayItems}
+              />
+              <FilterButton
+                title="Filtros do calendário"
+                fields={filterFields}
+                onClear={customFilters ? () => setParam({ filters: null, status: null }) : undefined}
+              />
+              {/* O período entre as setas fica ao lado do "Filtrar" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
+              <Button variant="filter" size="sm" onClick={goToday}>
+                Hoje
+              </Button>
+              <PeriodNav
+                className="[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!"
+                // O período abre o mês para ir direto a uma data.
+                label={
+                  <ShadButton
+                    ref={periodButton}
+                    variant={null}
+                    className="h-8! w-auto! min-w-0 rounded-full px-3 text-sm font-normal text-foreground! hover:bg-muted!"
+                    aria-haspopup="dialog"
+                    aria-expanded={picking}
+                    onClick={() => setPicking((shown) => !shown)}
+                  >
+                    {title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)}
+                  </ShadButton>
+                }
+                onPrevious={() => move(-1)}
+                onNext={() => move(1)}
+                disabled={overdueMode}
+              />
+              <Popover
+                anchor={periodButton}
+                open={picking}
+                onClose={() => setPicking(false)}
+                variant="calendar"
+                role="dialog"
+                label="Ir para a data"
+                trapFocus
+              >
+                <MiniCalendar
+                  value={date}
+                  shortcuts={[{ label: 'Hoje', iso: todayIso() }]}
+                  onSelect={(next) => {
+                    setPicking(false);
+                    setParam({ date: next, ...(overdueMode ? { status: null } : {}) });
+                  }}
+                />
+              </Popover>
+              {/* Nada some sem aviso: um prazo no sábado continua a um clique. */}
+              {hiddenOnWeekend > 0 && (
+                <Button variant="link" size="sm" onClick={() => prefs.setWeekends(true)}>
+                  {plural(hiddenOnWeekend, 'atividade', 'atividades')} no fim de semana
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
 
-        <section className="min-w-0" aria-label="Calendário">
-          <CalendarCard
-            className={cn(
-              'min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0',
-              view === 'list' && 'py-0',
-            )}
-            aria-label="Calendário"
-          >
-            {listQ.isError ? (
-              <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} />
-            ) : listQ.isLoading ? (
-              <div className="p-4">
-                <Skeleton height={40} count={6} />
-              </div>
-            ) : view === 'week' ? (
-              <TimeGrid
-                days={Array.from({ length: 7 }, (_, i) => addDaysIso(range.from, i))}
-                byDay={byDay}
-                onOpen={open}
-                onReschedule={reschedule}
-                onCreate={(d, time) => quickAdd('EVENT', { date: d, time })}
-              />
-            ) : view === 'month' ? (
-              <MonthGrid
-                date={date}
-                byDay={byDay}
-                onOpen={open}
-                onDay={(d) => setParam({ view: 'week', date: d })}
-                onReschedule={reschedule}
-              />
-            ) : (
-              <ListView key={JSON.stringify(filters)} items={items} onOpen={open} />
-            )}
-          </CalendarCard>
-        </section>
+          <section className="min-w-0" aria-label="Calendário">
+            <CalendarCard
+              className={cn(
+                'min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0',
+                view === 'list' && 'py-0',
+              )}
+              aria-label="Calendário"
+            >
+              {listQ.isError ? (
+                <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} />
+              ) : listQ.isLoading ? (
+                <div className="p-4">
+                  <Skeleton height={40} count={6} />
+                </div>
+              ) : timeGrid ? (
+                <TimeGrid
+                  days={days}
+                  byDay={byDay}
+                  holidays={holidays}
+                  hourPx={prefs.hourPx}
+                  weekNumbers={prefs.weekNumbers}
+                  recenter={recenter}
+                  onOpen={open}
+                  onMenu={openMenu}
+                  onDay={(d) => setParam({ view: 'day', date: d })}
+                  onReschedule={reschedule}
+                  onResize={resize}
+                  onCreate={canCreateEvent ? createEvent : undefined}
+                />
+              ) : view === 'month' ? (
+                <MonthGrid
+                  date={date}
+                  byDay={byDay}
+                  holidays={holidays}
+                  weekends={prefs.weekends}
+                  weekNumbers={prefs.weekNumbers}
+                  onOpen={open}
+                  onMenu={openMenu}
+                  onDay={(d) => setParam({ view: 'day', date: d })}
+                  onMove={moveToDay}
+                  onCreate={canCreateEvent ? createEvent : undefined}
+                />
+              ) : (
+                <ListView key={JSON.stringify(filters)} items={items} onOpen={open} />
+              )}
+            </CalendarCard>
+          </section>
+        </div>
       </div>
+      {contextMenu.menu}
+      <CalendarShortcutsModal open={helping} onClose={() => setHelping(false)} />
     </>
   );
 }
@@ -523,7 +906,7 @@ interface Placed {
 }
 
 /** Distribui eventos sobrepostos em colunas lado a lado. */
-function layoutDay(list: Activity[]): Placed[] {
+function layoutDay(list: Activity[], hourPx: number): Placed[] {
   const evs = list
     .filter(isTimed)
     .map((a) => {
@@ -552,8 +935,8 @@ function layoutDay(list: Activity[]): Placed[] {
     for (const { e, c } of placed)
       out.push({
         a: e.a,
-        top: (e.start / 60) * HOUR_PX,
-        height: Math.max(22, ((e.end - e.start) / 60) * HOUR_PX - 2),
+        top: (e.start / 60) * hourPx,
+        height: Math.max(22, ((e.end - e.start) / 60) * hourPx - 2),
         col: c,
         cols: colsEnd.length,
       });
@@ -612,23 +995,46 @@ function useCanMove() {
 }
 
 /** Minutos do ponto da coluna do dia sob o ponteiro, de 15 em 15; `offset`: onde a atividade arrastada foi pega. */
-function minutesAt(e: MouseEvent<HTMLDivElement>, offset = 0) {
-  const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-  return Math.max(0, Math.min(24 * 60 - 15, Math.round(((y / HOUR_PX) * 60 - offset) / 15) * 15));
+function minutesIn(column: Element, clientY: number, hourPx: number, offset = 0) {
+  const y = clientY - column.getBoundingClientRect().top;
+  return Math.max(0, Math.min(24 * 60 - 15, Math.round(((y / hourPx) * 60 - offset) / 15) * 15));
 }
+const minutesAt = (e: MouseEvent<HTMLElement>, hourPx: number, offset = 0) =>
+  minutesIn(e.currentTarget, e.clientY, hourPx, offset);
+
+/** A duração muda pela borda de baixo; a série e o que termina em outro dia ficam com o formulário. */
+const canResize = (a: Activity) =>
+  !a.recurrenceParentId &&
+  !a.recurrenceRule &&
+  (!a.endAt || splitDateTime(a.endAt).date === splitDateTime(a.startAt).date);
 
 function TimeGrid({
   days,
   byDay,
+  holidays,
+  hourPx,
+  weekNumbers,
+  recenter,
   onOpen,
+  onMenu,
+  onDay,
   onReschedule,
+  onResize,
   onCreate,
 }: {
   days: string[];
   byDay: Map<string, Activity[]>;
+  holidays: Holidays;
+  hourPx: number;
+  weekNumbers: boolean;
+  /** Muda a cada "Hoje": a grade volta a mostrar o horário atual. */
+  recenter: number;
   onOpen: (id: string) => void;
-  onReschedule: (a: Activity, body: Record<string, unknown>) => void;
-  onCreate: (date: string, time?: string) => void;
+  onMenu: OpenMenu;
+  onDay: (day: string) => void;
+  onReschedule: (a: Activity, to: { startAt: string } | { dueDate: string }) => void;
+  onResize: (a: Activity, minutes: number) => void;
+  onCreate?: (date: string, time?: string, durationMinutes?: number) => void;
 }) {
   const canMove = useCanMove();
   const dayListHref = useDayListHref();
@@ -636,6 +1042,27 @@ function TimeGrid({
   const [nowMin, setNowMin] = useState(nowMinutes);
   const today = todayIso();
   const drag = useRef<{ a: Activity; offsetMin: number } | null>(null);
+  // Onde a atividade arrastada, esticada ou nova vai ficar, com o horário.
+  const [preview, setPreview] = useState<{ day: string; start: number; end: number } | null>(null);
+  const show = (day: string, start: number, end: number) =>
+    setPreview((p) => (p && p.day === day && p.start === start && p.end === end ? p : { day, start, end }));
+  const selection = useRef<{ day: string; from: number } | null>(null);
+  const sizing = useRef<{ a: Activity; day: string; start: number; end: number | null } | null>(null);
+  const skipClick = useRef(false);
+  const stop = () => {
+    drag.current = null;
+    selection.current = null;
+    sizing.current = null;
+    setPreview(null);
+  };
+  useEffect(() => {
+    if (!preview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') stop();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [preview]);
   useEffect(() => {
     const t = setInterval(() => setNowMin(nowMinutes()), 60_000);
     return () => clearInterval(t);
@@ -675,22 +1102,87 @@ function TimeGrid({
     const top = pinned.current?.offsetHeight ?? 0;
     frame.scrollTop = Math.max(
       0,
-      hours.current.offsetTop + (nowMinutes() / 60) * HOUR_PX - top - (frame.clientHeight - top) / 2,
+      hours.current.offsetTop + (nowMinutes() / 60) * hourPx - top - (frame.clientHeight - top) / 2,
     );
-  }, [days[0]]);
+  }, [days[0], recenter]);
+  // Ao mudar o tamanho das horas, o horário do meio da tela continua no meio.
+  const lastHour = useRef(hourPx);
+  useLayoutEffect(() => {
+    const frame = scroller.current;
+    const before = lastHour.current;
+    lastHour.current = hourPx;
+    if (!frame || !hours.current || before === hourPx) return;
+    const top = pinned.current?.offsetHeight ?? 0;
+    const middle = frame.scrollTop + top + (frame.clientHeight - top) / 2 - hours.current.offsetTop;
+    frame.scrollTop += middle * (hourPx / before - 1);
+  }, [hourPx]);
 
+  const dragOverColumn = (e: DragEvent<HTMLDivElement>, day: string) => {
+    e.preventDefault();
+    const d = drag.current;
+    if (!d || !isTimed(d.a)) return;
+    const start = minutesAt(e, hourPx, d.offsetMin);
+    show(day, start, Math.min(24 * 60, start + durationOf(d.a)));
+  };
   const dropOnColumn = (e: DragEvent<HTMLDivElement>, day: string) => {
     e.preventDefault();
     const d = drag.current;
-    drag.current = null;
+    stop();
     if (!d) return;
-    const minutes = minutesAt(e, d.offsetMin);
-    if (isTimed(d.a)) {
-      const dur = d.a.endAt ? new Date(d.a.endAt).getTime() - new Date(d.a.startAt!).getTime() : 3600000;
-      const startAt = spInstant(day, minutes);
-      onReschedule(d.a, { startAt, endAt: new Date(new Date(startAt).getTime() + dur).toISOString() });
-    } else onReschedule(d.a, { dueDate: day });
+    if (isTimed(d.a)) onReschedule(d.a, { startAt: spInstant(day, minutesAt(e, hourPx, d.offsetMin)) });
+    else onReschedule(d.a, { dueDate: day });
   };
+  // Evento novo: com o mouse, arrastar num espaço vazio marca o início e o fim.
+  const selectColumn = {
+    onPointerDown: (e: PointerEvent<HTMLDivElement>, day: string) => {
+      if (!onCreate || e.button !== 0 || e.pointerType !== 'mouse' || e.target !== e.currentTarget) return;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      selection.current = { day, from: minutesAt(e, hourPx) };
+    },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => {
+      const s = selection.current;
+      if (!s) return;
+      const at = minutesAt(e, hourPx);
+      if (at === s.from) setPreview(null);
+      else show(s.day, Math.min(at, s.from), Math.max(at, s.from));
+    },
+    onPointerUp: (e: PointerEvent<HTMLDivElement>) => {
+      const s = selection.current;
+      if (!s) return;
+      const at = minutesAt(e, hourPx);
+      stop();
+      if (at !== s.from) onCreate?.(s.day, clockOf(Math.min(at, s.from)), Math.abs(at - s.from));
+    },
+  };
+  const sizeHandle = (a: Activity, day: string) => (
+    <span
+      aria-hidden
+      data-resize=""
+      className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize touch-none"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        sizing.current = { a, day, start: minutesOf(a.startAt!), end: null };
+      }}
+      onPointerMove={(e) => {
+        const s = sizing.current;
+        const column = e.currentTarget.closest('[data-day]');
+        if (!s || !column) return;
+        s.end = Math.max(s.start + 15, minutesIn(column, e.clientY, hourPx));
+        show(s.day, s.start, s.end);
+      }}
+      onPointerUp={() => {
+        const s = sizing.current;
+        stop();
+        // O clique que vem depois de soltar não abre a atividade.
+        skipClick.current = true;
+        setTimeout(() => (skipClick.current = false));
+        if (s?.end && s.end - s.start !== durationOf(s.a)) onResize(s.a, s.end - s.start);
+      }}
+      onPointerCancel={stop}
+    />
+  );
 
   return (
     // No celular as sete colunas ficariam com ~44 px: a grade ganha largura mínima e rola também na horizontal dentro da moldura.
@@ -701,12 +1193,17 @@ function TimeGrid({
       onScroll={onGridScroll}
       className="auto-hide-scrollbar relative h-[max(20rem,calc(100dvh-20rem))] overflow-auto overscroll-contain"
     >
-      <div className={cn('flex flex-col', multi && 'max-md:min-w-[calc(2.75rem+7*6.5rem)]')}>
+      <div
+        className={cn('flex flex-col', multi && 'max-md:min-w-(--grid-min-w)')}
+        style={{ ['--grid-min-w' as string]: `calc(2.75rem + ${days.length} * 6.5rem)` } as CSSProperties}
+      >
         <div ref={pinned} className="sticky top-0 z-[6] bg-background">
           {/* Linha dos dias sem bordas (desde 29/11/2026): a moldura e as divisórias começam na linha do dia todo. */}
           {multi && (
             <div className="flex border-x border-transparent">
-              <div data-gutter className={cn(gutter, stickyGutter)} />
+              <div data-gutter className={cn(gutter, stickyGutter, 'text-xs')}>
+                {weekNumbers && <span title={`Semana ${weekNumber(days[0])}`}>S{weekNumber(days[0])}</span>}
+              </div>
               {days.map((d) => (
                 <div
                   key={d}
@@ -714,12 +1211,18 @@ function TimeGrid({
                   className="flex flex-1 flex-col items-center py-2 text-sm text-muted-foreground"
                 >
                   <span>{DOW[dow(d)]}</span>
-                  <span
+                  <ShadButton
+                    variant={null}
                     aria-current={d === today ? 'date' : undefined}
-                    className="inline-flex size-6 items-center justify-center rounded-full text-base font-normal text-foreground"
+                    aria-label={`Ver ${longDate(d)}`}
+                    className={cn(
+                      'inline-flex size-6 min-w-6 items-center justify-center rounded-full p-0 text-base font-normal',
+                      d !== today && 'text-foreground hover:bg-muted',
+                    )}
+                    onClick={() => onDay(d)}
                   >
                     {Number(d.slice(8, 10))}
-                  </span>
+                  </ShadButton>
                 </div>
               ))}
             </div>
@@ -731,21 +1234,31 @@ function TimeGrid({
               return (
                 <div
                   key={d}
-                  className="flex min-h-11 min-w-0 flex-1 flex-col gap-1 border-l border-border p-1"
+                  className={cn(
+                    'flex min-h-11 min-w-0 flex-1 flex-col gap-1 border-l border-border p-1',
+                    multi && isWeekend(d) && weekendTint,
+                  )}
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
                     e.preventDefault();
                     const x = drag.current;
-                    drag.current = null;
+                    stop();
                     if (x && !isTimed(x.a)) onReschedule(x.a, { dueDate: d });
                   }}
                 >
+                  {holidays.get(d)?.map((name) => (
+                    <Tooltip key={name} content={`Feriado: ${name}`}>
+                      <span className={holidayChip}>{name}</span>
+                    </Tooltip>
+                  ))}
                   {allDay.slice(0, 4).map((a) => (
                     <Tooltip key={a.id} content={`${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}`}>
                       <ShadButton
                         variant={null}
                         draggable={canMove(a)}
                         onDragStart={() => (drag.current = { a, offsetMin: 0 })}
+                        onDragEnd={stop}
+                        onContextMenu={(e) => onMenu(e, a)}
                         className={cn(chipPill, a.status !== 'OPEN' && strike)}
                         style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties}
                         onClick={() => onOpen(a.id)}
@@ -771,45 +1284,68 @@ function TimeGrid({
         </div>
         {/* As 24 horas rolam abaixo das linhas presas dos dias e do dia todo. */}
         <div ref={hours} className="relative border-x border-b border-border">
-          <div className="relative flex" style={{ height: 24 * HOUR_PX }}>
+          <div className="relative flex" style={{ height: 24 * hourPx }}>
             <div className={cn(gutter, stickyGutter, 'p-0')}>
               {Array.from({ length: 24 }, (_, h) => (
                 <div
                   key={h}
                   className="absolute inset-x-0 -translate-y-1/2 text-sm text-muted-foreground"
-                  style={{ top: h * HOUR_PX }}
+                  style={{ top: h * hourPx }}
                 >
-                  {h ? `${String(h).padStart(2, '0')}:00` : ''}
+                  {/* A hora cheia dá lugar ao horário atual quando os dois se cobririam. */}
+                  {h && !(days.includes(today) && Math.abs((nowMin / 60 - h) * hourPx) < 16)
+                    ? `${String(h).padStart(2, '0')}:00`
+                    : ''}
                 </div>
               ))}
+              {days.includes(today) && (
+                <div
+                  className="absolute inset-x-0 -translate-y-1/2 text-sm font-medium text-foreground tabular"
+                  style={{ top: (nowMin / 60) * hourPx }}
+                  aria-hidden
+                >
+                  {clockOf(nowMin)}
+                </div>
+              )}
             </div>
             {days.map((d) => (
               <div
                 key={d}
-                className="relative min-w-0 flex-1 border-l border-border"
-                onDragOver={(e) => e.preventDefault()}
+                data-day={d}
+                className={cn(
+                  'relative min-w-0 flex-1 border-l border-border select-none',
+                  multi && isWeekend(d) && weekendTint,
+                )}
+                onDragOver={(e) => dragOverColumn(e, d)}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPreview(null);
+                }}
                 onDrop={(e) => dropOnColumn(e, d)}
+                onPointerDown={(e) => selectColumn.onPointerDown(e, d)}
+                onPointerMove={selectColumn.onPointerMove}
+                onPointerUp={selectColumn.onPointerUp}
+                onPointerCancel={stop}
                 onDoubleClick={(e) => {
-                  if (e.target === e.currentTarget) onCreate(d, clockOf(minutesAt(e)));
+                  if (e.target === e.currentTarget) onCreate?.(d, clockOf(minutesAt(e, hourPx)));
                 }}
               >
                 {Array.from({ length: 24 }, (_, h) => (
                   <div
                     key={h}
                     className="pointer-events-none absolute inset-x-0 border-t border-border"
-                    style={{ top: h * HOUR_PX }}
+                    style={{ top: h * hourPx }}
                   />
                 ))}
                 {d === today && (
                   <div
                     className="pointer-events-none absolute inset-x-0 z-[2] border-t border-foreground"
-                    style={{ top: (nowMin / 60) * HOUR_PX }}
+                    style={{ top: (nowMin / 60) * hourPx }}
                     aria-hidden
                   >
                     <span className="absolute -top-1 -left-1 size-[7px] rounded-full bg-foreground" />
                   </div>
                 )}
-                {layoutDay(hourlyByDay.get(d)!.visible).map((p) => (
+                {layoutDay(hourlyByDay.get(d)!.visible, hourPx).map((p) => (
                   <Tooltip
                     key={p.a.id}
                     content={`${ACTIVITY_TYPE_LABEL[p.a.type]}: ${p.a.title} — ${whenLabel(p.a)}`}
@@ -818,16 +1354,26 @@ function TimeGrid({
                       variant={null}
                       draggable={canMove(p.a)}
                       onDragStart={(e) => {
+                        // Puxar a borda de baixo muda a duração, não o horário.
+                        if (sizing.current) {
+                          e.preventDefault();
+                          return;
+                        }
                         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-                        drag.current = { a: p.a, offsetMin: ((e.clientY - rect.top) / HOUR_PX) * 60 };
+                        drag.current = { a: p.a, offsetMin: ((e.clientY - rect.top) / hourPx) * 60 };
                       }}
-                      onClick={() => onOpen(p.a.id)}
+                      onDragEnd={stop}
+                      onContextMenu={(e) => onMenu(e, p.a)}
+                      onClick={() => {
+                        if (!skipClick.current) onOpen(p.a.id);
+                      }}
                       className={cn(
                         'absolute z-[1] flex flex-col items-stretch justify-start overflow-hidden text-left whitespace-normal hover:z-[3] focus-visible:z-[3]',
                         chipHover,
                         typeTint,
                         // 16 px: a de meia hora vira pílula e a mais alta continua um cartão.
                         'rounded-[16px]! px-2.5 py-1 text-xs text-foreground',
+                        hasEnded(p.a) && ended,
                         p.a.status !== 'OPEN' && strike,
                       )}
                       style={
@@ -850,6 +1396,7 @@ function TimeGrid({
                         <ActivityTime a={p.a} /> <span className={activityTitle}>{p.a.title}</span>
                       </span>
                       {statusNote(p.a)}
+                      {canMove(p.a) && canResize(p.a) && sizeHandle(p.a, d)}
                     </ShadButton>
                   </Tooltip>
                 ))}
@@ -858,12 +1405,25 @@ function TimeGrid({
                     key={hour}
                     to={dayListHref(d)}
                     className="absolute inset-x-1 z-[4] truncate bg-background px-1 text-xs text-primary-action hover:underline"
-                    style={{ top: (hour + 1) * HOUR_PX - 20 }}
+                    style={{ top: (hour + 1) * hourPx - 20 }}
                     aria-label={`Ver mais ${plural(count, 'atividade', 'atividades')} de ${longDate(d)}, às ${hour}:00`}
                   >
                     + {plural(count, 'atividade', 'atividades')}
                   </Link>
                 ))}
+                {preview?.day === d && (
+                  <div
+                    data-preview=""
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0.5 z-[5] overflow-hidden rounded-[16px] border border-dashed border-primary-action bg-primary-action/10 px-2.5 py-0.5 text-xs text-foreground tabular"
+                    style={{
+                      top: (preview.start / 60) * hourPx,
+                      height: Math.max(22, ((preview.end - preview.start) / 60) * hourPx),
+                    }}
+                  >
+                    {clockOf(preview.start)} – {clockOf(preview.end)}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -876,36 +1436,56 @@ function TimeGrid({
 function MonthGrid({
   date,
   byDay,
+  holidays,
+  weekends,
+  weekNumbers,
   onOpen,
+  onMenu,
   onDay,
-  onReschedule,
+  onMove,
+  onCreate,
 }: {
   date: string;
   byDay: Map<string, Activity[]>;
+  holidays: Holidays;
+  weekends: boolean;
+  weekNumbers: boolean;
   onOpen: (id: string) => void;
+  onMenu: OpenMenu;
   onDay: (d: string) => void;
-  onReschedule: (a: Activity, body: Record<string, unknown>) => void;
+  onMove: (a: Activity, day: string) => void;
+  onCreate?: (date: string) => void;
 }) {
   const canMove = useCanMove();
   const dayListHref = useDayListHref();
   const { from: start, to: end } = rangeOf('month', date);
-  const weeks = Math.round((d0(end).getTime() - d0(start).getTime()) / 86400000 + 1) / 7;
+  const count = Math.round((d0(end).getTime() - d0(start).getTime()) / 86400000) + 1;
+  const days = Array.from({ length: count }, (_, i) => addDaysIso(start, i)).filter(
+    (d) => weekends || !isWeekend(d),
+  );
+  const perWeek = weekends ? 7 : 5;
   const month = date.slice(0, 7);
   const today = todayIso();
   const drag = useRef<Activity | null>(null);
   return (
-    <div className={cn('grid grid-cols-[repeat(7,minmax(0,1fr))]', gridFrame)}>
-      {DOW.map((d) => (
+    <div
+      className={cn(
+        'grid',
+        weekends ? 'grid-cols-[repeat(7,minmax(0,1fr))]' : 'grid-cols-[repeat(5,minmax(0,1fr))]',
+        gridFrame,
+      )}
+    >
+      {days.slice(0, perWeek).map((d) => (
         <div
           key={d}
           className="mt-0 border-b border-border p-2 text-center text-sm font-medium text-muted-foreground"
         >
-          {d}
+          {DOW[dow(d)]}
         </div>
       ))}
-      {Array.from({ length: weeks * 7 }, (_, i) => {
-        const d = addDaysIso(start, i);
+      {days.map((d, i) => {
         const list = byDay.get(d) ?? [];
+        const holiday = holidays.get(d)?.join(', ');
         return (
           // Altura fixa, com ou sem atividades (desde 29/11/2026): exatamente o número do dia (28 px), as 3 atividades
           // (26 px cada) e o "+ N atividades" (16 px), com 4 px entre eles, 4 px de padding em cima e embaixo e a borda de
@@ -913,7 +1493,11 @@ function MonthGrid({
           <div
             key={d}
             className={cn(
-              'flex h-[147px] min-w-0 flex-col gap-1 overflow-hidden border-r border-b border-border p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0',
+              'flex h-[147px] min-w-0 flex-col gap-1 overflow-hidden border-r border-b border-border p-1 max-sm:h-auto max-sm:min-h-16 max-sm:items-center',
+              weekends
+                ? '[&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0'
+                : '[&:nth-child(5n)]:border-r-0 [&:nth-last-child(-n+5)]:border-b-0',
+              isWeekend(d) && weekendTint,
               d.slice(0, 7) !== month && 'bg-muted/40',
             )}
             onDragOver={(e) => e.preventDefault()}
@@ -921,21 +1505,38 @@ function MonthGrid({
               e.preventDefault();
               const a = drag.current;
               drag.current = null;
-              if (!a || a.dueDate === d) return;
-              if (isTimed(a)) onReschedule(a, { startAt: spInstant(d, minutesOf(a.startAt!)) });
-              else onReschedule(a, { dueDate: d });
+              if (a && a.dueDate !== d) onMove(a, d);
+            }}
+            onDoubleClick={(e) => {
+              if (e.target === e.currentTarget) onCreate?.(d);
             }}
           >
-            <ShadButton
-              variant="ghost"
-              size="icon-sm"
-              className="no-fill size-7 min-w-7 shrink-0 self-end rounded-full p-0 max-sm:self-center"
-              onClick={() => onDay(d)}
-              aria-current={d === today ? 'date' : undefined}
-              aria-label={`Ver ${longDate(d)}`}
-            >
-              {Number(d.slice(8, 10))}
-            </ShadButton>
+            {/* Na linha do dia, a semana (na primeira coluna) e o feriado: a altura da célula não muda. */}
+            <div className="flex w-full min-w-0 shrink-0 items-center gap-1 max-sm:justify-center">
+              {weekNumbers && i % perWeek === 0 && (
+                <span
+                  className="shrink-0 px-1 text-xs text-muted-foreground max-sm:hidden"
+                  title={`Semana ${weekNumber(d)}`}
+                >
+                  S{weekNumber(d)}
+                </span>
+              )}
+              {holiday && (
+                <Tooltip content={`Feriado: ${holiday}`}>
+                  <span className={cn(holidayChip, 'max-sm:hidden')}>{holiday}</span>
+                </Tooltip>
+              )}
+              <ShadButton
+                variant="ghost"
+                size="icon-sm"
+                className="no-fill size-7 min-w-7 shrink-0 rounded-full p-0 sm:ml-auto"
+                onClick={() => onDay(d)}
+                aria-current={d === today ? 'date' : undefined}
+                aria-label={`Ver ${longDate(d)}`}
+              >
+                {Number(d.slice(8, 10))}
+              </ShadButton>
+            </div>
             {/* No celular a célula tem ~50 px: em vez das pílulas ilegíveis, um ponto por atividade (cor do tipo) que abre
                 a lista do dia. */}
             {list.length > 0 && (
@@ -968,7 +1569,13 @@ function MonthGrid({
                   variant={null}
                   draggable={canMove(a)}
                   onDragStart={() => (drag.current = a)}
-                  className={cn(chipPill, 'h-6.5 shrink-0 max-sm:hidden', a.status !== 'OPEN' && strike)}
+                  onContextMenu={(e) => onMenu(e, a)}
+                  className={cn(
+                    chipPill,
+                    'h-6.5 shrink-0 max-sm:hidden',
+                    hasEnded(a) && ended,
+                    a.status !== 'OPEN' && strike,
+                  )}
                   style={{ ['--type-color' as string]: TYPE_COLOR[a.type] } as CSSProperties}
                   onClick={() => onOpen(a.id)}
                 >

@@ -304,12 +304,14 @@ function ActivityForm({
           ? brasiliaDayStart(v.startDate)
           : combineDateTime(v.startDate, v.startTime || '00:00');
     // Sem o campo "Até" (pedido do responsável em 04/12/2026), o término acompanha o início: na edição, mantém a duração
-    // que a atividade já tinha; o evento novo dura 30 minutos (ou o próprio dia, se for o dia inteiro) e a audiência nova
-    // fica sem término, que nela é opcional.
+    // que a atividade já tinha; na criação, vale a marcada na grade do calendário. Sem ela, o evento novo dura 30 minutos
+    // (ou o próprio dia, se for o dia inteiro) e a audiência nova fica sem término, que nela é opcional.
     const span =
       existing?.startAt && existing.endAt
         ? new Date(existing.endAt).getTime() - new Date(existing.startAt).getTime()
-        : 0;
+        : existing
+          ? 0
+          : (context.durationMinutes ?? 0) * 60 * 1000;
     const shift = (from: string, ms: number) => {
       const end = splitDateTime(new Date(new Date(from).getTime() + ms).toISOString());
       return combineDateTime(end.date, end.time);

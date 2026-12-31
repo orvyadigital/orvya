@@ -10,7 +10,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Contacts` | Contatos: cadastro, importação e exportação, mescla de repetidos, linha do tempo e avisos ao cliente ([detalhes](contatos.md)) |
 | `Matters` | Processos e casos: partes, andamentos, relatórios, ações em lote e documentos do tribunal |
 | `Consultations` | Atendimentos: cadastro, anotações, encerramento, reabertura e conversão em processo |
-| `Activities` | Agenda: prazos, tarefas, audiências, listas, filas de equipe, feriados e recorrência |
+| `Activities` | Agenda: prazos, tarefas, audiências, listas, filas de equipe, feriados e recorrência ([tela do calendário](calendario.md)) |
 | `Crm` | Quadro das atividades por status e o cadastro dos status do escritório ([detalhes](crm.md)) |
 | `WhatsApp` | Números de WhatsApp do escritório, pela API oficial da Meta ou por QR Code, e as conversas do CRM ([detalhes](whatsapp.md), [QR Code](whatsapp-qr.md)) |
 | `Workflows` | Fluxos de trabalho: conjuntos de atividades com prazos encadeados |

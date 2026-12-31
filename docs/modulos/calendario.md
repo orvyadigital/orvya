@@ -1,0 +1,21 @@
+# Calendário
+
+Tela de atividades do escritório (`/app/calendar`), em `frontend/apps/web/src/modules/calendar`. A organização e os
+atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
+
+- **Visualizações:** lista, dia, semana, mês e de 2 a 9 dias (`?view=days&days=3`).
+- **Painel lateral** (`CalendarSidePanel`): mês com o período aberto em destaque, tipos de atividade, feriados e pessoas.
+  Grava nos mesmos filtros do "Filtrar" (`?filters=`). Aparece a partir de 1280 px; abaixo disso, o período da barra abre
+  o mês.
+- **Exibição** (`calendarPrefs`): fins de semana, feriados, número da semana e altura das horas, lembrados no navegador.
+  Com o fim de semana oculto, a barra avisa quantas atividades ficaram nele.
+- **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de
+  baixo muda a duração (menos nas séries e no que termina em outro dia); o botão direito abre as ações. Prazo e audiência
+  pedem confirmação ao reagendar. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z.
+- **Esmaecidos:** só evento e audiência que já terminaram. Tarefa e prazo vencidos continuam em destaque.
+- **Atalhos** (`CalendarShortcuts`; a lista abre com `?`): `D`, `S`, `M`, `L` e `2` a `9` para a visualização; `T`, `J`,
+  `K`, setas e `.` para navegar; `C` cria um evento; `P`, `F`, `+` e `-` mudam a exibição. Não valem em campos nem com
+  modal, menu ou painel aberto.
+
+A duração usa `PUT /activities/{id}?scope=this` com `If-Match`; o reagendamento, `PATCH /activities/{id}/quick`. Os
+feriados vêm de `GET /holidays`.

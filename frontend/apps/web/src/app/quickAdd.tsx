@@ -56,6 +56,8 @@ export interface QuickAddContext {
   contactLabel?: string;
   date?: string;
   time?: string;
+  /** Duração do evento ou da audiência nova, marcada na grade do calendário. */
+  durationMinutes?: number;
   publicationId?: string;
   /** Observações iniciais da atividade nova (ex.: a publicação de onde ela foi criada), editáveis no formulário. */
   description?: string;

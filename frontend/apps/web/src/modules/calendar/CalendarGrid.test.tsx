@@ -1,0 +1,139 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import CalendarPage from './CalendarPage';
+
+const quickAdd = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({ user: { id: 'owner' }, preferences: null }),
+  usePerms: () => ({
+    can: () => true,
+    canCreateActivity: () => true,
+    readOnly: false,
+    member: { userId: 'owner', profile: 'COORDINATOR', teamIds: [] },
+  }),
+}));
+vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => quickAdd }));
+vi.mock('@/modules/activities/ActivityList', () => ({ ActivityList: () => <p>Lista de compromissos</p> }));
+
+const clients: QueryClient[] = [];
+beforeEach(() => localStorage.clear());
+afterEach(() => {
+  cleanup();
+  clients.splice(0).forEach((client) => client.clear());
+  quickAdd.mockReset();
+  vi.restoreAllMocks();
+});
+
+const activity = {
+  id: 'evento',
+  title: 'Reunião',
+  type: 'EVENT',
+  status: 'OPEN',
+  dueDate: '2026-11-03',
+  startAt: '2026-11-03T17:00:00.000Z',
+  endAt: '2026-11-03T18:00:00.000Z',
+  allDay: false,
+  participantIds: [],
+  responsibleId: 'owner',
+  createdById: 'owner',
+  version: 4,
+};
+
+function open(query: string, items: Record<string, unknown>[] = [activity]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
+    if (path === '/activities') return { items, total: items.length };
+    if (path === '/holidays') return [{ id: 'f', date: '2026-11-02', name: 'Finados' }];
+    return [];
+  }) as typeof api.get);
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/app/calendar?${query}`]}>
+        <FeedbackProvider>
+          <CalendarPage />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+const event = () => screen.findByRole('button', { name: '14:00 Reunião' });
+
+it('troca a visualização pelo teclado, menos ao digitar num campo', async () => {
+  open('view=week&date=2026-11-03');
+  await event();
+  fireEvent.keyDown(document.body, { key: 'd' });
+  expect(screen.getByRole('button', { name: 'Dia', pressed: true })).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: '3' });
+  expect(await screen.findByRole('button', { name: '3 dias' })).toBeTruthy();
+  expect(api.get).toHaveBeenCalledWith(
+    '/activities',
+    expect.objectContaining({ from: '2026-11-03', to: '2026-11-05' }),
+    { signal: expect.any(AbortSignal) },
+  );
+  const field = document.body.appendChild(document.createElement('input'));
+  fireEvent.keyDown(field, { key: 'm' });
+  field.remove();
+  expect(screen.queryByRole('button', { name: 'Mês', pressed: true })).toBeNull();
+});
+
+it('mostra os feriados e os esconde pelo painel', async () => {
+  open('view=month&date=2026-11-03');
+  expect(await screen.findByText('Finados')).toBeTruthy();
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Feriados' }));
+  expect(screen.queryByText('Finados')).toBeNull();
+});
+
+it('avisa das atividades do fim de semana oculto e volta a mostrá-las', async () => {
+  localStorage.setItem('orvya:calendar-weekends', '0');
+  open('view=week&date=2026-11-03', [
+    {
+      ...activity,
+      id: 'prazo',
+      type: 'DEADLINE',
+      title: 'Contestação',
+      startAt: null,
+      endAt: null,
+      dueDate: '2026-11-07',
+    },
+  ]);
+  const notice = await screen.findByRole('button', { name: '1 atividade no fim de semana' });
+  expect(screen.queryByRole('button', { name: 'Contestação' })).toBeNull();
+  fireEvent.click(notice);
+  expect(screen.getByRole('button', { name: 'Contestação' })).toBeTruthy();
+});
+
+it('cria o evento com o horário marcado ao arrastar num espaço vazio', async () => {
+  const { container } = open('view=week&date=2026-11-03');
+  await event();
+  const column = container.querySelector('[data-day="2026-11-04"]')!;
+  // O jsdom não tem PointerEvent com coordenadas: o evento de mouse com o mesmo nome leva os dados.
+  const pointer = (type: string, clientY: number) => {
+    const e = new MouseEvent(type, { bubbles: true, button: 0, clientY });
+    Object.defineProperty(e, 'pointerType', { value: 'mouse' });
+    fireEvent(column, e);
+  };
+  pointer('pointerdown', 9 * 60);
+  pointer('pointermove', 10 * 60 + 30);
+  expect(container.querySelector('[data-preview]')?.textContent).toBe('09:00 – 10:30');
+  pointer('pointerup', 10 * 60 + 30);
+  expect(quickAdd).toHaveBeenCalledWith('EVENT', { date: '2026-11-04', time: '09:00', durationMinutes: 90 });
+});
+
+it('reagenda pelo menu do botão direito e desfaz', async () => {
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({});
+  open('view=week&date=2026-11-03');
+  fireEvent.contextMenu(await event());
+  expect(screen.getByRole('menuitem', { name: 'Duplicar' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reagendar' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Amanhã' }));
+  await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
+  fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
+  await waitFor(() =>
+    expect(patch).toHaveBeenLastCalledWith('/activities/evento/quick', { startAt: activity.startAt }),
+  );
+});

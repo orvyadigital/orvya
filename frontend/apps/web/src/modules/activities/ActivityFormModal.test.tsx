@@ -480,3 +480,20 @@ it('edita os anexos imediatamente sem salvar ou perder as observações da ativi
     ),
   );
 });
+
+it('o evento novo termina na hora marcada na grade do calendário', async () => {
+  open('EVENT', { date: '2026-12-01', time: '09:00', durationMinutes: 90 });
+  const select = screen.getByRole('combobox', { name: 'Título do evento' });
+  await waitFor(() => expect((select as HTMLSelectElement).disabled).toBe(false));
+  await choose(select, 'Título cadastrado');
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(api.post).toHaveBeenCalledWith(
+      '/activities',
+      expect.objectContaining({
+        startAt: combineDateTime('2026-12-01', '09:00'),
+        endAt: combineDateTime('2026-12-01', '10:30'),
+      }),
+    ),
+  );
+});
