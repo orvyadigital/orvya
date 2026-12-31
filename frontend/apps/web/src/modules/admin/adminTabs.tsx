@@ -9,6 +9,7 @@ import {
   KNOWLEDGE_SECTIONS,
   captainConfigHref,
 } from '@/modules/captain/configLinks';
+import { ClaudeIcon } from '@/modules/captain/claude/ClaudeIcon';
 import { INTEGRATIONS_PATH, integrationHref, useIntegrations } from '@/modules/integrations/catalog';
 
 /** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
@@ -257,7 +258,7 @@ export function useAdminTabItems(): AdminTabItem[] {
       key: 'captain',
       group: 'tools',
       label: 'Orvya IA',
-      icon: <Icon name="captain" />,
+      icon: captain.data?.claude ? <ClaudeIcon /> : <Icon name="captain" />,
       hidden: !captain.data?.available,
     },
     {

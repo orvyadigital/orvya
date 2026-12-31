@@ -32,6 +32,8 @@ export interface CaptainStatus {
   available: boolean;
   /** Quem responde a esta pessoa: o Orvya IA ou o ChatGPT que ela conectou. */
   engine?: AssistantEngine;
+  /** A conta do Claude do escritório é quem responde pelo Orvya IA. */
+  claude?: boolean;
   /** A pessoa pode conectar (ou já conectou) o próprio ChatGPT. */
   chatgptEnabled?: boolean;
   ready?: boolean;
@@ -189,3 +191,7 @@ export function usePublicationTriage(ids: string[]) {
 /** Quem responde agora. Só lê a situação que o app já busca, e só avisa quando muda quem responde, não a cada crédito gasto. */
 export const useAssistantEngine = (): AssistantEngine =>
   useQuery({ ...statusQuery, enabled: false, select: (status) => status.engine ?? 'orvya' }).data ?? 'orvya';
+
+/** O Orvya IA do escritório responde pela conta do Claude dele? Lê a mesma situação, sem buscar de novo. */
+export const useOfficeClaude = (): boolean =>
+  useQuery({ ...statusQuery, enabled: false, select: (status) => !!status.claude }).data ?? false;

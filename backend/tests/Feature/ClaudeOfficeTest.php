@@ -61,6 +61,7 @@ class ClaudeOfficeTest extends TestCase
         $r = $a['client']->post('/captain/claude/connection/code', ['code' => 'codigo#estado'])->assertOk()
             ->assertJsonPath('connected', true)->assertJsonPath('tokenLast4', 'fim9');
         $this->assertStringNotContainsString(self::TOKEN, (string) $r->getContent());
+        $a['client']->get('/captain/status')->assertOk()->assertJsonPath('claude', true)->assertJsonPath('engine', 'orvya');
 
         $saved = CaptainAccount::admin()->where('tenantId', $a['tenant']->id)->first();
         $this->assertNotSame(self::TOKEN, $saved->claudeTokenEnc);

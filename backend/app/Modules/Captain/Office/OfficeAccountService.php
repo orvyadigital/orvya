@@ -185,7 +185,8 @@ class OfficeAccountService
         }
         $a = $this->account();
         $allowed = self::allowsMember($a);
-        $ready = ClaudeConnections::connected($a) || $this->platform->readyFor($tenantId);
+        $claude = ClaudeConnections::connected($a);
+        $ready = $claude || $this->platform->readyFor($tenantId);
         // Com o ChatGPT da pessoa conectado, nem a credencial da plataforma nem o saldo do escritório a param.
         $personal = $this->chatgpt->current() !== null;
         $credits = $this->credits($a, $personal);
@@ -193,6 +194,8 @@ class OfficeAccountService
         return [
             'available' => true,
             'engine' => $personal ? 'chatgpt' : 'orvya',
+            // A conta do Claude do escritório responde: a tela troca a marca do Orvya IA pela do Claude.
+            'claude' => $claude && ClaudeConnections::token($a) !== null,
             'chatgptEnabled' => $this->chatgpt->available(),
             'ready' => $ready || $personal,
             'canUse' => $allowed && ! $credits['blocked'],

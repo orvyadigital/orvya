@@ -1,7 +1,8 @@
 import { cn } from '@orvya/ui/lib/utils';
 import type { ComponentProps } from 'react';
-import { useAssistantEngine, type AssistantEngine } from './api';
+import { useAssistantEngine, useOfficeClaude, type AssistantEngine } from './api';
 import { ChatgptIcon } from './chatgpt/ChatgptIcon';
+import { ClaudeIcon } from './claude/ClaudeIcon';
 import { OrvyaIA } from './OrvyaIA';
 
 export type { AssistantEngine };
@@ -19,22 +20,25 @@ export function useAssistantBrand(): { engine: AssistantEngine; name: string } {
 }
 
 /**
- * Marca de quem responde: o logo do Orvya IA, com o movimento dele, ou o do ChatGPT, sempre parado. `engine` fixa a marca de
- * uma resposta já escrita; sem ele, vale quem responde agora. O que é do escritório (configurações, base de conhecimento,
- * triagem automática) usa o `OrvyaIA` direto.
+ * Marca de quem responde: o logo do Orvya IA, com o movimento dele, o do Claude, quando a conta do escritório está
+ * conectada, ou o do ChatGPT. Os dois últimos ficam parados. `engine` fixa a marca de uma resposta já escrita; sem ele,
+ * vale quem responde agora. O que é do escritório usa `engine="orvya"`, que o ChatGPT da pessoa não troca.
  */
 export function AssistantLogo({
   engine,
   ...props
 }: ComponentProps<typeof OrvyaIA> & { engine?: AssistantEngine }) {
   const current = useAssistantEngine();
-  if ((engine ?? current) === 'orvya') return <OrvyaIA {...props} />;
+  const claude = useOfficeClaude();
+  const chatgpt = (engine ?? current) === 'chatgpt';
+  if (!chatgpt && !claude) return <OrvyaIA {...props} />;
+  const Icon = chatgpt ? ChatgptIcon : ClaudeIcon;
   if (!props.forma || props.forma === 'simbolo')
-    return <ChatgptIcon size={props.tamanho} className={props.className} />;
+    return <Icon size={props.tamanho} className={props.className} />;
   return (
     <span className={cn('inline-flex items-center gap-2 text-base font-medium', props.className)}>
-      <ChatgptIcon size={20} />
-      ChatGPT
+      <Icon size={20} />
+      {ENGINE_NAME[chatgpt ? 'chatgpt' : 'orvya']}
     </span>
   );
 }
