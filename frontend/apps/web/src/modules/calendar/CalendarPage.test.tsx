@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -235,21 +234,14 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
   expect(screen.queryByRole('list', { name: 'Atividades' })).toBeNull();
 });
 
-it('no Início, alterna entre a lista e o conteúdo sem o cabeçalho da página nem os atalhos do teclado', async () => {
-  function Home() {
-    const [content, setContent] = useState(false);
-    return <CalendarPage home={{ content, onContent: setContent }} />;
-  }
-  open('date=2026-11-03', 'OPEN', 2, undefined, <Home />);
-  expect(await screen.findByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
-  expect(screen.queryByRole('heading', { name: 'Calendário' })).toBeNull();
+it('no Início, fica só o conteúdo, sem o cabeçalho da página, a troca para a lista nem os atalhos do teclado', async () => {
+  open('date=2026-11-03', 'OPEN', 2, undefined, <CalendarPage home />);
+  expect(await screen.findByRole('list', { name: 'Atividades' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Calendário de conteúdo' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Calendário de lista' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Adicionar atividade' })).toBeTruthy();
   fireEvent.keyDown(document.body, { key: 'm' });
-  expect(screen.getByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Calendário de conteúdo' }));
-  expect(await screen.findByRole('list', { name: 'Atividades' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Calendário de lista' }));
-  expect(await screen.findByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'Atividades' })).toBeTruthy();
 });
 
 it('filtra as atrasadas na hora, em lista e sem período, e volta ao tirar o filtro', async () => {

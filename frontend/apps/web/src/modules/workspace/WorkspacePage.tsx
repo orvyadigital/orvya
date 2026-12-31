@@ -39,8 +39,8 @@ import { AddButton } from '@/components/AddButton';
 
 const CalendarPage = lazy(() => import('@/modules/calendar/CalendarPage'));
 
-/** Como o bloco mostra as atividades: as de hoje, o calendário em lista ou o calendário em conteúdo. */
-const DISPLAYS = ['today', 'list', 'content'] as const;
+/** Como o bloco mostra as atividades: as de hoje ou o calendário de conteúdo. */
+const DISPLAYS = ['today', 'content'] as const;
 /** O que o calendário guarda no endereço, tirado na volta às atividades de hoje. */
 const CALENDAR_PARAMS = [
   'content',
@@ -62,7 +62,7 @@ export default function WorkspacePage() {
   return <WorkspaceOverview activities={<WorkspaceActivities />} pinActivities={pinned} />;
 }
 
-/** Bloco das atividades: as de hoje, o calendário (em lista ou em conteúdo), uma lista de tarefas ou a lixeira. */
+/** Bloco das atividades: as de hoje, o calendário de conteúdo, uma lista de tarefas ou a lixeira. */
 function WorkspaceActivities() {
   const perms = usePerms();
   const navigate = useNavigate();
@@ -83,14 +83,12 @@ function WorkspaceActivities() {
     'today',
     `orvya.workspace.activities:${me.user.id}:${me.tenant?.id ?? ''}`,
   );
-  const calendar = !listId && !trash && display !== 'today';
+  const calendar = !listId && !trash && display === 'content';
   const title = listId
     ? (list?.name ?? 'Lista de tarefas')
-    : !calendar
-      ? 'Atividades de hoje'
-      : display === 'content'
-        ? 'Calendário de conteúdo'
-        : 'Calendário de lista';
+    : calendar
+      ? 'Calendário de conteúdo'
+      : 'Atividades de hoje';
   const backToToday = () => {
     setDisplay('today');
     setParams(
@@ -198,14 +196,9 @@ function WorkspaceActivities() {
               ) : (
                 !listId &&
                 !empty && (
-                  <>
-                    <CircleIconButton label="Calendário de lista" onClick={() => setDisplay('list')}>
-                      <Icon name="list" />
-                    </CircleIconButton>
-                    <CircleIconButton label="Calendário de conteúdo" onClick={() => setDisplay('content')}>
-                      <Icon name="newspaper" />
-                    </CircleIconButton>
-                  </>
+                  <CircleIconButton label="Calendário de conteúdo" onClick={() => setDisplay('content')}>
+                    <Icon name="newspaper" />
+                  </CircleIconButton>
                 )
               )}
             </div>
@@ -216,12 +209,7 @@ function WorkspaceActivities() {
           {!trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
           {calendar ? (
             <Suspense fallback={<Skeleton height={48} count={5} />}>
-              <CalendarPage
-                home={{
-                  content: display === 'content',
-                  onContent: (content) => setDisplay(content ? 'content' : 'list'),
-                }}
-              />
+              <CalendarPage home />
             </Suspense>
           ) : empty && !trash ? (
             <EmptyState
