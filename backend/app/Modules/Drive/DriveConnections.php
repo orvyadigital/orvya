@@ -9,6 +9,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\PersonalOauth;
 use App\Core\Support\Crypto;
 use App\Models\GoogleDriveConnection;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -91,7 +92,11 @@ class DriveConnections
     /** @param array<string, string> $body @return array<string, mixed> */
     private function token(array $creds, array $body): array
     {
-        $r = $this->platform->tokenRequest($creds, $body);
+        try {
+            $r = $this->platform->tokenRequest($creds, $body);
+        } catch (ConnectionException) {
+            throw Errors::upstream('Não foi possível falar com o Google Drive. Tente de novo em instantes.');
+        }
         if (! $r->successful()) {
             // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel.
             throw in_array($r->json('error'), ['invalid_grant', 'unauthorized_client'], true)

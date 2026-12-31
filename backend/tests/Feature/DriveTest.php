@@ -9,6 +9,7 @@ use App\Models\GoogleDriveConnection;
 use App\Models\GoogleDriveFolder;
 use App\Models\Session;
 use App\Modules\Drive\DrivePlatform;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -32,6 +33,9 @@ class DriveTest extends TestCase
     /** Motivo com que o Google recusa a renovação. */
     private ?string $refreshError = null;
 
+    /** O endereço de tokens do Google não responde. */
+    private bool $tokenDown = false;
+
     /** @var list<Request> */
     private array $sent = [];
 
@@ -44,6 +48,9 @@ class DriveTest extends TestCase
             $this->sent[] = $r;
             $path = (string) parse_url($r->url(), PHP_URL_PATH);
             if ($path === '/token') {
+                if ($this->tokenDown) {
+                    throw new ConnectionException('tempo esgotado');
+                }
                 if ($r['grant_type'] === 'refresh_token' && $this->refreshError !== null) {
                     return Http::response(['error' => $this->refreshError], 400);
                 }
@@ -144,6 +151,16 @@ class DriveTest extends TestCase
             $o['client']->post('/drive/picker')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
             $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
         }
+    }
+
+    public function test_google_sem_resposta_na_renovacao_mantem_a_conta_conectada(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+        $this->tokenDown = true;
+        $o['client']->post('/drive/picker')->assertStatus(502)->assertJsonPath('error.message', 'Não foi possível falar com o Google Drive. Tente de novo em instantes.');
+        $o['client']->get('/drive/status')->assertJson(['connected' => true]);
     }
 
     public function test_quem_acessa_como_outra_pessoa_nao_usa_a_conta_dela(): void
