@@ -115,7 +115,8 @@ const Mark = ({ children }: { children: ReactNode }) => (
 
 /**
  * O card inteiro abre a integração. O título fica ao lado do logo. Conectada, a borda fica no verde brilhante, o mesmo do número
- * de WhatsApp conectado, sem selo, e o fundo fica verde claro no hover; nas demais, cinza claro (31/12/2026, pedido do dono).
+ * de WhatsApp conectado, sem selo, e o fundo, num verde bem claro, mais forte no hover; nas demais, o hover é cinza claro
+ * (31/12/2026, pedido do dono).
  * A situação segue para os leitores de tela. O que pede atenção continua escrito e, sem espaço na linha, desce.
  */
 function IntegrationCard({ item, status }: { item: Integration; status: Status }) {
@@ -125,7 +126,7 @@ function IntegrationCard({ item, status }: { item: Integration; status: Status }
       as="article"
       className={cn(
         'relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
-        connected ? 'border-whatsapp hover:bg-success-soft' : 'hover:bg-muted',
+        connected ? 'border-whatsapp bg-success-soft/40 hover:bg-success-soft' : 'hover:bg-muted',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
