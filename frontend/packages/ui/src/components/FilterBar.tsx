@@ -267,7 +267,7 @@ function FilterItem({
           aria-expanded={open}
           aria-controls={open ? id : undefined}
           className={cn(
-            'min-w-0 shrink gap-1.5 rounded-full! px-3.5 font-semibold text-foreground hover:text-foreground hover:no-underline',
+            'min-w-0 shrink gap-1.5 rounded-full! px-3.5 font-semibold! text-foreground hover:text-foreground hover:no-underline',
             field.value && field.onClear && 'pr-1.5',
           )}
           onClick={onToggle}
