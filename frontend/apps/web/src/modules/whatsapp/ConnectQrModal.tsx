@@ -138,7 +138,7 @@ export function ConnectQrModal({
         <FormStack>
           <Banner tone="info" title="Esta conexão não é oficial da Meta.">
             O WhatsApp pode restringir a conta, por um tempo ou de vez, principalmente em caso de uso abusivo
-            ou diferente do usual. Se preferir uma conexão oficial, use a Coexistência.
+            ou diferente do usual. Se preferir uma conexão oficial, use o WhatsApp Business App Coex.
           </Banner>
           <QrCare />
           <Checkbox checked={groups} onCheckedChange={(v) => setGroups(v === true)} label="Importar grupos" />

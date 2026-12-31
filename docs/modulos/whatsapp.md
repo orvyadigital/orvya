@@ -20,7 +20,7 @@ Conectar, configurar e desconectar números é só para administradores. As conv
 
 A janela da Meta (cadastro incorporado) devolve ao navegador um código de uso único; o servidor o troca pelo token, confere a conta e o número por ele e assina os eventos da conta com endereço próprio (`override_callback_uri`).
 
-Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e na Caixa de entrada enquanto não há número: **WhatsApp Business APP Coexistência** (`COEXISTENCE`) e **WhatsApp Business API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
+Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações › WhatsApp e na Caixa de entrada enquanto não há número: **WhatsApp Business App Coex** (`COEXISTENCE`) e **WhatsApp Cloud API** (`CLOUD`). "Conectar de novo" repete o modo do próprio número.
 
 **Coexistência sem conta do Facebook** ([login no app WhatsApp Business](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/whatsapp-business-app-login/)): a chamada é a mesma da Coexistência, e quem decide mostrar "Continuar com o WhatsApp Business" é a Meta. O método está em teste fechado e depende de ela liberar a configuração de login do Orvya. Por decisão do dono (29/12/2026), a tela já cita a opção, com "se a janela oferecer". Ela só aparece para quem não está conectado ao Facebook no navegador, e o número não pode estar em um portfólio empresarial nem em uma Página.
 

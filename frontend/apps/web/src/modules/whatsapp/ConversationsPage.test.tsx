@@ -405,18 +405,18 @@ it('sem nenhum número, mostra os dois cartões e cada um abre a própria conex�
     '/brand/integrations/whatsapp.svg',
     '/brand/integrations/whatsapp-coexistence.svg',
   ]);
-  fireEvent.click(screen.getByRole('button', { name: 'Conectar WhatsApp Business API' }));
-  const cloud = await screen.findByRole('dialog', { name: 'WhatsApp Business API' });
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar WhatsApp Cloud API' }));
+  const cloud = await screen.findByRole('dialog', { name: 'WhatsApp Cloud API' });
   expect(within(cloud).getByText(/não pode estar em uso/)).toBeTruthy();
   fireEvent.click(within(cloud).getByRole('button', { name: 'Cancelar' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Conectar WhatsApp Business APP Coexistência' }));
-  const phone = await screen.findByRole('dialog', { name: 'WhatsApp Business APP Coexistência' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Conectar WhatsApp Business App Coex' }));
+  const phone = await screen.findByRole('dialog', { name: 'WhatsApp Business App Coex' });
   expect(within(phone).getByText(/leia o código/)).toBeTruthy();
 });
 
 it('com um plano sem números, os cartões aparecem desligados e levam aos planos', async () => {
   openWithoutNumbers({ limit: 0, used: 0, signup, items: [] });
-  const button = await screen.findByRole('button', { name: 'Conectar WhatsApp Business API' });
+  const button = await screen.findByRole('button', { name: 'Conectar WhatsApp Cloud API' });
   expect((button as HTMLButtonElement).disabled || button.getAttribute('aria-disabled') === 'true').toBe(
     true,
   );

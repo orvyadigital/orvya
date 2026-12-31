@@ -41,7 +41,7 @@ const KINDS: {
 }[] = [
   {
     mode: 'CLOUD',
-    title: 'WhatsApp Business API',
+    title: 'WhatsApp Cloud API',
     description: 'Para um número novo ou que não está em um aplicativo.',
     facts: [
       'Várias pessoas atendem pelo Orvya',
@@ -51,7 +51,7 @@ const KINDS: {
   },
   {
     mode: 'COEXISTENCE',
-    title: 'WhatsApp Business APP Coexistência',
+    title: 'WhatsApp Business App Coex',
     description: 'Para o número que já está no WhatsApp Business do celular.',
     facts: [
       'O aplicativo do celular continua funcionando',

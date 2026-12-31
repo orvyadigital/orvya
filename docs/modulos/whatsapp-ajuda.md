@@ -8,12 +8,12 @@ Só administradores conectam.
 
 1. Abra **Configurações › Integrações › WhatsApp** ou, sem nenhum número conectado, **Caixa de entrada**.
 2. Clique em **Conectar** no cartão da forma de uso:
-   - **WhatsApp Business API**: para um número novo ou que não está em um aplicativo. A equipe atende só pelo Orvya.
-   - **WhatsApp Business APP Coexistência**: para o número que já está no aplicativo. Ele continua no celular, e os contatos e as conversas vêm para o Orvya.
+   - **WhatsApp Cloud API**: para um número novo ou que não está em um aplicativo. A equipe atende só pelo Orvya.
+   - **WhatsApp Business App Coex**: para o número que já está no aplicativo. Ele continua no celular, e os contatos e as conversas vêm para o Orvya.
 3. Siga a janela da Meta até a última tela. Ela mostra o nome **Orvya**, o nosso aplicativo.
 4. Na volta, escolha quem atende o número e como o Orvya IA participa.
 
-**Conectar por QR Code.** Aparece só nos escritórios em que o Orvya liberou. Serve o WhatsApp comum ou o Business e conecta o Orvya como um aparelho, igual ao WhatsApp Web. **Não é uma conexão oficial: o WhatsApp pode restringir a conta, por um tempo ou de vez, principalmente em caso de uso abusivo ou diferente do usual.** Se preferir uma conexão oficial, use a Coexistência. Leia o aviso, marque que está ciente, clique em **Gerar QR Code** e leia o código no celular, em **Aparelhos conectados**. Boas práticas:
+**Conectar por QR Code.** Aparece só nos escritórios em que o Orvya liberou. Serve o WhatsApp comum ou o Business e conecta o Orvya como um aparelho, igual ao WhatsApp Web. **Não é uma conexão oficial: o WhatsApp pode restringir a conta, por um tempo ou de vez, principalmente em caso de uso abusivo ou diferente do usual.** Se preferir uma conexão oficial, use o WhatsApp Business App Coex. Leia o aviso, marque que está ciente, clique em **Gerar QR Code** e leia o código no celular, em **Aparelhos conectados**. Boas práticas:
 
 - Você pode escrever primeiro, em **Nova conversa** (o + no alto da lista: escolha o contato ou digite o telefone), mas só para quem espera a sua mensagem: escrever a desconhecidos é o que mais leva a restrições.
 - Os envios saem um por vez, com intervalo. Não há limite por hora nem por dia: aumente o volume aos poucos, sobretudo nas duas primeiras semanas.
