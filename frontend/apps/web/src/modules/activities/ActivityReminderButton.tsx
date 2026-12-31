@@ -39,7 +39,8 @@ export function ActivityReminderButton({
       <>
         <Tooltip content={label}>
           <Button {...props} variant="filter" size="icon-sm" className="size-8! shrink-0" aria-label={label}>
-            <Icon name="whatsapp-line" />
+            {/* O logo ocupa a caixa inteira; os ícones de traço ao lado, 20 das 22 partes dela. */}
+            <Icon name="whatsapp" className="scale-[0.91]" />
           </Button>
         </Tooltip>
         {whatsapp.dialog}
