@@ -818,7 +818,8 @@ export default function CalendarPage() {
         <PeriodNav
           className={
             contentMode
-              ? '[&>span]:min-w-0'
+              ? // As setas e o período numa cápsula só, com a borda e a altura dos botões ao lado.
+                'h-8 gap-0.5 rounded-full border border-border bg-card px-0.5 [&_[data-slot=button]]:size-7! [&_[data-slot=button]]:rounded-full! [&>span]:flex [&>span]:min-w-0'
               : '[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!'
           }
           // O período abre o mês para ir direto a uma data.
