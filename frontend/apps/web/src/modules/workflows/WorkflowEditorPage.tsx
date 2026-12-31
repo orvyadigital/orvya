@@ -219,7 +219,7 @@ export default function WorkflowEditorPage() {
   if (!isNew && q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
 
   return (
-    <AdminLayout active="workflows">
+    <AdminLayout active="workflows" heading={false}>
       <PageHeader title={isNew ? 'Novo workflow' : 'Editar workflow'} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="stack">

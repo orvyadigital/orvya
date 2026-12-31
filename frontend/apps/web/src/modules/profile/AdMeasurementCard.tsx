@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, Checkbox, Icon, Modal, Skeleton, useToast, type IconName } from '@orvya/ui';
+import { Button, Checkbox, Icon, Modal, Skeleton, useToast, type IconName } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
+import { SettingsSection } from '@/components/SettingsSection';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { siteUrl } from '@/lib/siteLinks';
@@ -40,7 +41,7 @@ const HOW_IT_WORKS: { icon: IconName; title: string; text: string }[] = [
  * Privacidade, que saiu). Com a marca, nenhum evento de conversão com os seus dados (ou do escritório que você cadastrou)
  * vai para Google, Meta ou Microsoft. A Política de Privacidade cita este lugar: ao mudar, atualize a Política.
  */
-export function AdMeasurementCard({ wrapperClassName }: { wrapperClassName?: string }) {
+export function AdMeasurementCard() {
   const toast = useToast();
   const qc = useQueryClient();
   const [about, setAbout] = useState(false);
@@ -62,16 +63,15 @@ export function AdMeasurementCard({ wrapperClassName }: { wrapperClassName?: str
   });
   return (
     <>
-      <Card
+      <SettingsSection
+        id="anuncios"
         title="Medição de anúncios"
-        icon={<Icon name="chart-line" />}
-        meta="Escolha se os seus dados entram na medição das campanhas do Orvya."
+        description="Escolha se os seus dados entram na medição das campanhas do Orvya."
         action={
           <Button variant="link" size="sm" onClick={() => setAbout(true)}>
             Como funciona
           </Button>
         }
-        wrapperClassName={wrapperClassName}
       >
         {q.isError ? (
           <ErrorCard error={q.error} onRetry={() => q.refetch()} />
@@ -92,7 +92,7 @@ export function AdMeasurementCard({ wrapperClassName }: { wrapperClassName?: str
             )}
           </div>
         )}
-      </Card>
+      </SettingsSection>
       <Modal
         open={about}
         onClose={() => setAbout(false)}

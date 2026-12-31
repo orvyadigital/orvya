@@ -1,3 +1,4 @@
+import { SettingsActions } from '@/components/SettingsSection';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -44,15 +45,11 @@ export default function MessageTemplatesTab() {
   });
   return (
     <>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Textos prontos para e-mail e WhatsApp, com variáveis como {'{{cliente.nome}}'}. Envio sempre
-          individual.
-        </p>
+      <SettingsActions>
         <Button icon={<Icon name="plus" />} onClick={() => setModal('new')}>
           Novo modelo
         </Button>
-      </div>
+      </SettingsActions>
       {templates.isError ? (
         <ErrorCard error={templates.error} onRetry={() => templates.refetch()} />
       ) : (

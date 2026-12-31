@@ -1,3 +1,4 @@
+import { SettingsActions } from '@/components/SettingsSection';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import DocxTemplateEditor from './DocxTemplateEditor';
@@ -190,12 +191,12 @@ export default function TemplatesPage() {
   });
   return (
     <AdminLayout active="templates">
-      {/* Em Configurações (administradores), o menu já nomeia a página: só o botão, à direita, como em Equipe.
-          Quem chega por Documentos, sem o menu, vê o título. */}
+      {/* Em Configurações (administradores), a moldura traz o título, com o botão na mesma linha. Quem chega por
+          Documentos, sem o menu, vê o título da página. */}
       {isAdmin ? (
-        <div className="mb-4 flex justify-end">
+        <SettingsActions>
           <AddButton label="Adicionar modelo" onClick={() => setEditing(null)} />
-        </div>
+        </SettingsActions>
       ) : (
         <PageHeader title="Modelos de documento" />
       )}

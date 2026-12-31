@@ -2,7 +2,8 @@ import { lazy, Suspense } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { EmptyState, PageHeader, PageLoading } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
-import { ADMIN_TAB_LINKS, AdminLayout, useAdminTabItems, type AdminTabKey as TabKey } from './AdminLayout';
+import { AdminLayout } from './AdminLayout';
+import { ADMIN_TAB_LINKS, useAdminTabItems, type AdminTabKey as TabKey } from './adminTabs';
 
 const OfficeTab = lazy(() => import('./OfficeTab'));
 const TeamsTab = lazy(() => import('./TeamsTab'));

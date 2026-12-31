@@ -1,206 +1,49 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import type { ActivityTitleType } from '@orvya/shared';
-import { Icon, PageHeader, SectionsInMenu, Tabs, type IconName, type TabSection } from '@orvya/ui';
+import { Icon, PageHeader, SectionsInMenu, Tabs } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { DropdownMenuItem, DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
 import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
+import { SettingsActionsSlot } from '@/components/SettingsSection';
 import { HoverMenu } from '@/layouts/HoverMenu';
-import { useMe, usePerms } from '@/lib/auth';
-import { useCaptainStatus } from '@/modules/captain/api';
-import {
-  CAPTAIN_CONFIG_SECTIONS,
-  KNOWLEDGE_SECTIONS,
-  captainConfigHref,
-} from '@/modules/captain/configLinks';
+import { usePerms } from '@/lib/auth';
 import { useMediaQuery } from '@/modules/matters/useMediaQuery';
-import { useOdsignEnabled } from '@/modules/odsign/api';
-import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
-
-/** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
-export const TABLE_SECTIONS: {
-  type: ActivityTitleType;
-  slug: string;
-  label: string;
-  icon: IconName;
-}[] = [
-  { type: 'TASK', slug: 'tasks', label: 'Tarefas', icon: 'tasks' },
-  { type: 'EVENT', slug: 'events', label: 'Eventos', icon: 'calendar-alt' },
-  { type: 'DEADLINE', slug: 'deadlines', label: 'Prazos', icon: 'clock' },
-  { type: 'HEARING', slug: 'hearings', label: 'Audiências', icon: 'gavel' },
-];
-
-/**
- * Seções dentro de cada parte das configurações (Acesso, Integrações, Orvya IA, Tabelas): lista ao lado do item do menu ou,
- * em tela estreita, o menu da aba (TabSectionMenu). A seção aberta vem do endereço.
- */
-function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
-  const { pathname, search } = useLocation();
-  const me = useMe();
-  const perms = usePerms();
-  const odsign = useOdsignEnabled();
-  const whatsapp = useWhatsAppEnabled();
-  const portal = me.features?.customerPortal !== false;
-  const clients = new URLSearchParams(search).get('section') === 'clients';
-  const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
-  const link = (to: string) => ({ to, active: at(to) });
-  return {
-    access: [
-      {
-        key: 'users',
-        label: 'Usuários',
-        icon: <Icon name="users" />,
-        to: '/app/config/access',
-        active: at('/app/config/access') && !clients,
-      },
-      {
-        key: 'clients',
-        label: 'Clientes',
-        icon: <Icon name="address-book" />,
-        to: '/app/config/access?section=clients',
-        active: at('/app/config/access') && clients,
-        hidden: !portal,
-      },
-    ],
-    integrations: [
-      {
-        key: 'whatsapp',
-        label: 'WhatsApp',
-        icon: <Icon name="whatsapp" />,
-        ...link('/app/integrations/whatsapp'),
-        hidden: !whatsapp || !perms.can('admin.access'),
-      },
-      {
-        key: 'odsign',
-        label: 'ODSign',
-        icon: <Icon name="file-signature" />,
-        ...link('/app/integrations/odsign'),
-        hidden: !odsign,
-      },
-      {
-        key: 'cobrancas',
-        label: 'Cobranças',
-        icon: <Icon name="hand-holding-usd" />,
-        ...link('/app/integrations/cobrancas'),
-        hidden: !perms.can('financial.access'),
-      },
-      {
-        key: 'agenda',
-        label: 'Agenda',
-        icon: <Icon name="calendar-alt" />,
-        ...link('/app/integrations/agenda'),
-      },
-    ],
-    captain: [
-      ...CAPTAIN_CONFIG_SECTIONS.filter((item) => item.key !== 'assistant').map((item) => ({
-        key: item.key,
-        label: item.label,
-        icon: <Icon name={item.icon} />,
-        ...link(captainConfigHref(item.key)),
-      })),
-      ...KNOWLEDGE_SECTIONS.map((item, index) => ({
-        key: `assistant/${item.key}`,
-        label: item.label,
-        ...link(captainConfigHref('assistant', item.key)),
-        divider: index === 0,
-      })),
-    ],
-    tables: TABLE_SECTIONS.map((item) => ({
-      key: item.slug,
-      label: item.label,
-      icon: <Icon name={item.icon} />,
-      to: `/app/config/tables/${item.slug}`,
-      // Sem tabela no endereço, a página abre em Eventos.
-      active:
-        at(`/app/config/tables/${item.slug}`) ||
-        (item.slug === 'events' && pathname === '/app/config/tables'),
-    })),
-  };
-}
-
-export type AdminTabKey =
-  | 'office'
-  | 'teams'
-  | 'access'
-  | 'publications'
-  | 'templates'
-  | 'integrations'
-  | 'workflows'
-  | 'tables'
-  | 'tags'
-  | 'messages'
-  | 'holidays'
-  | 'plan'
-  | 'captain';
-
-/**
- * Partes que ficam em outros módulos: a página do módulo usa a mesma moldura das configurações (AdminLayout).
- * `publications` não aparece mais no menu (a entrada é a engrenagem em Publicações), mas o link antigo segue redirecionando.
- */
-export const ADMIN_TAB_LINKS: Partial<Record<AdminTabKey, string>> = {
-  publications: '/app/publications/settings',
-  templates: '/app/documents/templates',
-  integrations: '/app/integrations',
-  workflows: '/app/workflows',
-  plan: '/app/plan',
-};
-
-export function useAdminTabItems() {
-  const perms = usePerms();
-  const captain = useCaptainStatus(perms.can('admin.access'));
-  const sections = useAdminSections();
-  const items: {
-    key: AdminTabKey;
-    label: string;
-    icon: ReactNode;
-    hidden?: boolean;
-    sectionMenu?: TabSection[];
-  }[] = [
-    { key: 'office', label: 'Escritório', icon: <Icon name="building" /> },
-    { key: 'teams', label: 'Equipe', icon: <Icon name="users" /> },
-    { key: 'access', label: 'Acesso', icon: <Icon name="lock" /> },
-    {
-      key: 'plan',
-      label: 'Plano de uso',
-      icon: <Icon name="credit-card" />,
-      hidden: !perms.can('plan.manage'),
-    },
-    { key: 'templates', label: 'Modelos de documento', icon: <Icon name="file-alt" /> },
-    { key: 'integrations', label: 'Integrações', icon: <Icon name="plugs" /> },
-    { key: 'captain', label: 'Orvya IA', icon: <Icon name="captain" />, hidden: !captain.data?.available },
-    {
-      key: 'workflows',
-      label: 'Workflows',
-      icon: <Icon name="sitemap" />,
-      hidden: !perms.feature('workflows'),
-    },
-
-    { key: 'tables', label: 'Tabelas', icon: <Icon name="table" /> },
-    { key: 'tags', label: 'Etiquetas', icon: <Icon name="tag" /> },
-    { key: 'messages', label: 'Modelos de mensagem', icon: <Icon name="comments" /> },
-    { key: 'holidays', label: 'Feriados', icon: <Icon name="calendar-alt" /> },
-  ];
-  return items.map((item) => ({ ...item, sectionMenu: sections[item.key] }));
-}
-
-const tabHref = (key: AdminTabKey) => ADMIN_TAB_LINKS[key] ?? `/app/config/${key}`;
+import { SettingsSearch } from './SettingsSearch';
+import { tabHref, useAdminTabItems, type AdminTabItem, type AdminTabKey } from './adminTabs';
 
 /** A partir daqui o menu lateral cabe ao lado do conteúdo; abaixo, as seções ficam em abas. */
 const WIDE = '(min-width: 1024px)';
 
 /**
- * Moldura das páginas de Configurações: o menu lateral secundário, à esquerda do conteúdo (28/12/2026, pedido do dono;
- * antes, abas no topo), e as mesmas seções em abas nas telas estreitas. Nas páginas de outros módulos, só aparece para
- * quem acessa as configurações; quem chega por outro caminho vê apenas a página do módulo.
+ * Moldura das Configurações e do Meu perfil, uma área só (31/12/2026, no método do HubSpot): à esquerda, a pesquisa de
+ * configurações e o menu em grupos; à direita, a página, com o título, a explicação e a ação principal na mesma linha. Em
+ * tela estreita, a mesma lista em abas. Nas páginas de outros módulos, só aparece para quem acessa as configurações; quem
+ * chega por outro caminho vê apenas a página do módulo. Quem não administra o escritório vê só as próprias preferências.
  */
-export function AdminLayout({ active, children }: { active: AdminTabKey; children: ReactNode }) {
+export function AdminLayout({
+  active,
+  heading = true,
+  children,
+}: {
+  active: AdminTabKey;
+  /** `false` na página que tem o próprio título (ex.: a edição de um workflow). */
+  heading?: boolean;
+  children: ReactNode;
+}) {
   const perms = usePerms();
   const items = useAdminTabItems();
   const wide = useMediaQuery(WIDE);
-  if (!perms.can('admin.access')) return <>{children}</>;
+  const { hash, key } = useLocation();
+  const [actions, setActions] = useState<HTMLElement | null>(null);
+  // Pesquisa que leva a outra seção da página já aberta.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.();
+  }, [hash, key]);
+  const current = items.find((item) => item.key === active);
+  if (!perms.can('admin.access') && current?.group !== 'me') return <>{children}</>;
   const title = (
     <div className="contents">
-      <PageHeader title="Configurações" className={wide ? 'mb-3 px-3' : undefined} />
+      <PageHeader title="Configurações" className={wide ? 'mb-3 px-3' : 'mb-3'} />
     </div>
   );
   // O conteúdo fica no mesmo lugar da árvore nas duas larguras: girar o tablet não apaga o que a pessoa preenchia.
@@ -210,17 +53,20 @@ export function AdminLayout({ active, children }: { active: AdminTabKey; childre
         {wide ? (
           <div
             key="menu"
-            className="mr-6 -ml-3 min-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-6rem)] w-56 shrink-0 border-r border-border pr-3"
+            className="mr-8 -ml-3 min-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-6rem)] w-60 shrink-0 border-r border-border pr-3"
           >
-            <div className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset)+0.75rem)] max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-1.5rem)] overflow-y-auto">
+            {/* O título e a pesquisa ficam no lugar; só a lista rola. */}
+            <div className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset)+0.75rem)] flex max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-1.5rem)] flex-col">
               {title}
-              <AdminMenu active={active} items={items} />
+              <SettingsSearch items={items} bodyClassName="mt-2 min-h-0 flex-1 overflow-y-auto">
+                <AdminMenu active={active} items={items} />
+              </SettingsSearch>
             </div>
           </div>
         ) : (
           <div key="tabs">
             {title}
-            <div className="mb-5 overflow-x-auto">
+            <SettingsSearch items={items} bodyClassName="mt-3 mb-5 overflow-x-auto">
               <Tabs<AdminTabKey>
                 value={active}
                 renderLink={(item, props, content) => (
@@ -231,11 +77,20 @@ export function AdminLayout({ active, children }: { active: AdminTabKey; childre
                 items={items}
                 ariaLabel={MENU_LABEL}
               />
-            </div>
+            </SettingsSearch>
           </div>
         )}
         <div key="content" className="min-w-0 flex-1">
-          {children}
+          {heading && current?.description && (
+            <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="section-page-title">{current.label}</h2>
+                <p className="m-0 text-sm text-muted-foreground">{current.description}</p>
+              </div>
+              <div ref={setActions} className="ml-auto flex shrink-0 items-center gap-2 empty:hidden" />
+            </div>
+          )}
+          <SettingsActionsSlot.Provider value={actions}>{children}</SettingsActionsSlot.Provider>
         </div>
       </div>
     </SectionsInMenu>
@@ -244,74 +99,95 @@ export function AdminLayout({ active, children }: { active: AdminTabKey; childre
 
 const MENU_LABEL = 'Seções das configurações';
 
-/**
- * Itens com a altura, o fundo e o ícone dos do menu principal. O que tem seções as abre ao lado, com o mouse em cima e sem
- * ação no clique (30/12/2026, pedido do dono; antes, logo abaixo do item aberto).
- */
-function AdminMenu({ active, items }: { active: AdminTabKey; items: ReturnType<typeof useAdminTabItems> }) {
+/** Itens da lista, um grupo depois do outro, sem os grupos vazios. */
+function groupsOf(items: AdminTabItem[]) {
+  const groups: { label: string; items: AdminTabItem[] }[] = [];
+  for (const item of items) {
+    if (item.hidden) continue;
+    const last = groups.at(-1);
+    if (last?.label === item.groupLabel) last.items.push(item);
+    else groups.push({ label: item.groupLabel, items: [item] });
+  }
+  return groups;
+}
+
+/** Menu em grupos com título, com a altura, o fundo e o ícone dos itens do menu principal. */
+function AdminMenu({ active, items }: { active: AdminTabKey; items: AdminTabItem[] }) {
   return (
-    <nav aria-label={MENU_LABEL}>
-      <ul className="m-0 flex list-none flex-col gap-px p-0.5">
-        {items
-          .filter((item) => !item.hidden)
-          .map((item) => {
-            const open = item.key === active;
-            const sections = item.sectionMenu?.filter((section) => !section.hidden) ?? [];
-            const label = (
-              <>
-                {item.icon}
-                <span className="min-w-0 flex-1 truncate">{item.label}</span>
-              </>
-            );
-            if (sections.length < 2)
-              return (
-                <li key={item.key}>
-                  <Link
-                    to={tabHref(item.key)}
-                    aria-current={open ? 'page' : undefined}
-                    className={cn(sidebarNavigationItemClass, 'h-8.5 px-3 no-underline')}
-                  >
-                    {label}
-                  </Link>
-                </li>
-              );
-            // Sem a seção no endereço (/app/integrations), a página abre a primeira.
-            const current = open && (sections.find((section) => section.active) ?? sections[0]);
-            return (
-              <li key={item.key}>
-                <HoverMenu
-                  trigger={
-                    <button
-                      type="button"
-                      aria-current={open || undefined}
-                      className={cn(
-                        sidebarNavigationItemClass,
-                        'h-8.5 cursor-default border-0 bg-transparent px-3 aria-expanded:bg-sidebar-accent',
-                      )}
-                    >
-                      {label}
-                      <Icon name="angle-right" className="size-3.5! shrink-0" aria-hidden />
-                    </button>
-                  }
-                >
-                  {sections.map((section, index) => (
-                    <Fragment key={section.key}>
-                      {section.divider && index > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuItem
-                        asChild
-                        className="py-0 text-popover-foreground no-underline aria-[current=page]:bg-accent"
-                      >
-                        <Link to={section.to} aria-current={section === current ? 'page' : undefined}>
-                          <span className="min-w-0 truncate">{section.label}</span>
-                        </Link>
-                      </DropdownMenuItem>
-                    </Fragment>
-                  ))}
-                </HoverMenu>
-              </li>
-            );
-          })}
-      </ul>
+    <nav aria-label={MENU_LABEL} className="flex flex-col gap-2 pb-2">
+      {groupsOf(items).map((group) => (
+        <div key={group.label}>
+          <h3 className="m-0 flex h-8 items-center px-3.5 text-sm font-normal text-(--identity-neutral-500)">
+            {group.label}
+          </h3>
+          <ul aria-label={group.label} className="m-0 flex list-none flex-col gap-px p-0.5">
+            {group.items.map((item) => (
+              <AdminMenuItem key={item.key} item={item} open={item.key === active} />
+            ))}
+          </ul>
+        </div>
+      ))}
     </nav>
+  );
+}
+
+/**
+ * O item que tem seções as abre ao lado, com o mouse em cima e sem ação no clique (30/12/2026, pedido do dono; antes, logo
+ * abaixo do item aberto).
+ */
+function AdminMenuItem({ item, open }: { item: AdminTabItem; open: boolean }) {
+  const sections = item.sectionMenu?.filter((section) => !section.hidden) ?? [];
+  const label = (
+    <>
+      {item.icon}
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+    </>
+  );
+  if (sections.length < 2)
+    return (
+      <li>
+        <Link
+          to={tabHref(item.key)}
+          aria-current={open ? 'page' : undefined}
+          className={cn(sidebarNavigationItemClass, 'h-8.5 px-3 no-underline')}
+        >
+          {label}
+        </Link>
+      </li>
+    );
+  // Sem a seção no endereço (/app/integrations), a página abre a primeira.
+  const current = open && (sections.find((section) => section.active) ?? sections[0]);
+  return (
+    <li>
+      <HoverMenu
+        trigger={
+          <button
+            type="button"
+            aria-current={open || undefined}
+            className={cn(
+              sidebarNavigationItemClass,
+              'h-8.5 cursor-default border-0 bg-transparent px-3 aria-expanded:bg-sidebar-accent',
+            )}
+          >
+            {label}
+            <Icon name="angle-right" className="size-3.5! shrink-0" aria-hidden />
+          </button>
+        }
+      >
+        {sections.map((section, index) => (
+          <Fragment key={section.key}>
+            {section.divider && index > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuItem
+              asChild
+              className="py-0 text-popover-foreground no-underline aria-[current=page]:bg-accent"
+            >
+              <Link to={section.to} aria-current={section === current ? 'page' : undefined}>
+                <span className="min-w-0 truncate">{section.label}</span>
+              </Link>
+            </DropdownMenuItem>
+          </Fragment>
+        ))}
+      </HoverMenu>
+    </li>
   );
 }

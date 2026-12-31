@@ -91,13 +91,13 @@ test('F-19 nome, preferências de notificação (respeitadas), sessões e troca 
 
   // Preferências: "Tarefas delegadas" → somente na área de notificações (sem e-mail)
   await page.goto('/app/profile/notifications');
-  const opt = (label: string) => page.getByRole('radiogroup', { name: 'Tarefas delegadas', exact: true }).getByRole('radio', { name: label, exact: true });
-  await expect(opt('Receber por email e na área de notificações')).toBeChecked();
-  await opt('Receber apenas na área de notificações').check();
+  const email = page.getByRole('checkbox', { name: 'Tarefas delegadas: E-mail', exact: true });
+  await expect(email).toBeChecked();
+  await email.uncheck();
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await toast(page, 'Preferências de notificação salvas.');
   await page.reload();
-  await expect(opt('Receber apenas na área de notificações')).toBeChecked();
+  await expect(email).not.toBeChecked();
   const prefs = await api(ctx, 'GET', '/me/preferences');
   expect(prefs.notificationPrefs.email.tasks).toBe(false);
   expect(prefs.notificationPrefs.inApp?.tasks).not.toBe(false);

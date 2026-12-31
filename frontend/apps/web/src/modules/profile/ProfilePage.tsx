@@ -4,6 +4,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
+import { SettingsSection } from '@/components/SettingsSection';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -13,14 +14,10 @@ import {
   Avatar,
   Banner,
   Button,
-  Card,
   Checkbox,
   CopyButton,
   Field,
   Modal,
-  type IconName,
-  PageHeader,
-  RadioGroup,
   Select,
   Skeleton,
   Tabs,
@@ -37,6 +34,7 @@ import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { ME_KEY, useMe, useRefreshMe } from '@/lib/auth';
 import { myPhotoChanged, useMyPhoto } from '@/lib/myPhoto';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
+import { AdminLayout } from '@/modules/admin/AdminLayout';
 import { useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { AppleCalendarIcon, GoogleCalendarIcon, OutlookIcon } from '@/components/CalendarBrandIcons';
@@ -47,23 +45,30 @@ import { AppleLinkRow } from './AppleLinkCard';
 import { PasswordModal } from './PasswordModal';
 import { PhoneModal } from './PhoneModal';
 
-type TabKey = 'identification' | 'notifications' | 'calendar';
+type TabKey = 'identification' | 'calendar';
 const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
   { key: 'identification', label: 'Identificação', icon: <Icon name="circle-user" /> },
-  { key: 'notifications', label: 'Notificações', icon: <Icon name="bell" /> },
   { key: 'calendar', label: 'Agenda', icon: <Icon name="calendar-alt" /> },
 ];
 
-/** Meu perfil (doc 01 §3.20): Identificação | Notificações | Agenda (as abas Segurança e Privacidade saíram em 22/12/2026). */
+/**
+ * Suas preferências (doc 01 §3.20), dentro das Configurações (31/12/2026): Meu perfil, com as abas Identificação e Agenda, e
+ * Notificações, um item próprio do menu. Cada página é uma coluna de seções, sem cartões.
+ */
 export default function ProfilePage() {
   const { tab = 'identification' } = useParams();
   const [params] = useSearchParams();
+  if (tab === 'notifications')
+    return (
+      <AdminLayout active="notifications">
+        <NotificationsTab />
+      </AdminLayout>
+    );
   // Os parâmetros seguem junto: o retorno da conexão com o Google ainda chega por /app/profile/security.
   if (!TABS.some((t) => t.key === tab))
     return <Navigate to={{ pathname: '/app/profile/identification', search: params.toString() }} replace />;
   return (
-    <>
-      <PageHeader title="Meu perfil" />
+    <AdminLayout active="profile">
       <Tabs<TabKey>
         value={tab as TabKey}
         items={TABS}
@@ -74,14 +79,14 @@ export default function ProfilePage() {
           </Link>
         )}
       />
-      {/* Todas as abas usam toda a largura da página (12/12/2026; antes, no máximo 880 px). */}
-      <div className="flex flex-col gap-6 pt-5">
-        {tab === 'identification' && <IdentificationTab />}
-        {tab === 'notifications' && <NotificationsTab />}
-        {tab === 'calendar' && <CalendarTab />}
-      </div>
-    </>
+      <div className="pt-6">{tab === 'calendar' ? <CalendarTab /> : <IdentificationTab />}</div>
+    </AdminLayout>
   );
+}
+
+/** Salvar e Cancelar de uma seção: só aparecem com alteração por salvar. */
+function DraftActions({ children }: { children: ReactNode }) {
+  return <div className="mt-4 flex gap-2">{children}</div>;
 }
 
 // ---------------- Identificação ----------------
@@ -161,32 +166,9 @@ function IdentificationTab() {
       removePhoto.mutate();
   };
   return (
-    // Dois cartões lado a lado (12/12/2026): o perfil (foto e nome, com Salvar no rodapé) e os dados de contato e
-    // acesso, cada um numa linha com a ação à direita; embaixo, a medição de anúncios. No celular, um embaixo do outro.
-    <div className="grid gap-6 md:grid-cols-2">
-      <form className="min-w-0" onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
-        <Card
-          title="Perfil"
-          icon={<Icon name="circle-user" />}
-          wrapperClassName="h-full"
-          className="h-full"
-          footer={
-            <div className="ml-auto flex gap-2">
-              <Button
-                disabled={save.isPending || !formState.isDirty}
-                variant="cancel"
-                onClick={() =>
-                  profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))
-                }
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" loading={save.isPending} disabled={!formState.isDirty}>
-                Salvar
-              </Button>
-            </div>
-          }
-        >
+    <div className="flex max-w-2xl flex-col gap-8">
+      <SettingsSection id="perfil" title="Perfil" description="Como a equipe vê você no Orvya.">
+        <form onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-4">
               {/* O avatar também envia a foto (a câmera aparece no hover): atalho só do mouse, fora do teclado e dos
@@ -198,7 +180,7 @@ function IdentificationTab() {
                 aria-busy={upload.isPending || undefined}
                 disabled={upload.isPending}
                 onClick={() => fileRef.current?.click()}
-                className="group/photo relative block size-18 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:cursor-progress"
+                className="group/photo relative block size-18 shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-progress"
               >
                 <Avatar
                   name={me.user.name}
@@ -266,9 +248,29 @@ function IdentificationTab() {
             </Field>
             <input type="hidden" id="p-nick" {...register('nickname')} />
           </div>
-        </Card>
-      </form>
-      <Card title="Contato e acesso" icon={<Icon name="id-card" />} className="h-full">
+          {formState.isDirty && (
+            <DraftActions>
+              <Button type="submit" loading={save.isPending}>
+                Salvar
+              </Button>
+              <Button
+                disabled={save.isPending}
+                variant="cancel"
+                onClick={() =>
+                  profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))
+                }
+              >
+                Cancelar
+              </Button>
+            </DraftActions>
+          )}
+        </form>
+      </SettingsSection>
+      <SettingsSection
+        id="acesso"
+        title="Contato e acesso"
+        description="Como falamos com você e como você entra no Orvya."
+      >
         {/* Uma linha por dado: ícone, nome e valor à esquerda e a ação à direita, sempre no mesmo lugar. */}
         <ul className="m-0 flex list-none flex-col p-0">
           <AccessRow
@@ -327,8 +329,8 @@ function IdentificationTab() {
           <GoogleLinkRow />
           <AppleLinkRow />
         </ul>
-      </Card>
-      <AdMeasurementCard wrapperClassName="md:col-span-2" />
+      </SettingsSection>
+      <AdMeasurementCard />
       {/* Fora do formulário do perfil: o envio dos modais (portal) não pode subir até o "Salvar" do perfil. */}
       {pw && <PasswordModal onClose={() => setPw(false)} />}
       {phoneOpen && <PhoneModal onClose={() => setPhoneOpen(false)} />}
@@ -338,59 +340,68 @@ function IdentificationTab() {
 
 // ---------------- Notificações ----------------
 type Prefs = Record<string, any>;
+/** Por onde o aviso chega. */
+interface Channels {
+  alerts: boolean;
+  email: boolean;
+}
+type Group = 'Processos' | 'Agenda e tarefas' | 'Clientes e atendimento' | 'Financeiro' | 'Orvya';
+const GROUPS: Group[] = ['Processos', 'Agenda e tarefas', 'Clientes e atendimento', 'Financeiro', 'Orvya'];
 interface Pref {
   key: string;
+  group: Group;
   label: string;
-  /** Ícone do bloco (12/12/2026). */
-  icon: IconName;
   hint?: string;
-  options: { value: string; label: string }[];
-  read: (p: Prefs) => string;
-  write: (v: string) => Prefs;
+  /** Área de notificações: `always` não se desliga; `null` quando o aviso não chega por ali. */
+  alerts: 'always' | 'optional' | null;
+  email: boolean;
+  /** Resumo diário: a chave que guarda a frequência. */
+  frequency?: string;
+  read: (p: Prefs) => Channels;
+  write: (c: Channels) => Prefs;
   extra?: (p: Prefs, set: (patch: Prefs) => void) => ReactNode;
 }
-const BOTH = { value: 'EMAIL_AND_ALERTS', label: 'Receber por email e na área de notificações' };
-const ALERTS = { value: 'ALERTS_ONLY', label: 'Receber apenas na área de notificações' };
-const NONE = { value: 'NONE', label: 'Não receber nem por email nem na área de notificações' };
-const RECEIVE = { value: 'ON', label: 'Receber na área de notificações' };
-const NOT_RECEIVE = { value: 'OFF', label: 'Não receber' };
-const channel = (keys: string[], withNone = false): Pick<Pref, 'options' | 'read' | 'write'> => ({
-  options: withNone ? [BOTH, ALERTS, NONE] : [BOTH, ALERTS],
-  read: (p) =>
-    keys.every((k) => emailPrefEnabled(p.email, k))
-      ? 'EMAIL_AND_ALERTS'
-      : withNone && keys.every((k) => p.inApp?.[k] === false)
-        ? 'NONE'
-        : 'ALERTS_ONLY',
-  write: (v) => ({
-    email: Object.fromEntries(keys.map((k) => [k, v === 'EMAIL_AND_ALERTS'])),
-    inApp: Object.fromEntries(keys.map((k) => [k, v !== 'NONE'])),
+type PrefChannels = Pick<Pref, 'alerts' | 'email' | 'frequency' | 'read' | 'write'>;
+const channel = (keys: string[], alerts: 'always' | 'optional' = 'always'): PrefChannels => ({
+  alerts,
+  email: true,
+  read: (p) => {
+    const email = keys.every((k) => emailPrefEnabled(p.email, k));
+    return { email, alerts: email || alerts === 'always' || !keys.every((k) => p.inApp?.[k] === false) };
+  },
+  write: (c) => ({
+    email: Object.fromEntries(keys.map((k) => [k, c.email])),
+    inApp: Object.fromEntries(keys.map((k) => [k, c.alerts])),
   }),
 });
-const toggle = (key: string, onLabel = RECEIVE.label): Pick<Pref, 'options' | 'read' | 'write'> => ({
-  options: [{ value: 'ON', label: onLabel }, NOT_RECEIVE],
-  read: (p) => (p.inApp?.[key] === false ? 'OFF' : 'ON'),
-  write: (v) => ({ inApp: { [key]: v === 'ON' } }),
+const toggle = (key: string): PrefChannels => ({
+  alerts: 'optional',
+  email: false,
+  read: (p) => ({ alerts: p.inApp?.[key] !== false, email: false }),
+  write: (c) => ({ inApp: { [key]: c.alerts } }),
 });
 // E-mails diários da agenda: só por e-mail, com a frequência escolhida (dias úteis por padrão, como no backend).
-const daily = (key: string): Pick<Pref, 'options' | 'read' | 'write'> => ({
-  options: [
-    { value: 'EVERY_DAY', label: 'Receber por email todos os dias' },
-    { value: 'BUSINESS_DAYS', label: 'Receber por email apenas em dias úteis' },
-    { value: 'NONE', label: 'Não receber' },
-  ],
-  read: (p) => p[key] ?? 'BUSINESS_DAYS',
-  write: (v) => ({ [key]: v }),
+const DAILY_DEFAULT = 'BUSINESS_DAYS';
+const FREQUENCIES = [
+  { value: 'EVERY_DAY', label: 'Todos os dias' },
+  { value: DAILY_DEFAULT, label: 'Só em dias úteis' },
+];
+const daily = (key: string): PrefChannels => ({
+  alerts: null,
+  email: true,
+  frequency: key,
+  read: (p) => ({ alerts: false, email: (p[key] ?? DAILY_DEFAULT) !== 'NONE' }),
+  write: (c) => ({ [key]: c.email ? DAILY_DEFAULT : 'NONE' }),
 });
 const PREFS: Pref[] = [
   {
     key: 'movements',
-    icon: 'monitor-cloud',
+    group: 'Processos',
     label: 'Andamentos',
     hint: 'Novos andamentos dos processos monitorados.',
     ...channel(['movements']),
     extra: (p, set) => (
-      <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
+      <div className="mt-3 flex flex-col gap-2">
         <span className="text-sm text-muted-foreground">Além dos meus processos, incluir:</span>
         <Checkbox
           label="Processos que sou envolvido"
@@ -407,35 +418,36 @@ const PREFS: Pref[] = [
   },
   {
     key: 'events',
-    icon: 'calendar-alt',
+    group: 'Agenda e tarefas',
     label: 'Eventos da agenda',
     hint: 'Eventos, audiências e prazos dos quais você participa.',
     ...channel(['events', 'hearings', 'deadlines']),
   },
   {
     key: 'publications',
-    icon: 'bullhorn',
+    group: 'Processos',
     label: 'Publicações',
     hint: 'Novas publicações e intimações dos diários.',
-    ...channel(['publications'], true),
+    ...channel(['publications'], 'optional'),
   },
   {
     key: 'financial',
-    icon: 'dollar-sign',
+    group: 'Financeiro',
     label: 'Financeiro',
     hint: 'Faturas vencidas, honorários de êxito a cobrar quando o processo é encerrado e, nas cobranças, valor alterado no provedor, estorno e contestação.',
     ...toggle('financial'),
   },
   {
     key: 'billPaid',
-    icon: 'receipt',
+    group: 'Financeiro',
     label: 'Pagamentos de boletos',
-    ...toggle('billPaid', 'Receber notificações quando boletos emitidos forem pagos'),
+    hint: 'Quando boletos emitidos forem pagos.',
+    ...toggle('billPaid'),
   },
   // Vem ligada: só na área de notificações (e no celular), um aviso por evento.
   {
     key: 'clientViewed',
-    icon: 'eye',
+    group: 'Clientes e atendimento',
     label: 'Cliente visualizou',
     hint: 'Boleto ou fatura aberta (só nas contas do Asaas), envelope do ODSign visualizado e documento baixado no Portal do Cliente.',
     ...toggle('clientViewed'),
@@ -443,56 +455,56 @@ const PREFS: Pref[] = [
   // Vem ligada: todos recebem os envelopes do escritório, inclusive os enviados por outra pessoa ou direto no ODSign.
   {
     key: 'odsign',
-    icon: 'odsign',
+    group: 'Clientes e atendimento',
     label: 'Assinatura digital (ODSign)',
     hint: 'Envelopes concluídos, recusados, anulados ou expirados, de todo o escritório.',
     ...toggle('odsign'),
   },
   {
     key: 'dailyDigest',
-    icon: 'sun',
+    group: 'Agenda e tarefas',
     label: 'Compromissos do dia (agenda)',
     hint: 'Resumo diário, às 7h, dos compromissos em aberto do dia.',
     ...daily('dailyDigest'),
   },
   {
     key: 'dailyReport',
-    icon: 'moon',
+    group: 'Agenda e tarefas',
     label: 'Relatório do dia (agenda)',
     hint: 'Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.',
     ...daily('dailyReport'),
   },
   {
     key: 'overdueTasks',
-    icon: 'clock',
+    group: 'Agenda e tarefas',
     label: 'Tarefas atrasadas',
     hint: 'Resumo diário, às 7h, das atividades em aberto que já venceram.',
     ...channel(['overdueTasks']),
   },
   {
     key: 'tasks',
-    icon: 'user-check',
+    group: 'Agenda e tarefas',
     label: 'Tarefas delegadas',
     hint: 'Tarefa delegada a você ou à sua equipe, recebida pela fila ou em que você foi envolvido, o lembrete dela e a conclusão da que você criou.',
     ...channel(['tasks']),
   },
   {
     key: 'comments',
-    icon: 'comments',
+    group: 'Processos',
     label: 'Comentários e menções',
     hint: 'Quando alguém mencionar você ou comentar em processo ou atendimento seu ou que você segue.',
-    ...channel(['comments'], true),
+    ...channel(['comments'], 'optional'),
   },
   {
     key: 'consultationWaiting',
-    icon: 'user-clock',
+    group: 'Clientes e atendimento',
     label: 'Atendimento aguardando o cliente',
     hint: 'Atendimento seu sem retorno do cliente depois do prazo do escritório.',
     ...toggle('consultationWaiting'),
   },
   {
     key: 'whatsapp',
-    icon: 'whatsapp',
+    group: 'Clientes e atendimento',
     label: 'Conversas do WhatsApp',
     hint: 'Quando o Orvya IA passar uma conversa para a equipe ou um número do escritório perder a conexão.',
     ...toggle('whatsapp'),
@@ -500,12 +512,13 @@ const PREFS: Pref[] = [
   // Campanhas do Orvya pelo Hostinger Reach: vem ligada; desligar descadastra o contato no Reach na sincronização seguinte.
   {
     key: 'news',
-    icon: 'lightbulb',
+    group: 'Orvya',
     label: 'Novidades e dicas do Orvya',
     hint: 'E-mails ocasionais sobre recursos novos, dicas de uso e conteúdos para escritórios. Dá para sair a qualquer momento pelo link do próprio e-mail.',
-    options: [{ value: 'ON', label: 'Receber por email' }, NOT_RECEIVE],
-    read: (p) => (emailPrefEnabled(p.email, 'news') ? 'ON' : 'OFF'),
-    write: (v) => ({ email: { news: v === 'ON' } }),
+    alerts: null,
+    email: true,
+    read: (p) => ({ alerts: false, email: emailPrefEnabled(p.email, 'news') }),
+    write: (c) => ({ email: { news: c.email } }),
   },
 ];
 
@@ -566,7 +579,7 @@ function EmailBounceNotice() {
       <p className="m-0">
         O servidor do seu e-mail recusou as últimas mensagens
         {q.data.reason === 'SOFT_BOUNCE' ? ' (caixa cheia ou indisponível)' : ''}, e os avisos por e-mail
-        foram pausados. Confira o endereço em Identificação ou libere o espaço da caixa e tente de novo.
+        foram pausados. Confira o endereço em Meu perfil ou libere o espaço da caixa e tente de novo.
       </p>
       <Button
         className="mt-3"
@@ -619,35 +632,152 @@ function NotificationsTab() {
       setDraft(q.data?.notificationPrefs ?? {});
     });
   return (
-    // Um bloco por aviso (12/12/2026), como nas outras abas: ícone e nome no título e as opções de
-    // recebimento no corpo. Salvar e Cancelar valem para todos.
-    <>
+    // Uma linha por aviso, agrupados por assunto, e uma coluna por canal (31/12/2026; antes, um cartão por aviso).
+    <div className="flex max-w-4xl flex-col gap-4">
       <EmailBounceNotice />
       <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {prefs.map((p) => (
-          <Card key={p.key} title={p.label} icon={<Icon name={p.icon} />} meta={p.hint} className="h-full">
-            <RadioGroup
-              vertical
-              ariaLabel={p.label}
-              name={`pref-${p.key}`}
-              value={p.read(draft)}
-              onChange={(v) => set(p.write(v))}
-              options={p.options}
+      <NotificationsTable prefs={prefs} draft={draft} set={set} />
+      {/* A barra só aparece com alteração por salvar e acompanha a rolagem. */}
+      {editor.dirty && (
+        <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-background py-3">
+          <Button loading={save.isPending} onClick={() => save.mutate()}>
+            Salvar
+          </Button>
+          <Button disabled={save.isPending} variant="cancel" onClick={() => void discard()}>
+            Cancelar
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const CHANNELS = [
+  { key: 'alerts', label: 'Área de notificações' },
+  { key: 'email', label: 'E-mail' },
+] as const satisfies readonly { key: keyof Channels; label: string }[];
+
+/** Sem a área de notificações não há e-mail; ligar o e-mail liga as duas. */
+const switched = (now: Channels, channelKey: keyof Channels, on: boolean): Channels =>
+  channelKey === 'alerts' ? { alerts: on, email: on && now.email } : { alerts: on || now.alerts, email: on };
+
+const changeable = (p: Pref, channelKey: keyof Channels) =>
+  channelKey === 'email' ? p.email : p.alerts === 'optional';
+
+function NotificationsTable({
+  prefs,
+  draft,
+  set,
+}: {
+  prefs: Pref[];
+  draft: Prefs;
+  set: (patch: Prefs) => void;
+}) {
+  return (
+    <table className="w-full border-collapse text-sm">
+      <caption className="sr-only">Avisos e por onde cada um chega</caption>
+      <thead>
+        <tr>
+          <th
+            scope="col"
+            className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-10 border-b border-border bg-background py-3 text-left align-bottom"
+          >
+            Aviso
+          </th>
+          {CHANNELS.map((c) => {
+            const own = prefs.filter((p) => changeable(p, c.key));
+            const on = own.filter((p) => p.read(draft)[c.key]).length;
+            return (
+              <th
+                key={c.key}
+                scope="col"
+                className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-10 w-24 border-b border-border bg-background px-1 py-3 text-center align-bottom sm:w-32"
+              >
+                <span className="mb-2 block">{c.label}</span>
+                <Checkbox
+                  aria-label={`Todos: ${c.label}`}
+                  className="justify-center"
+                  checked={on === own.length}
+                  indeterminate={on > 0 && on < own.length}
+                  onCheckedChange={(checked) => {
+                    for (const p of own) {
+                      const now = p.read(draft);
+                      if (now[c.key] !== (checked === true))
+                        set(p.write(switched(now, c.key, checked === true)));
+                    }
+                  }}
+                />
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+      {GROUPS.map((group) => {
+        const own = prefs.filter((p) => p.group === group);
+        return (
+          own.length > 0 && (
+            <tbody key={group}>
+              <tr>
+                <th
+                  scope="colgroup"
+                  colSpan={CHANNELS.length + 1}
+                  className="pt-6 pb-1 text-left text-base text-foreground"
+                >
+                  {group}
+                </th>
+              </tr>
+              {own.map((p) => (
+                <NotificationRow key={p.key} pref={p} draft={draft} set={set} />
+              ))}
+            </tbody>
+          )
+        );
+      })}
+    </table>
+  );
+}
+
+function NotificationRow({ pref: p, draft, set }: { pref: Pref; draft: Prefs; set: (patch: Prefs) => void }) {
+  const now = p.read(draft);
+  return (
+    <tr className="border-b border-border align-top last:border-b-0">
+      <td className="py-3 pr-4">
+        <div className="font-medium text-foreground">{p.label}</div>
+        {p.hint && <p className="m-0 mt-0.5 text-muted-foreground">{p.hint}</p>}
+        {p.frequency && now.email && (
+          <div className="mt-2 max-w-48">
+            <Select
+              aria-label={`${p.label}: frequência`}
+              value={draft[p.frequency] ?? DAILY_DEFAULT}
+              onChange={(e) => set({ [p.frequency!]: e.target.value })}
+              options={FREQUENCIES}
             />
-            {p.extra?.(draft, set)}
-          </Card>
-        ))}
-      </div>
-      <div className="flex justify-end gap-2">
-        <Button disabled={save.isPending || !editor.dirty} variant="cancel" onClick={() => void discard()}>
-          Cancelar
-        </Button>
-        <Button loading={save.isPending} onClick={() => save.mutate()}>
-          Salvar
-        </Button>
-      </div>
-    </>
+          </div>
+        )}
+        {p.extra?.(draft, set)}
+      </td>
+      {CHANNELS.map((c) => (
+        <td key={c.key} className="px-1 py-3 text-center">
+          {(c.key === 'email' ? p.email : p.alerts) ? (
+            // O aviso que sempre chega à área de notificações mostra a caixa marcada, sem ação.
+            <span title={changeable(p, c.key) ? undefined : 'Sempre ativo'}>
+              <Checkbox
+                aria-label={`${p.label}: ${c.label}`}
+                className="justify-center"
+                checked={now[c.key]}
+                disabled={!changeable(p, c.key)}
+                onCheckedChange={(checked) => set(p.write(switched(now, c.key, checked === true)))}
+              />
+            </span>
+          ) : (
+            <span className="text-muted-foreground">
+              <span aria-hidden>—</span>
+              <span className="sr-only">Não disponível</span>
+            </span>
+          )}
+        </td>
+      ))}
+    </tr>
   );
 }
 
@@ -692,195 +822,227 @@ export function CalendarTab() {
       ? TIMEZONE_OPTIONS
       : [...TIMEZONE_OPTIONS, { value: tz, label: tz }];
   return (
-    <>
-      <Card title="Fuso horário">
+    <div className="flex max-w-2xl flex-col gap-8">
+      <SettingsSection id="fuso" title="Fuso horário" description="Usado nas datas e horas que você vê.">
         <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
-        <div className="row" style={{ alignItems: 'flex-end' }}>
-          {/* No celular o seletor ocupa a linha toda e os botões descem; lado a lado, sobrava pouco para o nome do fuso.
-              O título do cartão já nomeia o campo: o rótulo fica só para os leitores de tela. */}
-          <div className="spacer max-sm:basis-full">
-            <Select
-              id="tz"
-              aria-label="Fuso horário"
-              value={tz}
-              onChange={(e) => setTz(e.target.value)}
-              options={tzOptions}
-            />
-          </div>
-          <Button variant="cancel" disabled={saveTz.isPending} onClick={() => void discard()}>
-            Cancelar
-          </Button>
-          <Button
-            loading={saveTz.isPending}
-            disabled={!tz || tz === prefs.data?.timezone}
-            onClick={() => saveTz.mutate()}
-          >
-            Salvar
-          </Button>
+        {/* O título da seção já nomeia o campo: o rótulo fica só para os leitores de tela. */}
+        <div className="max-w-md">
+          <Select
+            id="tz"
+            aria-label="Fuso horário"
+            value={tz}
+            onChange={(e) => setTz(e.target.value)}
+            options={tzOptions}
+          />
         </div>
-      </Card>
-      {/* Três blocos do mesmo tamanho, um por calendário (12/12/2026), lado a lado a partir de 1024 px; abaixo disso, um
-          embaixo do outro. O "Passo a passo" de cada um fica na linha do título, à direita, e abre num modal. */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card
-          title="Google Agenda"
-          icon={<GoogleCalendarIcon />}
-          meta="Somente leitura."
-          // Passo a passo na linha do título, à direita (12/12/2026; o "Gerar novo link" saiu a pedido do dono).
-          action={
-            <StepsModalButton
-              calendar="Google Agenda"
-              icon={<GoogleCalendarIcon />}
-              note="O Google atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
-              steps={[
-                {
-                  title: 'Copie o link',
-                  text: (
-                    <>
-                      No bloco Google Agenda, clique em <strong>Copiar</strong>.
-                    </>
-                  ),
-                },
-                {
-                  title: 'Abra o Google Agenda',
-                  text: (
-                    <>
-                      No computador, acesse <strong>calendar.google.com</strong>.
-                    </>
-                  ),
-                },
-                {
-                  title: 'Adicione pelo URL',
-                  text: (
-                    <>
-                      No menu lateral, ao lado de <strong>Outras agendas</strong>, clique em{' '}
-                      <strong>+</strong> e escolha <strong>Do URL</strong>.
-                    </>
-                  ),
-                },
-                {
-                  title: 'Cole e confirme',
-                  text: (
-                    <>
-                      Cole o link e clique em <strong>Adicionar agenda</strong>.
-                    </>
-                  ),
-                },
-              ]}
-            />
-          }
-          className="h-full"
-        >
-          {ical.isError ? (
-            <ErrorCard error={ical.error} onRetry={() => ical.refetch()} />
-          ) : ical.isLoading ? (
-            <Skeleton height={40} />
-          ) : (
-            <div className="stack-sm">
-              <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
-                <TextInput
-                  value={ical.data?.url ?? ''}
-                  readOnly
-                  aria-label="Link do feed iCal"
-                  onFocus={(e) => e.target.select()}
-                />
-                <CopyButton
-                  variant="default"
-                  disabled={!ical.data?.url}
-                  text={ical.data?.url}
-                  message="Link copiado."
-                />
+        {editor.dirty && (
+          <DraftActions>
+            <Button loading={saveTz.isPending} disabled={!tz} onClick={() => saveTz.mutate()}>
+              Salvar
+            </Button>
+            <Button variant="cancel" disabled={saveTz.isPending} onClick={() => void discard()}>
+              Cancelar
+            </Button>
+          </DraftActions>
+        )}
+      </SettingsSection>
+      {/* Uma linha por calendário (31/12/2026; antes, três cartões), com o "Passo a passo", que abre num modal, e a ação. */}
+      <SettingsSection
+        id="calendarios"
+        title="Outros calendários"
+        description="Veja a agenda do Orvya no calendário que você já usa."
+      >
+        <ul className="m-0 mb-5 flex list-none flex-col p-0">
+          <CalendarRow
+            title="Google Agenda"
+            icon={<GoogleCalendarIcon />}
+            hint="Somente leitura."
+            steps={
+              <StepsModalButton
+                calendar="Google Agenda"
+                icon={<GoogleCalendarIcon />}
+                note="O Google atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
+                steps={[
+                  {
+                    title: 'Copie o link',
+                    text: (
+                      <>
+                        Na linha do Google Agenda, clique em <strong>Copiar</strong>.
+                      </>
+                    ),
+                  },
+                  {
+                    title: 'Abra o Google Agenda',
+                    text: (
+                      <>
+                        No computador, acesse <strong>calendar.google.com</strong>.
+                      </>
+                    ),
+                  },
+                  {
+                    title: 'Adicione pelo URL',
+                    text: (
+                      <>
+                        No menu lateral, ao lado de <strong>Outras agendas</strong>, clique em{' '}
+                        <strong>+</strong> e escolha <strong>Do URL</strong>.
+                      </>
+                    ),
+                  },
+                  {
+                    title: 'Cole e confirme',
+                    text: (
+                      <>
+                        Cole o link e clique em <strong>Adicionar agenda</strong>.
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            }
+          >
+            {ical.isError ? (
+              <ErrorCard error={ical.error} onRetry={() => ical.refetch()} />
+            ) : ical.isLoading ? (
+              <Skeleton height={40} />
+            ) : (
+              <div className="stack-sm">
+                <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
+                  <TextInput
+                    value={ical.data?.url ?? ''}
+                    readOnly
+                    aria-label="Link do feed iCal"
+                    onFocus={(e) => e.target.select()}
+                  />
+                  <CopyButton
+                    variant="default"
+                    disabled={!ical.data?.url}
+                    text={ical.data?.url}
+                    message="Link copiado."
+                  />
+                </div>
               </div>
+            )}
+          </CalendarRow>
+          <CalendarRow
+            title="Apple Calendar"
+            icon={<AppleCalendarIcon />}
+            hint="No Mac, no iPhone e no iPad."
+            steps={
+              <StepsModalButton
+                calendar="Apple Calendar"
+                icon={<AppleCalendarIcon />}
+                note="O Calendário atualiza a assinatura periodicamente."
+                steps={[
+                  {
+                    title: 'Abra no Calendário',
+                    text: (
+                      <>
+                        No Mac, no iPhone ou no iPad, clique em <strong>Adicionar ao Apple Calendar</strong>.
+                      </>
+                    ),
+                  },
+                  {
+                    title: 'Confirme a assinatura',
+                    text: (
+                      <>
+                        O Calendário pergunta se você quer assinar a agenda: clique em{' '}
+                        <strong>Assinar</strong>.
+                      </>
+                    ),
+                  },
+                  { title: 'Pronto', text: 'A agenda do Orvya passa a aparecer na lista de calendários.' },
+                ]}
+              />
+            }
+          >
+            <div>
+              <Button
+                variant="outline"
+                disabled={!ical.data}
+                onClick={() => (window.location.href = ical.data!.webcalUrl)}
+              >
+                Adicionar ao Apple Calendar
+              </Button>
             </div>
-          )}
-        </Card>
-        <Card
-          title="Apple Calendar"
-          icon={<AppleCalendarIcon />}
-          meta="No Mac, no iPhone e no iPad."
-          action={
-            <StepsModalButton
-              calendar="Apple Calendar"
-              icon={<AppleCalendarIcon />}
-              note="O Calendário atualiza a assinatura periodicamente."
-              steps={[
-                {
-                  title: 'Abra no Calendário',
-                  text: (
-                    <>
-                      No Mac, no iPhone ou no iPad, clique em <strong>Adicionar ao Apple Calendar</strong>.
-                    </>
-                  ),
-                },
-                {
-                  title: 'Confirme a assinatura',
-                  text: (
-                    <>
-                      O Calendário pergunta se você quer assinar a agenda: clique em <strong>Assinar</strong>.
-                    </>
-                  ),
-                },
-                { title: 'Pronto', text: 'A agenda do Orvya passa a aparecer na lista de calendários.' },
-              ]}
-            />
-          }
-          className="h-full"
-        >
-          <div>
-            <Button
-              variant="outline"
-              disabled={!ical.data}
-              onClick={() => (window.location.href = ical.data!.webcalUrl)}
-            >
-              Adicionar ao Apple Calendar
-            </Button>
+          </CalendarRow>
+          <CalendarRow
+            title="Outlook"
+            icon={<OutlookIcon />}
+            hint="No Outlook na web."
+            steps={
+              <StepsModalButton
+                calendar="Outlook"
+                icon={<OutlookIcon />}
+                note="A Microsoft atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
+                steps={[
+                  {
+                    title: 'Abra o Outlook',
+                    text: (
+                      <>
+                        Clique em <strong>Adicionar ao Outlook</strong>: o Outlook na web abre em outra aba,
+                        já com o link da sua agenda.
+                      </>
+                    ),
+                  },
+                  { title: 'Entre na sua conta', text: 'Se for pedido, entre com a sua conta da Microsoft.' },
+                  { title: 'Confirme', text: 'Confirme a inclusão da agenda.' },
+                ]}
+              />
+            }
+          >
+            <div>
+              <Button
+                variant="outline"
+                disabled={!ical.data}
+                onClick={() =>
+                  window.open(
+                    `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(ical.data!.url)}&name=${encodeURIComponent('Agenda Orvya')}`,
+                    '_blank',
+                    'noopener',
+                  )
+                }
+              >
+                Adicionar ao Outlook
+              </Button>
+            </div>
+          </CalendarRow>
+        </ul>
+        <Banner tone="gray">Não compartilhe este link: quem o tiver vê seus compromissos.</Banner>
+      </SettingsSection>
+    </div>
+  );
+}
+
+/** Um calendário da lista: logo, nome e observação, com o passo a passo à direita e a ação embaixo. */
+function CalendarRow({
+  title,
+  icon,
+  hint,
+  steps,
+  children,
+}: {
+  title: string;
+  icon: ReactNode;
+  hint: string;
+  steps: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li className="flex gap-3 border-b border-border py-4 first:pt-0 last:border-b-0 last:pb-0">
+      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center [&>svg]:size-6">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="mb-2 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-foreground">{title}</div>
+            <div className="text-xs text-muted-foreground">{hint}</div>
           </div>
-        </Card>
-        <Card
-          title="Outlook"
-          icon={<OutlookIcon />}
-          meta="No Outlook na web."
-          className="h-full"
-          action={
-            <StepsModalButton
-              calendar="Outlook"
-              icon={<OutlookIcon />}
-              note="A Microsoft atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer."
-              steps={[
-                {
-                  title: 'Abra o Outlook',
-                  text: (
-                    <>
-                      Clique em <strong>Adicionar ao Outlook</strong>: o Outlook na web abre em outra aba, já
-                      com o link da sua agenda.
-                    </>
-                  ),
-                },
-                { title: 'Entre na sua conta', text: 'Se for pedido, entre com a sua conta da Microsoft.' },
-                { title: 'Confirme', text: 'Confirme a inclusão da agenda.' },
-              ]}
-            />
-          }
-        >
-          <div>
-            <Button
-              variant="outline"
-              disabled={!ical.data}
-              onClick={() =>
-                window.open(
-                  `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(ical.data!.url)}&name=${encodeURIComponent('Agenda Orvya')}`,
-                  '_blank',
-                  'noopener',
-                )
-              }
-            >
-              Adicionar ao Outlook
-            </Button>
-          </div>
-        </Card>
+          {steps}
+        </div>
+        {children}
       </div>
-      <Banner tone="gray">Não compartilhe este link: quem o tiver vê seus compromissos.</Banner>
-    </>
+    </li>
   );
 }
 

@@ -1,3 +1,4 @@
+import { SettingsActions } from '@/components/SettingsSection';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useNavigate } from 'react-router-dom';
@@ -41,7 +42,7 @@ export default function WorkflowsListPage() {
       Criar workflow
     </Button>
   );
-  // Em Configurações (administradores), o menu já nomeia a tela: sem o título repetido. Quem não administra o escritório
+  // Em Configurações (administradores), a moldura já traz o título. Quem não administra o escritório
   // não vê o menu e fica com o título da página.
   const header = !perms.can('admin.access') && <PageHeader title="Workflows" />;
   const remove = async (w: WorkflowRow) => {
@@ -82,8 +83,7 @@ export default function WorkflowsListPage() {
   return (
     <AdminLayout active="workflows">
       {header}
-      {/* A ação fica acima da tabela, à direita, como nas outras páginas das Configurações (ex.: Tabelas). */}
-      {create && <div className="mb-4 flex justify-end">{create}</div>}
+      {create && <SettingsActions>{create}</SettingsActions>}
       <Table<WorkflowRow>
         onBulkComplete={() => qc.invalidateQueries({ queryKey: ['workflows'] })}
         bulkActions={

@@ -1,3 +1,4 @@
+import { SettingsSection } from '@/components/SettingsSection';
 import { SectionAction } from '@/components/SectionAction';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -10,7 +11,6 @@ import {
   Icon,
   Button,
   CircleIconButton,
-  Card,
   Checkbox,
   DescriptionList,
   Field,
@@ -199,11 +199,11 @@ export default function OfficeTab() {
   const o = office.data;
   return (
     <>
-      {/* Dois blocos na largura toda: os dados, com o logotipo na primeira linha, e a zona de perigo. */}
-      <div className="grid gap-6">
-        <Card
+      {/* Duas seções: os dados, com o logotipo na primeira linha, e a zona de perigo. */}
+      <div className="flex flex-col gap-8">
+        <SettingsSection
+          id="dados"
           title="Dados do escritório"
-          icon={<Icon name="building" />}
           action={
             <SectionAction
               label="Editar dados do escritório"
@@ -260,8 +260,8 @@ export default function OfficeTab() {
               />
             </div>
           )}
-        </Card>
-        <Card title="Zona de perigo" icon={<Icon name="exclamation-triangle" />}>
+        </SettingsSection>
+        <SettingsSection id="perigo" title="Zona de perigo">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0 [&_p]:mt-0.5 [&_p]:mb-0 [&_p]:text-sm [&_p]:text-muted-foreground">
             <div className="min-w-0 flex-1 basis-64">
               <div className="text-sm font-normal">Financeiro</div>
@@ -320,7 +320,7 @@ export default function OfficeTab() {
               Limpar toda a conta
             </Button>
           </div>
-        </Card>
+        </SettingsSection>
       </div>
       {editOffice && o && <OfficeModal office={o} onClose={() => setEditOffice(false)} />}
     </>

@@ -1,8 +1,8 @@
+import { SettingsSection } from '@/components/SettingsSection';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
-  Card,
   DescriptionList,
   Field,
   FormRow,
@@ -98,10 +98,9 @@ function OfficeLegalCard({ office }: { office: OfficeLegal }) {
     .join(' · ');
   return (
     <>
-      <Card
+      <SettingsSection
         title="Dados usados nas peças"
-        icon={<Icon name="file-signature" />}
-        meta="O Orvya IA usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
+        description="O Orvya IA usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar."
         action={<SectionAction label="Editar peças e assinaturas" onClick={() => setEdit(true)} />}
       >
         <DescriptionList
@@ -134,7 +133,7 @@ function OfficeLegalCard({ office }: { office: OfficeLegal }) {
             ['Conta para alvará', orDash(accountText)],
           ]}
         />
-      </Card>
+      </SettingsSection>
       {edit && <OfficeLegalModal office={office} onClose={() => setEdit(false)} />}
     </>
   );

@@ -1,3 +1,4 @@
+import { SettingsActions } from '@/components/SettingsSection';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -94,9 +95,10 @@ export default function HolidaysTab() {
             label: String(y),
           }))}
         />
-        <span className="spacer" />
-        <AddButton label="Adicionar feriado" onClick={() => setAdding(true)} />
       </div>
+      <SettingsActions>
+        <AddButton label="Adicionar feriado" onClick={() => setAdding(true)} />
+      </SettingsActions>
       <Table<HolidayRow>
         caption="Feriados"
         rows={rows}

@@ -17,7 +17,7 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { TitleItemModal } from '../activities/TitleItemModal';
 import { titleItemsKey, titleItemsPath, useTitleItems } from '../activities/title-items';
-import { TABLE_SECTIONS } from './AdminLayout';
+import { TABLE_SECTIONS } from './adminTabs';
 
 const EVENTS = TABLE_SECTIONS.find((item) => item.slug === 'events')!;
 

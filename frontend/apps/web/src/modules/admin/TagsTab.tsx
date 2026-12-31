@@ -1,3 +1,4 @@
+import { SettingsActions } from '@/components/SettingsSection';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -46,14 +47,11 @@ export default function TagsTab() {
   });
   return (
     <>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <p className="text-sm text-muted-foreground">
-          Organize contatos, processos e atendimentos. Aplique na ficha ou em lote, pela lista.
-        </p>
+      <SettingsActions>
         <Button icon={<Icon name="plus" />} onClick={() => setModal('new')}>
           Nova etiqueta
         </Button>
-      </div>
+      </SettingsActions>
       {tags.isError ? (
         <ErrorCard error={tags.error} onRetry={() => tags.refetch()} />
       ) : (

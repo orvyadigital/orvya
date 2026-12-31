@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -34,8 +34,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const checked = (group: HTMLElement, name: string) =>
-  within(group).getByRole('radio', { name }).getAttribute('aria-checked');
+const box = (name: string) => screen.getByRole('checkbox', { name });
+const checked = (name: string) => box(name).getAttribute('aria-checked');
 
 it('as preferências de notificação mostram só avisos que existem, com o padrão de cada um', async () => {
   vi.spyOn(api, 'get').mockImplementation(
@@ -56,37 +56,28 @@ it('as preferências de notificação mostram só avisos que existem, com o padr
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  await screen.findByRole('radiogroup', { name: 'Andamentos' });
+  // Novos andamentos sempre chegam à área de notificações: só o e-mail se escolhe.
+  expect(
+    (await screen.findByRole('checkbox', { name: 'Andamentos: Área de notificações' })).hasAttribute(
+      'disabled',
+    ),
+  ).toBe(true);
+  expect(checked('Andamentos: Área de notificações')).toBe('true');
   // Os comentários manuais nas atividades saíram (só fica o histórico automático, sem aviso): a opção também saiu.
-  expect(screen.queryByRole('radiogroup', { name: 'Comentários nas atividades' })).toBeNull();
+  expect(screen.queryByText('Comentários nas atividades')).toBeNull();
   // Não existe aviso de processo baixado: a opção sem efeito saiu da tela.
   expect(screen.queryByText('Processos baixados na justiça')).toBeNull();
   // O resumo diário de atrasadas vai por e-mail só para quem escolhe.
-  expect(
-    checked(
-      screen.getByRole('radiogroup', { name: 'Tarefas atrasadas' }),
-      'Receber apenas na área de notificações',
-    ),
-  ).toBe('true');
-  expect(
-    checked(
-      screen.getByRole('radiogroup', { name: 'Tarefas delegadas' }),
-      'Receber por email e na área de notificações',
-    ),
-  ).toBe('true');
+  expect(checked('Tarefas atrasadas: E-mail')).toBe('false');
+  expect(checked('Tarefas delegadas: E-mail')).toBe('true');
   // Os dois e-mails diários da agenda vêm em dias úteis, cada um com a sua frequência e o horário de envio.
-  expect(
-    checked(
-      screen.getByRole('radiogroup', { name: 'Compromissos do dia (agenda)' }),
-      'Receber por email apenas em dias úteis',
-    ),
-  ).toBe('true');
-  expect(
-    checked(
-      screen.getByRole('radiogroup', { name: 'Relatório do dia (agenda)' }),
-      'Receber por email apenas em dias úteis',
-    ),
-  ).toBe('true');
+  for (const label of ['Compromissos do dia (agenda)', 'Relatório do dia (agenda)']) {
+    expect(checked(`${label}: E-mail`)).toBe('true');
+    expect(screen.queryByRole('checkbox', { name: `${label}: Área de notificações` })).toBeNull();
+    expect(screen.getByRole('combobox', { name: `${label}: frequência` })).toBeTruthy();
+  }
+  // Sem alteração, não há o que salvar.
+  expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull();
   expect(
     screen.getByText('Resumo diário, às 19h, das atividades do dia cumpridas, não cumpridas e pendentes.'),
   ).toBeTruthy();
@@ -134,8 +125,7 @@ it('o relatório do dia grava a frequência própria, sem mudar a dos compromiss
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  const report = await screen.findByRole('radiogroup', { name: 'Relatório do dia (agenda)' });
-  fireEvent.click(within(report).getByRole('radio', { name: 'Não receber' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Relatório do dia (agenda): E-mail' }));
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await vi.waitFor(() => expect(put).toHaveBeenCalled());
   expect(put.mock.calls[0][1]).toEqual({
@@ -173,14 +163,42 @@ it('o push no celular não aparece na tela nem é regravado ao salvar', async ()
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  const publications = await screen.findByRole('radiogroup', { name: 'Publicações' });
+  const publications = await screen.findByRole('checkbox', { name: 'Publicações: E-mail' });
   expect(screen.queryByRole('checkbox', { name: /celular/i })).toBeNull();
-  fireEvent.click(within(publications).getByRole('radio', { name: 'Receber apenas na área de notificações' }));
+  fireEvent.click(publications);
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await vi.waitFor(() => expect(put).toHaveBeenCalled());
   expect(put.mock.calls[0][1]).toEqual({
     notificationPrefs: { inApp: { publications: true }, email: { publications: false } },
   });
+  client.clear();
+});
+
+it('desligar a área de notificações desliga também o e-mail do aviso', async () => {
+  vi.spyOn(api, 'get').mockImplementation(
+    async (path) =>
+      (path === '/me/preferences'
+        ? { timezone: 'America/Sao_Paulo', notificationPrefs: {}, widgetsConfig: {} }
+        : {}) as never,
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MemoryRouter initialEntries={['/app/profile/notifications']}>
+          <Routes>
+            <Route path="/app/profile/:tab" element={<ProfilePage />} />
+          </Routes>
+        </MemoryRouter>
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Publicações: Área de notificações' }));
+  expect(checked('Publicações: Área de notificações')).toBe('false');
+  expect(checked('Publicações: E-mail')).toBe('false');
+  // O e-mail não chega sozinho: ligá-lo liga as duas.
+  fireEvent.click(box('Publicações: E-mail'));
+  expect(checked('Publicações: Área de notificações')).toBe('true');
   client.clear();
 });
 
@@ -212,29 +230,34 @@ it('Google e Apple ficam em Contato e acesso, inclusive no retorno do Google pel
 it.each([
   ['a Apple', { apple: { email: 'pessoa@privaterelay.appleid.com', linkedAt: null } }],
   ['o Google', { google: { email: 'pessoa@gmail.com', linkedAt: null } }],
-])('conta que só entra com %s não diz que tem senha: leva a definir uma por e-mail', async (provider, link) => {
-  account.user = { ...link, hasPassword: false };
-  vi.spyOn(api, 'get').mockResolvedValue({} as never);
-  const Forgot = () => <p>Recuperar {(useLocation().state as { email: string }).email}</p>;
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <FeedbackProvider>
-        <MemoryRouter initialEntries={['/app/profile/identification']}>
-          <Routes>
-            <Route path="/app/profile/:tab" element={<ProfilePage />} />
-            <Route path="/forgot-password" element={<Forgot />} />
-          </Routes>
-        </MemoryRouter>
-      </FeedbackProvider>
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByText('Não definida')).toBeTruthy();
-  expect(screen.getByText(`Você entra com ${provider}. O código para criar a senha vai por e-mail.`)).toBeTruthy();
-  expect(screen.queryByLabelText('Senha definida')).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Alterar senha' })).toBeNull();
-  fireEvent.click(screen.getByRole('link', { name: 'Definir senha' }));
-  expect(await screen.findByText('Recuperar pessoa@teste.local')).toBeTruthy();
-});
+])(
+  'conta que só entra com %s não diz que tem senha: leva a definir uma por e-mail',
+  async (provider, link) => {
+    account.user = { ...link, hasPassword: false };
+    vi.spyOn(api, 'get').mockResolvedValue({} as never);
+    const Forgot = () => <p>Recuperar {(useLocation().state as { email: string }).email}</p>;
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <FeedbackProvider>
+          <MemoryRouter initialEntries={['/app/profile/identification']}>
+            <Routes>
+              <Route path="/app/profile/:tab" element={<ProfilePage />} />
+              <Route path="/forgot-password" element={<Forgot />} />
+            </Routes>
+          </MemoryRouter>
+        </FeedbackProvider>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText('Não definida')).toBeTruthy();
+    expect(
+      screen.getByText(`Você entra com ${provider}. O código para criar a senha vai por e-mail.`),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Senha definida')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Alterar senha' })).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Definir senha' }));
+    expect(await screen.findByText('Recuperar pessoa@teste.local')).toBeTruthy();
+  },
+);
 
 it('foto recusada mostra o motivo', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({} as never);

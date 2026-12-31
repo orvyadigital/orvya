@@ -1,0 +1,264 @@
+import type { ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import type { ActivityTitleType } from '@orvya/shared';
+import { Icon, type IconName, type TabSection } from '@orvya/ui';
+import { useMe, usePerms } from '@/lib/auth';
+import { useCaptainStatus } from '@/modules/captain/api';
+import {
+  CAPTAIN_CONFIG_SECTIONS,
+  KNOWLEDGE_SECTIONS,
+  captainConfigHref,
+} from '@/modules/captain/configLinks';
+import { useOdsignEnabled } from '@/modules/odsign/api';
+import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
+
+/** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
+export const TABLE_SECTIONS: {
+  type: ActivityTitleType;
+  slug: string;
+  label: string;
+  icon: IconName;
+}[] = [
+  { type: 'TASK', slug: 'tasks', label: 'Tarefas', icon: 'tasks' },
+  { type: 'EVENT', slug: 'events', label: 'Eventos', icon: 'calendar-alt' },
+  { type: 'DEADLINE', slug: 'deadlines', label: 'Prazos', icon: 'clock' },
+  { type: 'HEARING', slug: 'hearings', label: 'Audiências', icon: 'gavel' },
+];
+
+/**
+ * Seções dentro de cada parte das configurações (Acesso, Integrações, Orvya IA, Tabelas): lista ao lado do item do menu ou,
+ * em tela estreita, o menu da aba (TabSectionMenu). A seção aberta vem do endereço.
+ */
+function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
+  const { pathname, search } = useLocation();
+  const me = useMe();
+  const perms = usePerms();
+  const odsign = useOdsignEnabled();
+  const whatsapp = useWhatsAppEnabled();
+  const portal = me.features?.customerPortal !== false;
+  const clients = new URLSearchParams(search).get('section') === 'clients';
+  const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const link = (to: string) => ({ to, active: at(to) });
+  return {
+    access: [
+      {
+        key: 'users',
+        label: 'Usuários',
+        icon: <Icon name="users" />,
+        to: '/app/config/access',
+        active: at('/app/config/access') && !clients,
+      },
+      {
+        key: 'clients',
+        label: 'Clientes',
+        icon: <Icon name="address-book" />,
+        to: '/app/config/access?section=clients',
+        active: at('/app/config/access') && clients,
+        hidden: !portal,
+      },
+    ],
+    integrations: [
+      {
+        key: 'whatsapp',
+        label: 'WhatsApp',
+        icon: <Icon name="whatsapp" />,
+        ...link('/app/integrations/whatsapp'),
+        hidden: !whatsapp || !perms.can('admin.access'),
+      },
+      {
+        key: 'odsign',
+        label: 'ODSign',
+        icon: <Icon name="file-signature" />,
+        ...link('/app/integrations/odsign'),
+        hidden: !odsign,
+      },
+      {
+        key: 'cobrancas',
+        label: 'Cobranças',
+        icon: <Icon name="hand-holding-usd" />,
+        ...link('/app/integrations/cobrancas'),
+        hidden: !perms.can('financial.access'),
+      },
+      {
+        key: 'agenda',
+        label: 'Agenda',
+        icon: <Icon name="calendar-alt" />,
+        ...link('/app/integrations/agenda'),
+      },
+    ],
+    captain: [
+      ...CAPTAIN_CONFIG_SECTIONS.filter((item) => item.key !== 'assistant').map((item) => ({
+        key: item.key,
+        label: item.label,
+        icon: <Icon name={item.icon} />,
+        ...link(captainConfigHref(item.key)),
+      })),
+      ...KNOWLEDGE_SECTIONS.map((item, index) => ({
+        key: `assistant/${item.key}`,
+        label: item.label,
+        ...link(captainConfigHref('assistant', item.key)),
+        divider: index === 0,
+      })),
+    ],
+    tables: TABLE_SECTIONS.map((item) => ({
+      key: item.slug,
+      label: item.label,
+      icon: <Icon name={item.icon} />,
+      to: `/app/config/tables/${item.slug}`,
+      // Sem tabela no endereço, a página abre em Eventos.
+      active:
+        at(`/app/config/tables/${item.slug}`) ||
+        (item.slug === 'events' && pathname === '/app/config/tables'),
+    })),
+  };
+}
+
+export type AdminTabKey =
+  | 'profile'
+  | 'notifications'
+  | 'office'
+  | 'teams'
+  | 'access'
+  | 'publications'
+  | 'templates'
+  | 'integrations'
+  | 'workflows'
+  | 'tables'
+  | 'tags'
+  | 'messages'
+  | 'holidays'
+  | 'plan'
+  | 'captain';
+
+/**
+ * Partes que ficam em outros módulos: a página do módulo usa a mesma moldura das configurações (AdminLayout).
+ * `publications` não aparece mais no menu (a entrada é a engrenagem em Publicações), mas o link antigo segue redirecionando.
+ */
+export const ADMIN_TAB_LINKS: Partial<Record<AdminTabKey, string>> = {
+  profile: '/app/profile/identification',
+  notifications: '/app/profile/notifications',
+  publications: '/app/publications/settings',
+  templates: '/app/documents/templates',
+  integrations: '/app/integrations',
+  workflows: '/app/workflows',
+  plan: '/app/plan',
+};
+
+/** Grupos do menu (31/12/2026, no lugar da lista única): primeiro o que vale só para a pessoa, depois o do escritório. */
+const GROUPS = {
+  me: 'Suas preferências',
+  account: 'Conta',
+  tools: 'Ferramentas',
+  records: 'Modelos e cadastros',
+} as const;
+
+export interface AdminTabItem {
+  key: AdminTabKey;
+  group: keyof typeof GROUPS;
+  groupLabel: string;
+  label: string;
+  /** Explicação abaixo do título da página. Sem ela, a página tem o próprio título. */
+  description?: string;
+  icon: ReactNode;
+  hidden?: boolean;
+  sectionMenu?: TabSection[];
+}
+
+export function useAdminTabItems(): AdminTabItem[] {
+  const perms = usePerms();
+  const admin = perms.can('admin.access');
+  const captain = useCaptainStatus(admin);
+  const sections = useAdminSections();
+  const items: Omit<AdminTabItem, 'groupLabel' | 'sectionMenu'>[] = [
+    {
+      key: 'profile',
+      group: 'me',
+      label: 'Meu perfil',
+      description: 'Estas preferências valem só para você.',
+      icon: <Icon name="circle-user" />,
+    },
+    {
+      key: 'notifications',
+      group: 'me',
+      label: 'Notificações',
+      description: 'Escolha o que avisar e por onde. Estas preferências valem só para você.',
+      icon: <Icon name="bell" />,
+    },
+    {
+      key: 'office',
+      group: 'account',
+      label: 'Escritório',
+      description: 'Os dados que saem nos documentos e a limpeza da conta.',
+      icon: <Icon name="building" />,
+    },
+    {
+      key: 'teams',
+      group: 'account',
+      label: 'Equipe',
+      description: 'Equipes para dividir o trabalho e restringir o acesso aos processos.',
+      icon: <Icon name="users" />,
+    },
+    { key: 'access', group: 'account', label: 'Acesso', icon: <Icon name="lock" /> },
+    {
+      key: 'plan',
+      group: 'account',
+      label: 'Plano de uso',
+      icon: <Icon name="credit-card" />,
+      hidden: !perms.can('plan.manage'),
+    },
+    { key: 'integrations', group: 'tools', label: 'Integrações', icon: <Icon name="plugs" /> },
+    {
+      key: 'captain',
+      group: 'tools',
+      label: 'Orvya IA',
+      icon: <Icon name="captain" />,
+      hidden: !captain.data?.available,
+    },
+    {
+      key: 'workflows',
+      group: 'tools',
+      label: 'Workflows',
+      description: 'Listas de atividades predefinidas, criadas de uma vez.',
+      icon: <Icon name="sitemap" />,
+      hidden: !perms.feature('workflows'),
+    },
+    {
+      key: 'templates',
+      group: 'records',
+      label: 'Modelos de documento',
+      description: 'Documentos em Word preenchidos com os dados do cliente e do processo.',
+      icon: <Icon name="file-alt" />,
+    },
+    {
+      key: 'messages',
+      group: 'records',
+      label: 'Modelos de mensagem',
+      description:
+        'Textos prontos para e-mail e WhatsApp, com variáveis como {{cliente.nome}}. Envio sempre individual.',
+      icon: <Icon name="comments" />,
+    },
+    { key: 'tables', group: 'records', label: 'Tabelas', icon: <Icon name="table" /> },
+    {
+      key: 'tags',
+      group: 'records',
+      label: 'Etiquetas',
+      description: 'Organize contatos, processos e atendimentos. Aplique na ficha ou em lote, pela lista.',
+      icon: <Icon name="tag" />,
+    },
+    {
+      key: 'holidays',
+      group: 'records',
+      label: 'Feriados',
+      description: 'Os dias que a sugestão de prazos e os workflows pulam.',
+      icon: <Icon name="calendar-alt" />,
+    },
+  ];
+  return items.map((item) => ({
+    ...item,
+    groupLabel: GROUPS[item.group],
+    sectionMenu: sections[item.key],
+    hidden: item.hidden || (item.group !== 'me' && !admin),
+  }));
+}
+
+export const tabHref = (key: AdminTabKey) => ADMIN_TAB_LINKS[key] ?? `/app/config/${key}`;

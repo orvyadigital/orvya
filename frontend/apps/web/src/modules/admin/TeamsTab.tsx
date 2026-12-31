@@ -1,3 +1,4 @@
+import { SettingsActions } from '@/components/SettingsSection';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
@@ -142,9 +143,9 @@ export default function TeamsTab() {
     );
   return (
     <>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
+      <SettingsActions>
         <AddButton label="Adicionar equipe" onClick={() => setModal('new')} />
-      </div>
+      </SettingsActions>
       <Table<Team>
         onBulkComplete={() => {
           void qc.invalidateQueries({ queryKey: ['office', 'teams'] });

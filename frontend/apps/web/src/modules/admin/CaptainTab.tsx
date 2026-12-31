@@ -1,10 +1,10 @@
+import { SettingsSection } from '@/components/SettingsSection';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
   Button,
-  Card,
   Checkbox,
   Field,
   FormStack,
@@ -88,8 +88,8 @@ const FEATURE_USAGE: Record<string, string> = {
 
 const TriagePaused = () => (
   <Banner tone="warning">
-    A triagem automática parou: acabaram os créditos do mês que ela pode usar. Ela volta no dia
-    1º; até lá, as publicações chegam sem urgência, resumo nem prazo sugerido.
+    A triagem automática parou: acabaram os créditos do mês que ela pode usar. Ela volta no dia 1º; até lá, as
+    publicações chegam sem urgência, resumo nem prazo sugerido.
   </Banner>
 );
 
@@ -107,7 +107,7 @@ function LegalBaseCard() {
   const b = q.data?.legalBase;
   if (!b) return null;
   return (
-    <Card title="Base jurídica do Orvya IA" icon={<Icon name="book-open" />}>
+    <SettingsSection title="Base jurídica do Orvya IA">
       <p className="m-0 text-sm">
         O Orvya IA redige e analisa peças seguindo a própria base jurídica, versão {b.version}, de{' '}
         {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
@@ -116,7 +116,7 @@ function LegalBaseCard() {
         Os dados usados nas peças (razão social, signatários, preposto e conta para alvará) ficam em{' '}
         <Link to={captainConfigHref('pieces')}>Peças e assinaturas</Link>.
       </p>
-    </Card>
+    </SettingsSection>
   );
 }
 
@@ -213,9 +213,9 @@ export default function CaptainTab() {
           </Banner>
         )}
         {section === 'features' && (
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-8">
             {a.triagePaused && <TriagePaused />}
-            <Card className="captain-card" title="Funcionalidades" icon={<Icon name="sliders-h" />}>
+            <SettingsSection className="captain-card">
               <FormStack>
                 {FEATURES.map((f) => (
                   <div key={f.key}>
@@ -236,13 +236,13 @@ export default function CaptainTab() {
                   Processos em segredo de justiça ficam sempre de fora.
                 </p>
               </FormStack>
-            </Card>
+            </SettingsSection>
             <LegalBaseCard />
           </div>
         )}
         {section === 'access' && (
           <div>
-            <Card title="Utilização" icon={<Icon name="users" />}>
+            <SettingsSection>
               <FormStack>
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-medium">Quem pode usar o Orvya IA</span>
@@ -304,16 +304,12 @@ export default function CaptainTab() {
                   trabalho; acabados os do mês, o Orvya IA para até o dia 1º.
                 </p>
               </FormStack>
-            </Card>
+            </SettingsSection>
           </div>
         )}
         {section === 'usage' && (
           <div>
-            <Card
-              title="Uso e consumo"
-              icon={<Icon name="chart-bar" />}
-              meta={`${u.month.slice(5)}/${u.month.slice(0, 4)}`}
-            >
+            <SettingsSection description={`${u.month.slice(5)}/${u.month.slice(0, 4)}`}>
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <p className="m-0 text-xs text-muted-foreground">Créditos do mês</p>
@@ -391,7 +387,7 @@ export default function CaptainTab() {
                   </>
                 )}
               </div>
-            </Card>
+            </SettingsSection>
           </div>
         )}
         {section === 'pieces' && <OfficeLegalSection />}
