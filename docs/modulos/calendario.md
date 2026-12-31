@@ -19,6 +19,8 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   lixeira vazia.
 - **Exibição** (`calendarPrefs`): fins de semana, feriados, número da semana e altura das horas, lembrados no navegador.
   Com o fim de semana oculto, a barra avisa quantas atividades ficaram nele.
+- **Altura:** no Dia, na Semana e nos períodos de dias, a grade vai até o fim da janela, sem a página rolar
+  (`data-fill-page`, no `AppShell`); as horas e o painel lateral rolam por dentro, sem mostrar a barra.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de
   baixo muda a duração (menos nas séries e no que termina em outro dia); o botão direito abre as ações. Prazo e audiência
   pedem confirmação ao reagendar. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z.

@@ -1193,40 +1193,6 @@ button[aria-current='date']:hover {
   max-height: var(--radix-popover-content-available-height, calc(100dvh - 16px));
 }
 
-/* Barra de rolagem que só aparece durante a rolagem (`data-scrolling`, ligado pelo componente e desligado 1 s depois da
-   última rolagem): 4 px, sem as setas das pontas, quase transparente (desde 29/11/2026). No Firefox, que não tem os
-   seletores ::-webkit-scrollbar, a barra fina padrão com as mesmas cores. */
-.auto-hide-scrollbar::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-  background: transparent;
-}
-.auto-hide-scrollbar::-webkit-scrollbar-button {
-  display: none;
-  width: 0;
-  height: 0;
-}
-.auto-hide-scrollbar::-webkit-scrollbar-track,
-.auto-hide-scrollbar::-webkit-scrollbar-corner {
-  background: transparent;
-}
-.auto-hide-scrollbar::-webkit-scrollbar-thumb {
-  border-radius: 9999px;
-  background: transparent;
-}
-.auto-hide-scrollbar[data-scrolling]::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--muted-foreground) 35%, transparent);
-}
-@supports not selector(::-webkit-scrollbar) {
-  .auto-hide-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: transparent transparent;
-  }
-  .auto-hide-scrollbar[data-scrolling] {
-    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
-  }
-}
-
 /* Barras de rolagem internas do app (painéis, listas, tabelas, modais, menus…): finas, sem setas, invisíveis em repouso;
    aparecem suavemente ao rolar ou ao abrir um painel e somem meio segundo depois (data-scrolling vem de
    lib/transientScrollbars.ts). A rolagem da página (html/body) mantém a barra do @layer base acima.

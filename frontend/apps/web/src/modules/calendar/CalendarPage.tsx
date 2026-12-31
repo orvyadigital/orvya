@@ -554,6 +554,8 @@ export default function CalendarPage() {
     onClick: () => toggle(!on),
   });
   const timeGrid = view === 'day' || view === 'days' || view === 'week';
+  // A grade de horas vai até o fim da janela, sem a página rolar (`data-fill-page`, no AppShell).
+  const fill = timeGrid && !contentMode;
   const displayItems: MenuItem[] = [
     {
       label: 'Número de dias',
@@ -809,9 +811,17 @@ export default function CalendarPage() {
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
           setas), a linha que o "Filtrar" abre e as atividades. No "Calendário de conteúdo", as atividades vão para o painel
           e a escolhida ocupa a área delas. */}
-      <div className={cn('flex min-w-0 items-start', contentMode && 'max-xl:flex-col max-xl:gap-4')}>
+      <div
+        data-fill-page={fill || undefined}
+        className={cn(
+          'flex min-w-0',
+          fill ? 'flex-1' : 'items-start',
+          contentMode && 'max-xl:flex-col max-xl:gap-4',
+        )}
+      >
         <CalendarSidePanel
           open={prefs.panel}
+          fill={fill}
           date={date}
           range={timeGrid && !overdueMode ? { from: days[0], to: days.at(-1)! } : undefined}
           onDate={(next) => setParam({ date: next, ...(overdueMode ? { status: null } : {}) })}
@@ -854,11 +864,12 @@ export default function CalendarPage() {
               />
             )
           ) : (
-            <section className="min-w-0" aria-label="Calendário">
+            <section className={cn('min-w-0', fill && 'flex flex-1 flex-col')} aria-label="Calendário">
               <CalendarCard
                 className={cn(
                   'min-w-0 gap-0 overflow-hidden rounded-none border-0 pt-0 shadow-none ring-0',
-                  view === 'list' && 'py-0',
+                  (view === 'list' || fill) && 'py-0',
+                  fill && 'flex-1',
                 )}
                 aria-label="Calendário"
               >
@@ -1096,20 +1107,7 @@ function TimeGrid({
   }, [days[0], today]);
   // A grade rola dentro da moldura (desde 29/11/2026), com a linha dos dias e a do dia todo presas no topo. Ao abrir e
   // ao trocar de semana, a rolagem põe o horário atual no centro da área visível das horas.
-  // A barra de rolagem só aparece enquanto a grade rola e some 1 s depois da última rolagem (desde 29/11/2026).
-  const [scrolling, setScrolling] = useState(false);
-  const scrollIdle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (scrollIdle.current) clearTimeout(scrollIdle.current);
-    },
-    [],
-  );
-  const onGridScroll = () => {
-    setScrolling(true);
-    if (scrollIdle.current) clearTimeout(scrollIdle.current);
-    scrollIdle.current = setTimeout(() => setScrolling(false), 1000);
-  };
+  // A moldura ocupa a altura que sobra na página e rola sem mostrar a barra (31/12/2026, pedido do dono).
   const pinned = useRef<HTMLDivElement>(null);
   const hours = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -1205,9 +1203,7 @@ function TimeGrid({
     // `relative`: textos ocultos (sr-only, absolutos) dentro da grade ficam presos à moldura em vez de alargar a página.
     <div
       ref={scroller}
-      data-scrolling={scrolling || undefined}
-      onScroll={onGridScroll}
-      className="auto-hide-scrollbar relative h-[max(20rem,calc(100dvh-20rem))] overflow-auto overscroll-contain"
+      className="no-scrollbar relative min-h-80 grow basis-0 overflow-auto overscroll-contain [scrollbar-width:none]!"
     >
       <div
         className={cn('flex flex-col', multi && 'max-md:min-w-(--grid-min-w)')}

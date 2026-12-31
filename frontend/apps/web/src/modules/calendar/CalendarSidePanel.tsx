@@ -32,6 +32,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  */
 export function CalendarSidePanel({
   open,
+  fill,
   date,
   range,
   onDate,
@@ -45,6 +46,8 @@ export function CalendarSidePanel({
   content,
 }: {
   open: boolean;
+  /** Ao lado da grade de horas, que vai até o fim da janela: o painel acompanha a altura dela e rola por dentro. */
+  fill?: boolean;
   date: string;
   range?: { from: string; to: string };
   onDate: (iso: string) => void;
@@ -68,6 +71,7 @@ export function CalendarSidePanel({
         'shrink-0 overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
         // Só sem lugar ao lado (um embaixo do outro) ele some de uma vez: ao lado, a largura anima, como na grade.
         !(open && content) && 'max-xl:hidden',
+        fill && 'relative',
         content && 'xl:sticky xl:top-[calc(var(--shell-top-offset)+var(--shell-header-h)+1rem)]',
         !open ? 'invisible w-0 opacity-0' : content ? 'w-full xl:w-91' : 'w-62',
       )}
@@ -75,7 +79,13 @@ export function CalendarSidePanel({
       {content ? (
         <div className="w-full xl:w-80">{content}</div>
       ) : (
-        <div className="flex w-56 flex-col gap-5 [&_.rdp-root]:px-0 [&_.rdp-root]:pt-0">
+        <div
+          className={cn(
+            'flex w-56 flex-col gap-5 [&_.rdp-root]:px-0 [&_.rdp-root]:pt-0',
+            fill &&
+              'no-scrollbar absolute inset-y-0 left-0 overflow-y-auto [scrollbar-width:none]! *:shrink-0',
+          )}
+        >
           <MiniCalendar value={date} range={range} onSelect={onDate} />
           <Section title="Mostrar">
             <div className="flex flex-col gap-3 px-2 pt-1">
