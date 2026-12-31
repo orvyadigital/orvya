@@ -1,4 +1,5 @@
-import { Button, Card, CircleIconButton, Icon } from '@orvya/ui';
+import { useId } from 'react';
+import { Button, CircleIconButton, Icon } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { useDrive, useDrives } from '@/modules/drive/DriveProvider';
 import type { DriveKey } from '@/modules/drive/formats';
@@ -27,8 +28,8 @@ function Cloud({ service, done }: { service: DriveKey; done: boolean }) {
 }
 
 /**
- * Traga sua nuvem para o Orvya: um card para cada nuvem. É o mesmo bloco em Primeiros passos e no alto do Início, onde ele
- * pode ser ocultado (`onClose`).
+ * Traga sua nuvem para o Orvya: um card para cada nuvem, sem moldura em volta deles (31/12/2026, pedido do dono). É o mesmo
+ * bloco em Primeiros passos e no alto do Início, onde ele pode ser ocultado (`onClose`).
  */
 export function ConnectCloud({
   clouds,
@@ -37,17 +38,19 @@ export function ConnectCloud({
   clouds: { key: DriveKey; done: boolean }[];
   onClose?: () => void;
 }) {
+  const title = useId();
   return (
-    <Card
-      title={GROUPS.connect}
-      action={
-        onClose && (
+    <section aria-labelledby={title} className="min-w-0">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 id={title} className="m-0 text-base font-semibold text-foreground">
+          {GROUPS.connect}
+        </h2>
+        {onClose && (
           <CircleIconButton label="Ocultar" plain className="-my-2" onClick={onClose}>
             <Icon name="times" aria-hidden />
           </CircleIconButton>
-        )
-      }
-    >
+        )}
+      </div>
       <div className="@container/connect">
         <ul
           aria-label="Nuvens"
@@ -66,7 +69,7 @@ export function ConnectCloud({
           ))}
         </ul>
       </div>
-    </Card>
+    </section>
   );
 }
 
