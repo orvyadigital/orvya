@@ -134,6 +134,8 @@ function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: bool
   const open = items.filter((i) => i.status === 'OPEN');
   const done = items.filter((i) => i.status === 'DONE');
   const canceled = items.filter((i) => i.status === 'CANCELED');
+  // As abertas vêm primeiro na API: sem nenhuma na primeira página, não há outra nas seguintes.
+  const allDone = !listId && pagination.page === 1 && !open.length && done.length > 0;
 
   // Seleção em lote: só o que está à vista. As seções recolhidas (concluídas e canceladas) ficam de fora.
   const selectable = [...open, ...(showDone ? done : []), ...(showCanceled ? canceled : [])];
@@ -224,6 +226,18 @@ function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: bool
                       </Button>
                     )
                   }
+                />
+              )}
+              {allDone && (
+                <EmptyState
+                  compact
+                  illustration="alerts-ok"
+                  title={
+                    <>
+                      Todas as atividades do dia concluídas <span aria-hidden>🎉</span>
+                    </>
+                  }
+                  description="Bom trabalho! Não há mais nada pendente para hoje."
                 />
               )}
               <ActivityBulkScope items={selectable} selectAll={false}>

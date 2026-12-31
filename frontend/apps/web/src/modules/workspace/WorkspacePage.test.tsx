@@ -39,13 +39,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(query = '', total = 1) {
+function open(query = '', total = 1, statuses = ['OPEN']) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   vi.spyOn(api, 'put').mockResolvedValue({} as never);
   vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
     path === '/activities'
-      ? { items: total ? [{ id: 'a', title: 'Prazo', type: 'DEADLINE', status: 'OPEN' }] : [], total }
+      ? {
+          items: total
+            ? statuses.map((status, i) => ({ id: `a${i}`, title: 'Prazo', type: 'DEADLINE', status }))
+            : [],
+          total,
+        }
       : []) as typeof api.get);
   render(
     <QueryClientProvider client={client}>
@@ -122,4 +127,26 @@ it('sem nenhuma atividade no escritório, avisa que está tudo em dia e oferece 
   expect(screen.getByText('☕')).toBeTruthy();
   expect(screen.getByText('Você não tem atividades para hoje.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Adicionar atividade' })).toBeTruthy();
+});
+
+const ALL_DONE = { name: 'Todas as atividades do dia concluídas' };
+
+it('com todas as atividades do dia concluídas, comemora e mantém as concluídas embaixo', async () => {
+  open('', 2, ['DONE', 'CANCELED']);
+  see();
+  expect(await screen.findByRole('heading', ALL_DONE)).toBeTruthy();
+  expect(screen.getByText('🎉')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Concluídas (1)' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Tudo em dia por aqui' })).toBeNull();
+});
+
+it.each([
+  ['ainda há uma aberta', '', ['OPEN', 'DONE']],
+  ['só há canceladas', '', ['CANCELED']],
+  ['é uma lista de tarefas', 'list=l1', ['DONE']],
+])('não comemora quando %s', async (_case, query, statuses) => {
+  open(query, statuses.length, statuses);
+  if (!query) see();
+  await screen.findAllByRole('button', { name: /^(Concluídas|Canceladas) \(1\)$/ });
+  expect(screen.queryByRole('heading', ALL_DONE)).toBeNull();
 });
