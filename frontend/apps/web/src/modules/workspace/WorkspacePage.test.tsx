@@ -115,9 +115,11 @@ it('mostra só as atividades de hoje, também para quem usava o calendário de c
   expect(screen.queryByRole('button', { name: 'Calendário de conteúdo' })).toBeNull();
 });
 
-it('sem nenhuma atividade no escritório, fica só o convite para adicionar', async () => {
+it('sem nenhuma atividade no escritório, avisa que está tudo em dia e oferece adicionar', async () => {
   open('', 0);
   see();
-  expect(await screen.findByText('Comece adicionando suas atividades')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Tudo em dia por aqui' })).toBeTruthy();
+  expect(screen.getByText('☕')).toBeTruthy();
+  expect(screen.getByText('Você não tem atividades para hoje.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Adicionar atividade' })).toBeTruthy();
 });

@@ -46,7 +46,7 @@ test('estado vazio → primeira tarefa sem recarregar → sem convite automátic
   await page.goto('/app/workspace');
   await page.getByRole('button', { name: 'Ver atividades de hoje', exact: true }).click();
   const activities = page.getByRole('region', { name: 'Atividades', exact: true });
-  await expect(activities.getByRole('heading', { name: 'Comece adicionando suas atividades' })).toBeVisible();
+  await expect(activities.getByRole('heading', { name: 'Tudo em dia por aqui' })).toBeVisible();
   await expect(activities.locator('ol')).toHaveCount(0);
 
   await page.evaluate(() => ((window as unknown as { __noReload: number }).__noReload = 42));
@@ -62,7 +62,7 @@ test('estado vazio → primeira tarefa sem recarregar → sem convite automátic
 
   // Lista aparece sem recarregar a página
   await expect(page.getByRole('link', { name: t1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Comece adicionando suas atividades' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tudo em dia por aqui' })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __noReload?: number }).__noReload)).toBe(42);
 
   // Segunda tarefa pelo cabeçalho; o convite de colegas não abre sozinho depois de criar atividades.

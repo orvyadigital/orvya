@@ -37,6 +37,16 @@ import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from
 
 import { AddButton } from '@/components/AddButton';
 
+/** Dia sem atividades de hoje nem atrasadas, também no escritório que ainda não tem nenhuma (31/12/2026, pedido do dono). */
+const FREE_DAY = {
+  title: (
+    <>
+      Tudo em dia por aqui <span aria-hidden>☕</span>
+    </>
+  ),
+  description: 'Você não tem atividades para hoje.',
+};
+
 export default function WorkspacePage() {
   const [params] = useSearchParams();
   // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
@@ -178,7 +188,7 @@ function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: bool
           {empty && !trash ? (
             <EmptyState
               illustration="tasks"
-              title="Comece adicionando suas atividades"
+              {...FREE_DAY}
               action={
                 addItems.length > 0 && (
                   <Dropdown
@@ -206,7 +216,7 @@ function WorkspaceActivities({ nothing, focus }: { nothing: boolean; focus: bool
                 <EmptyState
                   compact
                   illustration="tasks"
-                  title={listId ? 'Nenhuma tarefa nesta lista.' : 'Nenhuma atividade para hoje nem atrasada.'}
+                  {...(listId ? { title: 'Nenhuma tarefa nesta lista.' } : FREE_DAY)}
                   action={
                     !listId && (
                       <Button variant="link" onClick={() => navigate('/app/calendar?view=week')}>
