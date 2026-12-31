@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { usePerms } from '@/lib/auth';
 import { useChatgptStatus } from '@/modules/captain/chatgpt/api';
 import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
+import { useClaudeConnection } from '@/modules/captain/claude/api';
+import { ClaudeIcon } from '@/modules/captain/claude/ClaudeIcon';
 import { DriveIcon } from '@/modules/drive/DriveIcon';
 import { useDrive } from '@/modules/drive/DriveProvider';
 import { useOdsignEnabled } from '@/modules/odsign/api';
@@ -10,7 +12,7 @@ import { CALENDARS, type CalendarKey } from '@/modules/profile/calendars';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 
 export type IntegrationKey =
-  'whatsapp' | 'odsign' | 'google-drive' | 'chatgpt' | 'asaas' | 'efi' | CalendarKey;
+  'whatsapp' | 'odsign' | 'google-drive' | 'claude' | 'chatgpt' | 'asaas' | 'efi' | CalendarKey;
 
 export interface Integration {
   key: IntegrationKey;
@@ -37,6 +39,8 @@ export function useIntegrations(): Integration[] {
   const perms = usePerms();
   const drive = useDrive().enabled;
   const chatgpt = !!useChatgptStatus().data?.enabled;
+  // Só administradores conectam a conta do Claude do escritório.
+  const claude = !!useClaudeConnection().data?.enabled;
   const odsign = useOdsignEnabled();
   // Só administradores conectam números.
   const whatsapp = useWhatsAppEnabled() && perms.can('admin.access');
@@ -62,6 +66,14 @@ export function useIntegrations(): Integration[] {
       description: 'Seus arquivos do Google Drive em todo o Orvya. Cada pessoa conecta a própria conta.',
       icon: <DriveIcon size={24} />,
       hidden: !drive,
+    },
+    {
+      key: 'claude',
+      label: 'Claude',
+      description: 'O Orvya IA de toda a equipe pelo plano do Claude do escritório, sem gastar créditos.',
+      icon: <ClaudeIcon size={24} />,
+      words: 'anthropic inteligência artificial assinatura',
+      hidden: !claude,
     },
     {
       key: 'chatgpt',

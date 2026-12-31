@@ -3036,6 +3036,12 @@ model CaptainAccount {
   members            String   @default("ALL")
   /// Teto do próprio escritório, em créditos por mês (null: só o do plano).
   monthlyCreditLimit Int?
+  /// Assinatura do Claude do escritório (`claude setup-token`), cifrada: a tela só mostra o final.
+  claudeTokenEnc     String?
+  claudeTokenLast4   String?
+  claudeConnectedAt  DateTime?
+  /// Quando a Anthropic recusou o token: a tela pede para conectar de novo.
+  claudeRefusedAt    DateTime?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 }

@@ -4,6 +4,7 @@ namespace App\Modules\Captain;
 
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
+use App\Modules\Captain\Claude\ClaudeConnections;
 use Illuminate\Support\Carbon;
 
 /**
@@ -75,16 +76,16 @@ class CaptainSettings
         return $tenantId !== null && $scope !== null && ($scope === self::ALL_TENANTS || $scope === $tenantId);
     }
 
-    /** O Orvya IA pode responder neste escritório (pela assinatura ou pela chave de API)? */
+    /** O Orvya IA pode responder neste escritório (pela conta do Claude dele, pela assinatura da plataforma ou pela chave de API)? */
     public function readyFor(?string $tenantId): bool
     {
-        return $this->usesSubscription($tenantId) || $this->ready();
+        return $this->usesSubscription($tenantId) || $this->ready() || app(ClaudeConnections::class)->connected($tenantId);
     }
 
-    /** Algum escritório pode ser atendido (a chave de API ou a assinatura ligada)? */
+    /** Algum escritório pode ser atendido (a chave de API, a assinatura ligada ou a conta do Claude de um deles)? */
     public function anyReady(): bool
     {
-        return $this->ready() || $this->subscriptionTenantId() !== null;
+        return $this->ready() || $this->subscriptionTenantId() !== null || app(ClaudeConnections::class)->anyConnected();
     }
 
     /** @return array<string, mixed> */

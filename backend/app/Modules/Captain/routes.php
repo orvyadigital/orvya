@@ -3,6 +3,7 @@
 use App\Modules\Captain\CaptainController as C;
 use App\Modules\Captain\Chatgpt\ChatgptAdminController as GA;
 use App\Modules\Captain\Chatgpt\ChatgptController as G;
+use App\Modules\Captain\Claude\ClaudeController as CL;
 use App\Modules\Captain\Knowledge\KnowledgeController as K;
 use App\Modules\Captain\LegalBase\LegalBaseController as LB;
 use App\Modules\Captain\Office\OfficeAdminController as OA;
@@ -26,6 +27,15 @@ Route::prefix('chatgpt')->group(function () {
     Route::delete('connection', [G::class, 'disconnect']);
     Route::get('models', [G::class, 'models']);
     Route::put('model', [G::class, 'setModel']);
+});
+
+// Assinatura do Claude do escritório: o administrador conecta com o `claude setup-token`, na janela do Claude.
+Route::prefix('captain/claude')->group(function () {
+    Route::get('connection', [CL::class, 'status']);
+    Route::post('connection/start', [CL::class, 'start']);
+    Route::delete('connection/start', [CL::class, 'cancel']);
+    Route::post('connection/code', [CL::class, 'finish']);
+    Route::delete('connection', [CL::class, 'disconnect']);
 });
 
 Route::prefix('superadmin/integrations/chatgpt')->group(function () {

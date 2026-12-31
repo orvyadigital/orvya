@@ -15,6 +15,7 @@ use App\Modules\Captain\CaptainSettings;
 use App\Modules\Captain\Chatgpt\ChatgptConnections;
 use App\Modules\Captain\Chatgpt\ChatgptLlm;
 use App\Modules\Captain\Chatgpt\ChatgptPlatform;
+use App\Modules\Captain\Claude\ClaudeConnections;
 use App\Modules\Captain\Tools\RunService;
 use App\Modules\Subscription\TenantLifecycleService;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +25,8 @@ use Throwable;
 
 /**
  * Preferências do Orvya IA no escritório (Configurações › Orvya IA): as funcionalidades ligadas, quem pode usar e o teto
- * mensal de créditos. A credencial é uma só, da plataforma, e nunca passa por aqui.
+ * mensal de créditos. A credencial é a da plataforma, ou a conta do Claude que o escritório conectou
+ * ({@see ClaudeConnections}): com ela, as respostas usam o plano dele e não gastam créditos.
  *
  * Toda ação passa por {@see run()}: confere a disponibilidade, a permissão e o saldo de créditos (os do plano, ou o
  * teto do escritório se for menor), chama o motor na rota pedida ({@see OfficePolicy}) e registra o uso com o custo
@@ -63,6 +65,7 @@ class OfficeAccountService
         private TenantLifecycleService $lifecycle,
         private ChatgptConnections $chatgpt,
         private ChatgptLlm $chatgptLlm,
+        private ClaudeConnections $claude,
     ) {}
 
     public function account(): CaptainAccount
@@ -162,6 +165,9 @@ class OfficeAccountService
         $allowed = self::allowsMember($a);
         $ready = $this->platform->readyFor($tenantId);
         $credits = $this->balance($tenantId, $a);
+        if ($this->claude->connected($tenantId)) {
+            $credits = ['low' => false, 'blocked' => false] + $credits;
+        }
         // Com o ChatGPT da pessoa conectado, nem a credencial da plataforma nem o saldo do escritório a param.
         if ($this->chatgpt->current() !== null) {
             return [
@@ -243,6 +249,10 @@ class OfficeAccountService
     /** O mesmo, para um escritório fora do contexto atual (a varredura das publicações), com ou sem preferências salvas. */
     public function triageRoomFor(string $tenantId, ?CaptainAccount $a = null): int
     {
+        // Pela conta do Claude do escritório, a triagem não gasta créditos.
+        if ($this->claude->connected($tenantId)) {
+            return PHP_INT_MAX;
+        }
         $total = $this->policy->forPlan(OfficePolicy::planOf($tenantId))['credits'];
         if ($a?->monthlyCreditLimit !== null) {
             $total = min($total, $a->monthlyCreditLimit);
@@ -272,7 +282,7 @@ class OfficeAccountService
      * continuação depois de "Pode fazer" não cobra de novo. `$system`: o Orvya IA trabalhando sozinho (a triagem
      * automática das publicações ou a resposta automática do WhatsApp), sem pessoa: não confere quem usa. A triagem fica
      * dentro de {@see triageRoom()}; a resposta a um cliente, dentro do saldo do mês, como a de quem pergunta. Quem
-     * conectou o próprio ChatGPT não depende do saldo.
+     * conectou o próprio ChatGPT, e o escritório que conectou o próprio Claude, não dependem do saldo.
      */
     public function assertCanUse(string $feature, bool $credits = true, bool $system = false): CaptainAccount
     {
@@ -297,7 +307,7 @@ class OfficeAccountService
 
             return $a;
         }
-        if ($credits && $this->balance($tenantId, $a)['blocked'] && $this->personal($feature, $system) === null) {
+        if ($credits && $this->balance($tenantId, $a)['blocked'] && $this->personal($feature, $system) === null && ! $this->claude->connected($tenantId)) {
             throw Errors::planLimit(self::blockedMessage());
         }
 
@@ -364,18 +374,23 @@ class OfficeAccountService
     }
 
     /**
-     * O motor e a credencial do escritório do contexto: a assinatura do Claude pelo Claude Code CLI, se ele for o
-     * escolhido (ou todos os escritórios) em Super Admin › Orvya IA, ou a Messages API com a chave da plataforma.
+     * O motor e a credencial do escritório do contexto: a conta do Claude que ele conectou; a assinatura da plataforma,
+     * se ele for o escolhido (ou todos os escritórios) em Super Admin › Orvya IA; ou a Messages API com a chave da
+     * plataforma. As duas primeiras respondem pelo Claude Code CLI.
      *
-     * @return array{0: OfficeLlm, 1: string|null, 2: bool} motor, credencial e se é a assinatura
+     * @return array{0: OfficeLlm, 1: string|null, 2: bool, 3: bool} motor, credencial, se é a assinatura da plataforma e se é a conta do escritório
      */
     private function engine(): array
     {
+        $own = $this->claude->token(Ctx::tenantId());
+        if ($own !== null) {
+            return [$this->cli, $own, false, true];
+        }
         if ($this->platform->usesSubscription(Ctx::tenantId())) {
-            return [$this->cli, $this->platform->subscriptionToken(), true];
+            return [$this->cli, $this->platform->subscriptionToken(), true, false];
         }
 
-        return [$this->llm, $this->platform->apiKey(), false];
+        return [$this->llm, $this->platform->apiKey(), false, false];
     }
 
     /**
@@ -392,7 +407,8 @@ class OfficeAccountService
      * Uma ferramenta que altera dados pausa a execução: a resposta volta com `paused` e o que a tela precisa para
      * pedir a confirmação ({@see RunService}). O que foi gasto até ali já foi cobrado.
      *
-     * Para quem conectou o próprio ChatGPT, quem responde é ele ({@see runPersonal()}).
+     * Para quem conectou o próprio ChatGPT, quem responde é ele ({@see runPersonal()}). Pela conta do Claude do escritório,
+     * a resposta não custa à plataforma nem gasta créditos, e uma falha dela não passa a resposta para a chave de API.
      *
      * @param  list<array{role: string, content: string|list<array<string, mixed>>}>  $messages
      * @param  list<array{name: string, description: string, schema: array<string, mixed>}>  $tools
@@ -404,7 +420,7 @@ class OfficeAccountService
         if (($personal = $this->personal($feature, $automatic)) !== null) {
             return $this->runPersonal($a, $personal, $feature, $task, $system, $messages, $tools, $execute, $onEvent, $route);
         }
-        [$llm, $key, $subscription] = $this->engine();
+        [$llm, $key, $subscription, $own] = $this->engine();
         $key ??= throw Errors::rule('CAPTAIN_NOT_READY', 'O Orvya IA está indisponível no momento. Tente mais tarde.');
         $emitted = false;
         $listener = $onEvent === null ? null : static function (string $type, array $data) use ($onEvent, &$emitted) {
@@ -418,7 +434,7 @@ class OfficeAccountService
         try {
             $r = $llm->run($key, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
         } catch (OfficeLlmException $e) {
-            $this->recordFailure($a, $feature, $task, $target['model'], $route, $e);
+            $this->recordFailure($a, $feature, $task, $target['model'], $route, $e, $own);
             // A assinatura falhou antes de qualquer texto: com a chave de API configurada, a resposta vai por ela.
             $apiKey = $subscription && ! $emitted ? $this->platform->apiKey() : null;
             if ($apiKey !== null) {
@@ -438,7 +454,7 @@ class OfficeAccountService
             /** @var OfficeLlmException $e */
             $fallback = $route === OfficePolicy::STRONG ? $this->policy->route(OfficePolicy::FALLBACK) : null;
             if ($fallback === null || $emitted || ! in_array($e->kind, ['UPSTREAM', 'LIMIT'], true)) {
-                $this->fail($e, $subscription);
+                $own ? $this->failOwn($a, $key, $e) : $this->fail($e, $subscription);
             }
             Log::warning('Assistente: a rota Forte falhou e a Reserva respondeu', ['mensagem' => $e->getMessage()]);
             $route = OfficePolicy::FALLBACK;
@@ -446,8 +462,8 @@ class OfficeAccountService
             try {
                 $r = $llm->run($key, $target['model'], $system, $e->transcript !== [] ? $e->transcript : $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
             } catch (OfficeLlmException $again) {
-                $this->recordFailure($a, $feature, $task, $target['model'], $route, $again);
-                $this->fail($again, $subscription);
+                $this->recordFailure($a, $feature, $task, $target['model'], $route, $again, $own);
+                $own ? $this->failOwn($a, $key, $again) : $this->fail($again, $subscription);
             }
         }
         if (! isset($r)) {
@@ -458,10 +474,12 @@ class OfficeAccountService
         $out = (int) $r['outputTokens'];
         $cacheRead = (int) ($r['cacheReadTokens'] ?? 0);
         $cacheWrite = (int) ($r['cacheWriteTokens'] ?? 0);
-        $cost = $this->policy->cost($target['model'], $in, $out, $cacheRead, $cacheWrite, (int) ($r['cacheWrite1hTokens'] ?? 0));
-        $credits = $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
+        $cost = $own ? 0.0 : $this->policy->cost($target['model'], $in, $out, $cacheRead, $cacheWrite, (int) ($r['cacheWrite1hTokens'] ?? 0));
+        $credits = $own || $charge === self::CHARGE_NONE ? 0.0 : $this->policy->credits($cost, $charge === self::CHARGE_QUESTION);
         $this->record($a, $feature, $task, $target['model'], $route, 'OK', $in, $out, $cacheRead, $cacheWrite, $cost, $credits);
-        $this->platform->clearFailure($subscription);
+        if (! $own) {
+            $this->platform->clearFailure($subscription);
+        }
 
         return self::answer($r, $target['model'], $route, $credits);
     }
@@ -477,7 +495,7 @@ class OfficeAccountService
                 // O modelo é o que a pessoa escolheu: não há rota a decidir.
                 return $task === 'rota' ? null : trim($this->runPersonal($this->account(), $personal, 'copilot', $task, $system, [['role' => 'user', 'content' => $content]], [], null, null, OfficePolicy::LIGHT)['text']);
             }
-            [$llm, $key] = $this->engine();
+            [$llm, $key, , $own] = $this->engine();
             $target = $this->policy->route(OfficePolicy::LIGHT);
             if ($key === null || $target === null) {
                 return null;
@@ -486,12 +504,15 @@ class OfficeAccountService
             try {
                 $r = $llm->run($key, $target['model'], $system, [['role' => 'user', 'content' => $content]], [], null, $maxTokens, null, $target['effort']);
             } catch (OfficeLlmException $e) {
-                $this->recordFailure($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, $e);
+                $this->recordFailure($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, $e, $own);
+                if ($own && $e->kind === 'AUTH') {
+                    $this->claude->refused($a, $key);
+                }
 
                 return null;
             }
-            $cost = $this->policy->cost($target['model'], (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0), (int) ($r['cacheWrite1hTokens'] ?? 0));
-            $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'OK', (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0), $cost, $this->policy->credits($cost, false));
+            $cost = $own ? 0.0 : $this->policy->cost($target['model'], (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0), (int) ($r['cacheWrite1hTokens'] ?? 0));
+            $this->record($a, 'copilot', $task, $target['model'], OfficePolicy::LIGHT, 'OK', (int) $r['inputTokens'], (int) $r['outputTokens'], (int) ($r['cacheReadTokens'] ?? 0), (int) ($r['cacheWriteTokens'] ?? 0), $cost, $own ? 0.0 : $this->policy->credits($cost, false));
 
             return trim($r['text']);
         } catch (Throwable $e) {
@@ -554,11 +575,24 @@ class OfficeAccountService
         };
     }
 
+    /** Falha pela conta do Claude do escritório: é dele, não da plataforma. Recusada, sai, e a tela pede para conectar de novo. */
+    private function failOwn(CaptainAccount $a, string $token, OfficeLlmException $e): never
+    {
+        if ($e->kind === 'AUTH') {
+            $this->claude->refused($a, $token);
+            throw Errors::rule('CLAUDE_RECONNECT', 'O Claude do escritório precisa ser conectado de novo. Um administrador faz isso em Configurações › Integrações › Claude.');
+        }
+        if ($e->kind === 'LIMIT') {
+            throw Errors::rateLimited('O limite de uso do plano do Claude do escritório foi atingido. Tente de novo mais tarde.');
+        }
+        $this->fail($e);
+    }
+
     /** A tentativa que falhou, com o que ela gastou: sai do custo da plataforma, não dos créditos do escritório. */
-    private function recordFailure(CaptainAccount $a, string $feature, string $task, string $model, string $route, OfficeLlmException $e): void
+    private function recordFailure(CaptainAccount $a, string $feature, string $task, string $model, string $route, OfficeLlmException $e, bool $own = false): void
     {
         [$in, $out, $read, $write, $write1h] = array_map(static fn (string $k) => $e->usage[$k] ?? 0, ['inputTokens', 'outputTokens', 'cacheReadTokens', 'cacheWriteTokens', 'cacheWrite1hTokens']);
-        $this->record($a, $feature, $task, $model, $route, 'FAILED', $in, $out, $read, $write, $this->policy->cost($model, $in, $out, $read, $write, $write1h), error: $e->getMessage());
+        $this->record($a, $feature, $task, $model, $route, 'FAILED', $in, $out, $read, $write, $own ? 0.0 : $this->policy->cost($model, $in, $out, $read, $write, $write1h), error: $e->getMessage());
     }
 
     private function record(CaptainAccount $a, string $feature, string $task, string $model, string $route, string $status, int $in = 0, int $out = 0, int $cacheRead = 0, int $cacheWrite = 0, float $cost = 0.0, float $credits = 0.0, ?string $error = null): void

@@ -13,6 +13,10 @@ use App\Core\Database\Model;
  * @property mixed $features
  * @property string $members
  * @property int|null $monthlyCreditLimit
+ * @property string|null $claudeTokenEnc
+ * @property string|null $claudeTokenLast4
+ * @property \Illuminate\Support\Carbon|null $claudeConnectedAt
+ * @property \Illuminate\Support\Carbon|null $claudeRefusedAt
  * @property \Illuminate\Support\Carbon $createdAt
  * @property \Illuminate\Support\Carbon $updatedAt
  */
@@ -31,6 +35,8 @@ class CaptainAccount extends Model
     protected $casts = [
         'features' => JsonValue::class,
         'monthlyCreditLimit' => 'integer',
+        'claudeConnectedAt' => 'datetime',
+        'claudeRefusedAt' => 'datetime',
         'createdAt' => 'datetime',
         'updatedAt' => 'datetime',
     ];

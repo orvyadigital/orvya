@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Modules\Captain\Claude;
+
+use App\Core\Errors\Errors;
+use Illuminate\Support\Facades\Cache;
+
+/**
+ * O `claude setup-token` conduzido pelo servidor. O Claude Code CLI roda num terminal falso (`script`), com uma pasta
+ * temporária de HOME, e a conversa com ele segue entre as requisições: {@see start()} devolve a página do Claude onde o
+ * administrador autoriza; quando ele cola o código que a página mostra, {@see submit()} o manda ao terminal, e o token
+ * aparece na saída. Tudo fica em `sys_get_temp_dir()` e some em {@see cancel()}, ao terminar; abandonado, o
+ * processo encerra sozinho em {@see TTL} segundos.
+ *
+ * Cada escritório tem no máximo uma conexão em andamento: começar outra substitui a anterior.
+ */
+class ClaudeSetup
+{
+    /** Segundos de uma tentativa: a janela do Claude e o processo vivem até aqui. */
+    public const TTL = 900;
+
+    private const KEY = 'captain:claude-setup:';
+
+    /** Página de autorização do Claude, como o CLI a mostra. */
+    private const URL = '{https://claude\.(?:ai|com)/[A-Za-z0-9/_.\-]*oauth/authorize\?[A-Za-z0-9\-._~%&=+:/?]+}';
+
+    /** Token de longa duração que o CLI imprime no fim (`sk-ant-oat01-…`). */
+    private const TOKEN = '~sk-ant-oat01-[A-Za-z0-9_\-]+~';
+
+    /** @return string endereço da página do Claude onde a conexão é autorizada */
+    public function start(string $tenant): string
+    {
+        $this->cancel($tenant);
+        // Tentativas abandonadas: o processo já encerrou sozinho, falta a pasta.
+        foreach (glob(sys_get_temp_dir().'/orvya-claude-*', GLOB_ONLYDIR) ?: [] as $old) {
+            if ((int) @filemtime($old) < time() - 2 * self::TTL) {
+                self::remove($old);
+            }
+        }
+        $dir = sys_get_temp_dir().'/orvya-claude-'.bin2hex(random_bytes(12));
+        if (! mkdir($dir.'/home', 0700, true) || ! posix_mkfifo($dir.'/in', 0600)) {
+            throw Errors::upstream('Não foi possível abrir a conexão com o Claude agora. Tente de novo.');
+        }
+        touch($dir.'/out');
+        // Terminal largo: o token e o endereço saem em uma linha só, sem quebra no meio.
+        file_put_contents($dir.'/run.sh', "stty cols 1000 rows 60 2>/dev/null\nexec ".escapeshellarg($this->bin())." setup-token\n");
+
+        $env = 'env -i HOME='.escapeshellarg($dir.'/home').' PATH='.escapeshellarg((string) getenv('PATH') ?: '/usr/local/bin:/usr/bin:/bin')
+            .' TERM=xterm-256color LANG=C.UTF-8 ';
+        $term = 'exec timeout '.self::TTL.' script -qfec '.escapeshellarg('sh '.escapeshellarg($dir.'/run.sh')).' /dev/null'
+            .' <'.escapeshellarg($dir.'/in').' >>'.escapeshellarg($dir.'/out').' 2>&1';
+        // Segura a ponta de escrita da entrada: sem ela, o terminal lê o fim do arquivo e o CLI encerra.
+        $keep = 'exec sleep '.self::TTL.' >'.escapeshellarg($dir.'/in');
+        $cmd = $env.'setsid sh -c '.escapeshellarg($term).' </dev/null >/dev/null 2>&1 & echo $!; '
+            .$env.'setsid sh -c '.escapeshellarg($keep).' </dev/null >/dev/null 2>&1 & echo $!';
+        $pids = array_map('intval', array_filter(explode("\n", (string) shell_exec($cmd))));
+        Cache::put(self::KEY.$tenant, ['dir' => $dir, 'pids' => $pids], self::TTL);
+
+        $deadline = microtime(true) + 25;
+        do {
+            $url = self::url((string) file_get_contents($dir.'/out'));
+            if ($url !== null) {
+                return $url;
+            }
+            usleep(250_000);
+        } while (microtime(true) < $deadline);
+        $this->cancel($tenant);
+
+        throw Errors::upstream('Não foi possível abrir a conexão com o Claude agora. Tente de novo.');
+    }
+
+    /** Manda o código colado pela pessoa ao terminal e devolve o token que o CLI emitir. */
+    public function submit(string $tenant, string $code): string
+    {
+        $s = Cache::get(self::KEY.$tenant);
+        $expired = Errors::rule('CLAUDE_SESSAO_EXPIRADA', 'A conexão com o Claude venceu. Comece de novo.');
+        if (! is_array($s)) {
+            throw $expired;
+        }
+        $in = @fopen($s['dir'].'/in', 'r+');
+        if ($in === false) {
+            $this->cancel($tenant);
+            throw $expired;
+        }
+        fwrite($in, $code."\r");
+        fclose($in);
+
+        $sent = microtime(true);
+        do {
+            usleep(300_000);
+            $screen = self::screen((string) file_get_contents($s['dir'].'/out'));
+            if (preg_match(self::TOKEN, $screen) === 1) {
+                // Mais uma leitura: a primeira pode ter pegado o token ainda sendo escrito.
+                usleep(500_000);
+                preg_match(self::TOKEN, self::screen((string) file_get_contents($s['dir'].'/out')), $m);
+                $this->cancel($tenant);
+
+                return $m[0] ?? throw Errors::upstream('Não foi possível concluir a conexão com o Claude. Comece de novo.');
+            }
+            if (str_contains($screen, 'OAuth error')) {
+                break;
+            }
+            // Código pela metade: o CLI continua esperando, e a pessoa pode colar de novo. O aviso de uma tentativa
+            // anterior sai da tela assim que ele aceita o código, por isso a espera.
+            if (microtime(true) - $sent > 3 && str_contains($screen, 'look like the full code')) {
+                throw Errors::rule('CLAUDE_CODIGO_INCOMPLETO', 'Este código está incompleto. Copie tudo, inclusive o # do meio.');
+            }
+        } while (microtime(true) - $sent < 30);
+        $this->cancel($tenant);
+
+        throw Errors::rule('CLAUDE_CODIGO_RECUSADO', 'O Claude não aceitou o código. Comece de novo.');
+    }
+
+    /** Encerra a tentativa do escritório: o terminal, o processo e a pasta com o que ele escreveu. */
+    public function cancel(string $tenant): void
+    {
+        $s = Cache::pull(self::KEY.$tenant);
+        if (! is_array($s)) {
+            return;
+        }
+        foreach ($s['pids'] ?? [] as $pid) {
+            self::kill((int) $pid);
+        }
+        self::remove((string) $s['dir']);
+    }
+
+    private function bin(): string
+    {
+        $bin = config('orvya.captain.claude_bin');
+
+        return is_string($bin) && $bin !== '' ? $bin : 'claude';
+    }
+
+    /** O processo e tudo o que ele abriu (o `script` e o CLI), pela árvore de processos. */
+    private static function kill(int $root): void
+    {
+        $children = [];
+        foreach (explode("\n", (string) shell_exec('ps -eo pid=,ppid= 2>/dev/null')) as $line) {
+            if (preg_match('/^\s*(\d+)\s+(\d+)/', $line, $m) === 1) {
+                $children[(int) $m[2]][] = (int) $m[1];
+            }
+        }
+        $queue = [$root];
+        for ($i = 0; $i < count($queue); $i++) {
+            array_push($queue, ...($children[$queue[$i]] ?? []));
+        }
+        foreach ($queue as $pid) {
+            @posix_kill($pid, 15);
+        }
+    }
+
+    private static function remove(string $path): void
+    {
+        if (is_dir($path) && ! is_link($path)) {
+            foreach (scandir($path) ?: [] as $entry) {
+                if ($entry !== '.' && $entry !== '..') {
+                    self::remove($path.'/'.$entry);
+                }
+            }
+            @rmdir($path);
+
+            return;
+        }
+        @unlink($path);
+    }
+
+    private static function url(string $out): ?string
+    {
+        return preg_match(self::URL, self::screen($out), $m) === 1 ? $m[0] : null;
+    }
+
+    /**
+     * O texto que a pessoa veria no terminal. O CLI não escreve espaços nem repete o que já está na tela: move o cursor e
+     * redesenha só o que mudou. Tirar os códigos de controle, sem segui-los, juntaria palavras e perderia letras do token.
+     */
+    public static function screen(string $raw): string
+    {
+        $rows = [];
+        $erased = [];
+        $x = $y = 0;
+        $erase = static function (int $row, int $from, int $to) use (&$rows, &$erased): void {
+            $line = self::line($rows[$row] ?? []);
+            if ($line !== '') {
+                $erased[] = $line;
+            }
+            $rows[$row] = array_filter($rows[$row] ?? [], static fn (int $col) => $col < $from || $col > $to, ARRAY_FILTER_USE_KEY);
+        };
+        // Título e link (OSC), movimento e cor (CSI), outros escapes, controles e texto.
+        preg_match_all('/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\\\)|\x1b\[([0-9;?<>=]*)[ -\/]*([@-~])|\x1b[ -\/]*[0-~]|[\x00-\x1f]|[^\x00-\x1f]+/u', mb_scrub($raw), $parts, PREG_SET_ORDER);
+        foreach ($parts as $part) {
+            $n = max(1, (int) ($part[1] ?? 0));
+            if (isset($part[2])) {
+                match ($part[2]) {
+                    'A' => $y = max(0, $y - $n),
+                    'B' => $y += $n,
+                    'C' => $x += $n,
+                    'D' => $x = max(0, $x - $n),
+                    'G' => $x = $n - 1,
+                    'H' => [$y, $x] = [$n - 1, max(1, (int) (explode(';', $part[1])[1] ?? 1)) - 1],
+                    'K' => $erase($y, $part[1] === '1' || $part[1] === '2' ? 0 : $x, $part[1] === '1' ? $x : PHP_INT_MAX),
+                    'J' => array_map(static fn (int $row) => $erase($row, $row === $y && (int) $part[1] === 0 ? $x : 0, PHP_INT_MAX),
+                        array_filter(array_keys($rows), static fn (int $row) => (int) $part[1] !== 0 || $row >= $y)),
+                    default => null,
+                };
+            } elseif ($part[0] === "\r") {
+                $x = 0;
+            } elseif ($part[0] === "\n") {
+                $y++;
+            } elseif ($part[0] === "\x08") {
+                $x = max(0, $x - 1);
+            } elseif ($part[0][0] >= ' ') {
+                foreach (mb_str_split($part[0]) as $char) {
+                    $rows[$y][$x++] = $char;
+                }
+            }
+        }
+        ksort($rows);
+
+        // Se o CLI limpar a tela ao terminar, o token só existe no que ele apagou.
+        return implode("\n", array_map(self::line(...), $rows)).(preg_match(self::TOKEN, implode("\n", $erased), $m) === 1 ? "\n".$m[0] : '');
+    }
+
+    /** @param array<int, string> $cells coluna => caractere */
+    private static function line(array $cells): string
+    {
+        $line = '';
+        for ($i = 0, $end = $cells === [] ? 0 : max(array_keys($cells)) + 1; $i < $end; $i++) {
+            $line .= $cells[$i] ?? ' ';
+        }
+
+        return rtrim($line);
+    }
+}
