@@ -303,7 +303,7 @@ function PanelHead({
   );
 }
 
-/** Botão do painel, em pílula de 32 px; em painéis estreitos, só o ícone, redondo (40 px). */
+/** Botão do painel, em pílula de 32 px; em painéis estreitos, só o ícone, redondo. */
 function PanelButton({
   icon,
   label,
