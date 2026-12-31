@@ -182,6 +182,15 @@ class ChatgptTest extends TestCase
         $o['client']->get('/captain/status')->assertJsonPath('engine', 'orvya');
     }
 
+    public function test_token_ilegivel_pede_para_conectar_de_novo(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenEnc' => self::unreadableSecret(), 'refreshTokenEnc' => self::unreadableSecret()]);
+        $o['client']->get('/chatgpt/models')->assertStatus(422)->assertJsonPath('error.code', 'CHATGPT_RECONNECT');
+        $o['client']->get('/chatgpt/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+    }
+
     public function test_escolhe_so_um_modelo_do_plano(): void
     {
         $o = $this->createTenantWithOwner();

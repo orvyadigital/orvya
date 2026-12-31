@@ -2,7 +2,9 @@
 
 namespace App\Core\Support;
 
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * AES-256-GCM para segredos em repouso, no formato do Orvya original (v1:<iv>:<tag>:<cifra> em base64):
@@ -38,6 +40,18 @@ final class Crypto
             }
         }
         throw new RuntimeException('Falha ao decifrar segredo');
+    }
+
+    /** O mesmo, para o token de uma conta conectada: null quando ele não pode ser lido (chave trocada), e a pessoa conecta de novo. */
+    public static function tryDecrypt(string $payload): ?string
+    {
+        try {
+            return self::decrypt($payload);
+        } catch (Throwable) {
+            Log::warning('Token de uma conta conectada não pôde ser decifrado (ENCRYPTION_KEY trocada?).');
+
+            return null;
+        }
     }
 
     public static function encryptBuffer(string $buffer): string

@@ -3,9 +3,11 @@
 namespace App\Modules\Drive;
 
 use App\Core\Http\Attributes\RequirePlatform;
+use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\PersonalAppAdminController;
 
 /** Super Admin › Integrações › Google Drive. */
+#[RequirePlatformAreas('PLATFORM')]
 class DriveAdminController extends PersonalAppAdminController
 {
     public function __construct(DrivePlatform $platform)

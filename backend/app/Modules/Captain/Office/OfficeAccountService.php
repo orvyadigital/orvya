@@ -399,7 +399,13 @@ class OfficeAccountService
     private function engine(CaptainAccount $a): array
     {
         if (ClaudeConnections::connected($a)) {
-            return [$this->cli, ClaudeConnections::token($a), self::BY_OFFICE];
+            $token = ClaudeConnections::token($a);
+            if ($token === null) {
+                $this->claude->refused($a);
+                $this->fail(new OfficeLlmException('AUTH', 'O token do Claude do escritório não pôde ser lido.'), self::BY_OFFICE);
+            }
+
+            return [$this->cli, $token, self::BY_OFFICE];
         }
         if ($this->platform->usesSubscription($a->tenantId)) {
             return [$this->cli, $this->platform->subscriptionToken(), self::BY_SUBSCRIPTION];

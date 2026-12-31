@@ -72,6 +72,8 @@ export function usePersonalConnect({
     const popup = window.open('', `orvya-${service}`, popupFeatures());
     pending.current?.(false);
     pending.current = null;
+    // Sem isto, se o novo início falhar, a espera da tentativa anterior fica na tela sem ninguém para encerrá-la.
+    setUrl(null);
     setBusy(true);
     try {
       const { url: target } = await start();

@@ -129,9 +129,13 @@ class SuperadminPanelTest extends TestCase
         $ops = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS']);
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'github'], $opsKeys);
-        // As 9 da área Plataforma (com a Fábrica de Cálculos e o WhatsApp dos escritórios) e as 3 da Operação (a Anthropic, a OpenAI e a IA dos
-        // escritórios saíram com a remoção da IA em 01/12/2026).
-        $this->assertSame(12, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        // As 11 da área Plataforma e as 3 da Operação.
+        $this->assertSame(14, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        // Quem vê o card abre o painel dele; a outra área, não.
+        foreach (['google-drive', 'chatgpt'] as $key) {
+            $platform['client']->get("/superadmin/integrations/$key")->assertOk();
+            $ops['client']->get("/superadmin/integrations/$key")->assertStatus(403);
+        }
         $this->assertSame(422, $platform['client']->put('/superadmin/integrations/google/enabled', ['enabled' => true])->status());
     }
 }

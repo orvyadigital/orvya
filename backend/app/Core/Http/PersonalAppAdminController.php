@@ -7,7 +7,7 @@ use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Services\PersonalAppSettings;
 use App\Core\Validation\Z;
 
-/** Super Admin › Integrações: o painel de um serviço em que cada pessoa conecta a própria conta. Cada um tem o seu `save`. */
+/** Super Admin › Integrações: o painel de um serviço em que cada pessoa conecta a própria conta. Cada um tem o seu `save` e declara a área (`RequirePlatformAreas`), que não vem da classe-mãe. */
 abstract class PersonalAppAdminController extends Controller
 {
     public function __construct(protected PersonalAppSettings $platform) {}

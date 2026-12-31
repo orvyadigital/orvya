@@ -17,8 +17,11 @@ final class DriveClient
 
     private const FIELDS = 'id,name,mimeType,size,webViewLink,trashed,capabilities(canDownload)';
 
-    /** @param \Closure(bool): string $token devolve o token de acesso; com `true`, um novo (o atual foi recusado) */
-    public function __construct(private \Closure $token) {}
+    /**
+     * @param  \Closure(bool): string  $token  devolve o token de acesso; com `true`, um novo (o atual foi recusado)
+     * @param  (\Closure(): void)|null  $refused  o Google recusou também o token novo: a conta precisa ser conectada de novo
+     */
+    public function __construct(private \Closure $token, private ?\Closure $refused = null) {}
 
     private static function url(string $path): string
     {
@@ -42,6 +45,9 @@ final class DriveClient
         }
         if ($r->successful()) {
             return $r;
+        }
+        if ($r->status() === 401 && $this->refused !== null) {
+            ($this->refused)();
         }
         $reason = (string) ($r->json('error.errors.0.reason') ?? '');
         Log::info('[Google Drive] Pedido recusado', ['status' => $r->status(), 'motivo' => $reason]);

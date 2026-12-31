@@ -3,10 +3,12 @@
 namespace App\Modules\Captain\Chatgpt;
 
 use App\Core\Http\Attributes\RequirePlatform;
+use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\PersonalAppAdminController;
 use App\Core\Validation\Z;
 
 /** Super Admin › Integrações › ChatGPT. */
+#[RequirePlatformAreas('PLATFORM')]
 class ChatgptAdminController extends PersonalAppAdminController
 {
     public function __construct(ChatgptPlatform $platform)

@@ -36,6 +36,9 @@ class DriveTest extends TestCase
     /** O endereço de tokens do Google não responde. */
     private bool $tokenDown = false;
 
+    /** O Google recusa qualquer token de acesso, mesmo o recém-renovado. */
+    private bool $apiRefused = false;
+
     /** @var list<Request> */
     private array $sent = [];
 
@@ -59,6 +62,9 @@ class DriveTest extends TestCase
             }
             if ($path === '/revoke') {
                 return Http::response([]);
+            }
+            if ($this->apiRefused) {
+                return Http::response(['error' => ['errors' => [['reason' => 'authError']]]], 401);
             }
             if ($path === '/drive/v3/about') {
                 return Http::response(['user' => ['displayName' => 'Ana', 'emailAddress' => 'ana@exemplo.com.br']]);
@@ -151,6 +157,22 @@ class DriveTest extends TestCase
             $o['client']->post('/drive/picker')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
             $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
         }
+    }
+
+    public function test_token_novo_recusado_ou_ilegivel_pede_para_conectar_de_novo(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        $this->apiRefused = true;
+        $o['client']->get('/drive/files/arquivoPdf')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
+        $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+
+        // Cifrado com uma chave que já não existe.
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenEnc' => self::unreadableSecret(), 'refreshTokenEnc' => self::unreadableSecret()]);
+        $o['client']->post('/drive/picker')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
+        $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
     }
 
     public function test_google_sem_resposta_na_renovacao_mantem_a_conta_conectada(): void

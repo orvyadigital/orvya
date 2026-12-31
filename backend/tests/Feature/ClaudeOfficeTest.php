@@ -90,6 +90,16 @@ class ClaudeOfficeTest extends TestCase
         $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('status', 'RECONNECT_REQUIRED');
     }
 
+    public function test_token_ilegivel_pede_para_conectar_de_novo(): void
+    {
+        $this->cli();
+        $t = $this->createTenantWithOwner();
+        $t['client']->post('/captain/claude/connection/code', ['code' => 'codigo#estado'])->assertOk();
+        CaptainAccount::admin()->where('tenantId', $t['tenant']->id)->update(['claudeTokenEnc' => self::unreadableSecret()]);
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(422)->assertJsonPath('error.code', 'CLAUDE_RECONNECT');
+        $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('status', 'RECONNECT_REQUIRED');
+    }
+
     /** Um CLI falso num terminal de verdade: a tentativa nova encerra a anterior, e só ela. */
     public function test_recomecar_encerra_so_a_tentativa_anterior(): void
     {

@@ -33,9 +33,10 @@ class ClaudeConnections
         return $a->claudeTokenEnc !== null;
     }
 
-    public static function token(CaptainAccount $a): string
+    /** O token da conta, ou null quando ele não pode ser lido: o administrador conecta de novo. */
+    public static function token(CaptainAccount $a): ?string
     {
-        return Crypto::decrypt((string) $a->claudeTokenEnc);
+        return Crypto::tryDecrypt((string) $a->claudeTokenEnc);
     }
 
     /** O mesmo, para quem só tem o escritório, dentro ou fora da sessão dele. */

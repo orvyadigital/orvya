@@ -140,7 +140,7 @@ class ChatgptConnections
         if (! $r->successful()) {
             $error = (string) $r->json('error');
             throw in_array($error, ['invalid_grant', 'unauthorized_client'], true) || str_starts_with($error, 'refresh_token_')
-                ? Errors::rule('CHATGPT_RECONNECT', 'Conecte o ChatGPT de novo em Configurações › Integrações.')
+                ? self::reconnect()
                 : Errors::upstream('Não foi possível falar com o ChatGPT. Tente de novo em instantes.');
         }
 
@@ -153,31 +153,42 @@ class ChatgptConnections
      */
     public function accessToken(ChatgptConnection $c, ?string $failed = null): string
     {
-        $valid = static fn (ChatgptConnection $x) => $x->accessTokenEnc && $x->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5))
-            && ($failed === null || Crypto::decrypt($x->accessTokenEnc) !== $failed);
-        if ($valid($c)) {
-            return Crypto::decrypt($c->accessTokenEnc);
+        $current = static function (ChatgptConnection $x) use ($failed): ?string {
+            $token = $x->accessTokenEnc && $x->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5)) ? Crypto::tryDecrypt($x->accessTokenEnc) : null;
+
+            return $token !== $failed ? $token : null;
+        };
+        if (($token = $current($c)) !== null) {
+            return $token;
         }
 
         try {
-            return Cache::lock("orvya:chatgpt:renovar:{$c->id}", 40)->block(20, function () use ($c, $valid) {
+            return Cache::lock("orvya:chatgpt:renovar:{$c->id}", 40)->block(20, function () use ($c, $current) {
                 $c->refresh();
-                if (! $valid($c)) {
-                    try {
-                        $c->update(PersonalOauth::tokens($this->token($this->credentials(), ['grant_type' => 'refresh_token', 'refresh_token' => Crypto::decrypt($c->refreshTokenEnc)])));
-                    } catch (AppError $e) {
-                        if ($e->errorCode === 'CHATGPT_RECONNECT') {
-                            $this->refused($c);
-                        }
-                        throw $e;
-                    }
+                if (($token = $current($c)) !== null) {
+                    return $token;
                 }
+                try {
+                    $refresh = Crypto::tryDecrypt($c->refreshTokenEnc) ?? throw self::reconnect();
+                    $t = $this->token($this->credentials(), ['grant_type' => 'refresh_token', 'refresh_token' => $refresh]);
+                } catch (AppError $e) {
+                    if ($e->errorCode === 'CHATGPT_RECONNECT') {
+                        $this->refused($c);
+                    }
+                    throw $e;
+                }
+                $c->update(PersonalOauth::tokens($t));
 
-                return Crypto::decrypt((string) $c->accessTokenEnc);
+                return (string) $t['access_token'];
             });
         } catch (LockTimeoutException) {
             throw Errors::upstream('O ChatGPT demorou a responder. Tente de novo em instantes.');
         }
+    }
+
+    private static function reconnect(): AppError
+    {
+        return Errors::rule('CHATGPT_RECONNECT', 'Conecte o ChatGPT de novo em Configurações › Integrações.');
     }
 
     /** A OpenAI recusou a conta (acesso retirado ou vencido): a pessoa conecta de novo. */
@@ -212,7 +223,7 @@ class ChatgptConnections
         }
         if ($r->status() === 401) {
             $this->refused($c);
-            throw Errors::rule('CHATGPT_RECONNECT', 'Conecte o ChatGPT de novo em Configurações › Integrações.');
+            throw self::reconnect();
         }
         $models = [];
         foreach ((array) $r->json('models') as $m) {

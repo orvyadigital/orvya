@@ -115,6 +115,12 @@ abstract class TestCase extends BaseTestCase
         return ['client' => $this->clientFor($user->id, $tenantId), 'user' => $user, 'email' => $email];
     }
 
+    /** Segredo bem formado, mas cifrado com outra chave. */
+    protected static function unreadableSecret(): string
+    {
+        return implode(':', ['v1', ...array_map(base64_encode(...), [random_bytes(12), random_bytes(16), random_bytes(24)])]);
+    }
+
     /** @param list<string>|null $areas @return array{client: ApiClient, user: User, email: string} */
     protected function createSuperAdmin(string $role = 'SUPER_ADMIN', ?array $areas = null): array
     {
