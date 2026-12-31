@@ -28,6 +28,7 @@ import { usePushState } from './browserPush';
 import { MessageStatus } from './MessageStatus';
 import { usePushToggle } from './NotificationsPanel';
 import { summaryOf, TYPE_ICON } from './Quote';
+import { useCollapsingHeader } from './useCollapsingHeader';
 import { useConversationActions } from './useConversationActions';
 
 export const BOXES: { value: Exclude<Box, 'ANY'>; label: string }[] = [
@@ -76,6 +77,7 @@ export function ConversationList({
 }) {
   const perms = usePerms();
   const context = useContextMenu();
+  const { scroller, header } = useCollapsingHeader();
   const actions = useConversationActions(summary, onDeleted);
   const list = useConversations({
     box: state.box,
@@ -94,9 +96,9 @@ export function ConversationList({
   // Uma API anterior não manda as listas.
   const lists = summary.lists ?? [];
   return (
-    // Pesquisa, filtros e avisos rolam junto com as conversas, como no WhatsApp (31/12/2026, pedido do dono).
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="flex flex-col gap-2 px-3 pb-2">
+    // Pesquisa, filtros e avisos rolam junto com as conversas e somem logo que a lista rola (31/12/2026, pedido do dono).
+    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={header} className="flex flex-col gap-2 px-3 pb-2">
         <SearchBox
           value={state.q}
           onCommit={(q) => onState({ q })}
@@ -145,7 +147,8 @@ export function ConversationList({
           />
         )}
       </div>
-      <div className="px-2 pb-2">
+      {/* Com poucas conversas, a altura mínima ainda deixa a pesquisa sair da tela. */}
+      <div className="min-h-full px-2 pb-2">
         {list.isError ? (
           <ErrorCard error={list.error} onRetry={() => list.refetch()} />
         ) : list.isLoading ? (
