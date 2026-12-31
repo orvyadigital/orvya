@@ -20,10 +20,11 @@ import { runPath, startDeadlineRun, type RunScope } from '@/modules/activities/d
 import { addDaysIso, plural, todayIso } from '@/lib/format';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms } from '@/lib/auth';
+import { dayLabel, useGreeting } from '@/lib/greeting';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
 import { HomeBlocksModal } from './HomeBlocksModal';
-import { resolveLayout, showBlock, type ActivityDisplay } from './homeLayout';
+import { resolveLayout, showBlock, visibleBlocks, type ActivityDisplay } from './homeLayout';
 import { RailCommitments, RailLine, RailMatters, RailSignatures } from './SummaryRail';
 import { useCompletedEnvelopes } from './useCompletedEnvelopes';
 import { WorkspaceLayout } from './WorkspaceLayout';
@@ -158,28 +159,8 @@ function SummaryBlock({ title, icon, children }: { title: string; icon: IconName
   );
 }
 
-/** Saudação pelo horário local: dia até 12h, tarde até 18h, noite no restante. */
-function greeting(hour = new Date().getHours()) {
-  return hour >= 5 && hour < 12 ? 'Bom dia' : hour >= 12 && hour < 18 ? 'Boa tarde' : 'Boa noite';
-}
-
-/** "qui., 24 de dezembro" ou, com o dia por extenso, "quinta-feira, 24 de dezembro". */
-const dayLabel = (iso: string, weekday: 'short' | 'long' = 'short') =>
-  new Date(`${iso}T12:00:00Z`).toLocaleDateString('pt-BR', {
-    weekday,
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  });
-
 /** Agenda em lista, só com os dias do intervalo. */
 const agendaLink = (from: string, to = from) => `/app/calendar?view=list&date=${from}&from=${from}&to=${to}`;
-
-/** "Quarta-feira, 23 de dezembro": o dia de hoje ao lado da saudação. */
-function todayLabel() {
-  const label = dayLabel(todayIso(), 'long');
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
 
 /**
  * Bloco dos cards: compromissos, processos e assinaturas; três por linha ou, em lugar estreito, um por linha.
@@ -408,20 +389,24 @@ export function WorkspaceOverview({
   pinActivities,
   display,
   onDisplay,
+  greets,
 }: {
   activities: ReactNode;
   pinActivities?: boolean;
   /** Como o bloco das atividades aparece, que também se escolhe em "Blocos do Início". */
   display: ActivityDisplay;
   onDisplay: (display: ActivityDisplay) => void;
+  /** O bloco das atividades está com a saudação, no lugar do conteúdo: ela sai do topo. */
+  greets: boolean;
 }) {
   const perms = usePerms();
   const me = useMe();
-  const firstName = (me.user.nickname || me.user.name).split(/\s+/)[0];
+  const greeting = useGreeting();
   const canFinance = perms.can('financial.access');
   const [choosing, setChoosing] = useState(false);
   const saved = resolveLayout(me.preferences?.widgetsConfig, me.user.id, canFinance);
   const layout = pinActivities ? showBlock(saved, 'activities') : saved;
+  const heads = !greets || !visibleBlocks(layout).includes('activities');
   return (
     <>
       <WorkspaceLayout
@@ -429,12 +414,12 @@ export function WorkspaceOverview({
         heading={
           <div className="flex items-center gap-3">
             {/* Saudação de 20 px no peso 600, com o dia ao lado, na mesma linha de base (23/12/2026, pedido do dono). */}
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-              <PageTitle className="min-w-0 text-xl leading-7 font-semibold">
-                {greeting()}, {firstName}
-              </PageTitle>
-              <span className="text-sm text-muted-foreground">{todayLabel()}</span>
-            </div>
+            {heads && (
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <PageTitle className="min-w-0 text-xl leading-7 font-semibold">{greeting.text}</PageTitle>
+                <span className="text-sm text-muted-foreground">{greeting.today}</span>
+              </div>
+            )}
             {/* O botão de ícone das páginas, no fim da linha (30/12/2026, pedido do dono; antes, só o ícone). */}
             <CircleIconButton
               label="Personalizar"

@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import CalendarPage from './CalendarPage';
 
 vi.mock('@/lib/auth', () => ({
-  useMe: () => ({ user: { id: 'owner' }, preferences: null }),
+  useMe: () => ({ user: { id: 'owner', name: 'Ana Lima' }, preferences: null }),
   usePerms: () => ({ can: () => false, canCreateActivity: () => false, readOnly: false, member: null }),
 }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
@@ -195,7 +195,7 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
   open('view=week&date=2026-11-03', 'OPEN', 2);
   await screen.findByRole('button', { name: 'Tarefa 1' });
   fireEvent.click(screen.getByRole('button', { name: 'Calendário de conteúdo' }));
-  // O período passa a ser o mês, e a primeira atividade já abre.
+  // O período passa a ser o mês, sem nenhuma atividade escolhida: a saudação fica no lugar do conteúdo.
   const list = await screen.findByRole('list', { name: 'Atividades' });
   // Depois da data, o responsável (aqui, sem o nome carregado).
   expect(within(list).getAllByText(/ · —$/)).toHaveLength(2);
@@ -211,11 +211,12 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
     expect.objectContaining({ from: '2026-11-01', to: '2026-11-30' }),
     { signal: expect.any(AbortSignal) },
   );
-  await waitFor(() =>
-    expect(api.get).toHaveBeenCalledWith('/activities/activity-0', undefined, {
-      signal: expect.any(AbortSignal),
-    }),
-  );
+  const greeting = () =>
+    screen.queryByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite), Ana$/, level: 2 });
+  expect(greeting()).toBeTruthy();
+  expect(screen.getByText('Selecione uma atividade para ver os detalhes.')).toBeTruthy();
+  expect(list.querySelector('[aria-current]')).toBeNull();
+  expect(api.get).not.toHaveBeenCalledWith('/activities/activity-0', undefined, expect.anything());
   fireEvent.click(within(list).getByRole('button', { name: /^Tarefa 2/ }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith('/activities/activity-1', undefined, {
@@ -227,6 +228,7 @@ it('troca a grade pelos cartões no painel e mostra a atividade escolhida ao lad
       .getByRole('button', { name: /^Tarefa 2/ })
       .getAttribute('aria-current'),
   ).toBe('true');
+  expect(greeting()).toBeNull();
   // Aberto, o botão passa a levar ao calendário de lista.
   expect(screen.queryByRole('button', { name: 'Calendário de conteúdo' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Calendário de lista' }));
@@ -238,6 +240,8 @@ it('no Início, fica só o conteúdo, sem o cabeçalho da página nem os atalhos
   const onToday = vi.fn();
   open('date=2026-11-03', 'OPEN', 2, undefined, <CalendarPage home={{ focus: false, onToday }} />);
   expect(await screen.findByRole('list', { name: 'Atividades' })).toBeTruthy();
+  // A saudação passa a ser o título da página.
+  expect(screen.getByRole('heading', { name: /, Ana$/, level: 1 })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Calendário de conteúdo' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Calendário de lista' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Adicionar atividade' })).toBeTruthy();

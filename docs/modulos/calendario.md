@@ -9,7 +9,8 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   o mês.
 - **Calendário de conteúdo** (`CalendarContentList`, `?content=<atividade>`): o botão ao lado do "Ocultar painel" troca o
   painel pelos cartões das atividades do mês e a grade pela atividade escolhida (`ActivityPage` com `inline`, a mesma da
-  janela). Vale em qualquer largura; a barra fica abaixo do título, só com ícones e sem as
+  janela). Abre sem nenhuma escolhida, com a saudação e o dia no lugar do conteúdo (`DayGreeting`; no Início, ela sai do
+  topo enquanto isso). Vale em qualquer largura; a barra fica abaixo do título, só com ícones e sem as
   visualizações, e o botão passa a ser "Calendário de lista", que abre a Lista no mesmo período.
 - **No Início** (`WorkspacePage`): o bloco mostra as atividades de hoje ou o Calendário de conteúdo (`CalendarPage` com `home`),
   e a escolha fica na conta (`activities_display`). As duas têm a barra de ícones abaixo do título: a troca de exibição, os

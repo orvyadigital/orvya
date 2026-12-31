@@ -70,22 +70,35 @@ export default function WorkspacePage() {
   };
   // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
   const pinned = !!params.get('list') || params.get('trash') === '1';
+  // Distingue o estado inicial do módulo de um dia sem atividades.
+  const any = useQuery({
+    queryKey: ['activities', 'workspace', 'any'],
+    queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
+    enabled: !pinned,
+  });
+  const nothing = any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
+  const calendar = !pinned && !nothing && display === 'content';
   return (
     <WorkspaceOverview
-      activities={<WorkspaceActivities display={display} onDisplay={show} />}
+      activities={<WorkspaceActivities nothing={nothing} calendar={calendar} onDisplay={show} />}
       pinActivities={pinned}
       display={display}
       onDisplay={show}
+      greets={calendar && !params.get('content')}
     />
   );
 }
 
 /** Bloco das atividades: as de hoje, o calendário de conteúdo, uma lista de tarefas ou a lixeira. */
 function WorkspaceActivities({
-  display,
+  nothing,
+  calendar,
   onDisplay,
 }: {
-  display: ActivityDisplay;
+  /** O escritório ainda não tem nenhuma atividade. */
+  nothing: boolean;
+  /** O calendário de conteúdo no lugar das de hoje. */
+  calendar: boolean;
   onDisplay: (display: ActivityDisplay) => void;
 }) {
   const perms = usePerms();
@@ -99,14 +112,6 @@ function WorkspaceActivities({
   const trash = params.get('trash') === '1';
   const list = lists.data?.find((l) => l.id === listId) ?? null;
   const queue = list?.isQueue ? list : null;
-  // Distingue o estado inicial do módulo de um dia sem atividades.
-  const any = useQuery({
-    queryKey: ['activities', 'workspace', 'any'],
-    queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
-    enabled: !trash && !listId,
-  });
-  const nothing = any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
-  const calendar = !listId && !trash && !nothing && display === 'content';
   /** As exibições e os filtros ficam numa barra igual nas duas; a lista de tarefas e a lixeira não têm. */
   const toolbar = !listId && !trash && !nothing && !calendar;
   // A barra é outra em cada exibição: pelo teclado, o foco continua no botão que a trocou.

@@ -63,6 +63,7 @@ import { Button as ShadButton } from '@orvya/ui/shadcn/button';
 import { cn } from '@orvya/ui/lib/utils';
 
 import { AddActionButton } from '@/components/AddButton';
+import { DayGreeting } from '@/components/DayGreeting';
 import {
   DOW,
   MAX_DAYS,
@@ -269,21 +270,9 @@ export default function CalendarPage({
   }, [items]);
 
   const open = (id: string) => setParam({ [contentMode ? 'content' : 'activity']: id });
-  /** A atividade que acabou de sair (concluída, cancelada ou excluída) não volta a ser escolhida sozinha. */
-  const [left, setLeft] = useState<string | null>(null);
-  // Sem escolha, abre a próxima a partir de hoje; se todas já passaram, a primeira.
-  const suggested = useMemo(() => {
-    const rest = items.filter((a) => a.id !== left);
-    const today = todayIso();
-    return (rest.find((a) => a.dueDate && a.dueDate >= today) ?? rest[0])?.id ?? null;
-  }, [items, left]);
-  const shownId = contentId ?? suggested;
-  useEffect(() => {
-    if (contentMode && !contentId && suggested) setParam({ content: suggested });
-  }, [contentMode, contentId, suggested]);
+  /** A atividade saiu (concluída, cancelada ou excluída): abre a vizinha dela ou, sem nenhuma, volta a saudação. */
   const nextContent = () => {
-    const at = items.findIndex((a) => a.id === shownId);
-    setLeft(shownId);
+    const at = items.findIndex((a) => a.id === contentId);
     setParam({ content: (items[at + 1] ?? items[at - 1])?.id ?? '' });
   };
   // A barra muda de lugar com o modo: pelo teclado, o foco continua no botão que o trocou.
@@ -866,7 +855,7 @@ export default function CalendarPage({
                 home={!!home}
                 items={items}
                 loading={listQ.isLoading}
-                selected={shownId}
+                selected={contentId}
                 onSelect={open}
                 onEdit={(a) => (canEdit(a) ? () => quickAdd(a.type, { editId: a.id }) : undefined)}
                 menuOf={menuOf}
@@ -885,12 +874,16 @@ export default function CalendarPage({
           {contentMode ? (
             listQ.isError ? (
               <ErrorCard error={listQ.error} onRetry={() => listQ.refetch()} />
-            ) : shownId ? (
-              <ActivityPage key={shownId} id={shownId} inline onClose={nextContent} />
-            ) : listQ.isLoading ? (
-              <Skeleton height={40} count={6} />
+            ) : contentId ? (
+              <ActivityPage key={contentId} id={contentId} inline onClose={nextContent} />
             ) : (
-              <EmptyState compact filtered illustration="calendar" title="Nenhuma atividade encontrada" />
+              // Abre sem atividade escolhida (31/12/2026, pedido do dono): a saudação fica no lugar do conteúdo.
+              <DayGreeting
+                main={!!home}
+                hint={
+                  prefs.panel && items.length ? 'Selecione uma atividade para ver os detalhes.' : undefined
+                }
+              />
             )
           ) : (
             <section className="min-w-0" aria-label="Calendário">
