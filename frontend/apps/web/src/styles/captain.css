@@ -75,11 +75,9 @@
   box-shadow: none;
 }
 
-/* Linha única: + | campo | enviar, com os anexos e os selos em cima, na largura toda. Quando o texto não cabe na linha,
-   o Composer marca data-expanded: o campo ocupa a largura toda e os botões descem para a linha de baixo. O InputGroup
-   vira grade, e os filhos só mudam de área (data-composer-area), sem trocar de lugar no DOM: o campo não perde o foco
-   nem o cursor quando a caixa abre. O `height: auto` desfaz a altura fixa do InputGroup, que o Prompt Input só soltava
-   pelo rodapé (o campo fica dentro do PromptInputBody, que é `display: contents`). */
+/* A caixa em uma linha, que cresce com o texto: anexos e itens em cima, e os botões dos lados do campo. O InputGroup vira grade,
+   e cada filho tem a sua área (data-composer-area). O `height: auto` desfaz a altura fixa do InputGroup, que o Prompt Input só
+   soltava pelo rodapé (o campo fica dentro do PromptInputBody, que é `display: contents`). */
 .captain-composer > [data-slot='input-group'] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -88,12 +86,6 @@
     'tools input submit';
   align-items: end;
   height: auto;
-}
-.captain-composer[data-expanded] > [data-slot='input-group'] {
-  grid-template-areas:
-    'header header header'
-    'input input input'
-    'tools . submit';
 }
 .captain-composer [data-composer-area='header'] {
   grid-area: header;
@@ -108,7 +100,7 @@
   grid-area: submit;
 }
 /* Na linha única, um placeholder comprido termina em reticências em vez de quebrar a linha. */
-.captain-composer:not([data-expanded]) textarea::placeholder {
+.captain-composer textarea::placeholder {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -651,9 +651,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         onSubmit={submit}
         className="captain-composer"
         data-dragging={dragging || undefined}
-        data-expanded
       >
-        {(files.length > 0 || skill || mentions.length > 0) && (
+        {(files.length > 0 || skill || mentions.length > 0 || deep) && (
           <PromptInputHeader data-composer-area="header" className="gap-1.5 px-3 pt-2.5 pb-0">
             <PromptInputAttachments role="list" aria-label="Arquivos anexados" className="gap-1.5 p-0">
               {(file) => (
@@ -682,6 +681,23 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
                   />
                 ))}
               </div>
+            )}
+            {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
+            {deep && (
+              <button
+                type="button"
+                aria-pressed
+                title="Desligar a análise profunda"
+                onClick={() => {
+                  setDeep(false);
+                  input.current?.focus({ preventScroll: true });
+                }}
+                className="captain-chip captain-deep"
+              >
+                <Icon name="layer-group" size="xs" aria-hidden />
+                Análise profunda
+                <Icon name="times" size="xs" aria-hidden />
+              </button>
             )}
           </PromptInputHeader>
         )}
@@ -749,23 +765,6 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               },
             ]}
           />
-          {/* Análise profunda: ligada no "+" ou por /analisar, vale para a próxima mensagem; o clique desliga. */}
-          {deep && (
-            <button
-              type="button"
-              aria-pressed
-              title="Desligar a análise profunda"
-              onClick={() => {
-                setDeep(false);
-                input.current?.focus({ preventScroll: true });
-              }}
-              className="captain-chip captain-deep"
-            >
-              <Icon name="layer-group" size="xs" aria-hidden />
-              Análise profunda
-              <Icon name="times" size="xs" aria-hidden />
-            </button>
-          )}
         </PromptInputTools>
         <div data-composer-area="submit" className="flex h-9 items-center gap-1 px-1.5">
           <PromptInputSubmit onStop={busy ? onStop : undefined} disabled={!canSend} size="icon-xs" />
