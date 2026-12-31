@@ -212,7 +212,7 @@ export function AdminLayout({ active, children }: { active: AdminTabKey; childre
             key="menu"
             className="mr-6 -ml-3 min-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-6rem)] w-56 shrink-0 border-r border-border pr-3"
           >
-            <div className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset)+1.5rem)] max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-3rem)] overflow-y-auto">
+            <div className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset)+0.75rem)] max-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-1.5rem)] overflow-y-auto">
               {title}
               <AdminMenu active={active} items={items} />
             </div>
