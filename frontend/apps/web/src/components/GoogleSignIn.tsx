@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Banner } from '@orvya/ui';
 import './GoogleSignIn.css';
 import { currentOrigin } from '@/lib/origin';
+import { SOCIAL_LOGIN_DEMO, socialLoginDemoNotice } from '@/lib/socialLoginDemo';
 import { useAccessPreview } from '@/pages/access/accessPreview';
 
 /** Mensagens dos códigos `?erroGoogle=` devolvidos por `/auth/google/callback`. */
@@ -67,6 +68,7 @@ export function GoogleButton({
   onStart?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [demo, setDemo] = useState(false);
   const lock = useRef(false);
   const preview = useAccessPreview();
   const q = new URLSearchParams({ purpose });
@@ -88,6 +90,10 @@ export function GoogleButton({
         preview.go('google-identity');
         return;
       }
+      if (SOCIAL_LOGIN_DEMO) {
+        setDemo(true);
+        return;
+      }
       if (lock.current) return;
       lock.current = true;
       setBusy(true);
@@ -95,31 +101,38 @@ export function GoogleButton({
       window.location.assign(href);
     },
   };
+  const demoNotice = demo && <Banner tone="info">{socialLoginDemoNotice('do Google')}</Banner>;
   if (tile)
     return (
-      <a
-        {...linkProps}
-        aria-label={label}
-        aria-busy={busy || undefined}
-        title={label}
-        className="access-social-tile access-social-tile--google"
-      >
-        <span className="access-social-tile-badge" aria-hidden>
-          <GoogleLogo size={14} />
-        </span>
-        <span>{tileText}</span>
-      </a>
+      <div className="contents">
+        <a
+          {...linkProps}
+          aria-label={label}
+          aria-busy={busy || undefined}
+          title={label}
+          className="access-social-tile access-social-tile--google"
+        >
+          <span className="access-social-tile-badge" aria-hidden>
+            <GoogleLogo size={14} />
+          </span>
+          <span>{tileText}</span>
+        </a>
+        {demoNotice}
+      </div>
     );
   // Todos os propósitos usam o mesmo botão no padrão do Google (GoogleSignIn.css).
   return (
-    <a {...linkProps} className="gsi-material-button w-full">
-      <span className="gsi-material-button-state" aria-hidden="true" />
-      <span className="gsi-material-button-content-wrapper">
-        <span className="gsi-material-button-icon" aria-hidden="true">
-          <GoogleLogo size={18} />
+    <>
+      <a {...linkProps} className="gsi-material-button w-full">
+        <span className="gsi-material-button-state" aria-hidden="true" />
+        <span className="gsi-material-button-content-wrapper">
+          <span className="gsi-material-button-icon" aria-hidden="true">
+            <GoogleLogo size={18} />
+          </span>
+          <span className="gsi-material-button-contents">{content}</span>
         </span>
-        <span className="gsi-material-button-contents">{content}</span>
-      </span>
-    </a>
+      </a>
+      {demoNotice}
+    </>
   );
 }

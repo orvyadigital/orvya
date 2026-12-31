@@ -4,6 +4,7 @@ import { Banner, Spinner } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
 import { appleSignIn, loadAppleId, type AppleSignInResponse, type AppleWebStart } from '@/lib/appleId';
+import { SOCIAL_LOGIN_DEMO, socialLoginDemoNotice } from '@/lib/socialLoginDemo';
 import { useAccessPreview } from '@/pages/access/accessPreview';
 
 /** Logotipo da Apple, exigido pelas diretrizes do botão "Continuar com a Apple". */
@@ -75,12 +76,14 @@ export function useAppleWebStart() {
   const sdk = useQuery({
     queryKey: ['apple', 'sdk'],
     queryFn: loadAppleId,
+    enabled: !SOCIAL_LOGIN_DEMO,
     staleTime: Infinity,
     retry: false,
   });
   const start = useQuery({
     queryKey: ['apple', 'web', 'start'],
     queryFn: () => api.post<AppleWebStart>('/auth/apple/web/start', {}),
+    enabled: !SOCIAL_LOGIN_DEMO,
     staleTime: 8 * 60_000,
     gcTime: 0,
     retry: false,
@@ -88,7 +91,12 @@ export function useAppleWebStart() {
     refetchOnReconnect: false,
     refetchInterval: 8 * 60_000,
   });
-  return { sdk, start, ready: !!sdk.data && !!start.data, error: sdk.error || start.error };
+  return {
+    sdk,
+    start,
+    ready: SOCIAL_LOGIN_DEMO || (!!sdk.data && !!start.data),
+    error: sdk.error || start.error,
+  };
 }
 
 /**
@@ -120,10 +128,12 @@ function AppleFlowButton({
   const { sdk, start, ready, error: loadError } = useAppleWebStart();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [demo, setDemo] = useState(false);
   const lock = useRef(false);
 
   const click = async () => {
     if (onPreview) return onPreview();
+    if (SOCIAL_LOGIN_DEMO) return setDemo(true);
     if (lock.current || !sdk.data || !start.data) return;
     lock.current = true;
     setBusy(true);
@@ -164,6 +174,7 @@ function AppleFlowButton({
       ) : (
         error && <Banner tone="danger">{error}</Banner>
       )}
+      {demo && <Banner tone="info">{socialLoginDemoNotice('da Apple')}</Banner>}
     </div>
   );
 }
@@ -176,10 +187,12 @@ export function AppleSignInButton({
   remember = false,
   onSignedIn,
   tile,
+  tileText,
 }: {
   remember?: boolean;
-  /** Quadrado só com o logo (fileira "ou continuar com"). */
+  /** Pílula das telas de acesso, com o logo e `tileText`. */
   tile?: boolean;
+  tileText?: string;
   /** Destino sugerido pela API (escritório, Portal ou painel); a tela aplica o `next` por cima. */
   onSignedIn: (redirectTo: string) => void;
 }) {
@@ -187,6 +200,7 @@ export function AppleSignInButton({
   return (
     <AppleFlowButton
       tile={tile}
+      tileText={tileText}
       loadFailed="Não foi possível carregar o login com a Apple. Atualize a página e tente de novo."
       failed="Não foi possível entrar com a Apple. Tente novamente."
       exchange={async (response) => {

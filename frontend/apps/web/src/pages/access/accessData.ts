@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { UFS } from '@orvya/shared';
 import { api } from '@/lib/api';
+import { SOCIAL_LOGIN_DEMO } from '@/lib/socialLoginDemo';
 
 /** Condições das telas de acesso (`GET /public/settings`): cadastro aberto, Google e a oferta do teste grátis. */
 export type AccessSettings = {
@@ -13,11 +14,16 @@ export type AccessSettings = {
   turnstileSiteKey?: string | null;
 };
 
+/** No ambiente de teste, o Google e a Apple aparecem mesmo sem credenciais (`lib/socialLoginDemo.ts`). */
+const withSocialDemo = (settings: AccessSettings): AccessSettings =>
+  SOCIAL_LOGIN_DEMO ? { ...settings, googleLoginEnabled: true, appleLoginEnabled: true } : settings;
+
 export const useAccessSettings = () =>
   useQuery({
     queryKey: ['public', 'settings'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<AccessSettings>('/public/settings', undefined, { signal }),
+    select: withSocialDemo,
     retry: false,
     staleTime: 60_000,
   });
