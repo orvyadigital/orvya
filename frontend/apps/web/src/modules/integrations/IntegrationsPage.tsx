@@ -209,13 +209,19 @@ export default function IntegrationsPage() {
         <>
           {/* Em Configurações a moldura já traz o título; quem não a vê (sem acesso às configurações) fica com este. */}
           {!admin && <PageHeader title="Integrações" />}
-          <ul aria-label="Integrações" className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((entry) => (
-              <li key={entry.key} className="min-w-0">
-                <IntegrationCard item={entry} status={status[entry.key]} />
-              </li>
-            ))}
-          </ul>
+          {/* Quatro por linha (31/12/2026, pedido do dono), pela largura que sobra ao lado dos menus, e não pela da tela. */}
+          <div className="@container/cards">
+            <ul
+              aria-label="Integrações"
+              className="m-0 grid list-none gap-4 p-0 @md/cards:grid-cols-2 @2xl/cards:grid-cols-3 @4xl/cards:grid-cols-4"
+            >
+              {items.map((entry) => (
+                <li key={entry.key} className="min-w-0">
+                  <IntegrationCard item={entry} status={status[entry.key]} />
+                </li>
+              ))}
+            </ul>
+          </div>
         </>
       )}
       <p className="mt-6 mb-0 flex items-center gap-2 text-sm text-muted-foreground">
