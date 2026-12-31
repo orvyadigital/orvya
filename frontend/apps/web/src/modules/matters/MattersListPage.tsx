@@ -3,7 +3,7 @@ import { MatterImportModal } from './MatterImportModal';
 import { matterClass, matterForum, matterName, MatterPreview } from './MatterPreview';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
 import { ErrorCard } from '@/components/ErrorCard';
-import { NameHoverActions, namePillClass, PreviewButton } from '@/components/RecordPreview';
+import { NameHoverActions, PreviewButton } from '@/components/RecordPreview';
 import { useSingleFlight } from '@/lib/useSingleFlight';
 import { SearchField, COLUMN_WIDTH, CopyButton, ModalActions } from '@orvya/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -54,7 +54,7 @@ import { api, errorMessage } from '@/lib/api';
 import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
-import { MatterSides, MonitorIcon, monitorPillClass, useJobPolling } from './components';
+import { copyPillClass, MatterSides, MonitorIcon, monitorPillClass, useJobPolling } from './components';
 import { jobSummary, jobToastId, type JobMessages } from '@/lib/backgroundJobs';
 import { DEFAULT_FILTERS, type MatterListItem, type MattersPage } from './types';
 import { ListPageActions } from '@/modules/views/ListPageActions';
@@ -391,9 +391,6 @@ const MATTER_COLUMNS = [
 
 /** Uma linha só, como as partes: o que não cabe na coluna vira "…" (inteiro na dica). */
 const oneLine = 'block min-w-0 truncate [contain:inline-size]';
-
-/** Ao lado do número, a pílula da prévia com o ícone menor: 12 px no copiar. */
-const copyPillClass = cn(namePillClass, '[&_:is(svg,[data-symbol])]:size-3!');
 
 /** Lista de processos (doc 01 §3.8). */
 export default function MattersListPage() {

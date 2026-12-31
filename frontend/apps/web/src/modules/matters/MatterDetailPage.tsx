@@ -1,7 +1,7 @@
 import { useMatterSectionScroll } from './useMatterSectionScroll';
 import { FieldHistoryModal } from '@/modules/history/FieldHistory';
 import { cn } from '@orvya/ui/lib/utils';
-import { financialSections, MonitorIcon, monitorPillClass } from './components';
+import { copyPillClass, financialSections, MonitorIcon, monitorPillClass } from './components';
 import { Badge, Tabs, Skeleton, ModalActions, type IconName, type TabSection } from '@orvya/ui';
 import { TagPicker } from '../tags/TagPicker';
 import { Link } from 'react-router-dom';
@@ -454,15 +454,15 @@ export default function MatterDetailPage() {
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>Ficha {m.recordNumber}</span>
                 {m.cnjFormatted && (
-                  // No toque, os ícones (cópia com 12 px, link com 16 px) ganham área de clique invisível e se afastam para não se sobrepor.
-                  <span className="inline-flex items-center gap-1 pointer-coarse:gap-3">
+                  // No toque, o link do tribunal (16 px) ganha área de clique invisível e se afasta para não se sobrepor.
+                  <span className="inline-flex items-center gap-2 pointer-coarse:gap-3">
                     <span className="tabular-nums">{m.cnjFormatted}</span>
                     <CopyButton
-                      iconOnly
-                      icon="copy"
+                      circle
                       text={m.cnjFormatted}
                       label="Copiar número CNJ"
                       message="Número CNJ copiado."
+                      className={copyPillClass}
                     />
                     {m.tribunalUrl && (
                       <a
