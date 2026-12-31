@@ -100,19 +100,6 @@ export function ChatgptSettings() {
           </Field>
         </div>
       )}
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
-        <li>
-          O chat, os resumos, os textos e as respostas sugeridas passam a usar o seu ChatGPT, sem gastar os
-          créditos do escritório.
-        </li>
-        <li>
-          Suas perguntas e os dados do escritório que elas consultam são enviados à OpenAI pela sua conta.
-        </li>
-        <li>
-          A pesquisa em sites oficiais, a triagem automática, as respostas automáticas do WhatsApp e a base de
-          conhecimento continuam só com o Orvya IA.
-        </li>
-      </ul>
       {dialog}
     </div>
   );

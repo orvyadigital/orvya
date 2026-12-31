@@ -101,18 +101,6 @@ export function ClaudeSettings() {
           loading: disconnect.isPending,
         }}
       />
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
-        <li>
-          O Orvya IA de toda a equipe passa a usar o plano desta conta, sem gastar os créditos do escritório.
-        </li>
-        <li>
-          As perguntas e os dados do escritório que elas consultam são enviados à Anthropic por esta conta.
-        </li>
-        <li>
-          Quando o limite de uso do plano acabar, o Orvya IA espera ele voltar. Quem conectou o próprio ChatGPT
-          continua com ele.
-        </li>
-      </ul>
       <FormModal
         open={!!url}
         onClose={cancel}
