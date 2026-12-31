@@ -112,32 +112,32 @@ const Mark = ({ children }: { children: ReactNode }) => (
   </span>
 );
 
-/** O card inteiro abre a integração. */
+/** O card inteiro abre a integração. O título fica ao lado do logo; sem espaço na linha, a situação desce. */
 function IntegrationCard({ item, status }: { item: Integration; status: Status }) {
   return (
     <Panel
       as="article"
       className="relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors hover:border-primary-soft-border hover:bg-primary-soft/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring"
     >
-      <div className="flex items-start justify-between gap-3">
-        <Mark>{item.icon}</Mark>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <Mark>{item.icon}</Mark>
+          <h3 className="m-0 min-w-0 text-base font-medium">
+            <Link
+              to={integrationHref(item.key)}
+              className="text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-2xl"
+            >
+              {item.label}
+            </Link>
+          </h3>
+        </div>
         {status && (
           <Badge status tone={status.tone}>
             {status.label}
           </Badge>
         )}
       </div>
-      <div className="min-w-0">
-        <h3 className="m-0 text-base font-medium">
-          <Link
-            to={integrationHref(item.key)}
-            className="text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-2xl"
-          >
-            {item.label}
-          </Link>
-        </h3>
-        <p className="m-0 mt-1 text-sm text-muted-foreground">{item.description}</p>
-      </div>
+      <p className="m-0 text-sm text-muted-foreground">{item.description}</p>
     </Panel>
   );
 }
