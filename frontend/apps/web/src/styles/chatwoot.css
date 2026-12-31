@@ -81,8 +81,8 @@
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
-/* Neutros (outline e secundário): o mesmo layout dos botões só de ícone e dos filtros (05/12/2026; antes, branco com
-   contorno fino): cinza claro sem borda, hover um pouco mais escuro e o raio dos controles. */
+/* Neutros (outline e secundário) só de ícone, com opção marcada ou da paginação: o mesmo layout dos filtros (05/12/2026),
+   cinza claro sem borda, hover um pouco mais escuro e o raio dos controles. Os com texto vêm na regra seguinte. */
 :is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']) {
   border-color: transparent;
   background-color: var(--secondary);
@@ -96,14 +96,45 @@
   background-color: color-mix(in oklch, var(--secondary), var(--ink-neutral) 6%);
 }
 
+/* Neutros com texto ("Alterar", "Informar", "Exportar"): em pílula, com o fundo branco e a borda cinza-clara (31/12/2026,
+   pedido do dono; antes, cinza claro sem borda). Os filtros (`filter`) e a paginação seguem no cinza. */
+:is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):not(
+    [data-size^='icon'],
+    [data-size='inline'],
+    [aria-pressed],
+    [aria-current],
+    [data-slot='pagination'] *
+  ) {
+  border-color: var(--border);
+  background-color: var(--card);
+  border-radius: 999px;
+}
+:is([data-slot='button'], .group\/button):is([data-variant='outline'], [data-variant='secondary']):not(
+    [data-size^='icon'],
+    [data-size='inline'],
+    [aria-pressed],
+    [aria-current],
+    [data-slot='pagination'] *
+  ):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+  background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 4%);
+}
+
 /* Só nos modais, gavetas e confirmações (24/12/2026, pedido do dono): os botões cinza ficam sem fundo, com a borda no cinza
    que era o do fundo; esse cinza volta como fundo no hover. */
 :is([data-slot='dialog-content'], [data-slot='drawer-content'], [data-slot='alert-dialog-content']) {
   --modal-secondary-border: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
   --modal-secondary-bg: transparent;
   --modal-secondary-hover: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+  --modal-secondary-radius: var(--identity-radius-control);
 }
-/* Ações secundárias desses grupos ("Cancelar", "Fechar"): o "faded slate" do Chatwoot, cinza translúcido sem borda. */
+/* Painel de filtros: o "Cancelar" segue no cinza, como o botão Filtrar. */
+[data-filter-panel] {
+  --modal-secondary-border: transparent;
+  --modal-secondary-bg: color-mix(in srgb, var(--muted-foreground) 12%, transparent);
+  --modal-secondary-radius: var(--identity-radius-control);
+}
+/* Ações secundárias desses grupos ("Cancelar", "Fechar"): nas páginas,
+   a pílula branca acima; nos modais e no painel de filtros, o que as variáveis dizem. */
 :is(
     :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
     :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
@@ -114,8 +145,9 @@
     [data-variant='filter'],
     [data-variant='cancel']
   ):not([data-size^='icon'], [data-size='inline']) {
-  border-color: var(--modal-secondary-border, transparent);
-  background: var(--modal-secondary-bg, color-mix(in srgb, var(--muted-foreground) 12%, transparent));
+  border-color: var(--modal-secondary-border, var(--border));
+  border-radius: var(--modal-secondary-radius, 999px);
+  background: var(--modal-secondary-bg, var(--card));
   color: var(--foreground);
   box-shadow: none;
 }

@@ -12,7 +12,8 @@ import { Slot } from 'radix-ui';
 // 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
 // Ação principal no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas), sem borda externa (só o
 // fundo azul, desde 25/11/2026), com texto branco e o
-// hover do Astrea (80% de opacidade); outline, secundário e filtro no cinza claro (--secondary) com o texto no cinza 600;
+// hover do Astrea (80% de opacidade); filtro no cinza claro (--secondary); outline e secundário com texto em pílula branca de borda cinza-clara
+// (31/12/2026, styles/chatwoot.css), e os só de ícone no cinza claro;
 // destrutivo em vermelho sólido com texto branco.
 
 /** Botão neutro do Astrea: cinza claro sem borda, texto no cinza 600 (--secondary-foreground) e o hover um pouco mais escuro. */
