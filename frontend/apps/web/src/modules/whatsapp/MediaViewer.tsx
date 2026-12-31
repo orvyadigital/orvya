@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Button, Icon, IconButton, Modal, Spinner, useToast } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
@@ -20,6 +20,7 @@ const ZOOM = [1, 1.5, 2, 3, 4];
 
 /**
  * Visualizador da conversa, no layout do WhatsApp Web: quem mandou e quando, as ações no alto e o arquivo na tela inteira.
+ * O clique fora da foto ou do vídeo fecha e volta à conversa (31/12/2026, pedido do dono).
  * Fotos e vídeos passam de um para o outro, com as miniaturas embaixo; PDF e Word abrem com as páginas e o zoom do app.
  */
 export function MediaViewer({
@@ -80,11 +81,7 @@ export function MediaViewer({
   const m = found;
   const mine = m.direction === 'OUT';
   const name = m.media?.name ?? MEDIA_LABEL[m.type] ?? 'Arquivo';
-  const who = mine
-    ? m.origin === 'AI'
-      ? ia
-      : (m.sentBy ?? 'Escritório')
-    : (m.author ?? contactName);
+  const who = mine ? (m.origin === 'AI' ? ia : (m.sentBy ?? 'Escritório')) : (m.author ?? contactName);
   const picture = m.type === 'image' || m.type === 'sticker';
   const zoomBy = (by: 1 | -1) =>
     setZoom(ZOOM[Math.max(0, Math.min(ZOOM.length - 1, ZOOM.indexOf(zoom) + by))]);
@@ -98,6 +95,11 @@ export function MediaViewer({
     } finally {
       setPrinting(false);
     }
+  };
+  /** O clique na área vazia em volta da foto ou do vídeo volta à conversa; o que termina de selecionar a legenda, não. */
+  const closeOutside = ({ target }: MouseEvent) => {
+    if ((target as HTMLElement).hasAttribute('data-viewer-empty') && !window.getSelection()?.toString())
+      onClose();
   };
   const action = (label: string, icon: IconName, onClick: () => void, extra?: object) => (
     <IconButton label={label} variant="ghost" onClick={onClick} {...extra}>
@@ -155,8 +157,8 @@ export function MediaViewer({
         </>
       }
     >
-      <div data-document-viewer className="flex h-full min-h-0 flex-col">
-        <div className="relative min-h-0 flex-1">
+      <div data-document-viewer className="flex h-full min-h-0 flex-col" onClick={closeOutside}>
+        <div data-viewer-empty className="relative min-h-0 flex-1">
           <Stage
             key={m.id}
             message={m}
@@ -190,7 +192,11 @@ export function MediaViewer({
             </>
           )}
         </div>
-        {inGallery(m) && m.body && <p className="wa-viewer-caption">{m.body}</p>}
+        {inGallery(m) && m.body && (
+          <p data-viewer-empty className="wa-viewer-caption">
+            <span>{m.body}</span>
+          </p>
+        )}
         {gallery.length > 1 && (
           <ul aria-label="Fotos e vídeos da conversa" className="wa-viewer-strip">
             {gallery.map((g) => (
@@ -323,7 +329,7 @@ function Picture({
   }, [zoom]);
   const close = zoom > 1 && fit.current > 0;
   return (
-    <div className="absolute inset-0 flex overflow-auto p-4">
+    <div data-viewer-empty className="absolute inset-0 flex overflow-auto p-4">
       <img
         ref={img}
         src={url}

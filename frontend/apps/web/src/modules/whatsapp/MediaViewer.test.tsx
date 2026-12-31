@@ -77,6 +77,16 @@ it('passa pelas fotos da conversa com as setas e as miniaturas', async () => {
   expect(await screen.findByRole('img', { name: 'Legenda a' })).toBeTruthy();
 });
 
+it('o clique fora da foto volta à conversa; na foto e na legenda, não', async () => {
+  const { onClose } = setup([photo('a')], 'a');
+  const picture = await screen.findByRole('img', { name: 'Legenda a' });
+  fireEvent.click(picture);
+  fireEvent.click(screen.getByText('Legenda a'));
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(picture.parentElement!);
+  expect(onClose).toHaveBeenCalledOnce();
+});
+
 it('o que não tem prévia oferece baixar, sem miniaturas', async () => {
   const media = { status: 'READY' as const, mime: 'application/zip', name: 'provas.zip', size: 10 };
   const { onReply } = setup([photo('a'), photo('d', { type: 'document', media })], 'd');
