@@ -892,7 +892,7 @@ export default function EnvelopeComposePage() {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button variant="link" size="sm" className="h-auto [&_svg]:size-3!" onClick={() => setPickingDocs(true)}>
                 <LogoSymbol size={12} />
-                Escolher no Orvya
+                Documento no Orvya
               </Button>
             </div>
           </div>
