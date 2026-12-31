@@ -1,8 +1,6 @@
-import { useState } from 'react';
-import { Button, Checkbox, Field, Icon, IconButton, Modal, ModalActions, Select, TextInput } from '@orvya/ui';
+import { Button, Checkbox, Icon, IconButton, Modal, Select, type IconName } from '@orvya/ui';
 import {
   dropItem,
-  GROUP_NAME_MAX,
   itemsOf,
   MAX_GROUPS,
   moveGroup,
@@ -17,59 +15,35 @@ import {
   type NavPlace,
 } from './navLayout';
 
-/** Nome de um grupo do menu: ao criar e ao renomear. */
-export function GroupNameModal({
-  title,
-  initial = '',
-  confirmLabel,
-  onSave,
-  onClose,
+/** Botão só de ícone das linhas, sem fundo nem borda. */
+const RowButton = ({
+  label,
+  icon,
+  disabled,
+  onClick,
 }: {
-  title: string;
-  initial?: string;
-  confirmLabel: string;
-  onSave: (name: string) => void;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState(initial);
-  const value = name.trim();
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      size="narrow"
-      title={title}
-      footer={
-        <ModalActions onCancel={onClose} confirmLabel={confirmLabel} form="nav-group" disabled={!value} />
-      }
-    >
-      <form
-        id="nav-group"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!value) return;
-          onSave(value);
-          onClose();
-        }}
-      >
-        <Field label="Nome do grupo" required>
-          <TextInput
-            autoFocus
-            value={name}
-            maxLength={GROUP_NAME_MAX}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Field>
-      </form>
-    </Modal>
-  );
-}
+  label: string;
+  icon: IconName;
+  disabled?: boolean;
+  onClick: () => void;
+}) => (
+  <IconButton
+    label={label}
+    variant="ghost"
+    size="icon-sm"
+    className="no-fill"
+    disabled={disabled}
+    onClick={onClick}
+  >
+    <Icon name={icon} />
+  </IconButton>
+);
 
 /**
  * "Personalizar menu" (o lápis no fim do menu): tudo o que se faz arrastando e nas opções dos itens, também no toque e no
  * teclado. Cada mudança vale na hora.
  */
-export function NavCustomizeModal({
+export default function NavCustomizeModal({
   nav,
   defaults,
   labels,
@@ -106,16 +80,12 @@ export function NavCustomizeModal({
           const move = (step: -1 | 1, name: string, icon: 'arrow-up' | 'arrow-down') => {
             const other = neighbor(nav, key, step, shown);
             return (
-              <IconButton
+              <RowButton
                 label={`${name} ${label}`}
-                variant="ghost"
-                size="icon-sm"
-                className="no-fill"
+                icon={icon}
                 disabled={!other}
                 onClick={() => other && onChange(dropItem(nav, key, other))}
-              >
-                <Icon name={icon} />
-              </IconButton>
+              />
             );
           };
           return (
@@ -179,53 +149,33 @@ export function NavCustomizeModal({
             <section key={group.id} aria-label={group.name}>
               <div className="mb-1 flex min-w-0 items-center gap-1">
                 <h3 className="m-0 min-w-0 flex-1 truncate text-sm text-foreground">{group.name}</h3>
-                <IconButton
+                <RowButton
                   label={`Renomear o grupo ${group.name}`}
-                  variant="ghost"
-                  size="icon-sm"
-                  className="no-fill"
+                  icon="edit"
                   onClick={() => onRename(group)}
-                >
-                  <Icon name="edit" />
-                </IconButton>
-                <IconButton
+                />
+                <RowButton
                   label={`Subir o grupo ${group.name}`}
-                  variant="ghost"
-                  size="icon-sm"
-                  className="no-fill"
+                  icon="arrow-up"
                   disabled={!above}
                   onClick={() => above && onChange(moveGroup(nav, group.id, above.id))}
-                >
-                  <Icon name="arrow-up" />
-                </IconButton>
-                <IconButton
+                />
+                <RowButton
                   label={`Descer o grupo ${group.name}`}
-                  variant="ghost"
-                  size="icon-sm"
-                  className="no-fill"
+                  icon="arrow-down"
                   disabled={!below}
                   onClick={() => below && onChange(moveGroup(nav, group.id, below.id))}
-                >
-                  <Icon name="arrow-down" />
-                </IconButton>
-                <IconButton
+                />
+                <RowButton
                   label={`${group.closed ? 'Expandir' : 'Recolher'} o grupo ${group.name}`}
-                  variant="ghost"
-                  size="icon-sm"
-                  className="no-fill"
+                  icon={group.closed ? 'angle-right' : 'angle-down'}
                   onClick={() => onChange(updateGroup(nav, group.id, { closed: !group.closed }))}
-                >
-                  <Icon name={group.closed ? 'angle-right' : 'angle-down'} />
-                </IconButton>
-                <IconButton
+                />
+                <RowButton
                   label={`Desagrupar ${group.name}`}
-                  variant="ghost"
-                  size="icon-sm"
-                  className="no-fill"
+                  icon="times"
                   onClick={() => onChange(removeGroup(nav, group.id))}
-                >
-                  <Icon name="times" />
-                </IconButton>
+                />
               </div>
               {rows(group.id)}
             </section>

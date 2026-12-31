@@ -1,11 +1,12 @@
 import { CRM_PAGES } from '@/modules/crm/pages';
 import { isNewUser } from '@/modules/workspace/homeLayout';
 
-/**
+/*
  * Organização do menu lateral de cada pessoa (31/12/2026, pedido do dono, no método do HubSpot): os itens fixados soltos no
  * topo, os grupos com nome próprio e o que ela desafixou, que segue no "Mais". Fica em `preferences.navigation`, na conta.
  * O Início não entra aqui: é sempre o primeiro.
  */
+
 /** Subitens do CRM (`crm/{slug}`): cada um também pode ser fixado como item próprio (31/12/2026, pedido do dono). */
 export type NavSubKey = `crm/${string}`;
 export const NAV_SUBKEYS: NavSubKey[] = CRM_PAGES.map(({ slug }): NavSubKey => `crm/${slug}`);

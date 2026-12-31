@@ -161,11 +161,11 @@
     .wa-head-button[data-slot]:is(:hover, [aria-expanded='true'], [aria-pressed='true']) {
     background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
   }
-  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button.wa-head-new[data-slot] {
+  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot] {
     background-color: var(--captain-button) !important;
     color: var(--captain-on-button) !important;
   }
-  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button.wa-head-new[data-slot]:hover {
+  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot]:hover {
     background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
   }
   /* Arquivar, no alto da conversa: só o contorno, o mesmo dos filtros. */
@@ -185,12 +185,12 @@
     width: 100% !important;
     height: 100% !important;
   }
-  /* No chat do Orvya IA, no tamanho dos botões circulares das listas: 32 px, com o ícone de 20 px (31/12/2026, pedido do
-     dono). No toque, seguem com 40 px. */
   /* O de recolher e expandir o menu fica com o menu aberto quase sempre: fundo só no hover. */
   .captain-breeze .wa-head-button[data-slot][aria-expanded='true']:not([aria-haspopup], :hover) {
     background-color: transparent !important;
   }
+  /* No chat do Orvya IA, no tamanho dos botões circulares das listas: 32 px, com o ícone de 20 px (31/12/2026, pedido do
+     dono). No toque, seguem com 40 px. */
   .captain-breeze .wa-head-button > :is(.app-icon, svg) {
     width: 20px !important;
     height: 20px !important;

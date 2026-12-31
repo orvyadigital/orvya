@@ -136,7 +136,7 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
   const view = (showName?: boolean) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <ShellProfileButton name="Maria da Silva" label="Mari" showName={showName} />
+        <ShellProfileButton name="Maria da Silva" showName={showName} />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuItem>Meu perfil</DropdownMenuItem>
@@ -145,21 +145,21 @@ it('o botão da pessoa é o mesmo nos shells: nome acessível do conteúdo, íco
   );
   const { rerender } = render(view());
   // Sem `showName`: o rótulo só para leitores de tela; o ícone é decorativo.
-  const button = screen.getByRole('button', { name: 'Mari' });
+  const button = screen.getByRole('button', { name: 'Maria da Silva' });
   expect(button.hasAttribute('aria-label')).toBe(false);
   expect(button.getAttribute('aria-haspopup')).toBe('menu');
   expect(button.querySelector('[data-slot="avatar"]')).toBeNull();
   expect(button.querySelector('[data-symbol="circle-user-round"]')?.getAttribute('aria-hidden')).toBe('true');
-  expect(button.querySelector('.sr-only')?.textContent).toBe('Mari');
+  expect(button.querySelector('.sr-only')?.textContent).toBe('Maria da Silva');
   // Com `showName` (escritório, Super Admin e Portal): o nome visível ao lado do ícone (só no celular ele fica para leitores
   // de tela), com só o fundo cinza claro no hover e com o menu aberto.
   rerender(view(true));
-  const label = screen.getByRole('button', { name: 'Mari' }).querySelector('span.truncate')!;
+  const label = screen.getByRole('button', { name: 'Maria da Silva' }).querySelector('span.truncate')!;
   expect(label.classList.contains('sr-only')).toBe(false);
   expect(label.classList.contains('max-md:sr-only')).toBe(true);
   expect(label.className).not.toContain('group-hover/button:text-');
-  expect(screen.getByRole('button', { name: 'Mari' }).className).toContain('hover:bg-secondary!');
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Mari' }), { key: 'Enter' });
+  expect(screen.getByRole('button', { name: 'Maria da Silva' }).className).toContain('hover:bg-secondary!');
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Maria da Silva' }), { key: 'Enter' });
   expect(screen.getByRole('menuitem', { name: 'Meu perfil' })).toBeTruthy();
 });
 

@@ -1,4 +1,4 @@
-import { useState, type PointerEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type PointerEvent, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -13,7 +13,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Badge, Icon, IconSetProvider, useConfirm } from '@orvya/ui';
+import { Icon, IconSetProvider, useConfirm } from '@orvya/ui';
 import { ChevronDownIcon, ChevronRightIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@orvya/ui/shadcn/collapsible';
@@ -39,6 +39,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '@orvya/ui/shadcn/sidebar';
+import { BetaBadge } from '@/components/BetaBadge';
 import { PinIcon } from '@/components/PinIcon';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -49,7 +50,6 @@ import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
 import { HoverMenu } from './HoverMenu';
-import { GroupNameModal, NavCustomizeModal } from './NavCustomizeModal';
 import { APP_NAV_ICONS } from './navIcons';
 import {
   addGroup,
@@ -75,6 +75,10 @@ import { OfficeNotices } from './PlanCard';
 import { ShellNavCount, ShellSidebar, useShellWide } from './ShellSidebar';
 import { useNavLayout } from './useNavLayout';
 
+// Só quem abre a personalização a baixa: o menu está em todas as páginas.
+const NavCustomizeModal = lazy(() => import('./NavCustomizeModal'));
+const GroupNameModal = lazy(() => import('./GroupNameModal'));
+
 interface NavItem {
   to: string;
   label: string;
@@ -83,7 +87,7 @@ interface NavItem {
   /** Contador à direita (itens a tratar). */
   count?: number;
   countLabel?: string;
-  /** Selo "Beta" logo depois do rótulo. */
+  /** Selo "Beta" logo depois do rótulo; no menu recuado, só com o ícone, ele não aparece. */
   beta?: boolean;
   /** Subitens: o item vira um grupo, que abre ao lado (no celular, embaixo). */
   children?: NavItem[];
@@ -96,16 +100,6 @@ interface NavItem {
 /** Item da lista do "Mais": a altura, o ícone e o fundo do item do menu lateral. */
 const overflowItemClass =
   'text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent';
-
-/** O mesmo selo do Orvya IA. No menu recuado, só com o ícone, ele não aparece. */
-const BetaBadge = () => (
-  <Badge
-    tone="neutral"
-    className="h-[18px] min-h-[18px] shrink-0 px-1.5 py-0.5 leading-[1.4px] text-foreground! [text-box:trim-both_cap_alphabetic]"
-  >
-    Beta
-  </Badge>
-);
 
 /** As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. */
 const ROW_OPTIONS =
@@ -150,7 +144,11 @@ function SortableRow({ id, disabled, children }: { id: NavKey; disabled: boolean
   );
 }
 
-const headId = (place: NavPlace) => `place:${place}`;
+const HEAD = 'place:';
+const headId = (place: NavPlace) => HEAD + place;
+/** O lugar de um cabeçalho, ou null quando o alvo é um item. */
+const headPlace = (id: string | number) =>
+  String(id).startsWith(HEAD) ? String(id).slice(HEAD.length) : null;
 /** Cabeçalho que também recebe o item solto nele (no começo do grupo). */
 function DropHead({
   place,
@@ -185,7 +183,7 @@ export function MainNavigation() {
   useBrowserPush();
   const loc = useLocation();
   const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpen, setOpenMobile, state } = useSidebar();
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
   const publicationCounts = useQuery({
     queryKey: ['publications', 'counts'],
@@ -307,26 +305,15 @@ export function MainNavigation() {
       hidden: !perms.can('admin.access'),
     },
   };
-  const isActive = (i: NavItem, child = false) => {
-    const [to, search] = i.to.split('?');
-    const paths = Array.isArray(i.match) ? i.match : [i.match ?? to];
+  const isActive = (i: NavItem) => {
     const within = (path: string) => loc.pathname === path || loc.pathname.startsWith(`${path}/`);
-    if (!paths.some(within) || [i.except ?? []].flat().some(within)) return false;
-    // A visão na consulta (`?view=`) só distingue subitens; o item simples vale para todas.
-    const view = child ? new URLSearchParams(search).get('view') : null;
-    return !view || view === (new URLSearchParams(loc.search).get('view') ?? 'week');
+    return [i.match ?? i.to.split('?')[0]].flat().some(within) && ![i.except ?? []].flat().some(within);
   };
-  // Itens do menu principal com 38 px de altura (desde 09/12/2026; antes, 40 px), abertos ou recuados (o menu secundário
-  // usa o mesmo item, sem ícone), e os rótulos em 15 px (desde 26/11/2026; os subitens seguem em 14 px), com 20 px de
-  // espaço lateral (16 px até 29/11/2026; no menu recuado o botão centraliza o ícone, sem espaço lateral).
-  // Itens de 34 px (31/12/2026, pedido do dono; antes, 36), como nos menus laterais secundários.
-  const navItemClass = cn(sidebarNavigationItemClass, 'h-8.5 px-3');
-  const childrenOf = (i: NavItem) => i.children?.filter((child) => !child.hidden) ?? [];
   const isCurrent = (i: NavItem) =>
-    isActive(i) || childrenOf(i).some((child) => !pinnedSubs.includes(child.to) && isActive(child, true));
+    isActive(i) || !!i.children?.some((child) => !pinnedSubs.includes(child.to) && isActive(child));
   /** Item dentro de uma lista suspensa: a do "Mais" e a dos grupos no menu recuado. */
-  const menuLink = (i: NavItem, child = false, className?: string) => {
-    const active = isActive(i, child);
+  const menuLink = (i: NavItem, className?: string) => {
+    const active = isActive(i);
     return (
       <DropdownMenuItem key={i.to} asChild className={cn(overflowItemClass, className)} data-active={active}>
         <NavLink to={i.to} aria-current={active ? 'page' : 'false'} onClick={() => setExpandedGroup(null)}>
@@ -342,7 +329,7 @@ export function MainNavigation() {
     <HoverMenu
       trigger={
         <SidebarMenuButton
-          className={cn(navItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
+          className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
           isActive={isCurrent(i)}
         >
           {i.icon}
@@ -359,16 +346,13 @@ export function MainNavigation() {
       }
     >
       {/* Na altura dos subitens do celular. */}
-      {childrenOf(i).map((child) => menuLink(child, true, 'min-h-8 py-0'))}
+      {i.children?.map((child) => menuLink(child, 'min-h-8 py-0'))}
     </HoverMenu>
   );
   /** No celular, sem mouse, o grupo abre embaixo do item, ao tocar. */
   const renderGroup = (i: NavItem) => {
-    const children = childrenOf(i);
-    const active = isCurrent(i);
     return (
       <Collapsible
-        key={i.to}
         asChild
         open={expandedGroup === i.to}
         onOpenChange={(open) => setExpandedGroup(open ? i.to : null)}
@@ -379,8 +363,8 @@ export function MainNavigation() {
             {/* Aberto, quem fica marcado é só o subitem (29/12/2026, pedido do dono); fechado, o grupo mostra onde se está. */}
             <SidebarMenuButton
               tooltip={i.label}
-              className={navItemClass}
-              isActive={active && expandedGroup !== i.to}
+              className={sidebarNavigationItemClass}
+              isActive={isCurrent(i) && expandedGroup !== i.to}
             >
               {i.icon}
               <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
@@ -395,17 +379,17 @@ export function MainNavigation() {
           <CollapsibleContent>
             {/* Subitens de 30 px, com 1 px entre eles; o fundo começa no recuo, e não na borda do menu (29/12/2026). */}
             <SidebarMenuSub className="mx-0 translate-x-0 gap-px border-l-0 px-0">
-              {children.map((child) => (
+              {i.children?.map((child) => (
                 <SidebarMenuSubItem key={child.to}>
                   <SidebarMenuSubButton
                     asChild
                     className="ml-7.5 h-7.5 translate-x-0 rounded-full px-3 py-0 text-sm hover:bg-sidebar-accent aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground"
-                    isActive={isActive(child, true)}
+                    isActive={isActive(child)}
                   >
                     <NavLink
                       to={child.to}
                       className={() => undefined}
-                      aria-current={isActive(child, true) ? 'page' : 'false'}
+                      aria-current={isActive(child) ? 'page' : 'false'}
                     >
                       <span>{child.label}</span>
                       <ShellNavCount count={child.count} label={child.countLabel} />
@@ -427,7 +411,12 @@ export function MainNavigation() {
         renderHoverGroup(i)
       )
     ) : (
-      <SidebarMenuButton tooltip={i.label} asChild className={navItemClass} isActive={isActive(i)}>
+      <SidebarMenuButton
+        tooltip={i.label}
+        asChild
+        className={sidebarNavigationItemClass}
+        isActive={isActive(i)}
+      >
         <NavLink
           to={i.to}
           draggable={false}
@@ -436,7 +425,6 @@ export function MainNavigation() {
           onClick={() => setExpandedGroup(null)}
         >
           {i.icon}
-          {/* Sem flex-1: o sinal das buscas fica logo depois do rótulo; o contador vai para a direita do item (ml-auto). */}
           <span className="min-w-0 truncate text-sm">{i.label}</span>
           <ShellNavCount count={i.count} label={i.countLabel} />
         </NavLink>
@@ -444,17 +432,13 @@ export function MainNavigation() {
     );
   const confirm = useConfirm();
   const wide = useShellWide();
-  const { setOpen, setOpenMobile, state } = useSidebar();
   const iconOnly = wide && state === 'collapsed';
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [category, setCategory] = useState('principal');
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const shown = (key: NavKey) => {
-    const item = items[key];
-    return !item.hidden && (!item.children || childrenOf(item).length > 0);
-  };
+  const shown = (key: NavKey) => !items[key].hidden;
   // Em "Personalizar menu", o subitem diz de onde é.
   const labels = Object.fromEntries(
     NAV_KEYS.filter(shown).map((key) => [
@@ -480,15 +464,11 @@ export function MainNavigation() {
     endDrag();
     if (!over || over.id === active.id) return;
     const key = active.id as NavKey;
-    const target = String(over.id);
-    void saveNav(
-      target.startsWith('place:')
-        ? placeItem(nav, key, target.slice('place:'.length), 0)
-        : dropItem(nav, key, target as NavKey),
-    );
+    const place = headPlace(over.id);
+    void saveNav(place ? placeItem(nav, key, place, 0) : dropItem(nav, key, over.id as NavKey));
   };
   const nameOf = (id: string | number) => {
-    const place = String(id).startsWith('place:') ? String(id).slice('place:'.length) : null;
+    const place = headPlace(id);
     if (place === 'top') return 'começo do menu';
     if (place) return nav.groups.find((group) => group.id === place)?.name ?? '';
     return items[id as NavKey]?.label ?? '';
@@ -689,7 +669,7 @@ export function MainNavigation() {
             className="w-[min(24rem,calc(100vw-1.5rem))]"
             trigger={
               <SidebarMenuButton
-                className={cn(navItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
+                className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
                 isActive={hiddenItems.some(isCurrent)}
               >
                 <Icon name="ellipsis-h" />
@@ -726,7 +706,7 @@ export function MainNavigation() {
                     <div key={key} className="flex flex-col gap-0.5">
                       {NAV_SUBKEYS.map((sub) => (
                         <div key={sub} className="flex min-w-0 items-center gap-0.5">
-                          {menuLink({ ...items[sub], icon: undefined }, true, 'min-h-9 min-w-0 flex-1')}
+                          {menuLink({ ...items[sub], icon: undefined }, 'min-h-9 min-w-0 flex-1')}
                           {pinToggle(sub)}
                         </div>
                       ))}
@@ -734,7 +714,7 @@ export function MainNavigation() {
                     </div>
                   ) : (
                     <div key={key} className="flex min-w-0 items-center gap-0.5">
-                      {menuLink(items[key], false, 'min-h-9 min-w-0 flex-1')}
+                      {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
                       {pinToggle(key)}
                     </div>
                   ),
@@ -780,42 +760,44 @@ export function MainNavigation() {
           </div>
         </DndContext>
       </ShellSidebar>
-      {dialog?.kind === 'customize' && (
-        <NavCustomizeModal
-          nav={nav}
-          defaults={defaults}
-          labels={labels}
-          onChange={(next) => void saveNav(next)}
-          onNewGroup={() => setDialog({ kind: 'new', back: true })}
-          onRename={(group) => setDialog({ kind: 'rename', group, back: true })}
-          onReset={async () => {
-            const ok = await confirm({
-              title: 'Restaurar o menu padrão?',
-              message: 'Os grupos que você criou, os nomes e a ordem dos itens serão desfeitos.',
-              confirmLabel: 'Restaurar',
-            });
-            if (ok) void saveNav(null);
-          }}
-          onClose={closeDialog}
-        />
-      )}
-      {dialog?.kind === 'new' && (
-        <GroupNameModal
-          title="Novo grupo"
-          confirmLabel="Criar"
-          onSave={(name) => void saveNav(addGroup(nav, `g${Date.now().toString(36)}`, name, dialog.key))}
-          onClose={closeDialog}
-        />
-      )}
-      {dialog?.kind === 'rename' && (
-        <GroupNameModal
-          title="Renomear grupo"
-          initial={dialog.group.name}
-          confirmLabel="Salvar"
-          onSave={(name) => void saveNav(updateGroup(nav, dialog.group.id, { name }))}
-          onClose={closeDialog}
-        />
-      )}
+      <Suspense fallback={null}>
+        {dialog?.kind === 'customize' && (
+          <NavCustomizeModal
+            nav={nav}
+            defaults={defaults}
+            labels={labels}
+            onChange={(next) => void saveNav(next)}
+            onNewGroup={() => setDialog({ kind: 'new', back: true })}
+            onRename={(group) => setDialog({ kind: 'rename', group, back: true })}
+            onReset={async () => {
+              const ok = await confirm({
+                title: 'Restaurar o menu padrão?',
+                message: 'Os grupos que você criou, os nomes e a ordem dos itens serão desfeitos.',
+                confirmLabel: 'Restaurar',
+              });
+              if (ok) void saveNav(null);
+            }}
+            onClose={closeDialog}
+          />
+        )}
+        {dialog?.kind === 'new' && (
+          <GroupNameModal
+            title="Novo grupo"
+            confirmLabel="Criar"
+            onSave={(name) => void saveNav(addGroup(nav, `g${Date.now().toString(36)}`, name, dialog.key))}
+            onClose={closeDialog}
+          />
+        )}
+        {dialog?.kind === 'rename' && (
+          <GroupNameModal
+            title="Renomear grupo"
+            initial={dialog.group.name}
+            confirmLabel="Salvar"
+            onSave={(name) => void saveNav(updateGroup(nav, dialog.group.id, { name }))}
+            onClose={closeDialog}
+          />
+        )}
+      </Suspense>
     </>
   );
 }

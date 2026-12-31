@@ -41,11 +41,7 @@ export function AdminLayout({
   }, [hash, key]);
   const current = items.find((item) => item.key === active);
   if (!perms.can('admin.access') && current?.group !== 'me') return <>{children}</>;
-  const title = (
-    <div className="contents">
-      <PageHeader title="Configurações" className={wide ? 'mb-3 px-3' : 'mb-3'} />
-    </div>
-  );
+  const title = <PageHeader title="Configurações" className={cn('mb-3', wide && 'px-3')} />;
   // O conteúdo fica no mesmo lugar da árvore nas duas larguras: girar o tablet não apaga o que a pessoa preenchia.
   return (
     <SectionsInMenu value={wide}>
@@ -149,7 +145,7 @@ function AdminMenuItem({ item, open }: { item: AdminTabItem; open: boolean }) {
         <Link
           to={tabHref(item.key)}
           aria-current={open ? 'page' : undefined}
-          className={cn(sidebarNavigationItemClass, 'h-8.5 px-3 no-underline')}
+          className={cn(sidebarNavigationItemClass, 'no-underline')}
         >
           {label}
         </Link>
@@ -166,7 +162,7 @@ function AdminMenuItem({ item, open }: { item: AdminTabItem; open: boolean }) {
             aria-current={open || undefined}
             className={cn(
               sidebarNavigationItemClass,
-              'h-8.5 cursor-default border-0 bg-transparent px-3 aria-expanded:bg-sidebar-accent',
+              'cursor-default border-0 bg-transparent aria-expanded:bg-sidebar-accent',
             )}
           >
             {label}

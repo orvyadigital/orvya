@@ -12,7 +12,6 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Badge,
   Banner,
   Button,
   Dropdown,
@@ -28,6 +27,7 @@ import {
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
+import { BetaBadge } from '@/components/BetaBadge';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import {
@@ -1626,13 +1626,13 @@ function FullNav({
   onOpen: (id: string) => void;
   onConfig: (href: string) => void;
 }) {
-  // O mesmo item do menu lateral do app (AppShell): 36 px, em pílula, peso 400 e ícone de 16 px.
+  // O mesmo item do menu lateral do app (AppShell), com o ícone de 16 px.
   const item = (current: boolean, glyph: BreezeGlyphName, label: string, onClick: () => void) => (
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
       onClick={onClick}
-      className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item h-8.5 shrink-0 px-3')}
+      className={cn(sidebarNavigationItemClass, 'captain-breeze-nav-item shrink-0')}
     >
       <Glyph name={glyph} className="size-4!" />
       <span className="min-w-0 truncate">{label}</span>
@@ -1645,12 +1645,7 @@ function FullNav({
       <div className="-mt-0.5 mb-1.5 flex h-8 items-center gap-2 pl-3">
         <span className="captain-brand">
           <AssistantLogo forma="horizontal" tamanho={112} />
-          <Badge
-            tone="neutral"
-            className="h-[18px] min-h-[18px] px-1.5 py-0.5 leading-[1.4px] text-foreground! [text-box:trim-both_cap_alphabetic]"
-          >
-            Beta
-          </Badge>
+          <BetaBadge />
         </span>
       </div>
       <SearchBox

@@ -336,11 +336,11 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
 }
 
 /**
- * Item de 36 px de altura (menu lateral e navegação secundária), com 16 px de padding lateral e 8 px entre o ícone de
- * 20 px, na cor do rótulo. A página atual ganha o mesmo fundo cinza do hover.
+ * Item de 34 px de altura (menu lateral e navegação secundária; 31/12/2026, pedido do dono), com 12 px de padding lateral
+ * e 8 px entre o ícone e o rótulo, na mesma cor. A página atual ganha o mesmo fundo cinza do hover.
  */
 export const sidebarNavigationItemClass =
-  'sidebar-nav-item relative flex h-8.5 w-full items-center text-left outline-hidden ring-sidebar-ring focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground gap-2 rounded-full px-4 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=true]:bg-sidebar-accent aria-[current=true]:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5';
+  'sidebar-nav-item relative flex h-8.5 w-full items-center text-left outline-hidden ring-sidebar-ring focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground gap-2 rounded-full px-3 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=true]:bg-sidebar-accent aria-[current=true]:text-sidebar-accent-foreground [&>:is(svg,[data-symbol])]:size-5';
 
 const sidebarMenuButtonVariants = cva(
   'peer/menu-button group/menu-button flex w-full items-center gap-1.5 overflow-hidden rounded-full px-3 py-2 text-left text-sm ring-sidebar-ring outline-hidden transition-[width,height,padding] duration-[30ms] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-has-data-[sidebar=menu-badge]/menu-item:pr-10 group-data-[collapsible=icon]:size-8.5! group-data-[collapsible=icon]:overflow-visible group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground [&_:is(svg,[data-symbol])]:size-5 [&_:is(svg,[data-symbol])]:shrink-0 [&>span:last-child]:truncate',

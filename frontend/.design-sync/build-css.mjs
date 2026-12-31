@@ -25,7 +25,7 @@ const entry = join(stage, 'ds.css');
 // Same order as apps/web/src/main.tsx.
 writeFileSync(
   entry,
-  `@import "${join(web, 'src/styles/shadcn.css')}";\n@import "${join(web, 'src/styles/global.css')}";\n`,
+  `@import "${join(web, 'src/styles/shadcn.css')}";\n@import "${join(web, 'src/styles/global.css')}";\n@import "${join(web, 'src/styles/chatwoot.css')}";\n`,
 );
 
 const r = (p) => join(root, p);

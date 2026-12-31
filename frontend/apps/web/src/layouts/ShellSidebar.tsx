@@ -201,6 +201,10 @@ function ScrollRegion({ className, children }: { className: string; children: Re
   );
 }
 
+/** Menu recuado: dos itens, só o ícone centrado; o nome fica para leitores de tela. */
+const ICON_ONLY_ITEMS =
+  'group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto';
+
 /** Navegação lateral com o landmark `nav` nomeado, fechando ao navegar. */
 export function ShellSidebar({
   id,
@@ -241,14 +245,15 @@ export function ShellSidebar({
   const content = (
     <>
       {/* Sem respiro acima do primeiro item (desde 09/12/2026; antes, 4 px): o menu começa mais perto da logo. */}
-      <ScrollRegion className="no-scrollbar min-h-0 flex-1 shrink! gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-0 pt-0 pb-2 [scroll-padding-block:1.75rem] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">
+      <ScrollRegion
+        className={cn(
+          'no-scrollbar min-h-0 flex-1 shrink! gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-0 pt-0 pb-2 [scroll-padding-block:1.75rem] group-data-[collapsible=icon]:items-center',
+          ICON_ONLY_ITEMS,
+        )}
+      >
         {children}
       </ScrollRegion>
-      {more && (
-        <div className="group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto">
-          {more}
-        </div>
-      )}
+      {more && <div className={ICON_ONLY_ITEMS}>{more}</div>}
       {isMobile && DARK_MODE_ENABLED && (
         <div className="flex items-center justify-between px-4 py-2 text-sm">
           <span>Modo escuro</span>

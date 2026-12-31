@@ -129,7 +129,7 @@ export interface AdminTabItem {
   icon: ReactNode;
   hidden?: boolean;
   sectionMenu?: TabSection[];
-  /** Páginas abertas pelos cards dela: fora do menu, mas achadas pela pesquisa. */
+  /** O que há dentro dela, fora do menu mas achado pela pesquisa: seções (`#id` do SettingsSection) ou páginas dos cards. */
   pages?: { key: string; label: string; to: string; words?: string }[];
 }
 
@@ -146,6 +146,39 @@ export function useAdminTabItems(): AdminTabItem[] {
       label: 'Meu perfil',
       description: 'Estas preferências valem só para você.',
       icon: <Icon name="circle-user" />,
+      pages: [
+        {
+          key: 'perfil',
+          label: 'Nome e foto',
+          to: '/app/profile/identification#perfil',
+          words: 'avatar imagem',
+        },
+        {
+          key: 'acesso',
+          label: 'E-mail, celular e senha',
+          to: '/app/profile/identification#acesso',
+          words: 'telefone segurança acesso login',
+        },
+        {
+          key: 'contas',
+          label: 'Conta Google e ID Apple',
+          to: '/app/profile/identification#acesso',
+          words: 'entrar login conectar segurança',
+        },
+        {
+          key: 'anuncios',
+          label: 'Medição de anúncios',
+          to: '/app/profile/identification#anuncios',
+          words: 'privacidade dados',
+        },
+        { key: 'fuso', label: 'Fuso horário', to: '/app/profile/calendar#fuso', words: 'hora região' },
+        {
+          key: 'calendarios',
+          label: 'Google Agenda, Apple Calendar e Outlook',
+          to: '/app/profile/calendar#calendarios',
+          words: 'calendário sincronizar link ical',
+        },
+      ],
     },
     {
       key: 'notifications',
@@ -153,6 +186,14 @@ export function useAdminTabItems(): AdminTabItem[] {
       label: 'Notificações',
       description: 'Escolha o que avisar e por onde. Estas preferências valem só para você.',
       icon: <Icon name="bell" />,
+      pages: [
+        {
+          key: 'avisos',
+          label: 'Avisos por e-mail e na área de notificações',
+          to: '/app/profile/notifications',
+          words: 'alertas andamentos publicações tarefas financeiro resumo diário frequência',
+        },
+      ],
     },
     {
       key: 'office',
@@ -160,6 +201,26 @@ export function useAdminTabItems(): AdminTabItem[] {
       label: 'Escritório',
       description: 'Os dados que saem nos documentos e a limpeza da conta.',
       icon: <Icon name="building" />,
+      pages: [
+        {
+          key: 'dados',
+          label: 'Logotipo e dados do escritório',
+          to: '/app/config/office#dados',
+          words: 'cnpj cpf endereço telefone oab ccm site área de atuação',
+        },
+        {
+          key: 'recesso',
+          label: 'Prazos no fim do ano',
+          to: '/app/config/office#dados',
+          words: 'recesso suspensão',
+        },
+        {
+          key: 'perigo',
+          label: 'Limpar os dados da conta',
+          to: '/app/config/office#perigo',
+          words: 'zona de perigo excluir apagar financeiro',
+        },
+      ],
     },
     {
       key: 'teams',
@@ -175,6 +236,14 @@ export function useAdminTabItems(): AdminTabItem[] {
       label: 'Plano de uso',
       icon: <Icon name="credit-card" />,
       hidden: !perms.can('plan.manage'),
+      pages: [
+        {
+          key: 'assinatura',
+          label: 'Assinatura, faturas e forma de pagamento',
+          to: '/app/plan',
+          words: 'cartão boleto pix cobrança',
+        },
+      ],
     },
     {
       key: 'integrations',

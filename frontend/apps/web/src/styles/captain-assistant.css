@@ -148,6 +148,7 @@
 .captain-breeze .captain-composer > [data-slot='input-group'] {
   border-color: color-mix(in srgb, var(--foreground) 26%, var(--background));
   border-radius: 16px;
+  padding: 0;
   background-color: var(--background);
   box-shadow: none;
 }
@@ -161,7 +162,8 @@
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
-    button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']) {
+    [data-composer-area='submit']
+    button[data-slot='button'] {
     width: 40px !important;
     height: 40px !important;
     border-color: transparent !important;
@@ -173,38 +175,31 @@
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
-    :is([data-composer-area='tools'] [data-slot][aria-label='Mais opções'], button[aria-label='Enviar'])
-    > .app-icon,
-  .captain-breeze
-    .captain-composer
-    [data-slot='input-group']
-    :is([data-composer-area='tools'] [data-slot][aria-label='Mais opções'], button[aria-label='Enviar'])
-    > .app-icon
-    > svg {
+    :is([data-composer-area='tools'] [data-slot], [data-composer-area='submit'] button[type='submit'])
+    > :is(.app-icon, .app-icon > svg) {
     width: 24px !important;
     height: 24px !important;
   }
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
-    button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']):hover:not(
-      :disabled
-    ) {
+    [data-composer-area='submit']
+    button[data-slot='button']:hover:not(:disabled) {
     background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
   }
   /* Sem o que enviar: o mesmo ícone, mais claro. */
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
-    button[data-slot='button'][aria-label='Enviar']:disabled {
+    [data-composer-area='submit']
+    button[type='submit']:disabled {
     opacity: 0.5;
     cursor: default;
   }
 }
-.captain-breeze .captain-composer > [data-slot='input-group'] {
-  padding: 0;
-}
 .captain-breeze .captain-composer textarea {
+  min-height: 50px !important;
+  padding: 13px 4px !important;
   font-size: 14px !important;
   line-height: 24px !important;
 }
@@ -213,10 +208,6 @@
   .captain-breeze .captain-composer textarea {
     font-size: 16px !important;
   }
-}
-.captain-breeze .captain-composer textarea {
-  min-height: 50px !important;
-  padding: 13px 4px !important;
 }
 .captain-breeze .captain-composer textarea::placeholder {
   color: var(--muted-foreground);

@@ -3,17 +3,14 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from 'cn';
 import { Slot } from 'radix-ui';
 
-// Botões no desenho do Astrea, sem tamanho "default": o compacto (sm) é o padrão, com 36 px de altura e 8 px de raio nos
-// quatro cantos (--radius-control-*); xs com 28 px e lg também com 36 px (31/12/2026, pedido do dono; antes, 38, 31 e 40). Os botões com fundo (primário, outline, secundário,
-// filtro e destrutivo) têm 20 px de padding lateral (16 px no xs). Todos os botões, inclusive os de texto (ghost e link),
-// têm texto de 12 px no peso 600, em caixa alta, com 0,7 px entre as letras (styles/global.css); só os
-// `size="inline"` seguem o texto em volta. Só ícone: icon-sm (36 px) é o
-// padrão. Ícones pela escala --icon-*: 18 px junto do texto (16 px no xs) e, nos botões só de ícone, 20 px no icon-sm,
+// Sem tamanho "default": o compacto (sm) é o padrão, com 36 px de altura; xs com 28 px e lg também com 36 px (31/12/2026,
+// pedido do dono; antes, 38, 31 e 40). Os botões com fundo (primário, outline, secundário, filtro e destrutivo) têm 20 px de
+// padding lateral (16 px no xs); os `size="inline"` seguem o texto em volta. Só ícone: icon-sm (36 px) é o padrão. Ícones pela escala --icon-*: 18 px junto do texto (16 px no xs) e, nos botões só de ícone, 20 px no icon-sm,
 // 18 px no icon-xs e 24 px no icon-lg (≈55–60% do botão).
 // Ação principal no azul do botão primário (`--button-primary`, o Azul Profundo nos dois temas), sem borda externa (só o
 // fundo azul, desde 25/11/2026), com texto branco e o
-// hover do Astrea (80% de opacidade); filtro no cinza claro (--secondary); outline e secundário com texto em pílula branca de borda cinza-clara
-// (31/12/2026, styles/chatwoot.css), e os só de ícone no cinza claro;
+// hover do Astrea (80% de opacidade); outline, secundário e filtro com texto, e os só de ícone, em branco com a borda
+// cinza-clara, e todos em pílula ou círculo (31/12/2026, styles/chatwoot.css);
 // destrutivo em vermelho sólido com texto branco.
 
 /** Botão neutro do Astrea: cinza claro sem borda, texto no cinza 600 (--secondary-foreground) e o hover um pouco mais escuro. */

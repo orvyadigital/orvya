@@ -161,7 +161,7 @@
   color: var(--foreground);
 }
 
-/* Botão com borda de 36 px: "Abrir", "Ver fontes" e as ações do painel. */
+/* Botão com borda de 32 px: "Abrir", "Ver fontes" e as ações do painel. */
 .captain-panel-button {
   display: inline-flex;
   align-items: center;

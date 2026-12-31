@@ -657,8 +657,8 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
         </div>
       )}
 
-      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Orvya IA, e a grade (o campo em
-          cima e os botões embaixo, por data-composer-area) vem de captain.css. */}
+      {/* A moldura (o InputGroup do Prompt Input) leva o foco e o arrastar na cor do Orvya IA; as medidas e a linha
+          única (o "+", o campo e o enviar, por data-composer-area) vêm de captain-assistant.css. */}
       <PromptInput
         accept={ATTACHMENT_ACCEPT}
         multiple
@@ -736,11 +736,11 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             }}
             onKeyDown={onKeyDown}
             data-composer-area="input"
-            className="max-h-60 min-h-10 px-3.5 pt-2.5 pb-1 text-[13px] leading-normal disabled:cursor-not-allowed"
+            className="max-h-60 disabled:cursor-not-allowed"
           />
           <span className="sr-only">{HINTS}</span>
         </PromptInputBody>
-        <PromptInputTools data-composer-area="tools" className="h-9 px-1.5">
+        <PromptInputTools data-composer-area="tools">
           <MoreOptions
             disabled={!usable}
             items={[
@@ -789,7 +789,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
             ]}
           />
         </PromptInputTools>
-        <div data-composer-area="submit" className="flex h-9 items-center gap-1 px-1.5">
+        <div data-composer-area="submit" className="flex items-center">
           <PromptInputSubmit onStop={busy ? onStop : undefined} disabled={!canSend} size="icon-xs" />
         </div>
       </PromptInput>

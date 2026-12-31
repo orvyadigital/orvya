@@ -1,4 +1,5 @@
 import { ErrorCard } from '@/components/ErrorCard';
+import { linkClass } from '@/components/RowPeek';
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -74,7 +75,6 @@ import { deadlineRun, runPath, useDeadlineRun } from './deadlineRun';
 const fieldBadgeClass =
   'badge-plain justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button)]:-mx-2 [&:is(a,button)]:-my-0.5 [&:is(a,button)]:min-h-6 [&:is(a,button)]:rounded-full [&:is(a,button)]:px-2 [&:is(a,button):hover]:bg-foreground/6 [&:is(a,button):hover]:text-foreground [&:is(a,button)[aria-expanded=true]]:bg-foreground/6 [&:is(a,button)[aria-expanded=true]]:text-foreground';
 
-const metaLinkClass = 'text-primary-text no-underline hover:underline';
 const toolbarClass =
   'grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2';
 
@@ -294,7 +294,7 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
         <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5">
           {matter && (
             <Meta label="Processo">
-              <Link to={`/app/matters/${matter.id}`} className={metaLinkClass}>
+              <Link to={`/app/matters/${matter.id}`} className={linkClass}>
                 {matter.cnjNumber ? formatCnj(matter.cnjNumber) : matter.title}
               </Link>
             </Meta>
@@ -303,14 +303,14 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
           {matter?.cnjNumber && matter.title && <Meta label="Partes">{matter.title}</Meta>}
           {a.consultation && (
             <Meta label="Atendimento">
-              <Link to={`/app/consultations/${a.consultation.id}`} className={metaLinkClass}>
+              <Link to={`/app/consultations/${a.consultation.id}`} className={linkClass}>
                 {a.consultation.subject}
               </Link>
             </Meta>
           )}
           {a.contact && (
             <Meta label="Contato">
-              <Link to={`/app/contacts/${a.contact.id}`} className={metaLinkClass}>
+              <Link to={`/app/contacts/${a.contact.id}`} className={linkClass}>
                 {a.contact.name}
               </Link>
             </Meta>

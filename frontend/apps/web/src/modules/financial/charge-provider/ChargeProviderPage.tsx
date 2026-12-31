@@ -44,11 +44,10 @@ import { EfiCertificateCard } from './EfiCertificateCard';
 
 type Env = 'SANDBOX' | 'PRODUCTION' | 'SIMULATED';
 export type ChargeProviderKey = 'ASAAS' | 'EFI';
-type Provider = ChargeProviderKey;
 interface ProviderView {
   accountId: string;
   accountName: string;
-  provider: Provider | null;
+  provider: ChargeProviderKey | null;
   enabled: boolean;
   environment: Env | null;
   keyMasked: string | null;
@@ -113,7 +112,7 @@ export function ChargeProviderSettings({
     queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ProviderView>(base, undefined, { signal }),
   });
 
-  const [provider, setProvider] = useState<Provider>(only ?? 'ASAAS');
+  const [provider, setProvider] = useState<ChargeProviderKey>(only ?? 'ASAAS');
   const [env, setEnv] = useState<Env>('SANDBOX');
   const [apiKey, setApiKey] = useState('');
   const [clientId, setClientId] = useState('');
@@ -534,7 +533,7 @@ export function ChargeProviderSettings({
           <div className="stack-sm">
             {!data.enabled && !only && (
               <Field label="Provedor" required>
-                <RadioGroup<Provider>
+                <RadioGroup<ChargeProviderKey>
                   value={provider}
                   disabled={!canEdit}
                   onChange={(v) => {

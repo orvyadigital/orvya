@@ -31,8 +31,6 @@ import {
   captainConfigHref,
 } from '@/modules/captain/configLinks';
 
-import { CHATGPT_KEY } from '@/modules/captain/chatgpt/api';
-
 import { OfficeLegalSection } from './OfficeLegalCard';
 
 // A base de conhecimento é uma área por si: carrega só quando o escritório a tem ligada.
@@ -158,7 +156,6 @@ export default function CaptainTab() {
     try {
       qc.setQueryData(KEY, await api.put<CaptainAccountView>('/captain/account', body));
       void qc.invalidateQueries({ queryKey: STATUS_KEY });
-      void qc.invalidateQueries({ queryKey: CHATGPT_KEY });
       toast.success(message);
     } catch (e) {
       toast.error(errorMessage(e));

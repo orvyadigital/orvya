@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { CaptainStatus } from '../api';
+import type { AssistantEngine, CaptainStatus } from '../api';
 import type { PageContext } from '../assistant/pageContext';
 
 /** Itens do escritório que a pessoa cita com @ no chat do Orvya IA. */
@@ -144,7 +144,7 @@ export interface ChatMessage {
   error: string | null;
   createdAt: string | null;
   /** Quem escreveu a resposta; ausente enquanto ela chega. */
-  engine?: 'orvya' | 'chatgpt' | null;
+  engine?: AssistantEngine | null;
   /** Resposta que o servidor ainda está escrevendo (a pessoa voltou à conversa): a tela a relê até terminar. */
   live?: boolean;
   /** Quando a resposta em curso começou (só com `live`). */

@@ -662,14 +662,6 @@
   box-shadow: 0 0 0 2px var(--field-error-ring, var(--focus-ring));
   outline: none;
 }
-/* Pesquisa das páginas, no desenho do botão Filtrar (desde 29/11/2026): sem borda azul no hover e sem anel no foco. A
-   busca do cabeçalho (`appearance="outline"`) segue a moldura dos campos. */
-[data-slot='search-box'][data-appearance='filled']
-  [data-field-frame]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
-  border-color: color-mix(in srgb, var(--muted-foreground) 65%, transparent);
-  box-shadow: none;
-  outline: none;
-}
 [data-field-frame]:is([aria-invalid='true'], :has([aria-invalid='true'])),
 [data-field-panel][data-field-invalid='true'] {
   --field-error-focus: var(--destructive);
@@ -1001,7 +993,7 @@ button[aria-current='date']:hover {
   /* Sem contorno: só o fundo (17/12/2026, pedido do dono; por algumas horas no mesmo dia, contorno fino de 1 px). */
 }
 
-/* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 17 px (15 px até 05/12/2026; 14 px até 29/11/2026), expandido ou
+/* Ícones do menu lateral (escritório, Super Admin e menu secundário): todos com 16 px, expandido ou
    recolhido, com o desenho ocupando a caixa inteira (desde 28/11/2026). O ícone do botão do menu tem o mesmo tamanho. */
 .sidebar-nav-item > .app-icon:first-child {
   width: 16px !important;

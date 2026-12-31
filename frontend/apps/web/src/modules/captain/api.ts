@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import type { PublicationSuggestion } from '@orvya/shared';
 import { api } from '@/lib/api';
 
@@ -25,10 +25,13 @@ export interface CaptainCredits {
   blocked: boolean;
 }
 
+/** Quem responde: o Orvya IA ou o ChatGPT que a pessoa conectou em Integrações. */
+export type AssistantEngine = 'orvya' | 'chatgpt';
+
 export interface CaptainStatus {
   available: boolean;
   /** Quem responde a esta pessoa: o Orvya IA ou o ChatGPT que ela conectou. */
-  engine?: 'orvya' | 'chatgpt';
+  engine?: AssistantEngine;
   ready?: boolean;
   canUse?: boolean;
   features?: Record<CaptainFeature, boolean>;
@@ -137,16 +140,16 @@ export interface PublicationTriageItem {
 
 export const STATUS_KEY = ['captain', 'status'] as const;
 
+const statusQuery = queryOptions({
+  queryKey: STATUS_KEY,
+  queryFn: ({ signal }) => api.get<CaptainStatus>('/captain/status', undefined, { signal }),
+  staleTime: 60_000,
+  retry: false,
+});
+
 /** Situação do Orvya IA para quem está no app (botões e o chat do Orvya IA). */
 export function useCaptainStatus(enabled = true, refetchInterval: number | false = false) {
-  return useQuery({
-    queryKey: STATUS_KEY,
-    queryFn: ({ signal }) => api.get<CaptainStatus>('/captain/status', undefined, { signal }),
-    staleTime: 60_000,
-    refetchInterval,
-    retry: false,
-    enabled,
-  });
+  return useQuery({ ...statusQuery, refetchInterval, enabled });
 }
 
 /** A funcionalidade aparece (disponível e ligada) e pode ser usada agora (conta pronta e permissão)? */
@@ -180,3 +183,7 @@ export function usePublicationTriage(ids: string[]) {
   });
   return q.data?.items ?? {};
 }
+
+/** Quem responde agora. Só lê a situação que o app já busca, e só avisa quando muda quem responde, não a cada crédito gasto. */
+export const useAssistantEngine = (): AssistantEngine =>
+  useQuery({ ...statusQuery, enabled: false, select: (status) => status.engine ?? 'orvya' }).data ?? 'orvya';

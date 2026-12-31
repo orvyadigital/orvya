@@ -6,9 +6,9 @@
  * de mesma especificidade de lá; fora de camada, vence também as utilidades do Tailwind.
  *
  * Correspondência com o Chatwoot:
- * - medidas: as do Orvya (alturas de 31/38/40 px, respiros, ícones e tamanhos de texto); daqui vem só o estilo;
- * - botões: rounded-lg (8 px), primário azul sólido que clareia no hover (brightness-110), neutros
- *   ("slate solid") brancos com contorno fino e hover alpha-2, e o leve encolher ao clicar (scale .98);
+ * - medidas: as do Orvya (alturas, respiros, ícones e tamanhos de texto); daqui vem só o estilo;
+ * - botões: em pílula (31/12/2026), primário azul sólido que clareia no hover (brightness-110), neutros brancos com
+ *   contorno fino e hover cinza bem claro, e o leve encolher ao clicar (scale .98);
  * - campos: fundo alpha-black2 (4% da cor do texto), contorno weak, hover slate-6, foco no azul da marca, sem anel;
  * - menus: painel em rounded-xl (12 px), itens em pílula e hover alpha-2;
  * - tabelas: cabeçalho sem caixa alta, na cor do texto, linhas separadas pela borda weak;
@@ -107,19 +107,10 @@
   border-color: var(--border);
   background-color: var(--card);
   border-radius: 999px;
-}
-:is([data-slot='button'], .group\/button):is(
-    [data-variant='outline'],
-    [data-variant='secondary'],
-    [data-variant='filter']
-  ):not(
-    [data-size^='icon'],
-    [data-size='inline'],
-    [aria-pressed],
-    [aria-current],
-    [data-slot='pagination'] *
-  ):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
-  background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 4%);
+
+  &:is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 4%);
+  }
 }
 
 /* Só de ícone: o mesmo desenho, em círculo. Ficam de fora os que o global.css já poupa, os do topo do app, as setas de
@@ -146,27 +137,10 @@
   border-color: var(--border);
   background-color: var(--card) !important;
   border-radius: 999px !important;
-}
-:is([data-slot='button'], [data-slot='dropdown-menu-trigger']):is(
-    [data-size='icon-xs'],
-    [data-size='icon-sm'],
-    [data-size='icon-lg']
-  ):not([data-variant='default'], [data-variant='destructive'], [data-variant='icon-link']):not(
-    [data-slot='calendar'] *,
-    [data-slot='modal-header-actions'] *,
-    [data-app-header] *,
-    [data-slot='period-nav'] *,
-    [data-field-frame] *,
-    [data-slot='pagination'] *,
-    .rdp-nav *,
-    [class*='captain-'] *,
-    .wa-chat *,
-    .wa-dialog *,
-    [class*='bg-transparent!'],
-    .close-button,
-    .no-fill
-  ):is(:hover:not(:disabled, [aria-disabled='true']), [aria-expanded='true']) {
-  background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 4%) !important;
+
+  &:is(:hover:not(:disabled, [aria-disabled='true']), [aria-expanded='true']) {
+    background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 4%) !important;
+  }
 }
 
 /* Ações secundárias desses grupos ("Cancelar", "Fechar"), nas páginas, nos modais e no painel de filtros: a mesma
@@ -185,22 +159,10 @@
   background: var(--card);
   color: var(--foreground);
   box-shadow: none;
-}
-:is(
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer']) :is([data-slot='button'], .group\/button),
-    :is(:has(> :is([data-slot='button'], .group\/button)[data-variant='cancel']), [data-text-actions])
-      > :is([data-slot='button'], .group\/button)
-  ):is(
-    [data-variant='outline'],
-    [data-variant='secondary'],
-    [data-variant='filter'],
-    [data-variant='cancel']
-  ):not([data-delete], [data-size^='icon'], [data-size='inline']):is(:hover, [aria-expanded='true']):not(
-    :disabled,
-    [aria-disabled='true']
-  ) {
-  background: color-mix(in oklch, var(--card), var(--ink-neutral) 4%);
-  color: var(--foreground);
+
+  &:not([data-delete]):is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+    background: color-mix(in oklch, var(--card), var(--ink-neutral) 4%);
+  }
 }
 
 /* ---- Campos (input, textarea, seletores e grupos com complementos) ---- */
@@ -225,7 +187,7 @@
 }
 /* Campo ativo (em foco ou com a lista aberta): o foco dos campos do login (23/12/2026, pedido do dono) — fundo branco, linha
    azul de 1 px e anel azul claro de 2 px por fora, com ou sem o mouse em cima. O atributo repetido iguala a especificidade
-   da regra do hover, que deixaria a borda cinza. A pesquisa das páginas, em cinza claro, tem a regra dela mais abaixo. */
+   da regra do hover, que deixaria a borda cinza. A pesquisa das páginas tem a regra dela mais abaixo. */
 [data-field-frame][data-field-frame]:is(
     :focus-within,
     :has([aria-expanded='true']),

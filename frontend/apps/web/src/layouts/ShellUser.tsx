@@ -43,12 +43,10 @@ export const ShellProfileButton = forwardRef<
   ComponentProps<typeof Button> & {
     /** Nome completo. */
     name: string;
-    /** Texto do botão (o nome acessível); padrão: `name` (ex.: o apelido da pessoa). */
-    label?: string;
     showName?: boolean;
   }
->(function ShellProfileButton({ name, label = name, showName = false, className, ...props }, ref) {
-  const [first = '', ...rest] = label.trim().split(/\s+/);
+>(function ShellProfileButton({ name, showName = false, className, ...props }, ref) {
+  const [first = '', ...rest] = name.trim().split(/\s+/);
   return (
     <Button
       ref={ref}
@@ -71,7 +69,7 @@ export const ShellProfileButton = forwardRef<
             : 'sr-only'
         }
       >
-        {showName ? first : label}
+        {showName ? first : name}
       </span>
       {showName && rest.length > 0 && <span className="sr-only"> {rest.join(' ')}</span>}
       <ChevronDownIcon aria-hidden className="size-4! ml-px! max-md:hidden" />

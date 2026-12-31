@@ -1,70 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SearchBox, type TabSection } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
-import { tabHref, type AdminTabItem, type AdminTabKey } from './adminTabs';
-
-/** O que há dentro de cada página: a pesquisa leva direto à seção (`#id` do SettingsSection). */
-const SETTINGS: { tab: AdminTabKey; label: string; to: string; words?: string }[] = [
-  { tab: 'profile', label: 'Nome e foto', to: '/app/profile/identification#perfil', words: 'avatar imagem' },
-  {
-    tab: 'profile',
-    label: 'E-mail, celular e senha',
-    to: '/app/profile/identification#acesso',
-    words: 'telefone segurança acesso login',
-  },
-  {
-    tab: 'profile',
-    label: 'Conta Google e ID Apple',
-    to: '/app/profile/identification#acesso',
-    words: 'entrar login conectar segurança',
-  },
-  {
-    tab: 'profile',
-    label: 'Medição de anúncios',
-    to: '/app/profile/identification#anuncios',
-    words: 'privacidade dados',
-  },
-  { tab: 'profile', label: 'Fuso horário', to: '/app/profile/calendar#fuso', words: 'hora região' },
-  {
-    tab: 'profile',
-    label: 'Google Agenda, Apple Calendar e Outlook',
-    to: '/app/profile/calendar#calendarios',
-    words: 'calendário sincronizar link ical',
-  },
-  {
-    tab: 'notifications',
-    label: 'Avisos por e-mail e na área de notificações',
-    to: '/app/profile/notifications',
-    words: 'alertas andamentos publicações tarefas financeiro resumo diário frequência',
-  },
-  {
-    tab: 'office',
-    label: 'Logotipo e dados do escritório',
-    to: '/app/config/office#dados',
-    words: 'cnpj cpf endereço telefone oab ccm site área de atuação',
-  },
-  {
-    tab: 'office',
-    label: 'Prazos no fim do ano',
-    to: '/app/config/office#dados',
-    words: 'recesso suspensão',
-  },
-  {
-    tab: 'office',
-    label: 'Limpar os dados da conta',
-    to: '/app/config/office#perigo',
-    words: 'zona de perigo excluir apagar financeiro',
-  },
-  {
-    tab: 'plan',
-    label: 'Assinatura, faturas e forma de pagamento',
-    to: '/app/plan',
-    words: 'cartão boleto pix cobrança',
-  },
-];
-
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+import { fold } from '@orvya/shared/whatsapp';
+import { tabHref, type AdminTabItem } from './adminTabs';
 
 interface Found {
   key: string;
@@ -77,7 +15,7 @@ interface Found {
 
 const LIMIT = 8;
 
-/** Páginas, seções delas e configurações conhecidas, só do que a pessoa acessa. */
+/** Páginas, as seções delas e o que há dentro de cada uma, só do que a pessoa acessa. */
 function findSettings(items: AdminTabItem[], term: string): Found[] {
   const words = fold(term).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
@@ -107,13 +45,6 @@ function findSettings(items: AdminTabItem[], term: string): Found[] {
           to: page.to,
           text: `${page.label} ${item.label} ${page.words ?? ''}`,
         })),
-        ...SETTINGS.filter((setting) => setting.tab === item.key).map((setting) => ({
-          key: `${item.key}#${setting.label}`,
-          label: setting.label,
-          place: item.label,
-          to: setting.to,
-          text: `${setting.label} ${item.label} ${setting.words ?? ''}`,
-        })),
       ];
     });
   return all
@@ -127,12 +58,10 @@ function findSettings(items: AdminTabItem[], term: string): Found[] {
 /** Pesquisa de configurações: com um termo, os resultados entram no lugar do menu e levam direto à configuração. */
 export function SettingsSearch({
   items,
-  className,
   bodyClassName,
   children,
 }: {
   items: AdminTabItem[];
-  className?: string;
   bodyClassName?: string;
   children: ReactNode;
 }) {
@@ -146,7 +75,7 @@ export function SettingsSearch({
         onChange={setTerm}
         inputLabel="Pesquisar configurações"
         placeholder="Pesquisar configurações"
-        className={cn('w-full shrink-0', className)}
+        className="w-full shrink-0"
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !found.length) return;
           event.preventDefault();

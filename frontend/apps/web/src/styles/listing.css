@@ -238,20 +238,10 @@
   transition:
     color 150ms ease,
     text-decoration-color 350ms ease;
-}
-:is(
-    [data-slot='table-cell'] a:not([data-slot='button']),
-    [data-slot='table-cell'] :is(a, button).list-title,
-    .list-frame a.activity-title,
-    .captain-panel-source .captain-panel-source-title,
-    :is([data-slot='button'], .group\/button)[data-variant='link']:not(.captain-ask, .underline),
-    :is(a, button)[class~='hover:underline'][class*='text-primary']:not(
-        .underline,
-        .line-through,
-        [class*='hover:no-underline']
-      )
-  ):is(:hover, :focus-visible, [data-slot='file-drop-zone'][data-active]):not([aria-disabled='true']) {
-  text-decoration-color: color-mix(in srgb, currentColor 75%, var(--ink-neutral));
+
+  &:is(:hover, :focus-visible, [data-slot='file-drop-zone'][data-active]):not([aria-disabled='true']) {
+    text-decoration-color: color-mix(in srgb, currentColor 75%, var(--ink-neutral));
+  }
 }
 
 /* Título da linha nas listas: azul primário (23/12/2026) no peso 600 (31/12/2026, pedido do dono; antes, 400), como os links

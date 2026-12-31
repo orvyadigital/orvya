@@ -40,7 +40,7 @@ export type SearchBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value'
 /**
  * Campo de busca das telas: sempre visível e com largura fixa (`--size-search-box-w`), sem expandir; só a pesquisa do
  * cabeçalho expande. Nas páginas (`filled`, o padrão, desde 29/11/2026) tem o desenho do botão Filtrar ao lado: fundo
- * cinza claro, sem borda, que escurece no hover e enquanto a barra tem o foco. No cabeçalho (`outline`), sem fundo em
+ * branco e borda cinza-clara, que escurece no hover e enquanto a barra tem o foco. No cabeçalho (`outline`), sem fundo em
  * nenhum estado, só a borda `--search-border`, com a moldura de foco dos campos. Lupa à esquerda e, com termo digitado,
  * "x" para limpar à direita. Escape limpa o termo; com o campo vazio, o Escape segue para o modal ou painel em volta. É
  * sempre um campo de busca (`type="search"`, papel `searchbox`), igual no aplicativo, no Super Admin e nas telas
@@ -108,14 +108,14 @@ export function SearchBox({
       data-appearance={appearance}
       className={cn('h-(--control-h-md) w-(--size-search-box-w) max-w-full flex-none', className)}
     >
-      {/* Nas páginas, o mesmo desenho do botão Filtrar: branco, em pílula, com a borda cinza-clara (31/12/2026), que só
-          escurece no hover e no foco, sem anel. No cabeçalho, sem fundo em nenhum estado: só a borda, em cinza
+      {/* Nas páginas, o mesmo desenho do botão Filtrar, em styles/chatwoot.css: branco, em pílula, com a borda cinza-clara
+          (31/12/2026), que só escurece no hover e no foco, sem anel. No cabeçalho, sem fundo em nenhum estado: só a borda, em cinza
           claro, marca a barra, com o mesmo anel de foco dos campos. */}
       <InputGroup
         className={
           appearance === 'outline'
             ? 'border-(--identity-search-border) bg-white shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:bg-background [&_[data-slot=input-group-control]]:text-(--identity-search-text) [&_[data-slot=input-group-control]]:placeholder:text-(--identity-search-placeholder)'
-            : 'border-border bg-card text-foreground hover:border-[color-mix(in_srgb,var(--muted-foreground)_65%,transparent)] focus-within:border-[color-mix(in_srgb,var(--muted-foreground)_65%,transparent)] dark:bg-card [&_[data-slot=input-group-control]]:placeholder:text-secondary-foreground'
+            : undefined
         }
       >
         {/* Espaços iguais em todas as buscas (páginas, cabeçalho e Área de trabalho, desde 28/11/2026): 12 px da borda até
