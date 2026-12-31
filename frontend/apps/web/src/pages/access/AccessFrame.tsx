@@ -4,12 +4,11 @@ import { Link } from 'react-router-dom';
 import { Button, Logo, Spinner } from '@orvya/ui';
 import { Check, ChevronRight } from '@orvya/ui/icons';
 import { siteUrl } from '@/lib/siteLinks';
-import { AccessSocial } from './AccessSocial';
 import './access.css';
 
 /**
  * Página de acesso (31/12/2026, pedido do dono): no centro, a marca, o cartão, com o caminho para a outra tela abaixo do
- * título (`AccessAlt`), e a assinatura; embaixo, as redes sociais (`AccessSocial`), menos na instalação (`xwide`).
+ * título (`AccessAlt`), e a assinatura.
  * `brand` diz para onde a marca leva: o login (telas públicas), o app (configuração inicial) ou lugar nenhum; sem ele, o
  * site.
  */
@@ -46,7 +45,6 @@ export function AccessPage({
             <AccessFooter legal={legal} />
           </div>
         </main>
-        {size === 'base' && <AccessSocial />}
       </div>
     </div>
   );

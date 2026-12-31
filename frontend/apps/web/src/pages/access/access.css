@@ -1,8 +1,7 @@
 /*
  * Telas de acesso (entrar, criar conta, recuperar a senha, convite, configuração inicial, instalação e páginas fora do
  * app): fundo branco e, no centro, a coluna de 412 px com a marca, o cartão (cantos de 16 px, respiro de 24 px, 16 no
- * celular) e a assinatura; embaixo, as redes sociais. Campos, botões, avisos, fonte e cores são os mesmos das telas
- * internas.
+ * celular) e a assinatura. Campos, botões, avisos, fonte e cores são os mesmos das telas internas.
  */
 .access-page {
   display: flex;
@@ -96,40 +95,6 @@
   .access-card {
     padding: 1rem;
   }
-}
-
-/* Redes sociais no centro do rodapé da página. */
-.access-social-links {
-  flex: none;
-  padding: 0.5rem 1rem 1.5rem;
-}
-.access-social-links ul {
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.access-social-links a {
-  display: grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border-radius: 999px;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
-}
-.access-social-links a:hover {
-  background: var(--identity-captain-900);
-  color: var(--identity-primary-foreground);
-}
-.access-social-links a:focus-visible {
-  outline: 1px solid var(--focus-outline);
-  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 /* Andamento da instalação: "Etapa 2 de 6" e um traço fino por etapa. */
@@ -992,8 +957,5 @@ html[data-access-page] {
   }
   .access-column .access-footer > span {
     display: none;
-  }
-  .access-social-links {
-    padding-block: 0.25rem 0.5rem;
   }
 }

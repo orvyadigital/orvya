@@ -169,7 +169,9 @@ it('cria a conta em etapas e segue para a configuração inicial com a OAB do si
   fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
-  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), { target: { value: '45999991234' } });
+  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), {
+    target: { value: '45999991234' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'De 51 a 150 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'Senha@2026' } });
@@ -235,13 +237,17 @@ it('celular recusado pela API volta à etapa da identidade com o aviso', async (
   fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
     target: { value: 'mariana@example.com' },
   });
-  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), { target: { value: '45999991234' } });
+  fireEvent.change(screen.getByLabelText(/^Qual seu celular com DDD\?/), {
+    target: { value: '45999991234' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Até 50 processos' }));
   fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'abc123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Começar meu teste grátis' }));
   expect(await screen.findByText('Informe um celular válido com DDD, como (45) 99999-9999.')).toBeTruthy();
-  expect((screen.getByLabelText(/^Qual seu celular com DDD\?/) as HTMLInputElement).value).toBe('(45) 99999-1234');
+  expect((screen.getByLabelText(/^Qual seu celular com DDD\?/) as HTMLInputElement).value).toBe(
+    '(45) 99999-1234',
+  );
 });
 
 it('celular em branco não vai no cadastro e o número digitado torto trava antes do envio', async () => {
@@ -297,17 +303,15 @@ it('Microsoft aparece no login e no cadastro só com o aplicativo configurado', 
   expect(signup.getAttribute('href')).toContain('purpose=SIGNUP');
 });
 
-it.each(['/login', '/signup', '/forgot-password'])('%s traz as redes sociais no rodapé, sem a imagem ao lado', async (path) => {
-  open(path);
-  const social = await screen.findByRole('navigation', { name: 'Orvya nas redes sociais' });
-  expect([...social.querySelectorAll('a')].map((link) => link.getAttribute('aria-label'))).toEqual([
-    'Orvya no WhatsApp',
-    'Orvya no Instagram',
-    'Orvya no Facebook',
-    'Orvya no YouTube',
-  ]);
-  expect(screen.queryByRole('complementary')).toBeNull();
-});
+it.each(['/login', '/signup', '/forgot-password'])(
+  '%s não traz redes sociais nem a imagem ao lado',
+  async (path) => {
+    open(path);
+    expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Orvya no / })).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
+  },
+);
 
 it('cadastro desligado mostra o aviso e o caminho do login', async () => {
   settings = { ...settings, signupEnabled: false };
