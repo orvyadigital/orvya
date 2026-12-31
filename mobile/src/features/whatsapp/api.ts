@@ -71,6 +71,10 @@ export const useConversations = (filters: ListFilters, enabled = true) =>
     enabled,
   });
 
+/** Começa a conversa com um telefone, ou devolve a que já existe com ele. */
+export const startConversation = (body: { connectionId: string; phone: string; contactId?: string | null }) =>
+  api.post<ConversationDetail>('/whatsapp/conversations', body);
+
 export function useConversation(id: string) {
   return useQuery({
     queryKey: keys.detail(id),

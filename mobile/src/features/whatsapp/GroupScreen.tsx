@@ -21,7 +21,7 @@ import { appendFile, pickPhotos, takePhoto, type PickedFile } from '@/lib/files'
 import { date } from '@/lib/format';
 import { colors, size, space } from '@/theme';
 import { AddPeopleSheet } from './AddPeopleSheet';
-import { keys, refreshConversations, useWhatsAppSummary } from './api';
+import { keys, refreshConversations, startConversation, useWhatsAppSummary } from './api';
 import { ContactAvatar, PersonAvatar } from './ContactAvatar';
 import { AssignRows, CareGroups, MatterGroup, MuteRow } from './ConversationCare';
 import { FormattedText } from './FormattedText';
@@ -39,7 +39,6 @@ import {
   type Participant,
 } from './groups';
 import { ActionRow, InfoGroup, InfoHead, InfoScreen, InfoTiles, Note, PersonRow } from './InfoParts';
-import { startConversation } from './NewConversationSheet';
 import type { ConversationDetail } from './types';
 import { useConversationActions } from './useConversationActions';
 

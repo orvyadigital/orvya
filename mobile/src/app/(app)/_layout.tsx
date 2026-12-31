@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { AreaScreen, backOptions, HeaderButton, modalOptions, stackHeaderOptions } from '@/components/Header';
 import { FloatingSpace } from '@/components/FloatingSpace';
 import { DockedMenu } from '@/components/SideDrawer';
@@ -17,11 +17,14 @@ import { useLayout } from '@/theme';
 
 export const unstable_settings = { anchor: '(abas)' };
 
-const isSheet = (route: string) => route.includes('(folha)');
+/** Folha no iPhone e tela inteira no Android, como em cada WhatsApp. */
+const NEW_CHAT = 'conversas/nova';
+const isSheet = (route: string) => route.includes('(folha)') || (route === NEW_CHAT && Platform.OS === 'ios');
 const isFullScreen = (route: string) => route.includes('(cheia)');
 const isModal = (route: string) => isSheet(route) || isFullScreen(route);
 /** Telas com a própria caixa ou o teclado embaixo, sem o botão do Orvya IA. As abas põem o delas, acima da barra. */
-const NO_BUTTON = /^(\(abas\)|assistente\/.*|conversas\/\[id\]\/index|conversas\/\[id\]|busca)$/;
+const NO_BUTTON =
+  /^(\(abas\)|assistente\/.*|conversas\/\[id\]\/index|conversas\/\[id\]|conversas\/nova|busca)$/;
 const AREA_SCREENS = new Set<string>(MENU_AREAS.flatMap((area) => [area, `${area}/index`]));
 const isArea = (route: string) => AREA_SCREENS.has(route);
 

@@ -7,6 +7,7 @@ import {
   StyleSheet,
   View,
   type FlatListProps,
+  type SectionListProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -391,6 +392,7 @@ export function GroupedList<T extends { id: string }>({
   more,
   footer,
   ref,
+  ...props
 }: ListBase & {
   sections: ListSection<T>[];
   renderItem: (item: T, section: ListSection<T>) => ReactElement;
@@ -404,7 +406,14 @@ export function GroupedList<T extends { id: string }>({
   footer?: ReactElement;
   /** Para rolar a lista de fora (ex.: `useScrollToTop`, na abertura de uma aba). */
   ref?: Ref<ComponentRef<typeof SectionList>>;
-}) {
+} & Pick<
+    SectionListProps<T, ListSection<T>>,
+    | 'automaticallyAdjustKeyboardInsets'
+    | 'getItemLayout'
+    | 'keyboardDismissMode'
+    | 'refreshControl'
+    | 'stickySectionHeadersEnabled'
+  >) {
   const bottom = useBottomSpace();
   const room = useFloatingRoom();
   const scrolled = useFloatingScroll();
@@ -457,6 +466,7 @@ export function GroupedList<T extends { id: string }>({
           {footer}
         </View>
       }
+      {...props}
     />
   );
 }

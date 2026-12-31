@@ -4,6 +4,7 @@ import {
   StyleSheet,
   TextInput,
   View,
+  type KeyboardTypeOptions,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
@@ -386,8 +387,11 @@ export function SearchField({
   value,
   onSearch,
   label = 'Pesquisar',
+  placeholder,
+  keyboardType,
   autoFocus,
   onFocus,
+  onBlur,
   style,
 }: {
   /** Termo aplicado. */
@@ -395,8 +399,12 @@ export function SearchField({
   onSearch: (term: string) => void;
   /** O que se pesquisa, para o VoiceOver (ex.: "Pesquisar contatos"). Na tela, todas dizem só "Pesquisar". */
   label?: string;
+  /** No lugar de "Pesquisar", quando a pessoa precisa saber o que vale digitar (ex.: um número). Vem com a lupa. */
+  placeholder?: string;
+  keyboardType?: KeyboardTypeOptions;
   autoFocus?: boolean;
   onFocus?: () => void;
+  onBlur?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
   const [text, setText] = useState(value);
@@ -424,17 +432,19 @@ export function SearchField({
   // Sobre o branco, em que uma pílula branca sumiria, ela é a do iOS: cinza, com a lupa.
   const onWhite = useOnBlock();
   const fill = useFill();
+  const lens = onWhite || !!placeholder;
   return (
     <Glass
       inline
-      style={[styles.search, onWhite && [styles.searchOnWhite, { backgroundColor: fill }], style]}
+      style={[styles.search, lens && styles.searchWithLens, onWhite && { backgroundColor: fill }, style]}
     >
-      {onWhite && <Icon name="search-field" color={colors.muted} />}
+      {lens && <Icon name="search-field" color={colors.muted} />}
       <TextInput
         testID="pesquisa"
         accessibilityLabel={label}
         accessibilityRole="search"
-        placeholder="Pesquisar"
+        placeholder={placeholder ?? 'Pesquisar'}
+        keyboardType={keyboardType}
         placeholderTextColor={colors.muted}
         selectionColor={colors.link}
         maxFontSizeMultiplier={1.3}
@@ -450,7 +460,10 @@ export function SearchField({
         }}
         onSubmitEditing={() => commit(text)}
         onFocus={onFocus}
-        onBlur={() => commit(text)}
+        onBlur={() => {
+          commit(text);
+          onBlur?.();
+        }}
         style={styles.searchInput}
       />
       {!!text && (
@@ -640,7 +653,7 @@ const styles = StyleSheet.create({
     paddingLeft: space.lg,
     borderRadius: sizes.control / 2,
   },
-  searchOnWhite: { paddingLeft: space.md },
+  searchWithLens: { paddingLeft: space.md },
   searchInput: {
     flex: 1,
     minWidth: 0,

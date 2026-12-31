@@ -66,6 +66,8 @@ const BLOCKS: { kind: BlockStyle; icon: IconName; label: string }[] = [
   { kind: 'quote', icon: 'quote', label: 'Citação' },
 ];
 
+const ENTER_MS = 600;
+
 /**
  * Caixa da conversa, como a do WhatsApp Business nos dois sistemas: o "+" solto à esquerda, o campo em pílula no meio e, fora
  * dele, a câmera e o microfone redondo. Com texto, a câmera sai e o microfone vira o enviar. O "+" troca o teclado pelo painel
@@ -80,6 +82,7 @@ export function Composer({
   onTemplate,
   stage,
   panel,
+  writing,
 }: {
   conversation: ConversationDetail;
   replyTo: Message | null;
@@ -92,6 +95,8 @@ export function Composer({
   stage: Stage;
   /** O painel do "+", que sobe a caixa e as mensagens. */
   panel: AttachPanelState;
+  /** Quem acabou de começar a conversa já quer escrever: o teclado sobe sozinho. */
+  writing?: boolean;
 }) {
   const { id, group } = conversation;
   const client = useQueryClient();
@@ -158,6 +163,13 @@ export function Composer({
   useEffect(() => {
     if (quotedId) input.current?.focus();
   }, [quotedId]);
+
+  useEffect(() => {
+    if (!writing) return;
+    // Só depois que a tela entrou: antes, o iPhone interromperia a animação dela.
+    const entered = setTimeout(() => input.current?.focus(), ENTER_MS);
+    return () => clearTimeout(entered);
+  }, [writing]);
 
   const place = (next: string, select: Selection) => {
     setText(next);

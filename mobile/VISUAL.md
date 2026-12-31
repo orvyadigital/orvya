@@ -167,6 +167,12 @@ uma mensagem a põe em destaque com o menu; no Android, começa a seleção, com
   arquivar; até o fim, faz a ação da ponta. A linha segue o dedo e só uma fica aberta (`SwipeRow`): rolar a fecha.
 - **Pesquisa:** ao tocar no campo, o título sai, um X redondo aparece ao lado e as conversas procuradas há pouco ficam à mão
   (`RecentSearches`). Elas ficam só na memória: nome de cliente não é gravado no aparelho.
+- **Nova conversa** (`NewConversationScreen`): no iPhone, uma folha com o título no centro e o X à direita; ao tocar na pesquisa, ela
+  sobe para o lugar do título, e o teclado continua aberto ao rolar. No Android, uma tela inteira com o voltar, o total de contatos
+  e a lupa, que abre o campo com a tecla de trocar letras por números. Nos dois: "Novo grupo" e "Novo contato", quatro contatos
+  frequentes e os contatos em ordem alfabética, no iPhone com um cartão por letra e as letras na margem (`LetterIndex`). As linhas
+  têm altura fixa, para a letra tocada ser alcançada. Tocar num contato já abre a conversa, com o teclado. Um número que não é de
+  ninguém ganha a linha "Conversar", e "Mais" leva ao cadastro com ele preenchido.
 - **Ícones:** os do WhatsApp são da Meta, e os do app são desenhos próprios no mesmo estilo ou do Material, em `APP_ICONS`. Cheios
   em tocar, pausar, microfone, enviar, encaminhar direto, nas opções do "+", nas ações de arrastar e nas marcas da lista; em
   traço, na câmera da caixa e nos botões das barras.

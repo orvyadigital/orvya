@@ -22,6 +22,7 @@ export function NewGroupSheet({
   connectionId: preferred,
   people,
   onClose,
+  onClosed,
   onOpen,
 }: {
   open: boolean;
@@ -31,6 +32,8 @@ export function NewGroupSheet({
   /** Já escolhidas: "Criar grupo com…". */
   people?: Person[];
   onClose: () => void;
+  /** Depois que a folha saiu da tela. */
+  onClosed?: () => void;
   onOpen: (id: string) => void;
 }) {
   const client = useQueryClient();
@@ -77,6 +80,7 @@ export function NewGroupSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      onClosed={onClosed}
       locked={create.isPending}
       tall
       title={naming ? 'Novo grupo' : 'Adicionar membros'}

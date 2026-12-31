@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { ANA, PADARIA } from '../dados/contatos';
-import { fireEvent, openScreen, person, Refusal, screen, server, waitFor } from '../telas';
+import { act, fireEvent, openScreen, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
 import { EditContactScreen, NewContactScreen } from '@/features/contatos/formulario/ContactFormScreen';
 import { confirm, confirmDiscard } from '@/lib/dialogs';
 
@@ -50,6 +50,21 @@ const choose = async (field: string, option: string, index = 0) => {
 beforeEach(() => jest.clearAllMocks());
 
 describe('adicionar contato', () => {
+  test('aberto pela nova conversa, vem com o número digitado e volta para ela', async () => {
+    await openScreen(
+      '/agenda',
+      { _layout: Stack as ComponentType, 'contatos/novo': NewContactScreen },
+      { 'GET /contacts/duplicates': [], 'POST /contacts': { ...ANA, id: 'c-novo' } },
+      { others },
+    );
+    await act(async () => void testRouter.push('/contatos/novo?de=conversa&telefone=(45)%2099999-0000'));
+    expect(await screen.findByDisplayValue('(45) 99999-0000')).toBeTruthy();
+    await write('Nome', 'Ana Souza Lima');
+    await save();
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
+    expect(body('POST /contacts')).toMatchObject({ phones: [{ number: '(45) 99999-0000' }] });
+  });
+
   test('pessoa física: máscaras, linhas em branco de fora, e a ficha nova aberta em seguida', async () => {
     await openNew();
     expect(await screen.findByText('Identificação')).toBeTruthy();

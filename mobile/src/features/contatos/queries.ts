@@ -3,17 +3,18 @@ import { api } from '@/lib/api';
 import { useCursorList, type CursorPage } from '@/lib/lists';
 import { usePerms } from '@/lib/auth';
 import { useRefreshAreas } from '@/lib/refresh';
-import { queryOf, type ContactFilters } from './filters';
+import { NO_FILTERS, queryOf, type ContactFilters } from './filters';
 import { findByChannel } from './find';
 import type { ContactPeek, TimelineItem, TimelinePage, TimelineType } from './overview';
 import type { Contact, ContactListItem, ContactNotification, ContactsPage, ContactSummary } from './types';
 
-async function fetchContacts(filters: ContactFilters, cursor: string | undefined, signal: AbortSignal) {
-  const page = await api.get<ContactsPage>(
-    '/contacts',
-    { ...queryOf(filters), limit: 30, cursor },
-    { signal },
-  );
+async function fetchContacts(
+  filters: ContactFilters,
+  cursor: string | undefined,
+  signal: AbortSignal,
+  limit = 30,
+) {
+  const page = await api.get<ContactsPage>('/contacts', { ...queryOf(filters), limit, cursor }, { signal });
   if (page.items.length || cursor) return page;
   // Nada pelo nome: o texto pode ser um telefone ou um e-mail colado. Os outros filtros continuam valendo.
   const ids = (await findByChannel(filters.q, signal)).map(({ id }) => id);
@@ -28,6 +29,16 @@ export function useContacts(filters: ContactFilters, enabled = true) {
     enabled,
   });
 }
+
+/**
+ * Os contatos em ordem alfabética, para escolher com quem falar. As páginas são maiores: a letra tocada no índice pode estar
+ * no fim da lista.
+ */
+export const useContactBook = (q: string) =>
+  useCursorList<ContactListItem, ContactsPage>({
+    queryKey: ['contacts', 'book', q],
+    fetchPage: (cursor, signal) => fetchContacts({ ...NO_FILTERS, q }, cursor, signal, cursor ? 200 : 60),
+  });
 
 export const contactKey = (id: string) => ['contacts', 'detail', id];
 

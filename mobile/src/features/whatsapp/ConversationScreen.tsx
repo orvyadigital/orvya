@@ -155,6 +155,7 @@ function Conversation({
   summary: Summary;
 }) {
   const { id, name, isGroup, group } = conversation;
+  const writing = useLocalSearchParams<{ escrever?: string }>().escrever === '1';
   const client = useQueryClient();
   const toast = useToast();
   const perms = usePerms();
@@ -710,6 +711,7 @@ function Conversation({
                     replyTo={replyTo}
                     onReplyDone={() => setReplyTo(null)}
                     panel={panel}
+                    writing={writing && !staged}
                     canSuggest={
                       summary.ai &&
                       loaded &&

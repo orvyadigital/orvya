@@ -27,10 +27,7 @@ import { colors, floatingShadow, space } from '@/theme';
 import { refreshConversations, useConversations, useWhatsAppSummary } from './api';
 import { ConversationRow } from './ConversationRow';
 import { ArchivedRow, FilterPills, LargeTitle, RecentSearches, SmallTitle } from './ConversationsTop';
-import { hasGroups } from './groups';
 import { boxCount, BOXES, boxesOf, canSend, isUnread, type ListBox } from './labels';
-import { NewConversationSheet } from './NewConversationSheet';
-import { NewGroupSheet } from './NewGroupSheet';
 import type { Conversation, Summary } from './types';
 import { useConversationActions } from './useConversationActions';
 
@@ -42,6 +39,7 @@ const TITLE_GONE = 36;
 const FAB = 56;
 const ALL_NUMBERS = 'Todos os números';
 const open = (id: string) => router.push(`/conversas/${id}` as Href);
+const startNew = () => router.push('/conversas/nova' as Href);
 const back = () => floatingIcons([{ icon: 'back', label: 'Voltar', onPress: goBack }]);
 
 /** Aba Conversas: as do WhatsApp do escritório que a pessoa atende. */
@@ -175,8 +173,6 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
   const [number, setConnectionId] = useState<string | null>(null);
   // O número escolhido pode ter sido excluído: a lista volta a mostrar todos.
   const connectionId = summary.connections.some(({ id }) => id === number) ? number : null;
-  const [starting, setStarting] = useState(false);
-  const [grouping, setGrouping] = useState(false);
   const [marked, setMarked] = useState<string[]>([]);
   const list = useConversations({
     box: tagId ? 'ALL' : box,
@@ -195,7 +191,6 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
     setMarked((now) => (now.includes(id) ? now.filter((other) => other !== id) : [...now, id]));
 
   const many = summary.connections.length > 1;
-  const canGroup = summary.connections.some((connection) => canSend(connection) && hasGroups(connection));
   const canCreate =
     !archived && !perms.readOnly && perms.can('records.create') && summary.connections.some(canSend);
   // Uma API anterior não manda as listas.
@@ -329,9 +324,7 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
           selecting
             ? selectionBar()
             : canCreate &&
-              !ANDROID && (
-                <IconButton icon="plus" inverse label="Nova conversa" onPress={() => setStarting(true)} />
-              )
+              !ANDROID && <IconButton icon="plus" inverse label="Nova conversa" onPress={startNew} />
         }
       />
       <PagedList
@@ -423,27 +416,12 @@ function Inbox({ summary, archived }: { summary: Summary; archived?: boolean }) 
           <PressScale
             accessibilityRole="button"
             accessibilityLabel="Nova conversa"
-            onPress={() => setStarting(true)}
+            onPress={startNew}
             style={styles.fabButton}
           >
             <Icon name="comment-plus" size="button" color={colors.inverse} />
           </PressScale>
         </View>
-      )}
-      <NewConversationSheet
-        open={starting}
-        connections={summary.connections}
-        onClose={() => setStarting(false)}
-        onOpen={open}
-        onGroup={canGroup ? () => setGrouping(true) : undefined}
-      />
-      {canGroup && (
-        <NewGroupSheet
-          open={grouping}
-          connections={summary.connections}
-          onClose={() => setGrouping(false)}
-          onOpen={open}
-        />
       )}
       {actions.sheet}
     </View>

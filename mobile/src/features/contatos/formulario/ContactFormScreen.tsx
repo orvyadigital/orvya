@@ -23,12 +23,22 @@ import { CompanyIdentity, FormText, PersonIdentity, type DocumentKind } from './
 import { OptionalSections } from './OptionalSections';
 import { checkContact, companyWithCpf, invalidLabels, valuesOf } from './values';
 
-/** "Adicionar contato". `?nome=` e `?cliente=1` já vêm preenchidos por quem abriu o formulário. */
+/** "Adicionar contato". `?nome=`, `?telefone=` e `?cliente=1` já vêm preenchidos por quem abriu o formulário. */
 export function NewContactScreen() {
-  const { nome, cliente } = useLocalSearchParams<{ nome?: string; cliente?: string }>();
+  const { nome, telefone, cliente, de } =
+    useLocalSearchParams<Partial<Record<'nome' | 'telefone' | 'cliente' | 'de', string>>>();
   const perms = usePerms();
   if (perms.readOnly) return <ReadOnlyForm cards title="Adicionar contato" />;
-  return <ContactFormScreen initial={{ name: nome ?? '', isClient: cliente === '1' }} />;
+  return (
+    <ContactFormScreen
+      initial={{
+        name: nome ?? '',
+        isClient: cliente === '1',
+        phones: telefone ? [{ number: telefone }] : [],
+      }}
+      fromChat={de === 'conversa'}
+    />
+  );
 }
 
 /**
@@ -116,6 +126,8 @@ function ContactFormScreen({
     });
     client.setQueryData<Contact>(contactKey(contact.id), contact);
     done('Contato salvo.');
+    // Na nova conversa do WhatsApp, a pessoa volta à lista, onde ele já aparece.
+    if (fromChat) return true;
     return () => router.replace(`/contatos/${contact.id}` as Href);
   };
 

@@ -14,10 +14,9 @@ import type { ContactListItem } from '@/features/contatos/types';
 import { whatsAppNumber } from '@/features/mensagens/whatsapp';
 import { ApiError } from '@/lib/errors';
 import { colors, space } from '@/theme';
-import { useConversations } from './api';
+import { startConversation, useConversations } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { canSend } from './labels';
-import { startConversation } from './NewConversationSheet';
 import type { Conversation, Summary } from './types';
 
 export interface Picking {

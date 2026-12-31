@@ -8,10 +8,9 @@ import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { ApiError } from '@/lib/errors';
 import { openHref } from '@/lib/links';
-import { keys, useWhatsAppSummary } from './api';
+import { keys, startConversation, useWhatsAppSummary } from './api';
 import { fillDraft } from './drafts';
 import { canSend } from './labels';
-import { startConversation } from './NewConversationSheet';
 import { PickConversationSheet, type Picking } from './PickConversationSheet';
 import type { Conversation, Summary } from './types';
 
