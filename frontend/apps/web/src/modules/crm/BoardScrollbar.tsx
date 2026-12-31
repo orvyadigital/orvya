@@ -19,8 +19,8 @@ function read(board: HTMLElement): Position | null {
 }
 
 /**
- * Barra de rolagem do quadro (31/12/2026, pedido do dono), só do Kanban: o trilho com a parte que se arrasta e, nas pontas, os
- * botões que andam uma coluna. Fica sempre à vista e só some quando todas as colunas cabem na tela. O quadro continua rolando
+ * Barra de rolagem do quadro (31/12/2026, pedido do dono), só do Kanban: uma cápsula só, com a parte que se arrasta em azul
+ * primário e, nas pontas, as setas que andam uma coluna. Fica sempre à vista e só some quando todas as colunas cabem na tela. O quadro continua rolando
  * pelo toque, pela roda do mouse e pelo teclado; a barra do navegador fica escondida nele.
  */
 export function BoardScrollbar({
@@ -96,6 +96,7 @@ export function BoardScrollbar({
     const end = direction === 1 ? position.progress >= 0.999 : position.progress <= 0.001;
     return (
       <CircleIconButton
+        plain
         size="icon-xs"
         label={direction === 1 ? 'Próxima coluna' : 'Coluna anterior'}
         // Na ponta, o botão continua com o foco do teclado.
@@ -109,9 +110,9 @@ export function BoardScrollbar({
   };
 
   return (
-    <div className="flex shrink-0 items-center gap-3 pt-3">
+    <div className="mt-3 flex shrink-0 items-center gap-1 rounded-full bg-muted">
       {arrow(-1)}
-      {/* O trilho tem 8 px, e a área que recebe o ponteiro, 28. Pelo teclado, o quadro rola com as setas ou por estes botões. */}
+      {/* A parte que se arrasta tem 8 px, e a área que recebe o ponteiro, 28. Pelo teclado, o quadro rola com as setas ou por estes botões. */}
       <div
         ref={track}
         aria-hidden
@@ -123,12 +124,12 @@ export function BoardScrollbar({
         onPointerCancel={release}
         onLostPointerCapture={release}
       >
-        <div className="h-2 w-full rounded-full bg-muted" />
         <div
           ref={thumb}
           className={cn(
-            'absolute h-2 rounded-full transition-colors',
-            dragging ? 'bg-primary' : 'bg-foreground/30 group-hover/track:bg-primary/70',
+            'absolute h-2 rounded-full bg-primary transition-[height]',
+            // Engrossa um pouco com o ponteiro na barra e durante o arraste.
+            dragging ? 'h-3' : 'group-hover/track:h-3',
           )}
           style={{ width, left: `calc((100% - ${width}) * ${position.progress})` }}
         />
