@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { BackLink, Badge, Icon, PageHeader, Skeleton } from '@orvya/ui';
+import { BackLink, Badge, Icon, PageHeader, Panel, Skeleton } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import { usePerms } from '@/lib/auth';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
 import { useCaptainStatus } from '@/modules/captain/api';
@@ -20,8 +21,15 @@ import { CalendarSettings } from '@/modules/profile/calendars';
 import { useConnections, useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { WhatsAppSettings } from '@/modules/whatsapp/WhatsAppSettings';
 import { ChargesPanel, accountProvider } from './ChargesPanel';
-import { INTEGRATIONS_PATH, useIntegrations, type IntegrationKey } from './catalog';
-import { IntegrationCard, IntegrationMark, type IntegrationStatus as Status } from './IntegrationCard';
+import {
+  INTEGRATIONS_PATH,
+  integrationHref,
+  useIntegrations,
+  type Integration,
+  type IntegrationKey,
+} from './catalog';
+
+type Status = { tone: 'success' | 'warning' | 'danger'; label: string } | null;
 
 const SETTINGS: Record<IntegrationKey, ReactNode> = {
   whatsapp: <WhatsAppSettings />,
@@ -103,6 +111,62 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
   };
 }
 
+/** O logo, sem quadro em volta, o mesmo no card e no título da página da integração. */
+const Mark = ({ children }: { children: ReactNode }) => (
+  <span
+    aria-hidden
+    className="grid shrink-0 place-items-center text-primary [&_:is(svg,[data-symbol])]:size-6"
+  >
+    {children}
+  </span>
+);
+
+/**
+ * O card inteiro abre a integração. O título fica ao lado do logo (31/12/2026, pedido do dono). Conectada: borda e conector no
+ * verde brilhante, o mesmo do número de WhatsApp conectado, sem selo, e fundo verde bem claro, mais forte no hover; a situação
+ * segue para os leitores de tela. Sem conexão: conector riscado em cinza claro. O que pede atenção continua escrito, no lugar
+ * do conector, e, sem espaço na linha, desce. Nos dois casos, hover cinza claro.
+ */
+function IntegrationCard({ item, status }: { item: Integration; status: Status }) {
+  const connected = status?.tone === 'success';
+  return (
+    <Panel
+      as="article"
+      className={cn(
+        'relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
+        connected ? 'border-whatsapp bg-success-soft/40 hover:bg-success-soft' : 'hover:bg-muted',
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-center gap-3">
+          <Mark>{item.icon}</Mark>
+          <h3 className="m-0 min-w-0 text-base font-medium">
+            <Link
+              to={integrationHref(item.key)}
+              className="text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-2xl"
+            >
+              {item.label}
+            </Link>
+          </h3>
+        </div>
+        {connected ? (
+          <>
+            <span className="sr-only">{status?.label}</span>
+            <Icon name="plug" size="lg" className="shrink-0 text-whatsapp" />
+          </>
+        ) : status ? (
+          <Badge status tone={status.tone}>
+            {status.label}
+          </Badge>
+        ) : (
+          <Icon name="plug-slash" size="lg" className="shrink-0 text-neutral-400 dark:text-neutral-600" />
+        )}
+      </div>
+      <p className="m-0 text-sm text-muted-foreground">{item.description}</p>
+    </Panel>
+  );
+}
+
 /**
  * Integrações (Configurações › Integrações): uma página com um card por integração (31/12/2026, pedido do dono; antes,
  * subitens do menu). O card abre as configurações dela (`/app/integrations/<item>`), com a volta para os cards.
@@ -132,7 +196,7 @@ export default function IntegrationsPage() {
           {current ? (
             <>
               <div className="mb-6 flex items-center gap-3">
-                <IntegrationMark>{current.icon}</IntegrationMark>
+                <Mark>{current.icon}</Mark>
                 <div className="min-w-0 flex-1">
                   <h2 className="section-page-title">{current.label}</h2>
                   <p className="m-0 text-sm text-muted-foreground">{current.description}</p>

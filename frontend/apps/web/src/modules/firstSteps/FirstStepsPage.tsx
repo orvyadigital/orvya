@@ -6,7 +6,7 @@ import { APP_NAV_ICONS } from '@/layouts/navIcons';
 import { usePerms } from '@/lib/auth';
 import { useCaptainStatus } from '@/modules/captain/api';
 import { AssistantMark, useIaName } from '@/modules/captain/brand';
-import type { DriveKey } from '@/modules/drive/formats';
+import { DRIVE_SERVICES } from '@/modules/drive/services';
 import { AccessRow } from '@/modules/profile/AccessRow';
 import {
   useFirstStepsAvailable,
@@ -15,7 +15,7 @@ import {
   useFirstStepsSummary,
   useHiddenPiece,
 } from './api';
-import { ConnectCloud } from './ConnectCloud';
+import { ConnectServices } from './ConnectServices';
 import { GROUPS, STEPS, type ListStepKey } from './steps';
 import { useOpenStep } from './useOpenStep';
 import './firstSteps.css';
@@ -120,7 +120,7 @@ function KeepExploring() {
 
 /**
  * Primeiros passos (docs/modulos/primeiros-passos.md): tudo o que vale a pena deixar pronto, numa coluna de leitura, com as
- * nuvens na frente e só com os componentes do app. O app abre aqui enquanto nenhum foi começado (AppEntry.tsx). Cada passo
+ * conexões na frente e só com os componentes do app. O app abre aqui enquanto nenhum foi começado (AppEntry.tsx). Cada passo
  * se marca sozinho pela situação da conta. Continua no menu do perfil depois de ocultado o cartão do menu lateral.
  */
 export default function FirstStepsPage() {
@@ -134,11 +134,12 @@ export default function FirstStepsPage() {
   if (!page.data) return <PageLoading />;
 
   const { groups } = page.data;
-  const finished = groups.every((group) => group.steps.every((step) => step.done));
-  const clouds = (groups.find(({ key }) => key === 'connect')?.steps ?? []) as {
-    key: DriveKey;
-    done: boolean;
-  }[];
+  // Das nuvens, basta uma; o resto, tudo.
+  const steps = groups.flatMap((group) => group.steps);
+  const clouds = steps.filter(({ key }) => key in DRIVE_SERVICES);
+  const finished =
+    steps.every((step) => step.done || clouds.includes(step)) &&
+    (!clouds.length || clouds.some((step) => step.done));
   // O X do cartão o ocultou, e ainda há passo nele: só daqui ele volta.
   const canShow = hidden && !!card && card.done < card.total;
   return (
@@ -175,7 +176,7 @@ export default function FirstStepsPage() {
           </>
         }
       />
-      {clouds.length > 0 && <ConnectCloud clouds={clouds} />}
+      <ConnectServices />
       {groups
         .filter(({ key }) => key !== 'connect')
         .map(({ key, steps }) => (

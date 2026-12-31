@@ -21,7 +21,7 @@ import { addDaysIso, plural, todayIso } from '@/lib/format';
 import { cn } from '@orvya/ui/lib/utils';
 import { useMe, usePerms } from '@/lib/auth';
 import { dayLabel, useGreeting } from '@/lib/greeting';
-import { HomeConnectCloud } from '@/modules/firstSteps/ConnectCloud';
+import { HomeConnectServices } from '@/modules/firstSteps/ConnectServices';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
 import { HomeBlocksModal } from './HomeBlocksModal';
@@ -428,7 +428,7 @@ export function WorkspaceOverview({
             </CircleIconButton>
           </div>
         }
-        lead={<HomeConnectCloud />}
+        lead={<HomeConnectServices />}
         blocks={{
           // Só ao lado do conteúdo: sozinha na linha, a lateral ocupa a largura toda e os cards são os de sempre.
           summary: <SummaryCards rail={layout.side.includes('summary') && layout.main.length > 0} />,

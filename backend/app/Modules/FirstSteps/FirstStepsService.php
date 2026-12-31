@@ -41,9 +41,9 @@ class FirstStepsService
 
     /** Os da página, por assunto. */
     public const PAGE = [
-        'connect' => ['google-drive', 'onedrive', 'dropbox', 'box'],
+        'connect' => ['google-drive', 'onedrive', 'dropbox', 'box', 'whatsapp', 'charges'],
         'start' => ['matters', 'contacts', 'activity', 'publications'],
-        'prepare' => ['whatsapp', 'odsign', 'charges', 'team'],
+        'prepare' => ['odsign', 'team'],
         'account' => ['phone', 'photo'],
     ];
 
