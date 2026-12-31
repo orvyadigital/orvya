@@ -577,8 +577,9 @@ export function MainNavigation() {
   );
   const renderNavGroup = (group: NavGroup) => {
     const visible = group.items.filter(shown);
-    // Grupo só com páginas que a pessoa não acessa não aparece; o vazio fica, para receber itens.
-    if (!visible.length && (group.items.length || iconOnly)) return null;
+    // Sem nenhum item fixado, o título também sai (31/12/2026, pedido do dono); o grupo segue em "Mover para" e em
+    // "Personalizar menu".
+    if (!visible.length) return null;
     // Recolhido, segue à vista só a página aberta. No menu recuado, sem os títulos, aparecem todos.
     const keys = group.closed && !iconOnly ? visible.filter((key) => isCurrent(items[key])) : visible;
     const waiting = group.closed
@@ -640,7 +641,7 @@ export function MainNavigation() {
         <Icon
           name={pinned ? 'pin' : 'pin-off'}
           aria-hidden
-          className={cn('size-4!', pinned ? 'text-primary-text' : 'text-muted-foreground')}
+          className={cn('size-4! text-foreground', pinned && '[&_svg]:fill-current')}
         />
         {text && (pinned ? 'Desafixar do menu' : 'Fixar no menu')}
       </DropdownMenuItem>
