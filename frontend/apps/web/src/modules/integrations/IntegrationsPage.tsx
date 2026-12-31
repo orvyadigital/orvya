@@ -17,13 +17,16 @@ import { usePerms } from '@/lib/auth';
 import { useAccounts, type Account } from '@/modules/financial/api';
 import { ChargeProviderSettings } from '@/modules/financial/charge-provider/ChargeProviderPage';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
+import { DriveIcon } from '@/modules/drive/DriveIcon';
+import { useDrive } from '@/modules/drive/DriveProvider';
+import { DriveSettings } from '@/modules/drive/DriveSettings';
 import { OdsignSettings } from '@/modules/odsign/OdsignSettingsPage';
 import { useOdsignConnection, useOdsignEnabled } from '@/modules/odsign/api';
 import { CalendarTab } from '@/modules/profile/ProfilePage';
 import { useConnections, useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { WhatsAppSettings } from '@/modules/whatsapp/WhatsAppSettings';
 
-type Item = 'whatsapp' | 'odsign' | 'cobrancas' | 'agenda';
+type Item = 'whatsapp' | 'odsign' | 'google-drive' | 'cobrancas' | 'agenda';
 type Status = { tone: StatusTone; label: string } | null;
 
 /** Uma frase sobre a integração escolhida, acima das configurações dela. O nome já é o título da seção (SecondarySidebar). */
@@ -117,6 +120,9 @@ export default function IntegrationsPage() {
   const odsignEnabled = useOdsignEnabled();
   const odsign = useOdsignConnection(odsignEnabled);
 
+  // Google Drive: a conta de cada pessoa.
+  const drive = useDrive();
+
   // WhatsApp do CRM: só administradores conectam números.
   const whatsappEnabled = useWhatsAppEnabled() && perms.can('admin.access');
   const numbers = useConnections(whatsappEnabled).data?.items.filter((c) => c.status !== 'DISCONNECTED');
@@ -136,6 +142,11 @@ export default function IntegrationsPage() {
         : odsign.data.status === 'ACCOUNT_INACTIVE'
           ? { tone: 'warning', label: 'Conta parada no ODSign' }
           : { tone: 'danger', label: odsign.data.statusLabel ?? 'Reconexão necessária' },
+    'google-drive': drive.status?.connected
+      ? { tone: 'success', label: 'Conectado' }
+      : drive.status?.email
+        ? { tone: 'danger', label: 'Reconexão necessária' }
+        : null,
     cobrancas: credentialed
       ? { tone: 'success', label: 'Conta credenciada' }
       : pending
@@ -158,6 +169,13 @@ export default function IntegrationsPage() {
       icon: <Icon name="file-signature" />,
       hidden: !odsignEnabled,
       status: status.odsign,
+    },
+    {
+      key: 'google-drive',
+      label: 'Google Drive',
+      icon: <DriveIcon />,
+      hidden: !drive.enabled,
+      status: status['google-drive'],
     },
     {
       key: 'cobrancas',
@@ -195,6 +213,11 @@ export default function IntegrationsPage() {
         {active === 'odsign' && (
           <Panel description="Assinatura eletrônica dos documentos do escritório.">
             <OdsignSettings />
+          </Panel>
+        )}
+        {active === 'google-drive' && (
+          <Panel description="Seus arquivos do Google Drive em todo o Orvya. Cada pessoa conecta a própria conta.">
+            <DriveSettings />
           </Panel>
         )}
         {active === 'cobrancas' && (

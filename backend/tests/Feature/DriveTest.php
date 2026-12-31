@@ -1,0 +1,174 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Core\Support\Crypto;
+use App\Models\Contact;
+use App\Models\Document;
+use App\Models\GoogleDriveConnection;
+use App\Models\GoogleDriveFolder;
+use App\Modules\Drive\DrivePlatform;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * Google Drive de cada pessoa (docs/modulos/google-drive.md): conexão por OAuth com PKCE, arquivos trazidos e guardados e a
+ * pasta dos cadastros. O Google é falso: nenhuma chamada sai do teste.
+ */
+class DriveTest extends TestCase
+{
+    /** @var array<string, array<string, mixed>> arquivos do Drive falso */
+    private array $drive = [
+        'arquivoPdf' => ['id' => 'arquivoPdf', 'name' => 'Contrato.pdf', 'mimeType' => 'application/pdf', 'size' => '9'],
+        'documentoG' => ['id' => 'documentoG', 'name' => 'Petição', 'mimeType' => 'application/vnd.google-apps.document'],
+        'pastaCliente' => ['id' => 'pastaCliente', 'name' => 'Cliente', 'mimeType' => 'application/vnd.google-apps.folder', 'webViewLink' => 'https://drive.google.com/drive/folders/pastaCliente'],
+    ];
+
+    private string $scope = DrivePlatform::SCOPE;
+
+    private bool $refreshRefused = false;
+
+    /** @var list<Request> */
+    private array $sent = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['orvya.google_drive.client_id' => 'cliente', 'orvya.google_drive.client_secret' => 'segredo', 'orvya.google_drive.api_key' => 'chave', 'orvya.google_drive.project_number' => '123456']);
+        Http::preventStrayRequests();
+        Http::fake(function (Request $r) {
+            $this->sent[] = $r;
+            $path = (string) parse_url($r->url(), PHP_URL_PATH);
+            if ($path === '/token') {
+                if ($r['grant_type'] === 'refresh_token' && $this->refreshRefused) {
+                    return Http::response(['error' => 'invalid_grant'], 400);
+                }
+
+                return Http::response(['access_token' => 'acesso', 'refresh_token' => 'renovacao', 'expires_in' => 3599, 'scope' => $this->scope]);
+            }
+            if ($path === '/revoke') {
+                return Http::response([]);
+            }
+            if ($path === '/drive/v3/about') {
+                return Http::response(['user' => ['displayName' => 'Ana', 'emailAddress' => 'ana@exemplo.com.br']]);
+            }
+            if ($path === '/upload/drive/v3/files') {
+                return Http::response([], 200, ['Location' => 'https://www.googleapis.com/upload/sessao']);
+            }
+            if ($path === '/upload/sessao') {
+                return Http::response(['id' => 'novo', 'name' => 'x', 'webViewLink' => 'https://drive.google.com/file/d/novo']);
+            }
+            if ($path === '/drive/v3/files') {
+                return Http::response(['id' => 'pastaNova', 'name' => $r['name'], 'mimeType' => $r['mimeType'], 'webViewLink' => 'https://drive.google.com/drive/folders/pastaNova']);
+            }
+            if (str_ends_with($path, '/export')) {
+                return Http::response('%PDF-1.4 x');
+            }
+            $file = $this->drive[basename($path)] ?? null;
+            if (! $file) {
+                return Http::response(['error' => ['errors' => [['reason' => 'notFound']]]], 404);
+            }
+
+            return str_contains($r->url(), 'alt=media') ? Http::response('%PDF-1.4 ') : Http::response($file);
+        });
+    }
+
+    private function connect(array $o): void
+    {
+        GoogleDriveConnection::admin()->create(['tenantId' => $o['tenant']->id, 'userId' => $o['user']->id, 'email' => 'ana@exemplo.com.br', 'refreshTokenEnc' => Crypto::encrypt('renovacao'),
+            'accessTokenEnc' => Crypto::encrypt('acesso'), 'accessTokenExpiresAt' => Carbon::now()->addHour()]);
+    }
+
+    /** @return array<string, string> */
+    private static function queryOf(string $url): array
+    {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+
+        return $q;
+    }
+
+    public function test_conecta_a_conta_da_pessoa_e_a_tentativa_vale_uma_vez(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $o['client']->get('/drive/status')->assertOk()->assertJson(['enabled' => true, 'connected' => false]);
+        $q = self::queryOf($o['client']->post('/drive/connect')->assertOk()->json('url'));
+        $this->assertSame([DrivePlatform::SCOPE, 'S256', 'offline'], [$q['scope'], $q['code_challenge_method'], $q['access_type']]);
+
+        $back = '/drive/callback?'.http_build_query(['code' => 'c', 'state' => $q['state']]);
+        $this->assertStringEndsWith('?resultado=conectado', (string) $o['client']->get($back)->headers->get('Location'));
+        $this->assertStringEndsWith('?resultado=expirado', (string) $o['client']->get($back)->headers->get('Location'));
+        $o['client']->get('/drive/status')->assertJson(['connected' => true, 'email' => 'ana@exemplo.com.br']);
+
+        $row = GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->firstOrFail();
+        $this->assertNotSame('renovacao', $row->refreshTokenEnc);
+        $token = collect($this->sent)->first(fn (Request $r) => str_ends_with($r->url(), '/token'));
+        $this->assertSame($q['code_challenge'], rtrim(strtr(base64_encode(hash('sha256', $token['code_verifier'], true)), '+/', '-_'), '='));
+    }
+
+    public function test_a_volta_de_outra_sessao_ou_sem_o_acesso_ao_drive_nao_conecta(): void
+    {
+        [$a, $b] = [$this->createTenantWithOwner(), $this->createTenantWithOwner()];
+        $state = self::queryOf($a['client']->post('/drive/connect')->json('url'))['state'];
+        $this->assertStringEndsWith('?resultado=sessao', (string) $b['client']->get("/drive/callback?code=c&state=$state")->headers->get('Location'));
+
+        $this->scope = 'openid';
+        $state = self::queryOf($a['client']->post('/drive/connect')->json('url'))['state'];
+        $this->assertStringEndsWith('?resultado=sem-acesso', (string) $a['client']->get("/drive/callback?code=c&state=$state")->headers->get('Location'));
+        $this->assertSame(0, GoogleDriveConnection::admin()->whereIn('tenantId', [$a['tenant']->id, $b['tenant']->id])->count());
+    }
+
+    public function test_traz_o_arquivo_e_converte_o_documento_do_google(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $o['client']->get('/drive/files/arquivoPdf')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_NOT_CONNECTED');
+        $this->connect($o);
+        $this->assertStringContainsString('Contrato.pdf', (string) $o['client']->get('/drive/files/arquivoPdf')->assertOk()->headers->get('Content-Disposition'));
+        $pdf = $o['client']->get('/drive/files/documentoG?format=pdf')->assertOk();
+        $this->assertStringContainsString('.pdf', (string) $pdf->headers->get('Content-Disposition'));
+        $this->assertStringContainsString(rawurlencode('application/pdf'), end($this->sent)->url());
+        $o['client']->get('/drive/files/naoExiste')->assertStatus(404);
+    }
+
+    public function test_acesso_retirado_no_google_pede_para_conectar_de_novo(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+        $this->refreshRefused = true;
+        $o['client']->post('/drive/picker')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
+        $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+    }
+
+    public function test_pasta_do_contato_e_do_escritorio_e_so_o_vinculo_sai(): void
+    {
+        [$o, $other] = [$this->createTenantWithOwner(), $this->createTenantWithOwner()];
+        $this->connect($o);
+        $contact = Contact::admin()->create(['tenantId' => $o['tenant']->id, 'kind' => 'PERSON', 'name' => 'Maria', 'createdById' => $o['user']->id]);
+        $o['client']->put('/drive/folder', ['contactId' => $contact->id, 'folderId' => 'arquivoPdf'])->assertStatus(422);
+        $o['client']->put('/drive/folder', ['contactId' => $contact->id, 'folderId' => 'pastaCliente'])->assertOk()->assertJsonPath('folder.name', 'Cliente');
+        $o['client']->put('/drive/folder', ['contactId' => $contact->id])->assertOk()->assertJsonPath('folder.name', 'Maria');
+        $this->assertSame(1, GoogleDriveFolder::admin()->where('contactId', $contact->id)->count());
+        $other['client']->get('/drive/folder?contactId='.$contact->id)->assertStatus(404);
+        $o['client']->delete('/drive/folder', ['contactId' => $contact->id])->assertOk()->assertJson(['folder' => null]);
+    }
+
+    public function test_desconectar_apaga_os_tokens(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        $o['client']->delete('/drive/connection')->assertOk()->assertJson(['connected' => false]);
+        $this->assertSame(0, GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->count());
+        $this->assertStringEndsWith('/revoke', end($this->sent)->url());
+    }
+
+    public function test_guarda_um_documento_inexistente_responde_404(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        $o['client']->post('/drive/files', ['documentId' => 'nao-existe'])->assertStatus(404);
+        $o['client']->post('/drive/files', [])->assertStatus(422);
+        $this->assertSame(0, Document::admin()->where('tenantId', $o['tenant']->id)->count());
+    }
+}

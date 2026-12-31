@@ -2,6 +2,7 @@ export * from './components/Button';
 export * from './components/CopyButton';
 export * from './components/Icon';
 export * from './components/Form';
+export * from './components/FileSources';
 export * from './components/CodeInput';
 export * from './components/SearchBox';
 export * from './components/Popover';

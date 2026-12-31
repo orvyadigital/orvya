@@ -10,6 +10,8 @@ import {
   captainConfigHref,
 } from '@/modules/captain/configLinks';
 import { useOdsignEnabled } from '@/modules/odsign/api';
+import { DriveIcon } from '@/modules/drive/DriveIcon';
+import { useDrive } from '@/modules/drive/DriveProvider';
 import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 
 /** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
@@ -34,6 +36,7 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
   const me = useMe();
   const perms = usePerms();
   const odsign = useOdsignEnabled();
+  const drive = useDrive().enabled;
   const whatsapp = useWhatsAppEnabled();
   const portal = me.features?.customerPortal !== false;
   const clients = new URLSearchParams(search).get('section') === 'clients';
@@ -71,6 +74,13 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         icon: <Icon name="file-signature" />,
         ...link('/app/integrations/odsign'),
         hidden: !odsign,
+      },
+      {
+        key: 'google-drive',
+        label: 'Google Drive',
+        icon: <DriveIcon />,
+        ...link('/app/integrations/google-drive'),
+        hidden: !drive,
       },
       {
         key: 'cobrancas',

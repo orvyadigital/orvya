@@ -41,6 +41,7 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   smtp: <Logo src={`${BRAND}/hostinger.svg`} />,
   storage: <Logo src={`${BRAND}/amazon-s3.svg`} />,
   google: <Logo src="/google.svg" />,
+  'google-drive': <Logo src={`${BRAND}/google-drive.png`} />,
   odsign: <OdsignSymbol className="size-5" />,
   whatsapp: <Icon name="whatsapp" />,
   'ads-conversions': <ChartColumnIcon />,
@@ -64,7 +65,8 @@ export default function IntegrationsOverviewPage() {
     {
       label: 'Testar conexão',
       onClick: () => test.mutate(i.key),
-      hidden: !i.testable || (!perms.canWrite && !['asaas', 'google', 'odsign'].includes(i.key)),
+      hidden:
+        !i.testable || (!perms.canWrite && !['asaas', 'google', 'google-drive', 'odsign'].includes(i.key)),
       disabled: test.isPending,
     },
     {

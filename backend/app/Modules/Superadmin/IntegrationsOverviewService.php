@@ -8,6 +8,7 @@ use App\Core\Services\StorageService;
 use App\Core\Shared\Permissions;
 use App\Models\OutboundMessage;
 use App\Modules\Calculations\CalculationIndicesService;
+use App\Modules\Drive\DrivePlatform;
 use App\Modules\Marketing\ConversionSettings;
 use App\Modules\Repository\GitHubSettingsService;
 use App\Modules\Rgps\FabricaSettings;
@@ -26,7 +27,7 @@ class IntegrationsOverviewService
 {
     /** Integração => área do painel. */
     public const AREA = [
-        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
+        'asaas' => 'PLATFORM', 'office-charges' => 'PLATFORM', 'smtp' => 'PLATFORM', 'storage' => 'PLATFORM', 'google' => 'PLATFORM', 'google-drive' => 'PLATFORM', 'odsign' => 'PLATFORM', 'whatsapp' => 'PLATFORM', 'ads-conversions' => 'PLATFORM', 'fabrica-calculos' => 'PLATFORM',
         'courts' => 'OPERATIONS', 'indices' => 'OPERATIONS', 'github' => 'OPERATIONS',
     ];
 
@@ -51,6 +52,7 @@ class IntegrationsOverviewService
                 'smtp' => $this->smtp($platform),
                 'storage' => $this->storage($platform),
                 'google' => $this->google($platform),
+                'google-drive' => $this->googleDrive(),
                 'odsign' => $this->odsign($platform),
                 'whatsapp' => $this->whatsapp(),
                 'courts' => $this->courts(),
@@ -71,6 +73,7 @@ class IntegrationsOverviewService
         'smtp' => ['E-mail', 'Envio dos e-mails da plataforma e dos escritórios.'],
         'storage' => ['Armazenamento', 'Bucket S3 compatível dos arquivos e documentos.'],
         'google' => ['Login com Google', 'Entrada e cadastro com a conta Google.'],
+        'google-drive' => ['Google Drive', 'Cada pessoa conecta o próprio Drive para trazer e guardar arquivos no Orvya.'],
         'odsign' => ['ODSign', 'Aplicativo Orvya no ODSign: o botão Conectar com ODSign dos escritórios e os eventos em tempo real.'],
         'whatsapp' => ['WhatsApp dos escritórios', 'Aplicativo da Meta que conecta os números dos escritórios às conversas do CRM.'],
         'courts' => ['Buscas judiciais', 'JUS.BR, DJEN, lista diária, conectores dos tribunais e CAPTCHA.'],
@@ -226,6 +229,24 @@ class IntegrationsOverviewService
         }
 
         return self::item('google', ...self::NAMES['google'], state: $state, stateLabel: $label, detail: $g['clientId'] ? 'Client ID '.mb_strimwidth((string) $g['clientId'], 0, 24, '…') : null, source: $g['source'], sourceLabel: $g['source'] === 'env' ? 'Servidor (GOOGLE_CLIENT_ID)' : ($g['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $g['lastTest'] ?? null, testable: (bool) $g['source'], toggle: $g['source'] === 'db' ? ['enabled' => (bool) $g['enabled']] : null);
+    }
+
+    private function googleDrive(): array
+    {
+        $g = app(DrivePlatform::class)->view();
+        [$state, $label] = match (true) {
+            ! $g['source'] => ['off', 'Não configurado'],
+            ! $g['enabled'] => ['off', 'Desligado'],
+            ! $g['active'] => ['error', 'Confira as credenciais'],
+            default => self::byTest($g['lastTest']),
+        };
+        if ($state === 'untested' && $g['source'] === 'env') {
+            [$state, $label] = ['env', 'Definido no servidor'];
+        }
+        $n = $g['connections']['active'];
+
+        return self::item('google-drive', ...self::NAMES['google-drive'], state: $state, stateLabel: $label, detail: $n.($n === 1 ? ' pessoa conectada' : ' pessoas conectadas').($g['connections']['reconnect'] ? " · {$g['connections']['reconnect']} para reconectar" : ''),
+            source: $g['source'], sourceLabel: $g['source'] === 'env' ? 'Servidor (GOOGLE_DRIVE_CLIENT_ID)' : ($g['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $g['lastTest'], testable: (bool) $g['source'], toggle: $g['source'] === 'db' ? ['enabled' => (bool) $g['enabled']] : null);
     }
 
     private function odsign(?array $p): ?array

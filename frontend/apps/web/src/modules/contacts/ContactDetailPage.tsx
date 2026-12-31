@@ -59,6 +59,9 @@ import { useOdsignEnabled } from '@/modules/odsign/api';
 import { ContactChargesTab } from '@/modules/charges/ContactChargesTab';
 import { useContactChargesEnabled } from '@/modules/charges/api';
 import { openDocument, viewDocument } from '@/modules/documents/openDocument';
+import { DriveFolder } from '../drive/DriveFolder';
+import { DriveIcon } from '../drive/DriveIcon';
+import { useDrive } from '../drive/DriveProvider';
 import { MessagesTab } from '@/modules/messages/MessagesTab';
 import { CommentsPanel } from '@/modules/comments/CommentsPanel';
 import { ContactCaptainCard } from '@/modules/captain/CaptainCards';
@@ -590,6 +593,7 @@ interface DocRow {
 function DocumentsTab({ id }: { id: string }) {
   const q = useRelated<DocRow>(id, 'documents');
   const toast = useToast();
+  const drive = useDrive();
   // Mesmo comportamento da aba Documentos do processo: PDF, Word e imagens abrem no visualizador em tela cheia; os demais
   // arquivos são baixados.
   const download = (r: DocRow) =>
@@ -601,6 +605,7 @@ function DocumentsTab({ id }: { id: string }) {
   };
   return (
     <>
+      <DriveFolder target={{ contactId: id }} />
       <Table<DocRow>
         {...q.table}
         rowKey={(r) => r.id}
@@ -642,6 +647,14 @@ function DocumentsTab({ id }: { id: string }) {
               <CircleIconButton label="Baixar" onClick={() => download(r)}>
                 <Icon name="download" />
               </CircleIconButton>
+              {drive.enabled && (
+                <CircleIconButton
+                  label="Salvar no Google Drive"
+                  onClick={() => void drive.save({ documentId: r.id })}
+                >
+                  <DriveIcon />
+                </CircleIconButton>
+              )}
             </>
           )
         }

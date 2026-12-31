@@ -33,6 +33,7 @@ import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { useQuickAdd, type QuickAddKind } from '@/app/quickAdd';
 import type { ConsultationDetail, ConsultationNote } from './types';
+import { DriveFolder } from '../drive/DriveFolder';
 import { CommentsPanel } from '@/modules/comments/CommentsPanel';
 import { FollowButton } from '@/modules/comments/FollowButton';
 import {
@@ -352,6 +353,7 @@ export default function ConsultationDetailPage() {
         <FieldHistoryModal entity="CONSULTATION" id={c.id} onClose={() => setHistoryOpen(false)} />
       )}
 
+      <DriveFolder target={{ consultationId: c.id }} className="mb-4" />
       <Card
         title="Registros do atendimento"
         icon={

@@ -793,6 +793,16 @@ ALTER TABLE "WhatsAppTemplate" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppTemplate";
 CREATE POLICY tenant_isolation ON "WhatsAppTemplate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
+-- Google Drive de cada pessoa e a pasta dos cadastros.
+ALTER TABLE "GoogleDriveConnection" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "GoogleDriveConnection" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "GoogleDriveConnection";
+CREATE POLICY tenant_isolation ON "GoogleDriveConnection" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "GoogleDriveFolder" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "GoogleDriveFolder" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "GoogleDriveFolder";
+CREATE POLICY tenant_isolation ON "GoogleDriveFolder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
 -- Última etapa: o GRANT geral do início alcança qualquer tabela criada por migração. Tudo no schema sem RLS
 -- fecha para o runtime, exceto os dados de referência somente leitura abaixo. Tabela nova de leitura global
 -- entra nesta lista de propósito. REVOKE em vez de erro: esquecer um item nega acesso, não impede o boot.

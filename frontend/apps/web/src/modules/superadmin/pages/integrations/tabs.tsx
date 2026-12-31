@@ -27,7 +27,7 @@ import {
 type Row = [ReactNode, ReactNode];
 
 /** Confirmação e remoção das credenciais de uma integração. */
-function RemovalModal({
+export function RemovalModal({
   open,
   onClose,
   path,

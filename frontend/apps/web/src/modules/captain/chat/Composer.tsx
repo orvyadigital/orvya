@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { fold } from '@orvya/shared/whatsapp';
-import { Dropdown, Icon, useToast, type MenuItem } from '@orvya/ui';
+import { Dropdown, Icon, useFileSources, useToast, type MenuItem } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import {
@@ -168,6 +168,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
   { skills, mentionTypes, usable, unusableReason, busy, autoFocus, onSubmit, onStop, onNewChat },
   ref,
 ) {
+  const sources = useFileSources();
   const { textInput, attachments } = usePromptInputController();
   const text = textInput.value;
   const setText = textInput.setInput;
@@ -736,6 +737,15 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
                 disabled: files.length >= MAX_ATTACHMENTS,
                 onClick: attachments.openFileDialog,
               },
+              ...sources.map((source) => ({
+                label: source.label,
+                icon: source.icon,
+                disabled: files.length >= MAX_ATTACHMENTS,
+                onClick: () =>
+                  void source
+                    .pick({ multiple: true, accept: ATTACHMENT_ACCEPT })
+                    .then((picked) => picked.length && attachments.add(picked)),
+              })),
               {
                 label: 'Escolher processo ou cliente',
                 icon: <Icon name={APP_NAV_ICONS.matters} aria-hidden />,

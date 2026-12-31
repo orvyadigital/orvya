@@ -1402,3 +1402,13 @@ body:has(
 [data-menu-open='true'] {
   background-color: var(--list-row-hover) !important;
 }
+
+/* Janela de escolha do Google Drive (Google Picker): acima dos modais, que desligam os cliques no resto da página. */
+.picker-dialog-bg {
+  z-index: 2147483000 !important;
+  pointer-events: auto;
+}
+.picker-dialog {
+  z-index: 2147483001 !important;
+  pointer-events: auto;
+}

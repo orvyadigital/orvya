@@ -34,6 +34,8 @@ import { routes as plan } from '@/modules/plan/routes';
 import { routes as search } from '@/modules/search/routes';
 import { routes as integrations } from '@/modules/integrations/routes';
 import { returnRoute as odsignReturn, routes as odsign } from '@/modules/odsign/routes';
+import { returnRoute as connectionReturn } from '@/modules/connections/routes';
+import { DriveProvider } from '@/modules/drive/DriveProvider';
 import { routes as portal } from '@/modules/portal/routes';
 
 import { routes as calculations } from '@/modules/calculations/routes';
@@ -124,11 +126,14 @@ function Authed() {
 function SessionContent() {
   const me = useMe();
   return (
-    <QuickAddProvider key={`${me.user.id}:${me.tenant?.id ?? me.sessionKind}`}>
-      <S>
-        <Outlet />
-      </S>
-    </QuickAddProvider>
+    // O Google Drive por fora: os formulários do adicionar rápido também escolhem arquivos nele.
+    <DriveProvider key={`${me.user.id}:${me.tenant?.id ?? me.sessionKind}`}>
+      <QuickAddProvider>
+        <S>
+          <Outlet />
+        </S>
+      </QuickAddProvider>
+    </DriveProvider>
   );
 }
 
@@ -305,6 +310,7 @@ export const router = createBrowserRouter([
         element: <Authed />,
         children: [
           odsignReturn,
+          connectionReturn,
           // Configuração inicial logo depois de criar a conta (objetivo, OAB e equipe), fora do menu do app.
           { path: '/boas-vindas', element: <WelcomePage /> },
           // Prévia das telas do cadastro e da configuração inicial, aberta no iframe do Super Admin.

@@ -5,6 +5,7 @@ export type IntegrationKey =
   | 'smtp'
   | 'storage'
   | 'google'
+  | 'google-drive'
   | 'odsign'
   | 'whatsapp'
   | 'ads-conversions'

@@ -81,6 +81,21 @@ return [
         'ios_client_id' => env('GOOGLE_IOS_CLIENT_ID') ?: '486408974684-e9sipr5kgctj1hc1anlbdkvmkf139m5s.apps.googleusercontent.com',
     ],
 
+    // Google Drive de cada pessoa do escritório: aplicativo no Google Cloud (cliente OAuth, chave do seletor e número do
+    // projeto). As variáveis vencem o salvo em Super Admin › Integrações › Google Drive; os endereços só mudam no ambiente
+    // de teste, para o simulador.
+    'google_drive' => [
+        'client_id' => env('GOOGLE_DRIVE_CLIENT_ID') ?: null,
+        'client_secret' => env('GOOGLE_DRIVE_CLIENT_SECRET') ?: null,
+        'api_key' => env('GOOGLE_DRIVE_API_KEY') ?: null,
+        'project_number' => env('GOOGLE_DRIVE_PROJECT_NUMBER') ?: null,
+        'auth_url' => env('GOOGLE_DRIVE_AUTH_URL') ?: 'https://accounts.google.com/o/oauth2/v2/auth',
+        'token_url' => env('GOOGLE_DRIVE_TOKEN_URL') ?: 'https://oauth2.googleapis.com/token',
+        'revoke_url' => env('GOOGLE_DRIVE_REVOKE_URL') ?: 'https://oauth2.googleapis.com/revoke',
+        'api_url' => env('GOOGLE_DRIVE_API_URL') ?: 'https://www.googleapis.com',
+        'picker_url' => env('GOOGLE_DRIVE_PICKER_URL') ?: 'https://apis.google.com/js/api.js',
+    ],
+
     // Iniciar sessão com a Apple (app do iPhone, bundle net.orvya.ios). A chave do Sign in with Apple (Keys › Sign in with
     // Apple, App ID primário net.orvya.ios) assina o client secret usado para obter e revogar o refresh token da Apple, como
     // exige a App Store na desconexão e na exclusão da conta. Sem a chave, o login funciona e a revogação fica desligada.

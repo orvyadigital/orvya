@@ -17,6 +17,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Publications` | Publicações: pesquisas por nome e OAB, tratamento, vínculo com processo e importação |
 | `Monitors` | Monitoramento de processos e busca por número ou OAB |
 | `Documents` | Documentos, links e modelos com variáveis |
+| `Drive` | Google Drive de cada pessoa: trazer e guardar arquivos e a pasta dos cadastros ([detalhes](google-drive.md)) |
 | `DocEditor` | Edição de .docx no visualizador, pelo ONLYOFFICE |
 | `Odsign` | Assinatura digital pela conta ODSign do escritório ([detalhes](odsign.md)) |
 | `Calculations` | Atualização de débitos e índices econômicos |

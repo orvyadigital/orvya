@@ -883,6 +883,7 @@ export default function EnvelopeComposePage() {
             <FileDrop
               files={[]}
               onChange={addFiles}
+              asPdf
               pickerAccept={rules.extensions.map((e) => `.${e}`).join(',')}
               label="Arraste os arquivos aqui ou clique para carregar"
               buttonLabel="Carregar"

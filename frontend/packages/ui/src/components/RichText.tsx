@@ -5,6 +5,7 @@ import { Tooltip } from './Tooltip';
 import { Icon, type IconName } from './Icon';
 import type React from 'react';
 import { Button, IconButton } from './Button';
+import { useFileSources } from './FileSources';
 import { Field, TextInput } from './Form';
 import { Popover } from './Popover';
 import { useEffect, useRef, useState } from 'react';
@@ -359,6 +360,7 @@ export function FileDrop({
   hideList = false,
   icon = 'file-upload',
   pickerAccept,
+  asPdf,
   disabled = false,
   className,
 }: {
@@ -375,6 +377,7 @@ export function FileDrop({
   /** A tela mostra os arquivos na própria lista. */ hideList?: boolean;
   /** Ícone da caixa (o arquivo com a seta de envio, por padrão). */ icon?: IconName;
   /** Só filtra o seletor do sistema; os formatos ficam a cargo da tela (com mensagens próprias). */ pickerAccept?: string;
+  /** Das outras fontes (Google Drive), os documentos editáveis chegam em PDF. */ asPdf?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
@@ -382,12 +385,16 @@ export function FileDrop({
   const input = useRef<HTMLInputElement>(null);
   const [active, setActive] = useState(false);
   const [rejections, setRejections] = useState<string[]>([]);
+  const sources = useFileSources();
+  // A escolha em outra fonte demora: o que chega entra na lista de agora, e não na do clique.
+  const latest = useRef(files);
+  latest.current = files;
   const pick = () => {
     if (!disabled) input.current?.click();
   };
-  const add = (list: FileList | null) => {
+  const add = (list: FileList | File[] | null) => {
     if (!list || disabled) return;
-    const accepted = multiple ? [...files] : [];
+    const accepted = multiple ? [...latest.current] : [];
     const rejected: string[] = [];
     let total = accepted.reduce((sum, item) => sum + item.size, 0);
     const rules =
@@ -519,6 +526,26 @@ export function FileDrop({
           }}
         />
       </DropZone>
+      {!disabled && sources.length > 0 && (
+        <div className={variant === 'link' ? 'inline-flex flex-wrap' : 'mt-2 flex flex-wrap gap-x-3'}>
+          {sources.map((source) => (
+            <Button
+              key={source.key}
+              variant="link"
+              size="sm"
+              className={variant === 'link' ? undefined : 'h-auto px-0'}
+              icon={source.icon}
+              onClick={() =>
+                void source
+                  .pick({ multiple, accept: accept ?? pickerAccept, asPdf })
+                  .then((picked) => picked.length && add(picked))
+              }
+            >
+              {source.label}
+            </Button>
+          ))}
+        </div>
+      )}
       {rejections.length > 0 && (
         <ul role="alert" className="mt-2 mb-0 list-disc pl-5 text-sm text-destructive">
           {rejections.map((message) => (

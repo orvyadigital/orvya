@@ -31,6 +31,8 @@ import { api } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { LinkFields, linkIds, linkOption, useContextLinks } from '../billing/shared';
 import { changedFields, useFormErrors } from '@/lib/forms';
+import { DriveIcon } from '../drive/DriveIcon';
+import { useDrive } from '../drive/DriveProvider';
 import type { DocumentItem } from './types';
 
 const TITLES = {
@@ -58,6 +60,14 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [description, setDescription] = useState('');
   const [url, setUrl] = useState('');
+  const drive = useDrive();
+  const linkFromDrive = async () => {
+    const item = await drive.choose({ title: 'Escolha o arquivo' });
+    if (!item) return;
+    clear('url');
+    setUrl(item.url);
+    setDescription((current) => current || item.name.slice(0, DOCUMENT_DESCRIPTION_MAX));
+  };
   // Conteúdo do documento padrão; nulo até o documento aberto preencher o formulário.
   const [html, setHtml] = useState<string | null>(null);
   // O documento como estava quando preencheu o formulário: a edição manda só o que difere dele.
@@ -324,6 +334,17 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
             placeholder="https://"
             invalid={!!errors.url}
           />
+          {drive.enabled && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto self-start px-0"
+              icon={<DriveIcon />}
+              onClick={() => void linkFromDrive()}
+            >
+              Escolher no Google Drive
+            </Button>
+          )}
         </Field>
         {descField}
         {linkFields}

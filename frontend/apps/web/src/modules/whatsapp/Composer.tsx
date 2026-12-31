@@ -3,6 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Dropdown,
+  useFileSources,
   Icon,
   IconButton,
   MarkedInput,
@@ -386,6 +387,7 @@ function Box({
     picker.current.click();
   };
   const full = attached >= MAX_FILES;
+  const sources = useFileSources();
   const addOptions: MenuItem[] = [
     {
       label: 'Documento',
@@ -412,6 +414,13 @@ function Box({
       disabled: full,
       onClick: () => setPickingDocuments(true),
     },
+    ...sources.map((source) => ({
+      label: source.label,
+      icon: source.icon,
+      disabled: full,
+      onClick: () =>
+        void source.pick({ multiple: true }).then((files) => files.length && attachments.add(files)),
+    })),
   ];
 
   const sendVoice = () => {

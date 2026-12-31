@@ -16,6 +16,7 @@ use App\Models\Comment;
 use App\Models\Consultation;
 use App\Models\Document;
 use App\Models\Expense;
+use App\Models\GoogleDriveConnection;
 use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\Membership;
@@ -117,6 +118,7 @@ final class MemberRemoval
         // Sem responsável, a conversa volta para a fila de quem atende o número.
         WhatsAppConversation::admin()->where('tenantId', $tenantId)->where('assignedToId', $member->userId)->update(['assignedToId' => null]);
         WhatsAppConversationState::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
+        GoogleDriveConnection::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         ActivityParticipant::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         Alert::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();

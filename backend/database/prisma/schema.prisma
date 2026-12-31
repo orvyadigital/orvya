@@ -3669,3 +3669,41 @@ model WhatsAppTemplate {
   @@unique([connectionId, metaId])
   @@index([tenantId, status])
 }
+
+/// Google Drive de uma pessoa do escritório: cada um conecta a própria conta, e só ele a usa.
+model GoogleDriveConnection {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  userId               String
+  email                String
+  name                 String?
+  /// ACTIVE ou RECONNECT_REQUIRED (acesso retirado ou vencido no Google).
+  status               String    @default("ACTIVE")
+  refreshTokenEnc      String
+  accessTokenEnc       String?
+  accessTokenExpiresAt DateTime?
+  connectedAt          DateTime  @default(now())
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([tenantId, userId])
+}
+
+/// Pasta do Google Drive de um processo, contato ou atendimento (exatamente um deles). É só o vínculo.
+model GoogleDriveFolder {
+  id             String   @id @default(cuid())
+  tenantId       String
+  matterId       String?
+  contactId      String?
+  consultationId String?
+  folderId       String
+  name           String
+  url            String
+  createdById    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, matterId])
+  @@unique([tenantId, contactId])
+  @@unique([tenantId, consultationId])
+}

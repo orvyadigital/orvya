@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { DocumentList } from '../documents/DocumentList';
+import { DriveFolder } from '../drive/DriveFolder';
 import { useMembers } from '@/lib/lookups';
 import { usePagedQuery } from '@/lib/usePagedQuery';
 import { useSearchParams } from 'react-router-dom';
@@ -65,6 +66,7 @@ export function MatterDocumentsTab({
   };
   return (
     <div className="min-w-0">
+      <DriveFolder target={{ matterId }} className="mb-4" />
       <div className="page-toolbar mb-4">
         <SearchField
           inputLabel="Pesquisar documentos do processo"

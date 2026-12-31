@@ -17,6 +17,8 @@ import {
 } from './api';
 import { BulkLinkModal, BulkVoidModal, type BulkLinkValue, type BulkPrompt } from './BulkDialogs';
 import { inProgress, LinkModal, voidable, VoidModal } from './parts';
+import { DriveIcon } from '../drive/DriveIcon';
+import { useDrive } from '../drive/DriveProvider';
 
 let promptSeq = 0;
 /** Abre o modal da ação em lote e espera a resposta (`null` quando a pessoa cancela). */
@@ -105,6 +107,7 @@ export function useEnvelopeActions({
   const navigate = useNavigate();
   const perms = usePerms();
   const whatsapp = useWhatsAppSend();
+  const drive = useDrive();
   const [voiding, setVoiding] = useState<EnvelopeItem | null>(null);
   // Fica com o último modo ao fechar, para o título do modal não trocar durante a animação de saída.
   const [voidAndDelete, setVoidAndDelete] = useState(false);
@@ -293,6 +296,12 @@ export function useEnvelopeActions({
       onClick: () => view(e),
       hidden: !connected || e.status !== 'completed' || shown === 'download',
     };
+    const driveItem: MenuItem = {
+      label: 'Salvar no Google Drive',
+      icon: <DriveIcon />,
+      onClick: () => void drive.save({ envelopeId: e.id, kind: 'signed' }),
+      hidden: !drive.enabled || !connected || e.status !== 'completed',
+    };
     const history: MenuItem = {
       label: 'Histórico',
       icon: <Icon name="history" />,
@@ -309,6 +318,7 @@ export function useEnvelopeActions({
           hidden: perms.readOnly || shown === 'restore',
         },
         downloadItem,
+        driveItem,
         history,
       ];
     const canVoid = writable && voidable(e.status);
@@ -333,6 +343,7 @@ export function useEnvelopeActions({
         hidden: perms.readOnly || !inProgress(e.status),
       },
       downloadItem,
+      driveItem,
       {
         label: 'Copiar',
         icon: <Icon name="copy" />,

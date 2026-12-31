@@ -23,6 +23,7 @@ import { STATE_TONE, type IntegrationKey } from './types';
 import { AdsConversionsPanel } from './AdsConversionsPanel';
 import { FabricaCalculosPanel } from './FabricaCalculosPanel';
 import { WhatsAppPanel } from './WhatsAppPanel';
+import { DrivePanel } from './DrivePanel';
 
 function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const me = useMe();
@@ -180,6 +181,7 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
       )}
       {k === 'ads-conversions' && <AdsConversionsPanel />}
       {k === 'fabrica-calculos' && <FabricaCalculosPanel />}
+      {k === 'google-drive' && <DrivePanel />}
     </>
   );
 }
