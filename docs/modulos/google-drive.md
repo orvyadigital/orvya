@@ -5,6 +5,7 @@ Cada pessoa do escritório conecta a própria conta em Configurações › Integ
 - **Trazer arquivos:** todo campo de anexo (`FileDrop`) e os menus de anexo do WhatsApp e do Orvya IA oferecem "Escolher no
   Google Drive". Documentos do Google saem em Word, Excel ou PowerPoint; em PDF, quando a tela só aceita PDF e nas
   assinaturas digitais.
+- **Sem a conta conectada:** as opções aparecem bloqueadas, sem cor e com o cadeado, e o clique abre a conexão.
 - **Guardar:** documentos e envelopes concluídos têm "Salvar no Google Drive". Vão para a pasta do processo, do atendimento
   ou do contato, nessa ordem; sem pasta, ou sem acesso a ela, para Meu Drive.
 - **Pasta:** processo, contato e atendimento têm uma (`GoogleDriveFolder`). É só o vínculo: excluir o cadastro ou desvincular

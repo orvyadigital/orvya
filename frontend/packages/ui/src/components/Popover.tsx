@@ -1,3 +1,5 @@
+import { Icon } from './Icon';
+import { LOCKED_LOOK } from './FileSources';
 import {
   useCallback,
   useEffect,
@@ -207,6 +209,8 @@ export interface MenuItem {
   separator?: boolean;
   group?: string;
   hidden?: boolean;
+  /** Aspecto de bloqueado, com o cadeado no fim; o clique continua valendo e leva ao que falta (ex.: conectar a conta). */
+  locked?: boolean;
   /** Submenu: o item só o abre, sem ação própria. */
   items?: MenuItem[];
 }
@@ -254,10 +258,12 @@ const menuItems = (items: MenuItem[]): ReactNode =>
           key={idx}
           disabled={i.disabled}
           variant={i.danger ? 'destructive' : 'default'}
+          className={i.locked ? LOCKED_LOOK : undefined}
           onSelect={() => i.onClick?.()}
         >
           {i.icon}
           {i.label}
+          {i.locked && <Icon name="lock" aria-label="Bloqueado" className="ml-auto" />}
         </DropdownMenuItem>
       ),
     );

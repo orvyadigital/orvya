@@ -10,6 +10,7 @@ import {
   Button,
   Field,
   FileDrop,
+  LOCKED_LOOK,
   Modal,
   RichTextEditor,
   Spinner,
@@ -18,6 +19,7 @@ import {
   useToast,
   type AcOption,
 } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
 import {
   DOCUMENT_DESCRIPTION_MAX,
   documentFileFieldsSchema,
@@ -340,11 +342,12 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
                   key={drive.service.key}
                   variant="link"
                   size="sm"
-                  className="h-auto px-0"
+                  className={cn('h-auto px-0', drive.locked && LOCKED_LOOK)}
                   onClick={() => void linkFrom(drive)}
                 >
                   <drive.service.Icon />
                   {drive.service.name}
+                  {drive.locked && <Icon name="lock" size="xs" aria-label="Bloqueado" />}
                 </Button>
               ))}
             </div>

@@ -15,9 +15,14 @@ export interface FileSource {
   /** Ação completa, começando pelo verbo (ex.: "Escolher no Google Drive"). */
   label: string;
   icon: ReactNode;
+  /** A conta ainda não está conectada: aparece bloqueada, e o clique leva a conectar. */
+  locked?: boolean;
   /** Abre a escolha da fonte. Lista vazia: a pessoa desistiu, ou a falha já foi avisada. */
   pick: (request: FileSourceRequest) => Promise<File[]>;
 }
+
+/** Aspecto de bloqueado: sem cor e apagado, com o cadeado no fim quando há texto. O clique continua valendo. */
+export const LOCKED_LOOK = 'opacity-60 grayscale';
 
 const FileSourcesContext = createContext<FileSource[]>([]);
 

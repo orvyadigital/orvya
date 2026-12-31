@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Dropdown, RowMenu, useConfirm, useToast, type MenuItem } from '@orvya/ui';
+import {
+  Button,
+  Dropdown,
+  Icon as AppIcon,
+  LOCKED_LOOK,
+  RowMenu,
+  useConfirm,
+  useToast,
+  type MenuItem,
+} from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
@@ -79,7 +88,8 @@ function ServiceFolder({ drive, target }: { drive: Drive; target: Target }) {
     { label: folder ? 'Criar outra pasta' : 'Criar uma pasta', onClick: () => void create() },
   ];
   return (
-    <div className="flex min-w-0 items-center gap-2 text-sm">
+    // A pasta já vinculada abre para todos; vincular uma pede a conta conectada.
+    <div className={cn('flex min-w-0 items-center gap-2 text-sm', !folder && drive.locked && LOCKED_LOOK)}>
       <Icon size={18} />
       {folder ? (
         <>
@@ -107,6 +117,7 @@ function ServiceFolder({ drive, target }: { drive: Drive; target: Target }) {
           trigger={(p) => (
             <Button {...p} variant="link" size="sm" className="h-auto px-0" loading={link.isPending}>
               Vincular pasta do {name}
+              {drive.locked && <AppIcon name="lock" size="xs" aria-label="Bloqueado" />}
             </Button>
           )}
           items={options}

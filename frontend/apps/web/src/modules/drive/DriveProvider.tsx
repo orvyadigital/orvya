@@ -33,6 +33,8 @@ export interface Drive {
   service: DriveService;
   /** O serviço está ligado na plataforma: sem isso, nada dele aparece no app. */
   enabled: boolean;
+  /** Ligado, mas a pessoa ainda não conectou a conta: aparece bloqueado, e o clique leva a conectar. */
+  locked: boolean;
   /** Ainda não se sabe se está ligado. */
   loading: boolean;
   status: PersonalAccount | null;
@@ -57,6 +59,7 @@ const none = async () => undefined;
 const off = (service: DriveService): Drive => ({
   service,
   enabled: false,
+  locked: false,
   loading: false,
   status: null,
   connect: async () => false,
@@ -149,6 +152,7 @@ function useDriveService(service: DriveService, open: Open, format: Format) {
     return {
       service,
       enabled: !!status?.enabled,
+      locked: !status?.connected,
       loading,
       status,
       connect,
@@ -225,10 +229,11 @@ function Provider({ children }: { children: ReactNode }) {
     () =>
       Object.values(drives)
         .filter((drive) => drive.enabled)
-        .map(({ service: { key, name, Icon }, pickFiles }) => ({
+        .map(({ service: { key, name, Icon }, locked, pickFiles }) => ({
           key,
           label: name,
           icon: <Icon />,
+          locked,
           pick: pickFiles,
         })),
     [drives],

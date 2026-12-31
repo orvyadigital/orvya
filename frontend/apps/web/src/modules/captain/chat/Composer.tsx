@@ -753,6 +753,7 @@ const ComposerBox = forwardRef<ComposerHandle, ComposerProps>(function ComposerB
               ...sources.map((source) => ({
                 label: source.label,
                 icon: source.icon,
+                locked: source.locked,
                 disabled: files.length >= MAX_ATTACHMENTS,
                 onClick: () =>
                   void source

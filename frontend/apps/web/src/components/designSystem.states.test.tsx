@@ -641,8 +641,9 @@ describe('envio de arquivos', () => {
     const other = vi.fn();
     const file = new File(['a'], 'a.pdf');
     const source = { key: 'drive', label: 'Drive', icon: null, pick: async () => [file] };
+    const locked = { ...source, key: 'outro', label: 'Outro', locked: true };
     const { container } = render(
-      <FileSourcesProvider value={[source]}>
+      <FileSourcesProvider value={[source, locked]}>
         <FileDrop
           variant="link"
           files={[]}
@@ -662,7 +663,15 @@ describe('envio de arquivos', () => {
     };
     fireEvent.click(screen.getByRole('button', { name: 'Anexos' }));
     const items = await screen.findAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['Enviar', 'Orvya', 'Drive']);
+    expect(items.map((item) => item.textContent)).toEqual(['Enviar', 'Orvya', 'Drive', 'Outro']);
+    // Sem a conta conectada, a fonte aparece com o cadeado e continua clicável.
+    expect(items.map((item) => !!within(item).queryByLabelText('Bloqueado'))).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(items[3].getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(items[0]);
     expect(picker).toHaveBeenCalledTimes(1);
     await choose('Orvya');

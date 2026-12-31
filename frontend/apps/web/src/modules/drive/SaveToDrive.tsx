@@ -1,10 +1,15 @@
-import { CircleIconButton } from '@orvya/ui';
+import { CircleIconButton, LOCKED_LOOK } from '@orvya/ui';
 import { useDrives, type DriveSaveInput } from './DriveProvider';
 
-/** Botões "Salvar no Google Drive" e "Salvar no OneDrive" de um documento, só dos serviços ligados. */
+/** Botões "Salvar no Google Drive" e "Salvar no OneDrive" de um documento, dos serviços ligados; bloqueados sem a conta conectada. */
 export function SaveToDrive({ input }: { input: DriveSaveInput }) {
-  return useDrives().map(({ service: { key, name, Icon }, save }) => (
-    <CircleIconButton key={key} label={`Salvar no ${name}`} onClick={() => void save(input)}>
+  return useDrives().map(({ service: { key, name, Icon }, locked, save }) => (
+    <CircleIconButton
+      key={key}
+      label={locked ? `Conectar o ${name} para salvar` : `Salvar no ${name}`}
+      className={locked ? LOCKED_LOOK : undefined}
+      onClick={() => void save(input)}
+    >
       <Icon />
     </CircleIconButton>
   ));

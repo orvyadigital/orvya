@@ -5,7 +5,7 @@ import { Tooltip } from './Tooltip';
 import { Icon, type IconName } from './Icon';
 import type React from 'react';
 import { Button, IconButton } from './Button';
-import { useFileSources } from './FileSources';
+import { LOCKED_LOOK, useFileSources } from './FileSources';
 import { Field, TextInput } from './Form';
 import { Dropdown, Popover, type MenuItem } from './Popover';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -521,6 +521,7 @@ export function FileDrop({
               ...sources.map((source) => ({
                 label: source.label,
                 icon: source.icon,
+                locked: source.locked,
                 onClick: () => pickFrom(source),
               })),
             ]}
@@ -584,11 +585,12 @@ export function FileDrop({
               key={source.key}
               variant="link"
               size="sm"
-              className={variant === 'link' ? className : 'h-auto px-0'}
+              className={cn(variant === 'link' ? className : 'h-auto px-0', source.locked && LOCKED_LOOK)}
               onClick={() => pickFrom(source)}
             >
               {source.icon}
               {source.label}
+              {source.locked && <Icon name="lock" size="xs" aria-label="Bloqueado" />}
             </Button>
           ))}
         </div>

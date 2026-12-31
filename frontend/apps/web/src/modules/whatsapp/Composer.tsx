@@ -417,6 +417,7 @@ function Box({
     ...sources.map((source) => ({
       label: source.label,
       icon: source.icon,
+      locked: source.locked,
       disabled: full,
       onClick: () =>
         void source.pick({ multiple: true }).then((files) => files.length && attachments.add(files)),

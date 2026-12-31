@@ -295,9 +295,10 @@ export function useEnvelopeActions({
       onClick: () => view(e),
       hidden: !connected || e.status !== 'completed' || shown === 'download',
     };
-    const driveItems: MenuItem[] = drives.map(({ service: { name, Icon: DriveIcon }, save }) => ({
+    const driveItems: MenuItem[] = drives.map(({ service: { name, Icon: DriveIcon }, locked, save }) => ({
       label: `Salvar no ${name}`,
       icon: <DriveIcon />,
+      locked,
       onClick: () => void save({ envelopeId: e.id, kind: 'signed' }),
       hidden: !connected || e.status !== 'completed',
     }));
