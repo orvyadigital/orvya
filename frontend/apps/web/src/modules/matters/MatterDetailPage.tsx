@@ -437,7 +437,7 @@ export default function MatterDetailPage() {
       {/* O cabeçalho único das páginas; a referência mede quando ele sai da tela (ações na barra das seções). */}
       <div>
         <PageHeader
-          className="mb-4"
+          className="mb-2"
           title={m.title}
           badges={
             <>
@@ -481,7 +481,7 @@ export default function MatterDetailPage() {
                 {m.actionType && <span>{m.actionType}</span>}
                 <span>Ficha {m.recordNumber}</span>
               </span>
-              <span className="mt-1 flex">
+              <span className="mt-1 flex empty:hidden">
                 <TagPicker part="chips" entity="MATTER" id={m.id} tags={m.tags} />
               </span>
             </>
@@ -524,7 +524,7 @@ export default function MatterDetailPage() {
         {whatsapp.dialog}
         {historyOpen && <FieldHistoryModal entity="MATTER" id={m.id} onClose={() => setHistoryOpen(false)} />}
       </div>
-      <div className="mb-5 min-w-0 bg-background py-2">
+      <div className="mb-5 min-w-0 bg-background pb-2">
         <div className="md:hidden">
           <Select
             aria-label="Área do processo"

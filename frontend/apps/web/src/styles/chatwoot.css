@@ -395,6 +395,15 @@
    abas é o respiro delas, sem `gap`: o medidor soma só as larguras.
    Vale no app e no Super Admin: o `:is(:root, :root[data-shell])` vence o tabs.css, carregado depois (que repete o
    mesmo desenho). ---- */
+/* Cabeçalho da página seguido das abas: 8 px entre eles, em todas as páginas (31/12/2026, pedido do dono; antes, 24). O
+   segundo caso é o das abas dentro de um bloco; o terceiro, o das páginas com coluna lateral. */
+[data-slot='page-header']:has(
+  + .orvya-tab-bar,
+  + * > .orvya-tab-bar:first-child,
+  + .grid-main-side > :first-child > :first-child > .orvya-tab-bar
+) {
+  margin-bottom: 8px;
+}
 :is(:root, :root[data-shell]) .orvya-tab-bar:not([data-orientation='vertical']) {
   flex-wrap: nowrap;
   gap: 0;
