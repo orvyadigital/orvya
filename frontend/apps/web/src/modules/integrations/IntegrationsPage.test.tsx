@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, Link, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FeedbackProvider } from '@orvya/ui';
+import { FeedbackProvider, LinkProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import IntegrationsPage from './IntegrationsPage';
 
@@ -65,7 +65,10 @@ function renderPage(path = '/app/integrations', accounts: unknown[] = []) {
   render(
     <QueryClientProvider client={client}>
       <FeedbackProvider>
-        <RouterProvider router={router} />
+        {/* Como no app: sem ele, o voltar vira um link comum, que recarrega a página. */}
+        <LinkProvider component={Link}>
+          <RouterProvider router={router} />
+        </LinkProvider>
       </FeedbackProvider>
     </QueryClientProvider>,
   );

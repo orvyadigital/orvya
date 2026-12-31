@@ -37,11 +37,11 @@ it('recomeçar e falhar não deixa a espera da tentativa anterior na tela', asyn
       <Connect />
     </FeedbackProvider>,
   );
-  // O modal da espera esconde o resto da página da leitura de tela: o botão é achado mesmo assim.
-  const button = () => screen.getByRole('button', { name: 'Conectar', hidden: true });
-  fireEvent.click(button());
+  // Achado antes da espera: o modal esconde o botão da leitura de tela, e ele deixa de ter nome.
+  const button = screen.getByRole('button', { name: 'Conectar' });
+  fireEvent.click(button);
   expect(await screen.findByText('Conclua a conexão na janela do Google Drive')).toBeTruthy();
-  fireEvent.click(button());
+  fireEvent.click(button);
   await waitFor(() => expect(popup.close).toHaveBeenCalled());
   await waitFor(() =>
     expect(screen.queryByText('Conclua a conexão na janela do Google Drive')).toBeNull(),
