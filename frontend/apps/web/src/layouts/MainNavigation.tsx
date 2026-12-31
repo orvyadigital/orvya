@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type PointerEvent, type ReactNode } from 'react';
+import { useState, type PointerEvent, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -49,7 +49,9 @@ import { CRM_MENU, CRM_PAGES } from '@/modules/crm/pages';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
+import GroupNameModal from './GroupNameModal';
 import { HoverMenu } from './HoverMenu';
+import NavCustomizeModal from './NavCustomizeModal';
 import { APP_NAV_ICONS } from './navIcons';
 import {
   addGroup,
@@ -74,10 +76,6 @@ import {
 import { OfficeNotices } from './PlanCard';
 import { ShellNavCount, ShellSidebar, useShellWide } from './ShellSidebar';
 import { useNavLayout } from './useNavLayout';
-
-// Só quem abre a personalização a baixa: o menu está em todas as páginas.
-const NavCustomizeModal = lazy(() => import('./NavCustomizeModal'));
-const GroupNameModal = lazy(() => import('./GroupNameModal'));
 
 interface NavItem {
   to: string;
@@ -760,44 +758,42 @@ export function MainNavigation() {
           </div>
         </DndContext>
       </ShellSidebar>
-      <Suspense fallback={null}>
-        {dialog?.kind === 'customize' && (
-          <NavCustomizeModal
-            nav={nav}
-            defaults={defaults}
-            labels={labels}
-            onChange={(next) => void saveNav(next)}
-            onNewGroup={() => setDialog({ kind: 'new', back: true })}
-            onRename={(group) => setDialog({ kind: 'rename', group, back: true })}
-            onReset={async () => {
-              const ok = await confirm({
-                title: 'Restaurar o menu padrão?',
-                message: 'Os grupos que você criou, os nomes e a ordem dos itens serão desfeitos.',
-                confirmLabel: 'Restaurar',
-              });
-              if (ok) void saveNav(null);
-            }}
-            onClose={closeDialog}
-          />
-        )}
-        {dialog?.kind === 'new' && (
-          <GroupNameModal
-            title="Novo grupo"
-            confirmLabel="Criar"
-            onSave={(name) => void saveNav(addGroup(nav, `g${Date.now().toString(36)}`, name, dialog.key))}
-            onClose={closeDialog}
-          />
-        )}
-        {dialog?.kind === 'rename' && (
-          <GroupNameModal
-            title="Renomear grupo"
-            initial={dialog.group.name}
-            confirmLabel="Salvar"
-            onSave={(name) => void saveNav(updateGroup(nav, dialog.group.id, { name }))}
-            onClose={closeDialog}
-          />
-        )}
-      </Suspense>
+      {dialog?.kind === 'customize' && (
+        <NavCustomizeModal
+          nav={nav}
+          defaults={defaults}
+          labels={labels}
+          onChange={(next) => void saveNav(next)}
+          onNewGroup={() => setDialog({ kind: 'new', back: true })}
+          onRename={(group) => setDialog({ kind: 'rename', group, back: true })}
+          onReset={async () => {
+            const ok = await confirm({
+              title: 'Restaurar o menu padrão?',
+              message: 'Os grupos que você criou, os nomes e a ordem dos itens serão desfeitos.',
+              confirmLabel: 'Restaurar',
+            });
+            if (ok) void saveNav(null);
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.kind === 'new' && (
+        <GroupNameModal
+          title="Novo grupo"
+          confirmLabel="Criar"
+          onSave={(name) => void saveNav(addGroup(nav, `g${Date.now().toString(36)}`, name, dialog.key))}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.kind === 'rename' && (
+        <GroupNameModal
+          title="Renomear grupo"
+          initial={dialog.group.name}
+          confirmLabel="Salvar"
+          onSave={(name) => void saveNav(updateGroup(nav, dialog.group.id, { name }))}
+          onClose={closeDialog}
+        />
+      )}
     </>
   );
 }

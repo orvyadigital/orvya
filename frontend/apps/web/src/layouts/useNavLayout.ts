@@ -19,9 +19,13 @@ export function useNavLayout() {
   const nav = useMemo(() => resolveNav(saved, base), [saved, base]);
   const change = useCallback(
     async (navigation: NavLayout | null) => {
-      qc.setQueryData<Me | null>(ME_KEY, (me) =>
-        me?.preferences ? { ...me, preferences: { ...me.preferences, navigation } } : me,
-      );
+      const show = (value: unknown) =>
+        qc.setQueryData<Me | null>(ME_KEY, (me) =>
+          me?.preferences ? { ...me, preferences: { ...me.preferences, navigation: value } } : me,
+        );
+      // O que está salvo na conta: volta para a tela se o envio falhar.
+      let stored = qc.getQueryData<Me | null>(ME_KEY)?.preferences?.navigation;
+      show(navigation);
       pending = { navigation };
       if (sending) return;
       sending = true;
@@ -30,9 +34,11 @@ export function useNavLayout() {
           const body: { navigation: NavLayout | null } = pending;
           pending = null;
           await api.put('/me/preferences', body);
+          stored = body.navigation;
         }
       } catch (error) {
         pending = null;
+        show(stored);
         toast.error(errorMessage(error));
       } finally {
         sending = false;
