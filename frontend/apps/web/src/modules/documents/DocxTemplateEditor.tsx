@@ -234,14 +234,14 @@ export default function DocxTemplateEditor({
                     <span className="min-w-0 flex-1">{g.title}</span>
                     <span className="text-xs font-normal text-muted-foreground">{g.variables.length}</span>
                   </summary>
-                  <div className="flex flex-wrap gap-1.5 pb-3">
+                  <div className="flex flex-wrap gap-1 pb-3">
                     {g.variables.map((v) => (
                       <Button
                         key={v.name}
                         variant="outline"
                         size="xs"
                         title={v.hint || variableToken(v.name)}
-                        className="h-auto min-h-7 max-w-full rounded-full text-left whitespace-normal"
+                        className="h-auto! min-h-5! max-w-full rounded-full px-2! py-0! text-xs! leading-5! font-normal text-left whitespace-normal"
                         onClick={() => copyText(variableToken(v.name), toast, 'Variável copiada.')}
                       >
                         {v.label}
