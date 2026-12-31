@@ -787,7 +787,7 @@ function MoreOptions({ disabled, items }: { disabled: boolean; items: MenuItem[]
           size="icon-xs"
           disabled={disabled}
         >
-          <Icon name="plus" className="size-[22px]!" aria-hidden />
+          <Icon name="plus" aria-hidden />
         </PromptInputButton>
       )}
       items={items}

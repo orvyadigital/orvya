@@ -142,9 +142,9 @@
   cursor: default;
 }
 
-/* A caixa do chat (Composer): branca, borda fina e raio de 16 px, sem sombra; o campo em cima e, embaixo, anexar, citar (@) e
-   comandos (/) à esquerda e o enviar em Tinta à direita. A caixa do WhatsApp (.wa-foot) tem o próprio
-   desenho, em whatsapp.css. */
+/* A caixa do chat (Composer): branca, borda fina e raio de 16 px, sem sombra; o campo em cima e, embaixo, o "+" à esquerda e o
+   enviar à direita, os dois como o "+" da caixa do WhatsApp (.wa-foot, em whatsapp.css): 40 px, redondos, sem fundo e com o
+   ícone de 24 px (31/12/2026, pedido do dono). */
 .captain-breeze .captain-composer > [data-slot='input-group'] {
   border-color: color-mix(in srgb, var(--foreground) 26%, var(--background));
   border-radius: 16px;
@@ -162,13 +162,27 @@
     .captain-composer
     [data-slot='input-group']
     button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']) {
-    width: 32px !important;
-    height: 32px !important;
+    width: 40px !important;
+    height: 40px !important;
     border-color: transparent !important;
-    border-radius: 10px !important;
-    background: var(--captain-button) !important;
+    border-radius: 50% !important;
+    background: transparent !important;
     box-shadow: none !important;
-    color: var(--captain-on-button) !important;
+    color: var(--foreground) !important;
+  }
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    :is([data-composer-area='tools'] [data-slot][aria-label='Mais opções'], button[aria-label='Enviar'])
+    > .app-icon,
+  .captain-breeze
+    .captain-composer
+    [data-slot='input-group']
+    :is([data-composer-area='tools'] [data-slot][aria-label='Mais opções'], button[aria-label='Enviar'])
+    > .app-icon
+    > svg {
+    width: 24px !important;
+    height: 24px !important;
   }
   .captain-breeze
     .captain-composer
@@ -176,9 +190,9 @@
     button[data-slot='button']:is([aria-label='Enviar'], [aria-label='Parar a resposta']):hover:not(
       :disabled
     ) {
-    background: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
+    background: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
   }
-  /* Sem o que enviar: a mesma Tinta, mais clara. */
+  /* Sem o que enviar: o mesmo ícone, mais claro. */
   .captain-breeze
     .captain-composer
     [data-slot='input-group']
@@ -215,20 +229,19 @@
 .captain-breeze .captain-composer[data-expanded] [data-composer-area='submit'] {
   height: auto !important;
   min-width: 0;
-  padding: 4px 10px 10px 12px !important;
+  padding: 0 6px 6px !important;
 }
 .captain-breeze
   .captain-composer
   [data-slot='input-group']
   [data-composer-area='tools']
   :is(button, [data-slot='dropdown-menu-trigger'])[data-slot] {
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border: 0 !important;
-  border-radius: 10px !important;
+  border-radius: 50% !important;
   background-color: transparent !important;
-  /* O cinza dos botões só de ícone do app. */
-  color: var(--secondary-foreground);
+  color: var(--foreground);
 }
 .captain-breeze
   .captain-composer
@@ -238,7 +251,7 @@
     :hover:not(:disabled),
     [aria-expanded='true']
   ) {
-  background-color: var(--secondary) !important;
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
 }
 /* Habilidades */
 .captain-breeze-skill {
