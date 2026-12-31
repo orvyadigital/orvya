@@ -54,6 +54,7 @@ const SYMBOLS = {
   'check-square': 'square-check',
   circle: 'circle',
   'circle-user': 'circle-user',
+  'circle-user-round': 'circle-user-round',
   'clipboard-list': 'clipboard-list',
   clock: 'clock',
   clone: 'copy-plus',

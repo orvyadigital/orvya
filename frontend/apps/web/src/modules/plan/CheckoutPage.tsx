@@ -651,7 +651,7 @@ function Checkout({
   const summary = (
     <aside
       aria-label="Resumo do pedido"
-      className="min-w-0 lg:sticky lg:top-[calc(var(--size-header-h)+var(--space-6))] lg:col-start-2 lg:row-span-2 lg:row-start-1"
+      className="min-w-0 lg:sticky lg:top-[calc(var(--shell-header-h)+var(--space-6))] lg:col-start-2 lg:row-span-2 lg:row-start-1"
     >
       <Card>
         <div className="space-y-5">

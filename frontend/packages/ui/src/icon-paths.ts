@@ -165,6 +165,11 @@ export const ICON_PATHS = {
     d: 'M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662',
     stroke: true,
   },
+  'circle-user-round': {
+    viewBox: '1 1 22 22',
+    d: 'M17.925 20.056a6 6 0 0 0-11.851.001M8 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0',
+    stroke: true,
+  },
   'clipboard-list': {
     viewBox: '1 1 22 22',
     d: 'M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1ZM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M12 11h4M12 16h4M8 11h.01M8 16h.01',
@@ -617,7 +622,11 @@ export const ICON_PATHS = {
     d: 'M15 18h-5M18 14h-8M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2M11 6h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1Z',
     stroke: true,
   },
-  odsign: { viewBox: '1 1 22 22', d: 'M2 2h10a10 10 0 1 1-10 10zM7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0', stroke: true },
+  odsign: {
+    viewBox: '1 1 22 22',
+    d: 'M2 2h10a10 10 0 1 1-10 10zM7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0',
+    stroke: true,
+  },
   outdent: { viewBox: '1 1 22 22', d: 'M21 5H11M21 12H11M21 19H11M7 8l-4 4 4 4', stroke: true },
   palette: {
     viewBox: '1 1 22 22',
@@ -732,7 +741,11 @@ export const ICON_PATHS = {
     stroke: true,
   },
   search: { viewBox: '1 1 22 22', d: 'M21 21l-4.34-4.34M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0', stroke: true },
-  'search-field': { viewBox: '1 1 22 22', d: 'M21.8 21.8l-5.14-5.14M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0', stroke: true },
+  'search-field': {
+    viewBox: '1 1 22 22',
+    d: 'M21.8 21.8l-5.14-5.14M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
+    stroke: true,
+  },
   'search-minus': {
     viewBox: '1 1 22 22',
     d: 'M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0M21 21L16.65 16.65M8 11L14 11',

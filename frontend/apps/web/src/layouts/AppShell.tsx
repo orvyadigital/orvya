@@ -80,6 +80,7 @@ import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { useLiveEvents } from '@/modules/alerts/live';
+import { Separator } from '@orvya/ui/shadcn/separator';
 import { NavigationBack } from '@/components/NavigationBack';
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
@@ -87,7 +88,6 @@ import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
 import { ShellMenuTrigger, ShellNavCount, ShellProvider, ShellSidebar } from './ShellSidebar';
-import { useMyPhoto } from '@/lib/myPhoto';
 import { ShellProfileButton, useShellSignOut } from './ShellUser';
 import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
 import { HoverMenu } from './HoverMenu';
@@ -521,7 +521,6 @@ function MainNavigation() {
 function Header() {
   const { open: sidebarOpen, isMobile } = useSidebar();
   const me = useMe();
-  const photo = useMyPhoto(me.user.hasPhoto);
   const perms = usePerms();
   const location = useLocation();
   const navigate = useNavigate();
@@ -662,7 +661,7 @@ function Header() {
           aria-expanded={notificationsOpen}
           // Havendo não lidas, o mesmo contador dos dias do calendário da área de trabalho (CORNER_COUNTER: cheio, em
           // vermelho, 14 × 15 px, até 99+) no canto do botão; o total também fica no nome acessível.
-          className={cn('relative mr-2 max-md:hidden', HEADER_ICON_SIZE)}
+          className={cn('relative max-md:hidden', HEADER_ICON_SIZE)}
           onClick={() => setNotificationsOpen((v) => !v)}
         >
           <BellIcon />
@@ -676,10 +675,11 @@ function Header() {
             </span>
           )}
         </CircleIconButton>
+        <Separator orientation="vertical" className="mx-1 h-5 self-center! max-md:hidden" />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            {/* Primeiro nome ao lado da foto; o completo fica no nome acessível, vindo do conteúdo (WCAG 2.5.3). */}
-            <ShellProfileButton name={me.user.name} photo={photo} showName />
+            {/* Primeiro nome ao lado do ícone; o completo fica no nome acessível, vindo do conteúdo (WCAG 2.5.3). */}
+            <ShellProfileButton name={me.user.name} showName />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
             {isMobile && (
@@ -829,7 +829,7 @@ function TopBanners() {
 export function AppShell() {
   const notice = useGlobalNotice();
   return (
-    <ShellProvider headerHeight="var(--size-header-h)" topOffset={notice.height}>
+    <ShellProvider headerHeight="3rem" topOffset={notice.height}>
       <CompletionPromptProvider>
         <CaptainAssistantProvider>
           <a className="skip-link" href="#conteudo">

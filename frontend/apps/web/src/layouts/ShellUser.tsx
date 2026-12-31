@@ -1,6 +1,6 @@
 import { forwardRef, type ComponentProps } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Button, draftRegistry, useConfirm, useToast } from '@orvya/ui';
+import { Button, draftRegistry, Icon, useConfirm, useToast } from '@orvya/ui';
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { errorMessage } from '@/lib/api';
@@ -29,9 +29,9 @@ export function useShellSignOut() {
 }
 
 /**
- * Botão do menu da pessoa no cabeçalho, o mesmo no escritório e no Portal do Cliente: o avatar (a foto ou as iniciais), o
- * primeiro nome e a seta, como no HubSpot (30/12/2026, pedido do dono; de 26/11 a 30/12, só o nome e a seta). O avatar
- * tem 24 px ao lado do nome (`showName`, no computador) e 30 px onde o nome não aparece (no celular e sem `showName`). Os
+ * Botão do menu da pessoa no cabeçalho, o mesmo no escritório e no Portal do Cliente: o ícone
+ * circle-user-round no tamanho dos demais do cabeçalho (31/12/2026, pedido do dono; antes, a foto ou as iniciais), o
+ * primeiro nome e a seta. No celular e sem `showName`, o nome não aparece. Os
  * 4 px entre as peças vêm da regra global dos botões em global.css, que vence o `gap-*`; as margens do nome completam a
  * conta. No hover e com o menu aberto, só o fundo muda, para o cinza claro, com as pontas redondas (o `!` vence o canto que
  * o global.css dá aos botões só de ícone). O nome acessível é o completo e vem do conteúdo, sem `aria-label` (WCAG 2.5.3):
@@ -46,10 +46,8 @@ export const ShellProfileButton = forwardRef<
     /** Texto do botão (o nome acessível); padrão: `name` (ex.: o apelido da pessoa). */
     label?: string;
     showName?: boolean;
-    /** Endereço da foto; sem ela, as iniciais do nome. */
-    photo?: string;
   }
->(function ShellProfileButton({ name, label = name, showName = false, photo, className, ...props }, ref) {
+>(function ShellProfileButton({ name, label = name, showName = false, className, ...props }, ref) {
   const [first = '', ...rest] = label.trim().split(/\s+/);
   return (
     <Button
@@ -59,13 +57,13 @@ export const ShellProfileButton = forwardRef<
       size="icon-sm"
       data-profile-button=""
       className={cn(
-        'ml-0! h-9 w-auto shrink-0 gap-1 rounded-full! px-0.5 hover:bg-secondary! aria-expanded:bg-secondary!',
+        'ml-0! h-9 w-auto min-w-9 shrink-0 gap-1 rounded-full! px-0.5 hover:bg-secondary! aria-expanded:bg-secondary!',
         showName && 'md:pr-2 md:pl-1.5',
         className,
       )}
       {...props}
     >
-      <Avatar name={name} src={photo} decorative className={cn('size-7.5', showName && 'md:size-6')} />
+      <Icon name="circle-user-round" aria-hidden className="size-[22.5px]!" />
       <span
         className={
           showName
