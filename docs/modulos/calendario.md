@@ -11,6 +11,9 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   painel pelos cartões das atividades do mês e a grade pela atividade escolhida (`ActivityPage` com `inline`, a mesma da
   janela). Vale em qualquer largura; a barra fica abaixo do título, só com ícones e sem as
   visualizações, e o botão passa a ser "Calendário de lista", que abre a Lista no mesmo período.
+- **No Início** (`WorkspacePage`): os botões ao lado de "Atividades de hoje" trocam o bloco pelo calendário em lista ou em
+  conteúdo, com a mesma barra (`CalendarPage` com `home`). A escolha fica na conta (`activities_display`); lá não há
+  atalhos do teclado, e o painel lateral segue a largura do bloco.
 - **Exibição** (`calendarPrefs`): fins de semana, feriados, número da semana e altura das horas, lembrados no navegador.
   Com o fim de semana oculto, a barra avisa quantas atividades ficaram nele.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de

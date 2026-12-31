@@ -38,6 +38,7 @@ export function CalendarContentList({
   onSelect,
   onEdit,
   menuOf,
+  home,
 }: {
   items: Activity[];
   loading: boolean;
@@ -46,6 +47,8 @@ export function CalendarContentList({
   /** Ausente quando a pessoa não pode editar a atividade. */
   onEdit: (a: Activity) => (() => void) | undefined;
   menuOf: (a: Activity) => MenuItem[];
+  /** No Início, os limites são os da largura do bloco. */
+  home?: boolean;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const { data: stages } = useStages();
@@ -71,7 +74,12 @@ export function CalendarContentList({
       ref={list}
       aria-label="Atividades"
       // A barra fica sempre à vista, no espaço entre os cartões e a atividade, a 16 px de um e a 22 px da outra.
-      className="visible-scrollbar relative m-0 flex max-h-72 list-none flex-col gap-2.5 overflow-y-scroll py-px pr-4 pl-px xl:-mr-5.5 xl:max-h-[calc(100dvh-var(--shell-header-h)-7rem)]"
+      className={cn(
+        'visible-scrollbar relative m-0 flex max-h-72 list-none flex-col gap-2.5 overflow-y-scroll py-px pr-4 pl-px',
+        home
+          ? '@[720px]/block:-mr-5.5 @[720px]/block:max-h-[calc(100dvh-var(--shell-header-h)-7rem)]'
+          : 'xl:-mr-5.5 xl:max-h-[calc(100dvh-var(--shell-header-h)-7rem)]',
+      )}
     >
       {items.map((a) => {
         const current = a.id === selected;

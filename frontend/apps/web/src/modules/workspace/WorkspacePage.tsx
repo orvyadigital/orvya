@@ -1,6 +1,6 @@
 import { useRecordSelection } from '@/components/BulkTable';
 import { ErrorCard } from '@/components/ErrorCard';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { date, todayIso } from '@/lib/format';
@@ -11,6 +11,7 @@ import {
   Icon,
   Button,
   Checkbox,
+  CircleIconButton,
   Dropdown,
   EmptyState,
   FormSection,
@@ -28,12 +29,32 @@ import { ActivityList } from '@/modules/activities/ActivityList';
 import { ActivityBulkScope } from '@/modules/activities/ActivityBulk';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
+import { useCardPreference } from './useCardPreference';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { QueuePanel, QueueShortcuts } from './TeamQueues';
 import { cn } from '@orvya/ui/lib/utils';
 import { listClass, rowClass, rowMainClass, rowMetaClass, titlePlainClass } from './classes';
 
 import { AddButton } from '@/components/AddButton';
+
+const CalendarPage = lazy(() => import('@/modules/calendar/CalendarPage'));
+
+/** Como o bloco mostra as atividades: as de hoje, o calendário em lista ou o calendário em conteúdo. */
+const DISPLAYS = ['today', 'list', 'content'] as const;
+/** O que o calendário guarda no endereço, tirado na volta às atividades de hoje. */
+const CALENDAR_PARAMS = [
+  'content',
+  'view',
+  'date',
+  'days',
+  'from',
+  'to',
+  'filters',
+  'status',
+  'calendar.page',
+  'calendar.size',
+];
+
 export default function WorkspacePage() {
   const [params] = useSearchParams();
   // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
@@ -41,7 +62,7 @@ export default function WorkspacePage() {
   return <WorkspaceOverview activities={<WorkspaceActivities />} pinActivities={pinned} />;
 }
 
-/** Bloco das atividades: as de hoje, uma lista de tarefas ou a lixeira. */
+/** Bloco das atividades: as de hoje, o calendário (em lista ou em conteúdo), uma lista de tarefas ou a lixeira. */
 function WorkspaceActivities() {
   const perms = usePerms();
   const navigate = useNavigate();
@@ -55,7 +76,32 @@ function WorkspaceActivities() {
   const list = lists.data?.find((l) => l.id === listId) ?? null;
   const queue = list?.isQueue ? list : null;
   // Título do bloco: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
-  const title = listId ? (list?.name ?? 'Lista de tarefas') : 'Atividades de hoje';
+  const me = useMe();
+  const [display, setDisplay] = useCardPreference(
+    'activities_display',
+    DISPLAYS,
+    'today',
+    `orvya.workspace.activities:${me.user.id}:${me.tenant?.id ?? ''}`,
+  );
+  const calendar = !listId && !trash && display !== 'today';
+  const title = listId
+    ? (list?.name ?? 'Lista de tarefas')
+    : !calendar
+      ? 'Atividades de hoje'
+      : display === 'content'
+        ? 'Calendário de conteúdo'
+        : 'Calendário de lista';
+  const backToToday = () => {
+    setDisplay('today');
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        CALENDAR_PARAMS.forEach((key) => next.delete(key));
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
   const [showDone, setShowDone] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -80,7 +126,7 @@ function WorkspaceActivities() {
   } = usePagedQuery({
     queryKey: ['activities', 'workspace', filters],
     queryFn: (page, signal) => api.get<Page<Activity>>('/activities', { ...filters, ...page }, { signal }),
-    enabled: !trash,
+    enabled: !trash && !calendar,
   });
   const trashQ = useQuery({
     queryKey: ['activities', 'trash'],
@@ -92,7 +138,7 @@ function WorkspaceActivities() {
   const any = useQuery({
     queryKey: ['activities', 'workspace', 'any'],
     queryFn: ({ signal }) => api.get<Page<Activity>>('/activities', { limit: 1 }, { signal }),
-    enabled: !trash && !listId,
+    enabled: !trash && !listId && !calendar,
   });
   const empty =
     q.isSuccess && !listId && total === 0 && any.isSuccess && (any.data.total ?? any.data.items.length) === 0;
@@ -140,12 +186,44 @@ function WorkspaceActivities() {
       )}
       <div className="min-w-0">
         <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
-          {!trash && <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">{title}</h2>}
+          {!trash && (
+            <div className="mb-1 flex items-center gap-2">
+              <h2 className="m-0 min-w-0 flex-1 text-base leading-10 font-semibold text-foreground">
+                {title}
+              </h2>
+              {calendar ? (
+                <CircleIconButton label="Atividades de hoje" onClick={backToToday}>
+                  <Icon name="calendar-check" />
+                </CircleIconButton>
+              ) : (
+                !listId &&
+                !empty && (
+                  <>
+                    <CircleIconButton label="Calendário de lista" onClick={() => setDisplay('list')}>
+                      <Icon name="list" />
+                    </CircleIconButton>
+                    <CircleIconButton label="Calendário de conteúdo" onClick={() => setDisplay('content')}>
+                      <Icon name="newspaper" />
+                    </CircleIconButton>
+                  </>
+                )
+              )}
+            </div>
+          )}
           {trash && <h2 className="m-0 mb-3 font-heading text-base text-foreground">Lixeira</h2>}
           {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
-          {!trash && !listId && <QueueShortcuts />}
+          {!trash && !listId && !calendar && <QueueShortcuts />}
           {!trash && queue && q.isSuccess && <QueuePanel list={queue} items={items} />}
-          {empty && !trash ? (
+          {calendar ? (
+            <Suspense fallback={<Skeleton height={48} count={5} />}>
+              <CalendarPage
+                home={{
+                  content: display === 'content',
+                  onContent: (content) => setDisplay(content ? 'content' : 'list'),
+                }}
+              />
+            </Suspense>
+          ) : empty && !trash ? (
             <EmptyState
               illustration="tasks"
               title="Comece adicionando suas atividades"

@@ -169,7 +169,16 @@ function useHolidays(range: { from: string; to: string }, enabled: boolean): Hol
   return byDay;
 }
 
-export default function CalendarPage() {
+/**
+ * O calendário dentro do Início (31/12/2026, pedido do dono), em lista ou em conteúdo: sem o cabeçalho da página e sem os
+ * atalhos do teclado, e arrumado pela largura do bloco (`@container/block`), não pela da tela.
+ */
+export interface HomeCalendar {
+  content: boolean;
+  onContent: (content: boolean) => void;
+}
+
+export default function CalendarPage({ home }: { home?: HomeCalendar }) {
   const me = useMe();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
@@ -178,17 +187,19 @@ export default function CalendarPage() {
   const confirm = useConfirm();
   const { members } = useMembers();
   const [params, setParams] = useSearchParams();
-  // Sem visão na URL, a agenda abre sempre "Por semana".
+  // Sem visão na URL, a agenda abre sempre "Por semana"; no Início, em lista.
   // "Calendário de conteúdo" (`?content=<atividade>`): os cartões no painel e a atividade escolhida ao lado. O período é o
   // da lista (o mês), aonde o botão volta.
-  const contentMode = params.has('content');
+  const contentMode = home ? home.content : params.has('content');
   const contentId = params.get('content') || null;
   const view = (
     contentMode
       ? 'list'
       : ['day', 'days', 'week', 'month', 'list'].includes(params.get('view') ?? '')
         ? params.get('view')
-        : 'week'
+        : home
+          ? 'list'
+          : 'week'
   ) as View;
   const dayCount = Math.min(MAX_DAYS, Math.max(MIN_DAYS, Math.trunc(Number(params.get('days'))) || 3));
   const prefs = useCalendarPrefs();
@@ -322,6 +333,7 @@ export default function CalendarPage() {
   const contentLabel = contentMode ? 'Calendário de lista' : 'Calendário de conteúdo';
   const toggleContent = () => {
     if (!contentMode) prefs.setPanel(true);
+    home?.onContent(!contentMode);
     setParam(
       contentMode
         ? { content: null, view: 'list', from: params.get('from'), to: params.get('to') }
@@ -565,7 +577,8 @@ export default function CalendarPage() {
     } else setHelping(true);
     return true;
   };
-  useCalendarShortcuts(command);
+  // No Início, as teclas não são do calendário.
+  useCalendarShortcuts((name) => !home && command(name));
 
   const days = visibleDays(view, date, dayCount, prefs.weekends);
   const title = overdueMode
@@ -712,8 +725,13 @@ export default function CalendarPage() {
       disabled: !prefs.canZoomOut,
       onClick: () => prefs.zoom(-1),
     },
-    { separator: true },
-    { label: 'Atalhos do teclado', icon: <Icon name="key" />, onClick: () => setHelping(true) },
+    { separator: true, hidden: !!home },
+    {
+      label: 'Atalhos do teclado',
+      icon: <Icon name="key" />,
+      hidden: !!home,
+      onClick: () => setHelping(true),
+    },
   ];
 
   if (anyQ.data && anyQ.data.total === 0)
@@ -725,7 +743,7 @@ export default function CalendarPage() {
             consultar as demais.
           </Banner>
         )}
-        <PageHeader title="Calendário" />
+        {!home && <PageHeader title="Calendário" />}
         <EmptyState
           illustration="calendar"
           title="Gerencie todas as atividades do seu escritório"
@@ -768,7 +786,7 @@ export default function CalendarPage() {
           <Button
             variant="filter"
             size="icon-sm"
-            className={cn(!contentMode && 'max-xl:hidden')}
+            className={cn(!contentMode && (home ? '@max-[960px]/block:hidden' : 'max-xl:hidden'))}
             aria-label="Painel lateral"
             aria-pressed={prefs.panel}
             onClick={() => prefs.setPanel(!prefs.panel)}
@@ -831,7 +849,7 @@ export default function CalendarPage() {
           </Button>
         )}
         {/* O período é sempre o último da barra. */}
-        {contentMode && (
+        {(contentMode || home) && (
           <Dropdown
             trigger={(tp) => (
               <Tooltip content="Adicionar atividade">
@@ -915,31 +933,40 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageHeader
-        title={contentMode ? 'Calendário de conteúdo' : 'Calendário'}
-        // 16 px do texto do título aos botões, como dos botões aos cartões: o resto é a altura do próprio cabeçalho.
-        className={contentMode ? 'mb-1' : undefined}
-        actions={
-          // No "Calendário de conteúdo", o "+" da barra faz o mesmo.
-          !contentMode && (
-            <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
-              <Dropdown
-                align="end"
-                trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}
-                items={addItems}
-              />
-            </div>
-          )
-        }
-      />
+      {!home && (
+        <PageHeader
+          title={contentMode ? 'Calendário de conteúdo' : 'Calendário'}
+          // 16 px do texto do título aos botões, como dos botões aos cartões: o resto é a altura do próprio cabeçalho.
+          className={contentMode ? 'mb-1' : undefined}
+          actions={
+            // No "Calendário de conteúdo", o "+" da barra faz o mesmo.
+            !contentMode && (
+              <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
+                <Dropdown
+                  align="end"
+                  trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}
+                  items={addItems}
+                />
+              </div>
+            )
+          }
+        />
+      )}
 
       {contentMode && controls}
       {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
           setas), a linha que o "Filtrar" abre e as atividades. No "Calendário de conteúdo", as atividades vão para o painel
           e a escolhida ocupa a área delas. */}
-      <div className={cn('flex min-w-0 items-start', contentMode && 'max-xl:flex-col max-xl:gap-4')}>
+      <div
+        className={cn(
+          'flex min-w-0 items-start',
+          contentMode &&
+            (home ? '@max-[720px]/block:flex-col @max-[720px]/block:gap-4' : 'max-xl:flex-col max-xl:gap-4'),
+        )}
+      >
         <CalendarSidePanel
+          home={!!home}
           open={prefs.panel}
           date={date}
           range={timeGrid && !overdueMode ? { from: days[0], to: days.at(-1)! } : undefined}
@@ -956,6 +983,7 @@ export default function CalendarPage() {
           content={
             contentMode ? (
               <CalendarContentList
+                home={!!home}
                 items={items}
                 loading={listQ.isLoading}
                 selected={shownId}
@@ -966,7 +994,12 @@ export default function CalendarPage() {
             ) : undefined
           }
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-4 max-xl:w-full">
+        <div
+          className={cn(
+            'flex min-w-0 flex-1 flex-col gap-4',
+            home ? '@container/block @max-[720px]/block:w-full' : 'max-xl:w-full',
+          )}
+        >
           {!contentMode && controls}
 
           {contentMode ? (
@@ -1023,7 +1056,7 @@ export default function CalendarPage() {
                     onCreate={canCreateEvent ? createEvent : undefined}
                   />
                 ) : (
-                  <ListView key={JSON.stringify(filters)} items={items} onOpen={open} />
+                  <ListView key={JSON.stringify(filters)} items={items} onOpen={open} adaptive={!!home} />
                 )}
               </CalendarCard>
             </section>
@@ -1768,7 +1801,16 @@ function MonthGrid({
   );
 }
 
-function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) => void }) {
+function ListView({
+  items,
+  onOpen,
+  adaptive,
+}: {
+  items: Activity[];
+  onOpen: (id: string) => void;
+  /** Colunas pela largura do bloco, no Início. */
+  adaptive: boolean;
+}) {
   // Mesma paginação da lista de Processos (30, 60 ou 100 por página). O período já vem inteiro da API, então a página é
   // recortada aqui; filtros e período novos remontam a lista (key no pai) e voltam à primeira página.
   const [params, setParams] = useSearchParams();
@@ -1798,7 +1840,7 @@ function ListView({ items, onOpen }: { items: Activity[]; onOpen: (id: string) =
     <div className="flex flex-col [&_.transition-opacity_[class~='group/avatar']]:border-2 [&_.transition-opacity_[class~='group/avatar']]:border-background [&_.transition-opacity_[class~='group/avatar']]:font-normal [&_.size-8_[data-slot=avatar-fallback]]:text-xs!">
       {/* Uma lista só, sem os separadores de dia (10/12/2026): a data já aparece em cada linha. */}
       <ActivityBulkScope items={items}>
-        <ActivityList plain embedded header items={pageItems} onOpen={onOpen} />
+        <ActivityList plain embedded header adaptive={adaptive} items={pageItems} onOpen={onOpen} />
       </ActivityBulkScope>
       <Pagination
         page={page}
