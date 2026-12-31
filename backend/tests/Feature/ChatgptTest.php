@@ -10,6 +10,7 @@ use App\Modules\Captain\Chatgpt\ChatgptLlm;
 use App\Modules\Captain\Chatgpt\ChatgptPlatform;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
+use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
 use Illuminate\Http\Client\Request;
@@ -201,7 +202,8 @@ class ChatgptTest extends TestCase
         $question = [['role' => 'user', 'content' => 'O que tenho hoje?']];
         $this->answers = [[200, self::call('ver_agenda', '{"dia":"hoje"}')], [200, self::text('Uma audiência.')]];
         $events = [];
-        $r = app(ChatgptLlm::class)->run('acesso', 'gpt-a', 'Instruções', $question, $tools, static fn (string $name, array $input) => ['dia' => $input['dia']], static function (string $type, array $data) use (&$events) {
+        $token = static fn (?string $failed = null) => 'acesso';
+        $r = app(ChatgptLlm::class)->run($token, 'gpt-a', 'Instruções', $question, $tools, static fn (string $name, array $input) => ['dia' => $input['dia']], static function (string $type, array $data) use (&$events) {
             $events[] = [$type, $data];
         });
         $this->assertSame(['Uma audiência.', ['ver_agenda'], [['text', ['text' => 'Uma audiência.']]]], [$r['text'], $r['tools'], $events]);
@@ -212,9 +214,29 @@ class ChatgptTest extends TestCase
 
         // A pausa guarda a conversa no formato do outro motor.
         $this->answers = [[200, self::call('ver_agenda', '{}')]];
-        $r = app(ChatgptLlm::class)->run('acesso', 'gpt-a', 'Instruções', $question, $tools, static fn () => throw new ToolApprovalRequired('Criar tarefa'));
+        $r = app(ChatgptLlm::class)->run($token, 'gpt-a', 'Instruções', $question, $tools, static fn () => throw new ToolApprovalRequired('Criar tarefa'));
         $this->assertTrue($r['paused']);
         $this->assertSame(['call_1', 'Criar tarefa'], [$r['pending'][0]['id'], $r['pending'][0]['summary']]);
         $this->assertSame('tool_use', $r['transcript'][1]['content'][0]['type']);
+    }
+
+    public function test_token_recusado_no_meio_e_renovado_sem_derrubar_a_conexao(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenEnc' => Crypto::encrypt('antigo')]);
+        $this->answers = [[401, ['error' => ['code' => 'token_expired']]], [200, self::text('Pronto.')]];
+        $o['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk()->assertJsonPath('text', 'Pronto.');
+        $this->assertTrue(end($this->sent)->hasHeader('Authorization', 'Bearer acesso'));
+        $o['client']->get('/chatgpt/status')->assertJson(['connected' => true]);
+    }
+
+    public function test_resposta_cortada_nao_executa_a_ferramenta_pela_metade(): void
+    {
+        $cut = ['type' => 'response.incomplete', 'response' => ['usage' => []]];
+        $this->answers = [[200, [self::call('ver_agenda', '{"dia":"ho')[0], $cut]]];
+        $this->expectException(OfficeLlmException::class);
+        app(ChatgptLlm::class)->run(static fn (?string $failed = null) => 'acesso', 'gpt-a', 'Instruções', [['role' => 'user', 'content' => 'Oi']],
+            [['name' => 'ver_agenda', 'description' => 'Agenda', 'schema' => []]], fn () => $this->fail('A ferramenta não podia rodar.'));
     }
 }

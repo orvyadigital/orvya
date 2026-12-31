@@ -1,8 +1,10 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Card, Field, Select, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { usePersonalConnect } from '@/modules/connections/usePersonalConnect';
+import { STATUS_KEY } from '../api';
 import {
   CHATGPT_MODELS_KEY,
   CHATGPT_STATUS_KEY,
@@ -39,6 +41,10 @@ export function ChatgptSettings() {
     staleTime: 5 * 60_000,
     retry: false,
   });
+  // Os modelos falham quando a OpenAI recusa a conta: relê a situação, que passa a oferecer entrar de novo.
+  useEffect(() => {
+    if (models.isError) void qc.invalidateQueries({ queryKey: STATUS_KEY });
+  }, [models.isError, qc]);
   const choose = useMutation({
     mutationFn: (model: string) => api.put<ChatgptModels>('/chatgpt/model', { model }),
     onSuccess: (data) => {

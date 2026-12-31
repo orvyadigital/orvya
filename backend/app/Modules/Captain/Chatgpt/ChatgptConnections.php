@@ -170,7 +170,7 @@ class ChatgptConnections
         }
         if (! $r->successful()) {
             $error = (string) $r->json('error');
-            throw $error === 'invalid_grant' || str_starts_with($error, 'refresh_token_')
+            throw in_array($error, ['invalid_grant', 'unauthorized_client'], true) || str_starts_with($error, 'refresh_token_')
                 ? Errors::rule('CHATGPT_RECONNECT', 'Conecte o ChatGPT de novo em Configurações › Integrações.')
                 : Errors::upstream('Não foi possível falar com o ChatGPT. Tente de novo em instantes.');
         }
@@ -180,11 +180,12 @@ class ChatgptConnections
 
     /**
      * Token de acesso válido. O de renovação é trocado a cada uso e o antigo deixa de valer: uma renovação por vez, e quem
-     * esperou lê o que a outra gravou.
+     * esperou lê o que a outra gravou. `$failed`: o token que a OpenAI acabou de recusar, que não volta a ser usado.
      */
-    public function accessToken(ChatgptConnection $c): string
+    public function accessToken(ChatgptConnection $c, ?string $failed = null): string
     {
-        $valid = static fn (ChatgptConnection $x) => $x->accessTokenEnc && $x->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5));
+        $valid = static fn (ChatgptConnection $x) => $x->accessTokenEnc && $x->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5))
+            && ($failed === null || Crypto::decrypt($x->accessTokenEnc) !== $failed);
         if ($valid($c)) {
             return Crypto::decrypt($c->accessTokenEnc);
         }
@@ -228,11 +229,17 @@ class ChatgptConnections
         if (is_array($models) && $models !== []) {
             return $models;
         }
+        $ask = static function (string $token) {
+            try {
+                return Http::withToken($token)->acceptJson()->timeout(15)->withOptions(['allow_redirects' => false])->get(rtrim((string) config('orvya.chatgpt.api_url'), '/').'/models');
+            } catch (Throwable) {
+                throw Errors::upstream('Não foi possível falar com o ChatGPT. Tente de novo em instantes.');
+            }
+        };
         $token = $this->accessToken($c);
-        try {
-            $r = Http::withToken($token)->acceptJson()->timeout(15)->withOptions(['allow_redirects' => false])->get(rtrim((string) config('orvya.chatgpt.api_url'), '/').'/models');
-        } catch (Throwable) {
-            throw Errors::upstream('Não foi possível falar com o ChatGPT. Tente de novo em instantes.');
+        $r = $ask($token);
+        if ($r->status() === 401) {
+            $r = $ask($this->accessToken($c, $token));
         }
         if ($r->status() === 401) {
             $this->refused($c);

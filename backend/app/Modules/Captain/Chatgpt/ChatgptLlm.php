@@ -33,13 +33,14 @@ class ChatgptLlm
     }
 
     /**
+     * @param  \Closure(?string): string  $token  devolve um token válido, pedido a cada volta; com o que foi recusado, um novo
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array<string, mixed>>  $tools
      * @return array<string, mixed> como {@see OfficeLlm::run()}
      *
      * @throws OfficeLlmException
      */
-    public function run(string $token, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, ?callable $onEvent = null): array
+    public function run(\Closure $token, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, ?callable $onEvent = null): array
     {
         $functions = array_values(array_filter($tools, static fn (array $t) => ! isset($t['server'])));
         $body = [
@@ -59,14 +60,19 @@ class ChatgptLlm
             for ($turn = 0; $turn < self::MAX_TURNS; $turn++) {
                 [$emitted, $stopped] = [false, false];
                 $request = $body + ['input' => self::input($msgs)];
+                $bearer = $token(null);
                 try {
-                    $res = $this->turn($token, $request, $onEvent, $shown, $emitted, $stopped);
+                    $res = $this->turn($bearer, $request, $onEvent, $shown, $emitted, $stopped);
                 } catch (OfficeLlmException $e) {
-                    if ($e->kind !== 'UPSTREAM' || $emitted) {
+                    if (! in_array($e->kind, ['UPSTREAM', 'AUTH'], true) || $emitted) {
                         throw $e;
                     }
-                    usleep(800_000);
-                    $res = $this->turn($token, $request, $onEvent, $shown, $emitted, $stopped);
+                    if ($e->kind === 'AUTH') {
+                        $bearer = $token($bearer);
+                    } else {
+                        usleep(800_000);
+                    }
+                    $res = $this->turn($bearer, $request, $onEvent, $shown, $emitted, $stopped);
                 }
                 foreach ($usage as $k => $n) {
                     $usage[$k] = $n + $res['usage'][$k];
@@ -196,7 +202,7 @@ class ChatgptLlm
             throw self::error($r->status(), (array) $r->json('error'));
         }
         $inputs = new ToolInputStream;
-        [$content, $partial, $usage, $done] = [[], '', [], false];
+        [$content, $partial, $usage, $done, $cut] = [[], '', [], false, false];
         foreach (self::events($r) as $e) {
             $signal = null;
             switch ($e['type'] ?? null) {
@@ -230,6 +236,7 @@ class ChatgptLlm
                 case 'response.incomplete':
                     $usage = (array) ($e['response']['usage'] ?? []);
                     $done = true;
+                    $cut = $e['type'] === 'response.incomplete';
                     break;
                 case 'response.failed':
                     throw self::error(500, (array) ($e['response']['error'] ?? []));
@@ -248,6 +255,10 @@ class ChatgptLlm
         }
         if (! $done && ! $stopped) {
             throw new OfficeLlmException('UPSTREAM', 'A resposta da OpenAI veio incompleta.');
+        }
+        if ($cut) {
+            // Cortada no limite: uma ferramenta pedida pela metade não pode ser usada, e fica só o texto que chegou.
+            $content = $partial !== '' ? [['type' => 'text', 'text' => $partial]] : throw new OfficeLlmException('REQUEST', 'A resposta da OpenAI foi cortada antes do fim.', 'O ChatGPT parou antes de terminar a resposta. Peça em partes menores.');
         }
         $cached = (int) ($usage['input_tokens_details']['cached_tokens'] ?? 0);
 

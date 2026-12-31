@@ -26,7 +26,13 @@ class DriveConnections
 
     public function __construct(private DrivePlatform $platform, private PersonalOauth $oauth, private AuditService $audit) {}
 
-    public function connection(): ?GoogleDriveConnection
+    /** Ligado na plataforma, e para a própria pessoa: quem acessa como outra nunca usa a conta dela. */
+    private function available(): bool
+    {
+        return Ctx::get()->impersonatedBy === null && $this->platform->enabled();
+    }
+
+    private function connection(): ?GoogleDriveConnection
     {
         return GoogleDriveConnection::query()->where('userId', Ctx::userId())->first();
     }
@@ -34,7 +40,7 @@ class DriveConnections
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string} */
     public function status(): array
     {
-        $enabled = $this->platform->enabled();
+        $enabled = $this->available();
         $c = $enabled ? $this->connection() : null;
 
         return [
@@ -45,7 +51,7 @@ class DriveConnections
 
     private function credentials(): array
     {
-        return $this->platform->credentials() ?? throw Errors::rule('DRIVE_UNAVAILABLE', 'O Google Drive não está disponível no momento.');
+        return ($this->available() ? $this->platform->credentials() : null) ?? throw Errors::rule('DRIVE_UNAVAILABLE', 'O Google Drive não está disponível no momento.');
     }
 
     /** @return array{url: string} endereço da janela de autorização do Google */
@@ -111,7 +117,8 @@ class DriveConnections
         $r = Http::asForm()->acceptJson()->timeout(15)->withOptions(['allow_redirects' => false])
             ->post((string) config('orvya.google_drive.token_url'), ['client_id' => $creds['clientId'], 'client_secret' => $creds['clientSecret']] + $body);
         if (! $r->successful()) {
-            throw $r->json('error') === 'invalid_grant'
+            // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel.
+            throw in_array($r->json('error'), ['invalid_grant', 'unauthorized_client'], true)
                 ? Errors::rule('DRIVE_RECONNECT', 'Conecte o Google Drive de novo para continuar.')
                 : Errors::upstream('Não foi possível falar com o Google Drive. Tente de novo em instantes.');
         }
@@ -176,7 +183,7 @@ class DriveConnections
     /** Desconecta: retira o acesso no Google (se ele responder) e apaga os tokens. Pastas vinculadas e documentos ficam. */
     public function disconnect(): array
     {
-        $c = $this->connection();
+        $c = Ctx::get()->impersonatedBy === null ? $this->connection() : null;
         if ($c) {
             self::revoke($c);
             $c->delete();

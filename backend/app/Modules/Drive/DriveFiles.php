@@ -97,9 +97,13 @@ class DriveFiles
         }
         $mime = Files::detectContentType($file['bytes'], null, $file['name']);
         try {
+            if ($folder !== null) {
+                // Uma pasta na lixeira aceitaria o arquivo, que sumiria com ela.
+                $drive->file($folder->folderId);
+            }
             $saved = $drive->upload($file['name'], $mime, $file['bytes'], $folder?->folderId);
         } catch (AppError $e) {
-            // A pasta é de outra pessoa e não foi aberta por esta no Orvya: o arquivo vai para Meu Drive, e a tela diz isso.
+            // A pasta está na lixeira, ou é de outra pessoa e não foi aberta por esta no Orvya: o arquivo vai para Meu Drive, e a tela diz isso.
             if ($folder === null || ! in_array($e->errorCode, ['DRIVE_NOT_FOUND', 'DRIVE_FORBIDDEN'], true)) {
                 throw $e;
             }

@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Document;
 use App\Models\GoogleDriveConnection;
 use App\Models\GoogleDriveFolder;
+use App\Models\Session;
 use App\Modules\Drive\DrivePlatform;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -28,7 +29,8 @@ class DriveTest extends TestCase
 
     private string $scope = DrivePlatform::SCOPE;
 
-    private bool $refreshRefused = false;
+    /** Motivo com que o Google recusa a renovação. */
+    private ?string $refreshError = null;
 
     /** @var list<Request> */
     private array $sent = [];
@@ -42,8 +44,8 @@ class DriveTest extends TestCase
             $this->sent[] = $r;
             $path = (string) parse_url($r->url(), PHP_URL_PATH);
             if ($path === '/token') {
-                if ($r['grant_type'] === 'refresh_token' && $this->refreshRefused) {
-                    return Http::response(['error' => 'invalid_grant'], 400);
+                if ($r['grant_type'] === 'refresh_token' && $this->refreshError !== null) {
+                    return Http::response(['error' => $this->refreshError], 400);
                 }
 
                 return Http::response(['access_token' => 'acesso', 'refresh_token' => 'renovacao', 'expires_in' => 3599, 'scope' => $this->scope]);
@@ -133,12 +135,27 @@ class DriveTest extends TestCase
 
     public function test_acesso_retirado_no_google_pede_para_conectar_de_novo(): void
     {
+        // O segundo motivo é o da conta conectada com um Client ID que foi trocado depois.
+        foreach (['invalid_grant', 'unauthorized_client'] as $error) {
+            $o = $this->createTenantWithOwner();
+            $this->connect($o);
+            GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+            $this->refreshError = $error;
+            $o['client']->post('/drive/picker')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
+            $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+        }
+    }
+
+    public function test_quem_acessa_como_outra_pessoa_nao_usa_a_conta_dela(): void
+    {
         $o = $this->createTenantWithOwner();
         $this->connect($o);
-        GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
-        $this->refreshRefused = true;
-        $o['client']->post('/drive/picker')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
-        $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+        $sa = $this->createSuperAdmin();
+        Session::admin()->where('userId', $o['user']->id)->update(['impersonatedBy' => $sa['user']->id, 'impersonationMode' => 'READ_ONLY', 'impersonationReason' => 'Chamado',
+            'impersonationEndsAt' => Carbon::now()->addHour()]);
+        $o['client']->get('/drive/status')->assertOk()->assertJson(['enabled' => false, 'connected' => false, 'email' => null]);
+        $o['client']->get('/drive/files/arquivoPdf')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_UNAVAILABLE');
+        $this->assertSame([], $this->sent);
     }
 
     public function test_pasta_do_contato_e_do_escritorio_e_so_o_vinculo_sai(): void

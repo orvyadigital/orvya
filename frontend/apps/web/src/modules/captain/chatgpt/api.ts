@@ -19,7 +19,8 @@ export interface ChatgptModels {
 
 export const CHATGPT_PATH = '/app/integrations/chatgpt';
 export const CHATGPT_KEY = ['chatgpt'] as const;
-export const CHATGPT_STATUS_KEY = [...CHATGPT_KEY, 'status'] as const;
+/** Abaixo da situação da IA: relida junto com ela depois de cada resposta, que pode ter sido recusada pela OpenAI. */
+export const CHATGPT_STATUS_KEY = [...STATUS_KEY, 'chatgpt'] as const;
 export const CHATGPT_MODELS_KEY = [...CHATGPT_KEY, 'models'] as const;
 
 export const fetchChatgptStatus = (signal?: AbortSignal) =>

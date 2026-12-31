@@ -316,7 +316,7 @@ class OfficeAccountService
     {
         $model = $this->chatgpt->model($c);
         try {
-            $r = $this->chatgptLlm->run($this->chatgpt->accessToken($c), $model, $system, $messages, $tools, $execute, $onEvent);
+            $r = $this->chatgptLlm->run(fn (?string $failed = null) => $this->chatgpt->accessToken($c, $failed), $model, $system, $messages, $tools, $execute, $onEvent);
         } catch (OfficeLlmException $e) {
             $this->record($a, $feature, $task, $model, $route, 'FAILED', $e->usage['inputTokens'] ?? 0, $e->usage['outputTokens'] ?? 0, $e->usage['cacheReadTokens'] ?? 0, error: $e->getMessage());
             if ($e->kind === 'AUTH') {

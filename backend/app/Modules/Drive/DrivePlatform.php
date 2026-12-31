@@ -37,7 +37,7 @@ class DrivePlatform
 
     public static function fromEnv(): bool
     {
-        return (bool) (config('orvya.google_drive.client_id') && config('orvya.google_drive.client_secret'));
+        return array_all(['client_id', 'client_secret', 'api_key', 'project_number'], static fn (string $k) => (bool) config("orvya.google_drive.$k"));
     }
 
     /** @return array<string, mixed> */

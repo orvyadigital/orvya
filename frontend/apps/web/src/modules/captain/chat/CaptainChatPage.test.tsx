@@ -216,9 +216,9 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
   expect(screen.getByRole('button', { name: 'Mais opções' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Escolher processo ou cliente' })).toBeNull();
   // As conversas guardadas não ficam à vista: abrem em "Conversas", no menu da tela cheia.
-  expect(screen.queryByText('Suas conversas com o Orvya IA aparecem aqui. Só você as vê.')).toBeNull();
+  expect(screen.queryByText('Suas conversas aparecem aqui. Só você as vê.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Conversas' }));
-  expect(await screen.findByText('Suas conversas com o Orvya IA aparecem aqui. Só você as vê.')).toBeTruthy();
+  expect(await screen.findByText('Suas conversas aparecem aqui. Só você as vê.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
 
   const box = screen.getByLabelText('Mensagem para o Orvya IA');
