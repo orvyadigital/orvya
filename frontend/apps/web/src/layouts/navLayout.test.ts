@@ -26,9 +26,9 @@ it('no padrão, tudo fica no grupo da função dele, com os menos usados só no 
   expect(DEFAULT_NAV.top).toEqual([]);
   expect(Object.fromEntries(DEFAULT_NAV.groups.map(({ name, items }) => [name, items]))).toEqual({
     Atividades: ['calendar', 'crm/audiencias', 'crm/prazos', 'crm/tarefas'],
-    Clientes: ['inbox', 'contacts', 'consultations'],
+    Clientes: ['inbox', 'contacts'],
     Jurídico: ['matters', 'publications', 'signatures'],
-    Finanças: ['financial', 'charges'],
+    Finanças: ['charges', 'financial'],
     Gestão: [],
   });
   // Fixado, cada um entra no grupo da função dele.
@@ -54,19 +54,19 @@ it('a escolha gravada perde repetidos e desconhecidos, e o item novo entra no lu
 });
 
 it('arrastar para baixo põe depois do item; para cima e entre grupos, antes', () => {
-  const clients = (nav: typeof DEFAULT_NAV) => nav.groups[1].items;
-  expect(clients(dropItem(DEFAULT_NAV, 'inbox', 'consultations'))).toEqual([
-    'contacts',
-    'consultations',
-    'inbox',
+  const legal = (nav: typeof DEFAULT_NAV) => nav.groups[2].items;
+  expect(legal(dropItem(DEFAULT_NAV, 'matters', 'signatures'))).toEqual([
+    'publications',
+    'signatures',
+    'matters',
   ]);
-  expect(clients(dropItem(DEFAULT_NAV, 'consultations', 'inbox'))).toEqual([
-    'consultations',
-    'inbox',
-    'contacts',
+  expect(legal(dropItem(DEFAULT_NAV, 'signatures', 'matters'))).toEqual([
+    'signatures',
+    'matters',
+    'publications',
   ]);
   const nav = dropItem(DEFAULT_NAV, 'matters', 'charges');
-  expect(nav.groups[3].items).toEqual(['financial', 'matters', 'charges']);
+  expect(nav.groups[3].items).toEqual(['matters', 'charges', 'financial']);
   expect(nav.groups[2].items).not.toContain('matters');
 });
 
@@ -87,8 +87,8 @@ it('com o CRM fixado, o subitem entra logo depois dele', () => {
 });
 
 it('o vizinho pula o que a pessoa não vê', () => {
-  expect(neighbor(DEFAULT_NAV, 'inbox', 1, (key) => key !== 'contacts')).toBe('consultations');
-  expect(neighbor(DEFAULT_NAV, 'inbox', -1, () => true)).toBeUndefined();
+  expect(neighbor(DEFAULT_NAV, 'matters', 1, (key) => key !== 'publications')).toBe('signatures');
+  expect(neighbor(DEFAULT_NAV, 'matters', -1, () => true)).toBeUndefined();
 });
 
 it('cria, reordena e desfaz grupos sem perder itens', () => {

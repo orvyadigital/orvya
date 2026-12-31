@@ -63,12 +63,20 @@ export const NAV_CATALOG: { id: string; name: string; items: NavKey[] }[] = [
     name: 'Jurídico',
     items: ['matters', 'publications', 'signatures', 'documents', 'calculations'],
   },
-  { id: 'financas', name: 'Finanças', items: ['financial', 'charges'] },
+  { id: 'financas', name: 'Finanças', items: ['charges', 'financial'] },
   { id: 'gestao', name: 'Gestão', items: ['reports', 'settings'] },
 ];
 
 /** Os menos usados no dia a dia começam só no "Mais". */
-const UNPINNED: NavKey[] = ['crm/eventos', 'crm', 'documents', 'calculations', 'reports', 'settings'];
+const UNPINNED: NavKey[] = [
+  'crm/eventos',
+  'crm',
+  'documents',
+  'calculations',
+  'reports',
+  'settings',
+  'consultations',
+];
 
 /** O menu padrão de todas as contas: tudo em grupos, com os itens mais usados fixados. */
 export const DEFAULT_NAV: NavLayout = {
