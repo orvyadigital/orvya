@@ -362,10 +362,11 @@
   --chart-3: var(--identity-navy);
   --chart-4: var(--identity-graphite);
   --chart-5: var(--identity-primary-200);
-  /* Tipos de atividade: tarefa em azul primário, evento em verde, prazo em vermelho e audiência em Marinho. */
-  --activity-task: var(--primary);
-  --activity-event: var(--identity-success);
-  --activity-deadline: var(--destructive);
+  /* Tipos de atividade: tarefa em roxo, evento em ciano, prazo em magenta e audiência em Marinho. Nenhum usa cor de status ou de
+     ação: verde é concluída, vermelho é atraso, amarelo e laranja são andamento e espera, e azul é o que está escolhido. */
+  --activity-task: var(--identity-type-task);
+  --activity-event: var(--identity-type-event);
+  --activity-deadline: var(--identity-type-deadline);
   --activity-hearing: var(--identity-navy);
   --sidebar: var(--background);
   /* Itens do menu lateral em cinza-escuro (31/12/2026, pedido do dono; antes, Grafite). */
@@ -661,10 +662,10 @@
   --chart-3: var(--identity-on-navy-muted);
   --chart-4: var(--identity-neutral-500);
   --chart-5: var(--identity-support);
-  --activity-task: var(--primary);
-  --activity-event: var(--identity-green-400);
-  --activity-deadline: var(--destructive);
-  --activity-hearing: var(--identity-on-navy-muted);
+  --activity-task: var(--identity-type-task-dark);
+  --activity-event: var(--identity-type-event-dark);
+  --activity-deadline: var(--identity-type-deadline-dark);
+  --activity-hearing: var(--identity-mist);
   --sidebar: var(--identity-navy-surface);
   --sidebar-foreground: var(--identity-primary-foreground);
   --sidebar-primary: var(--primary-action);

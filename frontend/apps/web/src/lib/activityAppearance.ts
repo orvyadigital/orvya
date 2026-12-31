@@ -10,8 +10,9 @@ export const TYPE_PLURAL: Record<ActivityType, string> = {
 };
 
 /**
- * Cor de cada tipo (faixa, fundo claro na agenda, cartões e gráficos), da paleta da marca: tarefa em Azul Orvya, evento
- * em verde, prazo em vermelho e audiência em Marinho (tons claros no tema escuro, definidos em styles/shadcn.css).
+ * Cor de cada tipo (faixa, fundo claro na agenda, cartões e gráficos): tarefa em roxo, evento em ciano, prazo em magenta e
+ * audiência em Marinho (tons claros no tema escuro, definidos em styles/shadcn.css). Nenhuma repete a cor de um status, como o
+ * verde de concluída e o vermelho de atraso (31/12/2026, pedido do dono).
  * Textos usam o tom com contraste adequado.
  */
 export const TYPE_COLOR: Record<ActivityType, string> = {

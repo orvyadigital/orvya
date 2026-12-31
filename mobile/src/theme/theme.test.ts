@@ -32,8 +32,12 @@ test('no claro, as cores da identidade em uso no web', () => {
     '#BA3630',
     '#067D4D',
   ]);
-  expect(light(activityColors.TASK)).toBe(colors.primary);
-  expect(light(activityColors.DEADLINE)).toBe(colors.danger);
+  // Os tipos de atividade não repetem as cores de status e de ação.
+  expect([activityColors.TASK, activityColors.EVENT, activityColors.DEADLINE].map(light)).toEqual([
+    '#6B3FD0',
+    '#0C9DC0',
+    '#B02A86',
+  ]);
 });
 
 test('no claro, os blocos são brancos, e a tela e o menu têm o fundo dos Ajustes no iPhone e branco no Android', () => {

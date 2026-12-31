@@ -146,9 +146,9 @@ export const chartColors: readonly Color[] = [
 
 /** Cor de cada tipo de atividade: a mesma da agenda e dos gráficos do web. */
 export const activityColors: Record<ActivityType, Color> = {
-  TASK: colors.link,
-  EVENT: colors.done,
-  DEADLINE: colors.alert,
+  TASK: themed(token['identity-type-task'], token['identity-type-task-dark']),
+  EVENT: themed(token['identity-type-event'], token['identity-type-event-dark']),
+  DEADLINE: themed(token['identity-type-deadline'], token['identity-type-deadline-dark']),
   HEARING: colors.strong,
   RECORD: colors.muted,
 };

@@ -4,7 +4,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { date } from '@/lib/format';
 import { highlightSegments, type HighlightKind } from './publicationText';
 
-/** Prazos no vermelho dos prazos da agenda, datas no azul das tarefas e o termo pesquisado como na busca dos andamentos. */
+/** Prazos na cor dos prazos da agenda, datas na das tarefas e o termo pesquisado como na busca dos andamentos. */
 const MARK: Record<HighlightKind, string> = {
   match: 'bg-accent text-accent-foreground',
   deadline:

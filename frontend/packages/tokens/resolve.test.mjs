@@ -40,7 +40,11 @@ test('todos os aliases do catálogo resolvem, com as cores da identidade visual 
     ['#067D4D', '#A24E00', '#BA3630'],
   );
   assert.equal(values['sa-action'], values['color-primary']);
-  assert.equal(values['color-activity-task'], values['color-primary']);
+  // Tipo de atividade não usa cor de status nem de ação (31/12/2026).
+  const types = ['task', 'event', 'deadline', 'hearing'].map((type) => values[`color-activity-${type}`]);
+  assert.deepEqual(types, ['#6B3FD0', '#0C9DC0', '#B02A86', '#141414']);
+  for (const status of ['primary', 'success', 'warning', 'danger'])
+    assert.ok(!types.includes(values[`color-${status}`]));
   assert.equal(Object.keys(values).length, Object.keys(flat).length);
 });
 
