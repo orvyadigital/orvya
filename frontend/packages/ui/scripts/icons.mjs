@@ -158,7 +158,6 @@ const SYMBOLS = {
   'pen-to-square': 'pencil',
   phone: 'phone',
   pin: 'pin',
-  'pin-off': 'pin-off',
   play: 'play',
   'play-circle': 'circle-play',
   plug: 'plug',

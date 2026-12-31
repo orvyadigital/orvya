@@ -8,8 +8,6 @@
 @import 'shadcn/tailwind.css';
 @import '@orvya/tokens/identity.css';
 @import './fonts/dm-sans.css';
-@import './fonts/plus-jakarta-sans.css';
-@import './fonts/source-serif-4.css';
 
 @import '../../../../packages/ui/icons.css' layer(components);
 @import '../../../../packages/ui/illustrations.css' layer(components);
