@@ -80,7 +80,7 @@ final class OfficePage
         'matters/new' => 'Cadastro de um processo novo', 'matters/history' => 'Histórico de andamentos de todos os processos', 'matters' => 'Lista de processos',
         'contacts/new' => 'Cadastro de um contato novo', 'contacts/merge' => 'Unir contatos', 'contacts/duplicates' => 'Contatos duplicados', 'contacts' => 'Lista de contatos',
         'publications/settings' => 'Configurações de publicações', 'publications' => 'Lista de publicações',
-        'crm/conversas' => 'Conversas do WhatsApp', 'crm' => 'CRM (atividades por situação)',
+        'crm/conversas' => 'Conversas do WhatsApp', 'crm' => 'Kanban (atividades por situação)',
         'calendar' => 'Agenda', 'consultations' => 'Lista de atendimentos',
         'documents/new' => 'Envio de documento', 'documents/generate' => 'Geração de documento por modelo', 'documents/templates' => 'Modelos de documento', 'documents' => 'Lista de documentos',
         'charges' => 'Cobranças', 'financial' => 'Financeiro',

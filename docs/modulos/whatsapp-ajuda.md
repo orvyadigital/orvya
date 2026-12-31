@@ -1,4 +1,4 @@
-# Rascunho da central de ajuda: WhatsApp no CRM
+# Rascunho da central de ajuda: WhatsApp na Caixa de entrada
 
 Texto para virar artigo quando o módulo for liberado. Conferir as telas antes de publicar.
 

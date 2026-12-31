@@ -13,14 +13,7 @@ import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
 import { useIaName } from '@/modules/captain/brand';
 
 export type IntegrationKey =
-  | 'whatsapp'
-  | 'odsign'
-  | DriveKey
-  | 'claude'
-  | 'chatgpt'
-  | 'asaas'
-  | 'efi'
-  | CalendarKey;
+  'whatsapp' | 'odsign' | DriveKey | 'claude' | 'chatgpt' | 'asaas' | 'efi' | CalendarKey;
 
 export interface Integration {
   key: IntegrationKey;
@@ -51,7 +44,7 @@ export function useIntegrations(): Integration[] {
     {
       key: 'whatsapp',
       label: 'WhatsApp',
-      description: 'Os clientes conversam pelo WhatsApp e a equipe responde no CRM.',
+      description: 'Os clientes conversam pelo WhatsApp e a equipe responde na Caixa de entrada.',
       icon: <BrandIcon file="whatsapp.svg" size={24} />,
       hidden: !whatsapp,
     },
@@ -81,8 +74,7 @@ export function useIntegrations(): Integration[] {
     {
       key: 'chatgpt',
       label: 'ChatGPT',
-      description:
-        `Use a sua assinatura do ChatGPT no lugar do ${ia}. Cada pessoa conecta a própria conta.`,
+      description: `Use a sua assinatura do ChatGPT no lugar do ${ia}. Cada pessoa conecta a própria conta.`,
       icon: <ChatgptIcon size={24} />,
       hidden: !captain?.chatgptEnabled,
     },

@@ -254,10 +254,10 @@ export function MainNavigation() {
   const pinnedSubs = NAV_SUBKEYS.filter((key) => placeOf(nav, key) !== 'hidden').map(
     (key) => crmItems[key].to,
   );
-  // CRM: um subitem por tipo de atividade (29/12/2026).
+  // CRM, que na tela é "Kanban" (31/12/2026, pedido do dono): um subitem por tipo de atividade (29/12/2026).
   const crm: NavItem = {
     to: '/app/crm',
-    label: 'CRM',
+    label: 'Kanban',
     beta: true,
     icon: <Icon name={APP_NAV_ICONS.crm} />,
     except: [inbox.to, ...pinnedSubs],

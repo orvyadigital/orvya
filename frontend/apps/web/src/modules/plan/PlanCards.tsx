@@ -82,7 +82,7 @@ export function limitItems(p: PlanCardData): { value?: string; text: string }[] 
       : [
           {
             value: String(p.whatsappNumbers),
-            text: p.whatsappNumbers === 1 ? 'número de WhatsApp no CRM' : 'números de WhatsApp no CRM',
+            text: p.whatsappNumbers === 1 ? 'número de WhatsApp' : 'números de WhatsApp',
           },
         ]),
     { text: 'Armazenamento ilimitado' },

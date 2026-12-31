@@ -25,7 +25,7 @@ class WhatsAppAccess
     public function assertAvailable(): void
     {
         if (! $this->platform->availableFor(Ctx::tenantId())) {
-            throw Errors::forbidden('O WhatsApp no CRM não está disponível para o seu escritório.', 'FEATURE_DISABLED');
+            throw Errors::forbidden('O WhatsApp não está disponível para o seu escritório.', 'FEATURE_DISABLED');
         }
     }
 

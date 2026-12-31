@@ -49,7 +49,7 @@ test('a foto vem no alto, e os itens, na ordem do menu do web, sem o que mora na
     'Meu perfil',
     'Assinatura digital',
     'Agenda',
-    'CRM',
+    'Kanban',
     'Contatos',
     'Processos',
     'Atendimentos',
@@ -73,7 +73,7 @@ test('as conversas do WhatsApp ficam só na barra de baixo', async () => {
     'GET /whatsapp/summary': { connections: [{ id: 'n1' }], unread: 3, mine: 0, unassigned: 0, lists: [] },
   });
   await waitFor(() => expect(server.sent('GET /whatsapp/summary')).toHaveLength(1));
-  expect(await screen.findByText('CRM')).toBeTruthy();
+  expect(await screen.findByText('Kanban')).toBeTruthy();
   for (const name of [/WhatsApp/, /Conversas/]) expect(screen.queryByLabelText(name)).toBeNull();
 });
 

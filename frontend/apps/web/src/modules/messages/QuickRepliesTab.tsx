@@ -178,7 +178,7 @@ function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; on
           label="Atalho no WhatsApp"
           htmlFor="mt-shortcut"
           error={errors.shortcut}
-          hint="Nas conversas do CRM, digite / e o atalho."
+          hint="Nas conversas da Caixa de entrada, digite / e o atalho."
         >
           <TextInput
             id="mt-shortcut"

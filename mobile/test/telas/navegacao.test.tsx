@@ -324,7 +324,7 @@ describe('no iPad deitado, com o menu fixo ao lado da tela', () => {
       'Meu perfil',
       'Assinatura digital',
       'Agenda',
-      'CRM',
+      'Kanban',
       'Contatos',
       'Processos',
       'Atendimentos',

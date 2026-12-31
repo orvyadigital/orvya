@@ -1,4 +1,4 @@
-# WhatsApp no CRM
+# WhatsApp na Caixa de entrada
 
 Cada escritório conecta os próprios números pela API oficial da Meta ou, onde for liberado, por [QR Code](whatsapp-qr.md), que não é oficial, e atende em **Caixa de entrada**. O código fica em `backend/app/Modules/WhatsApp` e `frontend/apps/web/src/modules/whatsapp`.
 

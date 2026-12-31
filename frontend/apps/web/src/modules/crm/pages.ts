@@ -58,7 +58,7 @@ export const CRM_PAGES: CrmTypePage[] = [
 
 /** O quadro com todos os tipos, em /app/crm: fora do menu desde 29/12/2026, o endereço continua valendo. */
 export const ALL_ACTIVITIES: Omit<CrmTypePage, 'type' | 'slug'> = {
-  title: 'CRM',
+  title: 'Kanban',
   one: 'atividade',
   many: 'atividades',
   none: 'Nenhuma atividade.',

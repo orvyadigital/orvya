@@ -112,8 +112,8 @@ export function SideMenu({ docked }: { docked?: boolean }) {
       hidden: !perms.feature('odsign'),
     }),
     ...tabOf('agenda'),
-    areaOf('quadro', { icon: 'kanban', label: 'CRM' }),
-    // No celular, as conversas ficam só na barra de baixo; no menu fixo, que toma o lugar dela, junto do CRM, como no web.
+    areaOf('quadro', { icon: 'kanban', label: 'Kanban' }),
+    // No celular, as conversas ficam só na barra de baixo; no menu fixo, que toma o lugar dela, junto do Kanban, como no web.
     ...(docked ? tabOf('conversas') : []),
     ...tabOf('contatos'),
     ...tabOf('processos'),

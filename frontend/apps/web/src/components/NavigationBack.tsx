@@ -6,7 +6,7 @@ type Target = { to: string; label: string };
 
 const SECTIONS: Record<string, string> = {
   workspace: 'Início',
-  crm: 'CRM',
+  crm: 'Kanban',
   contacts: 'Contatos',
   consultations: 'Atendimentos',
   matters: 'Processos',
