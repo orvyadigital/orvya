@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { useDrives } from '@/modules/drive/DriveProvider';
 import { FIRST_STEPS_PATH, useFirstStepsRefresh, useHiddenPiece, useStepsCard } from './api';
+import { STEPS_SURFACE } from './steps';
 import { useOpenStep } from './useOpenStep';
 
 /** Quem viu o cartão com algo por fazer nesta visita: só para essas pessoas ele comemora o fim. */
@@ -53,7 +54,10 @@ export function FirstStepsCard() {
       <section
         aria-labelledby="primeiros-passos-menu"
         data-slot="first-steps-card"
-        className="group/steps mx-2 mt-2 mb-1 rounded-lg border border-primary/20 bg-primary/5 px-2 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden"
+        className={cn(
+          STEPS_SURFACE,
+          'group/steps mx-2 mt-2 mb-1 px-2 pt-2.5 pb-2 group-data-[collapsible=icon]:hidden',
+        )}
       >
         <header className="flex h-6 items-center justify-between gap-2 pl-1.5">
           <h2

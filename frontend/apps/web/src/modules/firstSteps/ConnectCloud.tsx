@@ -6,7 +6,7 @@ import type { DriveKey } from '@/modules/drive/formats';
 import { DRIVE_SERVICES } from '@/modules/drive/services';
 import { IntegrationCard } from '@/modules/integrations/IntegrationCard';
 import { useFirstStepsAvailable, useHiddenPiece } from './api';
-import { CLOUDS, GROUPS } from './steps';
+import { CLOUDS, GROUPS, STEPS_SURFACE } from './steps';
 
 /** O card da nuvem em Integrações, com o Conectar nele; conectada, o card abre a página dela. */
 function Cloud({ service, done }: { service: DriveKey; done: boolean }) {
@@ -34,8 +34,8 @@ function Cloud({ service, done }: { service: DriveKey; done: boolean }) {
 }
 
 /**
- * Traga sua nuvem para o Orvya: um card para cada nuvem, sem moldura em volta deles (31/12/2026, pedido do dono). É o mesmo
- * bloco em Primeiros passos e no Início, onde ele pode ser ocultado (`onClose`).
+ * Traga sua nuvem para o Orvya: um card para cada nuvem, na superfície do cartão do menu lateral. É o mesmo bloco em
+ * Primeiros passos e no Início, onde ele pode ser ocultado (`onClose`).
  */
 export function ConnectCloud({
   clouds,
@@ -46,9 +46,9 @@ export function ConnectCloud({
 }) {
   const title = useId();
   return (
-    <section aria-labelledby={title} className="min-w-0">
+    <section aria-labelledby={title} className={cn(STEPS_SURFACE, 'min-w-0 px-4 pt-3 pb-4')}>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 id={title} className="m-0 text-base font-semibold text-foreground">
+        <h2 id={title} className="m-0 text-sm font-semibold text-foreground">
           {GROUPS.connect}
         </h2>
         {onClose && (
