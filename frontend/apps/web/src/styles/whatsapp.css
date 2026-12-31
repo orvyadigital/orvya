@@ -699,14 +699,6 @@
     width: 24px !important;
     height: 24px !important;
   }
-  /* Sugerir resposta: o botão do Orvya IA só com a marca, num círculo de 30 px no meio dos 40 dos vizinhos. */
-  .wa-foot .captain-composer [data-composer-area='submit'] button[data-slot].captain-ask {
-    width: 30px !important;
-    height: 30px !important;
-    margin-inline: 5px !important;
-    padding: 0 !important;
-    background: var(--captain-ask-bg) !important;
-  }
   .wa-foot .captain-composer [data-composer-area='submit'] button[data-slot][aria-label='Enviar'],
   .wa-voice > button.wa-voice-send {
     background-color: var(--captain-button) !important;

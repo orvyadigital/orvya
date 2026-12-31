@@ -618,12 +618,12 @@ function Box({
           {canSuggest && (!text.trim() || suggest.isPending) && (
             <ToolButton
               label="Sugerir resposta"
-              className="captain-ask"
               disabled={suggest.isPending}
               aria-busy={suggest.isPending || undefined}
               onClick={() => suggest.mutate(text)}
             >
-              <AssistantLogo tamanho={16} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
+              {/* 20 px: a altura do desenho dos vizinhos, que têm folga na caixa de 24. */}
+              <AssistantLogo tamanho={20} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
             </ToolButton>
           )}
           {/* A voz vai sozinha: com a caixa vazia, o microfone fica no lugar do enviar, como no WhatsApp. */}
