@@ -452,6 +452,10 @@
 :is(.captain-suggestion, .captain-tile) > svg {
   color: var(--muted-foreground);
 }
+/* Ícones dos atalhos (Resumir, Redigir, Prazo, Cliente) no azul primário (31/12/2026, pedido do dono). */
+.captain-tile > :is(svg, .app-icon) {
+  color: var(--primary);
+}
 /* Na tela cheia as sugestões não levam a seta: são botões. */
 .captain-breeze[data-mode='full'] .captain-suggestion > svg {
   display: none;
