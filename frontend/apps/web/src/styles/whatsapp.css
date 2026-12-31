@@ -144,9 +144,10 @@
   width: 20px;
   height: 20px;
 }
-/* Em @layer base para o !important valer sobre as regras gerais dos botões só de ícone. */
+/* Em @layer base para o !important valer sobre as regras gerais dos botões só de ícone. O chat do Orvya IA (.captain-breeze) usa
+   os mesmos botões (31/12/2026, pedido do dono). */
 @layer base {
-  :is(.wa-chat, .wa-dialog) .wa-head-button[data-slot] {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button[data-slot] {
     width: 40px !important;
     height: 40px !important;
     flex: none;
@@ -156,15 +157,15 @@
     box-shadow: none !important;
     color: var(--foreground) !important;
   }
-  :is(.wa-chat, .wa-dialog)
+  :is(.wa-chat, .wa-dialog, .captain-breeze)
     .wa-head-button[data-slot]:is(:hover, [aria-expanded='true'], [aria-pressed='true']) {
     background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
   }
-  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot] {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button.wa-head-new[data-slot] {
     background-color: var(--captain-button) !important;
     color: var(--captain-on-button) !important;
   }
-  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot]:hover {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button.wa-head-new[data-slot]:hover {
     background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
   }
   /* Arquivar, no alto da conversa: só o contorno, o mesmo dos filtros. */
@@ -176,11 +177,11 @@
   .wa-chat .wa-head-outline[data-slot]:hover {
     background-color: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
   }
-  :is(.wa-chat, .wa-dialog) .wa-head-button > .app-icon {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button > :is(.app-icon, svg) {
     width: 24px !important;
     height: 24px !important;
   }
-  :is(.wa-chat, .wa-dialog) :is(.wa-head-button, .wa-pill) > .app-icon > svg {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) :is(.wa-head-button, .wa-pill) > .app-icon > svg {
     width: 100% !important;
     height: 100% !important;
   }
@@ -192,7 +193,7 @@
  * das janelas, 40 px. Em @layer base para o !important valer sobre as regras gerais dos botões.
  */
 @layer base {
-  :is(.wa-chat, .wa-dialog) .wa-mini-button[data-slot] {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-mini-button[data-slot] {
     width: 28px !important;
     height: 28px !important;
     flex: none;
@@ -202,10 +203,10 @@
     box-shadow: none !important;
     color: var(--foreground) !important;
   }
-  :is(.wa-chat, .wa-dialog) .wa-mini-button[data-slot]:is(:hover, [aria-expanded='true']) {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-mini-button[data-slot]:is(:hover, [aria-expanded='true']) {
     background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
   }
-  :is(.wa-chat, .wa-dialog) .wa-mini-button > .app-icon {
+  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-mini-button > .app-icon {
     width: 18px !important;
     height: 18px !important;
   }

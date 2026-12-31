@@ -167,15 +167,15 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 36px;
+  height: 32px;
   flex: none;
-  padding: 0 12px;
+  padding: 0 16px;
   border: 1px solid var(--border);
-  border-radius: var(--identity-radius-control);
+  border-radius: 999px;
   background: var(--background);
   color: var(--foreground);
   font-size: 14px !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   line-height: 20px;
   white-space: nowrap;
   cursor: pointer;
@@ -189,11 +189,21 @@
   opacity: 0.6;
 }
 .captain-panel-button[data-icon-only] {
-  width: 36px;
+  width: 40px;
+  height: 40px;
   padding: 0;
+}
+.captain-panel-button[data-icon-only] > :is(svg, .app-icon),
+.captain-panel-button[data-icon-only] > .app-icon > svg {
+  width: 24px !important;
+  height: 24px !important;
 }
 .captain-panel-button[data-plain] {
   border-color: transparent;
+  background: transparent;
+}
+button.captain-panel-button[data-plain]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 :is(
     .captain-panel-button,
@@ -339,9 +349,9 @@
   gap: 6px;
   height: 32px;
   flex: none;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--border);
-  border-radius: var(--identity-radius-control);
+  border-radius: 999px;
   background: var(--background);
   color: var(--foreground);
   font-size: 12px !important;

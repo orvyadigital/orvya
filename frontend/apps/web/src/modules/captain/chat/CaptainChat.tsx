@@ -112,12 +112,10 @@ function skipApprovals(m: ChatMessage): ChatMessage {
     ),
   };
 }
-/**
- * Botões só de ícone do topo do chat no padrão do app (IconButton com o catálogo de ícones), sem fundo em repouso, no
- * hover e com o menu aberto (`no-fill`, como o copiar e refazer das respostas): o hover só escurece o ícone.
- */
-const TOOL =
-  'no-fill text-secondary-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent! aria-expanded:text-foreground';
+/** Botões só de ícone do topo, como os do chat do WhatsApp (styles/whatsapp.css). */
+const TOOL = 'no-fill wa-head-button';
+/** E os pequenos, nas linhas das conversas. */
+const ROW_TOOL = 'no-fill wa-mini-button';
 
 /** Atalhos da conversa nova, abaixo do cartão "Sugerido": o rótulo curto do bloco e o nome inteiro (dica e leitor de tela). */
 const TILES: { id: string; label: string; title: string; glyph: BreezeGlyphName }[] = [
@@ -998,7 +996,7 @@ export default function CaptainChat({
     <>
       {layoutMenu}
       <IconButton size="icon-sm" variant="ghost" label="Fechar o Orvya IA" className={TOOL} onClick={onClose}>
-        <Icon name="times" size="md" aria-hidden />
+        <Icon name="times" aria-hidden />
       </IconButton>
     </>
   );
@@ -1370,7 +1368,7 @@ export default function CaptainChat({
                   className={TOOL}
                   onClick={() => setNavOpen((v) => !v)}
                 >
-                  <Icon name="bars" size="md" aria-hidden />
+                  <Icon name="bars" aria-hidden />
                 </IconButton>
               ) : (
                 <Dropdown
@@ -1435,7 +1433,7 @@ export default function CaptainChat({
                       label="Opções da conversa"
                       className={TOOL}
                     >
-                      <Icon name="ellipsis-h" size="md" aria-hidden />
+                      <Icon name="ellipsis-v" aria-hidden />
                     </IconButton>
                   )}
                   items={chatMenu(thread.chat, 'header')}
@@ -1505,7 +1503,7 @@ function PaneTitle({ title, onBack }: { title: string; onBack: () => void }) {
   return (
     <div className="mb-2 flex items-center gap-1">
       <IconButton size="icon-sm" variant="ghost" label="Voltar" className={TOOL} onClick={onBack}>
-        <Icon name="angle-left" size="md" aria-hidden />
+        <Icon name="arrow-left" aria-hidden />
       </IconButton>
       <h2 className="m-0 text-sm font-medium text-foreground">{title}</h2>
     </div>
@@ -1524,7 +1522,6 @@ function ChatRow({
   chat,
   className,
   actionsClass,
-  toolClass,
   renaming,
   onRenameEnd,
   onSaveTitle,
@@ -1534,7 +1531,6 @@ function ChatRow({
   chat: ChatSummary;
   className?: string;
   actionsClass?: string;
-  toolClass?: string;
   children: (titleRef: (el: HTMLElement | null) => void) => ReactElement;
 }) {
   return (
@@ -1563,9 +1559,9 @@ function ChatRow({
                   variant="ghost"
                   label={`Opções da conversa ${chat.title}`}
                   title="Opções da conversa"
-                  className={toolClass}
+                  className={ROW_TOOL}
                 >
-                  <Icon name="ellipsis-h" size="sm" aria-hidden />
+                  <Icon name="ellipsis-v" aria-hidden />
                 </IconButton>
               )}
               items={menu(chat)}
@@ -1656,13 +1652,7 @@ function FullNav({
           <p className="m-0 px-3 pt-6 pb-2 text-xs tracking-wide text-muted-foreground uppercase">Recentes</p>
           <ul className="m-0 flex list-none flex-col gap-px p-0">
             {list.map((chat) => (
-              <ChatRow
-                key={chat.id}
-                chat={chat}
-                className="captain-breeze-recent-row"
-                toolClass={TOOL}
-                {...rowActions}
-              >
+              <ChatRow key={chat.id} chat={chat} className="captain-breeze-recent-row" {...rowActions}>
                 {(titleRef) => (
                   <button
                     type="button"

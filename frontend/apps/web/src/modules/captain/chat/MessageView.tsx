@@ -314,12 +314,8 @@ const APPROVAL_END: Record<Exclude<ChatApproval['state'], 'requested' | 'done' |
   expired: 'A confirmação expirou. Nada foi gravado.',
 };
 
-/**
- * Copiar e refazer, abaixo das respostas: ícones de 16 px em botões de 24 px, como no Jus IA (22/12/2026), sem fundo em
- * repouso nem no hover (`no-fill` tira o cinza dos botões só de ícone); o hover só escurece o ícone.
- */
-const MESSAGE_ACTION =
-  'no-fill size-6! text-muted-foreground hover:bg-transparent! hover:text-foreground aria-expanded:bg-transparent!';
+/** Copiar e refazer, abaixo da resposta: os botões pequenos do chat do WhatsApp (styles/whatsapp.css). */
+const MESSAGE_ACTION = 'no-fill wa-mini-button';
 
 type ChangePiece = { text: string; changed: boolean };
 
@@ -1083,7 +1079,7 @@ export function AssistantMessage({
               className={MESSAGE_ACTION}
               onClick={() => void copy()}
             >
-              <Icon name={copied ? 'copy-check' : 'copy'} className="size-4!" aria-hidden />
+              <Icon name={copied ? 'copy-check' : 'copy'} aria-hidden />
             </MessageAction>
           )}
           {last && regenerate && (
@@ -1093,7 +1089,7 @@ export function AssistantMessage({
               className={MESSAGE_ACTION}
               onClick={regenerate}
             >
-              <Icon name="sync-alt" className="size-4!" aria-hidden />
+              <Icon name="sync-alt" aria-hidden />
             </MessageAction>
           )}
         </MessageActions>
