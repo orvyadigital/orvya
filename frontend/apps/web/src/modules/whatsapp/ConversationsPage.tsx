@@ -342,7 +342,7 @@ function OpenConversation({
                     aria-expanded={panel}
                     aria-controls={panel && wide ? panelId : undefined}
                     onClick={() => setPanel(!panel)}
-                    className="no-fill min-w-0 cursor-pointer truncate bg-transparent p-0 text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                    className="no-fill min-w-0 cursor-pointer truncate bg-transparent p-0 text-left outline-none after:absolute after:inset-0 after:rounded-control-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
                   >
                     {c.name}
                   </button>

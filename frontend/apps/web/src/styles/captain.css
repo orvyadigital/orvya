@@ -51,7 +51,7 @@
    vez da troca seca dos 150 ms padrão. */
 .captain-composer > [data-slot='input-group'] {
   border-color: var(--border);
-  border-radius: var(--radius-lg, 8px);
+  border-radius: var(--identity-radius-control);
   background-color: color-mix(in srgb, var(--muted) 50%, transparent);
   transition:
     border-color 0.3s cubic-bezier(0.2, 0, 0, 1),

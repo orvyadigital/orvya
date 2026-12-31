@@ -487,7 +487,7 @@ function Members({
         {shown.map((p) => {
           const items = p.me ? [] : menu(p).filter((i) => !i.hidden);
           return (
-            <li key={p.id} className="flex min-h-14 items-center gap-2.5 rounded-lg px-2 py-1.5">
+            <li key={p.id} className="flex min-h-14 items-center gap-2.5 rounded-control-md px-2 py-1.5">
               <Face id={p.id} name={p.me ? null : p.name} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="wa-new-name">{p.name}</span>

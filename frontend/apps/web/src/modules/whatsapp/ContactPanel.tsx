@@ -69,7 +69,7 @@ export function Block({ title, children }: { title: string; children: ReactNode 
 }
 
 const ROW =
-  'mx-2 flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm text-foreground no-underline';
+  'mx-2 flex min-h-10 min-w-0 items-center gap-3 rounded-control-md px-3 py-1.5 text-left text-sm text-foreground no-underline';
 
 /** Linha com ícone que leva a outra tela ou faz uma ação. */
 export function Row({

@@ -290,7 +290,7 @@ export function TrialHeaderNotice({ className }: { className?: string }) {
       </span>
       {/* Azul primário, a cor das ações do app (09/12/2026, escolha do dono). */}
       {canManage && (
-        <Button asChild size="xs" className="ml-0.5 rounded-lg">
+        <Button asChild size="xs" className="ml-0.5 rounded-control-md">
           <Link to={PLAN_PATH} aria-current={inPlan ? 'page' : undefined}>
             Ver planos
           </Link>

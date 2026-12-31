@@ -172,7 +172,7 @@
 
 /* Menus, listas e popovers suspensos: cantos de 12 px, 4 px de respiro e opções com cantos de 8 px, como no Chatwoot. */
 :root[data-shell='superadmin'] [data-floating-panel] {
-  border-radius: var(--radius);
+  border-radius: var(--radius-floating);
   border-color: var(--border);
 }
 :root[data-shell='superadmin'] [data-floating-panel] > [data-slot='dropdown-menu-content'] > div {

@@ -271,7 +271,7 @@
 :root.dark [data-inverse-theme],
 :root {
   /* Raios iguais nos quatro cantos: 9 px nos controles (botões, filtros, campos, abas, selos e itens de menu; 23/12/2026,
-     pedido do dono) e nas superfícies (cartões, tabelas, modais e menus). */
+     pedido do dono) e nos menus; 16 px nos blocos (cartões, tabelas, painéis e modais; 31/12/2026, pedido do dono). */
   --radius-increment: 0px;
   --control-radius-reduction: 0px;
   --radius: var(--identity-radius-surface);

@@ -196,7 +196,7 @@ function AccountMenu({ expanded = false, onSignOut }: { expanded?: boolean; onSi
           <button
             type="button"
             aria-label={me.user.name}
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2 py-1 text-left text-(--sa-sidebar-foreground) transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-control-md border-0 bg-transparent px-2 py-1 text-left text-(--sa-sidebar-foreground) transition-colors outline-none hover:bg-(--sa-alpha-2) hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             {avatar}
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
@@ -219,7 +219,7 @@ function AccountMenu({ expanded = false, onSignOut }: { expanded?: boolean; onSi
         align={expanded ? 'start' : 'end'}
         sideOffset={8}
         className={cn(
-          'rounded-xl p-1',
+          'rounded-floating p-1',
           expanded ? 'w-(--radix-dropdown-menu-trigger-width) min-w-56' : 'w-64',
         )}
       >
@@ -233,7 +233,7 @@ function AccountMenu({ expanded = false, onSignOut }: { expanded?: boolean; onSi
             <div
               role="group"
               aria-label="Tema"
-              className="flex gap-0.5 rounded-lg border border-border p-0.5"
+              className="flex gap-0.5 rounded-control-md border border-border p-0.5"
             >
               {(
                 [
@@ -390,7 +390,7 @@ function SuperAdminLayout({ section }: { section: AdminSectionNav | null }) {
       type="button"
       aria-haspopup="dialog"
       onClick={() => setCommandOpen(true)}
-      className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm text-(--sa-faint) transition-colors outline-none hover:border-(--sa-slate-7) hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-control-md border border-border bg-card px-2.5 text-sm text-(--sa-faint) transition-colors outline-none hover:border-(--sa-slate-7) hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
       <Icon name="search" size="xs" className="shrink-0" />
       <span className="min-w-0 flex-1 truncate text-left">Buscar…</span>

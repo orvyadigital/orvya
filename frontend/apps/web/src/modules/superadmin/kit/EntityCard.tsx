@@ -73,7 +73,7 @@ export const EntityCard = forwardRef<
         <span
           aria-hidden
           className={cn(
-            'grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-white text-primary dark:bg-(--sa-slate-3) [&_:is(svg,[data-symbol])]:size-5',
+            'grid size-9 shrink-0 place-items-center rounded-control-md border border-border bg-white text-primary dark:bg-(--sa-slate-3) [&_:is(svg,[data-symbol])]:size-5',
             !iconActive && 'text-(--sa-faint) grayscale',
           )}
         >

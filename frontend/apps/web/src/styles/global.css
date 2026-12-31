@@ -468,7 +468,7 @@
   content: '';
   position: absolute;
   inset: 3px 10px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--identity-radius-control);
   /* Azul claro da identidade: `--primary-soft` virou cinza na paleta de cinzas puros. */
   background-color: var(--identity-primary-50);
   pointer-events: none;

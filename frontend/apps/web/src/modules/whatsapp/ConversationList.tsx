@@ -276,7 +276,7 @@ function Row({
         to={to}
         aria-current={current ? 'page' : undefined}
         className={cn(
-          'flex min-h-14 min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-foreground no-underline hover:bg-action-hover hover:no-underline',
+          'flex min-h-14 min-w-0 items-center gap-2.5 rounded-control-md px-2 py-1.5 text-foreground no-underline hover:bg-action-hover hover:no-underline',
           menuOpen && 'bg-action-hover',
           current && 'bg-accent',
         )}

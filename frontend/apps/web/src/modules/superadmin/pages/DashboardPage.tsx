@@ -148,7 +148,7 @@ function DashboardAside({ problems, loaded }: { problems: number; loaded: boolea
               <li key={shortcut.to}>
                 <Link
                   to={shortcut.to}
-                  className="flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 text-sm text-muted-foreground no-underline transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground"
+                  className="flex min-h-11 items-center gap-2.5 rounded-control-md px-2.5 text-sm text-muted-foreground no-underline transition-colors hover:bg-(--sa-alpha-2) hover:text-foreground"
                 >
                   <span
                     aria-hidden

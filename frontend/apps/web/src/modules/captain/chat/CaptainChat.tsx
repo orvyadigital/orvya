@@ -1782,7 +1782,7 @@ function HistoryView({
                       type="button"
                       onClick={() => onOpen(chat.id)}
                       className={cn(
-                        'flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-9 pl-3 text-left text-sm text-foreground transition-colors hover:bg-action-hover',
+                        'flex w-full cursor-pointer items-center gap-2 rounded-control-md border-0 bg-transparent py-2 pr-9 pl-3 text-left text-sm text-foreground transition-colors hover:bg-action-hover',
                         chat.id === chatId && 'bg-accent font-medium text-accent-foreground',
                       )}
                     >

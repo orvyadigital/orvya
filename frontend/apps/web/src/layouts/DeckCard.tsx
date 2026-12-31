@@ -4,7 +4,7 @@ import { deckCardClass, deckPlace, type DeckSpot } from './noticeDeck';
 
 /** Ação do rodapé do card ("Ler mais", "Contratar", "Dispensar"): o texto pequeno e cinza do Chatwoot, que escurece no hover. */
 export const CARD_ACTION =
-  'inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground no-underline transition-all duration-100 ease-out hover:text-foreground hover:no-underline disabled:cursor-default disabled:opacity-50';
+  'inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-control-md border-0 bg-transparent p-0 text-xs font-normal text-muted-foreground no-underline transition-all duration-100 ease-out hover:text-foreground hover:no-underline disabled:cursor-default disabled:opacity-50';
 
 /** Moldura da imagem do card, em 5:2 (mais baixa que o 16:9 do Chatwoot), com a borda clara e o fundo cinza enquanto a imagem carrega. */
 export const CARD_IMAGE =

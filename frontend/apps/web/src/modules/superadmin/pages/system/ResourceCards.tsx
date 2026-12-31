@@ -101,7 +101,7 @@ function ResourceCard({
           <span
             aria-hidden
             className={cn(
-              'grid size-8 shrink-0 place-items-center rounded-lg [&_:is(svg,[data-symbol])]:size-4',
+              'grid size-8 shrink-0 place-items-center rounded-control-md [&_:is(svg,[data-symbol])]:size-4',
               tone,
             )}
           >
