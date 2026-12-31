@@ -70,7 +70,8 @@ it('mostra só as atividades de hoje, também para quem usava o calendário de c
   localStorage.setItem('orvya.workspace.activities:owner:office', 'content');
   open('content=');
   expect(await screen.findByText('Atividades do dia')).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Atividades de hoje' })).toBeTruthy();
+  // As atividades do dia ficam sem título.
+  expect(screen.queryByRole('heading')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Calendário de conteúdo' })).toBeNull();
 });
 

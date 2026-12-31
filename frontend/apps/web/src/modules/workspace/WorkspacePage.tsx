@@ -62,8 +62,6 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
   const trash = params.get('trash') === '1';
   const list = lists.data?.find((l) => l.id === listId) ?? null;
   const queue = list?.isQueue ? list : null;
-  // Título do bloco: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
-  const title = listId ? (list?.name ?? 'Lista de tarefas') : 'Atividades de hoje';
 
   const [showDone, setShowDone] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -131,7 +129,12 @@ function WorkspaceActivities({ nothing }: { nothing: boolean }) {
       )}
       <div className="min-w-0">
         <section id="workspace-activities" tabIndex={-1} aria-label="Atividades" className="min-w-0">
-          {!trash && <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">{title}</h2>}
+          {/* Só a lista aberta pela URL (`?list=`) tem título; as atividades do dia, não. */}
+          {!trash && listId && (
+            <h2 className="m-0 mb-1 text-base leading-10 font-semibold text-foreground">
+              {list?.name ?? 'Lista de tarefas'}
+            </h2>
+          )}
           {trash && <h2 className="m-0 mb-3 font-heading text-base text-foreground">Lixeira</h2>}
           {/* Filas da equipe de que a pessoa participa: atalhos com o que está sem responsável. */}
           {!trash && !listId && <QueueShortcuts />}
