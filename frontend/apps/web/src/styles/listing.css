@@ -223,6 +223,7 @@
   [data-slot='table-cell'] a:not([data-slot='button']),
   [data-slot='table-cell'] :is(a, button).list-title,
   .list-frame a.activity-title,
+  .captain-panel-source .captain-panel-source-title,
   :is(a, button)[class~='hover:underline'][class*='text-primary']:not(
       .underline,
       .line-through,
@@ -239,6 +240,7 @@
   [data-slot='table-cell'] a:not([data-slot='button']),
   [data-slot='table-cell'] :is(a, button).list-title,
   .list-frame a.activity-title,
+  .captain-panel-source .captain-panel-source-title,
   :is(a, button)[class~='hover:underline'][class*='text-primary']:not(
       .underline,
       .line-through,

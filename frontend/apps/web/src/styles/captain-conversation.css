@@ -696,11 +696,7 @@
   font-weight: 600;
   line-height: 24px;
   color: var(--primary-text);
-  text-decoration: none;
   overflow-wrap: anywhere;
-}
-.captain-panel-source-title:hover {
-  text-decoration: underline;
 }
 /* Linha de dividir a tela cheia: 8 px de alcance sobre a borda; aparece com o ponteiro, o foco e o arrastar. */
 .captain-panel-resizer {
