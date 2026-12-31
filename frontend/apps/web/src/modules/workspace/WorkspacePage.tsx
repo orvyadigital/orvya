@@ -150,34 +150,6 @@ function WorkspaceActivities() {
               illustration="tasks"
               title="Comece adicionando suas atividades"
               action={addActivity()}
-              learnMore={
-                <>
-                  <Button variant="link" asChild>
-                    <a
-                      href="/app/support"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate('/app/support');
-                      }}
-                    >
-                      Saiba mais sobre o Início
-                    </a>
-                  </Button>
-                  <Button
-                    variant="link"
-                    onClick={() =>
-                      setParams((previous) => {
-                        const next = new URLSearchParams(previous);
-                        next.set('trash', '1');
-                        return next;
-                      })
-                    }
-                    className="whitespace-normal"
-                  >
-                    Ver lixeira
-                  </Button>
-                </>
-              }
             />
           ) : trash && trashQ.isError && !trashQ.data ? (
             <ErrorCard error={trashQ.error} onRetry={() => trashQ.refetch()} />
