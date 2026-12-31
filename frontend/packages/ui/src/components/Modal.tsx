@@ -248,19 +248,19 @@ export function Modal({
         >
           {/* Sem rolagem própria (desde 28/11/2026): título longo quebra a linha e o cabeçalho cresce. */}
           <div className="min-w-0 flex-[1_1_12rem] self-center space-y-2 [overflow-wrap:anywhere]">
-            <div>
+            <div className={cn(titleAction && 'flex items-start gap-3')}>
               {/* Título em 24 px, como os modais do Astrea; `smallTitle` mantém os 16 px. */}
               <Title
                 className={cn(
                   'text-2xl leading-tight [overflow-wrap:anywhere]',
                   !title && 'sr-only',
                   smallTitle && 'text-base leading-snug',
-                  titleAction && 'inline',
+                  titleAction && 'min-w-0',
                 )}
               >
                 {title ?? ariaLabel ?? 'Detalhes'}
               </Title>
-              {titleAction && <span className="ml-3 inline-flex align-middle">{titleAction}</span>}
+              {titleAction && <div className="flex shrink-0">{titleAction}</div>}
             </div>
             {description && !drawer && (
               <Description className="[overflow-wrap:anywhere]">{description}</Description>

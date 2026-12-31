@@ -516,7 +516,8 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
   const label = a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade';
   // Ao lado do título, na janela e na página, com o mesmo desenho (31/12/2026, pedido do dono; antes, "Editar" no rodapé).
   const titleActions = a && (
-    <span className="flex shrink-0 items-center gap-2">
+    // Os botões têm 32 px e a linha do título, 30: 1 px acima, ficam no centro dela.
+    <span className="-mt-px flex shrink-0 items-center gap-2">
       {a.type !== 'RECORD' && <ActivityReminderButton activity={a} />}
       <Tooltip content="Editar">
         <Button
