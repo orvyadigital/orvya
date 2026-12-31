@@ -69,7 +69,8 @@ export function CalendarSidePanel({
       data-state={open ? 'open' : 'closed'}
       className={cn(
         'shrink-0 overflow-hidden transition-[width,opacity,visibility] duration-200 ease-out motion-reduce:transition-none',
-        !(open && content) && (home ? '@max-[960px]/block:hidden' : 'max-xl:hidden'),
+        // Só sem lugar ao lado (um embaixo do outro) ele some de uma vez: ao lado, a largura anima, como na grade.
+        !(open && content) && (home ? '@max-[720px]/block:hidden' : 'max-xl:hidden'),
         content &&
           (home
             ? '@[720px]/block:sticky @[720px]/block:top-[calc(var(--shell-top-offset)+var(--shell-header-h)+1rem)]'
