@@ -28,6 +28,7 @@ import {
   MiniCalendar,
   PeriodCalendar,
   type CalendarPeriod,
+  clickOffset,
   Modal,
   Popover,
   RichTextView,
@@ -670,6 +671,7 @@ export function ScheduleButton({
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [clickAt, setClickAt] = useState<number>();
   const apply = (day: string | null, startTime?: string, period?: CalendarPeriod) => {
     setOpen(false);
     ref.current?.focus({ preventScroll: true });
@@ -729,7 +731,11 @@ export function ScheduleButton({
             aria-label={label ? `Reagendar: ${label}` : undefined}
             aria-haspopup="dialog"
             aria-expanded={open}
-            onClick={() => setOpen((o) => !o)}
+            onClick={(event) => {
+              // Na página, a linha inteira abre o calendário: ele aparece junto do clique.
+              if (!open) setClickAt(clickOffset(event, ref.current));
+              setOpen((o) => !o);
+            }}
           >
             {/* Data e hora, depois o calendário e a seta (desde 29/11/2026). */}
             {label ?? 'Agendar'}
@@ -744,6 +750,7 @@ export function ScheduleButton({
         open={open}
         onClose={() => setOpen(false)}
         align="end"
+        clickAt={clickAt}
         role="dialog"
         label="Reagendar"
         trapFocus

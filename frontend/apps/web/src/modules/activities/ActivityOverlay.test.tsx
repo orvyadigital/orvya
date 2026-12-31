@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { FeedbackProvider } from '@orvya/ui';
+import { clickOffset, FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { combineDateTime } from '@/lib/format';
@@ -223,4 +223,15 @@ it('a conversa do WhatsApp não aparece em aviso na tela', async () => {
   created({ title: 'Tarefa delegada', link: '/app/activities' });
   await toastOf('Tarefa delegada');
   expect(screen.queryByText('Nova mensagem de Ana no WhatsApp')).toBeNull();
+});
+
+it('mede o clique fora da caixa do botão, para o painel abrir junto dele', () => {
+  const button = document.createElement('button');
+  button.getBoundingClientRect = () => ({ left: 500, right: 600 }) as DOMRect;
+  const at = (clientX: number, detail = 1) => clickOffset({ clientX, detail } as never, button);
+  expect(at(120)).toBe(-380);
+  expect(at(640)).toBe(140);
+  expect(at(550)).toBeUndefined();
+  // Pelo teclado, o clique não tem posição.
+  expect(at(0, 0)).toBeUndefined();
 });

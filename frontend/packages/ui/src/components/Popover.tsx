@@ -27,6 +27,22 @@ import { cn } from '@orvya/ui/lib/utils';
 import { useFieldControl } from './fieldContext';
 import { isLaterLayer, useOverlayFocus } from './overlays';
 
+/**
+ * Distância, em px, do começo do botão até o clique, quando a área clicável dele passa da própria caixa (a linha inteira de
+ * um dado da atividade): o painel abre junto do clique. No próprio botão e pelo teclado, sem valor, abre junto do botão.
+ */
+export function clickOffset(event: ReactMouseEvent | undefined, button: HTMLElement | null) {
+  if (!event?.detail || !button) return undefined;
+  const { left, right } = button.getBoundingClientRect();
+  return event.clientX < left || event.clientX > right ? event.clientX - left : undefined;
+}
+
+/** Posição do painel a partir de `clickOffset`. Sem o `always`, o Radix o prenderia ao botão. */
+const atClick = (offset: number | undefined) =>
+  offset === undefined
+    ? {}
+    : ({ align: 'start', alignOffset: offset, sideOffset: 8, sticky: 'always' } as const);
+
 export interface PopoverProps {
   anchor: RefObject<HTMLElement | null>;
   open: boolean;
@@ -34,6 +50,8 @@ export interface PopoverProps {
   children: ReactNode;
   align?: 'start' | 'end';
   sideOffset?: number;
+  /** O valor de `clickOffset`, para abrir junto do clique. */
+  clickAt?: number;
   variant?: 'default' | 'filter' | 'search' | 'calendar';
   className?: string;
   matchWidth?: boolean;
@@ -73,6 +91,7 @@ export function Popover({
   children,
   align = 'start',
   sideOffset,
+  clickAt,
   variant = 'default',
   className,
   matchWidth,
@@ -147,6 +166,7 @@ export function Popover({
         align={align}
         // Como os dropdowns do Astrea: sem seta, a 4 px do botão ou do campo (o padrão do PopoverContent).
         sideOffset={sideOffset}
+        {...atClick(clickAt)}
         collisionPadding={8}
         className={cn(
           LAYER,
@@ -339,7 +359,7 @@ export function Dropdown({
 }: {
   trigger: (p: {
     ref: RefObject<HTMLButtonElement | null>;
-    onClick: () => void;
+    onClick: (event?: ReactMouseEvent<HTMLElement>) => void;
     onKeyDown: KeyboardEventHandler<HTMLButtonElement>;
     'aria-expanded': boolean;
     'aria-haspopup': 'menu';
@@ -351,6 +371,7 @@ export function Dropdown({
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [clickAt, setClickAt] = useState<number>();
   const last = useRef(false);
   const [menu, setMenu] = useState<HTMLDivElement | null>(null);
   const close = () => setOpen(false);
@@ -364,6 +385,7 @@ export function Dropdown({
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     last.current = e.key === 'ArrowUp';
+    setClickAt(undefined);
     setOpen(true);
   };
   return (
@@ -372,8 +394,9 @@ export function Dropdown({
       <DropdownMenuTrigger asChild onPointerDown={(e) => e.preventDefault()}>
         {trigger({
           ref,
-          onClick: () => {
+          onClick: (event) => {
             last.current = false;
+            if (!open) setClickAt(clickOffset(event, ref.current));
             setOpen((v) => !v);
           },
           onKeyDown,
@@ -384,6 +407,7 @@ export function Dropdown({
       <DropdownMenuContent
         ref={setMenu}
         align={align}
+        {...atClick(clickAt)}
         collisionPadding={8}
         className={cn(LAYER, 'max-w-[calc(100vw-var(--space-5))]', className)}
         onCloseAutoFocus={(e) => {
