@@ -12,7 +12,7 @@ export const MicrosoftPanel = () => (
     name="Login com Microsoft"
     env="MICROSOFT_CLIENT_ID"
     activeLabel="Ativo na tela de login"
-    removal="O botão da Microsoft deixa de aparecer. As contas já conectadas continuam registradas e voltam a funcionar se as credenciais forem configuradas de novo."
+    removal="O botão da Microsoft deixa de aparecer. As contas já conectadas continuam registradas e voltam a funcionar se as credenciais forem configuradas de novo. O OneDrive dos escritórios, que usa o mesmo aplicativo, também para."
     editor={MicrosoftModal}
   />
 );
@@ -44,6 +44,7 @@ function MicrosoftModal({ current, onClose }: { current: PersonalApp; onClose: (
         No Microsoft Entra (Registros de aplicativo), crie um aplicativo para contas de qualquer diretório e
         contas pessoais, com o endereço abaixo na plataforma Web. Em Configuração de token, acrescente ao token
         de ID as declarações opcionais email e xms_edov: sem elas, contas de empresa não conseguem se cadastrar.
+        O mesmo aplicativo serve ao OneDrive, que tem painel próprio.
       </p>
       <DescriptionList
         items={[['URI de redirecionamento', <code className="break-all">{current.redirectUri}</code>]]}

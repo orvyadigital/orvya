@@ -2,7 +2,11 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { ConnectReturn } from './ConnectReturn';
 import { CONNECTION_RESULTS, CONNECTIONS_CHANNEL, type ConnectionMessage } from './usePersonalConnect';
 
-const SERVICES: Record<string, string> = { 'google-drive': 'Google Drive', chatgpt: 'ChatGPT' };
+const SERVICES: Record<string, string> = {
+  'google-drive': 'Google Drive',
+  onedrive: 'OneDrive',
+  chatgpt: 'ChatGPT',
+};
 
 /** Volta da janela de conexão de uma conta pessoal (`/app/conexao/:service?resultado=…`). */
 export default function ConnectReturnPage() {

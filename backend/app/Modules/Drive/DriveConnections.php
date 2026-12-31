@@ -2,121 +2,52 @@
 
 namespace App\Modules\Drive;
 
-use App\Core\Context\Ctx;
-use App\Core\Errors\AppError;
-use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\PersonalOauth;
 use App\Core\Support\Crypto;
 use App\Models\GoogleDriveConnection;
-use Illuminate\Support\Carbon;
+use App\Models\OneDriveConnection;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * Conexão do Google Drive de cada pessoa do escritório: cada um conecta a própria conta e só ele a usa. Os tokens ficam
- * cifrados; o de acesso vale cerca de uma hora e é renovado quando faltam cinco minutos.
- */
-class DriveConnections
+/** Google Drive de cada pessoa do escritório. */
+class DriveConnections extends CloudConnections
 {
-    private const SERVICE = 'google-drive';
+    public const SERVICE = 'google-drive';
 
-    public function __construct(private DrivePlatform $platform, private PersonalOauth $oauth, private AuditService $audit) {}
+    public const NAME = 'Google Drive';
 
-    /** Ligado na plataforma, e para a própria pessoa. */
-    private function available(): bool
+    public const AUDIT = 'drive';
+
+    public function __construct(DrivePlatform $platform, PersonalOauth $oauth, AuditService $audit)
     {
-        return PersonalOauth::ownAccount() && $this->platform->enabled();
+        parent::__construct($platform, $oauth, $audit);
     }
 
-    private function connection(): ?GoogleDriveConnection
+    protected function authorizationUrl(array $creds, array $p): string
     {
-        return GoogleDriveConnection::query()->where('userId', Ctx::userId())->first();
-    }
-
-    /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string} */
-    public function status(): array
-    {
-        $enabled = $this->available();
-
-        return PersonalOauth::status($enabled, $enabled ? $this->connection() : null);
-    }
-
-    private function credentials(): array
-    {
-        return ($this->available() ? $this->platform->credentials() : null) ?? throw Errors::rule('DRIVE_UNAVAILABLE', 'O Google Drive não está disponível no momento.');
-    }
-
-    /** @return array{url: string} endereço da janela de autorização do Google */
-    public function start(): array
-    {
-        $creds = $this->credentials();
-        $p = $this->oauth->begin(self::SERVICE);
-        $query = [
+        return config('orvya.google_drive.auth_url').'?'.http_build_query([
             'client_id' => $creds['clientId'], 'redirect_uri' => DrivePlatform::redirectUri(), 'response_type' => 'code', 'scope' => DrivePlatform::SCOPE,
             'state' => $p['state'], 'code_challenge' => $p['challenge'], 'code_challenge_method' => 'S256',
             // `offline` com `consent`: o Google só devolve o token de renovação quando pede o consentimento.
             'access_type' => 'offline', 'prompt' => 'select_account consent',
-        ];
-
-        return ['url' => config('orvya.google_drive.auth_url').'?'.http_build_query($query, '', '&', PHP_QUERY_RFC3986)];
+        ], '', '&', PHP_QUERY_RFC3986);
     }
 
-    /** Volta da janela: grava a conexão e devolve o caminho da página de resultado. */
-    public function callback(array $q): string
+    protected static function granted(array $scopes): bool
     {
-        return $this->oauth->complete(self::SERVICE, $q, $this->platform, function (array $creds, array $body, array $attempt): string {
-            $t = $this->platform->exchange($creds, $body, self::reconnect());
-            // A pessoa pode desmarcar o acesso ao Drive no consentimento: sem ele, a conexão não serve.
-            if (! in_array(DrivePlatform::SCOPE, explode(' ', (string) ($t['scope'] ?? '')), true)) {
-                return 'sem-acesso';
-            }
-            if (! is_string($t['access_token'] ?? null) || ! is_string($t['refresh_token'] ?? null)) {
-                return 'falhou';
-            }
-            $account = (new DriveClient(static fn () => $t['access_token']))->account();
-
-            return Ctx::runAsTenant($attempt['tenantId'], function () use ($attempt, $t, $account) {
-                $c = GoogleDriveConnection::query()->updateOrCreate(['tenantId' => $attempt['tenantId'], 'userId' => $attempt['userId']], [
-                    'email' => $account['email'], 'name' => $account['name'], 'status' => 'ACTIVE', 'connectedAt' => Carbon::now(),
-                ] + PersonalOauth::tokens($t));
-                $this->audit->log(['action' => 'drive.connect', 'entity' => 'GoogleDriveConnection', 'entityId' => $c->id, 'after' => ['email' => $account['email']]]);
-
-                return 'conectado';
-            });
-        });
+        return in_array(DrivePlatform::SCOPE, $scopes, true);
     }
 
-    private function active(): GoogleDriveConnection
+    protected function account(array $t): array
     {
-        $this->credentials();
-        $c = $this->connection();
-        if (! $c) {
-            throw Errors::rule('DRIVE_NOT_CONNECTED', 'Conecte o seu Google Drive para continuar.');
-        }
-        if ($c->status !== 'ACTIVE') {
-            throw self::reconnect();
-        }
-
-        return $c;
+        return (new DriveClient(static fn () => $t['access_token']))->account();
     }
 
-    private function accessToken(GoogleDriveConnection $c, ?string $failed = null): string
+    protected static function open(\Closure $token, \Closure $refused): DriveClient
     {
-        return PersonalOauth::accessToken($c, fn (array $body) => $this->platform->exchange($this->credentials(), $body, self::reconnect()), self::reconnect(), $failed);
-    }
-
-    private static function reconnect(): AppError
-    {
-        return Errors::rule('DRIVE_RECONNECT', 'Conecte o Google Drive de novo para continuar.');
-    }
-
-    public function client(): DriveClient
-    {
-        $c = $this->active();
-
-        return new DriveClient(fn (?string $failed) => $this->accessToken($c, $failed), static fn () => PersonalOauth::refused($c));
+        return new DriveClient($token, $refused);
     }
 
     /**
@@ -133,24 +64,12 @@ class DriveConnections
         ];
     }
 
-    /** Desconecta: retira o acesso no Google (se ele responder e a conta não servir a outro escritório) e apaga os tokens. Pastas vinculadas e documentos ficam. */
-    public function disconnect(): array
+    /** O Google retira a autorização da conta inteira: só quando nenhum outro escritório a usa. */
+    protected static function revoke(GoogleDriveConnection|OneDriveConnection $c): void
     {
-        $c = PersonalOauth::ownAccount() ? $this->connection() : null;
-        if ($c) {
-            // O Google retira a autorização da conta inteira: só quando nenhum outro escritório a usa.
-            if (! GoogleDriveConnection::admin()->where('email', $c->email)->where('status', 'ACTIVE')->where('id', '!=', $c->id)->exists()) {
-                self::revoke($c);
-            }
-            $c->delete();
-            $this->audit->log(['action' => 'drive.disconnect', 'entity' => 'GoogleDriveConnection', 'entityId' => $c->id, 'before' => ['email' => $c->email]]);
+        if (GoogleDriveConnection::admin()->where('email', $c->email)->where('status', 'ACTIVE')->where('id', '!=', $c->id)->exists()) {
+            return;
         }
-
-        return $this->status();
-    }
-
-    private static function revoke(GoogleDriveConnection $c): void
-    {
         try {
             Http::asForm()->timeout(8)->withOptions(['allow_redirects' => false])->post((string) config('orvya.google_drive.revoke_url'), ['token' => Crypto::decrypt($c->refreshTokenEnc)]);
         } catch (Throwable) {

@@ -20,7 +20,7 @@ export interface PersonalApp {
 }
 export const personalAppPath = (service: string) => `/superadmin/integrations/${service}`;
 
-/** Painel dessas integrações (Google Drive, ChatGPT e Login com Microsoft): a situação, as credenciais e a remoção. */
+/** Painel dessas integrações (Google Drive, OneDrive, ChatGPT e Login com Microsoft): a situação, as credenciais e a remoção. */
 export function PersonalAppPanel<T extends PersonalApp>({
   service,
   name,
@@ -43,8 +43,9 @@ export function PersonalAppPanel<T extends PersonalApp>({
   /** A situação quando está ligado. */
   activeLabel?: string;
   /** O que acontece ao remover. */
-  removal: string;
-  editor: (props: { current: T; onClose: () => void }) => ReactNode;
+  removal?: string;
+  /** Sem ele, as credenciais são de outra integração: aqui, só aparecem. */
+  editor?: (props: { current: T; onClose: () => void }) => ReactNode;
 }) {
   const perms = useSaPerms();
   const [modal, setModal] = useState<'edit' | 'remove' | null>(null);
@@ -75,9 +76,9 @@ export function PersonalAppPanel<T extends PersonalApp>({
           ['URI de redirecionamento', code(d.redirectUri)],
           ['Escopos', d.scopes.join(', ')],
         ]}
-        footer={credentialsFooter(d, null, perms.canWrite, setModal)}
+        footer={credentialsFooter(d, null, perms.canWrite && !!Editor, setModal)}
       />
-      {modal === 'edit' && <Editor current={d} onClose={() => setModal(null)} />}
+      {modal === 'edit' && Editor && <Editor current={d} onClose={() => setModal(null)} />}
       <RemovalModal
         open={modal === 'remove'}
         onClose={() => setModal(null)}

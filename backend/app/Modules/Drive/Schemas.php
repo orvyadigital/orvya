@@ -8,17 +8,25 @@ use App\Core\Validation\Z;
 
 final class Schemas
 {
-    /** ID de arquivo ou pasta do Google Drive. */
-    private const DRIVE_ID = '/^[A-Za-z0-9_-]{5,200}$/D';
+    /** ID de arquivo ou pasta: os do OneDrive pessoal têm `!`. */
+    private const ITEM_ID = '/^[A-Za-z0-9_-][A-Za-z0-9_.!-]{4,199}$/D';
 
-    public static function driveId(): Schema
+    public static function itemId(): Schema
     {
-        return Z::string()->regex(self::DRIVE_ID, 'Arquivo do Google Drive inválido.');
+        return Z::string()->regex(self::ITEM_ID, 'Arquivo inválido.');
     }
 
     public static function download(): Schema
     {
         return Z::object(['format' => Z::enum(['office', 'pdf'])->default('office')]);
+    }
+
+    /** Janela de escolha do OneDrive: uma pasta (sem ela, a raiz), a pesquisa ou a página seguinte. */
+    public static function browse(): Schema
+    {
+        return Z::object([
+            'folderId' => self::itemId()->optional()->nullable(), 'q' => Z::string()->trim()->max(100)->optional()->nullable(), 'next' => Z::string()->max(8000)->optional()->nullable(),
+        ]);
     }
 
     public static function save(): Schema
@@ -36,7 +44,7 @@ final class Schemas
 
     public static function folder(): Schema
     {
-        return Z::object(['matterId' => Common::optId(), 'contactId' => Common::optId(), 'consultationId' => Common::optId(), 'folderId' => self::driveId()->optional()->nullable()]);
+        return Z::object(['matterId' => Common::optId(), 'contactId' => Common::optId(), 'consultationId' => Common::optId(), 'folderId' => self::itemId()->optional()->nullable()]);
     }
 
     /** Aplicativo no Google Cloud (Super Admin): segredos vazios mantêm os salvos. */

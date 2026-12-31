@@ -28,4 +28,4 @@ No [Microsoft Entra](https://entra.microsoft.com), em Registros de aplicativo:
 5. No painel, informe o ID do aplicativo (cliente) e o segredo, e use Testar conexão.
 
 O segredo vence em até 24 meses. Vencido, ninguém entra com a Microsoft: crie outro antes e troque no painel. As variáveis
-`MICROSOFT_CLIENT_ID` e `MICROSOFT_CLIENT_SECRET` valem mais que o painel.
+`MICROSOFT_CLIENT_ID` e `MICROSOFT_CLIENT_SECRET` valem mais que o painel. O [OneDrive](onedrive.md) usa o mesmo aplicativo.

@@ -7,6 +7,7 @@ export type IntegrationKey =
   | 'google'
   | 'microsoft'
   | 'google-drive'
+  | 'onedrive'
   | 'chatgpt'
   | 'odsign'
   | 'whatsapp'

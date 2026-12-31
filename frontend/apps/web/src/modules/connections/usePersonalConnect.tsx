@@ -17,6 +17,9 @@ export const CONNECTION_RESULTS: Record<string, string> = {
   sessao: 'A conexão começou em outra sessão do Orvya. Comece de novo.',
   'sem-permissao': 'Seu acesso a este escritório não está ativo.',
   'sem-acesso': 'Faltou permitir o acesso pedido. Conecte de novo e deixe a opção marcada.',
+  'sem-arquivos': 'Esta conta da Microsoft não tem o OneDrive. Conecte com outra.',
+  aprovacao:
+    'A sua empresa pede que o administrador do Microsoft 365 autorize o Orvya antes. Peça a ele ou use a sua conta pessoal.',
   indisponivel: 'Esta conexão não está disponível no momento.',
   falhou: 'Não foi possível concluir a conexão. Tente de novo.',
 };

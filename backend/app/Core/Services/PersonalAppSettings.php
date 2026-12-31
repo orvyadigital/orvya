@@ -9,6 +9,7 @@ use App\Core\Support\Crypto;
 use App\Core\Support\Js;
 use App\Models\ChatgptConnection;
 use App\Models\GoogleDriveConnection;
+use App\Models\OneDriveConnection;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
@@ -38,7 +39,7 @@ abstract class PersonalAppSettings
 
     protected const NOT_CONFIGURED = '';
 
-    /** @var class-string<ChatgptConnection|GoogleDriveConnection> */
+    /** @var class-string<ChatgptConnection|GoogleDriveConnection|OneDriveConnection> */
     protected const CONNECTION = ChatgptConnection::class;
 
     /** @var array<string, string> credencial à vista => nome no config */
@@ -88,9 +89,10 @@ abstract class PersonalAppSettings
             throw $unavailable;
         }
         if (! $r->successful()) {
-            // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel.
+            // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel. Os `_required` são da Microsoft,
+            // quando a empresa passa a exigir outra confirmação.
             $error = self::errorCode($r);
-            throw in_array($error, ['invalid_grant', 'unauthorized_client'], true) || str_starts_with($error, 'refresh_token_') ? $reconnect : $unavailable;
+            throw in_array($error, ['invalid_grant', 'unauthorized_client', 'interaction_required', 'consent_required'], true) || str_starts_with($error, 'refresh_token_') ? $reconnect : $unavailable;
         }
 
         return (array) $r->json();

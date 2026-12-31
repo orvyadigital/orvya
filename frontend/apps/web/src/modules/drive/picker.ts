@@ -1,15 +1,11 @@
+import type { DriveItem } from './formats';
+
 /** Janela de escolha do Google (Google Picker), carregada só no primeiro uso. */
 export interface PickerSession {
   accessToken: string;
   apiKey: string;
   appId: string;
   scriptUrl: string;
-}
-export interface DriveItem {
-  id: string;
-  name: string;
-  mimeType: string;
-  url: string;
 }
 interface PickerResponse {
   action: string;

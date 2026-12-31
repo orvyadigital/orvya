@@ -793,7 +793,7 @@ ALTER TABLE "WhatsAppTemplate" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "WhatsAppTemplate";
 CREATE POLICY tenant_isolation ON "WhatsAppTemplate" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
--- Google Drive de cada pessoa e a pasta dos cadastros.
+-- Google Drive e OneDrive de cada pessoa e a pasta dos cadastros.
 ALTER TABLE "GoogleDriveConnection" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "GoogleDriveConnection" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "GoogleDriveConnection";
@@ -802,6 +802,15 @@ ALTER TABLE "GoogleDriveFolder" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "GoogleDriveFolder" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS tenant_isolation ON "GoogleDriveFolder";
 CREATE POLICY tenant_isolation ON "GoogleDriveFolder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+
+ALTER TABLE "OneDriveConnection" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "OneDriveConnection" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "OneDriveConnection";
+CREATE POLICY tenant_isolation ON "OneDriveConnection" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
+ALTER TABLE "OneDriveFolder" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "OneDriveFolder" FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON "OneDriveFolder";
+CREATE POLICY tenant_isolation ON "OneDriveFolder" USING ("tenantId" = current_setting('app.tenant_id', true)) WITH CHECK ("tenantId" = current_setting('app.tenant_id', true));
 
 ALTER TABLE "ChatgptConnection" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "ChatgptConnection" FORCE ROW LEVEL SECURITY;

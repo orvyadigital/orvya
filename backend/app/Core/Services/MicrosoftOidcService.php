@@ -13,7 +13,8 @@ use Throwable;
 
 /**
  * Login com a Microsoft (OpenID Connect, Authorization Code com PKCE): o aplicativo do Orvya no Microsoft Entra, para contas
- * de empresas e pessoais. Fica nas variáveis MICROSOFT_* ou em Super Admin › Integrações › Login com Microsoft.
+ * de empresas e pessoais. Fica nas variáveis MICROSOFT_* ou em Super Admin › Integrações › Login com Microsoft, e serve
+ * também ao OneDrive dos escritórios.
  */
 class MicrosoftOidcService extends PersonalAppSettings
 {
@@ -72,10 +73,11 @@ class MicrosoftOidcService extends PersonalAppSettings
      * Troca de um código inventado, no formato das contas pessoais: com qualquer outro, a Microsoft recusa o código antes de
      * olhar o aplicativo. `invalid_grant` prova que ela aceitou o Client ID e o Client Secret.
      */
-    protected function check(array $creds): array
+    public function check(array $creds, ?string $redirectUri = null): array
     {
+        $redirectUri ??= self::redirectUri();
         try {
-            $r = $this->tokenRequest($creds, ['grant_type' => 'authorization_code', 'code' => 'M.C500_BAY.2.U.00000000-0000-0000-0000-000000000000', 'code_verifier' => str_repeat('a', 43), 'redirect_uri' => self::redirectUri()]);
+            $r = $this->tokenRequest($creds, ['grant_type' => 'authorization_code', 'code' => 'M.C500_BAY.2.U.00000000-0000-0000-0000-000000000000', 'code_verifier' => str_repeat('a', 43), 'redirect_uri' => $redirectUri]);
         } catch (Throwable) {
             return ['ok' => false, 'error' => 'Não foi possível falar com a Microsoft. Tente novamente em alguns minutos.', 'code' => 'MICROSOFT_NETWORK'];
         }
@@ -85,16 +87,16 @@ class MicrosoftOidcService extends PersonalAppSettings
             in_array(7000222, $reasons, true) => ['ok' => false, 'error' => 'O Client Secret venceu. Crie outro no Microsoft Entra.', 'code' => 'MICROSOFT_INVALID_SECRET'],
             in_array(7000215, $reasons, true), self::errorCode($r) === 'invalid_client' => ['ok' => false, 'error' => 'Client Secret incorreto. Copie o valor do segredo, e não o ID dele.', 'code' => 'MICROSOFT_INVALID_SECRET'],
             in_array(700016, $reasons, true) => ['ok' => false, 'error' => 'Aplicativo não encontrado, ou sem as contas pessoais da Microsoft.', 'code' => 'MICROSOFT_UNKNOWN_CLIENT'],
-            in_array(50011, $reasons, true) => ['ok' => false, 'error' => 'Endereço de retorno não autorizado no Microsoft Entra: '.self::redirectUri(), 'code' => 'MICROSOFT_REDIRECT_MISMATCH'],
+            in_array(50011, $reasons, true) => ['ok' => false, 'error' => 'Endereço de retorno não autorizado no Microsoft Entra: '.$redirectUri, 'code' => 'MICROSOFT_REDIRECT_MISMATCH'],
             self::errorCode($r) === 'invalid_grant' => ['ok' => true],
             default => ['ok' => false, 'error' => 'Resposta inesperada da Microsoft.', 'code' => 'MICROSOFT_ERROR'],
         };
     }
 
-    public function tokenRequest(array $c, array $body): Response
+    public function tokenRequest(array $c, array $body, string $url = self::TOKEN_URL): Response
     {
         return Http::asForm()->acceptJson()->timeout(10)->withOptions(['allow_redirects' => false])
-            ->post(self::TOKEN_URL, ['client_id' => $c['clientId'], 'client_secret' => $c['clientSecret']] + $body);
+            ->post($url, ['client_id' => $c['clientId'], 'client_secret' => $c['clientSecret']] + $body);
     }
 
     /**

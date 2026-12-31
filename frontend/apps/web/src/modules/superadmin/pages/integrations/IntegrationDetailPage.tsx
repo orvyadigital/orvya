@@ -26,6 +26,7 @@ import { WhatsAppPanel } from './WhatsAppPanel';
 import { ChatgptPanel } from './ChatgptPanel';
 import { DrivePanel } from './DrivePanel';
 import { MicrosoftPanel } from './MicrosoftPanel';
+import { OneDrivePanel } from './OneDrivePanel';
 
 function LegacyIntegration({ k }: { k: IntegrationKey }) {
   const me = useMe();
@@ -185,6 +186,7 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
       {k === 'fabrica-calculos' && <FabricaCalculosPanel />}
       {k === 'microsoft' && <MicrosoftPanel />}
       {k === 'google-drive' && <DrivePanel />}
+      {k === 'onedrive' && <OneDrivePanel />}
       {k === 'chatgpt' && <ChatgptPanel />}
     </>
   );

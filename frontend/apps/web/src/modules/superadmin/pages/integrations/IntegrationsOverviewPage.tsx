@@ -4,6 +4,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ChartColumnIcon, GithubIcon, LandmarkIcon } from './icons';
 import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
 import { DriveIcon } from '@/modules/drive/DriveIcon';
+import { OneDriveIcon } from '@/modules/drive/OneDriveIcon';
 import { OdsignSymbol } from '@/modules/odsign/OdsignSymbol';
 import { relative } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
@@ -45,6 +46,7 @@ const INTEGRATION_ICON: Record<IntegrationKey, ReactNode> = {
   google: <Logo src="/google.svg" />,
   microsoft: <Logo src="/microsoft.svg" />,
   'google-drive': <DriveIcon size={20} />,
+  onedrive: <OneDriveIcon size={20} />,
   chatgpt: <ChatgptIcon size={20} />,
   odsign: <OdsignSymbol className="size-5" />,
   whatsapp: <Icon name="whatsapp" />,
@@ -71,7 +73,7 @@ export default function IntegrationsOverviewPage() {
       onClick: () => test.mutate(i.key),
       hidden:
         !i.testable ||
-        (!perms.canWrite && !['asaas', 'google', 'microsoft', 'google-drive', 'chatgpt', 'odsign'].includes(i.key)),
+        (!perms.canWrite && !['asaas', 'google', 'microsoft', 'google-drive', 'onedrive', 'chatgpt', 'odsign'].includes(i.key)),
       disabled: test.isPending,
     },
     {

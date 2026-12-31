@@ -31,7 +31,8 @@ type Status = { tone: 'success' | 'warning' | 'danger'; label: string } | null;
 const SETTINGS: Record<IntegrationKey, ReactNode> = {
   whatsapp: <WhatsAppSettings />,
   odsign: <OdsignSettings />,
-  'google-drive': <DriveSettings />,
+  'google-drive': <DriveSettings service="google-drive" />,
+  onedrive: <DriveSettings service="onedrive" />,
   claude: <ClaudeSettings />,
   chatgpt: <ChatgptSettings />,
   asaas: <ChargesPanel provider="ASAAS" />,
@@ -53,7 +54,8 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
   ).data?.items.filter((c) => c.status !== 'DISCONNECTED');
   const odsignEnabled = useOdsignEnabled();
   const odsign = useOdsignConnection(wanted('odsign') && odsignEnabled).data;
-  const drive = useDrive().status;
+  const drive = useDrive('google-drive').status;
+  const onedrive = useDrive('onedrive').status;
   const captain = useCaptainStatus().data;
   const claude = useClaudeConnection(wanted('claude') && !!captain?.available).data;
   const chatgpt = useChatgptStatus(wanted('chatgpt') && !!captain?.chatgptEnabled).data;
@@ -88,6 +90,7 @@ function useIntegrationStatus(only?: string): Record<IntegrationKey, Status> {
           ? { tone: 'warning', label: 'Conta parada no ODSign' }
           : { tone: 'danger', label: odsign.statusLabel ?? 'Reconexão necessária' },
     'google-drive': account(drive),
+    onedrive: account(onedrive),
     claude: account(claude),
     chatgpt: account(chatgpt),
     asaas: charges('ASAAS'),
@@ -144,7 +147,7 @@ export default function IntegrationsPage() {
   const admin = usePerms().can('admin.access');
   const items = useIntegrations();
   const status = useIntegrationStatus(item);
-  const driveLoading = useDrive().loading;
+  const driveLoading = useDrive(item === 'onedrive' ? 'onedrive' : 'google-drive').loading;
   const captainLoading = useCaptainStatus().isLoading;
   // A Conta Google fica só em Meu perfil › Identificação (22/12/2026): o endereço antigo leva para lá.
   if (item === 'google') return <Navigate to="/app/profile/identification" replace />;
@@ -152,7 +155,7 @@ export default function IntegrationsPage() {
   const current = items.find((entry) => entry.key === item);
   // Ao voltar da conexão, a página pode abrir antes de o app saber que a integração está ligada.
   const waiting =
-    (item === 'google-drive' && driveLoading) ||
+    ((item === 'google-drive' || item === 'onedrive') && driveLoading) ||
     ((item === 'claude' || item === 'chatgpt') && captainLoading);
   if (item && !current && !waiting) return <Navigate to={INTEGRATIONS_PATH} replace />;
 

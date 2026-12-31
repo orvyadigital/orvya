@@ -81,7 +81,7 @@ return [
         'ios_client_id' => env('GOOGLE_IOS_CLIENT_ID') ?: '486408974684-e9sipr5kgctj1hc1anlbdkvmkf139m5s.apps.googleusercontent.com',
     ],
 
-    // Entrar e cadastrar com a Microsoft: aplicativo no Microsoft Entra. As variáveis vencem o salvo em Super Admin ›
+    // Entrar e cadastrar com a Microsoft, e o OneDrive: aplicativo no Microsoft Entra. As variáveis vencem o salvo em Super Admin ›
     // Integrações › Login com Microsoft.
     'microsoft' => [
         'client_id' => env('MICROSOFT_CLIENT_ID') ?: null,
@@ -101,6 +101,14 @@ return [
         'revoke_url' => env('GOOGLE_DRIVE_REVOKE_URL') ?: 'https://oauth2.googleapis.com/revoke',
         'api_url' => env('GOOGLE_DRIVE_API_URL') ?: 'https://www.googleapis.com',
         'picker_url' => env('GOOGLE_DRIVE_PICKER_URL') ?: 'https://apis.google.com/js/api.js',
+    ],
+
+    // OneDrive de cada pessoa: usa o aplicativo do login com a Microsoft, acima. Os endereços só mudam no ambiente de teste, para
+    // o simulador.
+    'onedrive' => [
+        'auth_url' => env('ONEDRIVE_AUTH_URL') ?: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+        'token_url' => env('ONEDRIVE_TOKEN_URL') ?: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+        'api_url' => env('ONEDRIVE_API_URL') ?: 'https://graph.microsoft.com/v1.0',
     ],
 
     // ChatGPT de cada pessoa ("Entrar com o ChatGPT", com o uso do plano dela). As variáveis vencem o salvo em Super Admin ›

@@ -21,6 +21,7 @@ use App\Models\GoogleDriveConnection;
 use App\Models\Honorary;
 use App\Models\Matter;
 use App\Models\Membership;
+use App\Models\OneDriveConnection;
 use App\Models\PublicationSearch;
 use App\Models\Session;
 use App\Models\TaskList;
@@ -120,6 +121,7 @@ final class MemberRemoval
         WhatsAppConversation::admin()->where('tenantId', $tenantId)->where('assignedToId', $member->userId)->update(['assignedToId' => null]);
         WhatsAppConversationState::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         GoogleDriveConnection::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
+        OneDriveConnection::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         ChatgptConnection::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();
         ActivityParticipant::admin()->where('tenantId', $tenantId)->where('userId', $member->userId)->delete();

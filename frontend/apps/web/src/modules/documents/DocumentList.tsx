@@ -4,9 +4,9 @@ import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { Badge, COLUMN_WIDTH, Icon, CircleIconButton, Sub, Tooltip } from '@orvya/ui';
 import { DOCUMENT_KIND_LABEL } from '@orvya/shared';
 import { bytes, date, dateTime } from '@/lib/format';
-import { DriveIcon } from '../drive/DriveIcon';
-import { useDrive } from '../drive/DriveProvider';
-import { isDriveUrl } from '../drive/formats';
+import { driveOfUrl } from '../drive/formats';
+import { SaveToDrive } from '../drive/SaveToDrive';
+import { DRIVE_SERVICES } from '../drive/services';
 import type { DocumentItem } from './types';
 
 const KIND_ICON = {
@@ -16,7 +16,11 @@ const KIND_ICON = {
 };
 /** Ícone pela extensão do arquivo, para arquivos e documentos padrão; o padrão em HTML usa o PDF que o download gera. */
 function DocumentIcon({ d }: { d: DocumentItem }) {
-  if (d.kind === 'LINK' && isDriveUrl(d.url)) return <DriveIcon size={20} />;
+  const drive = d.kind === 'LINK' ? driveOfUrl(d.url) : null;
+  if (drive) {
+    const { Icon: DriveIcon } = DRIVE_SERVICES[drive];
+    return <DriveIcon size={20} />;
+  }
   const fileName =
     d.kind === 'LINK' ? null : (d.fileName ?? (d.kind === 'STANDARD' ? 'documento.pdf' : null));
   return fileName ? <FileTypeIcon fileName={fileName} /> : KIND_ICON[d.kind];
@@ -44,7 +48,6 @@ export function DocumentList({
   canManage = (d) => d.canEdit,
   ...props
 }: DocumentListProps) {
-  const drive = useDrive();
   return (
     <BulkTable<DocumentItem>
       {...props}
@@ -145,14 +148,7 @@ export function DocumentList({
           >
             <Icon name={d.kind === 'LINK' ? 'external-link' : 'download'} />
           </CircleIconButton>
-          {drive.enabled && d.kind !== 'LINK' && (
-            <CircleIconButton
-              label="Salvar no Google Drive"
-              onClick={() => void drive.save({ documentId: d.id })}
-            >
-              <DriveIcon />
-            </CircleIconButton>
-          )}
+          {d.kind !== 'LINK' && <SaveToDrive input={{ documentId: d.id }} />}
           {canManage(d) && (
             <>
               {onEdit && (

@@ -126,7 +126,7 @@ function Authed() {
 function SessionContent() {
   const me = useMe();
   return (
-    // O Google Drive por fora: os formulários do adicionar rápido também escolhem arquivos nele.
+    // O Google Drive e o OneDrive por fora: os formulários do adicionar rápido também escolhem arquivos neles.
     <DriveProvider key={`${me.user.id}:${me.tenant?.id ?? me.sessionKind}`}>
       <QuickAddProvider>
         <S>

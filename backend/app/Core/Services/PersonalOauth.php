@@ -9,6 +9,7 @@ use App\Core\Support\Crypto;
 use App\Models\ChatgptConnection;
 use App\Models\GoogleDriveConnection;
 use App\Models\Membership;
+use App\Models\OneDriveConnection;
 use App\Models\Session;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -147,7 +148,7 @@ final class PersonalOauth
      * @param  AppError  $reconnect  o erro do serviço para "conecte de novo": com ele, a conexão fica marcada
      * @param  ?string  $failed  o token que o serviço acabou de recusar, que não volta a ser usado
      */
-    public static function accessToken(ChatgptConnection|GoogleDriveConnection $c, \Closure $renew, AppError $reconnect, ?string $failed = null): string
+    public static function accessToken(ChatgptConnection|GoogleDriveConnection|OneDriveConnection $c, \Closure $renew, AppError $reconnect, ?string $failed = null): string
     {
         $current = static function () use ($c, $failed): ?string {
             $token = $c->accessTokenEnc && $c->accessTokenExpiresAt?->gt(Carbon::now()->addMinutes(5)) ? Crypto::tryDecrypt($c->accessTokenEnc) : null;
@@ -184,19 +185,19 @@ final class PersonalOauth
     }
 
     /** O serviço recusou a conta (acesso retirado ou vencido): a pessoa conecta de novo. Se ela já conectou outra vez nesse meio-tempo, a nova fica. */
-    public static function refused(ChatgptConnection|GoogleDriveConnection $c): void
+    public static function refused(ChatgptConnection|GoogleDriveConnection|OneDriveConnection $c): void
     {
         $c::query()->where('id', $c->id)->where('refreshTokenEnc', $c->refreshTokenEnc)->update(['status' => 'RECONNECT_REQUIRED', 'accessTokenEnc' => null]);
     }
 
     /** A conexão responde? Recusada pelo serviço, ou com o token cifrado por outra chave, a pessoa conecta de novo. */
-    public static function active(ChatgptConnection|GoogleDriveConnection|null $c): bool
+    public static function active(ChatgptConnection|GoogleDriveConnection|OneDriveConnection|null $c): bool
     {
         return $c?->status === 'ACTIVE' && Crypto::tryDecrypt($c->refreshTokenEnc) !== null;
     }
 
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string} */
-    public static function status(bool $enabled, ChatgptConnection|GoogleDriveConnection|null $c): array
+    public static function status(bool $enabled, ChatgptConnection|GoogleDriveConnection|OneDriveConnection|null $c): array
     {
         $active = self::active($c);
 

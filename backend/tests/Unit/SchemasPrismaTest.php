@@ -11,9 +11,9 @@ use PHPUnit\Framework\TestCase;
  */
 class SchemasPrismaTest extends TestCase
 {
-    /** Models que o engine não lê: a integração com o ODSign, o Google Drive, o ChatGPT, o Orvya IA, os aparelhos do push, o e-mail e o WhatsApp. */
+    /** Models que o engine não lê: a integração com o ODSign, o Google Drive, o OneDrive, o ChatGPT, o Orvya IA, os aparelhos do push, o e-mail e o WhatsApp. */
     private const ENGINE_OMITS = [
-        'OdsignConnection', 'OdsignOauthAttempt', 'OdsignEnvelope', 'GoogleDriveConnection', 'GoogleDriveFolder', 'ChatgptConnection',
+        'OdsignConnection', 'OdsignOauthAttempt', 'OdsignEnvelope', 'GoogleDriveConnection', 'GoogleDriveFolder', 'OneDriveConnection', 'OneDriveFolder', 'ChatgptConnection',
         'PushDevice', 'WebPushSubscription', 'EmailSuppression', 'EmailInbound', 'CaptainAccount', 'CaptainUsage',
         'CaptainChat', 'CaptainChatMessage',
         'CaptainAssistant', 'CaptainDocument', 'CaptainResponse', 'CaptainScenario',

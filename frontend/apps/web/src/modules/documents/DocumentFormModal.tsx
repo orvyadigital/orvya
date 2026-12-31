@@ -31,8 +31,7 @@ import { api } from '@/lib/api';
 import { useMembers } from '@/lib/lookups';
 import { LinkFields, linkIds, linkOption, useContextLinks } from '../billing/shared';
 import { changedFields, useFormErrors } from '@/lib/forms';
-import { DriveIcon } from '../drive/DriveIcon';
-import { useDrive } from '../drive/DriveProvider';
+import { useDrives, type Drive } from '../drive/DriveProvider';
 import type { DocumentItem } from './types';
 
 const TITLES = {
@@ -60,8 +59,8 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   const [files, setFiles] = useState<File[]>([]);
   const [description, setDescription] = useState('');
   const [url, setUrl] = useState('');
-  const drive = useDrive();
-  const linkFromDrive = async () => {
+  const drives = useDrives();
+  const linkFrom = async (drive: Drive) => {
     const item = await drive.choose({ title: 'Escolha o arquivo' });
     if (!item) return;
     clear('url');
@@ -334,16 +333,21 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
             placeholder="https://"
             invalid={!!errors.url}
           />
-          {drive.enabled && (
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto self-start px-0"
-              onClick={() => void linkFromDrive()}
-            >
-              <DriveIcon />
-              Escolher no Google Drive
-            </Button>
+          {drives.length > 0 && (
+            <div className="flex flex-wrap gap-x-5 gap-y-1">
+              {drives.map((drive) => (
+                <Button
+                  key={drive.service.key}
+                  variant="link"
+                  size="sm"
+                  className="h-auto px-0"
+                  onClick={() => void linkFrom(drive)}
+                >
+                  <drive.service.Icon />
+                  Escolher no {drive.service.name}
+                </Button>
+              ))}
+            </div>
           )}
         </Field>
         {descField}

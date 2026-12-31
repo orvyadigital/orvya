@@ -39,6 +39,7 @@ use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\Membership;
 use App\Models\OdsignEnvelope;
+use App\Models\OneDriveFolder;
 use App\Models\ProviderCharge;
 use App\Models\ProviderCustomerLink;
 use App\Models\RgpsCalculation;
@@ -517,11 +518,14 @@ class ContactsService
             AND EXISTS (SELECT 1 FROM "CaptainContactInsight" o WHERE o."tenantId" = i."tenantId" AND o."userId" = i."userId"
               AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."updatedAt", o.id) > (i."updatedAt", i.id))))', [$tenantId, $merge, $keepId, $merge]);
         CaptainContactInsight::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-        // Pasta do Google Drive: uma por contato. Fica a do mantido, senão a mais antiga dos mesclados.
-        Db::app()->delete('DELETE FROM "GoogleDriveFolder" f WHERE f."tenantId" = ? AND f."contactId" = ANY(?::text[])
-            AND EXISTS (SELECT 1 FROM "GoogleDriveFolder" o WHERE o."tenantId" = f."tenantId"
-              AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."createdAt", o.id) < (f."createdAt", f.id))))', [$tenantId, $merge, $keepId, $merge]);
-        GoogleDriveFolder::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        // Pastas do Google Drive e do OneDrive: uma de cada por contato. Fica a do mantido, senão a mais antiga dos mesclados.
+        foreach ([GoogleDriveFolder::class, OneDriveFolder::class] as $folder) {
+            $table = class_basename($folder);
+            Db::app()->delete("DELETE FROM \"$table\" f WHERE f.\"tenantId\" = ? AND f.\"contactId\" = ANY(?::text[])
+                AND EXISTS (SELECT 1 FROM \"$table\" o WHERE o.\"tenantId\" = f.\"tenantId\"
+                  AND (o.\"contactId\" = ? OR (o.\"contactId\" = ANY(?::text[]) AND (o.\"createdAt\", o.id) < (f.\"createdAt\", f.id))))", [$tenantId, $merge, $keepId, $merge]);
+            $folder::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
+        }
         $r['consultations'] = Db::app()->update('UPDATE "Consultation" SET "clientIds" = ARRAY(
               SELECT DISTINCT x FROM unnest(array_append(array(SELECT unnest("clientIds") EXCEPT SELECT unnest(?::text[])), ?::text)) AS x
             )

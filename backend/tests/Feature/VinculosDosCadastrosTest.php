@@ -25,7 +25,7 @@ use Tests\TestCase;
 class VinculosDosCadastrosTest extends TestCase
 {
     /** Saem de vez com o contato: são dele e não servem sem ele. */
-    private const SAEM_COM_O_CONTATO = ['ContactNotification.contactId', 'ContactMessage.contactId', 'Comment.contactId', 'CaptainContactInsight.contactId', 'GoogleDriveFolder.contactId'];
+    private const SAEM_COM_O_CONTATO = ['ContactNotification.contactId', 'ContactMessage.contactId', 'Comment.contactId', 'CaptainContactInsight.contactId', 'GoogleDriveFolder.contactId', 'OneDriveFolder.contactId'];
 
     /** Lançamento financeiro impede a exclusão do processo. */
     private const IMPEDE_A_EXCLUSAO = ['FinancialEntry.matterId'];
@@ -98,6 +98,7 @@ class VinculosDosCadastrosTest extends TestCase
             'FinancialEntry' => ['direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => '2026-12-10', 'description' => 'Honorários', 'value' => '10.00', 'createdById' => $u,
                 'categoryId' => FinancialCategory::admin()->where('tenantId', $tenantId)->where('allowsEntries', true)->value('id'), 'accountId' => FinancialAccount::admin()->where('tenantId', $tenantId)->value('id')],
             'GoogleDriveFolder' => ['folderId' => self::uid(), 'name' => 'Pasta', 'url' => 'https://drive.google.com/drive/folders/x', 'createdById' => $u],
+            'OneDriveFolder' => ['folderId' => self::uid(), 'name' => 'Pasta', 'url' => 'https://onedrive.live.com/x', 'createdById' => $u],
             'Honorary' => ['kind' => 'FIXED', 'description' => 'Consulta', 'value' => '10.00', 'clientId' => $contact(), 'responsibleId' => $u],
             'LawsuitMonitor' => ['mode' => 'CNJ', 'status' => 'DONE'],
             'Matter' => ['type' => 'CASE', 'title' => 'Outro processo', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PUBLIC'],

@@ -5,9 +5,10 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import type { PersonalAccount } from '../connections/PersonalAccountCard';
 import { usePersonalConnect } from '../connections/usePersonalConnect';
-import { DriveIcon } from './DriveIcon';
-import { formatOf, pickerMimeTypes } from './formats';
-import { openDrivePicker, type DriveItem, type PickerSession } from './picker';
+import { formatOf, oneDriveFormat, pickerMimeTypes, type DriveItem, type DriveKey } from './formats';
+import { useOneDrivePicker } from './OneDrivePicker';
+import { openDrivePicker, type PickerSession } from './picker';
+import { DRIVE_SERVICES, type DriveService } from './services';
 
 export type DriveSaveInput = { documentId: string } | { envelopeId: string; kind: string };
 interface Saved {
@@ -19,8 +20,19 @@ interface Saved {
 
 type ToastId = ReturnType<ReturnType<typeof useToast>['error']>;
 
-interface Drive {
-  /** O Google Drive está ligado na plataforma: sem isso, nada dele aparece no app. */
+/** O que a janela de escolha de cada serviço recebe. */
+export interface PickOptions {
+  title: string;
+  /** Escolhe uma pasta, e não arquivos. */
+  folder?: boolean;
+  multiple?: boolean;
+  /** Os arquivos serão trazidos: só aparecem os que servem à tela. Sem isto, a escolha é só do endereço. */
+  bring?: Pick<FileSourceRequest, 'accept' | 'asPdf'>;
+}
+
+export interface Drive {
+  service: DriveService;
+  /** O serviço está ligado na plataforma: sem isso, nada dele aparece no app. */
   enabled: boolean;
   /** Ainda não se sabe se está ligado. */
   loading: boolean;
@@ -40,10 +52,11 @@ interface Drive {
   failed: (e: unknown, id?: ToastId) => void;
 }
 
-export const DRIVE_KEY = ['drive'];
-const STATUS_KEY = [...DRIVE_KEY, 'status'];
+/** Começo das chaves de consulta de um serviço. */
+export const driveKey = (service: DriveService) => ['drive', service.key];
 const none = async () => undefined;
-const OFF: Drive = {
+const off = (service: DriveService): Drive => ({
+  service,
   enabled: false,
   loading: false,
   status: null,
@@ -55,45 +68,69 @@ const OFF: Drive = {
   save: none,
   ensure: async () => false,
   failed: () => undefined,
-};
-const DriveContext = createContext<Drive>(OFF);
-export const useDrive = () => useContext(DriveContext);
+});
+const DriveContext = createContext<Record<DriveKey, Drive>>({
+  'google-drive': off(DRIVE_SERVICES['google-drive']),
+  onedrive: off(DRIVE_SERVICES.onedrive),
+});
+/** Um serviço de arquivos, ligado ou não. */
+export const useDrive = (key: DriveKey) => useContext(DriveContext)[key];
+/** Os serviços de arquivos ligados na plataforma. */
+export function useDrives(): Drive[] {
+  const drives = useContext(DriveContext);
+  return useMemo(() => Object.values(drives).filter((drive) => drive.enabled), [drives]);
+}
 
-const fetchStatus = (signal?: AbortSignal) =>
-  api.get<PersonalAccount>('/drive/status', undefined, { signal });
-const startConnection = () => api.post<{ url: string }>('/drive/connect');
 /** A conta precisa ser conectada de novo: a tela oferece isso no próprio aviso. */
-const needsConnection = (e: unknown) =>
+export const needsConnection = (e: unknown) =>
   e instanceof ApiError && ['DRIVE_RECONNECT', 'DRIVE_NOT_CONNECTED'].includes(e.code);
 
 /**
- * Google Drive em todo o app: a conta de cada pessoa, a escolha de arquivos (nos campos de anexo, pelo
- * `FileSourcesProvider`) e o envio de documentos para lá. Fora de um escritório, não existe.
+ * Google Drive e OneDrive em todo o app: a conta de cada pessoa, a escolha de arquivos (nos campos de anexo, pelo
+ * `FileSourcesProvider`) e o envio de documentos para lá. Fora de um escritório, não existem.
  */
 export function DriveProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   return me.tenant && me.sessionKind !== 'PORTAL' ? <Provider>{children}</Provider> : children;
 }
 
-function Provider({ children }: { children: ReactNode }) {
+type Open = (options: PickOptions) => Promise<DriveItem[]>;
+type Format = (item: DriveItem, accept?: string, asPdf?: boolean) => 'office' | 'pdf' | null;
+
+/** A janela do próprio Google. */
+const openGooglePicker: Open = async ({ bring, ...options }) =>
+  openDrivePicker(await api.post<PickerSession>('/drive/picker'), {
+    ...options,
+    mimeTypes: pickerMimeTypes(bring?.accept),
+  });
+const googleFormat: Format = (item, accept, asPdf) => formatOf(item.mimeType, accept, asPdf);
+
+function useDriveService(service: DriveService, open: Open, format: Format) {
   const toast = useToast();
   const qc = useQueryClient();
+  const { name } = service;
+  const statusKey = useMemo(() => [...driveKey(service), 'status'], [service]);
+  const fetchStatus = useCallback(
+    (signal?: AbortSignal) => api.get<PersonalAccount>(`${service.api}/status`, undefined, { signal }),
+    [service],
+  );
   const query = useQuery({
-    queryKey: STATUS_KEY,
+    queryKey: statusKey,
     queryFn: ({ signal }) => fetchStatus(signal),
     staleTime: 5 * 60_000,
   });
   const status = query.data ?? null;
   const loading = query.isLoading;
-  const refresh = useCallback(() => void qc.invalidateQueries({ queryKey: DRIVE_KEY }), [qc]);
+  const refresh = useCallback(() => void qc.invalidateQueries({ queryKey: driveKey(service) }), [qc, service]);
+  const start = useCallback(() => api.post<{ url: string }>(`${service.api}/connect`), [service]);
   const {
     connect,
     busy: connecting,
     dialog,
   } = usePersonalConnect({
-    service: 'google-drive',
-    name: 'Google Drive',
-    start: startConnection,
+    service: service.key,
+    name,
+    start,
     check: async () => (await fetchStatus()).connected,
     onConnected: refresh,
   });
@@ -107,16 +144,17 @@ function Provider({ children }: { children: ReactNode }) {
         ...(needsConnection(e) && { action: { label: 'Conectar', onClick: () => void connect() } }),
       });
     };
-    const open = async (options: Parameters<typeof openDrivePicker>[1]) => {
+    const pick: Open = async (options) => {
       if (!(await ensure())) return [];
       try {
-        return await openDrivePicker(await api.post<PickerSession>('/drive/picker'), options);
+        return await open(options);
       } catch (e) {
         failed(e);
         return [];
       }
     };
     return {
+      service,
       enabled: !!status?.enabled,
       loading,
       status,
@@ -126,29 +164,29 @@ function Provider({ children }: { children: ReactNode }) {
       failed,
       disconnect: async () => {
         try {
-          qc.setQueryData(STATUS_KEY, await api.del<PersonalAccount>('/drive/connection'));
-          toast.success('Google Drive desconectado.');
+          qc.setQueryData(statusKey, await api.del<PersonalAccount>(`${service.api}/connection`));
+          toast.success(`${name} desconectado.`);
         } catch (e) {
           failed(e);
         }
       },
-      choose: async (options) => (await open(options))[0] ?? null,
+      choose: async (options) => (await pick(options))[0] ?? null,
       pickFiles: async ({ multiple, accept, asPdf }) => {
-        const items = await open({
+        const items = await pick({
           title: multiple ? 'Escolha os arquivos' : 'Escolha o arquivo',
           multiple,
-          mimeTypes: pickerMimeTypes(accept),
+          bring: { accept, asPdf },
         });
         if (!items.length) return [];
         const files: File[] = [];
-        const id = toast.loading('Trazendo do Google Drive…');
+        const id = toast.loading(`Trazendo do ${name}…`);
         try {
           for (const [i, item] of items.entries()) {
             if (items.length > 1)
-              toast.loading(`Trazendo do Google Drive (${i + 1} de ${items.length})…`, { id });
+              toast.loading(`Trazendo do ${name} (${i + 1} de ${items.length})…`, { id });
             const f = await api.file(
-              `/drive/files/${encodeURIComponent(item.id)}`,
-              { format: formatOf(item.mimeType, accept, asPdf) },
+              `${service.api}/files/${encodeURIComponent(item.id)}`,
+              { format: format(item, accept, asPdf) ?? 'office' },
               item.name,
             );
             files.push(new File([f.blob], f.name, { type: f.blob.type || f.type || '' }));
@@ -162,12 +200,12 @@ function Provider({ children }: { children: ReactNode }) {
       },
       save: async (input) => {
         if (!(await ensure())) return;
-        const id = toast.loading('Salvando no Google Drive…');
+        const id = toast.loading(`Salvando no ${name}…`);
         try {
-          const saved = await api.post<Saved>('/drive/files', input);
-          toast.success('Salvo no Google Drive.', {
+          const saved = await api.post<Saved>(`${service.api}/files`, input);
+          toast.success(`Salvo no ${name}.`, {
             id,
-            description: saved.folder ? `Pasta ${saved.folder}` : 'Em Meu Drive',
+            description: saved.folder ? `Pasta ${saved.folder}` : service.home,
             ...(saved.url && {
               action: { label: 'Abrir', onClick: () => window.open(saved.url!, '_blank', 'noopener') },
             }),
@@ -177,27 +215,38 @@ function Provider({ children }: { children: ReactNode }) {
         }
       },
     };
-  }, [status, loading, connect, connecting, toast, qc, refresh]);
+  }, [service, name, status, statusKey, loading, connect, connecting, open, format, toast, qc, refresh]);
+  return { drive, dialog };
+}
 
+function Provider({ children }: { children: ReactNode }) {
+  const picker = useOneDrivePicker();
+  const google = useDriveService(DRIVE_SERVICES['google-drive'], openGooglePicker, googleFormat);
+  const onedrive = useDriveService(DRIVE_SERVICES.onedrive, picker.open, oneDriveFormat);
+
+  const drives = useMemo(
+    () => ({ 'google-drive': google.drive, onedrive: onedrive.drive }),
+    [google.drive, onedrive.drive],
+  );
   const sources = useMemo<FileSource[]>(
     () =>
-      drive.enabled
-        ? [
-            {
-              key: 'google-drive',
-              label: 'Escolher no Google Drive',
-              icon: <DriveIcon />,
-              pick: drive.pickFiles,
-            },
-          ]
-        : [],
-    [drive.enabled, drive.pickFiles],
+      Object.values(drives)
+        .filter((drive) => drive.enabled)
+        .map(({ service: { key, name, Icon }, pickFiles }) => ({
+          key,
+          label: `Escolher no ${name}`,
+          icon: <Icon />,
+          pick: pickFiles,
+        })),
+    [drives],
   );
   return (
-    <DriveContext.Provider value={drive}>
+    <DriveContext.Provider value={drives}>
       <FileSourcesProvider value={sources}>
         {children}
-        {dialog}
+        {google.dialog}
+        {onedrive.dialog}
+        {picker.dialog}
       </FileSourcesProvider>
     </DriveContext.Provider>
   );
