@@ -154,9 +154,9 @@ describe('integrações do escritório', () => {
     expect(status.className).toBe('sr-only');
     expect(card.className).toContain('border-whatsapp');
     expect(card.querySelector('[data-symbol="plug"]')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Asaas' }).closest('article')!.className).not.toContain(
-      'border-whatsapp',
-    );
+    const other = screen.getByRole('link', { name: 'Asaas' }).closest('article')!;
+    expect(other.className).not.toContain('border-whatsapp');
+    expect(other.querySelector('[data-symbol="plug-slash"]')).toBeTruthy();
   });
 
   it('Asaas e Efí Bank abrem o credenciamento da conta já no provedor, sem perguntar qual', async () => {

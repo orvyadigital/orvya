@@ -683,6 +683,11 @@ export const ICON_PATHS = {
     d: 'M12 22v-5M15 8V2M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1zM9 8V2',
     stroke: true,
   },
+  'plug-slash': {
+    viewBox: '1 1 22 22',
+    d: 'M9 2v4M15 2v6M11.5 8H17a1 1 0 0 1 1 1v4a4 4 0 0 1-.11.93M6 9v4a4 4 0 0 0 4 4h4M12 17v5M2 2l20 20',
+    stroke: true,
+  },
   plugs: {
     viewBox: '1 1 22 22',
     d: 'M17 19a1 1 0 0 1-1-1v-2a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2a1 1 0 0 1-1 1zM17 21v-2M19 14V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V10M21 21v-2M3 5V3M4 10a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a2 2 0 0 1-2 2zM7 5V3',
