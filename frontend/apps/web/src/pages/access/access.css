@@ -90,7 +90,6 @@
   border-radius: 1rem;
   background: var(--card);
   color: var(--card-foreground);
-  box-shadow: 0 4px 12px color-mix(in srgb, var(--identity-navy) 14%, transparent);
   overflow-wrap: anywhere;
 }
 @media (max-width: 29.99rem) {
