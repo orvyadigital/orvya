@@ -10,7 +10,7 @@ import type { DayPart } from '@/lib/greeting';
 function Scene({
   width = 320,
   height = 212,
-  className = 'max-w-80',
+  className = 'max-w-50',
   children,
 }: {
   width?: number;
@@ -123,7 +123,7 @@ const Sparks = ({ at, soft }: { at: [number, number][]; soft?: boolean }) => (
 /** Abertura do dia: a folha com o dia da semana e o número de hoje, e o céu do momento atrás (sol nascendo, sol alto ou lua). */
 export function DayScene({ part, weekday, day }: { part: DayPart; weekday: string; day: number }) {
   return (
-    <Scene width={440} height={264} className="max-w-115">
+    <Scene width={440} height={264} className="max-w-70">
       <circle className="fill-primary/5 stroke-none" cx="220" cy="130" r="122" />
       {part === 'morning' && (
         <>
