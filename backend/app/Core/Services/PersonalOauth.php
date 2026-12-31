@@ -161,8 +161,10 @@ final class PersonalOauth
                 if (($token = $current()) !== null) {
                     return $token;
                 }
+                // Ilegível, nada é gravado: com a chave de cifra certa, a conexão volta a valer.
+                $refresh = Crypto::tryDecrypt($c->refreshTokenEnc) ?? throw $reconnect;
                 try {
-                    $t = $renew(['grant_type' => 'refresh_token', 'refresh_token' => Crypto::tryDecrypt($c->refreshTokenEnc) ?? throw $reconnect]);
+                    $t = $renew(['grant_type' => 'refresh_token', 'refresh_token' => $refresh]);
                 } catch (AppError $e) {
                     if ($e->errorCode === $reconnect->errorCode) {
                         self::refused($c);
@@ -187,11 +189,19 @@ final class PersonalOauth
         $c::query()->where('id', $c->id)->where('refreshTokenEnc', $c->refreshTokenEnc)->update(['status' => 'RECONNECT_REQUIRED', 'accessTokenEnc' => null]);
     }
 
+    /** A conexão responde? Recusada pelo serviço, ou com o token cifrado por outra chave, a pessoa conecta de novo. */
+    public static function active(ChatgptConnection|GoogleDriveConnection|null $c): bool
+    {
+        return $c?->status === 'ACTIVE' && Crypto::tryDecrypt($c->refreshTokenEnc) !== null;
+    }
+
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string} */
     public static function status(bool $enabled, ChatgptConnection|GoogleDriveConnection|null $c): array
     {
+        $active = self::active($c);
+
         return [
-            'enabled' => $enabled, 'connected' => $c?->status === 'ACTIVE', 'status' => $c?->status,
+            'enabled' => $enabled, 'connected' => $active, 'status' => $c === null ? null : ($active ? 'ACTIVE' : 'RECONNECT_REQUIRED'),
             'email' => $c?->email, 'name' => $c?->name, 'connectedAt' => $c?->connectedAt?->toIso8601String(),
         ];
     }

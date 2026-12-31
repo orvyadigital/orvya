@@ -54,7 +54,7 @@ class ChatgptPlatform extends PersonalAppSettings
             return ['ok' => false, 'error' => 'Não foi possível falar com a OpenAI. Tente novamente em alguns minutos.'];
         }
 
-        return match ((string) $r->json('error')) {
+        return match (self::errorCode($r)) {
             'invalid_grant' => ['ok' => true],
             'invalid_client', 'unauthorized_client' => ['ok' => false, 'error' => 'Client ID ou Client Secret incorretos.'],
             default => ['ok' => false, 'error' => 'Resposta inesperada da OpenAI.'],

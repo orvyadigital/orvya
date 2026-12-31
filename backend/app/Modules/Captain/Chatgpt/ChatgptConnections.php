@@ -53,7 +53,7 @@ class ChatgptConnections
         // A conexão vem primeiro: a maioria não tem uma, e o plano e as preferências nem chegam a ser lidos.
         $c = PersonalOauth::ownAccount() && $this->platform->enabled() ? $this->connection() : null;
 
-        return $c?->status === 'ACTIVE' && $this->available() ? $c : null;
+        return PersonalOauth::active($c) && $this->available() ? $c : null;
     }
 
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string, model: ?string} */

@@ -35,6 +35,9 @@ class ChatgptTest extends TestCase
 
     private bool $refreshRefused = false;
 
+    /** @var string|array<string, string> como a OpenAI diz o motivo: um texto ou um objeto */
+    private string|array $refreshError = 'invalid_grant';
+
     /** @var list<array{int, list<array<string, mixed>>|array<string, mixed>}> respostas de /responses, na ordem */
     private array $answers = [];
 
@@ -57,7 +60,7 @@ class ChatgptTest extends TestCase
             $path = (string) parse_url($r->url(), PHP_URL_PATH);
             if (str_ends_with($path, '/oauth/token')) {
                 if ($r['grant_type'] === 'refresh_token' && $this->refreshRefused) {
-                    return Http::response(['error' => 'invalid_grant'], 400);
+                    return Http::response(['error' => $this->refreshError], 400);
                 }
                 $claims = ['iss' => 'https://auth.openai.com', 'aud' => 'oaiapp_teste', 'exp' => time() + 600, 'nonce' => $this->nonce, 'email' => 'ana@exemplo.com.br', 'name' => 'Ana'];
 
@@ -193,6 +196,18 @@ class ChatgptTest extends TestCase
         $o = $this->createTenantWithOwner();
         $this->connect($o);
         ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenEnc' => self::unreadableSecret(), 'refreshTokenEnc' => self::unreadableSecret()]);
+        $o['client']->get('/chatgpt/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+        $o['client']->get('/captain/status')->assertJsonPath('engine', 'orvya');
+        // Nada é gravado: com a chave certa, a conexão volta a valer.
+        $this->assertSame('ACTIVE', ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->sole()->status);
+    }
+
+    public function test_recusa_da_openai_em_objeto_tambem_pede_para_conectar_de_novo(): void
+    {
+        $o = $this->createTenantWithOwner();
+        $this->connect($o);
+        ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+        [$this->refreshRefused, $this->refreshError] = [true, ['code' => 'refresh_token_expired']];
         $o['client']->get('/chatgpt/models')->assertStatus(422)->assertJsonPath('error.code', 'CHATGPT_RECONNECT');
         $o['client']->get('/chatgpt/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
     }

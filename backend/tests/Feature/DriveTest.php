@@ -30,8 +30,8 @@ class DriveTest extends TestCase
 
     private string $scope = DrivePlatform::SCOPE;
 
-    /** Motivo com que o Google recusa a renovação. */
-    private ?string $refreshError = null;
+    /** @var string|array<string, mixed>|null motivo com que o Google recusa a renovação */
+    private string|array|null $refreshError = null;
 
     /** O endereço de tokens do Google não responde. */
     private bool $tokenDown = false;
@@ -173,6 +173,8 @@ class DriveTest extends TestCase
         GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenEnc' => self::unreadableSecret(), 'refreshTokenEnc' => self::unreadableSecret()]);
         $o['client']->post('/drive/picker')->assertStatus(422)->assertJsonPath('error.code', 'DRIVE_RECONNECT');
         $o['client']->get('/drive/status')->assertJson(['connected' => false, 'status' => 'RECONNECT_REQUIRED']);
+        // Nada é gravado: com a chave certa, a conexão volta a valer.
+        $this->assertSame('ACTIVE', GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->sole()->status);
     }
 
     public function test_google_sem_resposta_na_renovacao_mantem_a_conta_conectada(): void
@@ -180,6 +182,9 @@ class DriveTest extends TestCase
         $o = $this->createTenantWithOwner();
         $this->connect($o);
         GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->update(['accessTokenExpiresAt' => Carbon::now()->subMinute()]);
+        // O erro também pode vir como objeto.
+        $this->refreshError = ['code' => 503, 'message' => 'indisponível'];
+        $o['client']->post('/drive/picker')->assertStatus(502);
         $this->tokenDown = true;
         $o['client']->post('/drive/picker')->assertStatus(502)->assertJsonPath('error.message', 'Não foi possível falar com o Google Drive. Tente de novo em instantes.');
         $o['client']->get('/drive/status')->assertJson(['connected' => true]);

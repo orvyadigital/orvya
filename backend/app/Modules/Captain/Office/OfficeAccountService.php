@@ -402,7 +402,7 @@ class OfficeAccountService
         if (ClaudeConnections::connected($a)) {
             $token = ClaudeConnections::token($a);
             if ($token === null) {
-                $this->claude->refused($a);
+                // Nada é apagado: com a chave de cifra certa, a conexão volta a valer.
                 $this->fail(new OfficeLlmException('AUTH', 'O token do Claude do escritório não pôde ser lido.'), self::BY_OFFICE);
             }
 

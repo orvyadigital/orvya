@@ -55,12 +55,13 @@ class ClaudeConnections
     public function status(): array
     {
         $a = CaptainAccount::query()->first();
-        $connected = $a !== null && self::connected($a);
+        $saved = $a !== null && self::connected($a);
+        $connected = $saved && self::token($a) !== null;
 
         return [
             'enabled' => $this->policy->availableFor(Ctx::tenantId()),
             'connected' => $connected,
-            'status' => $connected ? 'ACTIVE' : ($a?->claudeRefusedAt !== null ? 'RECONNECT_REQUIRED' : null),
+            'status' => $connected ? 'ACTIVE' : ($saved || $a?->claudeRefusedAt !== null ? 'RECONNECT_REQUIRED' : null),
             'tokenLast4' => $connected ? $a->claudeTokenLast4 : null,
             'connectedAt' => $connected ? $a->claudeConnectedAt?->toIso8601String() : null,
         ];

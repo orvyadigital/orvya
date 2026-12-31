@@ -69,7 +69,7 @@ class DrivePlatform extends PersonalAppSettings
             return ['ok' => false, 'error' => 'Não foi possível falar com o Google. Tente novamente em alguns minutos.', 'code' => 'GOOGLE_NETWORK'];
         }
 
-        return match ((string) $r->json('error')) {
+        return match (self::errorCode($r)) {
             'invalid_grant' => ['ok' => true],
             'invalid_client', 'unauthorized_client' => ['ok' => false, 'error' => 'Client ID ou Client Secret incorretos.', 'code' => 'GOOGLE_INVALID_CLIENT'],
             'redirect_uri_mismatch' => ['ok' => false, 'error' => 'Endereço de retorno não autorizado no Google Cloud: '.self::redirectUri(), 'code' => 'GOOGLE_REDIRECT_MISMATCH'],

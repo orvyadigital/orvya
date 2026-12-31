@@ -10,6 +10,8 @@ daí, o Orvya IA do escritório responde pelo plano dessa conta. O nome e a marc
   Orvya IA) e chave de API.
 - **Conta recusada:** o token é apagado, a tela mostra "Reconexão necessária" e a pergunta seguinte volta à credencial da
   plataforma e aos créditos do plano.
+- **Token ilegível** (`ENCRYPTION_KEY` trocada): a tela e as perguntas pedem para conectar de novo, mas o token fica guardado e
+  volta a valer com a chave certa.
 
 ## Como a conexão funciona
 

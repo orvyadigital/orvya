@@ -95,9 +95,15 @@ class ClaudeOfficeTest extends TestCase
         $this->cli();
         $t = $this->createTenantWithOwner();
         $t['client']->post('/captain/claude/connection/code', ['code' => 'codigo#estado'])->assertOk();
-        CaptainAccount::admin()->where('tenantId', $t['tenant']->id)->update(['claudeTokenEnc' => self::unreadableSecret()]);
+        $account = CaptainAccount::admin()->where('tenantId', $t['tenant']->id)->firstOrFail();
+        $good = $account->claudeTokenEnc;
+        $account->update(['claudeTokenEnc' => self::unreadableSecret()]);
         $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(422)->assertJsonPath('error.code', 'CLAUDE_RECONNECT');
-        $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('status', 'RECONNECT_REQUIRED');
+        $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false)->assertJsonPath('status', 'RECONNECT_REQUIRED');
+        // Nada é apagado: com a chave certa, a conexão volta a valer.
+        $this->assertNotNull($account->fresh()->claudeTokenEnc);
+        $account->update(['claudeTokenEnc' => $good]);
+        $t['client']->get('/captain/claude/connection')->assertOk()->assertJsonPath('connected', true);
     }
 
     /** Um CLI falso num terminal de verdade: a tentativa nova encerra a anterior, e só ela. */

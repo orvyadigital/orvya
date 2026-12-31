@@ -42,7 +42,7 @@ final class Crypto
         throw new RuntimeException('Falha ao decifrar segredo');
     }
 
-    /** O mesmo, para o token de uma conta conectada: null quando ele não pode ser lido (chave trocada), e a pessoa conecta de novo. */
+    /** O mesmo, para o token de uma conta conectada: null quando ele não pode ser lido (chave trocada). Quem chama pede para conectar de novo, sem apagar o que está salvo. */
     public static function tryDecrypt(string $payload): ?string
     {
         try {

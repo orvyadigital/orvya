@@ -89,11 +89,20 @@ abstract class PersonalAppSettings
         }
         if (! $r->successful()) {
             // `unauthorized_client`: a conexão foi feita com outro Client ID, trocado depois no painel.
-            $error = (string) $r->json('error');
+            $error = self::errorCode($r);
             throw in_array($error, ['invalid_grant', 'unauthorized_client'], true) || str_starts_with($error, 'refresh_token_') ? $reconnect : $unavailable;
         }
 
         return (array) $r->json();
+    }
+
+    /** O código do erro do endereço de tokens, que vem como texto (RFC 6749) ou dentro de um objeto (`{"error":{"code":…}}`). */
+    protected static function errorCode(Response $r): string
+    {
+        $error = $r->json('error');
+        $code = is_array($error) ? ($error['code'] ?? null) : $error;
+
+        return is_scalar($code) ? (string) $code : '';
     }
 
     public static function redirectUri(): string
