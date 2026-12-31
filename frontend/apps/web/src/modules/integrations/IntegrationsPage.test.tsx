@@ -42,6 +42,8 @@ const account = {
 function renderPage(path = '/app/integrations', accounts: unknown[] = []) {
   const get = vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/financial/accounts') return accounts as never;
+    if (url === '/financial/accounts/a1/charge-provider')
+      return { accountId: 'a1', accountName: 'Conta principal', provider: null, enabled: false } as never;
     if (url === '/odsign/connection') return { connected: true, status: 'ACTIVE', canManage: false } as never;
     if (url === '/whatsapp/connections') return { limit: 1, used: 0, signup: null, items: [] } as never;
     if (url === '/me/preferences') return { timezone: 'America/Sao_Paulo' } as never;
@@ -79,57 +81,95 @@ afterEach(() => {
   access.whatsapp = false;
 });
 
-/**
- * Sem acesso às configurações (sem o menu lateral delas), o próprio título da seção abre o menu das integrações (desde
- * 17/12/2026 o menu secundário é suspenso, no lugar da coluna de navegação).
- */
-async function openMenu(current: string) {
-  const name = `Integrações: ${current}`;
-  fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' });
-  // O menu leva o nome do botão que o abre (aria-labelledby do Radix).
-  return screen.findByRole('menu', { name });
-}
+const cards = async () => {
+  const list = await screen.findByRole('list', { name: 'Integrações' });
+  return within(list).getAllByRole('link');
+};
 
 describe('integrações do escritório', () => {
-  it('sem acesso ao financeiro, não pede as contas (evita o 403), esconde Cobranças e abre a agenda', async () => {
+  it('mostra um card por integração, e o card abre as configurações dela', async () => {
+    access.financial = true;
+    access.odsign = true;
+    access.whatsapp = true;
+    renderPage('/app/integrations', [account]);
+    const links = await cards();
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['WhatsApp', '/app/integrations/whatsapp'],
+      ['ODSign', '/app/integrations/odsign'],
+      ['Asaas', '/app/integrations/asaas'],
+      ['Efí Bank', '/app/integrations/efi'],
+      ['Agenda', '/app/integrations/agenda'],
+    ]);
+    expect(await screen.findByText('Conectada')).toBeTruthy();
+    fireEvent.click(links[4]);
+    expect(await screen.findByRole('heading', { name: 'Agenda' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Voltar para Integrações' }));
+    expect(await cards()).toHaveLength(5);
+  });
+
+  it('no menu das configurações, Integrações é um link, sem subitens', async () => {
+    access.odsign = true;
+    renderPage('/app/integrations/agenda');
+    const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
+    const link = within(nav).getByRole('link', { name: 'Integrações' });
+    expect(link.getAttribute('href')).toBe('/app/integrations');
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(within(nav).queryByRole('button', { name: 'Integrações' })).toBeNull();
+  });
+
+  it('a pesquisa de configurações leva direto à integração', async () => {
+    access.financial = true;
+    renderPage('/app/integrations', [account]);
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Pesquisar configurações' }), {
+      target: { value: 'cobrancas' },
+    });
+    const found = screen.getByRole('list', { name: 'Configurações encontradas' });
+    expect(
+      within(found)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/app/integrations/asaas', '/app/integrations/efi']);
+  });
+
+  it('sem acesso ao financeiro, não pede as contas (evita o 403) e esconde Asaas e Efí Bank', async () => {
     access.admin = false;
     const get = renderPage();
-    expect(await screen.findByText('Eventos, audiências e prazos. As tarefas não entram.')).toBeTruthy();
-    const nav = await openMenu('Agenda');
-    expect(within(nav).queryByRole('menuitem', { name: /Cobranças/ })).toBeNull();
-    expect(within(nav).getByRole('menuitem', { name: 'Agenda' }).getAttribute('aria-current')).toBe('page');
+    expect((await cards()).map((link) => link.textContent)).toEqual(['Agenda']);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(get.mock.calls.map(([path]) => path)).not.toContain('/financial/accounts');
   });
 
-  it('com acesso ao financeiro, Cobranças abre direto o credenciamento da conta, sem passar por um card', async () => {
+  it('a situação fica só no card do provedor em que a conta está credenciada', async () => {
     access.financial = true;
-    const get = renderPage('/app/integrations', [account]);
-    expect(await screen.findByText('Boletos e Pix dos clientes, pelo Asaas ou pelo Efí Bank.')).toBeTruthy();
-    expect((await screen.findAllByText('Conta principal')).length).toBeGreaterThan(0);
+    renderPage('/app/integrations', [{ ...account, chargeEnabled: true, chargeProvider: 'EFI' }]);
+    const status = await screen.findByText('Conta credenciada');
+    expect(within(status.closest('article')!).getByRole('link').textContent).toBe('Efí Bank');
+  });
+
+  it('Asaas e Efí Bank abrem o credenciamento da conta já no provedor, sem perguntar qual', async () => {
+    access.financial = true;
+    const get = renderPage('/app/integrations/efi', [account]);
+    expect(await screen.findByText('Conta principal')).toBeTruthy();
     await waitFor(() =>
       expect(get.mock.calls.map(([path]) => path)).toContain('/financial/accounts/a1/charge-provider'),
     );
+    expect(await screen.findByText('1. Conta Efí Bank')).toBeTruthy();
+    expect(screen.queryByText('Provedor')).toBeNull();
   });
 
-  it('em Configurações, o menu lateral abre as integrações ao lado do item, sem o menu no título', async () => {
-    access.odsign = true;
-    renderPage('/app/integrations');
-    const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
-    expect(within(nav).getByRole('link', { name: 'Escritório' }).getAttribute('href')).toBe('/app/config/office');
-    const integrations = () => within(nav).getByRole('button', { name: 'Integrações' });
-    expect(integrations().getAttribute('aria-current')).toBe('true');
-    // O clique não abre nem navega; o teclado abre a lista.
-    fireEvent.click(integrations());
-    expect(screen.queryByRole('menu')).toBeNull();
-    fireEvent.keyDown(integrations(), { key: 'Enter' });
-    // Sem integração no endereço, a primeira está aberta.
-    expect((await screen.findByRole('menuitem', { name: 'ODSign' })).getAttribute('aria-current')).toBe('page');
-    expect(screen.queryByRole('button', { name: /^Integrações:/ })).toBeNull();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Agenda' }));
-    expect(await screen.findByText('Eventos, audiências e prazos. As tarefas não entram.')).toBeTruthy();
-    fireEvent.keyDown(integrations(), { key: 'Enter' });
-    expect((await screen.findByRole('menuitem', { name: 'Agenda' })).getAttribute('aria-current')).toBe('page');
+  it('conta já credenciada no outro provedor não é oferecida', async () => {
+    access.financial = true;
+    const get = renderPage('/app/integrations/efi', [
+      { ...account, chargeEnabled: true, chargeProvider: 'ASAAS' },
+    ]);
+    expect(await screen.findByText('Nenhuma conta financeira livre')).toBeTruthy();
+    expect(get.mock.calls.map(([path]) => path)).not.toContain('/financial/accounts/a1/charge-provider');
+  });
+
+  it('endereço antigo de Cobranças volta para os cards', async () => {
+    access.financial = true;
+    renderPage('/app/integrations/cobrancas', [account]);
+    expect((await cards()).map((link) => link.textContent)).toContain('Asaas');
   });
 
   it('em tela estreita, as seções das configurações ficam em abas', async () => {
@@ -152,34 +192,12 @@ describe('integrações do escritório', () => {
     access.whatsapp = true;
     renderPage('/app/integrations/whatsapp');
     expect(await screen.findByRole('heading', { name: 'Escolha como conectar' })).toBeTruthy();
-    // O nome da integração aparece uma vez só, no título da seção.
+    // O nome da integração aparece uma vez só, no título da página.
     expect(screen.getAllByRole('heading', { name: 'WhatsApp' })).toHaveLength(1);
     cleanup();
     access.admin = false;
     renderPage('/app/integrations/whatsapp');
-    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Escolha como conectar' })).toBeNull());
-  });
-
-  it('lista as integrações sem títulos de grupo e o endereço de cada item abre as configurações dele', async () => {
-    access.financial = true;
-    access.odsign = true;
-    access.admin = false;
-    renderPage('/app/integrations/odsign');
-    expect(await screen.findByText('Assinatura eletrônica dos documentos do escritório.')).toBeTruthy();
-    expect(await screen.findByText('Só administradores do escritório configuram a integração')).toBeTruthy();
-    const nav = await openMenu('ODSign');
-    expect(within(nav).queryByText('Do escritório')).toBeNull();
-    expect(within(nav).queryByText('Pessoais')).toBeNull();
-    const items = within(nav).getAllByRole('menuitem');
-    expect(items.map((link) => link.textContent)).toEqual(['ODSign', 'Cobranças', 'Agenda']);
-    expect(items.map((link) => link.getAttribute('href'))).toEqual([
-      '/app/integrations/odsign',
-      '/app/integrations/cobrancas',
-      '/app/integrations/agenda',
-    ]);
-    // A situação da conexão fica ao lado do nome, para leitores de tela também.
-    expect(
-      (await within(nav).findByRole('menuitem', { name: 'ODSign Conectada' })).getAttribute('aria-current'),
-    ).toBe('page');
+    expect((await cards()).map((link) => link.textContent)).toEqual(['Agenda']);
+    expect(screen.queryByRole('heading', { name: 'Escolha como conectar' })).toBeNull();
   });
 });

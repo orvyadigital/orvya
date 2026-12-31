@@ -100,6 +100,13 @@ function findSettings(items: AdminTabItem[], term: string): Found[] {
           to: section.to,
           text: `${section.label} ${item.label}`,
         })),
+        ...(item.pages ?? []).map((page) => ({
+          key: `${item.key}/${page.key}`,
+          label: page.label,
+          place: item.label,
+          to: page.to,
+          text: `${page.label} ${item.label} ${page.words ?? ''}`,
+        })),
         ...SETTINGS.filter((setting) => setting.tab === item.key).map((setting) => ({
           key: `${item.key}#${setting.label}`,
           label: setting.label,

@@ -9,12 +9,7 @@ import {
   KNOWLEDGE_SECTIONS,
   captainConfigHref,
 } from '@/modules/captain/configLinks';
-import { useChatgptStatus } from '@/modules/captain/chatgpt/api';
-import { ChatgptIcon } from '@/modules/captain/chatgpt/ChatgptIcon';
-import { useOdsignEnabled } from '@/modules/odsign/api';
-import { DriveIcon } from '@/modules/drive/DriveIcon';
-import { useDrive } from '@/modules/drive/DriveProvider';
-import { useWhatsAppEnabled } from '@/modules/whatsapp/api';
+import { INTEGRATIONS_PATH, integrationHref, useIntegrations } from '@/modules/integrations/catalog';
 
 /** Tabelas de títulos (Configurações › Tabelas): rótulo, ícone e endereço de cada uma. */
 export const TABLE_SECTIONS: {
@@ -30,17 +25,12 @@ export const TABLE_SECTIONS: {
 ];
 
 /**
- * Seções dentro de cada parte das configurações (Acesso, Integrações, Orvya IA, Tabelas): lista ao lado do item do menu ou,
+ * Seções dentro de cada parte das configurações (Acesso, Orvya IA, Tabelas): lista ao lado do item do menu ou,
  * em tela estreita, o menu da aba (TabSectionMenu). A seção aberta vem do endereço.
  */
 function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
   const { pathname, search } = useLocation();
   const me = useMe();
-  const perms = usePerms();
-  const odsign = useOdsignEnabled();
-  const drive = useDrive().enabled;
-  const chatgpt = !!useChatgptStatus().data?.enabled;
-  const whatsapp = useWhatsAppEnabled();
   const portal = me.features?.customerPortal !== false;
   const clients = new URLSearchParams(search).get('section') === 'clients';
   const at = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
@@ -61,49 +51,6 @@ function useAdminSections(): Partial<Record<AdminTabKey, TabSection[]>> {
         to: '/app/config/access?section=clients',
         active: at('/app/config/access') && clients,
         hidden: !portal,
-      },
-    ],
-    integrations: [
-      {
-        key: 'whatsapp',
-        label: 'WhatsApp',
-        icon: <Icon name="whatsapp" />,
-        ...link('/app/integrations/whatsapp'),
-        hidden: !whatsapp || !perms.can('admin.access'),
-      },
-      {
-        key: 'odsign',
-        label: 'ODSign',
-        icon: <Icon name="file-signature" />,
-        ...link('/app/integrations/odsign'),
-        hidden: !odsign,
-      },
-      {
-        key: 'google-drive',
-        label: 'Google Drive',
-        icon: <DriveIcon />,
-        ...link('/app/integrations/google-drive'),
-        hidden: !drive,
-      },
-      {
-        key: 'chatgpt',
-        label: 'ChatGPT',
-        icon: <ChatgptIcon />,
-        ...link('/app/integrations/chatgpt'),
-        hidden: !chatgpt,
-      },
-      {
-        key: 'cobrancas',
-        label: 'Cobranças',
-        icon: <Icon name="hand-holding-usd" />,
-        ...link('/app/integrations/cobrancas'),
-        hidden: !perms.can('financial.access'),
-      },
-      {
-        key: 'agenda',
-        label: 'Agenda',
-        icon: <Icon name="calendar-alt" />,
-        ...link('/app/integrations/agenda'),
       },
     ],
     captain: [
@@ -159,7 +106,7 @@ export const ADMIN_TAB_LINKS: Partial<Record<AdminTabKey, string>> = {
   notifications: '/app/profile/notifications',
   publications: '/app/publications/settings',
   templates: '/app/documents/templates',
-  integrations: '/app/integrations',
+  integrations: INTEGRATIONS_PATH,
   workflows: '/app/workflows',
   plan: '/app/plan',
 };
@@ -182,6 +129,8 @@ export interface AdminTabItem {
   icon: ReactNode;
   hidden?: boolean;
   sectionMenu?: TabSection[];
+  /** Páginas abertas pelos cards dela: fora do menu, mas achadas pela pesquisa. */
+  pages?: { key: string; label: string; to: string; words?: string }[];
 }
 
 export function useAdminTabItems(): AdminTabItem[] {
@@ -189,6 +138,7 @@ export function useAdminTabItems(): AdminTabItem[] {
   const admin = perms.can('admin.access');
   const captain = useCaptainStatus(admin);
   const sections = useAdminSections();
+  const integrations = useIntegrations();
   const items: Omit<AdminTabItem, 'groupLabel' | 'sectionMenu'>[] = [
     {
       key: 'profile',
@@ -226,7 +176,14 @@ export function useAdminTabItems(): AdminTabItem[] {
       icon: <Icon name="credit-card" />,
       hidden: !perms.can('plan.manage'),
     },
-    { key: 'integrations', group: 'tools', label: 'Integrações', icon: <Icon name="plugs" /> },
+    {
+      key: 'integrations',
+      group: 'tools',
+      label: 'Integrações',
+      description: 'Conecte o Orvya aos serviços que o escritório já usa.',
+      icon: <Icon name="plugs" />,
+      pages: integrations.map(({ key, label, words }) => ({ key, label, words, to: integrationHref(key) })),
+    },
     {
       key: 'captain',
       group: 'tools',

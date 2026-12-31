@@ -43,7 +43,8 @@ import { EfiCertificateCard } from './EfiCertificateCard';
 // Efí Bank (Client_Id/Client_Secret da API Cobranças, notificação em cada cobrança) — doc 06 §A.11.2 e doc 07.
 
 type Env = 'SANDBOX' | 'PRODUCTION' | 'SIMULATED';
-type Provider = 'ASAAS' | 'EFI';
+export type ChargeProviderKey = 'ASAAS' | 'EFI';
+type Provider = ChargeProviderKey;
 interface ProviderView {
   accountId: string;
   accountName: string;
@@ -89,13 +90,15 @@ export default function ChargeProviderPage() {
 
 /**
  * Credenciamento de uma conta financeira. `embedded` tira o cabeçalho da página: em Configurações › Integrações o
- * painel já mostra o título e a escolha da conta.
+ * painel já mostra o título e a escolha da conta. `provider` é o do card aberto lá: sem ele, a pessoa escolhe aqui.
  */
 export function ChargeProviderSettings({
   accountId: id,
+  provider: only,
   embedded = false,
 }: {
   accountId: string;
+  provider?: ChargeProviderKey;
   embedded?: boolean;
 }) {
   const toast = useToast();
@@ -110,7 +113,7 @@ export function ChargeProviderSettings({
     queryFn: ({ signal }: { signal: AbortSignal }) => api.get<ProviderView>(base, undefined, { signal }),
   });
 
-  const [provider, setProvider] = useState<Provider>('ASAAS');
+  const [provider, setProvider] = useState<Provider>(only ?? 'ASAAS');
   const [env, setEnv] = useState<Env>('SANDBOX');
   const [apiKey, setApiKey] = useState('');
   const [clientId, setClientId] = useState('');
@@ -135,7 +138,7 @@ export function ChargeProviderSettings({
   useEffect(() => {
     if (!data || editor.dirty) return;
     editor.hydrate();
-    if (data.provider) setProvider(data.provider);
+    if (data.provider && (!only || data.enabled)) setProvider(data.provider);
     if (data.environment) setEnv(data.environment);
     else if (data.simulatedAvailable) setEnv('SIMULATED');
     if (data.settings)
@@ -188,6 +191,10 @@ export function ChargeProviderSettings({
     },
   });
 
+  /** A situação da conta também aparece na lista de contas e nos cards de Integrações. */
+  const refreshAccounts = () =>
+    void qc.invalidateQueries({ queryKey: ['financial', 'accounts'], exact: true });
+
   const clearSecrets = () => {
     setApiKey('');
     setClientId('');
@@ -205,6 +212,7 @@ export function ChargeProviderSettings({
     onSuccess: (r, _v, toastId) => {
       editor.hydrate();
       qc.setQueryData(key, r);
+      refreshAccounts();
       clearSecrets();
       setReplacing(false);
       if (r.webhook?.manualSetup) setManual(r.webhook.manualSetup);
@@ -238,6 +246,7 @@ export function ChargeProviderSettings({
     onMutate: () => toast.loading('Verificando webhook no Asaas…'),
     onSuccess: (r, _v, toastId) => {
       qc.invalidateQueries({ queryKey: key });
+      refreshAccounts();
       if (r.status === 'ACTIVE') toast.success('Webhook encontrado e ativo.', { id: toastId });
       else if (r.status === 'ERROR')
         toast.warning('O Asaas interrompeu o envio de avisos para este webhook.', {
@@ -255,6 +264,7 @@ export function ChargeProviderSettings({
     onMutate: () => toast.loading('Removendo credenciamento…'),
     onSuccess: (_r, _v, toastId) => {
       qc.invalidateQueries({ queryKey: key });
+      refreshAccounts();
       toast.success('Credenciamento removido.', { id: toastId });
     },
     onError: (e, _v, toastId) => toast.error(errorMessage(e), { id: toastId }),
@@ -522,7 +532,7 @@ export function ChargeProviderSettings({
       {showWizard && (
         <Card title={`1. Conta ${label}`} icon={<Icon name="landmark" />}>
           <div className="stack-sm">
-            {!data.enabled && (
+            {!data.enabled && !only && (
               <Field label="Provedor" required>
                 <RadioGroup<Provider>
                   value={provider}

@@ -155,7 +155,7 @@ function AdminMenuItem({ item, open }: { item: AdminTabItem; open: boolean }) {
         </Link>
       </li>
     );
-  // Sem a seção no endereço (/app/integrations), a página abre a primeira.
+  // Sem a seção no endereço, a página abre a primeira.
   const current = open && (sections.find((section) => section.active) ?? sections[0]);
   return (
     <li>
