@@ -179,7 +179,7 @@ export function ActivityAttachments({
             onPick={(files) => void upload(files)}
           />
           <Button
-            title="Escolher dos documentos do Orvya"
+            title="Escolher do Orvya"
             variant="neutral"
             disabled={busy}
             onPress={() => setPicking(true)}

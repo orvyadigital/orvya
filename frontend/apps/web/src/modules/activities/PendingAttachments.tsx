@@ -46,7 +46,7 @@ export function PendingAttachmentsField({
             onClick={() => setPicking(true)}
           >
             <Icon name="file-alt" />
-            Escolher dos documentos do Orvya
+            Escolher do Orvya
           </Button>
           <LinkedDocumentList
             documents={documents}

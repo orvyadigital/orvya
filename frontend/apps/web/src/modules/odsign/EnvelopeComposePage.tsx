@@ -891,7 +891,7 @@ export default function EnvelopeComposePage() {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <Button variant="link" size="sm" className="h-auto" onClick={() => setPickingDocs(true)}>
                 <Icon name="file-alt" />
-                Escolher dos documentos do Orvya
+                Escolher do Orvya
               </Button>
             </div>
           </div>

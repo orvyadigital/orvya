@@ -79,7 +79,7 @@ const compose = async (
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  await screen.findByRole('button', { name: 'Escolher dos documentos do Orvya' });
+  await screen.findByRole('button', { name: 'Escolher do Orvya' });
   return router;
 };
 

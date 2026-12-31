@@ -336,7 +336,7 @@ export function PendingAttachments({
         onPick={(picked) => onFiles([...files, ...picked])}
       />
       <Button
-        title="Escolher dos documentos do Orvya"
+        title="Escolher do Orvya"
         variant="neutral"
         disabled={disabled}
         onPress={() => setPicking(true)}

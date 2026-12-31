@@ -432,8 +432,7 @@ describe('ODSign › Envelopes', () => {
     const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
       if (path === '/odsign/connection') return connection() as never;
       if (path === '/odsign/envelopes/counts') return {} as never;
-      if (path === '/odsign/envelopes')
-        return { items: [envelope({})], nextCursor: null, total: 1 } as never;
+      if (path === '/odsign/envelopes') return { items: [envelope({})], nextCursor: null, total: 1 } as never;
       if (path === '/odsign/envelopes/e1') return detail() as never;
       throw new Error(path);
     });
@@ -847,7 +846,7 @@ describe('ODSign › Configurar envelope', () => {
       throw new Error(path);
     });
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Escolher dos documentos do Orvya' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Escolher do Orvya' }));
     const dialog = await screen.findByRole('dialog', { name: 'Documentos do Orvya' });
     fireEvent.click(await within(dialog).findByRole('checkbox', { name: 'Selecionar Contrato social' }));
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Selecionar Procuração' }));
@@ -1043,7 +1042,9 @@ describe('ODSign › Plano no Configurar envelope', () => {
       expect(screen.getByRole('checkbox', { name: label }), label).toBeTruthy();
     // Documentos pedidos dependem da funcionalidade no plano; as opções do destinatário ficam sempre à vista.
     expect(
-      await screen.findByText(/Pedir documentos a quem assina faz parte do plano acima do Starter do ODSign\./),
+      await screen.findByText(
+        /Pedir documentos a quem assina faz parte do plano acima do Starter do ODSign\./,
+      ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Solicitar documentos em arquivo' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Ver o plano' }).getAttribute('href')).toBe(
@@ -1122,7 +1123,7 @@ describe('ODSign › Plano no Configurar envelope', () => {
     renderAt('/app/odsign/new', [{ path: '/app/odsign/new', element: <EnvelopeComposePage /> }]);
     // A linha com os tipos e os limites saiu da tela em afd8f35; o que o plano aceita segue conferido pelo `accept`
     // do campo de arquivo e pela recusa explicada, abaixo.
-    await screen.findByRole('button', { name: 'Escolher dos documentos do Orvya' });
+    await screen.findByRole('button', { name: 'Escolher do Orvya' });
     const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
     expect(input.accept).toBe('.pdf,.jpg,.jpeg,.png');
     fireEvent.change(input, { target: { files: [new File(['PK'], 'contrato.docx')] } });
@@ -1132,7 +1133,7 @@ describe('ODSign › Plano no Configurar envelope', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Documentos do envelope' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Escolher dos documentos do Orvya' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Escolher do Orvya' }));
     const dialog = await screen.findByRole('dialog', { name: 'Documentos do Orvya' });
     expect(
       (await within(dialog).findByRole<HTMLButtonElement>('checkbox', { name: 'Selecionar Procuração' }))

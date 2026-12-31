@@ -168,7 +168,7 @@ export function ActivityAttachments({
           )}
           <Button variant="link" className={tabAction} disabled={locked} onClick={() => setPicking(true)}>
             <Icon name="file-alt" />
-            Escolher dos documentos do Orvya
+            Escolher do Orvya
           </Button>
         </div>
       )}
