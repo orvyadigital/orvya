@@ -152,9 +152,9 @@ describe('integrações do escritório', () => {
     expect(within(card).getByRole('link').textContent).toBe('Efí Bank');
     // Conectada, a borda verde fica no lugar do selo; o texto é só para os leitores de tela.
     expect(status.className).toBe('sr-only');
-    expect(card.className).toContain('border-success');
+    expect(card.className).toContain('border-whatsapp');
     expect(screen.getByRole('link', { name: 'Asaas' }).closest('article')!.className).not.toContain(
-      'border-success',
+      'border-whatsapp',
     );
   });
 
