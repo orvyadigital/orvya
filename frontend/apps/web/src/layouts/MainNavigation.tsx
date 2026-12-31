@@ -623,7 +623,7 @@ export function MainNavigation() {
               aria-expanded={!group.closed}
               aria-controls={listId}
               onClick={() => void saveNav(updateGroup(nav, group.id, { closed: !group.closed }))}
-              className="flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-3 text-left text-sm font-normal text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_[data-symbol]]:size-4"
+              className="flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-3 text-left text-sm font-normal text-(--identity-neutral-500) outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_[data-symbol]]:size-4"
             >
               <Icon name={group.closed ? 'angle-right' : 'angle-down'} aria-hidden />
               <span className="min-w-0 truncate">{group.name}</span>
