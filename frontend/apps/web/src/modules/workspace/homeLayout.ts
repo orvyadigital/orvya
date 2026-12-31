@@ -10,6 +10,10 @@ export type HomeZone = (typeof HOME_ZONES)[number];
 /** Os blocos de cada lugar, na ordem em que aparecem; o que não está em nenhum fica oculto. */
 export type HomeLayout = Record<HomeZone, HomeBlock[]>;
 
+/** Como o bloco das atividades aparece: a lista das de hoje ou o calendário de conteúdo. */
+export const ACTIVITY_DISPLAYS = ['today', 'content'] as const;
+export type ActivityDisplay = (typeof ACTIVITY_DISPLAYS)[number];
+
 /** Contas criadas a partir daqui começam só com os cards e as atividades; as anteriores, com os quatro blocos (`CLASSIC_LAYOUT`). */
 const NEW_USERS_SINCE = Date.UTC(2026, 11, 23, 10);
 

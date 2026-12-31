@@ -23,7 +23,7 @@ import { useMe, usePerms } from '@/lib/auth';
 import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { ChargesOverview } from './ChargesOverview';
 import { HomeBlocksModal } from './HomeBlocksModal';
-import { resolveLayout, showBlock } from './homeLayout';
+import { resolveLayout, showBlock, type ActivityDisplay } from './homeLayout';
 import { RailCommitments, RailLine, RailMatters, RailSignatures } from './SummaryRail';
 import { useCompletedEnvelopes } from './useCompletedEnvelopes';
 import { WorkspaceLayout } from './WorkspaceLayout';
@@ -406,9 +406,14 @@ function CalendarBlock() {
 export function WorkspaceOverview({
   activities,
   pinActivities,
+  display,
+  onDisplay,
 }: {
   activities: ReactNode;
   pinActivities?: boolean;
+  /** Como o bloco das atividades aparece, que também se escolhe em "Blocos do Início". */
+  display: ActivityDisplay;
+  onDisplay: (display: ActivityDisplay) => void;
 }) {
   const perms = usePerms();
   const me = useMe();
@@ -450,7 +455,13 @@ export function WorkspaceOverview({
         }}
       />
       {choosing && (
-        <HomeBlocksModal layout={saved} canFinance={canFinance} onClose={() => setChoosing(false)} />
+        <HomeBlocksModal
+          layout={saved}
+          canFinance={canFinance}
+          display={display}
+          onDisplay={onDisplay}
+          onClose={() => setChoosing(false)}
+        />
       )}
     </>
   );

@@ -32,6 +32,7 @@ import { useActivityFilters } from '@/modules/activities/activityFilters';
 import { useCalendarPanel } from '@/modules/calendar/calendarPrefs';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
+import { ACTIVITY_DISPLAYS, type ActivityDisplay } from './homeLayout';
 import { useCardPreference } from './useCardPreference';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { QueuePanel, QueueShortcuts } from './TeamQueues';
@@ -42,20 +43,51 @@ import { AddButton } from '@/components/AddButton';
 
 const CalendarPage = lazy(() => import('@/modules/calendar/CalendarPage'));
 
-/** Como o bloco mostra as atividades: as de hoje ou o calendário de conteúdo. */
-const DISPLAYS = ['today', 'content'] as const;
 /** O que o calendário guarda no endereço, tirado na volta às atividades de hoje; os filtros valem nas duas exibições. */
 const CALENDAR_PARAMS = ['content', 'view', 'date', 'days', 'from', 'to', 'calendar.page', 'calendar.size'];
 
 export default function WorkspacePage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const me = useMe();
+  const [display, setDisplay] = useCardPreference(
+    'activities_display',
+    ACTIVITY_DISPLAYS,
+    'today',
+    `orvya.workspace.activities:${me.user.id}:${me.tenant?.id ?? ''}`,
+  );
+  const [, showPanel] = useCalendarPanel();
+  const show = (next: ActivityDisplay) => {
+    setDisplay(next);
+    if (next === 'content') return showPanel(true);
+    setParams(
+      (current) => {
+        const rest = new URLSearchParams(current);
+        CALENDAR_PARAMS.forEach((key) => rest.delete(key));
+        return rest;
+      },
+      { replace: true },
+    );
+  };
   // Uma lista de tarefas ou a lixeira aberta pelo endereço aparece mesmo com o bloco das atividades oculto.
   const pinned = !!params.get('list') || params.get('trash') === '1';
-  return <WorkspaceOverview activities={<WorkspaceActivities />} pinActivities={pinned} />;
+  return (
+    <WorkspaceOverview
+      activities={<WorkspaceActivities display={display} onDisplay={show} />}
+      pinActivities={pinned}
+      display={display}
+      onDisplay={show}
+    />
+  );
 }
 
 /** Bloco das atividades: as de hoje, o calendário de conteúdo, uma lista de tarefas ou a lixeira. */
-function WorkspaceActivities() {
+function WorkspaceActivities({
+  display,
+  onDisplay,
+}: {
+  display: ActivityDisplay;
+  onDisplay: (display: ActivityDisplay) => void;
+}) {
   const perms = usePerms();
   const navigate = useNavigate();
   const quickAdd = useQuickAdd();
@@ -67,14 +99,6 @@ function WorkspaceActivities() {
   const trash = params.get('trash') === '1';
   const list = lists.data?.find((l) => l.id === listId) ?? null;
   const queue = list?.isQueue ? list : null;
-  // Título do bloco: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
-  const me = useMe();
-  const [display, setDisplay] = useCardPreference(
-    'activities_display',
-    DISPLAYS,
-    'today',
-    `orvya.workspace.activities:${me.user.id}:${me.tenant?.id ?? ''}`,
-  );
   // Distingue o estado inicial do módulo de um dia sem atividades.
   const any = useQuery({
     queryKey: ['activities', 'workspace', 'any'],
@@ -85,7 +109,6 @@ function WorkspaceActivities() {
   const calendar = !listId && !trash && !nothing && display === 'content';
   /** As exibições e os filtros ficam numa barra igual nas duas; a lista de tarefas e a lixeira não têm. */
   const toolbar = !listId && !trash && !nothing && !calendar;
-  const [, showPanel] = useCalendarPanel();
   // A barra é outra em cada exibição: pelo teclado, o foco continua no botão que a trocou.
   const displayButton = useRef<HTMLButtonElement>(null);
   const byKeyboard = useRef(false);
@@ -94,6 +117,7 @@ function WorkspaceActivities() {
     if (byKeyboard.current) displayButton.current?.focus();
     byKeyboard.current = false;
   }, [calendar]);
+  // Título do bloco: o nome da lista aberta pela URL (`?list=`) ou as atividades do dia.
   const title = listId
     ? (list?.name ?? 'Lista de tarefas')
     : calendar
@@ -101,15 +125,7 @@ function WorkspaceActivities() {
       : 'Atividades de hoje';
   const showToday = (keyboard: boolean) => {
     byKeyboard.current = keyboard;
-    setDisplay('today');
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        CALENDAR_PARAMS.forEach((key) => next.delete(key));
-        return next;
-      },
-      { replace: true },
-    );
+    onDisplay('today');
   };
 
   const activityFilters = useActivityFilters({
@@ -216,8 +232,7 @@ function WorkspaceActivities() {
                     aria-label="Calendário de conteúdo"
                     onClick={(event) => {
                       byKeyboard.current = event.detail === 0;
-                      showPanel(true);
-                      setDisplay('content');
+                      onDisplay('content');
                     }}
                   >
                     <Icon name="newspaper" />

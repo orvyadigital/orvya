@@ -383,7 +383,13 @@ export function RadioGroup<V extends string>({
   value: V | null | undefined;
   onChange: (v: V) => void;
   /** `iconOnly`: mostra só o ícone; o rótulo segue para leitores de tela e na dica ao passar o mouse. */
-  options: readonly (Option<V> & { icon?: ReactNode; iconOnly?: boolean; description?: string })[];
+  options: readonly (Option<V> & {
+    icon?: ReactNode;
+    iconOnly?: boolean;
+    description?: string;
+    /** Ilustração em cima do texto, nos cartões. */
+    art?: ReactNode;
+  })[];
   /** Opções com mais contexto (ex.: forma de pagamento), empilhadas no celular. */
   variant?: 'plain' | 'cards';
   vertical?: boolean;
@@ -422,12 +428,18 @@ export function RadioGroup<V extends string>({
             className={cn(
               'flex min-w-0 gap-2 font-normal',
               off ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
+              o.art && 'flex-wrap',
               variant === 'cards' && [
                 'items-start gap-3 rounded-lg border bg-card p-3.5 has-focus-visible:ring-2 has-focus-visible:ring-ring',
                 o.value === value ? 'border-primary-action bg-primary-soft' : !off && 'hover:bg-muted',
               ],
             )}
           >
+            {o.art && (
+              <span aria-hidden className="w-full">
+                {o.art}
+              </span>
+            )}
             <RadioGroupItem
               id={id}
               value={o.value}
@@ -436,7 +448,7 @@ export function RadioGroup<V extends string>({
               aria-labelledby={`${id}-label`}
               aria-describedby={o.description ? `${id}-hint` : undefined}
             />
-            <span className="min-w-0">
+            <span className={cn('min-w-0', o.art && 'flex-1')}>
               {/* Nome da opção em 400 também nos cartões, como os nomes com descrição das listas. */}
               <span id={`${id}-label`} className="flex items-start gap-2">
                 {o.icon && (
