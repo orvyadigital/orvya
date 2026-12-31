@@ -513,8 +513,8 @@ const isOrdered = (period: CalendarPeriod) =>
     : civil(period.endDay, period.endTime) >= civil(period.day, period.startTime);
 
 /**
- * Início e término de um evento, com "Incluir hora" e "Vários dias". Mudar o início leva o término junto, com a mesma
- * duração; nada é gravado antes do "Aplicar".
+ * Início de um evento, com "Incluir hora" e "Vários dias". Mudar o início leva o término junto, com a mesma duração, e a
+ * hora do término só muda no formulário (31/12/2026, pedido do dono); nada é gravado antes do "Aplicar".
  */
 export function PeriodCalendar({
   value,
@@ -554,22 +554,25 @@ export function PeriodCalendar({
     }
     update(next);
   };
+  /** Num dia só, o término que ficaria antes do início passa para 30 minutos depois dele. */
+  const endOn = (endDay: string | null) => {
+    const next = { ...draft, endDay };
+    if (isComplete(next) && next.endDay === next.day && !isOrdered(next)) {
+      const end = new Date(civil(next.day, next.startTime) + 30 * MINUTE).toISOString();
+      next.endTime = end.slice(0, 10) === next.day ? end.slice(11, 16) : '23:59';
+    }
+    update(next);
+  };
   const setDays = (long: boolean) => {
     setSeveral(long);
     setTarget(long ? 'end' : 'start');
     const day = draft.day;
     if (!day) return;
-    if (long) return update({ ...draft, endDay: addDaysIso(day, 1) });
-    const next = { ...draft, endDay: day };
-    if (isComplete(next) && !isOrdered(next)) {
-      const end = new Date(civil(day, next.startTime) + 30 * MINUTE).toISOString();
-      next.endTime = end.slice(0, 10) === day ? end.slice(11, 16) : '23:59';
-    }
-    update(next);
+    endOn(long ? addDaysIso(day, 1) : day);
   };
   const pick = (iso: string) => {
     if (several && target === 'end' && draft.day && iso >= draft.day) {
-      update({ ...draft, endDay: iso });
+      endOn(iso);
       setTarget('start');
       return;
     }
@@ -585,25 +588,13 @@ export function PeriodCalendar({
   return (
     <div className={pickerWidth}>
       <Fields>
-        {!draft.allDay && (
-          <div className="grid grid-cols-2 gap-2">
-            <ClockField
-              label="Hora de início"
-              required
-              value={draft.startTime}
-              onChange={(startTime) => moveStart({ startTime })}
-              onSubmit={apply}
-            />
-            <ClockField
-              label="Hora de término"
-              required
-              value={draft.endTime}
-              onChange={(endTime) => update({ ...draft, endTime })}
-              onSubmit={apply}
-            />
-          </div>
-        )}
-        <div className={cn('grid gap-2', several && 'grid-cols-2')}>
+        {/* A data e a hora na mesma linha, como no `DateTimeCalendar`; com vários dias, a do término embaixo. */}
+        <div
+          className={cn(
+            'grid gap-2',
+            draft.allDay ? several && 'grid-cols-2' : 'grid-cols-[minmax(0,1fr)_4.5rem]',
+          )}
+        >
           <DayField
             label={several ? 'Data de início' : 'Data'}
             value={draft.day}
@@ -611,11 +602,20 @@ export function PeriodCalendar({
             onSubmit={apply}
             onFocus={() => setTarget('start')}
           />
+          {!draft.allDay && (
+            <ClockField
+              label="Hora de início"
+              required
+              value={draft.startTime}
+              onChange={(startTime) => moveStart({ startTime })}
+              onSubmit={apply}
+            />
+          )}
           {several && (
             <DayField
               label="Data de término"
               value={draft.endDay}
-              onChange={(endDay) => update({ ...draft, endDay })}
+              onChange={endOn}
               onSubmit={apply}
               onFocus={() => setTarget('end')}
             />

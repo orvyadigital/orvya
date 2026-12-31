@@ -113,7 +113,8 @@ it('no evento, mudar o início leva o término junto e "Vários dias" escolhe a 
   const put = vi.fn().mockResolvedValue({});
   await openEvent(put);
   fireEvent.change(field('Hora de início'), { target: { value: '1400' } });
-  expect(field('Hora de término').value).toBe('15:30');
+  // A hora do término não aparece: ela acompanha a do início.
+  expect(screen.queryByLabelText('Hora de término')).toBeNull();
   fireEvent.click(screen.getByRole('switch', { name: 'Vários dias' }));
   expect(field('Data de término').value).toBe('02/12/2026');
   fireEvent.click(screen.getByRole('button', { name: '4 de dezembro de 2026' }));
@@ -131,9 +132,11 @@ it('no evento, mudar o início leva o término junto e "Vários dias" escolhe a 
 it('no evento, sem "Incluir hora" grava o dia inteiro, e o término antes do início não é aplicado', async () => {
   const put = vi.fn().mockResolvedValue({});
   await openEvent(put);
-  fireEvent.change(field('Hora de término'), { target: { value: '0800' } });
+  fireEvent.click(screen.getByRole('switch', { name: 'Vários dias' }));
+  fireEvent.change(field('Data de término'), { target: { value: '30112026' } });
   expect(screen.getByRole('alert').textContent).toBe('O término deve ser depois do início.');
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Aplicar' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('switch', { name: 'Vários dias' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Incluir hora' }));
   expect(screen.queryByLabelText('Hora de início')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
