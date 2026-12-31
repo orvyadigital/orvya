@@ -365,3 +365,29 @@ test('faturamento: formulários repetíveis cabem no celular', async ({ page }) 
     await dialog.getByRole('button', { name: 'Fechar', exact: true }).click();
   }
 });
+
+test('grupos do menu lateral: título em 13 px e negrito, seta à direita só com o mouse e recolher com transição', async ({ page }) => {
+  await login(page, 'coordenador@silva.demo');
+  const nav = page.locator('#main-navigation');
+  const head = nav.locator('button[aria-controls^="nav-group-"]').first();
+  const list = page.locator(`#${await head.getAttribute('aria-controls')}`);
+  await expect(head).toHaveCSS('font-size', '13px');
+  await expect(head).toHaveCSS('font-weight', '700');
+  const arrow = head.locator('[data-nav-arrow]');
+  await page.mouse.move(900, 500);
+  await expect(arrow).toHaveCSS('opacity', '0');
+  await head.hover();
+  await expect(arrow).toHaveCSS('opacity', '1');
+  const box = (await head.boundingBox())!;
+  const at = (await arrow.boundingBox())!;
+  expect(box.x + box.width - at.x - at.width).toBeLessThanOrEqual(13);
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+  const open = (await list.boundingBox())!.height;
+  await expect(list.locator('[data-nav-row]').first()).toHaveCSS('transition-duration', /0\.2s/);
+  await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'false');
+  await expect.poll(async () => (await list.boundingBox())?.height ?? 0).toBeLessThan(open);
+  await expect(list.locator('[data-nav-row="closed"]').first()).toHaveAttribute('inert', '');
+  await head.click();
+  await expect.poll(async () => (await list.boundingBox())!.height).toBe(open);
+});

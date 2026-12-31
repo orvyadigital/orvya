@@ -123,9 +123,25 @@ function RowOptions({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-/** Linha que se arrasta com o mouse; no toque e no teclado, a ordem muda pelas opções e em "Personalizar menu". */
-function SortableRow({ id, disabled, children }: { id: NavKey; disabled: boolean; children: ReactNode }) {
-  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id, disabled });
+/**
+ * Linha que se arrasta com o mouse; no toque e no teclado, a ordem muda pelas opções e em "Personalizar menu". Recolhida
+ * com o grupo, segue montada para a altura ter transição (`data-nav-row`, em styles/global.css), fora do foco e da leitura.
+ */
+function SortableRow({
+  id,
+  disabled,
+  collapsed,
+  children,
+}: {
+  id: NavKey;
+  disabled: boolean;
+  collapsed: boolean;
+  children: ReactNode;
+}) {
+  const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: disabled || collapsed,
+  });
   // Na captura, porque os itens que abrem ao lado cancelam o clique do mouse; as listas abertas ficam fora da linha.
   const start = (event: PointerEvent<HTMLLIElement>) => {
     const target = event.target as HTMLElement;
@@ -140,7 +156,13 @@ function SortableRow({ id, disabled, children }: { id: NavKey; disabled: boolean
       style={{ transform: CSS.Translate.toString(transform && { ...transform, x: 0 }), transition }}
       className={cn(!disabled && ROW_OPTIONS, isDragging && 'z-10 opacity-60')}
     >
-      {children}
+      {/* Dentro do <li>, porque a linha que se arrasta grava a própria transição nele. */}
+      <div data-nav-row={collapsed ? 'closed' : 'open'} inert={collapsed}>
+        <div className="min-h-0 min-w-0">
+          {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px), por dentro para recolher junto. */}
+          <div className="pb-px">{children}</div>
+        </div>
+      </div>
     </SidebarMenuItem>
   );
 }
@@ -566,12 +588,12 @@ export function MainNavigation() {
     );
   };
 
-  const rows = (keys: NavKey[]) => (
-    <SortableContext items={keys} strategy={verticalListSortingStrategy}>
-      {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
-      <SidebarMenu className="gap-px">
+  /** As linhas de um grupo; as que não estão em `open` ficam recolhidas. */
+  const rows = (keys: NavKey[], open = keys) => (
+    <SortableContext items={open} strategy={verticalListSortingStrategy}>
+      <SidebarMenu className="gap-0">
         {keys.map((key) => (
-          <SortableRow key={key} id={key} disabled={isMobile}>
+          <SortableRow key={key} id={key} disabled={isMobile} collapsed={!open.includes(key)}>
             {render(items[key])}
             {!isMobile && itemOptions(key)}
           </SortableRow>
@@ -597,23 +619,42 @@ export function MainNavigation() {
         ) : (
           <DropHead
             place={group.id}
-            className={cn('group/menu-item relative mt-3 mb-px', !isMobile && ROW_OPTIONS)}
+            className={cn(
+              'group/menu-item relative mt-3 mb-px',
+              // As opções ficam à esquerda da seta.
+              !isMobile && cn(ROW_OPTIONS, '[&>[data-nav-options]]:right-8'),
+            )}
           >
             <button
               type="button"
               aria-expanded={!group.closed}
               aria-controls={listId}
               onClick={() => void saveNav(updateGroup(nav, group.id, { closed: !group.closed }))}
-              className="flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-3 text-left text-sm font-normal text-(--identity-neutral-500) outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring [&_[data-symbol]]:size-4"
+              className={cn(
+                'flex h-8 w-full min-w-0 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-3 text-left text-[13px] font-bold text-(--identity-neutral-500) outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
+                // Espaço das opções e da seta, que só aparecem com o mouse em cima.
+                !isMobile && 'group-hover/menu-item:pr-15 focus-visible:pr-15',
+              )}
             >
-              <Icon name={group.closed ? 'angle-right' : 'angle-down'} aria-hidden />
-              <span className="min-w-0 truncate">{group.name}</span>
+              <span className="min-w-0 flex-1 truncate">{group.name}</span>
               <ShellNavCount count={waiting} />
+              {/* A seta à direita, só com o mouse em cima ou no foco; no toque, que não tem isso, sempre à vista. */}
+              <span
+                data-nav-arrow=""
+                className={cn(
+                  'grid size-4 shrink-0 place-items-center transition-[rotate,opacity] duration-200 [&_[data-symbol]]:size-4',
+                  group.closed && '-rotate-90',
+                  !isMobile &&
+                    'absolute right-3 opacity-0 group-hover/menu-item:opacity-100 [:focus-visible>&]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:opacity-100',
+                )}
+              >
+                <Icon name="angle-down" aria-hidden />
+              </span>
             </button>
             {!isMobile && groupOptions(group)}
           </DropHead>
         )}
-        <div id={listId}>{rows(keys)}</div>
+        <div id={listId}>{rows(visible, keys)}</div>
       </SidebarGroup>
     );
   };
@@ -635,7 +676,9 @@ export function MainNavigation() {
         aria-label={label}
         title={text ? undefined : label}
         className={
-          text ? cn(overflowItemClass, 'pr-1.75!') : 'size-(--menu-option-height) shrink-0 justify-center p-0!'
+          text
+            ? cn(overflowItemClass, 'pr-1.75!')
+            : 'size-(--menu-option-height) shrink-0 justify-center p-0!'
         }
         onSelect={(event) => {
           event.preventDefault();

@@ -350,6 +350,23 @@
   }
 }
 
+/* Linhas dos grupos do menu lateral: recolhem e abrem em 200 ms pela altura, como os accordions. O corte fica até o fim da
+   abertura e sai depois, para não cortar o anel de foco. */
+[data-nav-row] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 200ms ease-out,
+    opacity 200ms ease-out,
+    overflow 0s 200ms allow-discrete;
+}
+[data-nav-row='closed'] {
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  opacity: 0;
+  transition-delay: 0s;
+}
 /* Accordions (`Collapsible`: seções dos formulários, `Disclosure` e grupos do menu): abrem e fecham em 200 ms pela altura
    da linha da grade. O corte do excesso vale só durante a animação, para não cortar o anel de foco nem os menus. */
 [data-slot='collapsible-content'] {
