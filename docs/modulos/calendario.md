@@ -13,7 +13,8 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   topo enquanto isso). Vale em qualquer largura; a barra fica abaixo do título, só com ícones e sem as
   visualizações, e o botão passa a ser "Calendário de lista", que abre a Lista no mesmo período.
 - **No Início** (`WorkspacePage`): o bloco mostra as atividades de hoje ou o Calendário de conteúdo (`CalendarPage` com `home`),
-  e a escolha fica na conta (`activities_display`). As duas têm a barra de ícones abaixo do título: a troca de exibição, os
+  e a escolha fica na conta (`activities_display`); sem escolha, as contas criadas desde 31/12/2026 abrem com o
+  Calendário de conteúdo, e as anteriores, com as de hoje (`defaultDisplay`). As duas têm a barra de ícones abaixo do título: a troca de exibição, os
   filtros (`useActivityFilters`, os mesmos do calendário, que seguem de uma para a outra) e o "+"; o painel, o "Hoje" e o
   período, só no calendário. Lá não há os atalhos do teclado, e o painel lateral segue a largura do bloco. Com o bloco no
   começo da página, ao lado da lateral, o título e a barra do calendário ficam no topo, e os cartões começam na altura do

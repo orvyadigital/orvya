@@ -32,7 +32,7 @@ import { useActivityFilters } from '@/modules/activities/activityFilters';
 import { useCalendarPanel } from '@/modules/calendar/calendarPrefs';
 import { invalidateActivities, useTaskLists, type Activity, type Page } from '@/modules/activities/api';
 import { InviteColleaguesModal } from './InviteColleaguesModal';
-import { ACTIVITY_DISPLAYS, type ActivityDisplay } from './homeLayout';
+import { ACTIVITY_DISPLAYS, defaultDisplay, type ActivityDisplay } from './homeLayout';
 import { useCardPreference } from './useCardPreference';
 import { WorkspaceOverview } from './WorkspaceOverview';
 import { QueuePanel, QueueShortcuts } from './TeamQueues';
@@ -52,7 +52,7 @@ export default function WorkspacePage() {
   const [display, setDisplay] = useCardPreference(
     'activities_display',
     ACTIVITY_DISPLAYS,
-    'today',
+    defaultDisplay(me.user.id),
     `orvya.workspace.activities:${me.user.id}:${me.tenant?.id ?? ''}`,
   );
   const [, showPanel] = useCalendarPanel();

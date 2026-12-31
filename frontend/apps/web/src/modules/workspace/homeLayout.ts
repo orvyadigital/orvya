@@ -27,9 +27,15 @@ export const CLASSIC_LAYOUT: HomeLayout = {
 };
 
 /** O id do usuário é um cuid: os 8 caracteres depois do "c" são a data de criação em base 36. */
-export function isNewUser(userId: string) {
-  return /^c[0-9a-z]{24}$/.test(userId) && parseInt(userId.slice(1, 9), 36) >= NEW_USERS_SINCE;
+export function isNewUser(userId: string, since = NEW_USERS_SINCE) {
+  return /^c[0-9a-z]{24}$/.test(userId) && parseInt(userId.slice(1, 9), 36) >= since;
 }
+
+/** Contas criadas a partir daqui abrem o Início com o calendário de conteúdo; as anteriores, com as atividades de hoje. */
+const CONTENT_SINCE = Date.UTC(2026, 11, 31, 11);
+/** As atividades de quem ainda não escolheu entre a lista de hoje e o calendário de conteúdo. */
+export const defaultDisplay = (userId: string): ActivityDisplay =>
+  isNewUser(userId, CONTENT_SINCE) ? 'content' : 'today';
 
 const PAIRS = HOME_BLOCKS.flatMap((a, i) => HOME_BLOCKS.slice(i + 1).map((b) => [a, b] as const));
 const zoneKey = (block: HomeBlock, zone: HomeZone) => `home_${block}_${zone}`;
