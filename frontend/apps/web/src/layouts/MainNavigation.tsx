@@ -55,11 +55,11 @@ import NavCustomizeModal from './NavCustomizeModal';
 import { APP_NAV_ICONS } from './navIcons';
 import {
   addGroup,
-  DEFAULT_NAV,
   dropItem,
   MAX_GROUPS,
   moveGroup,
   isSubKey,
+  NAV_CATALOG,
   NAV_KEYS,
   NAV_SUBKEYS,
   neighbor,
@@ -221,7 +221,7 @@ export function MainNavigation() {
     count: whatsapp.data?.unread,
     countLabel: 'não lidas',
   };
-  const [nav, saveNav, defaults] = useNavLayout();
+  const [nav, saveNav] = useNavLayout();
   // Subitens do CRM, que também podem ser fixados como itens próprios. Fixado, é ele que fica marcado na página, e não o CRM.
   const crmItems = Object.fromEntries(
     CRM_PAGES.map(({ slug, title, type }) => [
@@ -435,7 +435,7 @@ export function MainNavigation() {
   const wide = useShellWide();
   const iconOnly = wide && state === 'collapsed';
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [category, setCategory] = useState('principal');
+  const [category, setCategory] = useState(NAV_CATALOG[0].id);
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
@@ -618,14 +618,12 @@ export function MainNavigation() {
     );
   };
 
-  // "Mais": todas as páginas por assunto, com o alfinete de fixar e desafixar.
-  const catalog: { id: string; label: string; keys: NavKey[] }[] = [
-    { id: 'principal', label: 'Principal', keys: DEFAULT_NAV.top.filter((key) => key !== 'crm') },
-    { id: 'crm', label: items.crm.label, keys: ['crm'] as NavKey[] },
-    ...DEFAULT_NAV.groups.map(({ id, name, items: keys }) => ({ id, label: name, keys })),
-  ]
-    .map((entry) => ({ ...entry, keys: entry.keys.filter(shown) }))
-    .filter((entry) => entry.keys.length > 0);
+  // "Mais": todas as páginas por assunto, com o alfinete de fixar e desafixar. Os subitens do CRM vêm com ele.
+  const catalog = NAV_CATALOG.map(({ id, name, items: keys }) => ({
+    id,
+    label: name,
+    keys: keys.filter((key) => !isSubKey(key) && shown(key)),
+  })).filter(({ keys }) => keys.length > 0);
   const current = catalog.find(({ id }) => id === category) ?? catalog[0];
   // O subitem desafixado já está no item dele.
   const hiddenItems = nav.hidden.filter((key) => !isSubKey(key) && shown(key)).map((key) => items[key]);
@@ -642,7 +640,7 @@ export function MainNavigation() {
         onSelect={(event) => {
           event.preventDefault();
           if (pinned) unpin(key);
-          else void saveNav(pinItem(nav, key, defaults));
+          else void saveNav(pinItem(nav, key));
         }}
       >
         {text && <span className="min-w-0 truncate">{label}</span>}
@@ -707,7 +705,7 @@ export function MainNavigation() {
                     <div key={key} className="flex flex-col gap-0.5">
                       {NAV_SUBKEYS.map((sub) => (
                         <div key={sub} className="flex min-w-0 items-center gap-0.5">
-                          {menuLink({ ...items[sub], icon: undefined }, 'min-h-9 min-w-0 flex-1')}
+                          {menuLink(items[sub], 'min-h-9 min-w-0 flex-1')}
                           {pinToggle(sub)}
                         </div>
                       ))}
@@ -727,6 +725,9 @@ export function MainNavigation() {
       </SidebarMenu>
     </SidebarGroup>
   );
+
+  // Os itens fora de grupos; no padrão, nenhum.
+  const loose = nav.top.filter(shown);
 
   return (
     <>
@@ -754,8 +755,12 @@ export function MainNavigation() {
                   <SidebarMenuItem>{render(home)}</SidebarMenuItem>
                 </SidebarMenu>
               </DropHead>
-              <hr className="mx-3 my-2 h-px border-0 bg-border group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
-              {rows(nav.top.filter(shown))}
+              {loose.length > 0 && (
+                <>
+                  <hr className="mx-3 my-2 h-px border-0 bg-border group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-6" />
+                  {rows(loose)}
+                </>
+              )}
             </SidebarGroup>
             {nav.groups.map(renderNavGroup)}
           </div>
@@ -764,7 +769,6 @@ export function MainNavigation() {
       {dialog?.kind === 'customize' && (
         <NavCustomizeModal
           nav={nav}
-          defaults={defaults}
           labels={labels}
           onChange={(next) => void saveNav(next)}
           onNewGroup={() => setDialog({ kind: 'new', back: true })}

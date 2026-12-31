@@ -22,9 +22,9 @@ export const CLASSIC_LAYOUT: HomeLayout = {
   bottom: [],
 };
 
-/** Conta criada a partir de `since`. O id do usuário é um cuid: os 8 caracteres depois do "c" são a data de criação em base 36. */
-export function isNewUser(userId: string, since = NEW_USERS_SINCE) {
-  return /^c[0-9a-z]{24}$/.test(userId) && parseInt(userId.slice(1, 9), 36) >= since;
+/** O id do usuário é um cuid: os 8 caracteres depois do "c" são a data de criação em base 36. */
+export function isNewUser(userId: string) {
+  return /^c[0-9a-z]{24}$/.test(userId) && parseInt(userId.slice(1, 9), 36) >= NEW_USERS_SINCE;
 }
 
 const PAIRS = HOME_BLOCKS.flatMap((a, i) => HOME_BLOCKS.slice(i + 1).map((b) => [a, b] as const));

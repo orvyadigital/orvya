@@ -1,5 +1,4 @@
 import { CRM_PAGES } from '@/modules/crm/pages';
-import { isNewUser } from '@/modules/workspace/homeLayout';
 
 /*
  * Organização do menu lateral de cada pessoa (31/12/2026, pedido do dono, no método do HubSpot): os itens fixados soltos no
@@ -48,50 +47,49 @@ export type NavPlace = string;
 export const GROUP_NAME_MAX = 40;
 export const MAX_GROUPS = 12;
 
-/** O padrão das contas anteriores e, no "Mais", os assuntos de todas as páginas. */
-export const DEFAULT_NAV: NavLayout = {
-  top: ['calendar', 'inbox', 'crm', 'contacts', 'matters', 'consultations'],
-  groups: [
-    { id: 'financas', name: 'Finanças', items: ['financial', 'charges'] },
-    { id: 'juridico', name: 'Jurídico', items: ['publications', 'documents', 'signatures', 'calculations'] },
-    { id: 'gestao', name: 'Gestão', items: ['reports', 'settings'] },
-  ],
-  hidden: [...NAV_SUBKEYS],
-};
+/**
+ * Todas as páginas, cada uma no grupo da função dela (31/12/2026, pedido do dono): são os assuntos do "Mais" e o lugar para
+ * onde o item vai ao ser fixado.
+ */
+export const NAV_CATALOG: { id: string; name: string; items: NavKey[] }[] = [
+  {
+    id: 'atividades',
+    name: 'Atividades',
+    items: ['calendar', 'crm/audiencias', 'crm/prazos', 'crm/tarefas', 'crm/eventos', 'crm'],
+  },
+  { id: 'clientes', name: 'Clientes', items: ['inbox', 'contacts', 'consultations'] },
+  {
+    id: 'juridico',
+    name: 'Jurídico',
+    items: ['matters', 'publications', 'signatures', 'documents', 'calculations'],
+  },
+  { id: 'financas', name: 'Finanças', items: ['financial', 'charges'] },
+  { id: 'gestao', name: 'Gestão', items: ['reports', 'settings'] },
+];
 
-/** Contas criadas a partir daqui começam com o menu escolhido pelo dono (31/12/2026); as anteriores seguem com `DEFAULT_NAV`. */
-const NEW_NAV_SINCE = Date.UTC(2026, 11, 31, 2);
-const CRM_GROUP = 'crm';
-const NEW_SUBKEYS: NavSubKey[] = ['crm/audiencias', 'crm/prazos', 'crm/tarefas'];
-export const NEW_USER_NAV: NavLayout = {
-  top: ['inbox', 'calendar'],
-  groups: [
-    { id: 'juridico', name: 'Jurídico', items: ['matters', 'contacts', 'publications'] },
-    { id: 'financas', name: 'Finanças', items: ['financial', 'charges'] },
-    { id: CRM_GROUP, name: 'CRM', items: [...NEW_SUBKEYS, 'consultations', 'signatures'] },
-  ],
-  hidden: [
-    'reports',
-    ...NAV_SUBKEYS.filter((key) => !NEW_SUBKEYS.includes(key)),
-    'crm',
-    'documents',
-    'calculations',
-    'settings',
-  ],
+/** Os menos usados no dia a dia começam só no "Mais". */
+const UNPINNED: NavKey[] = ['crm/eventos', 'crm', 'documents', 'calculations', 'reports', 'settings'];
+
+/** O menu padrão de todas as contas: tudo em grupos, com os itens mais usados fixados. */
+export const DEFAULT_NAV: NavLayout = {
+  top: [],
+  groups: NAV_CATALOG.map(({ id, name, items }) => ({
+    id,
+    name,
+    items: items.filter((key) => !UNPINNED.includes(key)),
+  })),
+  hidden: UNPINNED,
 };
-/** O menu padrão da conta. */
-export const defaultNav = (userId: string) => (isNewUser(userId, NEW_NAV_SINCE) ? NEW_USER_NAV : DEFAULT_NAV);
 
 const isKey = (value: unknown): value is NavKey => NAV_KEYS.includes(value as NavKey);
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** Grupo em que o item fica no padrão; o subitem sem lugar próprio fica com os outros, no grupo do CRM. */
-const homeOf = (base: NavLayout, key: NavKey) =>
-  base.groups.find(({ id, items }) => items.includes(key) || (id === CRM_GROUP && isSubKey(key)))?.id;
+/** Grupo da função do item. */
+const homeOf = (key: NavKey) => NAV_CATALOG.find(({ items }) => items.includes(key))?.id;
 
 /** O menu da pessoa: a escolha gravada, sem repetidos nem itens que saíram do app, ou o padrão. Item novo entra no lugar dele. */
-export function resolveNav(saved: unknown, base = DEFAULT_NAV): NavLayout {
-  if (!saved || typeof saved !== 'object') return base;
+export function resolveNav(saved: unknown): NavLayout {
+  if (!saved || typeof saved !== 'object') return DEFAULT_NAV;
   const { top, groups, hidden } = saved as Partial<Record<keyof NavLayout, unknown>>;
   const seen = new Set<NavKey>();
   const take = (value: unknown) =>
@@ -109,11 +107,11 @@ export function resolveNav(saved: unknown, base = DEFAULT_NAV): NavLayout {
   };
   for (const key of NAV_KEYS) {
     if (seen.has(key)) continue;
-    if (isSubKey(key) || base.hidden.includes(key)) {
+    if (DEFAULT_NAV.hidden.includes(key)) {
       nav.hidden.push(key);
       continue;
     }
-    const home = homeOf(base, key);
+    const home = homeOf(key);
     const group = nav.groups.find(({ id }) => id === home);
     (group?.items ?? nav.top).push(key);
   }
@@ -170,10 +168,10 @@ export function neighbor(
 }
 
 /**
- * Fixa o item de volta onde ele fica no padrão, ou solto no topo quando o grupo não existe mais. O subitem fica logo depois
- * do item dele e dos outros subitens já fixados ali.
+ * Fixa o item no grupo da função dele, ou solto no topo quando o grupo não existe mais. Com o CRM fixado,
+ * o subitem fica logo depois dele e dos outros subitens já fixados ali.
  */
-export function pinItem(nav: NavLayout, key: NavKey, base = DEFAULT_NAV): NavLayout {
+export function pinItem(nav: NavLayout, key: NavKey): NavLayout {
   const place = placeOf(nav, 'crm');
   if (isSubKey(key) && place !== 'hidden') {
     const items = itemsOf(nav, place).filter((item) => item !== key);
@@ -181,7 +179,7 @@ export function pinItem(nav: NavLayout, key: NavKey, base = DEFAULT_NAV): NavLay
     while (index < items.length && isSubKey(items[index])) index += 1;
     return placeItem(nav, key, place, index);
   }
-  const home = homeOf(base, key);
+  const home = homeOf(key);
   return placeItem(nav, key, nav.groups.some(({ id }) => id === home) ? home! : 'top');
 }
 

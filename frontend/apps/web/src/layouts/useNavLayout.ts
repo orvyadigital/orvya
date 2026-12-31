@@ -3,20 +3,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { ME_KEY, useMe, type Me } from '@/lib/auth';
-import { defaultNav, resolveNav, type NavLayout } from './navLayout';
+import { resolveNav, type NavLayout } from './navLayout';
 
 /** Um envio por vez: das mudanças feitas enquanto ele não volta, só a última segue. */
 let pending: { navigation: NavLayout | null } | null = null;
 let sending = false;
 
-/** O menu da pessoa, a função que o muda (vale na hora e fica salvo na conta; `null` volta ao padrão) e o padrão da conta. */
+/** O menu da pessoa e a função que o muda (vale na hora e fica salvo na conta; `null` volta ao padrão). */
 export function useNavLayout() {
   const qc = useQueryClient();
   const toast = useToast();
   const me = useMe();
   const saved = me.preferences?.navigation;
-  const base = defaultNav(me.user.id);
-  const nav = useMemo(() => resolveNav(saved, base), [saved, base]);
+  const nav = useMemo(() => resolveNav(saved), [saved]);
   const change = useCallback(
     async (navigation: NavLayout | null) => {
       const show = (value: unknown) =>
@@ -46,5 +45,5 @@ export function useNavLayout() {
     },
     [qc, toast],
   );
-  return [nav, change, base] as const;
+  return [nav, change] as const;
 }

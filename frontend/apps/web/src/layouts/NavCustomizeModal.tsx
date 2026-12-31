@@ -45,7 +45,6 @@ const RowButton = ({
  */
 export default function NavCustomizeModal({
   nav,
-  defaults,
   labels,
   onChange,
   onNewGroup,
@@ -54,8 +53,6 @@ export default function NavCustomizeModal({
   onClose,
 }: {
   nav: NavLayout;
-  /** O padrão da conta: de onde sai o lugar do item fixado de novo. */
-  defaults: NavLayout;
   /** Nome dos itens que a pessoa pode ver. */
   labels: Partial<Record<NavKey, string>>;
   onChange: (nav: NavLayout) => void;
@@ -95,7 +92,7 @@ export default function NavCustomizeModal({
                 label={label}
                 checked={pinned}
                 onCheckedChange={(checked) =>
-                  onChange(checked === true ? pinItem(nav, key, defaults) : placeItem(nav, key, 'hidden'))
+                  onChange(checked === true ? pinItem(nav, key) : placeItem(nav, key, 'hidden'))
                 }
               />
               {pinned && (
