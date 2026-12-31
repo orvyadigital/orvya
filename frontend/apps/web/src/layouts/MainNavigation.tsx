@@ -99,9 +99,12 @@ interface NavItem {
 const overflowItemClass =
   'text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent';
 
-/** As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. */
+/**
+ * As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. Com o
+ * mouse no próprio botão, ou com as opções abertas, o item continua com o fundo cinza do hover.
+ */
 const ROW_OPTIONS =
-  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible';
+  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_:is(.sidebar-nav-item,[data-slot=sidebar-menu-button])]:bg-sidebar-accent';
 const OPTIONS_BUTTON =
   'absolute top-1/2 right-1.5 z-10 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-transparent bg-transparent p-0 text-muted-foreground opacity-0 outline-none group-hover/menu-item:opacity-100 hover:border-border hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:border-border data-[state=open]:opacity-100 group-data-[collapsible=icon]:hidden [&_[data-symbol]]:size-4';
 

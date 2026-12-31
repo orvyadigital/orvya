@@ -78,6 +78,13 @@ const fieldBadgeClass =
 const toolbarClass =
   'grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2';
 
+/** "Atrasada" no desenho do selo do status, com o fundo vermelho. */
+const OverdueBadge = () => (
+  <Badge tone="danger" solid className="min-h-6 rounded-md font-semibold">
+    Atrasada
+  </Badge>
+);
+
 /** Host global: abre a página flutuante quando a URL contém `?activity=<id>` (doc 02 §5). */
 export default function ActivityOverlayHost() {
   const loc = useLocation();
@@ -341,10 +348,10 @@ function ActivityPage({ id, onClose }: { id: string; onClose: () => void }) {
                     if (runIndex >= 0 && to.status !== 'OPEN') advance();
                   }}
                 />
-                {a.overdue && <span className="text-destructive">Atrasada</span>}
+                {a.overdue && <OverdueBadge />}
               </span>
             ) : a.overdue ? (
-              'Atrasada'
+              <OverdueBadge />
             ) : (
               ACTIVITY_STATUS_LABEL[a.status]
             )}
