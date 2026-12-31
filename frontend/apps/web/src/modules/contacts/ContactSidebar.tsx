@@ -200,7 +200,7 @@ export function ContactAboutCard({ contact: c }: { contact: Contact }) {
       </dl>
       <Link
         to={`/app/contacts/${c.id}/data`}
-        className="mt-3 inline-block text-sm text-primary-text no-underline hover:text-primary-text-hover hover:underline"
+        className="mt-3 inline-block text-sm text-primary-text no-underline hover:underline"
       >
         Ver cadastro completo
       </Link>

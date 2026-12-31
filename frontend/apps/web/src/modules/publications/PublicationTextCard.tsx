@@ -58,7 +58,7 @@ export function PublicationTextCard({
         href={sourceUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-primary-text no-underline hover:text-primary-text-hover hover:underline"
+        className="text-primary-text no-underline hover:underline"
       >
         Abrir documento oficial
       </a>,

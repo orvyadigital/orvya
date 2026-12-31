@@ -104,7 +104,7 @@ export function useContactPeek(id: string | null) {
 export const peekWhen = (a: Pick<PeekDeadline, 'dueDate' | 'startAt' | 'allDay'>) =>
   a.dueDate ? date(a.dueDate) : a.startAt ? (a.allDay ? date(a.startAt) : dateTime(a.startAt)) : 'Sem data';
 
-export const linkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
+export const linkClass = 'text-primary-text no-underline hover:underline';
 
 /**
  * Um bloco do resumo: o cartão recolhível com o título e a quantidade, o resumo (total, vencidos), as linhas e, quando há

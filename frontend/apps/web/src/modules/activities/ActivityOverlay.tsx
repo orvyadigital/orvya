@@ -74,7 +74,7 @@ import { deadlineRun, runPath, useDeadlineRun } from './deadlineRun';
 const fieldBadgeClass =
   'badge-plain justify-start px-0 text-left text-sm font-normal normal-case outline-0 text-foreground/85 [&>:is(svg,[data-symbol])]:size-3! [&:is(a,button)]:-mx-2 [&:is(a,button)]:-my-0.5 [&:is(a,button)]:min-h-6 [&:is(a,button)]:rounded-full [&:is(a,button)]:px-2 [&:is(a,button):hover]:bg-foreground/6 [&:is(a,button):hover]:text-foreground [&:is(a,button)[aria-expanded=true]]:bg-foreground/6 [&:is(a,button)[aria-expanded=true]]:text-foreground';
 
-const metaLinkClass = 'text-primary-text no-underline hover:text-primary-text-hover hover:underline';
+const metaLinkClass = 'text-primary-text no-underline hover:underline';
 const toolbarClass =
   'grid w-full grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end [&>:last-child:nth-child(odd)]:col-span-2';
 
