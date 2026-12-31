@@ -290,19 +290,18 @@ it('foto recusada mostra o motivo', async () => {
   expect(await screen.findByText('Formato inválido. Envie uma imagem JPG, PNG ou WEBP.')).toBeTruthy();
 });
 
-it('a foto também vem do Google Drive ou do OneDrive', async () => {
+it('a foto também vem da nuvem, só das contas conectadas', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({} as never);
   const upload = vi.spyOn(api, 'upload').mockResolvedValue({ hasPhoto: true } as never);
   const file = new File(['x'], 'foto.png', { type: 'image/png' });
   const pick = vi.fn(async () => [file]);
-  const connect = vi.fn(async () => []);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <FeedbackProvider>
         <FileSourcesProvider
           value={[
             { key: 'google-drive', label: 'Google Drive', icon: null, pick },
-            { key: 'onedrive', label: 'OneDrive', icon: null, locked: true, pick: connect },
+            { key: 'onedrive', label: 'OneDrive', icon: null, locked: true, pick },
           ]}
         >
           <MemoryRouter initialEntries={['/app/profile/identification']}>
@@ -314,11 +313,8 @@ it('a foto também vem do Google Drive ou do OneDrive', async () => {
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  // Conta não conectada: a escolha leva a conectar, e nada é enviado se a pessoa desistir.
-  fireEvent.click(await screen.findByRole('button', { name: 'Conectar o OneDrive para escolher a foto' }));
-  await waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
-  expect(upload).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Selecionar do Google Drive' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Selecionar do Google Drive' }));
+  expect(screen.queryByRole('button', { name: /OneDrive/ })).toBeNull();
   await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
   expect(pick).toHaveBeenCalledWith({ multiple: false, accept: 'image/png,image/jpeg,image/webp' });
   expect((upload.mock.calls[0][1] as FormData).get('file')).toBeInstanceOf(File);

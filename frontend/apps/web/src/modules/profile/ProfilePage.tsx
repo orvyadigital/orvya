@@ -17,7 +17,6 @@ import {
   Checkbox,
   CircleIconButton,
   Field,
-  LOCKED_LOOK,
   Select,
   Skeleton,
   Tabs,
@@ -106,7 +105,8 @@ function IdentificationTab() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const photo = useMyPhoto(me.user.hasPhoto);
   const fileRef = useRef<HTMLInputElement>(null);
-  const sources = useFileSources();
+  // Google Drive e OneDrive, só com a conta conectada (31/12/2026, pedido do dono).
+  const sources = useFileSources().filter((source) => !source.locked);
   const { register, handleSubmit, reset, setError, formState } = useForm<
     z.input<typeof profileSchema>,
     unknown,
@@ -146,7 +146,6 @@ function IdentificationTab() {
       toast.error('Escolha uma imagem de até 5 MB.');
     else upload.mutate(f);
   };
-  /** Google Drive ou OneDrive: sem a conta conectada, o clique leva a conectar. */
   const pickPhoto = async (source: FileSource) =>
     sendPhoto((await source.pick({ multiple: false, accept: PHOTO_ACCEPT }))[0]);
   const removePhoto = useMutation({
@@ -217,7 +216,7 @@ function IdentificationTab() {
               </button>
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <div className="truncate font-medium text-foreground">{me.user.name}</div>
-                {/* Só ícones, nos botões redondos das listagens (31/12/2026, pedido do dono): o computador e cada serviço ligado. */}
+                {/* Só ícones, nos botões redondos das listagens (31/12/2026, pedido do dono): o computador e cada nuvem conectada. */}
                 <div className="flex flex-wrap items-center gap-2">
                   <CircleIconButton
                     label={me.user.hasPhoto ? 'Alterar foto' : 'Enviar foto'}
@@ -229,12 +228,7 @@ function IdentificationTab() {
                   {sources.map((source) => (
                     <CircleIconButton
                       key={source.key}
-                      label={
-                        source.locked
-                          ? `Conectar o ${source.label} para escolher a foto`
-                          : `Selecionar do ${source.label}`
-                      }
-                      className={source.locked ? LOCKED_LOOK : undefined}
+                      label={`Selecionar do ${source.label}`}
                       disabled={upload.isPending}
                       onClick={() => void pickPhoto(source)}
                     >
