@@ -1300,7 +1300,7 @@ section:hover > .board-column-scroll {
   --scrollbar-alpha: 30%;
 }
 .board-column-scroll::-webkit-scrollbar-thumb:hover {
-  background: var(--primary);
+  background: color-mix(in oklch, var(--foreground) 80%, transparent);
 }
 
 /* O espaço da barra de rolagem fica sempre reservado: a página não anda para o lado ao abrir um modal nem ao passar de uma

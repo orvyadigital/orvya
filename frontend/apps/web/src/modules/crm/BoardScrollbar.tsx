@@ -19,9 +19,9 @@ function read(board: HTMLElement): Position | null {
 }
 
 /**
- * Barra de rolagem do quadro (31/12/2026, pedido do dono), só do Kanban: uma cápsula só, com a parte que se arrasta em azul
- * primário e, nas pontas, as setas que andam uma coluna. Fica sempre à vista e só some quando todas as colunas cabem na tela. O quadro continua rolando
- * pelo toque, pela roda do mouse e pelo teclado; a barra do navegador fica escondida nele.
+ * Barra de rolagem do quadro (31/12/2026, pedido do dono), só do Kanban: uma cápsula só, com a parte que se arrasta em
+ * cinza-escuro e, nas pontas, as setas que andam uma coluna. Fica sempre à vista e só some quando todas as colunas cabem na
+ * tela. O quadro continua rolando pelo toque, pela roda do mouse e pelo teclado; a barra do navegador fica escondida nele.
  */
 export function BoardScrollbar({
   board,
@@ -127,7 +127,7 @@ export function BoardScrollbar({
         <div
           ref={thumb}
           className={cn(
-            'absolute h-2 rounded-full bg-primary transition-[height]',
+            'absolute h-2 rounded-full bg-foreground/80 transition-[height]',
             // Engrossa um pouco com o ponteiro na barra e durante o arraste.
             dragging ? 'h-3' : 'group-hover/track:h-3',
           )}
