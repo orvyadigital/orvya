@@ -16,14 +16,13 @@ import {
   Badge,
   BulkBar,
   Button,
-  Checkbox,
-  Chip,
-  DateInput,
   Dropdown,
   EmptyState,
   FilterButton,
-  FilterPanel,
-  FilterSection,
+  FilterChecklist,
+  FilterChoice,
+  FilterPeriod,
+  type FilterField,
   Pagination,
   Modal,
   PageHeader,
@@ -61,7 +60,7 @@ import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { cn } from '@orvya/ui/lib/utils';
-import { filterChips, titleCell } from './styles';
+import { titleCell } from './styles';
 
 import { AddActionButton } from '@/components/AddButton';
 import { useTags } from '../tags/api';
@@ -89,7 +88,6 @@ function PeriodChip({
     </Badge>
   );
 }
-const filterGrid = 'grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] items-start gap-3 max-md:grid-cols-1';
 
 const STATUS_OPTS = [
   { value: 'ACTIVE', label: 'Ativos' },
@@ -111,246 +109,56 @@ const idleDays = (iso: string) =>
     (Date.parse(`${todayIso()}T00:00:00Z`) - Date.parse(`${iso.slice(0, 10)}T00:00:00Z`)) / 86400000,
   );
 
-type PersonKind = 'RESPONSIBLE' | 'CLIENT' | 'TEAM';
-
-/** Painel de filtros avançados (doc 01 §3.8 / crawl parte 9). Trabalha sobre uma cópia e aplica ao clicar em APLICAR. */
-function AdvancedFilters({
+/** Período dos processos: a data que conta, os atalhos e as datas, aplicados na hora. */
+function MovementPeriod({
   value,
-  labels,
-  onApply,
-  onCancel,
+  onChange,
 }: {
-  value: MatterFilters;
-  labels: Record<string, string>;
-  onApply: (f: MatterFilters, labels: Record<string, string>) => void;
-  onCancel: () => void;
+  value: MatterFilters['lastMovement'];
+  onChange: (next: MatterFilters['lastMovement']) => void;
 }) {
-  const [f, setF] = useState<MatterFilters>(value);
-  const [types, setTypes] = useState<(typeof MATTER_TYPES)[number][]>(
-    value.type === 'ALL' ? [] : [value.type],
-  );
-  const [lbl, setLbl] = useState(labels);
-  const [kind, setKind] = useState<PersonKind>(
-    value.clientIds.length ? 'CLIENT' : value.teamId ? 'TEAM' : 'RESPONSIBLE',
-  );
-  const { members } = useMembers();
-  const tags = useTags();
-  const [preset, setPreset] = useState<string>(
-    value.lastMovement?.from || value.lastMovement?.to ? 'custom' : '',
-  );
-  const lm = f.lastMovement ?? { kind: 'LAST_MOVEMENT' as const, from: null, to: null };
-  const setLm = (patch: Partial<typeof lm>) => setF({ ...f, lastMovement: { ...lm, ...patch } });
+  // Sem datas, só "sem andamento" filtra: até lá, a escolha do tipo de data fica guardada aqui.
+  const [kind, setKind] = useState(value?.kind ?? 'LAST_MOVEMENT');
+  const from = value?.from ?? null;
+  const to = value?.to ?? null;
   const today = todayIso();
+  const publish = (next: { kind?: typeof kind; from: string | null; to: string | null }) => {
+    const lm = { kind, ...next };
+    onChange(lm.from || lm.to || lm.kind === 'NO_MOVEMENT' ? lm : null);
+  };
   return (
-    <div className="w-[600px] max-w-[calc(100vw-32px)]">
-      <FilterPanel
-        onCancel={onCancel}
-        onApply={() =>
-          onApply(
-            f.lastMovement &&
-              !f.lastMovement.from &&
-              !f.lastMovement.to &&
-              f.lastMovement.kind !== 'NO_MOVEMENT'
-              ? { ...f, lastMovement: null }
-              : f,
-            lbl,
-          )
-        }
-      >
-        {/* Tipo e grau lado a lado; o grau virou lista para ocupar uma linha só. */}
-        <div className="grid grid-cols-[minmax(0,1fr)_200px] items-start gap-3 max-md:grid-cols-1">
-          <FilterSection title="Tipo">
-            <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Tipo de processo">
-              {MATTER_TYPES.map((type) => (
-                <Checkbox
-                  key={type}
-                  label={MATTER_TYPE_LABEL[type]}
-                  checked={types.includes(type)}
-                  onCheckedChange={(checked) => {
-                    const next =
-                      checked === true ? [...types, type] : types.filter((value) => value !== type);
-                    setTypes(next);
-                    setF({ ...f, type: next.length === 1 ? next[0] : 'ALL' });
-                  }}
-                />
-              ))}
-              <Checkbox
-                label="Importantes"
-                checked={!!f.important}
-                onCheckedChange={(checked) => setF({ ...f, important: checked === true || null })}
-              />
-            </div>
-          </FilterSection>
-          <FilterSection title="Grau">
-            <Select
-              aria-label="Grau do processo"
-              value={f.instances[0] ?? 'ALL'}
-              onChange={(e) => {
-                const v = e.target.value;
-                setF({ ...f, instances: v === 'ALL' ? [] : [v as (typeof INSTANCES)[number]] });
-              }}
-              options={[
-                { value: 'ALL', label: 'Todos' },
-                ...INSTANCES.filter((i) => i !== 'OTHER').map((i) => ({
-                  value: i,
-                  label: INSTANCE_LABEL[i],
-                })),
-              ]}
-            />
-          </FilterSection>
-        </div>
-        <FilterSection title="Período">
-          <div className={filterGrid}>
-            <Select
-              aria-label="Tipo de data"
-              value={lm.kind}
-              options={LAST_MOVEMENT_KINDS.map((k) => ({ value: k, label: LAST_MOVEMENT_KIND_LABEL[k] }))}
-              onChange={(e) => setLm({ kind: e.target.value as typeof lm.kind })}
-            />
-            <div className="stack-sm">
-              <div className="flex flex-wrap gap-1" role="group" aria-label="Defina o período">
-                {PRESETS.map((p) => (
-                  <PeriodChip
-                    key={p.key}
-                    pressed={preset === p.key}
-                    onClick={() => {
-                      setPreset(p.key);
-                      setLm({ from: addDaysIso(today, -p.days), to: today });
-                    }}
-                  >
-                    {p.label}
-                  </PeriodChip>
-                ))}
-                <PeriodChip pressed={preset === 'custom'} onClick={() => setPreset('custom')}>
-                  Definir
-                </PeriodChip>
-                {(lm.from || lm.to) && (
-                  <PeriodChip
-                    onClick={() => {
-                      setPreset('');
-                      setF({
-                        ...f,
-                        lastMovement: lm.kind === 'NO_MOVEMENT' ? { ...lm, from: null, to: null } : null,
-                      });
-                    }}
-                  >
-                    Limpar
-                  </PeriodChip>
-                )}
-              </div>
-              {preset === 'custom' && (
-                <div className="row">
-                  <DateInput
-                    aria-label="Do dia"
-                    placeholder="Do dia"
-                    value={lm.from}
-                    onChange={(v) => setLm({ from: v })}
-                  />
-                  <DateInput
-                    aria-label="Até o dia"
-                    placeholder="Até o dia"
-                    value={lm.to}
-                    onChange={(v) => setLm({ to: v })}
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-        </FilterSection>
-        <FilterSection title="Pessoas">
-          <div className={filterGrid}>
-            <Select
-              aria-label="Filtrar por"
-              value={kind}
-              options={[
-                { value: 'RESPONSIBLE', label: 'Responsável' },
-                { value: 'CLIENT', label: 'Cliente' },
-                { value: 'TEAM', label: 'Equipe' },
-              ]}
-              onChange={(e) => setKind(e.target.value as PersonKind)}
-            />
-            {kind === 'RESPONSIBLE' && (
-              <Select
-                aria-label="Responsável"
-                value={f.responsibleIds[0] ?? ''}
-                placeholder="Todos"
-                options={members
-                  .filter((m) => m.status === 'ACTIVE')
-                  .map((m) => ({ value: m.userId, label: m.name }))}
-                onChange={(e) => setF({ ...f, responsibleIds: e.target.value ? [e.target.value] : [] })}
-              />
-            )}
-            {kind === 'CLIENT' && (
-              <Autocomplete
-                aria-label="Cliente"
-                placeholder="Digite o nome do cliente"
-                value={
-                  f.clientIds[0]
-                    ? { id: f.clientIds[0], label: lbl[`client:${f.clientIds[0]}`] ?? 'Cliente' }
-                    : null
-                }
-                load={suggest('contact')}
-                onChange={(o) => {
-                  setF({ ...f, clientIds: o ? [o.id] : [] });
-                  if (o) setLbl({ ...lbl, [`client:${o.id}`]: o.label });
-                }}
-              />
-            )}
-            {kind === 'TEAM' && (
-              <Autocomplete
-                aria-label="Equipe"
-                placeholder="Digite o nome da equipe"
-                value={f.teamId ? { id: f.teamId, label: lbl[`team:${f.teamId}`] ?? 'Equipe' } : null}
-                load={suggest('team')}
-                onChange={(o) => {
-                  setF({ ...f, teamId: o?.id ?? null });
-                  if (o) setLbl({ ...lbl, [`team:${o.id}`]: o.label });
-                }}
-              />
-            )}
-          </div>
-        </FilterSection>
-        <FilterSection title="Vínculo com o tribunal">
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {MONITOR_STATUSES.map((m) => (
-              <Checkbox
-                key={m}
-                label={MONITOR_STATUS_LABEL[m]}
-                checked={f.monitorStatus.includes(m)}
-                onCheckedChange={(checked) =>
-                  setF({
-                    ...f,
-                    monitorStatus:
-                      checked === true ? [...f.monitorStatus, m] : f.monitorStatus.filter((x) => x !== m),
-                  })
-                }
-              />
-            ))}
-          </div>
-        </FilterSection>
-        {!!tags.data?.length && (
-          <FilterSection title="Etiquetas">
-            <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Etiquetas">
-              {tags.data.map((tag) => (
-                <Checkbox
-                  key={tag.id}
-                  label={<TagLabel tag={tag} />}
-                  checked={f.tagIds.includes(tag.id)}
-                  onCheckedChange={(checked) =>
-                    setF({
-                      ...f,
-                      tagIds: checked === true ? [...f.tagIds, tag.id] : f.tagIds.filter((x) => x !== tag.id),
-                    })
-                  }
-                />
-              ))}
-            </div>
-          </FilterSection>
-        )}
-      </FilterPanel>
-    </div>
+    <>
+      <Select
+        aria-label="Tipo de data"
+        value={kind}
+        options={LAST_MOVEMENT_KINDS.map((k) => ({ value: k, label: LAST_MOVEMENT_KIND_LABEL[k] }))}
+        onChange={(e) => {
+          const next = e.target.value as typeof kind;
+          setKind(next);
+          publish({ kind: next, from, to });
+        }}
+      />
+      <div className="flex flex-wrap gap-1" role="group" aria-label="Atalhos de período">
+        {PRESETS.map((p) => {
+          const start = addDaysIso(today, -p.days);
+          return (
+            <PeriodChip
+              key={p.key}
+              pressed={from === start && to === today}
+              onClick={() => publish({ from: start, to: today })}
+            >
+              {p.label}
+            </PeriodChip>
+          );
+        })}
+      </div>
+      <FilterPeriod label="Período" from={from} to={to} onChange={publish} />
+    </>
   );
 }
+
+/** "Sem responsável" na lista de responsáveis. */
+const NO_RESPONSIBLE = 'NONE';
 
 type BulkModal = null | 'CHANGE_CLIENT' | 'CHANGE_RESPONSIBLE';
 
@@ -615,74 +423,165 @@ export default function MattersListPage() {
       }
     });
 
-  const chips: { key: string; label: string; clear: () => void }[] = [];
-  if (filters.lastMovement) {
-    const lm = filters.lastMovement;
-    chips.push({
-      key: 'lm',
-      label: `${LAST_MOVEMENT_KIND_LABEL[lm.kind]}${lm.from || lm.to ? ` ${lm.from ? date(lm.from) : '…'} a ${lm.to ? date(lm.to) : '…'}` : ''}`,
-      clear: () => setFilters({ ...filters, lastMovement: null }),
-    });
-  }
-  if (filters.unassigned)
-    chips.push({
-      key: 'unassigned',
-      label: 'Sem responsável',
-      clear: () => setFilters({ ...filters, unassigned: null }),
-    });
-  filters.responsibleIds.forEach((id) =>
-    chips.push({
-      key: `r${id}`,
-      label: `Responsável ${memberName(id)}`,
-      clear: () => setFilters({ ...filters, responsibleIds: filters.responsibleIds.filter((x) => x !== id) }),
-    }),
-  );
-  filters.clientIds.forEach((id) =>
-    chips.push({
-      key: `c${id}`,
-      label: `Contato ${labels[`client:${id}`] ?? ''}`.trim(),
-      clear: () => setFilters({ ...filters, clientIds: filters.clientIds.filter((x) => x !== id) }),
-    }),
-  );
-  if (filters.teamId)
-    chips.push({
-      key: 'team',
-      label: `Equipe ${labels[`team:${filters.teamId}`] ?? ''}`,
-      clear: () => setFilters({ ...filters, teamId: null }),
-    });
-  if (filters.type !== 'ALL')
-    chips.push({
+  const lm = filters.lastMovement;
+  const setFilter = (patch: Partial<MatterFilters>) => setFilters({ ...filters, ...patch });
+  /** Escolhe um registro da pesquisa e guarda o nome dele, que não vai para a URL. */
+  const pick = (kind: 'client' | 'team', option: AcOption | null, patch: Partial<MatterFilters>) => {
+    if (option) setLabels((current) => ({ ...current, [`${kind}:${option.id}`]: option.label }));
+    setFilter(patch);
+  };
+  const clientId = filters.clientIds[0];
+  const clientLabel = labels[`client:${clientId}`] ?? 'selecionado';
+  const teamLabel = labels[`team:${filters.teamId}`] ?? 'selecionada';
+  const filterFields: FilterField[] = [
+    {
       key: 'type',
-      label: MATTER_TYPE_LABEL[filters.type],
-      clear: () => setFilters({ ...filters, type: 'ALL' }),
-    });
-  if (filters.important)
-    chips.push({
-      key: 'imp',
-      label: 'Importantes',
-      clear: () => setFilters({ ...filters, important: null }),
-    });
-  filters.monitorStatus.forEach((m) =>
-    chips.push({
-      key: `m${m}`,
-      label: MONITOR_STATUS_LABEL[m],
-      clear: () => setFilters({ ...filters, monitorStatus: filters.monitorStatus.filter((x) => x !== m) }),
-    }),
-  );
-  filters.tagIds.forEach((id) =>
-    chips.push({
-      key: `t${id}`,
-      label: `Etiqueta ${tags.data?.find((tag) => tag.id === id)?.name ?? ''}`.trim(),
-      clear: () => setFilters({ ...filters, tagIds: filters.tagIds.filter((x) => x !== id) }),
-    }),
-  );
-  filters.instances.forEach((i) =>
-    chips.push({
-      key: `i${i}`,
-      label: `Grau ${INSTANCE_LABEL[i]}`,
-      clear: () => setFilters({ ...filters, instances: [] }),
-    }),
-  );
+      title: 'Tipo',
+      value: filters.type === 'ALL' ? '' : MATTER_TYPE_LABEL[filters.type],
+      onClear: () => setFilter({ type: 'ALL' }),
+      children: (
+        <FilterChoice
+          label="Tipo de processo"
+          options={[
+            { value: 'ALL', label: 'Todos' },
+            ...MATTER_TYPES.map((type) => ({ value: type, label: MATTER_TYPE_LABEL[type] })),
+          ]}
+          value={filters.type}
+          onChange={(type) => setFilter({ type: type as MatterFilters['type'] })}
+        />
+      ),
+    },
+    {
+      key: 'important',
+      title: 'Importância',
+      value: filters.important ? 'só importantes' : '',
+      onClear: () => setFilter({ important: null }),
+      children: (
+        <FilterChoice
+          label="Importância"
+          options={[
+            { value: '', label: 'Todos' },
+            { value: 'true', label: 'Só importantes' },
+          ]}
+          value={filters.important ? 'true' : ''}
+          onChange={(next) => setFilter({ important: next === 'true' || null })}
+        />
+      ),
+    },
+    {
+      key: 'instance',
+      title: 'Grau',
+      value: filters.instances.map((i) => INSTANCE_LABEL[i]).join(', '),
+      onClear: () => setFilter({ instances: [] }),
+      children: (
+        <FilterChoice
+          label="Grau do processo"
+          options={[
+            { value: '', label: 'Todos' },
+            ...INSTANCES.filter((i) => i !== 'OTHER').map((i) => ({ value: i, label: INSTANCE_LABEL[i] })),
+          ]}
+          value={filters.instances[0] ?? ''}
+          onChange={(next) => setFilter({ instances: next ? [next as (typeof INSTANCES)[number]] : [] })}
+        />
+      ),
+    },
+    {
+      key: 'period',
+      title: 'Período',
+      value: lm
+        ? `${LAST_MOVEMENT_KIND_LABEL[lm.kind]}${lm.from || lm.to ? ` ${lm.from ? date(lm.from) : '…'} a ${lm.to ? date(lm.to) : '…'}` : ''}`
+        : '',
+      onClear: () => setFilter({ lastMovement: null }),
+      children: <MovementPeriod value={lm} onChange={(next) => setFilter({ lastMovement: next })} />,
+    },
+    {
+      key: 'responsible',
+      title: 'Responsável',
+      value: filters.unassigned ? 'sem responsável' : filters.responsibleIds.map(memberName).join(', '),
+      onClear: () => setFilter({ responsibleIds: [], unassigned: null }),
+      children: (
+        <FilterChoice
+          label="Responsável"
+          options={[
+            { value: '', label: 'Todos' },
+            { value: NO_RESPONSIBLE, label: 'Sem responsável' },
+            ...members.filter((m) => m.status === 'ACTIVE').map((m) => ({ value: m.userId, label: m.name })),
+          ]}
+          value={filters.unassigned ? NO_RESPONSIBLE : (filters.responsibleIds[0] ?? '')}
+          onChange={(next) =>
+            setFilter({
+              unassigned: next === NO_RESPONSIBLE || null,
+              responsibleIds: next && next !== NO_RESPONSIBLE ? [next] : [],
+            })
+          }
+        />
+      ),
+    },
+    {
+      key: 'client',
+      title: 'Cliente',
+      value: clientId ? clientLabel : '',
+      onClear: () => setFilter({ clientIds: [] }),
+      children: (
+        <Autocomplete
+          aria-label="Cliente"
+          placeholder="Digite o nome do cliente"
+          value={clientId ? { id: clientId, label: clientLabel } : null}
+          load={suggest('contact')}
+          onChange={(o) => pick('client', o, { clientIds: o ? [o.id] : [] })}
+        />
+      ),
+    },
+    {
+      key: 'team',
+      title: 'Equipe',
+      value: filters.teamId ? teamLabel : '',
+      onClear: () => setFilter({ teamId: null }),
+      children: (
+        <Autocomplete
+          aria-label="Equipe"
+          placeholder="Digite o nome da equipe"
+          value={filters.teamId ? { id: filters.teamId, label: teamLabel } : null}
+          load={suggest('team')}
+          onChange={(o) => pick('team', o, { teamId: o?.id ?? null })}
+        />
+      ),
+    },
+    {
+      key: 'monitor',
+      title: 'Vínculo com o tribunal',
+      value: filters.monitorStatus.map((m) => MONITOR_STATUS_LABEL[m]).join(', '),
+      onClear: () => setFilter({ monitorStatus: [] }),
+      children: (
+        <FilterChecklist
+          label="Vínculo com o tribunal"
+          options={MONITOR_STATUSES.map((m) => ({ value: m, label: MONITOR_STATUS_LABEL[m] }))}
+          value={filters.monitorStatus}
+          onChange={(next) => setFilter({ monitorStatus: next as MatterFilters['monitorStatus'] })}
+        />
+      ),
+    },
+    {
+      key: 'tags',
+      title: 'Etiquetas',
+      value: filters.tagIds
+        .map((id) => tags.data?.find((tag) => tag.id === id)?.name ?? 'etiqueta removida')
+        .join(', '),
+      onClear: () => setFilter({ tagIds: [] }),
+      children: tags.data?.length ? (
+        <FilterChecklist
+          label="Etiquetas"
+          options={tags.data.map((tag) => ({
+            value: tag.id,
+            label: tag.name,
+            content: <TagLabel tag={tag} />,
+          }))}
+          value={filters.tagIds}
+          onChange={(next) => setFilter({ tagIds: next })}
+        />
+      ) : undefined,
+    },
+  ];
 
   // Número e partes na primeira coluna; classe e assunto em duas linhas, juízo e último andamento.
   const columns: Column<MatterListItem>[] = [
@@ -879,8 +778,9 @@ export default function MattersListPage() {
     },
   ];
 
-  const filtering = chips.length > 0 || !!appliedQ.trim() || filters.status !== 'ACTIVE';
-  // A situação aparece só no seletor ao lado da pesquisa, sem etiqueta nem contagem em "Filtrar (n)".
+  const filtering =
+    filterFields.some((field) => field.value) || !!appliedQ.trim() || filters.status !== 'ACTIVE';
+  // A situação aparece só no seletor ao lado da pesquisa, fora da linha de filtros e da contagem do "Filtrar".
   const statusLabel = STATUS_OPTS.find((o) => o.value === filters.status)?.label;
   // A pesquisa digitada ainda não chegou à URL: a lista na tela é a anterior.
   const loading = query.isLoading || q.trim() !== appliedQ;
@@ -918,28 +818,12 @@ export default function MattersListPage() {
             value={q}
             onChange={(value) => updateQ(value)}
             filters={
-              <>
-                {/* Os demais filtros num só botão (só ícone), antes da pesquisa, com o mesmo gatilho e contador das outras listagens. */}
-                <FilterButton
-                  title="Filtros dos processos"
-                  count={chips.length}
-                  panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]"
-                >
-                  {(close) => (
-                    <AdvancedFilters
-                      value={filters}
-                      labels={labels}
-                      onCancel={close}
-                      onApply={(f, l) => {
-                        setFilters(f);
-                        setLabels(l);
-                        close();
-                        setSelected([]);
-                      }}
-                    />
-                  )}
-                </FilterButton>
-              </>
+              // Os demais filtros na linha que o "Filtrar" abre, antes da pesquisa, como nas outras listagens.
+              <FilterButton
+                title="Filtros dos processos"
+                fields={filterFields}
+                onClear={() => setFilters({ ...DEFAULT_FILTERS, status: filters.status })}
+              />
             }
             trailing={
               <>
@@ -992,15 +876,6 @@ export default function MattersListPage() {
               </>
             }
           />
-          {chips.length > 0 && (
-            <div className={filterChips}>
-              {chips.map((c) => (
-                <Chip key={c.key} filter onRemove={c.clear}>
-                  {c.label}
-                </Chip>
-              ))}
-            </div>
-          )}
 
           {/* Contador só com busca/filtro ativo; o espaçamento acima da tabela se mantém. */}
           <div

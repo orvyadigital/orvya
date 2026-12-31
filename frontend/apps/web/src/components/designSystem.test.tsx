@@ -12,7 +12,7 @@ import {
   DragHandle,
   EntityIcon,
   FilterButton,
-  FilterChips,
+  FilterPeriod,
   Kpi,
   KpiRow,
   LinkProvider,
@@ -58,80 +58,89 @@ const GROUPS: FilterGroup[] = [
 function Filters({ onApply = vi.fn() }: { onApply?: (next: Record<string, string>) => void }) {
   const [value, setValue] = useState<Record<string, string>>({ status: '', plan: '' });
   return (
-    <>
-      <FilterButton
-        title="Filtros de teste"
-        groups={GROUPS}
-        value={value}
-        onApply={(next) => {
-          onApply(next);
-          setValue(next);
-        }}
-      />
-      <FilterChips
-        groups={GROUPS}
-        value={value}
-        onRemove={(key) => setValue((current) => ({ ...current, [key]: '' }))}
-      />
-    </>
+    <FilterButton
+      title="Filtros de teste"
+      groups={GROUPS}
+      value={value}
+      onApply={(next) => {
+        onApply(next);
+        setValue(next);
+      }}
+    />
   );
 }
 
-describe('filtros num só botão', () => {
-  it('aplica todos os grupos juntos, conta os aplicados e mostra cada um como etiqueta removível', () => {
+describe('linha de filtros', () => {
+  it('abre a linha no Filtrar e aplica cada escolha na hora, com o valor, o "×" e a contagem', () => {
     const onApply = vi.fn();
     render(<Filters onApply={onApply} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
-    const panel = screen.getByRole('dialog', { name: 'Filtros de teste' });
-    // Contagem por opção e a opção que limpa o grupo.
-    expect(within(panel).getByRole('radio', { name: 'Ativos (12)' })).toBeTruthy();
+    const trigger = screen.getByRole('button', { name: 'Filtrar' });
+    const row = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    expect(row.dataset.state).toBe('closed');
+    fireEvent.click(trigger);
+    expect(row.dataset.state).toBe('open');
+    fireEvent.click(screen.getByRole('button', { name: 'Situação' }));
+    let panel = screen.getByRole('dialog', { name: 'Situação' });
+    // A opção que limpa o grupo e a contagem por opção.
     expect(
       within(panel).getByRole('radio', { name: 'Todas as situações' }).getAttribute('aria-checked'),
     ).toBe('true');
     fireEvent.click(within(panel).getByRole('radio', { name: 'Ativos (12)' }));
+    expect(onApply).toHaveBeenLastCalledWith({ status: 'ACTIVE', plan: '' });
+    // Sem Cancelar nem Aplicar; o painel segue aberto para trocar a escolha.
+    expect(within(panel).queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Situação: Ativos' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Plano' }));
+    panel = screen.getByRole('dialog', { name: 'Plano' });
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Smart' }));
     fireEvent.click(within(panel).getByRole('checkbox', { name: 'Pro' }));
-    // Nada muda antes de aplicar.
-    expect(onApply).not.toHaveBeenCalled();
-    fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }));
-    expect(onApply).toHaveBeenCalledWith({ status: 'ACTIVE', plan: 'SMART,PRO' });
-    expect(screen.queryByRole('dialog', { name: 'Filtros de teste' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Filtrar (2)' })).toBeTruthy();
-    expect(screen.getByText('Situação: Ativos')).toBeTruthy();
-    expect(screen.getByText('Plano: Smart, Pro')).toBeTruthy();
+    expect(onApply).toHaveBeenLastCalledWith({ status: 'ACTIVE', plan: 'SMART,PRO' });
+    expect(screen.getByRole('button', { name: 'Filtros (2)' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Remover Plano: Smart, Pro' }));
     expect(screen.queryByText('Plano: Smart, Pro')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Filtrar (1)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filtro (1)' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+    expect(onApply).toHaveBeenLastCalledWith({ status: '', plan: '' });
+    expect(screen.getByRole('button', { name: 'Filtrar' })).toBeTruthy();
   });
 
-  it('descarta o rascunho ao cancelar', () => {
-    const onApply = vi.fn();
-    render(<Filters onApply={onApply} />);
+  it('põe os aplicados no começo da linha só depois de fechar o painel', () => {
+    render(<Filters />);
+    const names = () =>
+      Array.from(document.querySelectorAll('[data-filter-item]')).map((item) => item.textContent);
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Em avaliação' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
-    expect(screen.getByRole('radio', { name: 'Em avaliação' }).getAttribute('aria-checked')).toBe('false');
-    expect(onApply).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Plano' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pro' }));
+    expect(names()).toEqual(['Situação', 'Plano: Pro']);
+    fireEvent.click(screen.getByRole('button', { name: 'Plano: Pro' }));
+    expect(names()).toEqual(['Plano: Pro', 'Situação']);
   });
 
-  it('aceita um painel próprio, com o mesmo gatilho e o contador informado', () => {
-    render(
-      <FilterButton title="Filtros da agenda" count={3}>
-        {(close) => (
-          <button type="button" onClick={close}>
-            Fechar painel
-          </button>
-        )}
-      </FilterButton>,
+  it('já começa aberta com filtro aplicado e mostra os sem campos só enquanto aplicados', () => {
+    const onClear = vi.fn();
+    const { rerender } = render(
+      <FilterButton
+        title="Filtros da lista"
+        fields={[{ key: 'office', title: 'Escritório', value: 'Silva', onClear }]}
+      />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Filtrar (3)' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Filtros da agenda' })).getByRole('button', {
-        name: 'Fechar painel',
-      }),
-    );
-    expect(screen.queryByRole('dialog', { name: 'Filtros da agenda' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filtro (1)' }).getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Escritório: Silva' }));
+    expect(onClear).toHaveBeenCalled();
+    rerender(<FilterButton title="Filtros da lista" fields={[{ key: 'office', title: 'Escritório' }]} />);
+    expect(screen.queryByText('Escritório')).toBeNull();
+  });
+
+  it('no período, a data digitada só vale quando está completa', () => {
+    const onChange = vi.fn();
+    render(<FilterPeriod label="Criados" from={null} to={null} onChange={onChange} />);
+    const from = screen.getByRole('textbox', { name: 'Criados: a partir de' });
+    fireEvent.change(from, { target: { value: '03/11' } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(from, { target: { value: '03/11/2026' } });
+    expect(onChange).toHaveBeenCalledWith({ from: '2026-11-03', to: null });
   });
 });
 

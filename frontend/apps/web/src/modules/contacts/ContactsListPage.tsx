@@ -22,7 +22,6 @@ import {
   EmptyState,
   EntityIcon,
   FilterButton,
-  FilterChips,
   IconSetProvider,
   PageHeader,
   Pagination,
@@ -70,7 +69,7 @@ const BATCH_RUNNING: Record<ContactBatchInput['action'], (n: number) => string> 
   SET_CONTACT: (n) => `Definindo ${contactsCount(n)} como ${n === 1 ? 'contato' : 'contatos'}`,
 };
 
-/** Filtros da lista num único botão (`FilterButton`), como em Processos: um painel com as seções, aplicadas juntas. */
+/** Filtros da lista na linha que o "Filtrar" abre (`FilterButton`), como em Processos: cada um aplicado na hora. */
 /** Colunas que a visão pode esconder (o nome fica sempre). */
 const CONTACT_COLUMNS = [
   { key: 'kind', label: 'Tipo' },
@@ -340,6 +339,10 @@ export default function ContactsListPage() {
           groups={filterGroups}
           value={filterValues}
           onApply={setParams}
+          onClear={() => {
+            setQ('');
+            setSp(new URLSearchParams(), { replace: true });
+          }}
         />
         <SearchBox
           inputLabel="Buscar contatos"
@@ -349,18 +352,6 @@ export default function ContactsListPage() {
             setSelected([]);
           }}
         />
-        {hasFilters && (
-          <Button
-            variant="link"
-            size="sm"
-            onClick={() => {
-              setQ('');
-              setSp(new URLSearchParams(), { replace: true });
-            }}
-          >
-            Limpar filtros
-          </Button>
-        )}
         <ListPageActions
           // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
           primaryAction={
@@ -415,12 +406,6 @@ export default function ContactsListPage() {
           columns={overview ? [...CONTACT_COLUMNS, LAST_COLUMN] : CONTACT_COLUMNS}
         />
       </div>
-      <FilterChips
-        className="-mt-2 mb-4"
-        groups={filterGroups}
-        value={filterValues}
-        onRemove={(key) => setParams({ [key]: '' })}
-      />
       {!query.isLoading && !query.isError && hasFilters && <TableCount>{contactsCount(total)}</TableCount>}
       <BulkBar
         count={selected.length}

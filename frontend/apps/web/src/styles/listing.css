@@ -142,6 +142,75 @@
   padding-inline: 12px 16px;
   font-size: 14px;
 }
+/* Aberto, o "Filtrar" fica cinza: diz de onde veio a linha de filtros. */
+[data-slot='button'][data-variant='filter'][data-filter-trigger][aria-expanded='true'] {
+  background-color: color-mix(in oklch, var(--card), var(--ink-neutral) 10%);
+}
+
+/* ---------- linha de filtros (FilterButton) ---------- */
+
+/* Desliza abaixo da barra e empurra a lista: altura, opacidade e respiro em 0,15 s. Fechada, a margem anula o espaço de
+   8 px que a barra daria a mais uma linha. */
+[data-filter-row] {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex: 0 0 100%;
+  order: 99;
+  min-width: 0;
+  margin-top: -8px;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.15s cubic-bezier(0.8, 0, 1, 1),
+    margin-top 0.15s cubic-bezier(0.8, 0, 1, 1),
+    opacity 0.15s cubic-bezier(0.8, 0, 1, 1);
+}
+[data-filter-row][data-state='open'] {
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  opacity: 1;
+}
+[data-filter-row] > [data-filter-items] {
+  min-height: 0;
+  /* O recorte da animação cortaria o contorno do foco dos botões. */
+  margin-inline: -3px;
+  overflow: hidden;
+  overflow: clip;
+  overflow-clip-margin: 3px;
+  padding-inline: 3px;
+}
+/* Cada filtro: só o texto e a seta; aplicado, com fundo cinza, o valor e o "×". */
+[data-filter-item] {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 32px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+[data-filter-item]:is([data-applied], :has(> [aria-expanded='true'])) {
+  background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+/* O painel de um filtro: cantos de 16 px, a entrada em 0,2 s e a altura do conteúdo, sem rolagem (só rola quando a lista
+   não cabe nem na janela). */
+[data-floating-panel][data-popover]:has(> [data-filter-field]) {
+  max-height: var(--radix-popover-content-available-height);
+  border-radius: 16px;
+  animation-timing-function: ease;
+}
+[data-filter-field] {
+  width: min(350px, calc(100vw - 16px));
+}
+/* Lista longa: em colunas, com o painel mais largo. */
+[data-filter-field]:has([data-filter-options='columns']) {
+  width: min(640px, calc(100vw - 16px));
+}
+[data-filter-options='columns'] > :is([role='radiogroup'], [role='group']) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  column-gap: 16px;
+}
+
 /* Ação principal da página em pílula com o nome ("Adicionar contato"), sem o "+"; quando abre um menu, a seta para baixo
    vem depois do texto e o lado dela fica mais curto (17/12/2026; antes, "+" na frente e 14 px à esquerda). */
 [data-add-action] {

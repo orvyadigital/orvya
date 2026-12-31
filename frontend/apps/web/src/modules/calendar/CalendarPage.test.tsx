@@ -189,11 +189,11 @@ it.each([4, 5, 7])(
   },
 );
 
-it('filtra as atrasadas pelo painel, em lista e sem período, e volta ao tirar o selo', async () => {
+it('filtra as atrasadas na hora, em lista e sem período, e volta ao tirar o filtro', async () => {
   open('view=week&date=2026-11-03');
-  fireEvent.click(await screen.findByRole('button', { name: 'Filtrar' }));
+  // A situação padrão (a concluir) já é um filtro em vigor: a linha começa aberta.
+  fireEvent.click(await screen.findByRole('button', { name: 'Situação: A concluir' }));
   fireEvent.click(await screen.findByRole('radio', { name: 'Atrasadas' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
       '/activities',
@@ -204,6 +204,6 @@ it('filtra as atrasadas pelo painel, em lista e sem período, e volta ao tirar o
   expect(screen.getByRole('button', { name: 'Lista', pressed: true })).toBeTruthy();
   expect(screen.getByText('Situação: Atrasadas')).toBeTruthy();
   expect(screen.queryByText('Situação: A concluir')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: /Situação: Atrasadas/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remover Situação: Atrasadas' }));
   expect(await screen.findByText('Situação: A concluir')).toBeTruthy();
 });

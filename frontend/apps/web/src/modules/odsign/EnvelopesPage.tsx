@@ -2,16 +2,12 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  activeFilters,
   Autocomplete,
   Banner,
   Button,
-  Chip,
   COLUMN_WIDTH,
   EmptyState,
   FilterButton,
-  FilterChips,
-  FilterSection,
   Icon,
   CircleIconButton,
   IconButton,
@@ -48,8 +44,6 @@ import { OdsignLogo } from './OdsignLogo';
 
 type Sort = { key: string; dir: 'asc' | 'desc' };
 const SITUATION_KEYS: string[] = SITUATIONS.map((s) => s.value);
-/** Processo vinculado: o código e o nome (para a etiqueta) no mesmo rascunho do painel. */
-const MATTER_FIELDS = ['matterId', 'matterLabel'] as const;
 /** Remetente numa caixa só: marcada, a lista mostra os enviados pelo Orvya pela pessoa. */
 const SENDER_GROUP: FilterGroup = {
   key: 'sender',
@@ -57,20 +51,6 @@ const SENDER_GROUP: FilterGroup = {
   multiple: true,
   options: [{ value: 'mine', label: 'Enviados por mim' }],
 };
-
-function matterField(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
-  return (
-    <FilterSection title="Processo">
-      <Autocomplete
-        aria-label="Filtrar por processo"
-        placeholder="Todos os processos"
-        value={draft.matterId ? { id: draft.matterId, label: draft.matterLabel } : null}
-        onChange={(o) => set({ matterId: o?.id ?? '', matterLabel: o?.label ?? '' })}
-        load={suggest('matter')}
-      />
-    </FilterSection>
-  );
-}
 
 /**
  * Vínculo abaixo do assunto, em 12 px: o ícone fica numa caixa da altura da linha (16 px), centrado no texto, e continua
@@ -245,12 +225,6 @@ export default function EnvelopesPage() {
     },
     SENDER_GROUP,
   ];
-  const filterValue = {
-    situation,
-    sender: sender === 'all' ? '' : sender,
-    matterId: matter?.id ?? '',
-    matterLabel: matter?.label ?? '',
-  };
 
   if (connection.isLoading) return <PageLoading />;
   if (connection.isError) return <ErrorCard error={connection.error} onRetry={() => connection.refetch()} />;
@@ -325,35 +299,35 @@ export default function EnvelopesPage() {
           onChange={setQ}
           onClear={() => setQ('')}
           filters={
-            <>
-              <FilterButton
-                title="Filtros dos envelopes"
-                groups={groups}
-                fields={matterField}
-                fieldKeys={MATTER_FIELDS}
-                value={filterValue}
-                count={activeFilters(groups, filterValue).length + (matter ? 1 : 0)}
-                onApply={(next) => {
-                  setSituation(next.situation ?? '');
-                  setSender(next.sender === 'mine' ? 'mine' : 'all');
-                  setMatter(next.matterId ? { id: next.matterId, label: next.matterLabel } : null);
-                }}
-              />
-              {hasFilters && (
-                <Button variant="link" size="sm" onClick={clearFilters}>
-                  Limpar filtros
-                </Button>
-              )}
-            </>
+            <FilterButton
+              title="Filtros dos envelopes"
+              groups={groups}
+              value={{ situation, sender: sender === 'all' ? '' : sender }}
+              onApply={(next) => {
+                setSituation(next.situation ?? '');
+                setSender(next.sender === 'mine' ? 'mine' : 'all');
+              }}
+              fields={[
+                {
+                  key: 'matter',
+                  title: 'Processo',
+                  value: matter?.label,
+                  onClear: () => setMatter(null),
+                  children: (
+                    <Autocomplete
+                      aria-label="Filtrar por processo"
+                      placeholder="Todos os processos"
+                      value={matter}
+                      onChange={setMatter}
+                      load={suggest('matter')}
+                    />
+                  ),
+                },
+              ]}
+              onClear={clearFilters}
+            />
           }
         />
-        <FilterChips
-          groups={groups}
-          value={filterValue}
-          onRemove={(key) => (key === 'situation' ? setSituation('') : setSender('all'))}
-        >
-          {matter && <Chip filter onRemove={() => setMatter(null)}>{`Processo: ${matter.label}`}</Chip>}
-        </FilterChips>
         {/* O total e, ao lado, quando a lista foi atualizada, com o Atualizar para conferir na hora. */}
         <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span>

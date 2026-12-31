@@ -8,7 +8,6 @@ import {
   EmptyState,
   EntityIcon,
   FilterButton,
-  FilterChips,
   Pagination,
   SearchBox,
   Table,
@@ -314,6 +313,10 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
             groups={filterGroups}
             value={list.filters}
             onApply={filter}
+            onClear={() => {
+              setSelected([]);
+              list.clear();
+            }}
           />
           <SearchBox
             autoComplete="off"
@@ -323,28 +326,10 @@ export function OfficesTab({ stats, onCreate }: { stats?: AccountsStats; onCreat
             minLength={2}
             onCommit={(value) => filter({ q: value })}
           />
-          {list.hasFilters && (
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => {
-                setSelected([]);
-                list.clear();
-              }}
-            >
-              Limpar filtros
-            </Button>
-          )}
           <div className="ml-auto">
             <CsvButton path="/superadmin/tenants/export.csv" query={query} name="escritorios" />
           </div>
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={filterGroups}
-          value={list.filters}
-          onRemove={(key) => filter({ [key]: null })}
-        />
         <BulkBar count={selected.length} onClear={() => setSelected([])}>
           {perms.canBilling && (
             <Button

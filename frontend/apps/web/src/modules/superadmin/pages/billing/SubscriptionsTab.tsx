@@ -5,14 +5,10 @@ import { officePath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
-  Button,
-  Checkbox,
-  Chip,
   copyText,
   Field,
   FilterButton,
-  FilterChips,
-  FilterSection,
+  FilterChecklist,
   FormModal,
   Pagination,
   RadioGroup,
@@ -84,27 +80,12 @@ const STATUS_GROUP: FilterGroup = {
   options: Object.entries(SUBSCRIPTION_STATUS_LABEL).map(([value, label]) => ({ value, label })),
 };
 type Act = 'plan' | 'billingType' | 'cancel' | 'reactivate' | 'sync' | 'unschedule' | 'abandon';
-/** Marcações do painel além dos grupos ("1" quando marcadas). */
+/** Marcações do filtro "Mostrar só" ("1" quando marcadas). */
 const FIELD_KEYS = ['scheduled', 'complimentary'] as const;
 const FLAG_LABEL: Record<(typeof FIELD_KEYS)[number], string> = {
   scheduled: 'Com mudança agendada',
   complimentary: 'Cortesia',
 };
-
-function subscriptionFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
-  return (
-    <FilterSection title="Mostrar só">
-      {FIELD_KEYS.map((key) => (
-        <Checkbox
-          key={key}
-          label={FLAG_LABEL[key]}
-          checked={draft[key] === '1'}
-          onCheckedChange={(checked) => set({ [key]: checked === true ? '1' : '' })}
-        />
-      ))}
-    </FilterSection>
-  );
-}
 
 /** Assinaturas comerciais dos escritórios, separadas por situação no menu lateral: plano, ciclo, valor e mudanças agendadas. */
 export function SubscriptionsTab() {
@@ -124,6 +105,9 @@ export function SubscriptionsTab() {
   const [act, setAct] = useState<{ s: SubRow; a: Act } | null>(null);
   const refresh = () => qc.invalidateQueries({ queryKey: ['sa', 'subscriptions'] });
   const listing = adminListing(q, f, { title: 'Nenhuma assinatura encontrada' });
+  const flags = FIELD_KEYS.filter((key) => f.values[key] === '1');
+  const setFlags = (next: string[]) =>
+    f.set(Object.fromEntries(FIELD_KEYS.map((key) => [key, next.includes(key) ? '1' : null])));
   const groups: FilterGroup[] = [
     {
       key: 'plan',
@@ -151,37 +135,35 @@ export function SubscriptionsTab() {
           <FilterButton
             title="Filtros das assinaturas"
             groups={groups}
-            fields={subscriptionFields}
-            fieldKeys={FIELD_KEYS}
             value={f.values}
             onApply={(next) => f.set(next)}
+            fields={[
+              {
+                key: 'flags',
+                title: 'Mostrar só',
+                value: flags.map((key) => FLAG_LABEL[key]).join(', '),
+                onClear: () => setFlags([]),
+                children: (
+                  <FilterChecklist
+                    label="Mostrar só"
+                    options={FIELD_KEYS.map((key) => ({ value: key, label: FLAG_LABEL[key] }))}
+                    value={flags}
+                    onChange={setFlags}
+                  />
+                ),
+              },
+            ]}
+            onClear={f.clear}
           />
           <SearchBox
             inputLabel="Buscar assinaturas"
             value={f.values.q}
             onCommit={(value) => f.set({ q: value })}
           />
-          {f.hasFilters && (
-            <Button variant="link" size="sm" onClick={f.clear}>
-              Limpar filtros
-            </Button>
-          )}
           <div className="ml-auto">
             <CsvButton path="/superadmin/subscriptions/export.csv" query={query} name="assinaturas" />
           </div>
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={groups}
-          value={f.values}
-          onRemove={(key) => f.set({ [key]: null })}
-        >
-          {FIELD_KEYS.filter((key) => f.values[key] === '1').map((key) => (
-            <Chip key={key} filter onRemove={() => f.set({ [key]: null })}>
-              {FLAG_LABEL[key]}
-            </Chip>
-          ))}
-        </FilterChips>
         <Table<SubRow>
           caption="Assinaturas"
           {...listing.table}

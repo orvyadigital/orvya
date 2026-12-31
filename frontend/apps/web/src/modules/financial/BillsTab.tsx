@@ -2,7 +2,6 @@ import {
   Dropdown,
   FilterButton,
   CircleIconButton,
-  FilterChips,
   SearchBox,
   Toolbar,
   type FilterGroup,
@@ -597,12 +596,6 @@ function IssuedBills({
         />
         <SearchBox inputLabel="Buscar faturas" value={q} onChange={(value) => setQ(value)} />
       </Toolbar>
-      <FilterChips
-        className="-mt-2 mb-4"
-        groups={BILL_GROUPS}
-        value={{ status }}
-        onRemove={() => setStatus('')}
-      />
       {list.data && list.data.count > 0 && (
         <TableCount>
           {plural(list.data.count, 'fatura', 'faturas')} · {formatBRL(list.data.totals.net)} líquido ·{' '}

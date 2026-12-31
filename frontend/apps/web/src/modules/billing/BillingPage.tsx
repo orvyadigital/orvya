@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FilterButton, FilterChips, SearchBox, type FilterGroup } from '@orvya/ui';
+import { FilterButton, SearchBox, type FilterGroup } from '@orvya/ui';
 import { collectCursorResults } from '@/lib/bulkSelection';
 import { BulkTable as Table } from '@/components/BulkTable';
 import { Link } from 'react-router-dom';
@@ -233,7 +233,6 @@ function Filters({
         />
         <SearchBox inputLabel="Buscar" value={q} onChange={(value) => setQ(value)} />
       </div>
-      <FilterChips className="mt-2" groups={groups} value={{ status }} onRemove={() => setStatus('')} />
     </div>
   );
 }

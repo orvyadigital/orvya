@@ -24,7 +24,6 @@ export function ReportMultiSelect({
   return (
     <Field label={label}>
       <MultiSelectFilter
-        immediate
         className="w-full justify-between"
         aria-label={`${label}: ${value.length ? `Selecionados (${value.length})` : 'Todos'}`}
         label={value.length ? 'Selecionados' : 'Todos'}

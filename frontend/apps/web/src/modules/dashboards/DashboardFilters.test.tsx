@@ -44,43 +44,35 @@ function Harness({ onChange, client }: { onChange: (next: DashboardFilterValue) 
   );
 }
 
-it('separa período e responsáveis em botões, aplica cada um e mostra os aplicados como etiquetas removíveis', async () => {
+it('mostra período e responsáveis lado a lado, aplica cada escolha na hora e tira pelo "×"', async () => {
   const onChange = vi.fn();
   render(<Harness onChange={onChange} />);
-  // Nada de seletor solto na barra: um botão por tipo de filtro, e o período padrão da tela não conta como filtro.
+  // Nada de seletor solto nem "Filtrar": um botão por filtro, e o período padrão da tela não conta como aplicado.
   expect(screen.queryByRole('combobox')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Filtrar' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Período' }));
-  let panel = screen.getByRole('dialog', { name: 'Filtros de teste: período' });
+  let panel = screen.getByRole('dialog', { name: 'Período' });
   expect(within(panel).getByRole('radio', { name: 'Esta semana' }).getAttribute('aria-checked')).toBe('true');
   fireEvent.click(within(panel).getByRole('radio', { name: 'Este mês' }));
-  expect(onChange).not.toHaveBeenCalled();
-  fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }));
   expect(onChange).toHaveBeenLastCalledWith({ period: 'month', people: [], client: null });
-  expect(screen.getByRole('button', { name: 'Período (1)' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Período: Este mês' }));
   fireEvent.click(screen.getByRole('button', { name: 'Responsáveis' }));
-  panel = screen.getByRole('dialog', { name: 'Filtros de teste: responsáveis' });
+  panel = screen.getByRole('dialog', { name: 'Responsáveis' });
   expect(within(panel).queryByRole('radiogroup')).toBeNull();
   fireEvent.click(within(panel).getByRole('button', { name: 'Mostrar opções' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Bruno Lima' }));
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Filtros de teste: responsáveis' })).getByRole('button', {
-      name: 'Aplicar',
-    }),
-  );
   expect(onChange).toHaveBeenLastCalledWith({
     period: 'month',
     people: [{ id: 'u2', label: 'Bruno Lima' }],
     client: null,
   });
-  expect(screen.getByRole('button', { name: 'Responsáveis (1)' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Remover Período: Este mês' }));
   expect(onChange).toHaveBeenLastCalledWith({
     period: 'week',
     people: [{ id: 'u2', label: 'Bruno Lima' }],
     client: null,
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Remover Responsável: Bruno Lima' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remover Responsáveis: Bruno Lima' }));
   expect(onChange).toHaveBeenLastCalledWith({ period: 'week', people: [], client: null });
 });
 
@@ -89,14 +81,9 @@ it('na visão geral, filtra só pelo cliente, sem botão de período', async () 
   render(<Harness onChange={onChange} client />);
   expect(screen.queryByRole('button', { name: 'Período' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Cliente' }));
-  const panel = screen.getByRole('dialog', { name: 'Filtros da visão geral: cliente' });
+  const panel = screen.getByRole('dialog', { name: 'Cliente' });
   fireEvent.click(within(panel).getByRole('button', { name: 'Mostrar opções' }));
   fireEvent.click(await screen.findByRole('option', { name: 'Ana Souza' }));
-  fireEvent.click(
-    within(screen.getByRole('dialog', { name: 'Filtros da visão geral: cliente' })).getByRole('button', {
-      name: 'Aplicar',
-    }),
-  );
   expect(onChange).toHaveBeenLastCalledWith({
     period: 'week',
     people: [],

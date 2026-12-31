@@ -1,17 +1,16 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { SelectSearchControl } from '@orvya/ui/shadcn/select';
 import { normalizeOption } from '@orvya/ui/shadcn/option-search';
 import { type Option } from './Form';
-import { FilterCheckboxGroup, FilterPanel } from './Popover';
+import { FilterCheckboxGroup } from './Popover';
 
 export interface MultiSelectFilterProps {
   label: string;
   title?: string;
   value: string[];
   options: Option[];
+  /** Recebe a seleção a cada caixa marcada ou desmarcada. */
   onChange: (value: string[]) => void;
-  /** Modo imediato para filtros da querystring; o padrão confirma com Aplicar. */
-  immediate?: boolean;
   icon?: ReactNode;
   className?: string;
   emptyLabel?: string;
@@ -24,7 +23,6 @@ export function MultiSelectFilter({
   value,
   options,
   onChange,
-  immediate,
   icon,
   className,
   emptyLabel = 'Nenhuma opção disponível.',
@@ -33,14 +31,6 @@ export function MultiSelectFilter({
   const [query, setQuery] = useState('');
   const id = useId();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(value);
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (open && !wasOpen.current) setDraft(value);
-    wasOpen.current = open;
-  }, [open, value]);
-  const selected = immediate ? value : draft;
-  const change = immediate ? onChange : setDraft;
   const close = () => {
     setOpen(false);
     setQuery('');
@@ -52,17 +42,6 @@ export function MultiSelectFilter({
     : value.length === 1
       ? (options.find((option) => option.value === value[0])?.label ?? '1 selecionado')
       : `${value.length} selecionados`;
-  // O mesmo grupo de caixas do painel de filtros, mais alto (a lista é o próprio filtro).
-  const section = (
-    <FilterCheckboxGroup
-      title={title}
-      options={visible}
-      selected={selected}
-      onChange={change}
-      listClassName="max-h-80 overflow-y-auto"
-      empty={options.length ? 'Nenhuma opção encontrada' : emptyLabel}
-    />
-  );
   return (
     <SelectSearchControl
       open={open}
@@ -101,19 +80,15 @@ export function MultiSelectFilter({
         },
       }}
     >
-      {immediate ? (
-        <div className="p-4">{section}</div>
-      ) : (
-        <FilterPanel
-          onCancel={close}
-          onApply={() => {
-            onChange(draft);
-            close();
-          }}
-        >
-          {section}
-        </FilterPanel>
-      )}
+      <div className="p-4">
+        <FilterCheckboxGroup
+          title={title}
+          options={visible}
+          selected={value}
+          onChange={onChange}
+          empty={options.length ? 'Nenhuma opção encontrada' : emptyLabel}
+        />
+      </div>
     </SelectSearchControl>
   );
 }

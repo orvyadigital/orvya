@@ -22,7 +22,6 @@ import {
   Button,
   Dropdown,
   FilterButton,
-  FilterChips,
   Icon,
   PageHeader,
   SearchBox,
@@ -283,7 +282,6 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
             />
           </div>
         </div>
-        <FilterChips groups={groups} value={chosen} onRemove={(key) => set({ [key]: null })} />
 
         {board.isError && !board.data ? (
           <ErrorCard error={board.error} onRetry={() => board.refetch()} />

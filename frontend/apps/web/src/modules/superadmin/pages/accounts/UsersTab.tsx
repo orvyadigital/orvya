@@ -6,10 +6,8 @@ import {
   Badge,
   BulkBar,
   Button,
-  Chip,
   EmptyState,
   FilterButton,
-  FilterChips,
   Pagination,
   SearchBox,
   Table,
@@ -212,6 +210,18 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
             groups={filterGroups}
             value={list.filters}
             onApply={filter}
+            fields={[
+              {
+                key: 'tenantId',
+                title: 'Escritório',
+                value: list.filters.tenantId ? tenantName || 'selecionado' : '',
+                onClear: () => list.setFilter({ tenantId: null, tenantName: null }),
+              },
+            ]}
+            onClear={() => {
+              setSelected([]);
+              list.clear();
+            }}
           />
           <SearchBox
             autoComplete="off"
@@ -221,35 +231,10 @@ export function UsersTab({ stats }: { stats?: AccountsStats }) {
             minLength={2}
             onCommit={(value) => filter({ q: value })}
           />
-          {list.hasFilters && (
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => {
-                setSelected([]);
-                list.clear();
-              }}
-            >
-              Limpar filtros
-            </Button>
-          )}
           <div className="ml-auto">
             <CsvButton path="/superadmin/users/export.csv" query={query} name="usuarios" />
           </div>
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={filterGroups}
-          value={list.filters}
-          onRemove={(key) => filter({ [key]: null })}
-        >
-          {list.filters.tenantId && (
-            <Chip
-              filter
-              onRemove={() => list.setFilter({ tenantId: null, tenantName: null })}
-            >{`Escritório: ${tenantName || 'selecionado'}`}</Chip>
-          )}
-        </FilterChips>
         <BulkBar count={selected.length} onClear={() => setSelected([])}>
           <Button
             size="sm"

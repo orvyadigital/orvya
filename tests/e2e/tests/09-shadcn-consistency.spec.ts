@@ -66,16 +66,15 @@ for (const width of [390, 768, 1366]) {
   });
 }
 
-test('menus e filtros abrem soltos do botão, sem seta, como os dropdowns do Astrea', async ({ page }) => {
+test('os menus abrem soltos do botão, sem seta, como os dropdowns do Astrea', async ({ page }) => {
   await page.goto('/dev/styleguide');
   const divider = await themeColor(page, '--divider');
-  const filter = page.locator('.page-toolbar').getByRole('button', { name: /Filtrar/ }).first();
   const menu = page.getByRole('button', { name: 'Menu', exact: true });
-  for (const trigger of [filter, menu]) {
+  for (const trigger of [menu]) {
     // Botões que abrem menus seguem a tipografia dos botões (sem caixa alta), mesmo com o data-slot do gatilho do Radix.
     await expect(trigger).toHaveCSS('text-transform', 'none');
     await trigger.click();
-    const panel = page.locator(trigger === menu ? '[data-slot="dropdown-menu-content"][data-state="open"]' : '[data-slot="popover-content"][data-state="open"]');
+    const panel = page.locator('[data-slot="dropdown-menu-content"][data-state="open"]');
     // Borda fina, 8 px de raio e a sombra dos menus do Astrea, sem seta apontando para o botão.
     await expect(panel).toHaveCSS('border-radius', '2px');
     await expect(panel).toHaveCSS('border-top-color', divider);
@@ -99,6 +98,28 @@ test('menus e filtros abrem soltos do botão, sem seta, como os dropdowns do Ast
     await page.keyboard.press('Escape');
     await expect(panel).not.toBeVisible();
   }
+});
+
+test('o Filtrar desliza a linha de filtros sob a barra, e cada filtro abre o próprio painel', async ({ page }) => {
+  await page.goto('/dev/styleguide');
+  const bar = page.locator('.page-toolbar').first();
+  const trigger = bar.getByRole('button', { name: 'Filtrar', exact: true });
+  const row = bar.locator('[data-filter-row]');
+  const closed = (await bar.boundingBox())!.height;
+  await expect(row).toHaveCSS('opacity', '0');
+  await trigger.click();
+  await expect(row).toHaveCSS('opacity', '1');
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBeGreaterThan(closed + 30);
+  await row.getByRole('button').first().click();
+  const panel = page.locator('[data-popover][data-state="open"]');
+  await expect(panel).toHaveCSS('border-radius', '16px');
+  await expect(panel.locator('[data-filter-field]')).toHaveCSS('width', '350px');
+  // As opções aparecem inteiras, sem rolagem.
+  expect(await panel.evaluate((node) => node.scrollHeight <= node.clientHeight)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(panel).not.toBeVisible();
+  await trigger.click();
+  await expect.poll(async () => (await bar.boundingBox())!.height).toBe(closed);
 });
 
 for (const side of ['bottom', 'top'] as const) {

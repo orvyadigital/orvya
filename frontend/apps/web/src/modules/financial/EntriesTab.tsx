@@ -14,7 +14,6 @@ import {
   Badge,
   EmptyState,
   FilterButton,
-  FilterChips,
   CircleIconButton,
   Kpi,
   KpiRow,
@@ -123,7 +122,7 @@ export default function EntriesTab() {
       api.get<EntriesPage>('/financial/entries', { ...filters, ...page }, { signal }),
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ['financial'] });
-  // Os filtros da página num só botão (`FilterButton`), aplicados juntos e mostrados como etiquetas removíveis.
+  // Os filtros da página na linha que o "Filtrar" abre (`FilterButton`), cada um aplicado na hora.
   const filterGroups: FilterGroup[] = [
     {
       key: 'accountId',
@@ -232,11 +231,6 @@ export default function EntriesTab() {
         />
         <SearchBox inputLabel="Buscar lançamentos" value={q} onChange={(value) => setQ(value)} />
       </div>
-      <FilterChips
-        groups={filterGroups}
-        value={filterValues}
-        onRemove={(key) => applyFilters({ ...filterValues, [key]: '' })}
-      />
       {first && (
         <KpiRow label="Totais do período">
           {accounts.isError ? (

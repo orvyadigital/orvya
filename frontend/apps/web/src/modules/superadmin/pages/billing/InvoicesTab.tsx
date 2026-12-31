@@ -6,18 +6,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import {
   Icon,
-  activeFilters,
   Autocomplete,
   Badge,
   Banner,
-  Button,
-  Chip,
   CopyButton,
   DateInput,
   Field,
   FilterButton,
-  FilterChips,
-  FilterSection,
+  FilterPeriod,
   FormModal,
   CircleIconButton,
   Kpi,
@@ -85,8 +81,6 @@ const DEFAULTS = {
 };
 /** A situação fica no menu lateral, não nos filtros: "Limpar filtros" a mantém. */
 const KEEP = ['status'];
-/** Campos do painel além dos grupos: escritório (com o nome para a etiqueta) e os períodos de vencimento e pagamento. */
-const FIELD_KEYS = ['tenantId', 'tenantLabel', 'dueFrom', 'dueTo', 'paidFrom', 'paidTo'] as const;
 
 /** Menu lateral: situações de uma vez (as antigas "Em aberto" e "Pagas") e cada situação do provedor. */
 const STATUS_GROUP: FilterGroup = {
@@ -113,59 +107,6 @@ const GROUPS: FilterGroup[] = [
     options: Object.entries(INVOICE_KIND_LABEL).map(([value, label]) => ({ value, label })),
   },
 ];
-
-/** Escritório e períodos no painel único de filtros das cobranças. */
-function invoiceFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
-  return (
-    <>
-      <FilterSection title="Escritório">
-        <Autocomplete
-          aria-label="Escritório"
-          placeholder="Todos"
-          value={
-            draft.tenantId
-              ? { id: draft.tenantId, label: draft.tenantLabel || 'Escritório selecionado' }
-              : null
-          }
-          onChange={(o) => set({ tenantId: o?.id ?? '', tenantLabel: o?.label ?? '' })}
-          load={loadTenants}
-        />
-      </FilterSection>
-      <FilterSection title="Vencimento">
-        <div className="grid grid-cols-2 gap-2">
-          <DateInput
-            aria-label="Vencimento a partir de"
-            placeholder="De"
-            value={draft.dueFrom || null}
-            onChange={(v) => set({ dueFrom: v ?? '' })}
-          />
-          <DateInput
-            aria-label="Vencimento até"
-            placeholder="Até"
-            value={draft.dueTo || null}
-            onChange={(v) => set({ dueTo: v ?? '' })}
-          />
-        </div>
-      </FilterSection>
-      <FilterSection title="Pagamento">
-        <div className="grid grid-cols-2 gap-2">
-          <DateInput
-            aria-label="Pagamento a partir de"
-            placeholder="De"
-            value={draft.paidFrom || null}
-            onChange={(v) => set({ paidFrom: v ?? '' })}
-          />
-          <DateInput
-            aria-label="Pagamento até"
-            placeholder="Até"
-            value={draft.paidTo || null}
-            onChange={(v) => set({ paidTo: v ?? '' })}
-          />
-        </div>
-      </FilterSection>
-    </>
-  );
-}
 
 type InvoicePage = AdminPage<Invoice> & {
   totals?: { gross: string; paid: string; open: string };
@@ -205,8 +146,6 @@ export function InvoicesTab() {
   });
   const due = periodText(f.values.dueFrom, f.values.dueTo);
   const paid = periodText(f.values.paidFrom, f.values.paidTo);
-  const applied =
-    activeFilters(GROUPS, f.values).length + [f.values.tenantId, due, paid].filter(Boolean).length;
 
   return (
     <>
@@ -230,48 +169,68 @@ export function InvoicesTab() {
           <FilterButton
             title="Filtros das cobranças"
             groups={GROUPS}
-            fields={invoiceFields}
-            fieldKeys={FIELD_KEYS}
             value={f.values}
-            count={applied}
             onApply={(next) => f.set(next)}
+            fields={[
+              {
+                key: 'tenantId',
+                title: 'Escritório',
+                value: f.values.tenantId ? tenantLabel || 'escritório selecionado' : '',
+                onClear: () => f.set({ tenantId: null, tenantLabel: null }),
+                children: (
+                  <Autocomplete
+                    aria-label="Escritório"
+                    placeholder="Todos"
+                    value={
+                      f.values.tenantId
+                        ? { id: f.values.tenantId, label: tenantLabel || 'Escritório selecionado' }
+                        : null
+                    }
+                    onChange={(o) => f.set({ tenantId: o?.id, tenantLabel: o?.label })}
+                    load={loadTenants}
+                  />
+                ),
+              },
+              {
+                key: 'due',
+                title: 'Vencimento',
+                value: due,
+                onClear: () => f.set({ dueFrom: null, dueTo: null }),
+                children: (
+                  <FilterPeriod
+                    label="Vencimento"
+                    from={f.values.dueFrom || null}
+                    to={f.values.dueTo || null}
+                    onChange={({ from, to }) => f.set({ dueFrom: from, dueTo: to })}
+                  />
+                ),
+              },
+              {
+                key: 'paid',
+                title: 'Pagamento',
+                value: paid,
+                onClear: () => f.set({ paidFrom: null, paidTo: null }),
+                children: (
+                  <FilterPeriod
+                    label="Pagamento"
+                    from={f.values.paidFrom || null}
+                    to={f.values.paidTo || null}
+                    onChange={({ from, to }) => f.set({ paidFrom: from, paidTo: to })}
+                  />
+                ),
+              },
+            ]}
+            onClear={f.clear}
           />
           <SearchBox
             inputLabel="Buscar cobranças"
             value={f.values.q}
             onCommit={(value) => f.set({ q: value })}
           />
-          {f.hasFilters && (
-            <Button variant="link" size="sm" onClick={f.clear}>
-              Limpar filtros
-            </Button>
-          )}
           <div className="ml-auto">
             <CsvButton path="/superadmin/invoices/export.csv" query={query} name="cobrancas" />
           </div>
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={GROUPS}
-          value={f.values}
-          onRemove={(key) => f.set({ [key]: null })}
-        >
-          {f.values.tenantId && (
-            <Chip
-              filter
-              onRemove={() => f.set({ tenantId: null, tenantLabel: null })}
-            >{`Escritório: ${tenantLabel || 'escritório selecionado'}`}</Chip>
-          )}
-          {due && (
-            <Chip filter onRemove={() => f.set({ dueFrom: null, dueTo: null })}>{`Vencimento: ${due}`}</Chip>
-          )}
-          {paid && (
-            <Chip
-              filter
-              onRemove={() => f.set({ paidFrom: null, paidTo: null })}
-            >{`Pagamento: ${paid}`}</Chip>
-          )}
-        </FilterChips>
         {t && (
           <KpiRow label="Totais das cobranças filtradas" className="mb-5">
             <Kpi label="Total bruto" value={money(t.gross)} />

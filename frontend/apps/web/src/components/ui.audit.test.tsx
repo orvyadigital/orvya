@@ -10,7 +10,7 @@ afterEach(() => {
 });
 
 describe('contratos compartilhados da interface', () => {
-  it('o filtro só publica a seleção ao aplicar e descarta o rascunho ao cancelar', () => {
+  it('o filtro de seleção múltipla publica cada escolha na hora, sem Cancelar nem Aplicar', () => {
     const change = vi.fn();
     render(
       <MultiSelectFilter
@@ -24,21 +24,14 @@ describe('contratos compartilhados da interface', () => {
     expect(document.activeElement).toBe(screen.getByRole('combobox', { name: /^Pessoas: / }));
     fireEvent.change(document.activeElement!, { target: { value: 'ana' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }));
-    expect(change).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(screen.getByRole('combobox', { name: /^Pessoas: / }));
-    expect(screen.getByRole('checkbox', { name: 'Ana' }).getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Ana' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     expect(change).toHaveBeenCalledWith(['ana']);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull();
   });
 
-  it('o modo imediato preserva valores fora das opções visíveis', () => {
+  it('a seleção preserva valores fora das opções visíveis', () => {
     const change = vi.fn();
     render(
       <MultiSelectFilter
-        immediate
         label="Status"
         value={['outra-pagina']}
         options={[{ value: 'ativo', label: 'Ativo' }]}

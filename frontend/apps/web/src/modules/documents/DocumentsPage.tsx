@@ -13,14 +13,10 @@ import {
   Autocomplete,
   BulkBar,
   Button,
-  Chip,
-  DateInput,
   Dropdown,
   EmptyState,
   FilterButton,
-  FilterChips,
-  FilterPanel,
-  FilterSection,
+  FilterPeriod,
   Modal,
   PageHeader,
   Pagination,
@@ -63,97 +59,6 @@ const KIND_OPTIONS = Object.entries(DOCUMENT_KIND_LABEL).map(([value, label]) =>
 /** "de 01/11/2026 a 30/11/2026", "a partir de …" ou "até …". */
 const periodText = (from: string | null, to: string | null) =>
   from && to ? `de ${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : `até ${date(to)}`;
-
-interface DocumentFilters {
-  period: 'created' | 'updated';
-  from: string | null;
-  to: string | null;
-  responsibleId: string;
-  client: AcOption | null;
-  matter: AcOption | null;
-  kind: string;
-}
-
-/** Painel único dos filtros dos documentos: período, responsável, cliente, processo ou atendimento e origem, aplicados juntos. */
-function DocumentFiltersPanel({
-  value,
-  members,
-  onApply,
-  onCancel,
-}: {
-  value: DocumentFilters;
-  members: { value: string; label: string }[];
-  onApply: (next: DocumentFilters) => void;
-  onCancel: () => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const set = (patch: Partial<DocumentFilters>) => setDraft((current) => ({ ...current, ...patch }));
-  return (
-    <FilterPanel className="w-[600px]" onCancel={onCancel} onApply={() => onApply(draft)}>
-      <FilterSection title="Período">
-        <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
-          <Select
-            aria-label="Tipo de período"
-            value={draft.period}
-            onChange={(e) => set({ period: e.target.value as DocumentFilters['period'] })}
-            options={[
-              { value: 'created', label: 'Criados entre' },
-              { value: 'updated', label: 'Atualizados entre' },
-            ]}
-          />
-          <DateInput
-            aria-label="Data inicial"
-            placeholder="De"
-            value={draft.from}
-            onChange={(from) => set({ from })}
-          />
-          <DateInput
-            aria-label="Data final"
-            placeholder="Até"
-            value={draft.to}
-            onChange={(to) => set({ to })}
-          />
-        </div>
-      </FilterSection>
-      <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
-        <FilterSection title="Responsável">
-          <Select
-            aria-label="Responsável"
-            value={draft.responsibleId}
-            onChange={(e) => set({ responsibleId: e.target.value })}
-            options={[{ value: '', label: 'Todos os responsáveis' }, ...members]}
-          />
-        </FilterSection>
-        <FilterSection title="Cliente">
-          <Autocomplete
-            aria-label="Filtrar por cliente"
-            placeholder="Todos os clientes"
-            value={draft.client}
-            onChange={(client) => set({ client })}
-            load={suggest('contact')}
-          />
-        </FilterSection>
-        <FilterSection title="Processo ou atendimento">
-          <Autocomplete
-            aria-label="Filtrar por processo ou atendimento"
-            placeholder="Todos"
-            value={draft.matter}
-            onChange={(matter) => set({ matter })}
-            load={suggest('matter-or-consultation')}
-          />
-        </FilterSection>
-        <FilterSection title="Origem">
-          <Select
-            aria-label="Origem"
-            value={draft.kind}
-            onChange={(e) => set({ kind: e.target.value })}
-            options={[{ value: '', label: 'Todas as origens' }, ...KIND_OPTIONS]}
-          />
-        </FilterSection>
-      </div>
-    </FilterPanel>
-  );
-}
 
 /** Documentos (doc 01 §3.15): lista com filtros, download, edição e exclusão. */
 export default function DocumentsPage() {
@@ -547,26 +452,96 @@ export default function DocumentsPage() {
               <>
                 <FilterButton
                   title="Filtros dos documentos"
-                  count={[kind, responsibleId, client, matter, from || to].filter(Boolean).length}
-                >
-                  {(close) => (
-                    <DocumentFiltersPanel
-                      value={{ period, from, to, responsibleId, client, matter, kind }}
-                      members={memberOptions}
-                      onCancel={close}
-                      onApply={(next) => {
-                        setPeriod(next.period);
-                        setFrom(next.from);
-                        setTo(next.to);
-                        setResponsibleId(next.responsibleId);
-                        setClient(next.client);
-                        setMatter(next.matter);
-                        setKind(next.kind);
-                        close();
-                      }}
-                    />
-                  )}
-                </FilterButton>
+                  groups={[
+                    {
+                      key: 'responsibleId',
+                      title: 'Responsável',
+                      allLabel: 'Todos os responsáveis',
+                      options: memberOptions,
+                    },
+                    { key: 'kind', title: 'Origem', allLabel: 'Todas as origens', options: KIND_OPTIONS },
+                  ]}
+                  value={{ responsibleId, kind }}
+                  onApply={(next) => {
+                    setResponsibleId(next.responsibleId);
+                    setKind(next.kind);
+                  }}
+                  fields={[
+                    {
+                      key: 'period',
+                      title: 'Período',
+                      value:
+                        from || to
+                          ? `${period === 'created' ? 'criados' : 'atualizados'} ${periodText(from, to)}`
+                          : '',
+                      onClear: () => {
+                        setFrom(null);
+                        setTo(null);
+                      },
+                      children: (
+                        <>
+                          <Select
+                            aria-label="Tipo de período"
+                            value={period}
+                            onChange={(e) => setPeriod(e.target.value as typeof period)}
+                            options={[
+                              { value: 'created', label: 'Criados entre' },
+                              { value: 'updated', label: 'Atualizados entre' },
+                            ]}
+                          />
+                          <FilterPeriod
+                            label="Período"
+                            from={from}
+                            to={to}
+                            onChange={(next) => {
+                              setFrom(next.from);
+                              setTo(next.to);
+                            }}
+                          />
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'client',
+                      title: 'Cliente',
+                      value: client?.label,
+                      onClear: () => setClient(null),
+                      children: (
+                        <Autocomplete
+                          aria-label="Filtrar por cliente"
+                          placeholder="Todos os clientes"
+                          value={client}
+                          onChange={setClient}
+                          load={suggest('contact')}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'matter',
+                      title: 'Processo ou atendimento',
+                      value: matter?.label,
+                      onClear: () => setMatter(null),
+                      children: (
+                        <Autocomplete
+                          aria-label="Filtrar por processo ou atendimento"
+                          placeholder="Todos"
+                          value={matter}
+                          onChange={setMatter}
+                          load={suggest('matter-or-consultation')}
+                        />
+                      ),
+                    },
+                  ]}
+                  onClear={() => {
+                    setQ('');
+                    setKind('');
+                    setResponsibleId('');
+                    setClient(null);
+                    setMatter(null);
+                    setFrom(null);
+                    setTo(null);
+                  }}
+                />
                 <Select
                   aria-label="Ordenação por edição"
                   value={sort}
@@ -576,48 +551,9 @@ export default function DocumentsPage() {
                     { value: 'UPDATED_ASC', label: 'Última edição: mais antigos' },
                   ]}
                 />
-                {hasFilters && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => (
-                      setQ(''),
-                      setKind(''),
-                      setResponsibleId(''),
-                      setClient(null),
-                      setMatter(null),
-                      setFrom(null),
-                      setTo(null)
-                    )}
-                  >
-                    Limpar filtros
-                  </Button>
-                )}
               </>
             }
           />
-          <FilterChips
-            groups={[
-              { key: 'responsibleId', title: 'Responsável', options: memberOptions },
-              { key: 'kind', title: 'Origem', options: KIND_OPTIONS },
-            ]}
-            value={{ responsibleId, kind }}
-            onRemove={(key) => (key === 'kind' ? setKind('') : setResponsibleId(''))}
-          >
-            {(from || to) && (
-              <Chip
-                filter
-                onRemove={() => (setFrom(null), setTo(null))}
-              >{`${period === 'created' ? 'Criados' : 'Atualizados'} ${periodText(from, to)}`}</Chip>
-            )}
-            {client && <Chip filter onRemove={() => setClient(null)}>{`Cliente: ${client.label}`}</Chip>}
-            {matter && (
-              <Chip
-                filter
-                onRemove={() => setMatter(null)}
-              >{`${matter.kind === 'CONSULTATION' ? 'Atendimento' : 'Processo'}: ${matter.label}`}</Chip>
-            )}
-          </FilterChips>
           {/* O total só com busca ou filtro; sem eles, a paginação já mostra o total. */}
           {hasFilters && !list.isLoading && !list.isError && <TableCount>{docs(total)}</TableCount>}
           <BulkBar

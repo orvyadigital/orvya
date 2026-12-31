@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom';
 import {
-  Button,
   Card,
   EmptyState,
   FilterButton,
-  FilterChips,
   SearchBox,
   Table,
   Toolbar,
@@ -177,6 +175,7 @@ export default function BoardPage() {
                   groups={groups}
                   value={{ state, group }}
                   onApply={(next) => f.set({ state: next.state || null, group: next.group || null })}
+                  onClear={() => f.set({ q: null, state: null, group: null })}
                 />
                 <SearchBox
                   inputLabel="Buscar integração"
@@ -184,22 +183,7 @@ export default function BoardPage() {
                   value={search}
                   onChange={(value) => f.set({ q: value })}
                 />
-                {filtered && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => f.set({ q: null, state: null, group: null })}
-                  >
-                    Limpar filtros
-                  </Button>
-                )}
               </Toolbar>
-              <FilterChips
-                className="-mt-2 mb-4"
-                groups={groups}
-                value={{ state, group }}
-                onRemove={(key) => f.set({ [key]: null })}
-              />
             </div>
             <Table
               caption="Integrações"

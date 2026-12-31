@@ -278,14 +278,14 @@ export function pageTab(page: Page, section: string, name: RegExp | string) {
   return page.getByRole('tablist', { name: section, exact: true }).getByRole('tab', { name });
 }
 
-/**
- * Filtros de uma listagem do painel: o botão único "Filtrar" abre o painel, escolhe a opção do grupo e aplica.
- */
-export async function applyFilter(page: Page, panel: string, option: RegExp | string) {
-  await page.getByRole('button', { name: /^Filtrar/ }).click();
-  const dialog = page.getByRole('dialog', { name: panel, exact: true });
+/** Filtro de uma listagem: abre a linha no "Filtrar" (com filtro aplicado, já aberta) e escolhe a opção, que vale na hora. */
+export async function applyFilter(page: Page, filter: string, option: RegExp | string) {
+  const trigger = page.getByRole('button', { name: /^(Filtrar|Filtros? \(\d+\))$/ });
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  await page.getByRole('button', { name: new RegExp(`^${filter}(:|$)`) }).click();
+  const dialog = page.getByRole('dialog', { name: filter, exact: true });
   await dialog.getByRole('radio', { name: option }).click();
-  await dialog.getByRole('button', { name: 'Aplicar', exact: true }).click();
+  await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 }
 

@@ -8,7 +8,6 @@ import {
   Button,
   Field,
   FilterButton,
-  FilterChips,
   FormModal,
   Pagination,
   Select,
@@ -397,12 +396,6 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
             </Button>
           )}
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={ITEM_GROUPS}
-          value={f.values}
-          onRemove={(key) => f.set({ [key]: null })}
-        />
         <Table<Item>
           caption="Divergências encontradas"
           {...listing.table}

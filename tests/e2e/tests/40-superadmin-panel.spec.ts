@@ -89,8 +89,8 @@ test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com 
   await pickSection(page, 'Situação', /^Suspensos/);
   await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
   await expect(page.getByRole('link', { name: T.name })).toHaveCount(0);
-  // "Limpar filtros" tira a busca e mantém a situação escolhida nas fichas; "Todas as situações" a tira.
-  await page.getByRole('button', { name: 'Limpar filtros' }).first().click();
+  // Limpar a busca mantém a situação escolhida nas fichas; "Todas as situações" a tira.
+  await page.getByPlaceholder(/Nome, CPF\/CNPJ/).fill('');
   await expect(page).not.toHaveURL(/[?&]q=/);
   await expect(page).toHaveURL(/[?&]status=SUSPENDED/);
   await pickSection(page, 'Situação', 'Todas as situações');

@@ -38,7 +38,6 @@ import {
   EntityIcon,
   ErrorState,
   FilterButton,
-  FilterChips,
   FormModal,
   FormSection,
   PeriodNav,
@@ -224,12 +223,7 @@ export default function StyleguidePage() {
             value={search}
             onChange={setSearch}
           />
-          <FilterChips
-            groups={FILTER_GROUPS}
-            value={listFilters}
-            onRemove={(key) => setListFilters((current) => ({ ...current, [key]: '' }))}
-          />
-          {/* Barra das listagens: os filtros da página num só botão (FilterButton), antes da busca de largura fixa. */}
+          {/* Barra das listagens: o "Filtrar" (FilterButton), que desliza a linha de filtros, antes da busca de largura fixa. */}
           <SearchField
             inputLabel="Pesquisar exemplos"
             value={search}
@@ -463,7 +457,6 @@ export default function StyleguidePage() {
           {/* Seleção múltipla dentro de um painel ou formulário (como nos filtros dos relatórios), nunca como filtro solto. */}
           <Field label="Categorias">
             <MultiSelectFilter
-              immediate
               className="w-full justify-between"
               label={filters.length ? `Selecionadas (${filters.length})` : 'Todas'}
               title="Categorias"

@@ -377,9 +377,10 @@ describe('ODSign › Envelopes', () => {
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
-    // A situação faz o papel das pastas: escolhida no filtro, com o total de cada uma, vai para o endereço e vira etiqueta.
+    // A situação faz o papel das pastas: escolhida no filtro, com o total de cada uma, vai para o endereço.
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
-    const panel = await screen.findByRole('dialog', { name: 'Filtros dos envelopes' });
+    fireEvent.click(screen.getByRole('button', { name: 'Situação' }));
+    const panel = await screen.findByRole('dialog', { name: 'Situação' });
     for (const name of [
       'Todas (5)',
       'Em curso (2)',
@@ -391,16 +392,17 @@ describe('ODSign › Envelopes', () => {
       expect(await within(panel).findByRole('radio', { name }), name).toBeTruthy();
     }
     // Só os filtros que importam: situação, enviados por mim e processo (sem período, estado em várias escolhas ou contato).
-    expect(within(panel).getByRole('checkbox', { name: 'Enviados por mim' })).toBeTruthy();
-    expect(within(panel).getByRole('combobox', { name: 'Filtrar por processo' })).toBeTruthy();
-    expect(within(panel).queryByRole('radiogroup', { name: 'Última alteração' })).toBeNull();
-    expect(within(panel).queryByRole('combobox', { name: 'Filtrar por contato' })).toBeNull();
+    const row = screen.getByRole('group', { name: 'Filtros dos envelopes' });
+    expect(
+      within(row)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Situação', 'Remetente', 'Processo']);
     fireEvent.click(within(panel).getByRole('radio', { name: 'Concluídos (1)' }));
-    fireEvent.click(within(panel).getByRole('button', { name: 'Aplicar' }));
     await waitFor(() => expect(listQuery(get)).toMatchObject({ folder: 'completed', period: 'all' }));
     expect(router.state.location.search).toBe('?situacao=completed');
     expect(await screen.findByText('Situação: Concluídos')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Filtrar (1)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filtro (1)' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
     await waitFor(() => expect(listQuery(get)).toMatchObject({ folder: 'all' }));
     expect(router.state.location.search).toBe('');

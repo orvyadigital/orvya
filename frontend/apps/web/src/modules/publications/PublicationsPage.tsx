@@ -15,7 +15,8 @@ import {
   Button,
   EmptyState,
   FilterButton,
-  FilterChips,
+  FilterChoice,
+  FilterItems,
   CircleIconButton,
   IconButton,
   type IconName,
@@ -308,17 +309,7 @@ export default function PublicationsPage() {
 
   const c = counts.data;
   // Situação no próprio botão (o título é a situação ativa), com as contagens da aba aberta.
-  const statusGroups: FilterGroup[] = [
-    {
-      key: 'status',
-      title: 'Situação',
-      options: STATUSES.map(({ key, label }) => ({
-        value: key === 'RECEIVED' ? '' : key,
-        label,
-        count: c?.[key],
-      })),
-    },
-  ];
+  const statusOptions = STATUSES.map(({ key, label }) => ({ value: key, label, count: c?.[key] }));
   const statusLabel = STATUSES.find(({ key }) => key === status)?.label ?? 'Recebidas';
   const periodValue = { period: period === 'all' ? '' : period };
   const total = (x?: PublicationCounts) => (x ? x.RECEIVED + x.ASSIGNED + x.REJECTED : 0);
@@ -371,8 +362,8 @@ export default function PublicationsPage() {
       )}
       {captain.visible && captain.status?.triagePaused && (
         <Banner tone="warning">
-          A triagem automática parou até o dia 1º: acabaram os créditos do {ia} que ela pode usar no mês.
-          As publicações chegam sem urgência, resumo nem prazo sugerido, inclusive as urgentes.
+          A triagem automática parou até o dia 1º: acabaram os créditos do {ia} que ela pode usar no mês. As
+          publicações chegam sem urgência, resumo nem prazo sugerido, inclusive as urgentes.
           {captain.usable && ' Para analisar uma delas, abra-a e use «Resumir e sugerir prazo».'}
         </Banner>
       )}
@@ -420,21 +411,23 @@ export default function PublicationsPage() {
                 />
                 {/* A busca vale ao parar de digitar, no Enter, ao sair do campo e ao limpar, como nas demais listagens. */}
                 <SearchBox inputLabel="Pesquisar publicações" value={term} onCommit={setTerm} />
-                <FilterButton
-                  label={statusLabel}
-                  title="Situação das publicações"
-                  groups={statusGroups}
-                  value={{ status: status === 'RECEIVED' ? '' : status }}
-                  count={0}
-                  onApply={(next) => setStatus((next.status || 'RECEIVED') as PublicationStatus)}
+                <FilterItems
+                  fields={[
+                    {
+                      key: 'status',
+                      title: statusLabel,
+                      children: (
+                        <FilterChoice
+                          label="Situação das publicações"
+                          options={statusOptions}
+                          value={status}
+                          onChange={(next) => setStatus(next as PublicationStatus)}
+                        />
+                      ),
+                    },
+                  ]}
                 />
               </Toolbar>
-              <FilterChips
-                className="-mt-2 mb-2"
-                groups={PERIOD_GROUPS}
-                value={periodValue}
-                onRemove={() => setPeriod('all')}
-              />
               {list.isLoading ? (
                 <Skeleton count={3} height={120} />
               ) : list.isError ? (

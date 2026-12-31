@@ -11,15 +11,12 @@ import {
   Button,
   Dropdown,
   EmptyState,
-  Field,
   FilterButton,
-  FilterPanel,
   Icon,
   CircleIconButton,
   IconButton,
   REFRESH_BUTTON,
   Pagination,
-  Select,
   Sub,
   Table,
   TableCount,
@@ -1139,7 +1136,7 @@ export function ChargesList({
   );
 }
 
-/** Filtros das cobranças no botão único da página ("Filtrar (n)"), com o painel próprio de campos. */
+/** Filtros das cobranças na linha que o "Filtrar" abre. A origem só existe com a Efí. */
 function ListFiltersButton({
   value,
   onChange,
@@ -1151,108 +1148,53 @@ function ListFiltersButton({
   billingTypes: readonly string[];
   sources: boolean;
 }) {
-  const active = [
-    value.status,
-    value.billingType,
-    value.period !== 'all' ? value.period : '',
-    sources ? value.source : '',
-  ].filter(Boolean).length;
   return (
-    <FilterButton title="Filtros das cobranças" count={active}>
-      {(close) => (
-        <ListFiltersPanel
-          value={value}
-          active={active}
-          billingTypes={billingTypes}
-          sources={sources}
-          onCancel={close}
-          onApply={(next) => {
-            onChange(next);
-            close();
-          }}
-        />
-      )}
-    </FilterButton>
-  );
-}
-
-function ListFiltersPanel({
-  value,
-  active,
-  onApply,
-  onCancel,
-  billingTypes,
-  sources,
-}: {
-  value: ListFilters;
-  active: number;
-  onApply: (f: ListFilters) => void;
-  onCancel: () => void;
-  billingTypes: readonly string[];
-  sources: boolean;
-}) {
-  const [draft, setDraft] = useState(value);
-  return (
-    <FilterPanel className="w-[560px]" onCancel={onCancel} onApply={() => onApply(draft)}>
-      <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
-        <Field label="Situação" htmlFor="chf-status">
-          <Select
-            id="chf-status"
-            value={draft.status}
-            onChange={(e) => setDraft({ ...draft, status: e.target.value as ListFilters['status'] })}
-            options={[
-              { value: '', label: 'Todas as situações' },
-              ...CHARGE_GROUPS.map((g) => ({ value: g, label: CHARGE_GROUP_LABEL[g] })),
-              { value: 'OTHER', label: 'Estornadas e outras' },
-            ]}
-          />
-        </Field>
-        <Field label="Forma de pagamento" htmlFor="chf-type">
-          <Select
-            id="chf-type"
-            value={draft.billingType}
-            onChange={(e) => setDraft({ ...draft, billingType: e.target.value })}
-            options={[
-              { value: '', label: 'Todas as formas' },
-              ...billingTypes.map((t) => ({ value: t, label: CHARGE_BILLING_TYPE_LABEL[t] })),
-            ]}
-          />
-        </Field>
-        <Field label="Vencimento" htmlFor="chf-period">
-          <Select
-            id="chf-period"
-            value={draft.period}
-            onChange={(e) => setDraft({ ...draft, period: e.target.value as ChargePeriod })}
-            options={(Object.keys(PERIOD_LABEL) as ChargePeriod[]).map((p) => ({
-              value: p,
-              label: PERIOD_LABEL[p],
-            }))}
-          />
-        </Field>
-        {sources && (
-          <Field label="Origem" htmlFor="chf-source">
-            <Select
-              id="chf-source"
-              value={draft.source}
-              onChange={(e) => setDraft({ ...draft, source: e.target.value as ListFilters['source'] })}
-              options={[
-                { value: '', label: 'Todas as origens' },
-                ...CHARGE_SOURCES.map((s) => ({ value: s, label: CHARGE_SOURCE_LABEL[s] })),
-              ]}
-            />
-          </Field>
-        )}
-      </div>
-      {active > 0 && (
-        <Button
-          variant="link"
-          size="sm"
-          className="self-start px-0"
-          onClick={() => onApply(EMPTY_LIST_FILTERS)}
-        >
-          Limpar filtros
-        </Button>
-      )}
-    </FilterPanel>
+    <FilterButton
+      title="Filtros das cobranças"
+      groups={[
+        {
+          key: 'status',
+          title: 'Situação',
+          allLabel: 'Todas as situações',
+          options: [
+            ...CHARGE_GROUPS.map((g) => ({ value: g, label: CHARGE_GROUP_LABEL[g] })),
+            { value: 'OTHER', label: 'Estornadas e outras' },
+          ],
+        },
+        {
+          key: 'billingType',
+          title: 'Forma de pagamento',
+          allLabel: 'Todas as formas',
+          options: billingTypes.map((t) => ({ value: t, label: CHARGE_BILLING_TYPE_LABEL[t] })),
+        },
+        {
+          key: 'period',
+          title: 'Vencimento',
+          options: (Object.keys(PERIOD_LABEL) as ChargePeriod[]).map((p) => ({
+            value: p === EMPTY_LIST_FILTERS.period ? '' : p,
+            label: PERIOD_LABEL[p],
+          })),
+        },
+        ...(sources
+          ? [
+              {
+                key: 'source',
+                title: 'Origem',
+                allLabel: 'Todas as origens',
+                options: CHARGE_SOURCES.map((s) => ({ value: s, label: CHARGE_SOURCE_LABEL[s] })),
+              },
+            ]
+          : []),
+      ]}
+      value={{ ...value, period: value.period === EMPTY_LIST_FILTERS.period ? '' : value.period }}
+      onApply={(next) =>
+        onChange({
+          status: next.status as ListFilters['status'],
+          billingType: next.billingType,
+          period: (next.period || EMPTY_LIST_FILTERS.period) as ChargePeriod,
+          source: sources ? (next.source as ListFilters['source']) : value.source,
+        })
+      }
+    />
   );
 }

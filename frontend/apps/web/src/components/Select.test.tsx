@@ -195,17 +195,25 @@ describe('Select com o controle nativo, a lista do design system e o contrato de
 
   it('dentro dos filtros, o seletor é o próprio <select> do painel', async () => {
     render(
-      <FilterButton title="Filtros da página">
-        {() => (
-          <Field label="Tipo">
-            <Select options={options} />
-          </Field>
-        )}
-      </FilterButton>,
+      <FilterButton
+        title="Filtros da página"
+        fields={[
+          {
+            key: 'type',
+            title: 'Tipo de item',
+            children: (
+              <Field label="Tipo">
+                <Select options={options} />
+              </Field>
+            ),
+          },
+        ]}
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tipo de item' }));
     const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Tipo' });
-    expect(screen.getByRole('dialog', { name: 'Filtros da página' }).contains(select)).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Tipo de item' }).contains(select)).toBe(true);
     fireEvent.change(select, { target: { value: 'd' } });
     expect(select.value).toBe('d');
     expect(screen.queryByRole('listbox')).toBeNull();

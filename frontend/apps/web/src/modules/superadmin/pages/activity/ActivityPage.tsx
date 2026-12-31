@@ -5,13 +5,10 @@ import {
   Avatar,
   Badge,
   Button,
-  Chip,
   Disclosure,
   EmptyState,
   Field,
   FilterButton,
-  FilterChips,
-  FilterSection,
   PageHeader,
   Pagination,
   Table,
@@ -76,37 +73,6 @@ const GROUPS: FilterGroup[] = [
     ],
   },
 ];
-
-/** Campos do painel além dos grupos: pessoa e escritório (com o nome guardado para a etiqueta do filtro). */
-const PERSON_FIELDS = ['actorId', 'actorLabel', 'tenantId', 'tenantLabel'] as const;
-
-/** Pessoa e escritório no painel único dos filtros, junto com período e origem. */
-function activityFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
-  return (
-    <>
-      <FilterSection title="Pessoa">
-        <Autocomplete
-          aria-label="Pessoa"
-          placeholder="Digite ao menos 2 letras"
-          minChars={2}
-          value={draft.actorId ? { id: draft.actorId, label: draft.actorLabel || draft.actorId } : null}
-          onChange={(o) => set({ actorId: o?.id ?? '', actorLabel: o?.label ?? '' })}
-          load={loadUsers}
-        />
-      </FilterSection>
-      <FilterSection title="Escritório">
-        <Autocomplete
-          aria-label="Escritório"
-          placeholder="Digite ao menos 2 letras"
-          minChars={2}
-          value={draft.tenantId ? { id: draft.tenantId, label: draft.tenantLabel || draft.tenantId } : null}
-          onChange={(o) => set({ tenantId: o?.id ?? '', tenantLabel: o?.label ?? '' })}
-          load={loadTenants}
-        />
-      </FilterSection>
-    </>
-  );
-}
 
 /**
  * Atividades: histórico administrativo com autor, ação, alvo e data, separado por área no menu lateral. O detalhe
@@ -215,55 +181,59 @@ export default function ActivityPage() {
           <FilterButton
             title="Filtros das atividades"
             groups={GROUPS}
-            fields={activityFields}
-            fieldKeys={PERSON_FIELDS}
             value={f}
-            count={[f.period, f.origin, f.actorId, f.tenantId].filter(Boolean).length}
             onApply={(next) => list.setFilter(next)}
+            fields={[
+              {
+                key: 'actorId',
+                title: 'Pessoa',
+                value: f.actorId && (f.actorLabel || f.actorId),
+                onClear: () => list.setFilter({ actorId: null, actorLabel: null }),
+                children: (
+                  <Autocomplete
+                    aria-label="Pessoa"
+                    placeholder="Digite ao menos 2 letras"
+                    minChars={2}
+                    value={f.actorId ? { id: f.actorId, label: f.actorLabel || f.actorId } : null}
+                    onChange={(o) => list.setFilter({ actorId: o?.id, actorLabel: o?.label })}
+                    load={loadUsers}
+                  />
+                ),
+              },
+              {
+                key: 'tenantId',
+                title: 'Escritório',
+                value: f.tenantId && (f.tenantLabel || f.tenantId),
+                onClear: () => list.setFilter({ tenantId: null, tenantLabel: null }),
+                children: (
+                  <Autocomplete
+                    aria-label="Escritório"
+                    placeholder="Digite ao menos 2 letras"
+                    minChars={2}
+                    value={f.tenantId ? { id: f.tenantId, label: f.tenantLabel || f.tenantId } : null}
+                    onChange={(o) => list.setFilter({ tenantId: o?.id, tenantLabel: o?.label })}
+                    load={loadTenants}
+                  />
+                ),
+              },
+              {
+                key: 'item',
+                title: 'Item',
+                value: f.entity || f.entityId ? `${f.entity || '—'} ${f.entityId}`.trim() : '',
+                onClear: () => {
+                  setEntity('');
+                  setEntityId('');
+                  list.setFilter({ entity: null, entityId: null });
+                },
+              },
+            ]}
+            onClear={() => {
+              setEntity('');
+              setEntityId('');
+              list.clear();
+            }}
           />
-          {list.hasFilters && (
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => {
-                setEntity('');
-                setEntityId('');
-                list.clear();
-              }}
-            >
-              Limpar filtros
-            </Button>
-          )}
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={GROUPS}
-          value={f}
-          onRemove={(key) => list.setFilter({ [key]: null })}
-        >
-          {f.actorId && (
-            <Chip
-              filter
-              onRemove={() => list.setFilter({ actorId: null, actorLabel: null })}
-            >{`Pessoa: ${f.actorLabel || f.actorId}`}</Chip>
-          )}
-          {f.tenantId && (
-            <Chip
-              filter
-              onRemove={() => list.setFilter({ tenantId: null, tenantLabel: null })}
-            >{`Escritório: ${f.tenantLabel || f.tenantId}`}</Chip>
-          )}
-          {(f.entity || f.entityId) && (
-            <Chip
-              filter
-              onRemove={() => {
-                setEntity('');
-                setEntityId('');
-                list.setFilter({ entity: null, entityId: null });
-              }}
-            >{`Item: ${`${f.entity || '—'} ${f.entityId}`.trim()}`}</Chip>
-          )}
-        </FilterChips>
         <Disclosure
           title="Localizar um item específico"
           defaultOpen={!!(f.entity || f.entityId)}

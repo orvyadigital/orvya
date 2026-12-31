@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom';
 import {
-  Button,
   Card,
   EmptyState,
   FilterButton,
-  FilterChips,
   SearchBox,
   Table,
   Toolbar,
@@ -165,18 +163,7 @@ export default function OverviewPage({ segment = 'STATE' }: { segment?: CourtSeg
               value={search}
               onChange={(value) => f.set({ q: value })}
             />
-            {filtered && (
-              <Button variant="link" size="sm" onClick={() => f.set({ q: null, status: null })}>
-                Limpar filtros
-              </Button>
-            )}
           </Toolbar>
-          <FilterChips
-            className="-mt-2 mb-4"
-            groups={groups}
-            value={{ status }}
-            onRemove={(key) => f.set({ [key]: null })}
-          />
         </div>
         <Table
           caption={TITLES[segment]}

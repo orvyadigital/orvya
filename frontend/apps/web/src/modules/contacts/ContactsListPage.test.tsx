@@ -122,22 +122,25 @@ it('oferece as ações em lote e preserva contatos que não puderam ser excluíd
   client.clear();
 });
 
-it('reúne os filtros num único botão, aplica-os juntos e mostra os aplicados como etiquetas removíveis', async () => {
+it('reúne os filtros na linha do Filtrar, aplica cada um na hora e mostra o valor dos aplicados', async () => {
   const { client } = setup();
   await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
-  // Os filtros não ficam mais soltos na barra.
+  // Sem filtro aplicado, só os nomes.
   expect(screen.queryByRole('button', { name: /^Tipo:/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /^Notificações:/ })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tipo' }));
   fireEvent.click(await screen.findByRole('radio', { name: 'Cliente' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Com notificação' }));
-  // Nada é aplicado antes de confirmar.
-  expect(api.get).not.toHaveBeenCalledWith(
-    '/contacts',
-    expect.objectContaining({ isClient: 'true' }),
-    expect.anything(),
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/contacts',
+      expect.objectContaining({ isClient: 'true' }),
+      expect.anything(),
+    ),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Tipo: Cliente' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Notificações' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Com notificação' }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
       '/contacts',
@@ -145,12 +148,12 @@ it('reúne os filtros num único botão, aplica-os juntos e mostra os aplicados 
       expect.anything(),
     ),
   );
-  expect(screen.getByRole('button', { name: 'Filtrar (2)' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Filtros (2)' })).toBeTruthy();
   expect(screen.getByText('Tipo: Cliente')).toBeTruthy();
   expect(screen.getByText('Notificações: Com notificação')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Remover.*Tipo: Cliente|Tipo: Cliente.*remover/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Remover Tipo: Cliente' }));
   await waitFor(() => expect(screen.queryByText('Tipo: Cliente')).toBeNull());
-  expect(screen.getByRole('button', { name: 'Filtrar (1)' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Filtro (1)' })).toBeTruthy();
   client.clear();
 });
 
@@ -160,8 +163,8 @@ it('mostra as etiquetas, filtra por elas e etiqueta os selecionados em lote', as
   await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
   expect(screen.getByText('VIP')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Etiquetas' }));
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Indicação' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
       '/contacts',

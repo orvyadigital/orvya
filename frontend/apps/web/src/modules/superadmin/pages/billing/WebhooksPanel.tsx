@@ -2,20 +2,16 @@ import { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
-  activeFilters,
   Button,
   Card,
-  Chip,
   CodeBlock,
-  DateInput,
   DescriptionList,
   Disclosure,
   FilterButton,
-  FilterChips,
-  FilterSection,
+  FilterChoice,
+  FilterPeriod,
   Modal,
   Pagination,
-  Select,
   Skeleton,
   Table,
   Toolbar,
@@ -96,40 +92,6 @@ const GROUPS: FilterGroup[] = [
     ],
   },
 ];
-const FIELD_KEYS = ['eventType', 'from', 'to'] as const;
-
-/** Evento (lista longa, num seletor) e período de recebimento no painel único de filtros. */
-function webhookFields(draft: Record<string, string>, set: (patch: Record<string, string>) => void) {
-  return (
-    <>
-      <FilterSection title="Evento">
-        <Select
-          aria-label="Evento"
-          placeholder="Todos os eventos"
-          value={draft.eventType}
-          onChange={(e) => set({ eventType: e.target.value })}
-          options={WEBHOOK_EVENT_OPTIONS}
-        />
-      </FilterSection>
-      <FilterSection title="Recebimento">
-        <div className="grid grid-cols-2 gap-2">
-          <DateInput
-            aria-label="Recebidas a partir de"
-            placeholder="De"
-            value={draft.from || null}
-            onChange={(v) => set({ from: v ?? '' })}
-          />
-          <DateInput
-            aria-label="Recebidas até"
-            placeholder="Até"
-            value={draft.to || null}
-            onChange={(v) => set({ to: v ?? '' })}
-          />
-        </div>
-      </FilterSection>
-    </>
-  );
-}
 
 /** Notificações de pagamento recebidas dos provedores, separadas por situação no menu lateral, com falhas para reprocessar. */
 export function WebhooksPanel() {
@@ -231,8 +193,6 @@ export function WebhooksPanel() {
 
   const h = health.data;
   const received = periodText(f.values.from, f.values.to);
-  const applied =
-    activeFilters(GROUPS, f.values).length + [f.values.eventType, received].filter(Boolean).length;
   return (
     <>
       {perms.canBilling && (
@@ -330,34 +290,41 @@ export function WebhooksPanel() {
           <FilterButton
             title="Filtros das notificações"
             groups={GROUPS}
-            fields={webhookFields}
-            fieldKeys={FIELD_KEYS}
             value={f.values}
-            count={applied}
             onApply={(next) => f.set(next)}
+            fields={[
+              {
+                key: 'eventType',
+                title: 'Evento',
+                value: f.values.eventType && webhookEventLabel(f.values.eventType),
+                onClear: () => f.set({ eventType: null }),
+                children: (
+                  <FilterChoice
+                    label="Evento"
+                    options={[{ value: '', label: 'Todos os eventos' }, ...WEBHOOK_EVENT_OPTIONS]}
+                    value={f.values.eventType}
+                    onChange={(eventType) => f.set({ eventType })}
+                  />
+                ),
+              },
+              {
+                key: 'received',
+                title: 'Recebimento',
+                value: received,
+                onClear: () => f.set({ from: null, to: null }),
+                children: (
+                  <FilterPeriod
+                    label="Recebimento"
+                    from={f.values.from || null}
+                    to={f.values.to || null}
+                    onChange={({ from, to }) => f.set({ from: from, to: to })}
+                  />
+                ),
+              },
+            ]}
+            onClear={f.clear}
           />
-          {f.hasFilters && (
-            <Button variant="link" size="sm" onClick={f.clear}>
-              Limpar filtros
-            </Button>
-          )}
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={GROUPS}
-          value={f.values}
-          onRemove={(key) => f.set({ [key]: null })}
-        >
-          {f.values.eventType && (
-            <Chip
-              filter
-              onRemove={() => f.set({ eventType: null })}
-            >{`Evento: ${webhookEventLabel(f.values.eventType)}`}</Chip>
-          )}
-          {received && (
-            <Chip filter onRemove={() => f.set({ from: null, to: null })}>{`Recebimento: ${received}`}</Chip>
-          )}
-        </FilterChips>
         <Table<Evt>
           caption="Notificações de pagamento"
           {...listing.table}

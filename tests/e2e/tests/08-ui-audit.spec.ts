@@ -260,7 +260,7 @@ test('busca, filtro, erro recuperável e navegação móvel com teclado', async 
   await page.goto('/app/contacts');
   await (await openPageSearch(page, 'Buscar contatos')).fill('sem-resultado-auditoria-ui');
   await expect(page.getByRole('heading', { name: /Nenhum contato/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Limpar filtros' }).click();
+  await page.getByRole('searchbox', { name: 'Buscar contatos' }).fill('');
   await page.route('**/api/v1/contacts?**', (route) =>
     route.fulfill({
       status: 503,

@@ -3,10 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { billingPath, officePath } from '../../paths';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Button,
   Field,
   FilterButton,
-  FilterChips,
   FormModal,
   Pagination,
   Table,
@@ -122,19 +120,9 @@ export function DunningTab() {
             groups={groups}
             value={f.values}
             onApply={(next) => f.set(next)}
+            onClear={f.clear}
           />
-          {f.hasFilters && (
-            <Button variant="link" size="sm" onClick={f.clear}>
-              Limpar filtros
-            </Button>
-          )}
         </Toolbar>
-        <FilterChips
-          className="-mt-2 mb-4"
-          groups={groups}
-          value={f.values}
-          onRemove={(key) => f.set({ [key]: null })}
-        />
         <Table<Row>
           caption="Escritórios inadimplentes"
           {...listing.table}

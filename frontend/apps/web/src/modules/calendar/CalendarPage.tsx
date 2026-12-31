@@ -21,17 +21,14 @@ import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES, type Activi
 import {
   Icon,
   Button,
-  Checkbox,
-  Chip,
   Dropdown,
   EmptyState,
   FilterButton,
-  FilterChips,
-  FilterPanel,
-  FilterSection,
+  FilterChecklist,
+  FilterChoice,
+  type FilterField,
   PageHeader,
   PeriodNav,
-  RadioGroup,
   Skeleton,
   Segmented,
   useToast,
@@ -172,7 +169,7 @@ export default function CalendarPage() {
     setParams(p, { replace: true });
   };
 
-  // Apenas filtros aplicados ficam na URL; os popovers continuam com rascunho local.
+  // Apenas filtros aplicados ficam na URL; cada escolha vale na hora.
   const defaults = {
     people: [] as string[],
     roles: ROLES,
@@ -305,19 +302,80 @@ export default function CalendarPage() {
           .join(', ');
   const typeLabel = types.map((t) => TYPE_PLURAL[t]).join(', ');
 
-  const filtersPanel = (part: 'filter' | 'show') => (close: () => void) => (
-    <CalendarFiltersPanel
-      part={part}
-      members={activeMembers}
-      meId={me.user.id}
-      value={{ people, roles, types, status: overdueMode ? 'OVERDUE' : status }}
-      onCancel={close}
-      onApply={(next) => {
-        applyFilters(next);
-        close();
-      }}
-    />
-  );
+  const apply = (patch: Partial<CalendarFilters>) =>
+    applyFilters({ people, roles, types, status: overdueMode ? 'OVERDUE' : status, ...patch });
+  // Tudo marcado é o mesmo que sem filtro: a lista aparece desmarcada, e desmarcar o último volta a mostrar tudo.
+  const filterFields: FilterField[] = [
+    {
+      key: 'people',
+      title: 'Pessoas',
+      value: people.length ? peopleLabel : '',
+      onClear: () => apply({ people: [], roles: ROLES }),
+      children: (
+        <FilterChecklist
+          label="Pessoas"
+          options={[...activeMembers]
+            .sort((a, b) => Number(b.userId === me.user.id) - Number(a.userId === me.user.id))
+            .map((m) => ({ value: m.userId, label: m.userId === me.user.id ? `${m.name} (eu)` : m.name }))}
+          value={people}
+          onChange={(next) => apply({ people: next })}
+        />
+      ),
+    },
+    {
+      key: 'roles',
+      title: 'Atribuição',
+      value:
+        roles.length < ROLES.length
+          ? ROLE_OPTIONS.filter((o) => roles.includes(o.value))
+              .map((o) => o.label)
+              .join(', ')
+          : '',
+      onClear: () => apply({ roles: ROLES }),
+      children: (
+        <FilterChecklist
+          label="Atribuição"
+          options={ROLE_OPTIONS}
+          value={roles.length < ROLES.length ? roles : []}
+          onChange={(next) => apply({ roles: next.length ? next : ROLES })}
+        />
+      ),
+    },
+    {
+      key: 'status',
+      title: 'Situação',
+      value: overdueMode ? STATUS_LABEL.OVERDUE : status === 'ALL' ? '' : (STATUS_LABEL[status] ?? status),
+      onClear: () => (overdueMode ? setParam({ status: null }) : apply({ status: 'ALL' })),
+      children: (
+        <FilterChoice
+          label="Situação"
+          options={STATUS_OPTIONS}
+          value={overdueMode ? 'OVERDUE' : status}
+          onChange={(next) => apply({ status: next })}
+        />
+      ),
+    },
+    {
+      key: 'types',
+      title: 'Exibir',
+      value: types.length < ACTIVITY_TYPES.length ? typeLabel : '',
+      onClear: () => apply({ types: [...ACTIVITY_TYPES] }),
+      children: (
+        <FilterChecklist
+          label="Tipos de atividade"
+          options={ACTIVITY_TYPES.map((type) => ({ value: type, label: TYPE_PLURAL[type] }))}
+          value={types.length < ACTIVITY_TYPES.length ? types : []}
+          onChange={(next) => apply({ types: next.length ? (next as ActivityType[]) : [...ACTIVITY_TYPES] })}
+        />
+      ),
+    },
+  ];
+  const customFilters =
+    people.length > 0 ||
+    roles.length < ROLES.length ||
+    types.length < ACTIVITY_TYPES.length ||
+    overdueMode ||
+    status !== 'OPEN';
 
   if (anyQ.data && anyQ.data.total === 0)
     return (
@@ -362,8 +420,8 @@ export default function CalendarPage() {
       />
 
       {/* Uma coluna só (desde 29/11/2026, à noite; antes, controles numa coluna à esquerda): na primeira linha a
-          visualização (Lista, Semana, Mês), o "Filtrar" (só ícone; atribuição, pessoas e situação) e o "Exibir" (tipos de
-          atividade); ao lado, o período entre as setas; abaixo, os selos dos filtros ativos e as atividades. */}
+          visualização (Lista, Semana, Mês), o "Filtrar" e o período entre as setas; abaixo, a linha que o "Filtrar" abre
+          (pessoas, atribuição, situação e tipos de atividade) e as atividades. */}
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex min-w-0 flex-col gap-3" role="group" aria-label="Controles do calendário">
           {/* Na barra das listagens (page-toolbar): controles de 32 px e 8 px entre eles (17/12/2026). */}
@@ -376,15 +434,10 @@ export default function CalendarPage() {
             />
             <FilterButton
               title="Filtros do calendário"
-              panelClassName="max-h-[min(760px,88dvh,var(--radix-popover-content-available-height))]"
-              count={0}
-            >
-              {filtersPanel('filter')}
-            </FilterButton>
-            <FilterButton label="Exibir" title="Tipos de atividade exibidos" count={0}>
-              {filtersPanel('show')}
-            </FilterButton>
-            {/* O período entre as setas fica ao lado do "Exibir" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
+              fields={filterFields}
+              onClear={customFilters ? () => setParam({ filters: null, status: null }) : undefined}
+            />
+            {/* O período entre as setas fica ao lado do "Filtrar" (desde 05/12/2026; antes, numa linha própria acima do calendário). */}
             <PeriodNav
               className="[&_[data-slot=button]]:size-7 [&_[data-slot=button]]:min-w-7 [&_[data-slot=button]]:text-muted-foreground [&_[data-slot=button]:hover]:bg-transparent! [&_[data-slot=button]:hover]:text-foreground pointer-coarse:[&_[data-slot=button]]:size-9 [&_[data-slot=button]_[data-symbol]]:size-6!"
               label={title.charAt(0).toLocaleUpperCase('pt-BR') + title.slice(1)}
@@ -393,39 +446,6 @@ export default function CalendarPage() {
               disabled={overdueMode}
             />
           </div>
-          <FilterChips className="items-center">
-            {people.length > 0 && (
-              <Chip
-                filter
-                onRemove={() =>
-                  setParam({ filters: JSON.stringify({ ...applied, people: [], roles: ROLES }) })
-                }
-              >{`Pessoas: ${peopleLabel}`}</Chip>
-            )}
-            {types.length < ACTIVITY_TYPES.length && (
-              <Chip
-                filter
-                onRemove={() =>
-                  setParam({
-                    filters: JSON.stringify({ ...applied, types: [...ACTIVITY_TYPES] }),
-                  })
-                }
-              >{`Exibir: ${typeLabel}`}</Chip>
-            )}
-            {overdueMode && (
-              <Chip filter onRemove={() => setParam({ status: null })}>
-                {`Situação: ${STATUS_LABEL.OVERDUE}`}
-              </Chip>
-            )}
-            {!overdueMode && status !== 'ALL' && (
-              <Chip
-                filter
-                onRemove={() =>
-                  setParam({ filters: JSON.stringify({ ...applied, status: 'ALL' }), status: null })
-                }
-              >{`Situação: ${STATUS_LABEL[status] ?? status}`}</Chip>
-            )}
-          </FilterChips>
         </div>
 
         <section className="min-w-0" aria-label="Calendário">
@@ -470,7 +490,12 @@ export default function CalendarPage() {
 
 /** Atividades por dia na visão mensal (desde 29/11/2026; antes, 4): as demais ficam no link "+ N atividades". */
 const MONTH_DAY_MAX = 3;
-const ROLES = ['RESPONSIBLE', 'PARTICIPANT', 'CREATOR'];
+const ROLE_OPTIONS = [
+  { value: 'RESPONSIBLE', label: 'Responsáveis' },
+  { value: 'PARTICIPANT', label: 'Envolvidos' },
+  { value: 'CREATOR', label: 'Quem criou' },
+];
+const ROLES = ROLE_OPTIONS.map((o) => o.value);
 const STATUS_OPTIONS = [
   { value: 'OPEN', label: 'A concluir' },
   { value: 'OVERDUE', label: 'Atrasadas' },
@@ -487,115 +512,6 @@ interface CalendarFilters {
   roles: string[];
   types: ActivityType[];
   status: string;
-}
-
-/** Painel único dos filtros da agenda: atribuição, pessoas, tipos e situação, aplicados juntos (o mesmo `FilterButton` das listagens). */
-function CalendarFiltersPanel({
-  part,
-  members,
-  meId,
-  value,
-  onApply,
-  onCancel,
-}: {
-  part: 'filter' | 'show';
-  members: { userId: string; name: string }[];
-  meId: string;
-  value: CalendarFilters;
-  onApply: (next: CalendarFilters) => void;
-  onCancel: () => void;
-}) {
-  const [p, setP] = useState(value.people);
-  const [r, setR] = useState(value.roles);
-  const [t, setT] = useState(value.types);
-  const [st, setSt] = useState(value.status);
-  const toggle = <T,>(arr: T[], v: T, on: boolean) => (on ? [...arr, v] : arr.filter((x) => x !== v));
-  return (
-    <FilterPanel
-      className={part === 'show' ? 'w-[360px]' : 'w-[600px]'}
-      onCancel={onCancel}
-      onApply={() =>
-        onApply({
-          people: p,
-          roles: r.length ? r : ROLES,
-          types: t.length ? t : [...ACTIVITY_TYPES],
-          status: st,
-        })
-      }
-    >
-      {part === 'filter' && (
-        <>
-          <FilterSection title="Atribuição">
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
-              <Checkbox
-                label="Responsáveis"
-                checked={r.includes('RESPONSIBLE')}
-                onCheckedChange={(checked) => setR(toggle(r, 'RESPONSIBLE', checked === true))}
-              />
-              <Checkbox
-                label="Envolvidos"
-                checked={r.includes('PARTICIPANT')}
-                onCheckedChange={(checked) => setR(toggle(r, 'PARTICIPANT', checked === true))}
-              />
-              <Checkbox
-                label="Quem criou"
-                checked={r.includes('CREATOR')}
-                onCheckedChange={(checked) => setR(toggle(r, 'CREATOR', checked === true))}
-              />
-            </div>
-          </FilterSection>
-          <FilterSection
-            title="Pessoas"
-            action={
-              <Button
-                variant="link"
-                type="button"
-                onClick={() => setP([meId])}
-                className="text-left whitespace-normal"
-              >
-                Desmarcar as outras
-              </Button>
-            }
-          >
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2 max-sm:grid-cols-1">
-              <Checkbox
-                label="Todas as pessoas"
-                checked={!p.length}
-                onCheckedChange={(checked) => setP(checked === true ? [] : [meId])}
-              />
-              {members.map((m) => (
-                <Checkbox
-                  key={m.userId}
-                  label={m.userId === meId ? `${m.name} (eu)` : m.name}
-                  checked={p.includes(m.userId)}
-                  onCheckedChange={(checked) => setP(toggle(p, m.userId, checked === true))}
-                />
-              ))}
-            </div>
-          </FilterSection>
-        </>
-      )}
-      {part === 'show' && (
-        <FilterSection title="Tipos de atividade">
-          <div className="flex flex-wrap gap-x-4 gap-y-2">
-            {ACTIVITY_TYPES.map((x) => (
-              <Checkbox
-                key={x}
-                label={TYPE_PLURAL[x]}
-                checked={t.includes(x)}
-                onCheckedChange={(checked) => setT(checked === true ? [...t, x] : t.filter((y) => y !== x))}
-              />
-            ))}
-          </div>
-        </FilterSection>
-      )}
-      {part === 'filter' && (
-        <FilterSection title="Status">
-          <RadioGroup ariaLabel="Status" value={st} onChange={setSt} options={STATUS_OPTIONS} />
-        </FilterSection>
-      )}
-    </FilterPanel>
-  );
 }
 
 interface Placed {

@@ -12,17 +12,13 @@ import {
   RowMenu,
   Autocomplete,
   Button,
-  Checkbox,
-  Chip,
-  DateInput,
   EmptyState,
   FilterButton,
-  FilterChips,
-  FilterPanel,
-  FilterSection,
+  FilterChecklist,
+  FilterChoice,
+  FilterPeriod,
   PageHeader,
   Pagination,
-  RadioGroup,
   Sub,
   TableCount,
   type AcOption,
@@ -59,96 +55,6 @@ const WAITING: { value: Waiting; label: string }[] = [
   { value: 'OFFICE', label: WAITING_ON_LABEL.OFFICE },
   { value: 'NONE', label: 'Sem espera' },
 ];
-
-interface ConsultationFilters {
-  status: Status;
-  client: AcOption | null;
-  from: string | null;
-  to: string | null;
-  waitingOn: Waiting;
-  tagIds: string[];
-}
-
-/** Painel único dos filtros dos atendimentos: situação, período de criação e cliente, aplicados juntos. */
-function ConsultationFiltersPanel({
-  value,
-  onApply,
-  onCancel,
-}: {
-  value: ConsultationFilters;
-  onApply: (next: ConsultationFilters) => void;
-  onCancel: () => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const set = (patch: Partial<ConsultationFilters>) => setDraft((current) => ({ ...current, ...patch }));
-  const tags = useTags();
-  return (
-    <FilterPanel className="w-[560px]" onCancel={onCancel} onApply={() => onApply(draft)}>
-      <FilterSection title="Situação">
-        <RadioGroup
-          ariaLabel="Situação"
-          value={draft.status}
-          onChange={(status) => set({ status })}
-          options={STATUS.map((x) => ({ value: x.value, label: x.label }))}
-        />
-      </FilterSection>
-      <FilterSection title="De quem é a vez">
-        <RadioGroup<Waiting>
-          ariaLabel="De quem é a vez"
-          value={draft.waitingOn}
-          onChange={(waitingOn) => set({ waitingOn })}
-          options={WAITING}
-        />
-      </FilterSection>
-      <div className="grid grid-cols-2 items-start gap-3 max-sm:grid-cols-1">
-        <FilterSection title="Criados">
-          <div className="grid grid-cols-2 gap-2">
-            <DateInput
-              aria-label="Criados a partir de"
-              placeholder="De"
-              value={draft.from}
-              onChange={(from) => set({ from })}
-            />
-            <DateInput
-              aria-label="Criados até"
-              placeholder="Até"
-              value={draft.to}
-              onChange={(to) => set({ to })}
-            />
-          </div>
-        </FilterSection>
-        <FilterSection title="Cliente">
-          <Autocomplete
-            aria-label="Cliente"
-            placeholder="Todos os clientes"
-            value={draft.client}
-            onChange={(client) => set({ client })}
-            load={suggest('contact')}
-          />
-        </FilterSection>
-      </div>
-      {!!tags.data?.length && (
-        <FilterSection title="Etiquetas">
-          <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label="Etiquetas">
-            {tags.data.map((tag) => (
-              <Checkbox
-                key={tag.id}
-                label={<TagLabel tag={tag} />}
-                checked={draft.tagIds.includes(tag.id)}
-                onCheckedChange={(checked) =>
-                  set({
-                    tagIds:
-                      checked === true ? [...draft.tagIds, tag.id] : draft.tagIds.filter((x) => x !== tag.id),
-                  })
-                }
-              />
-            ))}
-          </div>
-        </FilterSection>
-      )}
-    </FilterPanel>
-  );
-}
 
 /** Parâmetros da URL que as visões salvas guardam. */
 const CONSULTATION_VIEW_KEYS = [
@@ -294,41 +200,101 @@ export default function ConsultationsListPage() {
         onChange={setQ}
         filters={
           <>
+            {/* A situação padrão (Ativos) também é uma restrição em vigor: conta como filtro, e tirá-la mostra todos. */}
             <FilterButton
               title="Filtros dos atendimentos"
-              count={[status !== 'ALL', client, from || to, waitingOn, tagIds.length].filter(Boolean).length}
-            >
-              {(close) => (
-                <ConsultationFiltersPanel
-                  value={{ status, client, from, to, waitingOn, tagIds }}
-                  onCancel={close}
-                  onApply={(next) => {
-                    url.set({
-                      status: next.status === 'ACTIVE' ? null : next.status,
-                      clientId: next.client?.id,
-                      clientName: next.client?.label,
-                      from: next.from,
-                      to: next.to,
-                      waitingOn: next.waitingOn,
-                      tagIds: next.tagIds.join(','),
-                    });
-                    close();
-                  }}
-                />
-              )}
-            </FilterButton>
-            {filtering && (
-              <Button
-                variant="link"
-                size="sm"
-                onClick={() => {
-                  setQ('');
-                  url.set(Object.fromEntries(CONSULTATION_VIEW_KEYS.map((key) => [key, null])));
-                }}
-              >
-                Limpar filtros
-              </Button>
-            )}
+              fields={[
+                {
+                  key: 'status',
+                  title: 'Situação',
+                  value: status === 'ALL' ? '' : STATUS.find((x) => x.value === status)?.label,
+                  onClear: () => url.set({ status: 'ALL' }),
+                  children: (
+                    <FilterChoice
+                      label="Situação"
+                      options={STATUS}
+                      value={status}
+                      onChange={(next) => url.set({ status: next === 'ACTIVE' ? null : next })}
+                    />
+                  ),
+                },
+                {
+                  key: 'waitingOn',
+                  title: 'De quem é a vez',
+                  value: waitingOn && WAITING.find((x) => x.value === waitingOn)?.label,
+                  onClear: () => url.set({ waitingOn: null }),
+                  children: (
+                    <FilterChoice
+                      label="De quem é a vez"
+                      options={WAITING}
+                      value={waitingOn}
+                      onChange={(next) => url.set({ waitingOn: next })}
+                    />
+                  ),
+                },
+                {
+                  key: 'created',
+                  title: 'Criados',
+                  value:
+                    from && to
+                      ? `de ${date(from)} a ${date(to)}`
+                      : from
+                        ? `a partir de ${date(from)}`
+                        : to
+                          ? `até ${date(to)}`
+                          : '',
+                  onClear: () => url.set({ from: null, to: null }),
+                  children: <FilterPeriod label="Criados" from={from} to={to} onChange={url.set} />,
+                },
+                {
+                  key: 'client',
+                  title: 'Cliente',
+                  value: client?.label,
+                  onClear: () => url.set({ clientId: null, clientName: null }),
+                  children: (
+                    <Autocomplete
+                      aria-label="Cliente"
+                      placeholder="Todos os clientes"
+                      value={client}
+                      onChange={(next) => url.set({ clientId: next?.id, clientName: next?.label })}
+                      load={suggest('contact')}
+                    />
+                  ),
+                },
+                ...(tags.data?.length || tagIds.length
+                  ? [
+                      {
+                        key: 'tagIds',
+                        title: 'Etiquetas',
+                        value: tagIds
+                          .map((id) => tags.data?.find((tag) => tag.id === id)?.name ?? 'etiqueta removida')
+                          .join(', '),
+                        onClear: () => url.set({ tagIds: null }),
+                        children: (
+                          <FilterChecklist
+                            label="Etiquetas"
+                            options={(tags.data ?? []).map((tag) => ({
+                              value: tag.id,
+                              label: tag.name,
+                              content: <TagLabel tag={tag} />,
+                            }))}
+                            value={tagIds}
+                            onChange={(next) => url.set({ tagIds: next.join(',') })}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+              onClear={
+                filtering
+                  ? () => {
+                      setQ('');
+                      url.set(Object.fromEntries(CONSULTATION_VIEW_KEYS.map((key) => [key, null])));
+                    }
+                  : undefined
+              }
+            />
             <ListPageActions
               // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
               primaryAction={<AddButton label="Adicionar atendimento" onClick={add} />}
@@ -349,47 +315,6 @@ export default function ConsultationsListPage() {
           </>
         }
       />
-      {/* A situação padrão (Ativos) também é uma restrição em vigor: aparece como etiqueta, e removê-la mostra todos. */}
-      <FilterChips
-        className="mt-2"
-        groups={[
-          {
-            key: 'status',
-            title: 'Situação',
-            options: STATUS.filter((x) => x.value !== 'ALL').map((x) => ({ value: x.value, label: x.label })),
-          },
-        ]}
-        value={{ status: status === 'ALL' ? '' : status }}
-        onRemove={() => url.set({ status: 'ALL' })}
-      >
-        {(from || to) && (
-          <Chip
-            filter
-            onRemove={() => url.set({ from: null, to: null })}
-          >{`Criados ${from && to ? `de ${date(from)} a ${date(to)}` : from ? `a partir de ${date(from)}` : `até ${date(to)}`}`}</Chip>
-        )}
-        {client && (
-          <Chip
-            filter
-            onRemove={() => url.set({ clientId: null, clientName: null })}
-          >{`Cliente: ${client.label}`}</Chip>
-        )}
-        {waitingOn && (
-          <Chip filter onRemove={() => url.set({ waitingOn: null })}>
-            {WAITING.find((x) => x.value === waitingOn)?.label ?? ''}
-          </Chip>
-        )}
-        {tagIds.map((id) => (
-          <Chip
-            key={id}
-            filter
-            onRemove={() => url.set({ tagIds: tagIds.filter((x) => x !== id).join(',') })}
-          >
-            {`Etiqueta: ${tags.data?.find((tag) => tag.id === id)?.name ?? ''}`}
-          </Chip>
-        ))}
-      </FilterChips>
-
       <div style={{ marginTop: 'var(--space-6)' }}>
         <TableCount>
           {total} de {grand} atendimentos

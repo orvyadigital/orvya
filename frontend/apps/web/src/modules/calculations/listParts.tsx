@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FilterButton, FilterChips, Icon, SearchField, Sub, type Column, type FilterGroup } from '@orvya/ui';
+import { FilterButton, Icon, SearchField, Sub, type Column, type FilterGroup } from '@orvya/ui';
 import { titleCell } from '@/modules/matters/styles';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
 
@@ -65,7 +65,6 @@ export function CalculationsSearch({
           />
         }
       />
-      <FilterChips className="mt-2" groups={groups} value={value} onRemove={() => setFilter('')} />
       {/* Contador só com busca/filtro ativo; o espaçamento acima da tabela se mantém. */}
       <div
         className={

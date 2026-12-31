@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Button, EmptyState, FilterButton, FilterChips, Icon, SearchBox, Skeleton } from '@orvya/ui';
+import { Badge, Button, EmptyState, FilterButton, Icon, SearchBox, Skeleton } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { ErrorCard } from '@/components/ErrorCard';
 import { linkClass } from '@/components/RowPeek';
@@ -212,7 +212,6 @@ export function ContactTimeline({ contactId }: { contactId: string }) {
         />
         <SearchBox inputLabel="Buscar na linha do tempo" value={q} onChange={setQ} />
       </div>
-      <FilterChips groups={groups} value={{ types }} onRemove={() => setTypes('')} />
       {list.isLoading ? (
         <Skeleton count={4} height={64} />
       ) : list.isError && !items.length ? (

@@ -6,6 +6,7 @@ export * from './components/FileSources';
 export * from './components/CodeInput';
 export * from './components/SearchBox';
 export * from './components/Popover';
+export * from './components/FilterBar';
 export { FloatingPanel } from './shadcn/floating-panel';
 export * from './components/MultiSelectFilter';
 export * from './components/MaskedInput';

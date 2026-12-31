@@ -6,11 +6,10 @@ import { ACTIVITY_TYPE_LABEL } from '@orvya/shared';
 import {
   Autocomplete,
   Card,
-  Chip,
   EmptyState,
-  FilterButton,
-  FilterChips,
-  FilterSection,
+  FilterChoice,
+  FilterItems,
+  type FilterField,
   Icon,
   CircleIconButton,
   MultiAutocomplete,
@@ -18,7 +17,6 @@ import {
   Table,
   COLUMN_WIDTH,
   type AcOption,
-  type FilterGroup,
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { suggest } from '@/lib/lookups';
@@ -74,12 +72,10 @@ export interface DashboardFilterValue {
   client: AcOption | null;
 }
 
-const decodePeople = (raw?: string): AcOption[] => (raw ? (JSON.parse(raw) as AcOption[]) : []);
-
 /**
- * Filtros das telas de estatísticas num só botão, o mesmo `FilterButton` das listagens: período (o padrão da tela não
- * conta como filtro), responsáveis e cliente, aplicados juntos em "Aplicar"; os aplicados ficam como etiquetas removíveis
- * abaixo da barra. Só aparecem os filtros que a tela usa (`periods`, `people`, `client`).
+ * Filtros das telas de estatísticas, lado a lado na barra (`FilterItems`): período (o padrão da tela não conta como
+ * filtro), responsáveis e cliente, cada um com o próprio painel e aplicado na hora. Só aparecem os que a tela usa
+ * (`periods`, `people`, `client`).
  */
 export function DashboardFilters({
   title,
@@ -98,113 +94,64 @@ export function DashboardFilters({
   value: DashboardFilterValue;
   onChange: (next: DashboardFilterValue) => void;
 }) {
-  const groups: FilterGroup[] = periods
-    ? [
-        {
-          key: 'period',
-          title: 'Período',
-          options: periods.map((p) => ({ value: p.value === defaultPeriod ? '' : p.value, label: p.label })),
-        },
-      ]
-    : [];
-  const encoded = {
-    // Sem grupo de período, o período da tela não é filtro: não conta nem vira etiqueta.
-    period: periods && value.period !== defaultPeriod ? value.period : '',
-    people: value.people.length ? JSON.stringify(value.people) : '',
-    clientId: value.client?.id ?? '',
-    clientLabel: value.client?.label ?? '',
-  };
-  // Cada botão devolve só as próprias chaves: as dos outros filtros seguem como estão.
-  const apply = (patch: Record<string, string | undefined>) => {
-    const next = { ...encoded, ...patch };
-    onChange({
-      period: periods ? next.period || defaultPeriod : value.period,
-      people: decodePeople(next.people ?? ''),
-      client: next.clientId ? { id: next.clientId, label: next.clientLabel || next.clientId } : null,
-    });
-  };
-  // Um botão por tipo de filtro (desde 05/12/2026; antes, todos num só "Filtrar").
-  return (
-    <>
-      {periods && (
-        <FilterButton
+  const fields: FilterField[] = [];
+  if (periods)
+    fields.push({
+      key: 'period',
+      title: 'Período',
+      value:
+        value.period !== defaultPeriod
+          ? (periods.find((p) => p.value === value.period)?.label ?? value.period)
+          : '',
+      onClear: () => onChange({ ...value, period: defaultPeriod }),
+      children: (
+        <FilterChoice
           label="Período"
-          title={`${title}: período`}
-          groups={groups}
-          value={encoded}
-          count={encoded.period ? 1 : 0}
-          onApply={apply}
+          options={periods}
+          value={value.period}
+          onChange={(period) => onChange({ ...value, period })}
         />
-      )}
-      {people && (
-        <FilterButton
-          label="Responsáveis"
-          title={`${title}: responsáveis`}
-          groups={[]}
-          value={encoded}
-          count={value.people.length ? 1 : 0}
-          fieldKeys={['people']}
-          onApply={apply}
-          fields={(draft, set) => (
-            <FilterSection title="Responsáveis">
-              <MultiAutocomplete
-                aria-label="Responsáveis"
-                placeholder="Todos os responsáveis"
-                values={decodePeople(draft.people)}
-                onChange={(next) => set({ people: next.length ? JSON.stringify(next) : '' })}
-                load={suggest('user')}
-              />
-            </FilterSection>
-          )}
+      ),
+    });
+  if (people)
+    fields.push({
+      key: 'people',
+      title: 'Responsáveis',
+      value: value.people.map((person) => person.label).join(', '),
+      onClear: () => onChange({ ...value, people: [] }),
+      children: (
+        <MultiAutocomplete
+          aria-label="Responsáveis"
+          placeholder="Todos os responsáveis"
+          values={value.people}
+          onChange={(next) => onChange({ ...value, people: next })}
+          load={suggest('user')}
         />
-      )}
-      {client && (
-        <FilterButton
-          label="Cliente"
-          title={`${title}: cliente`}
-          groups={[]}
-          value={encoded}
-          count={value.client ? 1 : 0}
-          fieldKeys={['clientId', 'clientLabel']}
-          onApply={apply}
-          fields={(draft, set) => (
-            <FilterSection title="Cliente">
-              <Autocomplete
-                aria-label="Cliente"
-                placeholder="Todos os clientes"
-                value={
-                  draft.clientId ? { id: draft.clientId, label: draft.clientLabel || draft.clientId } : null
-                }
-                onChange={(o) => set({ clientId: o?.id ?? '', clientLabel: o?.label ?? '' })}
-                load={suggest('client')}
-              />
-            </FilterSection>
-          )}
+      ),
+    });
+  if (client)
+    fields.push({
+      key: 'client',
+      title: 'Cliente',
+      value: value.client?.label,
+      onClear: () => onChange({ ...value, client: null }),
+      children: (
+        <Autocomplete
+          aria-label="Cliente"
+          placeholder="Todos os clientes"
+          value={value.client}
+          onChange={(next) => onChange({ ...value, client: next })}
+          load={suggest('client')}
         />
-      )}
-      <FilterChips
-        className="basis-full"
-        groups={groups}
-        value={encoded}
-        onRemove={() => onChange({ ...value, period: defaultPeriod })}
-      >
-        {value.people.map((person) => (
-          <Chip
-            key={person.id}
-            filter
-            onRemove={() =>
-              onChange({ ...value, people: value.people.filter((item) => item.id !== person.id) })
-            }
-          >{`Responsável: ${person.label}`}</Chip>
-        ))}
-        {value.client && (
-          <Chip
-            filter
-            onRemove={() => onChange({ ...value, client: null })}
-          >{`Cliente: ${value.client.label}`}</Chip>
-        )}
-      </FilterChips>
-    </>
+      ),
+    });
+  return (
+    <div role="group" aria-label={title} className="min-w-0">
+      <FilterItems
+        fields={fields}
+        onClear={() => onChange({ period: periods ? defaultPeriod : value.period, people: [], client: null })}
+      />
+    </div>
   );
 }
 
