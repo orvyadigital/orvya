@@ -107,7 +107,7 @@ export default function LoginPage() {
         <GoogleErrorBanner />
         {(settings.data?.googleLoginEnabled || settings.data?.appleLoginEnabled) && (
           <>
-            {/* Google e Apple em pílulas da largura do cartão, antes do e-mail. */}
+            {/* Google e Apple lado a lado, antes do e-mail. */}
             <div className="access-social">
               {settings.data?.googleLoginEnabled && (
                 <LastUsed when={last?.method === 'google'}>

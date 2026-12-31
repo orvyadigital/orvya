@@ -436,7 +436,7 @@ function IdentityStep({
         <GoogleErrorBanner />
         {(google || apple) && (
           <>
-            {/* Google e Apple em pílulas da largura do cartão, antes do e-mail. */}
+            {/* Google e Apple lado a lado, antes do e-mail. */}
             <div className="access-social">
               {google && <GoogleButton tile purpose="SIGNUP" label="Cadastrar com o Google" next="/app" />}
               {apple && (

@@ -438,7 +438,7 @@ html[data-access-page] {
   height: var(--control-h-lg);
 }
 
-/* Google e Apple: pílulas de 40 px na largura do cartão, com o logo à esquerda e o texto no centro. Avisos (erro da Apple,
+/* Google e Apple: pílulas de 40 px lado a lado, metade do cartão cada (no convite, só o Google, na largura toda). Avisos (erro da Apple,
    dentro do invólucro `contents` dela) ficam embaixo dos botões. */
 .access-card .gsi-material-button {
   max-width: none;
@@ -447,10 +447,19 @@ html[data-access-page] {
 }
 .access-social {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
+.access-social .access-social-tile,
+.access-social > .access-last-used {
+  flex: 1 1 0;
+}
+.access-social > .access-last-used {
+  display: flex;
+  min-width: 0;
+}
 .access-social > .contents > :not(.access-social-tile) {
+  flex-basis: 100%;
   order: 1;
 }
 .access-social-tile {
@@ -473,6 +482,14 @@ html[data-access-page] {
 .access-social-tile > :is(svg, .access-social-tile-badge) {
   position: absolute;
   left: 0.75rem;
+}
+/* Lado a lado, o logo fica junto do nome. */
+.access-social .access-social-tile {
+  gap: 0.5rem;
+  padding: 0 0.75rem;
+}
+.access-social .access-social-tile > :is(svg, .access-social-tile-badge) {
+  position: static;
 }
 /* Google em branco, com o texto escuro e contorno fino, e Apple em preto, com o texto branco (17/12/2026, pedido do
    dono), nos dois temas. */
