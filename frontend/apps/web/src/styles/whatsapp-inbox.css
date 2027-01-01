@@ -29,11 +29,8 @@
     border-radius: 16px;
     box-shadow: 0 1px 4px color-mix(in srgb, black 10%, transparent);
   }
-  .wa-panel.wa-nav {
+  .wa-nav {
     flex: 0 0 236px;
-    border-radius: 0;
-    background-color: transparent;
-    box-shadow: none;
   }
   /* Largura ajustável (ListResizer.tsx, de 260 a 480 px): a lista encolhe até 260 px antes de a conversa perder os 380. */
   .wa-list {
@@ -218,9 +215,7 @@
   outline-offset: -2px;
 }
 .wa-box[aria-current] {
-  border-color: var(--border);
-  background-color: var(--card);
-  box-shadow: 0 1px 2px color-mix(in srgb, black 8%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 .wa-section {
   justify-content: space-between;
