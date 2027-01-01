@@ -82,7 +82,7 @@ interface NavItem {
 const overflowItemClass = 'text-popover-foreground no-underline bg-transparent!';
 /** A linha do "Mais": o link e o alfinete num item só, com o fundo na linha inteira (01/01/2027, pedido do dono). */
 const overflowRowClass =
-  'flex min-w-0 items-center rounded-(--menu-option-radius) has-[[data-active=true]]:bg-accent has-[[data-highlighted],[data-state=open]]:bg-(--cw-alpha-2)';
+  'group/more relative flex min-w-0 items-center rounded-(--menu-option-radius) has-[[data-active=true]]:bg-accent has-[[data-highlighted],[data-state=open]]:bg-(--cw-alpha-2)';
 
 /**
  * As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. Com o
@@ -398,12 +398,16 @@ export function MainNavigation() {
   const moreKeys = NAV_KEYS.filter((key) => shown(key) && placeOf(nav, key) === 'hidden');
   // O quadro de um tipo, desafixado, já marca o Kanban.
   const hiddenItems = moreKeys.filter((key) => !isSubKey(key)).map((key) => items[key]);
-  const pinButton = (key: NavKey) => (
+  const pinButton = (key: NavKey, beforeArrow = false) => (
     <DropdownMenuItem
       aria-label={`Fixar ${items[key].label} no menu`}
       title={`Fixar ${items[key].label} no menu`}
-      // Sem fundo próprio: com o mouse em cima ou o foco, só o ícone clareia.
-      className="mr-1 size-(--menu-option-height) shrink-0 justify-center bg-transparent! p-0! data-highlighted:*:opacity-60"
+      // Só aparece com o mouse ou o foco na linha; no toque, sempre. Sem fundo próprio: com o mouse em cima, só o ícone
+      // clareia. Em Configurações, fica antes da seta, por cima do item.
+      className={cn(
+        'size-(--menu-option-height) shrink-0 justify-center bg-transparent! p-0! opacity-0 group-hover/more:opacity-100 group-has-[[data-highlighted]]/more:opacity-100 data-highlighted:*:opacity-60 pointer-coarse:opacity-100',
+        beforeArrow ? 'absolute right-6' : 'mr-1',
+      )}
       onSelect={(event) => {
         event.preventDefault();
         void saveNav(pinItem(nav, key));
@@ -445,14 +449,14 @@ export function MainNavigation() {
                       </>
                     }
                     current={isActive(items[key])}
-                    className={cn(overflowItemClass, 'min-h-9 min-w-0 flex-1')}
+                    className={cn(overflowItemClass, 'min-h-9 min-w-0 flex-1 pr-2.75')}
                   >
                     <SettingsMenuItems />
                   </SideMenu>
                 ) : (
                   menuLink(items[key], 'min-h-9 min-w-0 flex-1')
                 )}
-                {pinButton(key)}
+                {pinButton(key, key === 'settings' && !isMobile)}
               </div>
             ))}
           </HoverMenu>
