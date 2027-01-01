@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * Lê a caixa de envio (Mail API) atrás das devoluções: relatórios de entrega (mailer-daemon/postmaster ou
- * `multipart/report`). O destinatário e o código saem do `message/delivery-status`; a devolução entra em Suppressions, fica
+ * `multipart/report`). O destinatário e o código saem do `message/delivery-status`; a devolução de um envio nosso entra em Suppressions, fica
  * em EmailInbound (única por Message-ID) e a mensagem é marcada como lida. As demais mensagens da caixa não são abertas,
  * registradas nem alteradas.
  *
@@ -23,6 +23,9 @@ final class InboxSync
     private const FIRST_RUN_LIMIT = 100;
 
     private const PAGE_SIZE = 50;
+
+    /** Execuções em que a mesma mensagem pode falhar antes de ser pulada. */
+    private const MAX_ATTEMPTS = 5;
 
     public function __construct(private MailApiSettings $settings) {}
 
@@ -77,6 +80,7 @@ final class InboxSync
         usort($pending, static fn ($a, $b) => (int) $a['uid'] <=> (int) $b['uid']);
         $result = ['processed' => 0, 'bounces' => 0];
         $maxUid = $lastUid ?? 0;
+        $stuck = is_array($state['stuck'] ?? null) ? $state['stuck'] : null;
         foreach ($pending as $item) {
             $uid = (int) $item['uid'];
             try {
@@ -85,13 +89,19 @@ final class InboxSync
                 }
                 $result['processed']++;
             } catch (Throwable $e) {
-                // A mensagem fica para a próxima execução: o UID só avança até a última processada.
-                Log::warning('E-mail: mensagem recebida não processada', ['uid' => $uid, 'error' => $e->getMessage()]);
-                break;
+                // A mensagem fica para a próxima execução: o UID só avança até a última processada. A que falha em várias
+                // execuções seguidas é pulada, para não segurar as devoluções que vieram depois dela.
+                $attempts = ((int) ($stuck['uid'] ?? 0) === $uid ? (int) ($stuck['attempts'] ?? 0) : 0) + 1;
+                Log::warning('E-mail: mensagem recebida não processada', ['uid' => $uid, 'attempts' => $attempts, 'error' => $e->getMessage()]);
+                if ($attempts < self::MAX_ATTEMPTS) {
+                    $stuck = ['uid' => $uid, 'attempts' => $attempts];
+                    break;
+                }
+                $stuck = null;
             }
             $maxUid = max($maxUid, $uid);
         }
-        $this->settings->updateInbox(['lastUid' => $maxUid, 'lastRunAt' => Carbon::now()->toIso8601String(), 'lastResult' => $result]);
+        $this->settings->updateInbox(['stuck' => $stuck, 'lastUid' => $maxUid, 'lastRunAt' => Carbon::now()->toIso8601String(), 'lastResult' => $result]);
 
         return $result;
     }
@@ -127,7 +137,15 @@ final class InboxSync
                 continue;
             }
             $status = $r['status'] ?: (strtolower((string) $r['action']) === 'delayed' ? '4.0.0' : '5.0.0');
-            Suppressions::recordBounce($r['recipient'], $status, (string) $r['diagnostic']);
+            // Qualquer pessoa pode escrever para a caixa de envio um relatório de entrega falso: só vale o de um e-mail que o
+            // Orvya mandou há pouco a esse endereço.
+            $proof = Suppressions::proofOf($r['recipient'], $source);
+            if ($proof === null) {
+                Log::warning('E-mail: devolução sem envio correspondente, ignorada', ['uid' => $uid]);
+
+                continue;
+            }
+            Suppressions::recordBounce($r['recipient'], $status, (string) $r['diagnostic'], $proof === 'MESSAGE');
             $row['bounceEmail'] = mb_substr($r['recipient'], 0, 320);
             $row['bounceStatus'] = mb_substr($status, 0, 20);
             $row['bounceDetail'] = mb_substr((string) $r['diagnostic'], 0, 1000) ?: null;

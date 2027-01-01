@@ -321,6 +321,14 @@ class MailService
 
                 return;
             }
+            if ($owned && $e instanceof MailApiTransportException && $e->uncertain) {
+                // O provedor pode ter aceitado a mensagem: sem novas tentativas da fila nem da varredura. Quem conferir a caixa
+                // de envio ainda pode reenviá-la pelo Super Admin.
+                $update(['status' => 'FAILED', 'attempts' => self::MAX_MAIL_ATTEMPTS, 'error' => mb_substr('Pode ter sido entregue; não foi enviado de novo. '.$e->getMessage(), 0, 2000)]);
+                Log::warning("E-mail {$owned['id']}: envio sem confirmação do provedor, não repetido", ['error' => $e->getMessage()]);
+
+                return;
+            }
             if ($owned) {
                 $update(['status' => 'FAILED', 'error' => mb_substr($e->getMessage(), 0, 2000)]);
             }
@@ -472,8 +480,9 @@ class MailService
         if ($member->tenant->status === 'TRIAL' && $member->tenant->trialEndsAt && $member->tenant->trialEndsAt->lt(Carbon::now())) {
             return false;
         }
-        $team = $matter->teamId ? TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $userId)->where('teamId', $matter->teamId)->first(['teamId']) : null;
+        // Todas as equipes da pessoa: a da visibilidade e a responsável pelo processo dão acesso a ele.
+        $teamIds = TeamMember::admin()->where('tenantId', $tenantId)->where('userId', $userId)->pluck('teamId')->all();
 
-        return Permissions::canViewMatter(MemberCtx::from($member, $team ? [$team->teamId] : []), $matter);
+        return Permissions::canViewMatter(MemberCtx::from($member, $teamIds), $matter);
     }
 }

@@ -19,6 +19,9 @@ final class Suppressions
 
     public const SOFT_WINDOW_DAYS = 7;
 
+    /** Um servidor tenta entregar por até 5 dias antes de devolver. */
+    private const PROOF_DAYS = 6;
+
     /** Modelos que saem mesmo para endereço bloqueado. */
     public const BYPASS_TEMPLATES = ['password.reset', 'signup-verification', 'login-code', 'user.email.changed', 'smtp.test', 'phone.changed', 'account.deletion.requested', 'support.verification'];
 
@@ -58,7 +61,8 @@ final class Suppressions
             return $row;
         }
 
-        return $row->reason === 'HARD_BOUNCE' && str_starts_with(ltrim((string) $row->detail), '5.1.') ? $row : null;
+        // Com prazo para acabar, a devolução não provou de qual envio é: não segura o e-mail de acesso.
+        return $row->reason === 'HARD_BOUNCE' && $row->suppressedUntil === null && str_starts_with(ltrim((string) $row->detail), '5.1.') ? $row : null;
     }
 
     /**
@@ -75,9 +79,27 @@ final class Suppressions
     }
 
     /**
-     * Registra a devolução de `$email`. `$status` é o código do relatório de entrega (5.1.1, 4.2.2…).
+     * De qual envio é a devolução: 'MESSAGE' quando o relatório cita o Message-ID de um e-mail nosso a esse endereço (só quem
+     * o recebeu o conhece); 'RECENT' quando houve envio a ele há pouco, mas o relatório não cita o Message-ID (a Mail API não
+     * deixa escolhê-lo); null quando não há envio nenhum.
      */
-    public static function recordBounce(string $email, string $status, string $detail): EmailSuppression
+    public static function proofOf(string $email, string $source): ?string
+    {
+        $sent = static fn () => OutboundMessage::admin()->where('channel', 'EMAIL')->whereRaw('lower("to") = ?', [self::normalize($email)]);
+        preg_match_all('/\boutbound-([a-z0-9]{10,40})@/i', $source, $m);
+        $ids = array_slice(array_values(array_unique($m[1])), 0, 20);
+        if ($ids !== [] && $sent()->whereIn('id', $ids)->exists()) {
+            return 'MESSAGE';
+        }
+
+        return $sent()->whereIn('status', ['SENT', 'BOUNCED'])->where('sentAt', '>=', Carbon::now()->subDays(self::PROOF_DAYS))->exists() ? 'RECENT' : null;
+    }
+
+    /**
+     * Registra a devolução de `$email`. `$status` é o código do relatório de entrega (5.1.1, 4.2.2…). Sem `$proven`
+     * ({@see proofOf}), a permanente bloqueia só por alguns dias e não segura os e-mails de acesso.
+     */
+    public static function recordBounce(string $email, string $status, string $detail, bool $proven = true): EmailSuppression
     {
         $email = self::normalize($email);
         $now = Carbon::now();
@@ -87,7 +109,8 @@ final class Suppressions
         $count = ($recent ? (int) $row->bounceCount : 0) + 1;
         $data = ['reason' => $hard ? 'HARD_BOUNCE' : 'SOFT_BOUNCE', 'detail' => mb_substr(trim($status.' '.$detail), 0, 500), 'bounceCount' => $count, 'lastEventAt' => $now];
         if ($hard) {
-            $data += ['active' => true, 'suppressedUntil' => null];
+            $permanent = $proven || ($row && $row->active && $row->suppressedUntil === null);
+            $data += ['active' => true, 'suppressedUntil' => $permanent ? null : $now->copy()->addDays(self::SOFT_WINDOW_DAYS)];
         } elseif ($count >= self::SOFT_LIMIT) {
             $data += ['active' => true, 'suppressedUntil' => $now->copy()->addDays(self::SOFT_WINDOW_DAYS)];
         } elseif (! $row || $row->reason !== 'HARD_BOUNCE') {

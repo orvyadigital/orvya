@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\Http;
  *
  * O envio (`POST /mailboxes/{id}/send`) responde `204` quando aceita a mensagem; a falha de entrega volta depois como
  * devolução na própria caixa (InboxSync). Sem novas tentativas no envio: a API não tem chave de idempotência e repetir
- * uma chamada que esgotou o tempo pode duplicar o e-mail. `ConnectionException` antes da resposta é o único caso em
- * que a mensagem com certeza não saiu (MailApiTransportException::$notSent).
+ * uma chamada que esgotou o tempo pode duplicar o e-mail. A mensagem com certeza não saiu quando a conexão nem abriu ou
+ * quando a API respondeu 429 (MailApiTransportException::$notSent); sem resposta ou com erro 5xx, não há como saber, e
+ * ela não é repetida (MailApiTransportException::$uncertain).
  */
 final class HostingerMailClient
 {
@@ -64,16 +65,16 @@ final class HostingerMailClient
             $response = $this->http(self::SEND_TIMEOUT)->post($this->url('/mailboxes/'.rawurlencode($mailboxId).'/send'), $message);
         } catch (ConnectionException $e) {
             // Sem resposta: pode ter sido a conexão (não saiu) ou o tempo de resposta (pode ter saído).
-            $notSent = (bool) preg_match('/cURL error (6|7)\b|Connection timed out|Could not resolve|Failed to connect|Connection refused/i', $e->getMessage());
-            throw new MailApiTransportException('A API de e-mail da Hostinger não respondeu: '.$e->getMessage(), $notSent);
+            $notSent = (bool) preg_match('/cURL error (?:5|6|7|35|60)\b|cURL error 28: (?:Connection time|Resolving timed out|SSL connection timeout|Failed to connect)/i', $e->getMessage());
+            throw new MailApiTransportException('A API de e-mail da Hostinger não respondeu: '.$e->getMessage(), $notSent, uncertain: ! $notSent);
         }
         if ($response->successful()) {
             return;
         }
         $code = (string) ($response->json('code') ?? '');
         $message = self::errorText($response);
-        // 429 e 5xx antes de aceitar: a mensagem não saiu e pode ir pelo SMTP de reserva.
-        throw new MailApiTransportException("Hostinger recusou o envio ({$response->status()}".($code !== '' ? ", $code" : '')."): $message", $response->status() === 429 || $response->serverError(), $response->status());
+        // 429: a mensagem não saiu e pode ir pelo SMTP de reserva. No 5xx, o provedor pode tê-la aceitado antes do erro.
+        throw new MailApiTransportException("Hostinger recusou o envio ({$response->status()}".($code !== '' ? ", $code" : '')."): $message", $response->status() === 429, $response->status(), $response->serverError());
     }
 
     /**

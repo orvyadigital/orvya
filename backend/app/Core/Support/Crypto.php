@@ -31,9 +31,10 @@ final class Crypto
         $keys = array_filter([config('orvya.encryption_key'), config('orvya.encryption_key_previous')]);
         $parts = explode(':', $payload);
         if (count($parts) >= 4) {
-            [, $iv, $tag, $data] = $parts;
-            foreach ($keys as $key) {
-                $plain = openssl_decrypt((string) base64_decode($data), 'aes-256-gcm', self::key((string) $key), OPENSSL_RAW_DATA, (string) base64_decode($iv), (string) base64_decode($tag));
+            [$iv, $tag, $data] = array_map(static fn (string $part) => (string) base64_decode($part), array_slice($parts, 1, 3));
+            // O OpenSSL aceita a tag encurtada, que se acerta por tentativa: só vale a inteira, como no engine.
+            foreach ((strlen($iv) === 12 && strlen($tag) === 16 ? $keys : []) as $key) {
+                $plain = openssl_decrypt($data, 'aes-256-gcm', self::key((string) $key), OPENSSL_RAW_DATA, $iv, $tag);
                 if ($plain !== false) {
                     return $plain;
                 }

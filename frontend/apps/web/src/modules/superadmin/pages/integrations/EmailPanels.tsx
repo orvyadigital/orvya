@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -121,8 +121,14 @@ function useEmailAction<B = void>(
           : api.del(path),
     onMutate: () => toast.loading(loading),
     onSuccess: (r, _v, id) => {
-      toast.success(typeof success === 'function' ? success(r) : success, { id });
+      const text = typeof success === 'function' ? success(r) : success;
       void qc.invalidateQueries({ queryKey: KEY });
+      // O teste de envio que falha responde 200 com `ok: false`: o aviso é de erro, e a janela fica para tentar de novo.
+      if ((r as { ok?: boolean } | undefined)?.ok === false) {
+        toast.error(text, { id });
+        return;
+      }
+      toast.success(text, { id });
       onDone?.();
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
@@ -681,6 +687,12 @@ function Suppressions() {
       ),
     placeholderData: keepPreviousData,
   });
+  // Liberado o último endereço da página, ela deixa de existir: volta à última que ainda tem linhas.
+  const lastPage = Math.max(1, Math.ceil((q.data?.total ?? 0) / (q.data?.pageSize ?? 20)));
+  const gone = !!q.data && !q.isPlaceholderData && page > lastPage;
+  useEffect(() => {
+    if (gone) setPage(lastPage);
+  }, [gone, lastPage]);
   const releaseMut = useMutation({
     mutationFn: (id: string) => api.del(`/superadmin/email/suppressions/${id}`),
   });
@@ -754,7 +766,8 @@ function Suppressions() {
         caption="Endereços bloqueados"
         columns={columns}
         rows={q.data?.data ?? []}
-        loading={q.isLoading}
+        loading={q.isLoading || gone}
+        error={q.isError ? <ErrorCard error={q.error} onRetry={() => q.refetch()} /> : undefined}
         rowKey={(r) => r.id}
         empty="Nenhum endereço bloqueado. As devoluções permanentes aparecem aqui automaticamente."
         actionsVisibility="always"
