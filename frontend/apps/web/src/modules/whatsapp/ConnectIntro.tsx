@@ -81,8 +81,11 @@ function Scene({ mode }: { mode: ConnectionMode }) {
         </span>
         <span className="flex w-40 min-w-0 flex-col items-center gap-2">
           <span className="flex h-28 w-full overflow-hidden rounded-lg border-2 border-muted-foreground/40 bg-card">
-            <span className="flex w-7 shrink-0 justify-center bg-primary pt-2">
-              <img src="/brand/orvya-symbol-white.svg" alt="" className="size-4 object-contain" />
+            <span className="flex w-9 shrink-0 flex-col gap-2 border-r border-border bg-card px-1.5 py-2">
+              <span className="mb-0.5 size-2.5 bg-primary mask-[url(/brand/orvya-symbol-white.svg)] mask-contain mask-center mask-no-repeat" />
+              {['w-full', 'w-4/5', 'w-full', 'w-3/5', 'w-4/5'].map((width, n) => (
+                <span key={n} className={cn('h-1 rounded-full bg-muted-foreground/20', width)} />
+              ))}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               {team && (
