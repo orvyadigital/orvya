@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Icon, type IconName } from '@/components/Icon';
@@ -32,14 +33,47 @@ const ENDINGS = {
   expired: 'A confirmação expirou. Nada foi gravado.',
 };
 
-/** Valor de uma linha: só o novo, com o que mudou em negrito e azul. */
-function NewValue({ change: { before, after } }: { change: Change }) {
-  if (before === null)
-    return (
-      <Text variant="small" numberOfLines={3}>
-        {cleanNotice(after ?? '—')}
+/** Acima disto, o texto pode passar das linhas à mostra e ganha o "Ver tudo". */
+const LONG_TEXT = 160;
+const LINES_SHOWN = 6;
+
+/**
+ * O valor como vai ser gravado ou enviado: quem autoriza lê exatamente o mesmo texto. Só a conta de cobrança, que o
+ * servidor escreve, sai sem o nome do serviço.
+ */
+export const exactValue = ({ label, after }: Change) =>
+  /^conta\b/i.test(label) ? cleanNotice(after ?? '') : (after ?? '');
+
+/** Texto inteiro, com "Ver tudo" quando não cabe nas primeiras linhas. */
+function WholeText({ children }: { children: string }) {
+  const [open, setOpen] = useState(false);
+  const long = children.length > LONG_TEXT || children.split('\n').length > LINES_SHOWN;
+  return (
+    <View>
+      <Text variant="small" numberOfLines={long && !open ? LINES_SHOWN : undefined}>
+        {children}
       </Text>
-    );
+      {long && (
+        <Text
+          variant="small"
+          tone="primary"
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          onPress={() => setOpen(!open)}
+          suppressHighlighting={false}
+          style={styles.more}
+        >
+          {open ? 'Ver menos' : 'Ver tudo'}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** Valor de uma linha: só o novo, com o que mudou em negrito e azul. */
+function NewValue({ change }: { change: Change }) {
+  const { before, after } = change;
+  if (before === null) return <WholeText>{exactValue(change) || '—'}</WholeText>;
   if (isCleared(after))
     return (
       <Text variant="smallStrong" tone="primary">
@@ -48,7 +82,7 @@ function NewValue({ change: { before, after } }: { change: Change }) {
     );
   return (
     <View>
-      {changedLines(before, cleanNotice(after ?? '')).map((line, index) => (
+      {changedLines(before, exactValue(change)).map((line, index) => (
         <Text key={index} variant="small" tone={line ? 'default' : 'muted'}>
           {line
             ? line.map((piece, n) => (
@@ -178,24 +212,28 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
   if (state === 'requested') return null;
   if (state === 'done') {
     const href = safeHref(result?.href);
+    const notice = result?.notice;
     return (
-      <View style={styles.done}>
-        <Icon name="check-circle" size="small" color={colors.done} style={styles.headIcon} />
-        <Text variant="medium" tone="success">
-          Feito
-        </Text>
-        {href && (
-          <Text
-            tone="primary"
-            accessibilityRole="link"
-            onPress={() => openAnswerLink(href)}
-            suppressHighlighting={false}
-            style={styles.open}
-          >
-            {result?.label ? `Abrir ${result.label}` : 'Abrir'}
+      <>
+        <View style={styles.done}>
+          <Icon name="check-circle" size="small" color={colors.done} style={styles.headIcon} />
+          <Text variant="medium" tone="success">
+            Feito
           </Text>
-        )}
-      </View>
+          {href && (
+            <Text
+              tone="primary"
+              accessibilityRole="link"
+              onPress={() => openAnswerLink(href)}
+              suppressHighlighting={false}
+              style={styles.open}
+            >
+              {result?.label ? `Abrir ${result.label}` : 'Abrir'}
+            </Text>
+          )}
+        </View>
+        {!!notice && <Warning>{notice}</Warning>}
+      </>
     );
   }
   if (state === 'failed')
@@ -220,6 +258,7 @@ function Ending({ approval: { state, result, error } }: { approval: Approval }) 
 }
 
 const styles = StyleSheet.create({
+  more: { paddingVertical: space.xs },
   fill: { flex: 1 },
   card: { gap: space.sm },
   dangerous: { backgroundColor: colors.dangerSoft },

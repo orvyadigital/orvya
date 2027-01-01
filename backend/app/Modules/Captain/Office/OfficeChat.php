@@ -844,6 +844,7 @@ class OfficeChat
             throw Errors::field('skill', 'Habilidade indisponível.');
         }
         $chat = Js::truthy($in['chatId'] ?? null) ? self::find((string) $in['chatId']) : null;
+        $slot = OfficeChatSlot::take();
         if ($chat !== null) {
             $this->skipPending($chat->id);
         }
@@ -941,8 +942,12 @@ class OfficeChat
             'contextChars' => array_sum(array_map(static fn (array $m) => is_string($m['content']) ? mb_strlen($m['content']) : 0, $messages)),
         ];
 
-        return new StreamedResponse(function () use ($ctx, $system, $messages, $userView, $chatId, $skill, $routing, $carried) {
-            Ctx::run($ctx, fn () => $this->stream($chatId, $system, $messages, $userView, $skill, $routing, $carried));
+        return new StreamedResponse(function () use ($ctx, $system, $messages, $userView, $chatId, $skill, $routing, $carried, $slot) {
+            try {
+                Ctx::run($ctx, fn () => $this->stream($chatId, $system, $messages, $userView, $skill, $routing, $carried));
+            } finally {
+                $slot->release();
+            }
         }, 200, self::HEADERS);
     }
 
@@ -1418,6 +1423,7 @@ class OfficeChat
 
             throw Errors::rule('CAPTAIN_APPROVAL_EXPIRED', 'A confirmação expirou e nada foi gravado. Peça de novo ao Orvya IA.');
         }
+        $slot = OfficeChatSlot::take();
         // Só um pedido segue: um segundo clique (ou outra aba) não grava duas vezes.
         if (CaptainRun::query()->where('id', $run->id)->where('status', 'AWAITING_APPROVAL')->update(['status' => 'RUNNING']) === 0) {
             throw Errors::rule('CAPTAIN_NOTHING_PENDING', 'Esta confirmação já foi respondida ou não vale mais.');
@@ -1429,8 +1435,12 @@ class OfficeChat
         }
         $ctx = Ctx::get();
 
-        return new StreamedResponse(function () use ($ctx, $run, $message, $decisions) {
-            Ctx::run($ctx, fn () => $this->resume($run, $message, $decisions));
+        return new StreamedResponse(function () use ($ctx, $run, $message, $decisions, $slot) {
+            try {
+                Ctx::run($ctx, fn () => $this->resume($run, $message, $decisions));
+            } finally {
+                $slot->release();
+            }
         }, 200, self::HEADERS);
     }
 

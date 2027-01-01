@@ -165,7 +165,10 @@ class ResponseService
         // `edited` protege a FAQ: a releitura do documento não apaga o que alguém corrigiu à mão.
         $patch['edited'] = true;
         $r->update($patch);
-        $this->embed($r->refresh());
+        if (! $this->embed($r->refresh())) {
+            // O vetor do texto antigo não vale mais: sem ele, {@see reembedMissing()} grava o novo.
+            CaptainResponse::query()->where('id', $r->id)->update(['embedding' => null]);
+        }
         $this->audit->log(['action' => 'captain.response.update', 'entity' => 'CaptainResponse', 'entityId' => $r->id]);
 
         return self::view($r->refresh());
@@ -228,19 +231,31 @@ class ResponseService
     }
 
     /**
-     * FAQs aprovadas que ficaram sem vetor (o serviço de embeddings estava fora do ar). Roda no job.
+     * FAQs de todos os escritórios que ficaram sem vetor (o serviço de embeddings estava fora do ar). Roda no cron.
      *
      * @return int quantas foram gravadas
      */
     public function reembedMissing(int $limit = 100): int
     {
-        $rows = CaptainResponse::query()->whereNull('embedding')->whereIn('status', ['APPROVED', 'PENDING'])
-            ->orderBy('createdAt')->limit($limit)->get(['id', 'question', 'answer']);
+        $rows = CaptainResponse::admin()->whereNull('embedding')->whereIn('status', ['APPROVED', 'PENDING'])
+            ->orderBy('createdAt')->limit($limit)->get(['id', 'tenantId', 'question', 'answer']);
         $done = 0;
         foreach ($rows as $r) {
-            if ($this->embed($r)) {
-                $done++;
+            try {
+                $vector = $this->embeddings->embedPassages([self::embeddedText($r->question, $r->answer)])[0];
+            } catch (EmbeddingException $e) {
+                Log::warning('Assistente: a FAQ segue sem vetor', ['faq' => $r->id, 'mensagem' => $e->getMessage()]);
+                if ($e->kind === 'UPSTREAM') {
+                    // O serviço continua fora do ar: as outras ficam para a próxima volta.
+                    break;
+                }
+
+                continue;
             }
+            // Só se ninguém a editou enquanto o vetor era calculado.
+            $done += CaptainResponse::admin()->where('id', $r->id)->where('tenantId', $r->tenantId)->whereNull('embedding')
+                ->where('question', $r->question)->where('answer', $r->answer)
+                ->update(['embedding' => self::vectorLiteral($vector), 'updatedAt' => Carbon::now()]);
         }
 
         return $done;

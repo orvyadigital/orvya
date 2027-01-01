@@ -18,6 +18,8 @@ use App\Modules\Efi\EfiPixClient;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Carbon;
 
+require_once __DIR__.'/Support/enderecos.php';
+
 /**
  * Base dos testes de API. Nunca truncar tabelas: cada cenário cria dados únicos, como na suíte original.
  * Prepare o banco uma vez com `php artisan orvya:test-db` (DB_DATABASE=orvya_test).

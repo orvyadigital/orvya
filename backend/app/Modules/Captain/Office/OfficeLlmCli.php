@@ -370,6 +370,9 @@ class OfficeLlmCli implements OfficeLlm
         $assistant = [];
         $order = [];
         $usageById = [];
+        // A mensagem que está chegando: o gasto certo dela só vem no fim.
+        $turnId = '';
+        $written = 0;
         $used = [];
         $shown = '';
         $lastText = '';
@@ -422,6 +425,20 @@ class OfficeLlmCli implements OfficeLlm
                     $type = $o['type'] ?? null;
                     if ($type === 'stream_event' && is_array($o['event'] ?? null)) {
                         $e = $o['event'];
+                        if (($o['parent_tool_use_id'] ?? null) === null) {
+                            if (($e['type'] ?? null) === 'message_start') {
+                                $turnId = (string) ($e['message']['id'] ?? '');
+                                $written = 0;
+                                if (is_array($e['message']['usage'] ?? null)) {
+                                    $usageById[$turnId] = $e['message']['usage'];
+                                }
+                            } elseif (($e['type'] ?? null) === 'content_block_delta') {
+                                $written += mb_strlen((string) ($e['delta']['text'] ?? $e['delta']['thinking'] ?? $e['delta']['partial_json'] ?? ''));
+                            } elseif (($e['type'] ?? null) === 'message_delta' && is_array($e['usage'] ?? null)) {
+                                $usageById[$turnId] = array_filter($e['usage'], static fn ($v) => $v !== null) + ($usageById[$turnId] ?? []);
+                                $written = 0;
+                            }
+                        }
                         if (($e['type'] ?? null) === 'message_start') {
                             $turnStarted = true;
                             $emittedThisTurn = false;
@@ -480,7 +497,8 @@ class OfficeLlmCli implements OfficeLlm
                             }
                         }
                         if (is_array($m['usage'] ?? null)) {
-                            $usageById[$id] = $m['usage'];
+                            // O da mensagem que chega em trechos vem de lá; aqui a saída é só a do começo.
+                            $usageById[$id] ??= $m['usage'];
                         }
                     } elseif ($type === 'user' && is_array($o['message']['content'] ?? null) && ($o['parent_tool_use_id'] ?? null) === null) {
                         $blocks = array_values(array_filter($o['message']['content'], static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'tool_result'));
@@ -557,6 +575,9 @@ class OfficeLlmCli implements OfficeLlm
             self::removeDir($home);
         }
 
+        if ($written > 0) {
+            $usageById[$turnId]['output_tokens'] = max((int) ($usageById[$turnId]['output_tokens'] ?? 0), OfficeLlmClient::estimate($written));
+        }
         $usage = is_array($result['usage'] ?? null) ? [$result['usage']] : array_values($usageById);
         $sum = static fn (string $k) => array_sum(array_map(static fn ($u) => (int) ($u[$k] ?? 0), $usage));
         $in = $sum('input_tokens');
@@ -581,13 +602,43 @@ class OfficeLlmCli implements OfficeLlm
         }
         if ($paused) {
             // O histórico na forma da Messages API: as mensagens recebidas e as voltas desta execução, em ordem.
-            $msgs = self::ordered($messages, $order, $assistant, $msgs);
+            [$msgs, $results] = self::atPause(self::ordered($messages, $order, $assistant, $msgs), $results, array_column($pending, 'id'));
 
             return ['text' => trim($onEvent !== null ? $shown : $lastText), ...$base, 'paused' => true, 'transcript' => $msgs, 'results' => $results, 'pending' => $pending];
         }
         $text = $onEvent !== null ? trim($shown) : trim((string) ($result['result'] ?? $lastText));
 
         return ['text' => $text, ...$base];
+    }
+
+    /**
+     * O histórico e os resultados no ponto da parada, como a Messages API exige para continuar: o histórico termina nos
+     * pedidos da última volta, e os resultados são só os dela, um para cada pedido que não espera a pessoa. Os das voltas
+     * anteriores já estão no histórico.
+     *
+     * @param  list<array<string, mixed>>  $transcript
+     * @param  list<array<string, mixed>>  $results  de todas as voltas desta execução
+     * @param  list<string>  $waiting  pedidos que esperam a pessoa
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}
+     */
+    private static function atPause(array $transcript, array $results, array $waiting): array
+    {
+        $last = array_key_last(array_filter($transcript, static fn (array $m) => $m['role'] === 'assistant'));
+        $content = $last !== null && is_array($transcript[$last]['content']) ? $transcript[$last]['content'] : [];
+        $calls = array_column(array_filter($content, static fn ($b) => is_array($b) && ($b['type'] ?? null) === 'tool_use'), 'id');
+        if (array_intersect($calls, $waiting) === []) {
+            return [$transcript, $results];
+        }
+        $done = [];
+        foreach (array_slice($transcript, $last + 1) as $m) {
+            $done += array_column(is_array($m['content']) ? $m['content'] : [], null, 'tool_use_id');
+        }
+        $done = array_column($results, null, 'tool_use_id') + $done;
+
+        return [array_slice($transcript, 0, $last + 1), array_map(
+            static fn (string $id) => $done[$id] ?? ['type' => 'tool_result', 'tool_use_id' => $id, 'content' => 'Consulta interrompida pela confirmação. Refaça se ainda precisar dela.', 'is_error' => true],
+            array_values(array_diff($calls, $waiting)),
+        )];
     }
 
     /**

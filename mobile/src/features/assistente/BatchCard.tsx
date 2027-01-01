@@ -7,7 +7,7 @@ import { Block, Divider } from '@/components/Surface';
 import { Text } from '@/components/Text';
 import { haptics } from '@/lib/haptics';
 import { colors, size, space, type Color } from '@/theme';
-import { ChangeRows, iconOf, Warning } from './ApprovalCard';
+import { ChangeRows, exactValue, iconOf, Warning } from './ApprovalCard';
 import { cleanNotice, isTechnical } from './cleanText';
 import { openAnswerLink, safeHref } from './links';
 import type { ApprovalItem } from './message';
@@ -202,9 +202,7 @@ function BatchRow({
   const title = cleanNotice(approval.title);
   const label = approval.item || title;
   const end = state === 'requested' ? null : ENDINGS[state];
-  const brief = changes
-    .map((change) => `${change.label}: ${cleanNotice(change.after || 'Em branco')}`)
-    .join(' · ');
+  const brief = changes.map((change) => `${change.label}: ${exactValue(change) || 'Em branco'}`).join(' · ');
   const href = state === 'done' ? safeHref(result?.href) : null;
   return (
     <View style={styles.row}>
@@ -275,6 +273,7 @@ function BatchRow({
             {!error || isTechnical(error) ? 'Não deu certo. Peça de novo ao Orvya IA.' : cleanNotice(error)}
           </Text>
         )}
+        {state === 'done' && !!result?.notice && <Warning>{result.notice}</Warning>}
         {open && href && (
           <Text
             tone="primary"

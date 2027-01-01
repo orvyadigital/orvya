@@ -15,6 +15,7 @@ use App\Models\MatterParty;
 use App\Models\Publication;
 use App\Models\StakeholderRole;
 use App\Models\Tag;
+use App\Modules\Tenants\TenantProvisioningService;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
@@ -154,6 +155,7 @@ class CaptainRegistrosTest extends TestCase
     {
         $t = $this->createTenantWithOwner();
         $this->setPlanFunctions($t['tenant']->id, ['financial' => true]);
+        app(TenantProvisioningService::class)->provision($t['tenant']->id, $t['user']->id);
         $ana = self::contact($t, 'Ana Lima');
         $category = FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->where('status', 'ACTIVE')->firstOrFail();
         $account = FinancialAccount::admin()->where('tenantId', $t['tenant']->id)->where('isDefault', true)->firstOrFail();
@@ -162,7 +164,7 @@ class CaptainRegistrosTest extends TestCase
         $this->assertSame(['R$ 1.500,50', '10/01/2027', 'Ana Lima', $account->name], [self::lines($p['card'])['Valor'], self::lines($p['card'])['Vencimento'], self::lines($p['card'])['Receber de'], self::lines($p['card'])['Conta']]);
         $this->assertSame('done', $this->answer($t['client'], $p)[0]['state']);
         $e = FinancialEntry::admin()->where('tenantId', $t['tenant']->id)->sole();
-        $this->assertSame(['1500.50', 'HONORARY', false], [(string) $e->value, $e->kind, $e->settled]);
+        $this->assertSame(['1500.50', 'HONORARY', false], [number_format((float) $e->value, 2, '.', ''), $e->kind, $e->settled]);
 
         $this->assertSame('done', $this->answer($t['client'], $this->card($t['client'], 'mudar_situacao_lancamento', ['id' => $e->id, 'situacao' => 'baixado', 'data' => '2027-01-09']))[0]['state']);
         $this->assertSame([true, '2027-01-09'], [$e->refresh()->settled, $e->settledAt->format('Y-m-d')]);
@@ -176,7 +178,7 @@ class CaptainRegistrosTest extends TestCase
         $this->setPlanFunctions($t['tenant']->id, ['financial' => true]);
         $colleague = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
         $this->card($colleague['client'], 'comentar', ['tipo' => 'contato', 'id' => self::contact($t, 'Ana Lima')->id, 'texto' => 'Oi']);
-        $names = array_column(end($this->llm->calls)['tools'], 'name');
+        $names = $this->llm->calls[0]['tools'];
         $this->assertContains('editar_partes', $names);
         $this->assertSame([], array_values(array_filter($names, static fn (string $n) => str_contains($n, 'lancamento'))));
     }

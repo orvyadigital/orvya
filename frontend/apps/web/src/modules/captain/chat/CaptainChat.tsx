@@ -82,6 +82,7 @@ import { useIaName } from '@/modules/captain/brand';
 
 /** Mensagens do Orvya IA montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
+const NO_CONNECTION = 'Sem conexão com o Orvya. Confira a internet e tente de novo.';
 /**
  * Coluna do chat: avisos, conversa e caixa com a mesma largura. No painel, a largura toda com 16 px de respiro; na tela
  * cheia, até 720 px no meio da área, como no Breeze.
@@ -242,6 +243,8 @@ export default function CaptainChat({
   const begun = useRef<AbortController | null>(null);
   /** Parar pedido antes de o servidor começar: vale assim que ele começar. */
   const stopWanted = useRef<AbortController | null>(null);
+  /** Pergunta que o servidor ainda não confirmou: se o envio falhar, ela volta para a caixa. */
+  const unsent = useRef<{ id: string; value: ComposerSubmit } | null>(null);
   const streamingId = useRef('');
   const pendingText = useRef('');
   const frame = useRef(0);
@@ -383,6 +386,22 @@ export default function CaptainChat({
     setAnnounce('');
   }, [setProgress]);
 
+  /**
+   * Tira da tela a pergunta que não chegou ao servidor e a devolve à caixa. Se ela ficasse, "Tentar de novo" refaria a
+   * pergunta anterior, a última que o servidor conhece, e apagaria a resposta dela.
+   */
+  const giveBack = useCallback(() => {
+    const question = unsent.current;
+    if (!question) return false;
+    unsent.current = null;
+    setThread((t) => ({
+      ...t,
+      messages: t.messages.filter((m) => m.id !== streamingId.current && m.id !== question.id),
+    }));
+    setRestoreValue(question.value);
+    return true;
+  }, [setThread]);
+
   /** Encerra a resposta: pede ao servidor para parar (ele guarda até onde chegou) e fecha a leitura. */
   const halt = useCallback(
     (controller: AbortController) => {
@@ -393,6 +412,7 @@ export default function CaptainChat({
       // A API 2.14.0 e anteriores param quando a leitura fecha; o pedido de parar lá não existe.
       if (id && begun.current === controller) void stopChat(id).catch(() => undefined);
       controller.abort();
+      if (begun.current !== controller) giveBack();
       setThread((t) => ({
         ...t,
         messages: t.messages.map((m) =>
@@ -401,7 +421,7 @@ export default function CaptainChat({
       }));
       scheduleSync();
     },
-    [flushText, release, scheduleSync, setThread],
+    [flushText, giveBack, release, scheduleSync, setThread],
   );
 
   /** O botão Parar (e o Escape). */
@@ -513,6 +533,7 @@ export default function CaptainChat({
     };
     /** Conversa da resposta, para reler ao terminar mesmo que a tela já esteja em outra. */
     let answered = threadRef.current.id;
+    unsent.current = optimistic && restore ? { id: optimistic.id, value: restore } : null;
     toolIndex.current = new Map();
     pendingText.current = '';
     void conversation.current?.scrollToBottom();
@@ -574,6 +595,7 @@ export default function CaptainChat({
             void qc.invalidateQueries({ queryKey: CHAT_KEYS.lists });
             return;
           }
+          unsent.current = null;
           setThread((t) => ({
             ...t,
             id: chat?.id ?? t.id,
@@ -666,7 +688,10 @@ export default function CaptainChat({
       };
       if (request.kind === 'send') await streamChat(request.body, handlers, controller.signal);
       else await streamDecision(request.messageId, request.decisions, handlers, controller.signal);
-      if (!finished && attached()) {
+      if (!finished && !started && attached() && giveBack()) {
+        toast.error(NO_CONNECTION);
+        scheduleSync(300);
+      } else if (!finished && attached()) {
         flushText();
         patchAssistant((m) => ({
           ...m,
@@ -680,22 +705,24 @@ export default function CaptainChat({
       if (!attached() || isAbortError(e)) {
         // Parada pela pessoa (`halt` já mostrou) ou em segundo plano: o servidor guarda a resposta.
         // Em segundo plano e recusada antes de começar (teto do mês, Orvya IA indisponível): ninguém mais avisaria.
-        if (!started && e instanceof ApiError) toast.error(errorMessage(e));
-      } else if (previous && e instanceof ApiError) {
-        // A decisão não foi aceita (já respondida, expirada, Orvya IA indisponível): a resposta volta como estava e a
-        // conversa é relida, para os cartões mostrarem a situação gravada.
+        if (!started && !isAbortError(e) && (e instanceof ApiError || restore))
+          toast.error(
+            e instanceof ApiError ? errorMessage(e) : 'Sem conexão: sua pergunta pode não ter sido enviada.',
+          );
+      } else if (previous && (e instanceof ApiError || begun.current !== controller)) {
+        // A decisão não foi aceita (já respondida, expirada, Orvya IA indisponível) ou nem chegou, sem internet: a resposta
+        // volta como estava e a conversa é relida, para os cartões mostrarem a situação gravada.
         patchAssistant(() => previous);
-        toast.error(errorMessage(e));
+        toast.error(e instanceof ApiError ? errorMessage(e) : NO_CONNECTION);
         scheduleSync(0);
-      } else if (!started && e instanceof ApiError) {
-        // Nada começou (Orvya IA indisponível, teto do mês, muitas perguntas seguidas): a pergunta volta para a caixa.
-        setThread((t) => ({
-          ...t,
-          messages: t.messages.filter((m) => m.id !== streamingId.current && m.id !== optimistic?.id),
-        }));
-        if (restore) setRestoreValue(restore);
-        toast.error(errorMessage(e));
-        if (body?.regenerate) scheduleSync(0);
+      } else if (!started && (e instanceof ApiError || unsent.current)) {
+        // Nada começou (Orvya IA indisponível, teto do mês, muitas perguntas seguidas, sem internet): a pergunta volta para
+        // a caixa.
+        if (!giveBack())
+          setThread((t) => ({ ...t, messages: t.messages.filter((m) => m.id !== streamingId.current) }));
+        toast.error(e instanceof ApiError ? errorMessage(e) : NO_CONNECTION);
+        // Sem internet, a pergunta pode ter chegado e só a resposta se perdido: a conversa relida mostra.
+        if (!(e instanceof ApiError) || body?.regenerate) scheduleSync(0);
       } else {
         patchAssistant((m) => ({
           ...m,
@@ -1476,8 +1503,8 @@ export default function CaptainChat({
               <div className={cn(col, 'pt-2')}>
                 <Banner tone="warning">
                   Restam {formatCredits(status.data.credits.left)} dos{' '}
-                  {formatCredits(status.data.credits.total)} créditos do {ia} neste mês. Quando acabarem,
-                  ele volta a responder no dia 1º.
+                  {formatCredits(status.data.credits.total)} créditos do {ia} neste mês. Quando acabarem, ele
+                  volta a responder no dia 1º.
                 </Banner>
               </div>
             )}

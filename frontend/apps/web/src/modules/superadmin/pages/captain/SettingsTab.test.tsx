@@ -190,6 +190,24 @@ it('salva as rotas, os créditos e os preços sem mexer nos planos', async () =>
   );
 });
 
+it.each([
+  ['5,80', 5.8],
+  ['5.80', 5.8],
+  ['1.234,56', 1234.56],
+])('o câmbio digitado como %s é gravado como %d', async (typed, saved) => {
+  open();
+  const rate = await screen.findByLabelText('Câmbio');
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ policy: POLICY } as never);
+  fireEvent.change(rate, { target: { value: typed } });
+  fireEvent.click(screen.getAllByRole('button', { name: 'Salvar opções' })[0]);
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/superadmin/captain/offices/policy',
+      expect.objectContaining({ credit: { ...POLICY.credit, usdBrl: saved } }),
+    ),
+  );
+});
+
 it('mostra quantos créditos gasta uma pergunta típica em cada rota', async () => {
   open();
   // Padrão (Sonnet 5.5): 20 mil lidos do cache, 3 mil de entrada e 1.500 de saída = US$ 0,023 → 1,64 crédito.

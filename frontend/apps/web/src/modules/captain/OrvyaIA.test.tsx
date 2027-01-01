@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { arcosDoOrvyaIA } from '@orvya/ui';
 import { afterEach, expect, it } from 'vitest';
 import { CaptainMark } from './icons';
@@ -38,6 +39,10 @@ it('são quatro arcos, o primeiro na cor de destaque, com o traço reforçado ab
 });
 
 it('o símbolo nunca fica menor que 16 px', () => {
-  const { container } = render(<CaptainMark size={12} />);
+  const { container } = render(<CaptainMark size={12} />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    ),
+  });
   expect((container.querySelector('.oia') as HTMLElement).style.width).toBe('16px');
 });

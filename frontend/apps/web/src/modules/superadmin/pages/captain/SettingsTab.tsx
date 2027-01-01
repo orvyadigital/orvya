@@ -411,9 +411,13 @@ function typicalCost(p: ModelPrice) {
   return (20_000 * p.cacheRead + 3_000 * p.input + 1_500 * p.output) / 1_000_000;
 }
 
-const decimal = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
+const decimal = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4, useGrouping: false });
+/** "5,80" e "5.80" → 5.8; "1.234,56" → 1234.56. O último separador é o decimal; só ponto repetido é sempre de milhar. */
 const parseDecimal = (v: string) => {
-  const n = Number(v.replace(/\./g, '').replace(',', '.'));
+  const thousands = !v.includes(',') && v.indexOf('.') !== v.lastIndexOf('.');
+  const point = thousands ? -1 : Math.max(v.lastIndexOf(','), v.lastIndexOf('.'));
+  const whole = (point < 0 ? v : v.slice(0, point)).replace(/[.,]/g, '');
+  const n = Number(`${whole || 0}.${(point < 0 ? '' : v.slice(point + 1)) || 0}`);
   return Number.isFinite(n) && n >= 0 ? n : 0;
 };
 

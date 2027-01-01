@@ -42,9 +42,12 @@ class McpClient
     {
         $session = $this->initialize($server);
         $result = $this->rpc($server, 'tools/list', [], $session);
-        $tools = is_array($result['tools'] ?? null) ? $result['tools'] : [];
+        // Sem a lista, a resposta está incompleta: uma lista vazia apagaria as ferramentas já conhecidas.
+        if (! is_array($result['tools'] ?? null)) {
+            throw new McpException('O servidor não informou as ferramentas. Tente de novo.');
+        }
         $out = [];
-        foreach (array_slice($tools, 0, self::MAX_TOOLS) as $tool) {
+        foreach (array_slice($result['tools'], 0, self::MAX_TOOLS) as $tool) {
             if (! is_array($tool) || ! is_string($tool['name'] ?? null) || $tool['name'] === '') {
                 continue;
             }
@@ -70,8 +73,11 @@ class McpClient
     {
         $session = $this->initialize($server);
         $result = $this->rpc($server, 'tools/call', ['name' => $tool, 'arguments' => $arguments === [] ? new \stdClass : $arguments], $session);
+        if (! is_array($result['content'] ?? null)) {
+            return ['erro' => 'A ferramenta externa não devolveu o resultado. Confira no sistema dela antes de repetir.'];
+        }
         $text = [];
-        foreach (is_array($result['content'] ?? null) ? $result['content'] : [] as $part) {
+        foreach ($result['content'] as $part) {
             if (is_array($part) && ($part['type'] ?? '') === 'text' && is_string($part['text'] ?? null)) {
                 $text[] = $part['text'];
             }
@@ -116,8 +122,11 @@ class McpClient
         if (is_array($body['error'] ?? null)) {
             throw new McpException((string) ($body['error']['message'] ?? 'O servidor respondeu com erro.'));
         }
+        if (! is_array($body['result'] ?? null)) {
+            throw new McpException('O servidor respondeu sem o resultado do pedido.');
+        }
 
-        return is_array($body['result'] ?? null) ? $body['result'] : [];
+        return $body['result'];
     }
 
     /**
@@ -168,7 +177,12 @@ class McpClient
         ];
     }
 
-    /** A resposta pode vir como JSON ou como um evento SSE (`data: {...}`). @return array<string, mixed> */
+    /**
+     * A resposta pode vir como JSON ou em eventos SSE (`data: {...}`). Antes dela o servidor pode mandar avisos, que não
+     * trazem resultado nem erro.
+     *
+     * @return array<string, mixed>
+     */
     private static function decode(string $raw): array
     {
         $body = trim($raw);
@@ -179,7 +193,7 @@ class McpClient
             foreach (explode("\n", $body) as $line) {
                 if (str_starts_with($line, 'data:')) {
                     $decoded = json_decode(trim(substr($line, 5)), true);
-                    if (is_array($decoded)) {
+                    if (is_array($decoded) && (isset($decoded['result']) || isset($decoded['error']))) {
                         return $decoded;
                     }
                 }

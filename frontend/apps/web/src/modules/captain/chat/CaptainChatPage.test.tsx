@@ -142,17 +142,17 @@ function open(path: string, get: (path: string, query?: unknown) => unknown) {
       <MemoryRouter initialEntries={[path]}>
         <FeedbackProvider>
           <CaptainAssistantProvider>
-          <Routes>
-            <Route
-              path="/app/captain/:chatId?"
-              element={
-                <>
-                  <CaptainChatPage />
-                  <Where />
-                </>
-              }
-            />
-          </Routes>
+            <Routes>
+              <Route
+                path="/app/captain/:chatId?"
+                element={
+                  <>
+                    <CaptainChatPage />
+                    <Where />
+                  </>
+                }
+              />
+            </Routes>
           </CaptainAssistantProvider>
         </FeedbackProvider>
       </MemoryRouter>
@@ -400,9 +400,9 @@ it('renomeia a conversa aberta pela lista ou pelo cabeçalho, com um campo só e
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Renomear' }));
   const field = await screen.findByRole('textbox', { name: 'Nome da conversa' });
   expect(screen.getAllByRole('textbox', { name: 'Nome da conversa' })).toHaveLength(1);
-  expect(
-    within(screen.getByRole('navigation', { name: 'Menu do Orvya IA' })).getByRole('textbox'),
-  ).toBe(field);
+  expect(within(screen.getByRole('navigation', { name: 'Menu do Orvya IA' })).getByRole('textbox')).toBe(
+    field,
+  );
   await waitFor(() => expect(document.activeElement).toBe(field));
   fireEvent.change(field, { target: { value: 'Honorários do contrato novo' } });
   fireEvent.keyDown(field, { key: 'Enter' });
@@ -478,6 +478,36 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
   expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
 });
 
+it('sem internet, a pergunta volta para a caixa e a resposta anterior continua, sem "Tentar de novo"', async () => {
+  open('/app/captain/c1', (p) =>
+    p === '/captain/chats/c1'
+      ? {
+          chat: chat(),
+          messages: [
+            msg({ id: 'u1', role: 'USER', content: 'Primeira pergunta' }),
+            msg({ id: 'a1', parts: [{ type: 'text', text: 'Resposta anterior' }] }),
+          ],
+        }
+      : p === '/captain/chats'
+        ? [chat()]
+        : [],
+  );
+  const response = vi.spyOn(api, 'response').mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  expect(await screen.findByText('Resposta anterior')).toBeTruthy();
+  const box = screen.getByLabelText('Mensagem para o Orvya IA');
+  fireEvent.change(box, { target: { value: 'Segunda pergunta' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(await screen.findByText(/Sem conexão com o Orvya/)).toBeTruthy();
+  await waitFor(() =>
+    expect((screen.getByLabelText('Mensagem para o Orvya IA') as HTMLTextAreaElement).value).toBe(
+      'Segunda pergunta',
+    ),
+  );
+  expect(screen.getByText('Resposta anterior')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+  expect(response).toHaveBeenCalledTimes(1);
+});
+
 it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitura', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
   let signal: AbortSignal | undefined;
@@ -495,7 +525,9 @@ it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitur
           );
           controller.enqueue(frame('text', { text: 'Começando' }));
           finish = () => {
-            controller.enqueue(frame('done', { message: msg({ id: 'a5', content: 'Pronto' }), chat: chat() }));
+            controller.enqueue(
+              frame('done', { message: msg({ id: 'a5', content: 'Pronto' }), chat: chat() }),
+            );
             controller.close();
           };
         },
@@ -529,10 +561,20 @@ it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitur
 it('de volta à conversa, acompanha a resposta que segue no servidor até o fim e pode parar', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
   const question = msg({ id: 'u1', role: 'USER', content: 'Analise' });
-  const live = msg({ id: 'a1', status: 'STREAMING', live: true, startedAt: NOW, parts: [{ type: 'text', text: 'Até aqui' }] });
+  const live = msg({
+    id: 'a1',
+    status: 'STREAMING',
+    live: true,
+    startedAt: NOW,
+    parts: [{ type: 'text', text: 'Até aqui' }],
+  });
   let answer = live;
   open('/app/captain/c1', (p) =>
-    p === '/captain/chats/c1' ? { chat: chat(), messages: [question, answer] } : p === '/captain/chats' ? [chat()] : [],
+    p === '/captain/chats/c1'
+      ? { chat: chat(), messages: [question, answer] }
+      : p === '/captain/chats'
+        ? [chat()]
+        : [],
   );
   expect(await screen.findByText('Até aqui')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Parar a resposta' }));
@@ -554,10 +596,10 @@ it('sem o Orvya IA ligado no escritório, explica e leva às configurações', a
       <MemoryRouter initialEntries={['/app/captain']}>
         <FeedbackProvider>
           <CaptainAssistantProvider>
-          <Routes>
-            <Route path="/app/captain/:chatId?" element={<CaptainChatPage />} />
-            <Route path="*" element={<Where />} />
-          </Routes>
+            <Routes>
+              <Route path="/app/captain/:chatId?" element={<CaptainChatPage />} />
+              <Route path="*" element={<Where />} />
+            </Routes>
           </CaptainAssistantProvider>
         </FeedbackProvider>
       </MemoryRouter>
@@ -587,17 +629,17 @@ it('vindo de um processo, a caixa já chega com o processo citado (pelo estado d
       >
         <FeedbackProvider>
           <CaptainAssistantProvider>
-          <Routes>
-            <Route
-              path="/app/captain/:chatId?"
-              element={
-                <>
-                  <CaptainChatPage />
-                  <Where />
-                </>
-              }
-            />
-          </Routes>
+            <Routes>
+              <Route
+                path="/app/captain/:chatId?"
+                element={
+                  <>
+                    <CaptainChatPage />
+                    <Where />
+                  </>
+                }
+              />
+            </Routes>
           </CaptainAssistantProvider>
         </FeedbackProvider>
       </MemoryRouter>

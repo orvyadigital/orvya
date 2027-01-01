@@ -102,9 +102,9 @@ O README mostra como rodá-las no contêiner isolado. Antes de enviar, rode pelo
 - **Escritório:** `Model::query()` passa pelo RLS e filtra pelo escritório do contexto (`Ctx`). `Model::admin()` ignora o RLS: só com `tenantId` explícito ou em tarefa da plataforma. Em job não há `Ctx::member()`.
 - **Permissão:** o atributo no método substitui o da classe, e muitas rotas conferem a permissão no serviço.
 - **Banco:** migration nova é SQL em `backend/database/sql/migrations/<data_nome>/migration.sql`, só aditiva, porque voltar de versão não a desfaz. Repita a mudança em `backend/database/prisma/schema.prisma` e `services/engine/prisma/schema.prisma` e gere os models com `node scripts/tools/generate-models.mjs`. Tabela com `tenantId` exige política em `backend/database/sql/rls.sql`.
-- **Datas:** `dueDate` e `publishedAt` são data pura à meia-noite UTC e nunca passam por fuso; `startAt` e `endAt` são instantes em UTC. As regras de negócio usam o fuso de São Paulo.
+- **Datas:** `dueDate`, `paidAt` da fatura da plataforma e `publishedAt` são data pura à meia-noite UTC e nunca passam por fuso; `startAt` e `endAt` são instantes em UTC. As regras de negócio usam o fuso de São Paulo.
 - **Dinheiro:** conta em centavos (`Core/Shared/Money.php`), texto decimal na API e `Decimal(14,2)` no banco. Nunca repita sozinho uma cobrança no cartão.
 - **Vínculo novo** com contato, processo ou atendimento entra em cinco lugares: mescla, exclusão, restauração, expurgo e a lista do que segura o contato.
-- **Orvya IA:** é o nome na tela; no código, nas rotas e nas tabelas ele se chama `captain`.
-- **Planos:** o código compara `ESSENCIAL`, `PROFISSIONAL`, `BUSINESS` e `ENTERPRISE`; o nome e o preço que a pessoa vê vêm do catálogo (Super Admin › Planos).
+- **Orvya IA:** é o nome na tela; no código, nas rotas e nas tabelas ele se chama `captain`. Endereço de fora só se abre por `DocumentSource::follow`, que confere cada desvio; o chat usa no máximo metade dos processos do PHP (`OfficeChatSlot`).
+- **Planos:** o código compara `ESSENCIAL`, `PROFISSIONAL`, `BUSINESS` e `ENTERPRISE`; o nome e o preço que a pessoa vê vêm do catálogo (Super Admin › Planos). Cortesia só muda pelo Super Admin: o escritório que quer outro plano contrata e paga.
 - **Cores:** só pelos tokens; o `frontend-lint` recusa cor escrita à mão. Mudou `packages/tokens/tokens.json`? Rode `pnpm --filter @orvya/tokens sync:backend` em `frontend/`: é a cópia que os e-mails usam.

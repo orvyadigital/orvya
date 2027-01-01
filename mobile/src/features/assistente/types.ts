@@ -80,7 +80,8 @@ export interface Approval {
   warning?: string | null;
   /** Exclusão. */
   danger?: boolean;
-  result?: { label: string | null; href: string | null };
+  /** `notice`: a alteração foi feita só em parte (uma cobrança do lote não saiu, por exemplo). */
+  result?: { label: string | null; href: string | null; notice?: string };
   error?: string | null;
 }
 

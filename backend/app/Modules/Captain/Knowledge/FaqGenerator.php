@@ -12,8 +12,8 @@ use RuntimeException;
  * o modelo recebe o conteúdo e devolve `{"faqs":[{"pergunta","resposta"}]}`.
  *
  * Conteúdo longo vai em partes, uma chamada por parte (é o que o `PaginatedFaqGeneratorService` do Chatwoot faz com as
- * páginas de um PDF). Cada parte diz se ainda havia conteúdo adiante, e perguntas repetidas entre as partes entram uma
- * só vez.
+ * páginas de um PDF). Cada parte diz se ainda havia conteúdo adiante (a resposta cortada pelo tamanho também conta), e a
+ * chamada seguinte continua dali, sabendo as perguntas já feitas. Perguntas repetidas entre as partes entram uma só vez.
  */
 class FaqGenerator
 {
@@ -78,8 +78,10 @@ class FaqGenerator
      * Lista vazia quer dizer que o modelo leu e não achou o que perguntar. Resposta fora do formato, sem nenhuma
      * pergunta aproveitada, é falha: quem relê a página precisa tentar de novo.
      *
+     * `complete` é falso quando alguma parte pode não ter virado pergunta (um teto foi atingido ou uma resposta se perdeu).
+     *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
-     * @return list<array{question: string, answer: string}>
+     * @return array{faqs: list<array{question: string, answer: string}>, complete: bool}
      */
     public function generate(CaptainDocument $d, string $text, array $attachments = []): array
     {
@@ -89,23 +91,33 @@ class FaqGenerator
     /**
      * Documento de texto: nós mesmos cortamos o conteúdo em partes e mandamos cada uma.
      *
-     * @return list<array{question: string, answer: string}>
+     * @return array{faqs: list<array{question: string, answer: string}>, complete: bool}
      */
     private function fromText(CaptainDocument $d, string $text): array
     {
         $slices = self::slice($text);
         $collected = new FaqCollection;
         $parts = count($slices);
-        $valid = true;
+        $complete = true;
+        // As continuações usam o que sobra do teto de chamadas depois de reservada uma para cada parte.
+        $spare = self::MAX_PASSES - $parts;
         foreach ($slices as $index => $slice) {
-            $pass = $this->onePass($d, $slice, $index + 1, $parts, []);
-            $valid = $valid && $pass['valid'];
-            if ($collected->addAll($pass['faqs'])) {
-                break;
-            }
+            $asked = [];
+            do {
+                $pass = $this->onePass($d, $slice, $index + 1, $parts, [], $asked);
+                $complete = $complete && $pass['valid'];
+                $before = $collected->count();
+                if ($collected->addAll($pass['faqs'])) {
+                    return self::result($collected, false);
+                }
+                $asked = [...$asked, ...array_column($pass['faqs'], 'question')];
+                // Sem pergunta nova, insistir só gastaria crédito.
+                $more = $pass['hasMore'] && $collected->count() > $before;
+            } while ($more && $spare-- > 0);
+            $complete = $complete && ! $more && ! $pass['cut'];
         }
 
-        return self::result($collected, $valid);
+        return self::result($collected, $complete);
     }
 
     /**
@@ -113,32 +125,34 @@ class FaqGenerator
      * volta. Sem isso um PDF longo pararia na primeira resposta.
      *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
-     * @return list<array{question: string, answer: string}>
+     * @return array{faqs: list<array{question: string, answer: string}>, complete: bool}
      */
     private function fromAttachment(CaptainDocument $d, array $attachments): array
     {
         $collected = new FaqCollection;
-        $valid = true;
+        $complete = false;
         for ($part = 1; $part <= self::MAX_PASSES; $part++) {
-            $pass = $this->onePass($d, '', $part, 0, $attachments);
-            $valid = $valid && $pass['valid'];
-            if ($collected->addAll($pass['faqs']) || ! $pass['hasMore']) {
+            $pass = $this->onePass($d, '', $part, 0, $attachments, array_column($collected->all(), 'question'));
+            $before = $collected->count();
+            $full = $collected->addAll($pass['faqs']);
+            $complete = $pass['valid'] && ! $pass['hasMore'] && ! $full;
+            if ($full || ! $pass['hasMore'] || $collected->count() === $before) {
                 break;
             }
         }
 
-        return self::result($collected, $valid);
+        return self::result($collected, $complete);
     }
 
-    /** @return list<array{question: string, answer: string}> */
-    private static function result(FaqCollection $collected, bool $valid): array
+    /** @return array{faqs: list<array{question: string, answer: string}>, complete: bool} */
+    private static function result(FaqCollection $collected, bool $complete): array
     {
         $faqs = $collected->all();
-        if ($faqs === [] && ! $valid) {
+        if ($faqs === [] && ! $complete) {
             throw new RuntimeException('A resposta da geração de perguntas veio fora do formato.');
         }
 
-        return $faqs;
+        return ['faqs' => $faqs, 'complete' => $complete];
     }
 
     /**
@@ -147,16 +161,17 @@ class FaqGenerator
      * `$parts` é quantas partes o texto tem; 0 quando é anexo e o número de voltas não se sabe de antemão.
      *
      * @param  list<array{name: string, mime: string, bytes: string}>  $attachments
-     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool, valid: bool}
+     * @param  list<string>  $asked  as perguntas já tiradas deste mesmo material: a chamada continua dali
+     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool, valid: bool, cut: bool}
      */
-    private function onePass(CaptainDocument $d, string $text, int $part, int $parts, array $attachments): array
+    private function onePass(CaptainDocument $d, string $text, int $part, int $parts, array $attachments, array $asked): array
     {
         $header = "Documento: «{$d->title}»";
         if ($parts > 1) {
-            $header .= " — parte $part de $parts";
+            $header .= " — parte $part de $parts (as outras vão em outras chamadas: `temMais` é só sobre esta)";
         }
-        if ($parts === 0 && $part > 1) {
-            $header .= "\nVocê já cobriu as páginas das partes anteriores: continue de onde parou e não repita pergunta já feita.";
+        if ($asked !== []) {
+            $header .= "\nVocê já cobriu o começo deste material: continue de onde parou e não repita pergunta já feita.\nPerguntas já feitas:\n- ".implode("\n- ", $asked);
         }
         $message = ['role' => 'user', 'content' => $header.($text === '' ? '' : "\n\n".$text)];
         if ($attachments !== []) {
@@ -171,15 +186,18 @@ class FaqGenerator
     }
 
     /**
-     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool, valid: bool}
+     * `cut`: a resposta acabou no meio, pelo tamanho.
+     *
+     * @return array{faqs: list<array{question: string, answer: string}>, hasMore: bool, valid: bool, cut: bool}
      */
     public static function parse(string $raw): array
     {
         $json = json_decode(self::unfence($raw), true);
+        $cut = $json === null && ($json = self::salvage(self::unfence($raw))) !== null;
         if (! is_array($json) || ! is_array($json['faqs'] ?? null)) {
             Log::warning('Assistente: resposta da geração de FAQs fora do formato', ['trecho' => mb_substr($raw, 0, 300)]);
 
-            return ['faqs' => [], 'hasMore' => false, 'valid' => false];
+            return ['faqs' => [], 'hasMore' => false, 'valid' => false, 'cut' => false];
         }
         $faqs = [];
         foreach ($json['faqs'] as $item) {
@@ -194,7 +212,29 @@ class FaqGenerator
             $faqs[] = ['question' => mb_substr($question, 0, 500), 'answer' => mb_substr($answer, 0, 5_000)];
         }
 
-        return ['faqs' => $faqs, 'hasMore' => ($json['temMais'] ?? $json['hasMore'] ?? false) === true, 'valid' => $faqs !== [] || $json['faqs'] === []];
+        return ['faqs' => $faqs, 'hasMore' => ($json['temMais'] ?? $json['hasMore'] ?? false) === true, 'valid' => $faqs !== [] || $json['faqs'] === [], 'cut' => $cut];
+    }
+
+    /**
+     * Resposta cortada no meio pelo tamanho: aproveita as perguntas que chegaram inteiras, e o resto fica para a próxima
+     * chamada.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function salvage(string $raw): ?array
+    {
+        if (! str_starts_with($raw, '{')) {
+            return null;
+        }
+        // Cada `}` do fim para o começo: o último que fecha uma pergunta inteira deixa o JSON válido.
+        for ($end = strrpos($raw, '}'); $end !== false && $end > 0; $end = strrpos(substr($raw, 0, $end), '}')) {
+            $json = json_decode(substr($raw, 0, $end + 1).']}', true);
+            if (is_array($json) && is_array($json['faqs'] ?? null)) {
+                return ['faqs' => $json['faqs'], 'temMais' => true];
+            }
+        }
+
+        return null;
     }
 
     /** O modelo às vezes embrulha o JSON em ```json; tira a cerca antes de ler. */

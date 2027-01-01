@@ -37,6 +37,11 @@ final class FaqCollection
         return false;
     }
 
+    public function count(): int
+    {
+        return count($this->faqs);
+    }
+
     /** @return list<array{question: string, answer: string}> */
     public function all(): array
     {

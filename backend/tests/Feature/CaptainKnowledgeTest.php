@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
 use App\Models\CaptainAssistant;
@@ -575,9 +576,84 @@ class CaptainKnowledgeTest extends TestCase
         $search = app(KnowledgeSearch::class);
         $this->assertSame([], $search->search($assistantId, 'qual o horário de atendimento'));
 
-        $result = app(JobsService::class)->runNow(DocumentService::REEMBED_JOB, ['__tenantId' => $t['tenant']->id]);
-        $this->assertSame(1, $result['gravados']);
+        // O cron é de toda a plataforma (o banco de testes guarda FAQs de outros cenários) e roda sem escritório no contexto.
+        $this->assertContains(DocumentService::REEMBED_JOB, array_column(app(JobsService::class)->listCrons(), 'name'));
+        $result = Ctx::asSystem(static fn () => app(JobsService::class)->runNow(DocumentService::REEMBED_JOB));
+        $this->assertGreaterThanOrEqual(1, $result['gravados']);
         $this->assertNotEmpty($search->search($assistantId, 'qual o horário de atendimento'));
+    }
+
+    public function test_leitura_interrompida_deixa_de_aparecer_como_lendo(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $url = '/captain/knowledge/assistants/'.$assistantId.'/documents';
+        $id = $t['client']->post($url, ['kind' => 'TEXT', 'content' => 'As reuniões presenciais são de terça a quinta.'])->assertStatus(201)->json('id');
+
+        // Dentro do prazo, a leitura pode estar em curso.
+        CaptainDocument::admin()->where('id', $id)->update(['status' => 'PROCESSING', 'lastSyncAttemptedAt' => Carbon::now()->subMinutes(10)]);
+        $t['client']->get($url)->assertOk()->assertJsonPath('items.0.status', 'PROCESSING');
+        $t['client']->post("/captain/knowledge/documents/$id/reindex")->assertStatus(409);
+
+        CaptainDocument::admin()->where('id', $id)->update(['lastSyncAttemptedAt' => Carbon::now()->subMinutes(21)]);
+        $listed = $t['client']->get($url)->assertOk()->assertJsonPath('items.0.status', 'FAILED')->json('items.0');
+        $this->assertStringContainsString('interrompida', $listed['error']);
+        $t['client']->post("/captain/knowledge/documents/$id/reindex")->assertSuccessful()->assertJsonPath('status', 'PENDING');
+    }
+
+    public function test_resposta_cortada_pelo_tamanho_continua_e_o_que_faltou_e_avisado(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $doc = $t['client']->post('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'TEXT', 'content' => 'O atendimento é das 9h às 18h. O retorno é em cinco dias.'])->assertStatus(201);
+        $ler = static fn () => app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), 'force' => true, '__tenantId' => $t['tenant']->id]);
+        $cortada = ['text' => '{"faqs":[{"pergunta":"Qual o horário?","resposta":"Das 9h às 18h."},{"pergunta":"Qual o prazo?","resposta":"Cin'];
+
+        // A pergunta que chegou inteira vale, e a chamada seguinte continua dali.
+        $this->llm->script[] = $cortada;
+        $this->scriptFaqs([['Qual o prazo?', 'Cinco dias.']]);
+        $this->assertSame(['status' => 'READY', 'faqs' => 2], $ler());
+        $this->assertStringContainsString("Perguntas já feitas:\n- Qual o horário?", $this->llm->calls[1]['messages'][0]['content']);
+        $this->assertNull(CaptainDocument::admin()->find($doc->json('id'))->error);
+
+        // A continuação não trouxe nada novo: o documento fica pronto, com o aviso.
+        $this->llm->script = [$cortada, $cortada];
+        $this->assertSame(['status' => 'READY', 'faqs' => 1], $ler());
+        $this->assertStringContainsString('fora da base', (string) CaptainDocument::admin()->find($doc->json('id'))->error);
+        // A releitura diária sem mudança mantém o aviso.
+        app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $doc->json('id'), '__tenantId' => $t['tenant']->id]);
+        $this->assertStringContainsString('fora da base', (string) CaptainDocument::admin()->find($doc->json('id'))->error);
+        $this->assertCount(4, $this->llm->calls);
+    }
+
+    public function test_desvio_da_pagina_passa_pela_mesma_conferencia_do_endereco(): void
+    {
+        $visited = [];
+        Http::fake(static function ($request) use (&$visited) {
+            $visited[] = $request->url();
+
+            return match ($request->url()) {
+                'https://ferramenta.teste/muda' => Http::response('', 302, ['Location' => '/pagina']),
+                'https://ferramenta.teste/pagina' => Http::response('<p>Atendimento das 9h às 18h.</p>', 200, ['Content-Type' => 'text/html']),
+                'https://ferramenta.teste/interno' => Http::response('', 302, ['Location' => 'http://127.0.0.1:6379/']),
+                default => Http::response('', 302, ['Location' => 'https://ferramenta.teste/volta']),
+            };
+        });
+        $source = app(DocumentSource::class);
+        $this->assertSame('Atendimento das 9h às 18h.', $source->fetchUrl('https://ferramenta.teste/muda'));
+
+        foreach (['interno', 'volta'] as $path) {
+            try {
+                $source->fetchUrl('https://ferramenta.teste/'.$path);
+                $this->fail('Deveria ter recusado.');
+            } catch (AppError $e) {
+                $this->assertSame('UPSTREAM_ERROR', $e->errorCode);
+            }
+        }
+        $this->assertNotContains('http://127.0.0.1:6379/', $visited);
+        $this->assertCount(2 + 1 + 4, $visited, 'três desvios no máximo');
     }
 
     /** O horário da volta diária que relê as páginas: 4h23 em Brasília. */
@@ -808,8 +884,8 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertSame([['question' => 'Qual o horário?', 'answer' => 'Das 9h às 18h.']], $cercado['faqs']);
         $this->assertTrue($cercado['hasMore']);
 
-        $this->assertSame(['faqs' => [], 'hasMore' => false, 'valid' => false], FaqGenerator::parse('Desculpe, não consegui.'));
-        $this->assertSame(['faqs' => [], 'hasMore' => false, 'valid' => true], FaqGenerator::parse('{"faqs":[]}'));
+        $this->assertSame(['faqs' => [], 'hasMore' => false, 'valid' => false, 'cut' => false], FaqGenerator::parse('Desculpe, não consegui.'));
+        $this->assertSame(['faqs' => [], 'hasMore' => false, 'valid' => true, 'cut' => false], FaqGenerator::parse('{"faqs":[]}'));
         $this->assertFalse(FaqGenerator::parse('{"faqs":[{"q":"Qual o prazo?","a":"Cinco dias."}]}')['valid']);
         // Item sem pergunta ou sem resposta é descartado, e o resto da lista aproveitado.
         $parcial = FaqGenerator::parse('{"faqs":[{"pergunta":"","resposta":"x"},{"pergunta":"Vale?","resposta":""},{"pergunta":"Qual o prazo?","resposta":"Cinco dias."}]}');

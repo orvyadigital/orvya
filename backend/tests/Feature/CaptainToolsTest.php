@@ -475,6 +475,26 @@ class CaptainToolsTest extends TestCase
         $this->assertFalse($atual['readOnly']);
     }
 
+    public function test_resposta_vazia_do_servidor_nao_apaga_as_ferramentas(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $tool = ['name' => 'buscar_cliente', 'description' => 'Busca um cliente.', 'inputSchema' => ['type' => 'object']];
+        $open = ['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18']];
+        $event = static fn (array $data) => 'data: '.json_encode($data)."\n\n";
+        Http::fake(['ferramenta.teste/*' => Http::sequence()
+            ->push($open)
+            // Em eventos, um aviso do servidor pode vir antes da resposta.
+            ->push($event(['jsonrpc' => '2.0', 'method' => 'notifications/message', 'params' => ['level' => 'info']]).$event(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => [$tool]]]), 200, ['Content-Type' => 'text/event-stream'])
+            ->push($open)->push('', 202)
+            ->push($open)->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => (object) []]),
+        ]);
+        $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->assertJsonPath('tools', 1)->json();
+        foreach (['resposta vazia', 'resultado sem a lista'] as $case) {
+            $t['client']->post('/captain/tools/mcp/'.$server['id'].'/refresh', [])->assertOk()->assertJsonPath('status', 'FAILED')->assertJsonPath('tools', 1);
+            $this->assertSame(1, CaptainMcpTool::query()->where('mcpServerId', $server['id'])->count(), $case);
+        }
+    }
+
     public function test_credencial_recusada_pelo_servidor_aparece_na_tela(): void
     {
         [$t, $assistantId] = $this->office();

@@ -14,6 +14,7 @@ use App\Models\Contact;
 use App\Models\Matter;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeChat;
+use App\Modules\Captain\Office\OfficeChatSlot;
 use App\Modules\Captain\Office\OfficeContext;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
@@ -457,6 +458,31 @@ class CaptainChatTest extends TestCase
         $this->assertSame($before + 1, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->count());
         $this->assertSame(['STANDARD', '0'], [$continuation->route, $continuation->credits]);
         $this->assertNotSame('0', $continuation->costUsd);
+    }
+
+    public function test_conversas_demais_ao_mesmo_tempo_recebem_o_aviso_sem_gravar_nada(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $before = getenv('PHP_FPM_MAX_CHILDREN');
+        putenv('PHP_FPM_MAX_CHILDREN=4');
+        try {
+            $this->assertSame(2, OfficeChatSlot::limit(), 'metade dos processos fica para o resto do sistema');
+            $slots = [OfficeChatSlot::take(), OfficeChatSlot::take()];
+            $t['client']->post('/captain/chat/messages', ['content' => 'Olá'])->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+            $this->assertSame(0, CaptainChat::admin()->where('tenantId', $t['tenant']->id)->count());
+
+            // Com uma vaga, as respostas seguem uma depois da outra: cada uma devolve a sua, e o pedido recusado também.
+            $slots[0]->release();
+            $t['client']->post('/captain/chat/messages', ['content' => ''])->assertStatus(422);
+            foreach (['Olá', 'E agora?'] as $text) {
+                $this->llm->script = [['text' => 'Oi.']];
+                $this->assertSame('OK', self::last(self::events($t['client']->post('/captain/chat/messages', ['content' => $text])), 'done')['message']['status']);
+            }
+            $slots[1]->release();
+        } finally {
+            putenv($before === false ? 'PHP_FPM_MAX_CHILDREN' : "PHP_FPM_MAX_CHILDREN=$before");
+        }
     }
 
     public function test_sem_captain_o_erro_vem_antes_do_stream(): void

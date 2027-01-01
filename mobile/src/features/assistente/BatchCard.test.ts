@@ -1,3 +1,4 @@
+import { exactValue } from './ApprovalCard';
 import { batchEnding } from './BatchCard';
 import { toSegments } from './message';
 import type { Approval, Part } from './types';
@@ -29,4 +30,9 @@ it('diz como o bloco terminou', () => {
   expect(batchEnding(['done', 'done', 'failed'])).toBe('2 de 3 feitas · 1 com erro');
   expect(batchEnding(['done', 'denied', 'skipped'])).toBe('1 de 3 feitas · 2 sem gravar');
   expect(batchEnding(['denied', 'denied'])).toBe('Nada foi gravado.');
+});
+
+it('mostra o texto exato que vai ser gravado ou enviado', () => {
+  const after = 'Olá, (teste) Asaas.\n\nSegue o contrato.';
+  expect(exactValue({ label: 'Mensagem', before: null, after })).toBe(after);
 });

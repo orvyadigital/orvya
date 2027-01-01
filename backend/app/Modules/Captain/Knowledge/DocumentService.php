@@ -39,6 +39,13 @@ class DocumentService
 
     private const EMPTY = 'Não foi encontrado conteúdo aproveitável neste documento.';
 
+    private const INTERRUPTED = 'A leitura foi interrompida antes do fim. Peça para ler de novo.';
+
+    private const PARTIAL = 'Uma parte do documento pode ter ficado fora da base. Peça para ler de novo ou divida-o em documentos menores.';
+
+    /** Prazo da leitura, em segundos. */
+    public const TIMEOUT = 900;
+
     /** Páginas relidas por minuto na volta do cron, para não disparar tudo de uma vez. */
     public const SYNC_BATCH = 20;
 
@@ -86,6 +93,7 @@ class DocumentService
     public function list(string $assistantId, array $filters = []): array
     {
         $this->assistants->find($assistantId);
+        self::releaseInterrupted();
         $q = CaptainDocument::query()->where('assistantId', $assistantId);
         if (isset($filters['status'])) {
             $q->where('status', $filters['status']);
@@ -96,6 +104,13 @@ class DocumentService
             'items' => $rows->map(static fn (CaptainDocument $d) => self::view($d))->all(),
             'limit' => $this->policy->documentLimit(OfficePolicy::planOf(Ctx::tenantId())),
         ];
+    }
+
+    /** "Lendo" bem depois do prazo: o processo que lia foi encerrado no meio, e ninguém mais mudaria a situação. */
+    private static function releaseInterrupted(): void
+    {
+        CaptainDocument::query()->where('status', 'PROCESSING')->where('lastSyncAttemptedAt', '<', Carbon::now()->subSeconds(self::TIMEOUT + 300))
+            ->update(['status' => 'FAILED', 'error' => self::INTERRUPTED]);
     }
 
     public function find(string $id): CaptainDocument
@@ -227,6 +242,7 @@ class DocumentService
     /** Lê o documento de novo e regera as FAQs. */
     public function reindex(string $id): array
     {
+        self::releaseInterrupted();
         $d = $this->find($id);
         if ($d->status === 'PROCESSING') {
             throw Errors::conflict('CAPTAIN_DOCUMENT_BUSY', 'Este documento já está sendo lido.');
@@ -272,6 +288,7 @@ class DocumentService
             return ['status' => 'GONE'];
         }
         $wasEmpty = $d->error === self::EMPTY;
+        $wasPartial = $d->error === self::PARTIAL;
         $d->update(['status' => 'PROCESSING', 'error' => null, 'lastSyncAttemptedAt' => Carbon::now()]);
         try {
             $read = $this->source->read($d);
@@ -288,11 +305,11 @@ class DocumentService
             if (! $force && $hash !== null && $hash === $d->contentHash) {
                 // A releitura trouxe o mesmo documento: as FAQs de antes continuam valendo, sem gastar crédito.
                 $kept = (int) CaptainResponse::query()->where('documentId', $d->id)->count();
-                $d->update(['status' => 'READY', 'responseCount' => $kept, 'lastSyncedAt' => Carbon::now()]);
+                $d->update(['status' => 'READY', 'error' => $wasPartial ? self::PARTIAL : null, 'responseCount' => $kept, 'lastSyncedAt' => Carbon::now()]);
 
                 return ['status' => 'UNCHANGED', 'faqs' => $kept];
             }
-            $faqs = $this->generator->generate($d, $read['text'], $read['attachments']);
+            ['faqs' => $faqs, 'complete' => $complete] = $this->generator->generate($d, $read['text'], $read['attachments']);
         } catch (Throwable $e) {
             // Só o recado escrito para a pessoa aparece na tela; o detalhe de uma falha inesperada fica no job.
             $d->update(['status' => 'FAILED', 'error' => $e instanceof AppError ? mb_substr($e->getMessage(), 0, 500) : 'Não foi possível ler este documento. Tente de novo.']);
@@ -307,7 +324,8 @@ class DocumentService
         $written = $this->replaceResponses($d, $faqs, $hash);
         $d->update([
             'status' => 'READY',
-            'error' => null,
+            // O texto que chegou ao teto foi cortado na leitura.
+            'error' => $complete && mb_strlen($read['text']) < DocumentSource::MAX_CONTENT ? null : self::PARTIAL,
             'responseCount' => $written,
             'lastSyncedAt' => Carbon::now(),
         ]);

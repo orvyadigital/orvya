@@ -93,6 +93,24 @@ class CaptainLeituraTest extends TestCase
         $this->assertStringContainsString('marco que ela traz', end($this->llm->calls)['descriptions']['calcular_prazo']);
     }
 
+    /** Ação penal com réu preso: dias corridos e sem a suspensão de fim de ano, no botão e no chat. */
+    public function test_prazo_penal_com_reu_preso_corre_no_recesso(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $p = self::publication($t, Carbon::parse('2027-01-04T15:00:00Z'), ['source' => 'IMPORT', 'content' => '1ª Vara Criminal. Ação Penal. Réu preso. Apresente alegações finais no prazo de 5 dias.']);
+        $analysis = ['resumo' => 'Alegações finais.', 'ato' => 'INTIMACAO', 'atoDescricao' => 'Alegações', 'providencia' => 'Apresentar alegações.', 'prazo' => ['existe' => true, 'dias' => 5, 'contagem' => 'UTEIS', 'finalidade' => 'Alegações finais', 'fundamento' => '5 dias'],
+            'audiencia' => ['existe' => false], 'tarefa' => ['existe' => false], 'pontosDeAtencao' => []];
+        $this->llm->script = [['text' => json_encode($analysis)]];
+        $button = $t['client']->post("/captain/tasks/publications/{$p->id}", [])->assertOk()->json('result.suggestions.0');
+        $this->assertStringContainsString('sem a suspensão de 20/12 a 20/01', $button['reason']);
+
+        $deadline = ['data' => '2027-01-04', 'dias' => 5, 'marco' => 'publicacao'];
+        [$calc, $civil, $other] = $this->ask($t['client'], [['calcular_prazo', $deadline + ['publicacaoId' => $p->id]], ['calcular_prazo', $deadline], ['calcular_prazo', $deadline + ['publicacaoId' => 'nao-existe']]]);
+        $this->assertSame([$button['dueDate'], '2027-01-11'], [$calc['vencimento'], $calc['vencimento']]);
+        $this->assertStringContainsString('réu preso', implode(' ', $civil['avisos'] ?? []), 'sem o processo, avisa da exceção');
+        $this->assertArrayHasKey('erro', $other);
+    }
+
     public function test_andamento_que_veio_de_publicacao_do_djen_diz_que_a_data_e_a_da_disponibilizacao(): void
     {
         $t = $this->createTenantWithOwner();

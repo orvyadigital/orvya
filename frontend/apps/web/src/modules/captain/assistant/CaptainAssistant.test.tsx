@@ -13,7 +13,10 @@ vi.mock('@/lib/auth', () => ({
   ME_KEY: ['auth', 'me'],
   useMe: () => ({ user: { id: account.id }, preferences: { widgetsConfig: account.config } }),
 }));
-vi.mock('../api', () => ({ useCaptainFeature: () => ({ visible: true, usable: true }) }));
+vi.mock('../api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../api')>()),
+  useCaptainFeature: () => ({ visible: true, usable: true }),
+}));
 vi.mock('../chat/CaptainChat', () => ({
   default: ({ onClose, onMode }: { onClose: () => void; onMode: (mode: string) => void }) => (
     <>

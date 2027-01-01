@@ -2,6 +2,7 @@
 
 namespace App\Modules\Captain\Knowledge;
 
+use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\StorageService;
 use App\Core\Support\Crypto;
@@ -10,6 +11,9 @@ use App\Modules\Captain\Office\OfficeChatAttachments;
 use DOMDocument;
 use DOMNode;
 use DOMText;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -39,6 +43,9 @@ class DocumentSource
     private const FETCH_TIMEOUT = 20;
 
     private const MAX_DOWNLOAD = 5 * 1024 * 1024;
+
+    /** Desvios de endereço seguidos até a página. */
+    private const MAX_REDIRECTS = 3;
 
     /** Tags cujo texto não é conteúdo da página. */
     private const DROP_TAGS = ['script', 'style', 'noscript', 'nav', 'header', 'footer', 'aside', 'form', 'svg', 'iframe', 'template'];
@@ -86,12 +93,10 @@ class DocumentSource
     /** Baixa a página e devolve o texto. */
     public function fetchUrl(string $url): string
     {
-        self::assertPublicHttpUrl($url);
         try {
-            $r = Http::timeout(self::FETCH_TIMEOUT)
-                ->withHeaders(['Accept' => 'text/html,text/plain;q=0.9', 'User-Agent' => 'Orvya-Captain/1.0'])
-                ->withOptions(['allow_redirects' => ['max' => 3, 'strict' => true, 'referer' => false, 'protocols' => ['http', 'https']]])
-                ->get($url);
+            $r = self::follow($url);
+        } catch (AppError $e) {
+            throw $e;
         } catch (Throwable $e) {
             Log::warning('Assistente: a página da base de conhecimento não abriu', ['endereco' => $url, 'mensagem' => $e->getMessage()]);
             throw Errors::upstream('Não foi possível abrir o endereço. Confira se a página está no ar e tente de novo.');
@@ -118,14 +123,51 @@ class DocumentSource
         return self::cut($text);
     }
 
+    /** Pede a página e segue os desvios dela: cada endereço do caminho passa pela mesma conferência do primeiro. */
+    private static function follow(string $url): Response
+    {
+        $addresses = self::assertPublicHttpUrl($url);
+        for ($hop = 0; ; $hop++) {
+            $r = Http::timeout(self::FETCH_TIMEOUT)
+                ->withHeaders(['Accept' => 'text/html,text/plain;q=0.9', 'User-Agent' => 'Orvya-Captain/1.0'])
+                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => [self::pinned($url, $addresses)]]])
+                ->get($url);
+            $location = in_array($r->status(), [301, 302, 303, 307, 308], true) ? (string) $r->header('Location') : '';
+            if ($location === '' || $hop === self::MAX_REDIRECTS) {
+                return $r;
+            }
+            $url = (string) UriResolver::resolve(new Uri($url), new Uri($location));
+            try {
+                $addresses = self::assertPublicHttpUrl($url);
+            } catch (AppError) {
+                throw Errors::upstream('A página leva a outro endereço, que não é público. Confira o endereço.');
+            }
+        }
+    }
+
+    /**
+     * A conexão vai ao endereço conferido: sem isto o nome seria resolvido de novo e poderia responder outro.
+     *
+     * @param  list<string>  $addresses
+     */
+    private static function pinned(string $url, array $addresses): string
+    {
+        $parts = (array) parse_url($url);
+        $port = $parts['port'] ?? (strtolower((string) ($parts['scheme'] ?? '')) === 'https' ? 443 : 80);
+
+        return ($parts['host'] ?? '').':'.$port.':'.implode(',', array_map(static fn (string $ip) => str_contains($ip, ':') ? "[$ip]" : $ip, $addresses));
+    }
+
     /**
      * O endereço precisa ser http(s), com nome de domínio e resolver para um IP público.
      *
      * Quem digita o endereço é o escritório e quem busca é o servidor: sem esta conferência o campo viraria uma forma
      * de ler o que só a rede interna alcança (o metadata da nuvem, o Redis, o próprio Orvya). Por isso o nome é
      * resolvido aqui e os endereços reservados são recusados.
+     *
+     * @return list<string> os IPs conferidos
      */
-    public static function assertPublicHttpUrl(string $url): void
+    public static function assertPublicHttpUrl(string $url): array
     {
         $parts = parse_url($url);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
@@ -141,10 +183,12 @@ class DocumentSource
             throw Errors::field('sourceUrl', 'Não foi possível encontrar esse endereço na internet.');
         }
         foreach ($addresses as $ip) {
-            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE) === false) {
                 throw Errors::field('sourceUrl', 'Informe o endereço público de uma página da web.');
             }
         }
+
+        return $addresses;
     }
 
     /** @return list<string> */

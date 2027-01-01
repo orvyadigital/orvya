@@ -24,6 +24,7 @@ use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Office\OfficeTriage;
+use App\Modules\Captain\Tools\ToolApprovalRequired;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -782,6 +783,79 @@ class CaptainOfficeTest extends TestCase
         });
         $this->assertTrue($r['stopped']);
         $this->assertSame('Uma resposta', $r['text']);
+        // A contagem certa só viria no fim: a saída é estimada pelo que chegou.
+        $this->assertSame([5, OfficeLlmClient::estimate(mb_strlen('Uma resposta '))], [$r['inputTokens'], $r['outputTokens']]);
+    }
+
+    public function test_falha_no_meio_do_texto_conta_o_gasto_da_volta(): void
+    {
+        $event = static fn (array $e) => 'event: '.$e['type']."\ndata: ".json_encode($e)."\n\n";
+        $body = $event(['type' => 'message_start', 'message' => ['id' => 'msg_1', 'type' => 'message', 'role' => 'assistant', 'model' => 'claude-opus-5-5', 'content' => [], 'stop_reason' => null, 'stop_sequence' => null, 'usage' => ['input_tokens' => 900, 'output_tokens' => 1]]])
+            .$event(['type' => 'content_block_start', 'index' => 0, 'content_block' => ['type' => 'text', 'text' => '']])
+            .$event(['type' => 'content_block_delta', 'index' => 0, 'delta' => ['type' => 'text_delta', 'text' => str_repeat('a', 70)]])
+            .$event(['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'x']]);
+        $transport = new class($body) implements ClientInterface
+        {
+            public function __construct(private string $body) {}
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                return new PsrResponse(200, ['Content-Type' => 'text/event-stream'], $this->body);
+            }
+        };
+        try {
+            (new OfficeLlmClient(['transporter' => $transport, 'streamingTransporter' => $transport, 'maxRetries' => 0]))
+                ->run('sk-ant-x', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Explique']], [], null, 4000, static fn () => null);
+            $this->fail('Deveria ter falhado.');
+        } catch (OfficeLlmException $e) {
+            $this->assertSame([900, 20], [$e->usage['inputTokens'] ?? null, $e->usage['outputTokens'] ?? null]);
+        }
+    }
+
+    /** Claude Code de mentira: escreve `$lines` e, a cada `null`, espera uma linha do Orvya. @param list<array<string, mixed>|null> $lines */
+    private function cli(array $lines): string
+    {
+        $bin = (string) tempnam(sys_get_temp_dir(), 'claude-falso');
+        $script = "#!/bin/sh\nread a\nread b\n";
+        foreach ($lines as $line) {
+            $script .= $line === null ? "read r\n" : "cat <<'FIM'\n".json_encode($line, JSON_UNESCAPED_UNICODE)."\nFIM\n";
+        }
+        file_put_contents($bin, $script."sleep 5\n");
+        chmod($bin, 0755);
+        config(['orvya.captain.claude_bin' => $bin]);
+
+        return $bin;
+    }
+
+    public function test_assinatura_parada_na_confirmacao_guarda_so_os_resultados_da_ultima_volta(): void
+    {
+        $assistant = static fn (string $id, array $content) => ['type' => 'assistant', 'parent_tool_use_id' => null, 'message' => ['id' => $id, 'role' => 'assistant', 'content' => $content, 'usage' => ['input_tokens' => 10, 'output_tokens' => 1]]];
+        $use = static fn (string $id, string $name) => ['type' => 'tool_use', 'id' => $id, 'name' => $name, 'input' => ['x' => 1]];
+        $call = static fn (string $id, string $name) => ['type' => 'control_request', 'request_id' => 'r_'.$id, 'request' => ['subtype' => 'mcp_message', 'message' => ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => ['x' => 1], '_meta' => ['claudecode/toolUseId' => $id]]]]];
+        $bin = $this->cli([
+            ['type' => 'stream_event', 'event' => ['type' => 'message_start', 'message' => ['id' => 'm1', 'usage' => ['input_tokens' => 10, 'output_tokens' => 1]]]],
+            $assistant('m1', [$use('t1', 'mcp__orvya__buscar')]),
+            ['type' => 'stream_event', 'event' => ['type' => 'message_delta', 'delta' => ['stop_reason' => 'tool_use'], 'usage' => ['output_tokens' => 40]]],
+            $call('t1', 'buscar'), null,
+            ['type' => 'user', 'parent_tool_use_id' => null, 'message' => ['role' => 'user', 'content' => [['type' => 'tool_result', 'tool_use_id' => 't1', 'content' => 'achei']]]],
+            $assistant('m2', [$use('t2', 'mcp__orvya__buscar'), $use('t3', 'WebSearch'), $use('t4', 'mcp__orvya__criar')]),
+            $call('t2', 'buscar'), null,
+            $call('t4', 'criar'),
+        ]);
+        $tool = static fn (string $name) => ['name' => $name, 'description' => 'd', 'schema' => ['type' => 'object', 'properties' => (object) []]];
+        try {
+            $r = (new OfficeLlmCli)->run('token', 'claude-opus-5-5', 's', [['role' => 'user', 'content' => 'Busque e crie']], [$tool('buscar'), $tool('criar')], static function (string $name) {
+                return $name === 'criar' ? throw new ToolApprovalRequired('Criar', []) : 'achei';
+            });
+        } finally {
+            unlink($bin);
+        }
+        $this->assertTrue($r['paused']);
+        $this->assertSame(['t4'], array_column($r['pending'], 'id'));
+        // Cada pedido da última volta que não espera a pessoa tem um resultado, e o da primeira já está no histórico.
+        $this->assertSame(['user', 'assistant', 'user', 'assistant'], array_column($r['transcript'], 'role'));
+        $this->assertSame(['t2', 't3'], array_column($r['results'], 'tool_use_id'));
+        $this->assertSame([20, 41], [$r['inputTokens'], $r['outputTokens']]);
     }
 
     public function test_chave_recusada_com_429_sem_os_cabecalhos_de_limite_nao_vira_limite_de_uso(): void

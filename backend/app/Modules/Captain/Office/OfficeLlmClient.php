@@ -16,6 +16,7 @@ use Anthropic\Messages\RawContentBlockStartEvent;
 use Anthropic\Messages\ServerToolUseBlock;
 use Anthropic\Messages\TextBlockParam;
 use Anthropic\Messages\TextDelta;
+use Anthropic\Messages\ThinkingDelta;
 use Anthropic\Messages\ToolUseBlock;
 use Anthropic\Messages\WebFetchToolResultBlock;
 use Anthropic\Messages\WebSearchToolResultBlock;
@@ -60,6 +61,11 @@ class OfficeLlmClient implements OfficeLlm
 
     /** Páginas citadas listadas no fim da resposta. */
     private const MAX_SOURCES = 8;
+
+    /** Fim do tempo de uma resposta no site, em segundos desde o pedido: antes de o PHP-FPM encerrar o processo (310 s). */
+    private const WEB_DEADLINE = 290;
+
+    private const SLOW = 'O Orvya IA demorou demais para responder. Tente de novo ou peça menos de uma vez.';
 
     /** @param array<string, mixed> $requestOptions opções do SDK (os testes passam um `transporter` falso) */
     public function __construct(private array $requestOptions = []) {}
@@ -300,6 +306,10 @@ class OfficeLlmClient implements OfficeLlm
         try {
             return $this->converse($apiKey, $model, $system, $messages, $tools, $execute, $maxTokens, $onEvent, $effort, $usage, $transcript);
         } catch (OfficeLlmException $e) {
+            // O gasto das voltas completas e o da que falhou no meio.
+            foreach ($e->usage as $k => $n) {
+                $usage[$k] = ($usage[$k] ?? 0) + $n;
+            }
             [$e->usage, $e->transcript] = [$usage, $transcript];
             throw $e;
         }
@@ -316,14 +326,9 @@ class OfficeLlmClient implements OfficeLlm
     {
         $client = new Client(apiKey: $apiKey, requestOptions: $this->requestOptions !== [] ? $this->requestOptions : null);
         $systemParam = self::systemBlocks($system);
-        $cacheWrite1h = 0;
         $params = array_map(static fn (array $t) => $t['server'] ?? ['name' => $t['name'], 'description' => $t['description'], 'input_schema' => $t['schema']], $tools);
         $msgs = array_map(static fn (array $m) => ['role' => $m['role'], 'content' => self::content($m)], $messages);
         $used = [];
-        $in = 0;
-        $out = 0;
-        $cacheRead = 0;
-        $cacheWrite = 0;
         $shown = '';
         $container = null;
         /** @var array<string, string> $sources */
@@ -354,6 +359,7 @@ class OfficeLlmClient implements OfficeLlm
                 $args['container'] = $container;
             }
             $stopped = false;
+            self::checkTime();
             if ($onEvent === null) {
                 $res = self::decode(self::retrying(static function () use ($client, $args) {
                     try {
@@ -370,12 +376,7 @@ class OfficeLlmClient implements OfficeLlm
                     return ! $emitted;
                 });
             }
-            $in += (int) ($res['usage']['input_tokens'] ?? 0);
-            $out += (int) ($res['usage']['output_tokens'] ?? 0);
-            $cacheRead += (int) ($res['usage']['cache_read_input_tokens'] ?? 0);
-            $cacheWrite += (int) ($res['usage']['cache_creation_input_tokens'] ?? 0);
-            $cacheWrite1h += (int) ($res['usage']['cache_creation']['ephemeral_1h_input_tokens'] ?? 0);
-            $usage = ['inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h];
+            $usage = self::add($usage, $res['usage'] ?? []);
             $content = is_array($res['content'] ?? null) ? $res['content'] : [];
             if (is_string($res['container']['id'] ?? null)) {
                 $container = $res['container']['id'];
@@ -386,7 +387,7 @@ class OfficeLlmClient implements OfficeLlm
                 $shown .= ($shown !== '' ? "\n\n" : '').trim($text);
             }
             if ($stopped) {
-                return ['text' => trim($shown), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h, 'stopped' => true];
+                return ['text' => trim($shown), 'tools' => $used, ...$usage, 'stopped' => true];
             }
             // O ciclo das ferramentas da Anthropic parou no meio: a resposta volta como está e o pedido segue de onde parou.
             if (($res['stop_reason'] ?? null) === 'pause_turn' && $content !== []) {
@@ -404,7 +405,7 @@ class OfficeLlmClient implements OfficeLlm
                     }
                 }
 
-                return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h];
+                return ['text' => $finish($onEvent !== null ? trim($shown) : trim($text)), 'tools' => $used, ...$usage];
             }
             $msgs[] = ['role' => 'assistant', 'content' => $content];
             array_push($used, ...array_map(strval(...), array_column($calls, 'name')));
@@ -414,7 +415,7 @@ class OfficeLlmClient implements OfficeLlm
             // pessoa decidir — e é por isso que os resultados já calculados vão junto, em vez de serem refeitos.
             if ($pending !== []) {
                 return [
-                    'text' => trim($onEvent !== null ? $shown : $text), 'tools' => $used, 'inputTokens' => $in, 'outputTokens' => $out, 'cacheReadTokens' => $cacheRead, 'cacheWriteTokens' => $cacheWrite, 'cacheWrite1hTokens' => $cacheWrite1h,
+                    'text' => trim($onEvent !== null ? $shown : $text), 'tools' => $used, ...$usage,
                     'paused' => true, 'transcript' => $msgs, 'results' => $results, 'pending' => $pending,
                 ];
             }
@@ -449,23 +450,84 @@ class OfficeLlmClient implements OfficeLlm
         return [$results, $pending];
     }
 
+    /** Tokens de saída de um texto que chegou pela metade: a contagem certa só vem no fim da mensagem. */
+    public static function estimate(int $chars): int
+    {
+        return (int) ceil($chars / 3.5);
+    }
+
+    /**
+     * Soma o gasto de uma volta, como a Messages API o informa, ao das anteriores.
+     *
+     * @param  array<string, int>  $usage
+     * @param  array<string, mixed>  $spent
+     * @return array<string, int>
+     */
+    private static function add(array $usage, array $spent): array
+    {
+        return [
+            'inputTokens' => ($usage['inputTokens'] ?? 0) + (int) ($spent['input_tokens'] ?? 0),
+            'outputTokens' => ($usage['outputTokens'] ?? 0) + (int) ($spent['output_tokens'] ?? 0),
+            'cacheReadTokens' => ($usage['cacheReadTokens'] ?? 0) + (int) ($spent['cache_read_input_tokens'] ?? 0),
+            'cacheWriteTokens' => ($usage['cacheWriteTokens'] ?? 0) + (int) ($spent['cache_creation_input_tokens'] ?? 0),
+            'cacheWrite1hTokens' => ($usage['cacheWrite1hTokens'] ?? 0) + (int) ($spent['cache_creation']['ephemeral_1h_input_tokens'] ?? 0),
+        ];
+    }
+
+    /**
+     * A mensagem que parou antes do fim traz só os tokens do começo: a saída é estimada pelo que já chegou.
+     *
+     * @param  array<string, mixed>  $message
+     * @return array<string, mixed>
+     */
+    private static function spent(array $message, int $written): array
+    {
+        $message['usage'] = is_array($message['usage'] ?? null) ? $message['usage'] : [];
+        if (($message['stop_reason'] ?? null) === null) {
+            $message['usage']['output_tokens'] = max((int) ($message['usage']['output_tokens'] ?? 0), self::estimate($written));
+        }
+
+        return $message;
+    }
+
+    /** No site, a resposta que passa do tempo termina aqui, com o gasto registrado, e não com o processo encerrado. */
+    private static function checkTime(): void
+    {
+        if (PHP_SAPI === 'fpm-fcgi' && microtime(true) - (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)) > self::WEB_DEADLINE) {
+            throw new OfficeLlmException('UPSTREAM', self::SLOW, self::SLOW);
+        }
+    }
+
     /**
      * Uma volta da Messages API por streaming: cada trecho de texto vai para `$onEvent` (com a quebra de parágrafo
      * entre as voltas) e o início de um pedido de ferramenta também. Devolve a mensagem acumulada, como o `create`.
+     *
+     * Interrompida ou com falha no meio, o gasto da volta também conta: a falha o leva em `usage`.
      *
      * @param  array<string, mixed>  $args
      * @return array<string, mixed>
      */
     private function stream(Client $client, array $args, callable $onEvent, bool &$emitted, bool &$stopped, string $shown): array
     {
+        self::checkTime();
         $acc = MessageAccumulator::forMessages();
         $started = false;
+        $written = 0;
         $inputs = new ToolInputStream;
         try {
             $stream = $client->messages->createStream(...$args);
             foreach ($stream as $event) {
                 $acc->accumulate($event);
                 $started = true;
+                self::checkTime();
+                if ($event instanceof RawContentBlockDeltaEvent) {
+                    $written += mb_strlen(match (true) {
+                        $event->delta instanceof TextDelta => $event->delta->text,
+                        $event->delta instanceof ThinkingDelta => $event->delta->thinking,
+                        $event->delta instanceof InputJSONDelta => $event->delta->partialJSON,
+                        default => '',
+                    });
+                }
                 $signal = null;
                 if ($event instanceof RawContentBlockDeltaEvent && $event->delta instanceof TextDelta && $event->delta->text !== '') {
                     $chunk = $event->delta->text;
@@ -498,13 +560,19 @@ class OfficeLlmClient implements OfficeLlm
                 }
             }
         } catch (Throwable $e) {
-            throw self::error($e);
+            $failure = self::error($e);
+            try {
+                $failure->usage = $started ? self::add([], self::spent(self::decode($acc->message()), $written)['usage']) : [];
+            } catch (Throwable) {
+                // Nem o começo da mensagem chegou: não há gasto a contar.
+            }
+            throw $failure;
         }
         if (! $started) {
             return ['content' => [], 'usage' => []];
         }
         try {
-            return self::decode($acc->message());
+            return self::spent(self::decode($acc->message()), $written);
         } catch (Throwable $e) {
             if ($stopped) {
                 return ['content' => [], 'usage' => []];

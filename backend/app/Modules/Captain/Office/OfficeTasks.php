@@ -359,6 +359,11 @@ class OfficeTasks
             'purpose' => self::str($pz['finalidade'] ?? null, 160),
             'basis' => self::str($pz['fundamento'] ?? null, 400),
         ] : null;
+        $rule = $deadline !== null ? PublicationRules::countingOf($p) : null;
+        // No processo penal o prazo corre em dias corridos (CPP, art. 798), salvo o que o texto diz.
+        if ($rule !== null && $rule['criminal'] === true && ! $rule['writtenBusiness']) {
+            $deadline['business'] = false;
+        }
         $t = is_array($d['tarefa'] ?? null) ? $d['tarefa'] : [];
         $taskTitle = ($t['existe'] ?? false) === true ? self::str($t['titulo'] ?? null, 120) : '';
         $action = self::str($d['providencia'] ?? null, 1000);
@@ -369,7 +374,7 @@ class OfficeTasks
             'kind' => self::str($h['tipo'] ?? null, 160),
             'place' => self::str($h['local'] ?? null, 400),
         ] : null;
-        $suggestions = $this->suggestions($p, $deadline, $hearing);
+        $suggestions = $this->suggestions($p, $deadline, $hearing, $rule);
         if ($taskTitle !== '') {
             $suggestions[] = ['type' => 'TASK', 'title' => $taskTitle, 'dueDate' => null, 'reason' => 'Sugerido pelo Orvya IA'.($action !== '' ? ': '.rtrim($action, '. ').'.' : '.').' Confira antes de salvar.', 'source' => 'AI'];
         }
@@ -412,27 +417,44 @@ class OfficeTasks
      *
      * @param  array{days: int, business: bool, purpose: string, basis: string}|null  $deadline
      * @param  array{date: string, time: ?string, kind: string, place: string}|null  $hearing
+     * @param  array{holidays: array<string, true>, uncertain: array<string, string>, criminal: ?bool, writtenBusiness: bool, noSuspension: bool}|null  $rule  {@see PublicationRules::countingOf}
      * @return list<array<string, mixed>>
      */
-    private function suggestions(Publication $p, ?array $deadline, ?array $hearing): array
+    private function suggestions(Publication $p, ?array $deadline, ?array $hearing, ?array $rule): array
     {
         $out = [];
         $br = static fn (Carbon $d) => $d->format('d/m/Y');
-        if ($deadline !== null) {
+        if ($deadline !== null && $rule !== null) {
             $fromPublication = OfficeContext::publicationMark($p) === 'publicacao';
             $suspension = (bool) (Tenant::admin()->where('id', Ctx::tenantId())->value('deadlineRecessSuspension') ?? true);
-            $base = Dates::parseISODate(Dates::toISODate($p->publishedAt->copy()->utc()->subHours(3)));
-            $year = (int) $base->format('Y');
-            $holidays = PublicationRules::holidaySet(Ctx::tenantId(), [$year - 1, $year, $year + 1]);
-            $due = Dates::deadline($base, $deadline['days'], $holidays, $deadline['business'], $suspension, $fromPublication);
+            $base = PublicationRules::baseDate($p->publishedAt);
+            // Os feriados do lugar do processo e a exceção do réu preso, como nas sugestões por regra.
+            $count = static fn (bool $business, bool $suspension, array $more = []) => Dates::deadline($base, $deadline['days'], $rule['holidays'] + $more, $business, $suspension, $fromPublication);
+            $due = $count($deadline['business'], $suspension);
+            $exempt = $due['suspended'] && $rule['criminal'] === true && $rule['noSuspension'];
+            if ($exempt) {
+                $due = $count($deadline['business'], false);
+            }
+            $warnings = [];
+            if ($deadline['business'] && $rule['criminal'] !== false) {
+                $penal = $count(false, $suspension && ! $rule['noSuspension']);
+                $warnings[] = "Há indício de matéria criminal: se o processo for penal, o prazo corre em dias corridos (CPP, art. 798) e vence em {$br($penal['due'])}".($penal['suspended'] ? " ou, com réu preso, em {$br($count(false, false)['due'])}" : '').'.';
+            } elseif ($due['suspended'] && $rule['criminal'] !== false) {
+                $warnings[] = "Com réu preso ou na Lei Maria da Penha não há suspensão de fim de ano (CPP, art. 798-A) e o prazo vence em {$br($count($deadline['business'], false)['due'])}.";
+            }
+            $doubtful = $count($deadline['business'], $suspension && ! $exempt, $rule['uncertain'])['due'];
+            if ($br($doubtful) !== $br($due['due'])) {
+                $warnings[] = "Há feriado do escritório que pode valer na comarca do processo e ficou fora da conta; se valer, vence em {$br($doubtful)}.";
+            }
             $origin = $fromPublication ? "Data informada ({$br($base)}) tratada como a da publicação" : "Disponibilizada em {$br($base)} e publicada em {$br($due['published'])}";
             $basis = $deadline['basis'] !== '' ? " ({$deadline['basis']})" : '';
             $out[] = [
                 'type' => 'DEADLINE',
                 'title' => $deadline['purpose'] !== '' ? $deadline['purpose'] : 'Prazo para manifestação',
                 'dueDate' => Dates::toISODate($due['due']),
-                'reason' => "Sugerido pelo Orvya IA: prazo de {$deadline['days']} dias ".($deadline['business'] ? 'úteis' : 'corridos')."$basis. $origin; contagem a partir de {$br($due['start'])} (CPC, art. 224), com os feriados nacionais e os do escritório"
-                    .($due['suspended'] ? ' e a suspensão de 20/12 a 20/01 (CPC, art. 220)' : '').'. Confira antes de salvar.',
+                'reason' => implode(' ', [...$warnings, ''])."Sugerido pelo Orvya IA: prazo de {$deadline['days']} dias ".($deadline['business'] ? 'úteis' : 'corridos')."$basis. $origin; contagem a partir de {$br($due['start'])} (".($rule['criminal'] === true && ! $deadline['business'] ? 'CPP, art. 798' : 'CPC, art. 224').'), com os feriados nacionais e os do escritório'
+                    .($due['suspended'] ? ' e a suspensão de 20/12 a 20/01 ('.($rule['criminal'] === true ? 'CPP, art. 798-A' : 'CPC, art. 220').')' : '')
+                    .($exempt ? ', sem a suspensão de 20/12 a 20/01, que não vale com réu preso nem na Lei Maria da Penha (CPP, art. 798-A)' : '').'. Confira antes de salvar.',
                 'source' => 'AI',
             ];
         }
