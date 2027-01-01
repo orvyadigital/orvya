@@ -78,25 +78,47 @@ formulário genérico.
 
 ## Aparência: preset shadcn `a3ALJEIq` e barra lateral `sidebar-08`
 
-Desde 31/12/2026 o console admin usa o preset do estilo Rhea, letra Inter. O
+Desde 31/12/2026 o console admin usa o preset do estilo Rhea, letra Inter. O app dos escritórios usa o mesmo desenho desde 01/01/2027, com as
+cores dele ([abaixo](#o-mesmo-desenho-no-app-dos-escritórios)). O
 menu segue o bloco `sidebar-08`: direto no fundo cinza, com o conteúdo num painel arredondado, submenus que abrem e fecham, recolhido aos
-ícones pelo botão do topo ou Ctrl+B e, abaixo de 768 px, numa gaveta. O app dos escritórios, o portal e as telas públicas não mudam, porque
-os componentes de `packages/ui` são os mesmos para todos e o preset fica preso ao shell do console.
+ícones pelo botão do topo ou Ctrl+B e, abaixo de 768 px, numa gaveta. O portal do cliente, as telas públicas e as de acesso não mudam: os
+componentes de `packages/ui` são os mesmos para todos, e o preset fica preso ao `data-shell` do `<html>`, que só o app e o console têm.
 
 | Onde | O quê |
 |---|---|
-| `styles/superadmin-rhea.css` | cores, raios, letra, cada componente e a barra lateral, sob `data-shell="superadmin"` |
-| `layouts/SuperAdminShell.tsx` | o menu, a trilha do topo e a busca, sobre o `Sidebar` de `packages/ui` |
+| `styles/rhea.css` e `styles/shell.css` | o desenho: raios, medidas, letra, sombras, cada componente e a barra lateral; sem cores, sob `data-shell` |
+| `styles/superadmin-rhea.css` e `styles/superadmin.css` | as cores do console, sob `data-shell="superadmin"` |
+| `styles/app-rhea.css` | as cores do app, sob `data-shell="app"`: só liga os papéis do desenho aos tokens de `packages/tokens` |
+| `layouts/ShellFrame.tsx` | as peças comuns: o menu, o seletor do topo, a conta e a trilha |
+| `layouts/SuperAdminShell.tsx` | o menu, a trilha do topo e a busca do console |
+| `layouts/AppShell.tsx`, `MainNavigation.tsx`, `ShellSidebar.tsx`, `OfficeSwitch.tsx` e `AccountMenu.tsx` | o menu e o cabeçalho do app |
+
+Mudança de medida, raio ou sombra vai em `rhea.css` e vale para os dois; cor vai no arquivo de cada um.
 
 As cores são as da paleta que o dono mandou em 01/01/2027 (antes, o verde e os cinzas neutros do preset), nas variáveis `--console-*` do
 `superadmin-rhea.css`: `#1A1A1A` no texto, nos botões e nos links; `#646462` no texto secundário; `#EFF0EB` no fundo do menu, nos campos e
 nas abas; `#E9EAE6` nas linhas; `#F8F8F7` na linha sob o mouse; `#F7D669` e `#FEECAF` na atenção e nos destaques; e `#FFCCB2` no excluir e
 nos erros. O verde e o vermelho de situação continuam os do app, e a CLI tem o desenho próprio dela.
 
-Os ícones são os do pacote que o dono mandou em 01/01/2027, em `layouts/superAdminIcons.ts`, e valem só dentro do console, pelo
+Os ícones são os do pacote que o dono mandou em 01/01/2027, em `layouts/superAdminIcons.ts`, e chegam às telas pelo
 `IconSetProvider` do `SuperAdminShell`. O que o pacote não tem, como a casa do Início, vem do Material preenchido, na mesma grade de 16. Para
 trocar um ícone, mudar o mapa em `packages/ui/scripts/console-icons.mjs` e gerar de novo; o arquivo gerado não se edita à mão. WhatsApp,
-ODSign e Orvya IA seguem com o símbolo da marca. Os avisos que aparecem no canto da tela e a confirmação são do app inteiro e usam os dele.
+ODSign e Orvya IA seguem com o símbolo da marca. Os avisos que aparecem no canto da tela e a confirmação ficam fora do shell e, no console,
+usam os ícones do catálogo.
+
+### O mesmo desenho no app dos escritórios
+
+Pedido do dono em 01/01/2027: layout, componentes, botões e ícones do console no app, mantendo a paleta do app. As `--console-*` não entram
+nele.
+
+- **Menu**: o escritório no topo (troca de escritório e configurações), os itens fixados, o "Mais", o "Personalizar menu" e a conta no pé, com
+  o tema, o perfil e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
+- **Cabeçalho**: a trilha (`layouts/appTrail.ts`), a pesquisa, o Orvya IA, o "Adicionar", o Monitor de buscas e as notificações. Página nova
+  com endereço próprio entra no mapa da trilha.
+- **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console, com o pacote dele mais os nomes que só o app usa. Quem o aplica é o
+  `components/ShellIcons.tsx`, por fora do roteador, para valer também nos avisos e nas confirmações. O chat do WhatsApp mantém os dele.
+- **Formulários**: um campo por linha só nos cartões de configuração (`SettingsSection`, com `data-fields="rows"`); os cadastros seguem em
+  grade.
 
 Não rodar os comandos do shadcn (`init`, `apply`, `add`) no repositório: eles reescrevem os componentes de `packages/ui`, que o app inteiro
 usa. Para trocar de preset, gerar os componentes num projeto vazio e passar os valores para `superadmin-rhea.css`. O logotipo fica no
