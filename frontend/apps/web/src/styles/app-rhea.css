@@ -1,0 +1,68 @@
+/*
+ * Cores do app dos escritórios sobre a estrutura de rhea.css (01/01/2027, pedido do dono: o desenho do Console admin no
+ * app, com a paleta do app). Aqui só se ligam os papéis que a estrutura usa aos tokens de packages/tokens: azul da marca
+ * nos botões e links, cinzas puros nas superfícies e, no tema escuro, o Marinho. Nenhuma cor nova; as do console ficam em
+ * superadmin-rhea.css.
+ *
+ * Preso a `data-shell="app"` no <html> (posto pelo AppShell). O seletor `:is(#app-rhea, …)` não procura elemento nenhum
+ * com esse id: ele só dá a estas regras a mesma precedência das de rhea.css. Importado depois dela no main.tsx.
+ */
+
+:is(#app-rhea, :root[data-shell='app']) {
+  /* Campos no cinza claro dos tokens. O controle vazio (interruptor, caixa e opção) parte da linha das bordas. */
+  --field: var(--identity-field);
+  --input: var(--border);
+  --list-row-hover: var(--identity-field);
+  /* Foco no azul da marca. */
+  --ring: var(--focus-outline);
+
+  /* Escala que o desenho do console usa nas bordas, nos hovers e nos textos apagados. */
+  --sa-slate-1: var(--identity-neutral-50);
+  --sa-slate-2: var(--identity-neutral-50);
+  --sa-slate-3: var(--muted);
+  --sa-slate-4: var(--muted);
+  --sa-slate-5: var(--muted);
+  --sa-slate-6: var(--border);
+  --sa-slate-7: var(--identity-neutral-300);
+  --sa-slate-8: var(--identity-neutral-400);
+  --sa-slate-9: var(--identity-neutral-500);
+  --sa-slate-10: var(--muted-foreground);
+  --sa-slate-11: var(--muted-foreground);
+  --sa-slate-12: var(--foreground);
+  --sa-alpha-2: var(--muted);
+  --sa-weak: var(--border);
+  --sa-faint: var(--muted-foreground);
+  --sa-tone-blue-bg: var(--identity-primary-50);
+  --sa-tone-blue-fg: var(--identity-primary-700);
+  --sa-tone-teal-bg: var(--success-soft);
+  --sa-tone-teal-fg: var(--success-soft-foreground);
+  --sa-tone-amber-bg: var(--warning-soft);
+  --sa-tone-amber-fg: var(--warning-soft-foreground);
+  --sa-tone-ruby-bg: var(--destructive-soft);
+  --sa-tone-ruby-fg: var(--destructive-soft-foreground);
+  --sa-tone-slate-bg: var(--sa-slate-3);
+  --sa-tone-slate-fg: var(--sa-slate-11);
+
+  /* Menu no cinza claro, com o hover um tom abaixo e a página atual em branco. */
+  --sa-sidebar: var(--identity-line-subtle);
+  --sa-sidebar-foreground: var(--identity-ink);
+  --sa-sidebar-muted: var(--muted-foreground);
+  --sa-sidebar-hover: color-mix(in oklab, var(--identity-line-subtle), var(--identity-ink) 6%);
+  --sa-sidebar-active: var(--primary-action);
+  --sa-sidebar-current: var(--card);
+}
+
+:is(#app-rhea, :root.dark[data-shell='app']) {
+  /* Translúcido: aparece sobre o fundo da página e sobre os cartões, que já são da cor do Marinho claro. */
+  --field: color-mix(in oklab, var(--input) 35%, transparent);
+  --list-row-hover: color-mix(in oklab, var(--muted) 50%, transparent);
+  --sa-slate-1: var(--card);
+  --sa-slate-2: var(--card);
+  --sa-slate-7: var(--identity-neutral-600);
+  --sa-tone-blue-bg: var(--primary-soft);
+  --sa-tone-blue-fg: var(--primary-soft-foreground);
+  --sa-sidebar: var(--identity-navy-surface);
+  --sa-sidebar-foreground: var(--foreground);
+  --sa-sidebar-hover: color-mix(in oklab, var(--identity-navy-surface), var(--identity-navy-subtle) 60%);
+  --sa-sidebar-current: var(--identity-navy-subtle);
+}

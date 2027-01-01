@@ -91,8 +91,7 @@ const DRAWER_WIDTH: Partial<Record<ModalSize, string>> = {
  * título e as ações no meio: a divisória da gaveta continua a linha do cabeçalho da página. Título longo quebra e o
  * cabeçalho cresce; o texto de apoio (`description`) vai para o topo do corpo.
  */
-const DRAWER_HEADER =
-  'min-h-(--size-header-h) items-center py-2 [[data-shell=superadmin]_&]:min-h-(--size-sa-header-h)';
+const DRAWER_HEADER = 'min-h-(--size-header-h) items-center py-2 [[data-shell]_&]:min-h-(--size-sa-header-h)';
 
 /** Dialog e Drawer usam integralmente o visual do preset; este adaptador só mantém os contratos de formulário. */
 export function Modal({

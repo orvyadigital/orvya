@@ -229,7 +229,7 @@
   line-height: 1.3;
 }
 
-/* Letra das respostas do Orvya IA (.captain-response, a MessageContent do MessageView): a do app (DM Sans), no texto e nos
+/* Letra das respostas do Orvya IA (.captain-response, a MessageContent do MessageView): a do app, no texto e nos
    títulos. Os negritos e títulos vão até 600 (22/12/2026). */
 .captain-response {
   font-family: var(--identity-font-family);

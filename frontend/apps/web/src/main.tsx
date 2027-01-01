@@ -8,8 +8,10 @@ import './styles/global.css';
 import './styles/chatwoot.css';
 // Listagens no formato do HubSpot (cabeçalho, abas, barra, tabela e ações em lote), por último para valer sobre as demais.
 import './styles/listing.css';
-// Console admin no preset shadcn (Rhea), preso ao shell dele; depois de todos.
+// Preset shadcn (Rhea) do console e do app, preso ao shell deles; depois de todos. Primeiro a estrutura, depois as cores.
+import './styles/rhea.css';
 import './styles/superadmin-rhea.css';
+import './styles/app-rhea.css';
 import { installTransientScrollbars } from './lib/transientScrollbars';
 import { FeedbackProvider, LinkProvider, draftRegistry } from '@orvya/ui';
 import { errorMessage, setApiHandlers } from './lib/api';

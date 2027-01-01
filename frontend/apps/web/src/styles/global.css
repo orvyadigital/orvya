@@ -1,5 +1,6 @@
 @import '@orvya/tokens/layout.css';
 @import './superadmin.css';
+@import './shell.css';
 @import './orvya-ia.css';
 @import './captain.css';
 @import './captain-assistant.css';

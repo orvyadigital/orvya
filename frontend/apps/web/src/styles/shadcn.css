@@ -1,5 +1,5 @@
 /* Preset shadcn com a tipografia DM Sans no texto e nos títulos (desde 31/12/2026, no lugar da Inter), a pedido do dono,
-   e os ícones Lucide. */
+   e os ícones Lucide. O app dos escritórios e o Console admin usam a Inter e o pacote de ícones do console (rhea.css). */
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
