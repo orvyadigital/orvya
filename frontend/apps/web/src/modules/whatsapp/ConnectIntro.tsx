@@ -1,7 +1,7 @@
-import { Icon } from '@orvya/ui';
+import { Icon, IconSetProvider } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import type { ConnectionMode } from './api';
-import { MODE_INTRO } from './connectionModes';
+import { INTRO_ICONS, MODE_INTRO } from './connectionModes';
 
 /**
  * Ícones das conexões, todos em verde e sem fundo: o glifo oficial do WhatsApp (centro de marca da Meta) na API e o
@@ -117,26 +117,28 @@ function Scene({ mode }: { mode: ConnectionMode }) {
 export function IntroBody({ mode }: { mode: ConnectionMode }) {
   const { lead, facts, risk } = MODE_INTRO[mode];
   return (
-    <div className="flex flex-col gap-5">
-      <Scene mode={mode} />
-      <p className="m-0 text-base font-medium">{lead}</p>
-      <ul className="m-0 grid list-none gap-4 p-0 text-sm sm:grid-cols-2">
-        {facts.map(({ icon, title, text }) => (
-          <li key={title} className="flex items-start gap-3">
-            <Icon name={icon} className="size-5! shrink-0 text-primary" aria-hidden />
-            <span className="min-w-0">
-              <strong className="block font-semibold">{title}</strong>
-              <span className="text-muted-foreground">{text}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      {risk && (
-        <p className="m-0 flex items-start gap-2 text-sm">
-          <Icon name="exclamation-triangle" className="mt-0.5 size-4! shrink-0 text-warning" aria-hidden />
-          <span className="min-w-0 font-medium">{risk}</span>
-        </p>
-      )}
-    </div>
+    <IconSetProvider value={INTRO_ICONS}>
+      <div className="flex flex-col gap-5">
+        <Scene mode={mode} />
+        <p className="m-0 text-base font-medium">{lead}</p>
+        <ul className="m-0 grid list-none gap-4 p-0 text-sm sm:grid-cols-2">
+          {facts.map(({ icon, title, text }) => (
+            <li key={title} className="flex items-start gap-3">
+              <Icon name={icon} className="size-5! shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0">
+                <strong className="block font-semibold">{title}</strong>
+                <span className="text-muted-foreground">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {risk && (
+          <p className="m-0 flex items-start gap-2 text-sm">
+            <Icon name="exclamation-triangle" className="mt-0.5 size-4! shrink-0 text-warning" aria-hidden />
+            <span className="min-w-0 font-medium">{risk}</span>
+          </p>
+        )}
+      </div>
+    </IconSetProvider>
   );
 }
