@@ -45,7 +45,7 @@ class InboundService
     {
         match ($field) {
             'messages' => $this->messages($c, $value, $last),
-            'smb_message_echoes', 'message_echoes' => $this->echoes($c, $value),
+            'smb_message_echoes', 'message_echoes' => $this->echoes($c, $value, $last),
             'history' => $this->history($c, $value),
             'smb_app_state_sync' => $this->agenda($c, $value),
             'account_update' => $this->account($c, $value),
@@ -60,33 +60,37 @@ class InboundService
     private function messages(WhatsAppConnection $c, array $value, bool $last): void
     {
         $names = self::names($value);
+        $missing = false;
         foreach (array_filter((array) ($value['messages'] ?? []), 'is_array') as $m) {
             $waId = Numbers::digits(isset($m['from']) ? (string) $m['from'] : null);
             $bsuid = isset($m['from_user_id']) ? (string) $m['from_user_id'] : null;
-            if ($this->special($c, $m, 'in', $waId, $bsuid)) {
+            if ($this->special($c, $m, 'in', $waId, $bsuid, $missing)) {
                 continue;
             }
             $this->store($c, $m, $waId, $bsuid, $names[$bsuid ?? ''] ?? $names[$waId ?? ''] ?? null, 'IN', 'CUSTOMER', 'RECEIVED');
         }
-        $missing = false;
         foreach (array_filter((array) ($value['statuses'] ?? []), 'is_array') as $s) {
             $missing = ! $this->status($c, $s) || $missing;
         }
         if ($missing && ! $last) {
-            throw new RuntimeException('Situação de uma mensagem que ainda não chegou.');
+            throw new RuntimeException('Situação ou mudança de uma mensagem que ainda não chegou.');
         }
     }
 
     /** O que saiu pelo celular do escritório. @param array<string, mixed> $value */
-    private function echoes(WhatsAppConnection $c, array $value): void
+    private function echoes(WhatsAppConnection $c, array $value, bool $last): void
     {
+        $missing = false;
         foreach (array_filter((array) ($value['message_echoes'] ?? []), 'is_array') as $m) {
             $waId = Numbers::digits(isset($m['to']) ? (string) $m['to'] : null);
             $bsuid = isset($m['to_user_id']) ? (string) $m['to_user_id'] : null;
-            if ($this->special($c, $m, 'out', $waId, $bsuid)) {
+            if ($this->special($c, $m, 'out', $waId, $bsuid, $missing)) {
                 continue;
             }
             $this->store($c, $m, $waId, $bsuid, null, 'OUT', 'PHONE', 'SENT');
+        }
+        if ($missing && ! $last) {
+            throw new RuntimeException('Mudança de uma mensagem que ainda não chegou.');
         }
     }
 
@@ -108,13 +112,21 @@ class InboundService
         return $out;
     }
 
-    /** Reação, edição, exclusão e troca de número mudam o que já existe, sem criar mensagem. @param array<string, mixed> $m */
-    public function special(WhatsAppConnection $c, array $m, string $side, ?string $waId, ?string $bsuid): bool
+    /**
+     * Reação, edição, exclusão e troca de número mudam o que já existe, sem criar mensagem.
+     *
+     * @param  array<string, mixed>  $m
+     * @param  bool  $missing  fica verdadeiro quando a mensagem a mudar ainda não chegou: quem chama tenta de novo depois
+     */
+    public function special(WhatsAppConnection $c, array $m, string $side, ?string $waId, ?string $bsuid, bool &$missing = false): bool
     {
         $type = $m['type'] ?? null;
+        $at = is_numeric($m['timestamp'] ?? null) ? Carbon::createFromTimestampUTC((int) $m['timestamp']) : Carbon::now();
         if ($type === 'reaction') {
-            $target = $this->byWamid((string) ($m['reaction']['message_id'] ?? ''));
-            if ($target) {
+            $wamid = (string) ($m['reaction']['message_id'] ?? '');
+            $target = $this->byWamid($wamid);
+            $missing = $missing || (! $target && $wamid !== '');
+            if ($target && self::newest('reaction:'.$side.':'.($m['reaction']['from'] ?? ''), $target, $at)) {
                 $emoji = trim((string) ($m['reaction']['emoji'] ?? ''));
                 SendService::setReaction($target->id, $side, $emoji, $side === 'in' && isset($m['reaction']['from']) ? (string) $m['reaction']['from'] : null);
                 $this->access->changed($c, $target->conversationId);
@@ -126,9 +138,11 @@ class InboundService
             return true;
         }
         if ($type === 'edit' || $type === 'revoke') {
-            $target = $this->byWamid((string) ($m[$type]['original_message_id'] ?? ''));
+            $wamid = (string) ($m[$type]['original_message_id'] ?? '');
+            $target = $this->byWamid($wamid);
+            $missing = $missing || (! $target && $wamid !== '');
             // Em grupo, um administrador apaga também a mensagem dos outros.
-            if ($target && ($target->direction === ($side === 'in' ? 'IN' : 'OUT') || ($type === 'revoke' && ($m['admin'] ?? false) === true))) {
+            if ($target && ($target->direction === ($side === 'in' ? 'IN' : 'OUT') || ($type === 'revoke' && ($m['admin'] ?? false) === true)) && ($type === 'revoke' || self::newest('edit', $target, $at))) {
                 $target->update($type === 'revoke' ? ['revokedAt' => Carbon::now()] : [
                     'body' => mb_substr((string) ($m['edit']['message']['text']['body'] ?? $m['edit']['message']['image']['caption'] ?? $target->body), 0, 65536), 'editedAt' => Carbon::now(),
                 ]);
@@ -153,6 +167,18 @@ class InboundService
         }
 
         return false;
+    }
+
+    /** A mudança que esperou pela mensagem pode ser retomada depois de uma mais nova: a antiga não a desfaz. */
+    private static function newest(string $change, WhatsAppMessage $target, Carbon $at): bool
+    {
+        $key = 'whatsapp:changed:'.$target->id.':'.$change;
+        if ((int) Cache::get($key) > $at->getTimestamp()) {
+            return false;
+        }
+        Cache::put($key, $at->getTimestamp(), 3600);
+
+        return true;
     }
 
     private function byWamid(string $wamid): ?WhatsAppMessage

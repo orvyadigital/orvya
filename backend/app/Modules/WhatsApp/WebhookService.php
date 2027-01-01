@@ -130,7 +130,7 @@ class WebhookService
         }
         $tenant = Tenant::admin()->where('id', $session->tenantId)->first(['id', 'deletedAt', 'purgedAt']);
         $event = (string) ($body['event'] ?? '');
-        if ($tenant && ! $tenant->deletedAt && ! $tenant->purgedAt && in_array($event, WahaClient::EVENTS, true)) {
+        if ($tenant && ! $tenant->deletedAt && ! $tenant->purgedAt && in_array($event, [...WahaClient::EVENTS, ...WahaClient::GROUP_EVENTS], true)) {
             $this->keep($session->id, $session->tenantId, self::QR.$event, ['id' => $body['id'] ?? null] + array_intersect_key($body, ['event' => 1, 'timestamp' => 1, 'payload' => 1, 'me' => 1]));
             if ($session->connectionId) {
                 WhatsAppConnection::admin()->where('id', $session->connectionId)->update(['lastWebhookAt' => Carbon::now()]);

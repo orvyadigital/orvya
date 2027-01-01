@@ -36,14 +36,18 @@ class QrInbound
 
             return;
         }
+        $at = is_numeric($body['timestamp'] ?? null) ? ['timestamp' => (string) intdiv((int) $body['timestamp'], 1000)] : [];
+        $from = (string) ($p['after']['from'] ?? $p['before']['from'] ?? $p['from'] ?? '');
+        // De onde o Orvya não guarda (grupo desligado, status, canal), a mensagem nunca chega: não há o que esperar.
+        $final = $last || ($from !== '' && ! preg_match('/@(c\.us|s\.whatsapp\.net|lid)$/D', $from) && ! ($c->groupsEnabled && str_ends_with($from, '@g.us')));
         match ($event) {
             'message.any' => $this->message($c, $this->platform->client($s->name), $p),
             'message.ack' => $this->ack($c, $p, $last),
             'message.ack.group' => $this->groupAck($c, $p, $last),
             'group.v2.join', 'group.v2.update', 'group.v2.participants' => $this->groups->event($c, $this->platform->client($s->name), $event, $p),
-            'message.reaction' => $this->change($c, $p, ['type' => 'reaction', 'reaction' => ['message_id' => self::target($c, $p['reaction']['messageId'] ?? null), 'emoji' => (string) ($p['reaction']['text'] ?? '')] + self::reactor($p)]),
-            'message.edited' => $this->change($c, $p, ['type' => 'edit', 'edit' => ['original_message_id' => self::target($c, $p['editedMessageId'] ?? null), 'message' => ['text' => ['body' => (string) ($p['body'] ?? '')]]]]),
-            'message.revoked' => $this->change($c, ['fromMe' => $p['after']['fromMe'] ?? $p['fromMe'] ?? false], ['type' => 'revoke', 'admin' => str_ends_with((string) ($p['after']['from'] ?? $p['before']['from'] ?? $p['from'] ?? ''), '@g.us'), 'revoke' => ['original_message_id' => self::target($c, $p['revokedMessageId'] ?? null)]]),
+            'message.reaction' => $this->change($c, $p, $final, $at + ['type' => 'reaction', 'reaction' => ['message_id' => self::target($c, $p['reaction']['messageId'] ?? null), 'emoji' => (string) ($p['reaction']['text'] ?? '')] + self::reactor($p)]),
+            'message.edited' => $this->change($c, $p, $final, $at + ['type' => 'edit', 'edit' => ['original_message_id' => self::target($c, $p['editedMessageId'] ?? null), 'message' => ['text' => ['body' => (string) ($p['body'] ?? '')]]]]),
+            'message.revoked' => $this->change($c, ['fromMe' => $p['after']['fromMe'] ?? $p['fromMe'] ?? false], $final, ['type' => 'revoke', 'admin' => str_ends_with($from, '@g.us'), 'revoke' => ['original_message_id' => self::target($c, $p['revokedMessageId'] ?? null)]]),
             default => null,
         };
     }
@@ -62,9 +66,13 @@ class QrInbound
     }
 
     /** @param array<string, mixed> $p @param array<string, mixed> $change no formato da Meta, que o módulo já entende */
-    private function change(WhatsAppConnection $c, array $p, array $change): void
+    private function change(WhatsAppConnection $c, array $p, bool $last, array $change): void
     {
-        $this->inbound->special($c, $change, ($p['fromMe'] ?? false) === true ? 'out' : 'in', null, null);
+        $missing = false;
+        $this->inbound->special($c, $change, ($p['fromMe'] ?? false) === true ? 'out' : 'in', null, null, $missing);
+        if ($missing && ! $last) {
+            throw new RuntimeException('Mudança de uma mensagem que ainda não chegou.');
+        }
     }
 
     /** @param array<string, mixed> $m */

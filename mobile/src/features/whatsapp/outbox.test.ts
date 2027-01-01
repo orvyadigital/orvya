@@ -1,7 +1,10 @@
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
-import { send } from './outbox';
+import { pending } from '@/lib/pending';
+import { session, type SessionIdentity } from '@/lib/session';
+import { forgetDelivered, resend, send, type Outgoing } from './outbox';
+import type { Message } from './types';
 
 // O dublê do pacote devolve um identificador vazio, e aqui cada mensagem precisa do seu.
 jest.mock('expo-crypto', () => ({
@@ -11,12 +14,23 @@ jest.mock('expo-crypto', () => ({
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 const text = (body: string) => ({ kind: 'text' as const, body });
 let post: jest.SpyInstance;
+const office = (tenant: string): SessionIdentity => ({
+  user: { id: 'u1' },
+  tenant: { id: tenant },
+  sessionKind: 'OFFICE',
+  impersonation: null,
+});
+/** O que está na fila de uma conversa, no escritório de agora. */
+const waiting = (conversationId: string) =>
+  pending.get<Outgoing>(`${session.context() ?? ''}:${conversationId}`) ?? [];
 
 beforeEach(() => {
   post = jest.spyOn(api, 'post').mockResolvedValue({ id: 'm1', status: 'SENT' } as never);
 });
 afterEach(() => {
   onlineManager.setOnline(true);
+  session.setContext(null);
+  pending.clear();
   jest.restoreAllMocks();
 });
 
@@ -50,4 +64,58 @@ test('num grupo, envia quem foi marcado; sem ninguém, o campo nem vai', async (
   await send(client, 'c3', { ...text('Oi, @todos'), mentions });
   await send(client, 'c3', { ...text('Oi'), mentions: [] });
   expect(post.mock.calls.map(([, body]) => body.mentions)).toEqual([mentions, undefined]);
+});
+
+test('ao trocar de escritório, a que estava na fila não sai pelo outro e fica como não enviada, para tentar de novo', async () => {
+  session.setContext(office('t1'));
+  onlineManager.setOnline(false);
+  const client = new QueryClient();
+  const sent = send(client, 'c4', text('Do primeiro escritório'));
+  await settle();
+  session.setContext(office('t2'));
+  onlineManager.setOnline(true);
+  expect(await sent).toBe(false);
+  expect(post).not.toHaveBeenCalled();
+  expect(waiting('c4')).toEqual([]);
+
+  session.setContext(office('t1'));
+  const [item] = waiting('c4');
+  expect(item).toMatchObject({
+    body: 'Do primeiro escritório',
+    state: 'failed',
+    error: 'Você saiu do escritório antes do envio.',
+  });
+  resend(client, 'c4', item);
+  await settle();
+  expect(post.mock.calls.map(([, body]) => body.clientId)).toEqual([item.clientId]);
+  expect(waiting('c4')).toEqual([]);
+});
+
+test('a que já aparece na conversa sai da fila', async () => {
+  post.mockRejectedValueOnce(new NetworkError(true));
+  await send(new QueryClient(), 'c5', text('Chegou, mas a resposta se perdeu'));
+  const [{ clientId }] = waiting('c5');
+  forgetDelivered('c5', [{ clientId: 'outra' } as Message]);
+  expect(waiting('c5')).toHaveLength(1);
+  forgetDelivered('c5', [{ clientId } as Message]);
+  expect(waiting('c5')).toEqual([]);
+});
+
+test('o que estava na fila quando o app fechou volta como não enviado', () => {
+  jest.isolateModules(() => {
+    const { cacheStorage } = jest.requireMock<typeof import('@/lib/storage')>('@/lib/storage');
+    cacheStorage.set('envios', {
+      ':c6': [{ ...text('Oi'), clientId: 'a1', replyTo: null, createdAt: '', state: 'sending', error: null }],
+    });
+    jest.requireActual<typeof import('./outbox')>('./outbox');
+    const stored = jest.requireActual<typeof import('@/lib/pending')>('@/lib/pending').pending;
+    expect(stored.get<Outgoing>(':c6')).toEqual([
+      expect.objectContaining({
+        body: 'Oi',
+        clientId: 'a1',
+        state: 'failed',
+        error: 'O app fechou antes do envio.',
+      }),
+    ]);
+  });
 });

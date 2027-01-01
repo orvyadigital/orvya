@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -74,4 +74,21 @@ it('conectado, segue para as configurações do número', async () => {
   accept();
   fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
   expect(onConnected).toHaveBeenCalledWith(connection);
+});
+
+it('falha passageira da rede não encerra a espera; várias seguidas, sim', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    open();
+    accept();
+    await screen.findByRole('img', { name: 'QR Code para conectar o WhatsApp' });
+    vi.spyOn(api, 'get').mockRejectedValue(new TypeError('Failed to fetch'));
+    await act(() => vi.advanceTimersByTimeAsync(7000));
+    expect(screen.getByRole('img', { name: 'QR Code para conectar o WhatsApp' })).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(screen.getByText('O número não foi conectado.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gerar outro código' })).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });

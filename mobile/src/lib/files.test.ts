@@ -15,6 +15,7 @@ import {
   shareFile,
   takePhoto,
 } from './files';
+import { pending } from './pending';
 import { session } from './session';
 import { send } from './transport';
 
@@ -50,8 +51,17 @@ jest.mock('expo-file-system', () => {
     delete() {
       for (const key of [...disk.keys()]) if (key.startsWith(`${this.uri}/`)) disk.delete(key);
     }
+    list() {
+      return [...disk.keys()].filter((key) => key.startsWith(`${this.uri}/`)).map((key) => new File(key));
+    }
   }
   class File extends Entry {
+    get exists() {
+      return disk.has(this.uri);
+    }
+    delete() {
+      disk.delete(this.uri);
+    }
     get size() {
       return disk.get(this.uri)?.length ?? 0;
     }
@@ -173,6 +183,17 @@ test('a limpeza apaga tudo e um download em andamento não deixa arquivo', async
   clearOpenedFiles();
   finish(served('b.pdf', 'application/pdf'));
   await expect(pending).rejects.toThrow(StaleSessionError);
+  expect(disk.size).toBe(0);
+});
+
+test('a limpeza deixa só o arquivo da mensagem que ainda não saiu', () => {
+  for (const name of ['abertos/1/a.pdf', 'escolhidos/na-fila.jpg', 'escolhidos/outro.jpg'])
+    disk.set(`cache/arquivos/${name}`, bytesOf('abc'));
+  pending.set('sessao:c1', [{ file: { uri: 'cache/arquivos/escolhidos/na-fila.jpg' } }]);
+  clearOpenedFiles();
+  expect([...disk.keys()]).toEqual(['cache/arquivos/escolhidos/na-fila.jpg']);
+  pending.clear();
+  clearOpenedFiles();
   expect(disk.size).toBe(0);
 });
 

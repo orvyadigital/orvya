@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import type { ConversationDetail, Summary } from './api';
 import ConversationsPage from './ConversationsPage';
 
@@ -141,6 +141,22 @@ it('os dados do contato começam recolhidos, abrem pelo nome e fecham no X', asy
   fireEvent.click(within(panel()!).getByRole('button', { name: 'Fechar dados do contato' }));
   expect(panel()).toBeNull();
   expect(document.activeElement).toBe(name);
+});
+
+it('uma atualização que falha não derruba a conversa aberta; a que some, sim', async () => {
+  open('c1');
+  await screen.findByRole('button', { name: 'Maria da Silva' });
+  const get = vi.spyOn(api, 'get').mockRejectedValue(new TypeError('Failed to fetch'));
+  await act(() => clients[0].refetchQueries());
+  expect(get).toHaveBeenCalledWith('/whatsapp/summary', undefined, expect.anything());
+  expect(screen.getByRole('region', { name: 'Conversa com Maria da Silva' })).toBeTruthy();
+
+  get.mockImplementation((async (path: string) => {
+    if (path === '/whatsapp/summary') return summary;
+    throw new ApiError(404, 'NOT_FOUND', 'Conversa não encontrada.');
+  }) as never);
+  await act(() => clients[0].refetchQueries());
+  expect(await screen.findByText('Conversa não encontrada')).toBeTruthy();
 });
 
 it('trocar de conversa recolhe o painel', async () => {

@@ -95,7 +95,10 @@ export function ConnectQrModal({
     queryKey: keys.pairing(pairingId ?? ''),
     queryFn: ({ signal }) => api.get<QrPairing>(`/whatsapp/qr/${pairingId}`, undefined, { signal }),
     enabled: !!pairingId,
-    retry: false,
+    // Oscilação da rede não encerra a espera: o celular pode estar confirmando. Desiste depois de seis falhas seguidas, ou
+    // na primeira recusa.
+    retry: (failures, error) => !(error instanceof ApiError && error.status < 500) && failures < 5,
+    retryDelay: 3000,
     // O código muda a cada 20 segundos.
     refetchInterval: (query) =>
       query.state.error || ['CONNECTED', 'FAILED'].includes(query.state.data?.state ?? '') ? false : 3000,

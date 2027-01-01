@@ -19,6 +19,7 @@ import {
   type PickOptions,
 } from './file-rules';
 import { date, time } from './format';
+import { pending, storedName } from './pending';
 import { session } from './session';
 
 export {
@@ -36,6 +37,7 @@ export {
  * conta: `abertos` guarda o que veio do servidor e `escolhidos`, o que ainda vai ser enviado.
  */
 const ROOT = 'arquivos';
+const CHOSEN = 'escolhidos';
 /** Gerar um PDF ou buscar uma via assinada pode levar até 2 minutos antes de a resposta começar. */
 const DOWNLOAD_TIMEOUT = 180_000;
 
@@ -136,7 +138,8 @@ export const shareFile = (request: FileRequest): Promise<void> =>
 
 /**
  * Apaga do aparelho os arquivos abertos, os escolhidos e as imagens já mostradas: a foto da pessoa tem o mesmo endereço em
- * qualquer conta e apareceria para a próxima. Chamada na saída da conta.
+ * qualquer conta e apareceria para a próxima. Chamada na saída da conta e na troca de escritório, em que os arquivos de
+ * mensagens que ainda não saíram ficam.
  */
 export function clearOpenedFiles(): void {
   cleanups++;
@@ -145,7 +148,18 @@ export function clearOpenedFiles(): void {
   presentations.clear();
   try {
     const folder = new Directory(Paths.cache, ROOT);
-    if (folder.exists) folder.delete();
+    const waiting = pending.files();
+    if (!waiting.size) {
+      if (folder.exists) folder.delete();
+    } else {
+      for (const name of ['abertos', 'derivados']) {
+        const inside = new Directory(folder, name);
+        if (inside.exists) inside.delete();
+      }
+      const chosen = new Directory(folder, CHOSEN);
+      if (chosen.exists)
+        for (const entry of chosen.list()) if (!waiting.has(storedName(entry.uri))) entry.delete();
+    }
   } catch {
     // A saída da conta não pode parar por isto: o iOS também esvazia o cache.
   }
@@ -153,11 +167,21 @@ export function clearOpenedFiles(): void {
   void Image.clearDiskCache().catch(() => undefined);
 }
 
+/** O arquivo de um envio guardado, no endereço de agora: o da pasta do app muda quando ele é atualizado. */
+export function waitingFile(picked: PickedFile): PickedFile {
+  try {
+    const file = new File(Paths.cache, ROOT, CHOSEN, storedName(picked.uri));
+    return file.exists ? { ...picked, uri: file.uri } : picked;
+  } catch {
+    return picked;
+  }
+}
+
 /** Leva a cópia feita pelo seletor para a pasta do app, para sair junto na limpeza. */
 async function adopt(uri: string): Promise<File> {
   const file = new File(uri);
   try {
-    const folder = new Directory(Paths.cache, ROOT, 'escolhidos');
+    const folder = new Directory(Paths.cache, ROOT, CHOSEN);
     folder.create({ intermediates: true, idempotent: true });
     await file.move(folder);
   } catch {

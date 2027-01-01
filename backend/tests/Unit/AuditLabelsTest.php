@@ -32,11 +32,14 @@ class AuditLabelsTest extends TestCase
 
         return [
             'Core/Database/DatabaseRuntime.php' => ['database.transfer.rollback', 'database.transfer.complete'],
+            'Core/Services/PersonalAppSettings.php' => ['integration.update', 'integration.toggle'],
             'Core/Support/MemberRemoval.php' => ['matter.update', 'consultation.update'],
             'Core/Support/UserDeletion.php' => ['user.delete', 'user.self_delete'],
             'Modules/Asaas/TenantAsaasService.php' => [...$each(['ASAAS', 'EFI'], 'financial.account.', '.settings'), ...$each(['ASAAS', 'EFI'], 'financial.account.', '.remove')],
             'Modules/Billing/BillingService.php' => ['honorary.create', 'honorary.update', 'expense.create', 'expense.update'],
             'Modules/Contacts/PartyDocuments.php' => ['matter.courtPartyAdded'],
+            'Modules/Drive/CloudConnections.php' => [...$each(['drive', 'onedrive', 'dropbox', 'box'], '', '.connect'), ...$each(['drive', 'onedrive', 'dropbox', 'box'], '', '.disconnect')],
+            'Modules/Drive/CloudFiles.php' => [...$each(['drive', 'onedrive', 'dropbox', 'box'], '', '.save'), ...$each(['drive', 'onedrive', 'dropbox', 'box'], '', '.folder.link'), ...$each(['drive', 'onedrive', 'dropbox', 'box'], '', '.folder.unlink')],
             'Modules/History/HistoryService.php' => ['contact.restore', 'matter.restore', 'consultation.restore', 'financial.entry.restore'],
             'Modules/Matters/MatterBulk.php' => $each(MatterSchemas::MATTER_BULK_ACTIONS, 'matter.bulk.'),
             'Modules/Office/MembersService.php' => ['membership.update', 'membership.activate', 'membership.deactivate'],
@@ -49,6 +52,7 @@ class AuditLabelsTest extends TestCase
             'Modules/Superadmin/UsersAdminService.php' => ['user.update', 'user.deactivate', 'user.reactivate'],
             'Modules/Trash/TrashService.php' => ['contact.restore', 'matter.restore', 'consultation.restore', 'document.restore'],
             'Modules/WhatsApp/ConversationActions.php' => ['whatsapp.conversation.clear', 'whatsapp.conversation.delete'],
+            'Modules/WhatsApp/Qr/GroupsService.php' => $each(['create', 'update', 'photo', 'add', 'remove', 'promote', 'demote', 'approve', 'reject', 'link', 'leave'], 'whatsapp.group.'),
         ];
     }
 

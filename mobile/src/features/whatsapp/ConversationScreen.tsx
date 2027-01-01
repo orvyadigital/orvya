@@ -58,7 +58,7 @@ import { MediaViewer } from './MediaViewer';
 import { MessageBubble, PendingBubble } from './MessageBubble';
 import { MessageFocus, type Rect } from './MessageFocus';
 import { MessageRow, Notice } from './MessageRow';
-import { dismiss, resend, send, useOutbox } from './outbox';
+import { dismiss, forgetDelivered, resend, send, useOutbox } from './outbox';
 import { isTurn, newTurn, onPlaybackEnd, pause, play, stopPlayback } from './playback';
 import { QuickReplyForm, type ReplyDraft } from './QuickReplies';
 import { quoteOf } from './Quote';
@@ -271,6 +271,7 @@ function Conversation({
     setMark(firstUnread(messages, unreadAtOpen));
   }
   const entries = useMemo(() => timeline(messages, outbox, mark), [messages, outbox, mark]);
+  useEffect(() => forgetDelivered(id, messages), [id, messages]);
 
   const selecting = picked !== null;
   const stop = () => {

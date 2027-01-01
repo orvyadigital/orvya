@@ -17,6 +17,7 @@ import { isStale } from './errors';
 import { clearOpenedFiles } from './files';
 import { setTimeZone } from './format';
 import type { Feature, Me } from './me';
+import { pending } from './pending';
 import { createQueryClient } from './query';
 import { identityOf, session } from './session';
 
@@ -108,6 +109,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const end = useCallback(
     async (expired: boolean) => {
       await session.clear();
+      // A sessão que venceu sozinha guarda o que ainda não saiu, para quando a mesma pessoa entrar de novo.
+      if (!expired) pending.clear();
       watchers.forEach((watcher) => watcher.ended?.(expired));
       setLocked(false);
       update({ status: 'signedOut', expired });
@@ -231,7 +234,8 @@ function SessionQueries({ identity, children }: { identity: string; children: Re
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const client = useMemo(() => createQueryClient(), [identity]);
   useEffect(() => {
-    // Arquivos abertos não ficam no aparelho: saem ao abrir o app, ao sair e ao trocar de escritório.
+    // Arquivos abertos não ficam no aparelho: saem ao abrir o app, ao sair e ao trocar de escritório. Ficam só os que
+    // ainda vão ser enviados.
     clearOpenedFiles();
     return () => client.clear();
   }, [client]);

@@ -49,6 +49,8 @@ export async function shareFile(request: FileRequest): Promise<void> {
   Object.assign(document.createElement('a'), { href: url, download: name }).click();
 }
 
+export const waitingFile = (file: PickedFile): PickedFile => file;
+
 export function clearOpenedFiles(): void {
   for (const url of [...opened, ...picked.keys()]) URL.revokeObjectURL(url);
   opened.clear();

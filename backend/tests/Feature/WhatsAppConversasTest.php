@@ -18,7 +18,9 @@ use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConnectionAccess;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
+use App\Modules\WhatsApp\InboundService;
 use App\Modules\WhatsApp\MediaService;
+use App\Modules\WhatsApp\Numbers;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -196,6 +198,48 @@ class WhatsAppConversasTest extends TestCase
         $wamid = self::lastMessage($c)->wamid;
         $this->deliver($n, 'messages', ['messages' => [['from' => '5511987654321', 'id' => 'wamid.'.self::uid(8), 'timestamp' => (string) time(), 'type' => 'revoke', 'revoke' => ['original_message_id' => $wamid]]]]);
         $t['client']->get("/whatsapp/conversations/{$c->id}/messages")->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.revoked', true)->assertJsonPath('items.0.body', null);
+    }
+
+    public function test_mudanca_que_chega_antes_da_mensagem_espera_por_ela(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $wamid = 'wamid.'.self::uid(8);
+        $at = time();
+        $change = static fn (string $type, array $data, int $when) => ['messages' => [['from' => '5511987654321', 'id' => 'wamid.'.self::uid(8), 'timestamp' => (string) $when, 'type' => $type, $type => $data]]];
+        $edit = static fn (string $body, int $when) => $change('edit', ['original_message_id' => $wamid, 'message' => ['type' => 'text', 'text' => ['body' => $body]]], $when);
+        $early = $edit('Primeira correção', $at - 20);
+        try {
+            $this->deliver($n, 'messages', $early);
+            $this->fail('Deveria esperar pela mensagem.');
+        } catch (\RuntimeException) {
+            // Volta à fila.
+        }
+        $this->deliver($n, 'messages', ['messages' => [self::textMessage('5511987654321', 'Mensagem', $wamid, Carbon::createFromTimestamp($at - 30))]]);
+        $this->deliver($n, 'messages', $edit('Segunda correção', $at - 10));
+
+        // A que esperava é retomada depois da mais nova e não a desfaz; a reação entra.
+        $inbound = app(InboundService::class);
+        Ctx::runAsTenant($n->tenantId, static fn () => $inbound->handle($n, 'messages', $early, false));
+        Ctx::runAsTenant($n->tenantId, static fn () => $inbound->handle($n, 'messages', $change('reaction', ['message_id' => $wamid, 'emoji' => '👍'], $at), false));
+        $m = WhatsAppMessage::admin()->where('wamid', $wamid)->sole();
+        $this->assertSame(['Segunda correção', ['in' => '👍']], [$m->body, (array) $m->reactions]);
+
+        // Na última tentativa, a mudança de uma mensagem que o Orvya nunca teve é deixada de lado.
+        $this->deliver($n, 'messages', $change('revoke', ['original_message_id' => 'wamid.antiga'], $at), 2);
+    }
+
+    public function test_fixo_e_celular_com_o_mesmo_final_sao_conversas_diferentes(): void
+    {
+        $this->assertSame(Numbers::key('5531987654321'), Numbers::key('553187654321'), 'celular com e sem o nono dígito');
+        $this->assertSame(['553187654321', '5531987654321'], Numbers::variants('5531987654321'));
+        $this->assertSame(['551132654321'], Numbers::variants('551132654321'));
+        $this->assertSame(['5511932654321'], Numbers::variants('5511932654321'));
+
+        $t = $this->office();
+        $n = $this->number($t);
+        $this->assertNotSame($this->conversation($n, '5511932654321')->id, $this->conversation($n, '551132654321')->id);
+        $this->assertSame($this->conversation($n, '553187654321')->id, WhatsAppConversation::admin()->where('connectionId', $n->id)->whereIn('waId', Numbers::variants('5531987654321'))->sole()->id);
     }
 
     // ---------------------------------------------------------------- respostas rápidas

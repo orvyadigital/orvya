@@ -52,15 +52,17 @@ jest.mock('expo-secure-store', () => {
 });
 
 jest.mock('@/lib/storage', () => {
-  const values = new Map<string, unknown>();
-  return {
-    storage: {
+  const store = () => {
+    const values = new Map<string, unknown>();
+    return {
       get: (key: string) => values.get(key),
       set: (key: string, value: unknown) => void values.set(key, value),
       remove: (key: string) => void values.delete(key),
-    },
-    __values: values,
+      values,
+    };
   };
+  const { values, ...storage } = store();
+  return { storage, cacheStorage: store(), __values: values };
 });
 
 jest.mock('expo-haptics', () => ({

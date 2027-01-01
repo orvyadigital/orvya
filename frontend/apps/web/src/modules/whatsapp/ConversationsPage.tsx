@@ -52,7 +52,9 @@ export default function ConversationsPage() {
   // Fica aqui, e não em `NoNumbers`: com o primeiro número conectado, a tela já vira a caixa de entrada.
   const [connected, setConnected] = useState<Connection | null>(null);
   if (!enabled) return <NotFoundPage />;
-  if (summary.isError) return <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />;
+  // Com a tela já aberta, a falha de uma atualização não a derruba: levaria junto o texto, os anexos e o áudio da caixa.
+  if (summary.isError && !summary.data)
+    return <ErrorCard error={summary.error} onRetry={() => summary.refetch()} />;
   if (!summary.data) return <PageLoading label="Carregando conversas" />;
   return (
     <>
@@ -79,7 +81,8 @@ function NoNumbers({ onConnected }: { onConnected: (connection: Connection) => v
         description="Peça a um administrador para incluir você em um número de WhatsApp."
       />
     );
-  if (overview.isError) return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
+  if (overview.isError && !overview.data)
+    return <ErrorCard error={overview.error} onRetry={() => overview.refetch()} />;
   if (!overview.data) return <PageLoading label="Carregando conexões" />;
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 py-6 md:py-12">
@@ -290,10 +293,12 @@ function OpenConversation({
     if (orphan) void refetch();
   }, [orphan, refetch]);
 
-  if (detail.isError)
+  const refusal = detail.error instanceof ApiError ? detail.error.status : null;
+  // Falha passageira com a conversa já na tela: ela fica, com o que a pessoa escreve, anexa ou grava.
+  if (detail.isError && (!c || refusal === 403 || refusal === 404))
     return (
       <div className="flex-1 p-6">
-        {detail.error instanceof ApiError && detail.error.status === 404 ? (
+        {refusal === 404 ? (
           <EmptyState
             title="Conversa não encontrada"
             description="Ela pode ser de um número que você não atende."
