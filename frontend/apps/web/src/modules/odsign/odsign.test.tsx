@@ -1251,6 +1251,8 @@ describe('ODSign › Conectar com ODSign', () => {
     walk();
     expect(post).toHaveBeenCalledWith('/odsign/oauth/start', { mode: 'signup' });
     await waitFor(() => expect(popup.location.href).toContain('screen_hint=signup'));
+    // A tela só escuta a resposta depois de entrar na espera.
+    await screen.findByRole('dialog', { name: 'Conclua a conexão na janela do ODSign' });
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,

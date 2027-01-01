@@ -131,8 +131,8 @@ describe('menu do Console Admin', () => {
     auth.primary = true;
     renderShell();
     const nav = menu();
-    // Os destinos e o logotipo; as páginas retiradas (servidores, terminal, banco, assistente) não voltam.
-    expect(nav.getAllByRole('link')).toHaveLength(DESTINATIONS.length + 1);
+    // Só os destinos (a marca é texto); as páginas retiradas (servidores, terminal, banco, assistente) não voltam.
+    expect(nav.getAllByRole('link')).toHaveLength(DESTINATIONS.length);
     for (const name of DESTINATIONS) expect(nav.getByRole('link', { name }), name).toBeTruthy();
     for (const name of REMOVED) expect(nav.queryByRole('link', { name }), name).toBeNull();
     // Os destinos vão em sequência, sem o nome dos grupos.
@@ -179,9 +179,10 @@ describe('menu do Console Admin', () => {
     // Mesmo quem participa de um escritório: o console é dos dois apps, não uma área do Orvya.
     auth.memberships = [{ tenantId: 't1' }];
     renderShell();
-    expect(menu().queryByText(/2026\.11\.3/)).toBeNull();
     const account = menu().getByRole('button', { name: 'Administrador' });
     expect(account.textContent).toContain('Administrador');
+    // A versão de cada app fica no seletor do topo, não na conta.
+    expect(account.textContent).not.toContain('2026.11.3');
     expect(account.getAttribute('aria-haspopup')).toBe('menu');
     fireEvent.keyDown(account, { key: 'Enter' });
     const items = (await screen.findAllByRole('menuitem')).map((entry) => entry.textContent);
@@ -223,6 +224,10 @@ describe('menu do Console Admin', () => {
     fireEvent.click(apps.getByRole('menuitem', { name: /^Orvya:/ }));
     expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/orvya');
     expect(destinations()).toEqual(DESTINATIONS);
+    // Ao fechar, a lista devolve o foco ao botão logo depois; aberta de novo antes disso, ela se fecharia.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(menu().getByRole('button', { name: /^Trocar de app/ })),
+    );
     apps = await openApps();
     fireEvent.click(apps.getByRole('menuitem', { name: /^ODSign:/ }));
     expect(screen.getByLabelText('Endereço').textContent).toBe('/superadmin/odsign');
