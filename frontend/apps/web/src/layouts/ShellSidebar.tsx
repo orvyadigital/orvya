@@ -15,7 +15,7 @@ import { SHELL_SIZES, ShellMenu, useMenuOpen } from './ShellFrame';
 
 /*
  * Menu lateral do app dos escritórios na moldura do Console admin (01/01/2027, pedido do dono; peças em ShellFrame.tsx):
- * - a partir de 768 px, fixo, de 256 px, no cinza do fundo. O botão do cabeçalho, ou Ctrl+B, recolhe aos ícones, e a
+ * - a partir de 768 px, fixo, de 220 px (01/01/2027, pedido do dono), no cinza do fundo. O botão do cabeçalho, ou Ctrl+B, recolhe aos ícones, e a
  *   escolha fica no navegador; sem escolha, abre recolhido abaixo de 1024 px;
  * - abaixo de 768 px, numa gaveta à esquerda.
  */
@@ -40,7 +40,9 @@ export function ShellProvider({
     <SidebarProvider
       open={open}
       onOpenChange={setOpen}
-      style={{ ...SHELL_SIZES, '--shell-notice-h': noticeHeight } as CSSProperties}
+      style={
+        { ...SHELL_SIZES, '--sidebar-width': '220px', '--shell-notice-h': noticeHeight } as CSSProperties
+      }
       className={cn(
         'min-h-dvh pt-(--shell-notice-h) text-foreground',
         '[--shell-bottom-offset:0px] [--shell-top-offset:var(--shell-notice-h)]',
