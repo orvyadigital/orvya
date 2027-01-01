@@ -58,7 +58,7 @@
 .oia[data-estado='ouvindo'] .oia-arco {
   animation: oia-ouvindo 1.6s cubic-bezier(0.42, 0, 0.58, 1) infinite;
 }
-/* O azul dá a volta, de arco em arco. */
+/* O cinza dá a volta, de arco em arco. */
 .oia[data-estado='pensando'] .oia-arco {
   animation: oia-pensando 2s linear infinite;
 }
