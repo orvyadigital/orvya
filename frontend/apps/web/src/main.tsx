@@ -22,6 +22,7 @@ import { sessionContext } from './lib/sessionContext';
 import { initializeAppTheme, syncAppThemeRoute } from './lib/theme';
 import { installFocusIntent } from './lib/focusIntent';
 import { DocumentViewerHost } from './components/document-viewer';
+import { ShellIcons } from './components/ShellIcons';
 
 // Barra de rolagem dos painéis suspensos só enquanto rola.
 installTransientScrollbars();
@@ -64,14 +65,16 @@ setApiHandlers({
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <FeedbackProvider errorMessage={errorMessage}>
-        {/* Links do design system (voltar, indicadores, abas) navegam pelo roteador, sem recarregar a página. */}
-        <LinkProvider component={Link}>
-          <RouterProvider router={router} useTransitions={false} />
-          {/* Visualizador de PDF e Word em tela cheia, aberto por openDocumentViewer de qualquer tela. */}
-          <DocumentViewerHost />
-        </LinkProvider>
-      </FeedbackProvider>
+      <ShellIcons>
+        <FeedbackProvider errorMessage={errorMessage}>
+          {/* Links do design system (voltar, indicadores, abas) navegam pelo roteador, sem recarregar a página. */}
+          <LinkProvider component={Link}>
+            <RouterProvider router={router} useTransitions={false} />
+            {/* Visualizador de PDF e Word em tela cheia, aberto por openDocumentViewer de qualquer tela. */}
+            <DocumentViewerHost />
+          </LinkProvider>
+        </FeedbackProvider>
+      </ShellIcons>
     </QueryClientProvider>
   </React.StrictMode>,
 );

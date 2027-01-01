@@ -2,6 +2,7 @@
 // Gera apps/web/src/layouts/superAdminIcons.ts: os ícones do Console Admin (01/01/2027, pedido do dono). O que o pacote não
 // tem, como a casa do Início, vem do Material preenchido, reduzido à mesma grade de 16. As marcas (WhatsApp, ODSign e Orvya IA)
 // e o que não está aqui seguem o catálogo do app.
+// Gera também apps/web/src/layouts/appIcons.ts: o mesmo conjunto no app dos escritórios, mais os nomes que só ele usa (`APP`).
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -213,8 +214,59 @@ const MATERIAL = {
   'webhooks-logo': 'webhook',
 };
 
+// Só no app dos escritórios, também do Material: nomes que o console não usa (nele, seguem o catálogo). Os indicadores de
+// carregamento (`spinner`, `spinner-third`) ficam de fora, nos dois: são um traço que gira.
+const APP = {
+  binoculars: 'travel_explore',
+  'brackets-curly': 'data_object',
+  cast: 'cast',
+  'chart-area': 'area_chart',
+  'chart-no-axes-gantt': 'view_timeline',
+  circle: 'circle',
+  'circle-user-round': 'account_circle',
+  'comment-dot': 'mark_unread_chat_alt',
+  'comment-plus': 'add_comment',
+  exclamation: 'priority_high',
+  'file-csv': 'table_view',
+  'file-excel': 'table_view',
+  'file-slash': 'content_paste_off',
+  'file-zipper': 'folder_zip',
+  house: 'home',
+  'life-ring': 'support',
+  'message-dots': 'sms',
+  'minus-square': 'indeterminate_check_box',
+  'monitor-cloud': 'screen_search_desktop',
+  'network-wired': 'lan',
+  outdent: 'format_indent_decrease',
+  pause: 'pause',
+  'plug-slash': 'power_off',
+  'power-off': 'power_settings_new',
+  'preview-panel': 'view_sidebar',
+  quote: 'format_quote',
+  'remove-format': 'format_clear',
+  robot: 'smart_toy',
+  rss: 'rss_feed',
+  'search-minus': 'zoom_out',
+  signature: 'gesture',
+  'sort-alt': 'import_export',
+  square: 'stop',
+  'star-half-alt': 'star_half',
+  stars: 'stars',
+  'stop-circle': 'stop_circle',
+  strikethrough: 'strikethrough_s',
+  'times-octagon': 'dangerous',
+  'user-sound': 'record_voice_over',
+  'web-traffic': 'ads_click',
+  wifi: 'wifi',
+  'wifi-1': 'wifi_1_bar',
+  'wifi-2': 'wifi_2_bar',
+  'wifi-slash': 'wifi_off',
+  'window-minimize': 'minimize',
+};
+
 const [pack, material] = process.argv.slice(2);
-if (!pack || !material) throw new Error('Informe a pasta do pacote e a pasta filled/ do @material-design-icons/svg.');
+if (!pack || !material)
+  throw new Error('Informe a pasta do pacote e a pasta filled/ do @material-design-icons/svg.');
 
 const GRID = 16;
 const round = (value) => String(Number(value.toFixed(3)));
@@ -242,7 +294,7 @@ function parse(d) {
 }
 /** Aplica `point(x, y)` a um traçado; `turned` inverte o lado dos arcos e `swap` troca os eixos. */
 function transform(d, { scale = 1, flip = false, mirror = false, swap = false }) {
-  const turned = flip !== mirror !== swap;
+  const turned = (flip !== mirror) !== swap;
   return parse(d)
     .map(([letter, values]) => {
       const kind = letter.toLowerCase();
@@ -282,6 +334,17 @@ function load(folder, file) {
     .join('');
 }
 
+const fromMaterial = ([name, file]) => [name, transform(load(material, file), { scale: GRID / 24 })];
+const byName = ([a], [b]) => (a < b ? -1 : 1);
+const line = ([name, d]) => `    ${/^\w+$/.test(name) ? name : `'${name}'`}: '${d}',`;
+/** Grava pelo arquivo temporário, para o servidor de desenvolvimento nunca ler pela metade. */
+function write(file, lines) {
+  const target = new URL(`../../../apps/web/src/layouts/${file}`, import.meta.url);
+  const temporary = new URL(`${target.href}.tmp`);
+  writeFileSync(temporary, lines.join('\n'));
+  renameSync(temporary, target);
+}
+
 const entries = [
   ...Object.entries(PACK).map(([name, entry]) => {
     const [file, ...steps] = [entry].flat();
@@ -294,28 +357,41 @@ const entries = [
     }
     return [name, steps.length ? transform(d, { swap, flip, mirror }) : d];
   }),
-  ...Object.entries(MATERIAL).map(([name, file]) => [name, transform(load(material, file), { scale: GRID / 24 })]),
-].sort(([a], [b]) => (a < b ? -1 : 1));
+  ...Object.entries(MATERIAL).map(fromMaterial),
+].sort(byName);
+const extras = Object.entries(APP).map(fromMaterial).sort(byName);
 
-const target = new URL('../../../apps/web/src/layouts/superAdminIcons.ts', import.meta.url);
-const temporary = new URL(`${target.href}.tmp`);
-writeFileSync(
-  temporary,
-  [
-    '// Gerado por packages/ui/scripts/console-icons.mjs: o pacote de ícones enviado pelo dono em 01/01/2027 e, no que ele não tem,',
-    '/*! Material Icons (Google) - https://fonts.google.com/icons - License: Apache 2.0 */',
-    "import type { IconSet } from '@orvya/ui';",
-    '',
-    '/** Ícones do Console Admin, preenchidos, na grade de 16. Valem também nas listas suspensas dele. */',
-    'export const CONSOLE_ICONS: IconSet = {',
-    `  viewBox: '0 0 ${GRID} ${GRID}',`,
-    '  everywhere: true,',
-    '  paths: {',
-    ...entries.map(([name, d]) => `    ${/^\w+$/.test(name) ? name : `'${name}'`}: '${d}',`),
-    '  },',
-    '};',
-    '',
-  ].join('\n'),
+write('superAdminIcons.ts', [
+  '// Gerado por packages/ui/scripts/console-icons.mjs: o pacote de ícones enviado pelo dono em 01/01/2027 e, no que ele não tem,',
+  '/*! Material Icons (Google) - https://fonts.google.com/icons - License: Apache 2.0 */',
+  "import type { IconSet } from '@orvya/ui';",
+  '',
+  '/** Ícones do Console Admin, preenchidos, na grade de 16. Valem também nas listas suspensas dele. */',
+  'export const CONSOLE_ICONS: IconSet = {',
+  `  viewBox: '0 0 ${GRID} ${GRID}',`,
+  '  everywhere: true,',
+  '  paths: {',
+  ...entries.map(line),
+  '  },',
+  '};',
+  '',
+]);
+write('appIcons.ts', [
+  '// Gerado por packages/ui/scripts/console-icons.mjs: os ícones do console e os nomes que só o app usa, do',
+  '/*! Material Icons (Google) - https://fonts.google.com/icons - License: Apache 2.0 */',
+  "import type { IconSet } from '@orvya/ui';",
+  "import { CONSOLE_ICONS } from './superAdminIcons';",
+  '',
+  '/** Ícones do app dos escritórios (01/01/2027, pedido do dono): o pacote do console, também nas listas suspensas. */',
+  'export const APP_ICONS: IconSet = {',
+  '  ...CONSOLE_ICONS,',
+  '  paths: {',
+  '    ...CONSOLE_ICONS.paths,',
+  ...extras.map(line),
+  '  },',
+  '};',
+  '',
+]);
+console.log(
+  `${entries.length} ícones do console, ${Object.keys(PACK).length} do pacote, e ${extras.length} só do app`,
 );
-renameSync(temporary, target);
-console.log(`${entries.length} ícones, ${Object.keys(PACK).length} do pacote`);

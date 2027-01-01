@@ -40,6 +40,15 @@ const IconSetContext = createContext<IconSet | null>(null);
 export const IconSetProvider = IconSetContext.Provider;
 export const useIconSet = () => useContext(IconSetContext);
 
+/**
+ * O pacote de ícones do app inteiro (main.tsx, no app dos escritórios desde 01/01/2027), por baixo do conjunto de cada
+ * área: o que a área não troca vem daqui e, o que também não está aqui (as marcas), do catálogo. Sem ele, no portal, nas
+ * telas públicas e no Console Admin, que tem o próprio conjunto, nada muda.
+ */
+const IconBaseContext = createContext<IconSet | null>(null);
+export const IconBaseProvider = IconBaseContext.Provider;
+export const useIconBase = () => useContext(IconBaseContext);
+
 const warned = new Set<string>();
 function warnOnce(message: string) {
   if (warned.has(message)) return;
@@ -54,10 +63,12 @@ export const SymbolIcon = forwardRef<HTMLSpanElement, AppIconProps & { name: Ico
   { name, size, className, style, ...props },
   ref,
 ) {
-  const set = useContext(IconSetContext);
+  const area = useContext(IconSetContext);
+  const base = useContext(IconBaseContext);
   const known = Object.hasOwn(ICON_PATHS, name);
   if (!known) warnOnce(`Ícone não cadastrado: ${name}`);
   const symbol: IconName = known ? name : 'question-circle';
+  const set = area?.paths[symbol] ? area : base;
   const swapped = set?.paths[symbol];
   const entry: { viewBox: string; d: string; stroke?: true } =
     set && swapped ? { viewBox: set.viewBox, d: swapped } : ICON_PATHS[symbol];

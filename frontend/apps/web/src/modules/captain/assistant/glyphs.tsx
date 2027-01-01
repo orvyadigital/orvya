@@ -1,4 +1,4 @@
-import { Icon, useIconSet, type IconName } from '@orvya/ui';
+import { Icon, useIconBase, useIconSet, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 
 // Ícones do Orvya IA no formato do Breeze do HubSpot (16/12/2026): os traços do Lucide, que é o desenho do
@@ -51,10 +51,29 @@ const MENU_PATHS: Partial<Record<BreezeGlyphName, string>> = {
   skills: 'M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z',
 };
 
+/** No app dos escritórios, os do pacote do console (01/01/2027, pedido do dono); os demais ficam no traço. */
+const BASE_NAMES: Partial<Record<BreezeGlyphName, IconName>> = {
+  chevron: 'angle-down',
+  side: 'preview-panel',
+  full: 'expand',
+  search: 'search',
+  newChat: 'edit',
+  chats: 'comments',
+  knowledge: 'database',
+  doc: 'file-alt',
+  write: 'edit',
+  calc: 'calculator',
+  user: 'user',
+  message: 'comment-alt',
+  check: 'check',
+  settings: 'cog',
+};
+
 /** 16 px, o `md` dos ícones do app; sem classe `size-*`, segue o contexto, como nos menus. */
 export function Glyph({ name, className }: { name: BreezeGlyphName; className?: string }) {
   const inMenu = useIconSet()?.menu;
-  const known = inMenu && MENU_NAMES[name];
+  const base = useIconBase();
+  const known = (inMenu && MENU_NAMES[name]) || (base && BASE_NAMES[name]);
   if (known) return <Icon name={known} className={className} />;
   const path = inMenu && MENU_PATHS[name];
   if (path)
