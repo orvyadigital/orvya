@@ -1336,7 +1336,8 @@ const PAGE_ARROW =
   'no-fill h-7 w-5 text-muted-foreground hover:bg-transparent hover:text-foreground aria-expanded:bg-transparent [&_:is(svg,[data-symbol])]:size-(--icon-md)!';
 
 /**
- * Paginação das listas, sempre abaixo delas. Só aparece com mais de 30 itens; ao lado, a escolha de
+ * Paginação das listas, sempre abaixo delas. Só aparece com mais de 30 itens (ou com mais de uma página, na lista de
+ * páginas menores, para nenhum item ficar fora do alcance); ao lado, a escolha de
  * 30, 60 ou 100 linhas, oferecendo cada opção só quando há mais itens que a opção anterior. Sem
  * `total` (fonte que não informa), mostra só anterior/próxima a partir de `hasMore`.
  */
@@ -1358,7 +1359,7 @@ export function Pagination({
   className?: string;
 }) {
   const known = typeof total === 'number';
-  if (known ? total <= DEFAULT_PAGE_SIZE : page <= 1 && !hasMore) return null;
+  if (known ? total <= Math.min(pageSize, DEFAULT_PAGE_SIZE) : page <= 1 && !hasMore) return null;
   const pages = known ? Math.max(1, Math.ceil(total / pageSize)) : null;
   const from = (page - 1) * pageSize + 1;
   const to = known ? Math.min(total, page * pageSize) : page * pageSize;

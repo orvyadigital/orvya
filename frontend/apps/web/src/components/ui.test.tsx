@@ -1,3 +1,5 @@
+// @ts-expect-error O app não carrega os tipos do Node, onde o Vitest roda.
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createRef, StrictMode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -139,14 +141,27 @@ describe('campo de busca', () => {
     // Páginas (padrão, desde 29/11/2026): o desenho do botão Filtrar, branco com a borda cinza-clara (31/12/2026);
     // no hover e no foco só a borda escurece.
     expect(box.dataset.appearance).toBe('filled');
-    for (const className of ['bg-card', 'dark:bg-card', 'border-border', 'text-foreground'])
-      expect(group().classList.contains(className), className).toBe(true);
-    expect([...group().classList].some((className) => /^hover:border-/.test(className))).toBe(true);
-    expect([...group().classList].some((className) => /^focus-within:border-/.test(className))).toBe(true);
+    // O desenho vem de styles/chatwoot.css, e não de classes no campo.
+    const rule = (selector: string) => {
+      const css = readFileSync('src/styles/chatwoot.css', 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\s+/g, ' ');
+      const start = css.indexOf(
+        `[data-slot='search-box'][data-appearance='filled'] [data-field-frame]${selector} {`,
+      );
+      expect(start, selector).toBeGreaterThan(-1);
+      return css.slice(start, css.indexOf('}', start));
+    };
+    expect(rule('')).toContain('border-color: var(--border)');
+    expect(rule('')).toContain('background-color: var(--card)');
+    expect(rule('')).toContain(' color: var(--foreground)');
+    const active = rule(":is(:hover, :focus-within, :has([aria-expanded='true']))");
+    expect(active).toContain('border-color: color-mix(');
+    expect(active).not.toContain('background');
     expect([...group().classList].some((className) => /^(hover|focus-within):bg-/.test(className))).toBe(
       false,
     );
-    for (const className of ['bg-field', 'bg-background', 'border-input', 'border-search-border'])
+    for (const className of ['bg-field', 'border-search-border'])
       expect(group().classList.contains(className), className).toBe(false);
     // Cabeçalho (`outline`, desde 09/12/2026): a barra da Central de Ajuda — 36 px de altura, fundo branco em todos os
     // estados (no escuro, o do tema), borda fina e uma sombra discreta, sem fundo de hover ou de foco.
@@ -238,6 +253,40 @@ describe('campo de busca', () => {
     expect(clear).toHaveBeenCalledOnce();
     expect(change).not.toHaveBeenCalled();
   });
+
+  it.each(['a tela', 'o campo'])(
+    'mantém o espaço de quem ainda digita quando o termo volta aplicado sem ele (%s aplica)',
+    (who) => {
+      vi.useFakeTimers();
+      function Search() {
+        const [query, setQuery] = useState('');
+        return (
+          <>
+            {who === 'o campo' ? (
+              <SearchBox value={query} onCommit={setQuery} inputLabel="Pesquisar registros" />
+            ) : (
+              <SearchBox value={query} onChange={setQuery} inputLabel="Pesquisar registros" />
+            )}
+            <button type="button" onClick={() => setQuery((q) => q.trim())}>
+              Aplicar
+            </button>
+            <button type="button" onClick={() => setQuery('')}>
+              Limpar filtros
+            </button>
+          </>
+        );
+      }
+      render(<Search />);
+      const input = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Pesquisar registros' });
+      fireEvent.change(input, { target: { value: 'Maria ' } });
+      act(() => void vi.advanceTimersByTime(400));
+      fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+      expect(input.value).toBe('Maria ');
+      // O termo trocado por fora continua valendo.
+      fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+      expect(input.value).toBe('');
+    },
+  );
 
   it('respeita o estado desabilitado', () => {
     render(<SearchBox value="processo" onChange={vi.fn()} inputLabel="Pesquisar registros" disabled />);

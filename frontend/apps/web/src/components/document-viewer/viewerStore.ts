@@ -1,4 +1,5 @@
 import { api } from '@/lib/api';
+import { sessionContext } from '@/lib/sessionContext';
 
 /** O que o visualizador abre: o nome mostrado (e usado ao baixar) e como ler o arquivo. */
 export interface DocumentViewerSource {
@@ -62,7 +63,7 @@ export const baseName = (name: string) => name.replace(/\.[a-z0-9]{1,5}$/i, '') 
 
 // Um visualizador por vez, para o app inteiro: as telas pedem por `openDocumentViewer` e o `DocumentViewerHost`
 // (montado uma vez em main.tsx) desenha.
-let current: (DocumentViewerSource & { key: number }) | null = null;
+let current: (DocumentViewerSource & { key: number; session: string | null }) | null = null;
 export const getCurrentDocument = () => current;
 let counter = 0;
 const listeners = new Set<() => void>();
@@ -74,7 +75,7 @@ export const subscribeDocumentViewer = (listener: () => void) => {
 
 /** Abre o visualizador de documentos em tela cheia, por cima da tela atual. */
 export function openDocumentViewer(source: DocumentViewerSource) {
-  current = { ...source, key: ++counter };
+  current = { ...source, key: ++counter, session: sessionContext.identity() };
   emit();
 }
 
@@ -82,6 +83,13 @@ export function closeDocumentViewer() {
   current = null;
   emit();
 }
+
+// O visualizador fica fora da área autenticada: sem isto, o documento continuaria na tela depois de a pessoa sair ou
+// trocar de escritório, também em outra aba.
+sessionContext.subscribe(() => {
+  if (current && (sessionContext.snapshot() || sessionContext.identity() !== current.session))
+    closeDocumentViewer();
+});
 
 /**
  * Abre no visualizador um arquivo servido pela API (caminho sem o /api/v1, como em `api.download`). `tab` liga o botão

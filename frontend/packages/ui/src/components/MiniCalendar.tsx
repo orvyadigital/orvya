@@ -65,7 +65,7 @@ function DayButton({ children, className, ...props }: ComponentProps<typeof Cale
         // No Início, o dia fica em 400, como na agenda; no seletor, em 500, para se destacar dos dias da semana.
         large
           ? 'mx-auto size-8 min-w-0 text-sm [&>[data-slot=button-label]]:text-sm'
-          : 'text-sm font-medium [&>[data-slot=button-label]]:text-sm',
+          : 'text-sm font-medium! [&>[data-slot=button-label]]:text-sm',
         modifiers.outside && !modifiers.today && !modifiers.selected && 'text-muted-foreground/70',
         // Último dia do período, cheio como o primeiro.
         modifiers.finish &&

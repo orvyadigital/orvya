@@ -122,6 +122,11 @@ describe('contratos compartilhados da interface', () => {
       <Pagination page={1} pageSize={30} total={30} onPage={vi.fn()} onPageSize={vi.fn()} />,
     );
     expect(container.innerHTML).toBe('');
+    // Página menor que 30: com 21 itens de 20 em 20, a segunda página continua ao alcance.
+    rerender(<Pagination page={1} pageSize={20} total={21} onPage={vi.fn()} />);
+    expect((screen.getByRole('button', { name: 'Próxima página' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    );
     rerender(<Pagination page={1} pageSize={30} total={45} onPage={vi.fn()} onPageSize={vi.fn()} />);
     const options = () => {
       fireEvent.click(screen.getByRole('combobox', { name: 'Linhas por página' }));

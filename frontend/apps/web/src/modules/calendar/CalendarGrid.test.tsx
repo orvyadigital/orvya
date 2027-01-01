@@ -43,11 +43,11 @@ const activity = {
   version: 4,
 };
 
-function open(query: string, items: Record<string, unknown>[] = [activity]) {
+function open(query: string, items: Record<string, unknown>[] = [activity], total = items.length) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   vi.spyOn(api, 'get').mockImplementation((async (path: string) => {
-    if (path === '/activities') return { items, total: items.length };
+    if (path === '/activities') return { items, total };
     if (path === '/holidays') return [{ id: 'f', date: '2026-11-02', name: 'Finados' }];
     return [];
   }) as typeof api.get);
@@ -110,7 +110,8 @@ it('avisa das atividades do fim de semana oculto e volta a mostrá-las', async (
 it('cria o evento com o horário marcado ao arrastar num espaço vazio', async () => {
   const { container } = open('view=week&date=2026-11-03');
   await event();
-  const column = container.querySelector('[data-day="2026-11-04"]')!;
+  // O calendário do painel lateral também marca os dias, em células de tabela.
+  const column = container.querySelector('div[data-day="2026-11-04"]')!;
   // O jsdom não tem PointerEvent com coordenadas: o evento de mouse com o mesmo nome leva os dados.
   const pointer = (type: string, clientY: number) => {
     const e = new MouseEvent(type, { bubbles: true, button: 0, clientY });
@@ -136,4 +137,26 @@ it('reagenda pelo menu do botão direito e desfaz', async () => {
   await waitFor(() =>
     expect(patch).toHaveBeenLastCalledWith('/activities/evento/quick', { startAt: activity.startAt }),
   );
+});
+
+it('avisa quando o período tem mais atividades do que as mostradas', async () => {
+  open('view=week&date=2026-11-03', [activity], 3400);
+  expect(await screen.findByText(/Exibindo 1 de 3\.400\s+atividades/)).toBeTruthy();
+});
+
+it.each([
+  ['22h à 1h', '2026-11-04T01:00:00.000Z', '2026-11-04T04:00:00.000Z', '22:00', 2],
+  [
+    '20h às 22h, que só em UTC vira o dia',
+    '2026-11-03T23:00:00.000Z',
+    '2026-11-04T01:00:00.000Z',
+    '20:00',
+    2,
+  ],
+  ['14h às 15h do dia seguinte', '2026-11-03T17:00:00.000Z', '2026-11-04T18:00:00.000Z', '14:00', 10],
+])('desenha a duração certa do evento: %s', async (_case, startAt, endAt, start, hours) => {
+  open('view=week&date=2026-11-03', [{ ...activity, startAt, endAt }]);
+  const block = await screen.findByRole('button', { name: `${start} Reunião` });
+  const box = block.closest<HTMLElement>('[style*="height"]')!;
+  expect(Number.parseFloat(box.style.height)).toBe(hours * 60 - 2);
 });

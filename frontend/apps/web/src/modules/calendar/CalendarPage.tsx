@@ -592,12 +592,6 @@ export default function CalendarPage() {
   if (anyQ.data && anyQ.data.total === 0)
     return (
       <>
-        {listQ.data && listQ.data.total !== undefined && listQ.data.total > items.length && (
-          <Banner tone="warning">
-            Exibindo {items.length} de {listQ.data.total} atividades. Reduza o período ou aplique filtros para
-            consultar as demais.
-          </Banner>
-        )}
         <PageHeader title="Calendário" />
         <EmptyState
           illustration="calendar"
@@ -806,6 +800,13 @@ export default function CalendarPage() {
         }
       />
 
+      {/* O servidor manda até 3.000 atividades por período: as demais não somem sem aviso. */}
+      {listQ.data?.total !== undefined && listQ.data.total > items.length && (
+        <Banner tone="warning" className="mb-4">
+          Exibindo {items.length.toLocaleString('pt-BR')} de {listQ.data.total.toLocaleString('pt-BR')}{' '}
+          atividades. Reduza o período ou aplique filtros para consultar as demais.
+        </Banner>
+      )}
       {contentMode && controls}
       {/* À esquerda, o painel (31/12/2026, no modelo do Notion Calendar): mês, o que mostrar e pessoas; pode ser oculto e
           só aparece a partir de 1280 px. À direita, a barra (visualização, exibição, "Filtrar", "Hoje" e o período entre as
@@ -932,6 +933,9 @@ interface Placed {
   cols: number;
 }
 
+const endsSameDay = (a: Activity) =>
+  !a.endAt || splitDateTime(a.endAt).date === splitDateTime(a.startAt).date;
+
 /** Distribui eventos sobrepostos em colunas lado a lado. */
 function layoutDay(list: Activity[], hourPx: number): Placed[] {
   const evs = list
@@ -939,10 +943,8 @@ function layoutDay(list: Activity[], hourPx: number): Placed[] {
     .map((a) => {
       const start = minutesOf(a.startAt!);
       const endRaw = a.endAt ? minutesOf(a.endAt) : start + 60;
-      const end =
-        a.endAt && a.endAt.slice(0, 10) !== a.startAt!.slice(0, 10) && endRaw < start
-          ? 24 * 60
-          : Math.max(endRaw, start + 30);
+      // Termina em outro dia (no fuso da pessoa, não em UTC): na coluna do início, vai até a meia-noite.
+      const end = endsSameDay(a) ? Math.max(endRaw, start + 30) : 24 * 60;
       return { a, start, end };
     })
     .sort((x, y) => x.start - y.start || y.end - x.end);
@@ -1030,10 +1032,7 @@ const minutesAt = (e: MouseEvent<HTMLElement>, hourPx: number, offset = 0) =>
   minutesIn(e.currentTarget, e.clientY, hourPx, offset);
 
 /** A duração muda pela borda de baixo; a série e o que termina em outro dia ficam com o formulário. */
-const canResize = (a: Activity) =>
-  !a.recurrenceParentId &&
-  !a.recurrenceRule &&
-  (!a.endAt || splitDateTime(a.endAt).date === splitDateTime(a.startAt).date);
+const canResize = (a: Activity) => !a.recurrenceParentId && !a.recurrenceRule && endsSameDay(a);
 
 function TimeGrid({
   days,

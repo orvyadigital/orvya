@@ -72,10 +72,13 @@ export function SearchBox({
   const commitRef = useRef(onCommit);
   commitRef.current = onCommit;
   useEffect(() => {
-    setDraft(value);
+    // O termo volta aplicado sem os espaços das pontas: trocar o rascunho por ele tiraria o espaço de quem ainda digita
+    // "Maria Silva". Só um termo diferente, vindo de fora, substitui o que está escrito.
+    const own = value === applied.current;
+    setDraft((typed) => (own || typed.trim() === value.trim() ? typed : value));
     applied.current = value;
   }, [value]);
-  const current = committing ? draft : value;
+  const current = committing || draft.trim() === value.trim() ? draft : value;
   const commit = (next: string) => {
     const term = next.trim();
     const result = term.length >= minLength ? term : '';
@@ -90,12 +93,12 @@ export function SearchBox({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, committing, commitDelay]);
   const change = (next: string) => {
-    if (committing) setDraft(next);
+    setDraft(next);
     onChange?.(next);
   };
   const clear = () => {
+    setDraft('');
     if (committing) {
-      setDraft('');
       onChange?.('');
       commit('');
       onClear?.();

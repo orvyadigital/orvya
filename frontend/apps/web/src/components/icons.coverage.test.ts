@@ -52,6 +52,29 @@ function typedValues(file: string, expression: ts.Expression): string[] {
   return members.filter((t): t is ts.StringLiteralType => t.isStringLiteral()).map((t) => t.value);
 }
 
+/** Ícones cujo desenho não ocupa o meio da grade: a moldura acompanha o desenho (`FRAMES`, no gerador de ícones). */
+const FRAMES: Record<string, string> = { wifi: '1 1.5 22 22', 'wifi-2': '1 4 22 22' };
+
+/** Objetos que `chave.campo` alcança: o da constante, ou os de dentro quando ela foi lida por chave (`MAPA[chave]`). */
+const objectsOf = (
+  node: ts.Expression,
+  scope: Map<string, ts.Expression>,
+  seen = new Set<string>(),
+): ts.ObjectLiteralExpression[] => {
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node))
+    return objectsOf(node.expression, scope, seen);
+  if (ts.isObjectLiteralExpression(node)) return [node];
+  if (ts.isElementAccessExpression(node))
+    return objectsOf(node.expression, scope, seen).flatMap((object) =>
+      object.properties
+        .filter(ts.isPropertyAssignment)
+        .flatMap((property) => objectsOf(property.initializer, scope, seen)),
+    );
+  if (ts.isIdentifier(node) && scope.has(node.text) && !seen.has(node.text))
+    return objectsOf(scope.get(node.text)!, scope, new Set(seen).add(node.text));
+  return [];
+};
+
 /** Valores que a expressão pode produzir: literais, ternários, `??`, mapas e listas locais. */
 const values = (
   node: ts.Expression,
@@ -79,6 +102,15 @@ const values = (
     );
   if (ts.isArrayLiteralExpression(node))
     return node.elements.flatMap((element) => values(element, scope, seen));
+  if (ts.isPropertyAccessExpression(node)) {
+    // Só o campo lido (`opcao.icon`), não os textos e os endereços ao lado dele.
+    const fields = objectsOf(node.expression, scope).flatMap((object) =>
+      object.properties
+        .filter(ts.isPropertyAssignment)
+        .filter((property) => property.name.getText() === node.name.text),
+    );
+    if (fields.length) return fields.flatMap((property) => values(property.initializer, scope, seen));
+  }
   if (ts.isElementAccessExpression(node) || ts.isPropertyAccessExpression(node))
     return values(node.expression, scope, seen);
   if (ts.isIdentifier(node) && scope.has(node.text) && !seen.has(node.text))
@@ -245,7 +277,7 @@ describe('catálogo de ícones do app', () => {
         expect(d.match(/M/g)).toHaveLength(2);
         expect(stroke).toBe(false);
       } else {
-        expect(viewBox, name).toBe('1 1 22 22');
+        expect(viewBox, name).toBe(FRAMES[name] ?? '1 1 22 22');
         expect(stroke, name).toBe(true);
       }
       expect(d, name).toMatch(/^[Mm][MmLlHhVvCcSsQqTtAaZz0-9 .,+-]+$/);
