@@ -88,18 +88,22 @@ function Scene({ mode }: { mode: ConnectionMode }) {
               ))}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-              {team && (
-                <span className="flex justify-end gap-1 border-b border-border p-1.5">
-                  {[0, 1, 2].map((n) => (
+              {/* O cabeçalho: a pesquisa e, à direita, a equipe ou os botões. */}
+              <span className="flex h-6 shrink-0 items-center gap-1 border-b border-border px-2">
+                <span className="mr-auto h-2 w-2/5 rounded-full bg-muted-foreground/20" />
+                {[0, 1, 2].map((n) =>
+                  team ? (
                     <span
                       key={n}
-                      className="grid size-5 place-items-center rounded-full bg-primary/10 text-primary"
+                      className="grid size-4 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
                     >
-                      <Icon name="user" className="size-3!" />
+                      <Icon name="user" className="size-2.5!" />
                     </span>
-                  ))}
-                </span>
-              )}
+                  ) : (
+                    <span key={n} className="size-2 shrink-0 rounded-full bg-muted-foreground/20" />
+                  ),
+                )}
+              </span>
               <Bubbles />
             </span>
           </span>
