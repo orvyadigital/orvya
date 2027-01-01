@@ -20,6 +20,7 @@ import {
 } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
+import { platformDay } from '../../format';
 import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
 import { AuditDetailModal, type AuditItem } from '../../components/shared';
 import { loadTenants, loadUsers } from '../../components/lookups';
@@ -33,12 +34,11 @@ const PERIODS: { value: string; label: string; days: number }[] = [
   { value: '90d', label: 'Últimos 90 dias', days: 90 },
   { value: '365d', label: 'Último ano', days: 365 },
 ];
-const iso = (date: Date) => date.toISOString().slice(0, 10);
 
 /** Período escolhido → intervalo aceito pela API (dias inteiros, no máximo um ano). */
 function periodRange(period: string) {
   const days = PERIODS.find((p) => p.value === period)?.days ?? 7;
-  return { from: iso(new Date(Date.now() - days * 86400000)), to: iso(new Date()) };
+  return { from: platformDay(days), to: platformDay() };
 }
 
 const FILTERS = [

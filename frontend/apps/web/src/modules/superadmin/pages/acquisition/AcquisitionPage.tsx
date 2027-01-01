@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
+import { platformDay } from '../../format';
 import { conversionsPath } from '../../paths';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
@@ -56,7 +57,6 @@ export interface AcquisitionReport {
   totals: AcquisitionRow;
 }
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
 const brl = (cents: number | null) => (cents === null ? '—' : formatBRL(cents / 100));
 const rate = (part: number, whole: number) =>
   whole > 0 ? `${((part / whole) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : '—';
@@ -72,9 +72,8 @@ export default function AcquisitionPage() {
 }
 
 function AcquisitionReportPage() {
-  const today = new Date();
-  const [from, setFrom] = useState(iso(new Date(today.getTime() - 29 * 86400000)));
-  const [to, setTo] = useState(iso(today));
+  const [from, setFrom] = useState(() => platformDay(29));
+  const [to, setTo] = useState(() => platformDay());
   const [dimension, setDimension] = useState<string>('source');
   const query = { from, to, dimension };
   const report = useQuery({

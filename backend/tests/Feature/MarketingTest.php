@@ -109,7 +109,12 @@ class MarketingTest extends TestCase
 
         $byChannel = $sa['client']->get("/superadmin/acquisition?from=$iso&to=$iso&dimension=channel")->assertOk();
         $google = collect($byChannel->json('rows'))->firstWhere('key', 'GOOGLE_ADS');
-        $this->assertSame([2, 1, 50050, 50050], [$google['signups'], $google['paid'], $google['spendCents'], $google['costPerCustomerCents']]);
+        // O gasto é do mês, e o período é de um dia: conta a parte dele.
+        $share = (int) round(50050 / $day->daysInMonth);
+        $this->assertSame([2, 1, $share, $share], [$google['signups'], $google['paid'], $google['spendCents'], $google['costPerCustomerCents']]);
+        [$first, $last] = [$day->copy()->startOfMonth()->format('Y-m-d'), $day->copy()->endOfMonth()->format('Y-m-d')];
+        $month = collect($sa['client']->get("/superadmin/acquisition?from=$first&to=$last&dimension=channel")->assertOk()->json('rows'))->firstWhere('key', 'GOOGLE_ADS');
+        $this->assertSame(50050, $month['spendCents']);
         $this->assertSame('Google Ads', $google['label']);
 
         $csv = $sa['client']->get("/superadmin/acquisition/export?from=$iso&to=$iso&dimension=source")->assertOk();

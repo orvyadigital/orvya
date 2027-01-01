@@ -52,6 +52,22 @@ describe('Atividades por área', () => {
     await waitFor(() => expect(lastAction()).toEqual({ action: 'tenant.', actionExcept: undefined }));
   });
 
+  it('depois das 21h, "Hoje" ainda é o dia de Brasília', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T01:30:00Z') });
+    try {
+      renderPage('/superadmin/activity?period=today');
+      await waitFor(() =>
+        expect(api.get).toHaveBeenCalledWith(
+          '/superadmin/audit-logs',
+          expect.objectContaining({ from: '2026-12-30', to: '2026-12-30' }),
+          expect.anything(),
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('exporta o CSV com o mesmo recorte da área aberta pelo endereço', async () => {
     const download = vi.spyOn(api, 'download').mockResolvedValue(undefined as never);
     renderPage('/superadmin/activity?action=billing.');

@@ -211,7 +211,7 @@ class AcquisitionReportService
             $r['canceled'] += isset($canceled[$a->tenantId]) ? 1 : 0;
             unset($r);
         }
-        $spend = $this->spendTotals(substr($fromDay, 0, 7), substr($toDay, 0, 7));
+        $spend = $this->spendTotals($fromDay, $toDay);
         if ($dimension === 'channel') {
             foreach ($spend as $channel => $cents) {
                 $rows[$channel] ??= $blank($channel, self::CHANNEL_LABELS[$channel] ?? $channel);
@@ -233,12 +233,25 @@ class AcquisitionReportService
         return ['from' => $fromDay, 'to' => $toDay, 'dimension' => $dimension, 'rows' => $list, 'totals' => $totals, 'spendByChannel' => $spend];
     }
 
-    /** @return array<string, int> gasto (centavos) por canal nos meses do período */
-    private function spendTotals(string $fromYm, string $toYm): array
+    /**
+     * O gasto é digitado por mês: do mês que entra só em parte no período conta a parte dos dias, como os clientes contados.
+     * O gasto do mês em curso é o que já foi gasto, dividido pelos dias até hoje.
+     *
+     * @return array<string, int> gasto (centavos) por canal no período
+     */
+    private function spendTotals(string $fromDay, string $toDay): array
     {
+        $today = Carbon::now((string) config('orvya.commercial_timezone'))->format('Y-m-d');
         $out = [];
-        foreach (MarketingSpend::admin()->whereBetween('month', ["$fromYm-01", "$toYm-01"])->get() as $s) {
-            $out[$s->channel] = ($out[$s->channel] ?? 0) + (int) $s->amountCents;
+        foreach (MarketingSpend::admin()->whereBetween('month', [substr($fromDay, 0, 7).'-01', substr($toDay, 0, 7).'-01'])->get() as $s) {
+            $first = Carbon::parse($s->month, 'UTC')->startOfMonth();
+            $last = $first->copy()->endOfMonth()->startOfDay();
+            if ($first->format('Y-m') === substr($today, 0, 7)) {
+                $last = Carbon::parse($today, 'UTC');
+            }
+            $days = (int) $first->diffInDays($last) + 1;
+            $inPeriod = (int) $first->max(Carbon::parse($fromDay, 'UTC'))->diffInDays($last->min(Carbon::parse($toDay, 'UTC')), false) + 1;
+            $out[$s->channel] = ($out[$s->channel] ?? 0) + (int) round((int) $s->amountCents * max(0, $inPeriod) / $days);
         }
 
         return $out;

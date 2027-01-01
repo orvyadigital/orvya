@@ -181,12 +181,13 @@ class OverviewService
         $c = static fn (string $s) => (int) ($counts[$s] ?? 0);
         $totalTenants = (int) $counts->sum();
         $bm = $metrics->billingMetrics($months[11], $ym);
-        $prevMonthStart = $monthStart->copy()->subMonthNoOverflow();
+        // `paidAt` é data pura (meia-noite UTC): o mês do recebido não passa por fuso.
+        $paidMonth = BillingUtil::dateOf("$ym-01");
         $received = static fn (Carbon $a, Carbon $b) => (float) PlatformInvoice::admin()->whereIn('status', self::PAID)->where('paidAt', '>=', $a)->where('paidAt', '<', $b)->sum('value');
         $createdRows = Tenant::admin()->where('createdAt', '>=', $from12)->get(['createdAt']);
         $canceledRows = Tenant::admin()->where('canceledAt', '>=', $from12)->get(['canceledAt']);
         $byPlan = [];
-        foreach (PlatformInvoice::admin()->whereIn('status', self::PAID)->where('paidAt', '>=', $monthStart)->with('subscription.plan:id,code')->get() as $r) {
+        foreach (PlatformInvoice::admin()->whereIn('status', self::PAID)->where('paidAt', '>=', $paidMonth)->with('subscription.plan:id,code')->get() as $r) {
             $code = $r->subscription->plan->code;
             $byPlan[$code] = BillingUtil::round2(($byPlan[$code] ?? 0) + (float) $r->value);
         }
@@ -222,8 +223,8 @@ class OverviewService
                 'overdueValue' => $current['overdueValue'],
                 'delinquentPct' => $totalTenants ? BillingUtil::round2($pastDueAndSusp / $totalTenants * 100) : 0,
                 'churn30dPct' => $current['churnLogosPct'],
-                'receivedMonth' => number_format(BillingUtil::round2($received($monthStart, $now->copy()->addDay())), 2, '.', ''),
-                'receivedPrevMonth' => number_format(BillingUtil::round2($received($prevMonthStart, $monthStart)), 2, '.', ''),
+                'receivedMonth' => number_format(BillingUtil::round2($received($paidMonth, $now->copy()->addDay())), 2, '.', ''),
+                'receivedPrevMonth' => number_format(BillingUtil::round2($received($paidMonth->copy()->subMonthNoOverflow(), $paidMonth)), 2, '.', ''),
             ],
             'mrrSeries' => array_map(static fn ($s) => ['month' => $s['month'], 'mrr' => $s['mrr']], $series),
             'tenantsByStatus' => array_map(static fn ($s) => ['status' => $s, 'count' => $c($s)], ['TRIAL', 'ACTIVE', 'PAST_DUE', 'SUSPENDED', 'CANCELED']),

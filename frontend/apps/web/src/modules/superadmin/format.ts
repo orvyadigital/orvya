@@ -1,4 +1,4 @@
-import { date } from '@/lib/format';
+import { addDaysIso, date } from '@/lib/format';
 
 // Rótulos e formatações comuns às telas do painel.
 
@@ -23,6 +23,13 @@ export function localDateTime(value: string | null | undefined) {
   const date = new Date(value);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
+
+/** Dia (aaaa-mm-dd) de hoje ou de `daysAgo` dias atrás em Brasília, o fuso em que o servidor conta os períodos do painel. */
+export const platformDay = (daysAgo = 0) =>
+  addDaysIso(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()),
+    -daysAgo,
+  );
 
 /** `2026-03` → `mar/26`. */
 export function monthLabel(ym: string) {
