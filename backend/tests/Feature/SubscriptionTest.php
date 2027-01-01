@@ -3,13 +3,16 @@
 namespace Tests\Feature;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Cuid;
 use App\Core\Services\SettingsService;
 use App\Models\OutboundMessage;
 use App\Models\PlanPrice;
 use App\Models\PlatformInvoice;
+use App\Models\PlatformMetricSnapshot;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
 use App\Models\Subscription;
+use App\Models\TenantAttribution;
 use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Subscription\BillingEventsService;
@@ -537,5 +540,69 @@ class SubscriptionTest extends TestCase
         $limits = $this->tenantRow($l)->customLimits;
         $this->assertArrayNotHasKey('maxUsers', $limits);
         $this->assertArrayHasKey('publicationNames', $limits);
+    }
+
+    /** `paidAt` é data pura: o pagamento de hoje entra no fechamento de hoje, e o do dia 1º, no mês dele. */
+    public function test_recebido_e_receita_nova_entram_no_dia_do_pagamento(): void
+    {
+        $metrics = app(MetricsService::class);
+        $before = $metrics->snapshot();
+        $t = $this->ativo('PROFISSIONAL', 'MONTHLY');
+        $invoice = PlatformInvoice::admin()->findOrFail($t['first']);
+        $invoice->update(['paidAt' => B::dateOf(B::todaySP())]);
+        $after = $metrics->snapshot();
+        $this->assertEqualsWithDelta((float) $invoice->value, (float) $after->receivedValue - (float) $before->receivedValue, 0.001);
+        $this->assertEqualsWithDelta(B::monthlyValue($this->sub($t), $this->sub($t)->plan), (float) $after->newMrr - (float) $before->newMrr, 0.001);
+
+        $month = (float) $metrics->summary()['receivedMonth'];
+        $invoice->update(['paidAt' => B::dateOf(substr(B::todaySP(), 0, 7).'-01')]);
+        $this->assertEqualsWithDelta($month, (float) $metrics->summary()['receivedMonth'], 0.001);
+    }
+
+    /** O boleto pago ontem e confirmado hoje entra no fechamento de ontem. */
+    public function test_fechamento_do_dia_refaz_o_recebido_dos_dias_anteriores(): void
+    {
+        $metrics = app(MetricsService::class);
+        $yesterday = B::addDaysIso(B::todaySP(), -1);
+        $row = static fn () => PlatformMetricSnapshot::admin()->where('date', B::dateOf($yesterday))->first();
+        $created = $row() === null;
+        $before = (float) ($row() ?? $metrics->snapshot($yesterday))->receivedValue;
+        $t = $this->ativo('PROFISSIONAL', 'MONTHLY');
+        $invoice = PlatformInvoice::admin()->findOrFail($t['first']);
+        $invoice->update(['paidAt' => B::dateOf($yesterday)]);
+        $mrr = (string) $row()->mrr;
+        $metrics->closeDay();
+        $this->assertGreaterThanOrEqual($before + (float) $invoice->value - 0.001, (float) $row()->receivedValue);
+        $this->assertSame($mrr, (string) $row()->mrr, 'o resto do dia fica como foi fechado');
+        if ($created) {
+            PlatformMetricSnapshot::admin()->where('date', B::dateOf($yesterday))->delete();
+        }
+    }
+
+    public function test_cancelamento_de_quem_nunca_pagou_nao_e_receita_perdida(): void
+    {
+        $metrics = app(MetricsService::class);
+        $churned = static fn () => (float) $metrics->snapshot()->churnedMrr;
+        $before = $churned();
+        $never = $this->trial('PROFISSIONAL');
+        $this->sub($never)->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now()]);
+        $this->assertEqualsWithDelta($before, $churned(), 0.001);
+
+        $paid = $this->ativo('PROFISSIONAL', 'MONTHLY');
+        $this->sub($paid)->update(['status' => 'CANCELED', 'canceledAt' => Carbon::now()]);
+        $this->assertEqualsWithDelta($before + B::monthlyValue($this->sub($paid), $this->sub($paid)->plan), $churned(), 0.001);
+    }
+
+    /** O provedor informa só a data do pagamento: a medição dos anúncios não pode recebê-lo antes do clique do mesmo dia. */
+    public function test_pagamento_do_dia_do_clique_nao_fica_antes_dele(): void
+    {
+        $t = $this->trial();
+        $click = Carbon::now()->subMinute()->startOfSecond();
+        TenantAttribution::admin()->where('tenantId', $t['tenant']->id)->delete();
+        TenantAttribution::admin()->create(['id' => Cuid::generate(), 'tenantId' => $t['tenant']->id, 'gclid' => 'TESTE', 'arrivedAt' => $click, 'signupAt' => $click]);
+        $checkout = $t['client']->post('/subscription/checkout', $this->corpo())->assertOk();
+        $this->createSuperAdmin()['client']->post("/superadmin/invoices/{$checkout->json('invoice.id')}/simulate", ['event' => 'PAYMENT_RECEIVED'])->assertStatus(202);
+        $paidAt = TenantAttribution::admin()->where('tenantId', $t['tenant']->id)->firstOrFail()->firstPaidAt;
+        $this->assertTrue($paidAt->gte($click) && $paidAt->lte(Carbon::now()), (string) $paidAt);
     }
 }

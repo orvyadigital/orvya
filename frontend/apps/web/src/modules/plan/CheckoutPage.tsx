@@ -245,7 +245,8 @@ function Checkout({
   const existing =
     !!subscription &&
     ['ACTIVE', 'PAST_DUE', 'SUSPENDED'].includes(subscription.status) &&
-    (subscription.isComplimentary || !!subscription.asaasSubscriptionId);
+    !subscription.isComplimentary &&
+    !!subscription.asaasSubscriptionId;
   const [cycle, setCycle] = useState<Cycle>(registeredSub?.cycle ?? initialCycle);
   // A contratação pode ter sido registrada por outra pessoa ou em outra aba, com outro período: vale o dela.
   if (registeredSub && registeredSub.cycle !== cycle) setCycle(registeredSub.cycle);

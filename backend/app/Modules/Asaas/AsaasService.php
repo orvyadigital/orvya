@@ -223,9 +223,10 @@ class AsaasService
     {
         $parts = explode(':', $payload);
         if (count($parts) >= 4) {
-            [, $iv, $tag, $data] = $parts;
-            foreach (array_filter([config('orvya.encryption_key'), config('orvya.encryption_key_previous')]) as $key) {
-                $plain = openssl_decrypt((string) base64_decode($data), 'aes-256-gcm', self::keyOf((string) $key), OPENSSL_RAW_DATA, (string) base64_decode($iv), (string) base64_decode($tag), "FinancialAccount:$accountId:$tenantId");
+            [$iv, $tag, $data] = array_map(static fn (string $part) => (string) base64_decode($part), array_slice($parts, 1, 3));
+            // Só a tag inteira, como em Crypto::decrypt.
+            foreach ((strlen($iv) === 12 && strlen($tag) === 16 ? array_filter([config('orvya.encryption_key'), config('orvya.encryption_key_previous')]) : []) as $key) {
+                $plain = openssl_decrypt($data, 'aes-256-gcm', self::keyOf((string) $key), OPENSSL_RAW_DATA, $iv, $tag, "FinancialAccount:$accountId:$tenantId");
                 if ($plain !== false) {
                     return $plain;
                 }

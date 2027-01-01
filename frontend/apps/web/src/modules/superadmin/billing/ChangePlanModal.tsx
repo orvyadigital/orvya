@@ -18,6 +18,7 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { money } from '@/lib/format';
+import { platformDay } from '../format';
 import type { PlanAdmin } from './shared';
 
 // Alterar plano (doc 05 §4.2.5 / doc 06 §A.5.2) — usado em Assinaturas.
@@ -53,9 +54,7 @@ export function ChangePlanModal({
     current.customPrice != null ? 'KEEP' : 'TABLE',
   );
   const [customPrice, setCustomPrice] = useState<string | null>(current.customPrice ?? null);
-  const [capacityUntil, setCapacityUntil] = useState<string | null>(
-    new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
-  );
+  const [capacityUntil, setCapacityUntil] = useState<string | null>(() => platformDay(-30));
   const plan = plans.data?.find((p) => p.code === planCode);
   const price = plan?.prices.find((p) => p.cycle === cycle);
 

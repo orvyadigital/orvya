@@ -75,6 +75,7 @@ function ChargeForm({ account, accounts }: { account: Account; accounts: Account
   const toast = useToast();
   const refresh = useRefreshAreas();
   const intent = useRef({ name: '', key: '' });
+  const chargeIntent = useRef({ body: '', key: '' });
   const form = useForm<ChargeValues>({
     accountId: account.id,
     client: contact ? { id: contact.id, label: contact.label || 'Cliente' } : null,
@@ -106,13 +107,23 @@ function ChargeForm({ account, accounts }: { account: Account; accounts: Account
   };
 
   const send = async () => {
-    const created = await charges.post<Charge>('', chargeBody(values, info)).catch((error: unknown) => {
-      // Sem resposta, a cobrança pode ter sido emitida: a lista busca de novo.
-      if (isOffline(error)) void refresh('financial');
-      throw creationError(error);
-    });
+    const body = chargeBody(values, info);
+    // Repetida depois de uma resposta perdida, a mesma cobrança leva a mesma chave, e o servidor devolve a que já emitiu.
+    const fingerprint = JSON.stringify(body);
+    if (chargeIntent.current.body !== fingerprint)
+      chargeIntent.current = { body: fingerprint, key: randomUUID() };
+    const created = await charges
+      .post<Charge>('', body, { 'Idempotency-Key': chargeIntent.current.key })
+      .catch((error: unknown) => {
+        // Sem resposta, a cobrança pode ter sido emitida: a lista busca de novo.
+        if (isOffline(error)) void refresh('financial');
+        throw creationError(error);
+      });
+    chargeIntent.current = { body: '', key: '' };
     void refresh('financial');
-    toast.success(split ? `Parcelamento em ${values.installments}x criado.` : 'Cobrança criada.');
+    const done = split ? `Parcelamento em ${values.installments}x criado.` : 'Cobrança criada.';
+    if (created.notice) toast.info(`${done} ${created.notice}`);
+    else toast.success(done);
     const href =
       carnet && created.installment ? carnetHref(values.accountId, created.installment) : hrefOf(created);
     return () => router.replace(href);

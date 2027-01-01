@@ -7,6 +7,9 @@ import { ChargeFormScreen } from '@/features/cobrancas/ChargeFormScreen';
 
 let mockKeys = 0;
 jest.mock('expo-crypto', () => ({ randomUUID: () => `chave-${++mockKeys}` }));
+beforeEach(() => {
+  mockKeys = 0;
+});
 
 const CLIENT = { id: 'p-marina', name: 'Marina Duarte', documents: { cpf: '39053344705' } };
 const ONE_ACCOUNT = { ...CHARGE_ACCOUNTS, 'GET /financial/accounts': [CHARGING] };

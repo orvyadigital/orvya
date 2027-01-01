@@ -296,7 +296,9 @@ describe('contratação do mesmo plano registrada por outra pessoa', () => {
     expect(within(aside).getByText('Plano PlanoA mensal')).toBeTruthy();
     expect(within(aside).getByText(/por mês a partir de 10\/02\/2027/)).toBeTruthy();
     expect(within(aside).queryByText(/Equivale a|Economia em relação ao mensal/)).toBeNull();
-    expect(screen.getByRole('link', { name: 'Planos' }).getAttribute('href')).toBe('/app/plan?cycle=MONTHLY');
+    expect(screen.getByRole('link', { name: 'Voltar para Planos' }).getAttribute('href')).toBe(
+      '/app/plan?cycle=MONTHLY',
+    );
     expect(screen.getByText('Sociedade Beta')).toBeTruthy();
     expect(screen.getByText('beta@example.test')).toBeTruthy();
   });

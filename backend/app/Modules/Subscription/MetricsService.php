@@ -23,6 +23,9 @@ class MetricsService
 
     private const DAY = 86400000;
 
+    /** Dias anteriores cujo recebido o fechamento do dia refaz: o provedor confirma o pagamento depois da data dele. */
+    private const LATE_DAYS = 40;
+
     private static function monthOf(Carbon $d): string
     {
         return $d->copy()->utc()->format('Y-m');
@@ -57,7 +60,7 @@ class MetricsService
     public function summary(): array
     {
         $paying = $this->paying();
-        $monthStart = Carbon::parse(B::todaySP().'T00:00:00-03:00')->startOfMonth()->utc();
+        $monthStart = self::monthStart(substr(B::todaySP(), 0, 7));
         $invoices = static fn () => PlatformInvoice::admin()->whereHas('subscription.tenant', static fn ($t) => $t->whereNull('deletedAt'));
         $received = $invoices()->whereIn('status', B::PAID_STATUSES)->where('paidAt', '>=', $monthStart);
         $open = $invoices()->whereIn('status', array_values(array_diff(B::OPEN_STATUSES, ['OVERDUE'])));
@@ -114,7 +117,7 @@ class MetricsService
         return ['count' => $subs->count(), 'value' => self::reais($cents)];
     }
 
-    /** @return array{total: float, byPlan: array<string, float>} */
+    /** `paidAt` é data pura (meia-noite UTC): o período vai de data a data, sem fuso. @return array{total: float, byPlan: array<string, float>} */
     private function received(Carbon $from, Carbon $to): array
     {
         $rows = PlatformInvoice::admin()->with('subscription.plan')->whereIn('status', [...self::PAID, 'REFUNDED'])->where('paidAt', '>=', $from)->where('paidAt', '<', $to)->get();
@@ -139,7 +142,7 @@ class MetricsService
         return ['overdue' => self::reais($o), 'pct' => $a > 0 ? B::round2(($o / $a) * 100) : 0];
     }
 
-    /** Movimentos de MRR do dia (novos, expansão/contração por troca de plano, churn). @return array{newMrr: float, expansion: float, contraction: float, churned: float, canceledCount: int} */
+    /** Movimentos de MRR do dia (expansão/contração por troca de plano, churn). @return array{expansion: float, contraction: float, churned: float, canceledCount: int} */
     private function movements(Carbon $from, Carbon $to): array
     {
         $expansion = 0;
@@ -153,21 +156,49 @@ class MetricsService
                 $contraction -= $d;
             }
         }
-        $firstPaid = PlatformInvoice::admin()->with('subscription.plan.prices')->where('kind', 'SUBSCRIPTION')->whereIn('status', self::PAID)->where('paidAt', '>=', $from)->where('paidAt', '<', $to)->get();
-        $newMrr = 0;
-        foreach ($firstPaid as $inv) {
-            $earlier = PlatformInvoice::admin()->where('subscriptionId', $inv->subscriptionId)->whereIn('status', self::PAID)->where('paidAt', '<', $from)->count();
-            if (! $earlier) {
-                $newMrr += B::cents(B::monthlyValue($inv->subscription, $inv->subscription->plan));
-            }
-        }
-        $canceled = Subscription::admin()->with('plan.prices')->where('canceledAt', '>=', $from)->where('canceledAt', '<', $to)->where('isComplimentary', false)->get();
+        // Só perde receita quem já pagou: a contratação desistida e o teste encerrado não contam.
+        $canceled = Subscription::admin()->with('plan.prices')->where('canceledAt', '>=', $from)->where('canceledAt', '<', $to)->where('isComplimentary', false)
+            ->whereHas('invoices', static fn ($q) => $q->whereNotNull('paidAt'))->get();
         $churned = 0;
         foreach ($canceled as $s) {
             $churned += B::cents(B::monthlyValue($s, $s->plan));
         }
 
-        return ['newMrr' => self::reais($newMrr), 'expansion' => self::reais($expansion), 'contraction' => self::reais($contraction), 'churned' => self::reais($churned), 'canceledCount' => $canceled->count()];
+        return ['expansion' => self::reais($expansion), 'contraction' => self::reais($contraction), 'churned' => self::reais($churned), 'canceledCount' => $canceled->count()];
+    }
+
+    /** Receita mensal de quem pagou a primeira fatura da assinatura de `$from` (inclusive) a `$to`, em datas puras. */
+    private function newMrr(Carbon $from, Carbon $to): float
+    {
+        $firstPaid = PlatformInvoice::admin()->with('subscription.plan.prices')->where('kind', 'SUBSCRIPTION')->whereIn('status', self::PAID)->where('paidAt', '>=', $from)->where('paidAt', '<', $to)->get()->unique('subscriptionId');
+        $cents = 0;
+        foreach ($firstPaid as $inv) {
+            if (! PlatformInvoice::admin()->where('subscriptionId', $inv->subscriptionId)->whereIn('status', self::PAID)->where('paidAt', '<', $from)->exists()) {
+                $cents += B::cents(B::monthlyValue($inv->subscription, $inv->subscription->plan));
+            }
+        }
+
+        return self::reais($cents);
+    }
+
+    /** Rotina das 23:55: fecha o dia e refaz o recebido e a receita nova dos dias anteriores já fechados. */
+    public function closeDay(?string $date = null): PlatformMetricSnapshot
+    {
+        $snapshot = $this->snapshot($date);
+        $today = B::dateOf($date ?? B::todaySP());
+        foreach (PlatformMetricSnapshot::admin()->where('date', '>=', $today->copy()->subDays(self::LATE_DAYS))->where('date', '<', $today)->get() as $s) {
+            $next = $s->date->copy()->addDay();
+            $received = $this->received($s->date, $next);
+            $byPlan = array_map(static fn ($v) => ['received' => 0] + $v, is_array($s->byPlan) ? $s->byPlan : []);
+            foreach ($received['byPlan'] as $code => $v) {
+                $byPlan[$code] = ['received' => $v] + ($byPlan[$code] ?? ['mrr' => 0, 'count' => 0]);
+            }
+            PlatformMetricSnapshot::admin()->where('date', $s->date)->update([
+                'receivedValue' => B::fixed2($received['total']), 'newMrr' => B::fixed2($this->newMrr($s->date, $next)), 'byPlan' => json_encode(Js::obj($byPlan)),
+            ]);
+        }
+
+        return $snapshot;
     }
 
     /** Grava (ou recalcula) o snapshot do dia `date` (YYYY-MM-DD, padrão hoje em America/Sao_Paulo). */
@@ -180,7 +211,7 @@ class MetricsService
         $counts = Tenant::admin()->whereNull('deletedAt')->groupBy('status')->get(['status', Database::raw('count(*) as n')])->pluck('n', 'status');
         $c = static fn (string $s) => (int) ($counts[$s] ?? 0);
         $mv = $this->movements($from, $to);
-        $rec = $this->received($from, $to);
+        $rec = $this->received(B::dateOf($day), B::dateOf($day)->addDay());
         $overdue = PlatformInvoice::admin()->where('status', 'OVERDUE')->sum('value');
         $byPlan = [];
         foreach ($paying as $p) {
@@ -200,7 +231,7 @@ class MetricsService
             'suspendedTenants' => $c('SUSPENDED'),
             'canceledInDay' => Tenant::admin()->where('canceledAt', '>=', $from)->where('canceledAt', '<', $to)->count(),
             'newTenants' => Tenant::admin()->where('createdAt', '>=', $from)->where('createdAt', '<', $to)->count(),
-            'newMrr' => B::fixed2($mv['newMrr']),
+            'newMrr' => B::fixed2($this->newMrr(B::dateOf($day), B::dateOf($day)->addDay())),
             'expansionMrr' => B::fixed2($mv['expansion']),
             'contractionMrr' => B::fixed2($mv['contraction']),
             'churnedMrr' => B::fixed2($mv['churned']),

@@ -105,7 +105,8 @@ class PlanChange
         }
         $curPrice = B::subscriptionValue($s, $s->plan);
         // No plano gratuito não há período pago nem recorrência a alterar, mesmo que a antiga ainda esteja gravada.
-        if ($actor === 'TENANT' && ! $s->isComplimentary && (! Js::truthy($s->asaasSubscriptionId) || $curPrice == 0) && $newPrice > 0) {
+        // A cortesia só muda pelo Super Admin: o escritório que quer outro plano contrata.
+        if ($actor === 'TENANT' && ($s->isComplimentary || ((! Js::truthy($s->asaasSubscriptionId) || $curPrice == 0) && $newPrice > 0))) {
             throw Errors::conflict('CHECKOUT_REQUIRED', 'Conclua a contratação e o pagamento deste plano pelo checkout.');
         }
         if ($s->planId === $plan->id && $s->cycle === $cycle && $newPrice == $curPrice && $customPrice === B::money2($s->customPrice)) {
@@ -115,6 +116,12 @@ class PlanChange
         $newMonthly = $cycle === 'YEARLY' ? $newPrice / 12 : $newPrice;
         $isUpgrade = ! ($s->cycle === 'YEARLY' && $cycle === 'MONTHLY') && ($newMonthly > $curMonthly || ($s->cycle === 'MONTHLY' && $cycle === 'YEARLY'));
         $paid = in_array($s->status, ['ACTIVE', 'PAST_DUE', 'SUSPENDED'], true) && ! $s->isComplimentary && Js::truthy($s->asaasSubscriptionId);
+        // Passar do mensal ao anual recomeça o período e encerra as renovações em aberto: a vencida sumiria sem pagamento, e o
+        // escritório suspenso voltaria a ter acesso.
+        if ($actor === 'TENANT' && $paid && $s->cycle === 'MONTHLY' && $cycle === 'YEARLY'
+            && PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereIn('status', B::OPEN_STATUSES)->where('dueDate', '<', B::dateOf(B::todaySP()))->exists()) {
+            throw Errors::conflict('INVOICE_OVERDUE', 'Há uma mensalidade vencida. Pague-a antes de passar para o plano anual.');
+        }
         $when = $input['when'] ?? ($isUpgrade ? 'NOW_PRORATA' : 'NEXT_RENEWAL');
         if ($actor === 'TENANT') {
             $when = $isUpgrade ? 'NOW_PRORATA' : 'NEXT_RENEWAL';

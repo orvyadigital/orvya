@@ -72,6 +72,19 @@ describe('02-3b-05: mudança de plano que falha no provedor', () => {
   });
 });
 
+describe('cortesia', () => {
+  it('outro plano se contrata: a cortesia não muda de plano sozinha', async () => {
+    fakeApi({ subscription: subscriptionOf('ACTIVE', { isComplimentary: true, asaasSubscriptionId: null }) });
+    renderPlan('/app/plan?cycle=MONTHLY');
+    const link = await screen.findByRole('link', { name: 'Contratar' });
+    expect(link.getAttribute('href')).toContain('/app/plan/checkout');
+    expect(screen.queryByRole('button', { name: /PlanoB$/ })).toBeNull();
+    fireEvent.click(link);
+    await waitFor(() => expect(screen.queryByText('Sua assinatura')).toBeNull());
+    expect(screen.queryByText('Você já tem uma assinatura')).toBeNull();
+  });
+});
+
 describe('264.c: Pix da renovação', () => {
   it('a confirmação aparece sozinha na janela e na lista', async () => {
     const { state } = fakeApi({ subscription: subscriptionOf('ACTIVE'), invoices: [invoiceOf()] });

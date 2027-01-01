@@ -1428,6 +1428,8 @@ class TenantAsaasService
 
                 return 'PROCESSED';
             }
+            // Baixa dada à mão antes do pagamento desta cobrança: pode ser o mesmo dinheiro ou um segundo pagamento do cliente.
+            $manual = ! self::isPaid($current) && ! $contested && ($bill ? $bill->status === 'PAID' : $entry->settled) ? (($bill ? $bill->paidAt : $entry->settledAt) ?? true) : null;
             $value = Js::number(self::paidValue($p) ?? 0);
             $net = array_key_exists('netValue', $p) && $p['netValue'] !== null ? Js::number($p['netValue']) : $value;
             if ($entry) {
@@ -1465,9 +1467,10 @@ class TenantAsaasService
                 }
             }
             $this->noticeFinance($tenantId, [
-                'title' => 'Boleto pago: '.$this->payerName($evt->accountId, $p, $bill, $entry).self::amount($value),
+                'title' => ($manual ? 'Boleto pago com baixa já dada: ' : 'Boleto pago: ').$this->payerName($evt->accountId, $p, $bill, $entry).self::amount($value),
                 'link' => self::recordLink($bill, $entry), 'prefKey' => 'billPaid',
-            ], $afterCommit);
+            ] + ($manual ? ['body' => ($bill ? 'A fatura já estava marcada como paga' : 'O lançamento já estava marcado como recebido')
+                .($manual instanceof Carbon ? ' em '.$manual->copy()->utc()->format('d/m/Y') : '').' quando o pagamento do boleto chegou. Confira se o cliente pagou duas vezes.'] : []), $afterCommit);
 
             return 'PROCESSED';
         }

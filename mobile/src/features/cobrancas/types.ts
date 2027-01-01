@@ -11,6 +11,8 @@ export interface Adjustment {
  */
 export interface Charge {
   id: string;
+  /** Só na emissão: o que não saiu como pedido (texto do carnê cortado, por exemplo). */
+  notice?: string;
   kind: 'CHARGE' | 'CARNET';
   carnet: { id: string; parcels: number; paid: number; nextDueDate: string | null } | null;
   customerName: string;

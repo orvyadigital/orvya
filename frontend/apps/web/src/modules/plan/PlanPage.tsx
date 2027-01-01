@@ -246,7 +246,8 @@ export default function PlanPage() {
           Trocar para este plano
         </Button>
       );
-    if (subscribed && (current?.isComplimentary || current?.asaasSubscriptionId || next.total === 0)) {
+    // A cortesia não muda de plano por aqui: outro plano se contrata, com pagamento.
+    if (subscribed && !current.isComplimentary && (current.asaasSubscriptionId || next.total === 0)) {
       const limits = me.plan?.limits;
       // Upgrade só quando o plano custa mais e não reduz nenhum limite; caso contrário é apenas uma mudança.
       const upgrade =

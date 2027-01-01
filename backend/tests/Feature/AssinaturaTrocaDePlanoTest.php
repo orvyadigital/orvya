@@ -311,6 +311,17 @@ class AssinaturaTrocaDePlanoTest extends TestCase
     }
 
     /** A mudança falhou e o ajuste não saiu do provedor: cancelar a assinatura não pode deixá-lo pagável. */
+    /** O período recomeça na passagem ao anual, e a mensalidade vencida sairia sem ser paga. */
+    public function test_mensalidade_vencida_impede_passar_para_o_anual(): void
+    {
+        $t = $this->ativo();
+        $vencida = $this->aberta($t);
+        $this->vencer($t, $vencida, 10);
+        $r = $this->trocar($t, 'PROFISSIONAL', 'YEARLY')->assertStatus(409);
+        $this->assertSame(['INVOICE_OVERDUE', 'Há uma mensalidade vencida. Pague-a antes de passar para o plano anual.'], [$r->json('error.code'), $r->json('error.message')]);
+        $this->assertSame(['MONTHLY', 'OVERDUE'], [$this->sub($t)->cycle, $vencida->refresh()->status]);
+    }
+
     public function test_ajuste_que_nao_saiu_do_provedor_sai_no_cancelamento_da_assinatura(): void
     {
         foreach (['agora', 'na data'] as $quando) {
@@ -329,5 +340,19 @@ class AssinaturaTrocaDePlanoTest extends TestCase
             $this->assertSame('CANCELED', $this->sub($t)->status, $quando);
             $this->assertCount(0, $this->vivas($t), $quando);
         }
+    }
+
+    /** A cortesia só muda pelo Super Admin: o escritório que quer outro plano contrata e paga. */
+    public function test_cortesia_nao_muda_de_plano_sozinha_e_contrata_pagando(): void
+    {
+        $t = $this->escritorio('ESSENCIAL');
+        foreach (['BUSINESS', 'PROFISSIONAL'] as $plano) {
+            $this->assertSame('CHECKOUT_REQUIRED', $this->trocar($t, $plano)->assertStatus(409)->json('error.code'));
+        }
+        $this->assertSame(['ESSENCIAL', true], [$this->sub($t)->plan->code, $this->sub($t)->isComplimentary]);
+
+        $contratado = $t['client']->post('/subscription/checkout', $this->corpo('BUSINESS'))->assertOk();
+        $this->assertGreaterThan(0, (float) $contratado->json('invoice.value'));
+        $this->assertSame(['PENDING_PAYMENT', false], [$this->sub($t)->status, $this->sub($t)->isComplimentary]);
     }
 }

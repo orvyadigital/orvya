@@ -42,8 +42,8 @@ const neutral = <T>(request: Promise<T>): Promise<T> =>
 export const charges = {
   get: <T>(path: string, query: Query, signal?: AbortSignal) =>
     neutral(api.get<T>(`/financial/charges${path}`, query, { signal, timeout: TIMEOUT })),
-  post: <T = void>(path: string, body: object) =>
-    neutral(api.post<T>(`/financial/charges${path}`, body, { timeout: TIMEOUT })),
+  post: <T = void>(path: string, body: object, headers?: Record<string, string>) =>
+    neutral(api.post<T>(`/financial/charges${path}`, body, { timeout: TIMEOUT, headers })),
   put: <T = void>(path: string, body: object) =>
     neutral(api.put<T>(`/financial/charges${path}`, body, { timeout: TIMEOUT })),
   del: (path: string, query: Query) =>

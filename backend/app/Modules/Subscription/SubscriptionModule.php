@@ -19,7 +19,7 @@ class SubscriptionModule extends ServiceProvider
         $jobs->cron('trial.oab.reminder', '0 12 * * *', static fn () => app(TrialMessagesService::class)->oabReminder());
         $jobs->cron('limits.expire', '40 0 * * *', static fn () => app(SubscriptionService::class)->expireCustomLimits());
         $jobs->cron('subscriptions.dunning', '0 9 * * *', static fn () => app(DunningService::class)->run());
-        $jobs->cron('platform.metrics.snapshot', '55 23 * * *', static fn (array $d = []) => app(MetricsService::class)->snapshot($d['date'] ?? null));
+        $jobs->cron('platform.metrics.snapshot', '55 23 * * *', static fn (array $d = []) => app(MetricsService::class)->closeDay($d['date'] ?? null));
         $jobs->cron('asaas.reconcile', '0 3 * * *', static fn () => app(ReconcileService::class)->run('PLATFORM'));
         $jobs->cron('asaas.reconcile.tenants', '30 3 * * *', static fn () => app(ReconcileService::class)->run('TENANTS'));
         $jobs->register('asaas.reconcile.run', static fn (array $d) => app(ReconcileService::class)->execute((string) $d['runId'], (string) $d['scope']), JobsService::LONG);

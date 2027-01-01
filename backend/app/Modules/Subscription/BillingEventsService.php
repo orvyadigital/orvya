@@ -380,7 +380,7 @@ class BillingEventsService
             // Funil de aquisição (depois do commit): primeiro pagamento quando nenhuma outra fatura do escritório está paga.
             $first = ! PlatformInvoice::admin()->where('tenantId', $tenantId)->where('id', '!=', $updated->id)->whereIn('status', B::PAID_STATUSES)->exists();
             $paidValue = (string) ($updated->receivedValue ?? (Js::truthy($updated->value) ? $updated->value : ($updated->netValue ?? '0')));
-            MarketingEvents::invoicePaid($tenantId, $updated->id, (int) round(((float) $paidValue) * 100), $updated->paidAt ?? Carbon::now(), $first, (string) $updated->kind);
+            MarketingEvents::invoicePaid($tenantId, $updated->id, (int) round(((float) $paidValue) * 100), self::paymentInstant($updated->paidAt), $first, (string) $updated->kind);
             // Recebimento em dinheiro: só avisa se a pessoa pediu ao registrar, e com o valor recebido, que pode não ser o da fatura.
             if (($p['notifyCustomer'] ?? true) !== false) {
                 $inCash = $target === 'RECEIVED_IN_CASH';
@@ -395,13 +395,24 @@ class BillingEventsService
         return 'PROCESSED';
     }
 
+    /**
+     * Instante do pagamento para a medição dos anúncios. O provedor informa só a data: a de hoje vale como agora, e a de um dia
+     * anterior, como o fim daquele dia, para o pagamento não ficar antes do clique do mesmo dia.
+     */
+    private static function paymentInstant(?Carbon $paidAt): Carbon
+    {
+        $now = Carbon::now();
+
+        return $paidAt ? $now->min($paidAt->copy()->utc()->startOfDay()->addDay()->addHours(3)->subSecond()) : $now;
+    }
+
     /** @return array<string, mixed> o que a fatura guarda do pagamento recebido */
     private static function paidFields(PlatformInvoice $invoice, array $p): array
     {
         $paidAt = $p['clientPaymentDate'] ?? $p['paymentDate'] ?? $p['confirmedDate'] ?? null;
 
         return [
-            'paidAt' => Js::truthy($paidAt) ? B::dateOf(substr((string) $paidAt, 0, 10)) : ($invoice->paidAt ?? Carbon::now()),
+            'paidAt' => Js::truthy($paidAt) ? B::dateOf(substr((string) $paidAt, 0, 10)) : ($invoice->paidAt ?? B::dateOf(B::todaySP())),
             'billingType' => $p['billingType'] ?? $invoice->billingType,
             'netValue' => isset($p['netValue']) ? B::fixed2($p['netValue']) : $invoice->netValue,
             'failureReason' => null,
