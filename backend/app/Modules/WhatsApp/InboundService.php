@@ -220,7 +220,13 @@ class InboundService
             if ($direction === 'IN' && self::silenced($c, $conversation)) {
                 $first = null;
             } elseif ($direction === 'IN') {
-                $patch += ['unreadCount' => $conversation->unreadCount + 1, 'status' => 'OPEN'];
+                // O cliente voltou a escrever: a conversa fechada reabre, e a adiada volta às caixas antes da hora.
+                $patch += ['unreadCount' => $conversation->unreadCount + 1, 'status' => 'OPEN', 'snoozedUntil' => null, 'snoozedById' => null];
+                if ($conversation->status === 'CLOSED') {
+                    ConversationLog::add($conversation, ConversationLog::REOPENED);
+                } elseif ($conversation->snoozedUntil !== null) {
+                    ConversationLog::add($conversation, ConversationLog::WOKE, ['reason' => 'MESSAGE']);
+                }
                 if (! $conversation->lastInboundAt || $data['sentAt']->gt($conversation->lastInboundAt)) {
                     $patch['lastInboundAt'] = $data['sentAt'];
                 }

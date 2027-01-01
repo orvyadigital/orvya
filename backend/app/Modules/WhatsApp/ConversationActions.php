@@ -9,6 +9,7 @@ use App\Core\Services\AuditService;
 use App\Core\Services\StorageService;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppConversationEvent;
 use App\Models\WhatsAppConversationState;
 use App\Models\WhatsAppMessage;
 use App\Modules\Tags\TagsService;
@@ -121,7 +122,7 @@ class ConversationActions
         $this->access->changed($connection, $c->id);
     }
 
-    /** Apaga as mensagens e os arquivos; a conversa continua na lista, com os vínculos. */
+    /** Apaga as mensagens, as notas da equipe e os arquivos; a conversa continua na lista, com os vínculos. */
     public function clear(string $id): void
     {
         $c = $this->access->conversation($id);
@@ -131,6 +132,7 @@ class ConversationActions
             $q = WhatsAppMessage::query()->where('conversationId', $c->id)->where('status', '<>', 'SENDING');
             $files = self::files($q);
             $count = $q->delete();
+            WhatsAppConversationEvent::query()->where('conversationId', $c->id)->where('type', ConversationLog::NOTE)->delete();
             WhatsAppConversation::query()->where('id', $c->id)->update(['lastPreview' => null, 'lastDirection' => null, 'unreadCount' => 0]);
 
             return [$files, $count];

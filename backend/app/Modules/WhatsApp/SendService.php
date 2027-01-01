@@ -346,6 +346,9 @@ class SendService
                 'tenantId' => $row->tenantId, 'conversationId' => $row->id, 'clientId' => $clientId, 'direction' => 'OUT', 'origin' => $origin,
                 'status' => 'SENDING', 'sentById' => $userId, 'sentAt' => Carbon::now(),
             ]);
+            if ($row->status === 'CLOSED') {
+                ConversationLog::add($row, ConversationLog::REOPENED, [], $userId);
+            }
             $row->update(InboundService::touch($row, $message) + ['unreadCount' => 0, 'status' => 'OPEN'] + ($origin === 'OFFICE' ? [
                 // Quem responde primeiro assume a conversa, e o Orvya IA para.
                 'aiState' => 'HUMAN', 'handoffReason' => null, 'handoffAt' => null, 'assignedToId' => $row->assignedToId ?? $userId,

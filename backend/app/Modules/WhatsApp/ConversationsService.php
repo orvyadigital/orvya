@@ -9,9 +9,12 @@ use App\Core\Jobs\JobsService;
 use App\Core\Support\Pagination;
 use App\Models\Contact;
 use App\Models\Matter;
+use App\Models\Team;
+use App\Models\TeamMember;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
+use App\Models\WhatsAppConversationEvent;
 use App\Models\WhatsAppConversationState;
 use App\Models\WhatsAppGroup;
 use App\Models\WhatsAppMessage;
@@ -26,6 +29,7 @@ use App\Modules\WhatsApp\Qr\QrConnection;
 use App\Modules\WhatsApp\Qr\QrGroups;
 use App\Modules\WhatsApp\Qr\QrMessage;
 use App\Modules\WhatsApp\Qr\WahaException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /** Conversas do CRM: lista, mensagens, responsável, vínculo com o contato e o processo. */
@@ -46,7 +50,8 @@ class ConversationsService
         $rows = WhatsAppConnection::query()->whereIn('id', $ids)->orderByRaw("status = 'DISCONNECTED'")->orderBy('connectedAt')->get();
         // Número desconectado só aparece no filtro se deixou conversa.
         $used = WhatsAppConversation::query()->whereIn('connectionId', $ids)->distinct()->pluck('connectionId')->flip();
-        $q = fn () => $this->base($ids)->where('status', 'OPEN')->where(self::unread(...));
+        $open = fn () => $this->base($ids)->where('status', 'OPEN')->where(self::awake(...));
+        $q = fn () => $open()->where(self::unread(...));
         $tagIds = $ids === [] ? [] : array_column(Db::tx(static fn () => Db::app()->select('SELECT DISTINCT unnest("tagIds") AS id FROM "WhatsAppConversation" WHERE "tenantId" = ? AND "connectionId" = ANY(?::text[])', [Ctx::tenantId(), Db::arrayParam($ids)])), 'id');
 
         return [
@@ -63,7 +68,58 @@ class ConversationsService
             'groups' => $rows->contains(static fn ($c) => $c->mode === 'QR' && $c->status === 'ACTIVE' && $c->groupsEnabled),
             'transcription' => $this->platform->transcriptionKey() !== null,
             'ai' => OfficeAccountService::featureOn('whatsapp'),
+            // Quantas conversas abertas há em cada caixa, e com quem estão.
+            'boxes' => [
+                'ALL' => $open()->count(), 'MINE' => $open()->where('assignedToId', Ctx::userId())->count(), 'UNASSIGNED' => $open()->whereNull('assignedToId')->count(),
+                'UNREAD' => $q()->count(), 'FAVORITES' => $open()->where(self::favorite(...))->count(), 'GROUPS' => $open()->where('isGroup', true)->count(),
+                'MENTIONS' => $open()->where(self::mentioned(...))->count(), 'CREATED' => $open()->where('createdById', Ctx::userId())->count(), 'PRIORITY' => $open()->where('priority', true)->count(),
+                'SNOOZED' => $this->base($ids)->where('status', 'OPEN')->where('snoozedUntil', '>', Carbon::now())->count(),
+            ],
+            ...$this->staff($rows, $open()->whereNotNull('assignedToId')->groupBy('assignedToId')->selectRaw('"assignedToId" AS id, count(*) AS total')->toBase()->pluck('total', 'id')),
         ];
+    }
+
+    /**
+     * Quem atende algum destes números e as equipes dessas pessoas, com as conversas abertas de cada um: as caixas da equipe.
+     *
+     * @param  Collection<int, WhatsAppConnection>  $connections
+     * @param  Collection<string, int>  $open  conversas abertas por responsável
+     * @return array{people: list<array{id: string, name: string, open: int}>, teams: list<array{id: string, name: string, open: int}>}
+     */
+    private function staff(Collection $connections, Collection $open): array
+    {
+        $ids = [];
+        foreach ($connections->where('status', '<>', 'DISCONNECTED') as $c) {
+            $ids += array_flip($this->access->userIds($c));
+            if ($c->accessMode === 'ALL') {
+                // Todo o escritório atende este número: os outros não acrescentam ninguém.
+                break;
+            }
+        }
+        $ids = array_map('strval', array_keys($ids));
+        $people = $ids === [] ? [] : User::admin()->whereIn('id', $ids)->orderBy('name')->get(['id', 'name'])->map(static fn ($u) => ['id' => $u->id, 'name' => $u->name, 'open' => (int) ($open[$u->id] ?? 0)])->all();
+        $members = $ids === [] ? collect() : TeamMember::query()->whereIn('userId', $ids)->get(['teamId', 'userId'])->groupBy('teamId');
+        $teams = $members->isEmpty() ? [] : Team::query()->whereIn('id', $members->keys()->all())->orderBy('name')->get(['id', 'name'])
+            ->map(static fn ($t) => ['id' => $t->id, 'name' => $t->name, 'open' => (int) $members[$t->id]->sum(static fn ($m) => (int) ($open[$m->userId] ?? 0))])->all();
+
+        return ['people' => $people, 'teams' => $teams];
+    }
+
+    /** Fora do adiamento. */
+    private static function awake($q): void
+    {
+        $q->whereNull('snoozedUntil')->orWhere('snoozedUntil', '<=', Carbon::now());
+    }
+
+    private static function favorite($q): void
+    {
+        $q->whereIn('id', self::mine()->whereNotNull('favoriteAt')->select('conversationId'));
+    }
+
+    /** Alguma nota interna menciona a pessoa. */
+    private static function mentioned($q): void
+    {
+        $q->whereIn('id', WhatsAppConversationEvent::query()->whereRaw('"mentionIds" @> ?::text[]', [Db::arrayParam([Ctx::userId()])])->select('conversationId'));
     }
 
     /** Mensagem não lida pela equipe ou conversa que a própria pessoa marcou. */
@@ -84,22 +140,44 @@ class ConversationsService
         return WhatsAppConversation::query()->whereIn('connectionId', $ids)->where(static fn ($q) => $q->whereNotNull('lastMessageAt')->orWhere('assignedToId', Ctx::userId()));
     }
 
-    /** @param array{box: string, tagId?: string, q?: string, connectionId?: string, contactId?: string, matterId?: string, cursor?: string} $f @return array<string, mixed> */
+    /** @param array{box: string, status?: string, sort?: string, assignedToId?: string, teamId?: string, tagId?: string, q?: string, connectionId?: string, contactId?: string, matterId?: string, cursor?: string} $f @return array<string, mixed> */
     public function list(array $f): array
     {
         $ids = $this->access->connectionIds();
         $q = $this->base(isset($f['connectionId']) ? array_values(array_intersect($ids, [$f['connectionId']])) : $ids);
+        $term = trim((string) ($f['q'] ?? ''));
         match ($f['box']) {
-            'MINE' => $q->where('status', 'OPEN')->where('assignedToId', Ctx::userId()),
-            'UNASSIGNED' => $q->where('status', 'OPEN')->whereNull('assignedToId'),
-            'UNREAD' => $q->where('status', 'OPEN')->where(self::unread(...)),
-            'FAVORITES' => $q->where('status', 'OPEN')->whereIn('id', self::mine()->whereNotNull('favoriteAt')->select('conversationId')),
-            'GROUPS' => $q->where('status', 'OPEN')->where('isGroup', true),
-            'CLOSED' => $q->where('status', 'CLOSED'),
-            // Para escolher o destino de um encaminhamento: abertas e concluídas.
-            'ANY' => null,
-            default => isset($f['contactId']) || isset($f['matterId']) ? null : $q->where('status', 'OPEN'),
+            'MINE' => $q->where('assignedToId', Ctx::userId()),
+            'UNASSIGNED' => $q->whereNull('assignedToId'),
+            'UNREAD' => $q->where(self::unread(...)),
+            'FAVORITES' => $q->where(self::favorite(...)),
+            'GROUPS' => $q->where('isGroup', true),
+            'MENTIONS' => $q->where(self::mentioned(...)),
+            'CREATED' => $q->where('createdById', Ctx::userId()),
+            'PRIORITY' => $q->where('priority', true),
+            default => null,
         };
+        $status = $f['status'] ?? match (true) {
+            in_array($f['box'], ['CLOSED', 'SNOOZED'], true) => $f['box'],
+            // `ANY`, para escolher o destino de um encaminhamento, e a ficha do contato ou do processo: todas.
+            $f['box'] === 'ANY', $f['box'] === 'ALL' && (isset($f['contactId']) || isset($f['matterId'])) => null,
+            // A pesquisa acha também a adiada: os aplicativos já instalados não têm outro caminho até ela.
+            $term !== '' => 'ANY_OPEN',
+            default => 'OPEN',
+        };
+        match ($status) {
+            'OPEN' => $q->where('status', 'OPEN')->where(self::awake(...)),
+            'ANY_OPEN' => $q->where('status', 'OPEN'),
+            'SNOOZED' => $q->where('status', 'OPEN')->where('snoozedUntil', '>', Carbon::now()),
+            'CLOSED' => $q->where('status', 'CLOSED'),
+            default => null,
+        };
+        if (! empty($f['assignedToId'])) {
+            $q->where('assignedToId', $f['assignedToId']);
+        }
+        if (! empty($f['teamId'])) {
+            $q->whereIn('assignedToId', TeamMember::query()->where('teamId', $f['teamId'])->select('userId'));
+        }
         if (! empty($f['contactId'])) {
             $q->where('contactId', $f['contactId']);
         }
@@ -109,7 +187,6 @@ class ConversationsService
         if (! empty($f['tagId'])) {
             TagsService::filter($q, [$f['tagId']]);
         }
-        $term = trim((string) ($f['q'] ?? ''));
         if ($term !== '') {
             $like = '%'.Db::likeEscape($term).'%';
             $digits = (string) preg_replace('/\D+/', '', $term);
@@ -125,7 +202,15 @@ class ConversationsService
         if ($f['box'] !== 'ANY') {
             $q->orderByRaw('(SELECT s."pinnedAt" FROM "WhatsAppConversationState" s WHERE s."conversationId" = "WhatsAppConversation"."id" AND s."userId" = ?) DESC NULLS LAST', [Ctx::userId()]);
         }
-        $rows = $q->orderByRaw('"lastMessageAt" DESC NULLS FIRST')->orderBy('id')->offset($offset)->limit(self::PAGE + 1)->get()->all();
+        match ($f['sort'] ?? 'RECENT') {
+            'OLDEST' => $q->orderByRaw('"lastMessageAt" ASC NULLS FIRST'),
+            // Quem escreveu por último e não teve resposta vem antes, do que espera há mais tempo para o mais recente.
+            'WAITING' => $q->orderByRaw('CASE WHEN "lastDirection" = \'IN\' THEN 0 ELSE 1 END')->orderByRaw('CASE WHEN "lastDirection" = \'IN\' THEN "lastMessageAt" END ASC')->orderByRaw('"lastMessageAt" DESC NULLS LAST'),
+            'STARTED' => $q->orderByDesc('createdAt'),
+            'PRIORITY' => $q->orderByDesc('priority')->orderByRaw('"lastMessageAt" DESC NULLS FIRST'),
+            default => $q->orderByRaw('"lastMessageAt" DESC NULLS FIRST'),
+        };
+        $rows = $q->orderBy('id')->offset($offset)->limit(self::PAGE + 1)->get()->all();
 
         return Pagination::toPage($this->present($rows), $offset, self::PAGE);
     }
@@ -140,10 +225,11 @@ class ConversationsService
         $states = self::mine()->whereIn('conversationId', $pluck('id'))->get()->keyBy('conversationId');
         $tags = TagsService::lookup(array_map(static fn ($r) => $r->tagIds, $rows));
         $last = self::lastMessages($pluck('id'));
+        $notes = ConversationLog::latestNotes($pluck('id'));
         $groupIds = array_values(array_map(static fn ($r) => $r->id, array_filter($rows, static fn ($r) => $r->isGroup)));
         $groups = $groupIds === [] ? collect() : WhatsAppGroup::query()->whereIn('conversationId', $groupIds)->get(['conversationId', 'size', 'leftAt', 'myRole', 'messagesAdminsOnly'])->keyBy('conversationId');
 
-        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users, $states, $tags, $last, $groups) {
+        return array_map(static function (WhatsAppConversation $r) use ($contacts, $users, $states, $tags, $last, $groups, $notes) {
             $state = $states->get($r->id);
             $message = $last->get($r->id);
             $contact = $r->contactId ? $contacts->get($r->contactId) : null;
@@ -159,6 +245,7 @@ class ConversationsService
                 'lastMessage' => $message ? self::latest($r, $message) + ['status' => $message->status] : null,
                 'windowEndsAt' => SendService::windowEndsAt($r)?->toIso8601String(), 'blocked' => $r->blockedAt !== null, 'isGroup' => $r->isGroup, 'photoAt' => $r->photoKey !== null ? $r->photoAt?->toIso8601String() : null, 'lists' => TagsService::present($r->tagIds, $tags),
                 'pinned' => $state?->pinnedAt !== null, 'favorite' => $state?->favoriteAt !== null, 'muted' => $state?->mutedUntil?->isFuture() ?? false, 'markedUnread' => $state->markedUnread ?? false,
+                'snoozedUntil' => $r->snoozedUntil?->isFuture() ? $r->snoozedUntil->toIso8601String() : null, 'priority' => $r->priority, 'startedAt' => $r->createdAt->toIso8601String(), 'lastNote' => $notes[$r->id] ?? null,
             ] + ($groups->has($r->id) ? ['group' => GroupsService::summary($groups->get($r->id))] : []);
         }, $rows);
     }
@@ -343,7 +430,7 @@ class ConversationsService
 
     // ---------------------------------------------------------------- mudanças
 
-    /** @param array{assignedToId?: ?string, status?: string, contactId?: ?string, matterId?: ?string, ai?: bool} $b @return array<string, mixed> */
+    /** @param array{assignedToId?: ?string, status?: string, contactId?: ?string, matterId?: ?string, ai?: bool, priority?: bool, snoozedUntil?: ?string} $b @return array<string, mixed> */
     public function update(string $id, array $b): array
     {
         $c = $this->access->conversation($id);
@@ -357,7 +444,18 @@ class ConversationsService
         }
         if (isset($b['status'])) {
             // Concluída: na próxima mensagem, a conversa recomeça e o Orvya IA pode atender de novo.
-            $patch += $b['status'] === 'CLOSED' ? ['status' => 'CLOSED', 'aiState' => 'IDLE', 'handoffReason' => null, 'handoffAt' => null, 'unreadCount' => 0] : ['status' => 'OPEN'];
+            $patch += $b['status'] === 'CLOSED' ? ['status' => 'CLOSED', 'aiState' => 'IDLE', 'handoffReason' => null, 'handoffAt' => null, 'unreadCount' => 0, 'snoozedUntil' => null, 'snoozedById' => null] : ['status' => 'OPEN'];
+        }
+        if (isset($b['priority'])) {
+            $patch['priority'] = $b['priority'];
+        }
+        if (array_key_exists('snoozedUntil', $b)) {
+            $until = $b['snoozedUntil'] !== null ? Carbon::parse($b['snoozedUntil'])->utc() : null;
+            if ($until !== null && ($until->isPast() || $until->gt(Carbon::now()->addYear()))) {
+                throw Errors::field('snoozedUntil', $until->isPast() ? 'Escolha um horário que ainda não passou.' : 'Escolha uma data em até um ano.');
+            }
+            // Adiar reabre a conversa fechada: é na hora marcada que alguém vai voltar a ela.
+            $patch = array_merge($patch, ['snoozedUntil' => $until, 'snoozedById' => $until !== null ? Ctx::userId() : null], $until !== null ? ['status' => 'OPEN'] : []);
         }
         if (isset($b['ai'])) {
             $patch = array_merge($patch, ['aiState' => $b['ai'] ? 'IDLE' : 'HUMAN', 'handoffReason' => null, 'handoffAt' => null]);
@@ -376,7 +474,11 @@ class ConversationsService
             $patch['matterId'] = $b['matterId'] !== null ? $this->matters->getVisible($b['matterId'])->id : null;
         }
         if ($patch !== []) {
-            $c->update($patch);
+            Db::tx(static function () use ($c, $patch) {
+                $before = clone $c;
+                $c->update($patch);
+                self::record($before, $c);
+            });
             if (($patch['status'] ?? null) === 'CLOSED') {
                 // Como no WhatsApp: a conversa arquivada deixa de ficar fixada.
                 WhatsAppConversationState::query()->where('conversationId', $id)->update(['pinnedAt' => null, 'markedUnread' => false]);
@@ -385,6 +487,26 @@ class ConversationsService
         }
 
         return $this->get($id);
+    }
+
+    /** O que mudou entra no registro da conversa, com quem fez. */
+    private static function record(WhatsAppConversation $before, WhatsAppConversation $after): void
+    {
+        $add = static fn (string $type, array $payload = []) => ConversationLog::add($after, $type, $payload, Ctx::userId());
+        if ($before->assignedToId !== $after->assignedToId) {
+            $add(ConversationLog::ASSIGNED, ['toId' => $after->assignedToId]);
+        }
+        if ($before->status !== $after->status) {
+            $add($after->status === 'CLOSED' ? ConversationLog::CLOSED : ConversationLog::REOPENED);
+        }
+        if ($after->snoozedUntil !== null && ! ($before->snoozedUntil !== null && $before->snoozedUntil->eq($after->snoozedUntil))) {
+            $add(ConversationLog::SNOOZED, ['until' => $after->snoozedUntil->toIso8601String()]);
+        } elseif ($before->snoozedUntil?->isFuture() && $after->snoozedUntil === null && $after->status === 'OPEN') {
+            $add(ConversationLog::WOKE);
+        }
+        if ($before->priority !== $after->priority) {
+            $add($after->priority ? ConversationLog::PRIORITY : ConversationLog::UNPRIORITY);
+        }
     }
 
     /** Abre (ou acha) a conversa com um telefone, para o escritório escrever primeiro. @param array{connectionId: string, phone: string, contactId?: ?string} $b @return array<string, mixed> */
@@ -402,7 +524,8 @@ class ConversationsService
         $chat = $connection->mode === 'QR' ? $this->qrChat($connection, $waId) : ['waId' => $waId, 'bsuid' => null, 'chatId' => null];
         $row = Db::tx(function () use ($connection, $chat, $contactId) {
             $row = app(ConversationStore::class)->resolve($connection, $chat['waId'], $chat['bsuid'], null);
-            $row->update(array_filter(['contactId' => $row->contactId ?? $contactId, 'assignedToId' => $row->assignedToId ?? Ctx::userId(), 'chatId' => $row->chatId ?? $chat['chatId']]));
+            $row->update(array_filter(['contactId' => $row->contactId ?? $contactId, 'assignedToId' => $row->assignedToId ?? Ctx::userId(), 'chatId' => $row->chatId ?? $chat['chatId'],
+                'createdById' => $row->wasRecentlyCreated ? Ctx::userId() : null]));
 
             return $row;
         });

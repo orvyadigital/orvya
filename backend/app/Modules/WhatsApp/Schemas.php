@@ -74,7 +74,12 @@ final class Schemas
     public static function listQuery(): Schema
     {
         return Z::object([
-            'box' => Z::enum(['MINE', 'UNASSIGNED', 'UNREAD', 'FAVORITES', 'GROUPS', 'ALL', 'CLOSED', 'ANY'])->default('ALL'),
+            'box' => Z::enum(['MINE', 'UNASSIGNED', 'UNREAD', 'FAVORITES', 'GROUPS', 'MENTIONS', 'CREATED', 'PRIORITY', 'SNOOZED', 'ALL', 'CLOSED', 'ANY'])->default('ALL'),
+            // Situação dentro da caixa; sem ela, as abertas.
+            'status' => Z::enum(['OPEN', 'SNOOZED', 'CLOSED'])->optional(),
+            'sort' => Z::enum(['RECENT', 'OLDEST', 'WAITING', 'STARTED', 'PRIORITY'])->optional(),
+            'assignedToId' => self::id()->optional(),
+            'teamId' => self::id()->optional(),
             'tagId' => self::id()->optional(),
             'q' => Z::string()->trim()->max(100)->optional(),
             'connectionId' => self::id()->optional(),
@@ -155,6 +160,17 @@ final class Schemas
             'contactId' => self::id()->optional()->nullable(),
             'matterId' => self::id()->optional()->nullable(),
             'ai' => Z::boolean()->optional(),
+            'priority' => Z::boolean()->optional(),
+            // Nulo: a conversa volta às caixas agora.
+            'snoozedUntil' => Z::isoDatetime(['offset' => true])->optional()->nullable(),
+        ]);
+    }
+
+    public static function note(): Schema
+    {
+        return Z::object([
+            'body' => Z::string('Escreva a nota.')->trim()->min(1, 'Escreva a nota.')->max(5000, 'Máximo de 5.000 caracteres'),
+            'mentionIds' => Z::array(self::id())->max(50)->optional(),
         ]);
     }
 

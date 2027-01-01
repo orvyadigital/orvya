@@ -43,6 +43,7 @@ class WhatsAppModule extends ServiceProvider
             $make(WebhookService::class)->retryStuck();
             $make(SendService::class)->expireStuck();
         });
+        $jobs->cron('whatsapp.snooze', '* * * * *', static fn () => $make(ConversationSnooze::class)->wake());
         $jobs->cron('whatsapp.reminders', '50 * * * *', static fn () => $make(ReminderTemplates::class)->pending());
         // Exceção de limite que venceu ou mudança de plano que não conseguiu conferir na hora.
         $jobs->cron('whatsapp.capacity', '25 * * * *', static function () use ($make) {

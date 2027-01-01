@@ -31,6 +31,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $lastDirection
  * @property array $tagIds
  * @property \Illuminate\Support\Carbon|null $blockedAt
+ * @property \Illuminate\Support\Carbon|null $snoozedUntil
+ * @property string|null $snoozedById
+ * @property bool $priority
+ * @property string|null $createdById
  * @property string|null $chatId
  * @property bool $isGroup
  * @property string|null $photoKey
@@ -57,6 +61,8 @@ class WhatsAppConversation extends Model
         'lastMessageAt' => 'datetime',
         'tagIds' => PgArray::class,
         'blockedAt' => 'datetime',
+        'snoozedUntil' => 'datetime',
+        'priority' => 'boolean',
         'isGroup' => 'boolean',
         'photoAt' => 'datetime',
         'createdAt' => 'datetime',
@@ -86,6 +92,11 @@ class WhatsAppConversation extends Model
     public function states(): HasMany
     {
         return $this->hasMany(WhatsAppConversationState::class, 'conversationId', 'id');
+    }
+
+    public function events(): HasMany
+    {
+        return $this->hasMany(WhatsAppConversationEvent::class, 'conversationId', 'id');
     }
 
     public function group(): HasOne

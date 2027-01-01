@@ -34,6 +34,10 @@ Route::get('whatsapp/conversations/{id}', [C::class, 'get']);
 Route::patch('whatsapp/conversations/{id}', [C::class, 'update']);
 Route::post('whatsapp/conversations/{id}/read', [C::class, 'read']);
 Route::patch('whatsapp/conversations/{id}/state', [C::class, 'state']);
+// Registro da conversa, só para a equipe: notas internas e o que foi feito.
+Route::get('whatsapp/conversations/{id}/events', [C::class, 'events']);
+Route::post('whatsapp/conversations/{id}/notes', [C::class, 'note']);
+Route::delete('whatsapp/notes/{id}', [C::class, 'deleteNote']);
 Route::put('whatsapp/conversations/{id}/lists', [C::class, 'lists']);
 Route::post('whatsapp/conversations/{id}/block', [C::class, 'block']);
 Route::post('whatsapp/conversations/{id}/clear', [C::class, 'clear']);

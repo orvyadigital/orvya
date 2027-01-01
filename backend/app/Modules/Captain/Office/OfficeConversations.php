@@ -60,7 +60,7 @@ final class OfficeConversations
     /** Argumento da busca => caixa da tela. */
     private const BOXES = [
         'abertas' => 'ALL', 'minhas' => 'MINE', 'sem_responsavel' => 'UNASSIGNED', 'nao_lidas' => 'UNREAD', 'favoritas' => 'FAVORITES', 'grupos' => 'GROUPS',
-        'concluidas' => 'CLOSED', 'todas' => 'ANY',
+        'adiadas' => 'SNOOZED', 'concluidas' => 'CLOSED', 'todas' => 'ANY',
     ];
 
     private const MUTE = ['8_horas' => 'HOURS_8', '1_semana' => 'WEEK', 'sempre' => 'ALWAYS', 'nao' => null];
@@ -207,6 +207,7 @@ final class OfficeConversations
             'id' => $c['id'], 'com' => $c['name'], 'telefone' => $c['phone'], 'grupo' => $c['isGroup'] ?: null,
             'contato' => $c['contact'] ? ['id' => $c['contact']['id'], 'nome' => $c['contact']['name'], 'cliente' => $c['contact']['isClient']] : null,
             'responsavel' => $c['assignedTo']['name'] ?? 'ninguém', 'situacao' => $c['status'] === 'CLOSED' ? 'concluída' : 'aberta',
+            'adiadaAte' => self::when($c['snoozedUntil']), 'prioritaria' => $c['priority'] ?: null,
             'naoLidas' => $c['unread'] ?: null, 'listas' => array_column($c['lists'], 'name') ?: null, 'fixada' => $c['pinned'] ?: null, 'favorita' => $c['favorite'] ?: null,
             'bloqueada' => $c['blocked'] ?: null, 'pedidoAEquipe' => $c['handoffReason'],
             'ultimaMensagem' => $c['lastPreview'] !== null ? ($c['lastDirection'] === 'OUT' ? 'escritório: ' : '').mb_substr((string) $c['lastPreview'], 0, 200) : null, 'em' => self::when($c['lastMessageAt']),

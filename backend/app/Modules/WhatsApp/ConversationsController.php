@@ -24,6 +24,7 @@ class ConversationsController extends Controller
         private WhatsAppAccess $access,
         private ConversationActions $actions,
         private BrowserPush $push,
+        private ConversationLog $log,
     ) {}
 
     public function callAction($method, $parameters)
@@ -75,6 +76,27 @@ class ConversationsController extends Controller
         $this->actions->state($id, $this->body(Schemas::state()));
 
         return $this->svc->get($id);
+    }
+
+    public function events(string $id)
+    {
+        return $this->log->items($id);
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(200)]
+    public function note(string $id)
+    {
+        $b = $this->body(Schemas::note());
+
+        return $this->log->note($id, $b['body'], $b['mentionIds'] ?? []);
+    }
+
+    #[RequireOffice('records.create')]
+    #[HttpCode(204)]
+    public function deleteNote(string $id)
+    {
+        $this->log->remove($id);
     }
 
     #[RequireOffice('records.create')]
