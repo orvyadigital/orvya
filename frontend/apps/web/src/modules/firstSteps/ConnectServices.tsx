@@ -26,10 +26,20 @@ function ServiceCard({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-/** O logo com o tamanho da linha: dentro de um botão, os ícones seguiriam a escala dele. */
-const Label = ({ logo, name }: { logo: ReactNode; name: string }) => (
+/**
+ * O logo com o tamanho da linha: dentro de um botão, os ícones seguiriam a escala dele. Sem conexão (`off`), em cinza e
+ * apagado; a cor volta no hover e no foco, porque a linha continua clicável.
+ */
+const Label = ({ logo, name, off }: { logo: ReactNode; name: string; off: boolean }) => (
   <>
-    <span aria-hidden className="grid shrink-0 place-items-center [&_:is(svg,img)]:size-4!">
+    <span
+      aria-hidden
+      className={cn(
+        'grid shrink-0 place-items-center [&_:is(svg,img)]:size-4!',
+        off &&
+          'opacity-60 grayscale transition-[filter,opacity] group-hover/service:opacity-100 group-hover/service:grayscale-0 group-focus-visible/service:opacity-100 group-focus-visible/service:grayscale-0',
+      )}
+    >
       {logo}
     </span>
     <span className="min-w-0 truncate">{name}</span>
@@ -37,8 +47,9 @@ const Label = ({ logo, name }: { logo: ReactNode; name: string }) => (
 );
 
 /**
- * O logo e o nome, em cinza-escuro, são o link que conecta, sem botão (31/12/2026, pedido do dono): `onConnect` abre a
- * janela da conexão; sem ele, a página da integração. Conectado, mostra o conector verde de Integrações e abre a página.
+ * O logo e o nome são o link que conecta, sem botão (31/12/2026, pedido do dono): `onConnect` abre a janela da conexão; sem
+ * ele, a página da integração. Conectado, fica colorido, sem outro ícone, e abre a página; sem conexão, tem aparência de
+ * desativado (01/01/2027, pedido do dono).
  */
 function ServiceRow({
   logo,
@@ -64,14 +75,16 @@ function ServiceRow({
   /** Por que não dá para conectar agora. */
   blocked?: string;
 }) {
-  const className =
-    'min-w-0 gap-2 text-secondary-foreground no-underline hover:underline pointer-coarse:min-h-11';
+  const className = cn(
+    'group/service min-w-0 gap-2 no-underline hover:underline pointer-coarse:min-h-11',
+    connected ? 'text-secondary-foreground' : 'text-muted-foreground hover:text-secondary-foreground',
+  );
   return (
     <li className="flex min-h-7 items-center justify-between gap-2 text-sm">
       {connected || reconnect || !onConnect ? (
         <Button asChild variant="link" size="inline" className={className}>
           <Link to={integrationHref(page)} aria-label={connected ? `${name}, conectado` : label}>
-            <Label logo={logo} name={name} />
+            <Label logo={logo} name={name} off={!connected} />
           </Link>
         </Button>
       ) : (
@@ -85,17 +98,13 @@ function ServiceRow({
           title={blocked}
           onClick={onConnect}
         >
-          <Label logo={logo} name={name} />
+          <Label logo={logo} name={name} off={!connected} />
         </Button>
       )}
-      {connected ? (
-        <Icon name="plug" aria-hidden className="shrink-0 text-whatsapp" />
-      ) : (
-        reconnect && (
-          <Badge status tone="danger">
-            Reconectar
-          </Badge>
-        )
+      {!connected && reconnect && (
+        <Badge status tone="danger">
+          Reconectar
+        </Badge>
       )}
     </li>
   );
