@@ -263,7 +263,8 @@ const menuItems = (items: MenuItem[]): ReactNode =>
         >
           {i.icon}
           {i.label}
-          {i.locked && <Icon name="lock" aria-label="Bloqueado" className="ml-auto" />}
+          {/* 12 px, menor que o ícone do item (01/01/2027, pedido do dono). */}
+          {i.locked && <Icon name="lock" aria-label="Bloqueado" className="ml-auto size-3!" />}
         </DropdownMenuItem>
       ),
     );
