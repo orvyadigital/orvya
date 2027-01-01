@@ -99,6 +99,7 @@ it('com a triagem automática parada pelos créditos, a lista avisa e diz o que 
     research: true,
     triage: true,
     whatsapp: false,
+    chatgpt: false,
   };
   const status = { available: true, ready: true, canUse: true, features, triagePaused: true };
   renderList([item], status);

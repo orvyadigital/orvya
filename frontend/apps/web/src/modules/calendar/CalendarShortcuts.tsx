@@ -105,7 +105,7 @@ const HELP: { title: string; rows: [label: string, ...keys: string[]][] }[] = [
 
 export function CalendarShortcutsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} title="Atalhos do teclado" size="sm">
+    <Modal open={open} onClose={onClose} title="Atalhos do teclado" size="narrow">
       <div className="flex flex-col gap-5">
         {HELP.map((group) => (
           <section key={group.title} aria-label={group.title}>

@@ -27,7 +27,11 @@ import {
 import { UPLOAD_MAX_TOTAL_BYTES } from '@orvya/shared';
 import { FileTypeIcon } from '@/components/FileTypeIcon';
 import { ErrorCard } from '@/components/ErrorCard';
-import { OrvyaDocumentPicker, orvyaDocumentFileName } from '@/components/OrvyaDocumentPicker';
+import {
+  OrvyaDocumentPicker,
+  orvyaDocumentFileName,
+  type OrvyaDocumentRef,
+} from '@/components/OrvyaDocumentPicker';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { suggest } from '@/lib/lookups';
@@ -425,7 +429,7 @@ export default function EnvelopeComposePage() {
         if (alive) setMatter({ id: m.id, label: m.title });
       }
       if (documentId) {
-        const d = await api.get<OrvyaDocument>(`/documents/${documentId}`);
+        const d = await api.get<OrvyaDocumentRef>(`/documents/${documentId}`);
         if (alive)
           setDocs([
             {

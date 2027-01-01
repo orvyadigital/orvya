@@ -26,6 +26,7 @@ const ACCOUNT: CaptainAccountView = {
     research: true,
     triage: true,
     whatsapp: false,
+    chatgpt: false,
   },
   members: 'ALL',
   monthlyCreditLimit: null,

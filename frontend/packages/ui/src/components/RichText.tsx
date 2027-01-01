@@ -8,7 +8,7 @@ import { Button, IconButton } from './Button';
 import { LOCKED_LOOK, useFileSources } from './FileSources';
 import { Field, TextInput } from './Form';
 import { Dropdown, Popover, type MenuItem } from './Popover';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';

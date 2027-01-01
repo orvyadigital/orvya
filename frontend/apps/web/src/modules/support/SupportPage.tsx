@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Icon, Modal, PageHeader } from '@orvya/ui';
+import { Icon, Modal, PageHeader } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { siteUrl } from '@/lib/siteLinks';
 import { HelpTopicIcon, type HelpIconName } from './HelpTopicIcon';
