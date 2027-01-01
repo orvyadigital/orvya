@@ -183,6 +183,7 @@ class ClaudeSetup
      */
     public static function screen(string $raw): string
     {
+        /** @var array<int, array<int, string>> $rows linha => coluna => caractere */
         $rows = [];
         $erased = [];
         $x = $y = 0;
