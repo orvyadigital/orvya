@@ -32,8 +32,8 @@ import {
 } from './api';
 import { ConnectionModal } from './ConnectionModal';
 import { QrCare, ConnectQrModal } from './ConnectQrModal';
-import { WhatsAppLogo } from './ConnectIntro';
 import { ConnectModal, ConnectOptions } from './ConnectWhatsApp';
+import { WhatsAppLogo } from './WhatsAppLogo';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
 import { useIaName } from '@/modules/captain/brand';
 

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, FormStack, Icon, Modal, ModalActions } from '@orvya/ui';
+import { Banner, Button, Icon, Modal, ModalActions } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type ConnectionMode, type ConnectionsOverview } from './api';
-import { IntroBody, IntroTitle, StepMark, WhatsAppLogo } from './ConnectIntro';
-import { CheckItem, ConnectQrModal, Steps } from './ConnectQrModal';
-import { MODE_INTRO } from './connectionModes';
+import { Facts, IntroBody, Stage, StageTitle, StepMark } from './ConnectIntro';
+import { CheckItem, ConnectQrModal } from './ConnectQrModal';
+import { MetaScene } from './ConnectScene';
+import { META_STEPS, MODE_INTRO } from './connectionModes';
 import { loadSdk, openSignup } from './embeddedSignup';
+import { WhatsAppLogo } from './WhatsAppLogo';
 
 /** Vale para as duas formas oficiais de conexão. */
 const COST =
@@ -160,19 +162,6 @@ export function ConnectModal({
   const qc = useQueryClient();
   const [intro, setIntro] = useState(!reconnect);
   const phone = mode === 'COEXISTENCE';
-  const steps = [
-    // Entrar pelo WhatsApp Business, sem Facebook, só aparece quando a Meta libera (teste fechado) e na coexistência.
-    phone
-      ? 'Entre com o Facebook de quem administra a empresa ou, se a janela oferecer, continue com o WhatsApp Business.'
-      : 'Entre com o Facebook de quem administra a empresa.',
-    'Confirme o acesso do Orvya, o nosso aplicativo na Meta.',
-    ...(phone
-      ? [
-          'No celular, abra o WhatsApp Business atualizado e leia o código.',
-          'Aceite compartilhar o histórico para trazer até 6 meses de conversas.',
-        ]
-      : ['Informe o número. Ele não pode estar em uso em um aplicativo do WhatsApp.']),
-  ];
   // Carrega antes do clique: a janela da Meta tem de abrir na hora, ou o navegador a bloqueia.
   const sdk = useQuery({
     queryKey: ['whatsapp', 'sdk', signup.appId],
@@ -213,7 +202,7 @@ export function ConnectModal({
         open
         size="medium"
         onClose={close}
-        title={<IntroTitle mode={mode} />}
+        title={<StageTitle mode={mode} />}
         footer={
           <ModalActions
             start={<StepMark step={1} total={2} />}
@@ -232,8 +221,7 @@ export function ConnectModal({
       size="medium"
       onClose={close}
       dismissible={!saving}
-      title={MODE_INTRO[mode].title}
-      description="A conexão é feita em uma janela da Meta. Siga estes passos:"
+      title={<StageTitle mode={mode} />}
       footer={
         <ModalActions
           start={!reconnect && <StepMark step={2} total={2} />}
@@ -247,8 +235,8 @@ export function ConnectModal({
         />
       }
     >
-      <FormStack>
-        <Steps label="Passos na janela da Meta" steps={steps} />
+      <Stage scene={<MetaScene phone={phone} />} lead="A conexão é feita em uma janela da Meta.">
+        <Facts ordered label="Passos na janela da Meta" facts={META_STEPS[phone ? 'COEXISTENCE' : 'CLOUD']} />
         {/* Quem passou pela apresentação já viu o custo. */}
         {reconnect && <p className="m-0 text-xs text-muted-foreground">{COST}</p>}
         {sdk.isError && (
@@ -279,7 +267,7 @@ export function ConnectModal({
         {connect.isSuccess && !connect.data && (
           <Banner tone="gray">A janela foi fechada antes do fim. Nada foi conectado.</Banner>
         )}
-      </FormStack>
+      </Stage>
     </Modal>
   );
 }

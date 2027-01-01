@@ -14,16 +14,9 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type QrPairing } from './api';
-import { IntroBody, IntroTitle, StepMark } from './ConnectIntro';
-
-/** Boas práticas do número por QR Code, no aceite antes de conectar e nas opções do número. */
-const CARE = [
-  'Converse com quem já conhece o escritório ou espera a mensagem.',
-  'Evite enviar o mesmo texto para muitas pessoas.',
-  'Use um número que já está em uso, sem selo de verificação azul e fora de outros programas.',
-  'Evite conectar e desconectar várias vezes.',
-  'Abra o WhatsApp no celular pelo menos uma vez por semana, para manter a conexão.',
-];
+import { Facts, IntroBody, Stage, StageTitle, StepMark } from './ConnectIntro';
+import { CareScene } from './ConnectScene';
+import { QR_CARE } from './connectionModes';
 
 /** Item de lista com o sinal de certo. */
 export const CheckItem = ({ children }: { children: ReactNode }) => (
@@ -50,13 +43,14 @@ export const Steps = ({ label, steps }: { label: string; steps: string[] }) => (
   </ol>
 );
 
+/** As boas práticas nas opções do número. */
 export function QrCare() {
   return (
     <section aria-label="Boas práticas">
       <h3 className="m-0 mb-2 text-sm font-semibold">Boas práticas</h3>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
-        {CARE.map((item) => (
-          <CheckItem key={item}>{item}</CheckItem>
+        {QR_CARE.map(({ text }) => (
+          <CheckItem key={text}>{text}</CheckItem>
         ))}
       </ul>
     </section>
@@ -130,7 +124,7 @@ export function ConnectQrModal({
         open
         size="medium"
         onClose={close}
-        title={<IntroTitle mode="QR" />}
+        title={<StageTitle mode="QR" />}
         footer={
           <ModalActions
             start={<StepMark step={1} total={3} />}
@@ -151,7 +145,7 @@ export function ConnectQrModal({
         size="medium"
         onClose={close}
         dismissible={!start.isPending}
-        title={reconnect ? `Conectar ${reconnect.name} de novo` : 'Conectar por QR Code'}
+        title={<StageTitle mode="QR">{reconnect && `Conectar ${reconnect.name} de novo`}</StageTitle>}
         footer={
           <ModalActions
             start={!reconnect && <StepMark step={2} total={3} />}
@@ -165,24 +159,30 @@ export function ConnectQrModal({
           />
         }
       >
-        <FormStack>
+        <Stage scene={<CareScene />} lead="Siga as boas práticas para proteger o número e manter a conexão.">
+          <Facts label="Boas práticas" facts={QR_CARE} />
           <Banner tone="info" title="Esta conexão não é oficial da Meta.">
             O WhatsApp pode restringir a conta, por um tempo ou de vez, principalmente em caso de uso abusivo
             ou diferente do usual. Se preferir uma conexão oficial, use o WhatsApp Business App Coex.
           </Banner>
-          <QrCare />
-          <Checkbox checked={groups} onCheckedChange={(v) => setGroups(v === true)} label="Importar grupos" />
-          <Checkbox
-            checked={accepted}
-            onCheckedChange={(v) => setAccepted(v === true)}
-            label="Li e concordo com as orientações acima"
-          />
+          <div className="flex flex-col gap-3">
+            <Checkbox
+              checked={groups}
+              onCheckedChange={(v) => setGroups(v === true)}
+              label="Importar grupos"
+            />
+            <Checkbox
+              checked={accepted}
+              onCheckedChange={(v) => setAccepted(v === true)}
+              label="Li e concordo com as orientações acima"
+            />
+          </div>
           {start.isError && (
             <Banner tone="danger" title="Não foi possível gerar o código.">
               {errorMessage(start.error)}
             </Banner>
           )}
-        </FormStack>
+        </Stage>
       </Modal>
     );
 
@@ -191,7 +191,9 @@ export function ConnectQrModal({
       open
       size="medium"
       onClose={close}
-      title={connection ? 'WhatsApp conectado' : 'Leia o código com o celular'}
+      title={
+        <StageTitle mode="QR">{connection ? 'WhatsApp conectado' : 'Leia o código com o celular'}</StageTitle>
+      }
       footer={
         connection ? (
           <Button onClick={finish}>Continuar</Button>

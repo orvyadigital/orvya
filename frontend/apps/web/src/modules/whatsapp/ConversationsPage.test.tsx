@@ -433,7 +433,7 @@ it('sem nenhum número, mostra os dois cartões e cada um abre a própria conex�
   fireEvent.click(await screen.findByRole('button', { name: 'Conectar WhatsApp Business App Coex' }));
   const phone = await screen.findByRole('dialog', { name: 'WhatsApp Business App Coex' });
   fireEvent.click(within(phone).getByRole('button', { name: 'Continuar' }));
-  expect(within(phone).getByText(/leia o código/)).toBeTruthy();
+  expect(within(phone).getByText('3. Leia o código')).toBeTruthy();
 });
 
 it('com um plano sem números, os cartões aparecem desligados e levam aos planos', async () => {

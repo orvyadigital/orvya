@@ -1,6 +1,13 @@
 import type { IconName, IconSet } from '@orvya/ui';
 import type { ConnectionMode } from './api';
 
+/** Um bloco das etapas: ícone, título e texto. */
+export interface Fact {
+  icon: IconName;
+  title: string;
+  text: string;
+}
+
 export interface ModeIntro {
   title: string;
   /** Arquivo em public/brand/integrations. */
@@ -11,7 +18,7 @@ export interface ModeIntro {
    * O desenho: de quem é o celular, o que o liga ao Orvya, o texto antes do logotipo e a descrição para os leitores de tela.
    */
   scene: { phone: string; link: 'logo' | IconName; before?: string; label: string };
-  facts: { icon: IconName; title: string; text: string }[];
+  facts: Fact[];
   risk?: string;
 }
 
@@ -101,11 +108,75 @@ export const MODE_INTRO: Record<ConnectionMode, ModeIntro> = {
   },
 };
 
+/**
+ * Os passos na janela da Meta. Entrar pelo WhatsApp Business, sem Facebook, só aparece quando a Meta libera (teste fechado) e
+ * na coexistência.
+ */
+export const META_STEPS: Record<'CLOUD' | 'COEXISTENCE', Fact[]> = {
+  CLOUD: [
+    { icon: 'circle-user', title: 'Entre na Meta', text: 'Com o Facebook de quem administra a empresa.' },
+    { icon: 'check-circle', title: 'Confirme o acesso', text: 'O Orvya é o nosso aplicativo na Meta.' },
+    {
+      icon: 'phone',
+      title: 'Informe o número',
+      text: 'Ele não pode estar em uso em um aplicativo do WhatsApp.',
+    },
+  ],
+  COEXISTENCE: [
+    {
+      icon: 'circle-user',
+      title: 'Entre na Meta',
+      text: 'Com o Facebook de quem administra a empresa ou, se a janela oferecer, com o WhatsApp Business.',
+    },
+    { icon: 'check-circle', title: 'Confirme o acesso', text: 'O Orvya é o nosso aplicativo na Meta.' },
+    { icon: 'qrcode', title: 'Leia o código', text: 'No celular, com o WhatsApp Business atualizado.' },
+    { icon: 'clock', title: 'Compartilhe o histórico', text: 'Aceite para trazer até 6 meses de conversas.' },
+  ],
+};
+
+/** Boas práticas do número por QR Code, no aceite antes de conectar e nas opções do número. */
+export const QR_CARE: Fact[] = [
+  {
+    icon: 'users',
+    title: 'Fale com quem conhece',
+    text: 'Converse com quem já conhece o escritório ou espera a mensagem.',
+  },
+  {
+    icon: 'bullhorn',
+    title: 'Sem envio em massa',
+    text: 'Evite enviar o mesmo texto para muitas pessoas.',
+  },
+  {
+    icon: 'phone',
+    title: 'Número já em uso',
+    text: 'Use um número que já está em uso, sem selo de verificação azul e fora de outros programas.',
+  },
+  { icon: 'plug', title: 'Conexão estável', text: 'Evite conectar e desconectar várias vezes.' },
+  {
+    icon: 'mobile',
+    title: 'Celular ativo',
+    text: 'Abra o WhatsApp no celular pelo menos uma vez por semana, para manter a conexão.',
+  },
+];
+
 /*! Material Icons (Google) - https://fonts.google.com/icons - License: Apache 2.0 */
-/** Os ícones da apresentação, preenchidos (01/01/2027, pedido do dono); os que faltam seguem o catálogo do app. */
+/** Os ícones das etapas, preenchidos (01/01/2027, pedido do dono); os que faltam seguem o catálogo do app. */
 export const INTRO_ICONS: IconSet = {
   viewBox: '1 1 22 22',
   paths: {
+    'circle-user':
+      'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 4c1.93 0 3.5 1.57 3.5 3.5S13.93 13 12 13s-3.5-1.57-3.5-3.5S10.07 6 12 6zm0 14c-2.03 0-4.43-.82-6.14-2.88a9.947 9.947 0 0 1 12.28 0C16.43 19.18 14.03 20 12 20z',
+    'check-circle':
+      'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+    qrcode:
+      'M15 21h-2v-2h2v2zm-2-7h-2v5h2v-5zm8-2h-2v4h2v-4zm-2-2h-2v2h2v-2zM7 12H5v2h2v-2zm-2-2H3v2h2v-2zm7-5h2V3h-2v2zm-7.5-.5v3h3v-3h-3zM9 9H3V3h6v6zm-4.5 7.5v3h3v-3h-3zM9 21H3v-6h6v6zm7.5-16.5v3h3v-3h-3zM21 9h-6V3h6v6zm-2 10v-3h-4v2h2v3h4v-2h-2zm-2-7h-4v2h4v-2zm-4-2H7v2h2v2h2v-2h2v-2zm1-1V7h-2V5h-2v4h4zM6.75 5.25h-1.5v1.5h1.5v-1.5zm0 12h-1.5v1.5h1.5v-1.5zm12-12h-1.5v1.5h1.5v-1.5z',
+    bullhorn:
+      'M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z',
+    mobile:
+      'M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
+    plug: 'M16.01 7 16 3h-2v4h-4V3H8v4h-.01C7 6.99 6 7.99 6 8.99v5.49L9.5 18v3h5v-3l3.5-3.51v-5.5c0-1-1-2-1.99-1.99z',
+    'shield-check':
+      'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z',
     phone:
       'M20.01 15.38c-1.23 0-2.42-.2-3.53-.56a.977.977 0 0 0-1.01.24l-1.57 1.97c-2.83-1.35-5.48-3.9-6.89-6.83l1.95-1.66c.27-.28.35-.67.24-1.02-.37-1.11-.56-2.3-.56-3.53 0-.54-.45-.99-.99-.99H4.19C3.65 3 3 3.24 3 3.99 3 13.28 10.73 21 20.01 21c.71 0 .99-.63.99-1.18v-3.45c0-.54-.45-.99-.99-.99z',
     users:
