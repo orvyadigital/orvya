@@ -46,6 +46,7 @@ import NavCustomizeModal from './NavCustomizeModal';
 import { APP_NAV_ICONS } from './navIcons';
 import {
   dropItem,
+  isConfigKey,
   isSubKey,
   NAV_KEYS,
   NAV_SUBKEYS,
@@ -53,11 +54,13 @@ import {
   pinItem,
   placeItem,
   placeOf,
+  type NavConfigKey,
   type NavKey,
   type NavSubKey,
 } from './navLayout';
+import { NAV_ROW_ITEM, NavMenuRow, type NavPins } from './NavMenuRow';
 import { OfficeNotices } from './PlanCard';
-import { SettingsMenuItems, SideMenu } from './SettingsMenu';
+import { SettingsMenuItems, SideMenu, useSettingsNav } from './SettingsMenu';
 import { AccountMenu } from './AccountMenu';
 import { ShellNavCount, ShellSidebar } from './ShellSidebar';
 import { useNavLayout } from './useNavLayout';
@@ -76,13 +79,9 @@ interface NavItem {
   match?: string | string[];
   /** Caminho dentro do de cima que é de outro item. */
   except?: string | string[];
+  /** Se é o da página aberta, quando o endereço não basta para saber. */
+  active?: boolean;
 }
-
-/** Item da lista do "Mais": a altura, o ícone e o fundo do item do menu lateral. */
-const overflowItemClass = 'text-popover-foreground no-underline bg-transparent!';
-/** A linha do "Mais": o link e o alfinete num item só, com o fundo na linha inteira (01/01/2027, pedido do dono). */
-const overflowRowClass =
-  'group/more relative flex min-w-0 items-center rounded-(--menu-option-radius) has-[[data-active=true]]:bg-accent has-[[data-highlighted],[data-state=open]]:bg-(--cw-alpha-2)';
 
 /**
  * As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. Com o
@@ -212,8 +211,18 @@ export function MainNavigation() {
     label: 'Início',
     icon: <Icon name={APP_NAV_ICONS.workspace} />,
   };
+  // As partes das Configurações também podem ser fixadas: na página de uma delas, quem fica marcado é ela, e não o item de
+  // onde ela saiu (as Configurações ou, nos modelos de documento, os Documentos).
+  const settingsNav = useSettingsNav();
+  const configItems: Record<NavConfigKey, NavItem> = perms.can('admin.access') ? { ...settingsNav } : {};
+  const activePins = nav.top.filter(isConfigKey).filter((key) => configItems[key]?.active);
+  for (const key of activePins)
+    if (activePins.some((other) => other.startsWith(`${key}/`)))
+      configItems[key] = { ...configItems[key], active: false };
+  const active = activePins.length ? false : undefined;
   const items: Record<NavKey, NavItem> = {
     ...crmItems,
+    ...configItems,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     calendar: {
       to: '/app/calendar?view=list',
@@ -249,7 +258,12 @@ export function MainNavigation() {
       hidden: !perms.feature('calculations'),
       icon: <Icon name={APP_NAV_ICONS.calculations} />,
     },
-    documents: { to: '/app/documents', label: 'Documentos', icon: <Icon name={APP_NAV_ICONS.documents} /> },
+    documents: {
+      to: '/app/documents',
+      label: 'Documentos',
+      icon: <Icon name={APP_NAV_ICONS.documents} />,
+      active,
+    },
     publications: {
       to: '/app/publications',
       label: 'Publicações',
@@ -272,17 +286,19 @@ export function MainNavigation() {
       hidden: !perms.can('admin.access'),
       // As partes que abrem pela lista dele. Modelos de documento segue com Documentos.
       match: ['/app/config', '/app/profile', '/app/integrations', '/app/workflows', '/app/plan'],
+      active,
     },
   };
   const isActive = (i: NavItem) => {
+    if (i.active !== undefined) return i.active;
     const within = (path: string) => loc.pathname === path || loc.pathname.startsWith(`${path}/`);
     return [i.match ?? i.to.split('?')[0]].flat().some(within) && ![i.except ?? []].flat().some(within);
   };
   /** Item da lista do "Mais". */
-  const menuLink = (i: NavItem, className?: string) => {
+  const menuLink = (i: NavItem) => {
     const active = isActive(i);
     return (
-      <DropdownMenuItem key={i.to} asChild className={cn(overflowItemClass, className)} data-active={active}>
+      <DropdownMenuItem key={i.to} asChild className={NAV_ROW_ITEM} data-active={active}>
         <NavLink to={i.to} aria-current={active ? 'page' : 'false'}>
           {i.icon}
           <span className="min-w-0 truncate">{i.label}</span>
@@ -308,6 +324,10 @@ export function MainNavigation() {
       </NavLink>
     </SidebarMenuButton>
   );
+  const pins: NavPins = {
+    isPinned: (key) => nav.top.includes(key),
+    toggle: (key) => void saveNav(nav.top.includes(key) ? placeItem(nav, key, 'hidden') : pinItem(nav, key)),
+  };
   // Configurações: as partes abrem ao lado, com o mouse em cima e sem ação no clique, como no "Mais" (01/01/2027, pedido do dono).
   // No celular, sem espaço ao lado, o item abre a página, que tem as mesmas partes em abas.
   const renderSettings = (i: NavItem) => (
@@ -328,7 +348,7 @@ export function MainNavigation() {
         </SidebarMenuButton>
       }
     >
-      <SettingsMenuItems />
+      <SettingsMenuItems pins={pins} />
     </HoverMenu>
   );
   const confirm = useConfirm();
@@ -336,13 +356,14 @@ export function MainNavigation() {
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
-  const shown = (key: NavKey) => !items[key].hidden;
+  // Fica de fora também a parte das Configurações fixada que a pessoa não pode mais abrir.
+  const shown = (key: NavKey) => !!items[key] && !items[key].hidden;
   // Em "Personalizar menu", o subitem diz de onde é.
   const labels = Object.fromEntries(
-    NAV_KEYS.filter(shown).map((key) => [
-      key,
-      isSubKey(key) ? `${items.crm.label} › ${items[key].label}` : items[key].label,
-    ]),
+    [...NAV_KEYS, ...(Object.keys(configItems) as NavConfigKey[])].filter(shown).map((key) => {
+      const parent = isSubKey(key) ? items.crm : isConfigKey(key) ? items.settings : undefined;
+      return [key, parent ? `${parent.label} › ${items[key].label}` : items[key].label];
+    }),
   );
   const customize = () => {
     setOpenMobile(false);
@@ -395,24 +416,6 @@ export function MainNavigation() {
   const moreKeys = NAV_KEYS.filter((key) => shown(key) && placeOf(nav, key) === 'hidden');
   // O quadro de um tipo, desafixado, já marca o Kanban.
   const hiddenItems = moreKeys.filter((key) => !isSubKey(key)).map((key) => items[key]);
-  const pinButton = (key: NavKey, beforeArrow = false) => (
-    <DropdownMenuItem
-      aria-label={`Fixar ${items[key].label} no menu`}
-      title={`Fixar ${items[key].label} no menu`}
-      // Só aparece com o mouse ou o foco na linha; no toque, sempre. Sem fundo próprio: com o mouse em cima, só o ícone
-      // clareia. Em Configurações, fica antes da seta, por cima do item.
-      className={cn(
-        'size-(--menu-option-height) shrink-0 justify-center bg-transparent! p-0! opacity-0 group-hover/more:opacity-100 group-has-[[data-highlighted]]/more:opacity-100 data-highlighted:*:opacity-60 pointer-coarse:opacity-100',
-        beforeArrow ? 'absolute right-6' : 'mr-1',
-      )}
-      onSelect={(event) => {
-        event.preventDefault();
-        void saveNav(pinItem(nav, key));
-      }}
-    >
-      <PinIcon pinned={false} className="size-4! text-foreground" />
-    </DropdownMenuItem>
-  );
   const more = moreKeys.length > 0 && (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -436,7 +439,12 @@ export function MainNavigation() {
           }
         >
           {moreKeys.map((key) => (
-            <div key={key} className={overflowRowClass}>
+            <NavMenuRow
+              key={key}
+              label={items[key].label}
+              onPin={() => void saveNav(pinItem(nav, key))}
+              beforeArrow={key === 'settings' && !isMobile}
+            >
               {key === 'settings' && !isMobile ? (
                 <SideMenu
                   label={
@@ -446,15 +454,14 @@ export function MainNavigation() {
                     </>
                   }
                   current={isActive(items[key])}
-                  className={cn(overflowItemClass, 'min-h-8 min-w-0 flex-1 pr-2.75')}
+                  className={cn(NAV_ROW_ITEM, 'pr-2.75')}
                 >
-                  <SettingsMenuItems />
+                  <SettingsMenuItems pins={pins} />
                 </SideMenu>
               ) : (
-                menuLink(items[key], 'min-h-8 min-w-0 flex-1')
+                menuLink(items[key])
               )}
-              {pinButton(key, key === 'settings' && !isMobile)}
-            </div>
+            </NavMenuRow>
           ))}
         </HoverMenu>
       </SidebarMenuItem>

@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import {
+  configKey,
   DEFAULT_NAV,
   dropItem,
   NAV_KEYS,
@@ -69,6 +70,19 @@ it('com o CRM fixado, o subitem entra logo depois dele', () => {
   expect(nav.top.slice(0, 5)).toEqual(['calendar', 'crm', 'crm/tarefas', 'crm/eventos', 'inbox']);
   expect(resolveNav(nav)).toEqual(nav);
   expect(pinItem(placeItem(DEFAULT_NAV, 'crm', 'hidden'), 'crm/tarefas').top.at(-1)).toBe('crm/tarefas');
+});
+
+it('as partes das Configurações só entram fixadas: depois delas, se estiverem no menu, ou no fim', () => {
+  const office = configKey('office');
+  const users = configKey('access', 'users');
+  const nav = pinItem(DEFAULT_NAV, users);
+  expect(nav.top.at(-1)).toBe('config/access/users');
+  expect(resolveNav(nav)).toEqual(nav);
+  // Desafixada, sai da escolha gravada e volta a existir só na lista das Configurações.
+  expect(placeItem(nav, users, 'hidden')).toEqual(DEFAULT_NAV);
+  expect(resolveNav({ top: [], hidden: [users] }).hidden).not.toContain(users);
+  const pinned = pinItem(pinItem(placeItem(DEFAULT_NAV, 'settings', 'top', 0), office), users);
+  expect(pinned.top.slice(0, 4)).toEqual(['settings', office, users, 'calendar']);
 });
 
 it('o vizinho pula o que a pessoa não vê', () => {

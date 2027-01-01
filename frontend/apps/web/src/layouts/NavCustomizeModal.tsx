@@ -1,12 +1,12 @@
 import { Button, Checkbox, Icon, IconButton, Modal, type IconName } from '@orvya/ui';
 import {
   dropItem,
+  isConfigKey,
   neighbor,
   pinItem,
   placeItem,
   type NavKey,
   type NavLayout,
-  type NavPlace,
 } from './navLayout';
 
 /** Botão só de ícone das linhas, sem fundo nem borda. */
@@ -52,14 +52,17 @@ export default function NavCustomizeModal({
   onClose: () => void;
 }) {
   const shown = (key: NavKey) => !!labels[key];
-  const rows = (place: NavPlace) => {
-    const items = nav[place].filter(shown);
+  // As partes das Configurações que não estão fixadas não ficam na escolha gravada.
+  const settings = (Object.keys(labels) as NavKey[]).filter(
+    (key) => isConfigKey(key) && !nav.top.includes(key),
+  );
+  const rows = (keys: NavKey[], pinned: boolean) => {
+    const items = keys.filter(shown);
     if (!items.length) return <p className="m-0 text-sm text-muted-foreground">Nenhum item.</p>;
     return (
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {items.map((key) => {
           const label = labels[key]!;
-          const pinned = place !== 'hidden';
           const move = (step: -1 | 1, name: string, icon: 'arrow-up' | 'arrow-down') => {
             const other = neighbor(nav, key, step, shown);
             return (
@@ -110,17 +113,23 @@ export default function NavCustomizeModal({
     >
       <div className="flex flex-col gap-5">
         <p className="m-0 text-sm text-muted-foreground">
-          Marque o que fica fixado no menu. O que não estiver marcado continua em “Mais”. No computador,
-          também dá para arrastar os itens no próprio menu.
+          Marque o que fica fixado no menu. O que não estiver marcado continua em “Mais” ou em Configurações.
+          No computador, também dá para arrastar os itens no próprio menu.
         </p>
         <section aria-label="Fixados no menu">
           <h3 className="m-0 mb-1 text-sm text-foreground">Fixados no menu</h3>
-          {rows('top')}
+          {rows(nav.top, true)}
         </section>
         {nav.hidden.some(shown) && (
           <section aria-label="Só em Mais">
             <h3 className="m-0 mb-1 text-sm text-foreground">Só em “Mais”</h3>
-            {rows('hidden')}
+            {rows(nav.hidden, false)}
+          </section>
+        )}
+        {settings.length > 0 && (
+          <section aria-label="Só em Configurações">
+            <h3 className="m-0 mb-1 text-sm text-foreground">Só em Configurações</h3>
+            {rows(settings, false)}
           </section>
         )}
       </div>

@@ -17,7 +17,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('cada grupo abre os itens dele ao lado, e as partes que têm seções abrem também as delas', async () => {
+it('cada grupo abre os itens dele ao lado, as partes que têm seções abrem também as delas, e o alfinete fixa as duas', async () => {
+  const toggle = vi.fn();
   vi.spyOn(api, 'get').mockResolvedValue({} as never);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -26,7 +27,7 @@ it('cada grupo abre os itens dele ao lado, e as partes que têm seções abrem t
           <DropdownMenu open>
             <DropdownMenuTrigger>Configurações</DropdownMenuTrigger>
             <DropdownMenuContent>
-              <SettingsMenuItems />
+              <SettingsMenuItems pins={{ isPinned: (key) => key === 'config/office', toggle }} />
             </DropdownMenuContent>
           </DropdownMenu>
         </MemoryRouter>
@@ -46,10 +47,15 @@ it('cada grupo abre os itens dele ao lado, e as partes que têm seções abrem t
   const office = await screen.findByRole('menuitem', { name: 'Escritório' });
   expect(office.getAttribute('href')).toBe('/app/config/office');
   expect(office.getAttribute('aria-current')).toBe('page');
+  // Já fixado, o alfinete desafixa.
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Desafixar Escritório do menu' }));
+  expect(toggle).toHaveBeenLastCalledWith('config/office');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Modelos e cadastros' }));
   const tables = await screen.findByRole('menuitem', { name: 'Tabelas' });
   expect(tables.getAttribute('aria-haspopup')).toBe('menu');
   fireEvent.click(tables);
   const deadlines = await screen.findByRole('menuitem', { name: 'Prazos' });
   expect(deadlines.getAttribute('href')).toBe('/app/config/tables/deadlines');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Fixar Tabelas › Prazos no menu' }));
+  expect(toggle).toHaveBeenLastCalledWith('config/tables/deadlines');
 });
