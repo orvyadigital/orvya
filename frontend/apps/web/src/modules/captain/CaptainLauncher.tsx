@@ -11,8 +11,8 @@ const REFRESH_MS = 5 * 60_000;
 
 /**
  * Botão do Orvya IA, do Claude ou do ChatGPT no cabeçalho principal, ao lado da pesquisa: só a marca, no mesmo botão do "+"
- * (01/01/2027, pedido do dono; antes, numa pílula com borda). No hover, a marca do Orvya IA se mexe, e a do Claude e a do
- * ChatGPT só ampliam de leve (`.captain-launcher`).
+ * (01/01/2027, pedido do dono; antes, numa pílula com borda). A marca fica parada no
+ * hover, como os demais ícones.
  * Quando os créditos do mês estão acabando ou acabaram, um ponto no canto avisa; o saldo aparece no chat. O clique abre um
  * novo chat sempre na barra lateral, na largura padrão. Só aparece para quem usa o chat do Orvya IA.
  */
@@ -26,12 +26,7 @@ export function CaptainLauncher() {
   const state = credits?.blocked ? 'blocked' : credits?.low ? 'low' : undefined;
   const credit = state && (state === 'blocked' ? 'créditos do mês esgotados' : 'créditos do mês acabando');
   return (
-    <IconButton
-      asChild
-      label={name}
-      aria-label={credit ? `${name}, ${credit}` : name}
-      className="captain-launcher relative"
-    >
+    <IconButton asChild label={name} aria-label={credit ? `${name}, ${credit}` : name} className="relative">
       <Link
         to={CAPTAIN_CHAT_PATH}
         className="no-underline"
