@@ -27,7 +27,7 @@ const WITHOUT_BACK = new Set([
 const TABBED_SECTIONS = new Set(['financial', 'profile', 'dashboards']);
 
 /** Tela de cima na estrutura do app, e não a visitada antes; `null` onde não há para onde voltar. */
-export function backTarget(pathname: string): Target | null {
+function backTarget(pathname: string): Target | null {
   const parts = pathname
     .replace(/^\/app\/?/, '')
     .split('/')

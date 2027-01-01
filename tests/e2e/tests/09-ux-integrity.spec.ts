@@ -48,12 +48,12 @@ test('reajuste: cancelar e Escape não enviam PATCH; escolhas positivas enviam a
   expect(writes[1].applyPriceToExisting).toBe(true);
 });
 
-test('mobile: cabeçalho mostra menu, trilha e pesquisa, e a conta fica no menu', async ({ page }) => {
+test('mobile: cabeçalho mostra menu e pesquisa, sem trilha, e a conta fica no menu', async ({ page }) => {
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/workspace');
   const header = page.getByRole('banner');
-  await expect(header.getByRole('navigation', { name: 'Trilha' })).toHaveText('Início');
+  await expect(header.getByRole('navigation', { name: 'Trilha' })).toHaveCount(0);
   await header.getByRole('button', { name: 'Abrir menu' }).click();
   const nav = page.getByRole('navigation', { name: 'Menu principal', exact: true });
   await expect(nav.locator('[data-slot="logo-link"]')).toBeVisible();

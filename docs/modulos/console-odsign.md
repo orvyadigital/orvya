@@ -89,7 +89,7 @@ componentes de `packages/ui` são os mesmos para todos, e o preset fica preso ao
 | `styles/rhea.css` e `styles/shell.css` | o desenho: raios, medidas, letra, sombras, cada componente e a barra lateral; sem cores, sob `data-shell` |
 | `styles/superadmin-rhea.css` e `styles/superadmin.css` | as cores do console, sob `data-shell="superadmin"` |
 | `styles/app-rhea.css` | as cores do app, sob `data-shell="app"`: só liga os papéis do desenho aos tokens de `packages/tokens` |
-| `layouts/ShellFrame.tsx` | as peças comuns: o menu, o seletor do topo, a conta e a trilha |
+| `layouts/ShellFrame.tsx` | as peças comuns: o menu, o seletor do topo, a conta e a trilha (só no console) |
 | `layouts/SuperAdminShell.tsx` | o menu, a trilha do topo e a busca do console |
 | `layouts/AppShell.tsx`, `MainNavigation.tsx`, `ShellSidebar.tsx` e `AccountMenu.tsx` | o menu e o cabeçalho do app |
 
@@ -113,8 +113,8 @@ nele.
 
 - **Menu**: os itens fixados (também as partes das Configurações e as seções delas, pelo alfinete da lista), o "Mais", o "Personalizar menu" e a conta no pé, com
   o tema, o perfil, a troca de escritório e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
-- **Cabeçalho**: a trilha (`layouts/appTrail.ts`), o Orvya IA, a pesquisa, o "Adicionar", o Monitor de buscas e as notificações. Página nova
-  com endereço próprio entra no mapa da trilha.
+- **Cabeçalho**: o botão do menu, o Orvya IA, a pesquisa, o "Adicionar", o Monitor de buscas e as notificações. Sem a
+  trilha do console, por pedido do dono (01/01/2027).
 - **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console, com o pacote dele mais os nomes que só o app usa. Quem o aplica é o
   `components/ShellIcons.tsx`, por fora do roteador, para valer também nos avisos e nas confirmações. O chat do WhatsApp mantém os dele.
 - **Formulários**: um campo por linha só nos cartões de configuração (`SettingsSection`, com `data-fields="rows"`); os cadastros seguem em

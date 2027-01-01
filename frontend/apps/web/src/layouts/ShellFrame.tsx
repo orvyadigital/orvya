@@ -123,7 +123,7 @@ export interface TrailStep {
   label: string;
 }
 
-/** Trilha do topo; no celular, só o começo e onde a pessoa está (os nomes se repetem). */
+/** Trilha do topo, só no console; no celular, só o começo e onde a pessoa está (os nomes se repetem). */
 export function ShellTrail({ steps }: { steps: TrailStep[] }) {
   return (
     <nav aria-label="Trilha" className="min-w-0 flex-1">

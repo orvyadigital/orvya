@@ -100,7 +100,7 @@ for (const width of [390, 768, 1366]) {
     const nav = page.getByRole('navigation', { name: 'Menu principal', exact: true });
     const first = nav.getByRole('link', { name: 'Início', exact: true });
     const account = nav.getByRole('button', { name: session('office').user.name, exact: true });
-    await expect(header.getByRole('navigation', { name: 'Trilha' })).toHaveText('Contatos');
+    await expect(header.getByRole('navigation', { name: 'Trilha' })).toHaveCount(0);
     if (width < 768) {
       await expect(nav).toHaveCount(0);
       const open = header.getByRole('button', { name: 'Abrir menu', exact: true });

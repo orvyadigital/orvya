@@ -46,11 +46,9 @@ import { CaptainLauncher } from '@/modules/captain/CaptainLauncher';
 import { useMarkInside } from '@/modules/firstSteps/AppEntry';
 import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
 import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
-import { appTrail } from './appTrail';
 import { MainNavigation } from './MainNavigation';
 import { APP_NAV_ICONS } from './navIcons';
 import { TrialHeaderNotice } from './PlanCard';
-import { ShellTrail } from './ShellFrame';
 import { ShellProvider } from './ShellSidebar';
 
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
@@ -238,13 +236,13 @@ function NotificationsBell() {
 }
 
 /**
- * Barra do topo, por dentro do painel e presa a ele, como a do Console admin: o botão do menu, a trilha, o teste grátis (a
+ * Barra do topo, por dentro do painel e presa a ele, como a do Console admin: o botão do menu e, à direita, o teste grátis (a
  * partir de 1280 px; abaixo disso, no card do menu), o Orvya IA, antes da pesquisa (01/01/2027, pedido do dono), a pesquisa,
  * o "Adicionar", o Monitor de buscas e o sino. A conta fica no pé do menu. No celular, a pesquisa é só um botão.
+ * Sem a trilha desde 01/01/2027 (pedido do dono): quem diz onde a pessoa está são o título da página e o menu.
  */
 function Header() {
   const me = useMe();
-  const { pathname } = useLocation();
   const { open, openMobile, isMobile } = useSidebar();
   const mobileSearch = useMobileHeaderSearch();
   const menuLabel = isMobile ? 'Abrir menu' : open ? 'Recolher menu' : 'Expandir menu';
@@ -255,14 +253,12 @@ function Header() {
       className="sticky top-(--shell-top-offset)! z-40 flex h-(--shell-header-h) shrink-0 items-center gap-2 bg-background px-4"
     >
       <SidebarTrigger
-        className="-ml-1"
+        className="mr-auto -ml-1"
         aria-label={menuLabel}
         title={menuLabel}
         aria-controls="main-navigation"
         aria-expanded={isMobile ? openMobile : open}
       />
-      <span aria-hidden className="mr-2 h-4 w-px shrink-0 bg-border max-md:mr-1" />
-      <ShellTrail steps={appTrail(pathname)} />
       <TrialHeaderNotice className="max-xl:hidden" />
       <CaptainLauncher />
       <HeaderSearch key={me.tenant?.id} className="max-md:hidden md:w-56 lg:w-72" />
