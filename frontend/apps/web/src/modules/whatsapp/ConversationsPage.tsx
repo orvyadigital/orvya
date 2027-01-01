@@ -75,11 +75,11 @@ function NoNumbers({ onConnected }: { onConnected: (connection: Connection) => v
   );
 }
 
-/** Larguras dos painéis na caixa de entrada, com os espaços entre eles: o que não cabe abre em gaveta. */
+/** Larguras dos painéis na caixa de entrada: o que não cabe abre em gaveta. */
 const NAV_WITH = 900;
-const DETAILS = 328;
-const LIST_AND_THREAD = 664;
-const NAV = 244;
+const DETAILS = 320;
+const LIST_AND_THREAD = 640;
+const NAV = 236;
 
 /** Largura do elemento na tela; antes da primeira medida, a de um computador. */
 function useWidth(ref: RefObject<HTMLElement | null>) {

@@ -192,7 +192,7 @@ export function OpenConversation({
   return (
     <>
       <section ref={section} aria-label={`Conversa com ${c.name}`} className="wa-panel wa-thread">
-        <header className="wa-bar border-b border-border">
+        <header className="wa-bar">
           <IconButton
             label={over ? 'Fechar a conversa aberta' : 'Voltar para a lista'}
             variant="ghost"

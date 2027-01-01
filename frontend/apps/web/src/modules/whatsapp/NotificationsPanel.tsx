@@ -83,7 +83,7 @@ export function NotificationsPanel({ onBack }: { onBack: () => void }) {
   const on = push === 'on';
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-14 shrink-0 items-center gap-1 pr-3 pl-1.5">
+      <div className="wa-bar">
         <IconButton
           label="Fechar notificações"
           variant="ghost"

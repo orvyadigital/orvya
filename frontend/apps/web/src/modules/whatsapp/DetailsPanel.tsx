@@ -29,7 +29,7 @@ export function DetailsPanel({
   const aiMode = summary.connections.find((x) => x.id === c.connectionId)?.aiMode ?? 'OFF';
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="wa-bar border-b border-border">
+      <div className="wa-bar">
         {withIa ? (
           <div role="tablist" aria-label="Painel da conversa" className="wa-tabs">
             <button

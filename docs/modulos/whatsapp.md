@@ -66,7 +66,7 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Largura da lista:** de 260 a 480 px, guardada no navegador (`ListResizer.tsx`). Sem espaço, a lista encolhe antes da conversa.
 
-**Caixa de entrada** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis soltos sobre o cinza do menu: as caixas (`InboxNav.tsx`), a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
+**Caixa de entrada** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis numa superfície só, separados por linhas finas: as caixas (`InboxNav.tsx`), a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
 
 - **Caixas:** Minhas, Menções, Criadas por você, Todas, Sem responsável, Não lidas, Favoritas, Prioridade e Grupos, com a contagem das abertas, e por equipe, pessoa, etiqueta ou número. A equipe é a das pessoas dela: o responsável continua sendo uma pessoa.
 - **Lista:** situação (abertas, adiadas, fechadas), ordem, pesquisa, ações em lote e a visão em tabela, em que a conversa abre por cima. O que está escolhido fica no endereço (`inbox.ts`).

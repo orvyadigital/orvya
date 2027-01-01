@@ -1,13 +1,14 @@
 /*
- * Caixa de entrada (01/01/2027, pedido do dono): os painéis soltos sobre o cinza do menu do app, as caixas, a lista em cartões
- * ou em tabela, o cartão da resposta e da nota interna, os detalhes e a lista de comandos. As mensagens, a caixa de texto e o
- * visualizador ficam em whatsapp.css.
+ * Caixa de entrada (01/01/2027, pedido do dono): os painéis, as caixas, a lista em cartões ou em tabela, o cartão da resposta
+ * e da nota interna, os detalhes e a lista de comandos. As mensagens, a caixa de texto e o visualizador ficam em whatsapp.css.
  */
 
-/* Painéis: 8 px entre eles. No celular, um por vez, na tela toda. */
+/* Painéis: uma superfície só, a da página, com uma linha fina entre eles e outra embaixo dos cabeçalhos, na mesma altura em
+   todos. No celular, um por vez, na tela toda. */
 .wa-inbox {
   position: relative;
   display: flex;
+  border-top: 1px solid var(--border);
   background-color: var(--background);
 }
 .wa-panel {
@@ -20,46 +21,40 @@
   background-color: var(--background);
 }
 @media (min-width: 1024px) {
-  .wa-inbox {
-    gap: 8px;
-    padding: 8px;
-    background-color: var(--sa-sidebar, var(--muted));
-  }
-  .wa-panel {
-    border-radius: 16px;
-    box-shadow: 0 1px 4px color-mix(in srgb, black 10%, transparent);
-  }
   .wa-nav {
     flex: 0 0 236px;
+    border-right: 1px solid var(--border);
   }
   /* Largura ajustável (ListResizer.tsx, de 260 a 480 px): a lista encolhe até 260 px antes de a conversa perder os 380. */
   .wa-list {
     flex: 0 1000 var(--wa-list-w, 320px);
     min-width: 260px;
+    border-right: 1px solid var(--border);
   }
   .wa-thread {
     flex: 1 1 380px;
   }
   .wa-details {
     flex: 0 0 320px;
+    border-left: 1px solid var(--border);
   }
 }
-/* O espaço entre a lista e a conversa é a alça: no hover, uma linha de 4 px no meio dele. */
+/* A borda inteira arrasta: 9 px para o mouse em volta da linha de 1 px, que passa a 4 px, translúcida, no hover. */
 .wa-list-edge {
   position: relative;
   z-index: 5;
-  width: 8px;
+  width: 9px;
   flex: none;
-  margin-inline: -8px;
+  margin-inline: -5px -4px;
   outline: none;
   cursor: col-resize;
   touch-action: none;
 }
 .wa-list-edge::after {
   position: absolute;
-  inset: 16px 2px;
-  border-radius: 2px;
-  background-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  inset: 0 auto 0 2.5px;
+  width: 4px;
+  background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
   content: '';
   opacity: 0;
   pointer-events: none;
@@ -77,13 +72,10 @@
 }
 @media (min-width: 1024px) {
   .wa-over {
-    inset: 8px 8px 8px auto;
-    width: min(720px, calc(100% - 16px));
-  }
-  .wa-over > .wa-panel {
-    box-shadow:
-      0 0 0 1px var(--border),
-      0 12px 32px color-mix(in srgb, black 18%, transparent);
+    inset: 0 0 0 auto;
+    width: min(720px, 100%);
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 24px color-mix(in srgb, black 10%, transparent);
   }
 }
 
@@ -95,6 +87,7 @@
   align-items: center;
   gap: 4px;
   padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
 }
 .wa-title {
   overflow: hidden;
@@ -234,7 +227,7 @@
   flex: none;
   align-items: center;
   gap: 4px;
-  padding: 0 12px 4px;
+  padding: 6px 12px 4px;
 }
 .wa-choice {
   display: inline-flex;

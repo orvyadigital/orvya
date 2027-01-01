@@ -68,7 +68,7 @@ export function InboxNav({
           <Icon name="sidebar" />
         </IconButton>
       </header>
-      <nav aria-label="Caixas" className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <nav aria-label="Caixas" className="min-h-0 flex-1 overflow-y-auto p-2">
         <button type="button" className="wa-box" onClick={onSearch}>
           <Icon name="search" aria-hidden />
           <span>Pesquisar</span>

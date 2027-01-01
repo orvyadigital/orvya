@@ -135,7 +135,7 @@ export function NewConversationPanel({
         if (event.currentTarget.contains(event.target as Node)) back();
       }}
     >
-      <div className="flex min-h-14 shrink-0 items-center gap-1 pr-3 pl-1.5">
+      <div className="wa-bar">
         <IconButton label="Voltar" variant="ghost" className="no-fill wa-head-button" onClick={back}>
           <Icon name="arrow-left" />
         </IconButton>
