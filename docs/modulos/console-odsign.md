@@ -117,6 +117,7 @@ nele.
   trilha do console, por pedido do dono (01/01/2027).
 - **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console, com o pacote dele mais os nomes que só o app usa. Quem o aplica é o
   `components/ShellIcons.tsx`, por fora do roteador, para valer também nos avisos e nas confirmações. O chat do WhatsApp mantém os dele.
+  O "+" do app é mais grosso que o do console (`DRAWN`, no roteiro que gera os ícones), também no WhatsApp.
 - **Formulários**: um campo por linha só nos cartões de configuração (`SettingsSection`, com `data-fields="rows"`); os cadastros seguem em
   grade.
 

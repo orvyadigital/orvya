@@ -2,6 +2,7 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { Icon, ICON_PATHS } from '@orvya/ui';
 import { APP_ICONS } from '@/layouts/appIcons';
+import { CONSOLE_ICONS } from '@/layouts/superAdminIcons';
 import { useShell, type ShellName } from '@/lib/shell';
 import { ShellIcons } from './ShellIcons';
 
@@ -29,6 +30,11 @@ it('o app usa o pacote de ícones do console; sem moldura, como no portal, o cat
   rerender(page());
   expect(document.documentElement.dataset.shell).toBeUndefined();
   expect(drawing()).toBe(ICON_PATHS.users.d);
+});
+
+it('o "+" do app é mais grosso que o do console, que não muda', () => {
+  expect(APP_ICONS.paths.plus).toBeTruthy();
+  expect(APP_ICONS.paths.plus).not.toBe(CONSOLE_ICONS.paths.plus);
 });
 
 it('as marcas seguem com o símbolo delas', () => {

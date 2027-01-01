@@ -264,6 +264,12 @@ const APP = {
   'window-minimize': 'minimize',
 };
 
+// Só no app, no lugar do desenho do pacote, já na grade de 16: o "+" de braços com 2,6, mais grossos que os 1,7 do pacote
+// (01/01/2027, pedido do dono). O do chat do WhatsApp, na grade de 24, fica em modules/whatsapp/icons.ts.
+const DRAWN = {
+  plus: 'M6.7 2h2.6v4.7H14v2.6H9.3V14H6.7V9.3H2V6.7h4.7z',
+};
+
 const [pack, material] = process.argv.slice(2);
 if (!pack || !material)
   throw new Error('Informe a pasta do pacote e a pasta filled/ do @material-design-icons/svg.');
@@ -359,7 +365,7 @@ const entries = [
   }),
   ...Object.entries(MATERIAL).map(fromMaterial),
 ].sort(byName);
-const extras = Object.entries(APP).map(fromMaterial).sort(byName);
+const extras = [...Object.entries(APP).map(fromMaterial), ...Object.entries(DRAWN)].sort(byName);
 
 write('superAdminIcons.ts', [
   '// Gerado por packages/ui/scripts/console-icons.mjs: o pacote de ícones enviado pelo dono em 01/01/2027 e, no que ele não tem,',
