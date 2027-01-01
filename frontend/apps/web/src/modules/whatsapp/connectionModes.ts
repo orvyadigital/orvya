@@ -7,8 +7,10 @@ export interface ModeIntro {
   logo: string;
   /** Como a conexão funciona, em uma frase. */
   lead: string;
-  /** O desenho: de quem é o celular, o que o liga ao Orvya e a descrição para os leitores de tela. */
-  scene: { phone: string; link: 'logo' | IconName; orvya: string; label: string };
+  /**
+   * O desenho: de quem é o celular, o que o liga ao Orvya, o texto antes do logotipo e a descrição para os leitores de tela.
+   */
+  scene: { phone: string; link: 'logo' | IconName; before?: string; label: string };
   facts: { icon: IconName; title: string; text: string }[];
   risk?: string;
 }
@@ -22,7 +24,7 @@ export const MODE_INTRO: Record<ConnectionMode, ModeIntro> = {
     scene: {
       phone: 'Cliente',
       link: 'logo',
-      orvya: 'Equipe no Orvya',
+      before: 'Equipe no',
       label: 'O cliente escreve pelo WhatsApp e a equipe responde pelo Orvya.',
     },
     facts: [
@@ -47,7 +49,6 @@ export const MODE_INTRO: Record<ConnectionMode, ModeIntro> = {
     scene: {
       phone: 'Seu celular',
       link: 'exchange',
-      orvya: 'Orvya',
       label: 'As mesmas conversas no WhatsApp Business do celular e no Orvya.',
     },
     facts: [
@@ -76,7 +77,6 @@ export const MODE_INTRO: Record<ConnectionMode, ModeIntro> = {
     scene: {
       phone: 'Seu celular',
       link: 'qrcode',
-      orvya: 'Orvya',
       label: 'O celular lê o QR Code e as conversas aparecem no Orvya.',
     },
     facts: [

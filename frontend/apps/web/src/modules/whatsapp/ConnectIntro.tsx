@@ -48,9 +48,14 @@ const Bubbles = ({ client }: { client?: boolean }) => (
   </span>
 );
 
+/** O logotipo do Orvya na cor do texto em volta. */
+const OrvyaLogo = () => (
+  <span className="inline-block aspect-[1037/302] h-4 bg-current mask-[url(/brand/orvya-logo.svg)] mask-contain mask-center mask-no-repeat" />
+);
+
 /** O desenho da conexão: o celular, o que o liga e a tela do Orvya. */
 function Scene({ mode }: { mode: ConnectionMode }) {
-  const { phone, link, orvya, label } = MODE_INTRO[mode].scene;
+  const { phone, link, before, label } = MODE_INTRO[mode].scene;
   const team = mode === 'CLOUD';
   const caption = 'text-xs font-medium text-muted-foreground';
   return (
@@ -95,7 +100,10 @@ function Scene({ mode }: { mode: ConnectionMode }) {
               <Bubbles />
             </span>
           </span>
-          <span className={caption}>{orvya}</span>
+          <span className={cn(caption, 'flex items-center gap-1')}>
+            {before}
+            <OrvyaLogo />
+          </span>
         </span>
       </div>
     </div>
