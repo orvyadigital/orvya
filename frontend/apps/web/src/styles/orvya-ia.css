@@ -1,8 +1,8 @@
 /*
  * Marca do Orvya IA (docs/identidade-visual/orvya-ia.md): as cores e o movimento do logo (modules/captain/OrvyaIA.tsx) e do
  * ícone `captain` do catálogo. Nome e arcos em preto no claro e em branco no escuro (01/01/2027, pedido do dono; antes, com um
- * arco azul). Para outra cor, mude `--oia-marca` no elemento ou em um pai. `--oia-destaque` é o azul da borda e do fundo dos
- * botões do Orvya IA (captain.css), não da marca.
+ * arco azul). Para outra cor, mude `--oia-marca` no elemento ou em um pai. `--oia-destaque` é o azul dos
+ * detalhes do chat (captain-conversation.css), não da marca.
  *
  * Estados (`data-estado`): ouvindo, pensando, respondeu e abertura; sem o atributo, parado.
  */

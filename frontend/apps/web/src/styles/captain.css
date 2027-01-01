@@ -5,7 +5,6 @@
  *
  * - .captain-text: o nome "Orvya IA" escrito ao lado da marca;
  * - .captain-card: cartão com o que o Orvya IA escreveu;
- * - .captain-ask: botão do Orvya IA, em pílula, com a marca e a borda em degradê do azul à Tinta;
  * - .captain-generated: quadro do texto escrito pela IA, com a borda em degradê do azul ao cinza;
  * - .captain-chip: selo (habilidade escolhida, análise profunda);
  * - .captain-composer: a moldura e a caixa de mensagem do chat (PromptInput do AI Elements).
@@ -126,48 +125,6 @@
 :root.dark .captain-generated {
   --captain-edge: var(--identity-ia-spark-dark);
 }
-/* Botão do Orvya IA (30/12/2026, pedido do dono): pílula compacta de 28 px, com a marca de 16 px, o fundo azul bem claro e a
-   borda em degradê do azul ao preto (no escuro, do azul claro ao branco). Também em links e nos botões só com a marca
-   (o do cabeçalho e Sugerir resposta do WhatsApp). A classe repetida vence as regras dos botões do global.css. */
-.captain-ask.captain-ask {
-  --captain-ask-tint: 7%;
-  --captain-ask-fill: color-mix(in srgb, var(--oia-destaque) var(--captain-ask-tint), var(--background));
-  --captain-ask-bg:
-    linear-gradient(var(--captain-ask-fill), var(--captain-ask-fill)) padding-box,
-    linear-gradient(100deg, var(--oia-destaque) 15%, var(--oia-marca)) border-box;
-  display: inline-flex;
-  height: var(--control-h-sm);
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding-inline: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--captain-ask-bg);
-  color: var(--foreground);
-  font-size: 14px;
-  line-height: 1;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.captain-ask.captain-ask:is(button, a):not(:disabled, [aria-disabled='true']) {
-  cursor: pointer;
-}
-.captain-ask.captain-ask[aria-expanded='true'] {
-  --captain-ask-tint: 15%;
-}
-@media (hover: hover) {
-  .captain-ask.captain-ask:is(button, a):hover:not(:disabled, [aria-disabled='true']) {
-    --captain-ask-tint: 15%;
-  }
-}
-.captain-ask.captain-ask:focus-visible {
-  box-shadow: 0 0 0 3px var(--focus-ring);
-  outline: 1px solid var(--focus-outline);
-  outline-offset: 0;
-}
-
 .captain-chip {
   background-color: var(--captain-soft);
   color: var(--captain-ink);

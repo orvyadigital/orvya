@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useCaptainFeature } from './api';
 import { AssistantMark } from './brand';
+import { CaptainButton } from './CaptainButton';
 import { useOptionalCaptainAssistant } from './assistant/CaptainAssistant';
 import type { ChatMention } from './chat/api';
 
@@ -23,19 +24,21 @@ export function CaptainChatLink({ prefill, children }: { prefill: CaptainChatPre
   const assistant = useOptionalCaptainAssistant();
   if (!feature.visible) return null;
   return (
-    <Link
-      to={CAPTAIN_CHAT_PATH}
-      state={{ captain: prefill }}
-      // Abre o assistente no modo escolhido pela pessoa (barra lateral, flutuante ou tela cheia), já com o item citado.
-      onClick={(e) => {
-        if (!assistant || e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        assistant.openCaptain({ prefill });
-      }}
-      className="captain-ask self-start"
-    >
-      <AssistantMark />
-      {children}
-    </Link>
+    <CaptainButton asChild className="self-start">
+      <Link
+        to={CAPTAIN_CHAT_PATH}
+        state={{ captain: prefill }}
+        // Abre o assistente no modo escolhido pela pessoa (barra lateral, flutuante ou tela cheia), já com o item citado.
+        onClick={(e) => {
+          if (!assistant || e.metaKey || e.ctrlKey || e.shiftKey) return;
+          e.preventDefault();
+          assistant.openCaptain({ prefill });
+        }}
+        className="no-underline"
+      >
+        <AssistantMark />
+        {children}
+      </Link>
+    </CaptainButton>
   );
 }

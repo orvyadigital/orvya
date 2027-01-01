@@ -13,7 +13,8 @@ it('mostra a marca ao lado do texto e troca pelo carregamento enquanto trabalha'
     ),
   });
   const button = screen.getByRole('button', { name: 'Resumir processo' });
-  expect(button.classList.contains('captain-ask')).toBe(true);
+  // O desenho é o dos botões do cabeçalho.
+  expect(button.dataset.variant).toBe('ghost');
   expect(container.querySelector('.oia')).toBeTruthy();
   fireEvent.click(button);
   expect(onClick).toHaveBeenCalledTimes(1);

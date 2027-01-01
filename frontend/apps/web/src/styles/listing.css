@@ -295,13 +295,13 @@
    cor dele aceita transição. Vale também para todo link ou botão de texto em azul que se sublinha no hover, em qualquer tela
    (o último seletor): basta usar `text-primary…` com `hover:underline`. O link em
    vermelho (`text-destructive`, como "2 atrasados" no Início) segue o mesmo desenho (01/01/2027, pedido do dono). Os botões só de texto (`variant="link"`, como "Adicionar
-   anexo" e "Criar nova lista") seguem o mesmo desenho, menos o do Orvya IA, que é uma pílula. */
+   anexo" e "Criar nova lista") seguem o mesmo desenho. */
 :is(
   [data-slot='table-cell'] a:not([data-slot='button']),
   [data-slot='table-cell'] :is(a, button).list-title,
   .list-frame a.activity-title,
   .captain-panel-source .captain-panel-source-title,
-  :is([data-slot='button'], .group\/button)[data-variant='link']:not(.captain-ask, .underline),
+  :is([data-slot='button'], .group\/button)[data-variant='link']:not(.underline),
   :is(a, button)[class~='hover:underline']:is([class*='text-primary'], [class~='text-destructive']):not(
       .underline,
       .line-through,

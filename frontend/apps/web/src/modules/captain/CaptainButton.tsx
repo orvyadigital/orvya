@@ -3,19 +3,34 @@ import { cn } from '@orvya/ui/lib/utils';
 import { AssistantMark } from './brand';
 
 /**
- * Botão do Orvya IA (30/12/2026, pedido do dono): pílula compacta com a marca, o texto e a borda em degradê
- * (`.captain-ask`, em styles/captain.css). Trabalhando, o indicador de carregamento fica no lugar da marca.
+ * Botão do Orvya IA, do Claude e do ChatGPT (01/01/2027, pedido do dono): o desenho dos botões do cabeçalho, como o "+",
+ * sem borda e com o fundo cinza só no hover, com a marca e o texto. Trabalhando, o indicador de carregamento fica no lugar
+ * da marca. Num link (`asChild`), a marca vai no filho.
  */
 export function CaptainButton({
   className,
   children,
   loading,
+  asChild,
   ...props
-}: Omit<ButtonProps, 'variant' | 'size' | 'icon' | 'iconRight' | 'asChild'>) {
+}: Omit<ButtonProps, 'variant' | 'size' | 'icon' | 'iconRight'>) {
   return (
-    <Button {...props} variant="link" size="xs" loading={loading} className={cn('captain-ask', className)}>
-      {!loading && <AssistantMark />}
-      {children}
+    <Button
+      {...props}
+      variant="ghost"
+      size="sm"
+      loading={loading}
+      asChild={asChild}
+      className={cn('gap-1.5 text-foreground', className)}
+    >
+      {asChild ? (
+        children
+      ) : (
+        <>
+          {!loading && <AssistantMark />}
+          {children}
+        </>
+      )}
     </Button>
   );
 }

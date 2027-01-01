@@ -41,12 +41,11 @@ As pranchas do pacote estão em [orvya-ia/](orvya-ia/) e os arquivos da marca em
 
 Os demais tons são os cinzas do app e do site.
 
-Os botões que chamam o Orvya IA ("Resumir processo", "Atividade sugerida", "Conversar sobre este processo") são pílulas
-compactas, com 31 px de altura: o símbolo de 16 px, o texto, o fundo azul bem claro e a borda em degradê do azul ao preto; no
-escuro, do azul claro ao branco. No cabeçalho e na caixa do WhatsApp, só o símbolo, num círculo; o do
-cabeçalho usa só cinzas e preto (no escuro, cinzas e branco). O botão fica
-dentro do bloco a que se refere, sempre no final, e o resultado aparece no mesmo lugar. No código: `CaptainButton` e a classe `captain-ask`. O enviar do chat segue em Tinta
-com o ícone branco.
+Os botões que chamam o Orvya IA ("Resumir processo", "Atividade sugerida", "Conversar sobre este processo") têm o desenho dos
+botões do cabeçalho, como o "+": o símbolo de 16 px e o texto, sem borda, com o fundo cinza só no hover (01/01/2027). No
+cabeçalho, só o símbolo; na caixa do WhatsApp, também, no botão redondo dela. O Claude e o ChatGPT usam os mesmos botões, com
+a marca deles. O botão fica dentro do bloco a que se refere, sempre no final, e o resultado aparece no mesmo lugar. No código:
+`CaptainButton` e, no cabeçalho, `CaptainLauncher`. O enviar do chat segue em Tinta com o ícone branco.
 
 ## Movimento
 
