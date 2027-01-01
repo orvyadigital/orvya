@@ -41,9 +41,7 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     format: googleFormat,
     root: 'Meu Drive',
     home: 'Em Meu Drive',
-    access: [
-      'O Google pede acesso a todos os arquivos. O Orvya só usa os que você escolher ou salvar.',
-    ],
+    access: ['O Google pede acesso a todos os arquivos. O Orvya só usa os que você escolher ou salvar.'],
   },
   onedrive: {
     key: 'onedrive',
