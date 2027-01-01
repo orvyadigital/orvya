@@ -30,8 +30,8 @@ export const SERVICES = { cloud: 'Nuvem', whatsapp: 'WhatsApp', charges: 'Cobran
 
 /** As três formas de conectar um número; o que muda em cada uma está em Integrações › WhatsApp. */
 export const WHATSAPP_MODES: { key: ConnectionMode; name: string; logo: string }[] = [
-  { key: 'CLOUD', name: 'Cloud API', logo: 'whatsapp.svg' },
-  { key: 'COEXISTENCE', name: 'Business App Coex', logo: 'whatsapp-coexistence.svg' },
+  { key: 'CLOUD', name: 'WhatsApp Cloud API', logo: 'whatsapp.svg' },
+  { key: 'COEXISTENCE', name: 'WhatsApp Business App Coex', logo: 'whatsapp-coexistence.svg' },
   { key: 'QR', name: 'QR Code', logo: 'whatsapp-qr.svg' },
 ];
 
