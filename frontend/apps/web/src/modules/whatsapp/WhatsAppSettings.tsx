@@ -224,7 +224,6 @@ function ConnectionCard({
             <CircleIconButton
               label={`Excluir caixa de entrada de ${c.name}`}
               title="Excluir caixa de entrada"
-              icon={<Icon name="trash-alt" />}
               size="icon-xs"
               className="text-destructive!"
               loading={erase.isPending}
@@ -241,7 +240,9 @@ function ConnectionCard({
                 )
                   erase.mutate();
               }}
-            />
+            >
+              <Icon name="trash-alt" />
+            </CircleIconButton>
           )}
           {live && (
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
