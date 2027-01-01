@@ -402,8 +402,10 @@
   background-color: var(--wa-picked);
 }
 
-/* Cartão da resposta e da nota interna */
+/* Cartão da resposta e da nota interna. O fundo é o do cartão: os campos dentro dele não levam o cinza dos campos do app
+   (rhea.css). */
 .wa-box-card {
+  --field: transparent;
   border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
   border-radius: 16px;
   background-color: var(--background);
