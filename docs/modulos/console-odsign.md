@@ -113,7 +113,7 @@ nele.
 
 - **Menu**: os itens fixados (também as partes das Configurações e as seções delas, pelo alfinete da lista), o "Mais", o "Personalizar menu" e a conta no pé, com
   o tema, o perfil, a troca de escritório e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
-- **Cabeçalho**: a trilha (`layouts/appTrail.ts`), a pesquisa, o Orvya IA, o "Adicionar", o Monitor de buscas e as notificações. Página nova
+- **Cabeçalho**: a trilha (`layouts/appTrail.ts`), o Orvya IA, a pesquisa, o "Adicionar", o Monitor de buscas e as notificações. Página nova
   com endereço próprio entra no mapa da trilha.
 - **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console, com o pacote dele mais os nomes que só o app usa. Quem o aplica é o
   `components/ShellIcons.tsx`, por fora do roteador, para valer também nos avisos e nas confirmações. O chat do WhatsApp mantém os dele.

@@ -10,7 +10,7 @@ import { AssistantMark, useAssistantBrand } from './brand';
 const REFRESH_MS = 5 * 60_000;
 
 /**
- * Botão do Orvya IA, do Claude ou do ChatGPT no cabeçalho principal, ao lado da pesquisa: só a marca, no mesmo botão do "+"
+ * Botão do Orvya IA, do Claude ou do ChatGPT no cabeçalho principal, antes da pesquisa: só a marca, no mesmo botão do "+"
  * (01/01/2027, pedido do dono; antes, numa pílula com borda). A marca fica parada no
  * hover, como os demais ícones.
  * Quando os créditos do mês estão acabando ou acabaram, um ponto no canto avisa; o saldo aparece no chat. O clique abre um

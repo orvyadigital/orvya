@@ -239,8 +239,8 @@ function NotificationsBell() {
 
 /**
  * Barra do topo, por dentro do painel e presa a ele, como a do Console admin: o botão do menu, a trilha, o teste grátis (a
- * partir de 1280 px; abaixo disso, no card do menu), a pesquisa e, ao lado dela, o Orvya IA, o "Adicionar", o Monitor de
- * buscas e o sino. A conta fica no pé do menu. No celular, a pesquisa é só um botão.
+ * partir de 1280 px; abaixo disso, no card do menu), o Orvya IA, antes da pesquisa (01/01/2027, pedido do dono), a pesquisa,
+ * o "Adicionar", o Monitor de buscas e o sino. A conta fica no pé do menu. No celular, a pesquisa é só um botão.
  */
 function Header() {
   const me = useMe();
@@ -264,9 +264,9 @@ function Header() {
       <span aria-hidden className="mr-2 h-4 w-px shrink-0 bg-border max-md:mr-1" />
       <ShellTrail steps={appTrail(pathname)} />
       <TrialHeaderNotice className="max-xl:hidden" />
+      <CaptainLauncher />
       <HeaderSearch key={me.tenant?.id} className="max-md:hidden md:w-56 lg:w-72" />
       <div className="flex shrink-0 items-center gap-1">
-        <CaptainLauncher />
         <IconButton
           label="Pesquisar no escritório"
           className="md:hidden"
