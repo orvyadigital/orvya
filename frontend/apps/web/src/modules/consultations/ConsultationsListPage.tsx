@@ -133,7 +133,7 @@ export default function ConsultationsListPage() {
         <span className={titleCell}>
           <strong>{c.subject}</strong>
           <Sub>
-            {c.status === 'ACTIVE' ? 'Ativo' : `Encerrado em ${date(c.closedAt?.slice(0, 10))}`}
+            {c.status === 'ACTIVE' ? 'Ativo' : `Encerrado em ${date(c.closedAt)}`}
             {c.matter ? ` · ${c.matter.title}` : ''}
           </Sub>
           {(c.waitingOn || !!c.tags?.length) && (

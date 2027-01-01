@@ -110,6 +110,29 @@ class ContactsTest extends TestCase
         $this->assertSame(2, $c->get('/contacts?notifications=WITHOUT')->json('total'));
     }
 
+    /** O aviso manda dados do cliente para fora: só o altera quem edita o contato e vê o que ele envia. */
+    public function test_notificacao_do_contato_exige_editar_e_ver_o_que_ela_envia(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $id = $t['client']->post('/contacts', $this->payload())->json('id');
+        $url = "/contacts/$id/notifications";
+        $bills = $t['client']->post($url, ['type' => 'BILLS', 'email' => 'cobranca@teste.local'])->assertStatus(201)->json('id');
+
+        ['client' => $collaborator] = $this->addMember($tenantId, 'COLLABORATOR');
+        $collaborator->post($url, ['type' => 'MOVEMENTS', 'email' => 'fora@teste.local'])->assertStatus(403);
+        $collaborator->del("$url/$bills")->assertStatus(403);
+
+        ['client' => $lawyer, 'user' => $user] = $this->addMember($tenantId, 'AUTONOMOUS_LAWYER', ['canAccessFinancial' => false]);
+        Contact::admin()->where('id', $id)->update(['createdById' => $user->id]);
+        $lawyer->post($url, ['type' => 'BILLS', 'email' => 'fora@teste.local'])->assertStatus(403);
+        $lawyer->post($url, ['type' => 'MOVEMENTS', 'email' => 'cliente@teste.local'])->assertStatus(201);
+        // Com um processo privado do cliente, que o advogado não vê, os andamentos sairiam para um endereço escolhido por ele.
+        $matter = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'visibility' => 'PRIVATE', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $matter->id, 'contactId' => $id, 'isClient' => true]);
+        $lawyer->post($url, ['type' => 'HEARINGS', 'email' => 'fora@teste.local'])->assertStatus(403);
+    }
+
     public function test_mesclagem_une_listas_e_marca_excluidos(): void
     {
         ['client' => $c] = $this->createTenantWithOwner();

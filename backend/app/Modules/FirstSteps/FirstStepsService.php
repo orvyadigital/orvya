@@ -171,7 +171,11 @@ class FirstStepsService
 
     private function user(): User
     {
-        return $this->user ??= User::admin()->findOrFail(Ctx::userId(), ['id', 'phone', 'photoKey']);
+        if ($this->user?->id !== Ctx::userId()) {
+            $this->user = User::admin()->findOrFail(Ctx::userId(), ['id', 'phone', 'photoKey']);
+        }
+
+        return $this->user;
     }
 
     /** @return array{enabled: bool, connected: bool, status: ?string, email: ?string, name: ?string, connectedAt: ?string} */

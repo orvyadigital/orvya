@@ -632,3 +632,21 @@ describe('Configurar envelope › envio sem confirmação', () => {
     expect(await screen.findByText(message)).toBeTruthy();
   });
 });
+
+describe('Configurar envelope › Sou o único signatário', () => {
+  it('desmarcar devolve os destinatários digitados e a ordem de assinatura', async () => {
+    await compose();
+    const check = (name: string) => fireEvent.click(screen.getByRole('checkbox', { name }));
+    check('Definir a ordem de assinatura');
+    expect(screen.getByDisplayValue('Erico Henrique')).toBeTruthy();
+    check('Sou o único signatário');
+    expect(screen.queryByDisplayValue('Erico Henrique')).toBeNull();
+    expect(screen.getByDisplayValue('Ana Prado')).toBeTruthy();
+    check('Sou o único signatário');
+    expect(screen.getByDisplayValue('Erico Henrique')).toBeTruthy();
+    expect(screen.queryByDisplayValue('Ana Prado')).toBeNull();
+    expect(
+      screen.getByRole('checkbox', { name: 'Definir a ordem de assinatura' }).getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+});

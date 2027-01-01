@@ -91,30 +91,34 @@ final class ActivityUtils
     }
 
     /**
-     * Instantes das ocorrências (exceto a primeira) de uma série recorrente a partir de `start`, até `limit` (inclusive).
+     * Instantes das ocorrências (exceto a primeira) de uma série recorrente a partir de `start`, até `limit` (inclusive). Com
+     * `after`, só as que vêm depois dele: as anteriores não contam em `max`.
      *
+     * @param  bool  $isInstant  `start` tem hora; sem hora é data pura (meia-noite UTC), que não passa por fuso
      * @return list<Carbon>
      */
-    public static function occurrencesAfter(Carbon $start, string $rule, Carbon $limit, int $max = 400): array
+    public static function occurrencesAfter(Carbon $start, string $rule, Carbon $limit, bool $isInstant, int $max = 400, ?Carbon $after = null): array
     {
         $out = [];
         if ($rule === 'WEEKDAYS') {
             $cur = $start->copy();
             while (count($out) < $max) {
                 $cur = $cur->copy()->addDays(1);
-                $dow = (int) $cur->copy()->utc()->subMilliseconds(self::SP_OFFSET_MS)->format('w');
+                $dow = (int) $cur->copy()->utc()->subMilliseconds($isInstant ? self::SP_OFFSET_MS : 0)->format('w');
                 if ($dow === 0 || $dow === 6) {
                     continue;
                 }
                 if ($cur->gt($limit)) {
                     break;
                 }
-                $out[] = $cur;
+                if (! $after || $cur->gt($after)) {
+                    $out[] = $cur;
+                }
             }
 
             return $out;
         }
-        for ($n = 1; $n <= $max; $n++) {
+        for ($n = 1; count($out) < $max; $n++) {
             $d = match ($rule) {
                 'DAILY' => $start->copy()->addDays($n),
                 'WEEKLY' => $start->copy()->addDays($n * 7),
@@ -131,7 +135,9 @@ final class ActivityUtils
             if ($d->gt($limit)) {
                 break;
             }
-            $out[] = $d;
+            if (! $after || $d->gt($after)) {
+                $out[] = $d;
+            }
         }
 
         return $out;

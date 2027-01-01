@@ -185,6 +185,7 @@ class MicrosoftAuthService
     /** @return array{email: string, name: string} */
     public function signupInfo(Request $req): array
     {
+        $this->rate->hit('microsoft:signup:info:ip:'.$req->ip(), 60, 300);
         $p = $this->pendingSignup($req);
 
         return ['email' => $p['email'], 'name' => $p['name']];

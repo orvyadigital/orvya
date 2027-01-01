@@ -122,8 +122,9 @@ class AlertsService
                 if (! $matter) {
                     return 0;
                 }
-                $team = $matter->teamId ? TeamMember::on($db)->where('tenantId', $tenantId)->where('teamId', $matter->teamId)->pluck('userId')->flip() : collect();
-                $ids = $members->filter(static fn ($member) => Permissions::canViewMatter(MemberCtx::from($member, $matter->teamId && isset($team[$member->userId]) ? [$matter->teamId] : []), $matter))->pluck('userId')->values()->all();
+                // As duas equipes dão acesso: a da visibilidade (teamId) e a responsável (responsibleTeamId).
+                $teams = TeamMember::on($db)->where('tenantId', $tenantId)->whereIn('userId', $ids)->get(['userId', 'teamId'])->groupBy('userId');
+                $ids = $members->filter(static fn ($member) => Permissions::canViewMatter(MemberCtx::from($member, ($teams[$member->userId] ?? collect())->pluck('teamId')->all()), $matter))->pluck('userId')->values()->all();
                 // Não permite associar ao alerta IDs de outro processo ou escritório.
                 $valid = Movement::on($db)->where('tenantId', $tenantId)->where('matterId', $matter->id)->whereIn('id', $movement['movementIds'])->pluck('id')->flip();
                 $input['movement'] = ['matterId' => $matter->id, 'movementIds' => array_values(array_filter($movement['movementIds'], static fn ($id) => isset($valid[$id])))];

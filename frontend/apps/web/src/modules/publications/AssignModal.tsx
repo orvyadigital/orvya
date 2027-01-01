@@ -374,7 +374,8 @@ export function AssignModal({
             save.mutate();
           }}
           loading={save.isPending}
-          disabled={recalculating}
+          // Antes de as sugestões chegarem, salvar concluiria a publicação sem os prazos dela.
+          disabled={recalculating || (rows === null && !sug.isError)}
         />
       }
     >

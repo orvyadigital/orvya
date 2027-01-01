@@ -672,11 +672,13 @@ class DocumentsService
     /**
      * Via assinada gerada pela assinatura digital, descontinuada: o arquivo é o mesmo do PDF final guardado no arquivo
      * de evidências (`arquivo_descontinuado`), gravado em `tenants/<id>/signatures/`. O arquivo não é substituído nem apagado por aqui:
-     * quem o remove é o expurgo do arquivo, quando nenhum documento ativo o usa.
+     * quem o remove é o expurgo do arquivo, quando nenhum documento ativo o usa. O PDF assinado que veio do ODSign
+     * (`OdsignEnvelopesService::storeSigned`) também não é substituído.
      */
     private static function isSignedCopy(Document $document): bool
     {
-        return Js::truthy($document->storageKey) && str_starts_with((string) $document->storageKey, "tenants/{$document->tenantId}/signatures/");
+        return Js::truthy($document->storageKey)
+            && (str_starts_with((string) $document->storageKey, "tenants/{$document->tenantId}/signatures/") || str_starts_with((string) $document->sourceKey, 'odsign:'));
     }
 
     public function remove(string $id): void

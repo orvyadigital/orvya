@@ -20,6 +20,8 @@ import type { Contact, ContactNotification } from './types';
 /** Avisos automáticos por e-mail ao cliente: andamentos, audiências e faturas. */
 export function NotificationsPanel({ contact }: { contact: Contact }) {
   const perms = usePerms();
+  // O servidor ainda confere o acesso aos processos do cliente e ao Financeiro.
+  const readOnly = perms.readOnly || !contact.canEdit;
   const [adding, setAdding] = useState(false);
   const list = useContactNotifications(contact.id);
   useRefetchOnFocus(list.query);
@@ -28,7 +30,7 @@ export function NotificationsPanel({ contact }: { contact: Contact }) {
       <PagedList
         list={list}
         header={
-          perms.readOnly ? undefined : (
+          readOnly ? undefined : (
             <ListHeader>
               <Button
                 title="Adicionar notificação"
@@ -41,14 +43,14 @@ export function NotificationsPanel({ contact }: { contact: Contact }) {
           )
         }
         renderItem={(notification) => (
-          <NotificationRow contactId={contact.id} notification={notification} readOnly={perms.readOnly} />
+          <NotificationRow contactId={contact.id} notification={notification} readOnly={readOnly} />
         )}
         empty={
           <EmptyState
             illustration="notifications"
             title="Nenhuma notificação cadastrada"
             description={
-              perms.readOnly
+              readOnly
                 ? undefined
                 : `Envie ao cliente, por e-mail, os andamentos, as audiências e as faturas. ${NOTIFICATION_SCHEDULE}`
             }

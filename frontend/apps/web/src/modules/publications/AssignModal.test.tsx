@@ -257,3 +257,16 @@ it('avisa quando uma etapa ficou com outro responsável', async () => {
     '1 atividade do workflow ficou com outro responsável: o previsto saiu do escritório ou não vê este processo.',
   );
 });
+
+it('não deixa concluir antes de as sugestões chegarem', async () => {
+  const { post } = setup({ rules: [deadline('2026-11-12')] });
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar e concluir' });
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(post).not.toHaveBeenCalled();
+  await screen.findByRole('checkbox', { name: 'Criar atividade 1' });
+  save();
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  const [, body] = post.mock.calls[0] as [string, { createActivities: unknown[] }];
+  expect(body.createActivities).toHaveLength(1);
+});

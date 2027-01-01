@@ -512,6 +512,20 @@ class DocumentsTest extends TestCase
         $this->assertSame(8, $storage->size($signedKey));
     }
 
+    public function test_pdf_assinado_vindo_do_odsign_nao_e_substituido(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $c = $t['client'];
+        $doc = $c->upload('/documents', 'files', 'assinado', 'contrato-assinado.pdf', ['description' => 'Assinado: Contrato'])->json('0');
+        Document::admin()->where('id', $doc['id'])->update(['sourceKey' => 'odsign:'.self::uid()]);
+        $key = Document::admin()->findOrFail($doc['id'])->storageKey;
+        $c->upload("/documents/{$doc['id']}/file", 'file', 'x', 'x.txt')->assertStatus(409)->assertJsonPath('error.code', 'SIGNED_DOCUMENT_IMMUTABLE');
+        $this->assertSame($key, Document::admin()->findOrFail($doc['id'])->storageKey);
+        // Os dados do documento continuam editáveis, e ele pode ir para a lixeira.
+        $c->put("/documents/{$doc['id']}", ['description' => 'Contrato assinado'])->assertOk();
+        $c->del("/documents/{$doc['id']}")->assertStatus(204);
+    }
+
     public function test_filtros_ordenacao_e_paginacao_da_lista(): void
     {
         $t = $this->createTenantWithOwner();

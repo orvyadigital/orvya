@@ -82,7 +82,7 @@ class AuthTest extends TestCase
         $tenant->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->addDays(3)->addHour()]);
         $body = $agent->get('/auth/me')->assertOk()->json();
         $this->assertEqualsCanonicalizing(['sessionKind', 'user', 'tenant', 'membership', 'memberships', 'impersonation', 'plan', 'features', 'preferences', 'appVersion'], array_keys($body));
-        $this->assertEqualsCanonicalizing(['id', 'name', 'nickname', 'email', 'welcomeOabPending', 'platformRole', 'platformAreas', 'isPrimarySuperAdmin', 'hasPhoto', 'hasPassword', 'phone', 'phoneVerifiedAt', 'google', 'apple'], array_keys($body['user']));
+        $this->assertEqualsCanonicalizing(['id', 'name', 'nickname', 'email', 'welcomeOabPending', 'platformRole', 'platformAreas', 'isPrimarySuperAdmin', 'hasPhoto', 'hasPassword', 'phone', 'phoneVerifiedAt', 'google', 'apple', 'microsoft'], array_keys($body['user']));
         $this->assertSame([true, null, null], [$body['user']['hasPassword'], $body['user']['phone'], $body['user']['phoneVerifiedAt']]);
         $this->assertSame('APP', $body['sessionKind']);
         $this->assertSame(['CLIENTS', 'BILLING', 'PLATFORM', 'OPERATIONS'], $body['user']['platformAreas']);
@@ -287,7 +287,7 @@ class AuthTest extends TestCase
         $owner->post('/office/members', ['name' => 'Ana Convidada', 'email' => $email, 'profile' => 'SUPERVISED_LAWYER', 'canAccessFinancial' => true])->assertStatus(201);
         $token = $this->tokenDeConvite($email);
         $info = AcessoAgent::guest($this)->get("/auth/invite/$token")->assertOk();
-        $this->assertSame(['email' => $email, 'name' => 'Ana Convidada', 'tenantName' => $tenant->name, 'hasPassword' => false, 'requiresGoogle' => false, 'portal' => false, 'requiresApple' => false], $info->json());
+        $this->assertSame(['email' => $email, 'name' => 'Ana Convidada', 'tenantName' => $tenant->name, 'hasPassword' => false, 'requiresGoogle' => false, 'requiresMicrosoft' => false, 'portal' => false, 'requiresApple' => false], $info->json());
         $guest = AcessoAgent::guest($this);
         $guest->post('/auth/accept-invite', ['token' => $token, 'name' => 'Ana Convidada', 'password' => 'Senha-Convidada-2026!'])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
         $me = $guest->get('/auth/me')->assertOk();

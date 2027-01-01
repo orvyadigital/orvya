@@ -425,8 +425,9 @@ class ConsultationsService
                         ['Status', Schemas::CONSULTATION_STATUS_LABEL[$c['status']] ?? $c['status']],
                         ['Processo/caso', $c['matter']['title'] ?? null],
                         ['Responsável', $c['responsibleName']],
-                        ['Criado em', Reports::fmtDate($c['createdAt'])],
-                        ['Encerrado em', $c['closedAt'] ? Reports::fmtDate($c['closedAt']) : null],
+                        // São instantes: o dia é o de São Paulo, não o de UTC (fmtDate é para data pura).
+                        ['Criado em', substr(Reports::fmtDateTime($c['createdAt']), 0, 10)],
+                        ['Encerrado em', $c['closedAt'] ? substr(Reports::fmtDateTime($c['closedAt']), 0, 10) : null],
                     ],
                 ],
                 ['kind' => 'heading', 'text' => 'Registros'],

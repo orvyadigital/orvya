@@ -7,6 +7,9 @@ use App\Models\Alert;
 use App\Models\Consultation;
 use App\Models\Document;
 use App\Models\Matter;
+use App\Models\Movement;
+use App\Models\Team;
+use App\Models\TeamMember;
 use App\Modules\Alerts\AlertsService;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -57,5 +60,24 @@ class AlertsRecordScopeTest extends TestCase
         Matter::admin()->where('id', $matter->id)->update(['visibility' => 'PUBLIC']);
         $this->assertSame(['Aguardando: Inventário', 'Aviso geral', 'Cliente baixou: Procuração', 'Tarefa: Petição'], $titles());
         $client->get("/alerts/{$saved['Cliente baixou: Procuração']->id}")->assertOk();
+    }
+
+    /** Processo restrito a uma equipe e sob a responsabilidade de outra: as duas dão acesso, e quem está em qualquer uma é avisado. */
+    public function test_equipe_responsavel_recebe_o_aviso_do_processo_restrito_a_outra_equipe(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        [$sees, $leads] = array_map(fn (string $name) => Team::admin()->create(['tenantId' => $tenantId, 'name' => $name.' '.self::uid()]), ['Visibilidade', 'Responsável']);
+        $people = [];
+        foreach (['visibilidade' => $sees, 'responsavel' => $leads, 'nenhuma' => null] as $key => $team) {
+            $people[$key] = $this->addMember($tenantId, 'SUPERVISED_LAWYER')['user'];
+            $team && TeamMember::admin()->create(['tenantId' => $tenantId, 'teamId' => $team->id, 'userId' => $people[$key]->id]);
+        }
+        $matter = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'LAWSUIT', 'title' => 'Processo '.self::uid(), 'visibility' => 'TEAM', 'teamId' => $sees->id, 'responsibleTeamId' => $leads->id, 'createdById' => $t['user']->id]);
+        $movement = Movement::admin()->create(['tenantId' => $tenantId, 'matterId' => $matter->id, 'source' => 'MANUAL', 'occurredAt' => Carbon::now(), 'contentHtml' => '<p>Sentença publicada.</p>']);
+        app(AlertsService::class)->notify(array_column($people, 'id'), ['tenantId' => $tenantId, 'category' => 'MOVEMENT', 'title' => 'Andamento novo', 'movement' => ['matterId' => $matter->id, 'movementIds' => [$movement->id]]]);
+
+        $told = Alert::admin()->where('tenantId', $tenantId)->where('category', 'MOVEMENT')->pluck('userId')->all();
+        $this->assertEqualsCanonicalizing([$people['visibilidade']->id, $people['responsavel']->id], $told);
     }
 }

@@ -509,8 +509,16 @@ class ContactsService
         $r['providerCharges'] = ProviderCharge::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $r['calculations'] = DebtCalculation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId])
             + RgpsCalculation::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
-        $r['envelopes'] = OdsignEnvelope::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         $merge = Db::arrayParam($mergeIds);
+        // O contato também pode ser só destinatário: o vínculo fica na lista do envelope. Conta aqui o que a linha seguinte não conta.
+        $r['envelopes'] = OdsignEnvelope::query()->where(static fn ($q) => $q->whereNull('contactId')->orWhereNotIn('contactId', $mergeIds))
+            ->whereRaw('EXISTS (SELECT 1 FROM jsonb_array_elements("recipients") r WHERE r->>\'contactId\' = ANY(?::text[]))', [$merge])->count();
+        Db::app()->update('UPDATE "OdsignEnvelope" SET "recipients" = (
+              SELECT jsonb_agg(CASE WHEN r->>\'contactId\' = ANY(?::text[]) THEN jsonb_set(r, \'{contactId}\', to_jsonb(?::text)) ELSE r END ORDER BY n)
+              FROM jsonb_array_elements("recipients") WITH ORDINALITY AS t(r, n)
+            )
+            WHERE "tenantId" = ? AND EXISTS (SELECT 1 FROM jsonb_array_elements("recipients") r WHERE r->>\'contactId\' = ANY(?::text[]))', [$merge, $keepId, $tenantId, $merge]);
+        $r['envelopes'] += OdsignEnvelope::query()->whereIn('contactId', $mergeIds)->update(['contactId' => $keepId]);
         Db::app()->delete('DELETE FROM "ProviderCustomerLink" l WHERE l."tenantId" = ? AND l."contactId" = ANY(?::text[])
             AND EXISTS (SELECT 1 FROM "ProviderCustomerLink" o WHERE o."tenantId" = l."tenantId" AND o."accountId" = l."accountId" AND o.provider = l.provider
               AND (o."contactId" = ? OR (o."contactId" = ANY(?::text[]) AND (o."createdAt", o.id) < (l."createdAt", l.id))))', [$tenantId, $merge, $keepId, $merge]);
@@ -763,9 +771,33 @@ class ContactsService
         return ContactNotification::query()->where('contactId', $id)->orderBy('createdAt')->get()->makeHidden(['sentHearings', 'mergedIds']);
     }
 
+    /**
+     * O aviso leva para fora do escritório o que está no contato, nos processos e nas faturas dele: só o cadastra ou o remove
+     * quem edita o contato e vê tudo o que ele envia.
+     */
+    private function assertCanNotify(Contact $contact, string $type): void
+    {
+        $member = Ctx::member();
+        if (! Permissions::canEditRecord($member, $contact)) {
+            throw Errors::forbidden('Só quem pode editar este contato altera as notificações dele.');
+        }
+        if ($type === 'BILLS') {
+            if (! $member->canAccessFinancial) {
+                throw Errors::forbidden('Só quem tem acesso ao Financeiro altera o aviso de faturas.');
+            }
+
+            return;
+        }
+        $ids = MatterParty::query()->where('contactId', $contact->id)->where('isClient', true)->pluck('matterId')->unique()->values()->all();
+        $clientMatters = static fn () => Matter::query()->whereIn('id', $ids)->whereNull('deletedAt');
+        if ($ids !== [] && $clientMatters()->count() !== $clientMatters()->where(ActivityUtils::visibleMatterWhere($member))->count()) {
+            throw Errors::forbidden('Este cliente tem processo que você não vê. Peça a quem tem acesso a todos os processos dele para alterar este aviso.');
+        }
+    }
+
     public function addNotification(string $id, array $input): ContactNotification
     {
-        $this->findOr404($id);
+        $this->assertCanNotify($this->findOr404($id), $input['type']);
         if (ContactNotification::query()->where('contactId', $id)->where('type', $input['type'])->where('email', $input['email'])->exists()) {
             throw Errors::field('email', 'Esta notificação já está cadastrada para este e-mail.');
         }
@@ -781,6 +813,7 @@ class ContactsService
         if (! $n) {
             throw Errors::notFound('Notificação não encontrada.');
         }
+        $this->assertCanNotify($this->findOr404($id), $n->type);
         $n->delete();
         $this->audit->log(['action' => 'contact.notification.delete', 'entity' => 'ContactNotification', 'entityId' => $notificationId, 'before' => ['contactId' => $id, 'type' => $n->type, 'email' => $n->email]]);
     }

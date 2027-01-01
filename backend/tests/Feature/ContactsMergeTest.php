@@ -188,4 +188,17 @@ class ContactsMergeTest extends TestCase
         $this->get($link($first->id))->assertOk()->assertSee('não existe mais')->assertDontSee('já não recebe');
         $this->post($link($first->id))->assertOk()->assertSee('não existe mais')->assertDontSee('não vai mais receber');
     }
+
+    public function test_envelope_em_que_o_mesclado_e_so_destinatario_segue_o_mantido(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$keep, $dup, $other] = [$this->contact($t, 'José da Silva'), $this->contact($t, 'Jose da Silva'), $this->contact($t, 'Ana Lima')];
+        $recipients = [['id' => 'r1', 'name' => 'Ana Lima', 'contactId' => $other->id], ['id' => 'r2', 'name' => 'Jose da Silva', 'contactId' => $dup->id], ['id' => 'r3', 'name' => 'Banco', 'contactId' => null]];
+        $envelope = OdsignEnvelope::admin()->create(['tenantId' => $t['tenant']->id, 'odsignId' => self::uid(), 'subject' => 'Contrato', 'status' => 'completed', 'contactId' => $other->id, 'recipients' => $recipients]);
+
+        $this->assertSame(1, $this->merge($t, $keep, [$dup])['moved']['envelopes']);
+        $after = OdsignEnvelope::admin()->findOrFail($envelope->id);
+        $this->assertSame($other->id, $after->contactId);
+        $this->assertSame([['r1', $other->id], ['r2', $keep->id], ['r3', null]], array_map(static fn ($r) => [$r['id'], $r['contactId']], array_map(static fn ($r) => (array) $r, (array) $after->recipients)));
+    }
 }

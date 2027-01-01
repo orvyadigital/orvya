@@ -986,6 +986,8 @@ function NotificationsTab({ c }: { c: Contact }) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const flight = useSingleFlight();
   const perms = usePerms();
+  // O servidor ainda confere o acesso aos processos do cliente e ao Financeiro.
+  const canChange = !perms.readOnly && c.canEdit !== false;
   const q = useQuery({
     queryKey: ['contacts', 'notifications', c.id],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -1021,7 +1023,7 @@ function NotificationsTab({ c }: { c: Contact }) {
   const submit = () => void flight(() => add.mutateAsync().catch(() => undefined));
   return (
     <>
-      {!perms.readOnly && (
+      {canChange && (
         <AddBar
           label="Adicionar notificação"
           onAdd={() => {
@@ -1057,7 +1059,7 @@ function NotificationsTab({ c }: { c: Contact }) {
         actions={(r) => (
           <CircleIconButton
             label="Remover notificação"
-            disabled={perms.readOnly || del.isPending}
+            disabled={!canChange || del.isPending}
             onClick={async () => {
               if (
                 await confirm({

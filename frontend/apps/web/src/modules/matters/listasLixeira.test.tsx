@@ -22,7 +22,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(page: ReactElement) {
+function open(page: ReactElement, consultation: object = {}) {
   const list = (items: unknown[]) => ({ items, total: 1, grandTotal: 1, nextCursor: null }) as never;
   vi.spyOn(api, 'post').mockResolvedValue(
     list([
@@ -52,6 +52,7 @@ function open(page: ReactElement) {
             tags: [],
             matter: null,
             permissions: { canEdit: true, canDelete: true },
+            ...consultation,
           },
         ])
       : ([] as never),
@@ -94,4 +95,9 @@ it('lote de processos: encerrar avisa do monitoramento, no singular certo, e exc
   expect(removing.textContent).toContain('vão para a lixeira, onde ficam por 30 dias');
   expect(removing.textContent).toContain('honorários a faturar e despesas sem fatura');
   expect(removing.textContent).not.toMatch(/desfeit/);
+});
+
+it('atendimento encerrado à noite mostra o dia do escritório, não o de UTC', async () => {
+  open(<ConsultationsListPage />, { status: 'CLOSED', closedAt: '2026-12-11T01:30:00.000Z' });
+  expect(await screen.findByText(/Encerrado em 10\/12\/2026/)).toBeTruthy();
 });

@@ -19,7 +19,7 @@ class FirstStepsTest extends TestCase
     /** @return array<string, bool> os passos da página, por chave */
     private function page(array $t): array
     {
-        $groups = $t['client']->get('/api/v1/first-steps/page')->assertOk()->json('groups');
+        $groups = $t['client']->get('/first-steps/page')->assertOk()->json('groups');
 
         return collect($groups)->flatMap(fn (array $g) => $g['steps'])->pluck('done', 'key')->all();
     }
@@ -32,19 +32,20 @@ class FirstStepsTest extends TestCase
     public function test_conta_nova_abre_na_pagina_ate_o_primeiro_passo(): void
     {
         $t = $this->createTenantWithOwner();
-        $start = $t['client']->get('/api/v1/first-steps')->assertOk()->json();
+        $start = $t['client']->get('/first-steps')->assertOk()->json();
         $this->assertTrue($start['opens']);
         $this->assertSame(0, $start['card']['done']);
         $this->assertCount(3, $start['card']['steps']);
 
         // O celular pode vir do cadastro: marca o passo, e o app continua abrindo na página.
+        $t = $this->createTenantWithOwner();
         User::admin()->where('id', $t['user']->id)->update(['phone' => '+5541999990000']);
-        $phone = $t['client']->get('/api/v1/first-steps')->assertOk()->json();
+        $phone = $t['client']->get('/first-steps')->assertOk()->json();
         $this->assertTrue($phone['opens']);
         $this->assertSame(1, $phone['card']['done']);
 
         $this->matter($t);
-        $matter = $t['client']->get('/api/v1/first-steps')->assertOk()->json();
+        $matter = $t['client']->get('/first-steps')->assertOk()->json();
         $this->assertFalse($matter['opens']);
         $this->assertSame(2, $matter['card']['done']);
         // O último feito, com data conhecida, e os próximos.

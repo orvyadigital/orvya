@@ -253,6 +253,7 @@ class AppleAuthService
     /** `GET /auth/apple/signup`: e-mail e nome da identidade guardada, para a tela do cadastro. */
     public function signupInfo(Request $req): array
     {
+        $this->rate->hit('apple:signup:info:ip:'.$req->ip(), 60, 300);
         $p = $this->pendingSignup($req);
         if (! $p) {
             throw Errors::rule('APPLE_SIGNUP_EXPIRED', self::SIGNUP_EXPIRED);

@@ -39,11 +39,11 @@ class MatterAlerts
         $members = Membership::admin()->where('tenantId', $tenantId)->whereIn('userId', $candidates)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
             ->whereHas('user', static fn ($u) => $u->where('isActive', true))
             ->get(['userId', 'profile', 'isAdmin', 'canAccessFinancial', 'canAccessHonoraries']);
-        $teamId = data_get($matter, 'teamId');
-        $inTeam = Js::truthy($teamId) ? array_flip(TeamMember::query()->where('teamId', $teamId)->whereIn('userId', $candidates)->pluck('userId')->all()) : [];
+        // As duas equipes dão acesso: a da visibilidade (teamId) e a responsável (responsibleTeamId).
+        $teams = TeamMember::query()->whereIn('userId', $candidates)->get(['userId', 'teamId'])->groupBy('userId');
         $userIds = [];
         foreach ($members as $member) {
-            if (Permissions::canViewMatter(MemberCtx::from($member, isset($inTeam[$member->userId]) ? [$teamId] : []), $matter)) {
+            if (Permissions::canViewMatter(MemberCtx::from($member, ($teams[$member->userId] ?? collect())->pluck('teamId')->all()), $matter)) {
                 $userIds[] = $member->userId;
             }
         }

@@ -626,6 +626,7 @@ class GoogleAuthService
     /** @return array{email: string, name: string} */
     public function signupInfo(Request $req): array
     {
+        $this->rate->hit('google:signup:info:ip:'.$req->ip(), 60, 300);
         $p = $this->pendingSignup($req);
         if (! $p) {
             throw Errors::rule('GOOGLE_SIGNUP_EXPIRED', 'A confirmação do Google expirou. Clique em "Continuar com Google" novamente.');

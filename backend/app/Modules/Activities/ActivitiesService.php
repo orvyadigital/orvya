@@ -1001,7 +1001,8 @@ class ActivitiesService
             if ($series->recurrenceUntil) {
                 $limit = $limit->min(self::endOf(ActivityUtils::isoOf($series->recurrenceUntil), $isInstant));
             }
-            $dates = array_values(array_filter(ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $limit), static fn (Carbon $d) => $d->gt($series->lastAt)));
+            // O teto vale por vez, a partir da última criada: o que faltar nasce na próxima execução da rotina diária.
+            $dates = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $limit, $isInstant, after: $series->lastAt);
             if ($dates === []) {
                 return 0;
             }
@@ -1662,8 +1663,8 @@ class ActivitiesService
         $moved = self::shifted($series, $shift);
         $next = $moved['startAt'] ?? $moved['dueDate'];
         $out = [$base->getTimestampMs() => $next];
-        $old = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $series->lastAt, PHP_INT_MAX);
-        $new = ActivityUtils::occurrencesAfter($next, $series->recurrenceRule, $next->copy()->addYears(200), count($old));
+        $old = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $series->lastAt, (bool) $series->startAt, PHP_INT_MAX);
+        $new = ActivityUtils::occurrencesAfter($next, $series->recurrenceRule, $next->copy()->addYears(200), isset($moved['startAt']), count($old));
         foreach ($old as $i => $date) {
             $out[$date->getTimestampMs()] = $new[$i];
         }

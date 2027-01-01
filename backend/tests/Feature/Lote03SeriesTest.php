@@ -9,6 +9,7 @@ use App\Models\ActivitySeries;
 use App\Models\Matter;
 use App\Models\Membership;
 use App\Modules\Activities\ActivityJobsService;
+use App\Modules\Activities\ActivityUtils;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\ApiClient;
@@ -467,5 +468,25 @@ class Lote03SeriesTest extends TestCase
         $this->assertCount(count($rows) + 1, $this->open());
         $this->assertSame($last->seriesId, Activity::admin()->find($old->id)->seriesId);
         $this->assertSame(1, $this->runLater(14));
+    }
+
+    public function test_tarefa_sem_hora_de_segunda_a_sexta_nao_cai_no_fim_de_semana(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $next = array_slice($this->taskSeries($c, $user->id), 1);
+        $this->assertSame([1, 2, 3, 4, 5], collect($next)->map(static fn (Activity $a) => (int) $a->dueDate->format('N'))->unique()->sort()->values()->all());
+        // Com hora, vale o dia em São Paulo: sexta às 22h já é sábado em UTC.
+        $friday = Carbon::parse('2026-12-05T01:00:00Z');
+        $this->assertSame(['2026-12-08 01:00'], array_map(static fn (Carbon $d) => $d->format('Y-m-d H:i'), ActivityUtils::occurrencesAfter($friday, 'WEEKDAYS', $friday->copy()->addDays(3), true)));
+    }
+
+    public function test_serie_sem_fim_continua_depois_de_400_repeticoes(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->office();
+        $this->series($c, $user->id, ['recurrenceRule' => 'DAILY']);
+        $series = ActivitySeries::admin()->where('tenantId', $this->tenantId)->firstOrFail();
+        $series->update(['startAt' => $series->startAt->copy()->subDays(450), 'endAt' => $series->endAt->copy()->subDays(450)]);
+        $this->assertSame(7, $this->runLater(7));
+        $this->assertSame(0, $this->runLater(7));
     }
 }

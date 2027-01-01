@@ -139,15 +139,29 @@ final class PublicationRules
 
     /**
      * Sugestões de uma publicação do escritório, pelo órgão que a expediu (o DJEN informa) e pelo processo dela que a pessoa vê
-     * (o vinculado ou, sem vínculo, o de mesmo número): os feriados que valem na comarca e a contagem do juízo e da classe.
+     * (o vinculado ou, sem vínculo, o de mesmo número; na triagem automática não há pessoa): os feriados que valem na comarca
+     * e a contagem do juízo e da classe.
      *
      * @return list<array<string, mixed>>
      */
     public static function suggestFor(Publication $p, bool $suspension): array
     {
+        $c = self::contextOf($p);
+
+        // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
+        return self::suggestFromText($p->content, $p->publishedAt, $c['holidays'], null, $p->source !== 'DJEN', $suspension, $c['court'], $c['uncertain'], $c['class']);
+    }
+
+    /**
+     * Lugar, juízo e classe da publicação: o que decide os feriados e a contagem do prazo dela, aqui e no Orvya IA.
+     *
+     * @return array{holidays: array<string, true>, uncertain: array<string, string>, court: string, class: string}
+     */
+    private static function contextOf(Publication $p): array
+    {
         $by = Js::truthy($p->matterId) ? 'matterId' : 'cnjNumber';
         $matter = Js::truthy($p->{$by})
-            ? Matter::query()->where($by === 'matterId' ? 'id' : $by, $p->{$by})->where(ActivityUtils::visibleMatterWhere(Ctx::member()))->orderBy('recordNumber')
+            ? Matter::query()->where($by === 'matterId' ? 'id' : $by, $p->{$by})->where(Ctx::get()->member ? ActivityUtils::visibleMatterWhere(Ctx::member()) : static fn ($q) => $q->whereNull('deletedAt'))->orderBy('recordNumber')
                 ->first(['id', 'cnjNumber', 'courtId', 'courtDivision', 'courtBranch', 'courtForum', 'actionType', 'instance'])
             : null;
         // Do ano da publicação em diante: 365 dias úteis cabem em menos de dois anos.
@@ -155,8 +169,45 @@ final class PublicationRules
         $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($matter, $p->cnjNumber, $p->courtUnit, $p->journal));
         $court = implode(' ', array_filter([$p->courtUnit, $matter?->courtDivision, $matter?->courtBranch, $matter?->courtForum], Js::truthy(...)));
 
-        // Só a captura do DJEN traz a data de disponibilização; a importada é tratada como a data da publicação.
-        return self::suggestFromText($p->content, $p->publishedAt, $calendar['holidays'], null, $p->source !== 'DJEN', $suspension, $court, $calendar['uncertain'], (string) $matter?->actionType);
+        return ['holidays' => $calendar['holidays'], 'uncertain' => $calendar['uncertain'], 'court' => $court, 'class' => (string) $matter?->actionType];
+    }
+
+    /** Meia-noite UTC da data da publicação em Brasília; a que já é meia-noite UTC é data pura (importação antiga). */
+    public static function baseDate(Carbon $publishedAt): Carbon
+    {
+        $at = $publishedAt->copy()->utc();
+
+        return Dates::parseISODate(Dates::toISODate($at->format('H:i:s') === '00:00:00' ? $at : $at->subHours(3)));
+    }
+
+    /**
+     * O que decide a contagem de um prazo lido pelo Orvya IA nesta publicação: os feriados do lugar, a matéria criminal (null em
+     * dúvida), se o texto fala em dias úteis e se há réu preso ou Lei Maria da Penha, em que o recesso de 20/12 a 20/01 não
+     * suspende o prazo (CPP, art. 798-A).
+     *
+     * @return array{holidays: array<string, true>, uncertain: array<string, string>, criminal: ?bool, writtenBusiness: bool, noSuspension: bool}
+     */
+    public static function countingOf(Publication $p): array
+    {
+        $c = self::contextOf($p);
+        $s = self::JS_SPACE;
+        [$plain, $court, $class] = array_map(static fn (string $v) => (string) preg_replace("/[$s]+/u", ' ', self::norm($v)), [self::stripHtml((string) $p->content), $c['court'], $c['class']]);
+
+        return ['holidays' => $c['holidays'], 'uncertain' => $c['uncertain'], 'criminal' => self::criminal($plain, $court, $class), 'writtenBusiness' => str_contains($plain, 'dias uteis'), 'noSuspension' => preg_match(self::NO_SUSPENSION, "$court $class $plain") === 1];
+    }
+
+    /**
+     * O mesmo, para um prazo sem publicação, pelo juízo e pela classe do processo.
+     *
+     * @return array{holidays: array<string, true>, uncertain: array<string, string>, criminal: ?bool, writtenBusiness: bool, noSuspension: bool}
+     */
+    public static function countingOfMatter(Matter $m, int $year): array
+    {
+        $calendar = app(HolidaysService::class)->calendar([$year, $year + 1, $year + 2], HolidaysService::placeOf($m));
+        $s = self::JS_SPACE;
+        [$court, $class] = array_map(static fn (string $v) => (string) preg_replace("/[$s]+/u", ' ', self::norm($v)), [implode(' ', array_filter([$m->courtDivision, $m->courtBranch, $m->courtForum], Js::truthy(...))), (string) $m->actionType]);
+
+        return ['holidays' => $calendar['holidays'], 'uncertain' => $calendar['uncertain'], 'criminal' => self::criminal('', $court, $class), 'writtenBusiness' => false, 'noSuspension' => preg_match(self::NO_SUSPENSION, "$court $class") === 1];
     }
 
     /** `str.slice(start, end)` com os índices do JavaScript (unidades UTF-16). */
@@ -288,10 +339,8 @@ final class PublicationRules
         $text = self::stripHtml($content);
         $n = self::norm($text);
         $out = [];
-        // A meia-noite UTC é uma data pura (importação antiga), como a tela a mostra.
-        $at = $publishedAt->copy()->utc();
-        $pubIso = Dates::toISODate($at->format('H:i:s') === '00:00:00' ? $at : $at->subHours(3));
-        $base = Dates::parseISODate($pubIso);
+        $base = self::baseDate($publishedAt);
+        $pubIso = Dates::toISODate($base);
         $todayIso = Dates::toISODate(($today ?? Carbon::now())->copy()->utc()->subHours(3));
         $s = self::JS_SPACE;
         $plain = (string) preg_replace("/[$s]+/u", ' ', $n);

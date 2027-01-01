@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -298,6 +298,8 @@ export default function EnvelopeComposePage() {
   const [recipients, setRecipients] = useState<RecipientDraft[]>(() => [newRecipient()]);
   const [contactNames, setContactNames] = useState<Record<string, string>>({});
   const [soleSigner, setSoleSigner] = useState(false);
+  /** O que havia antes de marcar "Sou o único signatário", para voltar ao desmarcar. */
+  const beforeSole = useRef<{ recipients: RecipientDraft[]; signingOrder: boolean } | null>(null);
   const [signingOrder, setSigningOrder] = useState(false);
   const [subject, setSubject] = useState('');
   const [subjectTouched, setSubjectTouched] = useState(false);
@@ -566,10 +568,15 @@ export default function EnvelopeComposePage() {
   const toggleSoleSigner = (checked: boolean) => {
     touch();
     setSoleSigner(checked);
+    clearErrors('recipients');
     if (checked) {
-      clearErrors('recipients');
+      beforeSole.current = { recipients, signingOrder };
       setSigningOrder(false);
       setRecipients([newRecipient(myself)]);
+    } else if (beforeSole.current) {
+      setSigningOrder(beforeSole.current.signingOrder);
+      setRecipients(beforeSole.current.recipients);
+      beforeSole.current = null;
     }
   };
 

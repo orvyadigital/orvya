@@ -220,7 +220,7 @@ class CalculationSourcesTest extends TestCase
         $this->assertSame(1, $cache->get('a'));
         $cache->set('c', 3);
         $this->assertNull($cache->get('b'));
-        $this->assertSame(2, $cache->size());
+        $this->assertSame([1, 3], [$cache->get('a'), $cache->get('c')]);
         $cache->set('d', 4, -1);
         $this->assertNull($cache->get('d'));
     }
