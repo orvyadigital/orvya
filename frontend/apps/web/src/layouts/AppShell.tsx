@@ -9,10 +9,12 @@ import {
   draftRegistry,
   Icon,
   IconButton,
+  IconSetProvider,
   PageLoading,
   useConfirm,
   useToast,
   useToastPosition,
+  type IconSet,
 } from '@orvya/ui';
 import { BellIcon, PlusIcon, SearchIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
@@ -127,6 +129,12 @@ function SearchMonitorButton() {
   );
 }
 
+/** O "+" do cabeçalho: pontas retas e braços de 2,6, mais grossos que os 1,7 do pacote (01/01/2027, pedido do dono). */
+const HEADER_PLUS: IconSet = {
+  viewBox: '0 0 16 16',
+  paths: { plus: 'M6.7 2h2.6v4.7H14v2.6H9.3V14H6.7V9.3H2V6.7h4.7z' },
+};
+
 /** "Adicionar": processo, busca, atendimento, atividades e contato, já com o processo da página aberta. */
 function AddMenu() {
   const perms = usePerms();
@@ -142,7 +150,9 @@ function AddMenu() {
           title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'}
           disabled={perms.readOnly}
         >
-          <PlusIcon />
+          <IconSetProvider value={HEADER_PLUS}>
+            <PlusIcon />
+          </IconSetProvider>
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
