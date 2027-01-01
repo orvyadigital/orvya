@@ -24,7 +24,7 @@ export const filesGuide = (name: string, icon: ReactNode, access: string[]): Con
       {
         icon: 'paperclip',
         title: 'Como você usa',
-        text: `Escolha arquivos em qualquer campo de anexo e salve no ${name} os documentos do Orvya e os envelopes assinados.`,
+        text: `Anexe arquivos do ${name} e salve nele os documentos e os envelopes assinados.`,
       },
       {
         icon: 'folder',

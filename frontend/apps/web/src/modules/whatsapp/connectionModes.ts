@@ -67,7 +67,7 @@ export const MODE_INTRO: Record<ConnectionMode, ModeIntro> = {
       {
         icon: 'dollar-sign',
         title: 'Custo',
-        text: 'Pelo celular, grátis. Pelo Orvya, a Meta cobra os modelos e as respostas acima do limite grátis do mês.',
+        text: 'Grátis no celular. No Orvya, a Meta cobra modelos e respostas acima do limite grátis.',
       },
     ],
   },
@@ -84,7 +84,7 @@ export const MODE_INTRO: Record<ConnectionMode, ModeIntro> = {
       {
         icon: 'phone',
         title: 'Indicado para',
-        text: 'Quem não pode usar as conexões oficiais. Serve o WhatsApp comum ou o Business.',
+        text: 'Quem não pode usar as conexões oficiais, no WhatsApp comum ou no Business.',
       },
       {
         icon: 'comments',
@@ -120,7 +120,7 @@ export const META_STEPS: Record<'CLOUD' | 'COEXISTENCE', Fact[]> = {
     {
       icon: 'circle-user',
       title: 'Entre na Meta',
-      text: 'Com o Facebook de quem administra a empresa ou, se a janela oferecer, com o WhatsApp Business.',
+      text: 'Com o Facebook de quem administra a empresa ou, se aparecer, o WhatsApp Business.',
     },
     { icon: 'check-circle', title: 'Confirme o acesso', text: 'O Orvya é o nosso aplicativo na Meta.' },
     { icon: 'qrcode', title: 'Leia o código', text: 'No celular, com o WhatsApp Business atualizado.' },

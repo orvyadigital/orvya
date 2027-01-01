@@ -28,7 +28,7 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
     name: 'Google Agenda',
     icon: <GoogleCalendarIcon />,
     hint: 'Somente leitura.',
-    note: 'O Google atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer.',
+    note: 'Os compromissos podem levar algumas horas para aparecer no Google.',
     steps: [
       {
         icon: 'copy',
@@ -104,7 +104,7 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
     name: 'Outlook',
     icon: <OutlookIcon />,
     hint: 'No Outlook na web.',
-    note: 'A Microsoft atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer.',
+    note: 'Os compromissos podem levar algumas horas para aparecer no Outlook.',
     steps: [
       {
         icon: 'external-link',

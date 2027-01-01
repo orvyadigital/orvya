@@ -42,7 +42,7 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     root: 'Meu Drive',
     home: 'Em Meu Drive',
     access: [
-      'O Google pede a permissão para ler todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
+      'O Google pede acesso a todos os arquivos. O Orvya só usa os que você escolher ou salvar.',
     ],
   },
   onedrive: {
@@ -54,7 +54,7 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     root: 'Meus arquivos',
     home: 'Em Meus arquivos',
     access: [
-      'A Microsoft pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
+      'A Microsoft pede acesso a todos os arquivos. O Orvya só usa os que você escolher ou salvar.',
       'Itens de outras pessoas e do SharePoint não aparecem na janela de escolha.',
       'Numa conta de empresa, o administrador do Microsoft 365 pode precisar autorizar o Orvya antes.',
     ],
@@ -70,7 +70,7 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     root: 'Meu Dropbox',
     home: 'No início do seu Dropbox',
     access: [
-      'O Dropbox pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
+      'O Dropbox pede acesso a todos os arquivos. O Orvya só usa os que você escolher ou salvar.',
       'Documentos do Dropbox Paper não aparecem na janela de escolha.',
     ],
   },
@@ -83,7 +83,7 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     root: 'Todos os arquivos',
     home: 'Em Todos os arquivos',
     access: [
-      'O Box pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
+      'O Box pede acesso a todos os arquivos. O Orvya só usa os que você escolher ou salvar.',
       'Numa conta de empresa, o administrador do Box pode precisar autorizar o Orvya antes.',
     ],
   },
