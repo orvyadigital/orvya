@@ -29,7 +29,7 @@ function ServiceCard({ title, children }: { title: string; children: ReactNode }
 /** O logo com o tamanho da linha: dentro de um botão, os ícones seguiriam a escala dele. */
 const Label = ({ logo, name }: { logo: ReactNode; name: string }) => (
   <>
-    <span aria-hidden className="grid shrink-0 place-items-center [&_:is(svg,img)]:size-5!">
+    <span aria-hidden className="grid shrink-0 place-items-center [&_:is(svg,img)]:size-4!">
       {logo}
     </span>
     <span className="min-w-0 truncate">{name}</span>
@@ -105,7 +105,7 @@ function CloudRow({ drive: { service, status, connect, connecting } }: { drive: 
   const { key, name, Icon: Logo } = service;
   return (
     <ServiceRow
-      logo={<Logo size={20} />}
+      logo={<Logo size={16} />}
       name={name}
       label={`Conectar com o ${name}`}
       page={key}
@@ -131,7 +131,7 @@ function WhatsAppCard({ overview }: { overview: NonNullable<ReturnType<typeof us
         return (
           <ServiceRow
             key={key}
-            logo={<BrandIcon file={logo} size={20} />}
+            logo={<BrandIcon file={logo} size={16} />}
             name={name}
             label={`${number ? 'Reconectar' : 'Conectar'} o WhatsApp, ${name}`}
             page="whatsapp"
@@ -225,7 +225,7 @@ function ServicesBlock({
             {CHARGE_PROVIDERS.map(({ key, provider, name, logo }) => (
               <ServiceRow
                 key={key}
-                logo={<BrandIcon file={logo} size={20} className="rounded-[4px]" />}
+                logo={<BrandIcon file={logo} size={16} className="rounded-[3px]" />}
                 name={name}
                 page={key}
                 label={`Conectar com o ${name}`}
