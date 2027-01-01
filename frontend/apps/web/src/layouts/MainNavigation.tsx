@@ -78,8 +78,10 @@ interface NavItem {
 }
 
 /** Item da lista do "Mais": a altura, o ícone e o fundo do item do menu lateral. */
-const overflowItemClass =
-  'text-popover-foreground no-underline aria-[current=page]:bg-accent data-[active=true]:bg-accent';
+const overflowItemClass = 'text-popover-foreground no-underline bg-transparent!';
+/** A linha do "Mais": o link e o alfinete num item só, com o fundo na linha inteira (01/01/2027, pedido do dono). */
+const overflowRowClass =
+  'flex min-w-0 items-center rounded-(--menu-option-radius) has-[[data-active=true]]:bg-accent has-[[data-highlighted]]:bg-(--cw-alpha-2)';
 
 /**
  * As opções da linha ("⋮") tomam o lugar do contador com o mouse em cima, com o foco nelas ou abertas. Com o
@@ -376,7 +378,8 @@ export function MainNavigation() {
     <DropdownMenuItem
       aria-label={`Fixar ${items[key].label} no menu`}
       title={`Fixar ${items[key].label} no menu`}
-      className="size-(--menu-option-height) shrink-0 justify-center p-0!"
+      // Sem fundo próprio: com o mouse em cima ou o foco, só o ícone clareia.
+      className="mr-1 size-(--menu-option-height) shrink-0 justify-center bg-transparent! p-0! data-highlighted:*:opacity-60"
       onSelect={(event) => {
         event.preventDefault();
         void saveNav(pinItem(nav, key));
@@ -408,7 +411,7 @@ export function MainNavigation() {
             }
           >
             {moreKeys.map((key) => (
-              <div key={key} className="flex min-w-0 items-center gap-0.5">
+              <div key={key} className={overflowRowClass}>
                 {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
                 {pinButton(key)}
               </div>
