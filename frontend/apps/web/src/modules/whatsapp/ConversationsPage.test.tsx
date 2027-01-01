@@ -423,10 +423,16 @@ it('sem nenhum número, mostra os dois cartões e cada um abre a própria conex�
   ]);
   fireEvent.click(screen.getByRole('button', { name: 'Conectar WhatsApp Cloud API' }));
   const cloud = await screen.findByRole('dialog', { name: 'WhatsApp Cloud API' });
+  // A primeira etapa apresenta a conexão; a segunda traz os passos da Meta e volta para ela.
+  expect(within(cloud).getByText('Indicado para')).toBeTruthy();
+  expect(within(cloud).getByText('Etapa 1 de 2')).toBeTruthy();
+  fireEvent.click(within(cloud).getByRole('button', { name: 'Continuar' }));
   expect(within(cloud).getByText(/não pode estar em uso/)).toBeTruthy();
+  fireEvent.click(within(cloud).getByRole('button', { name: 'Voltar' }));
   fireEvent.click(within(cloud).getByRole('button', { name: 'Cancelar' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Conectar WhatsApp Business App Coex' }));
   const phone = await screen.findByRole('dialog', { name: 'WhatsApp Business App Coex' });
+  fireEvent.click(within(phone).getByRole('button', { name: 'Continuar' }));
   expect(within(phone).getByText(/leia o código/)).toBeTruthy();
 });
 

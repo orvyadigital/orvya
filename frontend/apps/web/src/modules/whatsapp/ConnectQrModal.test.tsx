@@ -36,6 +36,9 @@ function open(pairing: Partial<QrPairing> = {}) {
       </FeedbackProvider>
     </QueryClientProvider>,
   );
+  // A apresentação da conexão vem antes do aviso.
+  expect(screen.getByText('Indicado para')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
   return { post, del, onConnected };
 }
 const accept = () => {

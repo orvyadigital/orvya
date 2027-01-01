@@ -14,6 +14,7 @@ import {
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type QrPairing } from './api';
+import { IntroBody, IntroTitle, StepMark } from './ConnectIntro';
 
 /** Boas práticas do número por QR Code, no aceite antes de conectar e nas opções do número. */
 const CARE = [
@@ -68,7 +69,10 @@ const PHONE_STEPS = [
   'Toque em Conectar um aparelho e aponte a câmera para o código.',
 ];
 
-/** Conectar por QR Code: primeiro o aviso e o aceite; depois o código, até o celular confirmar. */
+/**
+ * Conectar por QR Code: a apresentação da conexão (menos ao conectar de novo), o aviso com o aceite e o código, até o
+ * celular confirmar.
+ */
 export function ConnectQrModal({
   reconnect,
   onClose,
@@ -80,6 +84,7 @@ export function ConnectQrModal({
   onConnected: (connection: Connection) => void;
 }) {
   const qc = useQueryClient();
+  const [intro, setIntro] = useState(!reconnect);
   const [accepted, setAccepted] = useState(false);
   const [groups, setGroups] = useState(reconnect?.groupsEnabled ?? false);
   const [pairingId, setPairingId] = useState<string | null>(null);
@@ -119,6 +124,26 @@ export function ConnectQrModal({
     onClose();
   };
 
+  if (intro)
+    return (
+      <Modal
+        open
+        size="medium"
+        onClose={close}
+        title={<IntroTitle mode="QR" />}
+        footer={
+          <ModalActions
+            start={<StepMark step={1} total={3} />}
+            onCancel={close}
+            confirmLabel="Continuar"
+            onConfirm={() => setIntro(false)}
+          />
+        }
+      >
+        <IntroBody mode="QR" />
+      </Modal>
+    );
+
   if (!pairing)
     return (
       <Modal
@@ -129,7 +154,9 @@ export function ConnectQrModal({
         title={reconnect ? `Conectar ${reconnect.name} de novo` : 'Conectar por QR Code'}
         footer={
           <ModalActions
-            onCancel={close}
+            start={!reconnect && <StepMark step={2} total={3} />}
+            onCancel={reconnect ? close : () => setIntro(true)}
+            cancelLabel={reconnect ? 'Cancelar' : 'Voltar'}
             cancelDisabled={start.isPending}
             confirmLabel="Gerar QR Code"
             loading={start.isPending}
@@ -176,9 +203,12 @@ export function ConnectQrModal({
             onConfirm={() => start.mutate()}
           />
         ) : (
-          <Button variant="outline" onClick={close}>
-            {failed ? 'Fechar' : 'Cancelar'}
-          </Button>
+          <>
+            {!reconnect && !failed && <StepMark step={3} total={3} />}
+            <Button variant="outline" onClick={close}>
+              {failed ? 'Fechar' : 'Cancelar'}
+            </Button>
+          </>
         )
       }
     >

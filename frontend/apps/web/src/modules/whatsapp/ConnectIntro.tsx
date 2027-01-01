@@ -1,0 +1,139 @@
+import { Icon } from '@orvya/ui';
+import { cn } from '@orvya/ui/lib/utils';
+import type { ConnectionMode } from './api';
+import { MODE_INTRO } from './connectionModes';
+
+/**
+ * Ícones das conexões, todos em verde e sem fundo: o glifo oficial do WhatsApp (centro de marca da Meta) na API e o
+ * balão aberto para o "+" na coexistência e para o código no QR Code (desenhos pedidos pelo dono).
+ */
+export function WhatsAppLogo({ mode, className }: { mode: ConnectionMode; className?: string }) {
+  return (
+    <img
+      src={`/brand/integrations/${MODE_INTRO[mode].logo}.svg`}
+      alt=""
+      className={cn('size-7 shrink-0', className)}
+    />
+  );
+}
+
+/** O título da primeira etapa: o ícone da conexão e o nome dela. */
+export const IntroTitle = ({ mode }: { mode: ConnectionMode }) => (
+  <span className="flex items-center gap-3">
+    <WhatsAppLogo mode={mode} />
+    <span className="min-w-0">{MODE_INTRO[mode].title}</span>
+  </span>
+);
+
+/** Em que etapa da conexão a pessoa está, à esquerda dos botões. */
+export const StepMark = ({ step, total }: { step: number; total: number }) => (
+  <span className="mr-auto text-xs text-muted-foreground">
+    Etapa {step} de {total}
+  </span>
+);
+
+/** Balões de uma conversa: os enviados à direita, em verde. No aparelho do cliente, os lados se invertem. */
+const Bubbles = ({ client }: { client?: boolean }) => (
+  <span className="flex flex-1 flex-col justify-center gap-1.5 p-2">
+    {['w-3/5', 'w-4/5', 'w-1/2'].map((width, n) => (
+      <span
+        key={width}
+        className={cn(
+          'h-2.5 rounded-full',
+          width,
+          (n % 2 === 1) !== !!client ? 'self-end bg-whatsapp/50' : 'self-start bg-muted-foreground/25',
+        )}
+      />
+    ))}
+  </span>
+);
+
+/** O desenho da conexão: o celular, o que o liga e a tela do Orvya. */
+function Scene({ mode }: { mode: ConnectionMode }) {
+  const { phone, link, orvya, label } = MODE_INTRO[mode].scene;
+  const team = mode === 'CLOUD';
+  const caption = 'text-xs font-medium text-muted-foreground';
+  return (
+    <div role="img" aria-label={label} className="rounded-lg bg-primary/5 px-4 py-5">
+      <div aria-hidden className="flex items-start justify-center gap-3">
+        <span className="flex shrink-0 flex-col items-center gap-2">
+          <span className="flex h-28 w-16 flex-col overflow-hidden rounded-xl border-2 border-muted-foreground/40 bg-card">
+            <span className="mx-auto mt-1 h-1 w-5 rounded-full bg-muted-foreground/40" />
+            <Bubbles client={team} />
+          </span>
+          <span className={caption}>{phone}</span>
+        </span>
+        <span className="flex h-28 max-w-24 min-w-10 flex-1 items-center">
+          <span className="h-0 flex-1 border-t-2 border-dashed border-whatsapp/60" />
+          <span className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card text-whatsapp">
+            {link === 'logo' ? (
+              <WhatsAppLogo mode={mode} className="size-5" />
+            ) : (
+              <Icon name={link} className="size-5!" />
+            )}
+          </span>
+          <span className="h-0 flex-1 border-t-2 border-dashed border-whatsapp/60" />
+        </span>
+        <span className="flex w-40 min-w-0 flex-col items-center gap-2">
+          <span className="flex h-28 w-full overflow-hidden rounded-lg border-2 border-muted-foreground/40 bg-card">
+            <span className="flex w-7 shrink-0 justify-center bg-primary pt-2">
+              <img src="/brand/orvya-symbol-white.svg" alt="" className="size-4 object-contain" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              {team && (
+                <span className="flex justify-end gap-1 border-b border-border p-1.5">
+                  {[0, 1, 2].map((n) => (
+                    <span
+                      key={n}
+                      className="grid size-5 place-items-center rounded-full bg-primary/10 text-primary"
+                    >
+                      <Icon name="user" className="size-3!" />
+                    </span>
+                  ))}
+                </span>
+              )}
+              <Bubbles />
+            </span>
+          </span>
+          <span className={caption}>{orvya}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A primeira etapa da janela de conexão (01/01/2027, pedido do dono): o desenho, como funciona, para quem é, como se usa e
+ * quanto custa. Os textos estão em connectionModes.ts.
+ */
+export function IntroBody({ mode }: { mode: ConnectionMode }) {
+  const { lead, facts, risk } = MODE_INTRO[mode];
+  return (
+    <div className="flex flex-col gap-5">
+      <Scene mode={mode} />
+      <p className="m-0 text-base font-medium">{lead}</p>
+      <ul className="m-0 grid list-none gap-4 p-0 text-sm sm:grid-cols-2">
+        {facts.map(({ icon, title, text }) => (
+          <li key={title} className="flex items-start gap-3">
+            <span
+              aria-hidden
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
+            >
+              <Icon name={icon} className="size-4!" />
+            </span>
+            <span className="min-w-0">
+              <strong className="block font-semibold">{title}</strong>
+              <span className="text-muted-foreground">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {risk && (
+        <p className="m-0 flex items-start gap-2 text-sm">
+          <Icon name="exclamation-triangle" className="mt-0.5 size-4! shrink-0 text-warning" aria-hidden />
+          <span className="min-w-0 font-medium">{risk}</span>
+        </p>
+      )}
+    </div>
+  );
+}

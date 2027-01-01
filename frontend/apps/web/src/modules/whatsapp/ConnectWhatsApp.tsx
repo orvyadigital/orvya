@@ -5,7 +5,9 @@ import { Banner, Button, FormStack, Icon, Modal, ModalActions } from '@orvya/ui'
 import { cn } from '@orvya/ui/lib/utils';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { keys, type Connection, type ConnectionMode, type ConnectionsOverview } from './api';
+import { IntroBody, IntroTitle, StepMark, WhatsAppLogo } from './ConnectIntro';
 import { CheckItem, ConnectQrModal, Steps } from './ConnectQrModal';
+import { MODE_INTRO } from './connectionModes';
 import { loadSdk, openSignup } from './embeddedSignup';
 
 /** Vale para as duas formas oficiais de conexão. */
@@ -15,33 +17,15 @@ const COST =
 const COST_WITH_QR =
   'A conexão por QR Code é gratuita e não gera cobrança por mensagem. Nas conexões oficiais, a Meta cobra do escritório os modelos e as respostas acima do limite grátis do mês, enviados pelo Orvya.';
 
-/**
- * Ícones das conexões, todos em verde e sem fundo: o glifo oficial do WhatsApp (centro de marca da Meta) na API e o
- * balão aberto para o "+" na coexistência e para o código no QR Code (desenhos pedidos pelo dono).
- */
-export function WhatsAppLogo({ mode, className }: { mode: ConnectionMode; className?: string }) {
-  return (
-    <img src={`/brand/integrations/${LOGO[mode]}.svg`} alt="" className={cn('size-7 shrink-0', className)} />
-  );
-}
-
-const LOGO: Record<ConnectionMode, string> = {
-  CLOUD: 'whatsapp',
-  COEXISTENCE: 'whatsapp-coexistence',
-  QR: 'whatsapp-qr',
-};
-
 /** As formas de conectar um número: para quem serve e o que muda. */
 const KINDS: {
   mode: ConnectionMode;
-  title: string;
   description: string;
   facts: string[];
   risk?: string;
 }[] = [
   {
     mode: 'CLOUD',
-    title: 'WhatsApp Cloud API',
     description: 'Para um número novo ou que não está em um aplicativo.',
     facts: [
       'Várias pessoas atendem pelo Orvya',
@@ -51,7 +35,6 @@ const KINDS: {
   },
   {
     mode: 'COEXISTENCE',
-    title: 'WhatsApp Business App Coex',
     description: 'Para o número que já está no WhatsApp Business do celular.',
     facts: [
       'O aplicativo do celular continua funcionando',
@@ -61,7 +44,6 @@ const KINDS: {
   },
   {
     mode: 'QR',
-    title: 'WhatsApp por QR Code',
     description: 'Para quem não pode usar as conexões oficiais. Serve o WhatsApp comum ou o Business.',
     facts: [
       'O aplicativo do celular continua funcionando',
@@ -114,7 +96,7 @@ export function ConnectOptions({
                 <div className="flex items-center gap-3">
                   <WhatsAppLogo mode={kind.mode} />
                   <Heading className="m-0 min-w-0 text-base font-semibold text-foreground">
-                    {kind.title}
+                    {MODE_INTRO[kind.mode].title}
                   </Heading>
                 </div>
                 <p className="m-0 mt-3 text-sm text-muted-foreground">{kind.description}</p>
@@ -137,7 +119,7 @@ export function ConnectOptions({
                   <Button
                     variant={kind.risk ? 'outline' : 'default'}
                     className="w-full"
-                    aria-label={`Conectar ${kind.title}`}
+                    aria-label={`Conectar ${MODE_INTRO[kind.mode].title}`}
                     disabled={full || (kind.mode === 'QR' ? !qr : !signup)}
                     onClick={() => setMode(kind.mode)}
                   >
@@ -158,19 +140,25 @@ export function ConnectOptions({
   );
 }
 
-/** Os passos da janela da Meta e o botão que a abre, já na forma escolhida no cartão. */
+/**
+ * Duas etapas, já na forma escolhida: a apresentação da conexão e, depois, os passos da janela da Meta com o botão que a
+ * abre. Ao conectar de novo (`reconnect`), só a segunda.
+ */
 export function ConnectModal({
   mode,
   signup,
+  reconnect = false,
   onClose,
   onConnected,
 }: {
   mode: ConnectionMode;
   signup: NonNullable<ConnectionsOverview['signup']>;
+  reconnect?: boolean;
   onClose: () => void;
   onConnected: (connection: Connection) => void;
 }) {
   const qc = useQueryClient();
+  const [intro, setIntro] = useState(!reconnect);
   const phone = mode === 'COEXISTENCE';
   const steps = [
     // Entrar pelo WhatsApp Business, sem Facebook, só aparece quando a Meta libera (teste fechado) e na coexistência.
@@ -213,17 +201,44 @@ export function ConnectModal({
     waiting?.abort();
     onClose();
   };
+  // Com a janela da Meta aberta, o botão volta a ser "Cancelar", que desiste dela.
+  const canGoBack = !reconnect && !connect.isPending;
+  const back = () => {
+    connect.reset();
+    setIntro(true);
+  };
+  if (intro)
+    return (
+      <Modal
+        open
+        size="medium"
+        onClose={close}
+        title={<IntroTitle mode={mode} />}
+        footer={
+          <ModalActions
+            start={<StepMark step={1} total={2} />}
+            onCancel={close}
+            confirmLabel="Continuar"
+            onConfirm={() => setIntro(false)}
+          />
+        }
+      >
+        <IntroBody mode={mode} />
+      </Modal>
+    );
   return (
     <Modal
       open
       size="medium"
       onClose={close}
       dismissible={!saving}
-      title={KINDS.find((kind) => kind.mode === mode)!.title}
+      title={MODE_INTRO[mode].title}
       description="A conexão é feita em uma janela da Meta. Siga estes passos:"
       footer={
         <ModalActions
-          onCancel={close}
+          start={!reconnect && <StepMark step={2} total={2} />}
+          onCancel={canGoBack ? back : close}
+          cancelLabel={canGoBack ? 'Voltar' : 'Cancelar'}
           cancelDisabled={saving}
           confirmLabel="Continuar na Meta"
           loading={connect.isPending}
@@ -234,7 +249,8 @@ export function ConnectModal({
     >
       <FormStack>
         <Steps label="Passos na janela da Meta" steps={steps} />
-        <p className="m-0 text-xs text-muted-foreground">{COST}</p>
+        {/* Quem passou pela apresentação já viu o custo. */}
+        {reconnect && <p className="m-0 text-xs text-muted-foreground">{COST}</p>}
         {sdk.isError && (
           <Banner
             tone="warning"

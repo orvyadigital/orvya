@@ -32,7 +32,8 @@ import {
 } from './api';
 import { ConnectionModal } from './ConnectionModal';
 import { QrCare, ConnectQrModal } from './ConnectQrModal';
-import { ConnectModal, ConnectOptions, WhatsAppLogo } from './ConnectWhatsApp';
+import { WhatsAppLogo } from './ConnectIntro';
+import { ConnectModal, ConnectOptions } from './ConnectWhatsApp';
 import { CATEGORY_LABEL, NewTemplateModal, TemplateBadge } from './TemplateModal';
 import { useIaName } from '@/modules/captain/brand';
 
@@ -130,6 +131,7 @@ export function WhatsAppSettings() {
         <ConnectModal
           mode={reconnecting.mode}
           signup={signup}
+          reconnect
           onClose={() => setReconnecting(null)}
           onConnected={connected}
         />
