@@ -142,7 +142,7 @@ function WhatsAppCard({ overview }: { overview: NonNullable<ReturnType<typeof us
             key={key}
             logo={<BrandIcon file={logo} size={16} />}
             name={name}
-            label={`${number ? 'Reconectar' : 'Conectar'} o ${key === 'QR' ? 'WhatsApp por ' : ''}${name}`}
+            label={`${number ? 'Reconectar' : 'Conectar'} o ${name}`}
             page="whatsapp"
             connected={number?.status === 'ACTIVE'}
             reconnect={!!number}

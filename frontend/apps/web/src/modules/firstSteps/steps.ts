@@ -26,13 +26,13 @@ export const GROUPS: Record<StepGroup, string> = {
 };
 
 /** Os cards do bloco das conexões. */
-export const SERVICES = { cloud: 'Nuvem', whatsapp: 'WhatsApp', charges: 'Cobranças' };
+export const SERVICES = { cloud: 'Documentos na nuvem', whatsapp: 'Caixa de entrada', charges: 'Cobranças' };
 
 /** As três formas de conectar um número; o que muda em cada uma está em Integrações › WhatsApp. */
 export const WHATSAPP_MODES: { key: ConnectionMode; name: string; logo: string }[] = [
   { key: 'CLOUD', name: 'WhatsApp Cloud API', logo: 'whatsapp.svg' },
   { key: 'COEXISTENCE', name: 'WhatsApp Business App Coex', logo: 'whatsapp-coexistence.svg' },
-  { key: 'QR', name: 'QR Code', logo: 'whatsapp-qr.svg' },
+  { key: 'QR', name: 'WhatsApp QR Code', logo: 'whatsapp-qr.svg' },
 ];
 
 export const CHARGE_PROVIDERS = [
