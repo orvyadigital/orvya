@@ -61,7 +61,7 @@ afterEach(() => {
 it('lembra do celular no card do Chatwoot e abre o modal só no clique', () => {
   show();
   expect(inner().className).toContain('bg-card');
-  expect(inner().className).toContain('rounded-lg');
+  expect(inner().className).toContain('rounded-(--rhea-radius-2xl)');
   // Título, texto em cinza e o rodapé com a ação à esquerda e o "Dispensar" à direita.
   expect(within(reminder()!).getByText('Informe seu celular')).toBeTruthy();
   expect(within(reminder()!).getByText('Para falarmos com você sobre a sua conta.').className).toContain(

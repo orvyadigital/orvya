@@ -51,7 +51,7 @@ export function ContactIdentityCard({
   return (
     <section
       aria-label="Resumo"
-      className="min-w-0 rounded-lg border border-border bg-card text-card-foreground"
+      className="min-w-0 sa-block rounded-lg border border-border bg-card text-card-foreground"
     >
       <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border py-1.5 pr-2 pl-4">
         <Link

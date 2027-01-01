@@ -13,7 +13,7 @@ export const CARD_IMAGE =
 /**
  * Card do fim do menu (teste grátis, lembrete da OAB e Novidades), no desenho dos cards de novidades do Chatwoot: o
  * título numa linha (com reticências), o texto em cinza em até duas linhas, a imagem opcional (`media`) e o rodapé com
- * a ação à esquerda (`action`) e o "Dispensar" à direita (`dismiss`). Branco, com borda clara, 8 px de canto e uma sombra
+ * a ação à esquerda (`action`) e o "Dispensar" à direita (`dismiss`). Branco, com borda clara, os cantos dos menus e uma sombra
  * leve que aumenta no hover; compacto, com 10 px de respiro e 8 px entre o texto, a imagem e o rodapé. Na pilha (`spot`), um card de trás mostra só a borda de cima; o clique nela (ou o botão
  * "Mostrar…", pelo teclado) o traz para a frente (`onFront`, com `true` pelo teclado).
  */
@@ -57,7 +57,7 @@ export function DeckCard({
     >
       <div
         inert={back || leaving || undefined}
-        className="flex h-full w-full flex-col justify-between rounded-lg border bg-card p-2.5 text-card-foreground shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] transition-all duration-200 hover:shadow-[0_1px_3px_0_rgb(0_0_0/0.1),0_1px_2px_-1px_rgb(0_0_0/0.1)]"
+        className="flex h-full w-full flex-col justify-between rounded-(--rhea-radius-2xl) border bg-card p-2.5 text-card-foreground shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] transition-all duration-200 hover:shadow-[0_1px_3px_0_rgb(0_0_0/0.1),0_1px_2px_-1px_rgb(0_0_0/0.1)]"
       >
         <div>
           <p className={cn('m-0 mb-0.5 line-clamp-1 text-sm font-semibold', titleClass)}>{title}</p>
@@ -89,7 +89,7 @@ export function DeckCard({
           data-slot={`${slot}-front`}
           aria-label={`Mostrar: ${title}`}
           onClick={(e) => onFront?.(e.detail === 0)}
-          className="absolute inset-0 cursor-pointer rounded-lg border-0 bg-transparent p-0"
+          className="absolute inset-0 cursor-pointer rounded-(--rhea-radius-2xl) border-0 bg-transparent p-0"
         />
       )}
     </div>

@@ -119,7 +119,7 @@ function Item({ item, contactId }: { item: TimelineItem; contactId: string }) {
     item.dueDate && `vence em ${date(item.dueDate)}`,
   ].filter(Boolean);
   return (
-    <li className="flex min-w-0 gap-3 rounded-lg border border-border bg-card p-4 text-card-foreground">
+    <li className="flex min-w-0 gap-3 sa-block rounded-lg border border-border bg-card p-4 text-card-foreground">
       <span
         aria-hidden
         className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"

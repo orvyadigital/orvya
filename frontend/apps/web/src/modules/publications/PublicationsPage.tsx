@@ -641,7 +641,7 @@ function PublicationListItem({
     <li
       {...rowProps}
       data-menu-open={menuOpen || undefined}
-      className="group/row flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_8%,transparent)]"
+      className="group/row flex min-w-0 cursor-pointer items-start gap-3 rounded-(--rhea-radius-2xl) border border-border bg-card px-4 py-3 shadow-[0_1px_3px_color-mix(in_srgb,var(--foreground)_8%,transparent)]"
       onClick={openFromRow}
     >
       {selection && (

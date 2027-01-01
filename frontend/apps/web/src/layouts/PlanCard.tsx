@@ -106,7 +106,7 @@ export function noticeSummary(title: string, detail?: string) {
 /**
  * Card do plano no fim do menu lateral, no desenho dos cards de novidades do Chatwoot (`DeckCard`): o título na cor do
  * tom (verde no teste, âmbar na assinatura que pede ação), o complemento em cinza e a ação levando ao plano no rodapé.
- * Não tem "Dispensar". No menu recuado vira um ícone de 48 × 36 px, como os itens, com o texto na dica e o mesmo
+ * Não tem "Dispensar". No menu recolhido vira um ícone de 32 px, como os itens, com o texto na dica e o mesmo
  * destino da ação.
  */
 export function PlanCard({
@@ -121,7 +121,7 @@ export function PlanCard({
   const summary = noticeSummary(title, detail);
   const named = action ? `${summary}. ${action.label}` : summary;
   const compactClass = cn(
-    'mx-auto mt-2 mb-3 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border group-data-[collapsible=icon]:flex',
+    'mx-auto mt-2 mb-1 hidden size-8 shrink-0 items-center justify-center rounded-(--rhea-radius) border group-data-[collapsible=icon]:flex',
     style.surface,
     style.icon,
   );
@@ -279,7 +279,7 @@ export function TrialHeaderNotice({ className }: { className?: string }) {
     <div
       data-slot="trial-notice"
       className={cn(
-        'flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-primary/15 bg-primary/5 py-1 pr-1 pl-1.5',
+        'flex h-11 shrink-0 items-center gap-2 rounded-(--rhea-radius) border border-primary/15 bg-primary/5 py-1 pr-1 pl-1.5',
         className,
       )}
     >

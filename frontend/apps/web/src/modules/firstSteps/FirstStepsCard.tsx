@@ -14,7 +14,7 @@ import { useOpenStep } from './useOpenStep';
 const started = new Set<string>();
 
 const ROW =
-  'flex min-h-7 w-full min-w-0 items-center gap-2 rounded-full border-0 bg-transparent px-1.5 text-left text-sm pointer-coarse:min-h-11';
+  'flex min-h-7 w-full min-w-0 items-center gap-2 rounded-(--identity-radius-control) border-0 bg-transparent px-1.5 text-left text-sm pointer-coarse:min-h-11';
 
 /**
  * Primeiros passos no pé do menu lateral: o título, que abre a página, o andamento e três linhas, com os próximos passos e,
@@ -122,7 +122,7 @@ export function FirstStepsCard() {
         <Link
           to={FIRST_STEPS_PATH}
           data-slot="first-steps-compact"
-          className="mx-auto mt-2 mb-1 hidden h-9 w-12 shrink-0 items-center justify-center rounded-sm border border-primary/20 bg-primary/5 text-primary hover:bg-primary/15 group-data-[collapsible=icon]:flex"
+          className="mx-auto mt-2 mb-1 hidden size-8 shrink-0 items-center justify-center rounded-(--rhea-radius) border border-primary/20 bg-primary/5 text-primary hover:bg-primary/15 group-data-[collapsible=icon]:flex"
         >
           <Icon name="tasks" size="lg" aria-hidden />
           <span className="sr-only">Primeiros passos, {progress}</span>

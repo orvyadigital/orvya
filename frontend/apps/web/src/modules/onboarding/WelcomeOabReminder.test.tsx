@@ -62,7 +62,7 @@ afterEach(() => {
 it('lembra de cadastrar a OAB no card do Chatwoot e abre o modal só no clique', () => {
   show();
   expect(inner().className).toContain('bg-card');
-  expect(inner().className).toContain('rounded-lg');
+  expect(inner().className).toContain('rounded-(--rhea-radius-2xl)');
   // Título, texto em cinza e o rodapé com a ação à esquerda e o "Dispensar" à direita.
   expect(within(reminder()!).getByText('Cadastre sua OAB')).toBeTruthy();
   expect(within(reminder()!).getByText('Trazemos os processos em que você atua.').className).toContain(

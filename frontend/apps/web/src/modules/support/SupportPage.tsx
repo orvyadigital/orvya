@@ -214,7 +214,7 @@ export default function SupportPage() {
       <div className="flex max-w-[1100px] flex-col gap-6">
         <section
           aria-labelledby="support-featured"
-          className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-card p-5"
+          className="flex min-w-0 flex-col gap-4 sa-block rounded-lg border border-border bg-card p-5"
         >
           {/* Cabeçalho com o selo de destaque (estrela no azul suave) e uma linha de apoio. */}
           <div className="flex items-center gap-3">
@@ -303,7 +303,7 @@ export default function SupportPage() {
                 target="_blank"
                 rel="noreferrer"
                 aria-label={`${t.title}: ver artigos (abre em outra aba)`}
-                className="group/topic flex h-full flex-col items-start gap-2 rounded-lg border border-border bg-card p-5 text-foreground no-underline transition-colors hover:bg-list-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group/topic flex h-full flex-col items-start gap-2 sa-block rounded-lg border border-border bg-card p-5 text-foreground no-underline transition-colors hover:bg-list-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="mb-1">
                   <HelpTopicIcon name={t.icon} />

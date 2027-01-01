@@ -94,7 +94,7 @@ export function ConnectOptions({
             {kinds.map((kind) => (
               <li
                 key={kind.mode}
-                className="flex flex-col rounded-lg border border-border bg-card p-5 text-left"
+                className="flex flex-col sa-block rounded-lg border border-border bg-card p-5 text-left"
               >
                 <div className="flex items-center gap-3">
                   <WhatsAppLogo mode={kind.mode} />

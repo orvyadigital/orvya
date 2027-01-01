@@ -116,8 +116,8 @@ function LegalBaseCard() {
   return (
     <SettingsSection title={`Base jurídica do ${ia}`}>
       <p className="m-0 text-sm">
-        O {ia} redige e analisa peças seguindo a própria base jurídica, versão {b.version}, de{' '}
-        {b.baseDate}. As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
+        O {ia} redige e analisa peças seguindo a própria base jurídica, versão {b.version}, de {b.baseDate}.
+        As instruções, diretrizes e limites do assistente do escritório valem mais que ela.
       </p>
       <p className="mb-0 text-xs text-muted-foreground">
         Os dados usados nas peças (razão social, signatários, preposto e conta para alvará) ficam em{' '}
@@ -217,12 +217,11 @@ export default function CaptainTab() {
       <div className="flex min-w-0 flex-1 flex-col gap-5">
         {!a.ready && (
           <Banner tone="warning">
-            O {ia} está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do
-            Orvya.
+            O {ia} está indisponível no momento. Tente mais tarde. Se continuar, fale com o suporte do Orvya.
           </Banner>
         )}
         {section === 'features' && (
-          <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-5">
             {a.triagePaused && <TriagePaused />}
             <SettingsSection className="captain-card">
               <FormStack>

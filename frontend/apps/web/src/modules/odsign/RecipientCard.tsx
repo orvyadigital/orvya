@@ -396,7 +396,7 @@ export function RecipientCard({
   return (
     <section
       aria-label={`Destinatário ${index + 1}${value.name ? `: ${value.name}` : ''}`}
-      className="relative flex flex-col gap-4 rounded-lg border border-border bg-card p-5"
+      className="relative flex flex-col gap-4 sa-block rounded-lg border border-border bg-card p-5"
     >
       {onRemove && (
         <IconButton

@@ -117,7 +117,10 @@ export default function ReportsPage() {
     <>
       <PageHeader title="Relatórios" />
       <ReportSelector type={type} reports={reports}>
-        <section aria-labelledby="rp-title" className="min-w-0 rounded-lg border border-border bg-card">
+        <section
+          aria-labelledby="rp-title"
+          className="min-w-0 sa-block rounded-lg border border-border bg-card"
+        >
           {/* O relatório escolhido já aparece destacado na navegação ao lado: o título fica só para leitores de tela. */}
           <h2 id="rp-title" className="sr-only">
             {report.label}

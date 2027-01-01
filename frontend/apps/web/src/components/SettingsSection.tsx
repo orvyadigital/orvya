@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { cn } from '@orvya/ui/lib/utils';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@orvya/ui/shadcn/card';
 
 /**
- * Seção das Configurações e do Meu perfil (31/12/2026): título, explicação e campos soltos na página, com uma linha entre
- * uma seção e outra, sem cartão em volta. `id` é o destino da pesquisa de configurações (`#id` no endereço).
+ * Seção das Configurações e do Meu perfil num cartão, como as do Console admin (01/01/2027, pedido do dono; antes, solta
+ * na página): título, explicação, ação e, no corpo, um campo por linha, com o rótulo à esquerda (`data-fields="rows"`, em
+ * styles/shell.css). `id` é o destino da pesquisa de configurações (`#id` no endereço).
  */
 export function SettingsSection({
   id,
@@ -33,22 +34,24 @@ export function SettingsSection({
       ref={root}
       id={id}
       aria-labelledby={title ? titleId : undefined}
-      className={cn('min-w-0 scroll-mt-20 border-b border-border pb-8 last:border-b-0 last:pb-0', className)}
+      className="min-w-0 scroll-mt-20"
     >
-      {(title || description || action) && (
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            {title && (
-              <h3 id={titleId} className="m-0 text-base text-foreground">
-                {title}
-              </h3>
-            )}
-            {description && <p className="m-0 mt-0.5 text-sm text-muted-foreground">{description}</p>}
-          </div>
-          {action}
-        </div>
-      )}
-      {children}
+      <Card data-fields="rows" className={className}>
+        {(title || description || action) && (
+          <CardHeader className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              {title && (
+                <CardTitle id={titleId} role="heading" aria-level={3}>
+                  {title}
+                </CardTitle>
+              )}
+              {description && <CardDescription>{description}</CardDescription>}
+            </div>
+            {action}
+          </CardHeader>
+        )}
+        <CardContent>{children}</CardContent>
+      </Card>
     </section>
   );
 }

@@ -225,7 +225,7 @@ export function CalendarSettings({ calendar }: { calendar: CalendarKey }) {
   const [open, setOpen] = useState(false);
   const { name, hint } = CALENDARS[calendar];
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    <div className="flex max-w-4xl flex-col gap-5">
       <SettingsSection title="Sua agenda" description={hint}>
         <div className="flex flex-col items-start gap-4">
           <Button onClick={() => setOpen(true)}>Conectar ao {name}</Button>

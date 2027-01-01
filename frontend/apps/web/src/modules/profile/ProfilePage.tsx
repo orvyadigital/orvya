@@ -180,7 +180,7 @@ function IdentificationTab() {
       removePhoto.mutate();
   };
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    <div className="flex max-w-4xl flex-col gap-5">
       <SettingsSection id="perfil" title="Perfil" description="Como a equipe vê você no Orvya.">
         <form onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
           <div className="flex flex-col gap-5">
@@ -833,7 +833,7 @@ function CalendarTab() {
       ? TIMEZONE_OPTIONS
       : [...TIMEZONE_OPTIONS, { value: tz, label: tz }];
   return (
-    <div className="flex max-w-2xl flex-col gap-8">
+    <div className="flex max-w-4xl flex-col gap-5">
       <SettingsSection id="fuso" title="Fuso horário" description="Usado nas datas e horas que você vê.">
         <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
         {/* O título da seção já nomeia o campo: o rótulo fica só para os leitores de tela. */}

@@ -202,7 +202,7 @@ export default function OfficeTab() {
   return (
     <>
       {/* Duas seções: os dados, com o logotipo na primeira linha, e a zona de perigo. */}
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-5">
         <SettingsSection
           id="dados"
           title="Dados do escritório"
@@ -307,8 +307,7 @@ export default function OfficeTab() {
                 if (
                   await confirm({
                     title: 'Limpeza de conta',
-                    message:
-                      `Processos, contatos, atividades, atendimentos, publicações, documentos, envelopes, cálculos, conversas do ${ia} e o financeiro serão excluídos definitivamente. Usuários, equipes, modelos e configurações ficam. Esta ação é irreversível e será registrada na auditoria.`,
+                    message: `Processos, contatos, atividades, atendimentos, publicações, documentos, envelopes, cálculos, conversas do ${ia} e o financeiro serão excluídos definitivamente. Usuários, equipes, modelos e configurações ficam. Esta ação é irreversível e será registrada na auditoria.`,
                     warning:
                       'Recomendamos exportar seus dados antes de continuar. As cobranças no provedor e os envelopes no ODSign continuam lá, e as cobranças voltam a aparecer enquanto a conta financeira estiver conectada.',
                     typeToConfirm: o!.name,

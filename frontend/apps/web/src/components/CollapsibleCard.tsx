@@ -29,7 +29,7 @@ export function CollapsibleCard({
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <section
         aria-label={title}
-        className="min-w-0 rounded-lg border border-border bg-card p-4 text-card-foreground"
+        className="min-w-0 sa-block rounded-lg border border-border bg-card p-4 text-card-foreground"
       >
         <header className="flex min-w-0 items-center justify-between gap-2">
           <h2 className="m-0 min-w-0 text-sm font-semibold">
