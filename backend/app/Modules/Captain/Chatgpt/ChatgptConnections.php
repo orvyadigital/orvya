@@ -212,7 +212,7 @@ class ChatgptConnections
             $creds = $this->platform->credentials(true);
             try {
                 if ($creds) {
-                    Http::asForm()->timeout(8)->withOptions(['allow_redirects' => false])->withBasicAuth(rawurlencode($creds['clientId']), rawurlencode($creds['clientSecret']))
+                    Http::asForm()->timeout(8)->withOptions(['allow_redirects' => false])
                         ->post((string) config('orvya.chatgpt.revoke_url'), ['token' => Crypto::decrypt($c->refreshTokenEnc), 'token_type_hint' => 'refresh_token', 'client_id' => $creds['clientId']]);
                 }
             } catch (Throwable) {

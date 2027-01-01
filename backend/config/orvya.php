@@ -135,7 +135,6 @@ return [
     // Integrações › ChatGPT; os endereços só mudam no ambiente de teste, para o simulador.
     'chatgpt' => [
         'client_id' => env('CHATGPT_CLIENT_ID') ?: null,
-        'client_secret' => env('CHATGPT_CLIENT_SECRET') ?: null,
         'issuer' => env('CHATGPT_ISSUER') ?: 'https://auth.openai.com',
         'auth_url' => env('CHATGPT_AUTH_URL') ?: 'https://auth.openai.com/api/accounts/authorize',
         'token_url' => env('CHATGPT_TOKEN_URL') ?: 'https://auth.openai.com/api/accounts/oauth/token',

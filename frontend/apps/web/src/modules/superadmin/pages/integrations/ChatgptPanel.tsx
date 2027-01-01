@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Banner, DescriptionList, FormModal } from '@orvya/ui';
+import { Banner, DescriptionList, Field, FormModal, TextInput } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { ClientCredentialsFields } from './ClientCredentialsFields';
 import { PersonalAppPanel, personalAppPath, type PersonalApp } from './PersonalAppPanel';
 import { useIntegrationMutation } from './shared';
 
@@ -22,7 +21,7 @@ export const ChatgptPanel = () => (
         >
           Pedir acesso
         </a>
-        . Ligue só depois de receber as credenciais.
+        . Informe o Client ID que ela entregar.
       </Banner>
     }
     removal="O ChatGPT deixa de aparecer nos escritórios e quem o usava volta ao Orvya IA. As contas conectadas voltam se as mesmas credenciais forem configuradas de novo."
@@ -32,15 +31,11 @@ export const ChatgptPanel = () => (
 
 function ChatgptModal({ current, onClose }: { current: PersonalApp; onClose: () => void }) {
   const [clientId, setClientId] = useState(current.clientId ?? '');
-  const [clientSecret, setSecret] = useState('');
-  const m = useIntegrationMutation(
-    () =>
-      api.put(personalAppPath('chatgpt'), {
-        clientId: clientId.trim(),
-        clientSecret: clientSecret.trim() || null,
-      }),
-    { loading: 'Salvando o ChatGPT…', success: 'ChatGPT salvo.', onDone: onClose },
-  );
+  const m = useIntegrationMutation(() => api.put(personalAppPath('chatgpt'), { clientId: clientId.trim() }), {
+    loading: 'Salvando o ChatGPT…',
+    success: 'ChatGPT salvo.',
+    onDone: onClose,
+  });
   const idOk = /^oaiapp_[\w-]+$/.test(clientId.trim());
   return (
     <FormModal
@@ -50,24 +45,28 @@ function ChatgptModal({ current, onClose }: { current: PersonalApp; onClose: () 
       confirmLabel="Salvar"
       loading={m.isPending}
       onConfirm={() => m.mutate()}
-      disabled={!idOk || (!current.secretMasked && !clientSecret.trim())}
+      disabled={!idOk}
     >
       <p className="muted m-0">
-        Use as credenciais que a OpenAI entregar ao aprovar o aplicativo e cadastre lá o endereço abaixo.
-        Salvar não liga a integração.
+        Use o Client ID que a OpenAI entregar ao aprovar o aplicativo e cadastre lá o endereço abaixo.
       </p>
       <DescriptionList
         items={[['URI de redirecionamento', <code className="break-all">{current.redirectUri}</code>]]}
       />
-      <ClientCredentialsFields
-        idPrefix="cg"
-        clientId={clientId}
-        onClientId={setClientId}
-        invalidId={!idOk ? 'O Client ID começa com oaiapp_.' : null}
-        secret={clientSecret}
-        onSecret={setSecret}
-        secretSaved={!!current.secretMasked}
-      />
+      <Field
+        label="Client ID"
+        required
+        htmlFor="cg-id"
+        error={clientId && !idOk ? 'O Client ID começa com oaiapp_.' : null}
+      >
+        <TextInput
+          id="cg-id"
+          autoComplete="off"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          invalid={!!clientId && !idOk}
+        />
+      </Field>
     </FormModal>
   );
 }

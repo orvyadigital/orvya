@@ -70,7 +70,6 @@ x-php-env: &php-env
   BOX_CLIENT_ID: ${BOX_CLIENT_ID:-}
   BOX_CLIENT_SECRET: ${BOX_CLIENT_SECRET:-}
   CHATGPT_CLIENT_ID: ${CHATGPT_CLIENT_ID:-}
-  CHATGPT_CLIENT_SECRET: ${CHATGPT_CLIENT_SECRET:-}
   # GitHub (Super Admin › Repositório): em branco, vale o token salvo no painel.
   GITHUB_TOKEN: ${GITHUB_TOKEN:-}
   # Orvya IA: a chave de API do Claude. Em branco, vale a que estiver salva em Super Admin › Orvya IA › Configurações.

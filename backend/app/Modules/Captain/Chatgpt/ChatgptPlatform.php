@@ -10,8 +10,8 @@ use Throwable;
 
 /**
  * Aplicativo do Orvya na OpenAI para "Entrar com o ChatGPT". A OpenAI só libera o uso do plano da pessoa em serviço
- * hospedado para aplicativos aprovados por ela: sem as credenciais (variáveis CHATGPT_* ou painel) e sem ligar em Super
- * Admin › Integrações › ChatGPT, nada disto aparece nos escritórios.
+ * hospedado para aplicativos aprovados por ela: sem o Client ID (variável CHATGPT_CLIENT_ID ou painel), nada disto aparece
+ * nos escritórios. O aplicativo é público (PKCE): não há segredo.
  */
 class ChatgptPlatform extends PersonalAppSettings
 {
@@ -30,22 +30,35 @@ class ChatgptPlatform extends PersonalAppSettings
 
     protected const NOT_CONFIGURED = 'CHATGPT_NOT_CONFIGURED';
 
+    /** Sem segredo: o aplicativo é público (PKCE), e o Client ID basta. */
+    protected const SECRETS = [];
+
+    /** @return array<string, string>|null null: sem Client ID, o ChatGPT não aparece nos escritórios */
+    public function credentials(bool $evenOff = false): ?array
+    {
+        $s = $this->settings->get(self::SETTING_KEY);
+        $id = self::fromEnv() ? (string) config('orvya.chatgpt.client_id') : (is_array($s) ? (string) ($s['clientId'] ?? '') : '');
+
+        return $id === '' ? null : ['clientId' => $id];
+    }
+
     /** @return array<string, mixed> */
     public function view(): array
     {
-        return parent::view() + ['scopes' => explode(' ', self::SCOPES)];
+        $v = parent::view();
+
+        return ['enabled' => $v['active']] + $v + ['scopes' => explode(' ', self::SCOPES)];
     }
 
-    /** @param array{clientId: string, clientSecret?: ?string} $input */
+    /** @param array{clientId: string} $input */
     public function save(array $input): array
     {
-        [$cur, $typed] = $this->begin($input, ['clientSecret' => 'Informe o Client Secret.']);
+        [$cur] = $this->begin($input, []);
 
-        // Salvar não liga: o interruptor do painel é uma decisão à parte, depois da aprovação da OpenAI.
-        return $this->store($cur, $typed, (bool) ($cur['enabled'] ?? false), $input, []);
+        return $this->store($cur, [], true, $input, []);
     }
 
-    /** Troca de um código inventado: `invalid_grant` prova que a OpenAI aceitou o cliente e o segredo. */
+    /** Troca de um código inventado: `invalid_grant` prova que a OpenAI aceitou o Client ID. */
     protected function check(array $creds): array
     {
         try {
@@ -56,13 +69,13 @@ class ChatgptPlatform extends PersonalAppSettings
 
         return match (self::errorCode($r)) {
             'invalid_grant' => ['ok' => true],
-            'invalid_client', 'unauthorized_client' => ['ok' => false, 'error' => 'Client ID ou Client Secret incorretos.'],
+            'invalid_client', 'unauthorized_client' => ['ok' => false, 'error' => 'Client ID incorreto.'],
             default => ['ok' => false, 'error' => 'Resposta inesperada da OpenAI.'],
         };
     }
 
     /**
-     * Pedido ao endereço de tokens, com o aplicativo identificado por HTTP Basic.
+     * Pedido ao endereço de tokens. O aplicativo é público: vai o Client ID no corpo, sem HTTP Basic.
      *
      * @param  array<string, string>  $c
      * @param  array<string, string>  $body
@@ -70,7 +83,6 @@ class ChatgptPlatform extends PersonalAppSettings
     public function tokenRequest(array $c, array $body): Response
     {
         return Http::asForm()->acceptJson()->timeout(15)->withOptions(['allow_redirects' => false])
-            ->withBasicAuth(rawurlencode($c['clientId']), rawurlencode($c['clientSecret']))
             ->post((string) config('orvya.chatgpt.token_url'), ['client_id' => $c['clientId']] + $body);
     }
 }

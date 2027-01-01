@@ -182,7 +182,7 @@ abstract class PersonalAppSettings
             'active' => $this->enabled(),
             ...array_map(static fn (string $k) => $env ? config('orvya.'.static::CONFIG.".$k") : null, static::PLAIN),
             ...($env ? [] : array_intersect_key($s, static::PLAIN)),
-            'secretMasked' => $this->masked('clientSecret', 'Definido por variável de ambiente'),
+            ...(static::SECRETS ? ['secretMasked' => $this->masked('clientSecret', 'Definido por variável de ambiente')] : []),
             'redirectUri' => self::redirectUri(),
             'lastTest' => $this->settings->get(static::SETTING_KEY.'.lastTest'),
             'connections' => $this->connections(),

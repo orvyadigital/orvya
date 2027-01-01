@@ -24,5 +24,5 @@ responde passa a ser o ChatGPT, com o nome e o símbolo dele no lugar dos do Orv
 ## Configurar (Super Admin › Integrações › ChatGPT)
 
 A OpenAI só libera o uso do plano da pessoa em serviço hospedado para aplicativos que ela aprovou, e o logo do ChatGPT também
-depende de autorização dela. Peça o acesso, cadastre lá o endereço de volta mostrado no painel, informe as credenciais e só
-então ligue. As variáveis `CHATGPT_*` valem mais que o painel.
+depende de autorização dela. Informe o Client ID do aplicativo aprovado e cadastre lá o endereço de volta mostrado no painel. O aplicativo é público
+(PKCE): não há segredo. A variável `CHATGPT_CLIENT_ID` vale mais que o painel.

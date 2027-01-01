@@ -52,7 +52,7 @@ class ChatgptTest extends TestCase
         parent::setUp();
         $this->llm = new FakeOfficeLlm;
         $this->app->instance(OfficeLlm::class, $this->llm);
-        config(['orvya.captain.anthropic_key' => 'sk-ant-plataforma-'.str_repeat('x', 20), 'orvya.chatgpt.client_id' => 'oaiapp_teste', 'orvya.chatgpt.client_secret' => 'segredo']);
+        config(['orvya.captain.anthropic_key' => 'sk-ant-plataforma-'.str_repeat('x', 20), 'orvya.chatgpt.client_id' => 'oaiapp_teste']);
         $this->createSuperAdmin()['client']->put('/superadmin/captain/offices/policy', ['enabled' => true])->assertOk();
         Http::preventStrayRequests();
         Http::fake(function (Request $r) {
@@ -97,7 +97,7 @@ class ChatgptTest extends TestCase
     }
 
     /** @return list<array<string, mixed>> */
-    private static function call(string $name, string $arguments): array
+    private static function toolCall(string $name, string $arguments): array
     {
         return [
             ['type' => 'response.output_item.done', 'output_index' => 0, 'item' => ['type' => 'function_call', 'call_id' => 'call_1', 'namespace' => 'orvya', 'name' => $name, 'arguments' => $arguments]],
@@ -243,7 +243,7 @@ class ChatgptTest extends TestCase
         $o['client']->get('/chatgpt/models')->assertOk()->assertJsonPath('model', 'gpt-a')->assertJsonCount(2, 'models');
         $o['client']->put('/chatgpt/model', ['model' => 'gpt-oculto'])->assertStatus(422);
         $o['client']->put('/chatgpt/model', ['model' => 'gpt-b'])->assertOk()->assertJsonPath('model', 'gpt-b');
-        $o['client']->delete('/chatgpt/connection')->assertOk()->assertJson(['connected' => false]);
+        $o['client']->del('/chatgpt/connection')->assertOk()->assertJson(['connected' => false]);
         $this->assertSame(0, ChatgptConnection::admin()->where('tenantId', $o['tenant']->id)->count());
     }
 
@@ -254,7 +254,7 @@ class ChatgptTest extends TestCase
             ['name' => 'web_search', 'description' => 'Busca', 'schema' => [], 'server' => ['type' => 'web_search']],
         ];
         $question = [['role' => 'user', 'content' => 'O que tenho hoje?']];
-        $this->answers = [[200, self::call('ver_agenda', '{"dia":"hoje"}')], [200, self::text('Uma audiência.')]];
+        $this->answers = [[200, self::toolCall('ver_agenda', '{"dia":"hoje"}')], [200, self::text('Uma audiência.')]];
         $events = [];
         $token = static fn (?string $failed = null) => 'acesso';
         $r = app(ChatgptLlm::class)->run($token, 'gpt-a', 'Instruções', $question, $tools, static fn (string $name, array $input) => ['dia' => $input['dia']], static function (string $type, array $data) use (&$events) {
@@ -267,7 +267,7 @@ class ChatgptTest extends TestCase
         $this->assertSame('{"dia":"hoje"}', $body['input'][1]['arguments']);
 
         // A pausa guarda a conversa no formato do outro motor.
-        $this->answers = [[200, self::call('ver_agenda', '{}')]];
+        $this->answers = [[200, self::toolCall('ver_agenda', '{}')]];
         $r = app(ChatgptLlm::class)->run($token, 'gpt-a', 'Instruções', $question, $tools, static fn () => throw new ToolApprovalRequired('Criar tarefa'));
         $this->assertTrue($r['paused']);
         $this->assertSame(['call_1', 'Criar tarefa'], [$r['pending'][0]['id'], $r['pending'][0]['summary']]);
@@ -288,7 +288,7 @@ class ChatgptTest extends TestCase
     public function test_resposta_cortada_nao_executa_a_ferramenta_pela_metade(): void
     {
         $cut = ['type' => 'response.incomplete', 'response' => ['usage' => []]];
-        $this->answers = [[200, [self::call('ver_agenda', '{"dia":"ho')[0], $cut]]];
+        $this->answers = [[200, [self::toolCall('ver_agenda', '{"dia":"ho')[0], $cut]]];
         $this->expectException(OfficeLlmException::class);
         app(ChatgptLlm::class)->run(static fn (?string $failed = null) => 'acesso', 'gpt-a', 'Instruções', [['role' => 'user', 'content' => 'Oi']],
             [['name' => 'ver_agenda', 'description' => 'Agenda', 'schema' => []]], fn () => $this->fail('A ferramenta não podia rodar.'));

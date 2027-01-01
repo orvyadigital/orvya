@@ -21,7 +21,6 @@ class ChatgptAdminController extends PersonalAppAdminController
     {
         return $this->platform->save($this->body(Z::object([
             'clientId' => Z::string()->trim()->max(200)->regex('/^oaiapp_[\w-]+$/D', 'O Client ID começa com oaiapp_.'),
-            'clientSecret' => Z::string()->trim()->max(300)->optional()->nullable(),
         ])));
     }
 }
