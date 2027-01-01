@@ -21,7 +21,7 @@ O painel grava o pedido, e o agente do servidor (`scripts/deploy-agent.sh`) faz 
 
 Se falhar antes da etapa 4, nada muda no ar. Depois dela, o agente volta sozinho às imagens da versão anterior. Nos dois casos, marca o pedido como falho. O log aparece no painel.
 
-O agente é instalado uma vez, na pasta da instalação, com `sudo scripts/install-host-agents.sh`. O mesmo comando instala o agente que troca o nome do host e o DNS por Super Admin › Configurações.
+O agente é instalado uma vez, na pasta da instalação, com `sudo scripts/install-host-agents.sh`. O mesmo comando instala o agente que troca o nome do host e o DNS por Super Admin › Configurações. Rode-o de novo, depois da publicação, quando a versão mudar um dos agentes (`scripts/deploy-agent.sh`, `scripts/host-agent.sh`) ou as pastas deles: as de situação são só do root, e o painel só escreve na de pedidos.
 
 ## Conferir depois
 

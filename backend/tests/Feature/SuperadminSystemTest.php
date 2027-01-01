@@ -256,12 +256,16 @@ class SuperadminSystemTest extends TestCase
         $this->assertSame(200, $ok->status(), $ok->getContent());
         $id = $ok->json('id');
         $this->assertSame("op=hostname\nvalue=app.exemplo.com.br\n", file_get_contents("{$this->bridge}/host/requests/$id.req"));
+        // A pasta da situação é só do agente: o painel não escreve nela.
+        $this->assertFileExists("{$this->bridge}/host/requests/$id.meta");
+        $this->assertSame([], glob("{$this->bridge}/host/status/*"));
         $this->assertSame('HOST_CHANGE_IN_PROGRESS', $c->post('/superadmin/system/vps/dns', ['servers' => ['1.1.1.1']])->json('error.code'));
         $req = $c->get('/superadmin/system/vps')->json('requests.0');
         $this->assertSame(['hostname', 'pending', 'app.exemplo.com.br'], [$req['op'], $req['status'], $req['value']]);
 
         // O agente atende: o próximo pedido passa.
         File::move("{$this->bridge}/host/requests/$id.req", "{$this->bridge}/host/$id.done");
+        File::ensureDirectoryExists("{$this->bridge}/host/status");
         File::put("{$this->bridge}/host/status/$id.status", "success\n");
         $this->assertSame(200, $c->post('/superadmin/system/vps/dns', ['servers' => ['1.1.1.1', '', '2606:4700:4700::1111']])->status());
     }

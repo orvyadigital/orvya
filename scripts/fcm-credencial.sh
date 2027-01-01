@@ -4,15 +4,21 @@
 #
 #   scripts/fcm-credencial.sh /caminho/lunar-subject-505108-f6-xxxx.json
 #
-# Grava FCM_PROJECT_ID, FCM_CLIENT_EMAIL e FCM_PRIVATE_KEY no .env (cópia anterior em .env.bak-fcm-<data>), apaga o JSON
-# depois de instalado e confere a autorização no Google sem enviar push.
+# Grava FCM_PROJECT_ID, FCM_CLIENT_EMAIL e FCM_PRIVATE_KEY no .env, apaga o JSON depois de instalado e
+# confere a autorização no Google sem enviar push.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 json="${1:?Informe o caminho do JSON da conta de serviço}"
 [ -f "$json" ] || { echo "Arquivo não encontrado: $json" >&2; exit 1; }
 
-cp -p .env ".env.bak-fcm-$(date -u +%Y%m%dT%H%M%SZ)"
+# A cópia do .env só existe durante a gravação, em memória: devolve o arquivo se ela falhar e some ao terminar ou em erro.
+copia=$(mktemp -d /run/fcm-credencial.XXXXXX)
+gravando=
+trap '[ -z "$gravando" ] || cp -p "$copia/env" .env; rm -rf -- "$copia"' EXIT
+trap 'exit 1' HUP INT TERM
+cp -p .env "$copia/env"
+gravando=1
 python3 -I - "$json" .env <<'PY'
 import json, sys
 src, env = sys.argv[1], sys.argv[2]
@@ -29,6 +35,8 @@ lines += ["", "# Push do app Android (FCM HTTP v1), instalado por scripts/fcm-cr
 open(env, "w").write("\n".join(lines) + "\n")
 print("Credencial de", vals["FCM_CLIENT_EMAIL"], "gravada no .env")
 PY
+gravando=
+rm -rf -- "$copia"
 chmod 600 .env
 shred -u "$json" 2>/dev/null || rm -f "$json"
 

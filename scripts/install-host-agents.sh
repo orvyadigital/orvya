@@ -11,9 +11,12 @@ BRIDGE="$ROOT/storage/host-bridge"
 command -v docker > /dev/null || { echo "Docker não encontrado."; exit 1; }
 
 chmod +x "$ROOT/scripts/deploy-agent.sh" "$ROOT/scripts/host-agent.sh"
-mkdir -p "$BRIDGE/deploy/requests/done" "$BRIDGE/deploy/status" "$BRIDGE/host/requests/done" "$BRIDGE/host/status"
-# www-data (uid 33) do contêiner grava os pedidos; o agente (root) grava situação e log.
-chown 33:33 "$BRIDGE/deploy/requests" "$BRIDGE/deploy/status" "$BRIDGE/host/requests" "$BRIDGE/host/status"
+mkdir -p "$BRIDGE/deploy/requests" "$BRIDGE/deploy/status" "$BRIDGE/deploy/done" "$BRIDGE/host/requests" "$BRIDGE/host/status" "$BRIDGE/host/done"
+# www-data (uid 33) do contêiner só grava os pedidos; situação, log e pedidos atendidos são do agente (root).
+chown 33:33 "$BRIDGE/deploy/requests" "$BRIDGE/host/requests"
+chown root:root "$BRIDGE/deploy/status" "$BRIDGE/deploy/done" "$BRIDGE/host/status" "$BRIDGE/host/done"
+chmod 755 "$BRIDGE/deploy/status" "$BRIDGE/host/status"
+chmod 700 "$BRIDGE/deploy/done" "$BRIDGE/host/done"
 
 cat > /etc/systemd/system/orvya-deploy.service <<UNIT
 [Unit]

@@ -16,11 +16,26 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="$ROOT/storage/host-bridge/host"
 REQ="$DIR/requests"
 ST="$DIR/status"
+DONE="$DIR/done"
 BK="$DIR/backup"
 ETC="${HOST_AGENT_ETC:-/etc}"
 DRY="${HOST_AGENT_DRY_RUN:-0}"
 
-mkdir -p "$REQ/done" "$ST" "$BK"
+mkdir -p "$REQ" "$BK"
+# A pasta dos pedidos é da aplicação: um link simbólico ali faria este script, que é root, ler ou gravar em qualquer arquivo.
+# Situação, log e pedidos atendidos ficam em pastas só do root, e o pedido é levado para lá (o próprio link, nunca o destino
+# dele) antes de ser aberto.
+for own in "$ST" "$DONE"; do
+    [[ -L "$own" ]] && { echo "Pasta inesperada: $own é um link."; exit 1; }
+    mkdir -p "$own"
+    # O que a aplicação deixou ali quando a pasta ainda era dela: só arquivo comum fica.
+    [[ "$(stat -c %u "$own")" == "$(id -u)" ]] || { chown "$(id -u):$(id -g)" "$own"; find "$own" -mindepth 1 ! -type f -delete; }
+    chmod go-w "$own"
+done
+take() { # take <pedido>: leva à pasta do root e diz se é um arquivo comum
+    mv -fT -- "$1" "$DONE/$(basename "$1")" 2>/dev/null || { rm -rf -- "$1"; return 1; }
+    [[ -f "$DONE/$(basename "$1")" && ! -L "$DONE/$(basename "$1")" ]] || { rm -rf -- "${DONE:?}/$(basename "$1")"; return 1; }
+}
 exec 9>"$DIR/.lock"
 flock -n 9 || exit 0
 
@@ -172,13 +187,17 @@ for req in "$REQ"/*.req; do
     ID="$(basename "$req" .req)"
     log="$ST/$ID.log"
     status="$ST/$ID.status"
-    if [[ ! "$ID" =~ ^[0-9]{1,20}$ ]]; then mv -f "$req" "$REQ/done/"; continue; fi
+    if [[ ! "$ID" =~ ^[0-9]{1,20}$ ]]; then rm -rf -- "$req"; continue; fi
+    # A situação vem antes: sem ela e sem o pedido na pasta, o painel daria a mudança por perdida.
+    echo running > "$status"
+    chmod 644 "$status"
+    take "$req" || { echo failed > "$status"; continue; }
+    req="$DONE/$ID.req"
 
     op="$(sed -n 's/^op=//p' "$req" | head -1)"
     value="$(sed -n 's/^value=//p' "$req" | head -1)"
     : > "$log"
-    echo running > "$status"
-    chmod 644 "$log" "$status"
+    chmod 644 "$log"
 
     case "$op" in
         hostname)
@@ -190,7 +209,6 @@ for req in "$REQ"/*.req; do
     esac
     if [[ ${rc:-1} -eq 0 ]]; then step "Concluído." >> "$log"; echo success > "$status"; else step "Falhou; nada mais foi alterado." >> "$log"; echo failed > "$status"; fi
     rm -rf -- "${BK:?}/$ID"
-    mv -f "$req" "$REQ/done/"
 done
 write_state
 exit 0

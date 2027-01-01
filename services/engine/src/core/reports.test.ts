@@ -39,3 +39,16 @@ it('não cria uma folha de rodapé nos relatórios existentes', async () => {
   const pdf = await PDFDocument.load(await buildPdf({ title: 'Relatório', blocks: [{ kind: 'text', text: 'Conteúdo do relatório.' }] }));
   expect(pdf.getPageCount()).toBe(1);
 });
+
+it('registro maior que uma página continua nas seguintes, sem perder texto', async () => {
+  const note = Array.from({ length: 3000 }, (_, i) => `palavra${i}`).join(' ');
+  const table = (text: string): PdfBlock => ({
+    kind: 'table',
+    columns: [{ header: 'Data', width: 2 }, { header: 'Autor', width: 2 }, { header: 'Registro', width: 7 }],
+    rows: [['01/12/2026, 10:00', 'Ana', text], ['02/12/2026, 10:00', 'Ana', 'Registro curto.']],
+  });
+  const pages = async (text: string) => (await PDFDocument.load(await buildPdf({ title: 'Atendimento', blocks: [table(text)] }))).getPageCount();
+  expect(await pages(note)).toBeGreaterThan(3);
+  // Sem nenhum espaço onde cortar, também termina.
+  expect(await pages('x'.repeat(5_000))).toBe(2);
+}, 30_000);

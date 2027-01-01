@@ -14,6 +14,9 @@ export type PdfBlock =
   | { kind: 'spacer' }
   | { kind: 'pageBreak' };
 
+/** Mais do que cabe numa página inteira: para saber se a linha passa dela, basta medir até aqui. */
+const PAGE_CHARS = 20_000;
+
 /** Altura do logo no cabeçalho e espaço até o título, como no cabeçalho anterior (texto de 16 pt). */
 const LOGO_HEIGHT = 18;
 const HEADER_GAP = 15;
@@ -100,10 +103,35 @@ export function buildPdf(opts: { title: string; subtitle?: string; office?: stri
         case 'table': {
           const total = b.columns.reduce((a, c) => a + c.width, 0);
           const ws = b.columns.map((c) => (c.width / total) * width);
+          const bottom = doc.page.height - 60;
+          /** Tamanho do trecho que cabe na altura, sem cortar palavra (a fonte da linha já está escolhida). */
+          const fitting = (text: string, cellWidth: number, room: number) => {
+            const fits = (size: number) => doc.heightOfString(text.slice(0, size), { width: cellWidth }) <= room;
+            let low = 0;
+            let high = 1024;
+            while (high < text.length && fits(high)) [low, high] = [high, high * 2];
+            if (high >= text.length && fits(text.length)) return text.length;
+            high = Math.min(high, text.length);
+            while (high - low > 1) {
+              const middle = Math.floor((low + high) / 2);
+              if (fits(middle)) low = middle;
+              else high = middle;
+            }
+            const space = text.slice(0, low).search(/\s\S*$/);
+            return space > 0 ? space + 1 : Math.max(low, 1);
+          };
           const drawRow = (cells: string[], header: boolean) => {
             const y = doc.y;
-            const h = Math.max(...cells.map((t, i) => doc.font(header ? F.medium : F.regular).fontSize(header ? 8 : 9).heightOfString(t || ' ', { width: ws[i] - 8 }))) + 8;
-            if (y + h > doc.page.height - 60) {
+            const h = Math.max(...cells.map((t, i) => doc.font(header ? F.medium : F.regular).fontSize(header ? 8 : 9).heightOfString((t || ' ').slice(0, PAGE_CHARS), { width: ws[i] - 8 }))) + 8;
+            if (y + h > bottom) {
+              // Linha maior que uma página inteira: ocupa o resto desta e continua na seguinte.
+              if (48 + h > bottom && bottom - y > 60) {
+                // Sequência enorme sem espaço: medi-la inteira a cada corte levaria minutos.
+                const texts = cells.map((t) => (t ?? '').replace(/\S{500}(?=\S)/g, '$& '));
+                const cuts = texts.map((t, i) => fitting(t, ws[i] - 8, bottom - y - 9));
+                drawRow(texts.map((t, i) => t.slice(0, cuts[i]).trimEnd()), header);
+                return drawRow(texts.map((t, i) => t.slice(cuts[i]).trimStart()), header);
+              }
               doc.addPage();
               return drawRow(cells, header);
             }

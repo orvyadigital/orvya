@@ -102,8 +102,8 @@ class HostAgent
         }
         $id = (string) (int) (microtime(true) * 1000);
         File::ensureDirectoryExists($this->dir('requests'));
-        File::ensureDirectoryExists($this->dir('status'));
-        File::put($this->dir("status/$id.meta"), (string) json_encode(['op' => $op, 'value' => $value, 'user' => Ctx::get()->userName, 'at' => now()->utc()->format('Y-m-d\TH:i:s.v\Z')], JSON_UNESCAPED_UNICODE));
+        // A pasta da situação é só do agente (root); o que o painel grava fica com os pedidos.
+        File::put($this->dir("requests/$id.meta"), (string) json_encode(['op' => $op, 'value' => $value, 'user' => Ctx::get()->userName, 'at' => now()->utc()->format('Y-m-d\TH:i:s.v\Z')], JSON_UNESCAPED_UNICODE));
         File::put($this->dir("requests/$id.req"), "op=$op\nvalue=$value\n");
 
         return $id;
@@ -121,11 +121,12 @@ class HostAgent
      */
     public function requests(int $limit = 10): array
     {
-        $ids = array_map(static fn ($f) => basename($f, '.meta'), glob($this->dir('status/*.meta')) ?: []);
+        $ids = array_map(static fn ($f) => basename($f, '.meta'), [...(glob($this->dir('requests/*.meta')) ?: []), ...(glob($this->dir('status/*.meta')) ?: [])]);
         rsort($ids, SORT_NUMERIC);
 
         return array_map(function (string $id) {
-            $meta = json_decode((string) @file_get_contents($this->dir("status/$id.meta")), true) ?: [];
+            // Os pedidos antigos deixaram o .meta na pasta da situação.
+            $meta = json_decode((string) (@file_get_contents($this->dir("requests/$id.meta")) ?: @file_get_contents($this->dir("status/$id.meta"))), true) ?: [];
             $status = trim((string) @file_get_contents($this->dir("status/$id.status")));
             if ($status === '') {
                 $status = is_file($this->dir("requests/$id.req")) ? 'pending' : 'failed';

@@ -18,10 +18,25 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="$ROOT/storage/host-bridge/deploy"
 REQ="$DIR/requests"
 ST="$DIR/status"
+DONE="$DIR/done"
 DRY="${DEPLOY_DRY_RUN:-0}"
 BUILD_CACHE_KEEP="${BUILD_CACHE_KEEP:-15GB}"
 
-mkdir -p "$REQ/done" "$ST"
+mkdir -p "$REQ"
+# A pasta dos pedidos é da aplicação: um link simbólico ali faria este script, que é root, ler ou gravar em qualquer arquivo.
+# Situação, log e pedidos atendidos ficam em pastas só do root, e o pedido é levado para lá (o próprio link, nunca o destino
+# dele) antes de ser aberto.
+for own in "$ST" "$DONE"; do
+    [[ -L "$own" ]] && { echo "Pasta inesperada: $own é um link."; exit 1; }
+    mkdir -p "$own"
+    # O que a aplicação deixou ali quando a pasta ainda era dela: só arquivo comum fica.
+    [[ "$(stat -c %u "$own")" == "$(id -u)" ]] || { chown "$(id -u):$(id -g)" "$own"; find "$own" -mindepth 1 ! -type f -delete; }
+    chmod go-w "$own"
+done
+take() { # take <pedido>: leva à pasta do root e diz se é um arquivo comum
+    mv -fT -- "$1" "$DONE/$(basename "$1")" 2>/dev/null || { rm -rf -- "$1"; return 1; }
+    [[ -f "$DONE/$(basename "$1")" && ! -L "$DONE/$(basename "$1")" ]] || { rm -rf -- "${DONE:?}/$(basename "$1")"; return 1; }
+}
 exec 9>"$DIR/.lock"
 flock -n 9 || exit 0
 cd "$ROOT" || exit 1
@@ -165,12 +180,18 @@ for req in "$REQ"/*.version; do
     entry="$REQ/$id.changelog.md"
     log="$ST/$id.log"
     status="$ST/$id.status"
-    if [[ ! "$id" =~ ^[a-z0-9]{8,40}$ ]]; then mv -f "$req" "$REQ/done/"; continue; fi
+    if [[ ! "$id" =~ ^[a-z0-9]{8,40}$ ]]; then rm -rf -- "$req"; continue; fi
+    # A situação vem antes: sem ela e sem o pedido na pasta, o painel daria a mudança por perdida.
+    echo running > "$status"
+    chmod 644 "$status"
+    take "$req" || { echo failed > "$status"; continue; }
+    req="$DONE/$id.version"
+    if [[ -e "$entry" || -L "$entry" ]]; then take "$entry"; fi
+    entry="$DONE/$id.changelog.md"
 
     version="$(tr -d '[:space:]' < "$req")"
     : > "$log"
-    echo running > "$status"
-    chmod 644 "$log" "$status"
+    chmod 644 "$log"
     PREV="$(env_get APP_VERSION)"; PREV="${PREV:-2.0.0}"
     PREV_SHA="$(env_get GIT_SHA)"
     SWAPPED=0
@@ -189,7 +210,5 @@ for req in "$REQ"/*.version; do
         rollback >> "$log" 2>&1
         echo failed > "$status"
     fi
-    mv -f "$req" "$REQ/done/"
-    [[ -f "$entry" ]] && mv -f "$entry" "$REQ/done/"
 done
 exit 0
