@@ -1,10 +1,10 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { IconSetProvider } from '@orvya/ui';
+import { Icon, IconSetProvider } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import {
+  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuSeparator,
   DropdownMenuSub,
@@ -46,24 +46,59 @@ export function SideMenu({
 
 /**
  * As partes das Configurações na lista do item do menu lateral (01/01/2027, pedido do dono): as mesmas, nos mesmos grupos, do
- * menu da página. Acesso, Orvya IA e Tabelas abrem as seções delas ao lado.
+ * menu da página. O título abre e fecha os itens dele, um grupo por vez, a começar pelo da página aberta. Acesso, Orvya IA e
+ * Tabelas abrem as seções delas ao lado.
  */
 export function SettingsMenuItems() {
   const { pathname } = useLocation();
   const within = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const isCurrent = ({ key }: AdminTabItem) =>
     within(tabHref(key)) || (key === 'profile' && within('/app/profile/calendar'));
-  return adminTabGroups(useAdminTabItems()).map((group, index) => (
-    <Fragment key={group.label}>
-      {index > 0 && <DropdownMenuSeparator />}
-      <DropdownMenuLabel className="py-1 pl-2.75 text-xs font-normal text-muted-foreground">
-        {group.label}
-      </DropdownMenuLabel>
-      {group.items.map((item) => (
-        <SettingsMenuItem key={item.key} item={item} current={isCurrent(item)} />
-      ))}
-    </Fragment>
-  ));
+  const groups = adminTabGroups(useAdminTabItems());
+  const [open, setOpen] = useState(
+    () => (groups.find(({ items }) => items.some(isCurrent)) ?? groups[0])?.label,
+  );
+  // A largura é fixa e a altura é sempre a do maior grupo aberto: se mudassem, a lista sairia de baixo do mouse e fecharia.
+  const rows = groups.length + Math.max(0, ...groups.map(({ items }) => items.length));
+  return (
+    <div
+      className="flex w-56 flex-col gap-0.5"
+      style={{ minHeight: `calc(${rows} * (var(--menu-option-height) + 2px) - 2px)` }}
+    >
+      {groups.map(({ label, items }) => {
+        const expanded = label === open;
+        return (
+          <Fragment key={label}>
+            <DropdownMenuItem
+              aria-expanded={expanded}
+              className="py-0 text-muted-foreground"
+              onSelect={(event) => {
+                event.preventDefault();
+                setOpen(expanded ? undefined : label);
+              }}
+            >
+              <span className="min-w-0 flex-1 truncate">{label}</span>
+              <Icon
+                name="angle-down"
+                aria-hidden
+                className={cn(
+                  'size-3.5! shrink-0 transition-transform duration-200 motion-reduce:transition-none',
+                  expanded && 'rotate-180',
+                )}
+              />
+            </DropdownMenuItem>
+            {expanded && (
+              <DropdownMenuGroup aria-label={label} className="flex flex-col gap-0.5">
+                {items.map((item) => (
+                  <SettingsMenuItem key={item.key} item={item} current={isCurrent(item)} />
+                ))}
+              </DropdownMenuGroup>
+            )}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
 }
 
 function SettingsMenuItem({ item, current }: { item: AdminTabItem; current: boolean }) {

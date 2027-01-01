@@ -17,7 +17,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('lista as partes das configurações, e as que têm seções abrem as delas ao lado', async () => {
+it('o título abre um grupo por vez, e as partes que têm seções abrem as delas ao lado', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({} as never);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -33,10 +33,14 @@ it('lista as partes das configurações, e as que têm seções abrem as delas a
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  expect(screen.getByText('Suas preferências')).toBeTruthy();
+  // Começa pelo grupo da página aberta.
+  expect(screen.getByRole('menuitem', { name: 'Conta' }).getAttribute('aria-expanded')).toBe('true');
+  expect(screen.queryByRole('menuitem', { name: 'Meu perfil' })).toBeNull();
   const office = screen.getByRole('menuitem', { name: 'Escritório' });
   expect(office.getAttribute('href')).toBe('/app/config/office');
   expect(office.getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Modelos e cadastros' }));
+  expect(screen.queryByRole('menuitem', { name: 'Escritório' })).toBeNull();
   const tables = screen.getByRole('menuitem', { name: 'Tabelas' });
   expect(tables.getAttribute('aria-haspopup')).toBe('menu');
   fireEvent.click(tables);
