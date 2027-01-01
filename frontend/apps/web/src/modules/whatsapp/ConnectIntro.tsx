@@ -123,12 +123,7 @@ export function IntroBody({ mode }: { mode: ConnectionMode }) {
       <ul className="m-0 grid list-none gap-4 p-0 text-sm sm:grid-cols-2">
         {facts.map(({ icon, title, text }) => (
           <li key={title} className="flex items-start gap-3">
-            <span
-              aria-hidden
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"
-            >
-              <Icon name={icon} className="size-4!" />
-            </span>
+            <Icon name={icon} className="size-5! shrink-0 text-primary" aria-hidden />
             <span className="min-w-0">
               <strong className="block font-semibold">{title}</strong>
               <span className="text-muted-foreground">{text}</span>
