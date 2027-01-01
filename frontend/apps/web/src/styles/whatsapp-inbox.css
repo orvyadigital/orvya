@@ -101,54 +101,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Em @layer base para o !important valer sobre as regras gerais dos botões só de ícone. */
-@layer base {
-  :is(.wa-chat, .wa-dialog) :is(.wa-tool, .wa-card-button)[data-slot] {
-    width: 32px !important;
-    height: 32px !important;
-    flex: none;
-    border-color: transparent !important;
-    border-radius: 8px !important;
-    background-color: transparent !important;
-    box-shadow: none !important;
-    color: var(--foreground) !important;
-  }
-  .wa-chat .wa-card-button[data-slot] {
-    width: 26px !important;
-    height: 26px !important;
-    border-radius: 6px !important;
-  }
-  :is(.wa-chat, .wa-dialog)
-    :is(.wa-tool, .wa-card-button)[data-slot]:is(
-      :hover:not(:disabled),
-      [aria-expanded='true'],
-      [aria-pressed='true']
-    ) {
-    background-color: color-mix(in srgb, var(--foreground) 7%, transparent) !important;
-  }
-  :is(.wa-chat, .wa-dialog) .wa-tool > :is(.app-icon, .app-icon > svg) {
-    width: 20px !important;
-    height: 20px !important;
-  }
-  .wa-chat .wa-card-button > :is(.app-icon, .app-icon > svg) {
-    width: 18px !important;
-    height: 18px !important;
-  }
-  .wa-chat .wa-bar .wa-close[data-slot='button'][data-variant='default'] {
-    gap: 6px;
-    margin-inline: 4px;
-    padding-inline: 12px !important;
-    border-radius: 8px !important;
-    font-size: 13px !important;
-    font-weight: 600 !important;
-  }
-  .wa-chat .wa-bar .wa-close > .app-icon,
-  .wa-chat .wa-note .wa-menu > .app-icon {
-    width: 18px !important;
-    height: 18px !important;
-  }
-}
-
 /* Gaveta com as caixas ou os detalhes: os dois já têm o próprio botão de fechar. */
 .wa-drawer [data-modal-close] {
   display: none;
@@ -182,14 +134,12 @@
   white-space: nowrap;
 }
 .wa-box > .app-icon {
-  --icon-size: 18px;
+  --icon-size: 16px;
   flex: none;
-  color: var(--muted-foreground);
 }
 .wa-at {
-  width: 18px;
+  width: 16px;
   flex: none;
-  color: var(--muted-foreground);
   font-size: 15px;
   text-align: center;
 }
@@ -200,10 +150,10 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-:is(.wa-box, .wa-section, .wa-block, .wa-choice, .wa-ask):hover {
+:is(.wa-box, .wa-section, .wa-block):hover {
   background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
 }
-:is(.wa-box, .wa-section, .wa-block, .wa-choice, .wa-ask):focus-visible {
+:is(.wa-box, .wa-section, .wa-block):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
@@ -215,7 +165,7 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
-:is(.wa-section, .wa-block, .wa-choice) > .app-icon {
+:is(.wa-section, .wa-block) > .app-icon {
   --icon-size: 16px;
   flex: none;
 }
@@ -228,27 +178,6 @@
   align-items: center;
   gap: 4px;
   padding: 6px 12px 4px;
-}
-.wa-choice {
-  display: inline-flex;
-  min-width: 0;
-  height: 28px;
-  align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 8px;
-  background-color: transparent;
-  color: var(--foreground);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-}
-.wa-layouts {
-  display: flex;
-  flex: none;
-  gap: 2px;
-  padding: 8px 12px;
 }
 .wa-card {
   position: relative;
@@ -547,21 +476,6 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-.wa-ask {
-  display: flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background-color: var(--background);
-  color: var(--foreground);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  text-align: left;
-}
 
 /* Lista de comandos, atribuir e adiar: a janela abre fora de `.wa-chat`. */
 .wa-palette[data-slot='dialog-content'] {
@@ -621,9 +535,8 @@
   background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 .wa-palette-option > .app-icon {
-  --icon-size: 18px;
+  --icon-size: 16px;
   flex: none;
-  color: var(--muted-foreground);
 }
 .wa-palette-hint {
   flex: none;

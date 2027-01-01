@@ -172,7 +172,7 @@ export function ConversationList({
             disabled={commands.changing}
             onClick={() => commands.change(chosen, { status: closed ? 'OPEN' : 'CLOSED' }, clear)}
           >
-            <Icon name="check-circle" />
+            <Icon name={closed ? 'inbox' : 'archive'} />
           </IconButton>
           <IconButton
             label="Atribuir"
@@ -192,7 +192,7 @@ export function ConversationList({
           >
             <Icon name="moon" />
           </IconButton>
-          <IconButton label="Desmarcar" variant="ghost" className="no-fill wa-tool" onClick={clear}>
+          <IconButton label="Desmarcar" variant="ghost" className="no-fill wa-tool wa-plain" onClick={clear}>
             <Icon name="times" />
           </IconButton>
         </div>
@@ -239,7 +239,7 @@ export function ConversationList({
         <IconButton
           label="Ver em lista"
           variant="ghost"
-          className="no-fill wa-tool"
+          className="no-fill wa-tool wa-plain"
           aria-pressed={!state.table}
           onClick={() => onState({ table: false })}
         >
@@ -248,7 +248,7 @@ export function ConversationList({
         <IconButton
           label="Ver em tabela"
           variant="ghost"
-          className="no-fill wa-tool"
+          className="no-fill wa-tool wa-plain"
           aria-pressed={state.table}
           onClick={() => onState({ table: true })}
         >
@@ -284,7 +284,7 @@ function Choice<T extends string>({
         <button {...p} type="button" className="wa-choice">
           <span className="sr-only">{label}: </span>
           <span className="truncate">{children}</span>
-          <Icon name="angle-down" aria-hidden />
+          <Icon name="sort-desc" aria-hidden />
         </button>
       )}
       items={options.map((o) => ({
@@ -436,10 +436,10 @@ function Card({
           <IconButton
             label={`${c.status === 'OPEN' ? 'Fechar' : 'Reabrir'} a conversa com ${c.name}`}
             variant="ghost"
-            className="no-fill wa-card-button"
+            className="no-fill wa-mini-button"
             onClick={onClose}
           >
-            <Icon name="check-circle" />
+            <Icon name={c.status === 'OPEN' ? 'archive' : 'inbox'} />
           </IconButton>
         )}
         <Dropdown
@@ -449,7 +449,7 @@ function Card({
               {...p}
               label={`Opções da conversa com ${c.name}`}
               variant="ghost"
-              className="no-fill wa-card-button"
+              className="no-fill wa-mini-button"
             >
               <Icon name="ellipsis-h" />
             </IconButton>

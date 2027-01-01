@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import {
+  Button,
   Dropdown,
   Icon,
   IconButton,
   MarkedInput,
-  Tooltip,
   useToast,
   type MarkedInputHandle,
   type MenuItem,
@@ -138,7 +138,12 @@ export function SendStage({
       }}
     >
       <header className="wa-stage-head">
-        <IconButton label="Descartar arquivos" variant="ghost" className="no-fill" onClick={onClose}>
+        <IconButton
+          label="Descartar arquivos"
+          variant="ghost"
+          className="no-fill wa-tool wa-plain"
+          onClick={onClose}
+        >
           <Icon name="times" />
         </IconButton>
         <p className="m-0 min-w-0 text-center">
@@ -188,7 +193,7 @@ export function SendStage({
             <IconButton
               label="Emojis"
               variant="ghost"
-              className="no-fill"
+              className="no-fill wa-mini-button"
               aria-expanded={emoji}
               onClick={() => setEmoji((v) => !v)}
             >
@@ -230,17 +235,9 @@ export function SendStage({
             />
           </li>
         </ul>
-        <Tooltip content="Enviar">
-          <button
-            type="button"
-            aria-label={items.length > 1 ? `Enviar ${items.length} arquivos` : 'Enviar'}
-            className="wa-stage-send"
-            onClick={send}
-          >
-            <Icon name="paper-plane" aria-hidden />
-            {items.length > 1 && <span aria-hidden>{items.length}</span>}
-          </button>
-        </Tooltip>
+        <Button size="sm" onClick={send}>
+          {items.length > 1 ? `Enviar ${items.length} arquivos` : 'Enviar'}
+        </Button>
       </footer>
       <EmojiPicker
         anchor={emojiButton}

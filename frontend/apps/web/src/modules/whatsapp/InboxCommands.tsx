@@ -200,7 +200,7 @@ export function InboxCommandsProvider({
             canEdit && {
               group: 'Conversa',
               label: c.status === 'OPEN' ? 'Fechar' : 'Reabrir',
-              icon: 'check-circle' as const,
+              icon: c.status === 'OPEN' ? ('archive' as const) : ('inbox' as const),
               key: 'C',
               run: () => commands.change([c], { status: c.status === 'OPEN' ? 'CLOSED' : 'OPEN' }),
             },

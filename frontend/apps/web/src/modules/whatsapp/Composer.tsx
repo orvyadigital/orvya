@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  Button,
   Dropdown,
   useFileSources,
   Icon,
@@ -469,7 +470,12 @@ function Box({
   if (recorder.state !== 'idle')
     return (
       <div role="group" aria-label="Mensagem de voz" className="wa-voice">
-        <IconButton label="Descartar gravação" variant="ghost" onClick={recorder.discard}>
+        <IconButton
+          label="Descartar gravação"
+          variant="ghost"
+          className="no-fill wa-tool wa-plain"
+          onClick={recorder.discard}
+        >
           <Icon name="trash-alt" />
         </IconButton>
         {recorder.state === 'ready' && recorder.recording ? (
@@ -498,14 +504,19 @@ function Box({
           </p>
         )}
         {recorder.state === 'recording' && (
-          <IconButton label="Parar" variant="ghost" className="text-destructive!" onClick={recorder.stop}>
+          <IconButton
+            label="Parar"
+            variant="ghost"
+            className="no-fill wa-tool wa-danger"
+            onClick={recorder.stop}
+          >
             <Icon name="stop-circle" />
           </IconButton>
         )}
         {recorder.state === 'ready' && (
-          <IconButton label="Enviar" variant="default" className="wa-voice-send" onClick={sendVoice}>
-            <Icon name="paper-plane" />
-          </IconButton>
+          <Button size="sm" onClick={sendVoice}>
+            Enviar
+          </Button>
         )}
       </div>
     );
@@ -632,7 +643,7 @@ function Box({
               aria-busy={suggest.isPending || undefined}
               onClick={() => suggest.mutate(text)}
             >
-              <AssistantLogo tamanho={20} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
+              <AssistantLogo tamanho={16} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
             </ToolButton>
           )}
         </PromptInputTools>
@@ -651,13 +662,13 @@ function Box({
                   size="icon-xs"
                   disabled={!canSend}
                 >
-                  <Icon name="angle-down" aria-hidden />
+                  <Icon name="sort-desc" aria-hidden />
                 </PromptInputButton>
               )}
               items={[
                 {
                   label: 'Enviar e fechar',
-                  icon: <Icon name="check-circle" />,
+                  icon: <Icon name="archive" />,
                   onClick: () => sendThen('close'),
                 },
                 { label: 'Enviar e adiar', icon: <Icon name="moon" />, onClick: () => sendThen('snooze') },

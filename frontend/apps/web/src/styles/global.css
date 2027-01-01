@@ -7,6 +7,7 @@
 @import './captain-conversation.css';
 @import './whatsapp.css';
 @import './whatsapp-inbox.css';
+@import './whatsapp-buttons.css';
 @import './planCards.css';
 
 /* Altura do aviso da plataforma no topo do app: uma linha no computador, duas no celular (GlobalNoticeBanner). */

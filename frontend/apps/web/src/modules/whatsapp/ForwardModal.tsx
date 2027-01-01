@@ -91,12 +91,7 @@ export function ForwardModal({
             <p role="status" className="m-0 min-w-0 flex-1 truncate text-sm">
               {chosen.map((c) => c.name).join(', ')}
             </p>
-            <IconButton
-              label="Encaminhar"
-              variant="default"
-              className="wa-head-button wa-head-new"
-              onClick={forward}
-            >
+            <IconButton label="Encaminhar" variant="default" className="wa-tool wa-primary" onClick={forward}>
               <Icon name="paper-plane" />
             </IconButton>
           </div>

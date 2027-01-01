@@ -116,7 +116,7 @@ export function Row({
   );
 }
 
-/** Ação em destaque sob o nome, como o Compartilhar do WhatsApp: o ícone na pílula e o texto embaixo. */
+/** Ação em destaque sob o nome: o ícone e o texto numa pílula. */
 export function Tile({
   icon,
   onClick,
@@ -128,9 +128,7 @@ export function Tile({
 }) {
   return (
     <button type="button" className="wa-tile" onClick={onClick}>
-      <span>
-        <Icon name={icon} aria-hidden />
-      </span>
+      <Icon name={icon} aria-hidden />
       {children}
     </button>
   );
@@ -215,7 +213,7 @@ export function ContactPanel({
           <p className="m-0 text-xs text-muted-foreground">Nome no perfil do WhatsApp</p>
         )}
         {canEdit && (
-          <div className="mt-3 flex w-full justify-center gap-2">
+          <div className="mt-3 flex w-full flex-wrap justify-center gap-2">
             {!contactId && (
               <Tile icon="user-plus" onClick={() => setCreating(true)}>
                 Criar contato

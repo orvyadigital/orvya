@@ -601,7 +601,7 @@ export function MessageBubble({
                 className="no-fill wa-menu"
                 data-tone={tone}
               >
-                <Icon name="angle-down" />
+                <Icon name="ellipsis-h" />
               </IconButton>
             )}
             items={menu}
@@ -614,7 +614,7 @@ export function MessageBubble({
               <IconButton
                 label="Encaminhar"
                 size="icon-xs"
-                className="no-fill"
+                className="no-fill wa-mini-button"
                 onClick={() => onForward(message)}
               >
                 <Icon name="share-alt" />
@@ -625,7 +625,7 @@ export function MessageBubble({
                 <IconButton
                   label="Reagir"
                   size="icon-xs"
-                  className="no-fill"
+                  className="no-fill wa-mini-button"
                   aria-expanded={!!reacting}
                   onClick={() => setReacting(reacting ? null : 'bar')}
                 >

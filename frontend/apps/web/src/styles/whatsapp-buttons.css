@@ -1,0 +1,307 @@
+/*
+ * Botões da caixa de entrada (01/01/2027, pedido do dono): um desenho só nas caixas, na lista, na conversa, na caixa de
+ * resposta, nos detalhes, nas janelas (`.wa-dialog`), no visualizador e no envio de arquivos.
+ *
+ * - `wa-tool`: só ícone, círculo cinza de 32 px. Com `wa-plain`, sem fundo (abrir, recolher, voltar e fechar painéis); com
+ *   `wa-primary`, escuro: a ação principal, uma por painel.
+ * - `wa-mini-button`: só ícone, círculo de 24 px sem fundo, dentro de cartões, balões, caixas e linhas.
+ * - Button com texto: pílula de 32 px, cinza ou escura; `xs`, de 24 px.
+ * - `wa-choice`: pílula de 24 px com a seta, que abre uma escolha.
+ *
+ * O ícone tem sempre 16 px. Em @layer base para o !important valer sobre as regras gerais dos botões, que também o usam.
+ */
+:is(.wa-chat, .wa-dialog) {
+  --wa-button: color-mix(in srgb, var(--foreground) 5%, transparent);
+  --wa-button-hover: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --wa-button-dark-hover: color-mix(in srgb, var(--captain-button) 85%, var(--background));
+  --wa-tool-size: 32px;
+  --wa-mini-size: 24px;
+}
+@media (pointer: coarse) {
+  :is(.wa-chat, .wa-dialog) {
+    --wa-tool-size: 36px;
+    --wa-mini-size: 32px;
+  }
+}
+
+@layer base {
+  /* Só ícone */
+  :is(.wa-chat, .wa-dialog) :is(.wa-tool, .wa-mini-button)[data-slot],
+  :is(.wa-dialog, .wa-viewer) [data-slot='modal-header-actions'] [data-slot][data-size^='icon'],
+  .wa-foot .captain-composer [data-composer-area='tools'] button[data-slot] {
+    width: var(--wa-tool-size) !important;
+    min-width: 0 !important;
+    height: var(--wa-tool-size) !important;
+    min-height: 0 !important;
+    flex: none;
+    padding: 0 !important;
+    border-color: transparent !important;
+    border-radius: 999px !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--foreground) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-mini-button[data-slot],
+  .wa-foot .captain-composer [data-composer-area='tools'] button[data-slot] {
+    width: var(--wa-mini-size) !important;
+    height: var(--wa-mini-size) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-tool:not(.wa-plain)[data-slot] {
+    background-color: var(--wa-button) !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    :is(.wa-tool, .wa-mini-button)[data-slot]:is(
+      :hover:not(:disabled),
+      [aria-expanded='true'],
+      [aria-pressed='true']
+    ),
+  :is(.wa-dialog, .wa-viewer)
+    [data-slot='modal-header-actions']
+    [data-slot][data-size^='icon']:hover:not(:disabled),
+  .wa-foot
+    .captain-composer
+    [data-composer-area='tools']
+    button[data-slot]:is(:hover:not(:disabled), [aria-expanded='true']) {
+    background-color: var(--wa-button-hover) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-tool.wa-primary[data-slot][data-slot] {
+    background-color: var(--captain-button) !important;
+    color: var(--captain-on-button) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-tool.wa-primary[data-slot][data-slot]:hover:not(:disabled) {
+    background-color: var(--wa-button-dark-hover) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-tool.wa-danger[data-slot] {
+    color: var(--destructive) !important;
+  }
+  /* Os botões dentro dos campos forçam a moldura do ícone a 14 px, e o desenho, a 20 px. */
+  :is(.wa-chat, .wa-dialog)
+    :is(.wa-tool, .wa-mini-button, .wa-menu, .wa-play, .wa-choice, .wa-pill, .wa-tile, .wa-ask)
+    > :is(.app-icon, .app-icon > svg, svg),
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button']:not([data-size='inline'], [data-size^='icon'])
+    > :is(.app-icon, .app-icon > svg),
+  :is(.wa-dialog, .wa-viewer)
+    [data-slot='modal-header-actions']
+    [data-size^='icon']
+    > :is(.app-icon, .app-icon > svg, svg),
+  .wa-foot
+    .captain-composer
+    :is([data-composer-area='tools'], .wa-send)
+    button
+    > :is(.app-icon, .app-icon > svg) {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  /* Com texto */
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button']:is(
+      [data-variant='outline'],
+      [data-variant='default'],
+      [data-variant='ghost'],
+      [data-variant='cancel'],
+      [data-variant='destructive']
+    ):not([data-size^='icon'], [data-size='inline']),
+  .wa-notebox [data-slot='button'][data-variant='link'] {
+    height: 32px !important;
+    min-height: 0 !important;
+    gap: 6px !important;
+    padding-inline: 12px !important;
+    border-radius: 999px !important;
+    box-shadow: none !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    text-decoration: none !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button'][data-size='xs']:is(
+      [data-variant='outline'],
+      [data-variant='default'],
+      [data-variant='ghost'],
+      [data-variant='cancel']
+    ) {
+    height: 24px !important;
+    padding-inline: 8px !important;
+    font-size: 13px !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button']:is([data-variant='outline'], [data-variant='cancel'], [data-variant='ghost']):not(
+      [data-size^='icon'],
+      [data-size='inline'],
+      [data-delete]
+    ) {
+    border-color: transparent !important;
+    background: var(--wa-button) !important;
+    color: var(--foreground) !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button']:is([data-variant='outline'], [data-variant='cancel'], [data-variant='ghost']):not(
+      [data-size^='icon'],
+      [data-size='inline'],
+      [data-delete]
+    ):is(:hover:not(:disabled), [aria-expanded='true']) {
+    background: var(--wa-button-hover) !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button'][data-variant='default']:not([data-size^='icon'], [data-size='inline']),
+  .wa-notebox [data-slot='button'][data-variant='link'] {
+    background: var(--captain-button) !important;
+    color: var(--captain-on-button) !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    [data-slot='button'][data-variant='default']:not([data-size^='icon'], [data-size='inline']):hover:not(
+      :disabled
+    ),
+  .wa-notebox [data-slot='button'][data-variant='link']:hover:not(:disabled) {
+    background: var(--wa-button-dark-hover) !important;
+  }
+
+  /* Enviar e a seta das outras formas de enviar: uma pílula só, com uma linha fina no meio. */
+  .wa-foot .captain-composer .wa-send button[data-slot] {
+    height: 32px !important;
+    border-color: transparent !important;
+    border-radius: 999px !important;
+    background-color: var(--captain-button) !important;
+    box-shadow: none !important;
+    color: var(--captain-on-button) !important;
+  }
+  .wa-foot .captain-composer .wa-send button[data-slot][type='submit'] {
+    width: auto !important;
+    padding-inline: 12px !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+  }
+  .wa-foot .captain-composer .wa-send button[data-slot]:not(:last-child) {
+    padding-inline-end: 8px !important;
+    border-start-end-radius: 0 !important;
+    border-end-end-radius: 0 !important;
+  }
+  .wa-foot .captain-composer .wa-send button[data-slot]:not(:first-child) {
+    width: 32px !important;
+    padding-inline: 0 4px !important;
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
+  }
+  .wa-foot .captain-composer .wa-send button[data-slot]:hover:not(:disabled) {
+    background-color: var(--wa-button-dark-hover) !important;
+  }
+  /* Sem nada a enviar, só o texto em cinza. */
+  .wa-foot .captain-composer .wa-send button[data-slot]:disabled,
+  .wa-notebox [data-slot='button'][data-variant='link']:disabled {
+    background: transparent !important;
+    color: var(--muted-foreground) !important;
+    opacity: 1 !important;
+  }
+
+  /* Volta ao fim da conversa: por cima das mensagens, com fundo e contorno próprios. */
+  .wa-chat .wa-to-end[data-slot='button'] {
+    width: var(--wa-tool-size) !important;
+    height: var(--wa-tool-size) !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 999px !important;
+    background-color: var(--background) !important;
+    box-shadow: 0 1px 4px color-mix(in srgb, black 12%, transparent) !important;
+    color: var(--foreground) !important;
+  }
+  .wa-chat .wa-to-end > :is(.app-icon, .app-icon > svg) {
+    width: 16px !important;
+    height: 16px !important;
+  }
+  /* As setas do visualizador ficam por cima da foto. */
+  .wa-viewer .wa-tool.wa-viewer-step[data-slot][data-slot] {
+    background-color: color-mix(in srgb, black 55%, transparent) !important;
+    color: white !important;
+  }
+  .wa-viewer .wa-tool.wa-viewer-step[data-slot][data-slot]:hover:not(:disabled) {
+    background-color: color-mix(in srgb, black 70%, transparent) !important;
+  }
+}
+
+/* Escolhas, pessoas do grupo novo, ações sob o nome do contato e pedidos ao Orvya IA. */
+:is(.wa-choice, .wa-pill, .wa-tile, .wa-ask) {
+  display: inline-flex;
+  min-width: 0;
+  height: 24px;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--wa-button);
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.wa-choice {
+  flex: 0 1 auto;
+}
+:is(.wa-choice, .wa-pill, .wa-tile, .wa-ask):is(:hover, [aria-expanded='true']) {
+  background-color: var(--wa-button-hover);
+}
+:is(.wa-choice, .wa-pill, .wa-tile, .wa-ask):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+:is(.wa-choice, .wa-pill, .wa-tile, .wa-ask) > .app-icon {
+  flex: none;
+}
+/* Dentro da caixa de resposta, a escolha é o título dela: sem fundo até o mouse. */
+.wa-box-head > .wa-choice:not(:hover, [aria-expanded='true']) {
+  background-color: transparent;
+}
+.wa-ask {
+  display: flex;
+  height: 32px;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+/* Lista ou tabela: as duas formas numa pílula só. */
+.wa-layouts {
+  display: flex;
+  width: fit-content;
+  flex: none;
+  gap: 4px;
+  margin: 8px 12px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+@layer base {
+  .wa-chat .wa-layouts > .wa-tool[data-slot] {
+    width: 40px !important;
+    height: 28px !important;
+  }
+}
+
+.wa-viewer .wa-viewer-step {
+  position: absolute;
+  top: calc(50% - var(--wa-tool-size) / 2);
+}
+
+/* No áudio */
+.wa-rate {
+  min-width: 48px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.wa-play {
+  width: 32px;
+  height: 32px;
+  margin-right: 12px;
+  border-radius: 999px;
+  background-color: var(--wa-button);
+  color: var(--foreground);
+}
+.wa-play:hover {
+  background-color: var(--wa-button-hover);
+}

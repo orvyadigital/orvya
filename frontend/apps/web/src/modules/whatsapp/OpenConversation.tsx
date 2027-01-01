@@ -196,7 +196,7 @@ export function OpenConversation({
           <IconButton
             label={over ? 'Fechar a conversa aberta' : 'Voltar para a lista'}
             variant="ghost"
-            className={over ? 'no-fill wa-tool' : 'no-fill wa-tool lg:hidden'}
+            className={over ? 'no-fill wa-tool wa-plain' : 'no-fill wa-tool wa-plain lg:hidden'}
             onClick={back}
           >
             <Icon name={over ? 'times' : 'arrow-left'} />
@@ -266,23 +266,21 @@ export function OpenConversation({
             </IconButton>
           )}
           {canEdit && (
-            <Button
-              size="sm"
-              className="wa-close"
-              data-with-icon=""
+            <IconButton
+              label={closed ? 'Reabrir' : 'Fechar'}
+              variant="default"
+              className="wa-tool wa-primary"
               disabled={commands.changing}
               onClick={() => commands.change([c], { status: closed ? 'OPEN' : 'CLOSED' })}
             >
-              {/* Ícone como filho: o `icon` do Button some quando há texto. */}
-              <Icon name="check-circle" aria-hidden />
-              {closed ? 'Reabrir' : 'Fechar'}
-            </Button>
+              <Icon name={closed ? 'inbox' : 'archive'} />
+            </IconButton>
           )}
           {!shown && (
             <IconButton
               label={panelTitle}
               variant="ghost"
-              className="no-fill wa-tool"
+              className="no-fill wa-tool wa-plain"
               onClick={() => showDetails(true)}
             >
               <Icon name="preview-panel" />

@@ -132,7 +132,7 @@ export function useConversationActions(
     return [
       {
         label: closed ? 'Reabrir conversa' : 'Fechar conversa',
-        icon: <Icon name="check-circle" />,
+        icon: <Icon name={closed ? 'inbox' : 'archive'} />,
         hidden: !canEdit || opened,
         onClick: () => commands.change([c], { status: closed ? 'OPEN' : 'CLOSED' }),
       },

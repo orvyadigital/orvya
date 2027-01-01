@@ -39,50 +39,13 @@
   background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-/* Pílulas de 30 px com contorno (as pessoas do grupo novo) e botões redondos de 40 px dos painéis e das janelas. */
-.wa-pill {
-  display: inline-flex;
-  height: 30px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 12px;
-  border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);
-  border-radius: 999px;
-  background-color: var(--background);
-  color: var(--muted-foreground);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.16px;
-  line-height: 20px;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.wa-pill:hover {
-  background-color: color-mix(in srgb, var(--foreground) 4%, var(--background));
-  color: var(--muted-foreground);
-  text-decoration: none;
-}
-.wa-pill[aria-pressed='true'] {
-  background-color: color-mix(in srgb, var(--foreground) 7%, var(--background));
-  color: var(--foreground);
-}
-.wa-pill[data-icon-only] {
-  width: 34px;
-  padding: 0;
-}
-.wa-pill > .app-icon {
-  width: 20px;
-  height: 20px;
-}
-/* Em @layer base para o !important valer sobre as regras gerais dos botões só de ícone. O chat do Orvya IA (.captain-breeze) usa
-   os mesmos botões (31/12/2026, pedido do dono). */
+/*
+ * Botões só de ícone do chat do Orvya IA (`.captain-breeze`): o do cabeçalho, de 32 px com o ícone de 20 px (40 px no toque),
+ * e o pequeno, de 28 px. Os da caixa de entrada ficam em whatsapp-buttons.css. Em @layer base para o !important valer sobre as
+ * regras gerais dos botões.
+ */
 @layer base {
-  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button[data-slot] {
-    width: 40px !important;
-    height: 40px !important;
+  .captain-breeze :is(.wa-head-button, .wa-mini-button)[data-slot] {
     flex: none;
     border-color: transparent !important;
     border-radius: 50% !important;
@@ -90,34 +53,9 @@
     box-shadow: none !important;
     color: var(--foreground) !important;
   }
-  :is(.wa-chat, .wa-dialog, .captain-breeze)
-    .wa-head-button[data-slot]:is(:hover, [aria-expanded='true'], [aria-pressed='true']) {
-    background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
-  }
-  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot] {
-    background-color: var(--captain-button) !important;
-    color: var(--captain-on-button) !important;
-  }
-  :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot]:hover {
-    background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
-  }
-  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button > :is(.app-icon, svg) {
-    width: 24px !important;
-    height: 24px !important;
-  }
-  :is(.wa-chat, .wa-dialog, .captain-breeze) :is(.wa-head-button, .wa-pill) > .app-icon > svg {
-    width: 100% !important;
-    height: 100% !important;
-  }
-  /* O de recolher e expandir o menu fica com o menu aberto quase sempre: fundo só no hover. */
-  .captain-breeze .wa-head-button[data-slot][aria-expanded='true']:not([aria-haspopup], :hover) {
-    background-color: transparent !important;
-  }
-  /* No chat do Orvya IA, no tamanho dos botões circulares das listas: 32 px, com o ícone de 20 px (31/12/2026, pedido do
-     dono). No toque, seguem com 40 px. */
-  .captain-breeze .wa-head-button > :is(.app-icon, svg) {
-    width: 20px !important;
-    height: 20px !important;
+  .captain-breeze .wa-head-button[data-slot] {
+    width: 40px !important;
+    height: 40px !important;
   }
   @media not (pointer: coarse) {
     .captain-breeze .wa-head-button[data-slot] {
@@ -125,120 +63,30 @@
       height: 32px !important;
     }
   }
-}
-
-/*
- * Os demais botões do chat e das janelas dele (`.wa-dialog`), com as medidas do WhatsApp Business Web (29/12/2026, pedido do
- * dono) e as cores do Orvya: só ícone, redondo e sem fundo; com texto, em pílula de 32 px, com contorno ou cheia; no rodapé
- * das janelas, 40 px. Em @layer base para o !important valer sobre as regras gerais dos botões.
- */
-@layer base {
-  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-mini-button[data-slot] {
+  .captain-breeze .wa-mini-button[data-slot] {
     width: 28px !important;
     height: 28px !important;
-    flex: none;
-    border-color: transparent !important;
-    border-radius: 50% !important;
-    background-color: transparent !important;
-    box-shadow: none !important;
-    color: var(--foreground) !important;
   }
-  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-mini-button[data-slot]:is(:hover, [aria-expanded='true']) {
+  .captain-breeze .wa-head-button[data-slot]:is(:hover, [aria-expanded='true'], [aria-pressed='true']),
+  .captain-breeze .wa-mini-button[data-slot]:is(:hover, [aria-expanded='true']) {
     background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
   }
-  :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-mini-button > .app-icon {
+  /* O de recolher e expandir o menu fica com o menu aberto quase sempre: fundo só no hover. */
+  .captain-breeze .wa-head-button[data-slot][aria-expanded='true']:not([aria-haspopup], :hover) {
+    background-color: transparent !important;
+  }
+  .captain-breeze .wa-head-button > :is(.app-icon, svg) {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .captain-breeze .wa-head-button > .app-icon > svg {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .captain-breeze .wa-mini-button > .app-icon {
     width: 18px !important;
     height: 18px !important;
   }
-  :is(.wa-chat, .wa-dialog)
-    [data-slot='button']:is(
-      [data-variant='outline'],
-      [data-variant='default'],
-      [data-variant='ghost'],
-      [data-variant='cancel']
-    ):not([data-size^='icon'], [data-size='inline']) {
-    height: 32px !important;
-    padding-inline: 16px !important;
-    border-radius: 999px !important;
-    box-shadow: none !important;
-    font-size: 14px !important;
-    font-weight: 500 !important;
-    text-decoration: none !important;
-  }
-  :is(.wa-chat, .wa-dialog)
-    [data-slot='button']:is([data-variant='outline'], [data-variant='cancel']):not(
-      [data-size^='icon'],
-      [data-size='inline'],
-      [data-delete]
-    ) {
-    border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent) !important;
-    background: transparent !important;
-    color: var(--primary-text) !important;
-  }
-  :is(.wa-chat, .wa-dialog)
-    [data-slot='button']:is([data-variant='outline'], [data-variant='cancel'], [data-variant='ghost']):not(
-      [data-size^='icon'],
-      [data-size='inline'],
-      [data-delete]
-    ):is(:hover, [aria-expanded='true']) {
-    background: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
-  }
-  :is(.wa-chat, .wa-dialog)
-    [data-slot='button'][data-variant='default']:not([data-size^='icon'], [data-size='inline']) {
-    background: var(--captain-button) !important;
-    color: var(--captain-on-button) !important;
-  }
-  .wa-dialog
-    :is([data-slot='dialog-footer'], [data-slot='drawer-footer'])
-    [data-slot='button']:not([data-size^='icon'], [data-size='inline']) {
-    height: 40px !important;
-    padding-inline: 24px !important;
-  }
-  .wa-dialog [data-slot='modal-header-actions'] [data-size^='icon'] {
-    width: 40px !important;
-    height: 40px !important;
-    border-radius: 50% !important;
-  }
-  .wa-dialog [data-slot='modal-header-actions'] [data-size^='icon'] > .app-icon {
-    width: 24px !important;
-    height: 24px !important;
-  }
-}
-/* Ações em destaque nos dados do contato: a pílula cinza de 60 × 48 px com o ícone e, embaixo, o texto de 12 px. */
-/* Largura do texto mais longo, e não metade do painel: os botões ficam próximos, no centro. */
-.wa-tile {
-  display: flex;
-  min-width: 0;
-  flex: 0 1 104px;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--foreground);
-  cursor: pointer;
-  font-size: 12px;
-  line-height: 16px;
-  text-align: center;
-  outline: none;
-}
-.wa-tile > span:first-child {
-  display: grid;
-  width: 60px;
-  height: 48px;
-  place-items: center;
-  border-radius: 999px;
-  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
-}
-.wa-tile:hover > span:first-child {
-  background-color: color-mix(in srgb, var(--foreground) 9%, transparent);
-}
-.wa-tile:focus-visible > span:first-child {
-  outline: 2px solid var(--ring);
-}
-.wa-tile .app-icon {
-  --icon-size: 24px;
 }
 
 /*
@@ -517,8 +365,8 @@
   align-items: center;
 }
 .wa-foot .captain-composer [data-composer-area='tools'] {
-  gap: 2px;
-  padding: 4px 0 8px 8px;
+  gap: 6px;
+  padding: 4px 0 8px 12px;
 }
 .wa-foot .captain-composer [data-composer-area='submit'] {
   padding: 4px 8px 8px 0;
@@ -533,67 +381,6 @@
   display: flex;
   align-items: center;
   gap: 1px;
-}
-/* Em @layer base pelo mesmo motivo da caixa do Orvya IA (captain-assistant.css): só assim o !important vale sobre o
-   [data-field-frame] [data-size^=icon] da camada components. */
-@layer base {
-  .wa-foot .captain-composer [data-composer-area='tools'] button[data-slot],
-  .wa-voice > button[data-slot='button'] {
-    width: 32px !important;
-    height: 32px !important;
-    flex: none;
-    border-color: transparent !important;
-    border-radius: 8px !important;
-    background-color: transparent !important;
-    box-shadow: none !important;
-    color: var(--foreground) !important;
-  }
-  .wa-foot
-    .captain-composer
-    [data-composer-area='tools']
-    button[data-slot]:is(:hover:not(:disabled), [aria-expanded='true']),
-  .wa-voice > button[data-slot='button']:hover {
-    background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
-  }
-  /* Os botões dentro dos campos forçam a moldura do ícone a 14 px, e a dos botões, o desenho a 20 px. */
-  .wa-foot .captain-composer [data-composer-area='tools'] button > :is(.app-icon, .app-icon > svg),
-  .wa-voice > button > :is(.app-icon, .app-icon > svg) {
-    width: 20px !important;
-    height: 20px !important;
-  }
-  /* Enviar e a seta das outras formas de enviar: um botão só, com uma linha fina no meio. */
-  .wa-foot .captain-composer .wa-send button[data-slot],
-  .wa-voice > button.wa-voice-send {
-    height: 32px !important;
-    border-color: transparent !important;
-    border-radius: 8px !important;
-    background-color: var(--captain-button) !important;
-    box-shadow: none !important;
-    color: var(--captain-on-button) !important;
-  }
-  .wa-foot .captain-composer .wa-send button[data-slot][type='submit'] {
-    width: auto !important;
-    padding-inline: 12px !important;
-    font-size: 13px !important;
-    font-weight: 600 !important;
-  }
-  .wa-foot .captain-composer .wa-send button[data-slot]:not(:last-child) {
-    border-start-end-radius: 0 !important;
-    border-end-end-radius: 0 !important;
-  }
-  .wa-foot .captain-composer .wa-send button[data-slot]:not(:first-child) {
-    width: 28px !important;
-    border-start-start-radius: 0 !important;
-    border-end-start-radius: 0 !important;
-  }
-  .wa-foot .captain-composer .wa-send button > :is(.app-icon, .app-icon > svg) {
-    width: 18px !important;
-    height: 18px !important;
-  }
-  .wa-foot .captain-composer .wa-send button[data-slot]:hover:not(:disabled),
-  .wa-voice > button.wa-voice-send:hover {
-    background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
-  }
 }
 /*
  * Lista do anexar com as medidas do WhatsApp Business Web: raio de 16 px, opções na altura e na pílula das do app e o ícone de 16 px, na
@@ -778,26 +565,25 @@
  */
 .wa-chat .wa-menu {
   position: absolute;
-  top: 7px;
+  top: 4px;
   right: 5px;
   z-index: 1;
   width: 24px;
-  height: 18px;
+  height: 24px;
   isolation: isolate;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background-color: transparent;
-  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+  color: var(--foreground);
   opacity: 0;
 }
 .wa-chat .wa-menu:is(:hover, [aria-expanded='true']) {
-  background-color: transparent;
-  color: var(--foreground);
+  background-color: var(--wa-button-hover);
 }
 .wa-chat .wa-menu[data-tone='text']::before {
   position: absolute;
   z-index: -1;
-  top: -2px;
+  top: 1px;
   right: 0;
   width: 42px;
   height: 27px;
@@ -812,16 +598,15 @@
   --wa-side: var(--wa-out);
 }
 .wa-chat :is(.wa-menu[data-tone='photo'], .wa-bubble:has(.wa-cover) .wa-menu[data-tone='file']) {
-  top: 9px;
-  right: 9px;
-  width: 18px;
+  top: 6px;
+  right: 6px;
   color: white;
 }
 .wa-chat :is(.wa-menu[data-tone='photo'], .wa-bubble:has(.wa-cover) .wa-menu[data-tone='file'])::before {
   position: absolute;
   z-index: -1;
-  top: -6px;
-  right: -6px;
+  top: -3px;
+  right: -3px;
   width: 156px;
   height: 40px;
   border-radius: 0 6px 0 0;
@@ -834,23 +619,9 @@
   content: '';
   pointer-events: none;
 }
-/* Dentro de @layer base: o tamanho das setas dos botões (camada components) é !important, e um !important em camada só perde
-   para outro de camada anterior. */
 @layer base {
-  .wa-chat .wa-menu > .app-icon {
-    width: 24px !important;
-    height: 24px !important;
-  }
-  .wa-chat .wa-side button > .app-icon {
-    width: 20px !important;
-    height: 20px !important;
-  }
-  .wa-chat .wa-play > .app-icon {
-    width: 24px !important;
-    height: 24px !important;
-  }
   /* O desenho ocupa a caixa toda, sem o recuo que os ícones do app ganham a partir de 20 px. */
-  .wa-chat :is(.wa-side button, .wa-play, .wa-video-play) > .app-icon > svg,
+  .wa-chat .wa-video-play > .app-icon > svg,
   .wa-chat .wa-last-icon > svg {
     width: 100% !important;
     height: 100% !important;
@@ -876,7 +647,7 @@
   position: absolute;
   top: 50%;
   display: flex;
-  gap: 6px;
+  gap: 2px;
   transform: translateY(-50%);
 }
 .wa-bubble[data-side='in'] > .wa-side {
@@ -888,21 +659,6 @@
 }
 .wa-react {
   display: flex;
-}
-.wa-side button {
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 50%;
-  background-color: var(--card);
-  box-shadow:
-    0 1px 4px color-mix(in srgb, black 10%, transparent),
-    0 1px 2px color-mix(in srgb, black 10%, transparent);
-  color: var(--muted-foreground);
-}
-.wa-side button:is(:hover, [aria-expanded='true']) {
-  background-color: var(--card);
-  color: var(--foreground);
 }
 .wa-react > button {
   opacity: 0;
@@ -1218,19 +974,6 @@ a.wa-file:hover {
   left: 1px;
   background-color: var(--wa-in);
 }
-/* O cinza padrão dos botões some no balão: aqui, um tom mais forte. */
-.wa-rate {
-  min-width: 48px;
-  height: 24px;
-  padding: 0 5px;
-  background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
-}
-.wa-play {
-  width: 34px;
-  height: 34px;
-  margin-right: 12px;
-  color: var(--foreground);
-}
 .wa-track {
   position: relative;
   display: block;
@@ -1325,35 +1068,10 @@ a.wa-file:hover {
   align-items: center;
   padding: 0 10px 0 16px;
 }
-.wa-viewer [data-slot='modal-header-actions'] [data-size^='icon'] {
-  width: 40px;
-  height: 40px;
-}
-.wa-viewer [data-slot='modal-header-actions'] [data-size^='icon'] > .app-icon {
-  width: 24px;
-  height: 24px;
-}
 @media (max-width: 767px) {
   .wa-viewer [data-slot='modal-header-actions'] {
     gap: 0;
   }
-}
-.wa-viewer .wa-viewer-step {
-  position: absolute;
-  top: calc(50% - 20px);
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background-color: color-mix(in srgb, black 55%, transparent);
-  color: white;
-}
-.wa-viewer .wa-viewer-step:hover:not(:disabled) {
-  background-color: color-mix(in srgb, black 70%, transparent);
-  color: white;
-}
-.wa-viewer .wa-viewer-step > .app-icon {
-  width: 24px;
-  height: 24px;
 }
 .wa-viewer-caption {
   max-height: 96px;
@@ -1425,14 +1143,6 @@ a.wa-file:hover {
   gap: 8px;
   padding-inline: 8px;
 }
-.wa-stage-head button {
-  width: 40px;
-  height: 40px;
-}
-.wa-stage :is(.wa-stage-head, .wa-stage-caption) button > .app-icon {
-  width: 24px;
-  height: 24px;
-}
 .wa-stage-view {
   display: flex;
   min-height: 0;
@@ -1483,9 +1193,13 @@ a.wa-file:hover {
 .wa-stage-caption {
   display: flex;
   align-items: flex-end;
-  padding: 0 8px;
+  padding: 0 10px;
   border-radius: 8px;
   background-color: var(--muted);
+}
+/* No meio da primeira linha da legenda, e embaixo quando ela cresce. */
+.wa-stage-caption > :last-child {
+  margin-bottom: calc((45px - var(--wa-mini-size)) / 2);
 }
 .wa-stage-caption > .wa-editor {
   flex: 1;
@@ -1496,10 +1210,6 @@ a.wa-file:hover {
   padding-block: 10px;
   font-size: 17px;
   line-height: 25px;
-}
-.wa-stage-caption button {
-  width: 36px;
-  height: 45px;
 }
 .wa-stage-foot {
   display: flex;
@@ -1572,42 +1282,6 @@ a.wa-file:hover {
   .wa-stage-remove {
     opacity: 1;
   }
-}
-.wa-stage-send {
-  position: relative;
-  display: flex;
-  width: 60px;
-  height: 60px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background-color: var(--captain-button);
-  color: var(--captain-on-button);
-  cursor: pointer;
-}
-.wa-stage-send:hover {
-  background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background));
-}
-.wa-stage-send > .app-icon {
-  width: 30px;
-  height: 30px;
-}
-.wa-stage-send > span:last-child:not(.app-icon) {
-  position: absolute;
-  top: -4px;
-  right: -4px;
-  display: flex;
-  min-width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--background);
-  border-radius: 12px;
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 /* Arrastando arquivos para a conversa. */

@@ -61,7 +61,7 @@ export function NewGroupPanel({
         <IconButton
           label="Voltar"
           variant="ghost"
-          className="no-fill wa-head-button"
+          className="no-fill wa-tool wa-plain"
           disabled={create.isPending}
           onClick={back}
         >

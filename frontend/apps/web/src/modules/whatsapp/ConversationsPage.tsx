@@ -232,7 +232,7 @@ function Inbox({ summary }: { summary: Summary }) {
                   <IconButton
                     label="Mostrar as caixas"
                     variant="ghost"
-                    className="no-fill wa-tool"
+                    className="no-fill wa-tool wa-plain"
                     onClick={() => (navFits ? setNavOpen(true) : setDrawer(true))}
                   >
                     <Icon name="sidebar" />

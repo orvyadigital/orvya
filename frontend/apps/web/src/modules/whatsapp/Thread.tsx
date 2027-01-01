@@ -329,7 +329,7 @@ export function Thread({
             title={undefined}
             variant="outline"
             size="icon-lg"
-            className="right-4 left-auto translate-x-0 rounded-control-md"
+            className="wa-to-end right-4 left-auto translate-x-0"
           >
             <Icon name="angle-down" />
           </ConversationScrollButton>
@@ -344,7 +344,7 @@ export function Thread({
           <IconButton
             label="Cancelar"
             variant="ghost"
-            className="no-fill wa-head-button"
+            className="no-fill wa-tool wa-plain"
             onClick={() => setPicked(null)}
           >
             <Icon name="times" />
@@ -355,7 +355,7 @@ export function Thread({
           <IconButton
             label="Encaminhar"
             variant="ghost"
-            className="no-fill wa-head-button"
+            className="no-fill wa-tool"
             disabled={!chosen.length}
             onClick={() => setForwarding(true)}
           >
@@ -395,7 +395,7 @@ export function Thread({
                   aria-pressed={expanded}
                   onClick={() => setExpanded(!expanded)}
                 >
-                  <Icon name={expanded ? 'angle-down' : 'angle-up'} />
+                  <Icon name={expanded ? 'window-minimize' : 'external-link'} />
                 </IconButton>
               </div>
             )}
@@ -515,7 +515,7 @@ function ModeMenu({ mode, onMode }: { mode: WriteMode; onMode: (mode: WriteMode)
         <button {...p} type="button" className="wa-choice">
           <Icon name={mode === 'note' ? 'edit' : 'comments'} aria-hidden />
           <span>{mode === 'note' ? 'Nota interna' : 'Responder'}</span>
-          <Icon name="angle-down" aria-hidden />
+          <Icon name="sort-desc" aria-hidden />
         </button>
       )}
       items={[

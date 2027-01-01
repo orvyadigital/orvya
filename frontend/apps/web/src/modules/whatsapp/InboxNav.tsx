@@ -64,7 +64,12 @@ export function InboxNav({
             <Icon name="plus" />
           </IconButton>
         )}
-        <IconButton label="Recolher as caixas" variant="ghost" className="no-fill wa-tool" onClick={onHide}>
+        <IconButton
+          label="Recolher as caixas"
+          variant="ghost"
+          className="no-fill wa-tool wa-plain"
+          onClick={onHide}
+        >
           <Icon name="sidebar" />
         </IconButton>
       </header>

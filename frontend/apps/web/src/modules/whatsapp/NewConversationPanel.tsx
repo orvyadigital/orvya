@@ -136,7 +136,7 @@ export function NewConversationPanel({
       }}
     >
       <div className="wa-bar">
-        <IconButton label="Voltar" variant="ghost" className="no-fill wa-head-button" onClick={back}>
+        <IconButton label="Voltar" variant="ghost" className="no-fill wa-tool wa-plain" onClick={back}>
           <Icon name="arrow-left" />
         </IconButton>
         <h2 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">
@@ -146,7 +146,7 @@ export function NewConversationPanel({
           <IconButton
             label="Digitar um telefone"
             variant="ghost"
-            className="no-fill wa-head-button"
+            className="no-fill wa-tool"
             onClick={() => dial({ phone: '', contact: null })}
           >
             <Drawing name="dialpad" />

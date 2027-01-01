@@ -174,7 +174,7 @@ export function MediaViewer({
               <IconButton
                 label="Anterior"
                 variant="ghost"
-                className="no-fill wa-viewer-step left-3 md:left-14"
+                className="no-fill wa-tool wa-viewer-step left-3 md:left-14"
                 disabled={at === 0}
                 onClick={() => step.current(-1)}
               >
@@ -183,7 +183,7 @@ export function MediaViewer({
               <IconButton
                 label="Próxima"
                 variant="ghost"
-                className="no-fill wa-viewer-step right-3 md:right-14"
+                className="no-fill wa-tool wa-viewer-step right-3 md:right-14"
                 disabled={at === gallery.length - 1}
                 onClick={() => step.current(1)}
               >

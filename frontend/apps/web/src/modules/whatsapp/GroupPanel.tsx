@@ -90,7 +90,7 @@ export function GroupPanel({
           Grupo · {g.size === 1 ? '1 membro' : `${g.size} membros`}
         </p>
         {canEdit && (
-          <div className="mt-3 flex w-full justify-center gap-2">
+          <div className="mt-3 flex w-full flex-wrap justify-center gap-2">
             {g.can.add && (
               <Tile icon="user-plus" onClick={() => setAdding(true)}>
                 Adicionar
