@@ -1,0 +1,70 @@
+import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { FeedbackProvider } from '@orvya/ui';
+import { afterEach, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
+import { keys, type ConversationEvent } from './api';
+import { getDraft, setDraft } from './drafts';
+import { EventItem } from './EventItem';
+import { NoteBox } from './NoteBox';
+
+const note: ConversationEvent = {
+  id: 'n1',
+  type: 'NOTE',
+  by: { id: 'u1', name: 'Paula Lima' },
+  at: '2026-12-28T12:00:00Z',
+  body: 'Veja isto @Rui Costa',
+  mentions: [{ id: 'u2', name: 'Rui Costa' }],
+  to: null,
+  until: null,
+  reason: null,
+  canDelete: true,
+};
+const clients: QueryClient[] = [];
+
+afterEach(() => {
+  cleanup();
+  setDraft('c1:nota', '');
+  clients.splice(0).forEach((client) => client.clear());
+  vi.restoreAllMocks();
+});
+
+async function show(node: ReactNode) {
+  vi.spyOn(api, 'get').mockResolvedValue([{ id: 'u2', name: 'Rui Costa' }] as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>{node}</FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  await act(async () => {});
+  return client;
+}
+
+it('a nota do rascunho é salva com quem ela menciona e entra na conversa', async () => {
+  setDraft('c1:nota', 'Veja isto @Rui Costa');
+  const post = vi.spyOn(api, 'post').mockResolvedValue(note);
+  const client = await show(<NoteBox conversationId="c1" active />);
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar nota' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/whatsapp/conversations/c1/notes', {
+      body: 'Veja isto @Rui Costa',
+      mentionIds: ['u2'],
+    }),
+  );
+  await waitFor(() => expect(getDraft('c1:nota')).toBe(''));
+  expect(client.getQueryData(keys.events('c1'))).toEqual([note]);
+});
+
+it('apagar a nota pede confirmação', async () => {
+  const del = vi.spyOn(api, 'del').mockResolvedValue(undefined);
+  await show(<EventItem event={note} conversationId="c1" />);
+  expect(screen.getByRole('note', { name: 'Nota interna de Paula Lima' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Apagar nota' }));
+  const buttons = await screen.findAllByRole('button', { name: 'Apagar nota' });
+  expect(del).not.toHaveBeenCalled();
+  fireEvent.click(buttons.at(-1)!);
+  await waitFor(() => expect(del).toHaveBeenCalledWith('/whatsapp/notes/n1'));
+});

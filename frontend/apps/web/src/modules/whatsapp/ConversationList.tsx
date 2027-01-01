@@ -1,65 +1,38 @@
+import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { MouseEvent, ReactNode } from 'react';
 import {
   Button,
+  Checkbox,
   Counter,
   Dropdown,
   EmptyState,
   Icon,
   IconButton,
   SearchBox,
-  Select,
   Skeleton,
+  Tooltip,
   useContextMenu,
   type MenuItem,
-  Tooltip,
 } from '@orvya/ui';
 import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
+import { plural } from '@/lib/format';
 import { useStoredFlag } from '@/lib/storedFlag';
-import { TagDot } from '@/modules/tags/TagChips';
-import { uniqueById, useConversations, type Box, type Conversation, type Summary } from './api';
-import { ContactAvatar } from './ContactAvatar';
-import { FilterStrip } from './FilterStrip';
-import { listTime } from './format';
+import { uniqueById, useConversations, type Conversation, type Summary } from './api';
 import { usePushState } from './browserPush';
-import { MessageStatus } from './MessageStatus';
+import { ContactAvatar } from './ContactAvatar';
+import { ConversationTable } from './ConversationTable';
+import { listTime } from './format';
+import { countOf, emptyTitle, filtersOf, SORTS, STATUS, titleOf, type ListState } from './inbox';
+import { useInboxCommands } from './InboxCommands';
 import { usePushToggle } from './NotificationsPanel';
-import { summaryOf, TYPE_ICON } from './Quote';
-import { useCollapsingHeader } from './useCollapsingHeader';
+import { Preview } from './Preview';
+import { snoozeTime } from './snooze';
 import { useConversationActions } from './useConversationActions';
 
-export const BOXES: { value: Exclude<Box, 'ANY'>; label: string }[] = [
-  { value: 'ALL', label: 'Todas' },
-  { value: 'UNREAD', label: 'Não lidas' },
-  { value: 'FAVORITES', label: 'Favoritas' },
-  { value: 'GROUPS', label: 'Grupos' },
-  { value: 'MINE', label: 'Minhas' },
-  { value: 'UNASSIGNED', label: 'Sem responsável' },
-  { value: 'CLOSED', label: 'Arquivadas' },
-];
-
-const EMPTY: Record<Exclude<Box, 'ANY'>, string> = {
-  MINE: 'Nenhuma conversa com você',
-  UNASSIGNED: 'Nenhuma conversa sem responsável',
-  ALL: 'Nenhuma conversa em aberto',
-  UNREAD: 'Nenhuma conversa não lida',
-  FAVORITES: 'Nenhuma conversa favorita',
-  GROUPS: 'Nenhum grupo',
-  CLOSED: 'Nenhuma conversa arquivada',
-};
-
-export interface ListState {
-  box: Exclude<Box, 'ANY'>;
-  /** Lista (etiqueta) escolhida; vale no lugar da caixa. */
-  tagId: string;
-  q: string;
-  connectionId: string;
-}
-
-/** Lista das conversas: caixas, busca por nome ou telefone e, com mais de um número, o filtro por número. */
+/** Lista da caixa escolhida, em cartões ou em tabela: situação, ordem, pesquisa e ações em lote. */
 export function ConversationList({
   summary,
   state,
@@ -67,6 +40,10 @@ export function ConversationList({
   current,
   linkTo,
   onDeleted,
+  searching,
+  onSearching,
+  lead,
+  trail,
 }: {
   summary: Summary;
   state: ListState;
@@ -74,118 +51,179 @@ export function ConversationList({
   current: string | undefined;
   linkTo: (id: string) => string;
   onDeleted: (id: string) => void;
+  /** Campo de pesquisa aberto no lugar do título. */
+  searching: boolean;
+  onSearching: (open: boolean) => void;
+  /** Botões nas pontas do cabeçalho: o das caixas e, com elas recolhidas, o de nova conversa. */
+  lead?: ReactNode;
+  trail?: ReactNode;
 }) {
   const perms = usePerms();
   const context = useContextMenu();
-  const { scroller, header } = useCollapsingHeader();
+  const commands = useInboxCommands();
   const actions = useConversationActions(summary, onDeleted);
-  const list = useConversations({
-    box: state.box,
-    tagId: state.tagId || undefined,
-    q: state.q || undefined,
-    connectionId: state.connectionId || undefined,
-  });
+  const [picked, setPicked] = useState<string[]>([]);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const canEdit = !perms.readOnly && perms.can('records.create');
+  const list = useConversations(filtersOf(state));
   const items = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? []);
   const many = summary.connections.length > 1;
   const numberName = (id: string) => summary.connections.find((c) => c.id === id)?.name;
-  const unread: Partial<Record<Box, number>> = {
-    UNREAD: summary.unread,
-    MINE: summary.mine,
-    UNASSIGNED: summary.unassigned,
-  };
-  // Uma API anterior não manda as listas.
-  const lists = summary.lists ?? [];
-  return (
-    // Pesquisa, filtros e avisos rolam junto com as conversas e somem logo que a lista rola (31/12/2026, pedido do dono).
-    <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
-      <div ref={header} className="flex flex-col gap-2 px-3 pb-2">
-        <SearchBox
-          value={state.q}
-          onCommit={(q) => onState({ q })}
-          inputLabel="Procurar conversa"
-          placeholder="Nome ou telefone"
-          className="h-9 w-full [&_[data-field-frame]]:h-9 [&_input]:text-[13px]"
+  // O que saiu da lista (fechada, adiada) deixa de estar escolhido.
+  const chosen = items.filter((c) => picked.includes(c.id));
+  const toggle = (id: string) =>
+    setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
+  const clear = () => setPicked([]);
+  const search = searching || !!state.q;
+  const status = STATUS.find((s) => s.value === state.status)!;
+  const count = state.status === 'OPEN' ? countOf(state, summary) : undefined;
+  const closed = state.status === 'CLOSED';
+
+  const body = list.isError ? (
+    <ErrorCard error={list.error} onRetry={() => list.refetch()} />
+  ) : list.isLoading ? (
+    <div className="px-2">
+      <Skeleton count={8} height={56} />
+    </div>
+  ) : !items.length ? (
+    <EmptyState
+      compact
+      filtered={!!state.q}
+      title={emptyTitle(state)}
+      description={state.q ? 'Procure pelo nome ou pelo telefone.' : undefined}
+    />
+  ) : state.table ? (
+    <ConversationTable
+      items={items}
+      current={current}
+      linkTo={linkTo}
+      numberName={many ? numberName : undefined}
+      picked={canEdit ? picked : undefined}
+      onToggle={toggle}
+      onToggleAll={() => setPicked(chosen.length === items.length ? [] : items.map((c) => c.id))}
+      onContextMenu={(event, c) => context.open(event, c.id, () => actions.items(c))}
+    />
+  ) : (
+    <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+      {items.map((c) => (
+        <Card
+          key={c.id}
+          conversation={c}
+          to={linkTo(c.id)}
+          current={c.id === current}
+          number={many && !state.connectionId ? numberName(c.connectionId) : undefined}
+          items={actions.items}
+          menuOpen={context.openKey === c.id}
+          onContextMenu={(event) => context.open(event, c.id, () => actions.items(c))}
+          picked={canEdit ? picked.includes(c.id) : undefined}
+          picking={chosen.length > 0}
+          onToggle={() => toggle(c.id)}
+          onClose={
+            canEdit
+              ? () => commands.change([c], { status: c.status === 'OPEN' ? 'CLOSED' : 'OPEN' })
+              : undefined
+          }
         />
-        <FilterStrip label="Conversas" selected={state.tagId || state.box}>
-          {BOXES.filter((b) => b.value !== 'GROUPS' || summary.groups).map((b) => (
-            <Pill
-              key={b.value}
-              pressed={!state.tagId && b.value === state.box}
-              onClick={() => onState({ box: b.value, tagId: '' })}
-            >
-              {b.label}
-              {!!unread[b.value] && <span>{unread[b.value]! > 99 ? '99+' : unread[b.value]}</span>}
-            </Pill>
-          ))}
-          {lists.map((tag) => (
-            <Pill
-              key={tag.id}
-              pressed={tag.id === state.tagId}
-              onClick={() => onState({ box: 'ALL', tagId: tag.id === state.tagId ? '' : tag.id })}
-            >
-              <TagDot color={tag.color} />
-              {tag.name}
-            </Pill>
-          ))}
-          {/* As listas são as etiquetas do escritório. */}
-          {perms.can('admin.access') && (
-            <Tooltip content="Cadastrar etiquetas">
-              <Link to="/app/config/tags" aria-label="Cadastrar etiquetas" className="wa-pill" data-icon-only>
-                <Icon name="plus" aria-hidden />
-              </Link>
-            </Tooltip>
-          )}
-        </FilterStrip>
-        <PushInvite />
-        {many && (
-          <Select
-            aria-label="Número do escritório"
-            value={state.connectionId}
-            onChange={(e) => onState({ connectionId: e.target.value })}
-            placeholder="Todos os números"
-            options={summary.connections.map((c) => ({ value: c.id, label: c.name }))}
-          />
-        )}
-      </div>
-      {/* Com poucas conversas, a altura mínima ainda deixa a pesquisa sair da tela. */}
-      <div className="min-h-full px-2 pb-2">
-        {list.isError ? (
-          <ErrorCard error={list.error} onRetry={() => list.refetch()} />
-        ) : list.isLoading ? (
-          <div className="px-2">
-            <Skeleton count={8} height={56} />
-          </div>
-        ) : !items.length ? (
-          <EmptyState
-            compact
-            filtered={!!state.q}
-            title={
-              state.q
-                ? 'Nenhuma conversa encontrada'
-                : state.tagId
-                  ? 'Nenhuma conversa nesta lista'
-                  : EMPTY[state.box]
-            }
-            description={state.q ? 'Procure pelo nome ou pelo telefone.' : undefined}
+      ))}
+    </ul>
+  );
+
+  return (
+    <>
+      <header className="wa-bar">
+        {lead}
+        {search ? (
+          <SearchBox
+            autoFocus={searching}
+            value={state.q}
+            onCommit={(q) => onState({ q })}
+            inputLabel="Procurar conversa"
+            placeholder="Nome ou telefone"
+            className="h-9 min-w-0 flex-1 [&_[data-field-frame]]:h-9 [&_input]:text-[13px]"
           />
         ) : (
-          <ul className="m-0 flex list-none flex-col gap-px p-0">
-            {items.map((c) => (
-              <Row
-                key={c.id}
-                conversation={c}
-                to={linkTo(c.id)}
-                current={c.id === current}
-                number={many ? numberName(c.connectionId) : undefined}
-                items={actions.items}
-                menuOpen={context.openKey === c.id}
-                onContextMenu={(event) => context.open(event, c.id, () => actions.items(c))}
-              />
-            ))}
-          </ul>
+          <h2 className="wa-title">{titleOf(state, summary)}</h2>
         )}
+        <IconButton
+          ref={searchButton}
+          label={search ? 'Fechar a pesquisa' : 'Pesquisar conversas'}
+          variant="ghost"
+          className="no-fill wa-tool"
+          onClick={() => {
+            onSearching(!search);
+            if (!search) return;
+            if (state.q) onState({ q: '' });
+            requestAnimationFrame(() => searchButton.current?.focus());
+          }}
+        >
+          <Icon name={search ? 'times' : 'search'} />
+        </IconButton>
+        {trail}
+      </header>
+      {chosen.length > 0 ? (
+        <div role="group" aria-label="Conversas escolhidas" className="wa-filters">
+          <span role="status" className="min-w-0 flex-1 truncate pl-1 text-[13px] font-semibold">
+            {plural(chosen.length, 'escolhida', 'escolhidas')}
+          </span>
+          <IconButton
+            label={closed ? 'Reabrir' : 'Fechar'}
+            variant="ghost"
+            className="no-fill wa-tool"
+            disabled={commands.changing}
+            onClick={() => commands.change(chosen, { status: closed ? 'OPEN' : 'CLOSED' }, clear)}
+          >
+            <Icon name="check-circle" />
+          </IconButton>
+          <IconButton
+            label="Atribuir"
+            variant="ghost"
+            className="no-fill wa-tool"
+            disabled={commands.changing}
+            onClick={() => commands.assign(chosen, clear)}
+          >
+            <Icon name="user-plus" />
+          </IconButton>
+          <IconButton
+            label="Adiar"
+            variant="ghost"
+            className="no-fill wa-tool"
+            disabled={commands.changing}
+            onClick={() => commands.snooze(chosen, clear)}
+          >
+            <Icon name="moon" />
+          </IconButton>
+          <IconButton label="Desmarcar" variant="ghost" className="no-fill wa-tool" onClick={clear}>
+            <Icon name="times" />
+          </IconButton>
+        </div>
+      ) : (
+        <div className="wa-filters">
+          <Choice
+            label="Situação"
+            value={state.status}
+            options={STATUS}
+            onChange={(next) => onState({ status: next })}
+          >
+            {count !== undefined && `${count} `}
+            {count === 1 ? 'Aberta' : status.label}
+          </Choice>
+          <span className="flex-1" />
+          <Choice
+            label="Ordem"
+            align="end"
+            value={state.sort}
+            options={SORTS}
+            onChange={(sort) => onState({ sort })}
+          >
+            {SORTS.find((s) => s.value === state.sort)!.label}
+          </Choice>
+        </div>
+      )}
+      <div className={cn('min-h-0 flex-1 overflow-auto', !state.table && 'px-2')}>
+        {!state.table && <PushInvite />}
+        {body}
         {list.hasNextPage && (
-          <div className="flex justify-center pt-2">
+          <div className="flex justify-center py-2">
             <Button
               size="sm"
               variant="ghost"
@@ -197,25 +235,64 @@ export function ConversationList({
           </div>
         )}
       </div>
+      <div role="group" aria-label="Forma de ver" className="wa-layouts max-lg:hidden">
+        <IconButton
+          label="Ver em lista"
+          variant="ghost"
+          className="no-fill wa-tool"
+          aria-pressed={!state.table}
+          onClick={() => onState({ table: false })}
+        >
+          <Icon name="list" />
+        </IconButton>
+        <IconButton
+          label="Ver em tabela"
+          variant="ghost"
+          className="no-fill wa-tool"
+          aria-pressed={state.table}
+          onClick={() => onState({ table: true })}
+        >
+          <Icon name="table" />
+        </IconButton>
+      </div>
       {context.menu}
       {actions.dialog}
-    </div>
+    </>
   );
 }
 
-function Pill({
-  pressed,
-  onClick,
+/** Escolha curta: o que vale agora, com a seta, e as outras opções no menu. */
+function Choice<T extends string>({
+  label,
+  value,
+  options,
+  align,
+  onChange,
   children,
 }: {
-  pressed: boolean;
-  onClick: () => void;
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  align?: 'end';
+  onChange: (value: T) => void;
   children: ReactNode;
 }) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} className="wa-pill">
-      {children}
-    </button>
+    <Dropdown
+      align={align}
+      trigger={(p) => (
+        <button {...p} type="button" className="wa-choice">
+          <span className="sr-only">{label}: </span>
+          <span className="truncate">{children}</span>
+          <Icon name="angle-down" aria-hidden />
+        </button>
+      )}
+      items={options.map((o) => ({
+        label: o.label,
+        icon: o.value === value ? <Icon name="check" /> : <span aria-hidden className="size-4" />,
+        onClick: () => onChange(o.value),
+      }))}
+    />
   );
 }
 
@@ -228,7 +305,10 @@ function PushInvite() {
   const [hidden, setHidden] = useStoredFlag(DISMISSED, false);
   if (hidden || push !== 'off') return null;
   return (
-    <section aria-label="Notificações" className="wa-invite flex flex-col gap-2 rounded-lg border px-4 py-3">
+    <section
+      aria-label="Notificações"
+      className="wa-invite mb-2 flex flex-col gap-2 rounded-lg border px-4 py-3"
+    >
       {/* Sino e X na altura da primeira linha do título; Ativar embaixo, à direita (31/12/2026, pedido do dono). */}
       <div className="flex items-start gap-3">
         <Icon name="bell" className="size-6! shrink-0 text-muted-foreground" />
@@ -258,13 +338,17 @@ function PushInvite() {
   );
 }
 
-function Row({
+function Card({
   conversation: c,
   to,
   current,
   number,
   items,
   menuOpen,
+  picked,
+  picking,
+  onToggle,
+  onClose,
   onContextMenu,
 }: {
   conversation: Conversation;
@@ -273,42 +357,50 @@ function Row({
   number?: string;
   items: (c: Conversation) => MenuItem[];
   menuOpen: boolean;
+  /** Ausente para quem só lê. */
+  picked?: boolean;
+  /** Há alguma escolhida: as caixas de marcação ficam à vista. */
+  picking: boolean;
+  onToggle: () => void;
+  onClose?: () => void;
   onContextMenu: (event: MouseEvent<HTMLLIElement>) => void;
 }) {
   const unread = c.unread > 0 || c.markedUnread;
-  // Abre espaço para a seta, que aparece ao passar o mouse e fica sempre à vista no toque.
-  const room =
-    'transition-[padding] group-hover/row:pr-7 group-has-[[aria-expanded=true]]/row:pr-7 group-has-[button:focus-visible]/row:pr-7 pointer-coarse:pr-7';
   return (
-    <li className="group/row relative" onContextMenu={onContextMenu}>
-      <Link
-        to={to}
-        aria-current={current ? 'page' : undefined}
-        className={cn(
-          'flex min-h-14 min-w-0 items-center gap-2.5 rounded-control-md px-2 py-1.5 text-foreground no-underline hover:bg-action-hover hover:no-underline',
-          menuOpen && 'bg-action-hover',
-          current && 'bg-accent',
-        )}
-      >
-        <ContactAvatar conversation={c} size="list" />
+    <li
+      className="wa-card"
+      data-current={current || undefined}
+      data-menu={menuOpen || undefined}
+      data-picked={picked || undefined}
+      data-picking={picking || undefined}
+      onContextMenu={onContextMenu}
+    >
+      <Link to={to} aria-current={current ? 'page' : undefined} className="wa-card-link">
+        <span className="wa-card-face">
+          <ContactAvatar conversation={c} size="small" />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">
             <span className={cn('min-w-0 flex-1 truncate text-sm', unread ? 'font-semibold' : 'font-medium')}>
               {c.name}
             </span>
             {c.lastMessageAt && (
-              <time dateTime={c.lastMessageAt} className="shrink-0 text-[13px] text-muted-foreground">
+              <time dateTime={c.lastMessageAt} className="wa-card-time">
                 {listTime(c.lastMessageAt)}
               </time>
             )}
           </span>
-          <span className={cn('flex min-h-5 min-w-0 items-center gap-1.5', room)}>
-            <LastMessage conversation={c} unread={unread} />
-            {c.blocked && <Mark icon="ban" label="Contato bloqueado" />}
-            {c.muted && <Mark icon="bell-slash" label="Notificações silenciadas" />}
-            {c.pinned && <Mark icon="pin" label="Conversa fixada" />}
+          <span className="flex min-h-5 min-w-0 items-center gap-1.5">
+            <Preview conversation={c} unread={unread} />
+            <span className="wa-card-marks">
+              {c.priority && <Mark icon="flag" label="Prioridade" />}
+              {c.snoozedUntil && <Mark icon="moon" label={`Adiada para ${snoozeTime(c.snoozedUntil)}`} />}
+              {c.blocked && <Mark icon="ban" label="Contato bloqueado" />}
+              {c.muted && <Mark icon="bell-slash" label="Notificações silenciadas" />}
+              {c.pinned && <Mark icon="pin" label="Conversa fixada" />}
+            </span>
             {c.unread === 0 && c.markedUnread && (
-              <span className="size-2.5 shrink-0 rounded-full bg-primary">
+              <span className="size-2 shrink-0 rounded-full bg-primary">
                 <span className="sr-only">Marcada como não lida</span>
               </span>
             )}
@@ -330,57 +422,42 @@ function Row({
           )}
         </span>
       </Link>
-      <Dropdown
-        align="end"
-        trigger={(p) => (
+      {picked !== undefined && (
+        <span className="wa-card-check">
+          <Checkbox
+            checked={picked}
+            onCheckedChange={onToggle}
+            aria-label={`Escolher a conversa com ${c.name}`}
+          />
+        </span>
+      )}
+      <span className="wa-card-actions">
+        {onClose && (
           <IconButton
-            {...p}
-            label={`Opções da conversa com ${c.name}`}
+            label={`${c.status === 'OPEN' ? 'Fechar' : 'Reabrir'} a conversa com ${c.name}`}
             variant="ghost"
-            size="icon-sm"
-            // Na linha da prévia, centralizada com os ícones de fixada e silenciada; sem fundo, só o ícone escurece.
-            className={cn(
-              'no-fill absolute! right-1 size-7! bg-transparent! text-muted-foreground opacity-0 group-hover/row:opacity-100 hover:bg-transparent! hover:text-foreground focus-visible:opacity-100 active:bg-transparent! aria-expanded:bg-transparent! aria-expanded:opacity-100 pointer-coarse:opacity-100',
-              number || c.handoffReason ? 'top-[22px]' : 'top-6',
-            )}
+            className="no-fill wa-card-button"
+            onClick={onClose}
           >
-            <Icon name="angle-down" />
+            <Icon name="check-circle" />
           </IconButton>
         )}
-        items={items(c)}
-      />
-    </li>
-  );
-}
-
-/** A última mensagem, como no WhatsApp: a situação da que saiu do escritório, o ícone do tipo e o texto. */
-function LastMessage({ conversation: c, unread }: { conversation: Conversation; unread: boolean }) {
-  const last = c.lastMessage;
-  const icon = last?.type ? TYPE_ICON[last.type] : undefined;
-  return (
-    <span
-      className={cn(
-        'flex min-w-0 flex-1 items-center gap-0.5 text-sm',
-        unread ? 'text-foreground' : 'text-muted-foreground',
-      )}
-    >
-      {last && last.direction === 'OUT' && last.type !== 'revoked' && last.status !== 'RECEIVED' && (
-        <MessageStatus status={last.status} className="[&>.app-icon]:size-[18px]" />
-      )}
-      {/* No grupo, o nome de quem escreveu vem antes: o ícone fica só nas mensagens do escritório. */}
-      {icon && !(c.isGroup && last?.direction === 'IN' && last.author) && (
-        <Icon name={icon} aria-hidden className="wa-last-icon mr-px size-5!" />
-      )}
-      <span className="min-w-0 truncate">
-        {last &&
-          c.isGroup &&
-          last.direction === 'IN' &&
-          last.author &&
-          last.type !== 'revoked' &&
-          `${last.author}: `}
-        {last ? summaryOf(last) : (c.lastPreview ?? (c.lastMessageAt ? '' : 'Conversa nova'))}
+        <Dropdown
+          align="end"
+          trigger={(p) => (
+            <IconButton
+              {...p}
+              label={`Opções da conversa com ${c.name}`}
+              variant="ghost"
+              className="no-fill wa-card-button"
+            >
+              <Icon name="ellipsis-h" />
+            </IconButton>
+          )}
+          items={items(c)}
+        />
       </span>
-    </span>
+    </li>
   );
 }
 

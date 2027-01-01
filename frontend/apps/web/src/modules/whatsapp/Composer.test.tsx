@@ -62,7 +62,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function setup(canSuggest = false, stage?: HTMLElement) {
+async function setup(canSuggest = false, stage?: HTMLElement, onSentThen = vi.fn()) {
   const post = vi
     .spyOn(api, 'post')
     .mockImplementation((async (path: string, body: { body?: string }) =>
@@ -82,6 +82,7 @@ async function setup(canSuggest = false, stage?: HTMLElement) {
           canSuggest={canSuggest}
           onTemplate={vi.fn()}
           onManageReplies={onManageReplies}
+          onSentThen={onSentThen}
           stage={stage}
         />
       </FeedbackProvider>
@@ -101,17 +102,33 @@ async function setup(canSuggest = false, stage?: HTMLElement) {
   return { box, type, value, post, sent, onManageReplies };
 }
 
-it('uma linha só: anexar e emojis à esquerda e, à direita, o microfone que vira o enviar', async () => {
+it('as ferramentas ficam embaixo do campo e, à direita, o enviar; com texto, a voz espera', async () => {
   const { type } = await setup(true);
+  const button = (name: string) => screen.getByRole('button', { name });
   const area = (name: string) =>
-    screen.getByRole('button', { name }).closest('[data-composer-area]')?.getAttribute('data-composer-area');
-  for (const name of ['Anexar e mais opções', 'Emojis']) expect(area(name)).toBe('tools');
-  for (const name of ['Sugerir resposta', 'Gravar mensagem de voz']) expect(area(name)).toBe('submit');
-  expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull();
-  type('Olá');
+    button(name).closest('[data-composer-area]')?.getAttribute('data-composer-area');
+  for (const name of [
+    'Resposta rápida',
+    'Emojis',
+    'Anexar e mais opções',
+    'Gravar mensagem de voz',
+    'Sugerir resposta',
+  ])
+    expect(area(name)).toBe('tools');
   expect(area('Enviar')).toBe('submit');
-  expect(screen.getByRole('button', { name: 'Enviar' }).hasAttribute('disabled')).toBe(false);
-  expect(screen.queryByRole('button', { name: 'Gravar mensagem de voz' })).toBeNull();
+  expect(button('Enviar').hasAttribute('disabled')).toBe(true);
+  type('Olá');
+  expect(button('Enviar').hasAttribute('disabled')).toBe(false);
+  expect(button('Gravar mensagem de voz').hasAttribute('disabled')).toBe(true);
+});
+
+it('Ctrl+Shift+Enter envia e, com a mensagem entregue, fecha a conversa', async () => {
+  const onSentThen = vi.fn();
+  const { box, type, sent } = await setup(false, undefined, onSentThen);
+  type('Até logo');
+  fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, shiftKey: true });
+  await waitFor(() => expect(onSentThen).toHaveBeenCalledWith('close'));
+  expect(sent()).toHaveLength(1);
 });
 
 it('a barra abre a lista, filtra, e Enter preenche sem enviar', async () => {

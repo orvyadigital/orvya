@@ -12,6 +12,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
   Button,
+  Dropdown,
   EmptyState,
   Icon,
   IconButton,
@@ -35,6 +36,7 @@ import {
   flatten,
   isImporting,
   matterOf,
+  useEvents,
   useMessagesOf,
   type ConversationDetail,
   type Message,
@@ -45,17 +47,24 @@ import { closeNotifications } from './browserPush';
 import { Bubble } from './Bubble';
 import { Composer } from './Composer';
 import { ForwardModal, MAX_FORWARD } from './ForwardModal';
-import { canForward, closingSoon, dayTitle, duration, hour, startsTurn, windowOpen } from './format';
+import { EventItem } from './EventItem';
+import { canForward, closingSoon, dayTitle, duration, hour, windowOpen } from './format';
+import { useInboxCommands } from './InboxCommands';
 import { boxStyle, FileCard, photoBox } from './MediaCards';
 import { useGroup, useStartPrivate } from './groups';
 import { MediaViewer } from './MediaViewer';
 import { MessageReceipts } from './MessageReceipts';
 import { MessageBubble, showMessage } from './MessageBubble';
+import { NoteBox } from './NoteBox';
 import { hasCover, usePdfCover } from './pdfCover';
 import { Quote } from './Quote';
 import { TEMPLATE_TRIGGER, TemplateList } from './TemplateList';
 import { dismiss, resend, useOutbox, type Outgoing } from './outbox';
+import { mergeTimeline } from './timeline';
 import { useBlobUrl } from './useMedia';
+
+/** O que se escreve na caixa: a resposta ao cliente ou a nota que só a equipe vê. */
+export type WriteMode = 'reply' | 'note';
 
 /** Mensagens e caixa de uma conversa. A chave é o id: trocar de conversa recomeça a rolagem e a resposta citada. */
 export function Thread({
@@ -63,6 +72,9 @@ export function Thread({
   summary,
   templates,
   onTemplates,
+  mode,
+  onMode,
+  records,
   onOpen,
   onManageReplies,
 }: {
@@ -71,6 +83,10 @@ export function Thread({
   /** Lista de modelos aberta. */
   templates: boolean;
   onTemplates: (open: boolean) => void;
+  mode: WriteMode;
+  onMode: (mode: WriteMode) => void;
+  /** Mostra também quem atribuiu, fechou, adiou. */
+  records: boolean;
   /** Abre outra conversa (a que recebeu o encaminhamento). */
   onOpen: (id: string) => void;
   onManageReplies: (open: { create?: string; edit?: QuickReply; body?: string } | null) => void;
@@ -81,6 +97,13 @@ export function Thread({
   const quickAdd = useQuickAdd();
   const query = useMessagesOf(id);
   const messages = useMemo(() => flatten(query.data), [query.data]);
+  const events = useEvents(id).data;
+  const items = useMemo(
+    () => mergeTimeline(messages, events ?? [], { complete: query.isSuccess && !query.hasNextPage, records }),
+    [messages, events, query.isSuccess, query.hasNextPage, records],
+  );
+  const commands = useInboxCommands();
+  const [expanded, setExpanded] = useState(false);
   const outbox = useOutbox(id);
   const toast = useToast();
   const context = useContextMenu();
@@ -152,7 +175,7 @@ export function Thread({
     anchor.current = el ? { height: el.scrollHeight, top: el.scrollTop } : null;
     void query.fetchNextPage();
   };
-  const first = messages[0]?.id;
+  const first = items[0]?.id;
   useLayoutEffect(() => {
     const el = scroll.current?.scrollRef.current;
     if (el && anchor.current) el.scrollTop = anchor.current.top + el.scrollHeight - anchor.current.height;
@@ -165,6 +188,15 @@ export function Thread({
     if (sent > before.current) void scroll.current?.scrollToBottom();
     before.current = sent;
   }, [sent]);
+
+  // A nota que a própria pessoa escreve fica à vista, como a mensagem.
+  const notes = events?.filter((e) => e.type === 'NOTE').length;
+  const seenNotes = useRef(notes);
+  useEffect(() => {
+    if (mode === 'note' && seenNotes.current !== undefined && (notes ?? 0) > seenNotes.current)
+      void scroll.current?.scrollToBottom();
+    seenNotes.current = notes;
+  }, [notes, mode]);
 
   const closeViewer = useCallback(() => setViewing(null), []);
   const picking = picked !== null;
@@ -188,6 +220,11 @@ export function Thread({
   // Por QR Code, não há janela de 24 horas.
   const open = qr || windowOpen(conversation.windowEndsAt, now);
   const closing = open && !qr ? closingSoon(conversation.windowEndsAt, now) : null;
+  const writing = canWrite ? mode : 'reply';
+  const replyWith = (m: Message) => {
+    setReplyTo(m);
+    if (mode !== 'reply') onMode('reply');
+  };
 
   return (
     <div ref={setStage} className="wa-page relative flex min-h-0 flex-1 flex-col">
@@ -218,23 +255,26 @@ export function Thread({
               Importando as conversas do celular: {connection.historyProgress ?? 0}%.
             </p>
           )}
-          {query.isSuccess && !messages.length && !pending.length && (
+          {query.isSuccess && !items.length && !pending.length && (
             <EmptyState
               compact
               title="Nenhuma mensagem ainda"
               description={qr ? 'Escreva a primeira mensagem.' : 'Envie um modelo para começar.'}
             />
           )}
-          {messages.map((m, n) => {
-            const day = dayTitle(m.sentAt);
+          {items.map((item, n) => {
+            const day = dayTitle(item.at);
+            const m = item.kind === 'message' ? item.message : null;
             return (
-              <Fragment key={m.id}>
-                {(n === 0 || dayTitle(messages[n - 1].sentAt) !== day) && (
+              <Fragment key={item.id}>
+                {(n === 0 || dayTitle(items[n - 1]!.at) !== day) && (
                   <div role="separator" aria-label={day} className="wa-chip">
                     {day}
                   </div>
                 )}
-                {m.type === 'notice' ? (
+                {item.kind === 'event' ? (
+                  <EventItem event={item.event} conversationId={id} />
+                ) : !m ? null : m.type === 'notice' ? (
                   <p className="wa-chip" data-notice="">
                     {m.notice}
                   </p>
@@ -244,11 +284,8 @@ export function Thread({
                     conversationId={id}
                     contact={conversation}
                     contactName={conversation.name}
-                    first={
-                      startsTurn(m, messages[n - 1]) ||
-                      (m.authorId ?? m.author ?? null) !==
-                        (messages[n - 1]?.authorId ?? messages[n - 1]?.author ?? null)
-                    }
+                    first={item.first}
+                    last={item.last}
                     transcription={summary.transcription && canWrite}
                     secrecy={conversation.secrecy}
                     canReact={open && !blocked}
@@ -262,7 +299,7 @@ export function Thread({
                         : undefined
                     }
                     onView={(v) => setViewing(v.id)}
-                    onReply={open && !blocked ? setReplyTo : undefined}
+                    onReply={open && !blocked ? replyWith : undefined}
                     onForward={canWrite && canForward(m) ? () => setPicked([m.id]) : undefined}
                     onContextMenu={context.open}
                     onSaveQuickReply={canWrite ? (body) => onManageReplies({ body }) : undefined}
@@ -341,28 +378,60 @@ export function Thread({
         )}
         {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
         <div className="px-3 pb-3" hidden={picking}>
-          {closing && canWrite && (
-            <p role="status" className="m-0 pb-1.5 text-center text-xs text-muted-foreground">
-              Dá para escrever livremente por mais {closing}. Depois, só com modelo.
-            </p>
-          )}
-          <Foot
-            blocked={blocked}
-            open={open}
-            onTemplate={() => onTemplates(!templates)}
-            expanded={templates}
-            never={!messages.some((m) => m.direction === 'IN')}
-          >
-            <Composer
-              conversation={conversation}
-              replyTo={replyTo}
-              onReplyDone={() => setReplyTo(null)}
-              canSuggest={summary.ai && !conversation.secrecy && !!connection && connection.aiMode !== 'OFF'}
-              onTemplate={qr ? undefined : () => onTemplates(true)}
-              onManageReplies={onManageReplies}
-              stage={picking ? null : stage}
-            />
-          </Foot>
+          <div className="wa-box-card" data-mode={writing} data-expanded={expanded || undefined}>
+            {canWrite && (
+              <div className="wa-box-head">
+                <ModeMenu mode={mode} onMode={onMode} />
+                {closing && mode === 'reply' && (
+                  <p role="status" className="m-0 min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                    Dá para escrever livremente por mais {closing}. Depois, só com modelo.
+                  </p>
+                )}
+                <IconButton
+                  label={expanded ? 'Diminuir a caixa' : 'Aumentar a caixa'}
+                  variant="ghost"
+                  size="icon-xs"
+                  className="no-fill wa-mini-button ml-auto"
+                  aria-pressed={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  <Icon name={expanded ? 'angle-down' : 'angle-up'} />
+                </IconButton>
+              </div>
+            )}
+            {canWrite && (
+              <div className="wa-write" hidden={writing !== 'note'}>
+                <NoteBox conversationId={id} active={writing === 'note'} />
+              </div>
+            )}
+            {/* Escondida, e não desmontada, durante a nota, pelo mesmo motivo. */}
+            <div className="wa-write" hidden={writing !== 'reply'}>
+              <Foot
+                blocked={blocked}
+                open={open}
+                onTemplate={() => onTemplates(!templates)}
+                expanded={templates}
+                never={!messages.some((m) => m.direction === 'IN')}
+              >
+                <Composer
+                  conversation={conversation}
+                  replyTo={replyTo}
+                  onReplyDone={() => setReplyTo(null)}
+                  canSuggest={
+                    summary.ai && !conversation.secrecy && !!connection && connection.aiMode !== 'OFF'
+                  }
+                  onTemplate={qr ? undefined : () => onTemplates(true)}
+                  onManageReplies={onManageReplies}
+                  stage={picking || writing === 'note' ? null : stage}
+                  onSentThen={(then) =>
+                    then === 'close'
+                      ? commands.change([conversation], { status: 'CLOSED' })
+                      : commands.snooze([conversation])
+                  }
+                />
+              </Foot>
+            </div>
+          </div>
         </div>
       </div>
       {viewing && (
@@ -381,7 +450,7 @@ export function Thread({
             open && !blocked
               ? (m) => {
                   closeViewer();
-                  setReplyTo(m);
+                  replyWith(m);
                 }
               : undefined
           }
@@ -424,7 +493,7 @@ function blockedReason(
 ) {
   if (!canWrite) return 'Seu acesso é só de leitura.';
   if (contactBlocked)
-    return 'Este contato está bloqueado. Para voltar a conversar, use Desbloquear no menu da conversa, na lista.';
+    return 'Este contato está bloqueado. Para voltar a conversar, use Desbloquear nas ações da conversa.';
   if (!connection || connection.status === 'DISCONNECTED')
     return 'Este número foi desconectado do Orvya. As mensagens ficam guardadas aqui.';
   if (connection.status === 'RECONNECT_REQUIRED')
@@ -436,6 +505,25 @@ function blockedReason(
     return 'Você não pode enviar mensagens para este grupo porque o número do escritório não faz mais parte dele.';
   if (group && !group.canSend) return 'Só administradores podem enviar mensagens.';
   return null;
+}
+
+/** Para quem é o que se escreve: o cliente, pelo WhatsApp, ou só a equipe. */
+function ModeMenu({ mode, onMode }: { mode: WriteMode; onMode: (mode: WriteMode) => void }) {
+  return (
+    <Dropdown
+      trigger={(p) => (
+        <button {...p} type="button" className="wa-choice">
+          <Icon name={mode === 'note' ? 'edit' : 'comments'} aria-hidden />
+          <span>{mode === 'note' ? 'Nota interna' : 'Responder'}</span>
+          <Icon name="angle-down" aria-hidden />
+        </button>
+      )}
+      items={[
+        { label: 'Responder pelo WhatsApp', icon: <Icon name="comments" />, onClick: () => onMode('reply') },
+        { label: 'Nota interna', icon: <Icon name="edit" />, onClick: () => onMode('note') },
+      ]}
+    />
+  );
 }
 
 function Foot({

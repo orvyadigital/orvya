@@ -80,6 +80,7 @@ const summary: Summary = {
   mine: 0,
   unassigned: 0,
   lists: [{ id: 't1', name: 'Urgentes', color: 'red' }],
+  boxes: { MINE: 2 },
   transcription: false,
   ai: false,
 };
@@ -115,32 +116,26 @@ function open(id: string) {
 }
 const panel = () => screen.queryByRole('complementary', { name: 'Dados do contato' });
 
-it('a dica embaixo do nome some sozinha, e o cabeçalho não tem botão de dados do contato', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  try {
-    open('c1');
-    expect(await screen.findByText('clique para mostrar os dados do contato')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Dados do contato' })).toBeNull();
-    act(() => void vi.advanceTimersByTime(5000));
-    expect(screen.queryByText('clique para mostrar os dados do contato')).toBeNull();
-  } finally {
-    vi.useRealTimers();
-  }
+it('embaixo do nome fica o telefone, sem dica', async () => {
+  open('c1');
+  const region = await screen.findByRole('region', { name: 'Conversa com Maria da Silva' });
+  expect(within(region).getByText('(11) 98765-4321')).toBeTruthy();
+  expect(screen.queryByText(/clique para mostrar/)).toBeNull();
 });
 
-it('os dados do contato começam recolhidos, abrem pelo nome e fecham no X', async () => {
+it('os dados do contato começam abertos, fecham no X e voltam pelo nome', async () => {
   open('c1');
   const name = await screen.findByRole('button', { name: 'Maria da Silva' });
-  expect(panel()).toBeNull();
-  expect(name.getAttribute('aria-expanded')).toBe('false');
-
-  fireEvent.click(name);
   expect(panel()).not.toBeNull();
   expect(name.getAttribute('aria-expanded')).toBe('true');
 
   fireEvent.click(within(panel()!).getByRole('button', { name: 'Fechar dados do contato' }));
   expect(panel()).toBeNull();
+  expect(name.getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(name);
+
+  fireEvent.click(name);
+  expect(panel()).not.toBeNull();
 });
 
 it('uma atualização que falha não derruba a conversa aberta; a que some, sim', async () => {
@@ -159,12 +154,11 @@ it('uma atualização que falha não derruba a conversa aberta; a que some, sim'
   expect(await screen.findByText('Conversa não encontrada')).toBeTruthy();
 });
 
-it('trocar de conversa recolhe o painel', async () => {
+it('o painel fechado continua fechado ao trocar de conversa', async () => {
   open('c1');
-  fireEvent.click(await screen.findByRole('button', { name: 'Maria da Silva' }));
-  expect(panel()).not.toBeNull();
-  const list = screen.getByRole('complementary', { name: 'Lista de conversas' });
-  fireEvent.click(await within(list).findByRole('link', { name: /Ana/ }));
+  await screen.findByRole('button', { name: 'Maria da Silva' });
+  fireEvent.click(within(panel()!).getByRole('button', { name: 'Fechar dados do contato' }));
+  fireEvent.click(await row(/Ana/));
   await screen.findByRole('button', { name: 'Ana' });
   expect(panel()).toBeNull();
 });
@@ -209,17 +203,20 @@ it('a lista mostra a situação do que saiu do escritório e o ícone do tipo, s
 });
 const labels = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
-it('o botão direito e a seta abrem o mesmo menu da conversa', async () => {
+it('o botão direito e os três pontos abrem o mesmo menu da conversa', async () => {
   open('c1');
   fireEvent.contextMenu(await row(/Ana/));
   // Sem mensagem nas últimas 24 horas não há como bloquear; sem mensagem nenhuma, nada a limpar.
   const expected = [
-    'Arquivar conversa',
+    'Fechar conversa',
+    'Atribuir',
+    'Adiar',
+    'Marcar como prioridade',
+    'Etiquetas',
     'Silenciar notificações',
     'Fixar conversa',
     'Marcar como não lida',
     'Adicionar aos favoritos',
-    'Adicionar à lista',
     'Apagar conversa',
   ];
   expect(labels()).toEqual(expected);
@@ -252,9 +249,11 @@ it('apagar pede confirmação e diz que vale para todo o escritório', async () 
   await waitFor(() => expect(del).toHaveBeenCalledWith('/whatsapp/conversations/c2'));
 });
 
-it('a lista escolhida vira filtro', async () => {
+const boxes = () => screen.findByRole('navigation', { name: 'Caixas' });
+
+it('a etiqueta escolhida nas caixas vira filtro', async () => {
   open('c1');
-  fireEvent.click(await screen.findByRole('button', { name: 'Urgentes' }));
+  fireEvent.click(within(await boxes()).getByRole('button', { name: 'Urgentes' }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
       '/whatsapp/conversations',
@@ -262,11 +261,84 @@ it('a lista escolhida vira filtro', async () => {
       expect.anything(),
     ),
   );
+  expect(screen.getByRole('heading', { level: 2, name: 'Urgentes' })).toBeTruthy();
+});
+
+it('a caixa mostra quantas abertas tem, e a situação filtra dentro dela', async () => {
+  open('c1');
+  fireEvent.click(within(await boxes()).getByRole('button', { name: /^Minhas/ }));
+  const status = await screen.findByRole('button', { name: /^Situação: 2 Abertas$/ });
+  fireEvent.pointerDown(status, { button: 0 });
+  fireEvent.click(status);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Adiadas' }));
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/whatsapp/conversations',
+      expect.objectContaining({ box: 'MINE', status: 'SNOOZED' }),
+      expect.anything(),
+    ),
+  );
+});
+
+it('as escolhidas são fechadas juntas', async () => {
+  open('c1');
+  await row(/Ana/);
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({ ...CONVERSATIONS[1], status: 'CLOSED' });
+  for (const name of ['Maria da Silva', 'Ana'])
+    fireEvent.click(screen.getByRole('checkbox', { name: `Escolher a conversa com ${name}` }));
+  const chosen = screen.getByRole('group', { name: 'Conversas escolhidas' });
+  expect(chosen.textContent).toContain('2 escolhidas');
+  fireEvent.click(within(chosen).getByRole('button', { name: 'Fechar' }));
+  await waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+  for (const id of ['c1', 'c2'])
+    expect(patch).toHaveBeenCalledWith(`/whatsapp/conversations/${id}`, { status: 'CLOSED' });
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'Conversas escolhidas' })).toBeNull());
+});
+
+it('o Ctrl+K abre os comandos, e as teclas agem sobre a conversa aberta', async () => {
+  open('c1');
+  await screen.findByRole('button', { name: 'Maria da Silva' });
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({ ...CONVERSATIONS[0], priority: true });
+  fireEvent.keyDown(document.body, { key: 'p' });
+  await waitFor(() => expect(patch).toHaveBeenCalledWith('/whatsapp/conversations/c1', { priority: true }));
+
+  fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true });
+  const field = await screen.findByRole('combobox', { name: 'Comandos da caixa de entrada' });
+  fireEvent.change(field, { target: { value: 'adiar' } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  const when = await screen.findByRole('combobox', { name: 'Adiar a conversa' });
+  fireEvent.change(when, { target: { value: '2 horas' } });
+  fireEvent.keyDown(when, { key: 'Enter' });
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith('/whatsapp/conversations/c1', { snoozedUntil: expect.any(String) }),
+  );
+});
+
+it('as teclas não agem enquanto a pessoa escreve', async () => {
+  open('c1');
+  await row(/Ana/);
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue(CONVERSATIONS[0]);
+  fireEvent.click(screen.getByRole('button', { name: 'Pesquisar conversas' }));
+  fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Procurar conversa' }), { key: 'c' });
+  expect(patch).not.toHaveBeenCalled();
+});
+
+it('em tabela, a lista mostra o responsável e a situação', async () => {
+  CONVERSATIONS[1]!.assignedTo = { id: 'u1', name: 'Paula Responsável' };
+  try {
+    open('c1');
+    await row(/Ana/);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver em tabela' }));
+    const line = within(await screen.findByRole('table')).getByRole('row', { name: /Paula Responsável/ });
+    expect(line.textContent).toContain('Aberta');
+  } finally {
+    CONVERSATIONS[1]!.assignedTo = null;
+  }
 });
 
 it('as notificações abrem no lugar da lista, com os padrões do WhatsApp', async () => {
   open('c1');
-  fireEvent.click(await screen.findByRole('button', { name: 'Menu das conversas' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Gerenciar' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Notificações' }));
   const checked = (name: string) => screen.getByRole('switch', { name }).getAttribute('aria-checked');
   expect(checked('Mostrar notificações de reações')).toBe('false');
@@ -285,7 +357,7 @@ it('as notificações abrem no lugar da lista, com os padrões do WhatsApp', asy
   expect(await row(/Ana/)).not.toBeNull();
 });
 
-it('a lista não mostra o responsável embaixo da última mensagem', async () => {
+it('a lista em cartões não mostra o responsável', async () => {
   CONVERSATIONS[1]!.assignedTo = { id: 'u1', name: 'Paula Responsável' };
   try {
     open('c1');
@@ -306,7 +378,7 @@ it('a nova conversa abre no lugar da lista, com os contatos por letra e um telef
   const post = vi.spyOn(api, 'post').mockResolvedValue(CONVERSATIONS[1]);
   await startNew();
   expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.queryByRole('searchbox', { name: 'Procurar conversa' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Pesquisar conversas' })).toBeNull();
   expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['A', 'B', 'C']);
   const [first, second] = screen.getAllByRole('button', { name: /Bruna Lima/ });
   expect(first!.textContent).toContain('(11) 92222-2222');
@@ -320,7 +392,7 @@ it('a nova conversa abre no lugar da lista, com os contatos por letra e um telef
     }),
   );
   // A conversa abre, e a lista volta.
-  expect(await screen.findByRole('searchbox', { name: 'Procurar conversa' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Pesquisar conversas' })).toBeTruthy();
 });
 
 it('o contato sem telefone leva ao teclado, que inicia a conversa ligada a ele', async () => {
@@ -351,13 +423,22 @@ it('na nova conversa, o Esc volta uma tela por vez e o telefone incompleto é av
   fireEvent.keyDown(await screen.findByRole('searchbox', { name: 'Pesquisar contato ou telefone' }), {
     key: 'Escape',
   });
-  expect(await screen.findByRole('searchbox', { name: 'Procurar conversa' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Pesquisar conversas' })).toBeTruthy();
 });
 
-it('o cabeçalho da conversa não tem mais o menu de modelo e respostas rápidas', async () => {
+it('o alto da conversa fecha e adia, e as demais ações ficam nos três pontos', async () => {
   open('c1');
-  await screen.findByRole('button', { name: 'Maria da Silva' });
-  expect(screen.queryByRole('button', { name: 'Mais opções' })).toBeNull();
+  const region = await screen.findByRole('region', { name: 'Conversa com Maria da Silva' });
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({ ...CONVERSATIONS[0], status: 'CLOSED' });
+  expect(within(region).getByRole('button', { name: 'Adiar' })).toBeTruthy();
+  fireEvent.click(within(region).getByRole('button', { name: 'Mais ações' }));
+  expect(labels()).toContain('Exportar como texto');
+  expect(labels()).not.toContain('Fechar conversa');
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  fireEvent.click(within(region).getByRole('button', { name: 'Fechar' }));
+  await waitFor(() => expect(patch).toHaveBeenCalledWith('/whatsapp/conversations/c1', { status: 'CLOSED' }));
+  expect(await within(region).findByRole('button', { name: 'Reabrir' })).toBeTruthy();
 });
 
 it('a largura da lista respeita os limites, fica guardada e volta ao padrão', async () => {
@@ -443,19 +524,4 @@ it('com um plano sem números, os cartões aparecem desligados e levam aos plano
     true,
   );
   expect(screen.getByRole('link', { name: 'Ver planos' }).getAttribute('href')).toBe('/app/plan');
-});
-
-it('os filtros que não cabem ganham uma seta na ponta que tem mais', async () => {
-  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(300);
-  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(600);
-  open('c1');
-  const strip = await screen.findByRole('group', { name: 'Conversas' });
-  strip.scrollBy = vi.fn();
-  expect(screen.queryByRole('button', { name: 'Filtros anteriores' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Mais filtros' }));
-  expect(strip.scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 210 }));
-  strip.scrollLeft = 300;
-  fireEvent.scroll(strip);
-  expect(screen.getByRole('button', { name: 'Filtros anteriores' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Mais filtros' })).toBeNull();
 });

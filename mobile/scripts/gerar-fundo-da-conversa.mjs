@@ -1,5 +1,4 @@
-// Gera o desenho que se repete atrás das mensagens do WhatsApp, o mesmo no app e no web:
-// src/features/whatsapp/doodles.generated.ts e frontend/apps/web/src/styles/whatsapp-fundo.svg.
+// Gera o desenho que se repete atrás das mensagens do WhatsApp no app: src/features/whatsapp/doodles.generated.ts.
 // São ícones do catálogo (packages/ui/src/icon-paths.ts), girados e juntados num traço só. Assim a tela põe um desenho por
 // quadro, e não um por ícone.
 //
@@ -11,7 +10,6 @@ import prettier from 'prettier';
 import { ICON_PATHS } from '../../frontend/packages/ui/src/icon-paths.ts';
 
 const OUTPUT = fileURLToPath(new URL('../src/features/whatsapp/doodles.generated.ts', import.meta.url));
-const WEB = fileURLToPath(new URL('../../frontend/apps/web/src/styles/whatsapp-fundo.svg', import.meta.url));
 
 /** Seis por seis, uma fileira meio passo à frente da outra; em número par, elas continuam se encaixando no quadro seguinte. */
 const ROWS = [
@@ -125,11 +123,4 @@ export const DOODLES =
 writeFileSync(
   OUTPUT,
   await prettier.format(source, { ...(await prettier.resolveConfig(OUTPUT)), filepath: OUTPUT }),
-);
-
-// No web, o arquivo é uma máscara: a cor vem do CSS. A imagem corta o que passa da borda, e as cópias ao lado completam os
-// ícones que ficam entre um quadro e outro.
-writeFileSync(
-  WEB,
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="0 0 ${SIDE} ${SIDE}" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path id="d" d="${drawing}"/><use href="#d" x="-${SIDE}"/><use href="#d" x="${SIDE}"/></svg>\n`,
 );

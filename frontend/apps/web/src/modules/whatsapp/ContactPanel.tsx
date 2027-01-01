@@ -18,8 +18,10 @@ import type { IconName } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useStoredFlag } from '@/lib/storedFlag';
+import { TagChips } from '@/modules/tags/TagChips';
 import { usePerms } from '@/lib/auth';
-import { date, money } from '@/lib/format';
+import { date, dateTime, money } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { peekWhen, useContactPeek } from '@/components/RowPeek';
 import type { ConsultationsPage } from '@/modules/consultations/types';
@@ -29,42 +31,47 @@ import {
   keys,
   matterOf,
   putConversation,
+  uniqueById,
+  useConversations,
+  usePeople,
   useWhatsAppSummary,
   type AiMode,
   type ConversationDetail,
 } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { fillDraft } from './drafts';
-import { windowOpen } from './format';
+import { listTime, windowOpen } from './format';
+import type { ConversationPatch } from './InboxCommands';
+import { snoozeTime } from './snooze';
 import { useIaName } from '@/modules/captain/brand';
-
-type Patch = {
-  assignedToId?: string | null;
-  status?: 'OPEN' | 'CLOSED';
-  contactId?: string | null;
-  matterId?: string | null;
-  ai?: boolean;
-};
 
 export function useUpdateConversation(id: string) {
   const qc = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: (patch: Patch) => api.patch<ConversationDetail>(`/whatsapp/conversations/${id}`, patch),
+    mutationFn: (patch: ConversationPatch) =>
+      api.patch<ConversationDetail>(`/whatsapp/conversations/${id}`, patch),
     onSuccess: (detail) => {
       putConversation(qc, detail);
       void qc.invalidateQueries({ queryKey: keys.summary });
+      void qc.invalidateQueries({ queryKey: keys.events(id) });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
 }
 
-/** Bloco do painel, no layout do WhatsApp Web: o título em cinza e as linhas com a margem dos cartões da lista. */
+/** Seção do painel, que se recolhe pelo título e fica como a pessoa deixou neste navegador. */
 export function Block({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useStoredFlag(`orvya.whatsapp.block.${title.replace(/^\d+ /, '')}`, true);
   return (
     <section aria-label={title} className="flex min-w-0 flex-col border-t border-border py-2">
-      <h3 className="m-0 px-5 py-1 text-xs font-normal text-muted-foreground">{title}</h3>
-      {children}
+      <h3 className="m-0">
+        <button type="button" className="wa-block" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {title}
+          <Icon name={open ? 'angle-up' : 'angle-down'} aria-hidden />
+        </button>
+      </h3>
+      {open && children}
     </section>
   );
 }
@@ -368,6 +375,8 @@ export function ContactPanel({
         </Block>
       )}
 
+      {contactId && <OtherConversations conversation={c} contactId={contactId} />}
+
       {linking && (
         <LinkModal
           kind="contact"
@@ -405,15 +414,25 @@ export function ConversationCare({
   const canEdit = !perms.readOnly && perms.can('records.create');
   // Processo em segredo de justiça que a pessoa não vê: só quem o acompanha troca o vínculo.
   const canEditMatter = canEdit && !(c.secrecy && c.matter && !c.matter.id);
-  const people = useQuery({
-    queryKey: keys.people(c.id),
-    queryFn: ({ signal }) =>
-      api.get<{ id: string; name: string }[]>(`/whatsapp/conversations/${c.id}/people`, undefined, {
-        signal,
-      }),
-    staleTime: 5 * 60_000,
-  });
+  const people = usePeople(c.id);
   const options = people.data ?? (c.assignedTo ? [c.assignedTo] : []);
+  const number = useWhatsAppSummary().data?.connections.find((x) => x.id === c.connectionId);
+  const facts = (
+    [
+      [
+        'Situação',
+        c.status === 'CLOSED'
+          ? 'Fechada'
+          : c.snoozedUntil
+            ? `Adiada para ${snoozeTime(c.snoozedUntil)}`
+            : 'Aberta',
+      ],
+      ['Prioridade', c.priority && 'Sim'],
+      ['Etiquetas', c.lists.length > 0 && <TagChips tags={c.lists} />],
+      ['Número', number?.name],
+      ['Iniciada em', c.startedAt && dateTime(c.startedAt)],
+    ] as [string, ReactNode][]
+  ).filter(([, value]) => !!value);
   return (
     <>
       <Block title="Atendimento da conversa">
@@ -439,6 +458,17 @@ export function ConversationCare({
             />
           </div>
         )}
+      </Block>
+
+      <Block title="Dados da conversa">
+        <dl className="wa-facts">
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
       </Block>
 
       <Block title="Processo da conversa">
@@ -474,6 +504,33 @@ export function ConversationCare({
         />
       )}
     </>
+  );
+}
+
+/** As conversas do mesmo contato em outros números ou telefones. */
+function OtherConversations({
+  conversation: c,
+  contactId,
+}: {
+  conversation: ConversationDetail;
+  contactId: string;
+}) {
+  const list = useConversations({ box: 'ANY', contactId });
+  const others = uniqueById(list.data?.pages.flatMap((p) => p.items) ?? []).filter((x) => x.id !== c.id);
+  if (!others.length) return null;
+  return (
+    <Block title="Outras conversas">
+      {others.slice(0, 5).map((x) => (
+        <Row key={x.id} icon="comments" to={`/app/crm/conversas/${x.id}`}>
+          {x.phone ?? x.name}
+          <Detail>
+            {[x.status === 'CLOSED' && 'Fechada', x.lastMessageAt && listTime(x.lastMessageAt)]
+              .filter(Boolean)
+              .join(' · ')}
+          </Detail>
+        </Row>
+      ))}
+    </Block>
   );
 }
 

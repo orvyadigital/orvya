@@ -243,13 +243,14 @@ export function showMessage(id: string) {
   });
 }
 
-/** Uma mensagem, no layout do WhatsApp Web: a do cliente à esquerda, a do escritório à direita. */
+/** Uma mensagem: a do cliente à esquerda, a do escritório à direita. */
 export function MessageBubble({
   message,
   conversationId,
   contact,
   contactName,
   first,
+  last = first,
   transcription,
   secrecy,
   canReact,
@@ -267,8 +268,10 @@ export function MessageBubble({
   conversationId: string;
   contact: AvatarOf;
   contactName: string;
-  /** Começa uma sequência: leva a ponta do balão e o nome de quem respondeu. */
+  /** Começa uma sequência: leva o nome de quem respondeu. */
   first: boolean;
+  /** Termina a sequência: leva o avatar. */
+  last?: boolean;
   transcription: boolean;
   /** Processo em segredo de justiça: o áudio não sai para a transcrição. */
   secrecy: boolean;
@@ -447,6 +450,7 @@ export function MessageBubble({
       className="wa-row"
       data-side={mine ? 'out' : 'in'}
       data-first={first || undefined}
+      data-last={last || undefined}
       data-group={(group && !mine) || undefined}
       data-picking={!!picking || undefined}
       data-picked={picking?.on || undefined}
@@ -464,9 +468,25 @@ export function MessageBubble({
           />
         </label>
       )}
-      {author && first && (
+      {last && !picking && (
         <span aria-hidden className="wa-author">
-          <ContactAvatar conversation={author} size="author" />
+          {mine ? (
+            <Avatar
+              decorative
+              className="size-6"
+              fallbackClassName="bg-blue-100 text-[10px] text-blue-700"
+              name={message.sentBy}
+              icon={
+                message.origin === 'AI' ? (
+                  <Icon name="sparkles" className="size-3.5!" />
+                ) : message.sentBy ? undefined : (
+                  <Icon name="mobile" className="size-3.5!" />
+                )
+              }
+            />
+          ) : (
+            <ContactAvatar conversation={author ?? contact} size="small" />
+          )}
         </span>
       )}
       <Bubble

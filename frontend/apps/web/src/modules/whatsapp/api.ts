@@ -87,10 +87,34 @@ export interface Summary {
   ai: boolean;
   /** Algum número mostra os grupos. Ausente numa API anterior. */
   groups?: boolean;
+  /** Conversas abertas em cada caixa. Ausente numa API anterior, como as pessoas e as equipes. */
+  boxes?: Partial<Record<Box, number>>;
+  people?: Staff[];
+  teams?: Staff[];
 }
 
-/** `CLOSED`: arquivadas. `ANY`: todas, para escolher o destino de um encaminhamento. */
-export type Box = 'MINE' | 'UNASSIGNED' | 'UNREAD' | 'FAVORITES' | 'GROUPS' | 'ALL' | 'CLOSED' | 'ANY';
+/** Pessoa ou equipe que atende, com as conversas abertas dela. */
+export interface Staff {
+  id: string;
+  name: string;
+  open: number;
+}
+
+/** `ANY`: todas, para escolher o destino de um encaminhamento. `CLOSED`: a caixa antiga das fechadas. */
+export type Box =
+  | 'MINE'
+  | 'MENTIONS'
+  | 'CREATED'
+  | 'UNASSIGNED'
+  | 'UNREAD'
+  | 'FAVORITES'
+  | 'PRIORITY'
+  | 'GROUPS'
+  | 'ALL'
+  | 'CLOSED'
+  | 'ANY';
+export type ListStatus = 'OPEN' | 'SNOOZED' | 'CLOSED';
+export type ListSort = 'RECENT' | 'OLDEST' | 'WAITING' | 'STARTED' | 'PRIORITY';
 
 /** O que a lista e o alto da conversa mostram de um grupo. */
 export interface GroupSummary {
@@ -132,6 +156,31 @@ export interface Conversation {
   favorite: boolean;
   muted: boolean;
   markedUnread: boolean;
+  /** Ausentes numa API anterior, daqui até o fim. */
+  snoozedUntil?: string | null;
+  priority?: boolean;
+  startedAt?: string;
+  lastNote?: { body: string; by: string | null; at: string } | null;
+}
+
+interface Person {
+  id: string;
+  name: string;
+}
+
+/** Registro da conversa, só para a equipe: a nota interna ou o que alguém fez nela. */
+export interface ConversationEvent {
+  id: string;
+  type: 'NOTE' | 'ASSIGNED' | 'CLOSED' | 'REOPENED' | 'SNOOZED' | 'WOKE' | 'PRIORITY' | 'UNPRIORITY';
+  /** Nulo: o próprio sistema. */
+  by: Person | null;
+  at: string;
+  body: string | null;
+  mentions: Person[];
+  to: Person | null;
+  until: string | null;
+  reason: 'TIME' | 'MESSAGE' | null;
+  canDelete: boolean;
 }
 
 export interface ConversationDetail extends Conversation {
@@ -248,6 +297,7 @@ export const keys = {
   conversation: (id: string) => [...KEY, 'conversation', id] as const,
   detail: (id: string) => [...KEY, 'conversation', id, 'detail'] as const,
   messages: (id: string) => [...KEY, 'conversation', id, 'messages'] as const,
+  events: (id: string) => [...KEY, 'conversation', id, 'events'] as const,
   group: (id: string) => [...KEY, 'conversation', id, 'group'] as const,
   people: (id: string) => [...KEY, 'people', id] as const,
   templates: (connectionId: string) => [...KEY, 'templates', connectionId] as const,
@@ -288,13 +338,19 @@ export const isImporting = (c: Pick<Connection, 'historySync'>) =>
 
 export interface ListFilters {
   box: Box;
+  status?: ListStatus;
+  sort?: ListSort;
   tagId?: string;
+  assignedToId?: string;
+  teamId?: string;
+  contactId?: string;
   q?: string;
   connectionId?: string;
 }
 
-export function useConversations(filters: ListFilters) {
+export function useConversations(filters: ListFilters, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: [...keys.lists, filters],
     queryFn: ({ pageParam, signal }) =>
       api.get<{ items: Conversation[]; nextCursor: string | null }>(
@@ -313,6 +369,28 @@ export function useConversation(id: string | undefined) {
     queryFn: ({ signal }) =>
       api.get<ConversationDetail>(`/whatsapp/conversations/${id}`, undefined, { signal }),
     enabled: !!id,
+  });
+}
+
+export function useEvents(id: string) {
+  return useQuery({
+    queryKey: keys.events(id),
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<{ items?: ConversationEvent[] }>(`/whatsapp/conversations/${id}/events`, undefined, {
+          signal,
+        })
+      ).items ?? [],
+  });
+}
+
+/** Quem atende o número da conversa: a quem ela pode ser atribuída e quem pode ser mencionado. */
+export function usePeople(id: string, enabled = true) {
+  return useQuery({
+    queryKey: keys.people(id),
+    queryFn: ({ signal }) => api.get<Person[]>(`/whatsapp/conversations/${id}/people`, undefined, { signal }),
+    enabled: enabled && !!id,
+    staleTime: 5 * 60_000,
   });
 }
 

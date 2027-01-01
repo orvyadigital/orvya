@@ -17,8 +17,8 @@ const colorOf = (id: string) => COLORS[toneOf(id)];
 
 /** Cabeçalho, áudio, lista e o painel do contato: as proporções do WhatsApp Web, mais compactas. */
 const SIZE = {
-  /** Ao lado do balão, nos grupos. */
-  author: { box: 'size-7', text: 'text-[11px]', icon: 'size-4!' },
+  /** Na lista e ao lado do balão. */
+  small: { box: 'size-6', text: 'text-[10px]', icon: 'size-3.5!' },
   header: { box: 'size-9', text: 'text-[13px]', icon: 'size-4.5!' },
   audio: { box: 'size-[55px]', text: 'text-lg', icon: 'size-7!' },
   list: { box: 'size-10', text: 'text-sm', icon: 'size-5!' },

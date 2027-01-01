@@ -1,19 +1,8 @@
 import type { MouseEvent, ReactNode } from 'react';
 
-/** Ponta do balão, no canto de cima da primeira mensagem de cada sequência. */
-function Tail({ mine }: { mine: boolean }) {
-  const d = mine ? 'M0 0h5.3c1.7 0 2.3 1.2 1.3 2.6L0 11.2z' : 'M8 0H2.7C1 0 .4 1.2 1.4 2.6L8 11.2z';
-  return (
-    <svg aria-hidden viewBox="0 0 8 13" width="8" height="13" className="wa-tail">
-      <path d={d} transform="translate(0 1)" className="wa-tail-shadow" />
-      <path d={d} fill="currentColor" />
-    </svg>
-  );
-}
-
 /**
- * Balão no layout do WhatsApp Web: o do cliente à esquerda, o do escritório à direita, com a ponta só na primeira mensagem
- * de cada sequência. As cores são as do app do iPhone; elas e as medidas ficam em `styles/whatsapp.css`.
+ * Balão da conversa: o do cliente à esquerda, em cinza, e o do escritório à direita, em azul claro. As cores e as medidas
+ * ficam em `styles/whatsapp.css`.
  */
 export function Bubble({
   mine,
@@ -64,7 +53,6 @@ export function Bubble({
       data-menu={menu || undefined}
       data-sending={sending || undefined}
     >
-      {first && !bare && <Tail mine={mine} />}
       {children}
     </div>
   );

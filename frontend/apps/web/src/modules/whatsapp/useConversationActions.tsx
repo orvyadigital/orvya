@@ -6,6 +6,7 @@ import { usePerms } from '@/lib/auth';
 import { keys, type Conversation, type ConversationDetail, type Summary } from './api';
 import { closeNotifications } from './browserPush';
 import { windowOpen } from './format';
+import { useInboxCommands } from './InboxCommands';
 import { ListsModal } from './ListsModal';
 
 type StatePatch = {
@@ -15,11 +16,16 @@ type StatePatch = {
   mute?: 'HOURS_8' | 'WEEK' | 'ALWAYS' | null;
 };
 
-/** Ações de uma conversa da lista (seta e botão direito), na ordem do WhatsApp Web. */
+/** Ações de uma conversa: as mesmas nos três pontos, no botão direito e no alto da conversa aberta. */
 export function useConversationActions(
   summary: Summary,
   onDeleted: (id: string) => void,
-): { items: (c: Conversation) => MenuItem[]; dialog: ReactNode } {
+): {
+  items: (c: Conversation, opened?: boolean) => MenuItem[];
+  editLists: (c: Conversation) => void;
+  dialog: ReactNode;
+} {
+  const commands = useInboxCommands();
   const qc = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
@@ -43,12 +49,6 @@ export function useConversationActions(
   const state = (c: Conversation, patch: StatePatch) =>
     action.mutate({ id: c.id, run: () => api.patch<ConversationDetail>(`${base(c)}/state`, patch) });
 
-  const archive = (c: Conversation) =>
-    action.mutate({
-      id: c.id,
-      run: () => api.patch<ConversationDetail>(base(c), { status: c.status === 'OPEN' ? 'CLOSED' : 'OPEN' }),
-      done: c.status === 'OPEN' ? 'Conversa arquivada.' : 'Conversa desarquivada.',
-    });
   const markRead = (c: Conversation) =>
     action.mutate({
       id: c.id,
@@ -124,17 +124,43 @@ export function useConversationActions(
       });
   };
 
-  const items = (c: Conversation): MenuItem[] => {
-    const archived = c.status === 'CLOSED';
+  /** `opened`: no alto da conversa, que já tem os botões de fechar e adiar. */
+  const items = (c: Conversation, opened = false): MenuItem[] => {
+    const closed = c.status === 'CLOSED';
     const unread = c.unread > 0 || c.markedUnread;
     const connected = summary.connections.find((n) => n.id === c.connectionId)?.status === 'ACTIVE';
     return [
       {
-        label: archived ? 'Desarquivar conversa' : 'Arquivar conversa',
-        icon: <Icon name="archive" />,
-        hidden: !canEdit,
-        onClick: () => archive(c),
+        label: closed ? 'Reabrir conversa' : 'Fechar conversa',
+        icon: <Icon name="check-circle" />,
+        hidden: !canEdit || opened,
+        onClick: () => commands.change([c], { status: closed ? 'OPEN' : 'CLOSED' }),
       },
+      {
+        label: 'Atribuir',
+        icon: <Icon name="user-plus" />,
+        hidden: !canEdit,
+        onClick: () => commands.assign([c]),
+      },
+      {
+        label: c.snoozedUntil ? 'Trazer de volta agora' : 'Adiar',
+        icon: <Icon name="moon" />,
+        hidden: !canEdit || opened,
+        onClick: () => (c.snoozedUntil ? commands.change([c], { snoozedUntil: null }) : commands.snooze([c])),
+      },
+      {
+        label: c.priority ? 'Tirar a prioridade' : 'Marcar como prioridade',
+        icon: <Icon name="flag" />,
+        hidden: !canEdit,
+        onClick: () => commands.change([c], { priority: !c.priority }),
+      },
+      {
+        label: 'Etiquetas',
+        icon: <Icon name="tag" />,
+        hidden: !canEdit,
+        onClick: () => setListing(c),
+      },
+      { separator: true },
       c.muted
         ? {
             label: 'Reativar notificações',
@@ -153,7 +179,7 @@ export function useConversationActions(
       {
         label: c.pinned ? 'Desafixar conversa' : 'Fixar conversa',
         icon: <Icon name="pin" />,
-        hidden: archived,
+        hidden: closed,
         onClick: () => state(c, { pinned: !c.pinned }),
       },
       {
@@ -165,12 +191,6 @@ export function useConversationActions(
         label: c.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
         icon: <Icon name="star" />,
         onClick: () => state(c, { favorite: !c.favorite }),
-      },
-      {
-        label: c.lists.length ? 'Alterar listas' : 'Adicionar à lista',
-        icon: <Icon name="tag" />,
-        hidden: !canEdit,
-        onClick: () => setListing(c),
       },
       { separator: true },
       {
@@ -201,6 +221,7 @@ export function useConversationActions(
 
   return {
     items,
+    editLists: setListing,
     dialog: listing && (
       <ListsModal
         conversation={listing}

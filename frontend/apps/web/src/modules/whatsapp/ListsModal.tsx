@@ -6,7 +6,7 @@ import { useTags } from '@/modules/tags/api';
 import { TagLabel } from '@/modules/tags/TagChips';
 import type { Conversation } from './api';
 
-/** "Adicionar à lista": as listas são as etiquetas do escritório, e a conversa pode estar em várias. */
+/** As etiquetas da conversa: são as do escritório, e ela pode ter várias. */
 export function ListsModal({
   conversation,
   loading,
@@ -28,7 +28,7 @@ export function ListsModal({
       size="narrow"
       className="wa-dialog"
       onClose={onClose}
-      title="Adicionar à lista"
+      title="Etiquetas da conversa"
       footer={
         <ModalActions
           onCancel={onClose}
@@ -41,12 +41,12 @@ export function ListsModal({
       }
     >
       <p className="mt-0 text-sm text-muted-foreground">
-        As listas são as etiquetas do escritório e aparecem para todos que atendem este número.
+        São as etiquetas do escritório, e aparecem para todos que atendem este número.
       </p>
       {tags.isLoading ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : (
-        <div role="group" aria-label="Listas" className="flex max-h-72 flex-col gap-2 overflow-y-auto">
+        <div role="group" aria-label="Etiquetas" className="flex max-h-72 flex-col gap-2 overflow-y-auto">
           {list.map((tag) => (
             <Checkbox
               key={tag.id}

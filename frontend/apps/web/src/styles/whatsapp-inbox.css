@@ -1,0 +1,678 @@
+/*
+ * Caixa de entrada (01/01/2027, pedido do dono): os painéis soltos sobre o cinza do menu do app, as caixas, a lista em cartões
+ * ou em tabela, o cartão da resposta e da nota interna, os detalhes e a lista de comandos. As mensagens, a caixa de texto e o
+ * visualizador ficam em whatsapp.css.
+ */
+
+/* Painéis: 8 px entre eles. No celular, um por vez, na tela toda. */
+.wa-inbox {
+  position: relative;
+  display: flex;
+  background-color: var(--background);
+}
+.wa-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--background);
+}
+@media (min-width: 1024px) {
+  .wa-inbox {
+    gap: 8px;
+    padding: 8px;
+    background-color: var(--sa-sidebar, var(--muted));
+  }
+  .wa-panel {
+    border-radius: 16px;
+    box-shadow: 0 1px 4px color-mix(in srgb, black 10%, transparent);
+  }
+  .wa-panel.wa-nav {
+    flex: 0 0 236px;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
+  /* Largura ajustável (ListResizer.tsx, de 260 a 480 px): a lista encolhe até 260 px antes de a conversa perder os 380. */
+  .wa-list {
+    flex: 0 1000 var(--wa-list-w, 320px);
+    min-width: 260px;
+  }
+  .wa-thread {
+    flex: 1 1 380px;
+  }
+  .wa-details {
+    flex: 0 0 320px;
+  }
+}
+/* O espaço entre a lista e a conversa é a alça: no hover, uma linha de 4 px no meio dele. */
+.wa-list-edge {
+  position: relative;
+  z-index: 5;
+  width: 8px;
+  flex: none;
+  margin-inline: -8px;
+  outline: none;
+  cursor: col-resize;
+  touch-action: none;
+}
+.wa-list-edge::after {
+  position: absolute;
+  inset: 16px 2px;
+  border-radius: 2px;
+  background-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.wa-list-edge:is(:hover, :focus-visible, [data-resizing])::after {
+  opacity: 1;
+}
+/* Na tabela, a conversa abre por cima, à direita. */
+.wa-over {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: flex;
+}
+@media (min-width: 1024px) {
+  .wa-over {
+    inset: 8px 8px 8px auto;
+    width: min(720px, calc(100% - 16px));
+  }
+  .wa-over > .wa-panel {
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 12px 32px color-mix(in srgb, black 18%, transparent);
+  }
+}
+
+/* Cabeçalho dos painéis e os botões dele */
+.wa-bar {
+  display: flex;
+  min-height: 64px;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+}
+.wa-title {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  padding-left: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Em @layer base para o !important valer sobre as regras gerais dos botões só de ícone. */
+@layer base {
+  :is(.wa-chat, .wa-dialog) :is(.wa-tool, .wa-card-button)[data-slot] {
+    width: 32px !important;
+    height: 32px !important;
+    flex: none;
+    border-color: transparent !important;
+    border-radius: 8px !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--foreground) !important;
+  }
+  .wa-chat .wa-card-button[data-slot] {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 6px !important;
+  }
+  :is(.wa-chat, .wa-dialog)
+    :is(.wa-tool, .wa-card-button)[data-slot]:is(
+      :hover:not(:disabled),
+      [aria-expanded='true'],
+      [aria-pressed='true']
+    ) {
+    background-color: color-mix(in srgb, var(--foreground) 7%, transparent) !important;
+  }
+  :is(.wa-chat, .wa-dialog) .wa-tool > :is(.app-icon, .app-icon > svg) {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .wa-chat .wa-card-button > :is(.app-icon, .app-icon > svg) {
+    width: 18px !important;
+    height: 18px !important;
+  }
+  .wa-chat .wa-bar .wa-close[data-slot='button'][data-variant='default'] {
+    gap: 6px;
+    margin-inline: 4px;
+    padding-inline: 12px !important;
+    border-radius: 8px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }
+  .wa-chat .wa-bar .wa-close > .app-icon,
+  .wa-chat .wa-note .wa-menu > .app-icon {
+    width: 18px !important;
+    height: 18px !important;
+  }
+}
+
+/* Gaveta com as caixas ou os detalhes: os dois já têm o próprio botão de fechar. */
+.wa-drawer [data-modal-close] {
+  display: none;
+}
+
+/* Caixas */
+.wa-box,
+.wa-section {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: left;
+}
+.wa-box > span:not([class]) {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wa-box > .app-icon {
+  --icon-size: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.wa-at {
+  width: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 15px;
+  text-align: center;
+}
+.wa-box-count {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+:is(.wa-box, .wa-section, .wa-block, .wa-choice, .wa-ask):hover {
+  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+:is(.wa-box, .wa-section, .wa-block, .wa-choice, .wa-ask):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.wa-box[aria-current] {
+  border-color: var(--border);
+  background-color: var(--card);
+  box-shadow: 0 1px 2px color-mix(in srgb, black 8%, transparent);
+}
+.wa-section {
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+:is(.wa-section, .wa-block, .wa-choice) > .app-icon {
+  --icon-size: 16px;
+  flex: none;
+}
+
+/* Lista */
+.wa-filters {
+  display: flex;
+  min-height: 36px;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 4px;
+}
+.wa-choice {
+  display: inline-flex;
+  min-width: 0;
+  height: 28px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.wa-layouts {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 8px 12px;
+}
+.wa-card {
+  position: relative;
+  border-radius: 12px;
+}
+.wa-card:is(:hover, [data-menu], [data-picked]) {
+  background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+.wa-card[data-current] {
+  background-color: var(--wa-picked);
+}
+.wa-card-link {
+  display: flex;
+  min-height: 64px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  color: var(--foreground);
+  text-decoration: none;
+}
+.wa-card-link:hover {
+  color: var(--foreground);
+  text-decoration: none;
+}
+.wa-card-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.wa-card-time {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.wa-card-marks {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  margin-left: auto;
+}
+.wa-card-marks:empty {
+  display: none;
+}
+/* Nota mais nova que a última mensagem: o traço amarelo diz que ela é da equipe. */
+.wa-card-note {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  padding-left: 7px;
+  border-left: 3px solid var(--warning);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A caixa de marcação toma o lugar do avatar, e as ações, o da hora. */
+.wa-card-check {
+  position: absolute;
+  top: 11px;
+  left: 12px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  opacity: 0;
+}
+.wa-card-actions {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+}
+.wa-card:is([data-picking], [data-picked]) > .wa-card-check,
+.wa-card-check:focus-within,
+.wa-card:is([data-menu]) > .wa-card-actions,
+.wa-card-actions:is(:focus-within, :has([aria-expanded='true'])) {
+  opacity: 1;
+  pointer-events: auto;
+}
+.wa-card:is([data-picking], [data-picked], :has(> .wa-card-check:focus-within)) .wa-card-face,
+.wa-card:has(> .wa-card-actions:is(:focus-within, :has([aria-expanded='true']))) .wa-card-time {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .wa-card:hover > :is(.wa-card-check, .wa-card-actions) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .wa-card:hover .wa-card-time,
+  .wa-card:hover:has(> .wa-card-check) .wa-card-face {
+    visibility: hidden;
+  }
+}
+/* No toque não há hover: a caixa só aparece depois da primeira escolha, e as ações ficam na conversa aberta. */
+@media (hover: none) {
+  .wa-card:not([data-picking]) > .wa-card-check {
+    pointer-events: none;
+  }
+}
+
+/* Tabela */
+.wa-table {
+  width: 100%;
+  min-width: 960px;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+.wa-table th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background-color: var(--background);
+  box-shadow: inset 0 -1px 0 var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.wa-table :is(th, td) {
+  height: 40px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.wa-table :is(th, td):first-child {
+  padding-left: 16px;
+}
+.wa-table :is(th, td):last-child {
+  padding-right: 16px;
+}
+.wa-table td {
+  border-bottom: 1px solid var(--border);
+}
+.wa-table tbody > tr {
+  cursor: pointer;
+}
+.wa-table tbody > tr:hover {
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+.wa-table tbody > tr[data-current] {
+  background-color: var(--wa-picked);
+}
+
+/* Cartão da resposta e da nota interna */
+.wa-box-card {
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  border-radius: 16px;
+  background-color: var(--background);
+  box-shadow: 0 1px 4px color-mix(in srgb, black 8%, transparent);
+}
+.wa-box-card:focus-within {
+  border-color: color-mix(in srgb, var(--foreground) 35%, transparent);
+}
+.wa-box-card[data-mode='note'] {
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  background-color: var(--warning-soft);
+}
+.wa-box-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 2px;
+}
+.wa-write > [data-slot='alert'] {
+  width: auto;
+  margin: 4px 12px 12px;
+}
+/* Só leitura: sem o cabeçalho, o aviso ocupa o cartão. */
+.wa-write:first-child > [data-slot='alert'] {
+  margin: 0;
+  border: 0;
+  border-radius: 15px;
+}
+.wa-box-card[data-expanded] .tiptap {
+  min-height: min(320px, 40dvh) !important;
+  max-height: 50dvh !important;
+}
+.wa-notebox {
+  padding: 0 8px 8px;
+}
+.wa-notebox [data-slot='input-group'] {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+.wa-notebox .tiptap {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* Nota interna e registros, entre as mensagens */
+.wa-bubble.wa-note {
+  --wa-side: var(--warning-soft);
+  background-color: var(--warning-soft);
+  color: var(--warning-soft-foreground);
+}
+.wa-note :is(.wa-from, .wa-meta, .wa-menu) {
+  color: inherit;
+}
+.wa-record {
+  align-self: center;
+  max-width: 85%;
+  margin: 12px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+.wa-snoozed {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px;
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.wa-snoozed > .app-icon {
+  --icon-size: 16px;
+}
+
+/* Detalhes */
+.wa-tabs {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  gap: 16px;
+  margin-bottom: -9px;
+  padding-left: 4px;
+}
+.wa-tabs > button {
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background-color: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.wa-tabs > button:is(:hover, [aria-selected='true']) {
+  color: var(--foreground);
+}
+.wa-tabs > button[aria-selected='true'] {
+  border-bottom-color: var(--foreground);
+}
+.wa-tabs > button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+.wa-block {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border: 0;
+  background-color: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.wa-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 20px 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.wa-facts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px;
+}
+.wa-facts dt {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.wa-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.wa-ask {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background-color: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Lista de comandos, atribuir e adiar: a janela abre fora de `.wa-chat`. */
+.wa-palette[data-slot='dialog-content'] {
+  display: flex;
+  width: calc(100% - 32px);
+  max-width: 600px;
+  max-height: min(480px, 70dvh);
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 0;
+  overflow: hidden;
+  margin-block: min(96px, 10dvh) auto;
+  padding: 0;
+  border-radius: 16px;
+}
+.wa-palette-input {
+  width: 100%;
+  height: 52px;
+  flex: none;
+  padding: 0 20px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: none !important;
+  background-color: transparent;
+  box-shadow: none !important;
+  color: var(--foreground);
+  font-size: 16px;
+}
+.wa-palette-input::placeholder {
+  color: var(--muted-foreground);
+}
+.wa-palette-list {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.wa-palette-group {
+  margin: 0;
+  padding: 8px 12px 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.wa-palette-option {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.wa-palette-option[aria-selected='true'] {
+  background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+}
+.wa-palette-option > .app-icon {
+  --icon-size: 18px;
+  flex: none;
+  color: var(--muted-foreground);
+}
+.wa-palette-hint {
+  flex: none;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.wa-palette-empty {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  text-align: center;
+}
+.wa-palette-foot {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.wa-key {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background-color: var(--muted);
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 1;
+}
+@media (pointer: coarse) {
+  .wa-palette-foot,
+  .wa-palette-option > .wa-key {
+    display: none;
+  }
+}

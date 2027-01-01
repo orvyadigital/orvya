@@ -1,24 +1,18 @@
 /*
- * Conversas do WhatsApp (CRM › WhatsApp, `.wa-chat` na raiz da página): o layout do WhatsApp Web, com as cores do app
- * (28/12/2026, pedido do dono) e, nas mensagens, as do app do iPhone (29/12/2026, pedido do dono). Só entram aqui as medidas
- * que não existem na escala do app (balão, ponta, áudio) e o que precisa vencer as regras gerais dos botões e da caixa do
- * Orvya IA (captain.css); o resto fica nos componentes.
+ * Conversas do WhatsApp (CRM › WhatsApp, `.wa-chat` na raiz da página): as mensagens, a caixa de texto, o visualizador e o
+ * envio de arquivos. Os painéis da caixa de entrada, a lista e os comandos ficam em whatsapp-inbox.css. Só entram aqui as
+ * medidas que não existem na escala do app e o que precisa vencer as regras gerais dos botões e da caixa do Orvya IA
+ * (captain.css); o resto fica nos componentes.
  */
 
-/*
- * Cores das mensagens, as do app do iPhone (mobile/src/theme): fundo no cinza dos Ajustes, o que o escritório escreve em azul
- * claro e o que o cliente escreve em branco, sem contorno. No escuro, o fundo e o balão do cliente são os do web. Mudou lá?
- * Mude aqui.
- */
+/* Cores das mensagens: fundo liso, o que o escritório escreve em azul claro e o que o cliente escreve em cinza, sem contorno
+   nem sombra. */
 .wa-chat {
-  --wa-page: var(--identity-chat-page);
-  --wa-doodles: color-mix(in srgb, var(--foreground) 5%, transparent);
-  --wa-in: var(--card);
+  --wa-page: var(--background);
+  --wa-in: var(--muted);
   --wa-out: var(--identity-primary-100);
   --wa-blue: var(--identity-primary-600);
   --wa-picked: var(--identity-primary-50);
-  /* A sombra fina de 1 px embaixo do balão e da ponta. */
-  --wa-edge: color-mix(in srgb, black 13%, transparent);
   /* Nome de quem escreve no grupo: as cores dos avatares sem foto (ContactAvatar.tsx). */
   --wa-name-blue: var(--color-blue-700);
   --wa-name-green: var(--color-green-700);
@@ -27,8 +21,6 @@
   --wa-name-slate: var(--color-slate-600);
 }
 :root.dark .wa-chat {
-  --wa-page: var(--background);
-  --wa-doodles: color-mix(in srgb, var(--foreground) 10%, transparent);
   --wa-out: var(--identity-primary-dark-soft);
   --wa-blue: var(--identity-primary-400);
   --wa-picked: color-mix(in srgb, var(--identity-primary) 12%, var(--background));
@@ -42,71 +34,12 @@
   isolation: isolate;
   background-color: var(--wa-page);
 }
-/*
- * Os ícones do Orvya em traço fino, os mesmos do app, parados enquanto as mensagens rolam. O arquivo sai de
- * mobile/scripts/gerar-fundo-da-conversa.mjs e só dá a forma; a cor é a daqui.
- */
-.wa-page::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-color: var(--wa-doodles);
-  content: '';
-  mask: url('./whatsapp-fundo.svg') 0 0 / 288px 288px;
-  pointer-events: none;
-}
 /* O cinza do carregamento é quase o do fundo: aqui, um tom mais forte. */
 .wa-page [data-slot='skeleton'] {
   background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
-/*
- * Largura da lista de conversas, ajustável no computador (ListResizer.tsx, de 260 a 480 px). Quando falta espaço (janela
- * menor, dados do contato ou Orvya IA abertos), a lista encolhe até 260 px antes de a conversa perder os 380 px dela.
- */
-@media (min-width: 1024px) {
-  .wa-list {
-    flex: 0 1000 var(--wa-list-w, 300px);
-    min-width: 260px;
-  }
-  .wa-thread {
-    flex: 1 1 380px;
-  }
-}
-@media (min-width: 1536px) {
-  .wa-list {
-    flex-basis: var(--wa-list-w, 340px);
-  }
-}
-/* A borda inteira arrasta: 9 px para o mouse em volta da linha de 1 px, que passa a 4 px, translúcida, no hover. */
-.wa-list-edge {
-  position: relative;
-  z-index: 5;
-  width: 9px;
-  flex: none;
-  margin-inline: -5px -4px;
-  outline: none;
-  cursor: col-resize;
-  touch-action: none;
-}
-.wa-list-edge::after {
-  position: absolute;
-  inset: 0 auto 0 2.5px;
-  width: 4px;
-  background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
-  content: '';
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 120ms ease;
-}
-.wa-list-edge:is(:hover, :focus-visible, [data-resizing])::after {
-  opacity: 1;
-}
-
-/*
- * Topo da lista, da conversa e dos dados do contato, com as medidas do WhatsApp Business Web: botões redondos de 40 px, o de
- * nova conversa cheio, e os filtros em pílulas de 30 px com contorno, só a escolhida com fundo.
- */
+/* Pílulas de 30 px com contorno (as pessoas do grupo novo) e botões redondos de 40 px dos painéis e das janelas. */
 .wa-pill {
   display: inline-flex;
   height: 30px;
@@ -168,15 +101,6 @@
   :is(.wa-chat, .wa-dialog) .wa-head-button.wa-head-new[data-slot]:hover {
     background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
   }
-  /* Arquivar, no alto da conversa: só o contorno, o mesmo dos filtros. */
-  .wa-chat .wa-head-outline[data-slot] {
-    border-color: color-mix(in srgb, var(--foreground) 20%, transparent) !important;
-    background-color: transparent !important;
-    box-shadow: none !important;
-  }
-  .wa-chat .wa-head-outline[data-slot]:hover {
-    background-color: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
-  }
   :is(.wa-chat, .wa-dialog, .captain-breeze) .wa-head-button > :is(.app-icon, svg) {
     width: 24px !important;
     height: 24px !important;
@@ -232,7 +156,7 @@
       [data-variant='default'],
       [data-variant='ghost'],
       [data-variant='cancel']
-    ):not([data-size^='icon'], [data-size='inline'], .wa-head-outline) {
+    ):not([data-size^='icon'], [data-size='inline']) {
     height: 32px !important;
     padding-inline: 16px !important;
     border-radius: 999px !important;
@@ -245,8 +169,7 @@
     [data-slot='button']:is([data-variant='outline'], [data-variant='cancel']):not(
       [data-size^='icon'],
       [data-size='inline'],
-      [data-delete],
-      .wa-head-outline
+      [data-delete]
     ) {
     border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent) !important;
     background: transparent !important;
@@ -256,8 +179,7 @@
     [data-slot='button']:is([data-variant='outline'], [data-variant='cancel'], [data-variant='ghost']):not(
       [data-size^='icon'],
       [data-size='inline'],
-      [data-delete],
-      .wa-head-outline
+      [data-delete]
     ):is(:hover, [aria-expanded='true']) {
     background: color-mix(in srgb, var(--foreground) 4%, transparent) !important;
   }
@@ -280,20 +202,6 @@
   .wa-dialog [data-slot='modal-header-actions'] [data-size^='icon'] > .app-icon {
     width: 24px !important;
     height: 24px !important;
-  }
-  /* Arquivar, no alto da conversa: como o Adicionar à lista, com o ícone de 20 px. */
-  .wa-chat .wa-head-outline[data-slot] {
-    height: 40px !important;
-    gap: 8px;
-    padding-inline: 16px !important;
-    border-radius: 999px !important;
-    font-size: 14px !important;
-    font-weight: 500 !important;
-  }
-  .wa-chat .wa-head-outline > .app-icon {
-    --icon-size: 20px;
-    width: 20px !important;
-    height: 20px !important;
   }
 }
 /* Ações em destaque nos dados do contato: a pílula cinza de 60 × 48 px com o ícone e, embaixo, o texto de 12 px. */
@@ -449,48 +357,41 @@
   line-height: 16px;
 }
 
-/* Embaixo do nome, no alto da conversa: a dica some aos poucos, aos 5 s (ConversationsPage.tsx), e o telefone entra. */
-@media (prefers-reduced-motion: no-preference) {
-  .wa-contact-line {
-    animation: wa-line-in 250ms ease;
-  }
-  .wa-contact-line[data-hint] {
-    animation: wa-line-out 300ms ease 4700ms forwards;
-  }
-}
-@keyframes wa-line-in {
-  from {
-    opacity: 0;
-  }
-}
-@keyframes wa-line-out {
-  to {
-    opacity: 0;
-  }
-}
-
-/* Coluna das mensagens: a conversa inteira, com 63 px de cada lado; na tela estreita, só o espaço da ponta do balão. */
+/* Coluna das mensagens */
 .wa-messages {
-  padding-inline: 20px;
+  padding-inline: 16px;
 }
 @media (min-width: 1024px) {
   .wa-messages {
-    padding-inline: 63px;
+    padding-inline: 24px;
   }
 }
 
-/* Uma mensagem: 2 px entre as da mesma sequência e 12 px quando muda quem escreve. */
+/* Uma mensagem: 4 px entre as da mesma sequência e 16 px quando muda quem escreve. O avatar fica ao pé da última. */
 .wa-row {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-top: 2px;
+  margin-top: 4px;
+  padding-left: 34px;
 }
 .wa-row[data-first] {
-  margin-top: 12px;
+  margin-top: 16px;
 }
 .wa-row[data-side='out'] {
   align-items: flex-end;
+  padding-right: 34px;
+  padding-left: 0;
+}
+.wa-author {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+.wa-row[data-side='out'] > .wa-author {
+  right: 0;
+  left: auto;
 }
 
 /* Balão */
@@ -498,11 +399,10 @@
   position: relative;
   display: flex;
   min-width: 0;
-  max-width: 65%;
+  max-width: min(78%, 560px);
   flex-direction: column;
-  padding: 6px 7px 8px 9px;
-  border-radius: 7.5px;
-  box-shadow: 0 1px 0.5px var(--wa-edge);
+  padding: 12px 16px;
+  border-radius: 12px;
   font-size: 14px;
   line-height: 20px;
 }
@@ -517,15 +417,9 @@
 .wa-bubble[data-side='out'] {
   background-color: var(--wa-out);
 }
-.wa-bubble[data-side='in'][data-first] {
-  border-top-left-radius: 0;
-}
-.wa-bubble[data-side='out'][data-first] {
-  border-top-right-radius: 0;
-}
 .wa-bubble[data-media] {
   width: 336px;
-  padding: 3px;
+  padding: 4px;
 }
 /* Foto: o balão tem a largura dela, e a legenda e a citação quebram dentro dessa largura. */
 .wa-bubble[data-photo] {
@@ -535,30 +429,15 @@
   contain: inline-size;
 }
 .wa-bubble[data-sound] {
-  width: 336px;
-  padding: 6px;
+  width: 348px;
+  padding: 10px 12px;
 }
 .wa-bubble[data-bare] {
+  padding: 0;
   background-color: transparent;
-  box-shadow: none;
 }
 .wa-bubble[data-sending] {
   opacity: 0.7;
-}
-.wa-tail {
-  position: absolute;
-  top: 0;
-}
-.wa-tail-shadow {
-  fill: var(--wa-edge);
-}
-.wa-bubble[data-side='in'] > .wa-tail {
-  left: -8px;
-  color: var(--wa-in);
-}
-.wa-bubble[data-side='out'] > .wa-tail {
-  right: -8px;
-  color: var(--wa-out);
 }
 
 /* Quem respondeu pelo escritório, na primeira mensagem da sequência. */
@@ -572,7 +451,7 @@
   font-weight: 500;
   line-height: 18px;
 }
-/* Em grupo: o nome na cor da pessoa, o telefone de quem não está salvo e o avatar ao lado do primeiro balão. */
+/* Em grupo: o nome na cor da pessoa, e o telefone de quem não está salvo. */
 .wa-from[data-author] {
   color: var(--wa-name);
 }
@@ -584,26 +463,20 @@
   font-weight: 400;
   white-space: nowrap;
 }
-.wa-row[data-group] {
-  position: relative;
-  padding-left: 38px;
-}
-.wa-author {
-  position: absolute;
-  top: 0;
-  left: 0;
-}
 .wa-mention {
   color: var(--primary-text);
   font-weight: 500;
 }
-.wa-bubble[data-media] :is(.wa-from, .wa-text) {
-  padding-inline: 6px 4px;
+.wa-bubble[data-media] > :is(.wa-from, .wa-text) {
+  padding-inline: 12px;
 }
-.wa-bubble[data-media] .wa-from {
-  padding-top: 3px;
+.wa-bubble[data-media] > .wa-from {
+  padding-top: 6px;
 }
-.wa-bubble[data-media] .wa-text {
+.wa-bubble[data-media] > .wa-text {
+  padding-top: 8px;
+}
+.wa-text {
   padding-block: 6px 5px;
   font-size: 14.2px;
   line-height: 19px;
@@ -625,96 +498,105 @@
 }
 
 /*
- * Caixa do WhatsApp Business Web (29/12/2026, pedido do dono): 52 px em uma linha, que cresce com o texto, sem contorno e com
- * sombra leve; "+" e emojis à esquerda e, à direita, o microfone, que vira o enviar redondo quando há texto. As pontas são
- * redondas (31/12/2026, pedido do dono): o raio é metade da altura de uma linha e não muda quando a caixa cresce. As cores são
- * as do Orvya.
+ * Caixa da resposta: o campo em cima e, embaixo, as ferramentas e o enviar. O contorno é o do cartão em volta dela
+ * (`.wa-box-card`, em whatsapp-inbox.css), que também leva a nota interna.
  */
 .wa-foot .captain-composer > [data-slot='input-group'],
 .wa-voice {
-  border: 1px solid transparent !important;
-  border-radius: 26px;
-  background-color: var(--wa-in);
-  box-shadow: 0 1px 6px color-mix(in srgb, black 12%, transparent) !important;
+  border: 0 !important;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none !important;
+}
+.wa-foot .captain-composer > [data-slot='input-group'] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header header'
+    'input input'
+    'tools submit';
+  align-items: center;
 }
 .wa-foot .captain-composer [data-composer-area='tools'] {
-  gap: 0;
-  padding: 5px 0 5px 5px;
+  gap: 2px;
+  padding: 4px 0 8px 8px;
 }
 .wa-foot .captain-composer [data-composer-area='submit'] {
-  padding: 5px 5px 5px 0;
-}
-.wa-foot .captain-composer [data-composer-area='input'] {
-  padding-block: 5px;
+  padding: 4px 8px 8px 0;
 }
 .wa-foot .wa-editor .tiptap {
-  min-height: 40px;
-  padding: 10px 8px 10px 6px;
-  font-size: 15px;
+  min-height: 44px;
+  padding: 4px 16px 8px;
+  font-size: 14px;
   line-height: 20px;
+}
+.wa-send {
+  display: flex;
+  align-items: center;
+  gap: 1px;
 }
 /* Em @layer base pelo mesmo motivo da caixa do Orvya IA (captain-assistant.css): só assim o !important vale sobre o
    [data-field-frame] [data-size^=icon] da camada components. */
 @layer base {
-  .wa-foot
-    .captain-composer
-    :is([data-composer-area='tools'], [data-composer-area='submit'])
-    :is(button, [data-slot='dropdown-menu-trigger'])[data-slot],
+  .wa-foot .captain-composer [data-composer-area='tools'] button[data-slot],
   .wa-voice > button[data-slot='button'] {
-    width: 40px !important;
-    height: 40px !important;
+    width: 32px !important;
+    height: 32px !important;
     flex: none;
     border-color: transparent !important;
-    border-radius: 50% !important;
+    border-radius: 8px !important;
+    background-color: transparent !important;
     box-shadow: none !important;
-  }
-  .wa-foot
-    .captain-composer
-    :is([data-composer-area='tools'], [data-composer-area='submit'])
-    :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:not([aria-label='Enviar']) {
     color: var(--foreground) !important;
   }
   .wa-foot
     .captain-composer
-    :is([data-composer-area='tools'], [data-composer-area='submit'])
-    :is(button, [data-slot='dropdown-menu-trigger'])[data-slot]:is(
-      :hover:not(:disabled),
-      [aria-expanded='true']
-    ) {
+    [data-composer-area='tools']
+    button[data-slot]:is(:hover:not(:disabled), [aria-expanded='true']),
+  .wa-voice > button[data-slot='button']:hover {
     background-color: color-mix(in srgb, var(--foreground) 6%, transparent) !important;
   }
   /* Os botões dentro dos campos forçam a moldura do ícone a 14 px, e a dos botões, o desenho a 20 px. */
-  .wa-foot
-    .captain-composer
-    :is([data-composer-area='tools'], [data-composer-area='submit'])
-    :is(button, [data-slot='dropdown-menu-trigger'])
-    > :is(.app-icon, svg),
-  .wa-foot
-    .captain-composer
-    :is([data-composer-area='tools'], [data-composer-area='submit'])
-    :is(button, [data-slot='dropdown-menu-trigger'])
-    > .app-icon
-    > svg,
-  .wa-voice > button > .app-icon,
-  .wa-voice > button > .app-icon > svg {
-    width: 24px !important;
-    height: 24px !important;
+  .wa-foot .captain-composer [data-composer-area='tools'] button > :is(.app-icon, .app-icon > svg),
+  .wa-voice > button > :is(.app-icon, .app-icon > svg) {
+    width: 20px !important;
+    height: 20px !important;
   }
-  .wa-foot .captain-composer [data-composer-area='submit'] button[data-slot][aria-label='Enviar'],
+  /* Enviar e a seta das outras formas de enviar: um botão só, com uma linha fina no meio. */
+  .wa-foot .captain-composer .wa-send button[data-slot],
   .wa-voice > button.wa-voice-send {
+    height: 32px !important;
+    border-color: transparent !important;
+    border-radius: 8px !important;
     background-color: var(--captain-button) !important;
+    box-shadow: none !important;
     color: var(--captain-on-button) !important;
   }
-  .wa-foot
-    .captain-composer
-    [data-composer-area='submit']
-    button[data-slot][aria-label='Enviar']:hover:not(:disabled),
+  .wa-foot .captain-composer .wa-send button[data-slot][type='submit'] {
+    width: auto !important;
+    padding-inline: 12px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+  }
+  .wa-foot .captain-composer .wa-send button[data-slot]:not(:last-child) {
+    border-start-end-radius: 0 !important;
+    border-end-end-radius: 0 !important;
+  }
+  .wa-foot .captain-composer .wa-send button[data-slot]:not(:first-child) {
+    width: 28px !important;
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
+  }
+  .wa-foot .captain-composer .wa-send button > :is(.app-icon, .app-icon > svg) {
+    width: 18px !important;
+    height: 18px !important;
+  }
+  .wa-foot .captain-composer .wa-send button[data-slot]:hover:not(:disabled),
   .wa-voice > button.wa-voice-send:hover {
     background-color: color-mix(in srgb, var(--captain-button) 85%, var(--background)) !important;
   }
 }
 /*
- * Lista do + com as medidas do WhatsApp Business Web: raio de 16 px, opções na altura e na pílula das do app e o ícone de 16 px, na
+ * Lista do anexar com as medidas do WhatsApp Business Web: raio de 16 px, opções na altura e na pílula das do app e o ícone de 16 px, na
  * cor dele, numa coluna de 40 px. O painel abre fora de `.wa-chat`.
  */
 .wa-attach.wa-attach[data-floating-panel] {
@@ -792,8 +674,8 @@
   }
 }
 
-/* Hora e situação no canto de baixo. O texto termina com uma cópia invisível delas, que guarda o lugar: a hora fica na
-   última linha quando cabe e desce sozinha quando não cabe. */
+/* Hora e situação numa linha embaixo da mensagem; na foto e no vídeo sem legenda e no tocador do áudio, por cima, no canto.
+   `.wa-meta-space` guardava o lugar dela na última linha do texto, e aqui não aparece. */
 .wa-meta,
 .wa-meta-space {
   align-items: center;
@@ -813,28 +695,21 @@
   display: flex;
   color: var(--muted-foreground);
 }
+.wa-bubble > .wa-meta {
+  position: static;
+  align-self: flex-end;
+  margin-top: 4px;
+}
 .wa-meta-space {
-  display: inline-flex;
-  height: 1px;
-  margin-left: 8px;
-  overflow: hidden;
-  vertical-align: bottom;
-  visibility: hidden;
+  display: none;
 }
-/* Balão que não termina em texto: a hora ganha a linha dela. */
-.wa-bubble[data-line] {
-  padding-bottom: 22px;
-}
-.wa-bubble[data-media][data-line] {
-  padding-bottom: 25px;
-}
-/* Embaixo de foto, vídeo e documento, a hora fica mais perto da borda. */
-.wa-bubble[data-media] > .wa-meta {
-  bottom: 2.5px;
+.wa-bubble[data-media]:not([data-over]) > .wa-meta {
+  padding: 0 10px 4px;
 }
 /* Foto ou vídeo sem legenda: a hora por cima, sobre um escurecido. */
 .wa-bubble[data-over] > .wa-meta {
-  right: 8px;
+  position: absolute;
+  right: 10px;
   bottom: 5.5px;
   color: white;
 }
@@ -843,7 +718,7 @@
   display: block;
   max-width: 100%;
   overflow: hidden;
-  border-radius: 6px;
+  border-radius: 10px;
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 .wa-photo > img {
@@ -1043,12 +918,6 @@
 }
 
 /* Escolhendo mensagens para encaminhar: a caixa à esquerda, e a linha inteira marca. */
-.wa-row[data-picking] {
-  position: relative;
-}
-.wa-row[data-picking][data-side='in'] {
-  padding-left: 34px;
-}
 .wa-row[data-picked] {
   background-color: var(--wa-picked);
 }
@@ -1085,7 +954,7 @@ button.wa-reactions:not(:disabled) {
   font-size: 12px;
 }
 
-/* Mensagem citada: quase encosta na borda do balão. A faixa tem a cor do nome: azul para o escritório, verde para o
+/* Mensagem citada. A faixa tem a cor do nome: azul para o escritório, verde para o
    cliente. */
 .wa-quote {
   position: relative;
@@ -1110,19 +979,10 @@ button.wa-quote {
   cursor: pointer;
 }
 .wa-bubble > .wa-quote {
-  width: calc(100% + 10px);
-  margin: -3px -4px 6px -6px;
-}
-.wa-bubble > .wa-from ~ .wa-quote {
-  margin-top: 2px;
+  margin-bottom: 8px;
 }
 .wa-bubble[data-media] > .wa-quote {
-  width: 100%;
-  margin: 0 0 3px;
-}
-.wa-bubble[data-sound] > .wa-quote {
-  width: calc(100% + 6px);
-  margin: -3px -3px 6px;
+  margin-bottom: 4px;
 }
 .wa-quote-body {
   display: flex;
@@ -1218,7 +1078,7 @@ button.wa-doc:hover > .wa-file {
   display: block;
   height: 100px;
   overflow: hidden;
-  border-radius: 6px 6px 0 0;
+  border-radius: 10px 10px 0 0;
   background-color: white;
 }
 .wa-cover > img {
@@ -1226,7 +1086,7 @@ button.wa-doc:hover > .wa-file {
   width: 100%;
 }
 .wa-cover + .wa-file {
-  border-radius: 0 0 6px 6px;
+  border-radius: 0 0 10px 10px;
 }
 .wa-file {
   display: flex;
@@ -1234,8 +1094,8 @@ button.wa-doc:hover > .wa-file {
   min-width: 0;
   align-items: flex-start;
   gap: 10px;
-  padding: 13px 19px;
-  border-radius: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
   background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
   font-size: 14.2px;
   line-height: 19px;
@@ -1442,17 +1302,11 @@ a.wa-file:hover {
   border-color: var(--alert-border);
   background-color: color-mix(in srgb, var(--identity-deep) 12%, var(--card));
 }
-/* Separador de dia e avisos no meio da conversa: a etiqueta centralizada. */
+/* Separador de dia e avisos no meio da conversa: texto pequeno, no centro. */
 .wa-chip {
   align-self: center;
   max-width: 85%;
-  margin: 12px 0 0;
-  padding: 4px 12px;
-  border-radius: 6px;
-  background-color: color-mix(in srgb, var(--card) 90%, transparent);
-  box-shadow:
-    0 0 1px 1px color-mix(in srgb, black 6%, transparent),
-    0 1px 0 color-mix(in srgb, black 5%, transparent);
+  margin: 16px 0 0;
   color: var(--muted-foreground);
   font-size: 12px;
   font-weight: 600;

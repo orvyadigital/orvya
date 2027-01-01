@@ -63,6 +63,8 @@ const refuseDocument = (doc: OrvyaDocumentRef) =>
       ? 'passa de 25 MB'
       : null;
 
+export type SentThen = 'close' | 'snooze';
+
 export interface ComposerProps {
   conversation: ConversationDetail;
   replyTo: Message | null;
@@ -72,14 +74,15 @@ export interface ComposerProps {
   /** Ausente no número por QR Code, que não envia modelos. */
   onTemplate?: () => void;
   onManageReplies: OpenReplies;
+  /** Depois de a mensagem sair: fechar a conversa ou escolher até quando adiar. */
+  onSentThen?: (then: SentThen) => void;
   /** A conversa abaixo do cabeçalho: recebe os arquivos arrastados e é coberta pela tela de envio. */
   stage?: HTMLElement | null;
 }
 
 /**
- * Caixa da conversa, com o contorno da do Orvya IA (captain-assistant.css), numa linha que cresce com o texto: o + (arquivos,
- * respostas e modelos), emojis, sugestão e voz à esquerda, o campo no meio e o enviar à direita. Arquivos anexados abrem a
- * tela de envio (SendStage).
+ * Caixa da resposta: o campo em cima e, embaixo, as respostas rápidas, os emojis, o anexar, a voz e a sugestão, com o enviar
+ * à direita. Arquivos anexados abrem a tela de envio (SendStage).
  */
 export function Composer(props: ComposerProps) {
   const toast = useToast();
@@ -113,23 +116,6 @@ function ToolButton({ label, ...props }: PromptInputButtonProps & { label: strin
   );
 }
 
-/** Figurinha com um sorriso, no lugar do emoji como no WhatsApp. Desenho próprio: o de lá é da Meta. */
-const StickerIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={2}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <path d="M12.3 21H9a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v3.3a4 4 0 0 1-1.17 2.83l-5.7 5.7A4 4 0 0 1 12.3 21Z" />
-    <path d="M20.4 13.5h-2.9a4 4 0 0 0-4 4v2.9M7.7 13a4.6 4.6 0 0 0 3.6 2.3" />
-    <path d="M8.6 8.9h.01M15.4 8.9h.01" strokeWidth={3} />
-  </svg>
-);
-
 /** Arquivo que sai do cadastro (resposta rápida ou documento do Orvya), anexado à mensagem. */
 function Attached({ name, onRemove }: { name: string; onRemove: () => void }) {
   return (
@@ -156,6 +142,7 @@ function Box({
   canSuggest,
   onTemplate,
   onManageReplies,
+  onSentThen,
   stage,
 }: ComposerProps) {
   const id = conversation.id;
@@ -263,6 +250,13 @@ function Box({
     };
   }, []);
 
+  /** O que fazer depois do envio pedido agora. */
+  const then = useRef<SentThen | null>(null);
+  const sendThen = (next: SentThen | null) => {
+    then.current = next;
+    root.current?.querySelector('form')?.requestSubmit();
+  };
+
   /** Espera o menu ou a janela que estava aberta devolver o foco. */
   const focus = () => requestAnimationFrame(() => input.current?.focus());
 
@@ -312,10 +306,12 @@ function Box({
   };
 
   const submit = (message: PromptInputMessage) => {
+    const next = then.current;
+    then.current = null;
     // Com arquivos anexados, quem envia é a tela por cima.
     if (!canSend || attached) return false;
     const body = message.text.trim();
-    void send(
+    const sent = send(
       qc,
       id,
       {
@@ -326,6 +322,8 @@ function Box({
       },
       replyTo && quoteOf(replyTo),
     );
+    // Só depois de sair: o envio reabre a conversa, e a que falhou não pode ficar escondida.
+    if (next) void sent.then((ok) => ok && onSentThen?.(next));
     setWithFile(null);
     quick.hide();
     mentions.hide();
@@ -448,11 +446,12 @@ function Box({
       return used();
     }
     if (e.key === 'Enter') {
-      if (e.shiftKey) edit(breakLine(el.value, el.selectionStart, el.selectionEnd));
+      const closing = e.shiftKey && (e.ctrlKey || e.metaKey) && !!onSentThen;
+      if (e.shiftKey && !closing) edit(breakLine(el.value, el.selectionStart, el.selectionEnd));
       else {
         // A última letra pode ainda não ter chegado à tela: o envio lê o texto de lá.
         if (el.value !== text) flushSync(() => textInput.setInput(el.value));
-        root.current?.querySelector('form')?.requestSubmit();
+        sendThen(closing ? 'close' : null);
       }
       return used();
     }
@@ -562,7 +561,7 @@ function Box({
               value={text}
               marks={mentions.marks}
               ariaLabel="Mensagem"
-              placeholder="Digite uma mensagem"
+              placeholder="Escreva uma mensagem. Use / para as respostas rápidas"
               aria={{
                 ...(mentions.on ? mentions.aria : quick.aria),
                 'aria-invalid': problem ? 'true' : undefined,
@@ -589,17 +588,24 @@ function Box({
           </div>
         </PromptInputBody>
         <PromptInputTools data-composer-area="tools">
+          <ToolButton label="Resposta rápida" onClick={quick.open}>
+            <Icon name="bolt" aria-hidden />
+          </ToolButton>
+          <span ref={emojiButton} className="inline-flex">
+            <ToolButton label="Emojis" aria-expanded={emoji} onClick={() => setEmoji((v) => !v)}>
+              <Icon name="smile" aria-hidden />
+            </ToolButton>
+          </span>
           <Dropdown
             align="center"
             className="wa-attach"
             trigger={(p) => (
               <ToolButton {...p} label="Anexar e mais opções">
-                <Icon name="plus" aria-hidden />
+                <Icon name="paperclip" aria-hidden />
               </ToolButton>
             )}
             items={[
               ...addOptions,
-              { label: 'Resposta rápida', icon: <AttachIcon name="reply" />, onClick: quick.open },
               {
                 label: 'Enviar modelo',
                 icon: <AttachIcon name="template" />,
@@ -608,42 +614,55 @@ function Box({
               },
             ]}
           />
-          <span ref={emojiButton} className="inline-flex">
-            <ToolButton label="Emojis" aria-expanded={emoji} onClick={() => setEmoji((v) => !v)}>
-              <StickerIcon />
-            </ToolButton>
-          </span>
-        </PromptInputTools>
-        <div data-composer-area="submit" className="flex items-center">
-          {/* Só com a caixa vazia (29/12/2026, pedido do dono); se a pessoa digita durante a sugestão, fica até ela chegar. */}
-          {canSuggest && (!text.trim() || suggest.isPending) && (
+          {/* A voz vai sozinha: com texto na caixa, o microfone espera. */}
+          <ToolButton
+            label="Gravar mensagem de voz"
+            disabled={!!text.trim() || !!withFile}
+            onClick={() => {
+              setEmoji(false);
+              void recorder.start();
+            }}
+          >
+            <Icon name="microphone" aria-hidden />
+          </ToolButton>
+          {canSuggest && (
             <ToolButton
               label="Sugerir resposta"
               disabled={suggest.isPending}
               aria-busy={suggest.isPending || undefined}
               onClick={() => suggest.mutate(text)}
             >
-              {/* 20 px: a altura do desenho dos vizinhos, que têm folga na caixa de 24. */}
               <AssistantLogo tamanho={20} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
             </ToolButton>
           )}
-          {/* A voz vai sozinha: com a caixa vazia, o microfone fica no lugar do enviar, como no WhatsApp. */}
-          {!text.trim() && !withFile ? (
-            <ToolButton
-              label="Gravar mensagem de voz"
-              onClick={() => {
-                setEmoji(false);
-                void recorder.start();
-              }}
-            >
-              <Icon name="microphone" aria-hidden />
-            </ToolButton>
-          ) : (
-            <Tooltip content="Enviar">
-              <PromptInputSubmit title={undefined} disabled={!canSend} size="icon-xs">
-                <Icon name="paper-plane" aria-hidden />
-              </PromptInputSubmit>
-            </Tooltip>
+        </PromptInputTools>
+        <div data-composer-area="submit" className="wa-send">
+          <PromptInputSubmit title={undefined} disabled={!canSend} size="sm">
+            Enviar
+          </PromptInputSubmit>
+          {onSentThen && (
+            <Dropdown
+              align="end"
+              trigger={(p) => (
+                <PromptInputButton
+                  {...p}
+                  aria-label="Outras formas de enviar"
+                  variant="default"
+                  size="icon-xs"
+                  disabled={!canSend}
+                >
+                  <Icon name="angle-down" aria-hidden />
+                </PromptInputButton>
+              )}
+              items={[
+                {
+                  label: 'Enviar e fechar',
+                  icon: <Icon name="check-circle" />,
+                  onClick: () => sendThen('close'),
+                },
+                { label: 'Enviar e adiar', icon: <Icon name="moon" />, onClick: () => sendThen('snooze') },
+              ]}
+            />
           )}
         </div>
       </PromptInput>

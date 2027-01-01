@@ -26,11 +26,11 @@ Os dois modos oficiais são cartões (`ConnectWhatsApp.tsx`) em Integrações �
 
 Os três ícones são verdes, sem fundo. O da API é o glifo oficial (`public/brand/integrations/whatsapp.svg`), do [centro de marca da Meta](https://www.meta.com/brand/resources/whatsapp/whatsapp-brand/), que não tem ícone próprio para a API nem para a Coexistência. A Coexistência usa `whatsapp-coexistence.svg`, o balão aberto para o "+": desenho pedido pelo dono (28/12/2026), que não é arquivo da Meta.
 
-| Modo | O que muda |
-| --- | --- |
+| Modo          | O que muda                                                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `COEXISTENCE` | O número continua no WhatsApp Business do celular. O Orvya pede contatos e histórico uma vez, em até 24 horas. Nunca chamar `/register`: desligaria o aplicativo do celular |
-| `CLOUD` | O número fica só no Orvya e precisa ser ativado com PIN |
-| `QR` | Aparelho conectado, sem a API oficial, com risco de banimento. Regras próprias em [whatsapp-qr.md](whatsapp-qr.md) |
+| `CLOUD`       | O número fica só no Orvya e precisa ser ativado com PIN                                                                                                                     |
+| `QR`          | Aparelho conectado, sem a API oficial, com risco de banimento. Regras próprias em [whatsapp-qr.md](whatsapp-qr.md)                                                          |
 
 O aplicativo da Meta atende outros sistemas. Se a conta ou o número já aponta para outro endereço, a conexão é recusada em vez de tomá-lo. Um número ativo pertence a um só escritório.
 
@@ -66,11 +66,18 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Largura da lista:** de 260 a 480 px, guardada no navegador (`ListResizer.tsx`). Sem espaço, a lista encolhe antes da conversa.
 
-A tela segue o layout do WhatsApp Web com as cores do app; nas mensagens, as do app do iPhone (fundo cinza, enviada em azul claro, recebida em branco sem contorno, e os ícones do Orvya ao fundo, em `whatsapp-fundo.svg`, gerado por `mobile/scripts/gerar-fundo-da-conversa.mjs`). As cores e as medidas estão em `frontend/apps/web/src/styles/whatsapp.css`.
+**Caixa de entrada** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis soltos sobre o cinza do menu: as caixas (`InboxNav.tsx`), a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
+
+- **Caixas:** Minhas, Menções, Criadas por você, Todas, Sem responsável, Não lidas, Favoritas, Prioridade e Grupos, com a contagem das abertas, e por equipe, pessoa, etiqueta ou número. A equipe é a das pessoas dela: o responsável continua sendo uma pessoa.
+- **Lista:** situação (abertas, adiadas, fechadas), ordem, pesquisa, ações em lote e a visão em tabela, em que a conversa abre por cima. O que está escolhido fica no endereço (`inbox.ts`).
+- **Nota interna** (`NoteBox.tsx`, `POST whatsapp/conversations/{id}/notes`): só a equipe vê. O `@` avisa a pessoa no sino. Vale com a janela de 24 horas fechada, não vai ao cliente, ao Orvya IA nem à exportação. Quem escreveu e os administradores apagam.
+- **Registros:** quem atribuiu, adiou, fechou, reabriu ou priorizou (`WhatsAppConversationEvent`). Ficam escondidos até a pessoa pedir, nas ações da conversa.
+- **Adiar:** a conversa sai das abertas e volta, como não lida e com aviso no sino, na hora marcada (`whatsapp.snooze`, a cada minuto) ou quando o cliente escreve. O campo aceita texto: "2 horas", "amanhã 14h", "15/01 às 10h" (`snooze.ts`).
+- **Comandos** (`InboxCommands.tsx`): Ctrl+K abre a lista. Fora dos campos: R responder, N nota, A atribuir, Z adiar, C fechar ou reabrir, P prioridade, # etiquetas, D dados, ? comandos. Na caixa de texto, Ctrl+Shift+Enter envia e fecha.
 
 **Ícones** (`icons.ts`): só na caixa de entrada, os do Material (Apache 2.0), a mesma família do WhatsApp Web. Os que a Meta desenhou entram pelo equivalente do Material: nenhum arquivo dela é copiado.
 
-**Botões:** os do WhatsApp Business Web, nas cores do app: só ícone, redondo e sem fundo (`wa-head-button`, 40 px, e `wa-mini-button`, 28 px); com texto, em pílula. Janela aberta pelo chat leva a classe `wa-dialog` para receber o mesmo desenho.
+**Botões:** nos cabeçalhos, só ícone, quadrado de 32 px com raio de 8 px (`wa-tool`); nas janelas e nos painéis no lugar da lista, redondo (`wa-head-button`, 40 px, e `wa-mini-button`, 28 px); com texto, em pílula. Janela aberta pelo chat leva a classe `wa-dialog` para receber o mesmo desenho.
 
 **Lista:** a última mensagem vem em `lastMessage` (tipo, texto, nome do arquivo e situação), que monta os sinais de entrega e o ícone do tipo; `lastPreview` é o texto pronto dos aplicativos instalados.
 
@@ -78,20 +85,20 @@ A tela segue o layout do WhatsApp Web com as cores do app; nas mensagens, as do 
 
 **Visualizador** (`MediaViewer.tsx`): foto, vídeo, PDF e Word abrem na tela inteira, com responder, encaminhar, ir para a mensagem e baixar. As setas passam pelas fotos e vídeos já carregados na conversa. O que não tem prévia é baixado. O PDF de até 5 MB mostra o alto da primeira página no balão.
 
-**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o desenho do WhatsApp Business Web, com o raio de 16 px do Orvya. O microfone fica no lugar do enviar enquanto a caixa está vazia, e o botão do Orvya IA some quando a pessoa começa a digitar.
+**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o campo em cima e, embaixo, respostas rápidas, emojis, anexar, voz, sugestão do Orvya IA e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
 
 **Enviar arquivos** (`SendStage.tsx`): anexar, colar ou arrastar para qualquer ponto da conversa abre a tela que a cobre abaixo do cabeçalho. Cada arquivo sai em uma mensagem, com a própria legenda; o texto que estava na caixa vira a do primeiro. Descartar pede confirmação e mantém esse texto.
 
 ## Menu da conversa
 
-A seta e o botão direito em cada conversa da lista abrem o mesmo menu (`useConversationActions.tsx` e `ConversationActions.php`).
+Os três pontos e o botão direito em cada conversa da lista, e os três pontos no alto da conversa aberta, abrem o mesmo menu (`useConversationActions.tsx` e `ConversationActions.php`).
 
-| Ação | Vale para | Observação |
-| --- | --- | --- |
-| Fixar (até 3), favoritar, silenciar, marcar como não lida | a própria pessoa | `WhatsAppConversationState`. Silenciar cala o sino e o navegador, menos quando o Orvya IA passa a conversa para a equipe |
-| Arquivar, listas | todos que atendem o número | Arquivada é `status = CLOSED`: a próxima mensagem do cliente a traz de volta. As listas são as etiquetas do escritório (`tagIds`) |
-| Bloquear | todos, na Meta | Só quem escreveu nas últimas 24 horas. Bloqueada, não envia nem pode ser apagada |
-| Limpar, apagar | todo o escritório | Só administradores e coordenadores. Apaga também os arquivos e fica na auditoria |
+| Ação                                                      | Vale para                  | Observação                                                                                                                                            |
+| --------------------------------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fixar (até 3), favoritar, silenciar, marcar como não lida | a própria pessoa           | `WhatsAppConversationState`. Silenciar cala o sino e o navegador, menos quando o Orvya IA passa a conversa para a equipe                              |
+| Fechar, atribuir, adiar, prioridade, etiquetas            | todos que atendem o número | Fechada é `status = CLOSED` (no aplicativo, "Arquivada"): a próxima mensagem do cliente a traz de volta. As etiquetas são as do escritório (`tagIds`) |
+| Bloquear                                                  | todos, na Meta             | Só quem escreveu nas últimas 24 horas. Bloqueada, não envia nem pode ser apagada                                                                      |
+| Limpar, apagar                                            | todo o escritório          | Só administradores e coordenadores. Apaga também os arquivos e fica na auditoria                                                                      |
 
 ## Excluir a caixa de entrada
 
@@ -122,12 +129,12 @@ A `/` abre a lista no começo da mensagem ou depois de um espaço. A prévia de 
 
 `useWhatsAppSend.tsx` acha ou começa a conversa do contato (ou, sem ele, do cliente principal do processo) e deixa o texto na caixa. Nada é enviado: quem envia é a pessoa. O texto entra depois do que ela já escrevia (`fillDraft`).
 
-| De onde | O que leva |
-| --- | --- |
+| De onde                                  | O que leva                                                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Atividade (`ActivityReminderButton.tsx`) | O lembrete, para o contato da atividade ou o cliente do processo; na API oficial, pelo modelo aprovado (abaixo) |
-| Cobrança e carnê (`EfiDetailModal.tsx`) | O link de pagamento |
-| Envelope (`useEnvelopeActions.tsx`) | O aviso de que falta assinar. O link de quem assina é pessoal e só vai no convite |
-| Ficha e prévia do contato, processo | Só abre a conversa |
+| Cobrança e carnê (`EfiDetailModal.tsx`)  | O link de pagamento                                                                                             |
+| Envelope (`useEnvelopeActions.tsx`)      | O aviso de que falta assinar. O link de quem assina é pessoal e só vai no convite                               |
+| Ficha e prévia do contato, processo      | Só abre a conversa                                                                                              |
 
 - Sem conversa com o cliente, começa uma pelo celular do cadastro. Sem cliente, sem celular ou com mais de um número no escritório, a pessoa escolhe (`PickConversationModal.tsx`).
 - Sem número conectado, ou sem permissão para escrever, abre a página do próprio WhatsApp com o texto.
@@ -170,7 +177,7 @@ A conversa segue o contato na mescla. O contato com conversa não é apagado de 
 
 ## Ainda fora
 
-Disparo em massa, status e ligações. Grupos, só nos números por [QR Code](whatsapp-qr.md).
+Disparo em massa, status, ligações, juntar conversas e atribuir a uma equipe. Grupos, só nos números por [QR Code](whatsapp-qr.md).
 
 ## No aplicativo
 
