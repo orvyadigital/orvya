@@ -198,13 +198,13 @@ function ribbonCss(top: number, bottom: number, dark: boolean) {
   const c = dark
     ? { bg: '#1f1f1f', card: '#2b2b2b', text: '#e6e6e6', label: '#a8a8a8', line: '#3d3d3d', hover: '#383838' } // lint-allow-hex
     : {
-        bg: '#f3f3f3',
-        card: '#ffffff',
-        text: '#242424',
-        label: '#424242',
-        line: '#d9d9d9',
-        hover: '#f0f0f0',
-      }; // lint-allow-hex
+        bg: '#f3f3f3', // lint-allow-hex
+        card: '#ffffff', // lint-allow-hex
+        text: '#242424', // lint-allow-hex
+        label: '#424242', // lint-allow-hex
+        line: '#d9d9d9', // lint-allow-hex
+        hover: '#f0f0f0', // lint-allow-hex
+      };
   return `
 #viewport-vbox-layout > #toolbar.layout-item { height: ${top}px !important; }
 #viewport-vbox-layout > .layout-item.middle { top: ${top}px !important; height: calc(100% - ${top + bottom}px) !important; }
@@ -550,7 +550,7 @@ function styleScrollbars(frame: HTMLIFrameElement | null, dark: boolean) {
       getComputedStyle(doc.documentElement).getPropertyValue('--canvas-background').trim() ||
       (dark ? '#333333' : '#eeeeee'); // lint-allow-hex
     const [thumb, hover, pressed] = dark
-      ? ['#4d4d4d', '#5e5e5e', '#707070']
+      ? ['#4d4d4d', '#5e5e5e', '#707070'] // lint-allow-hex
       : ['#d6d6d6', '#bdbdbd', '#a8a8a8']; // lint-allow-hex
     // Sem 'canvas-background' o editor ignora as cores novas.
     win.editor.asc_setSkin({

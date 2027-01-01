@@ -29,6 +29,7 @@ import {
   type FileSource,
 } from '@orvya/ui';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
+import { Table } from '@orvya/ui/shadcn/table';
 import { cn } from '@orvya/ui/lib/utils';
 import { emailPrefEnabled, profileSchema, TIMEZONE_OPTIONS, type ProfileInput } from '@orvya/shared';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
@@ -689,66 +690,69 @@ function NotificationsTable({
   set: (patch: Prefs) => void;
 }) {
   return (
-    <table className="w-full border-collapse text-sm">
-      <caption className="sr-only">Avisos e por onde cada um chega</caption>
-      <thead>
-        <tr>
-          <th
-            scope="col"
-            className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-10 border-b border-border bg-background py-3 text-left align-bottom"
-          >
-            Aviso
-          </th>
-          {CHANNELS.map((c) => {
-            const own = prefs.filter((p) => changeable(p, c.key));
-            const on = own.filter((p) => p.read(draft)[c.key]).length;
-            return (
-              <th
-                key={c.key}
-                scope="col"
-                className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-10 w-24 border-b border-border bg-background px-1 py-3 text-center align-bottom sm:w-32"
-              >
-                <span className="mb-2 block">{c.label}</span>
-                <Checkbox
-                  aria-label={`Todos: ${c.label}`}
-                  className="justify-center"
-                  checked={on === own.length}
-                  indeterminate={on > 0 && on < own.length}
-                  onCheckedChange={(checked) => {
-                    for (const p of own) {
-                      const now = p.read(draft);
-                      if (now[c.key] !== (checked === true))
-                        set(p.write(switched(now, c.key, checked === true)));
-                    }
-                  }}
-                />
-              </th>
-            );
-          })}
-        </tr>
-      </thead>
-      {GROUPS.map((group) => {
-        const own = prefs.filter((p) => p.group === group);
-        return (
-          own.length > 0 && (
-            <tbody key={group}>
-              <tr>
+    // Sem a rolagem própria da tabela: é o que deixa o cabeçalho preso ao topo da página.
+    <div className="[&>[data-slot=table-container]]:overflow-visible">
+      <Table>
+        <caption className="sr-only">Avisos e por onde cada um chega</caption>
+        <thead>
+          <tr>
+            <th
+              scope="col"
+              className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-10 border-b border-border bg-background py-3 text-left align-bottom"
+            >
+              Aviso
+            </th>
+            {CHANNELS.map((c) => {
+              const own = prefs.filter((p) => changeable(p, c.key));
+              const on = own.filter((p) => p.read(draft)[c.key]).length;
+              return (
                 <th
-                  scope="colgroup"
-                  colSpan={CHANNELS.length + 1}
-                  className="pt-6 pb-1 text-left text-base text-foreground"
+                  key={c.key}
+                  scope="col"
+                  className="sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-10 w-24 border-b border-border bg-background px-1 py-3 text-center align-bottom sm:w-32"
                 >
-                  {group}
+                  <span className="mb-2 block">{c.label}</span>
+                  <Checkbox
+                    aria-label={`Todos: ${c.label}`}
+                    className="justify-center"
+                    checked={on === own.length}
+                    indeterminate={on > 0 && on < own.length}
+                    onCheckedChange={(checked) => {
+                      for (const p of own) {
+                        const now = p.read(draft);
+                        if (now[c.key] !== (checked === true))
+                          set(p.write(switched(now, c.key, checked === true)));
+                      }
+                    }}
+                  />
                 </th>
-              </tr>
-              {own.map((p) => (
-                <NotificationRow key={p.key} pref={p} draft={draft} set={set} />
-              ))}
-            </tbody>
-          )
-        );
-      })}
-    </table>
+              );
+            })}
+          </tr>
+        </thead>
+        {GROUPS.map((group) => {
+          const own = prefs.filter((p) => p.group === group);
+          return (
+            own.length > 0 && (
+              <tbody key={group}>
+                <tr>
+                  <th
+                    scope="colgroup"
+                    colSpan={CHANNELS.length + 1}
+                    className="pt-6 pb-1 text-left text-base text-foreground"
+                  >
+                    {group}
+                  </th>
+                </tr>
+                {own.map((p) => (
+                  <NotificationRow key={p.key} pref={p} draft={draft} set={set} />
+                ))}
+              </tbody>
+            )
+          );
+        })}
+      </Table>
+    </div>
   );
 }
 
