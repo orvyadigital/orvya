@@ -9,7 +9,7 @@ import { HoverMenu } from '@/layouts/HoverMenu';
 import { usePerms } from '@/lib/auth';
 import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 import { SettingsSearch } from './SettingsSearch';
-import { tabHref, useAdminTabItems, type AdminTabItem, type AdminTabKey } from './adminTabs';
+import { adminTabGroups, tabHref, useAdminTabItems, type AdminTabItem, type AdminTabKey } from './adminTabs';
 
 /** A partir daqui o menu lateral cabe ao lado do conteúdo; abaixo, as seções ficam em abas. */
 const WIDE = '(min-width: 1024px)';
@@ -95,23 +95,11 @@ export function AdminLayout({
 
 const MENU_LABEL = 'Seções das configurações';
 
-/** Itens da lista, um grupo depois do outro, sem os grupos vazios. */
-function groupsOf(items: AdminTabItem[]) {
-  const groups: { label: string; items: AdminTabItem[] }[] = [];
-  for (const item of items) {
-    if (item.hidden) continue;
-    const last = groups.at(-1);
-    if (last?.label === item.groupLabel) last.items.push(item);
-    else groups.push({ label: item.groupLabel, items: [item] });
-  }
-  return groups;
-}
-
 /** Menu em grupos com título, com a altura, o fundo e o ícone dos itens do menu principal. */
 function AdminMenu({ active, items }: { active: AdminTabKey; items: AdminTabItem[] }) {
   return (
     <nav aria-label={MENU_LABEL} className="flex flex-col gap-2 pb-2">
-      {groupsOf(items).map((group) => (
+      {adminTabGroups(items).map((group) => (
         <div key={group.label}>
           <h3 className="m-0 flex h-8 items-center px-3.5 text-sm font-normal text-(--identity-neutral-500)">
             {group.label}

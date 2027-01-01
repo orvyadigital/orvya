@@ -58,6 +58,7 @@ import {
   type NavSubKey,
 } from './navLayout';
 import { OfficeNotices } from './PlanCard';
+import { SettingsMenuItems, SideMenu } from './SettingsMenu';
 import { ShellNavCount, ShellSidebar, useShellWide } from './ShellSidebar';
 import { useNavLayout } from './useNavLayout';
 
@@ -81,14 +82,14 @@ interface NavItem {
 const overflowItemClass = 'text-popover-foreground no-underline bg-transparent!';
 /** A linha do "Mais": o link e o alfinete num item só, com o fundo na linha inteira (01/01/2027, pedido do dono). */
 const overflowRowClass =
-  'flex min-w-0 items-center rounded-(--menu-option-radius) has-[[data-active=true]]:bg-accent has-[[data-highlighted]]:bg-(--cw-alpha-2)';
+  'flex min-w-0 items-center rounded-(--menu-option-radius) has-[[data-active=true]]:bg-accent has-[[data-highlighted],[data-state=open]]:bg-(--cw-alpha-2)';
 
 /**
- * As opções da linha ("⋮") tomam o lugar do contador com o mouse em cima, com o foco nelas ou abertas. Com o
+ * As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. Com o
  * mouse no próprio botão, ou com as opções abertas, o item continua com o fundo cinza do hover.
  */
 const ROW_OPTIONS =
-  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_[data-slot=nav-count]]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_:is(.sidebar-nav-item,[data-slot=sidebar-menu-button])]:bg-sidebar-accent';
+  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_:is(.sidebar-nav-item,[data-slot=sidebar-menu-button])]:bg-sidebar-accent';
 const OPTIONS_BUTTON =
   'absolute top-1/2 right-1.5 z-10 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-transparent bg-transparent p-0 text-muted-foreground opacity-0 outline-none group-hover/menu-item:opacity-100 hover:border-border hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:border-border data-[state=open]:opacity-100 group-data-[collapsible=icon]:hidden [&_[data-symbol]]:size-4';
 
@@ -269,6 +270,8 @@ export function MainNavigation() {
       label: 'Configurações',
       icon: <Icon name={APP_NAV_ICONS.settings} />,
       hidden: !perms.can('admin.access'),
+      // As partes que abrem pela lista dele. Modelos de documento segue com Documentos.
+      match: ['/app/config', '/app/profile', '/app/integrations', '/app/workflows', '/app/plan'],
     },
   };
   const isActive = (i: NavItem) => {
@@ -304,6 +307,27 @@ export function MainNavigation() {
         <ShellNavCount count={i.count} label={i.countLabel} />
       </NavLink>
     </SidebarMenuButton>
+  );
+  // Configurações: as partes abrem ao lado, com o mouse em cima e sem ação no clique, como no "Mais" (01/01/2027, pedido do dono).
+  // No celular, sem espaço ao lado, o item abre a página, que tem as mesmas partes em abas.
+  const renderSettings = (i: NavItem) => (
+    <HoverMenu
+      trigger={
+        <SidebarMenuButton
+          className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
+          isActive={isActive(i)}
+        >
+          {i.icon}
+          <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
+          <ChevronRightIcon
+            data-slot="nav-chevron"
+            className="ml-auto group-data-[collapsible=icon]:hidden"
+          />
+        </SidebarMenuButton>
+      }
+    >
+      <SettingsMenuItems />
+    </HoverMenu>
   );
   const confirm = useConfirm();
   const wide = useShellWide();
@@ -412,7 +436,22 @@ export function MainNavigation() {
           >
             {moreKeys.map((key) => (
               <div key={key} className={overflowRowClass}>
-                {menuLink(items[key], 'min-h-9 min-w-0 flex-1')}
+                {key === 'settings' && !isMobile ? (
+                  <SideMenu
+                    label={
+                      <>
+                        {items[key].icon}
+                        <span className="min-w-0 truncate">{items[key].label}</span>
+                      </>
+                    }
+                    current={isActive(items[key])}
+                    className={cn(overflowItemClass, 'min-h-9 min-w-0 flex-1')}
+                  >
+                    <SettingsMenuItems />
+                  </SideMenu>
+                ) : (
+                  menuLink(items[key], 'min-h-9 min-w-0 flex-1')
+                )}
                 {pinButton(key)}
               </div>
             ))}
@@ -461,7 +500,7 @@ export function MainNavigation() {
                   <SidebarMenu className="gap-px">
                     {pinnedKeys.map((key) => (
                       <SortableRow key={key} id={key} disabled={isMobile}>
-                        {render(items[key])}
+                        {key === 'settings' && !isMobile ? renderSettings(items[key]) : render(items[key])}
                         {!isMobile && itemOptions(key)}
                       </SortableRow>
                     ))}

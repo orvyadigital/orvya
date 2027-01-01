@@ -313,3 +313,15 @@ export function useAdminTabItems(): AdminTabItem[] {
 }
 
 export const tabHref = (key: AdminTabKey) => ADMIN_TAB_LINKS[key] ?? `/app/config/${key}`;
+
+/** Itens da lista, um grupo depois do outro, sem os grupos vazios. */
+export function adminTabGroups(items: AdminTabItem[]) {
+  const groups: { label: string; items: AdminTabItem[] }[] = [];
+  for (const item of items) {
+    if (item.hidden) continue;
+    const last = groups.at(-1);
+    if (last?.label === item.groupLabel) last.items.push(item);
+    else groups.push({ label: item.groupLabel, items: [item] });
+  }
+  return groups;
+}
