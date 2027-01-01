@@ -205,15 +205,15 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
 }
 :is(
-    .captain-panel-button,
-    .captain-doc-card,
-    .captain-next-item,
-    .captain-suggestion,
-    .captain-tile,
-    .captain-docs-button,
-    .captain-panel-filter,
-    .captain-panel-formats > button
-  ):focus-visible {
+  .captain-panel-button,
+  .captain-doc-card,
+  .captain-next-item,
+  .captain-suggestion,
+  .captain-tile,
+  .captain-docs-button,
+  .captain-panel-filter,
+  .captain-panel-formats > button
+):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
@@ -287,8 +287,6 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
    e voltam (30/12/2026, pedido do dono). No celular, um círculo. A borda é a da pesquisa, ao lado, e as cores são só
    cinzas e preto, no fundo, na marca e no movimento (31/12/2026); no tema escuro, cinzas e branco. */
 .captain-ask.captain-ask.captain-launcher {
-  --oia-marca: var(--foreground);
-  --oia-destaque: var(--identity-neutral-500);
   --captain-ask-bg: var(--background);
   border-color: var(--border);
   position: relative;
@@ -305,14 +303,10 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
 .captain-launcher-mark .oia {
   transition: transform 0.6s cubic-bezier(0.34, 1.4, 0.64, 1);
 }
-/* As marcas do Claude e do ChatGPT são imagens: em preto e, no escuro, em branco. No hover e no foco do teclado, só ampliam
+/* As marcas do Claude e do ChatGPT são imagens. No hover e no foco do teclado, só ampliam
    de leve, sem girar (31/12/2026, pedido do dono). */
 .captain-launcher-mark img {
-  filter: brightness(0);
   transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1);
-}
-:root.dark .captain-launcher-mark img {
-  filter: brightness(0) invert(1);
 }
 @media (hover: hover) {
   .captain-ask.captain-ask.captain-launcher:hover {
@@ -338,11 +332,6 @@ button.captain-panel-button[data-plain]:hover:not(:disabled) {
   }
   .captain-launcher:is(:hover, :focus-visible) .oia-arco {
     animation: oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
-  }
-  .captain-launcher:is(:hover, :focus-visible) .oia-arco:not(.oia-a1) {
-    animation:
-      oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both,
-      oia-respondeu-cor 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
   }
 }
 /* O ponto no canto da marca: créditos do mês acabando (amarelo) ou esgotados (vermelho). */

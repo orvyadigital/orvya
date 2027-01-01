@@ -22,24 +22,27 @@ As pranchas do pacote estão em [orvya-ia/](orvya-ia/) e os arquivos da marca em
 | Símbolo                      | a partir de 24  | Conversa nova, respostas, avatar                              |
 | Símbolo de traço reforçado   | de 16 a 23      | Ícones, menu, botões, avisos de espera                        |
 
-- O símbolo é uma faísca de quatro pontas feita de quatro arcos. Parado, o arco azul é sempre o do alto, à direita.
-- Versões: cor (fundo claro), negativo (fundo escuro), branco (fundo azul ou foto) e tinta (uma cor só).
+- O símbolo é uma faísca de quatro pontas feita de quatro arcos. Desde 01/01/2027, a pedido do dono, no app web ela é
+  toda preta e, no tema escuro, toda branca; antes, um arco era azul, como nas pranchas.
+- Versões no app web: preto (fundo claro) e branco (fundo escuro, azul ou foto). As marcas do Claude e do ChatGPT seguem a
+  mesma regra.
 - As letras são desenho, não fonte: não recompor o logo com texto. Não esticar, inclinar, trocar as cores, recortar, fechar a
-  faísca, mudar o azul de arco, nem pôr sombra ou degradê. Veja [os usos incorretos](orvya-ia/05-usos-incorretos.png).
+  faísca, nem pôr sombra ou degradê. Veja [os usos incorretos](orvya-ia/05-usos-incorretos.png).
 
 ## Cores
 
 | Papel        | Cor       | Token (`frontend/packages/tokens/tokens.json`) | Uso                                         |
 | ------------ | --------- | ---------------------------------------------- | ------------------------------------------- |
-| Tinta        | `#0D1220` | `ia-ink`                                       | Nome e três arcos do logo, títulos e botões |
-| Azul         | `#2781F6` | `ia-spark`                                     | Um arco do símbolo; nunca em texto pequeno  |
-| Azul claro   | `#7DB8FF` | `ia-spark-dark`                                | O arco azul no fundo escuro                 |
+| Preto        | `#000000` | `ia-mark`                                      | Nome e símbolo do logo                      |
+| Tinta        | `#0D1220` | `ia-ink`                                       | Títulos e botões                            |
+| Azul         | `#2781F6` | `ia-spark`                                     | Borda e fundo dos botões do Orvya IA        |
+| Azul claro   | `#7DB8FF` | `ia-spark-dark`                                | A mesma borda no fundo escuro               |
 | Azul de link | `#1763CF` | `ia-link`                                      | Links dentro das respostas                  |
 
 Os demais tons são os cinzas do app e do site.
 
 Os botões que chamam o Orvya IA ("Resumir processo", "Atividade sugerida", "Conversar sobre este processo") são pílulas
-compactas, com 31 px de altura: o símbolo de 16 px, o texto, o fundo azul bem claro e a borda em degradê do azul à Tinta; no
+compactas, com 31 px de altura: o símbolo de 16 px, o texto, o fundo azul bem claro e a borda em degradê do azul ao preto; no
 escuro, do azul claro ao branco. No cabeçalho e na caixa do WhatsApp, só o símbolo, num círculo; o do
 cabeçalho usa só cinzas e preto (no escuro, cinzas e branco). O botão fica
 dentro do bloco a que se refere, sempre no final, e o resultado aparece no mesmo lugar. No código: `CaptainButton` e a classe `captain-ask`. O enviar do chat segue em Tinta
@@ -51,7 +54,7 @@ com o ícone branco.
 | ----------- | ----------------------------------------- | --------------------------------------------- |
 | `parado`    | Nada                                      | Sempre que não há nada acontecendo            |
 | `ouvindo`   | Os arcos se afastam e voltam              | O ditado está ligado                          |
-| `pensando`  | O azul passa de arco em arco, em 2 s      | Do envio até a resposta começar               |
+| `pensando`  | Um cinza passa de arco em arco, em 2 s    | Do envio até a resposta começar               |
 | `respondeu` | A faísca acende, fecha e abre, em 0,9 s   | Uma vez, quando a resposta começa             |
 | `abertura`  | A faísca se abre e o nome entra, em 1,4 s | Uma vez, na conversa nova e na tela de acesso |
 

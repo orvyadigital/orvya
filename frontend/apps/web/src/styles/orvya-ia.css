@@ -1,12 +1,13 @@
 /*
  * Marca do Orvya IA (docs/identidade-visual/orvya-ia.md): as cores e o movimento do logo (modules/captain/OrvyaIA.tsx) e do
- * ícone `captain` do catálogo. Nome e três arcos em Tinta e um arco em Azul Orvya no claro; no escuro, a versão negativa. Para
- * outra cor, mude `--oia-marca` e `--oia-destaque` no elemento ou em um pai.
+ * ícone `captain` do catálogo. Nome e arcos em preto no claro e em branco no escuro (01/01/2027, pedido do dono; antes, com um
+ * arco azul). Para outra cor, mude `--oia-marca` no elemento ou em um pai. `--oia-destaque` é o azul da borda e do fundo dos
+ * botões do Orvya IA (captain.css), não da marca.
  *
  * Estados (`data-estado`): ouvindo, pensando, respondeu e abertura; sem o atributo, parado.
  */
 :root {
-  --oia-marca: var(--identity-ia-ink);
+  --oia-marca: var(--identity-ia-mark);
   --oia-destaque: var(--identity-ia-spark);
 }
 :root.dark {
@@ -34,7 +35,6 @@
 .oia-a1 {
   --oia-x: 1;
   --oia-y: -1;
-  fill: var(--oia-destaque);
 }
 .oia-a2 {
   --oia-x: 1;
@@ -48,21 +48,11 @@
   --oia-x: -1;
   --oia-y: -1;
 }
-.oia[data-tom='cor'] {
-  --oia-marca: var(--identity-ia-ink);
-  --oia-destaque: var(--identity-ia-spark);
-}
-.oia[data-tom='negativo'] {
-  --oia-marca: var(--identity-primary-foreground);
-  --oia-destaque: var(--identity-ia-spark-dark);
-}
-.oia[data-tom='tinta'] {
-  --oia-marca: var(--identity-ia-ink);
-  --oia-destaque: var(--identity-ia-ink);
+.oia[data-tom='preto'] {
+  --oia-marca: var(--identity-ia-mark);
 }
 .oia[data-tom='branco'] {
   --oia-marca: var(--identity-primary-foreground);
-  --oia-destaque: var(--identity-primary-foreground);
 }
 
 .oia[data-estado='ouvindo'] .oia-arco {
@@ -84,21 +74,10 @@
 .oia[data-estado='respondeu'] .oia-arco {
   animation: oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
-.oia[data-estado='respondeu'] .oia-arco:not(.oia-a1) {
-  animation:
-    oia-respondeu 0.9s cubic-bezier(0.4, 0, 0.2, 1) both,
-    oia-respondeu-cor 0.9s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
 .oia[data-estado='abertura'] .oia-arco {
   animation:
     oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
     oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-.oia[data-estado='abertura'] .oia-arco:not(.oia-a1) {
-  animation:
-    oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
-    oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
-    oia-abertura-cor 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 /*
  * Começo do chat (31/12/2026, pedido do dono): depois da abertura, o movimento se repete com 5 s de pausa. O ciclo tem 6,4 s:
@@ -109,14 +88,6 @@
     oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
     oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
     oia-repete 6.4s cubic-bezier(0.4, 0, 0.2, 1) 6.4s infinite;
-}
-.captain-start-mark.oia[data-estado='abertura'] .oia-arco:not(.oia-a1) {
-  animation:
-    oia-abertura 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
-    oia-abertura-luz 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
-    oia-abertura-cor 1.4s cubic-bezier(0.4, 0, 0.2, 1) both,
-    oia-repete 6.4s cubic-bezier(0.4, 0, 0.2, 1) 6.4s infinite,
-    oia-repete-cor 6.4s cubic-bezier(0.4, 0, 0.2, 1) 6.4s infinite;
 }
 .oia[data-estado='abertura'] .oia-nome {
   animation: oia-abertura-nome 1.4s cubic-bezier(0.4, 0, 0.2, 1) both;
@@ -140,11 +111,12 @@
     transform: translate(calc(var(--oia-x) * 1.8px), calc(var(--oia-y) * 1.8px));
   }
 }
+/* O único movimento feito só de cor: um cinza passa de arco em arco. */
 @keyframes oia-pensando {
   0%,
   10%,
   100% {
-    fill: var(--oia-destaque);
+    fill: var(--identity-neutral-500);
   }
   27%,
   83% {
@@ -161,15 +133,6 @@
   }
   64% {
     transform: translate(calc(var(--oia-x) * 4.4px), calc(var(--oia-y) * 4.4px));
-  }
-}
-@keyframes oia-respondeu-cor {
-  0%,
-  56% {
-    fill: var(--oia-destaque);
-  }
-  100% {
-    fill: var(--oia-marca);
   }
 }
 @keyframes oia-abertura {
@@ -194,16 +157,6 @@
     opacity: 1;
   }
 }
-@keyframes oia-abertura-cor {
-  0%,
-  44% {
-    fill: var(--oia-destaque);
-  }
-  82%,
-  100% {
-    fill: var(--oia-marca);
-  }
-}
 @keyframes oia-repete {
   0%,
   22%,
@@ -215,17 +168,6 @@
   }
   14% {
     transform: translate(calc(var(--oia-x) * 4.4px), calc(var(--oia-y) * 4.4px));
-  }
-}
-@keyframes oia-repete-cor {
-  0%,
-  20%,
-  100% {
-    fill: var(--oia-marca);
-  }
-  6%,
-  11% {
-    fill: var(--oia-destaque);
   }
 }
 @keyframes oia-abertura-nome {

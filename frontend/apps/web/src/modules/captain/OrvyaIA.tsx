@@ -4,8 +4,8 @@ export type OrvyaIAEstado = 'parado' | 'ouvindo' | 'pensando' | 'respondeu' | 'a
 
 /**
  * Logo do Orvya IA, parado ou em movimento. A forma segue a largura: `horizontal` a partir de 144 px, `vertical` a partir de
- * 96 e `simbolo` a partir de 16, com o traço reforçado abaixo de 24. As cores acompanham o tema (Tinta no claro e branco no
- * escuro, com um arco azul); `tom` as fixa.
+ * 96 e `simbolo` a partir de 16, com o traço reforçado abaixo de 24. A cor acompanha o tema (preto no claro e branco no
+ * escuro); `tom` a fixa.
  *
  * Movimento: `ouvindo` com o microfone gravando, `pensando` do envio até a resposta começar, `respondeu` uma vez quando ela
  * começa e `abertura` na tela de entrada. Para quem prefere menos movimento, fica parado.
@@ -20,7 +20,7 @@ export function OrvyaIA({
 }: {
   forma?: OrvyaIAForma;
   estado?: OrvyaIAEstado;
-  tom?: 'cor' | 'negativo' | 'tinta' | 'branco';
+  tom?: 'preto' | 'branco';
   /** Largura em px. */
   tamanho: number;
   /** Texto para leitores de tela; vazio quando o nome já está escrito ao lado. */

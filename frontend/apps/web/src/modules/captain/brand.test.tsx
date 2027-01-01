@@ -50,4 +50,5 @@ it('com o Claude do escritório conectado, troca o nome e a marca', () => {
   const container = show({ available: true, engine: 'orvya', claude: true });
   expect(screen.getByText('Claude')).toBeTruthy();
   expect(container.querySelector('img')?.getAttribute('src')).toBe('/brand/integrations/claude.svg');
+  expect(container.querySelector('img')?.className).toContain('brightness-0 dark:invert');
 });
