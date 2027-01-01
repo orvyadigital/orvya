@@ -25,8 +25,6 @@ export interface DriveService {
   root: string;
   /** Onde fica o que é salvo fora de uma pasta vinculada. */
   home: string;
-  /** Até onde vai o acesso, na página da integração. */
-  access: string[];
   /** Complemento da confirmação de desconectar. */
   leaving?: string;
 }
@@ -41,9 +39,6 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     format: googleFormat,
     root: 'Meu Drive',
     home: 'Em Meu Drive',
-    access: [
-      'O Google pede a permissão para ler todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
-    ],
   },
   onedrive: {
     key: 'onedrive',
@@ -53,11 +48,6 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     format: oneDriveFormat,
     root: 'Meus arquivos',
     home: 'Em Meus arquivos',
-    access: [
-      'A Microsoft pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
-      'Itens de outras pessoas e do SharePoint não aparecem na janela de escolha.',
-      'Numa conta de empresa, o administrador do Microsoft 365 pode precisar autorizar o Orvya antes.',
-    ],
     leaving:
       'Para tirar o Orvya também da sua conta da Microsoft, abra account.live.com/consent/Manage (conta pessoal) ou myapps.microsoft.com (empresa).',
   },
@@ -69,10 +59,6 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     format: dropboxFormat,
     root: 'Meu Dropbox',
     home: 'No início do seu Dropbox',
-    access: [
-      'O Dropbox pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
-      'Documentos do Dropbox Paper não aparecem na janela de escolha.',
-    ],
   },
   box: {
     key: 'box',
@@ -82,9 +68,5 @@ export const DRIVE_SERVICES: Record<DriveKey, DriveService> = {
     format: boxFormat,
     root: 'Todos os arquivos',
     home: 'Em Todos os arquivos',
-    access: [
-      'O Box pede a permissão para todos os seus arquivos. O Orvya só lista as pastas com a janela de escolha aberta, traz o que você escolher e grava o que você salvar.',
-      'Numa conta de empresa, o administrador do Box pode precisar autorizar o Orvya antes.',
-    ],
   },
 };

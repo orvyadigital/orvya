@@ -6,9 +6,9 @@ import { useDrive } from './DriveProvider';
 /** Integrações › Google Drive, OneDrive, Dropbox e Box: a conta da própria pessoa. */
 export function DriveSettings({ service: key }: { service: DriveKey }) {
   const drive = useDrive(key);
-  const { name, Icon, access, leaving } = drive.service;
+  const { name, Icon, leaving } = drive.service;
   return (
-    <div className="flex max-w-[960px] flex-col gap-6">
+    <div className="max-w-[960px]">
       <PersonalAccountCard
         icon={<Icon size={32} />}
         account={drive.status}
@@ -24,14 +24,6 @@ export function DriveSettings({ service: key }: { service: DriveKey }) {
           run: () => void drive.disconnect(),
         }}
       />
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-muted-foreground">
-        <li>Escolha arquivos do {name} em qualquer campo de anexo, inclusive nas assinaturas digitais.</li>
-        <li>Salve no {name} os documentos do Orvya e os envelopes assinados.</li>
-        <li>Vincule uma pasta a cada processo, contato e atendimento.</li>
-        {access.map((text) => (
-          <li key={text}>{text}</li>
-        ))}
-      </ul>
     </div>
   );
 }
