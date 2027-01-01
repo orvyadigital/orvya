@@ -70,7 +70,7 @@ test('AS-2/3 contratação em trial (simulada) → Super Admin simula pagamento 
   await p.locator('#co-doc').fill(cpf());
   await p.locator('#co-email').fill(T.users.owner.email);
   await expect(p.getByRole('radio', { name: 'Escolher na fatura' })).toHaveCount(0);
-  await p.getByRole('radio', { name: /^PIX/ }).check();
+  await p.getByRole('radio', { name: /^Pix/ }).check();
   await p.getByRole('button', { name: 'Confirmar contratação', exact: true }).click();
   await expect(p.getByRole('heading', { name: 'Contratação registrada' })).toBeVisible();
   await expect(p.getByText(/esta cobrança é simulada/)).toBeVisible();

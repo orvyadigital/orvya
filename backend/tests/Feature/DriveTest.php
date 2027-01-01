@@ -212,7 +212,7 @@ class DriveTest extends TestCase
         $o['client']->put('/drive/folder', ['contactId' => $contact->id])->assertOk()->assertJsonPath('folder.name', 'Maria');
         $this->assertSame(1, GoogleDriveFolder::admin()->where('contactId', $contact->id)->count());
         $other['client']->get('/drive/folder?contactId='.$contact->id)->assertStatus(404);
-        $o['client']->delete('/drive/folder', ['contactId' => $contact->id])->assertOk()->assertJson(['folder' => null]);
+        $o['client']->del('/drive/folder', ['contactId' => $contact->id])->assertOk()->assertJson(['folder' => null]);
     }
 
     public function test_desconectar_apaga_os_tokens(): void
@@ -222,10 +222,10 @@ class DriveTest extends TestCase
         $this->connect($o, $email);
         $this->connect($other, $email);
         // A mesma conta serve a outro escritório: retirar o acesso no Google derrubaria os dois.
-        $o['client']->delete('/drive/connection')->assertOk()->assertJson(['connected' => false]);
+        $o['client']->del('/drive/connection')->assertOk()->assertJson(['connected' => false]);
         $this->assertSame(0, GoogleDriveConnection::admin()->where('tenantId', $o['tenant']->id)->count());
         $this->assertSame([], $this->sent);
-        $other['client']->delete('/drive/connection')->assertOk()->assertJson(['connected' => false]);
+        $other['client']->del('/drive/connection')->assertOk()->assertJson(['connected' => false]);
         $this->assertStringEndsWith('/revoke', end($this->sent)->url());
     }
 

@@ -78,7 +78,7 @@ class ClaudeOfficeTest extends TestCase
         $this->llm->script = [['text' => 'pela plataforma']];
         $b['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertOk();
 
-        $a['client']->delete('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false);
+        $a['client']->del('/captain/claude/connection')->assertOk()->assertJsonPath('connected', false);
         $this->assertNull($saved->fresh()->claudeTokenEnc);
     }
 
