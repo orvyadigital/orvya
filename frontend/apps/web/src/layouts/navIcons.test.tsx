@@ -33,7 +33,9 @@ describe('ícones do menu lateral', () => {
       const symbol = container.querySelector<HTMLElement>('[data-symbol]');
       const name = symbol?.dataset.symbol as keyof typeof ICON_PATHS;
       // O do Orvya IA tem duas cores, em dois traçados: juntos, são o desenho inteiro.
-      const drawing = [...(symbol?.querySelectorAll('path') ?? [])].map((path) => path.getAttribute('d')).join('');
+      const drawing = [...(symbol?.querySelectorAll('path') ?? [])]
+        .map((path) => path.getAttribute('d'))
+        .join('');
       expect(drawing).toBe(ICON_PATHS[name].d);
       unmount();
     }
@@ -45,8 +47,8 @@ describe('ícones do menu lateral', () => {
     expect(new Set(app).size).toBe(app.length);
     const admin = adminSymbols();
     expect(new Set(admin).size).toBe(admin.length);
-    // Só as configurações têm o mesmo desenho nos dois menus: são a mesma função (a Área de trabalho usa a lista).
-    expect(app.filter((symbol) => admin.includes(symbol)).sort()).toEqual(['cog']);
+    // Só o Início e as configurações têm o mesmo desenho nos dois menus: são a mesma função.
+    expect(app.filter((symbol) => admin.includes(symbol)).sort()).toEqual(['cog', 'home']);
     expect(APP_NAV_ICONS.signatures).toBe('odsign');
     expect(APP_NAV_ICONS.consultations).toBe('user-calendar');
   });

@@ -27,12 +27,10 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
-import { billingPath, settingsPath, signupScreensPath } from '../../paths';
-import { useAdminSectionNav } from '@/layouts/superAdminSection';
+import { billingPath, signupScreensPath, teamPath } from '../../paths';
 import { SectionLayout, useUrlSection } from '../../kit';
 import { NoticesPanel } from './NoticesPanel';
 import { NewsPanel } from './NewsPanel';
-import TeamPanel from '../team/TeamPage';
 
 interface SettingItem {
   value: Record<string, unknown> | null;
@@ -239,8 +237,8 @@ const SECTIONS: Section[] = [
 
 /**
  * Abas, na ordem do uso: cadastro (cadastro público, teste grátis e a busca pela OAB do site), comunicação (avisos,
- * contato e Central de ajuda), segurança (acesso ao painel, login e retenção), manutenção e equipe. As regras de
- * cobrança ficam em Cobranças › Regras; os dados do servidor, no Painel.
+ * contato e Central de ajuda), segurança (acesso ao painel, login e retenção) e manutenção. As regras de cobrança ficam
+ * em Cobranças › Regras; a equipe e os dados do servidor, em Dashboard.
  */
 const SETTING_TABS = [
   { key: 'signup', label: 'Cadastro', icon: <Icon name="user-plus" />, sections: ['signup', 'public.tools'] },
@@ -257,7 +255,6 @@ const SETTING_TABS = [
     sections: ['security', 'retention'],
   },
   { key: 'maintenance', label: 'Manutenção', icon: <Icon name="wrench" />, sections: ['maintenance'] },
-  { key: 'team', label: 'Equipe Superadmin', icon: <Icon name="users" />, sections: [] as string[] },
 ];
 type PlanOption = { value: string; label: string; free?: boolean };
 
@@ -367,7 +364,6 @@ const LEGACY_TABS: Record<string, string> = {
   general: 'signup',
   identity: 'communication',
   support: 'communication',
-  admins: 'team',
 };
 
 function toForm(f: FieldDef, v: unknown): unknown {
@@ -638,25 +634,6 @@ function SettingCard({
   );
 }
 
-/** As abas das Configurações tomam o menu lateral enquanto a página está aberta, com "Voltar" ao menu principal. */
-function SettingsSectionNav({ available, tab }: { available: typeof SETTING_TABS; tab: string }) {
-  useAdminSectionNav(
-    available.length
-      ? {
-          label: 'Configurações',
-          items: available.map((group) => ({
-            key: group.key,
-            label: group.label,
-            icon: group.icon,
-            to: settingsPath(group.key === available[0]?.key ? undefined : group.key),
-            active: group.key === tab,
-          })),
-        }
-      : null,
-  );
-  return null;
-}
-
 export default function SettingsPage() {
   const perms = useSaPerms();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -685,10 +662,11 @@ export default function SettingsPage() {
     }));
   if ((requested === 'billing' || legacySection.startsWith('billing.')) && perms.canBillingRead)
     return <Navigate to={billingPath('rules')} replace />;
-  const available = SETTING_TABS.filter((group) =>
-    group.key === 'team'
-      ? perms.canClients
-      : (group.key === 'communication' && perms.canPlatform) || group.sections.some((key) => !!q.data?.[key]),
+  // A equipe saiu daqui para a página dela, em Dashboard (31/12/2026).
+  if (requested === 'team' || requested === 'admins') return <Navigate to={teamPath()} replace />;
+  const available = SETTING_TABS.filter(
+    (group) =>
+      (group.key === 'communication' && perms.canPlatform) || group.sections.some((key) => !!q.data?.[key]),
   );
   const tab =
     available.find((t) => t.key === wanted)?.key ??
@@ -697,23 +675,10 @@ export default function SettingsPage() {
     )?.key ??
     available[0]?.key ??
     'signup';
-  const current = available.find((t) => t.key === tab);
   return (
     <>
-      <SettingsSectionNav available={available} tab={tab} />
-      {/* A partir de 1024 px as abas vão para o menu lateral (como no console do Chatwoot) e o título é o da aba aberta. */}
       <PageHeader
-        className="max-lg:mb-2"
-        title={
-          current ? (
-            <>
-              <span className="lg:hidden">Configurações</span>
-              <span className="hidden lg:inline">{current.label}</span>
-            </>
-          ) : (
-            'Configurações'
-          )
-        }
+        title="Configurações"
         subtitle={
           perms.canBillingRead ? (
             <>
@@ -740,7 +705,7 @@ export default function SettingsPage() {
       {available.length > 0 && (
         <Tabs
           ariaLabel="Seções de configuração"
-          className="mb-5 lg:hidden"
+          className="mb-5"
           items={available}
           value={tab}
           onChange={(key) =>
@@ -765,11 +730,7 @@ export default function SettingsPage() {
         <div>
           {available.map((group) => (
             <div key={group.key} hidden={tab !== group.key} role="region" aria-label={group.label}>
-              {group.key === 'team' ? (
-                perms.canClients && tab === 'team' && <TeamPanel />
-              ) : (
-                <SettingSections group={group} data={q.data} plans={plans} legacySection={legacySection} />
-              )}
+              <SettingSections group={group} data={q.data} plans={plans} legacySection={legacySection} />
             </div>
           ))}
         </div>

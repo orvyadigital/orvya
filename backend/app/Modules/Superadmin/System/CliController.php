@@ -79,7 +79,7 @@ class CliController extends Controller
     {
         $user = User::admin()->find(Ctx::userId());
         if (! $user || ! CliGateway::granted($user)) {
-            throw Errors::forbidden('A CLI não está ligada para você. Quem cuida da equipe a liga em Configurações › Equipe.', 'CLI_NOT_GRANTED');
+            throw Errors::forbidden('A CLI não está ligada para você. Quem cuida da equipe a liga em Dashboard › Equipe.', 'CLI_NOT_GRANTED');
         }
     }
 }

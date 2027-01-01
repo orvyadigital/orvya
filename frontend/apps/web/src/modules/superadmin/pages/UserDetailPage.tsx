@@ -198,7 +198,7 @@ export default function UserDetailPage() {
     { key: 'h', header: 'Honorários', width: COLUMN_WIDTH.short, render: (m) => yn(m.canAccessHonoraries) },
     {
       key: 's',
-      header: 'Status',
+      header: 'Situação',
       width: COLUMN_WIDTH.status,
       render: (m) => <StatusBadge status={m.status} kind="generic" />,
     },

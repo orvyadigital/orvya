@@ -1,22 +1,40 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
+import type { PlatformArea } from '@orvya/shared';
+import type { AuditItem } from '../../components/shared';
 import ActivityPage from './ActivityPage';
 
+const auth = vi.hoisted(() => ({ areas: [] as PlatformArea[] }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({
+    user: {
+      id: 'admin',
+      email: 'admin@example.test',
+      platformRole: 'SUPER_ADMIN',
+      platformAreas: auth.areas,
+      isPrimarySuperAdmin: false,
+    },
+    memberships: [],
+  }),
+}));
 const clients: QueryClient[] = [];
+beforeEach(() => {
+  auth.areas = ['CLIENTS', 'PLATFORM'];
+});
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
 });
 
-function renderPage(url = '/superadmin/activity') {
+function renderPage(url = '/superadmin/activity', rows: Partial<AuditItem>[] = []) {
   const get = vi
     .spyOn(api, 'get')
-    .mockImplementation(async () => ({ data: [], page: 1, pageSize: 30, total: 0 }) as never);
+    .mockImplementation(async () => ({ data: rows, page: 1, pageSize: 30, total: rows.length }) as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
@@ -79,5 +97,43 @@ describe('Atividades por área', () => {
         'orvya-atividades.csv',
       ),
     );
+  });
+
+  it('diz quem, o quê e em qual escritório, com o nome dele no lugar do código do item', async () => {
+    const row: Partial<AuditItem> = {
+      id: 'a1',
+      action: 'tenant.update',
+      summary: 'Alterou o escritório',
+      createdAt: '2026-12-31T10:00:00Z',
+      entity: 'Tenant',
+      entityId: 'cmx123',
+      actor: { id: 'u1', name: 'Ana Souza', email: 'ana@example.test' },
+      tenant: { id: 't1', name: 'Silva Advogados' },
+    } as Partial<AuditItem>;
+    renderPage('/superadmin/activity', [
+      row,
+      { ...row, id: 'a2', actor: null, tenant: null } as Partial<AuditItem>,
+    ]);
+    await screen.findByText('Sistema');
+    const [, first, second] = screen.getAllByRole('row');
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Quando',
+      'Quem',
+      'Ação',
+      'Escritório',
+      'IP',
+    ]);
+    expect(within(first).getByText('Alterou o escritório')).toBeTruthy();
+    expect(within(first).getByRole('link', { name: 'Silva Advogados' }).getAttribute('href')).toBe(
+      '/superadmin/accounts/offices/t1',
+    );
+    expect(within(second).getByText('Sistema')).toBeTruthy();
+    expect(screen.queryByText(/cmx123/)).toBeNull();
+    // Sem a área Clientes, a ficha do escritório não abre: fica só o nome.
+    cleanup();
+    auth.areas = ['PLATFORM'];
+    renderPage('/superadmin/activity', [row]);
+    expect(await screen.findByText('Silva Advogados')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Silva Advogados' })).toBeNull();
   });
 });

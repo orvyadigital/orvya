@@ -167,5 +167,5 @@ docker exec "$BOX" buildctl prune --keep-storage "$((CACHE_GB * 1000))" >/dev/nu
 
 ok=1
 say "Pronto em $took s. Pico da montagem: $(cat "$tmp/pico") MB. Menor memória livre da máquina: $(cat "$tmp/menor") MB. Resposta mais lenta do site: $(cat "$tmp/site") ms."
-say "Imagens da $VERSION no servidor, sem publicar. Para publicar, com a ordem do dono: Super Admin › Painel › Alterar versão, com o número $VERSION."
+say "Imagens da $VERSION no servidor, sem publicar. Para publicar, com a ordem do dono: Super Admin › Orvya › Sistema › Alterar versão, com o número $VERSION."
 say 'A publicação copia o banco e a versão no ar para o S3 antes de trocar (docs/publicacao.md).'

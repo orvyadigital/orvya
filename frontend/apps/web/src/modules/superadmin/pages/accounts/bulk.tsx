@@ -21,9 +21,10 @@ export function useBulkAction(path: string, onDone: () => void) {
     onSuccess: (r, _body, id) => {
       const failure = r.results.find((item) => !item.ok);
       const why = `${failure?.name ? `${failure.name}: ` : ''}${failure?.error ?? ''}`;
-      if (!r.failed) toast.success(`${r.ok} item(ns) atualizado(s).`, { id });
+      if (!r.failed) toast.success(`${plural(r.ok, 'item atualizado', 'itens atualizados')}.`, { id });
       else if (!r.ok) toast.error(`Nenhum item foi alterado. ${why}`, { id });
-      else toast.warning(`${r.ok} atualizado(s) e ${r.failed} com falha. ${why}`, { id });
+      else
+        toast.warning(`${plural(r.ok, 'atualizado', 'atualizados')} e ${r.failed} com falha. ${why}`, { id });
       void qc.invalidateQueries({ queryKey: ['sa'] });
       onDone();
     },

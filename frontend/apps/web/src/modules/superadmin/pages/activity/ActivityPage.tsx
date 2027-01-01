@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   Autocomplete,
@@ -21,7 +22,8 @@ import {
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
 import { platformDay } from '../../format';
-import { CsvButton, ErrorCard, type AdminPage } from '../../ui';
+import { officePath } from '../../paths';
+import { CsvButton, ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { AuditDetailModal, type AuditItem } from '../../components/shared';
 import { loadTenants, loadUsers } from '../../components/lookups';
 import { FilterSectionLayout, useListParams } from '../../kit';
@@ -80,6 +82,7 @@ const GROUPS: FilterGroup[] = [
  */
 export default function ActivityPage() {
   const list = useListParams(FILTERS, { keep: KEEP });
+  const perms = useSaPerms();
   const [open, setOpen] = useState<string | null>(null);
   const [entity, setEntity] = useState(list.filters.entity);
   const [entityId, setEntityId] = useState(list.filters.entityId);
@@ -148,14 +151,21 @@ export default function ActivityPage() {
       ),
     },
     {
-      key: 'target',
-      header: 'Alvo',
-      render: (r) => (
-        <span>
-          <span className="text-muted-foreground">{r.entity ?? '—'}</span>
-          {r.tenant && <span className="block text-xs">{r.tenant.name}</span>}
-        </span>
-      ),
+      key: 'tenant',
+      header: 'Escritório',
+      width: COLUMN_WIDTH.secondary,
+      render: (r) =>
+        r.tenant ? (
+          perms.canClients ? (
+            <Link to={officePath(r.tenant.id)} className="font-medium" onClick={(e) => e.stopPropagation()}>
+              {r.tenant.name}
+            </Link>
+          ) : (
+            r.tenant.name
+          )
+        ) : (
+          '—'
+        ),
     },
     {
       key: 'ip',

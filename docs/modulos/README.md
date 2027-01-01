@@ -21,6 +21,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 | `Drive` | [Google Drive](google-drive.md), [OneDrive](onedrive.md), [Dropbox](dropbox.md) e [Box](box.md) de cada pessoa: trazer e guardar arquivos e a pasta dos cadastros |
 | `DocEditor` | Edição de .docx no visualizador, pelo ONLYOFFICE |
 | `Odsign` | Assinatura digital pela conta ODSign do escritório ([detalhes](odsign.md)) |
+| `OdsignConsole` | Administração do ODSign pelo Super Admin, o console dos dois apps ([detalhes](console-odsign.md)) |
 | `Calculations` | Atualização de débitos e índices econômicos |
 | `Rgps` | Cálculos previdenciários e a lista Meus cálculos ([detalhes](calculos-previdenciarios.md)) |
 | `Billing` | Honorários, despesas reembolsáveis e o resumo deles |
@@ -58,7 +59,7 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 
 | Módulo | O que faz |
 | --- | --- |
-| `Superadmin` | Painel: escritórios, usuários, equipe, integrações, comunicados, retenção, servidor e troca de versão |
+| `Superadmin` | Super Admin: o Painel geral do servidor e, do Orvya, escritórios, usuários, equipe, integrações, comunicados, retenção e troca de versão |
 | `SearchApi` | Buscas judiciais: configuração, saúde dos tribunais e rotinas que chamam o engine |
 | `Email` | Envio, devoluções, descadastro e contatos do provedor de e-mail |
 | `Marketing` | Origem dos cadastros, visitas do site e conversões de anúncios enviadas pelo servidor |

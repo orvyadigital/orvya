@@ -212,7 +212,7 @@ else
     sed -n '/# CLI do Super Admin/,/^}/p' "$ROOT/infra/nginx/host-proxy.conf" | sed 's/^/  /'
     echo "Depois: nginx -t && systemctl reload nginx"
 fi
-note "Quem usa a CLI precisa do acesso a ela, ligado por pessoa em Super Admin › Configurações › Equipe."
+note "Quem usa a CLI precisa do acesso a ela, ligado por pessoa em Super Admin › Geral › Equipe."
 [[ "${TERM_PROGRAM:-}" != "Orvya-CLI" ]] || note "Os terminais da CLI vão fechar agora, com este: entre de novo pela página."
 
 # Por último: rodado de dentro da CLI, este reinício fecha o próprio terminal em que o instalador está.

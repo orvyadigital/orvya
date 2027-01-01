@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Icon } from '@orvya/ui';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@orvya/ui/shadcn/dialog';
 import { hasFullPlatformAccess, INVOICE_STATUS_LABEL, TENANT_STATUS_LABEL } from '@orvya/shared';
@@ -7,7 +8,8 @@ import { fold } from '@orvya/shared/whatsapp';
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { money } from '@/lib/format';
-import { visibleNav } from './superAdminNav';
+import { ODS_KEY, type OdsConnection } from '@/modules/superadmin/odsign/client';
+import { ADMIN_APPS, visibleNav } from './superAdminNav';
 
 interface SearchResults {
   tenants: { id: string; name: string; slug: string; status: string }[];
@@ -78,9 +80,9 @@ function useRecordSearch(term: string, enabled: boolean) {
 }
 
 /**
- * Barra de comandos do console do Chatwoot: abre com ⌘K / Ctrl K ou pelo campo do menu, no alto da tela. Lista os
- * destinos do menu, as ações rápidas e, digitando, os escritórios, usuários e cobranças encontrados. Setas movem a
- * seleção, Enter abre e Esc fecha.
+ * Barra de comandos: abre com ⌘K / Ctrl K ou pelo campo do topo. Lista as páginas de Dashboard, do Orvya e do ODSign, as
+ * ações rápidas e, digitando, os escritórios, usuários e cobranças encontrados no Orvya. Setas movem a seleção, Enter abre
+ * e Esc fecha.
  */
 export function SuperAdminCommandBar({
   open,
@@ -93,6 +95,7 @@ export function SuperAdminCommandBar({
 }) {
   const me = useMe();
   const navigate = useNavigate();
+  const client = useQueryClient();
   const full = hasFullPlatformAccess(me.user);
   const [term, setTerm] = useState('');
   const [active, setActive] = useState(0);
@@ -111,15 +114,20 @@ export function SuperAdminCommandBar({
     const matches = (item: { label: string; keywords?: string; hint?: string | null }) =>
       !query || fold(`${item.label} ${item.keywords ?? ''} ${item.hint ?? ''}`).includes(query);
     const go = (to: string) => () => navigate(to);
-    const pages: CommandItem[] = visibleNav(me.user, '', me.features).map((item) => ({
-      id: `page:${item.to}`,
-      label: item.label,
-      hint: item.group ?? null,
-      icon: item.icon,
-      group: 'Ir para',
-      keywords: item.keywords,
-      run: go(item.to),
-    }));
+    // As páginas do ODSign, só com a conexão já conhecida nesta sessão: a busca não a consulta.
+    const modules = client.getQueryData<OdsConnection>([...ODS_KEY, 'connection'])?.modules ?? [];
+    const pages: CommandItem[] = ADMIN_APPS.flatMap((app) =>
+      visibleNav(me.user, '', me.features, app.key, modules).map((item) => ({
+        id: `page:${item.to}`,
+        label: item.label,
+        hint: item.group ?? null,
+        icon: item.icon,
+        group: app.label,
+        // As páginas do submenu também acham o destino delas (Cupons abre Planos).
+        keywords: `${item.keywords ?? ''} ${app.label} ${(item.children ?? []).map((c) => c.label).join(' ')}`,
+        run: go(item.to),
+      })),
+    );
     const records: CommandItem[] = search.data
       ? [
           ...search.data.tenants.map((t) => ({
@@ -127,7 +135,7 @@ export function SuperAdminCommandBar({
             label: t.name,
             hint: TENANT_STATUS_LABEL[t.status as keyof typeof TENANT_STATUS_LABEL] ?? t.status,
             icon: <Icon name="landmark" />,
-            group: 'Escritórios',
+            group: 'Escritórios do Orvya',
             run: go(`/superadmin/accounts/offices/${t.id}`),
           })),
           ...search.data.users.map((u) => ({
@@ -135,7 +143,7 @@ export function SuperAdminCommandBar({
             label: u.name,
             hint: u.email,
             icon: <Icon name="user" />,
-            group: 'Usuários',
+            group: 'Usuários do Orvya',
             run: go(`/superadmin/accounts/users/${u.id}`),
           })),
           ...search.data.invoices.map((i) => ({
@@ -143,13 +151,13 @@ export function SuperAdminCommandBar({
             label: `${i.tenantName} · ${money(i.value)}`,
             hint: INVOICE_STATUS_LABEL[i.status as keyof typeof INVOICE_STATUS_LABEL] ?? i.status,
             icon: <Icon name="receipt" />,
-            group: 'Cobranças',
+            group: 'Cobranças do Orvya',
             run: go(`/superadmin/billing/invoices/${i.id}`),
           })),
         ]
       : [];
     return [...pages.filter(matches), ...actions.filter(matches), ...records];
-  }, [term, me.user, me.features, actions, search.data, navigate]);
+  }, [term, me.user, me.features, actions, search.data, navigate, client]);
 
   useEffect(() => {
     setActive(0);
@@ -238,9 +246,7 @@ export function SuperAdminCommandBar({
         >
           {groups.map((group) => (
             <div key={group.label} role="group" aria-label={group.label}>
-              <p className="m-0 px-3 pt-3 pb-1.5 text-xs font-medium tracking-wider text-(--sa-faint) uppercase">
-                {group.label}
-              </p>
+              <p className="m-0 px-3 pt-3 pb-1.5 text-xs font-medium text-(--sa-faint)">{group.label}</p>
               {group.entries.map(({ item, index }) => (
                 <div
                   key={item.id}

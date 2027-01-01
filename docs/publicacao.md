@@ -7,7 +7,7 @@ A produção usa as imagens compiladas, com `COMPOSE_FILE=docker-compose.yml:doc
 1. Traga para a pasta da instalação só o que foi aprovado na VPS de teste, com avanço direto (`git merge --ff-only teste/main`; [CLAUDE.md](../CLAUDE.md), Do teste à produção).
 2. Anote a versão e o commit que estão no ar (`GET /api/v1/version`): a volta à mão precisa dos dois. A volta de versão não desfaz migrations.
 3. Confira e monte as imagens com antecedência: `scripts/montar.sh <versão>` só confere, e `scripts/montar.sh <versão> --montar` monta, com limite de memória e de processador. Sem isso, o agente monta na hora da troca, pelo mesmo roteiro.
-4. Em Super Admin › Painel, use **Alterar versão**: informe o número (MAIOR.MENOR.CORREÇÃO, maior que o atual) e as notas.
+4. Em Super Admin › Orvya › Sistema, use **Alterar versão**: informe o número (MAIOR.MENOR.CORREÇÃO, maior que o atual) e as notas.
 
 O painel grava o pedido, e o agente do servidor (`scripts/deploy-agent.sh`) faz a troca:
 
@@ -21,7 +21,7 @@ O painel grava o pedido, e o agente do servidor (`scripts/deploy-agent.sh`) faz 
 
 Se falhar antes da etapa 4, nada muda no ar. Depois dela, o agente volta sozinho às imagens da versão anterior. Nos dois casos, marca o pedido como falho. O log aparece no painel.
 
-O agente é instalado uma vez, na pasta da instalação, com `sudo scripts/install-host-agents.sh`. O mesmo comando instala o agente que troca o nome do host e o DNS por Super Admin › Configurações. Rode-o de novo, depois da publicação, quando a versão mudar um dos agentes (`scripts/deploy-agent.sh`, `scripts/host-agent.sh`) ou as pastas deles: as de situação são só do root, e o painel só escreve na de pedidos.
+O agente é instalado uma vez, na pasta da instalação, com `sudo scripts/install-host-agents.sh`. O mesmo comando instala o agente que troca o nome do host e o DNS por Super Admin › Geral › Servidor. Rode-o de novo, depois da publicação, quando a versão mudar um dos agentes (`scripts/deploy-agent.sh`, `scripts/host-agent.sh`) ou as pastas deles: as de situação são só do root, e o painel só escreve na de pedidos.
 
 ## Conferir depois
 

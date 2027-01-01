@@ -105,7 +105,12 @@ export default function PlansPage() {
         ]}
       />
       {tab === 'plans' && (
-        <PlansTab onOpen={setEditing} preview={preview} onPreviewClose={() => setPreview(false)} />
+        <PlansTab
+          all={plans.data}
+          onOpen={setEditing}
+          preview={preview}
+          onPreviewClose={() => setPreview(false)}
+        />
       )}
       {tab === 'functions' && <FunctionsTab />}
       {tab === 'coupons' && <CouponsTab />}

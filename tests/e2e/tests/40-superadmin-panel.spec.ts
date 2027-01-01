@@ -6,8 +6,9 @@ import { as, deleteTenant, pageTab, pickSection, PW, U, uid } from './30-helpers
 // removidos. Não chama serviços pagos.
 test.describe.configure({ mode: 'serial' });
 
-// Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações; desde 03/12/2026 Atividades fica no menu lateral.
-const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Orvya IA', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Configurações'];
+// Desde 31/12/2026 o console é dos dois apps: o menu do Orvya tem só o dele; Servidor e Equipe ficam em Dashboard.
+const MENU = ['Início', 'Contas e usuários', 'Aquisição', 'Orvya IA', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Sistema', 'Configurações'];
+const GENERAL = ['Início', 'Contas', 'Cobranças', 'Integrações', 'Atividades', 'Servidor', 'Equipe'];
 
 let sa: Awaited<ReturnType<typeof as>>;
 let T: { id: string; name: string };
@@ -17,7 +18,7 @@ const errors: string[] = [];
 /** Abas das páginas: as `Tabs` do design system, numa lista de abas com o nome da página. */
 const tab = (page: Page, section: string, name: RegExp | string) => pageTab(page, section, name);
 
-/** Menu lateral (a partir de 1024 px): marca, busca, destinos e conta. Não há barra superior nessa largura. */
+/** Menu lateral (a partir de 768 px): marca, seletor do app, destinos e conta. A busca fica no topo da página. */
 const sideMenu = (page: Page) => page.getByRole('complementary', { name: 'Menu do Console Admin' });
 
 function watch(page: Page) {
@@ -44,24 +45,31 @@ test.afterAll(async () => {
   await sa?.ctx.close();
 });
 
-test('menu lateral com as áreas, busca, conta e painel sem itens removidos', async () => {
+test('menus de Dashboard e do Orvya, busca, conta e painel sem itens removidos', async () => {
   const page = sa.page;
   await page.goto('/superadmin');
-  await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
   const nav = sideMenu(page);
-  for (const item of MENU) await expect(nav.getByRole('link', { name: item, exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Equipe Superadmin', exact: true })).toHaveCount(0);
+  const destinations = nav.getByRole('navigation', { name: 'Destinos do painel' });
+  for (const item of GENERAL) await expect(destinations.getByRole('link', { name: item, exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: /^Trocar de app/ }).click();
+  await page.getByRole('menuitem', { name: /^Orvya:/ }).click();
+  await expect(page).toHaveURL(/\/superadmin\/orvya$/);
+  for (const item of MENU) await expect(destinations.getByRole('link', { name: item, exact: true })).toBeVisible();
+  for (const item of ['Servidor', 'Equipe']) await expect(destinations.getByRole('link', { name: item, exact: true })).toHaveCount(0);
   // Conta no rodapé do menu: o nome acessível é o nome visível da pessoa (WCAG 2.5.3).
-  const account = nav.locator('button[aria-haspopup="menu"]');
+  const account = nav.locator('button[aria-haspopup="menu"]:not([data-app-switch])');
   await expect(account).toBeVisible();
   const { user } = await sa.api.json('/auth/me');
   await expect(account).toHaveAccessibleName(user.name);
   await expect(account).toContainText(user.name);
   await account.click();
   await expect(page.getByRole('menuitem', { name: 'Sair' })).toBeVisible();
+  // O console é dos dois apps: não há volta ao app de um deles.
+  await expect(page.getByRole('menuitem', { name: /Voltar ao app/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  // A busca do menu abre a barra de comandos, que leva às páginas.
-  await nav.getByRole('button', { name: /^Buscar…/ }).click();
+  // A busca do topo abre a barra de comandos, que leva às páginas.
+  await page.getByRole('banner').getByRole('button', { name: /^Buscar…/ }).click();
   const command = page.getByRole('dialog', { name: 'Barra de comandos' });
   await command.getByRole('combobox', { name: 'Buscar ou ir para' }).fill('cupons');
   await expect(command.getByRole('option', { name: /^Planos/ })).toBeVisible();
@@ -71,7 +79,7 @@ test('menu lateral com as áreas, busca, conta e painel sem itens removidos', as
     await expect(page.getByRole('link', { name: removed, exact: true })).toHaveCount(0);
   }
   await expect(page.getByText(/em breve/i)).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Serviços' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Precisa de atenção' })).toBeVisible();
 });
 
 test('contas: busca, filtro, ordenação e aba na URL e gaveta de criação com foco e Escape', async () => {
@@ -169,14 +177,12 @@ test('planos, cobranças, funcionalidades, repositório e integrações com dado
 
 test('equipe, atividades e configurações', async () => {
   const page = sa.page;
-  // A equipe é a aba Equipe Superadmin de Configurações; o endereço antigo leva até ela.
-  await page.goto('/superadmin/team');
-  await expect(page).toHaveURL(/\/superadmin\/settings\?tab=team/);
-  // Na largura do computador, as abas das Configurações tomam o menu lateral e o título é o da aba aberta.
-  await expect(page.getByRole('heading', { level: 1, name: 'Equipe Superadmin' })).toBeVisible();
-  const settings = sideMenu(page).getByRole('navigation', { name: 'Configurações' });
-  await expect(settings.getByRole('link', { name: 'Equipe Superadmin' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(U.sa)).toBeVisible();
+  // A equipe fica em Dashboard; o endereço da época em que era uma aba de Configurações leva até ela.
+  await page.goto('/superadmin/settings?tab=team');
+  await expect(page).toHaveURL(/\/superadmin\/team$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Equipe' })).toBeVisible();
+  await expect(tab(page, 'Equipes', 'Console e Orvya')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('main').getByText(U.sa)).toBeVisible();
   await page.goto('/superadmin/activity?period=365d');
   await expect(page.getByRole('heading', { level: 1, name: 'Atividades' })).toBeVisible();
   await expect(page.locator('table tbody tr').first()).toBeVisible();
@@ -195,10 +201,9 @@ test('equipe, atividades e configurações', async () => {
     await expect(pager).toHaveCount(0);
   }
   await page.goto('/superadmin/settings?tab=communication');
-  await expect(page.getByRole('heading', { level: 1, name: 'Comunicação' })).toBeVisible();
-  await settings.getByRole('link', { name: 'Voltar' }).click();
-  await expect(page).toHaveURL(/\/superadmin$/);
-  await expect(sideMenu(page).getByRole('link', { name: 'Contas e usuários', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Configurações' })).toBeVisible();
+  await expect(tab(page, 'Seções de configuração', 'Comunicação')).toHaveAttribute('aria-selected', 'true');
+  await expect(sideMenu(page).getByRole('link', { name: 'Comunicação', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('telas antigas redirecionam e recursos removidos não existem', async () => {
@@ -206,7 +211,7 @@ test('telas antigas redirecionam e recursos removidos não existem', async () =>
   const redirects: [string, RegExp][] = [
     ['/superadmin/tenants', /\/superadmin\/accounts(\?|$)/],
     ['/superadmin/users', /\/superadmin\/accounts\?tab=users/],
-    ['/superadmin/admins', /\/superadmin\/settings\?tab=team/],
+    ['/superadmin/admins', /\/superadmin\/team$/],
     ['/superadmin/coupons', /\/superadmin\/plans\?tab=coupons/],
     ['/superadmin/invoices', /\/superadmin\/billing\?tab=invoices|\/superadmin\/billing$/],
     ['/superadmin/feature-flags', /\/superadmin\/plans\?tab=functions/],
@@ -237,9 +242,11 @@ test('administrador só de Cobrança vê só o que pode, também na API', async 
   try {
     const billing = await as(browser, member.email, PW, { fresh: true });
     watch(billing.page);
+    // Sem a área Operação, o início leva ao Painel do Orvya.
     await billing.page.goto('/superadmin');
-    for (const visible of ['Painel', 'Planos', 'Cobranças']) await expect(billing.page.getByRole('link', { name: visible, exact: true }).first()).toBeVisible();
-    for (const hidden of ['Contas e usuários', 'Atendimento', 'Funcionalidades', 'Repositório', 'Equipe Superadmin', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
+    await expect(billing.page).toHaveURL(/\/superadmin\/orvya$/);
+    for (const visible of ['Início', 'Planos', 'Cobranças']) await expect(billing.page.getByRole('link', { name: visible, exact: true }).first()).toBeVisible();
+    for (const hidden of ['Contas e usuários', 'Atendimento', 'Funcionalidades', 'Repositório', 'Equipe', 'Sistema', 'Atividades']) await expect(billing.page.getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
     for (const forbidden of ['/superadmin/accounts/stats', '/superadmin/integrations/github', '/superadmin/audit-logs']) {
       expect((await billing.api.get(forbidden)).status(), forbidden).toBe(403);
     }

@@ -7,17 +7,21 @@ import {
   integrationPath,
   invoicePath,
   officePath,
+  orvyaPath,
   plansPath,
   repositoryPath,
   settingsPath,
   type OfficeTab,
+  teamPath,
   type UserTab,
   userPath,
 } from './paths';
+import { useSaPerms } from './ui';
 
 // Rotas do Console Admin, relativas a /superadmin.
 const P = {
   Dashboard: lazy(() => import('./pages/DashboardPage')),
+  System: lazy(() => import('./pages/system/SystemPage')),
   Accounts: lazy(() => import('./pages/accounts/AccountsPage')),
   Acquisition: lazy(() => import('./pages/acquisition/AcquisitionPage')),
   AcquisitionLayout: lazy(() => import('./pages/acquisition/AcquisitionLayout')),
@@ -50,7 +54,47 @@ const Search = {
   Egress: lazy(() => import('./searchApi/EgressPage')),
   Trts: lazy(() => import('./searchApi/TrtPage')),
 };
+// ODSign no console (docs/modulos/console-odsign.md).
+const Ods = {
+  Area: lazy(() => import('./odsign/OdsignArea')),
+  Open: lazy(() => import('./odsign/OpenPage')),
+  Dashboard: lazy(() => import('./odsign/pages/DashboardPage')),
+  Accounts: lazy(() => import('./odsign/pages/AccountsPage')),
+  Account: lazy(() => import('./odsign/pages/AccountPage')),
+  Users: lazy(() => import('./odsign/pages/UsersPage')),
+  User: lazy(() => import('./odsign/pages/UserPage')),
+  Links: lazy(() => import('./odsign/pages/LinksPage')),
+  Plans: lazy(() => import('./odsign/pages/PlansPage')),
+  UsagePrices: lazy(() => import('./odsign/pages/UsagePricesPage')),
+  Coupons: lazy(() => import('./odsign/pages/CouponsPage')),
+  Partners: lazy(() => import('./odsign/pages/PartnersPage')),
+  Billing: lazy(() => import('./odsign/pages/BillingPage')),
+  Origin: lazy(() => import('./odsign/pages/OriginPage')),
+  Features: lazy(() => import('./odsign/pages/FeaturesPage')),
+  Integrations: lazy(() => import('./odsign/pages/IntegrationsPage')),
+  Support: lazy(() => import('./odsign/pages/SupportPage')),
+  Whatsapp: lazy(() => import('./odsign/pages/WhatsappPage')),
+  Sms: lazy(() => import('./odsign/pages/SmsPage')),
+  Activity: lazy(() => import('./odsign/pages/ActivityPage')),
+  System: lazy(() => import('./odsign/pages/SystemPage')),
+  Settings: lazy(() => import('./odsign/pages/SettingsPage')),
+};
+// O servidor e os dois apps juntos.
+const General = {
+  Dashboard: lazy(() => import('./general/GeneralDashboardPage')),
+  Server: lazy(() => import('./general/ServerPage')),
+  Team: lazy(() => import('./general/TeamPage')),
+  Accounts: lazy(() => import('./general/AccountsPage')),
+  Billing: lazy(() => import('./general/BillingPage')),
+  Integrations: lazy(() => import('./general/IntegrationsPage')),
+  Activity: lazy(() => import('./general/ActivityPage')),
+};
 const Indices = lazy(() => import('./pages/integrations/IndicesIntegrationPage'));
+
+/** O início do console: o painel do servidor; quem não tem a área Operação técnica vai ao do Orvya, que mostra o que pode. */
+function Home() {
+  return useSaPerms().canOperations ? <General.Dashboard /> : <Navigate to={orvyaPath} replace />;
+}
 
 /** Mantém a busca e os filtros da URL antiga ao redirecionar (ex.: `/superadmin/tenants?status=TRIAL`). */
 function Redirect({
@@ -102,7 +146,15 @@ const SEARCH_SOURCES = new Set([
 ]);
 
 export const routes: RouteObject[] = [
-  { index: true, element: <P.Dashboard /> },
+  { index: true, element: <Home /> },
+  { path: 'server', element: <General.Server /> },
+  { path: 'team', element: <General.Team /> },
+  { path: 'geral/accounts', element: <General.Accounts /> },
+  { path: 'geral/billing', element: <General.Billing /> },
+  { path: 'geral/integrations', element: <General.Integrations /> },
+  { path: 'geral/activity', element: <General.Activity /> },
+
+  { path: 'orvya', element: <P.Dashboard /> },
   { path: 'accounts', element: <P.Accounts /> },
   { path: 'accounts/offices/:id', element: <P.OfficeDetail /> },
   { path: 'accounts/users/:id', element: <P.UserDetail /> },
@@ -145,12 +197,41 @@ export const routes: RouteObject[] = [
   { path: 'integrations/ads-conversions', element: <Redirect to={conversionsPath} /> },
   { path: 'integrations/github', element: <Navigate to={repositoryPath()} replace /> },
   { path: 'integrations/:key', element: <P.IntegrationDetail /> },
-  { path: 'team', element: <Redirect to={settingsPath('team')} /> },
   { path: 'cli', element: <P.Cli /> },
   { path: 'activity', element: <P.Activity /> },
+  { path: 'system', element: <P.System /> },
   { path: 'settings', element: <P.Settings /> },
   { path: 'settings/telas-do-cadastro', element: <P.SignupScreens /> },
   { path: 'profile', element: <P.Profile /> },
+
+  { path: 'odsign/abrir', element: <Ods.Open /> },
+  {
+    path: 'odsign',
+    element: <Ods.Area />,
+    children: [
+      { index: true, element: <Ods.Dashboard /> },
+      { path: 'accounts', element: <Ods.Accounts /> },
+      { path: 'accounts/users', element: <Ods.Users /> },
+      { path: 'accounts/users/:id', element: <Ods.User /> },
+      { path: 'accounts/links', element: <Ods.Links /> },
+      { path: 'accounts/:id', element: <Ods.Account /> },
+      { path: 'acquisition', element: <Ods.Origin /> },
+      { path: 'plans', element: <Ods.Plans /> },
+      { path: 'plans/functions', element: <Ods.Features /> },
+      { path: 'plans/usage', element: <Ods.UsagePrices /> },
+      { path: 'plans/coupons', element: <Ods.Coupons /> },
+      { path: 'plans/partners', element: <Ods.Partners /> },
+      { path: 'billing', element: <Ods.Billing /> },
+      { path: 'integrations', element: <Ods.Integrations /> },
+      { path: 'integrations/support', element: <Ods.Support /> },
+      { path: 'integrations/whatsapp', element: <Ods.Whatsapp /> },
+      { path: 'integrations/sms', element: <Ods.Sms /> },
+      { path: 'activity', element: <Ods.Activity /> },
+      { path: 'system', element: <Ods.System /> },
+      { path: 'settings', element: <Ods.Settings /> },
+      { path: '*', element: <NotFound /> },
+    ],
+  },
 
   // Endereços anteriores → destino consolidado.
   { path: 'tenants', element: <Redirect to={accountsPath('offices')} /> },
@@ -165,7 +246,7 @@ export const routes: RouteObject[] = [
     element: <Redirect to={(p, search) => userPath(p.id ?? '', USER_TABS[search.get('tab') ?? 'tenants'])} />,
   },
   { path: 'limits', element: <Redirect to={accountsPath('offices')} /> },
-  { path: 'admins', element: <Redirect to={settingsPath('team')} /> },
+  { path: 'admins', element: <Redirect to={teamPath()} /> },
   { path: 'coupons', element: <Redirect to={plansPath('coupons')} /> },
   { path: 'plans/new', element: <Redirect to={plansPath('plans', { edit: 'new' })} /> },
   { path: 'plans/:id', element: <Redirect to={(p) => plansPath('plans', { edit: p.id })} /> },
@@ -196,6 +277,5 @@ export const routes: RouteObject[] = [
       />
     ),
   },
-  { path: 'system', element: <Redirect to="/superadmin" /> },
   { path: '*', element: <NotFound /> },
 ];

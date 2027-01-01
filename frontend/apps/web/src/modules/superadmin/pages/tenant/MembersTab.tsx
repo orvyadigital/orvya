@@ -86,7 +86,7 @@ export function MembersTab({ t }: { t: TenantDetail }) {
     },
     {
       key: 'status',
-      header: 'Status',
+      header: 'Situação',
       width: COLUMN_WIDTH.status,
       render: (m) => <StatusBadge status={m.status} kind="generic" />,
     },

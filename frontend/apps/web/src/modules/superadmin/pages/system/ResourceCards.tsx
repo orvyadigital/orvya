@@ -1,9 +1,7 @@
 import { useId, useState, type PointerEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Icon, type IconName } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
-import { api } from '@/lib/api';
-import type { Resources } from './types';
+import { useResources } from './data';
 
 const W = 120;
 const H = 40;
@@ -94,7 +92,7 @@ function ResourceCard({
   };
   const hovered = hover !== null ? coords[hover] : null;
   return (
-    // Célula da faixa de indicadores (fundo do cartão sobre a grade de 1 px), com o quadro do ícone e o valor grande.
+    // Célula da faixa de indicadores (fundo do cartão sobre a grade de 1 px), com o quadro do ícone e o valor.
     <div className="@container flex min-w-0 flex-col gap-3 bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="m-0 flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground">
@@ -118,12 +116,12 @@ function ResourceCard({
       <div className="flex items-end justify-between gap-3">
         <p
           className={cn(
-            'm-0 shrink-0 font-heading text-3xl font-semibold tracking-tight tabular-nums',
+            'm-0 shrink-0 font-heading text-xl font-semibold tracking-tight tabular-nums',
             valueTone,
           )}
         >
           {display.n}
-          <span className="ml-0.5 font-sans text-sm font-normal">{display.unit}</span>
+          <span className="ml-0.5 font-sans text-xs font-normal">{display.unit}</span>
         </p>
         <div className={cn('relative h-10 min-w-0 flex-1', valueTone)}>
           {line && (
@@ -170,20 +168,19 @@ function ResourceCard({
   );
 }
 
+/** Os cinco cartões sempre fecham a largura: três em cima e dois embaixo; em telas menores, aos pares, e o último inteiro. */
+const GRID =
+  'sa-block grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 sm:[&>:last-child]:col-span-2 lg:grid-cols-6 lg:[&>*]:col-span-2 lg:[&>:nth-child(n+4)]:col-span-3';
+
 /** Uso do servidor ao vivo (CPU, RAM, disco e tráfego), atualizado a cada 5 s enquanto a aba está visível. */
 export function ResourceCards() {
-  const q = useQuery({
-    queryKey: ['sa', 'system', 'resources'],
-    queryFn: ({ signal }) => api.get<Resources>('/superadmin/system/resources', undefined, { signal }),
-    refetchInterval: 5000,
-    refetchIntervalInBackground: false,
-  });
+  const q = useResources();
   const r = q.data;
   if (!r) {
     return (
       <section
         aria-label="Uso do servidor"
-        className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
+        className={GRID}
       >
         {(Object.keys(RESOURCE_ICONS) as ResourceLabel[]).map((label) => (
           <ResourceCard
@@ -217,7 +214,7 @@ export function ResourceCards() {
   return (
     <section
       aria-label="Uso do servidor"
-      className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
+      className={GRID}
     >
       <ResourceCard label="vCPUs" value={r.cpu.percent} detail={cpuDetail} points={series('cpu')} />
       <ResourceCard

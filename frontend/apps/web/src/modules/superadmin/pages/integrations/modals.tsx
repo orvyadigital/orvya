@@ -378,8 +378,8 @@ export function GoogleModal({ current, onClose }: { current: Integrations['googl
           value={enabled ? 'ON' : 'OFF'}
           onChange={(v) => setEnabled(v === 'ON')}
           options={[
-            { value: 'ON', label: 'Ativo na tela de login' },
-            { value: 'OFF', label: 'Desativado' },
+            { value: 'ON', label: 'Ativa na tela de login' },
+            { value: 'OFF', label: 'Desligada' },
           ]}
         />
       </Field>

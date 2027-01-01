@@ -62,10 +62,7 @@ export function PersonalAppPanel<T extends PersonalApp>({
       <Card
         title="Configuração"
         rows={[
-          [
-            'Situação',
-            d.active ? activeLabel : d.clientId ? 'Desligado' : 'Não configurado',
-          ],
+          ['Situação', d.active ? activeLabel : d.clientId ? 'Desligada' : 'Não configurada'],
           ['Pessoas conectadas', d.connections.active],
           ['Precisam reconectar', d.connections.reconnect],
           ['Último teste', lastTestLabel(d.lastTest)],

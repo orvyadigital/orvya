@@ -53,7 +53,7 @@ const OVERVIEW = [
     state: 'off',
     stateLabel: 'Desligada',
     source: null,
-    sourceLabel: 'Não configurado',
+    sourceLabel: 'Não configurada',
     testable: false,
   }),
 ];
@@ -124,7 +124,7 @@ describe('detalhe da integração', () => {
     expect(screen.queryByText('orvya-documentos')).toBeNull();
     // A situação fica numa só fonte (o selo do cabeçalho); o cartão não repete outro selo.
     expect(screen.getAllByText('Desligada', { selector: '[data-slot="badge"]' })).toHaveLength(1);
-    expect(screen.getByText('Não configurado')).toBeTruthy();
+    expect(screen.getByText('Não configurada')).toBeTruthy();
   });
 
   it('endereço de integração desconhecida mostra a página não encontrada', async () => {

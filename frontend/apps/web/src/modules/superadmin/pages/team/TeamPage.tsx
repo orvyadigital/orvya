@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Avatar,
@@ -30,6 +31,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useMe, useRefreshMe } from '@/lib/auth';
 import { AddButton } from '@/components/AddButton';
+import { activityPath } from '../../paths';
 import { ErrorCard, useSaPerms } from '../../ui';
 
 type AdminRole = 'SUPER_ADMIN' | 'SUPPORT';
@@ -59,13 +61,14 @@ const lastAdminMsg = (e: unknown) =>
     ? 'Não é possível remover o último Super Admin.'
     : errorMessage(e);
 
-/** Equipe Superadmin, aba de Configurações: quem entra no painel, com qual papel e em quais áreas. */
+/** Equipe do console, aba da página Equipe: quem entra no painel, com qual papel e em quais áreas. */
 export default function TeamPanel() {
   const perms = useSaPerms();
   const me = useMe();
   const refresh = useRefreshMe();
   const toast = useToast();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [add, setAdd] = useState(false);
   const [edit, setEdit] = useState<AdminRow | null>(null);
   const [cliOf, setCliOf] = useState<AdminRow | null>(null);
@@ -182,29 +185,31 @@ export default function TeamPanel() {
         {perms.canManageAdmins && <AddButton label="Adicionar membro" onClick={() => setAdd(true)} />}
       </div>
       <Table
-        caption="Equipe Superadmin"
+        caption="Equipe do Orvya"
         columns={columns}
         rows={rows}
         rowKey={(a) => a.id}
         loading={q.isLoading}
         error={q.isError && !q.data ? <ErrorCard error={q.error} onRetry={q.refetch} /> : undefined}
-        actionsVisibility="always"
-        actions={(a) =>
-          perms.canManageAdmins && (!a.isPrimary || a.platformRole === 'SUPER_ADMIN') ? (
-            <span className="flex flex-wrap justify-end gap-2">
-              {a.platformRole === 'SUPER_ADMIN' && (
-                <Button size="sm" variant="outline" onClick={() => setCliOf(a)}>
-                  CLI
-                </Button>
-              )}
-              {!a.isPrimary && (
-                <Button size="sm" variant="outline" onClick={() => setEdit(a)}>
-                  Permissões
-                </Button>
-              )}
-            </span>
-          ) : null
-        }
+        getRowLabel={(a) => a.name}
+        rowMenu={(a) => [
+          {
+            label: 'Permissões',
+            hidden: !perms.canManageAdmins || a.isPrimary,
+            onClick: () => setEdit(a),
+          },
+          {
+            label: 'Acesso à CLI',
+            hidden: !perms.canManageAdmins || a.platformRole !== 'SUPER_ADMIN',
+            onClick: () => setCliOf(a),
+          },
+          {
+            label: 'Ver atividade',
+            hidden: !perms.canPlatform,
+            onClick: () => navigate(activityPath({ actorId: a.id, actorLabel: a.name })),
+          },
+        ]}
+        rowMenuLabel={(a) => `Ações para ${a.name}`}
         empty={<EmptyState compact illustration="team" title="Nenhum membro além do administrador padrão" />}
       />
       {add && (

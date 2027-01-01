@@ -25,7 +25,7 @@ import {
 } from '@orvya/ui';
 import { ADDON_LABEL, ADDON_TYPES, planInputSchema, effectivePlanPromo } from '@orvya/shared';
 import { api, ApiError } from '@/lib/api';
-import { money } from '@/lib/format';
+import { money, plural } from '@/lib/format';
 import { applyApiErrors } from '@/lib/forms';
 import { ME_KEY } from '@/lib/auth';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
@@ -357,7 +357,11 @@ export function PlanFormDrawer({
       onClose={close}
       size="wide"
       title={isNew ? 'Novo plano' : plan.data ? `Editar plano · ${plan.data.name}` : 'Plano'}
-      description={!isNew && plan.data ? `${plan.data.subscribers} assinante(s) ativo(s)` : undefined}
+      description={
+        !isNew && plan.data
+          ? plural(plan.data.subscribers, 'assinante ativo', 'assinantes ativos')
+          : undefined
+      }
       footer={footer}
     >
       {body}

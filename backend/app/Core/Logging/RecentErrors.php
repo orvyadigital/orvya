@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Redis;
 use Throwable;
 
 /**
- * Últimos erros da aplicação (Super Admin › Painel). Os contêineres registram o log na saída padrão, sem arquivo; os
+ * Últimos erros da aplicação (Super Admin › Painel geral e Sistema). Os contêineres registram o log na saída padrão, sem arquivo; os
  * erros (nível error ou acima) também entram numa lista curta no Redis, compartilhada pela API, pelas filas e pelo
  * agendador. Só a mensagem (até 300 caracteres) e o tipo da exceção: nada do contexto, que pode ter dados pessoais.
  */

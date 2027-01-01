@@ -143,7 +143,6 @@ export function AuditDetailModal({
                 </>,
               ],
               ['Ação', d.actionLabel ?? d.action],
-              ['Item alterado', d.entity ?? '—'],
               ['Escritório', d.tenant?.name ?? '—'],
               ['Motivo', d.reason ?? '—'],
             ]}
@@ -152,6 +151,7 @@ export function AuditDetailModal({
             <DescriptionList
               items={[
                 ['Código da ação', <code>{d.action}</code>],
+                ['Tipo do item', d.entity ?? '—'],
                 ['Código do item', d.entityId ?? '—'],
                 ['Perfil de quem fez', d.actorRole ?? '—'],
                 ['IP', d.ip ?? '—'],
@@ -211,7 +211,6 @@ export const auditColumns = (withTenant = true): Column<AuditItem>[] => [
   },
   { key: 'actor', header: 'Quem fez', width: COLUMN_WIDTH.person, render: (r) => <ActorCell a={r} /> },
   { key: 'action', header: 'Ação', render: (r) => r.summary ?? r.actionLabel ?? 'Ação administrativa' },
-  { key: 'entity', header: 'Item alterado', render: (r) => r.entity ?? '—' },
   ...(withTenant
     ? [{ key: 'tenant', header: 'Escritório', render: (r: AuditItem) => r.tenant?.name ?? '—' }]
     : []),

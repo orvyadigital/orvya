@@ -43,7 +43,7 @@ export function ExportsTab({ t, onRequest }: { t: TenantDetail; onRequest: () =>
     },
     {
       key: 'status',
-      header: 'Status',
+      header: 'Situação',
       width: COLUMN_WIDTH.status,
       render: (e) => (
         <span>

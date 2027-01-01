@@ -42,13 +42,20 @@ for (const vp of VIEWPORTS) {
       await s.ctx.close();
     });
 
-    test(`dashboard do Super Admin: sem rolagem horizontal e menu vira drawer (${vp.width}px)`, async ({ browser }) => {
+    test(`Painel do console: sem rolagem horizontal e com o menu à mão (${vp.width}px)`, async ({ browser }) => {
       const s = await as(browser, U.sa, undefined, { viewport: vp });
       await s.page.goto('/superadmin');
-      await expect(s.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
+      await expect(s.page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
       await s.page.waitForLoadState('networkidle');
       await expectNoHScroll(s.page);
-      await expectDrawer(s.page, 'Menu do Console Admin');
+      // No console, a gaveta é só do celular: a partir de 768 px o menu fica fixo.
+      const menu = s.page.getByRole('complementary', { name: 'Menu do Console Admin' });
+      if (vp.width < 768) {
+        await expect(menu).toHaveCount(0);
+        await s.page.getByRole('button', { name: 'Alternar menu' }).click();
+      }
+      await expect(menu).toBeVisible();
+      await expectNoHScroll(s.page);
       await s.ctx.close();
     });
   });
@@ -84,7 +91,7 @@ test('a11y: configurações do escritório sem violações critical', async ({ b
 test('a11y: dashboard do Super Admin sem violações critical', async ({ browser }) => {
   const s = await as(browser, U.sa);
   await s.page.goto('/superadmin');
-  await expect(s.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
+  await expect(s.page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
   await s.page.waitForLoadState('networkidle');
   await axe(s.page);
   await s.ctx.close();

@@ -250,7 +250,7 @@ final class Schemas
         ]);
     }
 
-    /** "Acesso à CLI" de um membro da Equipe Superadmin. */
+    /** "Acesso à CLI" de um membro da Equipe. */
     public static function adminCli(): Schema
     {
         return Z::object(['access' => Z::boolean()]);

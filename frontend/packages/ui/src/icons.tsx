@@ -33,6 +33,8 @@ export interface IconSet {
   paths: Partial<Record<IconName, string>>;
   /** O conjunto das listas suspensas (menu-icons.tsx). */
   menu?: boolean;
+  /** Vale também nas listas suspensas da área, no lugar do conjunto delas (o Console Admin). */
+  everywhere?: boolean;
 }
 const IconSetContext = createContext<IconSet | null>(null);
 export const IconSetProvider = IconSetContext.Provider;

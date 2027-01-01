@@ -1,4 +1,38 @@
-/** Sistema no Console Admin (GET /superadmin/system e afins). */
+/** Painel e Sistema do Orvya e o servidor (GET /superadmin/dashboard, /superadmin/system e afins). */
+
+export interface ServiceStatus {
+  key: string;
+  label: string;
+  status: 'ok' | 'warning' | 'error' | 'off';
+  detail: string;
+  link?: string | null;
+}
+
+/** Um indicador do Painel do Orvya, no formato dos do ODSign. */
+export interface DashboardCard {
+  key: string;
+  label: string;
+  value: number;
+  detail: string | null;
+  link: string;
+  money?: boolean;
+}
+export interface PendingItem {
+  kind: string;
+  label: string;
+  count: number;
+  detail: string | null;
+  link: string;
+  tone: 'danger' | 'warning' | 'info';
+}
+/** Os indicadores e as pendências são só os das áreas da pessoa; os serviços, de quem cuida da Operação. */
+export interface Dashboard {
+  cards: DashboardCard[];
+  pending: PendingItem[];
+  services?: ServiceStatus[];
+  integrations?: ServiceStatus[];
+  maintenance: { enabled: boolean; message: string | null };
+}
 
 export interface Resources {
   cpu: { percent: number | null; cores: number | null; load: number[] | null };
@@ -53,7 +87,7 @@ export interface ReleaseNotesDraft {
   savedBy: string | null;
 }
 
-export interface SystemPanelData {
+export interface SystemData {
   version: {
     current: string;
     gitSha: string | null;
@@ -76,4 +110,31 @@ export interface SystemPanelData {
 export interface ReleaseStatusResponse {
   version: string;
   active: Release | null;
+}
+
+export interface ServerRequest {
+  id: string;
+  op: 'hostname' | 'dns';
+  label: string;
+  value: string;
+  user: string | null;
+  at: string;
+  status: 'pending' | 'running' | 'success' | 'failed';
+  statusLabel: string;
+  log: string | null;
+}
+export interface ServerData {
+  vps: {
+    hostname: string | null;
+    os: string | null;
+    kernel: string | null;
+    cpu: string | null;
+    cores: number | null;
+    ipv4: string | null;
+    ipv6: string | null;
+    dns: string[];
+    uptimeSeconds: number | null;
+  };
+  agent: { installed: boolean; maxDns: number };
+  requests: ServerRequest[];
 }

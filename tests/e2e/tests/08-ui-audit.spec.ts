@@ -79,7 +79,11 @@ const admin = [
   ...['', '/cobertura', '/jusbr', '/datajud', '/djen', '/lista-diaria', '/2captcha', '/credenciais', '/tribunais/tjsp'].map((sub) => `integrations/courts${sub}`),
   'team',
   'activity',
-  ...['general', 'communication', 'security', 'maintenance'].map((tab) => `settings?tab=${tab}`),
+  'system',
+  ...['signup', 'communication', 'security', 'maintenance'].map((tab) => `settings?tab=${tab}`),
+  'orvya',
+  'server',
+  ...['accounts', 'billing', 'integrations', 'activity'].map((page) => `geral/${page}`),
   'profile',
 ].map((path) => `/superadmin/${path}`);
 const portal = ['/portal', '/portal/payments', '/portal/news', '/portal/profile'];

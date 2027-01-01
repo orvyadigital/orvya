@@ -429,7 +429,7 @@ export function GoogleTab({ google, test }: { google: Integrations['google']; te
         rows={[
           [
             'Situação',
-            google.active ? 'Ativo na tela de login' : google.clientId ? 'Desativado' : 'Não configurado',
+            google.active ? 'Ativa na tela de login' : google.clientId ? 'Desligada' : 'Não configurada',
           ],
           ['Último teste', lastTestLabel(google.lastTest)],
           [
@@ -472,10 +472,10 @@ export function OdsignTab({ odsign, test }: { odsign: Integrations['odsign']; te
           [
             'Situação',
             odsign.active
-              ? 'Ativo: os escritórios conectam pelo botão Conectar com ODSign'
+              ? 'Ativa: os escritórios conectam pelo botão Conectar com ODSign'
               : odsign.clientId
                 ? 'Confira as credenciais'
-                : 'Não configurado',
+                : 'Não configurada',
           ],
           ['Último teste', lastTestLabel(odsign.lastTest)],
           [

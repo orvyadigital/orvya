@@ -2,7 +2,7 @@
 # Instala no servidor os agentes do Super Admin (systemd). Rode uma vez, como root, na pasta da instalação:
 #   sudo scripts/install-host-agents.sh
 # - orvya-deploy: troca de versão pelo Painel (scripts/deploy-agent.sh);
-# - orvya-host: nome do host e servidores DNS por Configurações › Servidor (scripts/host-agent.sh).
+# - orvya-host: nome do host e servidores DNS por Super Admin › Geral › Servidor (scripts/host-agent.sh).
 # Os agentes observam storage/host-bridge, montada no contêiner app em /var/lib/orvya/host-bridge.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

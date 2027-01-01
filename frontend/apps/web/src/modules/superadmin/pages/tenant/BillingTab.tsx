@@ -101,7 +101,7 @@ export function BillingTab({ t }: { t: TenantDetail }) {
     },
     {
       key: 'status',
-      header: 'Status',
+      header: 'Situação',
       width: COLUMN_WIDTH.status,
       render: (i) => <StatusBadge status={i.status} kind="invoice" />,
     },

@@ -18,10 +18,11 @@ import { formatBRL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import { CsvButton, ErrorCard, useSaPerms } from '../../ui';
+import { SummaryStats } from './SummaryStats';
 
 export const DIMENSIONS = [
-  { value: 'source', label: 'Fonte (utm_source)' },
-  { value: 'medium', label: 'Meio (utm_medium)' },
+  { value: 'source', label: 'Fonte' },
+  { value: 'medium', label: 'Meio' },
   { value: 'campaign', label: 'Campanha' },
   { value: 'landingPage', label: 'Página de entrada' },
   { value: 'referrerDomain', label: 'Domínio de referência' },
@@ -196,25 +197,18 @@ function AcquisitionReportPage() {
             </Field>
           </FormRow>
           {t && (
-            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-5 border-t border-border pt-5 sm:grid-cols-4 xl:grid-cols-8">
-              {(
-                [
-                  ['Visitas', t.visits.toLocaleString('pt-BR')],
-                  ['Cadastros', String(t.signups)],
-                  ['Testes', String(t.trials)],
-                  ['OAB informada', String(t.oab ?? 0)],
-                  ['Importaram', String(t.imported)],
-                  ['Pagantes', String(t.paid)],
-                  ['Receita mensal', brl(t.mrrCents)],
-                  ['Custo por cliente', brl(t.costPerCustomerCents)],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="flex min-w-0 flex-col gap-1">
-                  <dt className="text-xs text-muted-foreground">{label}</dt>
-                  <dd className="m-0 font-heading text-xl font-semibold tabular-nums">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <SummaryStats
+              items={[
+                ['Visitas', t.visits.toLocaleString('pt-BR')],
+                ['Cadastros', String(t.signups)],
+                ['Testes', String(t.trials)],
+                ['OAB informada', String(t.oab ?? 0)],
+                ['Importaram', String(t.imported)],
+                ['Pagantes', String(t.paid)],
+                ['Receita mensal', brl(t.mrrCents)],
+                ['Custo por cliente', brl(t.costPerCustomerCents)],
+              ]}
+            />
           )}
         </div>
       </Card>
@@ -225,13 +219,14 @@ function AcquisitionReportPage() {
             <label htmlFor="acq-dimension" className="text-sm text-muted-foreground">
               Agrupar por
             </label>
-            <Select
-              id="acq-dimension"
-              className="w-56"
-              value={dimension}
-              onChange={(e) => setDimension(e.target.value)}
-              options={DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))}
-            />
+            <div className="w-56 max-w-full">
+              <Select
+                id="acq-dimension"
+                value={dimension}
+                onChange={(e) => setDimension(e.target.value)}
+                options={DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))}
+              />
+            </div>
             <CsvButton path="/superadmin/acquisition/export" query={query} name="aquisicao" />
           </div>
         }

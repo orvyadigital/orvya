@@ -363,7 +363,7 @@ export function WebhooksPanel() {
             },
             {
               key: 'status',
-              header: 'Status',
+              header: 'Situação',
               width: COLUMN_WIDTH.status,
               render: (r) => <StatusBadge kind="webhook" status={r.status} />,
             },
@@ -466,7 +466,7 @@ function EventModal({
               ['Enviado por', e.provider === 'ASAAS_RECONCILE' ? 'Conferência automática' : e.provider],
               ['Código do evento', e.externalId],
               ['Referência da cobrança', e.paymentRef ?? '—'],
-              ['Status', <StatusBadge key="s" kind="webhook" status={e.status} />],
+              ['Situação', <StatusBadge key="s" kind="webhook" status={e.status} />],
               ['Tentativas', e.attempts],
               ['Recebido em', dateTime(e.receivedAt)],
               ['Processado em', e.processedAt ? dateTime(e.processedAt) : '—'],

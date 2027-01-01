@@ -6,7 +6,7 @@ import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { ReleaseDrawer } from './ReleaseDrawer';
 import type { GitHubConfig, GitStatus } from '../integrations/types';
-import type { SystemPanelData } from './types';
+import type { SystemData } from './types';
 
 const clients: QueryClient[] = [];
 afterEach(() => {
@@ -15,7 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const PANEL: SystemPanelData = {
+const PANEL: SystemData = {
   version: {
     current: '1.0.2',
     gitSha: 'abc1234',
@@ -81,7 +81,7 @@ const RELEASE = {
   finishedAt: null,
 };
 
-function renderDrawer(data: SystemPanelData, repo: () => GitStatus | null) {
+function renderDrawer(data: SystemData, repo: () => GitStatus | null) {
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
     if (url === '/superadmin/integrations/github')
       return githubConfig(repo(), data.executor.available) as never;
@@ -126,7 +126,7 @@ describe('Alterar versão do aplicativo', () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue(task('t2', 'release.changelog', 'QUEUED') as never);
     const { onRequested } = renderDrawer(PANEL, () => repo);
     const dialog = await drawer();
-    await dialog.findByText('2 alteração(ões) sem commit');
+    await dialog.findByText('2 alterações sem commit');
 
     expect(button(dialog, 'Salvar notas').disabled).toBe(true);
     expect(button(dialog, 'Alterar versão e publicar').disabled).toBe(false);

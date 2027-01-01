@@ -57,22 +57,33 @@ const SITUATIONS = [
   { value: 'INTERNAL', label: 'Interno', filter: { active: 'true', public: 'false' } },
   { value: 'ARCHIVED', label: 'Arquivado', filter: { active: 'false', public: null } },
 ];
-const SITUATION_GROUP: FilterGroup = {
+/** As fichas de situação, com a contagem da lista inteira (`all`), que não muda com o filtro. */
+const situationGroup = (all: PlanAdmin[] | undefined): FilterGroup => ({
   key: 'situation',
   title: 'Situação',
   allLabel: 'Todas as situações',
-  options: SITUATIONS,
-};
+  options: SITUATIONS.map(({ value, label, filter }) => ({
+    value,
+    label,
+    count: all?.filter(
+      (p) =>
+        String(p.isActive) === filter.active &&
+        (filter.public === null || String(p.isPublic) === filter.public),
+    ).length,
+  })),
+});
 
 /**
  * Planos à venda, internos e arquivados (separados por situação no menu lateral), em cartões na ordem de venda
  * (arrastáveis); o cartão abre a gaveta do plano.
  */
 export function PlansTab({
+  all,
   onOpen,
   preview,
   onPreviewClose,
 }: {
+  all?: PlanAdmin[];
   onOpen: (id: string) => void;
   preview: boolean;
   onPreviewClose: () => void;
@@ -171,7 +182,7 @@ export function PlansTab({
   return (
     <>
       <FilterSectionLayout
-        group={SITUATION_GROUP}
+        group={situationGroup(all)}
         value={situation}
         onChange={(next) =>
           f.set(SITUATIONS.find((option) => option.value === next)?.filter ?? { active: null, public: null })

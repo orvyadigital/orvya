@@ -37,16 +37,23 @@ test('SA-11 usuário sem papel de plataforma recebe 404 em /superadmin (UI e API
   await s.ctx.close();
 });
 
-test('SA painel da plataforma carrega com os cartões de serviços, integrações, sistema e atividade', async () => {
+test('SA o Início do Dashboard traz o uso do servidor e o que pede atenção; os indicadores ficam no Painel do Orvya e os serviços, no Sistema', async () => {
   const errors: string[] = [];
   sa.page.on('pageerror', (e) => errors.push(e.message));
   await sa.page.goto('/superadmin');
-  await expect(sa.page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-  for (const c of ['Serviços', 'Integrações', 'Sistema', 'Histórico de versões', 'Últimos erros']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toBeVisible();
-  // Os indicadores comerciais e os cartões de pendências, de resumo comercial e de versão e manutenção saíram do
-  // Painel; o cartão Sistema (área Operação) ficou no lugar do de versão e manutenção.
-  await expect(sa.page.getByRole('region', { name: 'Indicadores' })).toHaveCount(0);
-  for (const c of ['O que precisa de atenção', 'Resumo comercial', 'Versão e manutenção', 'Atividade recente']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toHaveCount(0);
+  await expect(sa.page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+  for (const c of ['Precisa de atenção', 'Últimos erros']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toBeVisible();
+  for (const c of ['Funcionamento', 'Versões', 'Servidor']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toHaveCount(0);
+  await expect(sa.page.getByRole('region', { name: 'Uso do servidor' })).toBeVisible();
+  // O que é do negócio de cada app não entra no Painel geral.
+  await expect(sa.page.getByText('Receita recorrente')).toHaveCount(0);
+  await sa.page.goto('/superadmin/orvya');
+  await expect(sa.page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+  await expect(sa.page.getByText('Receita recorrente')).toBeVisible();
+  await expect(sa.page.getByRole('heading', { name: 'Precisa de atenção', exact: true })).toBeVisible();
+  await sa.page.goto('/superadmin/system');
+  await expect(sa.page.getByRole('heading', { level: 1, name: 'Sistema' })).toBeVisible();
+  for (const c of ['Serviços', 'Instalação', 'Últimos erros']) await expect(sa.page.getByRole('heading', { name: c, exact: true })).toBeVisible();
   const d = await sa.api.json('/superadmin/dashboard');
   expect(d).toBeTruthy();
   expect(errors).toEqual([]);
@@ -329,7 +336,7 @@ test('SA-8 administrador padrão não pode ser alterado/removido e mantém acess
   expect(r3.status()).toBe(409);
   const p = sa.page;
   await p.goto('/superadmin/team');
-  await expect(p.getByRole('heading', { level: 1, name: 'Equipe Superadmin' })).toBeVisible();
+  await expect(p.getByRole('heading', { level: 1, name: 'Equipe' })).toBeVisible();
   const row = p.getByRole('row').filter({ hasText: me.email });
   await expect(row.getByText('Padrão · protegido')).toBeVisible();
   await expect(row.getByText(/acesso total/i)).toBeVisible();
@@ -345,8 +352,7 @@ test('SA logout com falha preserva a sessão e informa o erro', async ({ browser
   try {
     await page.goto('/superadmin');
     await ctx.route('**/api/v1/auth/logout', route => route.fulfill({ status: 503, json: { error: { code: 'UPSTREAM_ERROR', message: 'Falha controlada ao encerrar sessão.' } } }));
-    // Botão da pessoa no cabeçalho (o mesmo do aplicativo): o nome acessível é o nome visível, ao lado da foto.
-    await page.getByRole('banner').locator('button[aria-haspopup="menu"]').filter({ has: page.locator('[data-symbol="circle-user"]') }).click();
+    await page.getByRole('complementary', { name: 'Menu do Console Admin' }).locator('button[aria-haspopup="menu"]:not([data-app-switch])').click();
     await page.getByRole('menuitem', { name: 'Sair', exact: true }).click();
     await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Falha controlada ao encerrar sessão.' })).toBeVisible();
     await expect(page).toHaveURL(/\/superadmin$/);

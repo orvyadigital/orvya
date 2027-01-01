@@ -120,7 +120,7 @@ class CliGateway
         return is_array($body) ? ['code' => $code, 'event' => $text('event'), 'user' => $text('user'), 'session' => $text('session'), 'data' => (array) ($body['data'] ?? [])] : null;
     }
 
-    /** Se a pessoa tem a CLI: ligada para ela na Equipe Superadmin, com permissão de escrita na área Operação. */
+    /** Se a pessoa tem a CLI: ligada para ela na Equipe, com permissão de escrita na área Operação. */
     public static function granted(User $user): bool
     {
         $first = InstallationState::admin()->where('id', 1)->value('firstSuperAdminId');

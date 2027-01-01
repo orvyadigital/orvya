@@ -130,7 +130,13 @@ class SuperadminPanelTest extends TestCase
         $opsKeys = array_column($ops['client']->get('/superadmin/integrations/overview')->json('items'), 'key');
         $this->assertSame(['courts', 'indices', 'github'], $opsKeys);
         // As 15 da área Plataforma e as 3 da Operação.
-        $this->assertSame(18, count($this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items')));
+        $all = $this->createSuperAdmin()['client']->get('/superadmin/integrations/overview')->json('items');
+        $this->assertSame(18, count($all));
+        // A situação é da integração, com as mesmas palavras do ODSign ao lado: sempre no feminino e sem "(s)".
+        foreach ($all as $item) {
+            $this->assertNotContains($item['stateLabel'], ['Não configurado', 'Desligado', 'Conectado', 'Desconectado', 'Definido no servidor'], $item['key']);
+            $this->assertDoesNotMatchRegularExpression('/\((s|ões)\)/u', $item['stateLabel'].' '.$item['detail'], $item['key']);
+        }
         // Quem vê o card abre o painel dele; a outra área, não.
         foreach (['microsoft', 'google-drive', 'onedrive', 'dropbox', 'box', 'chatgpt'] as $key) {
             $platform['client']->get("/superadmin/integrations/$key")->assertOk();

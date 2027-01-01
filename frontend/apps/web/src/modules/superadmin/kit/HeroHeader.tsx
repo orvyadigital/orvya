@@ -38,7 +38,10 @@ export function HeroHeader({
   return (
     <header data-slot="hero-header" className="mb-5">
       {back && <div className="mb-3">{back}</div>}
-      <section aria-label="Resumo" className="rounded-xl border border-border bg-card text-card-foreground">
+      <section
+        aria-label="Resumo"
+        className="sa-block rounded-xl border border-border bg-card text-card-foreground"
+      >
         <div aria-hidden className="sa-pixel-band h-16 rounded-t-[11px] opacity-80" />
         <div className="relative flex flex-wrap items-start gap-x-4 gap-y-3 px-5">
           {avatar ? (

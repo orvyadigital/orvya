@@ -203,7 +203,7 @@ describe('cadastro de planos na gaveta', () => {
     const post = vi.spyOn(api, 'post');
     const { onCreated } = renderDrawer('plan1');
     const dialog = await screen.findByRole('dialog', { name: 'Editar plano · Plano de teste' });
-    expect(within(dialog).getByText('0 assinante(s) ativo(s)')).toBeTruthy();
+    expect(within(dialog).getByText('0 assinantes ativos')).toBeTruthy();
     const name = await within(dialog).findByLabelText(/^Nome\s*\*?$/);
     await waitFor(() => expect(name).toHaveProperty('value', 'Plano de teste'));
     fireEvent.change(name, { target: { value: 'Plano renomeado' } });

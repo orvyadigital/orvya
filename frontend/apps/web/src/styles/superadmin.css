@@ -320,6 +320,24 @@
     grid-row: auto !important;
   }
 }
+/* ODSign: avisos, interruptores e botões no meio dos campos mantêm a distância que a lista de campos tira. */
+:root[data-shell='superadmin']
+  main
+  [data-app='odsign']
+  [data-slot='card-content']
+  *:has(> [data-slot='field'] ~ [data-slot='field'])
+  > :not([data-slot='field']) {
+  margin-block: 0.625rem;
+}
+
+/* Cartão estreito ao lado de outro, no computador: o rótulo fica em cima do campo (`data-fields="stacked"`). */
+:root[data-shell='superadmin'] main [data-slot='card'] [data-fields='stacked'] [data-slot='field'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+:root[data-shell='superadmin'] main [data-slot='card'] [data-fields='stacked'] [data-slot='field'] > * {
+  grid-column: 1 !important;
+  grid-row: auto !important;
+}
 
 /* Dados em cartões largos em duas colunas, como os Detalhes do Monitor do Chatwoot; nos estreitos, uma coluna. */
 :root[data-shell='superadmin']

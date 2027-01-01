@@ -38,3 +38,20 @@ it('respeita o desenho que a área já troca na mesma grade', () => {
   );
   expect(drawing(screen.getByRole('menuitem', { name: 'Responder' }))).toBe('M1 1h1');
 });
+
+it('na área com ícones próprios em tudo, as listas suspensas também os usam', () => {
+  render(
+    <IconSetProvider value={{ viewBox: '0 0 16 16', everywhere: true, paths: { undo: 'M1 1h1' } }}>
+      <DropdownMenu open>
+        <DropdownMenuContent>
+          <DropdownMenuItem>
+            <Icon name="undo" /> Responder
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </IconSetProvider>,
+  );
+  const item = screen.getByRole('menuitem', { name: 'Responder' });
+  expect(drawing(item)).toBe('M1 1h1');
+  expect(item.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 16 16');
+});

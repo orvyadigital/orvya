@@ -12,7 +12,7 @@ export interface ActivityArea {
 export const AREAS: ActivityArea[] = [
   { value: 'tenant.', label: 'Escritórios' },
   { value: 'user.', label: 'Usuários' },
-  { value: 'superadmin.', label: 'Equipe Superadmin' },
+  { value: 'superadmin.', label: 'Equipe' },
   { value: 'plan.', label: 'Planos' },
   { value: 'coupon.', label: 'Cupons' },
   { value: 'subscription.', label: 'Assinaturas' },

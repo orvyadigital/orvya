@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\SettingsService;
 use App\Models\PlatformMetricSnapshot;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\WebhookEvent;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\MetricsService;
 use Illuminate\Support\Carbon;
@@ -114,5 +116,53 @@ class SuperadminDashboardTest extends TestCase
         $this->assertEqualsWithDelta($expected, (float) array_column($sa['client']->get('/superadmin/dashboard')->json('mrrSeries'), 'mrr', 'month')[$ym], 0.001);
         Redis::connection()->del('sa:dashboard');
         $this->assertEqualsWithDelta($expected + 10.00, (float) array_column($sa['client']->get('/superadmin/dashboard')->json('mrrSeries'), 'mrr', 'month')[$ym], 0.001);
+    }
+
+    /** Painel do Orvya (BoardService): os indicadores e as pendências são só os das áreas de quem vê, no formato do ODSign. */
+    public function test_indicadores_e_pendencias_sao_os_das_areas_de_quem_ve(): void
+    {
+        $trial = $this->escritorio('PROFISSIONAL');
+        Tenant::admin()->where('id', $trial['tenant']->id)->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->addDays(3)]);
+        $event = WebhookEvent::admin()->create(['provider' => 'ASAAS', 'externalId' => 'evt_'.self::uid(8), 'eventType' => 'TESTE', 'payload' => [], 'status' => 'FAILED', 'receivedAt' => Carbon::now()]);
+        $cards = ['CLIENTS' => ['active', 'trials', 'signups'], 'BILLING' => ['mrr'], 'PLATFORM' => [], 'OPERATIONS' => []];
+        $own = ['CLIENTS' => 'ending', 'BILLING' => 'webhooks'];
+        try {
+            foreach ($cards as $area => $keys) {
+                $board = $this->createSuperAdmin('SUPER_ADMIN', [$area])['client']->get('/superadmin/dashboard')->assertOk();
+                $this->assertSame($keys, array_column($board->json('cards'), 'key'), $area);
+                $pending = array_column($board->json('pending'), null, 'kind');
+                foreach ($own as $owner => $kind) {
+                    $this->assertSame($owner === $area, isset($pending[$kind]), "$area $kind");
+                }
+                foreach ($pending as $item) {
+                    $this->assertGreaterThan(0, $item['count'], $item['kind']);
+                    $this->assertContains($item['tone'], ['danger', 'warning', 'info'], $item['kind']);
+                    $this->assertStringStartsWith('/superadmin/', $item['link']);
+                }
+            }
+            Redis::connection()->del('sa:dashboard');
+            $all = $this->createSuperAdmin()['client']->get('/superadmin/dashboard')->assertOk();
+            $this->assertSame(['mrr', 'active', 'trials', 'signups'], array_column($all->json('cards'), 'key'));
+            $this->assertSame([], array_diff(array_values($own), array_column($all->json('pending'), 'kind')));
+        } finally {
+            $event->delete();
+        }
+    }
+
+    /** Com a manutenção ligada, o aplicativo não aparece como se estivesse tudo bem. */
+    public function test_a_manutencao_aparece_na_saude_do_aplicativo(): void
+    {
+        $settings = app(SettingsService::class);
+        $before = $settings->get('maintenance');
+        $operations = $this->createSuperAdmin('SUPER_ADMIN', ['OPERATIONS'])['client'];
+        $app = static fn () => collect($operations->get('/superadmin/dashboard')->json('services'))->firstWhere('key', 'api');
+        try {
+            $settings->set('maintenance', ['enabled' => false]);
+            $this->assertSame('ok', $app()['status']);
+            $settings->set('maintenance', ['enabled' => true, 'message' => 'Teste']);
+            $this->assertSame(['warning', 'Em manutenção'], [$app()['status'], $app()['detail']]);
+        } finally {
+            $before === null ? $settings->remove('maintenance') : $settings->set('maintenance', $before);
+        }
     }
 }

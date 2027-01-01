@@ -6,8 +6,8 @@ test.describe.configure({ mode: 'serial' });
 const run = uid();
 let tenantId: string, subscriptionId: string, planId: string, planCode: string, commercialId: string;
 
-// Desde 01/12/2026 a Equipe Superadmin é uma aba de Configurações e Atividades é um ícone no cabeçalho (`headerOnly`).
-const MENU = ['Painel', 'Contas e usuários', 'Aquisição', 'Orvya IA', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Configurações'];
+const MENU = ['Início', 'Contas e usuários', 'Aquisição', 'Orvya IA', 'Planos', 'Cobranças', 'Integrações', 'Repositório', 'Atividades', 'Sistema', 'Configurações'];
+const destinations = (on: Page) => on.getByRole('navigation', { name: 'Destinos do painel' });
 
 test.beforeAll(async ({ browser }) => {
   const session = await as(browser, U.sa, PW, { fresh: true });
@@ -31,15 +31,14 @@ test.afterAll(async () => {
   await context?.close();
 });
 
-test('dez destinos no menu, numa lista única, sem o grupo recolhido de operação técnica', async () => {
-  await page.goto('/superadmin');
-  await expect(page.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-  const nav = page.getByRole('navigation', { name: 'Menu do Console Admin' });
+test('os destinos do Orvya, nos grupos que o ODSign também usa, sem o grupo recolhido de operação técnica', async () => {
+  await page.goto('/superadmin/orvya');
+  await expect(page.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+  const nav = destinations(page);
   for (const name of MENU) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
   await expect(nav.locator('[data-slot="sidebar-menu-button"]')).toHaveCount(MENU.length);
-  // A operação técnica deixou de ser um grupo recolhível, e o menu não tem títulos de seção entre os destinos.
+  for (const title of ['Clientes', 'Comercial', 'Plataforma']) await expect(nav.getByText(title, { exact: true })).toHaveCount(0);
   await expect(nav.getByText('Operação técnica', { exact: true })).toHaveCount(0);
-  for (const title of ['Comercial', 'Plataforma', 'Administração']) await expect(nav.getByText(title, { exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Banco de dados', exact: true })).toHaveCount(0);
 });
 
@@ -132,11 +131,11 @@ test('perfil comercial tem início útil e recebe bloqueio real ao acessar a ope
     expect((await apiLogin(limited, email, password)).status()).toBe(200);
     const commercial = await limited.newPage();
     await commercial.goto('/superadmin');
-    await expect(commercial.getByRole('heading', { level: 1, name: 'Painel' })).toBeVisible();
-    const nav = commercial.getByRole('navigation', { name: 'Menu do Console Admin' });
-    for (const name of ['Painel', 'Contas e usuários', 'Planos', 'Cobranças']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+    await expect(commercial.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+    const nav = destinations(commercial);
+    for (const name of ['Início', 'Contas e usuários', 'Planos', 'Cobranças']) await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
     // Operação técnica e plataforma (funcionalidades, integrações, revisões, atividades e configurações) ficam fora do menu.
-    for (const name of ['Atendimento', 'Funcionalidades', 'Integrações', 'Repositório', 'Atividades', 'Configurações']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
+    for (const name of ['Atendimento', 'Funcionalidades', 'Integrações', 'Repositório', 'Atividades', 'Sistema', 'Configurações']) await expect(nav.getByRole('link', { name, exact: true })).toHaveCount(0);
     for (const path of ['/superadmin/integrations', '/superadmin/api-buscas']) expect((await limited.request.get(`/api/v1${path}`)).status(), path).toBe(403);
     await commercial.goto('/superadmin/integrations/courts');
     await expect(commercial.getByText('Página não encontrada')).toBeVisible();

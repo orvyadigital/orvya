@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Jobs\JobsService;
 use App\Core\Logging\RecentErrors;
 use App\Core\Services\SettingsService;
 use App\Models\AdminTask;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Process;
 use Tests\ApiClient;
 use Tests\TestCase;
 
-/** Super Admin › Painel › Sistema: uso do servidor, ações, últimos erros, publicação de versões e detalhes da VPS. */
+/** Super Admin › Sistema e Servidor: uso do servidor, ações, tarefas com falha, últimos erros, versões e detalhes da VPS. */
 class SuperadminSystemTest extends TestCase
 {
     private string $bridge;
@@ -77,7 +78,7 @@ class SuperadminSystemTest extends TestCase
         $this->assertSame(404, $sa['client']->post('/superadmin/system/actions/rm-rf')->status());
         $retry = $sa['client']->post('/superadmin/system/actions/retry-failed');
         $this->assertSame(200, $retry->status(), $retry->getContent());
-        $this->assertStringContainsString('reenfileirada', $retry->json('message'));
+        $this->assertMatchesRegularExpression('/^Reprocessar tarefas com falha: (1 tarefa|\d+ tarefas) de volta à fila\.$/u', $retry->json('message'));
 
         $marker = 'Falha de teste '.self::uid();
         Log::channel('recent')->error($marker, ['exception' => new \RuntimeException('detalhe que não sai')]);
@@ -91,6 +92,54 @@ class SuperadminSystemTest extends TestCase
         $this->assertSame(200, $sa['client']->del('/superadmin/system/errors')->status());
         $this->assertSame([], app(RecentErrors::class)->list());
         $this->assertSame(1, AuditLog::admin()->where('action', 'system.errors.clear')->where('actorId', $sa['user']->id)->count());
+    }
+
+    public function test_tarefas_com_falha_sao_listadas_sem_os_dados_e_reprocessadas_ou_descartadas_uma_a_uma(): void
+    {
+        $sa = $this->ops();
+        $jobs = app(JobsService::class);
+        // A tarefa aponta para uma exportação que não existe: de volta à fila, ela não muda nada.
+        $fail = static function () use ($jobs): string {
+            $job = $jobs->enqueue('tenants.export', ['exportId' => 'inexistente-'.self::uid(), 'cliente' => 'dado-que-nao-sai']);
+            $jobs->markFailed($job['id'], 'Tempo esgotado ao falar com o serviço', []);
+
+            return $job['id'];
+        };
+        [$first, $second] = [$fail(), $fail()];
+        try {
+            $list = $sa['client']->get('/superadmin/system/failed-jobs');
+            $this->assertSame(200, $list->status(), $list->getContent());
+            $this->assertStringNotContainsString('dado-que-nao-sai', $list->getContent());
+            $mine = array_values(array_filter($list->json('items'), static fn (array $j) => in_array($j['id'], [$first, $second], true)));
+            $this->assertCount(2, $mine);
+            $this->assertSame(['id', 'name', 'error', 'createdAt'], array_keys($mine[0]));
+            $this->assertSame(['tenants.export', 'Tempo esgotado ao falar com o serviço'], [$mine[0]['name'], $mine[0]['error']]);
+            $this->assertGreaterThanOrEqual(2, $list->json('total'));
+
+            $this->assertSame(200, $sa['client']->post("/superadmin/system/failed-jobs/$first/retry")->status());
+            $this->assertSame('waiting', $jobs->find($first)['state']);
+            $this->assertSame(200, $sa['client']->del("/superadmin/system/failed-jobs/$second")->status());
+            $this->assertNull($jobs->find($second));
+            // Fora das que falharam, a tarefa não é de ninguém mexer.
+            foreach ([$first, $second, 'nao-existe'] as $id) {
+                $this->assertSame(404, $sa['client']->post("/superadmin/system/failed-jobs/$id/retry")->status(), $id);
+                $this->assertSame(404, $sa['client']->del("/superadmin/system/failed-jobs/$id")->status(), $id);
+            }
+            $log = AuditLog::admin()->where('actorId', $sa['user']->id)->whereIn('action', ['system.job.retry', 'system.job.discard'])->pluck('entityId', 'action')->all();
+            $this->assertEquals(['system.job.retry' => $first, 'system.job.discard' => $second], $log);
+
+            $third = $fail();
+            $support = $this->createSuperAdmin('SUPPORT', ['OPERATIONS'])['client'];
+            $this->assertSame(200, $support->get('/superadmin/system/failed-jobs')->status());
+            $this->assertSame(403, $support->post("/superadmin/system/failed-jobs/$third/retry")->status());
+            $this->assertSame(403, $support->del("/superadmin/system/failed-jobs/$third")->status());
+            $this->assertSame(403, $this->createSuperAdmin('SUPER_ADMIN', ['PLATFORM'])['client']->get('/superadmin/system/failed-jobs')->status());
+            $this->assertSame('failed', $jobs->find($third)['state']);
+        } finally {
+            foreach ([$first, $second, $third ?? null] as $id) {
+                $id === null || $jobs->forget($id);
+            }
+        }
     }
 
     public function test_troca_de_versao_grava_o_pedido_cancela_e_acompanha_o_agente(): void

@@ -59,4 +59,25 @@ describe('permissões por área do Super Admin', () => {
     expect(platformAreasForPage('/superadmin/notices')).toEqual(['PLATFORM']);
     expect(platformAreasForPage('/superadmin/settings')).toEqual([]);
   });
+
+  it('painel geral, painéis dos apps e páginas do servidor', () => {
+    for (const page of ['', '/orvya', '/odsign'])
+      expect(platformAreasForPage(`/superadmin${page}`)).toEqual([]);
+    for (const page of ['/server', '/system', '/odsign/system'])
+      expect(platformAreasForPage(`/superadmin${page}`), page).toEqual(['OPERATIONS']);
+    expect(platformAreasForPage('/superadmin/team')).toEqual(['CLIENTS']);
+  });
+
+  it('a mesma página pede a mesma área em Geral, no Orvya e no ODSign', () => {
+    for (const page of ['accounts', 'billing', 'activity'])
+      for (const app of ['', '/geral', '/odsign'])
+        expect(platformAreasForPage(`/superadmin${app}/${page}`), `${app}/${page}`).toEqual(
+          platformAreasForPage(`/superadmin/${page}`),
+        );
+    for (const page of ['/integrations', '/geral/integrations', '/odsign/settings'])
+      expect(platformAreasAnyForPage(`/superadmin${page}`), page).toEqual(['PLATFORM', 'OPERATIONS']);
+    // Página desconhecida, em qualquer um, exige todas.
+    for (const page of ['/geral/nova', '/odsign/nova'])
+      expect(platformAreasForPage(`/superadmin${page}`), page).toEqual([...PLATFORM_AREAS]);
+  });
 });

@@ -28,7 +28,7 @@ import { ChevronRight } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import { formatBRL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { SectionLayout, useUrlSection } from '../../kit';
 
@@ -235,7 +235,7 @@ export function AdsConversionsPanel() {
     mutationFn: () => api.post<{ requeued: number }>('/superadmin/acquisition/conversions/retry', {}),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['sa', 'ads-conversions', 'outbox'] });
-      toast.success(`${r.requeued} falha(s) de volta para a fila.`);
+      toast.success(`${plural(r.requeued, 'falha', 'falhas')} de volta para a fila.`);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -784,7 +784,8 @@ export function AdsConversionsPanel() {
               />
               {summary && (
                 <span className="text-sm text-muted-foreground">
-                  {summary.dueNow} prontas para sair · {summary.failedLastWeek} falha(s) nos últimos 7 dias
+                  {plural(summary.dueNow, 'pronta para sair', 'prontas para sair')} ·{' '}
+                  {plural(summary.failedLastWeek, 'falha', 'falhas')} nos últimos 7 dias
                 </span>
               )}
             </div>

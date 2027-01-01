@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Agente de troca de versão do Orvya (roda no SERVIDOR, como root, disparado pelo systemd: orvya-deploy.path).
-# O Super Admin › Painel › Alterar versão grava storage/host-bridge/deploy/requests/<id>.version (+ <id>.changelog.md).
+# O Super Admin › Orvya › Sistema › Alterar versão grava storage/host-bridge/deploy/requests/<id>.version (+ <id>.changelog.md).
 # Este script copia o banco e a versão no ar para o AWS S3 e confere as cópias (sem elas, não publica), monta as imagens
 # do último commit pelo scripts/montar.sh (ou usa as que ele já montou), troca APP_VERSION no .env, recria TODOS os
 # contêineres (o serviço setup aplica as migrations a cada subida) e devolve a situação e o log em

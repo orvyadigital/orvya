@@ -104,7 +104,8 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   }
 });
 
-for (const kind of ['office', 'admin'] as const) {
+{
+  const kind = 'office';
   for (const width of [390, 768, 1366]) {
     test(`sidebar ${kind}: recuos, proporções e navegação em ${width}px`, async ({ page }, info) => {
       const errors: string[] = [];
@@ -115,14 +116,12 @@ for (const kind of ['office', 'admin'] as const) {
           : path === '/alerts/counts' ? { unread: 3 }
           : ['/contacts', '/matters/search', '/lawsuit-monitors'].includes(path)
             ? { items: [], total: 0, grandTotal: 0, nextCursor: null }
-            // Listagens do painel (Contas e usuários) usam a página `{ data, page, pageSize, total }`.
-            : path === '/superadmin/tenants' ? { data: [], page: 1, pageSize: 30, total: 0 }
             : [];
         await route.fulfill({ json });
       });
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(kind === 'office' ? '/app/contacts' : '/superadmin/accounts');
-      const nav = page.getByRole('navigation', { name: kind === 'office' ? 'Menu principal' : 'Menu do Console Admin', exact: true });
+      await page.goto('/app/contacts');
+      const nav = page.getByRole('navigation', { name: 'Menu principal', exact: true });
       if (width < 1024) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
       await expect(nav).toBeVisible();
       if (width < 768) {
@@ -136,7 +135,7 @@ for (const kind of ['office', 'admin'] as const) {
         await expect(header.getByRole('button', { name: 'Fechar menu' })).toBeVisible();
         await expect(page.locator('#conteudo')).toHaveAttribute('inert', '');
       }
-      // Itens do menu principal com 40 px de altura, no escritório e no Super Admin.
+      // Itens do menu principal com 40 px de altura.
       const first = nav.locator('[data-slot="sidebar-menu-button"]').first();
       await expect(first).toHaveCSS('height', '40px');
       await expect(first).toHaveCSS('font-size', '14px');
@@ -181,7 +180,7 @@ for (const kind of ['office', 'admin'] as const) {
       await first.focus();
       await expect(first).toBeFocused();
       await page.evaluate(() => document.fonts.ready);
-      if (kind === 'office' && width >= 1024) {
+      if (width >= 1024) {
         const search = page.getByRole('search', { name: 'Pesquisa global' });
         await expect(search).toHaveCSS('width', '280px');
         await search.hover();
@@ -242,4 +241,54 @@ for (const kind of ['office', 'admin'] as const) {
       expect(errors).toEqual([]);
     });
   }
+}
+
+// O console usa a sidebar-08 do shadcn: menu fixo a partir de 768 px, recolhido aos ícones pelo botão do topo, e uma
+// gaveta abaixo disso.
+for (const width of [390, 768, 1366]) {
+  test(`sidebar do console: medidas, recolher e gaveta em ${width}px`, async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/api/v1/**', async (route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+      await route.fulfill({
+        json: path === '/auth/me' ? session('admin')
+          // Listagens do painel (Contas e usuários) usam a página `{ data, page, pageSize, total }`.
+          : path === '/superadmin/tenants' ? { data: [], page: 1, pageSize: 30, total: 0 }
+          : [],
+      });
+    });
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/superadmin/accounts');
+    const menu = page.getByRole('complementary', { name: 'Menu do Console Admin' });
+    const toggle = page.getByRole('banner').getByRole('button', { name: 'Alternar menu', exact: true });
+    const first = menu.getByRole('link', { name: 'Início', exact: true });
+    await expect(toggle).toBeVisible();
+    if (width < 768) {
+      await expect(menu).toHaveCount(0);
+      await toggle.click();
+      await expect(menu).toBeVisible();
+      await expect(first).toHaveCSS('height', '44px');
+      await first.click();
+      await expect(menu).toHaveCount(0);
+    } else {
+      // Sem escolha guardada, abre recolhido abaixo de 1024 px.
+      const width256 = async () => expect.poll(async () => (await menu.boundingBox())?.width).toBe(256);
+      if (width < 1024) await toggle.click();
+      await width256();
+      await expect(first).toHaveCSS('height', '32px');
+      await expect(menu.getByRole('link', { name: 'Contas e usuários', exact: true })).toHaveAttribute('aria-current', 'page');
+      await page.screenshot({ path: info.outputPath(`console-${width}.png`) });
+      await toggle.click();
+      await expect.poll(async () => (await menu.boundingBox())!.width).toBeLessThan(80);
+      await expect(first).toHaveCSS('width', '32px');
+      await expect(menu.getByRole('button', { name: 'Trocar de app', exact: true })).toBeVisible();
+      await page.reload();
+      await expect.poll(async () => (await menu.boundingBox())!.width).toBeLessThan(80);
+      await toggle.click();
+      await width256();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(errors).toEqual([]);
+  });
 }

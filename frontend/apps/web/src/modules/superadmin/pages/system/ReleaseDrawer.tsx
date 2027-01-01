@@ -7,7 +7,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { GitOperations } from '../repository/git';
 import { useGitHubConfig } from '../integrations/shared';
 import type { AdminTask } from '../integrations/types';
-import type { Release, SystemPanelData } from './types';
+import type { Release, SystemData } from './types';
 
 function nextPatch(v: string): string {
   const p = v.split('.').map((n) => parseInt(n, 10) || 0);
@@ -63,7 +63,7 @@ export function ReleaseDrawer({
   onClose,
   onRequested,
 }: {
-  data: SystemPanelData;
+  data: SystemData;
   onClose: () => void;
   onRequested: (r: Release) => void;
 }) {

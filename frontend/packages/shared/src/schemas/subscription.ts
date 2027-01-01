@@ -13,7 +13,7 @@ export const BILLING_TYPES = ['PIX', 'BOLETO', 'CREDIT_CARD'] as const;
 export type BillingType = (typeof BILLING_TYPES)[number];
 export const DEFAULT_BILLING_TYPE: BillingType = 'PIX';
 export const BILLING_TYPE_LABEL: Record<BillingType, string> = {
-  PIX: 'PIX',
+  PIX: 'Pix',
   BOLETO: 'Boleto',
   CREDIT_CARD: 'Cartão de crédito',
 };

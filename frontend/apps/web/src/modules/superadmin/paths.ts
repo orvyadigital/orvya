@@ -1,5 +1,7 @@
 // Endereços canônicos das telas do painel. Os endereços antigos redirecionam para estes (routes.tsx).
 export const SA = '/superadmin';
+/** Painel do Orvya. O do console (`/superadmin`) é o do servidor, dos dois apps. */
+export const orvyaPath = `${SA}/orvya`;
 
 const withQuery = (path: string, query?: Record<string, string | undefined | null>) => {
   const params = new URLSearchParams();
@@ -21,7 +23,7 @@ export const officePath = (id: string, tab?: OfficeTab, query?: Record<string, s
 export const userPath = (id: string, tab?: UserTab) =>
   withQuery(`${SA}/accounts/users/${id}`, { tab: tab && tab !== 'tenants' ? tab : undefined });
 export const plansPath = (
-  tab?: 'plans' | 'functions' | 'coupons' | 'addons',
+  tab?: 'plans' | 'functions' | 'coupons' | 'addons' | 'partners',
   query?: Record<string, string | undefined | null>,
 ) => withQuery(`${SA}/plans`, { tab: tab && tab !== 'plans' ? tab : undefined, ...query });
 export const billingPath = (tab?: BillingTab, query?: Record<string, string | undefined | null>) =>
@@ -30,6 +32,14 @@ export const invoicePath = (id: string) => `${SA}/billing/invoices/${id}`;
 export const integrationPath = (key?: string) => (key ? `${SA}/integrations/${key}` : `${SA}/integrations`);
 export const conversionsPath = `${SA}/acquisition/conversions`;
 export const settingsPath = (tab?: string) => withQuery(`${SA}/settings`, { tab });
+export const systemPath = (tab?: 'versions') => withQuery(`${SA}/system`, { tab });
+/** Equipe do console: quem entra nele e o que faz no Orvya; na aba do ODSign, quem é da equipe de lá. */
+export const teamPath = (tab?: 'odsign') => withQuery(`${SA}/team`, { tab });
+export const activityPath = (query?: Record<string, string | undefined | null>) =>
+  withQuery(`${SA}/activity`, query);
+/** Páginas dos dois apps juntos. */
+export const generalPath = (page: 'accounts' | 'billing' | 'integrations' | 'activity') =>
+  `${SA}/geral/${page}`;
 /** Prévia das telas do cadastro público e da configuração inicial do app. */
 export const signupScreensPath = `${SA}/settings/telas-do-cadastro`;
 /** CLI: o terminal do servidor, como root (docs/modulos/cli.md). O mesmo endereço do nginx, que dá a esta página uma política própria. */

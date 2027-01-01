@@ -7,6 +7,7 @@ import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { AccessRow } from '@/modules/profile/AccessRow';
 import { signInProviders } from '@/modules/profile/ProviderLinkCard';
+import { OdsAccountCard } from '../odsign/Connection';
 
 export default function ProfilePage() {
   const me = useMe();
@@ -126,6 +127,7 @@ export default function ProfilePage() {
             </form>
           </Card>
         )}
+        <OdsAccountCard />
       </div>
     </div>
   );

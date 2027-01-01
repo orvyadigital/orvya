@@ -72,7 +72,7 @@ describe('configurações do Super Admin', () => {
       tabs()
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
-    ).toEqual(['Cadastro', 'Comunicação', 'Segurança', 'Manutenção', 'Equipe Superadmin']);
+    ).toEqual(['Cadastro', 'Comunicação', 'Segurança', 'Manutenção']);
     expect(selected('Cadastro')).toBe('true');
     // Cadastro, teste grátis e a busca pela OAB do site ficam juntos na aba Cadastro, cada um num bloco do menu lateral.
     const blocks = within(screen.getByRole('navigation', { name: 'Blocos de Cadastro' }));
@@ -123,7 +123,7 @@ describe('configurações do Super Admin', () => {
     ]) {
       cleanup();
       renderPage(`/superadmin/settings?tab=${old}`);
-      // A aba aparece quando as seções chegam da API (antes, só Comunicação e Equipe).
+      // A aba aparece quando as seções chegam da API.
       await screen.findByRole('tab', { name: tab });
       expect(selected(tab), old).toBe('true');
     }

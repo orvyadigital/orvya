@@ -43,7 +43,7 @@ scripts/montar.sh 3.3.0 --montar    # monta; no fim, confere cada imagem e mostr
 
 Limites: 3 GB, 2 núcleos, 2,5 GB de folga; interrompe com menos de 1,2 GB livres. Primeira montagem, sem nada reaproveitado (3.2.1, 27/12/2026): 7min35, pico de 2 GB, nunca menos de 6,8 GB livres na máquina e resposta mais lenta do site de 0,28 s.
 
-**Publicar**: Super Admin › Painel › Alterar versão. O agente (`scripts/deploy-agent.sh`) copia o banco e a versão no ar para o S3, usa as imagens montadas (ou monta) e só então troca. Detalhes e volta: [docs/publicacao.md](docs/publicacao.md).
+**Publicar**: Super Admin › Orvya › Sistema › Alterar versão. O agente (`scripts/deploy-agent.sh`) copia o banco e a versão no ar para o S3, usa as imagens montadas (ou monta) e só então troca. Detalhes e volta: [docs/publicacao.md](docs/publicacao.md).
 
 **Backups** (conexão em `/etc/orvya-backup/offsite.env`; o diário roda às 03:15 UTC):
 

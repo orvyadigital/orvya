@@ -82,20 +82,27 @@ function renderPage(rows: unknown[] = admins()) {
   );
 }
 
+const openMenu = async (name: string) =>
+  fireEvent.click(await screen.findByRole('button', { name: `Ações para ${name}` }));
+const menu = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 async function openPermissions(name = 'Outro administrador') {
-  fireEvent.click(await screen.findByRole('button', { name: 'Permissões' }));
+  await openMenu(name);
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Permissões' }));
   return screen.findByRole('dialog', { name: `Permissões · ${name}` });
 }
 
-describe('Equipe Superadmin', () => {
+describe('Equipe do console', () => {
   it('identifica o padrão e oferece edição somente nas outras contas', async () => {
     renderPage();
     const root = (await screen.findByText('root@example.test')).closest('tr')!;
     expect(within(root).getByText('Padrão · protegido')).toBeTruthy();
     expect(within(root).getByText('Super Admin · acesso total')).toBeTruthy();
-    expect(within(root).queryByRole('button', { name: 'Permissões' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Permissões' })).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Adicionar membro' })).toBeTruthy();
+    await openMenu('Criado na instalação');
+    expect(menu()).toEqual(['Acesso à CLI', 'Ver atividade']);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await openMenu('Outro administrador');
+    expect(menu()).toEqual(['Permissões', 'Acesso à CLI', 'Ver atividade']);
     // Sem indicadores: os acessos de atendimento ficam no filtro de Atividades.
     expect(screen.queryByRole('link', { name: /Acessos de atendimento em 30 dias/ })).toBeNull();
   });
@@ -187,8 +194,8 @@ describe('Equipe Superadmin', () => {
     renderPage();
     await screen.findByText('other@example.test');
     expect(screen.queryByRole('button', { name: 'Adicionar membro' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Permissões' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Revogar acesso' })).toBeNull();
+    // Sem nada a fazer na linha, o menu dela nem aparece.
+    expect(screen.queryByRole('button', { name: /Ações para/ })).toBeNull();
     // A página é só a equipe: sem indicadores, ela não consulta o histórico de atividades.
     expect(api.get).not.toHaveBeenCalledWith('/superadmin/audit-logs', expect.anything(), expect.anything());
     expect(screen.queryByRole('region', { name: 'Indicadores' })).toBeNull();
@@ -202,7 +209,8 @@ describe('Equipe Superadmin', () => {
     const otherRow = screen.getByText('other@example.test').closest('tr')!;
     expect(otherRow.textContent).toContain(' + CLI');
     expect(rootRow.textContent).not.toContain(' + CLI');
-    fireEvent.click(within(rootRow).getByRole('button', { name: 'CLI' }));
+    await openMenu('Criado na instalação');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Acesso à CLI' }));
     const dialog = await screen.findByRole('dialog', { name: 'CLI · Criado na instalação' });
     const save = within(dialog).getByRole('button', { name: 'Salvar' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);

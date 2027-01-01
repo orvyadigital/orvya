@@ -67,7 +67,7 @@ export function WhatsAppPanel({ view, test }: { view: WhatsAppPlatformView; test
       <Card
         title="Configuração"
         rows={[
-          ['Situação', view.configured ? 'Configurado' : 'Não configurado'],
+          ['Situação', view.configured ? 'Configurada' : 'Não configurada'],
           ...releaseRows(view),
           ['ID do aplicativo', code(view.appId)],
           ['ID da configuração de login', code(view.configId)],

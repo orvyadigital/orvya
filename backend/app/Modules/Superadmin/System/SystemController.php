@@ -8,6 +8,7 @@ use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequirePlatform;
 use App\Core\Http\Attributes\RequirePlatformAreas;
 use App\Core\Http\Controller;
+use App\Core\Jobs\JobsService;
 use App\Core\Logging\RecentErrors;
 use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
@@ -15,11 +16,12 @@ use App\Modules\Repository\Git\GitHubService;
 use App\Modules\Repository\Tasks\AdminTaskService;
 use App\Modules\Repository\Tasks\ExecutorStatus;
 use App\Modules\Superadmin\OverviewService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 
 /**
- * Sistema no Console Admin (área Operação): uso do servidor ao vivo, ações predefinidas (sem terminal),
- * últimos erros, troca de versão com histórico e os detalhes da VPS (nome do host e DNS). Ler exige
+ * Sistema no Console Admin (área Operação): uso do servidor ao vivo, ações predefinidas (sem terminal), tarefas com
+ * falha, últimos erros, troca de versão com histórico e os detalhes da VPS (nome do host e DNS). Ler exige
  * platform.ops.read; agir, platform.ops.write.
  */
 #[RequirePlatformAreas('OPERATIONS')]
@@ -27,9 +29,11 @@ class SystemController extends Controller
 {
     public const ACTIONS = [
         'clear-cache' => 'Limpar cache',
-        'restart-workers' => 'Reiniciar workers',
+        'restart-workers' => 'Reiniciar as filas',
         'retry-failed' => 'Reprocessar tarefas com falha',
     ];
+
+    private const NOT_FAILED = 'Esta tarefa não está mais entre as que falharam.';
 
     public function __construct(
         private SystemInfo $info,
@@ -37,6 +41,7 @@ class SystemController extends Controller
         private HostAgent $host,
         private RecentErrors $errors,
         private AuditService $audit,
+        private JobsService $jobs,
     ) {}
 
     #[RequirePlatform('platform.ops.read')]
@@ -82,22 +87,24 @@ class SystemController extends Controller
             case 'clear-cache':
                 // Caches de configuração, rotas e visões deste contêiner e o cache da aplicação (banco 1 do Redis, separado das filas).
                 Artisan::call('optimize:clear');
-                $detail = 'Caches de configuração, rotas, visões e da aplicação limpos.';
+                $detail = 'configuração, rotas, telas e aplicação.';
                 break;
             case 'restart-workers':
                 // O Horizon termina as tarefas em andamento e sai; o Docker o sobe de novo com o código atual.
                 Artisan::call('horizon:terminate');
                 Artisan::call('queue:restart');
-                $detail = 'Os workers terminam as tarefas em andamento e reiniciam.';
+                $detail = 'cada uma termina a tarefa em andamento e reinicia.';
                 break;
             case 'retry-failed':
                 $n = app(OverviewService::class)->retryFailed('orvya')['retried'];
-                $detail = "$n tarefa(s) reenfileirada(s).";
+                $detail = $n === 1 ? '1 tarefa de volta à fila.' : "$n tarefas de volta à fila.";
                 break;
         }
         if ($action !== 'retry-failed') {
             $this->audit->log(['action' => 'system.action.'.$action, 'entity' => 'System', 'entityId' => $action, 'tenantId' => null]);
         }
+
+        OverviewService::forgetDashboard();
 
         return ['message' => self::ACTIONS[$action].': '.$detail];
     }
@@ -110,6 +117,58 @@ class SystemController extends Controller
         $this->audit->log(['action' => 'system.errors.clear', 'entity' => 'System', 'entityId' => 'errors', 'tenantId' => null]);
 
         return ['cleared' => true];
+    }
+
+    /** As tarefas com falha, da mais nova para a mais antiga. Os dados de cada uma, que podem ser de clientes, não saem daqui. */
+    #[RequirePlatform('platform.ops.read')]
+    public function failedJobs()
+    {
+        $jobs = $this->jobs->records('failed', 1000);
+        usort($jobs, static fn ($a, $b) => ($b['createdAt'] ?? 0) <=> ($a['createdAt'] ?? 0));
+
+        return [
+            'total' => count($jobs),
+            'items' => array_map(static fn (array $job) => [
+                'id' => $job['id'],
+                'name' => $job['name'],
+                'error' => mb_substr((string) ($job['failedReason'] ?? ''), 0, 300) ?: null,
+                'createdAt' => empty($job['createdAt']) ? null : Carbon::createFromTimestampMs($job['createdAt'])->toISOString(),
+            ], array_slice($jobs, 0, 50)),
+        ];
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    #[HttpCode(200)]
+    public function retryJob(string $id)
+    {
+        $job = $this->failedJob($id);
+        if (! $this->jobs->retryFailed($id)) {
+            throw Errors::notFound(self::NOT_FAILED);
+        }
+        $this->audit->log(['action' => 'system.job.retry', 'entity' => 'Queue', 'entityId' => $id, 'tenantId' => null, 'after' => ['name' => $job['name']]]);
+        OverviewService::forgetDashboard();
+
+        return ['message' => 'Tarefa de volta à fila.'];
+    }
+
+    #[RequirePlatform('platform.ops.write')]
+    #[HttpCode(200)]
+    public function discardJob(string $id)
+    {
+        $job = $this->failedJob($id);
+        $this->jobs->forget($id);
+        $this->audit->log(['action' => 'system.job.discard', 'entity' => 'Queue', 'entityId' => $id, 'tenantId' => null, 'before' => ['name' => $job['name']]]);
+        OverviewService::forgetDashboard();
+
+        return ['message' => 'Tarefa descartada.'];
+    }
+
+    /** @return array<string, mixed> só uma que falhou: em andamento, a tarefa não é de ninguém mexer. */
+    private function failedJob(string $id): array
+    {
+        $job = $this->jobs->find($id);
+
+        return ($job['state'] ?? null) === 'failed' ? $job : throw Errors::notFound(self::NOT_FAILED);
     }
 
     /** Envia ao agente a versão e as notas da publicação. */

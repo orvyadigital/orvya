@@ -109,7 +109,8 @@ const snap = (s: Record<string, unknown> | null) =>
         .filter((k) => s[k] !== undefined && s[k] !== null)
         .map((k) => (
           <span key={k} className="block">
-            {k === 'status' ? 'Status' : k === 'value' ? 'Valor' : 'Vencimento'}: {String(s[k]).slice(0, 10)}
+            {k === 'status' ? 'Situação' : k === 'value' ? 'Valor' : 'Vencimento'}:{' '}
+            {String(s[k]).slice(0, 10)}
           </span>
         ))}
     </span>
@@ -292,7 +293,7 @@ function Runs({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> })
           },
           {
             key: 'status',
-            header: 'Status',
+            header: 'Situação',
             width: COLUMN_WIDTH.status,
             render: (r) => (
               <StatusBadge

@@ -1,9 +1,9 @@
 # CLI do Super Admin
 
-Terminal do servidor do aplicativo, como **root** e a partir da pasta `/`, no navegador (23/12/2026), trazido do ODSign com a mesma tela e o mesmo
-comportamento. Fica em **Super Admin › CLI** (`/superadmin/cli`), logo acima de Configurações, só para quem tem o acesso. O acesso
+Terminal do servidor do aplicativo, como **root** e a partir da pasta `/`, no navegador (23/12/2026), trazido do ODSign, que não o tem mais, com a mesma tela e o mesmo
+comportamento. Fica em **Super Admin › Geral › CLI** (`/superadmin/cli`), só para quem tem o acesso. O acesso
 **nasce desligado para todos**, inclusive para o administrador padrão e para quem tem acesso total, e é ligado por pessoa em
-Configurações › Equipe Superadmin › **CLI** (coluna `User.cliAccess`). Exige o papel Super Admin e a área Operação.
+Geral › Equipe › Orvya › **CLI** (coluna `User.cliAccess`). Exige o papel Super Admin e a área Operação.
 
 ## Como funciona para a pessoa
 

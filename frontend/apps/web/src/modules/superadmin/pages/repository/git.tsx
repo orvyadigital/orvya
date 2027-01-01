@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, Card, Field, Icon, IconButton, Textarea, useConfirm, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { repositoryPath } from '../../paths';
 import { executorTaskText } from '../integrations/executor';
 import type { AdminTask, GitHubConfig } from '../integrations/types';
@@ -151,15 +151,20 @@ export function GitOperations({
               <p className="m-0 text-muted-foreground">
                 <span className={repo.pending ? 'text-warning' : undefined}>
                   {repo.pending
-                    ? `${repo.pending} alteração(ões) sem commit`
+                    ? plural(repo.pending, 'alteração sem commit', 'alterações sem commit')
                     : 'Nenhuma alteração sem commit'}
                 </span>
                 {' · '}
-                {repo.ahead === null ? 'sem comparação com o GitHub' : `${repo.ahead} commit(s) a enviar`}
+                {repo.ahead === null
+                  ? 'sem comparação com o GitHub'
+                  : `${plural(repo.ahead, 'commit', 'commits')} a enviar`}
                 {!!repo.behind && (
                   <>
                     {' '}
-                    · <span className="text-warning">{repo.behind} commit(s) do GitHub a integrar</span>
+                    ·{' '}
+                    <span className="text-warning">
+                      {plural(repo.behind, 'commit', 'commits')} do GitHub a integrar
+                    </span>
                   </>
                 )}
                 {synced && (
@@ -237,7 +242,7 @@ export function GitOperations({
                   if (
                     await confirm({
                       title: 'Criar commit das alterações pendentes?',
-                      message: `${repo.pending} arquivo(s) entram no commit na branch ${repo.branch ?? 'atual'}. Nada é enviado ao GitHub nesta etapa.`,
+                      message: `${plural(repo.pending, 'arquivo entra', 'arquivos entram')} no commit na branch ${repo.branch ?? 'atual'}. Nada é enviado ao GitHub nesta etapa.`,
                       confirmLabel: 'Criar commit',
                     })
                   )
@@ -270,7 +275,7 @@ export function GitOperations({
                   onClick={async () => {
                     if (!repo) return;
                     const behind = repo.behind
-                      ? `${repo.behind} commit(s) novo(s) no GitHub, na última consulta`
+                      ? `${plural(repo.behind, 'commit novo', 'commits novos')} no GitHub, na última consulta`
                       : 'Busca o GitHub e integra os commits novos, se houver';
                     if (
                       await confirm({

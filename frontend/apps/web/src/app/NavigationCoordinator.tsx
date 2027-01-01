@@ -3,6 +3,9 @@ import { Outlet, ScrollRestoration, useBlocker, useLocation } from 'react-router
 import { draftRegistry, useConfirm } from '@orvya/ui';
 import { RouteLoading } from './RouteLoading';
 
+/** Configurações de cada app no Console Admin. */
+const SETTINGS = ['/superadmin/settings', '/superadmin/odsign/settings'];
+
 /** Um blocker para todos os editores, inclusive troca de alvo na querystring. */
 export function NavigationCoordinator() {
   const active = useSyncExternalStore(draftRegistry.subscribe, draftRegistry.snapshot);
@@ -10,14 +13,14 @@ export function NavigationCoordinator() {
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     // Estas abas mantêm os formulários montados e preservam os rascunhos.
     if (
-      ['/superadmin/settings', '/app/lawsuit-search/new'].includes(currentLocation.pathname) &&
+      [...SETTINGS, '/app/lawsuit-search/new'].includes(currentLocation.pathname) &&
       nextLocation.pathname === currentLocation.pathname &&
       nextLocation.hash === currentLocation.hash
     ) {
       const current = new URLSearchParams(currentLocation.search);
       const next = new URLSearchParams(nextLocation.search);
       // Nas Configurações, o bloco aberto (`secao`) também só esconde os outros, e sai do endereço ao trocar de aba.
-      const preserved = currentLocation.pathname === '/superadmin/settings' ? ['tab', 'secao'] : ['mode'];
+      const preserved = SETTINGS.includes(currentLocation.pathname) ? ['tab', 'secao'] : ['mode'];
       for (const key of preserved) {
         current.delete(key);
         next.delete(key);

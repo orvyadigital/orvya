@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Agente de configuração do servidor do Orvya (roda no SERVIDOR, como root, disparado pelo systemd: orvya-host.path).
-# O Super Admin › Configurações › Servidor grava storage/host-bridge/host/requests/<id>.req com:
+# O Super Admin › Geral › Servidor grava storage/host-bridge/host/requests/<id>.req com:
 #   op=hostname  value=<nome ou FQDN>
 #   op=dns       value=<servidor1> [servidor2 ...]
 # Este script valida de novo (não confia no app), aplica, e devolve status/log em storage/host-bridge/host/status/<id>.{status,log}.
@@ -110,7 +110,7 @@ op_hostname() { # op_hostname <fqdn-ou-nome>
 
     step "Impedindo o cloud-init de restaurar o nome antigo no próximo boot"
     mkdir -p "$ETC/cloud/cloud.cfg.d"
-    printf '# Gerado pelo Orvya (Super Admin › Configurações › Servidor)\npreserve_hostname: true\nmanage_etc_hosts: false\n' > "$ETC/cloud/cloud.cfg.d/99-orvya-hostname.cfg"
+    printf '# Gerado pelo Orvya (Super Admin › Geral › Servidor)\npreserve_hostname: true\nmanage_etc_hosts: false\n' > "$ETC/cloud/cloud.cfg.d/99-orvya-hostname.cfg"
 
     step "Backup de $ETC/hostname e $ETC/hosts em $BK/$ID/"
     mkdir -p "$BK/$ID"
@@ -140,7 +140,7 @@ op_dns() { # op_dns <servidor>...
 
     step "Impedindo o cloud-init de regravar a rede no próximo boot"
     mkdir -p "$ETC/cloud/cloud.cfg.d"
-    printf '# Gerado pelo Orvya (Super Admin › Configurações › Servidor)\nnetwork: {config: disabled}\n' > "$ETC/cloud/cloud.cfg.d/99-orvya-network.cfg"
+    printf '# Gerado pelo Orvya (Super Admin › Geral › Servidor)\nnetwork: {config: disabled}\n' > "$ETC/cloud/cloud.cfg.d/99-orvya-network.cfg"
 
     step "Backup de $ETC/netplan em $BK/$ID/netplan"
     mkdir -p "$BK/$ID"

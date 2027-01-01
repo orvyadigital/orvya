@@ -159,6 +159,30 @@ class AuditLabelsTest extends TestCase
         $this->assertSame([], array_values(array_diff(array_merge(...array_values(self::built())), array_keys(AuditLabels::LABELS))), 'Ação da auditoria sem nome: inclua em AuditLabels::LABELS.');
     }
 
+    /** O engine grava as ações da busca nos tribunais: por extenso ou com `log('…')`, que põe `searchApi.` na frente. */
+    public function test_acao_gravada_pelo_engine_tem_nome(): void
+    {
+        $root = dirname(__DIR__, 3).'/services/engine/src';
+        if (! is_dir($root)) {
+            $this->markTestSkipped('Sem o services/engine nesta cópia do repositório.');
+        }
+        $actions = [];
+        /** @var SplFileInfo $file */
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
+            $code = str_ends_with($file->getFilename(), '.ts') && ! str_ends_with($file->getFilename(), '.test.ts') ? (string) file_get_contents($file->getPathname()) : '';
+            if (! str_contains($code, 'AuditService')) {
+                continue;
+            }
+            preg_match_all("/\\baction: '([a-zA-Z]+(?:\\.\\w+)+)'/", $code, $written);
+            preg_match_all("/this\\.log\\('([\\w.]+)'/", $code, $search);
+            // A da conta leva a operação: salvar, excluir ou testar.
+            $account = str_contains($code, 'this.log(`account.${operation}`') ? ['account.save', 'account.delete', 'account.test'] : [];
+            array_push($actions, ...$written[1], ...array_map(static fn (string $a): string => "searchApi.$a", [...$search[1], ...$account]));
+        }
+        $this->assertGreaterThan(10, count($actions));
+        $this->assertSame([], array_values(array_diff($actions, array_keys(AuditLabels::LABELS))), 'Ação do engine sem nome: inclua em AuditLabels::LABELS.');
+    }
+
     /** Áreas do menu de Atividades (frontend): cada uma traz ação que o sistema grava, e nenhuma ação cai em duas. */
     public function test_area_de_atividades_tem_acao_propria(): void
     {

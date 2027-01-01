@@ -2,11 +2,25 @@ import { Suspense } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ADMIN_NAV } from '@/layouts/superAdminNav';
+import { ADMIN_NAV, GENERAL_NAV } from '@/layouts/superAdminNav';
 import { routes } from './routes';
 
+const perms = vi.hoisted(() => ({ canOperations: true }));
+vi.mock('./ui', async (original) => ({
+  ...(await original<typeof import('./ui')>()),
+  useSaPerms: () => perms,
+}));
+
 // As páginas são substituídas por marcadores: aqui importa só qual rota abre e para onde cada endereço leva.
-vi.mock('./pages/DashboardPage', () => ({ default: () => 'Página: Painel' }));
+vi.mock('./general/GeneralDashboardPage', () => ({ default: () => 'Página: Painel geral' }));
+vi.mock('./general/ServerPage', () => ({ default: () => 'Página: Servidor' }));
+vi.mock('./general/TeamPage', () => ({ default: () => 'Página: Equipe' }));
+vi.mock('./general/AccountsPage', () => ({ default: () => 'Página: Contas dos dois apps' }));
+vi.mock('./general/BillingPage', () => ({ default: () => 'Página: Cobranças dos dois apps' }));
+vi.mock('./general/IntegrationsPage', () => ({ default: () => 'Página: Integrações dos dois apps' }));
+vi.mock('./general/ActivityPage', () => ({ default: () => 'Página: Atividades dos dois apps' }));
+vi.mock('./pages/DashboardPage', () => ({ default: () => 'Página: Painel do Orvya' }));
+vi.mock('./pages/system/SystemPage', () => ({ default: () => 'Página: Sistema' }));
 vi.mock('./pages/accounts/AccountsPage', () => ({ default: () => 'Página: Contas e usuários' }));
 vi.mock('./pages/accounts/OfficeDetailPage', () => ({ default: () => 'Página: Escritório' }));
 vi.mock('./pages/UserDetailPage', () => ({ default: () => 'Página: Usuário' }));
@@ -42,7 +56,10 @@ vi.mock('./searchApi/CaptchaPage', () => ({ default: () => 'Página: 2Captcha' }
 vi.mock('./searchApi/CredentialsPage', () => ({ default: () => 'Página: Credenciais' }));
 vi.mock('./searchApi/CoveragePage', () => ({ default: () => 'Página: Cobertura' }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  perms.canOperations = true;
+});
 
 function open(entry: string) {
   const router = createMemoryRouter(
@@ -69,8 +86,7 @@ const where = (router: ReturnType<typeof open>) =>
 describe('rotas do Super Admin', () => {
   it('cada destino do menu abre a própria página, sem redirecionar', async () => {
     const pages: Record<string, string> = {
-      CLI: 'Página: CLI',
-      Painel: 'Página: Painel',
+      Início: 'Página: Painel do Orvya',
       'Contas e usuários': 'Página: Contas e usuários',
       Aquisição: 'Página: Aquisição',
       'Orvya IA': 'Página: Orvya IA',
@@ -79,14 +95,35 @@ describe('rotas do Super Admin', () => {
       Integrações: 'Página: Integrações',
       Repositório: 'Página: Repositório',
       Atividades: 'Página: Atividades',
+      Sistema: 'Página: Sistema',
       Configurações: 'Página: Configurações',
     };
-    for (const item of ADMIN_NAV) {
+    const general: Record<string, string> = {
+      Início: 'Página: Painel geral',
+      Contas: 'Página: Contas dos dois apps',
+      Cobranças: 'Página: Cobranças dos dois apps',
+      Integrações: 'Página: Integrações dos dois apps',
+      Atividades: 'Página: Atividades dos dois apps',
+      Servidor: 'Página: Servidor',
+      CLI: 'Página: CLI',
+      Equipe: 'Página: Equipe',
+    };
+    for (const [item, page] of [
+      ...GENERAL_NAV.map((entry) => [entry, general[entry.label]] as const),
+      ...ADMIN_NAV.map((entry) => [entry, pages[entry.label]] as const),
+    ]) {
       const router = open(item.to);
-      expect(await screen.findByText(pages[item.label]), item.to).toBeTruthy();
+      expect(await screen.findByText(page), item.to).toBeTruthy();
       expect(where(router)).toBe(item.to);
       cleanup();
     }
+  });
+
+  it('o início é o painel do servidor; sem a área Operação, leva ao Painel do Orvya', async () => {
+    perms.canOperations = false;
+    const router = open('/superadmin');
+    expect(await screen.findByText('Página: Painel do Orvya')).toBeTruthy();
+    expect(where(router)).toBe('/superadmin/orvya');
   });
 
   it.each([
@@ -102,8 +139,7 @@ describe('rotas do Super Admin', () => {
     ['/superadmin/users', '/superadmin/accounts?tab=users', 'Página: Contas e usuários'],
     ['/superadmin/users/u1?tab=sessions', '/superadmin/accounts/users/u1?tab=sessions', 'Página: Usuário'],
     ['/superadmin/limits', '/superadmin/accounts', 'Página: Contas e usuários'],
-    ['/superadmin/admins', '/superadmin/settings?tab=team', 'Página: Configurações'],
-    ['/superadmin/team', '/superadmin/settings?tab=team', 'Página: Configurações'],
+    ['/superadmin/admins', '/superadmin/team', 'Página: Equipe'],
     ['/superadmin/coupons', '/superadmin/plans?tab=coupons', 'Página: Planos'],
     ['/superadmin/coupons?q=promo#lista', '/superadmin/plans?tab=coupons&q=promo#lista', 'Página: Planos'],
     ['/superadmin/plans/new', '/superadmin/plans?edit=new', 'Página: Planos'],
@@ -134,7 +170,6 @@ describe('rotas do Super Admin', () => {
       '/superadmin/integrations/courts/tribunais/tjsp',
       'Página: Tribunal',
     ],
-    ['/superadmin/system', '/superadmin', 'Página: Painel'],
   ])('redireciona o endereço antigo %s para %s', async (from, to, page) => {
     const router = open(from);
     expect(await screen.findByText(page, { exact: false })).toBeTruthy();

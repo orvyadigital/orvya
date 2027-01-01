@@ -301,7 +301,7 @@ export function InvoicesTab() {
             },
             {
               key: 'status',
-              header: 'Status',
+              header: 'Situação',
               width: COLUMN_WIDTH.status,
               render: (r) => (
                 <StatusBadge

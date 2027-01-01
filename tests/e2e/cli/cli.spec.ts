@@ -170,9 +170,9 @@ test('a página recarrega ao entrar vindo de outra tela e ao sair', async ({ bro
   await page.evaluate(() => Object.assign(window, { antes: true }));
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await shot(page, '08-pagina');
-  await page.getByRole('link', { name: 'Configurações', exact: true }).click();
+  await page.getByRole('link', { name: 'Servidor', exact: true }).click();
   await expect.poll(() => page.evaluate(() => 'antes' in window).catch(() => true)).toBe(false);
-  expect(new URL(page.url()).pathname).toBe('/superadmin/settings');
+  expect(new URL(page.url()).pathname).toBe('/superadmin/server');
   // As outras telas pedem à API o que este teste não tem: aqui só conta a carga.
   problems.splice(0);
 });

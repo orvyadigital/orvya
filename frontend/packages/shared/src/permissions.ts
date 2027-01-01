@@ -154,7 +154,11 @@ export const hasFullPlatformAccess = (access: PlatformAccess) =>
  */
 export function platformAreasForPage(pathname: string): readonly PlatformArea[] {
   const [page = '', sub = ''] = pathname.replace(/^\/superadmin\/?/, '').split('/');
-  if (!page || page === 'profile' || page === 'settings') return [];
+  // `orvya` é o Painel do Orvya; o início do console, sem página, é o painel geral do servidor.
+  if (!page || ['orvya', 'profile', 'settings'].includes(page)) return [];
+  // Console do ODSign: as mesmas áreas de `OdsignConsoleController::AREAS`, que é quem decide.
+  if (page === 'odsign') return sub ? (ODSIGN_AREA[sub] ?? PLATFORM_AREAS) : [];
+  if (page === 'geral') return GENERAL_AREA[sub] ?? PLATFORM_AREAS;
   if (page === 'integrations') return sub ? (INTEGRATION_AREA[sub] ?? ['PLATFORM']) : [];
   if (['repository', 'reviews', 'api-buscas', 'cli'].includes(page)) return ['OPERATIONS'];
   if (page === 'acquisition') {
@@ -177,9 +181,29 @@ export function platformAreasForPage(pathname: string): readonly PlatformArea[] 
   )
     return ['BILLING'];
   if (['activity', 'notices', 'audit'].includes(page)) return ['PLATFORM'];
-  if (page === 'system') return ['OPERATIONS'];
+  if (['system', 'server'].includes(page)) return ['OPERATIONS'];
   return PLATFORM_AREAS;
 }
+
+const ODSIGN_AREA: Record<string, readonly PlatformArea[]> = {
+  // Link do ODSign ainda por traduzir: a página de destino confere a área dela.
+  abrir: [],
+  accounts: ['CLIENTS'],
+  acquisition: ['BILLING'],
+  plans: ['BILLING'],
+  billing: ['BILLING'],
+  integrations: ['PLATFORM'],
+  activity: ['PLATFORM'],
+  settings: [],
+  system: ['OPERATIONS'],
+};
+/** Os dois apps juntos (`/superadmin/geral/...`). */
+const GENERAL_AREA: Record<string, readonly PlatformArea[]> = {
+  accounts: ['CLIENTS'],
+  billing: ['BILLING'],
+  integrations: [],
+  activity: ['PLATFORM'],
+};
 
 /** Área de cada integração (detalhe): operação técnica para consultas judiciais, índices e GitHub. */
 const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
@@ -198,7 +222,12 @@ const INTEGRATION_AREA: Record<string, readonly PlatformArea[]> = {
 export function platformAreasAnyForPage(pathname: string): readonly PlatformArea[] | null {
   const path = pathname.replace(/\/$/, '');
   if (path === '/superadmin/acquisition') return ['CLIENTS', 'PLATFORM'];
-  if (path === '/superadmin/integrations') return ['PLATFORM', 'OPERATIONS'];
+  if (
+    ['/superadmin/integrations', '/superadmin/geral/integrations', '/superadmin/odsign/settings'].includes(
+      path,
+    )
+  )
+    return ['PLATFORM', 'OPERATIONS'];
   if (path === '/superadmin/settings') return ['PLATFORM', 'OPERATIONS', 'BILLING', 'CLIENTS'];
   return null;
 }

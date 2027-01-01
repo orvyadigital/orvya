@@ -56,9 +56,7 @@ export function SectionLayout<K extends string>({
     <div className="grid items-start gap-5 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
       <nav aria-label={label} className="min-w-0 lg:sticky lg:top-[calc(var(--shell-header-h)+2rem)]">
         {title && (
-          <p className="m-0 mb-1.5 px-2.5 text-xs font-medium tracking-wider text-(--sa-faint) uppercase max-lg:hidden">
-            {title}
-          </p>
+          <p className="m-0 mb-1.5 px-2.5 text-xs font-medium text-(--sa-faint) max-lg:hidden">{title}</p>
         )}
         <ul className="m-0 flex list-none gap-1 overflow-x-auto p-0 max-lg:-mx-1 max-lg:px-1 max-lg:pb-1 lg:flex-col lg:gap-0.5">
           {items.map((item) => {

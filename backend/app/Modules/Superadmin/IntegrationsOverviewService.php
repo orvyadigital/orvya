@@ -123,6 +123,11 @@ class IntegrationsOverviewService
         return compact('key', 'name', 'description', 'state', 'stateLabel', 'detail', 'source', 'sourceLabel') + ['lastTest' => $test, 'testable' => $testable, 'toggle' => $toggle];
     }
 
+    private static function plural(int $n, string $one, string $many): string
+    {
+        return $n.' '.($n === 1 ? $one : $many);
+    }
+
     /** Situação pelo último teste: falhou = erro; passou = ativa; sem teste = não testada. */
     private static function byTest(mixed $lastTest): array
     {
@@ -141,11 +146,11 @@ class IntegrationsOverviewService
         $a = $p['asaas'];
         $lastTest = $this->settings->get('billing.asaas.lastTest');
         [$state, $label, $detail] = match ($a['status']) {
-            'DISCONNECTED' => ['off', 'Desconectado', 'Sem chave: as cobranças da plataforma ficam paradas.'],
+            'DISCONNECTED' => ['off', 'Desconectada', 'Sem chave: as cobranças da plataforma ficam paradas.'],
             'SIMULATED' => ['simulated', 'Modo simulado', 'Sem chave de API: as cobranças são simuladas e nada é cobrado.'],
             'FAILED' => ['error', 'Falhou no último teste', is_array($lastTest) ? ($lastTest['error'] ?? null) : null],
             'INCOMPLETE' => ['partial', 'Configuração incompleta', $a['webhookError'] ?: 'As notificações de pagamento ainda não estão ativas.'],
-            default => ['active', 'Conectado', ($a['environment'] === 'PRODUCTION' ? 'Produção' : 'Sandbox').($a['failed24h'] ? " · {$a['failed24h']} notificação(ões) com falha em 24 h" : '')],
+            default => ['active', 'Conectada', ($a['environment'] === 'PRODUCTION' ? 'Produção' : 'Sandbox').($a['failed24h'] ? ' · '.self::plural($a['failed24h'], 'notificação', 'notificações').' com falha em 24 h' : '')],
         };
         [$source, $sourceLabel] = match ($a['source'] ?? null) {
             'env' => ['env', 'Servidor (ASAAS_API_KEY)'],
@@ -159,7 +164,7 @@ class IntegrationsOverviewService
     private function whatsapp(): array
     {
         $v = app(WhatsAppPlatform::class)->view();
-        [$state, $label] = $v['configured'] ? self::byTest($v['lastTest']) : ['off', 'Não configurado'];
+        [$state, $label] = $v['configured'] ? self::byTest($v['lastTest']) : ['off', 'Não configurada'];
         $release = match ($v['release']) {
             'ALL' => 'Liberado para todos os planos com a função',
             'SELECTED' => 'Liberado para '.count($v['tenants']).(count($v['tenants']) === 1 ? ' escritório' : ' escritórios'),
@@ -182,8 +187,8 @@ class IntegrationsOverviewService
         $accounts = (int) $p['asaasTenants']['accounts'] + (int) $p['efiTenants']['accounts'];
         $errors = (int) $p['asaasTenants']['withError'] + (int) $p['efiTenants']['withError'];
         $expiring = (int) $p['efiTenants']['certificatesExpiring'];
-        [$state, $label] = $accounts === 0 ? ['off', 'Nenhum escritório conectado'] : ($errors > 0 ? ['partial', "{$errors} conta(s) com erro"] : ['active', 'Funcionando']);
-        $detail = "Asaas: {$p['asaasTenants']['accounts']} · Efí: {$p['efiTenants']['accounts']}".($expiring ? " · {$expiring} certificado(s) Efí vencendo em 30 dias" : '');
+        [$state, $label] = $accounts === 0 ? ['off', 'Nenhum escritório conectado'] : ($errors > 0 ? ['partial', self::plural($errors, 'conta', 'contas').' com erro'] : ['active', 'Funcionando']);
+        $detail = "Asaas: {$p['asaasTenants']['accounts']} · Efí: {$p['efiTenants']['accounts']}".($expiring ? ' · '.self::plural($expiring, 'certificado Efí', 'certificados Efí').' vencendo em 30 dias' : '');
 
         return self::item('office-charges', ...self::NAMES['office-charges'], state: $state, stateLabel: $label, detail: $detail, source: 'office', sourceLabel: 'Credenciais de cada escritório', lastTest: null, testable: false, toggle: null);
     }
@@ -196,18 +201,18 @@ class IntegrationsOverviewService
         $s = $p['smtp'];
         $failed = OutboundMessage::admin()->where('status', 'FAILED')->where('createdAt', '>=', Carbon::now()->subDay())->count();
         if (! $s['configured']) {
-            [$state, $label] = ['off', 'Não configurado'];
+            [$state, $label] = ['off', 'Não configurada'];
         } elseif ($s['source'] === 'env') {
-            [$state, $label] = is_array($s['lastTest'] ?? null) && ! ($s['lastTest']['ok'] ?? true) ? ['error', 'Falhou no último teste'] : ['env', 'Definido no servidor'];
+            [$state, $label] = is_array($s['lastTest'] ?? null) && ! ($s['lastTest']['ok'] ?? true) ? ['error', 'Falhou no último teste'] : ['env', 'Definida no servidor'];
         } else {
             [$state, $label] = self::byTest($s['lastTest'] ?? null);
         }
-        $detail = trim(($s['host'] ?? '').($failed ? " · {$failed} envio(s) com falha em 24 h" : ''), ' ·') ?: null;
+        $detail = trim(($s['host'] ?? '').($failed ? ' · '.self::plural($failed, 'envio', 'envios').' com falha em 24 h' : ''), ' ·') ?: null;
         if ($failed && $state === 'active') {
             [$state, $label] = ['partial', 'Envios com falha'];
         }
 
-        return self::item('smtp', ...self::NAMES['smtp'], state: $state, stateLabel: $label, detail: $detail, source: $s['source'] === 'env' ? 'env' : ($s['configured'] ? 'db' : null), sourceLabel: $s['source'] === 'env' ? 'Servidor (SMTP_HOST)' : ($s['configured'] ? 'Painel' : 'Não configurado'), lastTest: $s['lastTest'] ?? null, testable: false, toggle: null);
+        return self::item('smtp', ...self::NAMES['smtp'], state: $state, stateLabel: $label, detail: $detail, source: $s['source'] === 'env' ? 'env' : ($s['configured'] ? 'db' : null), sourceLabel: $s['source'] === 'env' ? 'Servidor (SMTP_HOST)' : ($s['configured'] ? 'Painel' : 'Não configurada'), lastTest: $s['lastTest'] ?? null, testable: false, toggle: null);
     }
 
     private function storage(?array $p): ?array
@@ -219,7 +224,7 @@ class IntegrationsOverviewService
         $lastTest = $this->settings->get(StorageService::STORAGE_SETTING_KEY.'.lastTest');
         [$state, $label] = self::byTest($lastTest);
         if ($state === 'untested' && $s['source'] === 'env') {
-            [$state, $label] = ['env', 'Definido no servidor'];
+            [$state, $label] = ['env', 'Definida no servidor'];
         }
         $copy = is_array($s['copy'] ?? null) && in_array($s['copy']['status'] ?? null, ['QUEUED', 'RUNNING'], true) ? ' · cópia em andamento' : '';
 
@@ -233,17 +238,17 @@ class IntegrationsOverviewService
         }
         $g = $p['google'];
         if (! $g['source']) {
-            [$state, $label] = ['off', 'Não configurado'];
+            [$state, $label] = ['off', 'Não configurada'];
         } elseif (! $g['enabled']) {
-            [$state, $label] = ['off', 'Desligado'];
+            [$state, $label] = ['off', 'Desligada'];
         } else {
             [$state, $label] = self::byTest($g['lastTest'] ?? null);
             if ($state === 'untested' && $g['source'] === 'env') {
-                [$state, $label] = ['env', 'Definido no servidor'];
+                [$state, $label] = ['env', 'Definida no servidor'];
             }
         }
 
-        return self::item('google', ...self::NAMES['google'], state: $state, stateLabel: $label, detail: $g['clientId'] ? 'Client ID '.mb_strimwidth((string) $g['clientId'], 0, 24, '…') : null, source: $g['source'], sourceLabel: $g['source'] === 'env' ? 'Servidor (GOOGLE_CLIENT_ID)' : ($g['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $g['lastTest'] ?? null, testable: (bool) $g['source'], toggle: $g['source'] === 'db' ? ['enabled' => (bool) $g['enabled']] : null);
+        return self::item('google', ...self::NAMES['google'], state: $state, stateLabel: $label, detail: $g['clientId'] ? 'Client ID '.mb_strimwidth((string) $g['clientId'], 0, 24, '…') : null, source: $g['source'], sourceLabel: $g['source'] === 'env' ? 'Servidor (GOOGLE_CLIENT_ID)' : ($g['source'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $g['lastTest'] ?? null, testable: (bool) $g['source'], toggle: $g['source'] === 'db' ? ['enabled' => (bool) $g['enabled']] : null);
     }
 
     private function googleDrive(): array
@@ -261,7 +266,7 @@ class IntegrationsOverviewService
 
     private function chatgpt(): array
     {
-        return self::personal('chatgpt', app(ChatgptPlatform::class)->view(), 'CHATGPT_CLIENT_ID');
+        return self::personal('chatgpt', app(ChatgptPlatform::class)->view(), 'CHATGPT_CLIENT_ID', toggle: false);
     }
 
     /**
@@ -269,21 +274,21 @@ class IntegrationsOverviewService
      *
      * @param  array<string, mixed>  $v
      */
-    private static function personal(string $key, array $v, string $env): array
+    private static function personal(string $key, array $v, string $env, bool $toggle = true): array
     {
         [$state, $label] = match (true) {
-            ! $v['source'] => ['off', 'Não configurado'],
-            ! $v['enabled'] => ['off', 'Desligado'],
+            ! $v['source'] => ['off', 'Não configurada'],
+            ! $v['enabled'] => ['off', 'Desligada'],
             ! $v['active'] => ['error', 'Confira as credenciais'],
             default => self::byTest($v['lastTest']),
         };
         if ($state === 'untested' && $v['source'] === 'env') {
-            [$state, $label] = ['env', 'Definido no servidor'];
+            [$state, $label] = ['env', 'Definida no servidor'];
         }
         $n = $v['connections']['active'];
 
         return self::item($key, ...self::NAMES[$key], state: $state, stateLabel: $label, detail: $n.($n === 1 ? ' pessoa conectada' : ' pessoas conectadas').($v['connections']['reconnect'] ? " · {$v['connections']['reconnect']} para reconectar" : ''),
-            source: $v['source'], sourceLabel: $v['source'] === 'env' ? "Servidor ($env)" : ($v['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $v['lastTest'], testable: (bool) $v['source'], toggle: $v['source'] === 'db' ? ['enabled' => (bool) $v['enabled']] : null);
+            source: $v['source'], sourceLabel: $v['source'] === 'env' ? "Servidor ($env)" : ($v['source'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $v['lastTest'], testable: (bool) $v['source'], toggle: $toggle && $v['source'] === 'db' ? ['enabled' => (bool) $v['enabled']] : null);
     }
 
     private function odsign(?array $p): ?array
@@ -293,19 +298,19 @@ class IntegrationsOverviewService
         }
         $o = $p['odsign'];
         if (! $o['source']) {
-            [$state, $label] = ['off', 'Não configurado'];
+            [$state, $label] = ['off', 'Não configurada'];
         } elseif (! $o['active']) {
             [$state, $label] = ['error', 'Confira as credenciais'];
         } else {
             [$state, $label] = self::byTest($o['lastTest'] ?? null);
             if ($state === 'untested' && $o['source'] === 'env') {
-                [$state, $label] = ['env', 'Definido no servidor'];
+                [$state, $label] = ['env', 'Definida no servidor'];
             }
         }
         $events = $o['events']['failed24h'] > 0 ? " · {$o['events']['failed24h']} eventos com falha em 24 h" : '';
         $detail = $o['connections']['active'].' '.($o['connections']['active'] === 1 ? 'escritório conectado' : 'escritórios conectados').($o['connections']['reconnect'] ? " · {$o['connections']['reconnect']} para reconectar" : '').$events;
 
-        return self::item('odsign', ...self::NAMES['odsign'], state: $state, stateLabel: $label, detail: $detail, source: $o['source'], sourceLabel: $o['source'] === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : ($o['source'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $o['lastTest'] ?? null, testable: (bool) $o['source'], toggle: null);
+        return self::item('odsign', ...self::NAMES['odsign'], state: $state, stateLabel: $label, detail: $detail, source: $o['source'], sourceLabel: $o['source'] === 'env' ? 'Servidor (ODSIGN_OAUTH_CLIENT_ID)' : ($o['source'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $o['lastTest'] ?? null, testable: (bool) $o['source'], toggle: null);
     }
 
     private function courts(): array
@@ -316,7 +321,7 @@ class IntegrationsOverviewService
         $working = $count(['WORKING']);
         $attention = $count(['UNSTABLE', 'ERROR']);
         $total = count($courts);
-        [$state, $label] = $total === 0 || $working + $attention === 0 ? ['off', 'Nenhuma fonte ativa'] : ($attention > 0 ? ['partial', "{$attention} fonte(s) precisam de atenção"] : ['active', 'Funcionando']);
+        [$state, $label] = $total === 0 || $working + $attention === 0 ? ['off', 'Nenhuma fonte ativa'] : ($attention > 0 ? ['partial', self::plural($attention, 'fonte precisa', 'fontes precisam').' de atenção'] : ['active', 'Funcionando']);
 
         return self::item('courts', ...self::NAMES['courts'], state: $state, stateLabel: $label, detail: "{$working} de {$total} tribunais funcionando", source: 'db', sourceLabel: 'Painel (API de buscas)', lastTest: null, testable: false, toggle: null);
     }
@@ -327,7 +332,7 @@ class IntegrationsOverviewService
         $limit = Carbon::now()->startOfMonth()->subMonths(3);
         $stale = array_filter($rows, static fn ($r) => empty($r['coveredThrough']) || Carbon::parse($r['coveredThrough'])->lt($limit));
         $total = count($rows);
-        [$state, $label] = $total === 0 ? ['off', 'Sem índices cadastrados'] : ($stale ? ['partial', count($stale).' índice(s) desatualizado(s)'] : ['active', 'Atualizados']);
+        [$state, $label] = $total === 0 ? ['off', 'Sem índices cadastrados'] : ($stale ? ['partial', self::plural(count($stale), 'índice desatualizado', 'índices desatualizados')] : ['active', 'Atualizados']);
 
         return self::item('indices', ...self::NAMES['indices'], state: $state, stateLabel: $label, detail: "{$total} índices", source: 'default', sourceLabel: 'Fontes públicas', lastTest: null, testable: false, toggle: null);
     }
@@ -355,7 +360,7 @@ class IntegrationsOverviewService
             [$state, $label] = self::byTest($v['lastTest']);
         }
         $usage = $v['usage'];
-        $detail = "{$usage['computed24h']} cálculo(s) em 24 h".($usage['failed24h'] ? " · {$usage['failed24h']} com falha" : '').($usage['queued'] ? " · {$usage['queued']} na fila" : '');
+        $detail = self::plural($usage['computed24h'], 'cálculo', 'cálculos').' em 24 h'.($usage['failed24h'] ? " · {$usage['failed24h']} com falha" : '').($usage['queued'] ? " · {$usage['queued']} na fila" : '');
 
         return self::item('fabrica-calculos', ...self::NAMES['fabrica-calculos'], state: $state, stateLabel: $label, detail: $detail, source: $v['source'], sourceLabel: $v['source'] === 'env' ? 'Servidor (FABRICA_CALCULOS_API_KEY)' : ($v['source'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $v['lastTest'], testable: (bool) $v['source'], toggle: null);
     }
@@ -364,14 +369,14 @@ class IntegrationsOverviewService
     {
         $g = app(GitHubSettingsService::class)->github();
         if (! $g['configured']) {
-            [$state, $label] = ['off', 'Não configurado'];
+            [$state, $label] = ['off', 'Não configurada'];
         } elseif (! $g['enabled']) {
-            [$state, $label] = ['off', 'Desligado'];
+            [$state, $label] = ['off', 'Desligada'];
         } else {
             [$state, $label] = self::byTest($g['lastTest']);
         }
         $repo = is_array($g['repository']) ? $g['repository'] : null;
 
-        return self::item('github', ...self::NAMES['github'], state: $state, stateLabel: $label, detail: $repo ? trim(($repo['branch'] ?? '').(isset($repo['pending']) && $repo['pending'] ? " · {$repo['pending']} alteração(ões) pendente(s)" : '')) : null, source: $g['tokenSource'], sourceLabel: $g['tokenSource'] === 'env' ? 'Servidor (GITHUB_TOKEN)' : ($g['tokenSource'] === 'db' ? 'Painel' : 'Não configurado'), lastTest: $g['lastTest'], testable: $g['configured'], toggle: $g['configured'] ? ['enabled' => $g['enabled']] : null);
+        return self::item('github', ...self::NAMES['github'], state: $state, stateLabel: $label, detail: $repo ? trim(($repo['branch'] ?? '').(isset($repo['pending']) && $repo['pending'] ? ' · '.self::plural($repo['pending'], 'alteração pendente', 'alterações pendentes') : '')) : null, source: $g['tokenSource'], sourceLabel: $g['tokenSource'] === 'env' ? 'Servidor (GITHUB_TOKEN)' : ($g['tokenSource'] === 'db' ? 'Painel' : 'Não configurada'), lastTest: $g['lastTest'], testable: $g['configured'], toggle: $g['configured'] ? ['enabled' => $g['enabled']] : null);
     }
 }

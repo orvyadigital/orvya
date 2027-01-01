@@ -26,7 +26,7 @@ export interface Me {
     platformRole: 'NONE' | 'SUPPORT' | 'SUPER_ADMIN';
     platformAreas: PlatformArea[];
     isPrimarySuperAdmin: boolean;
-    /** A CLI do servidor, ligada por pessoa em Configurações › Equipe (docs/modulos/cli.md). */
+    /** A CLI do servidor, ligada por pessoa em Geral › Equipe (docs/modulos/cli.md). */
     cliAccess?: boolean;
     hasPhoto: boolean;
     /** Conta com senha própria (contas criadas só com o Google, a Apple ou a Microsoft não têm). */

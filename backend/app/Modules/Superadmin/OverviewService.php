@@ -20,12 +20,8 @@ use App\Models\OutboundMessage;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\PlatformMetricSnapshot;
-use App\Models\ReconciliationItem;
-use App\Models\Subscription;
 use App\Models\Tenant;
-use App\Models\TenantExport;
 use App\Models\User;
-use App\Models\WebhookEvent;
 use App\Modules\Asaas\AsaasService;
 use App\Modules\Subscription\BillingUtil;
 use App\Modules\Subscription\MetricsService;
@@ -41,6 +37,8 @@ class OverviewService
     private const LIMIT_KEYS = ['maxUsers', 'monitoredLawsuits', 'publicationNames', 'whatsappNumbers'];
 
     private const PAID = ['CONFIRMED', 'RECEIVED', 'RECEIVED_IN_CASH'];
+
+    private const CACHE_KEY = 'sa:dashboard';
 
     public function __construct(
         private JobsService $jobs,
@@ -120,28 +118,20 @@ class OverviewService
         return ['mode' => $this->asaas()->platformConfig()['mode']];
     }
 
-    /** Painel de quem não tem acesso total: indicadores das próprias áreas, serviços e integrações que pode ver. */
+    private function board(): BoardService
+    {
+        return app(BoardService::class);
+    }
+
+    /** Painel de quem não tem acesso total: indicadores e pendências das próprias áreas, serviços e integrações que pode ver. */
     private function scopedDashboard(array $access): array
     {
-        $cards = [];
-        if (Permissions::hasPlatformArea($access, 'CLIENTS')) {
-            $cards[] = ['label' => 'Escritórios ativos', 'value' => Tenant::admin()->whereNull('deletedAt')->whereIn('status', ['ACTIVE', 'PAST_DUE'])->count(), 'link' => '/superadmin/accounts?status=ACTIVE'];
-            $cards[] = ['label' => 'Avaliações terminando em 7 dias', 'value' => Tenant::admin()->whereNull('deletedAt')->where('status', 'TRIAL')->where('trialEndsAt', '>=', Carbon::now())->where('trialEndsAt', '<=', Carbon::now()->addDays(7))->count(), 'link' => '/superadmin/accounts?status=trialExpiring'];
-        }
-        if (Permissions::hasPlatformArea($access, 'BILLING')) {
-            $overdue = (float) PlatformInvoice::admin()->where('status', 'OVERDUE')->sum('value');
-            $cards[] = ['label' => 'Pagamentos vencidos', 'value' => 'R$ '.str_replace('.', ',', number_format($overdue, 2, '.', '')), 'link' => '/superadmin/billing?status=OVERDUE'];
-            $cards[] = ['label' => 'Contratações aguardando pagamento ou emissão', 'value' => Subscription::admin()->where('status', 'PENDING_PAYMENT')->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))->count(), 'link' => '/superadmin/billing?tab=subscriptions&status=PENDING_PAYMENT'];
-        }
-        $out = ['scoped' => true, 'cards' => $cards, 'version' => $this->version(), 'maintenance' => $this->maintenance()];
-        if (Permissions::hasPlatformArea($access, 'OPERATIONS')) {
-            $out['services'] = $this->services();
-        }
-        if (Permissions::hasPlatformArea($access, 'PLATFORM') || Permissions::hasPlatformArea($access, 'OPERATIONS')) {
-            $out['integrations'] = $this->integrationStatuses();
-        }
+        $operations = Permissions::hasPlatformArea($access, 'OPERATIONS');
+        $integrations = $operations || Permissions::hasPlatformArea($access, 'PLATFORM') ? $this->integrationStatuses() : null;
 
-        return $out;
+        return ['scoped' => true, 'cards' => $this->board()->cards($access), 'pending' => $this->board()->pending($access, $integrations ?? []), 'version' => $this->version(), 'maintenance' => $this->maintenance()]
+            + ($operations ? ['services' => $this->services()] : [])
+            + ($integrations === null ? [] : ['integrations' => $integrations]);
     }
 
     private static function attempt(callable $fn, mixed $fallback): mixed
@@ -153,6 +143,12 @@ class OverviewService
         }
     }
 
+    /** Uma ação do painel mudou os números: a próxima leitura já os traz. */
+    public static function forgetDashboard(): void
+    {
+        self::attempt(static fn () => Redis::connection()->del(self::CACHE_KEY), null);
+    }
+
     public function dashboard(): array
     {
         $ctx = Ctx::get();
@@ -160,7 +156,7 @@ class OverviewService
         if (! Permissions::hasFullPlatformAccess($access)) {
             return $this->scopedDashboard($access);
         }
-        $cacheKey = 'sa:dashboard';
+        $cacheKey = self::CACHE_KEY;
         $cached = self::attempt(static fn () => Redis::connection()->get($cacheKey), null);
         if ($cached) {
             return json_decode($cached, true);
@@ -191,25 +187,8 @@ class OverviewService
             $code = $r->subscription->plan->code;
             $byPlan[$code] = BillingUtil::round2(($byPlan[$code] ?? 0) + (float) $r->value);
         }
-        $failedWebhooks = WebhookEvent::admin()->where('status', 'FAILED')->count();
-        $openRecon = ReconciliationItem::admin()->where('status', 'OPEN')->count();
-        $jobCounts = self::attempt(fn () => $this->jobs->counts(), ['failed' => 0]);
-        $smtp = $this->mail->smtpSettings();
-        $pendingExports = TenantExport::admin()->whereIn('status', ['QUEUED', 'RUNNING'])->count();
-        $purgeSoon = Tenant::admin()->whereNotNull('deletedAt')->whereNull('purgedAt')->count();
         $recent = AuditLog::admin()->whereIn('actorRole', ['SUPER_ADMIN', 'SUPPORT'])->orderBy('createdAt', 'desc')->limit(10)->get();
-        $failedMail = OutboundMessage::admin()->where('channel', 'EMAIL')->where('status', 'FAILED')->count();
         $integrations = $this->integrationStatuses();
-        $integrationErrors = array_values(array_filter($integrations, static fn ($i) => $i['status'] === 'error'));
-        $pending = array_values(array_filter(array_merge([
-            ['kind' => 'webhooks', 'label' => 'Notificações de pagamento com falha', 'count' => $failedWebhooks, 'link' => '/superadmin/billing?tab=reconciliation&section=webhooks&status=FAILED'],
-            ['kind' => 'reconciliation', 'label' => 'Diferenças em aberto na conferência com o provedor', 'count' => $openRecon, 'link' => '/superadmin/billing?tab=reconciliation&section=items'],
-            ['kind' => 'jobs', 'label' => 'Tarefas em segundo plano com falha', 'count' => (int) ($jobCounts['failed'] ?? 0), 'link' => '/superadmin', 'action' => 'retryFailedJobs'],
-            ['kind' => 'mail', 'label' => 'E-mails que não foram entregues', 'count' => $failedMail, 'link' => '/superadmin/integrations/smtp'],
-            ['kind' => 'exports', 'label' => 'Exportações em andamento', 'count' => $pendingExports, 'link' => '/superadmin/accounts?status=deleted'],
-            ['kind' => 'purge', 'label' => 'Escritórios aguardando exclusão definitiva', 'count' => $purgeSoon, 'link' => '/superadmin/accounts?status=deleted'],
-            ['kind' => 'integrations', 'label' => 'Integrações com erro no último teste', 'count' => count($integrationErrors), 'link' => '/superadmin/integrations'],
-        ], $smtp ? [] : [['kind' => 'smtp', 'label' => 'E-mail não configurado: convites e redefinições de senha não serão enviados', 'count' => 1, 'link' => '/superadmin/integrations/smtp']]), static fn ($p) => $p['count'] > 0));
         $pastDueAndSusp = $c('PAST_DUE') + $c('SUSPENDED');
         $current = $bm['current'];
         $result = [
@@ -235,13 +214,14 @@ class OverviewService
                 'canceledThisMonth' => Tenant::admin()->where('canceledAt', '>=', $monthStart)->count(),
                 'revenueByPlan' => array_map(static fn ($plan, $value) => ['plan' => $plan, 'value' => $value], array_keys($byPlan), array_values($byPlan)),
             ],
-            'pending' => $pending,
+            'cards' => $this->board()->cards($access),
+            'pending' => $this->board()->pending($access, $integrations),
             'services' => $this->services(),
             'integrations' => $integrations,
             'version' => $this->version(),
             'maintenance' => $this->maintenance(),
             'recentAudit' => SuperadminUtil::auditItems($recent),
-            'smtpConfigured' => (bool) $smtp,
+            'smtpConfigured' => (bool) $this->mail->smtpSettings(),
             'billingMode' => $this->asaas()->platformConfig()['mode'],
         ];
         self::attempt(static fn () => Redis::connection()->setex($cacheKey, 30, json_encode($result, JSON_UNESCAPED_UNICODE)), null);
@@ -481,15 +461,18 @@ class OverviewService
         $engine = self::attempt(static fn () => Http::timeout(3)->get(rtrim((string) config('orvya.engine.url'), '/').'/health')->successful(), false);
         $ago = static fn (int $ts) => $ts ? Carbon::createFromTimestamp($ts)->locale('pt_BR')->diffForHumans() : null;
 
+        // Nome, ordem e jeito de dizer iguais aos do ODSign: o console mostra os dois lado a lado (docs/modulos/console-odsign.md).
         return [
-            ['key' => 'api', 'label' => 'Aplicativo e API', 'status' => 'ok', 'detail' => 'Respondendo', 'link' => null],
-            ['key' => 'database', 'label' => 'Banco de dados', 'status' => $ping(static fn () => $db->select('SELECT 1')) ? 'ok' : 'error', 'detail' => 'PostgreSQL com isolamento por escritório', 'link' => null],
-            ['key' => 'redis', 'label' => 'Filas e cache (Redis)', 'status' => $ping(static fn () => Redis::connection()->ping()) ? 'ok' : 'error', 'detail' => 'Sessões de fila, agendamentos e tempo real', 'link' => null],
-            ['key' => 'worker', 'label' => 'Tarefas em segundo plano', 'status' => $workers === 0 ? 'error' : ($failed > 0 ? 'warning' : 'ok'), 'detail' => ($workers === null ? 'Workers sem sinal' : "$workers worker(s) ativo(s)")." · $waiting na fila · $failed com falha", 'link' => null],
-            ['key' => 'scheduler', 'label' => 'Agendamentos', 'status' => $lastCron && time() - $lastCron < 300 ? 'ok' : 'error', 'detail' => $lastCron ? 'Último agendamento '.$ago($lastCron) : 'Nenhum agendamento registrado', 'link' => null],
-            ['key' => 'storage', 'label' => 'Armazenamento de arquivos', 'status' => $storage ? 'ok' : 'error', 'detail' => ($this->storage->target()['source'] ?? '') === 'settings' ? 'Amazon S3 (configurado no painel)' : 'MinIO da instalação', 'link' => '/superadmin/integrations/storage'],
-            ['key' => 'mail', 'label' => 'Envio de e-mails', 'status' => ! $smtp ? 'off' : ($failedMail > 0 ? 'warning' : 'ok'), 'detail' => ! $smtp ? 'Não configurado' : (($smtp['source'] ?? '') === 'env' ? 'Servidor definido no .env' : 'Servidor definido no painel').($failedMail ? " · $failedMail com falha" : ''), 'link' => '/superadmin/integrations/smtp'],
-            ['key' => 'engine', 'label' => 'Documentos e conectores judiciais', 'status' => $engine ? 'ok' : 'error', 'detail' => $engine ? 'Serviço de documentos e consultas respondendo' : 'Serviço de documentos e consultas sem resposta', 'link' => null],
+            $this->maintenance()['enabled']
+                ? ['key' => 'api', 'label' => 'Aplicativo', 'status' => 'warning', 'detail' => 'Em manutenção', 'link' => '/superadmin/settings?tab=maintenance']
+                : ['key' => 'api', 'label' => 'Aplicativo', 'status' => 'ok', 'detail' => 'Respondendo', 'link' => null],
+            ['key' => 'database', 'label' => 'Banco de dados', 'status' => $ping(static fn () => $db->select('SELECT 1')) ? 'ok' : 'error', 'detail' => 'PostgreSQL', 'link' => null],
+            ['key' => 'redis', 'label' => 'Cache', 'status' => $ping(static fn () => Redis::connection()->ping()) ? 'ok' : 'error', 'detail' => 'Redis', 'link' => null],
+            ['key' => 'worker', 'label' => 'Filas', 'status' => $workers === 0 ? 'error' : ($failed > 0 ? 'warning' : 'ok'), 'detail' => ($workers === null ? 'Processos sem sinal' : $workers.' '.($workers === 1 ? 'processo ativo' : 'processos ativos'))." · $waiting na fila · $failed com falha", 'link' => null],
+            ['key' => 'scheduler', 'label' => 'Agendador', 'status' => $lastCron && time() - $lastCron < 300 ? 'ok' : 'error', 'detail' => $lastCron ? 'Último agendamento '.$ago($lastCron) : 'Nenhum agendamento registrado', 'link' => null],
+            ['key' => 'storage', 'label' => 'Armazenamento', 'status' => $storage ? 'ok' : 'error', 'detail' => ($this->storage->target()['source'] ?? '') === 'settings' ? 'Amazon S3 (configurado no painel)' : 'MinIO da instalação', 'link' => '/superadmin/integrations/storage'],
+            ['key' => 'mail', 'label' => 'E-mail', 'status' => ! $smtp ? 'off' : ($failedMail > 0 ? 'warning' : 'ok'), 'detail' => ! $smtp ? 'Não configurado' : (($smtp['source'] ?? '') === 'env' ? 'Servidor definido no .env' : 'Servidor definido no painel').($failedMail ? " · $failedMail com falha" : ''), 'link' => '/superadmin/integrations/smtp'],
+            ['key' => 'engine', 'label' => 'Documentos', 'status' => $engine ? 'ok' : 'error', 'detail' => $engine ? 'Serviço de documentos e consultas respondendo' : 'Serviço de documentos e consultas sem resposta', 'link' => null],
         ];
     }
 

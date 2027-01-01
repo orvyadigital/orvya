@@ -198,7 +198,7 @@ export function SubscriptionsTab() {
             },
             {
               key: 'status',
-              header: 'Status',
+              header: 'Situação',
               width: 120,
               render: (r) => (
                 <StatusBadge

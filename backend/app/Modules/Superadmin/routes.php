@@ -111,13 +111,16 @@ Route::prefix('superadmin')->group(function () {
     Route::get('audit-logs/stats', [P::class, 'auditStats']);
     Route::get('audit-logs/export.csv', [P::class, 'auditCsv']);
     Route::get('audit-logs/{id}', [P::class, 'auditLog']);
-    // Tarefas com falha: reenfileiradas a partir das pendências do Painel.
+    // Tarefas com falha: todas de volta à fila, a partir das pendências do Painel.
     Route::post('system/queues/{name}/retry-failed', [P::class, 'retry']);
-    // Sistema no Painel (área Operação): uso do servidor, ações, erros, troca de versão e detalhes da VPS.
+    // Sistema (área Operação): uso do servidor, ações, erros, tarefas com falha, troca de versão e detalhes da VPS.
     Route::get('system', [S::class, 'panel']);
     Route::get('system/resources', [S::class, 'resources']);
     Route::post('system/actions/{action}', [S::class, 'action']);
     Route::delete('system/errors', [S::class, 'clearErrors']);
+    Route::get('system/failed-jobs', [S::class, 'failedJobs']);
+    Route::post('system/failed-jobs/{id}/retry', [S::class, 'retryJob']);
+    Route::delete('system/failed-jobs/{id}', [S::class, 'discardJob']);
     Route::post('system/releases', [S::class, 'release']);
     Route::get('system/releases/status', [S::class, 'releaseStatus']);
     Route::put('system/releases/notes', [S::class, 'saveReleaseNotes']);
