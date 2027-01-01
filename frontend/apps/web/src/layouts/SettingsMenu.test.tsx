@@ -17,7 +17,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('o título abre um grupo por vez, e as partes que têm seções abrem as delas ao lado', async () => {
+it('cada grupo abre os itens dele ao lado, e as partes que têm seções abrem também as delas', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({} as never);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -33,15 +33,21 @@ it('o título abre um grupo por vez, e as partes que têm seções abrem as dela
       </FeedbackProvider>
     </QueryClientProvider>,
   );
-  // Começa pelo grupo da página aberta.
-  expect(screen.getByRole('menuitem', { name: 'Conta' }).getAttribute('aria-expanded')).toBe('true');
-  expect(screen.queryByRole('menuitem', { name: 'Meu perfil' })).toBeNull();
-  const office = screen.getByRole('menuitem', { name: 'Escritório' });
+  // Só os grupos à vista, com o da página aberta marcado.
+  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+    'Suas preferências',
+    'Conta',
+    'Ferramentas',
+    'Modelos e cadastros',
+  ]);
+  const account = screen.getByRole('menuitem', { name: 'Conta' });
+  expect(account.getAttribute('data-active')).toBe('true');
+  fireEvent.click(account);
+  const office = await screen.findByRole('menuitem', { name: 'Escritório' });
   expect(office.getAttribute('href')).toBe('/app/config/office');
   expect(office.getAttribute('aria-current')).toBe('page');
   fireEvent.click(screen.getByRole('menuitem', { name: 'Modelos e cadastros' }));
-  expect(screen.queryByRole('menuitem', { name: 'Escritório' })).toBeNull();
-  const tables = screen.getByRole('menuitem', { name: 'Tabelas' });
+  const tables = await screen.findByRole('menuitem', { name: 'Tabelas' });
   expect(tables.getAttribute('aria-haspopup')).toBe('menu');
   fireEvent.click(tables);
   const deadlines = await screen.findByRole('menuitem', { name: 'Prazos' });
