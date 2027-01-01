@@ -2,7 +2,7 @@
   position: fixed;
   z-index: 39;
   inset-inline: 0;
-  top: var(--menu-top, calc(var(--shell-header-h, 0px) + var(--shell-top-offset, 0px)));
+  top: var(--menu-top, 0px);
   bottom: 0;
   overflow: clip;
   pointer-events: none;

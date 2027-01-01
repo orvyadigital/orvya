@@ -280,8 +280,7 @@ test('busca, filtro, erro recuperável e navegação móvel com teclado', async 
   await page.setViewportSize({ width: 390, height: 844 });
   const menu = page.getByRole('button', { name: 'Abrir menu' });
   await menu.click();
-  const close = page.getByRole('button', { name: 'Fechar menu' });
-  await expect(close).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Menu principal', exact: true })).toBeVisible();
   await expect.poll(() => page.getByRole('dialog').evaluate((drawer) => drawer.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();

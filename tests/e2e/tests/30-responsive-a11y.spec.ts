@@ -10,12 +10,13 @@ const VIEWPORTS = [
   { width: 768, height: 1024 },
 ];
 
-async function expectDrawer(page: Page, navName: string) {
+/** A partir de 768 px o menu fica fixo; no celular, abre numa gaveta. */
+async function expectMenu(page: Page, navName: string, width: number) {
   const nav = page.getByRole('navigation', { name: navName });
-  const burger = page.getByRole('button', { name: 'Abrir menu' });
-  await expect(burger).toBeVisible();
-  await expect(nav).not.toBeInViewport({ ratio: 0.5 });
-  await burger.click();
+  if (width < 768) {
+    await expect(nav).toHaveCount(0);
+    await page.getByRole('button', { name: 'Abrir menu' }).click();
+  }
   await expect(nav).toBeInViewport({ ratio: 0.5 });
   await expectNoHScroll(page);
 }
@@ -32,13 +33,13 @@ for (const vp of VIEWPORTS) {
       await ctx.close();
     });
 
-    test(`Área de trabalho: sem rolagem horizontal e menu vira drawer (${vp.width}px)`, async ({ browser }) => {
+    test(`Área de trabalho: sem rolagem horizontal e com o menu à mão (${vp.width}px)`, async ({ browser }) => {
       const s = await as(browser, U.silva, undefined, { viewport: vp });
       await s.page.goto('/app/workspace');
       await expect(s.page.getByRole('banner')).toBeVisible();
       await s.page.waitForLoadState('networkidle');
       await expectNoHScroll(s.page);
-      await expectDrawer(s.page, 'Menu principal');
+      await expectMenu(s.page, 'Menu principal', vp.width);
       await s.ctx.close();
     });
 

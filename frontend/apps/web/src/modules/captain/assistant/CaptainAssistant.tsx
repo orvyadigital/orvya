@@ -437,9 +437,9 @@ export function CaptainSideDock() {
       aria-label={ia}
       data-resizing={resizing ? '' : undefined}
       style={{ '--captain-side-w': `${width}px` } as CSSProperties}
-      className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] w-(--captain-side-w) shrink-0 self-start border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
+      className="captain-breeze-dock sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] z-30 h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset))] w-(--captain-side-w) shrink-0 self-start border-t border-r border-border max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:w-auto max-md:border-r-0"
     >
-      <Host className="h-full bg-background" />
+      <Host className="h-full overflow-clip bg-background md:rounded-bl-(--rhea-radius-2xl)" />
       <EdgeResizer
         store={sideWidth}
         label={`Largura do ${ia}`}
@@ -584,7 +584,7 @@ export function CaptainFullHost() {
   return (
     <div
       data-full-bleed
-      className="h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] min-h-[480px] bg-background"
+      className="h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset))] min-h-[480px] border-t border-border bg-background"
     >
       <Host className="h-full bg-background" />
     </div>

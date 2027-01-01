@@ -85,7 +85,7 @@ test('F-19 nome, preferências de notificação (respeitadas), sessões e troca 
   await page.locator('#p-name').fill(newName);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await toast(page, 'Perfil atualizado.');
-  await expect(page.getByRole('banner').getByRole('button', { name: newName, exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Menu principal', exact: true }).getByRole('button', { name: newName, exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator('#p-name')).toHaveValue(newName);
 

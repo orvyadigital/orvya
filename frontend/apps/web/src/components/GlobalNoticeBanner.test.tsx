@@ -24,7 +24,7 @@ const notice = (id: string, patch = {}): PlatformNotice => ({
 });
 function Host() {
   const global = useGlobalNotice();
-  // A medida que o cabeçalho desce (`topOffset` do shell): a variável da faixa ou nada.
+  // A medida que o cabeçalho desce (`noticeHeight` do shell): a variável da faixa ou nada.
   return (
     <div data-testid="host" data-offset={global.height}>
       {global.banner}

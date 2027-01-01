@@ -419,12 +419,7 @@ for (const width of [390, 1366]) {
     await expect(modal).not.toBeVisible();
     await expect(page).not.toHaveURL(/activity=/);
     const banner = page.getByRole('banner');
-    if (width < 768) {
-      await banner.getByRole('button', { name: me.user.name, exact: true }).click();
-      await page.getByRole('menuitem', { name: 'Adicionar', exact: true }).press('ArrowRight');
-    } else {
-      await banner.getByRole('button', { name: 'Adicionar', exact: true }).click();
-    }
+    await banner.getByRole('button', { name: 'Adicionar', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Tarefa', exact: true }).click();
     const create = page.getByRole('dialog', { name: 'Adicionar tarefa', exact: true });
     await expectNoDividers(create);

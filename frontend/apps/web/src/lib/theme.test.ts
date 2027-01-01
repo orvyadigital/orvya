@@ -1,14 +1,12 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ThemeToggle } from './ThemeToggle';
-import { DARK_MODE_ENABLED, initializeAppTheme, setAppTheme, syncAppThemeRoute } from '@/lib/theme';
+import { DARK_MODE_ENABLED, initializeAppTheme, setAppTheme, syncAppThemeRoute } from './theme';
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/app/workspace');
 });
 
 afterEach(() => {
-  cleanup();
   vi.restoreAllMocks();
   localStorage.removeItem('orvya.theme');
   initializeAppTheme();
@@ -16,12 +14,8 @@ afterEach(() => {
 
 const isDark = () => document.documentElement.classList.contains('dark');
 
-it('não mostra o alternador enquanto o modo escuro está desligado', () => {
+it('o modo escuro está desligado', () => {
   expect(DARK_MODE_ENABLED).toBe(false);
-  initializeAppTheme();
-  const { container } = render(<ThemeToggle />);
-  expect(screen.queryByRole('switch', { name: 'Modo escuro' })).toBeNull();
-  expect(container.innerHTML).toBe('');
 });
 
 it('padroniza o tema claro mesmo com a preferência escura salva, sem apagá-la', () => {

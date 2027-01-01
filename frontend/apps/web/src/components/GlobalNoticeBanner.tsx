@@ -115,7 +115,7 @@ export function useGlobalNotice() {
   return {
     height: notice ? NOTICE_BANNER_HEIGHT : '0px',
     banner: notice ? (
-      <div className="fixed inset-x-0 top-0 z-40 lg:left-(--sidebar-width)">
+      <div className="fixed inset-x-0 top-0 z-40">
         <NoticeBanner
           notice={notice}
           dismissing={dismiss.isPending}

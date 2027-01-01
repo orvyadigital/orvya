@@ -1,76 +1,55 @@
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/assistant/CaptainAssistant';
-import { CaptainLauncher } from '@/modules/captain/CaptainLauncher';
-import { sessionContext } from '@/lib/sessionContext';
-import { siteUrl } from '@/lib/siteLinks';
-import { RecoveryBoundary } from '@/components/RecoveryBoundary';
-import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  BellIcon,
-  BookOpen,
-  BriefcaseIcon,
-  CheckIcon,
-  CreditCardIcon,
-  SearchIcon,
-  SupportIcon,
-  LogOutIcon,
-  PlusIcon,
-  ShieldIcon,
-  UserIcon,
-} from '@orvya/ui/icons';
+import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES } from '@orvya/shared';
 import {
   Banner,
   Button,
-  COMPACT_HEADER_LOGO_WIDTH,
   CORNER_COUNTER,
   Counter,
-  Icon,
-  CircleIconButton,
-  HEADER_LOGO_OFFSET,
-  Logo,
-  LogoSymbol,
-  PageLoading,
   draftRegistry,
+  Icon,
+  IconButton,
+  PageLoading,
   useConfirm,
   useToast,
+  useToastPosition,
 } from '@orvya/ui';
-import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
+import { BellIcon, PlusIcon, SearchIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
-import { ACTIVITY_TYPE_LABEL, ACTIVITY_TYPES } from '@orvya/shared';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
-import { useSidebar, SidebarInset } from '@orvya/ui/shadcn/sidebar';
-import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
-import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
-import { NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
-import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
-import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
-import { Separator } from '@orvya/ui/shadcn/separator';
-import { NavigationBack } from '@/components/NavigationBack';
-import { api, errorMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
-import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
+import { SidebarTrigger, useSidebar } from '@orvya/ui/shadcn/sidebar';
 import { useQuickAdd } from '@/app/quickAdd';
 import { useAmbientQuickAdd } from '@/app/quickAddContext';
-import { ShellMenuTrigger, ShellProvider } from './ShellSidebar';
-import { ShellProfileButton, useShellSignOut } from './ShellUser';
-import { OfficeNotices, TrialHeaderNotice } from './PlanCard';
-import { APP_NAV_ICONS } from './navIcons';
-import { MainNavigation } from './MainNavigation';
-import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
+import { BackgroundJobsHost } from '@/components/BackgroundJobsHost';
+import { useGlobalNotice } from '@/components/GlobalNoticeBanner';
+import { HeaderSearch, useMobileHeaderSearch } from '@/components/HeaderSearch';
+import { NavigationBack } from '@/components/NavigationBack';
+import { RecoveryBoundary } from '@/components/RecoveryBoundary';
+import { api, errorMessage } from '@/lib/api';
+import { useMe, usePerms, useRefreshMe } from '@/lib/auth';
+import { dateTime } from '@/lib/format';
+import { useShell } from '@/lib/shell';
+import { useHearingSuggestionAction } from '@/modules/alerts/HearingSuggestions';
+import { NotificationsPanel } from '@/modules/alerts/NotificationsPanel';
+import { useAlertCounts } from '@/modules/alerts/useAlertCounts';
+import { CaptainAssistantProvider, CaptainSideDock } from '@/modules/captain/assistant/CaptainAssistant';
+import { CaptainLauncher } from '@/modules/captain/CaptainLauncher';
 import { useMarkInside } from '@/modules/firstSteps/AppEntry';
-import { FIRST_STEPS_PATH, useFirstStepsAvailable } from '@/modules/firstSteps/api';
+import { useSearchActivity, type SearchActivity } from '@/modules/lawsuitSearch/api';
+import { CompletionPromptProvider } from '../modules/activities/ActivityCompletion';
+import { appTrail } from './appTrail';
+import { MainNavigation } from './MainNavigation';
+import { APP_NAV_ICONS } from './navIcons';
+import { TrialHeaderNotice } from './PlanCard';
+import { ShellTrail } from './ShellFrame';
+import { ShellProvider } from './ShellSidebar';
 
 const ActivityOverlayHost = lazy(() => import('../modules/activities/ActivityOverlay'));
 const EntryOverlayHost = lazy(() => import('../modules/financial/EntryOverlay'));
@@ -115,15 +94,12 @@ function ActivityDot({ state, className }: { state: NonNullable<SearchActivity>;
   );
 }
 
-/** Ícones do topo (monitor, sino, tema e pesquisa do celular): 22,5 px, na proporção do "+" de 27 px (30/12/2026, pedido do dono). */
-const HEADER_ICON_SIZE = '[&_:is(svg,[data-symbol])]:size-[22.5px]!';
-
 /**
  * "Monitor de buscas" na barra superior (desde 09/12/2026; antes, um item do menu lateral): botão só de ícone no mesmo
  * desenho do sino, com o ponto de atividade das buscas no canto, como o contador de não lidas. Some quando o
  * escritório não tem o recurso.
  */
-function SearchMonitorButton({ className }: { className?: string }) {
+function SearchMonitorButton() {
   const perms = usePerms();
   const enabled = perms.feature('lawsuitSearch');
   const activity = useSearchActivity(enabled);
@@ -131,11 +107,11 @@ function SearchMonitorButton({ className }: { className?: string }) {
   if (!enabled) return null;
   const here = pathname.startsWith('/app/lawsuit-search');
   return (
-    <CircleIconButton
+    <IconButton
       asChild
       label="Monitor de buscas"
       aria-label={activity ? `Monitor de buscas · ${SEARCH_ACTIVITY[activity].label}` : 'Monitor de buscas'}
-      className={cn('relative', HEADER_ICON_SIZE, className)}
+      className="relative"
     >
       <NavLink
         to="/app/lawsuit-search/results"
@@ -143,255 +119,157 @@ function SearchMonitorButton({ className }: { className?: string }) {
         className="no-underline"
       >
         <Icon name={APP_NAV_ICONS.searches} aria-hidden />
-        {activity && <ActivityDot state={activity} className="absolute! top-0 right-0 ring-background" />}
+        {activity && (
+          <ActivityDot state={activity} className="absolute! -top-0.5 -right-0.5 ring-background" />
+        )}
       </NavLink>
-    </CircleIconButton>
+    </IconButton>
   );
 }
 
-function Header() {
-  const { open: sidebarOpen, isMobile } = useSidebar();
-  const me = useMe();
+/** "Adicionar": processo, busca, atendimento, atividades e contato, já com o processo da página aberta. */
+function AddMenu() {
   const perms = usePerms();
-  const location = useLocation();
-  const navigate = useNavigate();
   const quickAdd = useQuickAdd();
   const ambient = useAmbientQuickAdd().context;
   const pageContext = ambient?.matterId ? ambient : undefined;
-  const toast = useToast();
-  const refresh = useRefreshMe();
-  const unread = useAlertCounts().data?.unread ?? 0;
-  // Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele).
-  const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const hearing = useHearingSuggestionAction();
-  const closeNotifications = useCallback(() => setNotificationsOpen(false), []);
-  useEffect(() => {
-    setNotificationsOpen(false);
-  }, [location.pathname]);
-  const signOut = useShellSignOut();
-  const firstSteps = useFirstStepsAvailable();
-  const confirm = useConfirm();
-  const mobileSearch = useMobileHeaderSearch();
-  const switchTenant = async (tenantId: string) => {
-    if (!(await draftRegistry.requestExit(confirm))) return;
-    const id = toast.loading('Trocando de escritório…');
-    try {
-      await api.post('/auth/switch-tenant', { tenantId });
-      sessionContext.approveTransition();
-      draftRegistry.discardAll();
-      await refresh();
-      navigate('/app/workspace');
-      toast.success('Escritório alterado.', { id });
-    } catch (e) {
-      toast.error(errorMessage(e), { id });
-    }
-  };
   const activityTypes = ACTIVITY_TYPES.filter((type) => perms.canCreateActivity(type));
-  const addItems = (
-    <>
-      <DropdownMenuGroup aria-label="Processos e atendimentos">
-        <DropdownMenuItem onSelect={() => quickAdd('MATTER')}>Processo manual</DropdownMenuItem>
-        {perms.feature('lawsuitSearch') && (
-          <DropdownMenuItem onSelect={() => quickAdd('LAWSUIT_SEARCH')}>
-            Processo busca automática
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={() => quickAdd('CONSULTATION', pageContext)}>
-          Atendimento
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
-      {activityTypes.length > 0 && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuGroup aria-label="Atividades">
-            {activityTypes.map((type) => (
-              <DropdownMenuItem key={type} onSelect={() => quickAdd(type, pageContext)}>
-                {ACTIVITY_TYPE_LABEL[type]}
-              </DropdownMenuItem>
-            ))}
-            {pageContext && perms.canCreateActivity('RECORD') && (
-              <DropdownMenuItem onSelect={() => quickAdd('RECORD', pageContext)}>Registro</DropdownMenuItem>
-            )}
-          </DropdownMenuGroup>
-        </>
-      )}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem onSelect={() => quickAdd('CONTACT')}>Contato</DropdownMenuItem>
-    </>
-  );
   return (
-    <header
-      data-app-header=""
-      className={cn(
-        // Os botões de ícone do topo ficam sem a borda que têm nas páginas (CircleIconButton).
-        '[--circle-border:transparent]',
-        'fixed inset-x-0 top-(--shell-top-offset) z-40 flex h-(--shell-header-h) items-center gap-3 max-[400px]:gap-2 border-b border-border bg-background px-4 md:px-6 lg:left-(--shell-sidebar-width) lg:gap-6',
-      )}
-    >
-      <div className={cn('flex shrink-0 items-center gap-2', sidebarOpen && 'lg:hidden')}>
-        <ShellMenuTrigger controls="main-navigation" />
-        <NavLink
-          to="/app/workspace"
-          data-slot="logo-link"
-          className={cn(
-            'flex h-9 w-9 shrink-0 items-center justify-center md:w-24',
-            !isMobile && HEADER_LOGO_OFFSET,
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          label="Adicionar"
+          title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'}
+          disabled={perms.readOnly}
+        >
+          <PlusIcon />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuGroup aria-label="Processos e atendimentos">
+          <DropdownMenuItem onSelect={() => quickAdd('MATTER')}>Processo manual</DropdownMenuItem>
+          {perms.feature('lawsuitSearch') && (
+            <DropdownMenuItem onSelect={() => quickAdd('LAWSUIT_SEARCH')}>
+              Processo busca automática
+            </DropdownMenuItem>
           )}
-          aria-label="Orvya — Início"
-        >
-          {isMobile ? <LogoSymbol size={28} /> : <Logo width={COMPACT_HEADER_LOGO_WIDTH} />}
-        </NavLink>
-      </div>
-      {/* A pesquisa e, ao lado dela, o botão do Orvya IA e o teste grátis (a partir de 1280 px; abaixo disso ele volta ao card do menu). */}
-      <div className="hidden min-w-0 flex-1 items-center justify-start gap-4 md:flex">
-        <HeaderSearch key={me.tenant?.id} className="relative" />
-        <div className="-ml-2 flex shrink-0 items-center">
-          <CaptainLauncher />
-        </div>
-        <TrialHeaderNotice className="max-xl:hidden" />
-      </div>
-      {/* Dias do teste grátis e o Contratar (ou a assinatura que pede ação) ficam no card do fim do menu (OfficeNotices), com o lembrete da OAB por cima. */}
-      <div className="ml-auto flex shrink-0 items-center gap-x-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            {/* "Adicionar" do cabeçalho: só o "+", no mesmo botão do sino, com o ícone de 27 px e sempre o primeiro da fileira (24/12/2026, pedido do dono; antes, o botão primário
-                com texto e seta). Some no celular, onde as ações ficam no menu. */}
-            <CircleIconButton
-              label="Adicionar"
-              title={perms.readOnly ? 'Escritório em modo somente leitura' : 'Adicionar'}
-              className="max-md:hidden [&_:is(svg,[data-symbol])]:size-[27px]!"
-              disabled={perms.readOnly}
-            >
-              <PlusIcon />
-            </CircleIconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">{addItems}</DropdownMenuContent>
-        </DropdownMenu>
-        {/* No celular a pesquisa é só um botão: o do Orvya IA fica antes dele. */}
-        <div className="flex md:hidden">
-          <CaptainLauncher />
-        </div>
-        <CircleIconButton
-          label="Pesquisar no escritório"
-          className={cn('md:hidden', HEADER_ICON_SIZE)}
-          aria-haspopup="dialog"
-          onClick={mobileSearch.show}
-        >
-          <SearchIcon />
-        </CircleIconButton>
-        <ThemeToggle className={cn('max-md:hidden', HEADER_ICON_SIZE)} />
-        <SearchMonitorButton />
-        <CircleIconButton
-          label="Notificações"
-          aria-label={
-            unread ? `Notificações ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}` : 'Notificações'
-          }
-          aria-current={location.pathname.startsWith('/app/alerts') ? 'page' : undefined}
-          aria-haspopup="dialog"
-          aria-expanded={notificationsOpen}
-          // Havendo não lidas, o mesmo contador dos dias do calendário da área de trabalho (CORNER_COUNTER: cheio, em
-          // vermelho, 14 × 15 px, até 99+) no canto do botão; o total também fica no nome acessível.
-          className={cn('relative max-md:hidden', HEADER_ICON_SIZE)}
-          onClick={() => setNotificationsOpen((v) => !v)}
-        >
-          <BellIcon />
-          {unread > 0 && (
-            <span
-              aria-hidden
-              data-slot="notifications-dot"
-              className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 flex"
-            >
-              <Counter value={unread} tone="danger" solid className={CORNER_COUNTER} />
-            </span>
-          )}
-        </CircleIconButton>
-        <Separator orientation="vertical" className="mx-1 h-5 self-center! max-md:hidden" />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            {/* Primeiro nome ao lado do ícone; o completo fica no nome acessível, vindo do conteúdo (WCAG 2.5.3). */}
-            <ShellProfileButton name={me.user.name} showName />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {isMobile && (
-              <>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger disabled={perms.readOnly}>Adicionar</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>{addItems}</DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuItem onSelect={() => navigate('/app/alerts')}>
-                  <BellIcon />
-                  Notificações {unread > 0 && <Counter value={unread} />}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-              </>
-            )}
-            <DropdownMenuItem onSelect={() => navigate('/app/profile')}>
-              <UserIcon />
-              Meu perfil
-            </DropdownMenuItem>
-            {perms.can('plan.manage') && (
-              <DropdownMenuItem onSelect={() => navigate('/app/plan')}>
-                <CreditCardIcon />
-                Plano de uso
-              </DropdownMenuItem>
-            )}
-            {firstSteps && (
-              <DropdownMenuItem onSelect={() => navigate(FIRST_STEPS_PATH)}>
-                <Icon name="tasks" aria-hidden />
-                Primeiros passos
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem onSelect={() => navigate('/app/support')}>
-              <SupportIcon />
-              Suporte
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => window.open(siteUrl('/ajuda'), '_blank', 'noopener,noreferrer')}
-            >
-              <BookOpen />
-              Central de ajuda
-            </DropdownMenuItem>
-            {me.user.platformRole !== 'NONE' && !me.impersonation && (
-              <DropdownMenuItem onSelect={() => navigate('/superadmin')}>
-                <ShieldIcon />
-                Console Admin
-              </DropdownMenuItem>
-            )}
-            {me.memberships.length > 1 && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  {me.memberships.map((m) => (
-                    <DropdownMenuItem
-                      key={m.tenantId}
-                      disabled={m.tenantId === me.tenant?.id}
-                      onSelect={() => void switchTenant(m.tenantId)}
-                    >
-                      {m.tenantId === me.tenant?.id ? <CheckIcon /> : <BriefcaseIcon />}
-                      {m.tenantName}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-              </>
-            )}
+          <DropdownMenuItem onSelect={() => quickAdd('CONSULTATION', pageContext)}>
+            Atendimento
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        {activityTypes.length > 0 && (
+          <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => void signOut()}>
-              <LogOutIcon />
-              Sair
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      {mobileSearch.dialog}
+            <DropdownMenuGroup aria-label="Atividades">
+              {activityTypes.map((type) => (
+                <DropdownMenuItem key={type} onSelect={() => quickAdd(type, pageContext)}>
+                  {ACTIVITY_TYPE_LABEL[type]}
+                </DropdownMenuItem>
+              ))}
+              {pageContext && perms.canCreateActivity('RECORD') && (
+                <DropdownMenuItem onSelect={() => quickAdd('RECORD', pageContext)}>Registro</DropdownMenuItem>
+              )}
+            </DropdownMenuGroup>
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => quickAdd('CONTACT')}>Contato</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Sino: abre o painel de notificações à direita (a página completa fica no rodapé dele). */
+function NotificationsBell() {
+  const { pathname } = useLocation();
+  const unread = useAlertCounts().data?.unread ?? 0;
+  const [open, setOpen] = useState(false);
+  const hearing = useHearingSuggestionAction();
+  const close = useCallback(() => setOpen(false), []);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+  return (
+    <>
+      <IconButton
+        label="Notificações"
+        aria-label={
+          unread ? `Notificações ${unread} ${unread === 1 ? 'não lida' : 'não lidas'}` : 'Notificações'
+        }
+        aria-current={pathname.startsWith('/app/alerts') ? 'page' : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="relative"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <BellIcon />
+        {/* Havendo não lidas, o contador em vermelho no canto (até 99+); o total também fica no nome acessível. */}
+        {unread > 0 && (
+          <span
+            aria-hidden
+            data-slot="notifications-dot"
+            className="pointer-events-none absolute -top-0.5 -right-0.5 z-10 flex"
+          >
+            <Counter value={unread} tone="danger" solid className={CORNER_COUNTER} />
+          </span>
+        )}
+      </IconButton>
       <NotificationsPanel
-        open={notificationsOpen}
-        onClose={closeNotifications}
+        open={open}
+        onClose={close}
         onHearingSuggestion={(alert, suggestion) => {
-          closeNotifications();
+          close();
           hearing.open(alert, suggestion);
         }}
       />
       {hearing.element}
+    </>
+  );
+}
+
+/**
+ * Barra do topo, por dentro do painel e presa a ele, como a do Console admin: o botão do menu, a trilha, o teste grátis (a
+ * partir de 1280 px; abaixo disso, no card do menu), a pesquisa e, ao lado dela, o Orvya IA, o "Adicionar", o Monitor de
+ * buscas e o sino. A conta fica no pé do menu. No celular, a pesquisa é só um botão.
+ */
+function Header() {
+  const me = useMe();
+  const { pathname } = useLocation();
+  const { open, openMobile, isMobile } = useSidebar();
+  const mobileSearch = useMobileHeaderSearch();
+  const menuLabel = isMobile ? 'Abrir menu' : open ? 'Recolher menu' : 'Expandir menu';
+  return (
+    <header
+      data-app-header=""
+      data-slot="console-header"
+      className="sticky top-(--shell-top-offset)! z-40 flex h-(--shell-header-h) shrink-0 items-center gap-2 bg-background px-4"
+    >
+      <SidebarTrigger
+        className="-ml-1"
+        aria-label={menuLabel}
+        title={menuLabel}
+        aria-controls="main-navigation"
+        aria-expanded={isMobile ? openMobile : open}
+      />
+      <span aria-hidden className="mr-2 h-4 w-px shrink-0 bg-border max-md:mr-1" />
+      <ShellTrail steps={appTrail(pathname)} />
+      <TrialHeaderNotice className="max-xl:hidden" />
+      <HeaderSearch key={me.tenant?.id} className="max-md:hidden md:w-56 lg:w-72" />
+      <div className="flex shrink-0 items-center gap-1">
+        <CaptainLauncher />
+        <IconButton
+          label="Pesquisar no escritório"
+          className="md:hidden"
+          aria-haspopup="dialog"
+          onClick={mobileSearch.show}
+        >
+          <SearchIcon />
+        </IconButton>
+        <AddMenu />
+        <SearchMonitorButton />
+        <NotificationsBell />
+      </div>
+      {mobileSearch.dialog}
     </header>
   );
 }
@@ -455,30 +333,41 @@ function TopBanners() {
   );
 }
 
+/**
+ * Moldura do app dos escritórios, a mesma do Console admin (01/01/2027, pedido do dono): o menu no cinza do fundo e, ao
+ * lado, um painel arredondado com a barra do topo, o chat do Orvya IA acoplado e a página. O desenho está em
+ * styles/rhea.css, e as cores, as do app, em styles/app-rhea.css.
+ */
 export function AppShell() {
+  useShell('app');
+  // Criação e edição abrem em gavetas à direita: os avisos ficam no canto inferior esquerdo, sem cobrir o rodapé delas.
+  useToastPosition('bottom-left');
   const notice = useGlobalNotice();
   useMarkInside();
   return (
-    <ShellProvider headerHeight="3rem" topOffset={notice.height}>
+    <ShellProvider noticeHeight={notice.height}>
       <CompletionPromptProvider>
         <CaptainAssistantProvider>
           <a className="skip-link" href="#conteudo">
             Pular para o conteúdo
           </a>
           {notice.banner}
-          <Header />
-          {/* `data-shell-row`: com o Orvya IA acoplado (CaptainSideDock), a página vira um cartão com a mesma margem do chat
-            (styles/captain-assistant.css). */}
+          <MainNavigation />
+          {/* Página de altura total (`data-full-bleed`, ex.: o chat do Orvya IA): sem o respiro das demais e com os cantos do
+              painel, que corta o que passa deles. */}
           <div
-            data-shell-row=""
-            className="flex flex-1 pt-[calc(var(--shell-header-h)+var(--shell-top-offset))]"
+            data-slot="console-panel"
+            className="relative flex min-w-0 flex-1 flex-col bg-background has-[[data-full-bleed]]:overflow-clip md:min-h-[calc(100dvh-var(--shell-top-offset)-var(--shell-bottom-offset))]!"
           >
-            <MainNavigation />
-            <CaptainSideDock />
-            {/* Página de altura total (`data-full-bleed`, ex.: o chat do Orvya IA): sem o espaçamento das demais, que têm
-                28 px nas laterais (16 px no celular) e 12 px em cima e embaixo (31/12/2026, pedido do dono). */}
-            <SidebarInset id="conteudo" className="min-w-0 px-4 py-3 md:px-7 has-[[data-full-bleed]]:p-0">
-              <div className="flex min-w-0 flex-1 flex-col">
+            <Header />
+            {/* `data-shell-row`: a página e, à esquerda dela, o Orvya IA acoplado (CaptainSideDock). */}
+            <div data-shell-row="" className="flex min-w-0 flex-1">
+              <CaptainSideDock />
+              <main
+                id="conteudo"
+                tabIndex={-1}
+                className="relative mx-auto flex w-full max-w-[120rem] min-w-0 flex-1 flex-col px-4 pt-1 pb-6 outline-none has-[[data-fill-page]]:max-w-none has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:p-0 md:px-6"
+              >
                 <TopBanners />
                 <NavigationBack />
                 {/* `data-fill-page`: a parte da página que ocupa o que sobra da altura (o quadro do Kanban). */}
@@ -492,8 +381,8 @@ export function AppShell() {
                     </Suspense>
                   </RecoveryBoundary>
                 </div>
-              </div>
-            </SidebarInset>
+              </main>
+            </div>
           </div>
           <BackgroundJobsHost />
           <Suspense fallback={null}>

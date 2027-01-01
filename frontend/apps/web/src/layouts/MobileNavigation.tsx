@@ -42,14 +42,12 @@ export function MobileNavigation({
   open,
   onClose,
   children,
-  sidebar,
 }: {
   id: string;
   label: string;
   open: boolean;
   onClose: () => void;
   children: ReactNode;
-  sidebar?: boolean;
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -66,20 +64,17 @@ export function MobileNavigation({
     const header = trigger?.closest('header');
     const menu = panel.current;
     if (!header || !menu) return;
-    // No escritório e no painel, o CSS já soma a altura do cabeçalho e a do aviso global.
     const position = () =>
       frame.current?.style.setProperty('--menu-top', `${header.getBoundingClientRect().bottom}px`);
-    const observer = sidebar ? null : new ResizeObserver(position);
-    if (observer) {
-      position();
-      observer.observe(header);
-    }
+    const observer = new ResizeObserver(position);
+    position();
+    observer.observe(header);
     const unlock = lockBodyScroll();
     menu.scrollTop = 0;
     menu.focus({ preventScroll: true });
     const outside = (event: Event) => {
       const target = event.target;
-      // O "Mais" abre num portal, mas faz parte da navegação: enquanto está aberto, o toque fora fecha só ele.
+      // Lista suspensa aberta a partir do menu: o toque fora fecha só ela.
       if (document.querySelector('[data-slot="dropdown-menu-content"][data-state="open"]')) return;
       if (target instanceof Node && !menu.contains(target) && !trigger?.contains(target)) close.current();
     };
@@ -94,14 +89,14 @@ export function MobileNavigation({
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('focusin', outside);
     return () => {
-      observer?.disconnect();
+      observer.disconnect();
       document.removeEventListener('keydown', escape);
       document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('focusin', outside);
       unlock();
       if (menu.contains(document.activeElement)) trigger?.focus({ preventScroll: true });
     };
-  }, [id, open, sidebar]);
+  }, [id, open]);
 
   return (
     <div ref={frame} className="mobile-menu-frame" data-open={open} inert={!open} aria-hidden={!open}>
@@ -110,7 +105,6 @@ export function MobileNavigation({
         id={id}
         aria-label={label}
         tabIndex={-1}
-        data-sidebar={sidebar ? 'sidebar' : undefined}
         className="mobile-menu-panel"
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest('a[href]')) onClose();

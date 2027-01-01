@@ -143,7 +143,7 @@ function Inbox({ summary }: { summary: Summary }) {
   return (
     <div
       data-full-bleed
-      className="captain-chat wa-chat flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset))] min-h-[480px] min-w-0 bg-background"
+      className="captain-chat wa-chat flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset))] min-h-[480px] min-w-0 border-t border-border bg-background"
     >
       <aside
         aria-label="Lista de conversas"

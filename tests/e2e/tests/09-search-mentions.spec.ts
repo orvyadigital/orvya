@@ -19,10 +19,9 @@ test('navegação e avatar seguem os atalhos vigentes do menu e do cabeçalho', 
   await expect(header.getByRole('button', { name: 'Conheça as IAs do Orvya', exact: true })).toHaveCount(0);
   await expect(header.getByRole('button', { name: 'Comentários', exact: true })).toHaveCount(0);
   expect(await nav.getByRole('link').evaluateAll((links) => links.slice(-2).map((link) => link.querySelector('span:not([data-slot="icon"])')?.textContent?.trim()))).toEqual(['Relatórios', 'Configurações']);
-  // No cabeçalho, a pessoa é o ícone circle-user, com 24 px.
-  const person = header.getByRole('button', { name: me.user.name, exact: true }).locator('[data-symbol="circle-user"]');
-  await expect(person).toHaveCSS('width', '24px');
-  await expect(person).toHaveCSS('height', '24px');
+  // A conta fica no pé do menu, e não no cabeçalho.
+  await expect(header.getByRole('button', { name: me.user.name, exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: me.user.name, exact: true }).locator('[data-slot="avatar"]')).toHaveCSS('width', '32px');
 });
 
 test('pesquisa do cabeçalho atualiza sugestões, pesquisa ficha curta e abre resultados', async ({ page }) => {

@@ -1,27 +1,5 @@
-import { expect, test, type Locator } from '@playwright/test';
-import { seedCsrfCookie, themeColor } from './helpers';
-
-async function expectSidebarIconSizes(nav: Locator, size: number) {
-  const icons = nav.locator('[data-sidebar="menu-button"] > [data-symbol]:first-child');
-  await expect(icons.first()).toHaveCSS('width', `${size}px`);
-  const measurements = await icons.evaluateAll((elements) => elements.map((icon) => {
-    const path = icon.querySelector('path')!;
-    const bounds = path.getBBox();
-    const matrix = path.getScreenCTM()!;
-    return {
-      symbol: icon.getAttribute('data-symbol'),
-      width: icon.getBoundingClientRect().width,
-      height: icon.getBoundingClientRect().height,
-      drawing: Math.max(bounds.width * matrix.a, bounds.height * matrix.d),
-    };
-  }));
-  for (const { symbol, width, height, drawing } of measurements) {
-    expect(width, symbol ?? undefined).toBe(size);
-    expect(height, symbol ?? undefined).toBe(size);
-    expect(drawing / size, symbol ?? undefined).toBeGreaterThanOrEqual(0.8);
-    expect(drawing / size, symbol ?? undefined).toBeLessThanOrEqual(0.95);
-  }
-}
+import { expect, test } from '@playwright/test';
+import { themeColor } from './helpers';
 
 // Sessões fictícias: estes cenários nunca consultam nem alteram a API real.
 const session = (kind: 'office' | 'admin') => ({
@@ -88,10 +66,10 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   await expect(page.getByRole('textbox', { name: 'Apelido', exact: true })).toHaveCount(0);
   await expect(page.locator('#p-nick')).toBeHidden();
   await expect(page.locator('#p-nick')).toHaveValue('Apelido preservado');
-  const profile = page.getByRole('banner').getByRole('button', { name: session('office').user.name, exact: true });
-  // No cabeçalho, o avatar de 24 px fica antes do nome.
-  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('width', '24px');
-  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('height', '24px');
+  // A conta fica no pé do menu, com a foto ou as iniciais em 32 px.
+  const profile = page.getByRole('navigation', { name: 'Menu principal', exact: true }).getByRole('button', { name: session('office').user.name, exact: true });
+  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('width', '32px');
+  await expect(profile.locator('[data-slot="avatar"]')).toHaveCSS('height', '32px');
   await expect(page.getByRole('banner').locator('button[aria-label="Comentários"]')).toBeHidden();
   const currentTab = page.locator('a[data-slot="navigation-menu-link"]', { hasText: 'Identificação' });
   await expect(currentTab).toHaveAttribute('aria-current', 'page');
@@ -99,148 +77,67 @@ test('perfil: foto ampliada, apelido oculto e espaçamento do cabeçalho', async
   // Aba atual do Astrea: texto na cor do texto e só a borda inferior no azul 400.
   await expect(currentTab).toHaveCSS('color', await themeColor(page, '--foreground'));
   await expect(currentTab).toHaveCSS('border-bottom-color', await themeColor(page, '--identity-primary-400'));
-  for (const button of await page.locator('header > .ml-auto > button').all()) {
-    await expect(button).toHaveCSS('margin-left', '2px');
-  }
 });
 
-{
-  const kind = 'office';
-  for (const width of [390, 768, 1366]) {
-    test(`sidebar ${kind}: recuos, proporções e navegação em ${width}px`, async ({ page }, info) => {
-      const errors: string[] = [];
-      page.on('pageerror', (error) => errors.push(error.message));
-      await page.route('**/api/v1/**', async (route) => {
-        const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
-        const json = path === '/auth/me' ? session(kind)
-          : path === '/alerts/counts' ? { unread: 3 }
-          : ['/contacts', '/matters/search', '/lawsuit-monitors'].includes(path)
-            ? { items: [], total: 0, grandTotal: 0, nextCursor: null }
-            : [];
-        await route.fulfill({ json });
-      });
-      await page.setViewportSize({ width, height: 900 });
-      await page.goto('/app/contacts');
-      const nav = page.getByRole('navigation', { name: 'Menu principal', exact: true });
-      if (width < 1024) await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
-      await expect(nav).toBeVisible();
-      if (width < 768) {
-        const header = page.getByRole('banner');
-        const headerBox = (await header.boundingBox())!;
-        const panel = page.locator('.mobile-menu-frame');
-        await expect(panel).toHaveCSS('width', `${width}px`);
-        await expect.poll(async () => (await nav.boundingBox())?.y).toBe(headerBox.y + headerBox.height);
-        const box = (await nav.boundingBox())!;
-        expect(box.y + box.height).toBe(900);
-        await expect(header.getByRole('button', { name: 'Fechar menu' })).toBeVisible();
-        await expect(page.locator('#conteudo')).toHaveAttribute('inert', '');
-      }
-      // Itens do menu principal com 40 px de altura.
-      const first = nav.locator('[data-slot="sidebar-menu-button"]').first();
-      await expect(first).toHaveCSS('height', '40px');
-      await expect(first).toHaveCSS('font-size', '14px');
-      const current = nav.locator('[data-slot="sidebar-menu-button"][aria-current="page"]');
-      const normal = nav.locator('[data-slot="sidebar-menu-button"]:not([aria-current="page"])').first();
-      await expect(current).toHaveCount(1);
-      const normalStyle = await normal.evaluate((link) => getComputedStyle(link).backgroundColor);
-      // A página atual ganha o fundo do hover; o peso continua regular.
-      await expect(current).not.toHaveCSS('background-color', normalStyle);
-      await expect(normal).toHaveCSS('font-weight', '400');
-      await expect(current).toHaveCSS('font-weight', '400');
-      if (width >= 1024) {
-        await normal.hover();
-        await expect(normal).toHaveCSS('font-weight', '400');
-        await current.hover();
-        await expect(current).toHaveCSS('font-weight', '400');
-      }
-      const measures = await nav.evaluate((element) => {
-        const links = [...element.querySelectorAll<HTMLElement>('[data-slot="sidebar-menu-button"]')];
-        const first = links[0];
-        const navBox = element.getBoundingClientRect();
-        const linkBox = first.getBoundingClientRect();
-        return {
-          inset: linkBox.left - navBox.left,
-          padding: parseFloat(getComputedStyle(first).paddingLeft),
-          iconGap: parseFloat(getComputedStyle(first).gap),
-          itemGap: parseFloat(getComputedStyle(first.parentElement!.parentElement!).gap),
-          overflow: element.scrollWidth > element.clientWidth + 1,
-          contained: links.every((link) => {
-            const box = link.getBoundingClientRect();
-            return box.left >= navBox.left + 12 && box.right <= navBox.right - 12;
-          }),
-        };
-      });
-      expect(measures.inset).toBeGreaterThanOrEqual(16);
-      expect(measures.padding).toBeGreaterThanOrEqual(12);
-      expect(measures.iconGap).toBeGreaterThanOrEqual(8);
-      expect(measures.itemGap).toBe(1);
-      await expectSidebarIconSizes(nav, 20);
-      expect(measures.overflow).toBe(false);
-      expect(measures.contained).toBe(true);
-      await first.focus();
-      await expect(first).toBeFocused();
-      await page.evaluate(() => document.fonts.ready);
-      if (width >= 1024) {
-        const search = page.getByRole('search', { name: 'Pesquisa global' });
-        await expect(search).toHaveCSS('width', '280px');
-        await search.hover();
-        await expect(search).toHaveCSS('width', '480px');
-        await expect(search.locator('[data-symbol="search"]')).toHaveCSS('width', '20px');
-        // A busca começa à esquerda do espaço disponível no cabeçalho.
-        const searchBox = await search.boundingBox();
-        const slotBox = await search.locator('..').boundingBox();
-        expect(Math.abs(searchBox!.x - slotBox!.x)).toBeLessThanOrEqual(1);
-        const profile = page.getByRole('button', { name: 'Revisão da interface', exact: true });
-        await expect(profile).toHaveCSS('background-color', await themeColor(page, '--border'));
-        await profile.hover();
-        await expect(profile).toHaveCSS('background-color', await themeColor(page, '--border'));
-        await profile.click();
-        await expect(page.getByRole('menuitem', { name: 'Meu perfil', exact: true })).toBeVisible();
-        expect(await page.locator('body').getAttribute('data-scroll-locked')).toBeNull();
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('button', { name: 'Resultados de buscas', exact: true }).locator('[data-slot="search-results-icon"]')).toBeVisible();
-        await search.getByRole('combobox', { name: 'Pesquisar', exact: true }).fill('Ana');
-        await expect(page.locator('[data-slot="popover-content"]').filter({ has: page.getByRole('listbox', { name: 'Sugestões de pesquisa' }) })).toHaveCSS('width', '720px');
-        await page.keyboard.press('Escape');
-      }
-      await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}.png`) });
-      if (width >= 1024) {
-        // Menu recuado: 72 px, alvos de 48 × 40 px na mesma altura do expandido e ícones de 24 px; lembrado ao recarregar.
-        const expandedTop = (await first.boundingBox())!.y;
-        await nav.getByRole('button', { name: 'Recolher menu', exact: true }).click();
-        await expect(page.locator('[data-slot="sidebar-container"]')).toHaveCSS('width', '72px');
-        await expect(first).toHaveCSS('width', '48px');
-        await expect(first).toHaveCSS('height', '40px');
-        await expectSidebarIconSizes(nav, 24);
-        expect(Math.abs((await first.boundingBox())!.y - expandedTop)).toBeLessThanOrEqual(1);
-        await page.screenshot({ path: info.outputPath(`sidebar-${kind}-${width}-recuado.png`) });
-        await page.reload();
-        await nav.getByRole('button', { name: 'Expandir menu', exact: true }).click();
-        await expect(nav.getByRole('button', { name: 'Recolher menu', exact: true })).toBeVisible();
-      }
-      if (width < 1024) {
-        const expectClosed = async () => {
-          if (width < 768) await expect(nav).not.toBeVisible();
-          else {
-            // A gaveta de tablet permanece montada, fora da tela e sem foco/interação.
-            await expect(page.locator('[data-slot="sidebar-container"]')).toHaveAttribute('inert', '');
-            await expect.poll(async () => {
-              const box = await nav.boundingBox();
-              return box ? box.x + box.width : 0;
-            }).toBeLessThanOrEqual(1);
-          }
-        };
-        await page.getByRole('button', { name: 'Fechar menu', exact: true }).click();
-        await expectClosed();
-        await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
-        await expect(nav).toBeVisible();
-        await first.click();
-        await expectClosed();
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      expect(errors).toEqual([]);
+// O app usa a mesma barra lateral do console, com as cores dele: fixa a partir de 768 px, recolhida aos ícones pelo botão
+// do cabeçalho, e uma gaveta abaixo disso.
+for (const width of [390, 768, 1366]) {
+  test(`sidebar do escritório: medidas, recolher e gaveta em ${width}px`, async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.route('**/api/v1/**', async (route) => {
+      const path = new URL(route.request().url()).pathname.replace('/api/v1', '');
+      const json = path === '/auth/me' ? session('office')
+        : path === '/alerts/counts' ? { unread: 3 }
+        : ['/contacts', '/matters/search', '/lawsuit-monitors'].includes(path)
+          ? { items: [], total: 0, grandTotal: 0, nextCursor: null }
+          : [];
+      await route.fulfill({ json });
     });
-  }
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/app/contacts');
+    const header = page.getByRole('banner');
+    const nav = page.getByRole('navigation', { name: 'Menu principal', exact: true });
+    const first = nav.getByRole('link', { name: 'Início', exact: true });
+    const account = nav.getByRole('button', { name: session('office').user.name, exact: true });
+    await expect(header.getByRole('navigation', { name: 'Trilha' })).toHaveText('Contatos');
+    if (width < 768) {
+      await expect(nav).toHaveCount(0);
+      const open = header.getByRole('button', { name: 'Abrir menu', exact: true });
+      await open.click();
+      await expect(nav).toBeVisible();
+      await expect(first).toHaveCSS('height', '44px');
+      await page.keyboard.press('Escape');
+      await expect(nav).toHaveCount(0);
+      await open.click();
+      await first.click();
+      await expect(nav).toHaveCount(0);
+    } else {
+      const navWidth = async () => (await nav.boundingBox())!.width;
+      const collapse = header.getByRole('button', { name: 'Recolher menu', exact: true });
+      const expand = header.getByRole('button', { name: 'Expandir menu', exact: true });
+      // Sem escolha guardada, abre recolhido abaixo de 1024 px.
+      if (width < 1024) await expand.click();
+      await expect.poll(navWidth).toBe(256);
+      await expect(first).toHaveCSS('height', '32px');
+      await expect(nav.getByRole('link', { name: 'Contatos', exact: true })).toHaveAttribute('aria-current', 'page');
+      await page.screenshot({ path: info.outputPath(`escritorio-${width}.png`) });
+      await account.click();
+      await expect(page.getByRole('menuitem', { name: 'Meu perfil', exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await collapse.click();
+      await expect.poll(navWidth).toBeLessThan(80);
+      await expect(first).toHaveCSS('width', '32px');
+      await expect(account).toBeVisible();
+      await page.screenshot({ path: info.outputPath(`escritorio-${width}-recolhido.png`) });
+      await page.reload();
+      await expect.poll(navWidth).toBeLessThan(80);
+      await expand.click();
+      await expect.poll(navWidth).toBe(256);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+    expect(errors).toEqual([]);
+  });
 }
 
 // O console usa a sidebar-08 do shadcn: menu fixo a partir de 768 px, recolhido aos ícones pelo botão do topo, e uma

@@ -1,109 +1,51 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { COMPACT_HEADER_LOGO_WIDTH, Counter, HEADER_LOGO_OFFSET, Icon, Logo, LogoSymbol } from '@orvya/ui';
 import {
-  Counter,
-  HEADER_LOGO_OFFSET,
-  IconButton,
-  Icon,
-  Logo,
-  LogoSymbol,
-  Tooltip,
-  SIDEBAR_LOGO_WIDTH,
-  useOverlayFocus,
-  useModalNavigation,
-} from '@orvya/ui';
-import { MobileMenuButton, MobileNavigation } from './MobileNavigation';
-import { ThemeToggle } from '@/components/ThemeToggle';
-import { DARK_MODE_ENABLED } from '@/lib/theme';
-import { Menu } from '@orvya/ui/icons';
-import {
-  Sidebar,
   SidebarContent,
   SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
   SidebarProvider,
-  SidebarTrigger,
   useSidebar,
 } from '@orvya/ui/shadcn/sidebar';
-import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
+import { cn } from '@orvya/ui/lib/utils';
+import { SHELL_SIZES, ShellMenu, useMenuOpen } from './ShellFrame';
+
+/*
+ * Menu lateral do app dos escritórios na moldura do Console admin (01/01/2027, pedido do dono; peças em ShellFrame.tsx):
+ * - a partir de 768 px, fixo, de 256 px, no cinza do fundo. O botão do cabeçalho, ou Ctrl+B, recolhe aos ícones, e a
+ *   escolha fica no navegador; sem escolha, abre recolhido abaixo de 1024 px;
+ * - abaixo de 768 px, numa gaveta à esquerda.
+ */
+
+/** Menu recolhido ou expandido, lembrado entre recargas. */
+const COLLAPSED_KEY = 'orvya.sidebar.collapsed';
 
 /**
- * Infraestrutura comum dos shells autenticados (escritório e Super Admin) sobre o `Sidebar` do shadcn.
- * - A partir de 1024px (`lg`) o menu é fixo e pode ser recolhido para exibir apenas ícones.
- * - Entre 768px e 1023px ele vira gaveta sobreposta ao conteúdo (abre pelo botão "Abrir menu").
- * - Abaixo de 768px a navegação ocupa a tela abaixo do cabeçalho.
- * A lateral ocupa a altura abaixo dos avisos do topo; no desktop, o cabeçalho começa à sua direita.
+ * Moldura do app. `noticeHeight` é a altura do aviso da plataforma, que fica acima de tudo. As páginas usam duas medidas: o
+ * que há acima do cabeçalho (`--shell-top-offset`) e abaixo do painel (`--shell-bottom-offset`), que a partir de 768 px
+ * incluem os 8 px em volta dele.
  */
-const WIDE = '(min-width: 1024px)';
-const subscribeWide = (change: () => void) => {
-  const media = window.matchMedia?.(WIDE);
-  media?.addEventListener('change', change);
-  return () => media?.removeEventListener('change', change);
-};
-const readWide = () => window.matchMedia?.(WIDE).matches ?? true;
-
-export function useShellWide() {
-  return useSyncExternalStore(subscribeWide, readWide, () => true);
-}
-
-/** Menu recolhido ou expandido no desktop, lembrado entre recargas (o escritório e o Super Admin usam a mesma escolha). */
-const COLLAPSED_KEY = 'orvya.sidebar.collapsed';
-function readCollapsed() {
-  try {
-    return window.localStorage.getItem(COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-function writeCollapsed(collapsed: boolean) {
-  try {
-    window.localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0');
-  } catch {
-    /* armazenamento indisponível: vale só nesta aba */
-  }
-}
-
 export function ShellProvider({
-  headerHeight,
-  topOffset = '0px',
-  compact = false,
+  noticeHeight = '0px',
   children,
 }: {
-  headerHeight: string;
-  topOffset?: string;
-  compact?: boolean;
+  noticeHeight?: string;
   children: ReactNode;
 }) {
-  const wide = useShellWide();
-  const [drawer, setDrawer] = useState(false);
-  const [expanded, setExpanded] = useState(() => !readCollapsed());
-  const sidebarExpanded = expanded && !compact;
+  const [open, setOpen] = useMenuOpen(COLLAPSED_KEY);
   return (
     <SidebarProvider
-      open={wide ? sidebarExpanded : drawer}
-      onOpenChange={(open) => {
-        if (wide) {
-          setExpanded(open);
-          writeCollapsed(!open);
-        } else setDrawer(open);
-      }}
-      style={
-        {
-          '--sidebar-width': 'var(--size-sidebar-w)',
-          '--shell-header-h': headerHeight,
-          '--shell-top-offset': topOffset,
-          '--shell-sidebar-width':
-            wide && !sidebarExpanded ? 'var(--sidebar-width-icon)' : 'var(--sidebar-width)',
-        } as CSSProperties
-      }
-      className="flex-col max-lg:[&_[data-slot=sidebar-gap]]:w-0"
+      open={open}
+      onOpenChange={setOpen}
+      style={{ ...SHELL_SIZES, '--shell-notice-h': noticeHeight } as CSSProperties}
+      className={cn(
+        'min-h-dvh pt-(--shell-notice-h) text-foreground',
+        '[--shell-bottom-offset:0px] [--shell-top-offset:var(--shell-notice-h)]',
+        'md:[--shell-bottom-offset:0.5rem] md:[--shell-top-offset:calc(var(--shell-notice-h)+0.5rem)]',
+      )}
     >
       {children}
     </SidebarProvider>
@@ -111,26 +53,7 @@ export function ShellProvider({
 }
 
 /**
- * Botão do menu no cabeçalho, para a gaveta do tablet e do celular. No desktop o menu é fixo e o botão de recolher e
- * expandir fica no fim do próprio menu.
- */
-export function ShellMenuTrigger({ controls }: { controls: string }) {
-  const { isMobile, open, openMobile, toggleSidebar } = useSidebar();
-  const wide = useShellWide();
-  if (wide) return null;
-  if (isMobile) return <MobileMenuButton controls={controls} open={openMobile} onClick={toggleSidebar} />;
-  return (
-    <SidebarTrigger
-      className="shrink-0"
-      aria-label="Abrir menu"
-      aria-controls={controls}
-      aria-expanded={open}
-    />
-  );
-}
-
-/**
- * Contador em azul claro de um item do menu lateral, o mesmo no escritório e no Super Admin: à direita do item no menu
+ * Contador em azul claro de um item do menu lateral, à direita do item no menu
  * expandido (desde 08/12/2026; antes, logo depois do rótulo) e, no recuado, um selo sobre o ícone, como o do sino no cabeçalho, em vez de sumir. É o contador sólido
  * (`Counter solid`) em azul claro, o mesmo dos dias do calendário da área de trabalho; o vermelho fica para o sino.
  * `label` completa o nome do item para leitores de tela.
@@ -201,163 +124,97 @@ function ScrollRegion({ className, children }: { className: string; children: Re
   );
 }
 
-/** Menu recuado: dos itens, só o ícone centrado; o nome fica para leitores de tela. */
+/** Menu recolhido: dos itens, só o ícone centrado; o nome fica para leitores de tela. */
 const ICON_ONLY_ITEMS =
-  'group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]]:mx-auto';
+  'group-data-[collapsible=icon]:[&_[data-sidebar=menu-button]>span:not([data-slot=icon],[data-slot=nav-badge])]:sr-only';
 
-/** Navegação lateral com o landmark `nav` nomeado, fechando ao navegar. */
+/** Navegação lateral com o landmark `nav` nomeado; no celular, fecha ao trocar de página. */
 export function ShellSidebar({
   id,
   label,
-  className,
+  top,
   more,
   notice,
+  account,
   onCustomize,
   children,
 }: {
   id: string;
   label: string;
-  className?: string;
+  /** Embaixo da logo: o escritório aberto. */
+  top?: ReactNode;
   /** Fica sempre à vista, logo depois da lista que rola (o "Mais"). */
   more?: ReactNode;
-  /** Abre a personalização do menu, pelo lápis no fim dele. */
+  /** Abre a personalização do menu, pelo último item dele. */
   onCustomize?: () => void;
-  /** Aviso no fim do menu, visível também no menu recuado (ex.: teste grátis e assinatura). */
+  /** Aviso no fim do menu, visível também no menu recolhido (ex.: teste grátis e assinatura). */
   notice?: ReactNode;
+  /** A conta, no pé do menu. */
+  account?: ReactNode;
   children: ReactNode;
 }) {
-  const { isMobile, open, openMobile, setOpen, setOpenMobile } = useSidebar();
-  const wide = useShellWide();
-  const drawer = !isMobile && !wide;
-  const nav = useRef<HTMLElement>(null);
+  const { setOpenMobile } = useSidebar();
   const { pathname, search } = useLocation();
-  const close = () => {
-    if (isMobile) setOpenMobile(false);
-    else if (!wide) setOpen(false);
-  };
-  const closeRef = useRef(close);
-  closeRef.current = close;
-  useEffect(() => {
-    closeRef.current();
-  }, [pathname, search]);
-  const navigation = useModalNavigation({ open: drawer && open });
-  useOverlayFocus({ open: navigation.state.active, content: nav, onClose: close, modal: true });
-  const content = (
-    <>
-      {/* Sem respiro acima do primeiro item (desde 09/12/2026; antes, 4 px): o menu começa mais perto da logo. */}
-      <ScrollRegion
-        className={cn(
-          'no-scrollbar min-h-0 flex-1 shrink! gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-0 pt-0 pb-2 [scroll-padding-block:1.75rem] group-data-[collapsible=icon]:items-center',
-          ICON_ONLY_ITEMS,
-        )}
-      >
-        {children}
-      </ScrollRegion>
-      {more && <div className={ICON_ONLY_ITEMS}>{more}</div>}
-      {isMobile && DARK_MODE_ENABLED && (
-        <div className="flex items-center justify-between px-4 py-2 text-sm">
-          <span>Modo escuro</span>
-          <ThemeToggle />
-        </div>
-      )}
-      {notice}
-      {(onCustomize || wide) && (
-        // Personalizar à esquerda e recolher à direita; no menu recuado, um embaixo do outro (31/12/2026, pedido do dono).
-        <div className="flex items-center justify-between px-2 py-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-1 group-data-[collapsible=icon]:px-0">
-          {onCustomize && (
-            <Tooltip content="Personalizar menu" side={wide && !open ? 'right' : 'top'}>
-              <IconButton
-                label="Personalizar menu"
-                title={undefined}
-                className="no-fill rounded-full! hover:bg-sidebar-accent!"
-                onClick={onCustomize}
-              >
-                <Icon name="edit" className="size-4!" />
-              </IconButton>
-            </Tooltip>
-          )}
-          {wide && (
-            <Tooltip content={open ? 'Recolher menu' : 'Expandir menu'} side={open ? 'top' : 'right'}>
-              <SidebarTrigger
-                className="ml-auto size-(--control-h-md) shrink-0 rounded-full! group-data-[collapsible=icon]:mx-auto"
-                aria-label={open ? 'Recolher menu' : 'Expandir menu'}
-                aria-controls={id}
-                aria-expanded={open}
-              />
-            </Tooltip>
-          )}
-        </div>
-      )}
-    </>
-  );
-  if (isMobile)
-    return (
-      <MobileNavigation sidebar id={id} label={label} open={openMobile} onClose={close}>
-        {content}
-      </MobileNavigation>
-    );
+  const close = useRef(setOpenMobile);
+  close.current = setOpenMobile;
+  useEffect(() => close.current(false), [pathname, search]);
   return (
-    <>
-      {navigation.state.active && (
-        <div aria-hidden className="fixed inset-0 z-40 bg-modal-overlay/40" onMouseDown={close} />
-      )}
-      <Sidebar
-        collapsible={wide ? 'icon' : 'offcanvas'}
-        className={cn(
-          'top-(--shell-top-offset)! z-50 h-[calc(100svh-var(--shell-top-offset))]! group-data-[side=left]:border-r-0',
-          drawer && open && 'shadow-none',
-        )}
-        inert={drawer && !navigation.state.active}
-        style={drawer && open && !navigation.state.active ? { display: 'none' } : undefined}
+    <ShellMenu
+      description="Páginas do escritório."
+      className="top-(--shell-notice-h)! h-[calc(100svh-var(--shell-notice-h))]!"
+    >
+      <nav
+        id={id}
+        aria-label={label}
+        // Em tela baixa, com avisos no fim, o menu inteiro rola.
+        className="no-scrollbar flex h-full min-h-0 w-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain *:shrink-0"
       >
-        <nav
-          id={id}
-          ref={nav}
-          role={drawer ? 'dialog' : undefined}
-          aria-modal={drawer && open ? true : undefined}
-          data-overlay-layer={navigation.state.active ? '' : undefined}
-          aria-label={label}
-          tabIndex={-1}
+        <SidebarHeader>
+          <Link
+            to="/app/workspace"
+            data-slot="logo-link"
+            aria-label="Orvya — Início"
+            className="flex h-9 items-center px-3 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          >
+            <span className={cn('flex group-data-[collapsible=icon]:hidden', HEADER_LOGO_OFFSET)}>
+              <Logo width={COMPACT_HEADER_LOGO_WIDTH} />
+            </span>
+            <span className="hidden group-data-[collapsible=icon]:block">
+              <LogoSymbol size={24} />
+            </span>
+          </Link>
+          {top}
+        </SidebarHeader>
+        <ScrollRegion
           className={cn(
-            'no-scrollbar flex min-h-0 w-full flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain border-sidebar-border outline-none *:shrink-0 md:border-r group-data-[collapsible=icon]:w-full',
-            className,
+            'no-scrollbar min-h-0 flex-1 shrink! overflow-x-hidden overflow-y-auto overscroll-contain [scroll-padding-block:1.75rem]',
+            ICON_ONLY_ITEMS,
           )}
         >
-          {/* Recuado, o topo mantém a altura do expandido e mostra só o símbolo; o botão de recolher fica no fim do menu
-              (31/12/2026). A logo fica centrada na faixa do cabeçalho (os 8 px a mais vão embaixo, desde 26/11/2026); o
-              deslocamento de 4 px dela (HEADER_LOGO_OFFSET) compensa a perna do "y" e centra o símbolo e as letras. */}
-          <SidebarHeader
-            className={cn(
-              'h-[calc(var(--shell-header-h)+8px)] shrink-0 flex-row items-center justify-between px-4 pt-0 pb-2 md:px-6 lg:pr-2',
-              'group-data-[collapsible=icon]:h-[calc(var(--shell-header-h)+8px)] group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:pt-0 group-data-[collapsible=icon]:pb-2',
+          {children}
+        </ScrollRegion>
+        {(more || onCustomize) && (
+          <div className={cn('flex flex-col gap-0.5 px-2', ICON_ONLY_ITEMS)}>
+            {more}
+            {onCustomize && (
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    tooltip="Personalizar menu"
+                    onClick={onCustomize}
+                    className="cursor-pointer border-0"
+                  >
+                    <Icon name="edit" />
+                    <span>Personalizar menu</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
             )}
-          >
-            <Link
-              to="/app/workspace"
-              data-slot="logo-link"
-              className={cn(
-                'flex min-w-0 items-center',
-                HEADER_LOGO_OFFSET,
-                'group-data-[collapsible=icon]:translate-y-0',
-              )}
-              aria-label="Orvya — Início"
-            >
-              <span className="contents group-data-[collapsible=icon]:hidden">
-                <Logo width={SIDEBAR_LOGO_WIDTH} />
-              </span>
-              <span className="hidden group-data-[collapsible=icon]:block">
-                <LogoSymbol size={28} />
-              </span>
-            </Link>
-            {drawer && (
-              <IconButton className={closeButtonClass} label="Fechar menu" onClick={close}>
-                <Menu className="size-[16px]!" />
-              </IconButton>
-            )}
-          </SidebarHeader>
-          {content}
-        </nav>
-      </Sidebar>
-    </>
+          </div>
+        )}
+        {notice}
+        {account && <div className="p-2">{account}</div>}
+      </nav>
+    </ShellMenu>
   );
 }

@@ -73,18 +73,17 @@ test('o campo de valor mostra a borda de 1 px e o anel do foco no grupo inteiro 
   await expect(frame).toHaveCSS('box-shadow', /0px 0px 0px 2px/);
 });
 
-test('botão de perfil usa o texto visível como nome acessível (WCAG 2.5.3)', async ({ page }, info) => {
+test('a conta, no pé do menu, tem o nome da pessoa no nome acessível', async ({ page }, info) => {
   await login(page);
+  const me = await (await page.request.get('/api/v1/auth/me')).json();
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/app/contacts');
-    const banner = page.getByRole('banner');
-    const profile = banner.locator('[data-profile-button]');
-    await expect(profile).toBeVisible();
-    await expect(profile).not.toHaveAttribute('aria-label', /./);
-    await expect(profile).toHaveAccessibleName(/\S/);
-    const { unexpected } = await auditA11y(page, info, `perfil-${width}`, (builder) => builder.include('header'));
-    expect(unexpected.filter((node) => node.id === 'label-content-name-mismatch')).toEqual([]);
+    if (width < 768) await page.getByRole('banner').getByRole('button', { name: 'Abrir menu' }).click();
+    const nav = page.getByRole('navigation', { name: 'Menu principal', exact: true });
+    await expect(nav.getByRole('button', { name: me.user.name, exact: true })).toBeVisible();
+    const { unexpected } = await auditA11y(page, info, `conta-${width}`, (builder) => builder.include('#main-navigation'));
+    expect(unexpected).toEqual([]);
   }
 });
 

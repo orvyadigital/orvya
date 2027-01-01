@@ -24,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from '@orvya/ui/shadcn/dropdown-menu';
 import {
-  sidebarNavigationItemClass,
   SidebarGroup,
   SidebarMenu,
   SidebarMenuButton,
@@ -59,7 +58,9 @@ import {
 } from './navLayout';
 import { OfficeNotices } from './PlanCard';
 import { SettingsMenuItems, SideMenu } from './SettingsMenu';
-import { ShellNavCount, ShellSidebar, useShellWide } from './ShellSidebar';
+import { OfficeSwitch } from './OfficeSwitch';
+import { AccountMenu } from './AccountMenu';
+import { ShellNavCount, ShellSidebar } from './ShellSidebar';
 import { useNavLayout } from './useNavLayout';
 
 interface NavItem {
@@ -89,9 +90,9 @@ const overflowRowClass =
  * mouse no próprio botão, ou com as opções abertas, o item continua com o fundo cinza do hover.
  */
 const ROW_OPTIONS =
-  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_:is(.sidebar-nav-item,[data-slot=sidebar-menu-button])]:bg-sidebar-accent';
+  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_[data-slot=sidebar-menu-button]]:bg-sidebar-accent';
 const OPTIONS_BUTTON =
-  'absolute top-1/2 right-1.5 z-10 grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-transparent bg-transparent p-0 text-muted-foreground opacity-0 outline-none group-hover/menu-item:opacity-100 hover:border-border hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:border-border data-[state=open]:opacity-100 group-data-[collapsible=icon]:hidden [&_[data-symbol]]:size-4';
+  'absolute top-1/2 right-1.5 z-10 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-sidebar-foreground opacity-0 outline-none group-hover/menu-item:opacity-100 after:absolute after:-inset-1.5 hover:bg-sidebar-accent focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-sidebar-ring data-[state=open]:opacity-100 group-data-[collapsible=icon]:hidden [&_[data-symbol]]:size-4';
 
 function RowOptions({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -135,7 +136,7 @@ const START = 'start';
 function DropStart({ children }: { children: ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: START });
   return (
-    <div ref={setNodeRef} className={cn('rounded-full', isOver && 'bg-sidebar-accent')}>
+    <div ref={setNodeRef} className={cn('rounded-(--rhea-radius)', isOver && 'bg-sidebar-accent')}>
       {children}
     </div>
   );
@@ -151,7 +152,7 @@ export function MainNavigation() {
   useLiveEvents();
   useBrowserPush();
   const loc = useLocation();
-  const { isMobile, setOpen, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
   const publicationCounts = useQuery({
     queryKey: ['publications', 'counts'],
@@ -292,15 +293,15 @@ export function MainNavigation() {
     );
   };
   const render = (i: NavItem) => (
-    <SidebarMenuButton
-      tooltip={i.label}
-      asChild
-      className={sidebarNavigationItemClass}
-      isActive={isActive(i)}
-    >
-      <NavLink to={i.to} draggable={false} aria-current={isActive(i) ? 'page' : 'false'}>
+    <SidebarMenuButton tooltip={i.label} asChild isActive={isActive(i)}>
+      <NavLink
+        to={i.to}
+        draggable={false}
+        aria-current={isActive(i) ? 'page' : 'false'}
+        className="no-underline"
+      >
         {i.icon}
-        <span className="flex min-w-0 items-center gap-2 text-sm">
+        <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{i.label}</span>
           {i.beta && <BetaBadge />}
         </span>
@@ -314,11 +315,13 @@ export function MainNavigation() {
     <HoverMenu
       trigger={
         <SidebarMenuButton
-          className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
+          // O gatilho da lista suspensa trocaria o nome da peça, e com ele o desenho do item.
+          data-slot="sidebar-menu-button"
+          className="cursor-default border-0"
           isActive={isActive(i)}
         >
           {i.icon}
-          <span className="min-w-0 flex-1 truncate text-sm">{i.label}</span>
+          <span className="min-w-0 flex-1 truncate">{i.label}</span>
           <ChevronRightIcon
             data-slot="nav-chevron"
             className="ml-auto group-data-[collapsible=icon]:hidden"
@@ -330,7 +333,6 @@ export function MainNavigation() {
     </HoverMenu>
   );
   const confirm = useConfirm();
-  const wide = useShellWide();
   const [customizing, setCustomizing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -343,12 +345,8 @@ export function MainNavigation() {
       isSubKey(key) ? `${items.crm.label} › ${items[key].label}` : items[key].label,
     ]),
   );
-  const closeMenu = () => {
-    if (isMobile) setOpenMobile(false);
-    else if (!wide) setOpen(false);
-  };
   const customize = () => {
-    closeMenu();
+    setOpenMobile(false);
     setCustomizing(true);
   };
   const unpin = (key: NavKey) => void saveNav(placeItem(nav, key, 'hidden'));
@@ -417,52 +415,51 @@ export function MainNavigation() {
     </DropdownMenuItem>
   );
   const more = moreKeys.length > 0 && (
-    <SidebarGroup className="px-0.5 pt-1 pb-0">
-      <SidebarMenu>
-        <SidebarMenuItem>
-          {/* Abre só com o mouse em cima, sem ação no clique (30/12/2026, pedido do dono); no toque, ao tocar. No celular o
+    <SidebarMenu>
+      <SidebarMenuItem>
+        {/* Abre só com o mouse em cima, sem ação no clique (30/12/2026, pedido do dono); no toque, ao tocar. No celular o
               menu ocupa a tela inteira: a lista abre para cima. */}
-          <HoverMenu
-            side={isMobile ? 'top' : 'right'}
-            align={isMobile ? 'start' : 'end'}
-            className="w-[min(16rem,calc(100vw-1.5rem))]"
-            trigger={
-              <SidebarMenuButton
-                className={cn(sidebarNavigationItemClass, 'cursor-default aria-expanded:bg-sidebar-accent')}
-                isActive={hiddenItems.some(isActive)}
-              >
-                <Icon name="ellipsis-h" />
-                <span className="min-w-0 flex-1 truncate text-sm">Mais</span>
-                <ShellNavCount count={hiddenItems.reduce((sum, item) => sum + (item.count ?? 0), 0)} />
-                <ChevronRightIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
-              </SidebarMenuButton>
-            }
-          >
-            {moreKeys.map((key) => (
-              <div key={key} className={overflowRowClass}>
-                {key === 'settings' && !isMobile ? (
-                  <SideMenu
-                    label={
-                      <>
-                        {items[key].icon}
-                        <span className="min-w-0 truncate">{items[key].label}</span>
-                      </>
-                    }
-                    current={isActive(items[key])}
-                    className={cn(overflowItemClass, 'min-h-9 min-w-0 flex-1 pr-2.75')}
-                  >
-                    <SettingsMenuItems />
-                  </SideMenu>
-                ) : (
-                  menuLink(items[key], 'min-h-9 min-w-0 flex-1')
-                )}
-                {pinButton(key, key === 'settings' && !isMobile)}
-              </div>
-            ))}
-          </HoverMenu>
-        </SidebarMenuItem>
-      </SidebarMenu>
-    </SidebarGroup>
+        <HoverMenu
+          side={isMobile ? 'top' : 'right'}
+          align={isMobile ? 'start' : 'end'}
+          className="w-[min(16rem,calc(100vw-1.5rem))]"
+          trigger={
+            <SidebarMenuButton
+              data-slot="sidebar-menu-button"
+              className="cursor-default border-0"
+              isActive={hiddenItems.some(isActive)}
+            >
+              <Icon name="ellipsis-h" />
+              <span className="min-w-0 flex-1 truncate">Mais</span>
+              <ShellNavCount count={hiddenItems.reduce((sum, item) => sum + (item.count ?? 0), 0)} />
+              <ChevronRightIcon className="ml-auto group-data-[collapsible=icon]:hidden" />
+            </SidebarMenuButton>
+          }
+        >
+          {moreKeys.map((key) => (
+            <div key={key} className={overflowRowClass}>
+              {key === 'settings' && !isMobile ? (
+                <SideMenu
+                  label={
+                    <>
+                      {items[key].icon}
+                      <span className="min-w-0 truncate">{items[key].label}</span>
+                    </>
+                  }
+                  current={isActive(items[key])}
+                  className={cn(overflowItemClass, 'min-h-8 min-w-0 flex-1 pr-2.75')}
+                >
+                  <SettingsMenuItems />
+                </SideMenu>
+              ) : (
+                menuLink(items[key], 'min-h-8 min-w-0 flex-1')
+              )}
+              {pinButton(key, key === 'settings' && !isMobile)}
+            </div>
+          ))}
+        </HoverMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 
   const pinnedKeys = nav.top.filter(shown);
@@ -472,7 +469,8 @@ export function MainNavigation() {
       <ShellSidebar
         id="main-navigation"
         label="Menu principal"
-        className="px-1.5"
+        top={<OfficeSwitch />}
+        account={<AccountMenu />}
         more={more}
         notice={
           <>
@@ -491,17 +489,15 @@ export function MainNavigation() {
           onDragEnd={onDragEnd}
         >
           <div className={cn(dragging && 'cursor-grabbing select-none [&_a]:pointer-events-none')}>
-            {/* Itens a 8 px das bordas do menu (6 px da navegação + 2 px do grupo; 17/12/2026, antes 14 px). */}
-            <SidebarGroup className="px-0.5 py-0">
-              {/* 1 px entre os itens (desde 09/12/2026; antes, 2 px). */}
-              <div className="flex flex-col gap-px">
+            <SidebarGroup>
+              <div className="flex flex-col gap-0.5">
                 <DropStart>
                   <SidebarMenu>
                     <SidebarMenuItem>{render(home)}</SidebarMenuItem>
                   </SidebarMenu>
                 </DropStart>
                 <SortableContext items={pinnedKeys} strategy={verticalListSortingStrategy}>
-                  <SidebarMenu className="gap-px">
+                  <SidebarMenu>
                     {pinnedKeys.map((key) => (
                       <SortableRow key={key} id={key} disabled={isMobile}>
                         {key === 'settings' && !isMobile ? renderSettings(items[key]) : render(items[key])}

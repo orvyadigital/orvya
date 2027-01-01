@@ -240,12 +240,7 @@ export function HeaderSearch({ className, inlineResults }: { className?: string;
   return (
     <form
       ref={form}
-      className={cn(
-        'header-search relative w-full min-w-0 max-w-full shrink',
-        // 320 px (30/12/2026, pedido do dono; antes, 420 px), sem crescer no hover nem no foco.
-        !inlineResults && 'md:w-[320px]',
-        className,
-      )}
+      className={cn('header-search relative w-full min-w-0 max-w-full shrink', className)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
       }}

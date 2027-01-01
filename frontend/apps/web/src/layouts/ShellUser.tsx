@@ -7,8 +7,8 @@ import { errorMessage } from '@/lib/api';
 import { useSignOut } from '@/lib/auth';
 
 /*
- * Peças da conta da pessoa comuns aos shells (escritório, Super Admin e Portal do Cliente): o botão do menu no cabeçalho
- * e o "Sair".
+ * Peças da conta da pessoa: o botão do menu no cabeçalho do Portal do Cliente e o "Sair", comum a todas as molduras. No app
+ * e no Console admin, a conta fica no pé do menu (ShellFrame.tsx).
  */
 
 /** "Sair": pergunta antes de descartar rascunho, encerra a sessão e vai para o login. */
@@ -29,7 +29,7 @@ export function useShellSignOut() {
 }
 
 /**
- * Botão do menu da pessoa no cabeçalho, o mesmo no escritório e no Portal do Cliente: o ícone
+ * Botão do menu da pessoa no cabeçalho do Portal do Cliente: o ícone
  * circle-user-round no tamanho dos demais do cabeçalho (31/12/2026, pedido do dono; antes, a foto ou as iniciais), o
  * primeiro nome e a seta. No celular e sem `showName`, o nome não aparece. Os
  * 4 px entre as peças vêm da regra global dos botões em global.css, que vence o `gap-*`; as margens do nome completam a

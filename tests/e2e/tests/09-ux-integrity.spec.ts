@@ -48,16 +48,18 @@ test('reajuste: cancelar e Escape não enviam PATCH; escolhas positivas enviam a
   expect(writes[1].applyPriceToExisting).toBe(true);
 });
 
-test('mobile: cabeçalho mostra emblema, menu, pesquisa e perfil', async ({ page }) => {
+test('mobile: cabeçalho mostra menu, trilha e pesquisa, e a conta fica no menu', async ({ page }) => {
   await login(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/app/workspace');
   const header = page.getByRole('banner');
-  await expect(header.getByRole('button')).toHaveCount(3);
-  await expect(header.locator('[data-slot="logo-link"] svg')).toHaveAttribute('width', '28');
-  await expect(header.locator('[data-profile-button]')).toBeVisible();
+  await expect(header.getByRole('navigation', { name: 'Trilha' })).toHaveText('Início');
   await header.getByRole('button', { name: 'Abrir menu' }).click();
-  await page.getByRole('button', { name: 'Fechar menu' }).click();
+  const nav = page.getByRole('navigation', { name: 'Menu principal', exact: true });
+  await expect(nav.locator('[data-slot="logo-link"]')).toBeVisible();
+  await expect(nav.locator('[data-slot="avatar"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(nav).toHaveCount(0);
   await header.getByRole('button', { name: 'Pesquisar no escritório' }).click();
   await expect(page.getByRole('dialog', { name: 'Pesquisar no escritório' })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('pesquisa-mobile.png'), fullPage: true });

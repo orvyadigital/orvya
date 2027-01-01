@@ -343,7 +343,7 @@ export default function WorkflowEditorPage() {
         </div>
         <Card
           title="Simular datas"
-          className="static xl:sticky xl:top-[calc(var(--shell-header-h)+var(--space-5))]"
+          className="static xl:sticky xl:top-[calc(var(--shell-header-h)+var(--shell-top-offset)+var(--space-5))]"
         >
           {previewError != null && (
             <ErrorCard error={previewError} onRetry={() => setPreviewAttempt((attempt) => attempt + 1)} />
