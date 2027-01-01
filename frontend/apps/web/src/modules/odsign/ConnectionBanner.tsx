@@ -40,7 +40,7 @@ export function ConnectionBanner({ connection }: { connection: OdsignConnection 
               size="sm"
               busy={connect.busy}
               disabled={!connection.oauthAvailable}
-              onClick={() => void connect.start('connect')}
+              onClick={() => connect.start('connect')}
             />
           ) : undefined
         }

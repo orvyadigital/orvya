@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -76,28 +76,69 @@ const invalid = () =>
 it('02-3b-19: cancelar a troca de chave descarta o que foi digitado', async () => {
   const router = mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Trocar chave' }));
-  fireEvent.click(screen.getByRole('radio', { name: 'Sandbox (testes)' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Sandbox (testes)' }));
   fireEvent.change(document.getElementById('as-key')!, { target: { value: '$aact_hmlg_abc' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1)!);
-  fireEvent.click(await screen.findByRole('button', { name: 'Trocar chave' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByRole('button', { name: 'Trocar chave' }));
+  expect((await screen.findByRole('radio', { name: 'Produção' })).getAttribute('aria-checked')).toBe('true');
   expect((document.getElementById('as-key') as HTMLInputElement).value).toBe('');
-  expect(
-    (screen.getByRole('radio', { name: 'Produção' }) as HTMLInputElement).getAttribute('aria-checked') ?? '',
-  ).toBe('true');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1)!);
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
   await act(async () => {
     void router.navigate('/outra');
   });
   expect(await screen.findByText('Outra página')).toBeTruthy();
 });
 
-it('02-3b-19: cancelar a troca de chave mantém o que foi mudado nos padrões', async () => {
+it('02-3b-19: trocar a chave mantém o que foi mudado nos padrões e não os envia', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ ...view, keyMasked: '••••9999' } as never);
   mount();
-  fireEvent.click(await screen.findByRole('button', { name: 'Trocar chave' }));
-  fireEvent.change(document.getElementById('as-fine')!, { target: { value: '3' } });
-  fireEvent.change(document.getElementById('as-key')!, { target: { value: '$aact_prod_abc' } });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1)!);
+  fireEvent.change(await screen.findByLabelText('Multa por atraso (%)'), { target: { value: '3' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Trocar chave' }));
+  fireEvent.change(await screen.findByLabelText(/Chave de API/), { target: { value: '$aact_prod_abc' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar' }));
+  expect(await screen.findByText('••••9999')).toBeTruthy();
+  expect(post).toHaveBeenCalledWith('/financial/accounts/a/charge-provider/connect', {
+    provider: 'ASAAS',
+    environment: 'PRODUCTION',
+    apiKey: '$aact_prod_abc',
+  });
   expect((document.getElementById('as-fine') as HTMLInputElement).value).toBe('3');
+});
+
+it('conta sem credenciamento conecta pela janela: apresentação, credenciais e o token do webhook manual', async () => {
+  const off = { ...view, provider: null, enabled: false, environment: null, status: null, settings: null };
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    ...view,
+    status: 'WEBHOOK_PENDING',
+    webhook: { status: 'WEBHOOK_PENDING', manualSetup: { url: 'https://exemplo.test/w', token: 'tok-1' } },
+  } as never);
+  mount(off);
+  expect(await screen.findByRole('button', { name: 'Conectar o Efí Bank' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar o Asaas' }));
+  expect(screen.getByText('Etapa 1 de 2')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  const field = await screen.findByLabelText(/Chave de API/);
+  fireEvent.change(field, { target: { value: '$aact_hmlg_abc' } });
+  expect(screen.getByText('Chave de Sandbox usada no ambiente de Produção.')).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Conectar' }).disabled).toBe(true);
+  fireEvent.change(field, { target: { value: '$aact_prod_abc' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar' }));
+  expect(await screen.findByDisplayValue('tok-1')).toBeTruthy();
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+it('juros salvos acima do limite da Efí são reduzidos ao conectar, com aviso', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ ...view, provider: 'EFI' } as never);
+  mount({ ...view, enabled: false, settings: { ...settings, interestPct: 10 } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Conectar o Efí Bank' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  expect(await screen.findByText(/serão reduzidos para 9,9% ao mês/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(/Client_Id/), { target: { value: 'id' } });
+  fireEvent.change(screen.getByLabelText(/Client_Secret/), { target: { value: 'segredo' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Conectar' }));
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  expect(post.mock.calls[0][1]).toMatchObject({ provider: 'EFI', settings: { interestPct: 9.9 } });
 });
 
 it('02-3b-20 e 02-1a-21: valor inválido no desconto marca o campo com o motivo', async () => {

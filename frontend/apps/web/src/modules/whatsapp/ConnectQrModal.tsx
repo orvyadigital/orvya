@@ -13,8 +13,9 @@ import {
   TextInput,
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { Facts, Stage, StepMark } from '@/modules/connections/Stage';
 import { keys, type Connection, type QrPairing } from './api';
-import { Facts, IntroBody, Stage, StageTitle, StepMark } from './ConnectIntro';
+import { IntroBody, StageTitle } from './ConnectIntro';
 import { CareScene } from './ConnectScene';
 import { QR_CARE } from './connectionModes';
 
@@ -49,8 +50,8 @@ export function QrCare() {
     <section aria-label="Boas práticas">
       <h3 className="m-0 mb-2 text-sm font-semibold">Boas práticas</h3>
       <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
-        {QR_CARE.map(({ text }) => (
-          <CheckItem key={text}>{text}</CheckItem>
+        {QR_CARE.map(({ title, text }) => (
+          <CheckItem key={title}>{text}</CheckItem>
         ))}
       </ul>
     </section>

@@ -4,21 +4,17 @@ import { Button, Field, Select, useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { PersonalAccountCard, type PersonalAccount } from '@/modules/connections/PersonalAccountCard';
-import { usePersonalConnect } from '@/modules/connections/usePersonalConnect';
 import { STATUS_KEY } from '../api';
 import {
   CHATGPT_MODELS_KEY,
   CHATGPT_STATUS_KEY,
-  fetchChatgptStatus,
   useChatgptStatus,
   useRefreshChatgpt,
   type ChatgptModels,
 } from './api';
 import { ChatgptIcon } from './ChatgptIcon';
+import { useChatgptConnect } from './useChatgptConnect';
 import { useIaName } from '@/modules/captain/brand';
-
-const start = () => api.post<{ url: string }>('/chatgpt/connect');
-const check = async () => (await fetchChatgptStatus()).connected;
 
 /** Integrações › ChatGPT: a conta da própria pessoa, que responde no lugar do Orvya IA enquanto estiver conectada. */
 export function ChatgptSettings() {
@@ -28,13 +24,7 @@ export function ChatgptSettings() {
   const refresh = useRefreshChatgpt();
   const status = useChatgptStatus().data;
   const connected = !!status?.connected;
-  const { connect, busy, dialog } = usePersonalConnect({
-    service: 'chatgpt',
-    name: 'ChatGPT',
-    start,
-    check,
-    onConnected: refresh,
-  });
+  const { connect, busy, dialog } = useChatgptConnect();
   const models = useQuery({
     queryKey: CHATGPT_MODELS_KEY,
     queryFn: ({ signal }) => api.get<ChatgptModels>('/chatgpt/models', undefined, { signal }),

@@ -4,10 +4,8 @@ import { Button, EmptyState, Field, Select, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useUrlState } from '@/lib/useUrlState';
 import { useAccounts, type Account } from '@/modules/financial/api';
-import {
-  ChargeProviderSettings,
-  type ChargeProviderKey,
-} from '@/modules/financial/charge-provider/ChargeProviderPage';
+import type { ChargeProviderKey } from '@/modules/financial/charge-provider/api';
+import { ChargeProviderSettings } from '@/modules/financial/charge-provider/ChargeProviderPage';
 
 /** Contas credenciadas antes da coluna `chargeProvider` são do Asaas. */
 export const accountProvider = (a: Account) => a.chargeProvider ?? 'ASAAS';

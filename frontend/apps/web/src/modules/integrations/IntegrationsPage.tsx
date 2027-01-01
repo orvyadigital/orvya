@@ -28,6 +28,7 @@ import {
   type Integration,
   type IntegrationKey,
 } from './catalog';
+import { useIntegrationConnect } from './useIntegrationConnect';
 
 type Status = { tone: 'success' | 'warning' | 'danger'; label: string } | null;
 
@@ -122,18 +123,28 @@ const Mark = ({ children }: { children: ReactNode }) => (
 );
 
 /**
- * O card inteiro abre a integração. O título fica ao lado do logo (31/12/2026, pedido do dono). Conectada: borda e conector no
+ * O card inteiro é clicável: sem conexão, abre a janela que conecta (`onConnect`, 01/01/2027, pedido do dono); conectada ou
+ * pedindo atenção, a página da integração. O título fica ao lado do logo (31/12/2026, pedido do dono). Conectada: borda e conector no
  * verde brilhante, o mesmo do número de WhatsApp conectado, sem selo, e fundo verde bem claro, mais forte no hover; a situação
  * segue para os leitores de tela. Sem conexão: conector riscado em cinza claro. O que pede atenção continua escrito, no lugar
  * do conector, e, sem espaço na linha, desce. Nos dois casos, hover cinza claro.
  */
-function IntegrationCard({ item, status }: { item: Integration; status: Status }) {
+function IntegrationCard({
+  item,
+  status,
+  onConnect,
+}: {
+  item: Integration;
+  status: Status;
+  onConnect?: () => void;
+}) {
+  const target = 'text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-2xl';
   const connected = status?.tone === 'success';
   return (
     <Panel
       as="article"
       className={cn(
-        'relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring',
+        'relative flex h-full flex-col gap-3 rounded-2xl p-4 transition-colors has-[:is(a,button):focus-visible]:ring-2 has-[:is(a,button):focus-visible]:ring-ring',
         connected ? 'border-whatsapp bg-success-soft/40 hover:bg-success-soft' : 'hover:bg-muted',
       )}
     >
@@ -141,12 +152,20 @@ function IntegrationCard({ item, status }: { item: Integration; status: Status }
         <div className="flex min-w-0 items-center gap-3">
           <Mark>{item.icon}</Mark>
           <h3 className="m-0 min-w-0 text-base font-medium">
-            <Link
-              to={integrationHref(item.key)}
-              className="text-foreground no-underline outline-none after:absolute after:inset-0 after:rounded-2xl"
-            >
-              {item.label}
-            </Link>
+            {!status && onConnect ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={onConnect}
+                className={cn('cursor-pointer border-0 bg-transparent p-0 text-left font-[inherit]', target)}
+              >
+                {item.label}
+              </button>
+            ) : (
+              <Link to={integrationHref(item.key)} className={target}>
+                {item.label}
+              </Link>
+            )}
           </h3>
         </div>
         {connected ? (
@@ -164,6 +183,32 @@ function IntegrationCard({ item, status }: { item: Integration; status: Status }
       </div>
       <p className="m-0 text-sm text-muted-foreground">{item.description}</p>
     </Panel>
+  );
+}
+
+/** Os cards, quatro por linha (31/12/2026, pedido do dono), pela largura que sobra ao lado dos menus, e não pela da tela. */
+function IntegrationCards({
+  items,
+  status,
+}: {
+  items: Integration[];
+  status: Record<IntegrationKey, Status>;
+}) {
+  const { connect, dialogs } = useIntegrationConnect();
+  return (
+    <div className="@container/cards">
+      <ul
+        aria-label="Integrações"
+        className="m-0 grid list-none gap-4 p-0 @md/cards:grid-cols-2 @2xl/cards:grid-cols-3 @4xl/cards:grid-cols-4"
+      >
+        {items.map((entry) => (
+          <li key={entry.key} className="min-w-0">
+            <IntegrationCard item={entry} status={status[entry.key]} onConnect={connect[entry.key]} />
+          </li>
+        ))}
+      </ul>
+      {dialogs}
+    </div>
   );
 }
 
@@ -217,19 +262,7 @@ export default function IntegrationsPage() {
         <>
           {/* Em Configurações a moldura já traz o título; quem não a vê (sem acesso às configurações) fica com este. */}
           {!admin && <PageHeader title="Integrações" />}
-          {/* Quatro por linha (31/12/2026, pedido do dono), pela largura que sobra ao lado dos menus, e não pela da tela. */}
-          <div className="@container/cards">
-            <ul
-              aria-label="Integrações"
-              className="m-0 grid list-none gap-4 p-0 @md/cards:grid-cols-2 @2xl/cards:grid-cols-3 @4xl/cards:grid-cols-4"
-            >
-              {items.map((entry) => (
-                <li key={entry.key} className="min-w-0">
-                  <IntegrationCard item={entry} status={status[entry.key]} />
-                </li>
-              ))}
-            </ul>
-          </div>
+          <IntegrationCards items={items} status={status} />
         </>
       )}
       <p className="mt-6 mb-0 flex items-center gap-2 text-sm text-muted-foreground">

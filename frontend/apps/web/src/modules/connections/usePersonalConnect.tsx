@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
-import { ConnectWaitModal, popupFeatures } from './popup';
+import { ConnectDialog, type ConnectGuide, type ConnectPhase } from './ConnectDialog';
+import { popupFeatures } from './popup';
 
 /** Canal entre a página de volta (/app/conexao/:service) e a tela que abriu a janela. */
 export const CONNECTIONS_CHANNEL = 'orvya:conexoes';
@@ -28,75 +29,92 @@ const POLL_MS = 3000;
 const MAX_WAIT_MS = 10 * 60 * 1000;
 
 /**
- * Conexão da conta da própria pessoa num serviço, por janela. `connect` precisa ser chamado no clique: a janela abre em
- * branco ali mesmo, para o navegador não bloquear, e responde `true` quando a conta fica conectada. A volta chega pelo
- * BroadcastChannel e, como rede de segurança, pela consulta a cada 3 s. Janela bloqueada: segue na mesma aba.
+ * Conexão da conta da própria pessoa num serviço. `connect` abre a janela em etapas (`guide`) e responde `true` quando a
+ * conta fica conectada, ou `false` se a pessoa desistir. A janela do serviço abre em branco no clique do último passo, para
+ * o navegador não bloquear. A volta chega pelo BroadcastChannel e, como rede de segurança, pela consulta a cada 3 s. Se não
+ * deu certo, a pessoa volta aos passos, para tentar de novo. Janela bloqueada: segue na mesma aba.
  */
 export function usePersonalConnect({
   service,
-  name,
+  guide,
+  known = false,
   start,
   check,
   onConnected,
 }: {
   service: string;
-  /** Nome do serviço como aparece na tela. */
-  name: string;
+  guide: ConnectGuide;
+  /** Já houve conta conectada: começa nos passos, sem a apresentação. */
+  known?: boolean;
   start: () => Promise<{ url: string }>;
   /** A conta já está conectada? */
   check: () => Promise<boolean>;
   onConnected: () => void;
 }) {
   const toast = useToast();
+  const { name } = guide;
+  const [phase, setPhase] = useState<ConnectPhase>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef<((connected: boolean) => void) | null>(null);
-  const latest = useRef({ check, onConnected });
-  latest.current = { check, onConnected };
+  const latest = useRef({ known, check, onConnected });
+  latest.current = { known, check, onConnected };
+
+  /** Fecha a janela e responde a quem espera. */
+  const close = useCallback((connected = false) => {
+    setUrl(null);
+    setPhase(null);
+    pending.current?.(connected);
+    pending.current = null;
+  }, []);
 
   const settle = useCallback(
     (result: string) => {
-      const resolve = pending.current;
-      if (!resolve) return;
-      pending.current = null;
-      setUrl(null);
-      const connected = result === 'conectado';
-      if (connected) {
+      if (result === 'conectado') {
         latest.current.onConnected();
         toast.success(`${name} conectado.`);
-      } else if (result === 'cancelado') toast.info(CONNECTION_RESULTS.cancelado);
-      else if (result !== 'desistiu') toast.error(CONNECTION_RESULTS[result] ?? CONNECTION_RESULTS.falhou);
-      resolve(connected);
+        close(true);
+      } else if (result === 'cancelado') {
+        toast.info(CONNECTION_RESULTS.cancelado);
+        close();
+      } else {
+        toast.error(CONNECTION_RESULTS[result] ?? CONNECTION_RESULTS.falhou);
+        setUrl(null);
+        setPhase('steps');
+      }
     },
-    [name, toast],
+    [close, name, toast],
   );
 
-  const connect = useCallback(async (): Promise<boolean> => {
-    const popup = window.open('', `orvya-${service}`, popupFeatures());
+  const connect = useCallback((): Promise<boolean> => {
+    // Quem esperava a tentativa anterior não fica preso a ela.
     pending.current?.(false);
-    pending.current = null;
-    // Sem isto, se o novo início falhar, a espera da tentativa anterior fica na tela sem ninguém para encerrá-la.
     setUrl(null);
+    setPhase(latest.current.known ? 'steps' : 'intro');
+    return new Promise<boolean>((resolve) => {
+      pending.current = resolve;
+    });
+  }, []);
+
+  const launch = async () => {
+    const popup = window.open('', `orvya-${service}`, popupFeatures());
     setBusy(true);
     try {
       const { url: target } = await start();
-      if (!popup) {
-        window.location.assign(target);
-        return false;
-      }
-      popup.location.href = target;
-      setUrl(target);
-      return await new Promise<boolean>((resolve) => {
-        pending.current = resolve;
-      });
+      // Desistiu enquanto o Orvya preparava a tentativa.
+      if (!pending.current) popup?.close();
+      else if (popup) {
+        popup.location.href = target;
+        setUrl(target);
+        setPhase('waiting');
+      } else window.location.assign(target);
     } catch (e) {
       popup?.close();
       toast.error(errorMessage(e));
-      return false;
     } finally {
       setBusy(false);
     }
-  }, [service, start, toast]);
+  };
 
   useEffect(() => {
     if (!url) return;
@@ -124,13 +142,20 @@ export function usePersonalConnect({
   useEffect(() => () => pending.current?.(false), []);
 
   const dialog = (
-    <ConnectWaitModal
-      name={name}
-      description="Entre na sua conta e permita o acesso."
-      url={url}
-      windowName={`orvya-${service}`}
-      onCancel={() => settle('desistiu')}
+    <ConnectDialog
+      guide={guide}
+      phase={phase}
+      known={known}
+      onPhase={setPhase}
+      onClose={() => close()}
+      launch={{ loading: busy, run: () => void launch() }}
+      waiting={{
+        text: 'Entre na sua conta e permita o acesso.',
+        reopen: () => {
+          if (url) window.open(url, `orvya-${service}`, popupFeatures());
+        },
+      }}
     />
   );
-  return { connect, busy, dialog };
+  return { connect, busy: busy || !!url, dialog };
 }

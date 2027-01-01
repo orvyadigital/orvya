@@ -1,10 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Banner, Button, CopyButton, Modal, Skeleton, TextInput } from '@orvya/ui';
+import { Banner, Button, CopyButton, Skeleton, TextInput } from '@orvya/ui';
 import { AppleCalendarIcon, GoogleCalendarIcon, OutlookIcon } from '@/components/CalendarBrandIcons';
 import { ErrorCard } from '@/components/ErrorCard';
 import { SettingsSection } from '@/components/SettingsSection';
 import { api } from '@/lib/api';
+import { ConnectDialog, type ConnectGuide, type ConnectPhase } from '@/modules/connections/ConnectDialog';
+import { CalendarScene, CopyScene } from '@/modules/connections/scenes';
+import type { Fact } from '@/modules/connections/Stage';
 
 export type CalendarKey = 'google-agenda' | 'apple-calendar' | 'outlook';
 interface IcalLink {
@@ -15,7 +18,7 @@ interface CalendarService {
   name: string;
   icon: ReactNode;
   hint: string;
-  steps: { title: string; text: ReactNode }[];
+  steps: Fact[];
   note: string;
 }
 
@@ -28,14 +31,16 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
     note: 'O Google atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer.',
     steps: [
       {
+        icon: 'copy',
         title: 'Copie o link',
         text: (
           <>
-            Ao lado do link da sua agenda, clique em <strong>Copiar</strong>.
+            No campo abaixo, clique em <strong>Copiar</strong>.
           </>
         ),
       },
       {
+        icon: 'external-link',
         title: 'Abra o Google Agenda',
         text: (
           <>
@@ -44,6 +49,7 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
         ),
       },
       {
+        icon: 'link',
         title: 'Adicione pelo URL',
         text: (
           <>
@@ -53,6 +59,7 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
         ),
       },
       {
+        icon: 'paste',
         title: 'Cole e confirme',
         text: (
           <>
@@ -69,6 +76,7 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
     note: 'O Calendário atualiza a assinatura periodicamente.',
     steps: [
       {
+        icon: 'external-link',
         title: 'Abra no Calendário',
         text: (
           <>
@@ -77,6 +85,7 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
         ),
       },
       {
+        icon: 'check-circle',
         title: 'Confirme a assinatura',
         text: (
           <>
@@ -84,7 +93,11 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
           </>
         ),
       },
-      { title: 'Pronto', text: 'A agenda do Orvya passa a aparecer na lista de calendários.' },
+      {
+        icon: 'calendar-alt',
+        title: 'Pronto',
+        text: 'A agenda do Orvya passa a aparecer na lista de calendários.',
+      },
     ],
   },
   outlook: {
@@ -94,6 +107,7 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
     note: 'A Microsoft atualiza a agenda periodicamente: os compromissos podem levar algumas horas para aparecer.',
     steps: [
       {
+        icon: 'external-link',
         title: 'Abra o Outlook',
         text: (
           <>
@@ -102,8 +116,12 @@ export const CALENDARS: Record<CalendarKey, CalendarService> = {
           </>
         ),
       },
-      { title: 'Entre na sua conta', text: 'Se for pedido, entre com a sua conta da Microsoft.' },
-      { title: 'Confirme', text: 'Confirme a inclusão da agenda.' },
+      {
+        icon: 'circle-user',
+        title: 'Entre na sua conta',
+        text: 'Se for pedido, entre com a sua conta da Microsoft.',
+      },
+      { icon: 'check-circle', title: 'Confirme', text: 'Confirme a inclusão da agenda.' },
     ],
   },
 };
@@ -119,149 +137,136 @@ const PrivateLink = () => (
   <Banner tone="gray">Não compartilhe este link: quem o tiver vê seus compromissos.</Banner>
 );
 
-/** A ação do calendário: copiar o link, no Google; abrir já com a agenda, na Apple e no Outlook. */
-function CalendarAction({ calendar, link }: { calendar: CalendarKey; link?: IcalLink }) {
-  if (calendar === 'google-agenda')
-    return link ? (
-      <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
-        <TextInput
-          value={link.url}
-          readOnly
-          aria-label="Link do feed iCal"
-          onFocus={(e) => e.target.select()}
-        />
-        <CopyButton variant="default" text={link.url} message="Link copiado." />
-      </div>
-    ) : (
-      <Skeleton height={40} />
+/** Abre o calendário já com a agenda do Orvya, na Apple e no Outlook. No Google, a pessoa cola o link. */
+function openCalendar(calendar: CalendarKey, link: IcalLink) {
+  if (calendar === 'apple-calendar') window.location.href = link.webcalUrl;
+  else
+    window.open(
+      `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(link.url)}&name=${encodeURIComponent('Agenda Orvya')}`,
+      '_blank',
+      'noopener',
     );
-  const open = () => {
-    if (!link) return;
-    if (calendar === 'apple-calendar') window.location.href = link.webcalUrl;
-    else
-      window.open(
-        `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(link.url)}&name=${encodeURIComponent('Agenda Orvya')}`,
-        '_blank',
-        'noopener',
-      );
-  };
-  return (
-    <div>
-      <Button variant="outline" disabled={!link} onClick={open}>
-        Adicionar ao {CALENDARS[calendar].name}
-      </Button>
-    </div>
-  );
 }
 
-/** Passos numerados em círculos ligados por uma linha, com o aviso final num quadro neutro. */
-function CalendarSteps({ calendar }: { calendar: CalendarKey }) {
-  const { steps, note } = CALENDARS[calendar];
-  return (
-    <div className="flex flex-col gap-5">
-      <ol className="m-0 flex list-none flex-col p-0">
-        {steps.map((step, index) => (
-          <li key={step.title} className="relative flex gap-3 pb-5 last:pb-0">
-            {/* Linha que liga um passo ao seguinte, do centro do círculo até o próximo. */}
-            {index < steps.length - 1 && (
-              <span
-                aria-hidden
-                className="absolute top-8 bottom-0 left-3.5 w-px -translate-x-1/2 bg-border"
-              />
-            )}
-            <span
-              aria-hidden
-              className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary tabular-nums"
-            >
-              {index + 1}
-            </span>
-            <div className="min-w-0 flex-1 pt-0.5">
-              <div className="text-sm font-medium text-foreground">
-                <span className="sr-only">Passo {index + 1}: </span>
-                {step.title}
-              </div>
-              <div className="text-sm text-muted-foreground [&_strong]:font-medium [&_strong]:text-foreground">
-                {step.text}
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <Banner tone="gray">{note}</Banner>
-    </div>
-  );
-}
+const calendarGuide = ({ name, icon, note, steps }: CalendarService, byLink: boolean): ConnectGuide => ({
+  name,
+  icon,
+  intro: {
+    scene: <CalendarScene icon={icon} name={name} />,
+    lead: `A sua agenda do Orvya no ${name}.`,
+    facts: [
+      {
+        icon: 'calendar-alt',
+        title: 'O que aparece',
+        text: 'Seus eventos, audiências e prazos. As tarefas não entram.',
+      },
+      {
+        icon: 'eye',
+        title: 'Somente leitura',
+        text: `Você vê a agenda no ${name} e faz as mudanças no Orvya.`,
+      },
+      { icon: 'clock', title: 'Atualização', text: note },
+      { icon: 'user', title: 'Só para você', text: 'O link é pessoal: quem o tiver vê seus compromissos.' },
+    ],
+  },
+  steps: {
+    scene: <CopyScene out icon={icon} name={name} what="O link da agenda" />,
+    lead: byLink ? `Copie o link da agenda e cole no ${name}.` : `O ${name} abre já com a agenda do Orvya.`,
+    facts: steps,
+  },
+});
 
-/** Página de um calendário em Integrações: a ação e o passo a passo já aberto. */
-export function CalendarSettings({ calendar }: { calendar: CalendarKey }) {
+/** A janela que leva a agenda do Orvya a um calendário: a apresentação e os passos, com o link ou o botão que o abre. */
+export function CalendarConnectModal({ calendar, onClose }: { calendar: CalendarKey; onClose: () => void }) {
   const ical = useIcal();
-  if (ical.isError) return <ErrorCard error={ical.error} onRetry={() => ical.refetch()} />;
+  const [phase, setPhase] = useState<ConnectPhase>('intro');
+  const link = ical.data;
+  const byLink = calendar === 'google-agenda';
+  return (
+    <ConnectDialog
+      guide={calendarGuide(CALENDARS[calendar], byLink)}
+      phase={phase}
+      onPhase={setPhase}
+      onClose={onClose}
+      launch={{
+        label: byLink ? 'Concluir' : `Adicionar ao ${CALENDARS[calendar].name}`,
+        disabled: !link,
+        run: () => {
+          if (link && !byLink) openCalendar(calendar, link);
+          onClose();
+        },
+      }}
+    >
+      {ical.isError ? (
+        <ErrorCard error={ical.error} onRetry={() => ical.refetch()} />
+      ) : (
+        byLink &&
+        (link ? (
+          <div className="flex items-center gap-2 max-md:flex-col max-md:items-stretch [&>:first-child]:flex-1">
+            <TextInput
+              value={link.url}
+              readOnly
+              aria-label="Link do feed iCal"
+              onFocus={(e) => e.target.select()}
+            />
+            <CopyButton variant="default" text={link.url} message="Link copiado." />
+          </div>
+        ) : (
+          <Skeleton height={40} />
+        ))
+      )}
+      <PrivateLink />
+    </ConnectDialog>
+  );
+}
+
+/** Página de um calendário em Integrações. */
+export function CalendarSettings({ calendar }: { calendar: CalendarKey }) {
+  const [open, setOpen] = useState(false);
+  const { name, hint } = CALENDARS[calendar];
   return (
     <div className="flex max-w-2xl flex-col gap-8">
-      <SettingsSection title="Sua agenda" description={CALENDARS[calendar].hint}>
-        <div className="flex flex-col gap-4">
-          <CalendarAction calendar={calendar} link={ical.data} />
+      <SettingsSection title="Sua agenda" description={hint}>
+        <div className="flex flex-col items-start gap-4">
+          <Button onClick={() => setOpen(true)}>Conectar ao {name}</Button>
           <PrivateLink />
         </div>
       </SettingsSection>
-      <SettingsSection title="Passo a passo">
-        <CalendarSteps calendar={calendar} />
-      </SettingsSection>
+      {open && <CalendarConnectModal calendar={calendar} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-/** Todos os calendários em linhas, com o "Passo a passo" num modal (Meu perfil › Agenda). */
+/** Todos os calendários em linhas, cada um com a própria janela de conexão (Meu perfil › Agenda). */
 export function CalendarList() {
-  const ical = useIcal();
-  if (ical.isError) return <ErrorCard error={ical.error} onRetry={() => ical.refetch()} />;
+  const [open, setOpen] = useState<CalendarKey | null>(null);
   return (
     <>
       <ul className="m-0 mb-5 flex list-none flex-col p-0">
         {(Object.keys(CALENDARS) as CalendarKey[]).map((key) => (
-          <CalendarRow key={key} calendar={key} link={ical.data} />
+          <CalendarRow key={key} calendar={key} onConnect={() => setOpen(key)} />
         ))}
       </ul>
       <PrivateLink />
+      {open && <CalendarConnectModal calendar={open} onClose={() => setOpen(null)} />}
     </>
   );
 }
 
-function CalendarRow({ calendar, link }: { calendar: CalendarKey; link?: IcalLink }) {
+function CalendarRow({ calendar, onConnect }: { calendar: CalendarKey; onConnect: () => void }) {
   const { name, icon, hint } = CALENDARS[calendar];
-  const [open, setOpen] = useState(false);
   return (
-    <li className="flex gap-3 border-b border-border py-4 first:pt-0 last:border-b-0 last:pb-0">
+    <li className="flex items-center gap-3 border-b border-border py-4 first:pt-0 last:border-b-0 last:pb-0">
       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center [&>svg]:size-6">
         {icon}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="mb-2 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-sm font-medium text-foreground">{name}</div>
-            <div className="text-xs text-muted-foreground">{hint}</div>
-          </div>
-          <Button variant="link" size="sm" onClick={() => setOpen(true)}>
-            Passo a passo
-          </Button>
-        </div>
-        <CalendarAction calendar={calendar} link={link} />
+        <div className="text-sm font-medium text-foreground">{name}</div>
+        <div className="text-xs text-muted-foreground">{hint}</div>
       </div>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        size="narrow"
-        title={
-          <span className="flex items-center gap-2 [&>svg]:size-5">
-            {icon}
-            {name}
-          </span>
-        }
-        description={`Como ver a agenda do Orvya no ${name}.`}
-        footer={<Button onClick={() => setOpen(false)}>Entendi</Button>}
-      >
-        <CalendarSteps calendar={calendar} />
-      </Modal>
+      <Button variant="outline" aria-label={`Conectar ao ${name}`} onClick={onConnect}>
+        Conectar
+      </Button>
     </li>
   );
 }

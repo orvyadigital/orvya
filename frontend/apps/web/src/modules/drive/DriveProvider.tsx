@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FileSourcesProvider, useToast, type FileSource, type FileSourceRequest } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
+import { filesGuide } from '../connections/guides';
 import type { PersonalAccount } from '../connections/PersonalAccountCard';
 import { usePersonalConnect } from '../connections/usePersonalConnect';
 import type { DriveItem, DriveKey } from './formats';
@@ -38,7 +39,7 @@ export interface Drive {
   /** Ainda não se sabe se está ligado. */
   loading: boolean;
   status: PersonalAccount | null;
-  /** Conecta a conta da pessoa. Chame no clique. */
+  /** Abre a janela de conexão, em etapas. `true` quando a conta fica conectada. */
   connect: () => Promise<boolean>;
   connecting: boolean;
   disconnect: () => Promise<void>;
@@ -121,6 +122,7 @@ function useDriveService(service: DriveService) {
     () => void qc.invalidateQueries({ queryKey: driveKey(service) }),
     [qc, service],
   );
+  const guide = useMemo(() => filesGuide(name, <service.Icon size={24} />, service.access), [name, service]);
   const start = useCallback(() => api.post<{ url: string }>(`${service.api}/connect`), [service]);
   const {
     connect,
@@ -128,7 +130,8 @@ function useDriveService(service: DriveService) {
     dialog,
   } = usePersonalConnect({
     service: service.key,
-    name,
+    guide,
+    known: !!status?.status,
     start,
     check: async () => (await fetchStatus()).connected,
     onConnected: refresh,

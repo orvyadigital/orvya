@@ -108,22 +108,26 @@ test.describe('F-13 Cobranças — Asaas e Efí simulados', () => {
     });
   }
 
-  test('credenciamento: a tela oferece Asaas e Efí e mostra as credenciais de cada um', async ({ page }) => {
+  test('credenciamento: a tela oferece Asaas e Efí, e a janela mostra as credenciais de cada um', async ({ page }) => {
     const sfx = uid();
     const a = api(page);
     const acc = await a.post('/financial/accounts', { name: `Credenciar ${sfx}`, kind: 'CHECKING', openingBalance: '0' });
     await page.goto(`/app/financial/accounts/${acc.id}/charge-provider`);
-    await expect(page.getByRole('heading', { name: 'Credenciamento Asaas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Credenciamento de cobranças' })).toBeVisible();
+    await page.getByRole('button', { name: 'Conectar o Asaas' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByLabel('Produção').check();
     await expect(page.getByLabel('Chave de API')).toBeVisible();
-    await page.getByLabel('Efí Bank').check();
-    await expect(page.getByRole('heading', { name: 'Credenciamento Efí Bank' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Conectar o Efí Bank' }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByLabel('Produção').check();
     await expect(page.getByLabel('Client_Id')).toBeVisible();
     await expect(page.getByLabel('Client_Secret')).toBeVisible();
-    await expect(page.getByText(/não usa webhook cadastrado na conta/)).toBeVisible();
     await page.getByLabel('Simulado (demonstração)').check();
-    await page.getByRole('button', { name: 'Salvar credenciamento' }).click();
+    await page.getByRole('button', { name: 'Conectar', exact: true }).click();
     await expect(page.getByText('Conta credenciada no Efí Bank')).toBeVisible();
+    await expect(page.getByText(/não usa webhook cadastrado na conta/)).toBeVisible();
     expect((await a.get(`/financial/accounts/${acc.id}/charge-provider`)).provider).toBe('EFI');
     await a.raw('DELETE', `/financial/accounts/${acc.id}/charge-provider`);
   });

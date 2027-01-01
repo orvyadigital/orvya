@@ -15,7 +15,7 @@ daí, o Orvya IA do escritório responde pelo plano dessa conta. O nome e a marc
 
 ## Como a conexão funciona
 
-1. "Conectar o Claude" abre a janela e chama `POST /captain/claude/connection/start`. `ClaudeSetup` roda `claude setup-token`
+1. Depois da apresentação e dos passos, "Continuar no Claude" abre a janela e chama `POST /captain/claude/connection/start`. `ClaudeSetup` roda `claude setup-token`
    num terminal falso (`script`), com HOME temporário e ambiente limpo, e devolve o endereço que o CLI mostra.
 2. A pessoa autoriza na página do Claude, que mostra um código (`código#estado`). O Claude não devolve o código sozinho ao
    Orvya: ela o cola na tela.

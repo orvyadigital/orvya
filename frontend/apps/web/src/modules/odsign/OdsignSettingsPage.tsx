@@ -224,7 +224,7 @@ export function OdsignSettings() {
     );
   }
 
-  const start = (mode: ConnectMode) => void connect.start(mode);
+  const start = (mode: ConnectMode) => connect.start(mode);
   const status: ReactNode = c.status ? (
     <Badge status tone={STATUS_TONE[c.status] ?? 'neutral'}>
       {c.statusLabel}

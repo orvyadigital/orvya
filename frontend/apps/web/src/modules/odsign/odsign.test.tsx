@@ -1146,7 +1146,13 @@ describe('ODSign › Plano no Configurar envelope', () => {
 });
 
 describe('ODSign › Conectar com ODSign', () => {
-  it('abre a janela no próprio clique, leva ao ODSign e conclui pelo aviso da página de retorno', async () => {
+  /** A apresentação e os passos, até a janela do ODSign. */
+  const walk = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar no ODSign' }));
+  };
+
+  it('apresenta a conexão, abre a janela no clique do último passo, leva ao ODSign e conclui pelo aviso da página de retorno', async () => {
     const popup = fakePopup();
     const open = vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
     let attempt: OdsignAttempt = {
@@ -1167,6 +1173,8 @@ describe('ODSign › Conectar com ODSign', () => {
       .mockResolvedValue({ attemptId: 'a1', authorizeUrl: AUTHORIZE_URL } as never);
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Conectar com ODSign' }));
+    expect(open).not.toHaveBeenCalled();
+    walk();
     // A janela abre em branco no clique, antes da resposta do Orvya, para o navegador não bloquear.
     expect(open).toHaveBeenCalledWith(
       '',
@@ -1240,6 +1248,7 @@ describe('ODSign › Conectar com ODSign', () => {
     });
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
     fireEvent.click(await screen.findByRole('button', { name: 'Criar conta' }));
+    walk();
     expect(post).toHaveBeenCalledWith('/odsign/oauth/start', { mode: 'signup' });
     await waitFor(() => expect(popup.location.href).toContain('screen_hint=signup'));
     window.dispatchEvent(
@@ -1250,9 +1259,9 @@ describe('ODSign › Conectar com ODSign', () => {
     );
     expect(await screen.findByText('Você não permitiu o acesso no ODSign.')).toBeTruthy();
 
-    // De novo, agora desistindo pela espera.
+    // De novo, pelos passos, que continuam na tela; agora desistindo pela espera.
     post.mockClear();
-    fireEvent.click(await screen.findByRole('button', { name: 'Conectar com ODSign' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar no ODSign' }));
     const waiting = await screen.findByRole('dialog', { name: 'Conclua a conexão na janela do ODSign' });
     fireEvent.click(within(waiting).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(post).toHaveBeenCalledWith('/odsign/oauth/attempts/a2/cancel'));
@@ -1365,6 +1374,8 @@ describe('ODSign › Configurações', () => {
       within(planCard).getByRole('link', { name: 'Mudar de plano no ODSign' }).getAttribute('href'),
     ).toBe('https://app.odsign.test/settings/plan');
     fireEvent.click(within(account).getByRole('button', { name: 'Trocar de conta' }));
+    // Quem já conhece a conexão começa nos passos.
+    fireEvent.click(await screen.findByRole('button', { name: 'Continuar no ODSign' }));
     expect(post).toHaveBeenCalledWith('/odsign/oauth/start', { mode: 'switch' });
   });
 

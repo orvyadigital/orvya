@@ -28,7 +28,7 @@ export function useOpenStep() {
 
   const connect = (key: DriveKey) => {
     const drive = drives.find(({ service }) => service.key === key);
-    // A janela do serviço abre no próprio clique, e o passo se risca sozinho quando ela termina.
+    // Abre a janela de conexão, e o passo se risca sozinho quando ela termina.
     if (drive) void drive.connect();
     else navigate(integrationHref(key));
   };

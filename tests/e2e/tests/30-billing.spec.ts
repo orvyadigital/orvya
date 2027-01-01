@@ -210,16 +210,18 @@ test('AS-17/19 A2: credenciamento simulado da conta, cobrança de um lançamento
   const accounts = await owner.api.json('/financial/accounts');
   const acc = accounts.find((a: any) => a.isDefault) ?? accounts[0];
   await p.goto(`/app/financial/accounts/${acc.id}/asaas`);
-  await expect(p.getByRole('heading', { name: 'Credenciamento Asaas' })).toBeVisible();
+  await expect(p.getByRole('heading', { name: 'Credenciamento de cobranças' })).toBeVisible();
   // tolera indisponibilidade momentânea da API (reimplantações concorrentes): "Tentar novamente" recarrega
-  const sim = p.getByLabel('Simulado (demonstração)');
+  const open = p.getByRole('button', { name: 'Conectar o Asaas' });
   await expect(async () => {
     const retry = p.getByRole('button', { name: 'Tentar novamente' });
     if (await retry.isVisible()) await retry.click();
-    await expect(sim).toBeVisible({ timeout: 3000 });
+    await expect(open).toBeVisible({ timeout: 3000 });
   }).toPass({ timeout: 45_000 });
-  await sim.check();
-  await p.getByRole('button', { name: 'Salvar credenciamento' }).click();
+  await open.click();
+  await p.getByRole('button', { name: 'Continuar' }).click();
+  await p.getByLabel('Simulado (demonstração)').check();
+  await p.getByRole('button', { name: 'Conectar', exact: true }).click();
   await expect(p.getByText('Conta credenciada no Asaas')).toBeVisible();
   const view = await owner.api.json(`/financial/accounts/${acc.id}/asaas`);
   expect(JSON.stringify(view)).not.toMatch(/\$aact_/);

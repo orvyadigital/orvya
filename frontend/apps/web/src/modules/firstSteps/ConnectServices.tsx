@@ -6,12 +6,18 @@ import { BrandIcon } from '@/components/BrandIcon';
 import { usePerms } from '@/lib/auth';
 import { useDrive, useDrives, type Drive } from '@/modules/drive/DriveProvider';
 import { useAccounts } from '@/modules/financial/api';
+import type { ChargeProviderKey } from '@/modules/financial/charge-provider/api';
 import { integrationHref, type IntegrationKey } from '@/modules/integrations/catalog';
 import { useConnections, useWhatsAppEnabled, type ConnectionMode } from '@/modules/whatsapp/api';
 import { useFirstStepsAvailable, useHiddenPiece } from './api';
 import { CHARGE_PROVIDERS, GROUPS, SERVICES, STEPS_SURFACE, WHATSAPP_MODES } from './steps';
 
 const WhatsAppConnectHost = lazy(() => import('./WhatsAppConnectHost'));
+const ChargeConnectModal = lazy(() =>
+  import('@/modules/financial/charge-provider/ChargeConnectModal').then((m) => ({
+    default: m.ChargeConnectModal,
+  })),
+);
 
 /** Um assunto: o título e uma linha para cada forma de conectar. */
 function ServiceCard({ title, children }: { title: string; children: ReactNode }) {
@@ -47,8 +53,8 @@ const Label = ({ logo, name, off }: { logo: ReactNode; name: string; off: boolea
 );
 
 /**
- * O logo e o nome são o link que conecta, sem botão (31/12/2026, pedido do dono): `onConnect` abre a janela da conexão; sem
- * ele, a página da integração. Conectado, fica colorido, sem outro ícone, e abre a página; sem conexão, tem aparência de
+ * O logo e o nome são o link que conecta, sem botão (31/12/2026, pedido do dono): `onConnect` abre a janela da conexão.
+ * Conectado, fica colorido, sem outro ícone, e abre a página; sem conexão, tem aparência de
  * desativado (01/01/2027, pedido do dono).
  */
 function ServiceRow({
@@ -70,7 +76,7 @@ function ServiceRow({
   connected: boolean;
   /** A conexão caiu: volta pela página dela. */
   reconnect?: boolean;
-  onConnect?: () => void;
+  onConnect: () => void;
   loading?: boolean;
   /** Por que não dá para conectar agora. */
   blocked?: string;
@@ -81,7 +87,7 @@ function ServiceRow({
   );
   return (
     <li className="flex min-h-7 items-center justify-between gap-2 text-sm">
-      {connected || reconnect || !onConnect ? (
+      {connected || reconnect ? (
         <Button asChild variant="link" size="inline" className={className}>
           <Link to={integrationHref(page)} aria-label={connected ? `${name}, conectado` : label}>
             <Label logo={logo} name={name} off={!connected} />
@@ -160,6 +166,30 @@ function WhatsAppCard({ overview }: { overview: NonNullable<ReturnType<typeof us
   );
 }
 
+function ChargesCard({ charging }: { charging: string[] }) {
+  const [provider, setProvider] = useState<ChargeProviderKey | null>(null);
+  return (
+    <ServiceCard title={SERVICES.charges}>
+      {CHARGE_PROVIDERS.map(({ key, provider: own, name, logo }) => (
+        <ServiceRow
+          key={key}
+          logo={<BrandIcon file={logo} size={16} className="rounded-[3px]" />}
+          name={name}
+          page={key}
+          label={`Conectar com o ${name}`}
+          connected={charging.includes(own)}
+          onConnect={() => setProvider(own)}
+        />
+      ))}
+      {provider && (
+        <Suspense fallback={null}>
+          <ChargeConnectModal provider={provider} onClose={() => setProvider(null)} />
+        </Suspense>
+      )}
+    </ServiceCard>
+  );
+}
+
 /** O que a pessoa pode conectar e se falta algum assunto: basta uma forma de cada um. */
 function useServices() {
   const perms = usePerms();
@@ -229,20 +259,7 @@ function ServicesBlock({
           </ServiceCard>
         )}
         {numbers && <WhatsAppCard overview={numbers} />}
-        {charging && (
-          <ServiceCard title={SERVICES.charges}>
-            {CHARGE_PROVIDERS.map(({ key, provider, name, logo }) => (
-              <ServiceRow
-                key={key}
-                logo={<BrandIcon file={logo} size={16} className="rounded-[3px]" />}
-                name={name}
-                page={key}
-                label={`Conectar com o ${name}`}
-                connected={charging.includes(provider)}
-              />
-            ))}
-          </ServiceCard>
-        )}
+        {charging && <ChargesCard charging={charging} />}
       </div>
     </section>
   );

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Modal, useToast, ModalActions } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { useRefreshMe } from '@/lib/auth';
-import { ConnectWaitModal, popupFeatures } from '@/modules/connections/popup';
-import { ODSIGN_KEY, type OdsignAttempt } from './api';
+import { ConnectDialog, type ConnectPhase } from '@/modules/connections/ConnectDialog';
+import { odsignGuide } from '@/modules/connections/guides';
+import { popupFeatures } from '@/modules/connections/popup';
+import { CONNECTION_KEY, ODSIGN_KEY, type OdsignAttempt, type OdsignConnection } from './api';
+import { OdsignSymbol } from './OdsignSymbol';
 
 /** Conectar, criar conta no ODSign (cadastro direto) ou trocar de conta (login de novo). */
 export type ConnectMode = 'connect' | 'signup' | 'switch';
@@ -17,10 +20,11 @@ const POLL_MS = 2000;
 const MAX_WAIT_MS = 10 * 60 * 1000;
 
 /**
- * "Conectar com ODSign" no estilo do Entrar com o Google: a janela abre em branco no próprio clique (o navegador não
- * bloqueia), o Orvya cria a tentativa e leva a janela ao login e ao consentimento do ODSign. Enquanto isso, um aviso
- * espera com "Abrir de novo" e "Cancelar". A volta chega pelo BroadcastChannel e pelo postMessage da página de retorno
- * (conferindo a origem e a tentativa) e, como rede de segurança, pela consulta da tentativa a cada 2 s, por até 10 min.
+ * "Conectar com ODSign": a janela em etapas apresenta a conexão (menos ao reconectar ou trocar de conta) e mostra os passos.
+ * No clique do último, a janela do ODSign abre em branco (o navegador não bloqueia), e o Orvya cria a tentativa e a leva ao
+ * login e ao consentimento. Enquanto isso, a etapa espera com "Abrir de novo" e "Cancelar". A volta chega pelo
+ * BroadcastChannel e pelo postMessage da página de retorno (conferindo a origem e a tentativa) e, como rede de segurança,
+ * pela consulta da tentativa a cada 2 s, por até 10 min.
  * Nada aqui depende de `window.opener` nem do `closed` da janela: um COOP no caminho (o do próprio Orvya, o login do
  * Google dentro do ODSign) corta o vínculo e faz `closed` dizer `true` com ela aberta. Bloqueada a janela, o fluxo
  * segue na mesma aba e volta às configurações. Conta ODSign diferente da do espelho: confirmação antes de gravar.
@@ -29,6 +33,10 @@ export function useOdsignConnect() {
   const toast = useToast();
   const qc = useQueryClient();
   const refreshMe = useRefreshMe();
+  const guide = useMemo(() => odsignGuide(<OdsignSymbol />), []);
+  const [phase, setPhase] = useState<ConnectPhase>(null);
+  const [mode, setMode] = useState<ConnectMode>('connect');
+  const [known, setKnown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<{ attemptId: string; url: string } | null>(null);
   const [confirming, setConfirming] = useState<OdsignAttempt | null>(null);
@@ -40,6 +48,8 @@ export function useOdsignConnect() {
       if (settled.current === `${attempt.id}:${attempt.status}`) return;
       settled.current = `${attempt.id}:${attempt.status}`;
       setWaiting(null);
+      // Não deu certo: volta aos passos, para tentar de novo. Nos outros casos, a janela se fecha.
+      setPhase((current) => (current && attempt.status === 'FAILED' ? 'steps' : null));
       if (attempt.status === 'CONFIRM') {
         setConfirming(attempt);
         return;
@@ -76,31 +86,39 @@ export function useOdsignConnect() {
   );
 
   const start = useCallback(
-    async (mode: ConnectMode) => {
-      // No próprio clique, antes de qualquer espera: senão o navegador bloqueia a janela.
-      const popup = window.open('', WINDOW_NAME, popupFeatures());
-      setBusy(true);
-      try {
-        const r = await api.post<{ attemptId: string; authorizeUrl: string }>('/odsign/oauth/start', {
-          mode,
-        });
-        settled.current = null;
-        if (popup) {
-          popup.location.href = r.authorizeUrl;
-          setWaiting({ attemptId: r.attemptId, url: r.authorizeUrl });
-        } else {
-          // Janela bloqueada: o fluxo segue nesta aba e a volta traz às configurações.
-          window.location.assign(r.authorizeUrl);
-        }
-      } catch (e) {
-        popup?.close();
-        toast.error(errorMessage(e));
-      } finally {
-        setBusy(false);
-      }
+    (next: ConnectMode) => {
+      const back = next === 'switch' || !!qc.getQueryData<OdsignConnection>(CONNECTION_KEY)?.status;
+      setMode(next);
+      setKnown(back);
+      setPhase(back ? 'steps' : 'intro');
     },
-    [toast],
+    [qc],
   );
+
+  const launch = async () => {
+    // No próprio clique, antes de qualquer espera: senão o navegador bloqueia a janela.
+    const popup = window.open('', WINDOW_NAME, popupFeatures());
+    setBusy(true);
+    try {
+      const r = await api.post<{ attemptId: string; authorizeUrl: string }>('/odsign/oauth/start', {
+        mode,
+      });
+      settled.current = null;
+      if (popup) {
+        popup.location.href = r.authorizeUrl;
+        setWaiting({ attemptId: r.attemptId, url: r.authorizeUrl });
+        setPhase('waiting');
+      } else {
+        // Janela bloqueada: o fluxo segue nesta aba e a volta traz às configurações.
+        window.location.assign(r.authorizeUrl);
+      }
+    } catch (e) {
+      popup?.close();
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // Espera pela volta: canal, mensagem da janela e a consulta periódica.
   useEffect(() => {
@@ -119,7 +137,8 @@ export function useOdsignConnect() {
     const poll = window.setInterval(() => void check(attemptId), POLL_MS);
     const deadline = window.setTimeout(() => {
       setWaiting(null);
-      toast.error('A tentativa de conexão venceu. Comece de novo pelo botão Conectar com ODSign.');
+      setPhase('steps');
+      toast.error('A tentativa de conexão venceu. Comece de novo.');
     }, MAX_WAIT_MS);
     return () => {
       channel?.close();
@@ -141,6 +160,7 @@ export function useOdsignConnect() {
   const cancel = async () => {
     const current = waiting?.attemptId ?? confirming?.id;
     setWaiting(null);
+    setPhase(null);
     if (!current) return;
     setDeciding(true);
     try {
@@ -168,13 +188,20 @@ export function useOdsignConnect() {
 
   const dialogs = (
     <>
-      <ConnectWaitModal
-        name="ODSign"
-        description="Entre no ODSign (ou crie a conta) e clique em Permitir."
-        url={waiting?.url ?? null}
-        windowName={WINDOW_NAME}
-        canceling={deciding}
-        onCancel={() => void cancel()}
+      <ConnectDialog
+        guide={guide}
+        phase={phase}
+        known={known}
+        onPhase={setPhase}
+        onClose={() => void cancel()}
+        launch={{ loading: busy, run: () => void launch() }}
+        waiting={{
+          text: 'Entre no ODSign (ou crie a conta) e clique em Permitir.',
+          canceling: deciding,
+          reopen: () => {
+            if (waiting) window.open(waiting.url, WINDOW_NAME, popupFeatures());
+          },
+        }}
       />
       <Modal
         open={!!confirming}

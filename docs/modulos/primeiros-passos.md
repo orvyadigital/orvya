@@ -33,7 +33,7 @@ Quem acessa como outra pessoa, o Portal do Cliente e o escritório somente leitu
 
 - Servidor: `backend/app/Modules/FirstSteps`. `GET /first-steps` traz o cartão e se o app abre na página; `GET /first-steps/page`, os grupos. As listas `CARD`, `PAGE` e `OPENING` ficam em `FirstStepsService`.
 - Tela: `frontend/apps/web/src/modules/firstSteps`. Os textos em `steps.ts`, o que cada passo abre em `useOpenStep.ts` e a entrada do app em `AppEntry.tsx`.
-- As peças são as do app: `Card` com as linhas de Meu perfil (`AccessRow`) e, nas conexões (`ConnectServices.tsx`), as janelas de Integrações.
+- As peças são as do app: `Card` com as linhas de Meu perfil (`AccessRow`) e, nas conexões (`ConnectServices.tsx`), as janelas de conexão de [Integrações](integracoes.md).
 - O que a pessoa ocultou fica na conta, em `preferences.widgetsConfig`: `home_pref_first_steps_*` (cartão) e `home_pref_connect_cloud_*` (Início). Não há tabela nova.
 
 Passo novo: a situação em `FirstStepsService::done()` e a chave em `PAGE`; o texto em `steps.ts` e o destino em `useOpenStep.ts`.

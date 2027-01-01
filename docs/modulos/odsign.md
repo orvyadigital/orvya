@@ -27,7 +27,7 @@ A criação automática pode ser desligada pela configuração `odsign.autoProvi
 
 ## Conexão
 
-**Conectar com ODSign** segue o OAuth 2.0 com PKCE, só para administradores do escritório:
+**Conectar com ODSign** abre a janela em etapas de [Integrações](integracoes.md) e segue o OAuth 2.0 com PKCE, só para administradores do escritório:
 
 1. `POST odsign/oauth/start` grava uma tentativa de 10 minutos, presa à sessão, ao usuário e ao escritório, e devolve o endereço de autorização.
 2. A pessoa autoriza no ODSign, onde precisa ser administradora da conta.

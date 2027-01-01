@@ -51,7 +51,7 @@ export function NotConnected({ connection }: { connection: OdsignConnection | un
         action={
           canManage && !cannotConnect ? (
             <OdsignConnectCta
-              start={(mode) => void connect.start(mode)}
+              start={connect.start}
               busy={connect.busy}
               available={connection?.oauthAvailable !== false}
             />

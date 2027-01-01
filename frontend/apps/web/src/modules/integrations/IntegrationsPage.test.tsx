@@ -87,31 +87,34 @@ afterEach(() => {
 const CALENDARS = ['Google Agenda', 'Apple Calendar', 'Outlook'];
 const cards = async () => {
   const list = await screen.findByRole('list', { name: 'Integrações' });
-  return within(list).getAllByRole('link');
+  return within(list)
+    .getAllByRole('heading')
+    .map((title) => title.querySelector<HTMLElement>('a, button')!);
 };
 
 describe('integrações do escritório', () => {
-  it('mostra um card por integração, e o card abre as configurações dela', async () => {
+  it('mostra um card por integração: conectada, abre a página dela; sem conexão, a janela que conecta', async () => {
     access.financial = true;
     access.odsign = true;
     access.whatsapp = true;
     renderPage('/app/integrations', [account]);
+    await screen.findByText('Conectada');
     const links = await cards();
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['WhatsApp', '/app/integrations/whatsapp'],
       ['ODSign', '/app/integrations/odsign'],
-      ['Asaas', '/app/integrations/asaas'],
-      ['Efí Bank', '/app/integrations/efi'],
-      ['Google Agenda', '/app/integrations/google-agenda'],
-      ['Apple Calendar', '/app/integrations/apple-calendar'],
-      ['Outlook', '/app/integrations/outlook'],
+      ['Asaas', null],
+      ['Efí Bank', null],
+      ['Google Agenda', null],
+      ['Apple Calendar', null],
+      ['Outlook', null],
     ]);
-    expect(await screen.findByText('Conectada')).toBeTruthy();
     fireEvent.click(links[4]);
-    expect(await screen.findByRole('heading', { name: 'Google Agenda' })).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Google Agenda' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Continuar' }));
     expect(await screen.findByDisplayValue('https://app.orvya.test/ical/abc')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Adicionar ao Outlook' })).toBeNull();
-    fireEvent.click(screen.getByRole('link', { name: 'Voltar para Integrações' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await cards()).toHaveLength(7);
   });
 
@@ -157,20 +160,20 @@ describe('integrações do escritório', () => {
     expect(status.className).toBe('sr-only');
     expect(card.className).toContain('border-whatsapp');
     expect(card.querySelector('[data-symbol="plug"]')).toBeTruthy();
-    const other = screen.getByRole('link', { name: 'Asaas' }).closest('article')!;
+    const other = screen.getByRole('button', { name: 'Asaas' }).closest('article')!;
     expect(other.className).not.toContain('border-whatsapp');
     expect(other.querySelector('[data-symbol="plug-slash"]')).toBeTruthy();
   });
 
-  it('Asaas e Efí Bank abrem o credenciamento da conta já no provedor, sem perguntar qual', async () => {
+  it('a página do Asaas e a do Efí Bank oferecem só o próprio provedor', async () => {
     access.financial = true;
     const get = renderPage('/app/integrations/efi', [account]);
     expect(await screen.findByText('Conta principal')).toBeTruthy();
     await waitFor(() =>
       expect(get.mock.calls.map(([path]) => path)).toContain('/financial/accounts/a1/charge-provider'),
     );
-    expect(await screen.findByText('1. Conta Efí Bank')).toBeTruthy();
-    expect(screen.queryByText('Provedor')).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Conectar o Efí Bank' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Conectar o Asaas' })).toBeNull();
   });
 
   it('conta já credenciada no outro provedor não é oferecida', async () => {
