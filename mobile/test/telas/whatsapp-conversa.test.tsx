@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
-import { FlatList } from 'react-native';
+import { FlatList, Platform } from 'react-native';
 import { answer, ATTENDANT, group, message, opened, openedGroup, summary, thread } from '../dados/whatsapp';
 import { act, fireEvent, openScreen, screen, server, waitFor } from '../telas';
 import { ConversationScreen } from '@/features/whatsapp/ConversationScreen';
@@ -90,7 +90,7 @@ describe('rolagem', () => {
       },
     });
 
-  test('com o teclado aberto, enviar leva ao fim de verdade, e não ao ponto zero', async () => {
+  test('com o teclado aberto, enviar leva ao fim de verdade', async () => {
     const to = jest.spyOn(FlatList.prototype, 'scrollToOffset');
     await open(opened());
     await fireEvent.changeText(await box(), 'Bom dia, Marina');
@@ -98,8 +98,11 @@ describe('rolagem', () => {
     to.mockClear();
     await press('Enviar');
     await waitFor(() => expect(to).toHaveBeenCalled());
-    // O fim fica 300 pontos abaixo do zero, e o aparelho para nele.
-    for (const [{ offset }] of to.mock.calls) expect(offset).toBeLessThan(-300);
+    // No iPhone, o fim fica 300 pontos abaixo do zero, e o aparelho para nele. No Android, ele é sempre o zero.
+    for (const [{ offset }] of to.mock.calls) {
+      if (Platform.OS === 'ios') expect(offset).toBeLessThan(-300);
+      else expect(offset).toBe(0);
+    }
     to.mockRestore();
   });
 
