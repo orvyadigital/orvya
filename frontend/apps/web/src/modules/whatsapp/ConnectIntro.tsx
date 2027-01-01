@@ -50,7 +50,7 @@ const Bubbles = ({ client }: { client?: boolean }) => (
 
 /** O logotipo do Orvya na cor do texto em volta. */
 const OrvyaLogo = () => (
-  <span className="inline-block aspect-[1037/302] h-4 bg-current mask-[url(/brand/orvya-logo.svg)] mask-contain mask-center mask-no-repeat" />
+  <span className="inline-block aspect-[1037/302] h-3 bg-current mask-[url(/brand/orvya-logo.svg)] mask-contain mask-center mask-no-repeat" />
 );
 
 /** O desenho da conexão: o celular, o que o liga e a tela do Orvya. */
@@ -100,7 +100,7 @@ function Scene({ mode }: { mode: ConnectionMode }) {
               <Bubbles />
             </span>
           </span>
-          <span className={cn(caption, 'flex items-center gap-1')}>
+          <span className={cn(caption, 'flex h-4 items-center gap-1')}>
             {before}
             <OrvyaLogo />
           </span>
