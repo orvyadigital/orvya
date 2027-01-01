@@ -753,7 +753,7 @@
   }
   /* Seletor de app: a lista suspensa no topo do menu, em branco com a linha em volta. Sem o
      `data-slot` do botão do menu, que o gatilho da lista troca pelo dele. */
-  :is(aside, nav) button[data-app-switch][data-active] {
+  aside button[data-app-switch][data-active] {
     border-radius: var(--rhea-radius);
     color: var(--sidebar-foreground);
     background: var(--card);

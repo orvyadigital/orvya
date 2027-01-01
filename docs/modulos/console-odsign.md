@@ -91,7 +91,7 @@ componentes de `packages/ui` são os mesmos para todos, e o preset fica preso ao
 | `styles/app-rhea.css` | as cores do app, sob `data-shell="app"`: só liga os papéis do desenho aos tokens de `packages/tokens` |
 | `layouts/ShellFrame.tsx` | as peças comuns: o menu, o seletor do topo, a conta e a trilha |
 | `layouts/SuperAdminShell.tsx` | o menu, a trilha do topo e a busca do console |
-| `layouts/AppShell.tsx`, `MainNavigation.tsx`, `ShellSidebar.tsx`, `OfficeSwitch.tsx` e `AccountMenu.tsx` | o menu e o cabeçalho do app |
+| `layouts/AppShell.tsx`, `MainNavigation.tsx`, `ShellSidebar.tsx` e `AccountMenu.tsx` | o menu e o cabeçalho do app |
 
 Mudança de medida, raio ou sombra vai em `rhea.css` e vale para os dois; cor vai no arquivo de cada um.
 
@@ -111,8 +111,8 @@ usam os ícones do catálogo.
 Pedido do dono em 01/01/2027: layout, componentes, botões e ícones do console no app, mantendo a paleta do app. As `--console-*` não entram
 nele.
 
-- **Menu**: o escritório no topo (troca de escritório e configurações), os itens fixados, o "Mais", o "Personalizar menu" e a conta no pé, com
-  o tema, o perfil e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
+- **Menu**: os itens fixados, o "Mais", o "Personalizar menu" e a conta no pé, com
+  o tema, o perfil, a troca de escritório e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
 - **Cabeçalho**: a trilha (`layouts/appTrail.ts`), a pesquisa, o Orvya IA, o "Adicionar", o Monitor de buscas e as notificações. Página nova
   com endereço próprio entra no mapa da trilha.
 - **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console, com o pacote dele mais os nomes que só o app usa. Quem o aplica é o

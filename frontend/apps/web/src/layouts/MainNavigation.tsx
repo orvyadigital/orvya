@@ -58,7 +58,6 @@ import {
 } from './navLayout';
 import { OfficeNotices } from './PlanCard';
 import { SettingsMenuItems, SideMenu } from './SettingsMenu';
-import { OfficeSwitch } from './OfficeSwitch';
 import { AccountMenu } from './AccountMenu';
 import { ShellNavCount, ShellSidebar } from './ShellSidebar';
 import { useNavLayout } from './useNavLayout';
@@ -469,7 +468,6 @@ export function MainNavigation() {
       <ShellSidebar
         id="main-navigation"
         label="Menu principal"
-        top={<OfficeSwitch />}
         account={<AccountMenu />}
         more={more}
         notice={

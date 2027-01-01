@@ -132,7 +132,6 @@ const ICON_ONLY_ITEMS =
 export function ShellSidebar({
   id,
   label,
-  top,
   more,
   notice,
   account,
@@ -141,8 +140,6 @@ export function ShellSidebar({
 }: {
   id: string;
   label: string;
-  /** Embaixo da logo: o escritório aberto. */
-  top?: ReactNode;
   /** Fica sempre à vista, logo depois da lista que rola (o "Mais"). */
   more?: ReactNode;
   /** Abre a personalização do menu, pelo último item dele. */
@@ -183,7 +180,6 @@ export function ShellSidebar({
               <LogoSymbol size={24} />
             </span>
           </Link>
-          {top}
         </SidebarHeader>
         <ScrollRegion
           className={cn(
