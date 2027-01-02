@@ -886,7 +886,7 @@ describe('opções que deixam de valer', () => {
     show(BENEFITS);
     await button('Salvar rascunho');
     type(/^Espécie/, '46');
-    fireEvent.click(screen.getByRole('checkbox', { name: /Dispensar a idade/ }));
+    type('Idade mínima da aposentadoria especial', 'false');
     type(/^Espécie/, '21');
     type('Número de dependentes', '3');
     type(/^Espécie/, '94');
@@ -901,6 +901,20 @@ describe('opções que deixam de valer', () => {
       ['especie', 42],
     ]);
     expect(input.dataAcidente ?? null).toBeNull();
+  });
+
+  it.each([
+    ['Exigir', true],
+    ['Dispensar', false],
+    ['Padrão da Fábrica', null],
+  ])('idade mínima da aposentadoria especial em "%s" vai à Fábrica como %s', async (choice, sent) => {
+    show(BENEFITS);
+    await button('Salvar rascunho');
+    type(/^Espécie/, '46');
+    const field = screen.getByLabelText('Idade mínima da aposentadoria especial');
+    const option = within(field).getByRole('option', { name: choice }) as HTMLOptionElement;
+    fireEvent.change(field, { target: { value: option.value } });
+    expect((await savedInput()).opcoesContagem.exigirIdadeMinimaB46Ec103 ?? null).toBe(sent);
   });
 
   it('trocar o tipo de segurado desliga as opções do tipo, e os períodos de deficiência seguem à vista', async () => {

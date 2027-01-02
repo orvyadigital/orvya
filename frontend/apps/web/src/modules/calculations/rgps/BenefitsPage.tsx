@@ -432,6 +432,28 @@ export default function BenefitsPage() {
                     />
                   </Field>
                 )}
+                {opts.especie === 46 && (
+                  <Field
+                    label="Idade mínima da aposentadoria especial"
+                    htmlFor="rgps-idade-b46"
+                    hint="EC 103/2019, art. 19, § 1º, I."
+                  >
+                    <Select
+                      id="rgps-idade-b46"
+                      value={String(opts.exigirIdadeMinimaB46Ec103 ?? '')}
+                      placeholder="Padrão da Fábrica"
+                      onChange={(e) =>
+                        setOpt({
+                          exigirIdadeMinimaB46Ec103: e.target.value ? e.target.value === 'true' : null,
+                        })
+                      }
+                      options={[
+                        { value: 'true', label: 'Exigir' },
+                        { value: 'false', label: 'Dispensar' },
+                      ]}
+                    />
+                  </Field>
+                )}
               </FormRow>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <Checkbox
@@ -471,13 +493,6 @@ export default function BenefitsPage() {
                     label="Contagem multiplicada da carência rural (Lei 11.718/2008)"
                     checked={yes(opts.aplicarArt3Lei11718)}
                     onCheckedChange={(c) => setOpt({ aplicarArt3Lei11718: c === true })}
-                  />
-                )}
-                {opts.especie === 46 && (
-                  <Checkbox
-                    label="Dispensar a idade do art. 19, § 1º, I, da EC 103"
-                    checked={yes(opts.exigirIdadeMinimaB46Ec103)}
-                    onCheckedChange={(c) => setOpt({ exigirIdadeMinimaB46Ec103: c === true })}
                   />
                 )}
               </div>
