@@ -39,6 +39,31 @@ class IcalTest extends TestCase
         }
     }
 
+    public function test_evento_de_varios_dias_vai_do_primeiro_ao_ultimo(): void
+    {
+        ['client' => $c, 'user' => $user] = $this->createTenantWithOwner();
+        $pref = $this->userPreferences($user->id);
+        $today = $this->spToday();
+        $day = fn (int $days) => $this->addDays($today, $days);
+        $create = fn (string $title, array $when) => $c->post('/activities', $this->catalogTitle($c, 'EVENT', $title) + $when + ['responsibleId' => $user->id])->assertStatus(201);
+        $create('Férias', ['allDay' => true, 'startAt' => "{$day(3)}T03:00:00.000Z", 'endAt' => "{$day(7)}T03:00:00.000Z"]);
+        $create('Recesso', ['allDay' => true, 'startAt' => "{$day(3)}T03:00:00.000Z", 'endAt' => "{$day(3)}T03:00:00.000Z"]);
+        // Até as 23h do quinto dia em Brasília, que em UTC já é o sexto.
+        $create('Congresso', ['startAt' => "{$day(3)}T21:00:00.000Z", 'endAt' => "{$day(6)}T02:00:00.000Z"]);
+        // Começou antes dos 90 dias que o feed alcança e ainda não terminou; a outra já acabou.
+        $create('Licença', ['allDay' => true, 'startAt' => "{$day(-120)}T03:00:00.000Z", 'endAt' => "{$day(1)}T03:00:00.000Z"]);
+        $create('Licença encerrada', ['allDay' => true, 'startAt' => "{$day(-120)}T03:00:00.000Z", 'endAt' => "{$day(-110)}T03:00:00.000Z"]);
+
+        $text = $this->call('GET', "/api/v1/ical/{$pref->icalToken}.ics")->getContent();
+        $date = static fn (int $days) => str_replace('-', '', $day($days));
+        // O fim do dia inteiro é exclusivo: o dia seguinte ao último.
+        foreach (['Férias' => [3, 8], 'Recesso' => [3, 4], 'Licença' => [-120, 2]] as $title => [$from, $to]) {
+            $this->assertStringContainsString("DTSTART;VALUE=DATE:{$date($from)}\r\nDTEND;VALUE=DATE:{$date($to)}\r\nSUMMARY:[Evento] $title\r\n", $text);
+        }
+        $this->assertStringContainsString("DTSTART:{$date(3)}T210000Z\r\nDTEND:{$date(6)}T020000Z\r\nSUMMARY:[Evento] Congresso\r\n", $text);
+        $this->assertStringNotContainsString('Licença encerrada', $text);
+    }
+
     public function test_token_invalido_responde_404(): void
     {
         $this->call('GET', '/api/v1/ical/token-invalido.ics')->assertStatus(404);

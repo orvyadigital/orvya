@@ -85,7 +85,9 @@ class IcalService
                         $or->orWhere(static fn ($w) => $w->where('tenantId', $scope['tenantId'])->where(ActivityUtils::visibleActivityWhere($scope['member'])));
                     }
                 })
-                ->where(static fn ($or) => $or->where(static fn ($w) => $w->where('dueDate', '>=', $fromDate)->where('dueDate', '<=', $toDate))->orWhere(static fn ($w) => $w->where('startAt', '>=', $from)->where('startAt', '<=', $to)))
+                ->where(static fn ($or) => $or->where(static fn ($w) => $w->where('dueDate', '>=', $fromDate)->where('dueDate', '<=', $toDate))->orWhere(static fn ($w) => $w->where('startAt', '>=', $from)->where('startAt', '<=', $to))
+                    // O evento de vários dias começado antes ainda conta enquanto não termina.
+                    ->orWhere(static fn ($w) => $w->where('startAt', '<', $from)->where('endAt', '>=', $from)))
                 ->whereNull('deletedAt')->where('status', '!=', 'CANCELED')->whereIn('type', ['EVENT', 'HEARING', 'DEADLINE'])
                 ->where(static fn ($or) => $or->where(ActivityUtils::responsibleWhere([$userId]))->orWhereHas('participants', static fn ($p) => $p->where('userId', $userId)))
                 ->with('matter:id,title')->orderBy('dueDate')->limit(5000)->get()
@@ -100,8 +102,10 @@ class IcalService
                 $end = $a->endAt && $a->endAt->gt($a->startAt) ? $a->endAt : $a->startAt->copy()->addHour();
                 array_push($lines, 'DTSTART:'.self::utc($a->startAt), 'DTEND:'.self::utc($end));
             } else {
-                $d = $a->dueDate ?? $a->startAt;
-                array_push($lines, 'DTSTART;VALUE=DATE:'.self::dateVal($d), 'DTEND;VALUE=DATE:'.self::dateVal($d->copy()->addDay()));
+                $first = $a->dueDate ?? $a->startAt;
+                // `endAt` guarda o último dia do evento; no iCalendar, o fim é o dia seguinte a ele.
+                $last = $a->endAt ? ActivityUtils::pureDate(ActivityUtils::spDateOf($a->endAt))->max($first) : $first;
+                array_push($lines, 'DTSTART;VALUE=DATE:'.self::dateVal($first), 'DTEND;VALUE=DATE:'.self::dateVal($last->copy()->addDay()));
             }
             $lines[] = 'SUMMARY:'.self::esc("[$label] {$a->title}");
             $desc = implode("\n", array_filter([
