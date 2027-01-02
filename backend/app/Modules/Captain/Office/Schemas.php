@@ -119,6 +119,11 @@ final class Schemas
         return Z::object(['q' => Z::string()->max(100)->optional()]);
     }
 
+    public static function chatDocumentsQuery(): Schema
+    {
+        return Z::object(['q' => Z::string()->max(100)->optional(), 'page' => Z::coerceNumber()->int()->min(1)->max(10_000)->optional()]);
+    }
+
     public static function mentionsQuery(): Schema
     {
         return Z::object(['q' => Z::string()->max(100)->optional(), 'type' => Z::enum(OfficeChat::MENTION_TYPES, 'Tipo inválido.')->optional()]);

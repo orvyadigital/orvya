@@ -28,6 +28,7 @@ use App\Modules\Captain\Tools\ToolApprovalRequired;
 use App\Modules\Publications\PublicationRules;
 use Closure;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -54,6 +55,9 @@ use Throwable;
  */
 class OfficeChat
 {
+    /** Respostas com documento por página da lista de documentos criados. */
+    private const DOCUMENTS_PAGE = 30;
+
     public const MENTION_TYPES = ['matter', 'contact', 'activity', 'document', 'publication'];
 
     /** Mensagens anteriores enviadas ao modelo (a conversa inteira fica guardada). */
@@ -316,6 +320,37 @@ class OfficeChat
         }
 
         return $query->orderByDesc('pinned')->orderByDesc('lastMessageAt')->limit(200)->get()->map(self::chatView(...))->all();
+    }
+
+    /**
+     * O que o Orvya IA criou nas conversas da pessoa (arquivos e minutas), do mais novo ao mais antigo; `q` busca no título.
+     * A página conta respostas: uma resposta com dois documentos traz os dois.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int, page: int, perPage: int}
+     */
+    public function documents(?string $q, int $page): array
+    {
+        $term = mb_substr(trim((string) $q), 0, 100);
+        $query = CaptainChatMessage::query()->where('role', 'ASSISTANT')->whereIn('chatId', self::chatQuery()->select('id'))
+            ->whereRaw(
+                'EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof("proposals") = \'array\' THEN "proposals" ELSE \'[]\'::jsonb END) AS p WHERE p->>\'type\' IN (\'FILE\', \'DOCUMENT\')'
+                .($term !== '' ? ' AND f_unaccent(lower(p->>\'title\')) LIKE f_unaccent(lower(?))' : '').')',
+                $term !== '' ? ['%'.Db::likeEscape($term).'%'] : [],
+            );
+        $total = (clone $query)->count();
+        $messages = $query->orderByDesc('createdAt')->orderByDesc('id')->forPage($page, self::DOCUMENTS_PAGE)->get();
+        $titles = self::chatQuery()->whereIn('id', $messages->pluck('chatId')->unique()->values()->all())->pluck('title', 'id');
+        $plain = static fn (mixed $text) => mb_strtolower(Str::ascii((string) $text));
+        $items = [];
+        foreach ($messages as $m) {
+            foreach (is_array($m->proposals) ? $m->proposals : [] as $p) {
+                if (in_array($p['type'] ?? null, ['FILE', 'DOCUMENT'], true) && ($term === '' || str_contains($plain($p['title'] ?? ''), $plain($term)))) {
+                    $items[] = ['chatId' => $m->chatId, 'chatTitle' => $titles[$m->chatId] ?? '', 'createdAt' => $m->createdAt?->toIso8601String(), 'proposal' => OfficeDocuments::view($p)];
+                }
+            }
+        }
+
+        return ['items' => $items, 'total' => $total, 'page' => $page, 'perPage' => self::DOCUMENTS_PAGE];
     }
 
     public function get(string $id): array

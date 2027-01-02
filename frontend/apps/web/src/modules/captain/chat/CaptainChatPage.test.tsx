@@ -681,3 +681,34 @@ it('a pesquisa do menu filtra as conversas ali mesmo, sem sair da conversa abert
   expect(asked).toContainEqual({ q: 'aluguel' });
   expect(screen.getByText('Oi.')).toBeTruthy();
 });
+
+it('Documentos lista o que o Orvya IA criou, abre ao lado e leva à conversa de onde saiu', async () => {
+  const proposal = {
+    type: 'DOCUMENT',
+    title: 'Minuta do acordo',
+    content: '## Acordo',
+    matterId: null,
+    matterTitle: null,
+    contactId: null,
+    contactName: null,
+  };
+  open('/app/captain', (p) => {
+    if (p === '/captain/chats') return [chat()];
+    if (p === '/captain/chat/documents')
+      return {
+        items: [{ chatId: 'c1', chatTitle: 'Contrato de honorários', createdAt: NOW, proposal }],
+        total: 1,
+        page: 1,
+        perPage: 30,
+      };
+    if (p === '/captain/chats/c1') return { chat: chat(), messages: [] };
+    return undefined;
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Documentos' }));
+  const list = await screen.findByRole('list', { name: 'Documentos criados' });
+  fireEvent.click(within(list).getByRole('button', { name: 'Abrir documento Minuta do acordo' }));
+  expect(await screen.findByRole('button', { name: 'Salvar nos documentos' })).toBeTruthy();
+  fireEvent.click(within(list).getByRole('button', { name: 'Opções de Minuta do acordo' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Abrir a conversa' }));
+  await waitFor(() => expect(screen.getByLabelText('Endereço').textContent).toBe('/app/captain/c1'));
+});

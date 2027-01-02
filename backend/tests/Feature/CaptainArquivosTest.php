@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Errors\AppError;
 use App\Core\Services\StorageService;
+use App\Models\CaptainChat;
 use App\Models\CaptainChatMessage;
 use App\Models\Document;
 use App\Models\Matter;
@@ -96,6 +97,31 @@ class CaptainArquivosTest extends TestCase
         $this->propose($client, [['salvar_documento', $input]], $chatId);
 
         return (string) end($this->llm->toolResults)['result']['erro'];
+    }
+
+    public function test_lista_dos_documentos_criados_traz_so_os_da_pessoa_e_busca_no_titulo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $chat = CaptainChat::admin()->create(['tenantId' => $t['tenant']->id, 'userId' => $t['user']->id, 'title' => 'Aluguel atrasado']);
+        $message = static fn (array $proposals) => CaptainChatMessage::admin()->create(['tenantId' => $t['tenant']->id, 'chatId' => $chat->id, 'role' => 'ASSISTANT', 'content' => '', 'proposals' => $proposals]);
+        $message([['type' => 'DEADLINE', 'title' => 'Contestação']]);
+        $message([
+            ['type' => 'FILE', 'title' => 'Notificação extrajudicial', 'files' => [['id' => 'f1', 'name' => 'Notificação.pdf', 'format' => 'PDF', 'key' => 'segredo/chave']]],
+            ['type' => 'DOCUMENT', 'title' => 'Minuta do acordo', 'content' => 'Notificação citada no texto'],
+        ]);
+
+        $all = $t['client']->get('/captain/chat/documents')->assertOk()->json();
+        $this->assertSame(['Notificação extrajudicial', 'Minuta do acordo'], array_column(array_column($all['items'], 'proposal'), 'title'));
+        $this->assertSame([$chat->id, 'Aluguel atrasado', 1], [$all['items'][0]['chatId'], $all['items'][0]['chatTitle'], $all['total']]);
+        $this->assertArrayNotHasKey('key', $all['items'][0]['proposal']['files'][0], 'a chave do armazenamento não sai do servidor');
+
+        // A busca é só no título, sem diferenciar acento.
+        $found = $t['client']->get('/captain/chat/documents?q=notificacao')->assertOk()->json('items');
+        $this->assertSame(['Notificação extrajudicial'], array_column(array_column($found, 'proposal'), 'title'));
+        $this->assertSame([], $t['client']->get('/captain/chat/documents?q=inexistente')->assertOk()->json('items'));
+
+        // Outro escritório não vê nada.
+        $this->assertSame([], $this->createTenantWithOwner()['client']->get('/captain/chat/documents')->assertOk()->json('items'));
     }
 
     public function test_salvo_pela_tela_enquanto_a_resposta_segue_continua_marcado(): void

@@ -74,6 +74,7 @@ import {
 import { Composer, skillIcon, type ComposerHandle, type ComposerSubmit } from './Composer';
 import { attachmentBody } from './attachments';
 import { DocumentPanel } from './DocumentPanel';
+import { DocumentsView } from './DocumentsView';
 import { AssistantMessage, UserMessage } from './MessageView';
 import type { ToolPart } from './steps';
 import { PanelContext, documentContent, documentKey, type DocumentLike, type PanelContent } from './panel';
@@ -103,8 +104,9 @@ const FULL_BOX = 'mx-auto w-full max-w-[754px] px-6 max-md:px-4';
 /** Largura do menu da tela cheia do Orvya IA, ajustável arrastando a linha da direita (17/12/2026, pedido do dono). */
 const navWidthStore = storedWidth('orvya.captain.nav.width', { min: 220, max: 440, standard: 240 });
 
-/** O que ocupa o corpo do painel: a conversa, o histórico, as habilidades ou, para administradores, a base de conhecimento. */
-type Pane = 'chat' | 'history' | 'skills' | 'knowledge';
+/** O que ocupa o corpo do painel: a conversa, o histórico, as habilidades, os documentos criados ou, para
+ * administradores, a base de conhecimento. */
+type Pane = 'chat' | 'history' | 'skills' | 'documents' | 'knowledge';
 /** Conversa sendo renomeada e onde (na lista ou no cabeçalho): um campo só, para o foco não pular entre dois. */
 type Renaming = { id: string; at: 'list' | 'header' } | null;
 
@@ -1163,6 +1165,7 @@ export default function CaptainChat({
     { label: 'Novo chat', icon: <Glyph name="newChat" />, onClick: newChat },
     { label: 'Conversas', icon: <Glyph name="chats" />, onClick: () => setPane('history') },
     { label: 'Habilidades', icon: <Glyph name="skills" />, onClick: () => setPane('skills') },
+    { label: 'Documentos', icon: <Glyph name="doc" />, onClick: () => setPane('documents') },
     { separator: true, hidden: !admin && !chatgpt },
     {
       label: brand.engine === 'chatgpt' ? 'Meu ChatGPT' : 'Usar o meu ChatGPT',
@@ -1249,6 +1252,11 @@ export default function CaptainChat({
             </li>
           ))}
         </ul>
+      </div>
+    ) : pane === 'documents' ? (
+      <div className={cn(col, 'min-h-0 flex-1 overflow-y-auto pb-4', isFull ? 'pt-4' : 'pt-1')}>
+        {!isFull && <PaneTitle title={paneTitle} className="mb-2" onBack={leavePane} />}
+        <DocumentsView onOpenChat={openChat} />
       </div>
     ) : pane === 'knowledge' ? (
       <div className="flex min-h-0 flex-1 flex-col">
@@ -1597,7 +1605,12 @@ export default function CaptainChat({
 }
 
 /** Títulos do que entra no lugar da conversa. */
-const PANE_TITLE = { history: 'Conversas', skills: 'Habilidades', knowledge: 'Conhecimento' } as const;
+const PANE_TITLE = {
+  history: 'Conversas',
+  skills: 'Habilidades',
+  documents: 'Documentos',
+  knowledge: 'Conhecimento',
+} as const;
 const docsLabel = (n: number) => (n === 1 ? 'Documento desta conversa' : `${n} documentos desta conversa`);
 
 interface Suggestion {
@@ -1806,6 +1819,7 @@ function FullNav({
           onNewChat,
         )}
         {item(pane === 'skills', glyph('skills'), 'Habilidades', () => onPane('skills'))}
+        {item(pane === 'documents', glyph('doc'), 'Documentos', () => onPane('documents'))}
         {admin && (
           <>
             {item(pane === 'knowledge', glyph('knowledge'), 'Conhecimento', onKnowledge)}

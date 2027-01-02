@@ -151,7 +151,16 @@ export interface ChatMessage {
   startedAt?: string | null;
 }
 
+/** Arquivo ou minuta que o Orvya IA criou, com a conversa de onde saiu. */
+export interface CreatedDocument {
+  chatId: string;
+  chatTitle: string;
+  createdAt: string | null;
+  proposal: DocumentProposal | FileProposal;
+}
+
 export const CHAT_KEYS = {
+  documents: (q: string, page: number) => ['captain', 'chatDocuments', q, page] as const,
   config: ['captain', 'chat', 'config'] as const,
   list: (q = '') => ['captain', 'chats', q] as const,
   lists: ['captain', 'chats'] as const,
@@ -172,6 +181,20 @@ export function useChats(q: string) {
     queryKey: CHAT_KEYS.list(q),
     queryFn: ({ signal }) => api.get<ChatSummary[]>('/captain/chats', q ? { q } : undefined, { signal }),
     staleTime: 15_000,
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Documentos criados pelo Orvya IA nas conversas da pessoa, do mais novo ao mais antigo. */
+export function useCreatedDocuments(q: string, page: number) {
+  return useQuery({
+    queryKey: CHAT_KEYS.documents(q, page),
+    queryFn: ({ signal }) =>
+      api.get<{ items: CreatedDocument[]; total: number; page: number; perPage: number }>(
+        '/captain/chat/documents',
+        { page, ...(q ? { q } : {}) },
+        { signal },
+      ),
     placeholderData: (previous) => previous,
   });
 }

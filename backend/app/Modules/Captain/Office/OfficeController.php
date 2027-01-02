@@ -139,6 +139,13 @@ class OfficeController extends Controller
         return $this->chat->mentions($q['q'] ?? null, $q['type'] ?? null);
     }
 
+    public function chatDocuments()
+    {
+        $q = $this->query(Schemas::chatDocumentsQuery());
+
+        return $this->chat->documents($q['q'] ?? null, $q['page'] ?? 1);
+    }
+
     public function chats()
     {
         return $this->chat->list($this->query(Schemas::chatQuery())['q'] ?? null);
