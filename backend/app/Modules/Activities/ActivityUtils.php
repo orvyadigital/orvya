@@ -93,9 +93,12 @@ final class ActivityUtils
         return self::addDaysIso($todayIso, $add);
     }
 
-    private static function addMonthsClamped(Carbon $base, int $months): Carbon
+    /** Com hora, os meses contam pelo dia em São Paulo: às 22h, em UTC já é o dia (ou o mês) seguinte. */
+    private static function addMonthsClamped(Carbon $base, int $months, bool $isInstant): Carbon
     {
-        return $base->copy()->utc()->addMonthsNoOverflow($months);
+        $offset = $isInstant ? self::SP_OFFSET_MS : 0;
+
+        return $base->copy()->utc()->subMilliseconds($offset)->addMonthsNoOverflow($months)->addMilliseconds($offset);
     }
 
     /**
@@ -131,10 +134,10 @@ final class ActivityUtils
                 'DAILY' => $start->copy()->addDays($n),
                 'WEEKLY' => $start->copy()->addDays($n * 7),
                 'BIWEEKLY' => $start->copy()->addDays($n * 14),
-                'MONTHLY' => self::addMonthsClamped($start, $n),
-                'QUARTERLY' => self::addMonthsClamped($start, 3 * $n),
-                'SEMIANNUAL' => self::addMonthsClamped($start, 6 * $n),
-                'YEARLY' => self::addMonthsClamped($start, 12 * $n),
+                'MONTHLY' => self::addMonthsClamped($start, $n, $isInstant),
+                'QUARTERLY' => self::addMonthsClamped($start, 3 * $n, $isInstant),
+                'SEMIANNUAL' => self::addMonthsClamped($start, 6 * $n, $isInstant),
+                'YEARLY' => self::addMonthsClamped($start, 12 * $n, $isInstant),
                 default => null,
             };
             if ($d === null) {

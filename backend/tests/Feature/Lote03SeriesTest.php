@@ -483,6 +483,40 @@ class Lote03SeriesTest extends TestCase
         $this->assertSame(['2027-01-31', '2027-02-28', '2027-03-28', '2027-04-28', '2027-05-28'], self::days($this->open()));
     }
 
+    public function test_repeticao_por_mes_a_noite_conta_o_dia_de_sao_paulo(): void
+    {
+        $days = static fn (string $start, string $rule, string $limit) => array_map(static fn (Carbon $d) => ActivityUtils::spDateOf($d).' '.$d->format('H:i'), ActivityUtils::occurrencesAfter(Carbon::parse($start), $rule, Carbon::parse($limit), true));
+        // Às 22h de 30/04 já é 1º de maio em UTC; às 22h de 30/01, dia 31.
+        $this->assertSame(['2027-05-30 01:00', '2027-06-30 01:00'], $days('2027-05-01T01:00:00Z', 'MONTHLY', '2027-07-01T01:00:00Z'));
+        $this->assertSame(['2027-02-28 01:00', '2027-03-30 01:00', '2027-04-30 01:00'], $days('2027-01-31T01:00:00Z', 'MONTHLY', '2027-05-01T01:00:00Z'));
+        $this->assertSame(['2027-07-30 01:00'], $days('2027-05-01T01:00:00Z', 'QUARTERLY', '2027-10-01T01:00:00Z'));
+        // Data sem hora não passa por fuso.
+        $pure = ActivityUtils::occurrencesAfter(ActivityUtils::pureDate('2027-01-31'), 'MONTHLY', ActivityUtils::pureDate('2027-03-31'), false);
+        $this->assertSame(['2027-02-28 00:00', '2027-03-31 00:00'], array_map(static fn (Carbon $d) => $d->format('Y-m-d H:i'), $pure));
+    }
+
+    public function test_mes_ja_criado_um_dia_antes_pela_conta_antiga_nao_se_repete(): void
+    {
+        $this->travelTo(Carbon::parse('2027-02-05T15:00:00Z'));
+        ['client' => $c, 'user' => $user] = $this->office();
+        $c->post('/activities', $this->catalogTitle($c, 'EVENT', 'Plantão') + ['startAt' => '2027-01-31T01:00:00Z', 'endAt' => '2027-01-31T02:00:00Z', 'responsibleId' => $user->id, 'recurrenceRule' => 'MONTHLY'])->assertStatus(201);
+        $due = fn () => array_map(static fn (Activity $a) => ActivityUtils::isoOf($a->dueDate), $this->open());
+        $this->assertSame(['2027-01-30', '2027-02-28', '2027-03-30', '2027-04-30'], $due());
+        // A de abril como nascia antes: em 29/04, às 22h.
+        $rows = $this->open();
+        Activity::admin()->where('id', $rows[3]->id)->update(['startAt' => '2027-04-30 01:00:00', 'endAt' => '2027-04-30 02:00:00', 'dueDate' => '2027-04-29']);
+        ActivitySeries::admin()->where('tenantId', $this->tenantId)->update(['lastAt' => '2027-04-30 01:00:00']);
+
+        $run = fn () => app(JobsService::class)->runNow('activities.recurrence', ['tenantId' => $this->tenantId])['created'];
+        $this->assertSame(0, $run());
+        // Mudar o horário desta e das próximas também não repete abril.
+        $c->put("/activities/{$rows[2]->id}?scope=following", ['startAt' => '2027-03-31T00:30:00Z', 'endAt' => '2027-03-31T01:30:00Z'])->assertOk()->assertJsonPath('following.changed', 1);
+        $this->assertSame(0, $run());
+        $this->travelTo(Carbon::parse('2027-03-05T15:00:00Z'));
+        $this->assertSame(1, $run());
+        $this->assertSame(['2027-01-30', '2027-02-28', '2027-03-30', '2027-04-29', '2027-05-30'], $due());
+    }
+
     public function test_ocorrencia_criada_pela_versao_anterior_entra_na_serie(): void
     {
         ['client' => $c, 'user' => $user] = $this->office();

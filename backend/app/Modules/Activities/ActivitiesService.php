@@ -1000,7 +1000,7 @@ class ActivitiesService
                 $limit = $limit->min(self::endOf(ActivityUtils::isoOf($series->recurrenceUntil), $isInstant));
             }
             // O teto vale por vez, a partir da última criada: o que faltar nasce na próxima execução da rotina diária.
-            $dates = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $limit, $isInstant, after: $series->lastAt);
+            $dates = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $limit, $isInstant, after: self::lastDate($series));
             if ($dates === []) {
                 return 0;
             }
@@ -1013,6 +1013,21 @@ class ActivitiesService
 
             return count($new);
         }));
+    }
+
+    /**
+     * Data da regra que corresponde à última ocorrência criada. Os meses já foram somados em UTC, e a do fim do mês à noite
+     * nascia um dia antes: sem isto, ela nasceria de novo no dia certo.
+     */
+    private static function lastDate(ActivitySeries $s): Carbon
+    {
+        if (! $s->startAt || ! in_array($s->recurrenceRule, ['MONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'YEARLY'], true)) {
+            return $s->lastAt;
+        }
+        $next = $s->lastAt->copy()->addDay();
+        $found = ActivityUtils::occurrencesAfter($s->startAt, $s->recurrenceRule, $next, true, after: $s->lastAt);
+
+        return $found !== [] && $found[0]->equalTo($next) ? $next : $s->lastAt;
     }
 
     /** Fim do dia (SP) para instantes; a própria data para datas puras. */
@@ -1674,7 +1689,7 @@ class ActivitiesService
         $moved = self::shifted($series, $shift);
         $next = $moved['startAt'] ?? $moved['dueDate'];
         $out = [$base->getTimestampMs() => $next];
-        $old = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, $series->lastAt, (bool) $series->startAt, PHP_INT_MAX);
+        $old = ActivityUtils::occurrencesAfter($base, $series->recurrenceRule, self::lastDate($series), (bool) $series->startAt, PHP_INT_MAX);
         $new = ActivityUtils::occurrencesAfter($next, $series->recurrenceRule, $next->copy()->addYears(200), isset($moved['startAt']), count($old));
         foreach ($old as $i => $date) {
             $out[$date->getTimestampMs()] = $new[$i];
