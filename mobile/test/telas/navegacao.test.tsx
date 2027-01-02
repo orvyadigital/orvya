@@ -459,6 +459,32 @@ describe('troca de escritório', () => {
     expect(await screen.findByText('Responsável: todos')).toBeTruthy();
   });
 
+  test('com algo por salvar ao lado do menu fixo, pergunta antes', async () => {
+    let answer = 'Continuar editando';
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons = []) => {
+      buttons.find(({ text }) => text === answer)?.onPress?.();
+    });
+    const change = async () => {
+      const menu = within(screen.getByTestId('menu-fixo'));
+      await fireEvent.press(menu.getByLabelText('Trocar de escritório'));
+      await fireEvent.press(await screen.findByText('Lima Advocacia'));
+    };
+    onTablet();
+    await openTabs(0, inSilva);
+    server.on({ 'POST /auth/switch-tenant': () => server.on({ 'GET /auth/me': inLima }) });
+    await testRouter.push('/processos/p1');
+    await fireEvent.press(await screen.findByText('Escrever uma nota'));
+    await change();
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1));
+    expect(server.sent('POST /auth/switch-tenant')).toEqual([]);
+    expect(screen).toHavePathname('/processos/p1');
+    answer = 'Descartar alterações';
+    await change();
+    expect(await screen.findByText('Escritório alterado.')).toBeTruthy();
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
+    jest.restoreAllMocks();
+  });
+
   test('quando o acesso muda sozinho, o detalhe aberto do escritório anterior também fecha', async () => {
     await openTabs(0, inSilva);
     await testRouter.push('/processos/p1');

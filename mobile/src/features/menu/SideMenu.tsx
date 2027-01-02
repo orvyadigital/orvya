@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Counter } from '@/components/Badge';
 import { IconButton } from '@/components/Button';
-import { releaseUnsaved } from '@/components/FormScreen';
+import { confirmUnsaved, releaseUnsaved } from '@/components/FormScreen';
 import { Glass, LiquidGlass } from '@/components/Glass';
 import { Icon, type IconName } from '@/components/Icon';
 import { Logo } from '@/components/Logo';
@@ -294,7 +294,7 @@ function useOfficeSwitch() {
   const { switchOffice } = useAuth();
   const [choosing, setChoosing] = useState(false);
   const change = async (tenantId: string | null) => {
-    if (!tenantId || tenantId === me.tenant?.id) return;
+    if (!tenantId || tenantId === me.tenant?.id || !(await confirmUnsaved())) return;
     const id = toast.loading('Trocando de escritório…');
     try {
       await switchOffice(tenantId);
