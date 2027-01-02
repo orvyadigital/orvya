@@ -73,22 +73,35 @@ class EmailsDaContaTest extends TestCase
 
     /**
      * Todos os usuários já são contatos do Reach, com a situação guardada em `$status` (padrão: inscrito). `$fails` diz
-     * quais pedidos o Reach recusa.
+     * quais pedidos o Reach recusa; `$tagged`, os contatos que já têm as tags do Orvya.
      *
      * @param  array<string, string>  $status
+     * @param  list<string>|null  $tagged
      */
-    private function simularReach(array &$status, ?Closure $fails = null): void
+    private function simularReach(array &$status, ?Closure $fails = null, ?array $tagged = null): void
     {
         app(SettingsService::class)->set(ReachSync::KEY, ['tokenEnc' => app(SettingsService::class)->enc('token'), 'profileUuid' => 'perfil', 'enabled' => true]);
-        Http::fake(function (ClientRequest $request) use (&$status, $fails) {
+        Http::fake(function (ClientRequest $request) use (&$status, $fails, $tagged) {
+            $path = (string) parse_url($request->url(), PHP_URL_PATH);
             parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
             if ($fails && $fails($request)) {
                 return Http::response(['message' => 'indisponível'], 503);
             }
             if ($request->method() === 'PATCH') {
-                $status[rawurldecode(basename((string) parse_url($request->url(), PHP_URL_PATH)))] = $request['subscription_status'];
+                $status[rawurldecode(basename($path))] = $request['subscription_status'];
 
                 return Http::response([]);
+            }
+            if ($request->method() === 'DELETE' && basename(dirname($path)) === 'contacts') {
+                $status[rawurldecode(basename($path))] = 'apagado';
+
+                return Http::response([]);
+            }
+            if ($tagged !== null && $request->method() === 'POST' && str_ends_with($path, '/tags')) {
+                return Http::response(array_map(static fn ($name) => ['uuid' => $name, 'value' => $name], $request['names']));
+            }
+            if ($tagged !== null && isset($query['tag_uuid'])) {
+                return Http::response(['data' => array_map(static fn ($e) => ['uuid' => $e, 'email' => $e, 'subscription_status' => $status[$e] ?? 'subscribed'], $tagged)]);
             }
             if ($request->method() !== 'GET' || isset($query['tag_uuid'])) {
                 return Http::response([]);
@@ -201,6 +214,22 @@ class EmailsDaContaTest extends TestCase
             app(ReachSync::class)->run();
             $this->assertSame('subscribed', $status[$user->email]);
             $this->assertTrue(UserPreference::admin()->where('userId', $user->id)->first()->notificationPrefs['email']['news']);
+        } finally {
+            app(SettingsService::class)->remove(ReachSync::KEY);
+        }
+    }
+
+    /** O contato de quem deixou o Orvya é apagado; o de quem já não recebia fica, para não voltar inscrito. */
+    public function test_quem_deixa_o_orvya_sai_do_reach(): void
+    {
+        ['user' => $user] = $this->escritorio();
+        $status = ['saiu@exemplo.test' => 'subscribed', 'descadastrado@exemplo.test' => 'unsubscribed'];
+        $this->simularReach($status, null, [$user->email, 'saiu@exemplo.test', 'descadastrado@exemplo.test']);
+        try {
+            $this->assertSame(1, app(ReachSync::class)->run()['removed'] ?? null);
+            $this->assertSame(['apagado', 'unsubscribed', null], [$status['saiu@exemplo.test'], $status['descadastrado@exemplo.test'], $status[$user->email] ?? null]);
+            // As tags saem só de quem ficou no Reach: o contato apagado já as perdeu.
+            Http::assertSent(static fn (ClientRequest $r) => $r->method() === 'DELETE' && ($r['contact_uuids'] ?? null) === ['descadastrado@exemplo.test']);
         } finally {
             app(SettingsService::class)->remove(ReachSync::KEY);
         }

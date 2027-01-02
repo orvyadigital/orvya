@@ -26,7 +26,7 @@ use Throwable;
  * usuário ativo de escritório (fora do portal do cliente) vira contato com tags de plano, situação do escritório e
  * papel, para as campanhas segmentadas montadas no Reach. Quem desliga "Novidades e dicas do Orvya" (preferência de
  * e-mail `news`) fica descadastrado no Reach; quem se descadastra pelo Reach tem a preferência desligada no Orvya; quem
- * religa a preferência volta a ser inscrito.
+ * religa a preferência volta a ser inscrito. Quem deixa o público sai também do Reach.
  *
  * Usa o token da API da conta Hostinger (hPanel › Perfil › API), não o da Mail API. Roda todo dia às 3h40 e pelo botão
  * do Super Admin. Configuração em GlobalSetting `email.reach`.
@@ -38,6 +38,9 @@ final class ReachSync
     public const BASE_URL = 'https://developers.hostinger.com/api/reach/v1';
 
     public const ALL_TAG = 'Cliente Orvya';
+
+    /** Situações em que o Reach já não manda nada ao contato. */
+    private const OFF = ['unsubscribed', 'bounced', 'complained'];
 
     private const STATUS_LABELS = ['TRIAL' => 'Em teste', 'ACTIVE' => 'Ativo', 'PAST_DUE' => 'Inadimplente', 'SUSPENDED' => 'Suspenso', 'CANCELED' => 'Cancelado'];
 
@@ -163,7 +166,7 @@ final class ReachSync
         }
     }
 
-    /** @return array{contacts: int, created: int, unsubscribed: int, optedOutInApp: int, resubscribed: int, tags: int} */
+    /** @return array{contacts: int, created: int, unsubscribed: int, optedOutInApp: int, resubscribed: int, removed: int, tags: int} */
     private function sync(string $token, string $profile): array
     {
         $people = $this->audience();
@@ -205,7 +208,7 @@ final class ReachSync
 
                     continue;
                 }
-                $reachOff = in_array($c['status'], ['unsubscribed', 'bounced', 'complained'], true);
+                $reachOff = in_array($c['status'], self::OFF, true);
                 if (! $p['news'] && ! $reachOff) {
                     $this->call($token, fn (PendingRequest $h) => $h->patch($base.'/contacts/'.rawurlencode($c['uuid']), ['subscription_status' => 'unsubscribed']), true);
                     $unsubscribed++;
@@ -248,13 +251,27 @@ final class ReachSync
                 }
             }
         }
+        $inAudience = array_column($people, 'userId', 'email');
+        $gone = [];
         foreach ($managed as $name) {
             $uuid = $tagUuids[$name] ?? null;
             if (! $uuid) {
                 continue;
             }
             $should = array_values(array_unique($wanted[$name] ?? []));
-            $has = array_column($this->contacts($token, $base, $uuid), 'uuid');
+            $tagged = $this->contacts($token, $base, $uuid);
+            if ($name === self::ALL_TAG) {
+                // Conta excluída, fora de todos os escritórios ou com outro e-mail: o contato é apagado. Quem já não recebia
+                // fica, só sem as tags: é esse registro que impede inscrevê-lo de novo se ele voltar ao Orvya.
+                foreach (array_diff_key($tagged, $inAudience) as $c) {
+                    if (in_array($c['status'], self::OFF, true)) {
+                        continue;
+                    }
+                    $this->call($token, fn (PendingRequest $h) => $h->delete($base.'/contacts/'.rawurlencode($c['uuid'])), true);
+                    $gone[] = $c['uuid'];
+                }
+            }
+            $has = array_diff(array_column($tagged, 'uuid'), $gone);
             $add = array_values(array_diff($should, $has));
             $remove = array_values(array_diff($has, $should));
             foreach (array_chunk($add, 100) as $chunk) {
@@ -266,7 +283,7 @@ final class ReachSync
         }
         $this->settings->set(self::KEY, array_merge($this->raw(), ['managedTags' => array_keys($wanted)]));
 
-        return ['contacts' => count($people), 'created' => $created, 'unsubscribed' => $unsubscribed, 'optedOutInApp' => $optedOutInApp, 'resubscribed' => $resubscribed, 'tags' => count($wanted)];
+        return ['contacts' => count($people), 'created' => $created, 'unsubscribed' => $unsubscribed, 'optedOutInApp' => $optedOutInApp, 'resubscribed' => $resubscribed, 'removed' => count($gone), 'tags' => count($wanted)];
     }
 
     /**
