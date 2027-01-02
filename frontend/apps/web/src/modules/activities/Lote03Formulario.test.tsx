@@ -370,6 +370,106 @@ it('evento não promete o resumo a pessoas externas e guarda os e-mails que já 
   expect((await sent())[1]).toMatchObject({ externalEmails: ['a@exemplo.com'] });
 });
 
+// ---------------- Duplicar ----------------
+
+/** Como o "Duplicar" do calendário abre o formulário; os integrantes já vieram com a página. */
+async function copy(original: Record<string, unknown>, context: object = {}) {
+  const qc = client();
+  qc.setQueryData(
+    ['lookups', 'members'],
+    [
+      { userId: 'owner', name: 'Responsável', status: 'ACTIVE' },
+      { userId: 'ana', name: 'Ana', status: 'ACTIVE' },
+      { userId: 'rui', name: 'Rui', status: 'INACTIVE' },
+    ],
+  );
+  show(
+    ActivityFormModal,
+    original.type as string,
+    { copyOf: original, title: 'Título cadastrado', date: '2026-12-28', ...context },
+    qc,
+  );
+  const title = screen.getByRole<HTMLSelectElement>('combobox', { name: /^Título d/ });
+  await waitFor(() => expect(title.value).toBe('title-item'));
+}
+
+it('duplicar a audiência leva link, aviso e pessoas, menos quem perdeu o acesso', async () => {
+  const answer = vi.mocked(api.get).getMockImplementation()!;
+  vi.mocked(api.get).mockImplementation(async (url, ...rest) =>
+    url.startsWith('/activity-title-items/')
+      ? ([{ id: 'title-item', name: 'Título cadastrado', defaultDescription: 'Levar o contrato' }] as never)
+      : answer(url, ...rest),
+  );
+  const hearing = {
+    ...activity,
+    type: 'HEARING',
+    allDay: false,
+    startAt: '2026-12-28T17:00:00.000Z',
+    endAt: null,
+    modality: 'VIRTUAL',
+    meetingUrl: 'https://meet.example/sala',
+    alertAmount: 1,
+    alertUnit: 'DAYS',
+    priority: 2,
+    responsibleId: 'ana',
+    participantIds: ['owner', 'rui'],
+  };
+  await copy(hearing, { time: '14:00', description: 'Levar o contrato', matterId: 'm' });
+  save();
+  expect((await sent('post'))[1]).toMatchObject({
+    startAt: hearing.startAt,
+    modality: 'VIRTUAL',
+    meetingUrl: 'https://meet.example/sala',
+    alertAmount: 1,
+    alertUnit: 'DAYS',
+    priority: 2,
+    responsibleId: 'ana',
+    participantIds: ['owner'],
+    // A observação padrão do título já veio com a original: não entra de novo.
+    description: 'Levar o contrato',
+  });
+});
+
+it('duplicar o evento de dia inteiro mantém o dia inteiro e os dias', async () => {
+  const trip = { ...activity, endAt: '2026-12-30T03:00:00.000Z' };
+  await copy(trip, { durationMinutes: 2 * 24 * 60 });
+  save();
+  expect((await sent('post'))[1]).toMatchObject({ allDay: true, startAt: trip.startAt, endAt: trip.endAt });
+});
+
+it('duplicar a tarefa mantém a lista, a equipe e o lembrete', async () => {
+  await copy({
+    ...task,
+    taskListId: 'list2',
+    responsibleId: null,
+    responsibleTeam: { id: 'equipe', name: 'Contencioso' },
+    alertAmount: 2,
+    alertUnit: 'HOURS',
+  });
+  const list = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Lista de tarefas' });
+  await waitFor(() => expect(list.value).toBe('list2'));
+  save();
+  expect((await sent('post'))[1]).toMatchObject({
+    taskListId: 'list2',
+    responsibleId: null,
+    responsibleTeamId: 'equipe',
+    alertAmount: 2,
+    alertUnit: 'HOURS',
+  });
+});
+
+it('a recusa de um envolvido aparece no campo dos envolvidos', async () => {
+  const message = 'Ana não vê a atividade (processo ou atendimento restrito).';
+  vi.mocked(api.post).mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'participantIds', message }],
+    }),
+  );
+  await copy({ ...activity, participantIds: ['ana'] });
+  save();
+  await screen.findByText(message);
+});
+
 // ---------------- Hora e recorrência ----------------
 
 it('evento com hora exige a hora em vez de ir para a meia-noite', async () => {

@@ -145,10 +145,15 @@ function ActivityForm({
   const invalidate = useInvalidateActivities();
   const lists = useTaskLists();
   const canContact = useContactOverview() && (type === 'TASK' || type === 'EVENT');
-  const { name: memberName } = useMembers();
+  const { name: memberName, members } = useMembers();
   const noun = TYPE_NOUN[type];
+  /** De onde vêm os valores iniciais; na cópia, a original não é alterada. */
+  const source = existing ?? context.copyOf ?? null;
+  /** Quem perdeu o acesso continua na atividade que já tinha, mas não entra na cópia: o servidor a recusaria. */
+  const canJoin = (id: string) =>
+    !!existing || !members.some((m) => m.userId === id && m.status !== 'ACTIVE');
 
-  const [showParticipants, setShowParticipants] = useState((existing?.participantIds.length ?? 0) > 0);
+  const [showParticipants, setShowParticipants] = useState((source?.participantIds.length ?? 0) > 0);
   const [recurrenceOpen, setRecurrenceOpen] = useState(false);
   const [newList, setNewList] = useState<string | null>(null);
   const [creatingList, setCreatingList] = useState(false);
@@ -193,8 +198,8 @@ function ActivityForm({
         (detected?.excerpt ? `Andamento do tribunal:\n${detected.excerpt}` : (context.description ?? '')),
       dueDate: existing ? existing.dueDate : type === 'TASK' || type === 'DEADLINE' ? ctxDate : null,
       startDate: start.date || null,
-      startTime: existing?.allDay ? '' : start.time,
-      allDay: existing?.allDay ?? false,
+      startTime: source?.allDay ? '' : start.time,
+      allDay: source?.allDay ?? false,
       taskListId: existing?.taskListId ?? '',
       matter,
       contact: existing
@@ -204,15 +209,15 @@ function ActivityForm({
         : context.contactId && (type === 'TASK' || type === 'EVENT')
           ? { id: context.contactId, label: context.contactLabel ?? 'Contato' }
           : null,
-      responsible: existing?.responsibleTeam
+      responsible: source?.responsibleTeam
         ? {
-            id: existing.responsibleTeam.id,
-            label: existing.responsibleTeam.name,
+            id: source.responsibleTeam.id,
+            label: source.responsibleTeam.name,
             sublabel: 'Equipe',
             kind: 'TEAM',
           }
-        : existing
-          ? { id: existing.responsibleId ?? '', label: memberName(existing.responsibleId) }
+        : existing || (source?.responsibleId && canJoin(source.responsibleId))
+          ? { id: source?.responsibleId ?? '', label: memberName(source?.responsibleId) }
           : context.responsible?.kind === 'TEAM'
             ? {
                 id: context.responsible.id,
@@ -223,13 +228,15 @@ function ActivityForm({
             : context.responsible
               ? { id: context.responsible.id, label: context.responsible.name ?? context.responsible.label }
               : { id: me.user.id, label: me.user.name },
-      participants: (existing?.participantIds ?? []).map((id) => ({ id, label: memberName(id) })),
-      priority: String(existing?.priority ?? 0),
-      location: detected?.location ?? existing?.location ?? '',
-      modality: detected?.modality ?? existing?.modality ?? '',
-      meetingUrl: detected?.meetingUrl ?? existing?.meetingUrl ?? '',
-      alertAmount: existing?.alertAmount ? String(existing.alertAmount) : '',
-      alertUnit: existing?.alertUnit ?? (type === 'DEADLINE' ? 'DAYS' : 'HOURS'),
+      participants: (source?.participantIds ?? [])
+        .filter(canJoin)
+        .map((id) => ({ id, label: memberName(id) })),
+      priority: String(source?.priority ?? 0),
+      location: detected?.location ?? source?.location ?? '',
+      modality: detected?.modality ?? source?.modality ?? '',
+      meetingUrl: detected?.meetingUrl ?? source?.meetingUrl ?? '',
+      alertAmount: source?.alertAmount ? String(source.alertAmount) : '',
+      alertUnit: source?.alertUnit ?? (type === 'DEADLINE' ? 'DAYS' : 'HOURS'),
       recurrenceRule: existing?.recurrenceRule ?? '',
       recurrenceUntil: existing?.recurrenceUntil ?? null,
     };
@@ -256,7 +263,7 @@ function ActivityForm({
       shouldDirty: true,
       shouldValidate: true,
     });
-    if (!existing) {
+    if (!source) {
       const current = getValues('description');
       if (current === lastGeneratedDescription.current) {
         const next = [item?.defaultDescription, defaults.description].filter(Boolean).join('\n\n');
@@ -278,10 +285,14 @@ function ActivityForm({
   // Virtual ou Semipresencial: o endereço dá lugar ao link da sala virtual.
   const online = ['VIRTUAL', 'HIBRIDO'].includes(watch('modality'));
 
-  // Lista padrão quando as listas chegam.
+  // Lista padrão quando as listas chegam; na cópia, a da original, se a pessoa a tem.
   useEffect(() => {
-    if (type === 'TASK' && !watch('taskListId') && lists.data?.length)
-      resetField('taskListId', { defaultValue: lists.data.find((l) => l.isDefault)?.id ?? lists.data[0].id });
+    if (type !== 'TASK' || watch('taskListId') || !lists.data?.length) return;
+    const list =
+      lists.data.find((l) => l.id === context.copyOf?.taskListId) ??
+      lists.data.find((l) => l.isDefault) ??
+      lists.data[0];
+    resetField('taskListId', { defaultValue: list.id });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lists.data]);
 
@@ -609,7 +620,11 @@ function ActivityForm({
   );
 
   const participantsField = showParticipants && (
-    <Field label="Envolver mais pessoas" hint="Elas veem a atividade e recebem notificações.">
+    <Field
+      label="Envolver mais pessoas"
+      hint="Elas veem a atividade e recebem notificações."
+      error={err('participants')}
+    >
       <Controller
         control={control}
         name="participants"
@@ -756,8 +771,8 @@ function ActivityForm({
                   </Field>
                   {responsibleField}
                 </FormRow>
-                {/* Tarefa nova não tem lembrete; a antiga que tem mostra o dela. */}
-                {!!existing?.alertAmount && alertField(['HOURS', 'DAYS'])}
+                {/* Tarefa nova não tem lembrete; a antiga que tem, e a cópia dela, mostram o que já havia. */}
+                {!!source?.alertAmount && alertField(['HOURS', 'DAYS'])}
                 <FormRow style={cols('14rem minmax(0,1fr)')}>
                   <Field
                     label="Lista de tarefas"
@@ -936,7 +951,7 @@ function ActivityForm({
                       )}
                     />
                   </Field>
-                  {alertField(existing?.alertUnit === 'HOURS' ? ['HOURS', 'DAYS'] : ['DAYS'])}
+                  {alertField(source?.alertUnit === 'HOURS' ? ['HOURS', 'DAYS'] : ['DAYS'])}
                   {responsibleField}
                 </FormRow>
                 {matterField('Processo')}

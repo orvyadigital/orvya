@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { CourtHearingDetection } from '@orvya/shared';
+import type { Activity } from '@/modules/activities/api';
 
 /**
  * Registro de "adicionar rápido" (menu + do header, menus + do processo/contato).
@@ -78,6 +79,8 @@ export interface QuickAddContext {
   stageId?: string;
   /** Valores detectados no tribunal, sempre revisados no formulário antes de salvar. */
   hearingSuggestion?: CourtHearingDetection & { excerpt?: string | null };
+  /** "Duplicar": a atividade nova começa com o dia inteiro, o local, o aviso, as pessoas, a prioridade e a lista desta. */
+  copyOf?: Activity;
   /** Registro existente para edição (id), quando aplicável. */
   editId?: string;
   onSaved?: (result: unknown) => void;

@@ -172,6 +172,25 @@ it('reagendar a ocorrência de uma série abre o formulário com a data nova', a
   expect(patch).not.toHaveBeenCalled();
 });
 
+it('duplicar leva a atividade inteira e, no dia inteiro, também os dias', async () => {
+  const trip = {
+    ...activity,
+    title: 'Viagem',
+    allDay: true,
+    startAt: '2026-11-03T03:00:00.000Z',
+    endAt: '2026-11-05T03:00:00.000Z',
+  };
+  open('view=week&date=2026-11-03', [trip]);
+  fireEvent.contextMenu(await screen.findByRole('button', { name: 'Viagem' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicar' }));
+  await waitFor(() =>
+    expect(quickAdd).toHaveBeenCalledWith(
+      'EVENT',
+      expect.objectContaining({ copyOf: trip, date: '2026-11-03', durationMinutes: 2 * 24 * 60 }),
+    ),
+  );
+});
+
 it('fora do fuso de Brasília, o horário perto da meia-noite fica no dia da pessoa', async () => {
   setTimeZone('America/Rio_Branco');
   // 00h30 do dia 4 em Brasília; em Rio Branco, 22h30 do dia 3.

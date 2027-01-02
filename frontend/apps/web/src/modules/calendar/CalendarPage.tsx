@@ -474,9 +474,10 @@ export default function CalendarPage() {
         hidden: perms.readOnly || !perms.canCreateActivity(a.type),
         onClick: () =>
           quickAdd(a.type, {
+            copyOf: a,
             date: dayOf(a) ?? undefined,
             time: start?.time,
-            durationMinutes: start && a.endAt ? durationOf(a) : undefined,
+            durationMinutes: a.startAt && a.endAt ? durationOf(a) : undefined,
             title: a.title,
             titleItemId: a.titleItemId ?? undefined,
             description: a.description ?? undefined,

@@ -25,7 +25,7 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   baixo muda a duração (menos nas séries e no que termina em outro dia); o botão direito abre as ações. Prazo e audiência
   pedem confirmação ao reagendar; a ocorrência de uma série abre o formulário já com a data nova, para escolher se ela vale
   também para as próximas. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z, enquanto a atividade não for alterada de
-  novo.
+  novo. "Duplicar" abre o formulário com os dados da original, menos a recorrência e os anexos.
 - **Seletor de data** (`MiniCalendar`, `DateTimeCalendar` e `PeriodCalendar`, em `packages/ui`): campos no alto, mês com o
   nome à esquerda e linhas de opção embaixo; a data e a hora de início ficam na mesma linha. No evento, o término acompanha o
   início, com a mesma duração, e a hora dele só muda no formulário; "Incluir hora" e "Vários dias" gravam por
