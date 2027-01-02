@@ -87,6 +87,21 @@ describe('busca por OAB: o que ficou de fora', () => {
     expect((await search()).gaps).toEqual([{ incomplete: true, withoutParties: [] }]);
   });
 
+  it('na releitura, o processo que chega atrasado ao JUS.BR sai sem gastar outra consulta', async () => {
+    const row = (digits: string, lastMovementAt: string | null, poles: string[]) => ({
+      digits, number: digits, court: { acronym: 'TJSP' }, degree: 'G1', classe: null, division: null, subjects: [], claimAmount: null,
+      distributedAt: null, filedAt: null, lastMovementAt, parties: poles.map((pole) => ({ name: `Parte ${pole}`, role: null, pole })),
+    });
+    const late = '00000030320268260003', undated = '00000040420268260004';
+    searchProcesses.mockResolvedValue({
+      ...empty,
+      rows: [row(late, '2026-10-30T10:00', ['ACTIVE', 'PASSIVE']), row(undated, null, ['ACTIVE', 'PASSIVE']), row(ONE, '2026-10-30T10:00', ['ACTIVE'])],
+      pagination: { ...empty.pagination, rawCount: 3 },
+    });
+    expect(await search(new Date('2026-11-01T12:00:00Z'))).toEqual({ gaps: [{ incomplete: false, withoutParties: [ONE] }], numbers: [late, undated, BOTH] });
+    expect(searchProcesses).toHaveBeenCalledTimes(1);
+  });
+
   it('informa o processo achado sem as duas partes', async () => {
     vi.mocked(forEachCommunicationPage).mockImplementation(async (_query, _options, page) => {
       await page([communication(BOTH, parties), communication(ONE, [parties[0]])]);

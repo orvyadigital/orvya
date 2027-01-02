@@ -554,8 +554,9 @@ export class RealCourtDataProvider implements CourtDataProvider {
    * (JUS.BR ou tribunal) nem publicação há mais de dois anos saem marcados (`stale`), fora da
    * importação automática.
    * O que ficou de fora (fonte que falhou, prazo ou processo sem as partes) sai em `onGaps`.
-   * Na releitura semanal (`since`), o JUS.BR entra com a cota das rotinas e só traz processos com
-   * andamento a partir de `since`.
+   * Na releitura semanal (`since`), o JUS.BR entra com a cota das rotinas. A lista dele sai inteira, porque
+   * um processo pode chegar a ela dias depois do último andamento (o Laravel separa os já conhecidos), e só
+   * os processos com andamento ou publicação a partir de `since` gastam consulta para completar as partes.
    */
   async searchByOab(
     oabNumber: string,
@@ -615,6 +616,8 @@ export class RealCourtDataProvider implements CourtDataProvider {
     let jusbrUsable = true;
     let jusbrRead = false;
     let jusbrPages = 0;
+    /** Processos da lista do JUS.BR com andamento no período (na busca completa, todos). */
+    const moved = new Set<string>();
     const jusbrTask = (async () => {
       const cfg = await getJusbrConfig();
       if (!cfg.enabled || !cfg.account) {
@@ -637,7 +640,8 @@ export class RealCourtDataProvider implements CourtDataProvider {
         for (const row of result.rows) {
           if (wanted && courtKey(row.court.acronym) !== wanted) continue;
           const lawsuit = this.mapJusbr(row);
-          if (sinceDay && (lawsuit.lastMovementAt ?? '') < sinceDay) continue;
+          if (!sinceDay || (lawsuit.lastMovementAt ?? '') >= sinceDay) moved.add(row.digits);
+          else if (jusbr.has(row.digits)) continue;
           jusbr.set(row.digits, lawsuit);
           fresh.push(row.digits);
         }
@@ -702,7 +706,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       const current = extra.get(digits);
       extra.set(digits, current ? this.mergeLawsuits(current, lawsuit)! : lawsuit);
     };
-    const residual = [...new Set([...jusbr.keys(), ...djen.keys()])].filter((digits) => !ready(digits));
+    const residual = [...new Set([...moved, ...djen.keys()])].filter((digits) => !ready(digits));
     let djenUsable = true;
     let courtUsable = true;
     let courtUsed = 0;
@@ -767,7 +771,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       .filter((lawsuit): lawsuit is CourtLawsuit => !!lawsuit && hasRegistrablePoles(lawsuit.parties));
     await publish(registrable.map((lawsuit) => lawsuit.cnjNumber));
     const incomplete = !jusbrRead || djenStopped || left > 0;
-    const withoutParties = residual.filter((digits) => !ready(digits));
+    const withoutParties = [...new Set([...jusbr.keys(), ...djen.keys()])].filter((digits) => !ready(digits));
     if (incomplete || withoutParties.length) options?.onGaps?.({ incomplete, withoutParties });
     this.log.log({
       area: 'search/oab',
