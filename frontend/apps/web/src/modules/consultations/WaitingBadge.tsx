@@ -11,7 +11,7 @@ export function WaitingBadge({ waitingOn, since }: { waitingOn?: WaitingOn | nul
     </Badge>
   );
   return since ? (
-    <Tooltip content={`Desde ${date(since.slice(0, 10))}`}>
+    <Tooltip content={`Desde ${date(since)}`}>
       <span className="inline-flex">{badge}</span>
     </Tooltip>
   ) : (

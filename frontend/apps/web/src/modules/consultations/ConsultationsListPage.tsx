@@ -25,7 +25,7 @@ import {
   type Column,
 } from '@orvya/ui';
 import { api } from '@/lib/api';
-import { date, relative } from '@/lib/format';
+import { date, dateTime, relative } from '@/lib/format';
 import { suggest } from '@/lib/lookups';
 import { useQuickAdd } from '@/app/quickAdd';
 import { WAITING_ON_LABEL, type ConsultationListItem, type ConsultationsPage, type WaitingOn } from './types';
@@ -158,7 +158,7 @@ export default function ConsultationsListPage() {
       width: COLUMN_WIDTH.dateTime,
       render: (c) =>
         c.lastNoteAt ? (
-          <Tooltip content={new Date(c.lastNoteAt).toLocaleString('pt-BR')}>
+          <Tooltip content={dateTime(c.lastNoteAt)}>
             <span>{relative(c.lastNoteAt)}</span>
           </Tooltip>
         ) : (
