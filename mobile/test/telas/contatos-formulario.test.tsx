@@ -132,6 +132,20 @@ describe('adicionar contato', () => {
     });
   });
 
+  test('o CNPJ com letras procura um contato repetido e é gravado inteiro', async () => {
+    await openNew();
+    await screen.findByText('Identificação');
+    await fireEvent.press(screen.getByText('Pessoa jurídica'));
+    await write('Empresa', 'Padaria Exemplo Ltda.');
+    await write('CNPJ', '12abc34501de35');
+    expect(screen.getByDisplayValue('12.ABC.345/01DE-35')).toBeTruthy();
+    await waitFor(() => expect(server.sent('GET /contacts/duplicates')).toHaveLength(1));
+    expect(server.sent('GET /contacts/duplicates')[0].query.get('document')).toBe('12.ABC.345/01DE-35');
+    await save();
+    await waitFor(() => expect(server.sent('POST /contacts')).toHaveLength(1));
+    expect(body('POST /contacts').documents.cnpj).toBe('12ABC34501DE35');
+  });
+
   test('um CPF inválido por trás do CNPJ volta à tela em vez de travar o envio sem explicação', async () => {
     await openNew();
     await screen.findByText('Identificação');

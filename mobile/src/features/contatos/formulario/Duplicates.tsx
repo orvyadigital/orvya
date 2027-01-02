@@ -1,4 +1,4 @@
-import { isValidEmail, onlyDigits } from '@orvya/shared';
+import { cleanCpfCnpj, isValidEmail, onlyDigits } from '@orvya/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -31,7 +31,7 @@ export function useDuplicates(values: ContactValues, excludeId?: string): Duplic
   const phone = phones.find(({ number }) => number.trim())?.number ?? '';
   const wanted = useDebounced(
     JSON.stringify({
-      document: onlyDigits(document).length >= 11 ? document : undefined,
+      document: cleanCpfCnpj(document).length >= 11 ? document : undefined,
       email: isValidEmail(email) ? email : undefined,
       phone: onlyDigits(phone).length >= 8 ? phone : undefined,
     }),

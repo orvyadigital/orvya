@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -264,6 +265,21 @@ export function PasswordField(props: Omit<TextFieldProps, 'secureTextEntry' | 't
   );
 }
 
+/**
+ * Teclado de cada máscara. O CNPJ novo tem letras: no iPhone, os números abrem primeiro e as letras ficam a um toque; no
+ * Android, é o teclado de texto que não completa palavras, porque o campo reescreve o que se digita.
+ */
+function keyboardOf(mask: MaskName): Partial<TextFieldProps> {
+  if (mask === 'phone' || mask === 'phoneWithDdi') return { keyboardType: 'phone-pad' };
+  if (mask !== 'cnpj' && mask !== 'cpfCnpj') return { keyboardType: 'number-pad' };
+  return {
+    keyboardType: Platform.OS === 'android' ? 'visible-password' : 'numbers-and-punctuation',
+    autoCapitalize: 'characters',
+    autoCorrect: false,
+    autoComplete: 'off',
+  };
+}
+
 /** Campo com máscara do web (CPF, CNPJ, telefone, CEP, número do processo, data, hora). */
 export function MaskField({
   mask,
@@ -272,7 +288,7 @@ export function MaskField({
 }: Omit<TextFieldProps, 'multiline'> & { mask: MaskName }) {
   return (
     <TextField
-      keyboardType={mask === 'phone' || mask === 'phoneWithDdi' ? 'phone-pad' : 'number-pad'}
+      {...keyboardOf(mask)}
       {...props}
       onChangeText={(text) => onChangeText(masks[mask](text))}
     />
