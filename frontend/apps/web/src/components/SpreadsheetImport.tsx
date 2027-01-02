@@ -2,7 +2,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, FileDrop, Modal, Select, Table, Textarea, useToast } from '@orvya/ui';
-import { api, fileErrorMessage } from '@/lib/api';
+import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { saveBlob } from '@/lib/saveBlob';
 
 /** Campo do Orvya que recebe uma coluna da planilha. */
@@ -141,7 +141,9 @@ export function SpreadsheetImport({
   const downloadRejected = () =>
     saveBlob(new Blob([rejected], { type: 'text/csv;charset=utf-8' }), rejectedName);
   const template = (format: 'xlsx' | 'csv') =>
-    void api.download(`${endpoint}/template`, { format }, `${templateName}.${format}`);
+    void api
+      .download(`${endpoint}/template`, { format }, `${templateName}.${format}`)
+      .catch((e) => toast.error(errorMessage(e)));
   const missing = fields.filter((field) => field.required && mapping[field.key] === '');
   const step = result ? 'result' : preview ? 'map' : 'file';
   const columnOptions = (preview?.header ?? []).map((name, i) => ({

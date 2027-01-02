@@ -46,6 +46,14 @@ it('mostra o motivo quando a planilha inteira é recusada', async () => {
   expect(screen.queryByText('Revise os campos indicados')).toBeNull();
 });
 
+it('avisa quando o exemplo não pode ser baixado', async () => {
+  const download = vi.spyOn(api, 'download').mockRejectedValue(new TypeError('Failed to fetch'));
+  renderModal(<ImportModal onClose={vi.fn()} />);
+  fireEvent.click(await screen.findByRole('button', { name: '.xlsx' }));
+  expect(await screen.findByText(/^Sem conexão com o servidor/)).toBeTruthy();
+  expect(download).toHaveBeenCalledWith('/contacts/import/template', { format: 'xlsx' }, expect.any(String));
+});
+
 it('mapeia as colunas com prévia e envia o mapeamento escolhido', async () => {
   const upload = vi.spyOn(api, 'upload').mockImplementation((async (path: string, form: FormData) =>
     path.endsWith('/preview')
