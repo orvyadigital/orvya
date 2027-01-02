@@ -117,9 +117,11 @@ nele.
   classe `sidebar-nav-item` (`app-rhea.css`), e o título dos grupos pela `sidebar-nav-label`.
 - **Cabeçalho**: o botão do menu, a pesquisa, o Orvya IA ao lado dela e, à direita, o "Adicionar", o Monitor de buscas e as notificações. Sem a
   trilha do console, por pedido do dono (01/01/2027).
-- **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console, com o pacote dele mais os nomes que só o app usa. Quem o aplica é o
+- **Ícones**: `layouts/appIcons.ts`, gerado junto com os do console. São regulares, de contorno (02/01/2027, pedido do dono), menos os do pacote que já
+  parecem assim, como as setas, a lupa e a bandeja da Caixa de entrada: `OUTLINED` e `DRAWN`, no roteiro que os gera. Quem o aplica é o
   `components/ShellIcons.tsx`, por fora do roteador, para valer também nos avisos e nas confirmações. O chat do WhatsApp mantém os dele.
   O "+" do app é mais grosso que o do console (`DRAWN`, no roteiro que gera os ícones), também no WhatsApp.
+- **Contadores** (`app-rhea.css`): selo de 16 px logo depois do nome no menu principal; nos menus secundários, só o número em cinza, à direita.
 - **Formulários**: um campo por linha só nos cartões de configuração (`SettingsSection`, com `data-fields="rows"`); os cadastros seguem em
   grade.
 

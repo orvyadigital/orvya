@@ -20,7 +20,7 @@ Integrações, no Início, nos Primeiros passos, em Meu perfil › Agenda e nas 
 ## Código
 
 - `modules/connections/ConnectDialog.tsx`: a janela e as etapas. `Stage.tsx`: título, blocos e contagem. `scenes.tsx`: os
-  desenhos. `stageIcons.ts`: os ícones preenchidos. `guides.tsx`: os textos (os das agendas estão em `calendars.tsx`).
+  desenhos. `stageIcons.ts`: os ícones, de contorno. `guides.tsx`: os textos (os das agendas estão em `calendars.tsx`).
 - A janela do serviço abre em branco **no próprio clique** do último passo: depois de uma espera, o navegador a bloqueia.
 - Asaas e Efí: o servidor testa a credencial antes de gravar, por isso não há um botão só para testar. Multa, juros e desconto
   ficam em Padrões de cobrança, na página. Se o Asaas não aceitar o webhook, a janela mostra os dados para cadastrá-lo à mão.
