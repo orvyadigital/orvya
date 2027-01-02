@@ -198,6 +198,40 @@ it('o recurso nomeia os campos pelo rótulo visível, explica o vínculo no text
   expect(note.querySelectorAll('[data-symbol]')).toHaveLength(1);
 });
 
+it('a pesquisa pelo número de origem não envia o CNJ que ficou pela metade', async () => {
+  vi.spyOn(api, 'get').mockImplementation(async (path) =>
+    path === '/matters/m1/instances'
+      ? ({ root: { instance: 'FIRST' }, items: [] } as never)
+      : ([{ id: 'tjsp', label: 'TJSP' }] as never),
+  );
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ found: true, isMonitored: false } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <FeedbackProvider>
+        <MatterSubFormModal kind="APPEAL" context={{ matterId: 'm1' }} onClose={vi.fn()} />
+      </FeedbackProvider>
+    </QueryClientProvider>,
+  );
+  const dialog = await screen.findByRole('dialog', { name: 'Adicionar recurso' });
+  fireEvent.click(within(dialog).getByRole('combobox', { name: 'Tribunal' }));
+  fireEvent.click(await screen.findByRole('option', { name: 'TJSP' }));
+  const search = within(dialog).getByRole('combobox', { name: 'Tipo de pesquisa' });
+  fireEvent.change(search, { target: { value: 'CNJ' } });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: 'Número do processo' }), {
+    target: { value: '0001234' },
+  });
+  fireEvent.change(search, { target: { value: 'ORIGIN' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar recurso' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/matters/m1/instances',
+      expect.objectContaining({ courtId: 'tjsp', searchType: 'ORIGIN', cnjNumber: null }),
+    ),
+  );
+});
+
 const STATUS = { available: true, ready: true, canUse: true, features: { editor: true }, reason: null };
 
 /** Abre o andamento com o Orvya IA ligado; o processo `m1` corre ou não em segredo de justiça. */

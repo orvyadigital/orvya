@@ -290,7 +290,8 @@ function InstanceModal({
             instance,
             courtId: court!.id,
             searchType: mode === 'AUTO' ? searchType : null,
-            cnjNumber: cnj || null,
+            // Só o número que está na tela: o que ficou de outro tipo de pesquisa não tem onde ser corrigido.
+            cnjNumber: (mode === 'MANUAL' || searchType === 'CNJ') && cnj ? cnj : null,
           },
         );
         qc.invalidateQueries({ queryKey: ['matters'] });
