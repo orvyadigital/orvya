@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { PortalShell } from '@/layouts/PortalShell';
 import PortalMattersPage from './PortalMattersPage';
 
+const session = vi.hoisted(() => ({ me: {} as Record<string, unknown> }));
 vi.mock('@/lib/auth', async (original) => ({
   ...(await original<typeof import('@/lib/auth')>()),
   useMe: () => ({
@@ -15,11 +16,13 @@ vi.mock('@/lib/auth', async (original) => ({
     tenant: null,
     memberships: [],
     features: {},
+    ...session.me,
   }),
   useSignOut: () => vi.fn(),
 }));
 const clients: QueryClient[] = [];
 afterEach(() => {
+  session.me = {};
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
@@ -48,6 +51,7 @@ function portal({ news = [] as unknown[], version = '1.1.4', documents = [] as u
             <Route path="/portal" element={<PortalShell />}>
               <Route index element={<PortalMattersPage />} />
             </Route>
+            <Route path="/app/workspace" element={<p>Aplicativo do escritório</p>} />
           </Routes>
         </MemoryRouter>
       </FeedbackProvider>
@@ -79,6 +83,48 @@ it('Novidades só entra no menu do portal quando há comunicado publicado', asyn
       name: 'Novidades',
     }),
   ).toBeTruthy();
+});
+
+/** Cliente de um escritório que também trabalha em outro. */
+const BOTH = {
+  tenant: { id: 't-silva', name: 'Silva Advogados' },
+  accesses: [
+    { tenantId: 't-lima', tenantName: 'Lima Advocacia', portal: false },
+    { tenantId: 't-silva', tenantName: 'Silva Advogados', portal: true },
+  ],
+};
+
+it('quem também trabalha num escritório volta a ele pelo menu da conta', async () => {
+  session.me = BOTH;
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+  portal();
+  fireEvent.keyDown(await screen.findByRole('button', { name: 'Cliente Portal' }), { key: 'Enter' });
+  const open = await screen.findByRole('menuitem', { name: 'Portal do Cliente · Silva Advogados' });
+  expect(open.getAttribute('aria-disabled')).toBe('true');
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Lima Advocacia' }));
+  expect(await screen.findByText('Aplicativo do escritório')).toBeTruthy();
+  expect(post).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
+});
+
+it('com o portal fora do plano, oferece o escritório além do "Sair"', async () => {
+  session.me = { ...BOTH, features: { customerPortal: false } };
+  const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
+  portal();
+  await screen.findByText('Portal indisponível');
+  expect(screen.getByRole('button', { name: 'Sair' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Lima Advocacia' }));
+  expect(await screen.findByText('Aplicativo do escritório')).toBeTruthy();
+  expect(post).toHaveBeenCalledWith('/auth/switch-tenant', { tenantId: 't-lima' });
+});
+
+it('sem outro acesso, o menu da conta não oferece troca', async () => {
+  session.me = { tenant: BOTH.tenant, accesses: BOTH.accesses.slice(1) };
+  portal();
+  fireEvent.keyDown(await screen.findByRole('button', { name: 'Cliente Portal' }), { key: 'Enter' });
+  expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+    'Meu perfil',
+    'Sair',
+  ]);
 });
 
 it('mostra os documentos compartilhados fora dos processos, com a API que traz a lista', async () => {

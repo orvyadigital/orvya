@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { Button, draftRegistry, Icon, useConfirm, useToast } from '@orvya/ui';
 import { ChevronDownIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
-import { errorMessage } from '@/lib/api';
-import { useSignOut } from '@/lib/auth';
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
+import { api, errorMessage } from '@/lib/api';
+import { useMe, useRefreshMe, useSignOut, type Me } from '@/lib/auth';
+import { sessionContext } from '@/lib/sessionContext';
 
 /*
- * Peças da conta da pessoa: o botão do menu no cabeçalho do Portal do Cliente e o "Sair", comum a todas as molduras. No app
- * e no Console admin, a conta fica no pé do menu (ShellFrame.tsx).
+ * Peças da conta da pessoa: o botão do menu no cabeçalho do Portal do Cliente, a troca de escritório ou de portal e o
+ * "Sair", comum a todas as molduras. No app e no Console admin, a conta fica no pé do menu (ShellFrame.tsx).
  */
 
 /** "Sair": pergunta antes de descartar rascunho, encerra a sessão e vai para o login. */
@@ -26,6 +28,76 @@ export function useShellSignOut() {
       toast.error(errorMessage(error));
     }
   };
+}
+
+/** Um acesso da pessoa: o aplicativo de um escritório ou o Portal do Cliente dele. */
+type Access = NonNullable<Me['accesses']>[number];
+
+const accessName = (access: Access) =>
+  access.portal ? `Portal do Cliente · ${access.tenantName}` : access.tenantName;
+
+/** Os acessos da pessoa e a troca entre eles, na mesma sessão, que pergunta antes de descartar rascunho. */
+function useAccesses() {
+  const me = useMe();
+  const navigate = useNavigate();
+  const refresh = useRefreshMe();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const accesses: Access[] = me.accesses ?? me.memberships.map((m) => ({ ...m, portal: false }));
+  const open = async ({ tenantId, portal }: Access) => {
+    if (!(await draftRegistry.requestExit(confirm))) return;
+    const id = toast.loading(portal ? 'Abrindo o Portal do Cliente…' : 'Trocando de escritório…');
+    try {
+      await api.post('/auth/switch-tenant', { tenantId });
+      sessionContext.approveTransition();
+      draftRegistry.discardAll();
+      await refresh();
+      navigate(portal ? '/portal' : '/app/workspace');
+      toast.success(portal ? 'Portal do Cliente aberto.' : 'Escritório alterado.', { id });
+    } catch (error) {
+      toast.error(errorMessage(error), { id });
+    }
+  };
+  return { accesses, isOpen: (access: Access) => access.tenantId === me.tenant?.id, open };
+}
+
+/** A troca no menu da conta, no app e no Portal do Cliente: só para quem tem outro acesso, com o aberto marcado. */
+export function AccessItems() {
+  const { accesses, isOpen, open } = useAccesses();
+  if (accesses.every(isOpen)) return null;
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup aria-label="Escritórios">
+        {accesses.map((access) => (
+          <DropdownMenuItem
+            key={access.tenantId}
+            disabled={isOpen(access)}
+            onSelect={() => void open(access)}
+          >
+            <Icon name={isOpen(access) ? 'check' : access.portal ? 'address-book' : 'building'} />
+            <span className="min-w-0 truncate">{accessName(access)}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuGroup>
+    </>
+  );
+}
+
+/** Os outros acessos da pessoa onde o aberto não serve: o escritório bloqueado e o portal fora do plano. */
+export function OtherAccessButtons(props: Pick<ComponentProps<typeof Button>, 'size' | 'block'>) {
+  const { accesses, isOpen, open } = useAccesses();
+  return (
+    <>
+      {accesses
+        .filter((access) => !isOpen(access))
+        .map((access) => (
+          <Button key={access.tenantId} variant="outline" {...props} onClick={() => void open(access)}>
+            {accessName(access)}
+          </Button>
+        ))}
+    </>
+  );
 }
 
 /**

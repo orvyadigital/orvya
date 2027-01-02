@@ -112,7 +112,8 @@ Pedido do dono em 01/01/2027: layout, componentes, botões e ícones do console 
 nele.
 
 - **Menu**: os itens fixados (também as partes das Configurações e as seções delas, pelo alfinete da lista), o "Mais" e a conta no pé, numa linha com o avatar e o nome, com
-  o tema, o perfil, a troca de escritório e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
+  o tema, o perfil, a troca de escritório ou a ida ao Portal do Cliente e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo
+  botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
 - **Menus secundários** (Configurações, Orvya IA e as caixas da Caixa de entrada): os mesmos itens do menu principal, pela
   classe `sidebar-nav-item` (`app-rhea.css`), e o título dos grupos pela `sidebar-nav-label`.
 - **Cabeçalho**: o botão do menu, a pesquisa, o Orvya IA ao lado dela e, à direita, o "Adicionar", o Monitor de buscas e as notificações. Sem a

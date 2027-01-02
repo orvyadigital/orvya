@@ -62,7 +62,9 @@ class AuthController extends Controller
         return $this->auth->updatePhone($this->body(Schemas::phoneUpdate())['phone']);
     }
 
+    /** Também na sessão do Portal do Cliente, para a pessoa voltar ao escritório em que trabalha ou abrir outro portal. */
     #[NoTenant]
+    #[AnySession]
     #[AllowReadOnly]
     #[HttpCode(204)]
     public function switchTenant(Request $request)

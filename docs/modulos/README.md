@@ -48,7 +48,7 @@ As telas destes módulos e as configurações dos demais ficam em [Configuraçõ
 
 | Módulo | O que faz |
 | --- | --- |
-| `Auth` | Cadastro, login (senha, Google, Apple e [Microsoft](login-microsoft.md)), convites, sessões e troca de escritório |
+| `Auth` | Cadastro, login (senha, Google, Apple e [Microsoft](login-microsoft.md)), convites, sessões e troca entre escritórios e o Portal do Cliente |
 | `Me` | Perfil, foto, preferências e exclusão da conta |
 | `Office` | Dados do escritório, membros, equipes e logotipo |
 | `Alerts` | Avisos no sino, por e-mail e no celular; lixeira; eventos ao vivo ([detalhes](notificacoes.md)) |

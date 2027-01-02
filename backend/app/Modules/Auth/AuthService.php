@@ -354,7 +354,9 @@ class AuthService
         $tenantId = $this->pickTenant($current->id, $current->lastTenantId);
         $kind = 'APP';
         if (! $tenantId && $current->platformRole === 'NONE') {
-            $portal = Membership::admin()->where('userId', $current->id)->where('isCustomerPortal', true)->where('status', 'ACTIVE')->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->first();
+            // Com mais de um portal, o aceito por último; os outros ficam no menu da conta.
+            $portal = Membership::admin()->where('userId', $current->id)->where('isCustomerPortal', true)->where('status', 'ACTIVE')->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))
+                ->orderByRaw('"acceptedAt" DESC NULLS LAST')->orderByDesc('createdAt')->first();
             if (! $portal) {
                 throw new AppError(403, 'NO_ACTIVE_MEMBERSHIP', 'Seu acesso está desativado. Procure o administrador do escritório.');
             }
@@ -390,8 +392,11 @@ class AuthService
         $user = User::admin()->with('preferences')->findOrFail($c->userId);
         $session = $c->sessionId ? Session::admin()->find($c->sessionId) : null;
         $restricted = $c->impersonatedBy || $session?->kind === 'PORTAL';
-        $memberships = $restricted ? collect() : Membership::admin()->where('userId', $c->userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
-            ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,name,status')->get();
+        // `accesses` traz também o Portal do Cliente, para a troca no menu da conta. `memberships`, que os apps instalados usam
+        // para trocar de escritório, segue só com os escritórios.
+        $accesses = $c->impersonatedBy ? collect() : Membership::admin()->where('userId', $c->userId)->where('status', 'ACTIVE')
+            ->whereHas('tenant', static fn ($q) => $q->whereNull('deletedAt'))->with('tenant:id,name,status')->orderBy('isCustomerPortal')->orderBy('createdAt')->get();
+        $memberships = $restricted ? collect() : $accesses->where('isCustomerPortal', false)->values();
         $office = $c->tenantId ? Tenant::admin()->with('subscription.plan')->findOrFail($c->tenantId) : null;
         $install = InstallationState::admin()->where('id', 1)->first(['firstSuperAdminId']);
         $tenant = null;
@@ -456,6 +461,7 @@ class AuthService
             'tenant' => $tenant,
             'membership' => $c->member,
             'memberships' => $memberships->map(static fn ($m) => ['tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name, 'tenantStatus' => $m->tenant->status])->all(),
+            'accesses' => $accesses->map(static fn ($m) => ['tenantId' => $m->tenantId, 'tenantName' => $m->tenant->name, 'portal' => $m->isCustomerPortal])->all(),
             'impersonation' => $session?->impersonatedBy ? ['by' => $session->impersonatedBy, 'mode' => $session->impersonationMode, 'endsAt' => $session->impersonationEndsAt, 'reason' => $session->impersonationReason] : null,
             'plan' => $plan,
             'features' => $features === [] ? new stdClass : $features,
@@ -466,6 +472,7 @@ class AuthService
         ];
     }
 
+    /** Troca de acesso na mesma sessão. O tipo dela segue o do vínculo: o aplicativo do escritório ou o Portal do Cliente dele. */
     public function switchTenant(string $tenantId, ?string $expected = null): void
     {
         $c = Ctx::get();
@@ -475,15 +482,19 @@ class AuthService
         Db::adminTx(function () use ($c, $tenantId, $expected) {
             $user = $this->lockIdentity($c->userId);
             $session = $this->lockSession($user->id, $c->sessionId);
-            if (! $session || $session->kind !== 'APP' || $session->impersonatedBy) {
+            if (! $session || $session->impersonatedBy) {
                 throw Errors::unauthenticated();
             }
             SessionService::assertContext($session, $expected);
             $m = Membership::admin()->where('tenantId', $tenantId)->where('userId', $user->id)->with('tenant:id,deletedAt')->first();
-            if (! $m || $m->status !== 'ACTIVE' || $m->isCustomerPortal || $m->tenant->deletedAt) {
+            if (! $m || $m->status !== 'ACTIVE' || $m->tenant->deletedAt) {
                 throw Errors::notFound('Escritório não encontrado.');
             }
-            $session->update(['tenantId' => $tenantId]);
+            $session->update(['tenantId' => $tenantId, 'kind' => $m->isCustomerPortal ? 'PORTAL' : 'APP']);
+            // O portal não conta como o último escritório usado, que é o do próximo login.
+            if ($m->isCustomerPortal) {
+                return;
+            }
             $user->update(['lastTenantId' => $tenantId]);
             $this->provisioning->ensureUserDefaults($tenantId, $user->id);
         });

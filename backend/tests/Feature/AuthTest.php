@@ -81,7 +81,7 @@ class AuthTest extends TestCase
         ['agent' => $agent, 'user' => $user, 'tenant' => $tenant] = $this->escritorio();
         $tenant->update(['status' => 'TRIAL', 'trialEndsAt' => Carbon::now()->addDays(3)->addHour()]);
         $body = $agent->get('/auth/me')->assertOk()->json();
-        $this->assertEqualsCanonicalizing(['sessionKind', 'user', 'tenant', 'membership', 'memberships', 'impersonation', 'plan', 'features', 'preferences', 'appVersion'], array_keys($body));
+        $this->assertEqualsCanonicalizing(['sessionKind', 'user', 'tenant', 'membership', 'memberships', 'accesses', 'impersonation', 'plan', 'features', 'preferences', 'appVersion'], array_keys($body));
         $this->assertEqualsCanonicalizing(['id', 'name', 'nickname', 'email', 'welcomeOabPending', 'platformRole', 'platformAreas', 'isPrimarySuperAdmin', 'hasPhoto', 'hasPassword', 'phone', 'phoneVerifiedAt', 'google', 'apple', 'microsoft'], array_keys($body['user']));
         $this->assertSame([true, null, null], [$body['user']['hasPassword'], $body['user']['phone'], $body['user']['phoneVerifiedAt']]);
         $this->assertSame('APP', $body['sessionKind']);
@@ -494,6 +494,7 @@ class AuthTest extends TestCase
         $me = $sa['agent']->get('/auth/me')->assertOk()->json();
         $this->assertArrayNotHasKey('icalToken', $me['preferences']);
         $this->assertSame(['by' => $sa['user']->id, 'mode' => 'READ_ONLY'], array_intersect_key($me['impersonation'], ['by' => 1, 'mode' => 1]));
+        $this->assertSame([[], []], [$me['memberships'], $me['accesses']]);
         $sa['agent']->get('/me/ical-url')->assertStatus(404);
         $this->assertArrayNotHasKey('icalToken', $sa['agent']->get('/me/preferences')->json());
         // Sessão de impersonação somente leitura não passa da guarda em rotas de escrita.
@@ -541,6 +542,55 @@ class AuthTest extends TestCase
         $extra->get('/auth/me')->assertStatus(401);
         $agent->get('/auth/sessions')->assertOk()->assertJsonCount(1);
         $agent->del('/auth/sessions/naoexiste')->assertStatus(404)->assertJsonPath('error.message', 'Sessão não encontrada.');
+    }
+
+    public function test_quem_tambem_e_cliente_de_outro_escritorio_abre_o_portal_e_volta(): void
+    {
+        $a = $this->escritorio();
+        $b = $this->escritorio();
+        $portal = Membership::admin()->create(['tenantId' => $b['tenant']->id, 'userId' => $a['user']->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'isCustomerPortal' => true, 'acceptedAt' => Carbon::now()]);
+        $last = static fn () => User::admin()->where('id', $a['user']->id)->value('lastTenantId');
+        $lastBefore = $last();
+        $accesses = [
+            ['tenantId' => $a['tenant']->id, 'tenantName' => $a['tenant']->name, 'portal' => false],
+            ['tenantId' => $b['tenant']->id, 'tenantName' => $b['tenant']->name, 'portal' => true],
+        ];
+
+        // O login continua no escritório; o portal fica só em `accesses`, porque os apps instalados trocam por `memberships`.
+        $agent = AcessoAgent::guest($this);
+        $agent->login($a['email'])->assertOk()->assertJsonPath('redirectTo', '/app/workspace');
+        $me = $agent->get('/auth/me')->assertOk();
+        $this->assertSame($accesses, $me->json('accesses'));
+        $this->assertSame([$a['tenant']->id], array_column($me->json('memberships'), 'tenantId'));
+
+        $agent->post('/auth/switch-tenant', ['tenantId' => $b['tenant']->id])->assertStatus(204);
+        $me = $agent->get('/auth/me')->assertOk();
+        $this->assertSame(['PORTAL', $b['tenant']->id, [], $accesses], [$me->json('sessionKind'), $me->json('tenant.id'), $me->json('memberships'), $me->json('accesses')]);
+        $agent->get('/contacts')->assertStatus(404);
+        $this->assertSame($lastBefore, $last());
+
+        $agent->post('/auth/switch-tenant', ['tenantId' => $a['tenant']->id])->assertStatus(204);
+        $me = $agent->get('/auth/me')->assertOk();
+        $this->assertSame(['APP', $a['tenant']->id], [$me->json('sessionKind'), $me->json('tenant.id')]);
+        $agent->get('/contacts')->assertOk();
+
+        // Acesso desativado: sai da lista e não abre mais.
+        $portal->update(['status' => 'INACTIVE']);
+        $agent->get('/auth/me')->assertOk()->assertJsonCount(1, 'accesses');
+        $agent->post('/auth/switch-tenant', ['tenantId' => $b['tenant']->id])->assertStatus(404);
+    }
+
+    public function test_com_mais_de_um_portal_o_login_abre_o_aceito_por_ultimo_e_troca_para_o_outro(): void
+    {
+        $old = $this->escritorio();
+        $new = $this->escritorio();
+        Membership::admin()->where('userId', $old['user']->id)->update(['isCustomerPortal' => true, 'acceptedAt' => Carbon::now()->subYear()]);
+        Membership::admin()->create(['tenantId' => $new['tenant']->id, 'userId' => $old['user']->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'isCustomerPortal' => true, 'acceptedAt' => Carbon::now()]);
+        $client = AcessoAgent::guest($this);
+        $client->login($old['email'])->assertOk()->assertJsonPath('redirectTo', '/portal');
+        $client->get('/auth/me')->assertOk()->assertJsonPath('tenant.id', $new['tenant']->id);
+        $client->post('/auth/switch-tenant', ['tenantId' => $old['tenant']->id])->assertStatus(204);
+        $client->get('/auth/me')->assertOk()->assertJsonPath('sessionKind', 'PORTAL')->assertJsonPath('tenant.id', $old['tenant']->id);
     }
 
     /**

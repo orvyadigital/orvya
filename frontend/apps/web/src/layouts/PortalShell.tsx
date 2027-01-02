@@ -22,7 +22,7 @@ import {
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { MobileMenuButton, MobileNavigation, useMobileMenu } from './MobileNavigation';
-import { ShellProfileButton, useShellSignOut } from './ShellUser';
+import { AccessItems, OtherAccessButtons, ShellProfileButton, useShellSignOut } from './ShellUser';
 
 const MAIN = 'mx-auto w-full max-w-[1100px] px-4 pt-5 pb-8 md:px-6 md:pt-6 md:pb-10';
 
@@ -75,7 +75,12 @@ export function PortalShell() {
           illustration="lock"
           title="Portal indisponível"
           description="O plano atual do escritório não inclui o portal do cliente."
-          action={<Button onClick={logout}>Sair</Button>}
+          action={
+            <>
+              <OtherAccessButtons />
+              <Button onClick={logout}>Sair</Button>
+            </>
+          }
         />
       </main>
     );
@@ -138,6 +143,7 @@ export function PortalShell() {
                 <UserIcon />
                 Meu perfil
               </DropdownMenuItem>
+              <AccessItems />
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => void logout()}>
                 <LogOutIcon />

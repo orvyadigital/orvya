@@ -52,6 +52,11 @@ export interface Me {
   } | null;
   membership: MemberCtx | null;
   memberships: { tenantId: string; tenantName: string; tenantStatus: string }[];
+  /**
+   * Os acessos da pessoa, para a troca no menu da conta: os escritórios em que trabalha e o Portal do Cliente dos que a
+   * atendem. Vem também na sessão do portal, em que `memberships` fica vazia; falta na API anterior.
+   */
+  accesses?: { tenantId: string; tenantName: string; portal: boolean }[];
   impersonation: { by: string; mode: 'READ_WRITE' | 'READ_ONLY'; endsAt: string; reason?: string } | null;
   plan: {
     limits: {

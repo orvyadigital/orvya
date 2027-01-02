@@ -9,6 +9,7 @@ import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
 import { AccessCard, AccessHeading, AccessPage } from '@/pages/access/AccessFrame';
 import { AppShell } from '@/layouts/AppShell';
 import { PortalShell } from '@/layouts/PortalShell';
+import { OtherAccessButtons } from '@/layouts/ShellUser';
 import { siteOnThisHost, siteUrl } from '@/lib/siteLinks';
 import { QuickAddProvider } from './quickAdd';
 import { routes as workspace } from '@/modules/workspace/routes';
@@ -158,6 +159,7 @@ function TenantBlocked() {
         <Banner tone="danger">
           O acesso a este escritório está temporariamente suspenso. Procure o administrador do escritório.
         </Banner>
+        <OtherAccessButtons size="lg" block />
         <Button
           size="lg"
           block
