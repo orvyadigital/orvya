@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -22,8 +22,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(page: ReactElement, consultation: object = {}) {
-  const list = (items: unknown[]) => ({ items, total: 1, grandTotal: 1, nextCursor: null }) as never;
+function open(page: ReactElement, consultation: object = {}, total = 1) {
+  const list = (items: unknown[]) => ({ items, total, grandTotal: total, nextCursor: null }) as never;
   vi.spyOn(api, 'post').mockResolvedValue(
     list([
       {
@@ -95,6 +95,20 @@ it('lote de processos: encerrar avisa do monitoramento, no singular certo, e exc
   expect(removing.textContent).toContain('vão para a lixeira, onde ficam por 30 dias');
   expect(removing.textContent).toContain('honorários a faturar e despesas sem fatura');
   expect(removing.textContent).not.toMatch(/desfeit/);
+});
+
+it('selecionar todos os processos lê a lista nas maiores páginas que a API aceita', async () => {
+  open(<MattersListPage />, {}, 2);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Ana x Banco' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Selecionar todos os 2 resultados' }));
+  await waitFor(() =>
+    expect(api.post).toHaveBeenLastCalledWith(
+      '/matters/search',
+      expect.objectContaining({ limit: 200 }),
+      undefined,
+      expect.anything(),
+    ),
+  );
 });
 
 it('atendimento encerrado à noite mostra o dia do escritório, não o de UTC', async () => {

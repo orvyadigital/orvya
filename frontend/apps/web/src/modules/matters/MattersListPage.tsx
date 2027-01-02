@@ -319,7 +319,8 @@ export default function MattersListPage() {
         (cursor) =>
           api.post<MattersPage>(
             '/matters/search',
-            { ...effective, sort: `${sort.key}:${sort.dir}`, cursor, limit: 25 },
+            // O máximo da API: de página em página da tela, um escritório grande esperaria centenas de pedidos.
+            { ...effective, sort: `${sort.key}:${sort.dir}`, cursor, limit: 200 },
             undefined,
             { signal },
           ),
