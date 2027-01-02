@@ -13,7 +13,10 @@ use App\Modules\Captain\Knowledge\FakeEmbeddings;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
 use App\Modules\Captain\Office\OfficePolicy;
+use App\Modules\Captain\Tools\HttpToolRunner;
 use App\Modules\Captain\Tools\RunService;
+use GuzzleHttp\Exception\ResponseException;
+use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -209,6 +212,40 @@ class CaptainToolsTest extends TestCase
         ]);
         $t['client']->post("/captain/tools/custom/$id/test", [])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('result.resposta', 'Solicitação aberta');
         $t['client']->post("/captain/tools/custom/$id/test", [])->assertOk()->assertJsonPath('ok', false)->assertJsonPath('result.resposta', 'Situação inválida');
+    }
+
+    public function test_a_chamada_vai_ao_endereco_conferido_e_a_resposta_para_no_teto(): void
+    {
+        [$t, $assistantId] = $this->office();
+        $id = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Consultar', 'endpointUrl' => 'https://ferramenta.teste/{{ qual }}', 'httpMethod' => 'GET', 'params' => [['name' => 'qual']],
+        ])->json('id');
+
+        $sent = [];
+        Http::fake(static function ($request, array $options) use (&$sent) {
+            $path = basename($request->url());
+            $sent[$path] = $options;
+            if ($path === 'interrompida') {
+                // Parada no teto, a transferência termina em falha, que traz o que já tinha chegado.
+                $options['progress'](0, HttpToolRunner::MAX_RESPONSE + 1, 0, 0);
+                throw new ResponseException('interrompida', $request->toPsrRequest(), new PsrResponse(200, [], 'começo'));
+            }
+
+            return $path === 'mcp'
+                ? Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['tools' => []]])
+                : Http::response('a'.str_repeat('é', HttpToolRunner::MAX_RESPONSE));
+        });
+        $test = static fn (string $path) => $t['client']->post("/captain/tools/custom/$id/test", ['input' => ['qual' => $path]])->assertOk()->assertJsonPath('ok', true);
+        $test('longa')->assertJsonPath('result.resposta', 'a'.str_repeat('é', 19_999));
+        $test('interrompida')->assertJsonPath('result.resposta', 'começo');
+        $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->assertJsonPath('status', 'ACTIVE');
+
+        foreach (['longa', 'mcp'] as $path) {
+            $this->assertSame(['ferramenta.teste:443:1.1.1.1'], $sent[$path]['curl'][CURLOPT_RESOLVE]);
+            $this->assertFalse($sent[$path]['allow_redirects']);
+            $this->assertFalse($sent[$path]['progress'](0, HttpToolRunner::MAX_RESPONSE, 0, 0));
+            $this->assertTrue($sent[$path]['progress'](0, HttpToolRunner::MAX_RESPONSE + 1, 0, 0));
+        }
     }
 
     public function test_valor_com_aspas_no_fim_continua_json_no_corpo(): void

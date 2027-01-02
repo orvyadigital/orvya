@@ -135,7 +135,7 @@ class McpClient
      */
     private function post(CaptainMcpServer $server, array $payload, ?string $session): array
     {
-        self::assertUrl($server->url);
+        $addresses = self::assertUrl($server->url);
         $headers = [
             'Content-Type' => 'application/json',
             // O transporte permite responder em JSON ou em SSE: aceitamos os dois e lemos o que vier.
@@ -151,10 +151,8 @@ class McpClient
             $headers[$name !== '' ? $name : 'Authorization'] = $name !== '' ? $token : 'Bearer '.$token;
         }
         try {
-            $r = Http::timeout(self::TIMEOUT)->withHeaders($headers)
-                ->withOptions(['allow_redirects' => false])
-                ->withBody((string) json_encode($payload, JSON_UNESCAPED_UNICODE), 'application/json')
-                ->post($server->url);
+            $request = Http::timeout(self::TIMEOUT)->withHeaders($headers)->withBody((string) json_encode($payload, JSON_UNESCAPED_UNICODE));
+            $r = DocumentSource::open($request, 'POST', $server->url, $addresses, self::MAX_RESPONSE);
         } catch (Throwable $e) {
             Log::warning('Assistente: o servidor de ferramentas não respondeu', ['servidor' => $server->id, 'mensagem' => $e->getMessage()]);
             throw new McpException('Não foi possível falar com o servidor. Confira o endereço e se ele está no ar.');
@@ -172,7 +170,7 @@ class McpClient
         }
 
         return [
-            'body' => self::decode(substr($r->body(), 0, self::MAX_RESPONSE)),
+            'body' => self::decode($r->body()),
             'session' => $r->header('Mcp-Session-Id') ?: $session,
         ];
     }
@@ -214,14 +212,14 @@ class McpClient
         return in_array(strtolower(trim($name)), self::RESERVED_HEADERS, true);
     }
 
-    /** Mesma regra das ferramentas próprias: só https e só endereço público. */
-    public static function assertUrl(string $url): void
+    /** Mesma regra das ferramentas próprias: só https e só endereço público. @return list<string> os IPs conferidos */
+    public static function assertUrl(string $url): array
     {
         if (! str_starts_with(strtolower($url), 'https://')) {
             throw new McpException('O endereço do servidor precisa começar com https://.');
         }
         try {
-            DocumentSource::assertPublicHttpUrl($url);
+            return DocumentSource::assertPublicHttpUrl($url);
         } catch (Throwable) {
             throw new McpException('Informe o endereço público do servidor.');
         }

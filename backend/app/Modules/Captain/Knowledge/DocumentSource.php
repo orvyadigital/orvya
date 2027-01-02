@@ -11,8 +11,13 @@ use App\Modules\Captain\Office\OfficeChatAttachments;
 use DOMDocument;
 use DOMNode;
 use DOMText;
+use GuzzleHttp\Exception\ResponseException;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
+use GuzzleHttp\Psr7\Utils;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -109,9 +114,6 @@ class DocumentSource
             });
         }
         $body = $r->body();
-        if (strlen($body) > self::MAX_DOWNLOAD) {
-            $body = substr($body, 0, self::MAX_DOWNLOAD);
-        }
         $type = strtolower((string) $r->header('Content-Type'));
         $text = str_contains($type, 'text/html') || str_contains($type, 'application/xhtml')
             ? self::htmlToText($body)
@@ -128,10 +130,8 @@ class DocumentSource
     {
         $addresses = self::assertPublicHttpUrl($url);
         for ($hop = 0; ; $hop++) {
-            $r = Http::timeout(self::FETCH_TIMEOUT)
-                ->withHeaders(['Accept' => 'text/html,text/plain;q=0.9', 'User-Agent' => 'Orvya-Captain/1.0'])
-                ->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => [self::pinned($url, $addresses)]]])
-                ->get($url);
+            $request = Http::timeout(self::FETCH_TIMEOUT)->withHeaders(['Accept' => 'text/html,text/plain;q=0.9', 'User-Agent' => 'Orvya-Captain/1.0']);
+            $r = self::open($request, 'GET', $url, $addresses, self::MAX_DOWNLOAD);
             $location = in_array($r->status(), [301, 302, 303, 307, 308], true) ? (string) $r->header('Location') : '';
             if ($location === '' || $hop === self::MAX_REDIRECTS) {
                 return $r;
@@ -143,6 +143,44 @@ class DocumentSource
                 throw Errors::upstream('A página leva a outro endereço, que não é público. Confira o endereço.');
             }
         }
+    }
+
+    /**
+     * Faz o pedido a um endereço já conferido, sem seguir desvio. Resposta maior que o teto: a transferência para ali
+     * e vale o começo dela, sem caractere partido.
+     *
+     * @param  list<string>  $addresses  os IPs de assertPublicHttpUrl()
+     */
+    public static function open(PendingRequest $request, string $method, string $url, array $addresses, int $max): Response
+    {
+        $sink = fopen('php://temp', 'w+');
+        $full = false;
+        $request->withOptions([
+            'allow_redirects' => false,
+            'curl' => [CURLOPT_RESOLVE => [self::pinned($url, $addresses)]],
+            'sink' => $sink,
+            // Conta também o que foi gravado: a resposta compactada cresce ao abrir.
+            'progress' => static function (int $total, int $received) use ($sink, $max, &$full): bool {
+                return $full = max($received, (int) ftell($sink)) > $max;
+            },
+        ]);
+        try {
+            $response = $request->send($method, $url)->toPsrResponse();
+        } catch (ConnectionException|RequestException $e) {
+            $cause = $e->getPrevious();
+            $response = match (true) {
+                ! $full => throw $e,
+                $e instanceof RequestException => $e->response->toPsrResponse(),
+                $cause instanceof ResponseException => $cause->getResponse(),
+                default => throw $e,
+            };
+        }
+        $body = $response->getBody();
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        return new Response($response->withBody(Utils::streamFor(mb_strcut(Utils::copyToString($body, $max + 1), 0, $max, 'UTF-8'))));
     }
 
     /**
@@ -178,7 +216,8 @@ class DocumentSource
         if (filter_var($host, FILTER_VALIDATE_IP) !== false || ! str_contains($host, '.')) {
             throw Errors::field('sourceUrl', 'Informe o endereço público de uma página da web.');
         }
-        $addresses = array_merge(gethostbynamel($host) ?: [], self::ipv6Of($host));
+        // Letra com acento ou outro caractere viraria outro nome na conexão, e não o conferido aqui.
+        $addresses = preg_match('/^[a-z0-9._-]+$/D', $host) === 1 ? array_merge(gethostbynamel($host) ?: [], self::ipv6Of($host)) : [];
         if ($addresses === []) {
             throw Errors::field('sourceUrl', 'Não foi possível encontrar esse endereço na internet.');
         }

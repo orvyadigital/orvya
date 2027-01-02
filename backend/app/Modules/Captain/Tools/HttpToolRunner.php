@@ -38,7 +38,7 @@ class HttpToolRunner
         $values = self::coerce($tool, $input);
         $url = Template::render($tool->endpointUrl, $values, Template::URL);
         try {
-            DocumentSource::assertPublicHttpUrl($url);
+            $addresses = DocumentSource::assertPublicHttpUrl($url);
         } catch (Throwable) {
             return ['erro' => 'O endereço desta ferramenta não é um endereço público válido. Avise um administrador do escritório.'];
         }
@@ -47,7 +47,7 @@ class HttpToolRunner
         }
 
         try {
-            $response = $this->send($tool, $url, $values);
+            $response = $this->send($tool, $url, $addresses, $values);
         } catch (Throwable $e) {
             Log::warning('Assistente: ferramenta do escritório falhou', ['ferramenta' => $tool->slug, 'mensagem' => $e->getMessage()]);
 
@@ -58,16 +58,18 @@ class HttpToolRunner
     }
 
     /**
+     * @param  list<string>  $addresses  os IPs conferidos do endereço
      * @param  array<string, mixed>  $values
      * @return array<string, mixed>
      */
-    private function send(CaptainCustomTool $tool, string $url, array $values): array
+    private function send(CaptainCustomTool $tool, string $url, array $addresses, array $values): array
     {
-        $method = strtolower($tool->httpMethod);
-        $request = Http::timeout(self::TIMEOUT)->withHeaders($this->headers($tool))
-            ->withOptions(['allow_redirects' => false]);
+        $request = Http::timeout(self::TIMEOUT)->withHeaders($this->headers($tool));
         $body = $this->body($tool, $values);
-        $r = $method === 'get' ? $request->get($url) : $request->send(strtoupper($method), $url, $body === null ? [] : ['body' => $body]);
+        if ($body !== null) {
+            $request->withBody($body);
+        }
+        $r = DocumentSource::open($request, $tool->httpMethod, $url, $addresses, self::MAX_RESPONSE);
 
         $raw = $r->body();
         // Sistema antigo responde em Windows-1252: o texto chega ao modelo com os acentos e pode ser guardado.
