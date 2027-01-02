@@ -72,6 +72,30 @@ class WhatsAppConversasTest extends TestCase
         $t['client']->patch("/whatsapp/conversations/{$c->id}", ['contactId' => $a->id])->assertOk()->assertJsonPath('contact.name', 'Ana');
     }
 
+    public function test_nome_da_agenda_do_celular_vale_mais_que_o_do_perfil(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $this->assertSame('Ana do WhatsApp', $c->profileName);
+        $agenda = fn (string $action) => $this->deliver($n, 'smb_app_state_sync', ['state_sync' => [['type' => 'contact', 'action' => $action, 'contact' => ['full_name' => 'Ana Inventário', 'phone_number' => '5511987654321']]]]);
+        $agenda('add');
+        $this->conversation($n, body: 'Alguém aí?');
+        $this->assertSame('Ana Inventário', $c->refresh()->profileName);
+
+        // A conversa em andamento mantém o nome depois dos 30 dias em que ele fica guardado.
+        $this->travel(20)->days();
+        $this->conversation($n, body: 'Voltei');
+        $this->travel(20)->days();
+        $this->conversation($n, body: 'E agora?');
+        $this->assertSame('Ana Inventário', $c->refresh()->profileName);
+
+        // Tirada da agenda, volta a valer o nome do perfil.
+        $agenda('remove');
+        $this->conversation($n, body: 'Obrigada');
+        $this->assertSame('Ana do WhatsApp', $c->refresh()->profileName);
+    }
+
     public function test_situacao_atrasada_nao_volta_atras_e_a_adiantada_espera_a_mensagem(): void
     {
         $t = $this->office();
