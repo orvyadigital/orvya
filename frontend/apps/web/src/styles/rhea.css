@@ -620,50 +620,8 @@
   .filter-section-chip:is(:hover, [aria-pressed='true']) {
     background: var(--muted);
   }
-  /* Abas das páginas e seletor segmentado: o Tabs do Rhea, uma pílula cinza com a opção atual em branco. */
-  .orvya-tab-bar:not([data-orientation='vertical']) {
-    width: fit-content;
-    max-width: 100%;
-    min-height: 2rem;
-    gap: 0;
-    padding: 3px;
-    border: 0;
-    border-radius: var(--rhea-radius-2xl);
-    background: var(--muted);
-    box-shadow: none;
-
-    /* A barra medida para o "Mais" fica dentro de outra com a mesma classe: só a de fora é a pílula. */
-    .orvya-tab-bar {
-      min-height: 0;
-      padding: 0;
-      background: none;
-    }
-    .orvya-tab {
-      height: 1.625rem;
-      min-height: 0;
-      margin: 0;
-      padding: 0 0.75rem;
-      border: 1px solid transparent;
-      border-radius: var(--rhea-radius-2xl);
-
-      &::after {
-        display: none;
-      }
-      &:is([aria-selected='true'], [aria-current='page']) {
-        background: var(--rhea-tab);
-        border-color: var(--rhea-tab-border);
-      }
-    }
-  }
-  .orvya-tab-bar .orvya-tab {
-    font-weight: 500;
-    color: color-mix(in oklab, var(--foreground) 65%, transparent);
-
-    &:is(:hover, [aria-expanded='true'], [aria-selected='true'], [aria-current='page']) {
-      font-weight: 500;
-      color: var(--foreground);
-    }
-  }
+  /* Seletor segmentado: uma pílula cinza com a opção atual em branco. As abas das páginas são do tabs.css e do chatwoot.css; no
+     console, também em pílula (superadmin-rhea.css). */
   .segmented {
     padding: 3px;
     border: 0;

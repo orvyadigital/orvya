@@ -32,3 +32,8 @@ it('o foco dos campos vale fora do console, em cinza e sem anel', () => {
   ).toEqual([]);
   expect(clean(fieldFocus)).not.toMatch(/--(focus-ring|focus-outline|ring|primary|console)/);
 });
+
+it('as abas em pílula são só do console: no app, são sublinhadas', () => {
+  for (const css of [preset, appColors]) expect(clean(css)).not.toContain('.orvya-tab');
+  expect(clean(consoleColors)).toContain('.orvya-tab-bar');
+});

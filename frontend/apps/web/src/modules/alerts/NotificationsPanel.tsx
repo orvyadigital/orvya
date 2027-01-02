@@ -113,7 +113,12 @@ function PanelTabs({
     event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Notificações" className="flex min-w-0" onKeyDown={onKeyDown}>
+    <div
+      role="tablist"
+      aria-label="Notificações"
+      className="flex min-w-0 pl-1 sm:pl-4.5"
+      onKeyDown={onKeyDown}
+    >
       {TABS.map((tab) => {
         const active = tab.key === value;
         return (
@@ -127,19 +132,13 @@ function PanelTabs({
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(tab.key)}
             className={cn(
-              'group/tab no-fill relative h-12 cursor-pointer bg-transparent px-3.5 text-sm whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-7',
-              active ? 'font-medium text-foreground' : 'text-muted-foreground hover:text-foreground',
+              'no-fill relative h-12 cursor-pointer bg-transparent px-2.5 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+              active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {tab.label}
             {tab.key === 'UNREAD' && unread > 0 && ` (${unread})`}
-            <span
-              aria-hidden
-              className={cn(
-                'absolute inset-x-0.5 -bottom-px h-0.5 rounded-full',
-                active ? 'bg-primary-action' : 'bg-border opacity-0 group-hover/tab:opacity-100',
-              )}
-            />
+            {active && <span aria-hidden className="absolute inset-x-2.5 -bottom-px h-0.5 bg-primary" />}
           </button>
         );
       })}
