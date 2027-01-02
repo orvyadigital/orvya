@@ -84,13 +84,13 @@ interface NavItem {
 }
 
 /**
- * As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. Com o
- * mouse no próprio botão, ou com as opções abertas, o item continua com o fundo cinza do hover.
+ * As opções da linha ("⋮") tomam o lugar do contador e da seta com o mouse em cima, com o foco nelas ou abertas. Fazem
+ * parte do item: o fundo do hover é o dele (rhea.css), e o botão, sem fundo, só clareia o ícone.
  */
 const ROW_OPTIONS =
-  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible [&:has([data-nav-options]:is(:hover,[data-state=open]))_[data-slot=sidebar-menu-button]]:bg-sidebar-accent';
+  '[&:is(:hover,:has([data-nav-options]:is(:focus-visible,[data-state=open])))_:is([data-slot=nav-count],[data-slot=nav-chevron])]:invisible';
 const OPTIONS_BUTTON =
-  'absolute top-1/2 right-1.5 z-10 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-sidebar-foreground opacity-0 outline-none group-hover/menu-item:opacity-100 after:absolute after:-inset-1.5 hover:bg-sidebar-accent focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-sidebar-ring data-[state=open]:opacity-100 group-data-[collapsible=icon]:hidden [&_[data-symbol]]:size-4';
+  'absolute top-1/2 right-1.5 z-10 grid size-5 -translate-y-1/2 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-sidebar-foreground opacity-0 outline-none group-hover/menu-item:opacity-100 after:absolute after:-inset-1.5 hover:text-muted-foreground focus-visible:opacity-100 focus-visible:ring-3 focus-visible:ring-sidebar-ring data-[state=open]:text-muted-foreground data-[state=open]:opacity-100 group-data-[collapsible=icon]:hidden [&_[data-symbol]]:size-4';
 
 function RowOptions({ label, children }: { label: string; children: ReactNode }) {
   return (

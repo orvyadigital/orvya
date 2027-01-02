@@ -771,6 +771,12 @@
       height: 1rem;
     }
   }
+  /* Com o mouse nas opções da linha ("⋮", MainNavigation), ou com elas abertas, o item segue com o fundo do hover. */
+  [data-slot='sidebar-menu-item']:has([data-nav-options]:is(:hover, [data-state='open']))
+    [data-slot='sidebar-menu-button']:not([data-active='true']) {
+    background: var(--sidebar-accent);
+    color: var(--sidebar-accent-foreground);
+  }
   [data-slot='sidebar-menu-button'] {
     height: 2rem;
     gap: 0.5rem;
