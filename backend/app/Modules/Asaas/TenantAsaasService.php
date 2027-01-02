@@ -1445,10 +1445,10 @@ class TenantAsaasService
             if ($entry) {
                 FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)->update(['settled' => true, 'settledAt' => self::dateOf($paidDate), 'chargePaidValue' => number_format((float) $value, 2, '.', ''), 'chargeNetValue' => number_format((float) $net, 2, '.', '')] + $statusField + $mark);
             }
+            if ($manual instanceof Carbon) {
+                $this->audit->log(['action' => 'financial.charge.paidAgain', 'entity' => $bill ? 'Bill' : 'FinancialEntry', 'entityId' => $bill->id ?? $entry->id, 'before' => ['paidAt' => self::isoOf($manual)], 'after' => ['chargeExternalId' => (string) $paymentId, 'paidAt' => $paidDate]], 'pgsql');
+            }
             if ($bill) {
-                if ($manual instanceof Carbon) {
-                    $this->audit->log(['action' => 'financial.charge.paidAgain', 'entity' => 'Bill', 'entityId' => $bill->id, 'before' => ['paidAt' => self::isoOf($manual)], 'after' => ['chargeExternalId' => (string) $paymentId, 'paidAt' => $paidDate]], 'pgsql');
-                }
                 Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['status' => 'PAID', 'paidAt' => self::dateOf($paidDate)] + $statusField + $mark);
                 BillingService::receiveHonoraries($tenantId, $bill->id, $bill->taxes);
                 Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'REIMBURSED']);
@@ -1559,13 +1559,13 @@ class TenantAsaasService
 
     /**
      * Desfaz a baixa dada pelo provedor e diz, para o aviso, como ficou o registro. Só este pagamento se desfaz: a fatura
-     * que já estava recebida por fora quando ele chegou continua paga, com a data de antes.
+     * ou o lançamento que já estava recebido por fora quando ele chegou continua assim, com a data de antes.
      *
      * @param  array<string, mixed>  $status
      */
     private function undoPayment(string $tenantId, string $paymentId, ?Bill $bill, ?FinancialEntry $entry, array $status): string
     {
-        $before = $bill?->status === 'PAID' ? self::paidBefore($bill, $paymentId) : null;
+        $before = ($bill ? $bill->status === 'PAID' : $entry?->settled) ? self::paidBefore($bill ?? $entry, $paymentId) : null;
         if ($entry) {
             FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)
                 ->update(['settled' => $before !== null, 'settledAt' => $before, 'chargePaidValue' => null, 'chargeNetValue' => null] + $status);
@@ -1582,13 +1582,16 @@ class TenantAsaasService
             Expense::query()->where('tenantId', $tenantId)->where('billId', $bill->id)->update(['status' => 'BILLED']);
         }
 
-        return ($bill ? 'A fatura' : 'O lançamento').' voltou a ficar em aberto.';
+        return $before
+            ? 'O lançamento continua recebido pela baixa dada à mão em '.$before->format('d/m/Y').'. Se as duas eram o mesmo pagamento, desfaça a baixa dele.'
+            : ($bill ? 'A fatura' : 'O lançamento').' voltou a ficar em aberto.';
     }
 
-    /** Data da baixa à mão que a fatura já tinha quando este pagamento chegou; nulo se não havia ou se foi desfeita depois. */
-    private static function paidBefore(Bill $bill, string $paymentId): ?Carbon
+    /** Data da baixa à mão que o registro já tinha quando este pagamento chegou; nulo se não havia ou se foi desfeita depois. */
+    private static function paidBefore(Bill|FinancialEntry $row, string $paymentId): ?Carbon
     {
-        $last = AuditLog::query()->where('entity', 'Bill')->where('entityId', $bill->id)->whereIn('action', ['financial.charge.paidAgain', 'financial.bill.reopen'])
+        $last = AuditLog::query()->where('entity', $row instanceof Bill ? 'Bill' : 'FinancialEntry')->where('entityId', $row->id)
+            ->whereIn('action', ['financial.charge.paidAgain', 'financial.bill.reopen', 'financial.entry.unsettle'])
             ->orderByDesc('createdAt')->first(['before', 'after']);
         $date = data_get($last?->after, 'chargeExternalId') === $paymentId ? data_get($last?->before, 'paidAt') : null;
 

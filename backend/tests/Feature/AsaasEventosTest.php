@@ -375,6 +375,11 @@ class AsaasEventosTest extends TestCase
             $this->assertStringContainsString('baixa já dada', $alerts[0]->title);
             $this->assertStringContainsString($day->format('d/m/Y'), $alerts[0]->body);
             $this->assertStringContainsString('pagou duas vezes', $alerts[0]->body);
+
+            // O estorno desfaz só o pagamento do boleto: a baixa dada à mão continua, com a data dela.
+            $this->asaasEvent($t, 'PAYMENT_REFUNDED', ['status' => 'REFUNDED'] + $p, self::at(5));
+            $this->assertSame([true, 'REFUNDED', $day->format('Y-m-d')], [$this->entry($t)->settled, $this->entry($t)->chargeStatus, $this->entry($t)->settledAt?->format('Y-m-d')]);
+            $this->assertStringContainsString('baixa dada à mão em '.$day->format('d/m/Y'), $this->alerts($t)[1]->body);
         }
 
         // Sem baixa antes, o aviso continua o de sempre.
