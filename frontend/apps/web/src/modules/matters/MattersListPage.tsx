@@ -777,7 +777,13 @@ export default function MattersListPage() {
     {
       label: 'Desvincular do tribunal',
       hidden: !!row && !row.isMonitored && !row.monitorStatus,
-      onClick: () => runBulk('UNLINK', ids),
+      onClick: async () =>
+        (await confirm({
+          title: `Desvincular ${ids.length === 1 ? 'este processo' : `${ids.length} processos`} do tribunal?`,
+          message:
+            'O acompanhamento automático será interrompido, também nas instâncias vinculadas. Os andamentos já importados e as atividades cadastradas serão preservados. Para vincular de novo, é preciso haver vaga de monitoramento.',
+          confirmLabel: 'Desvincular do tribunal',
+        })) && runBulk('UNLINK', ids),
     },
     { separator: true },
     {

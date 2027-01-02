@@ -467,8 +467,9 @@ export function useEnvelopeActions({
 
   /**
    * Ações em lote das listas de envelopes: as mesmas do menu de cada linha, com as mesmas condições (o envelope que não
-   * se aplica fica selecionado e é ignorado). Anular e vincular pedem o motivo ou o vínculo uma vez, para todos. Excluir
-   * em lote, como no app do ODSign, deixa de fora os envelopes em curso: anule antes.
+   * se aplica fica selecionado e é ignorado). Enviar e reenviar perguntam antes, porque o convite sai na hora. Anular e
+   * vincular pedem o motivo ou o vínculo uma vez, para todos. Excluir em lote, como no app do ODSign, deixa de fora os
+   * envelopes em curso: anule antes.
    */
   const bulk: RecordBulkAction<EnvelopeItem>[] = [
     {
@@ -476,11 +477,13 @@ export function useEnvelopeActions({
       one: 'Enviar rascunho',
       when: (e) => writable && active(e) && e.status === 'created',
       run: sendDraft,
+      confirmation: 'O convite sai na hora para quem está na vez de assinar.',
     },
     {
       label: 'Reenviar convites',
       when: (e) => writable && active(e) && inProgress(e.status),
       run: resendInvite,
+      confirmation: 'Quem está na vez de assinar recebe o convite de novo, na hora.',
     },
     {
       label: 'Baixar documentos assinados',

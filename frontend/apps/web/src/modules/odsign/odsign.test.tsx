@@ -744,6 +744,10 @@ describe('ODSign › Envio sem confirmação', () => {
     fireEvent.click(await table.findByRole('checkbox', { name: 'Selecionar Assine: Minuta.pdf' }));
     const bar = await screen.findByRole('region', { name: 'Ações em lote' });
     fireEvent.click(within(bar).getByRole('button', { name: 'Enviar rascunhos' }));
+    // Em lote, o convite só sai depois da confirmação, com a quantidade.
+    const asked = await screen.findByRole('dialog', { name: 'Enviar rascunhos: 1 registro?' });
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(within(asked).getByRole('button', { name: 'Enviar rascunhos' }));
     expect(
       await screen.findByText(/^Não foi possível confirmar o envio\. O convite pode ter saído/),
     ).toBeTruthy();

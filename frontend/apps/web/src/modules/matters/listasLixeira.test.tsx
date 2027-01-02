@@ -78,7 +78,7 @@ it('excluir atendimentos em lote diz que vão para a lixeira', async () => {
   expect(dialog.textContent).not.toContain('não pode ser desfeita');
 });
 
-it('lote de processos: encerrar avisa do monitoramento, no singular certo, e excluir fala da lixeira', async () => {
+it('lote de processos: desvincular pergunta, encerrar avisa do monitoramento e excluir fala da lixeira', async () => {
   open(<MattersListPage />);
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar Ana x Banco' }));
   const action = async (name: string) => {
@@ -86,6 +86,10 @@ it('lote de processos: encerrar avisa do monitoramento, no singular certo, e exc
     fireEvent.click(within(bar).getByRole('button', { name: 'Mais' }));
     fireEvent.click(await screen.findByRole('menuitem', { name }));
   };
+  await action('Desvincular do tribunal');
+  const unlinking = await screen.findByRole('dialog', { name: 'Desvincular este processo do tribunal?' });
+  expect(api.post).not.toHaveBeenCalledWith('/matters/bulk', expect.anything());
+  fireEvent.click(within(unlinking).getByRole('button', { name: 'Cancelar' }));
   await action('Encerrar');
   const closing = await screen.findByRole('dialog', { name: 'Encerrar este processo?' });
   expect(closing.textContent).toContain('O monitoramento no tribunal será desligado');
