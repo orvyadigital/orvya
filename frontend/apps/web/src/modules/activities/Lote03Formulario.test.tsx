@@ -149,6 +149,27 @@ it('evento de vários dias mantém os dias, e o novo de dia inteiro cai no dia e
   expect((await sent('post'))[1]).toMatchObject({ allDay: true, startAt: '2026-12-28T03:00:00.000Z' });
 });
 
+it('ocorrência de série arrastada no calendário abre com a data nova, por salvar', async () => {
+  current = {
+    ...activity,
+    allDay: false,
+    startAt: '2026-12-28T17:00:00.000Z',
+    endAt: '2026-12-28T18:00:00.000Z',
+    recurrenceParentId: 'serie',
+  };
+  show(ActivityFormModal, 'EVENT', { editId: 'a1', date: '2026-12-30', time: '10:00' });
+  const when = await field('Data e hora');
+  await waitFor(() => expect(when.value).toBe('30/12/2026 10:00'));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar editando' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Salvar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Somente esta' }));
+  expect((await sent())[1]).toMatchObject({
+    startAt: '2026-12-30T13:00:00.000Z',
+    endAt: '2026-12-30T14:00:00.000Z',
+  });
+});
+
 const record = {
   ...activity,
   type: 'RECORD',

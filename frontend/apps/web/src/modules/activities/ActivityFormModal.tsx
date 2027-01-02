@@ -285,6 +285,15 @@ function ActivityForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lists.data]);
 
+  // A data nova entra como alteração da pessoa: fechar sem salvar pergunta antes.
+  useEffect(() => {
+    if (!existing || !context.date) return;
+    const field = type === 'TASK' || type === 'DEADLINE' ? 'dueDate' : 'startDate';
+    setValue(field, context.date, { shouldDirty: true });
+    if (context.time) setValue('startTime', context.time, { shouldDirty: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const dirty = formState.isDirty || pendingFiles.length > 0 || pendingDocs.length > 0;
 
   const draft = useDraftGuard(dirty, saving || attachmentsPending);

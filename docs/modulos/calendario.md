@@ -23,7 +23,8 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   (`data-fill-page`, no `AppShell`); as horas e o painel lateral rolam por dentro, sem mostrar a barra.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de
   baixo muda a duração (menos nas séries e no que termina em outro dia); o botão direito abre as ações. Prazo e audiência
-  pedem confirmação ao reagendar. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z.
+  pedem confirmação ao reagendar; a ocorrência de uma série abre o formulário já com a data nova, para escolher se ela vale
+  também para as próximas. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z.
 - **Seletor de data** (`MiniCalendar`, `DateTimeCalendar` e `PeriodCalendar`, em `packages/ui`): campos no alto, mês com o
   nome à esquerda e linhas de opção embaixo; a data e a hora de início ficam na mesma linha. No evento, o término acompanha o
   início, com a mesma duração, e a hora dele só muda no formulário; "Incluir hora" e "Vários dias" gravam por

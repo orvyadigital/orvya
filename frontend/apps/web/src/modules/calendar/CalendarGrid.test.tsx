@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
-import { setTimeZone } from '@/lib/format';
+import { addDaysIso, setTimeZone, todayIso } from '@/lib/format';
 import CalendarPage from './CalendarPage';
 
 const quickAdd = vi.hoisted(() => vi.fn());
@@ -139,6 +139,22 @@ it('reagenda pelo menu do botão direito e desfaz', async () => {
   await waitFor(() =>
     expect(patch).toHaveBeenLastCalledWith('/activities/evento/quick', { startAt: activity.startAt }),
   );
+});
+
+it('reagendar a ocorrência de uma série abre o formulário com a data nova', async () => {
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({});
+  open('view=week&date=2026-11-03', [{ ...activity, recurrenceParentId: 'serie' }]);
+  fireEvent.contextMenu(await event());
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Reagendar' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Amanhã' }));
+  await waitFor(() =>
+    expect(quickAdd).toHaveBeenCalledWith('EVENT', {
+      editId: 'evento',
+      date: addDaysIso(todayIso(), 1),
+      time: '14:00',
+    }),
+  );
+  expect(patch).not.toHaveBeenCalled();
 });
 
 it('fora do fuso de Brasília, o horário perto da meia-noite fica no dia da pessoa', async () => {

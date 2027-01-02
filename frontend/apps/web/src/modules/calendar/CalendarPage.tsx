@@ -385,7 +385,10 @@ export default function CalendarPage() {
     )
       return;
     if (canEdit(a) && (a.recurrenceParentId || a.recurrenceRule)) {
-      quickAdd(a.type, { editId: a.id });
+      quickAdd(a.type, {
+        editId: a.id,
+        ...(timed ? splitDateTime(to.startAt) : { date: to.dueDate }),
+      });
       return;
     }
     const shown: Partial<Activity> = timed

@@ -54,6 +54,7 @@ export interface QuickAddContext {
   consultationLabel?: string;
   contactId?: string;
   contactLabel?: string;
+  /** Com `editId` (a ocorrência de série arrastada no calendário), a data e a hora novas, por salvar. */
   date?: string;
   time?: string;
   /** Duração do evento ou da audiência nova, marcada na grade do calendário. */
