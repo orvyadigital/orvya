@@ -49,6 +49,6 @@ export function efiReceipt(l: ReceiptLine, officeName: string | null, accountNam
     row('TXID', l.txid);
     row('Cobrança na Efí', l.chargeId);
     doc.fillColor(MUTED).font(F.regular).fontSize(7)
-      .text(`Gerado pelo Orvya em ${new Date().toISOString().slice(0, 10).split('-').reverse().join('/')} com os dados informados pela Efí.`, 32, 595 - 48, { width, lineBreak: false });
+      .text(`Gerado pelo Orvya em ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })} com os dados informados pela Efí.`, 32, 595 - 48, { width, lineBreak: false });
   });
 }

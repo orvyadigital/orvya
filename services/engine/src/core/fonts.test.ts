@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
 import PDFKitDocument from 'pdfkit';
 import { mergeBoletos } from '../modules/asaas/boletos';
@@ -52,6 +52,21 @@ it('relatórios, cálculos, documentos, comprovantes e boletos simulados só emb
   const { pdf } = await mergeBoletos([{ id: 'c1', simulated: { payment: { id: 'pay_1', value: 99.9, dueDate: '2026-12-01', description: 'Mensalidade' }, customer: 'Cliente', line: '00190.00009 01234.567891 23456.789012 3 12340000009990' } }]);
   expect((await PDFDocument.load(pdf)).getPageCount()).toBe(1);
   onlyInter(embeddedFonts(pdf));
+});
+
+it('o comprovante gerado à noite traz a data de São Paulo', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-03T00:30:00Z') });
+  const text = vi.spyOn(PDFKitDocument.prototype, 'text');
+  try {
+    await efiReceipt({
+      sourceLabel: 'Pix', statusLabel: null, amount: '10.00', dateOnly: true, date: '2027-01-02', occurredAt: '2027-01-02T12:00:00Z', direction: 'IN',
+      counterpartName: null, counterpartDoc: null, counterpartBank: null, description: null, endToEndId: null, txid: null, chargeId: null,
+    }, 'Escritório', 'Conta principal');
+    expect(text.mock.calls.map(([value]) => value)).toContain('Gerado pelo Orvya em 02/01/2027 com os dados informados pela Efí.');
+  } finally {
+    text.mockRestore();
+    vi.useRealTimers();
+  }
 });
 
 it('as quatro faces da Inter têm os sinais usados nos PDFs, com o espaço não separável e o hífen sem reserva', () => {
