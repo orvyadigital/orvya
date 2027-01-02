@@ -176,7 +176,7 @@ export function ShellAccountMenu({
   const signOut = useShellSignOut();
   const theme = useTheme();
   const { isMobile } = useSidebar();
-  const photo = useMyPhoto(me.user.hasPhoto);
+  const photo = useMyPhoto(me.user);
   const name = me.user.name || me.user.email;
   return (
     <DropdownMenu modal={false}>

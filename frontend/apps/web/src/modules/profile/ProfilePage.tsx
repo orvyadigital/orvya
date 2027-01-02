@@ -79,7 +79,7 @@ function IdentificationTab() {
   const toast = useToast();
   const confirm = useConfirm();
   const refreshMe = useRefreshMe();
-  const photo = useMyPhoto(me.user.hasPhoto);
+  const photo = useMyPhoto(me.user);
   const fileRef = useRef<HTMLInputElement>(null);
   // Google Drive e OneDrive, só com a conta conectada (31/12/2026, pedido do dono).
   const sources = useFileSources().filter((source) => !source.locked);
