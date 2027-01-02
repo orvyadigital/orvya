@@ -330,7 +330,7 @@ export function SubscriptionsTab() {
         <SubActionModal
           sub={act.s}
           action={act.a}
-          plans={plans.options}
+          plans={plans}
           onClose={() => setAct(null)}
           onDone={refresh}
         />
@@ -348,14 +348,18 @@ function SubActionModal({
 }: {
   sub: SubRow;
   action: Exclude<Act, 'plan' | 'cancel'>;
-  plans: { value: string; label: string; isActive: boolean }[];
+  plans: ReturnType<typeof usePlanOptions>;
   onClose: () => void;
   onDone: () => void;
 }) {
   const toast = useToast();
   const [billingType, setBillingType] = useState<string>(planBillingType(sub.billingType));
-  const [planCode, setPlanCode] = useState(sub.plan.code);
+  const [chosenPlan, setChosenPlan] = useState(sub.plan.code);
   const [cycle, setCycle] = useState<'MONTHLY' | 'YEARLY'>(sub.cycle);
+  const recontract = action === 'reactivate' && sub.status === 'CANCELED';
+  const activePlans = plans.options.filter((p) => p.isActive);
+  // Plano que saiu do catálogo não é contratado de novo: o campo espera a escolha de outro.
+  const planCode = activePlans.some((p) => p.value === chosenPlan) ? chosenPlan : '';
   const base = `/superadmin/subscriptions/${sub.id}`;
   const m = useMutation({
     mutationFn: () => {
@@ -418,6 +422,7 @@ function SubActionModal({
       confirmLabel={label}
       onConfirm={() => m.mutate()}
       loading={m.isPending}
+      disabled={recontract && !planCode}
     >
       <p className="m-0">
         Escritório <strong>{sub.tenant.name}</strong> · plano {sub.plan.name}
@@ -435,14 +440,15 @@ function SubActionModal({
           <p className="muted m-0">A nova forma vale para as cobranças em aberto e as próximas.</p>
         </>
       )}
-      {action === 'reactivate' && sub.status === 'CANCELED' && (
+      {recontract && (
         <div className="grid-2">
-          <Field label="Plano">
+          <Field label="Plano" required>
             <Select
               aria-label="Plano"
+              placeholder={plans.isError ? plans.placeholder : 'Selecione'}
               value={planCode}
-              onChange={(e) => setPlanCode(e.target.value)}
-              options={plans.filter((p) => p.isActive)}
+              onChange={(e) => setChosenPlan(e.target.value)}
+              options={activePlans}
             />
           </Field>
           <Field label="Ciclo">
@@ -454,7 +460,7 @@ function SubActionModal({
           </Field>
         </div>
       )}
-      {action === 'reactivate' && sub.status === 'CANCELED' && !sub.isComplimentary && (
+      {recontract && !sub.isComplimentary && (
         <p className="m-0">
           Uma nova fatura do plano escolhido é emitida. Se o escritório não tem dados de cobrança, use “Enviar
           contratação” na página dele.
