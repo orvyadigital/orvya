@@ -640,6 +640,107 @@ describe('ODSign › Envelopes', () => {
   });
 });
 
+describe('ODSign › Envio sem confirmação', () => {
+  const draft = envelope({
+    id: 'e5',
+    subject: 'Assine: Minuta.pdf',
+    status: 'created',
+    statusLabel: 'Rascunho',
+    waitingFor: null,
+  });
+  const noAnswer = () => new ApiError(502, 'ODSIGN_UNAVAILABLE', 'O ODSign não respondeu.');
+  /** A lista com um envelope só; `now` é o que a leitura dele no ODSign devolve depois da falha. */
+  const open = async (row: EnvelopeItem, now: Partial<EnvelopeDetail> = {}) => {
+    const get = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/odsign/connection') return connection() as never;
+      if (path === '/odsign/envelopes/counts') return {} as never;
+      if (path === '/odsign/envelopes') return { items: [row], nextCursor: null, total: 1 } as never;
+      if (path === `/odsign/envelopes/${row.id}`) return detail({ ...row, ...now }) as never;
+      throw new Error(path);
+    });
+    const router = renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    return { get, router, table: within(await screen.findByRole('table', { name: 'Envelopes' })) };
+  };
+
+  it.each([
+    ['o ODSign não responde', noAnswer()],
+    ['o servidor desiste de esperar', new ApiError(504, 'HTTP_ERROR', 'Gateway Timeout')],
+    ['a conexão cai no meio', new TypeError('Failed to fetch')],
+  ])('%s: o rascunho é relido, e o aviso leva ao histórico em vez de sugerir a cópia', async (_, error) => {
+    const post = vi.spyOn(api, 'post').mockRejectedValue(error);
+    const { get, router, table } = await open(draft);
+    fireEvent.click(await table.findByRole('button', { name: 'Enviar' }));
+    expect(
+      await screen.findByText(
+        'Não foi possível confirmar o envio. O convite pode ter saído: confira o histórico do envelope antes de repetir.',
+      ),
+    ).toBeTruthy();
+    expect(get).toHaveBeenCalledWith('/odsign/envelopes/e5');
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/copie o envelope/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copiar' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Ver histórico' }));
+    await waitFor(() =>
+      expect(`${router.state.location.pathname}${router.state.location.search}`).toBe(
+        '/app/odsign/envelopes/e5?aba=historico',
+      ),
+    );
+  });
+
+  it('sem resposta, mas fora do rascunho ao ser relido, o envio deu certo', async () => {
+    const post = vi.spyOn(api, 'post').mockRejectedValue(noAnswer());
+    const { table } = await open(draft, { status: 'sent', statusLabel: 'Em curso' });
+    fireEvent.click(await table.findByRole('button', { name: 'Enviar' }));
+    expect(await screen.findByText('Envelope enviado para assinatura.')).toBeTruthy();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('a recusa do envelope que já saiu não sugere a cópia', async () => {
+    vi.spyOn(api, 'post').mockRejectedValue(
+      new ApiError(422, 'ODSIGN_VALIDATION', 'Este envelope já foi enviado.'),
+    );
+    const { table } = await open(draft, { status: 'sent', statusLabel: 'Em curso' });
+    fireEvent.click(await table.findByRole('button', { name: 'Enviar' }));
+    expect(await screen.findByText('Este envelope já foi enviado.')).toBeTruthy();
+    expect(screen.queryByText(/copie o envelope/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copiar' })).toBeNull();
+  });
+
+  it('clicar de novo enquanto envia não manda outro pedido', async () => {
+    let finish = (_: unknown) => {};
+    const post = vi
+      .spyOn(api, 'post')
+      .mockImplementation((() => new Promise((resolve) => (finish = resolve))) as never);
+    const { table } = await open(draft);
+    const button = await table.findByRole('button', { name: 'Enviar' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(post).toHaveBeenCalledTimes(1);
+    finish(detail({ ...draft, status: 'sent' }));
+    expect(await screen.findByText('Envelope enviado para assinatura.')).toBeTruthy();
+  });
+
+  it('o envio em lote e o reenvio sem resposta também mandam conferir antes de repetir', async () => {
+    const post = vi.spyOn(api, 'post').mockRejectedValue(noAnswer());
+    const { table } = await open(draft);
+    fireEvent.click(await table.findByRole('checkbox', { name: 'Selecionar Assine: Minuta.pdf' }));
+    const bar = await screen.findByRole('region', { name: 'Ações em lote' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Enviar rascunhos' }));
+    expect(
+      await screen.findByText(/^Não foi possível confirmar o envio\. O convite pode ter saído/),
+    ).toBeTruthy();
+    cleanup();
+
+    const again = await open(envelope({}));
+    fireEvent.click(await again.table.findByRole('button', { name: 'Reenviar' }));
+    expect(
+      await screen.findByText(/^Não foi possível confirmar o reenvio\. O convite pode ter saído/),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver histórico' })).toBeTruthy();
+    expect(post).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('ODSign › Excluir e restaurar', () => {
   const listApi = (rows: EnvelopeItem[]) =>
     vi.spyOn(api, 'get').mockImplementation(async (path) => {

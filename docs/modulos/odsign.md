@@ -56,6 +56,7 @@ As credenciais do aplicativo vêm de `ODSIGN_OAUTH_CLIENT_ID`, `ODSIGN_OAUTH_CLI
 - O e-mail só é obrigatório para quem recebe por e-mail. Os documentos somam até 29 MB por envelope, incluídos os que já estão no Orvya.
 - PDF que já tem assinatura digital: o Configurar envelope e o cartão do Orvya IA avisam que ela não vale no documento assinado, e o envio segue. O ODSign guarda o arquivo como veio.
 - Envio recusado não deixa rascunho no ODSign nem no Orvya: as pendências voltam por campo.
+- Envio ou reenvio sem resposta não se repete sozinho, porque o convite pode ter saído. O rascunho é relido no ODSign: fora do rascunho, conta como enviado; na dúvida, o aviso leva ao histórico para conferir antes de repetir. A cópia só é sugerida quando o ODSign recusa um rascunho.
 - **Reenviar** manda o convite de novo a quem está na vez, sem trocar o link. O ODSign espera 5 minutos entre um aviso e outro à mesma pessoa.
 - A "Assinatura pelo WhatsApp" só existe no ODSign: a cópia de um envelope com ela usa Documento pessoal.
 - **Excluir** tira o envelope só do Orvya. Em curso, ele é anulado no ODSign antes.

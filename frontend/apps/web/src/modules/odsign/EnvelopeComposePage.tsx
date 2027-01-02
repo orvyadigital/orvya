@@ -39,6 +39,7 @@ import { bytes, plural } from '@/lib/format';
 import {
   envelopePath,
   ODSIGN_KEY,
+  unanswered,
   useOdsignConnection,
   type EnvelopeDetail,
   type FieldDraft,
@@ -80,16 +81,9 @@ const PLACED_ERROR = new RegExp(
     '|fields\\.\\d+\\.(recipientIndex|documentIndex|type|page|x|y|width|height))$',
 );
 
-/**
- * A criação não tem chave de repetição: sem a resposta do Orvya (conexão caída, 502, 504) ou com falha interna, o envelope
- * pode existir, e mandar "tentar novamente" duplicaria o convite. Os erros `ODSIGN_*` já dizem o que houve.
- */
+/** A criação não tem chave de repetição: sem resposta, o envelope pode existir, e repetir duplicaria o convite. */
 const UNCERTAIN_MESSAGE =
   'Não foi possível confirmar o envio. O envelope pode ter sido criado: confira a lista antes de enviar de novo, para não duplicar.';
-const uncertain = (error: unknown) =>
-  error instanceof ApiError
-    ? [500, 502, 504].includes(error.status) && !error.code.startsWith('ODSIGN_')
-    : error instanceof TypeError;
 
 let seq = 0;
 const key = () => `k${++seq}`;
@@ -699,7 +693,7 @@ export default function EnvelopeComposePage() {
     } catch (error) {
       const fieldErrors = error instanceof ApiError ? error.fieldErrors : {};
       setErrors(fieldErrors);
-      toast.error(uncertain(error) ? UNCERTAIN_MESSAGE : errorMessage(error), { id });
+      toast.error(unanswered(error) ? UNCERTAIN_MESSAGE : errorMessage(error), { id });
     } finally {
       setSubmitting(null);
     }

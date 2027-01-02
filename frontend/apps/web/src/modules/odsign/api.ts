@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 
 /** Integração com o ODSign (assinatura eletrônica): tipos do espelho de envelopes e da conexão (backend `Modules/Odsign`). */
@@ -395,6 +395,15 @@ export function useEnvelopeDetail(id: string) {
 }
 
 export const envelopePath = (id: string) => `/app/odsign/envelopes/${id}`;
+
+/**
+ * Sem a resposta do Orvya (conexão caída, 502, 504) ou com falha interna, não dá para saber se o envio aconteceu, e mandar
+ * "tentar novamente" pode repetir o convite. Os erros `ODSIGN_*` já dizem o que houve.
+ */
+export const unanswered = (error: unknown) =>
+  error instanceof ApiError
+    ? [500, 502, 504].includes(error.status) && !error.code.startsWith('ODSIGN_')
+    : error instanceof TypeError;
 
 /** Baixa um arquivo do envelope concluído pelo Orvya (o token do ODSign nunca vai ao navegador). */
 export const downloadEnvelopeFile = (id: string, kind: DocumentKind, fallback = 'documento.pdf') =>

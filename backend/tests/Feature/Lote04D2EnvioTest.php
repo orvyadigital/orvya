@@ -27,10 +27,10 @@ class Lote04D2EnvioTest extends TestCase
         return $o['client'];
     }
 
-    private function create(ApiClient $client): TestResponse
+    private function create(ApiClient $client, bool $send = true): TestResponse
     {
         return $client->upload('/odsign/envelopes', 'files', "%PDF-1.7\n%%EOF", 'contrato.pdf', ['payload' => json_encode([
-            'subject' => 'Contrato '.self::uid(), 'message' => null, 'signingOrder' => false, 'send' => true, 'documents' => ['upload:0'],
+            'subject' => 'Contrato '.self::uid(), 'message' => null, 'signingOrder' => false, 'send' => $send, 'documents' => ['upload:0'],
             'recipients' => [['name' => 'Maria Souza', 'email' => 'maria@exemplo.com.br', 'type' => 'signer', 'channel' => 'email', 'authMethods' => ['link']]],
         ])]);
     }
@@ -78,5 +78,16 @@ class Lote04D2EnvioTest extends TestCase
         $this->fake->failNext['POST /envelopes/'.$envelope->json('odsignId').'/resend'] = ['status' => 502];
         $client->post('/odsign/envelopes/'.$envelope->json('id').'/resend')->assertStatus(502)->assertJsonPath('error.code', 'ODSIGN_UNAVAILABLE');
         $client->post('/odsign/envelopes/'.$envelope->json('id').'/resend')->assertOk();
+    }
+
+    public function test_acao_sem_resposta_manda_conferir_a_situacao_antes_de_repetir(): void
+    {
+        $client = $this->connected();
+        foreach (['send' => [], 'resend' => [], 'void' => ['reason' => 'Valor errado']] as $action => $body) {
+            $envelope = $this->create($client, send: $action !== 'send')->assertCreated();
+            $this->fake->failNext['POST /envelopes/'.$envelope->json('odsignId').'/'.$action] = ['status' => 504];
+            $res = $client->post('/odsign/envelopes/'.$envelope->json('id').'/'.$action, $body)->assertStatus(502)->assertJsonPath('error.code', 'ODSIGN_UNAVAILABLE');
+            $this->assertStringContainsString('pode ter sido atendido: confira a situação do envelope antes de repetir', $res->json('error.message'), $action);
+        }
     }
 }

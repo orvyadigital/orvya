@@ -181,9 +181,20 @@ final class OdsignClient
         return $this->json($this->perform($request, 3));
     }
 
+    /**
+     * Enviar, reenviar e anular: uma tentativa só. Sem resposta, o pedido pode ter sido atendido, e a mensagem manda conferir
+     * antes de repetir.
+     */
     private function write(callable $request): Response
     {
-        return $this->perform($request, 1);
+        try {
+            return $this->perform($request, 1);
+        } catch (AppError $error) {
+            if ($error->errorCode !== 'ODSIGN_UNAVAILABLE') {
+                throw $error;
+            }
+            throw new AppError($error->status, $error->errorCode, 'O ODSign não respondeu. O pedido pode ter sido atendido: confira a situação do envelope antes de repetir.');
+        }
     }
 
     private function perform(callable $request, int $attempts = 3): Response
