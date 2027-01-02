@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
@@ -23,14 +23,22 @@ export function usePolicyDraft() {
   });
   const [draft, setDraft] = useState<OfficePolicyView | null>(null);
   const [saving, setSaving] = useState(false);
+  const loaded = useRef<OfficePolicyView | null>(null);
   useEffect(() => {
-    if (q.data) setDraft(q.data.policy);
+    if (!q.data) return;
+    const { policy } = q.data;
+    const before = JSON.stringify(loaded.current);
+    loaded.current = policy;
+    // Uma releitura não desfaz o que a pessoa mudou e ainda não salvou.
+    setDraft((d) => (!d || JSON.stringify(d) === before ? policy : d));
   }, [q.data]);
 
   const save = async (body: object, done: string) => {
     setSaving(true);
     try {
-      qc.setQueryData(POLICY_KEY, await api.put<{ policy: OfficePolicyView }>(POLICY_PATH, body));
+      const saved = await api.put<{ policy: OfficePolicyView }>(POLICY_PATH, body);
+      setDraft(saved.policy);
+      qc.setQueryData(POLICY_KEY, saved);
       void qc.invalidateQueries({ queryKey: ['sa', 'captain', 'offices', 'list'] });
       toast.success(done);
     } catch (e) {

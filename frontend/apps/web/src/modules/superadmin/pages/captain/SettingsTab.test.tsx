@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -206,6 +206,24 @@ it.each([
       expect.objectContaining({ credit: { ...POLICY.credit, usdBrl: saved } }),
     ),
   );
+});
+
+it('a releitura das regras atualiza a tela sem desfazer o que foi digitado e não foi salvo', async () => {
+  open();
+  const credits = (await screen.findByLabelText('Créditos/mês')) as HTMLInputElement;
+  const documents = screen.getByLabelText('Documentos') as HTMLInputElement;
+  const reread = (defaultDocuments: number) =>
+    act(async () => {
+      vi.mocked(api.get).mockResolvedValue({ policy: { ...POLICY, defaultDocuments } } as never);
+      await clients[0].invalidateQueries({ queryKey: ['sa', 'captain', 'offices', 'policy'] });
+      // O React Query avisa a tela no ciclo seguinte.
+      await new Promise((done) => setTimeout(done));
+    });
+  await reread(80);
+  expect(documents.value).toBe('80');
+  fireEvent.change(credits, { target: { value: '700' } });
+  await reread(90);
+  expect(credits.value).toBe('700');
 });
 
 it('mostra quantos créditos gasta uma pergunta típica em cada rota', async () => {

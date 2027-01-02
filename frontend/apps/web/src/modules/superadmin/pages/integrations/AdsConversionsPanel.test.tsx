@@ -163,8 +163,49 @@ it('no modo Data Manager API, manda a chave só quando colada, as ações de cad
   expect((put.mock.calls[1][1] as { google: Record<string, unknown> }).google.serviceAccountJson).toBe(
     '{"type":"service_account"}',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Testar no Google (validateOnly)' }));
+  const check = screen.getByRole('button', { name: 'Testar no Google (validateOnly)' });
+  await waitFor(() => expect(check).toHaveProperty('disabled', false));
+  fireEvent.click(check);
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/superadmin/integrations/ads-conversions/google/test', {}),
   );
+});
+
+it('testa só o que está salvo, e o resultado não desfaz o que foi digitado durante o teste', async () => {
+  const saved = {
+    ...VIEW,
+    google: {
+      ...google,
+      mode: 'API',
+      hasServiceAccount: true,
+      apiReady: true,
+      actions: { cadastro: 'customers/4043173603/conversionActions/111' },
+    },
+  } as unknown as ConversionSettingsView;
+  const lastTest = {
+    ok: false,
+    at: '2026-11-23T22:00:00.000Z',
+    results: [{ event: 'cadastro', action: '111', ok: false, message: 'Ação não encontrada.' }],
+  };
+  let finish = (_result: unknown) => {};
+  vi.spyOn(api, 'post').mockReturnValue(
+    new Promise((resolve) => {
+      finish = resolve;
+    }) as never,
+  );
+  renderPanel(saved, '/superadmin/acquisition/conversions?secao=google');
+  const customer = (await screen.findByLabelText('ID de cliente do Google Ads')) as HTMLInputElement;
+  const check = screen.getByRole('button', { name: 'Testar no Google (validateOnly)' });
+  fireEvent.change(customer, { target: { value: '1112223334' } });
+  expect(check).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+  expect(customer.value).toBe('4043173603');
+  expect(check).toHaveProperty('disabled', false);
+
+  fireEvent.click(check);
+  fireEvent.change(customer, { target: { value: '5556667778' } });
+  vi.mocked(api.get).mockResolvedValue({ ...saved, google: { ...saved.google, lastTest } } as never);
+  finish(lastTest);
+  expect(await screen.findByText(/Ação não encontrada/)).toBeTruthy();
+  expect(customer.value).toBe('5556667778');
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Badge,
@@ -168,11 +168,20 @@ export function AdsConversionsPanel() {
         { signal },
       ),
   });
-  const [form, setForm] = useState<ConversionSettingsView | null>(null);
+  // O que a pessoa mudou e ainda não salvou: a releitura depois do teste no Google traz só o resultado dele.
+  const [draft, setDraft] = useState<ConversionSettingsView | null>(null);
   const [secrets, setSecrets] = useState(NO_SECRETS);
-  useEffect(() => {
-    if (q.data) setForm(q.data);
-  }, [q.data]);
+  const form: ConversionSettingsView | undefined =
+    draft && q.data
+      ? {
+          ...draft,
+          google: {
+            ...draft.google,
+            apiReady: q.data.google.apiReady,
+            lastTest: q.data.google.lastTest,
+          },
+        }
+      : q.data;
   const save = useMutation({
     mutationFn: () => {
       const g = form!.google;
@@ -213,6 +222,7 @@ export function AdsConversionsPanel() {
     },
     onMutate: () => toast.loading('Salvando as conversões de anúncios…'),
     onSuccess: (data, _v, id) => {
+      setDraft(null);
       setSecrets(NO_SECRETS);
       qc.setQueryData(['sa', 'ads-conversions'], data);
       qc.invalidateQueries({ queryKey: ['sa', 'integrations'] });
@@ -249,7 +259,7 @@ export function AdsConversionsPanel() {
   const setDestination = <K extends 'google' | 'microsoft' | 'meta'>(
     key: K,
     patch: Partial<ConversionSettingsView[K]>,
-  ) => setForm({ ...form, [key]: { ...form[key], ...patch } });
+  ) => setDraft({ ...form, [key]: { ...form[key], ...patch } });
   const setGoogle = (patch: Partial<GoogleDestination>) => setDestination('google', patch);
   const dirty = JSON.stringify(form) !== JSON.stringify(q.data) || Object.values(secrets).some(Boolean);
   const summary = outbox.data?.summary;
@@ -305,7 +315,7 @@ export function AdsConversionsPanel() {
           variant="cancel"
           disabled={save.isPending}
           onClick={() => {
-            setForm(q.data ?? form);
+            setDraft(null);
             setSecrets(NO_SECRETS);
           }}
         >
@@ -374,7 +384,7 @@ export function AdsConversionsPanel() {
                   type="date"
                   value={form.policyPublishedAt ?? ''}
                   disabled={ro}
-                  onChange={(next) => setForm({ ...form, policyPublishedAt: next || null })}
+                  onChange={(next) => setDraft({ ...form, policyPublishedAt: next || null })}
                 />
               </Field>
             </FormRow>
@@ -643,9 +653,11 @@ export function AdsConversionsPanel() {
               <Card
                 title="Teste no Google"
                 meta={
-                  g.apiReady
-                    ? 'Valida um evento de exemplo por ação, sem gravar nada no Google.'
-                    : 'Salve a conta, a credencial e ao menos uma ação para testar.'
+                  !g.apiReady
+                    ? 'Salve a conta, a credencial e ao menos uma ação para testar.'
+                    : dirty
+                      ? 'O teste usa o que está salvo: salve as alterações antes de testar.'
+                      : 'Valida um evento de exemplo por ação, sem gravar nada no Google.'
                 }
                 action={
                   !ro ? (
@@ -653,7 +665,7 @@ export function AdsConversionsPanel() {
                       size="sm"
                       variant="outline"
                       loading={test.isPending}
-                      disabled={!g.apiReady}
+                      disabled={!g.apiReady || dirty}
                       onClick={() => test.mutate()}
                     >
                       Testar no Google (validateOnly)
