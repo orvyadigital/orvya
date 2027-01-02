@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -34,6 +34,7 @@ const run = (extra: object) => ({
 const item = (extra: object) => ({
   id: 'item',
   runId: 'run',
+  scope: 'PLATFORM',
   type: 'SUBSCRIPTION_MISMATCH',
   asaasPaymentId: null,
   localRef: 'c1',
@@ -140,4 +141,29 @@ it('a divergência mostra o ciclo e a remoção, com os nomes da tela e o que di
   const text = table.textContent?.replace(/\u00a0/g, ' ');
   expect(text).toContain('Situação: InadimplenteValor: R$ 119,00Ciclo: Mensal');
   expect(text).toContain('Situação: Disputa de chargebackValor: R$ 119,00Vencimento: 05/01/2027');
+});
+
+it('o link abre a página do registro, e "Aplicar" só aparece onde o servidor aplica', async () => {
+  const charge = { type: 'STATUS_MISMATCH', asaasPaymentId: 'pay', remoteSnapshot: { status: 'RECEIVED' } };
+  const tenant = { id: 't1', name: 'Silva' };
+  open(
+    [
+      item({ id: 'a', localRef: 'cfatura', ...charge }),
+      item({ id: 'b', localRef: 'cassinatura', tenant, remoteSnapshot: { status: 'INACTIVE' } }),
+      item({ id: 'c', localRef: 'clancamento', ...charge, scope: 'TENANTS' }),
+      item({ id: 'd', localRef: 'cdesconhecida', ...charge, type: 'UNKNOWN_STATUS' }),
+    ],
+    '/?section=items',
+  );
+  await screen.findByText('cfatura');
+  const rows = screen.getAllByRole('row').slice(1);
+  const refs = ['cfatura', 'cassinatura', 'clancamento', 'cdesconhecida'];
+  expect(refs.map((ref) => screen.getByText(ref).getAttribute('href'))).toEqual([
+    '/superadmin/billing/invoices/cfatura',
+    '/superadmin/accounts/offices/t1?tab=billing',
+    null,
+    '/superadmin/billing/invoices/cdesconhecida',
+  ]);
+  const apply = { name: 'Aplicar dados do provedor' };
+  expect(rows.map((row) => !!within(row).queryByRole('button', apply))).toEqual([true, false, true, false]);
 });

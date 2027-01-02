@@ -514,12 +514,14 @@ class ReconcileService
         $rows = ReconciliationItem::admin()->where($where)->orderBy('createdAt', 'desc')->offset($skip)->limit($take)->get();
         $total = ReconciliationItem::admin()->where($where)->count();
         $tenants = Tenant::admin()->whereIn('id', $rows->pluck('tenantId')->filter()->values()->all())->get(['id', 'name'])->keyBy('id');
+        // Diz de que é o `localRef`: fatura da plataforma ou lançamento do escritório.
+        $scopes = ReconciliationRun::admin()->whereIn('id', $rows->pluck('runId')->unique()->values()->all())->pluck('scope', 'id');
 
         return [
-            'data' => $rows->map(static function (ReconciliationItem $r) use ($tenants) {
+            'data' => $rows->map(static function (ReconciliationItem $r) use ($tenants, $scopes) {
                 $t = $tenants[$r->tenantId] ?? null;
 
-                return $r->attributesToArray() + ['tenant' => $t ? ['id' => $t->id, 'name' => $t->name] : null];
+                return $r->attributesToArray() + ['tenant' => $t ? ['id' => $t->id, 'name' => $t->name] : null, 'scope' => $scopes[$r->runId] ?? null];
             })->values()->all(),
             'page' => $page, 'pageSize' => $pageSize, 'total' => $total,
         ];

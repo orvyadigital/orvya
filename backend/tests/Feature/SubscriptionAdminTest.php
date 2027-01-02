@@ -161,6 +161,7 @@ class SubscriptionAdminTest extends TestCase
         $list = $sa->get("/superadmin/billing/reconciliation/items?runId={$run->id}");
         $list->assertOk();
         $this->assertSame(2, $list->json('total'));
+        $this->assertSame(['PLATFORM', 'PLATFORM'], array_column($list->json('data'), 'scope'));
         $this->assertSame('CANNOT_APPLY', $sa->post("/superadmin/billing/reconciliation/items/{$item->id}/resolve", ['action' => 'APPLY_REMOTE'])->json('error.code'));
         $resolved = $sa->post("/superadmin/billing/reconciliation/items/{$item->id}/resolve", ['action' => 'IGNORE', 'note' => 'Conferido']);
         $resolved->assertOk();

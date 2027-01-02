@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { WebhooksPanel } from './WebhooksPanel';
-import { invoicePath } from '../../paths';
+import { invoicePath, officePath } from '../../paths';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -52,6 +52,7 @@ interface Run {
 interface Item {
   id: string;
   runId: string;
+  scope: string | null;
   type: string;
   asaasPaymentId: string | null;
   localRef: string | null;
@@ -151,6 +152,17 @@ function Snapshot({ item, side }: { item: Item; side: 'localSnapshot' | 'remoteS
     );
   return lines.length ? <>{lines}</> : <>—</>;
 }
+
+/** Página do registro daqui: fatura da plataforma ou assinatura. O lançamento do escritório não abre no painel. */
+function localPath(r: Item, canClients: boolean) {
+  if (!r.localRef) return null;
+  if (r.type === 'SUBSCRIPTION_MISMATCH')
+    return canClients && r.tenant ? officePath(r.tenant.id, 'billing') : null;
+  return r.scope === 'PLATFORM' ? invoicePath(r.localRef) : null;
+}
+
+/** Assinatura e situação desconhecida pedem análise manual: nelas o servidor recusa os dados do provedor. */
+const canApply = (r: Item) => !!r.remoteSnapshot && !!r.asaasPaymentId && r.type !== 'UNKNOWN_STATUS';
 
 /** Conferência com o provedor: execuções, divergências e as notificações de pagamento (webhooks). */
 export function ReconciliationTab() {
@@ -447,18 +459,17 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
               key: 'ref',
               header: 'Fatura / código no provedor',
               width: COLUMN_WIDTH.code,
-              render: (r) => (
-                <div>
-                  {r.localRef && r.localRef.startsWith('c') ? (
-                    <Link to={invoicePath(r.localRef)}>{r.localRef}</Link>
-                  ) : (
-                    (r.localRef ?? '—')
-                  )}
+              render: (r) => {
+                const path = localPath(r, perms.canClients);
+                return (
                   <div>
-                    <code>{r.asaasPaymentId ?? ''}</code>
+                    {path ? <Link to={path}>{r.localRef}</Link> : (r.localRef ?? '—')}
+                    <div>
+                      <code>{r.asaasPaymentId ?? ''}</code>
+                    </div>
                   </div>
-                </div>
-              ),
+                );
+              },
             },
             { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
             {
@@ -491,7 +502,7 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
           actions={(r) =>
             perms.canBilling && r.status === 'OPEN' ? (
               <div className="row flex-nowrap">
-                {r.remoteSnapshot && (
+                {canApply(r) && (
                   <Button
                     size="sm"
                     variant="outline"
