@@ -267,10 +267,13 @@ const APP = {
 // Só no app, no lugar do desenho do pacote, já na grade de 16: o "+" de braços com 2,6, mais grossos que os 1,7 do pacote
 // (01/01/2027, pedido do dono). O do chat do WhatsApp, na grade de 24, fica em modules/whatsapp/icons.ts. E a Assinatura digital: a
 // marca do ODSign cheia, como os demais ícones (02/01/2027, pedido do dono), com as proporções de modules/odsign/OdsignSymbol.tsx.
+// E o WhatsApp: a marca vazada num círculo cheio (02/01/2027, pedido do dono), igual à da caixa de entrada.
 const DRAWN = {
   odsign:
     'M1.333 1.333H8a6.667 6.667 0 1 1 -6.667 6.667zM4.667 8a3.333 3.333 0 1 0 6.666 0a3.333 3.333 0 1 0 -6.666 0z',
   plus: 'M6.7 2h2.6v4.7H14v2.6H9.3V14H6.7V9.3H2V6.7h4.7z',
+  whatsapp:
+    'M8 1.333a6.667 6.667 0 1 1 0 13.333 6.667 6.667 0 0 1 0-13.333zM6.033 11.507A4.2 4.2 0 1 0 4.493 9.967L3.8 12.2zM5.187 9.567A3.4 3.4 0 1 1 6.433 10.813L4.833 11.167zM10.06 8.713c-.107-.047-.62-.307-.72-.34c-.093-.033-.167-.053-.233 .053c-.073 .107-.273 .34-.333 .413c-.06 .067-.127 .08-.227 .027c-.107-.053-.447-.167-.847-.52c-.313-.28-.52-.627-.587-.727c-.06-.107-.007-.167 .047-.22c.047-.047 .107-.12 .16-.18c.053-.06 .067-.107 .107-.18c.033-.067 .013-.127-.013-.18c-.027-.053-.233-.573-.32-.78c-.087-.207-.173-.18-.24-.18c-.06-.007-.127-.007-.2-.007c-.067 0-.18 .027-.28 .133c-.093 .107-.367 .36-.367 .873c0 .52 .38 1.02 .427 1.087c.053 .073 .74 1.133 1.793 1.587c.253 .107 .447 .173 .6 .22c.253 .08 .48 .073 .66 .047c.207-.033 .627-.253 .713-.5c.087-.247 .087-.46 .06-.5c-.027-.047-.1-.073-.2-.127z',
 };
 
 const [pack, material] = process.argv.slice(2);

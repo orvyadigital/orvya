@@ -1393,7 +1393,7 @@ html:has(
     height: 20px;
   }
 }
-/* A caixa do ícone é a mesma, mas cada desenho a ocupa de um jeito (o do WhatsApp, inteira; o de gerar documento, pouco mais da
+/* A caixa do ícone é a mesma, mas cada desenho a ocupa de um jeito (o do olho, quase inteira; o de gerar documento, pouco mais da
    metade). A escala leva todos a uns 14 px à vista. */
 :root[data-shell='app']
   :is(
@@ -1439,7 +1439,7 @@ html:has(
     > svg {
     scale: 0.94;
   }
-  .app-icon:is([data-symbol='whatsapp'], [data-symbol='eye']) > svg {
+  .app-icon[data-symbol='eye'] > svg {
     scale: 0.88;
   }
   .app-icon[data-symbol='file-edit'] > svg {

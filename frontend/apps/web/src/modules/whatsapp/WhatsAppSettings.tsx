@@ -271,8 +271,7 @@ function ConnectionCard({
                   className="text-foreground!"
                   onClick={() => setTemplates(true)}
                 >
-                  {/* O logo ocupa a caixa inteira; os ícones de traço ao lado, 20 das 22 partes dela. */}
-                  <Icon name="whatsapp" className="scale-[0.91]" />
+                  <Icon name="whatsapp" />
                 </CircleIconButton>
               )}
               <CircleIconButton
