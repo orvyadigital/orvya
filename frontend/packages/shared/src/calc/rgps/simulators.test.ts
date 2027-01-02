@@ -154,4 +154,44 @@ describe('Simulador RMA', () => {
       ),
     ).toMatchObject({ ok: false });
   });
+
+  it('sem reajuste no período, a renda também respeita o piso e o teto', () => {
+    // O mínimo subiu em 05/2023, fora do reajuste.
+    const raised = { ...limits[0], competencia: '2023-05', salarioMinimo: 1320 };
+    const project = (rmi: string, until: string, floor = true) => {
+      const input = { dib: '2023-02-01', rmi, until, floor, ceiling: true };
+      const r = projectRma(input, readjustments, [...limits, raised]);
+      return r.ok && [r.rma, ...r.rows.map((row) => [row.competencia, row.rate, row.before, row.note])];
+    };
+    const toFloor = 'elevada ao salário mínimo';
+    expect(project('1302.00', '2023-04')).toEqual(['1302.00']);
+    expect(project('1302.00', '2023-06')).toEqual(['1320.00', ['2023-06', '0', '1302.00', toFloor]]);
+    expect(project('1302.00', '2023-06', false)).toEqual(['1302.00']);
+    expect(project('1000.00', '2023-04')).toEqual(['1302.00', ['2023-02', '0', '1000.00', toFloor]]);
+    expect(project('9000.00', '2023-12')).toEqual([
+      '7507.49',
+      ['2023-02', '0', '9000.00', 'limitada ao teto'],
+    ]);
+  });
+
+  it('o mínimo que sobe fora do reajuste não entra na base do reajuste seguinte', () => {
+    const limit = (competencia: string, salarioMinimo: number, teto: number) => ({
+      competencia,
+      salarioMinimo,
+      tetoContribuicao: teto,
+      maiorTetoBeneficio: teto,
+    });
+    const project = (until: string) =>
+      projectRma(
+        { dib: '2020-01-10', rmi: '1039.00', until, floor: true, ceiling: true },
+        [
+          { competencia: '2020-01', dataBase: null, integral: 0.0448, proporcional: 0.0545 },
+          { competencia: '2021-01', dataBase: null, integral: 0.0545, proporcional: 0.0545 },
+        ],
+        [limit('2020-01', 1039, 6101.06), limit('2020-02', 1045, 6101.06), limit('2021-01', 1100, 6433.57)],
+      );
+    expect(project('2020-06')).toMatchObject({ rma: '1045.00' });
+    // 1.039 × 1,0545 = 1.095,63, elevada a 1.100; sobre 1.045 passaria do mínimo.
+    expect(project('2021-01')).toMatchObject({ rma: '1100.00', rows: [{ before: '1039.00' }] });
+  });
 });

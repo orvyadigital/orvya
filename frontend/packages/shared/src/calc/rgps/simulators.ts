@@ -212,8 +212,9 @@ const money = (v: Decimal) => v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
 /**
  * Evolução da renda pelos reajustes anuais: no primeiro reajuste depois da DIB, o índice proporcional do mês da DIB;
- * nos seguintes, o integral; com piso (salário mínimo) e teto (maior teto de benefício) de cada competência. Só para
- * DIB a partir de 07/1994 (Plano Real), sem a reposição do teto (IRT) nem as revisões.
+ * nos seguintes, o integral; com piso (salário mínimo) e teto (maior teto de benefício) na DIB, em cada reajuste e na
+ * competência pedida. O mínimo que sobe fora do reajuste (02/2020, 05/2023) não entra na base do reajuste seguinte. Só
+ * para DIB a partir de 07/1994 (Plano Real), sem a reposição do teto (IRT) nem as revisões.
  */
 export function projectRma(input: RmaInput, readjustments: ReadjustmentRow[], limits: LimitRow[]): RmaResult {
   if (!isValidLocalDate(input.dib)) return { ok: false, error: 'Informe a DIB.' };
@@ -236,7 +237,31 @@ export function projectRma(input: RmaInput, readjustments: ReadjustmentRow[], li
   const byYm = new Map(readjustments.map((r) => [r.competencia, r]));
   const limitByYm = [...limits].sort((a, b) => a.competencia.localeCompare(b.competencia));
   const limitAt = (ym: string) => [...limitByYm].reverse().find((l) => l.competencia <= ym) ?? null;
+  const limited = (income: Decimal, ym: string): [Decimal, string | null] => {
+    const limit = limitAt(ym);
+    if (limit && input.floor && income.lt(limit.salarioMinimo))
+      return [money(new Decimal(limit.salarioMinimo)), 'elevada ao salário mínimo'];
+    if (limit && input.ceiling && income.gt(limit.maiorTetoBeneficio))
+      return [money(new Decimal(limit.maiorTetoBeneficio)), 'limitada ao teto'];
+    return [income, null];
+  };
   const rows: RmaRow[] = [];
+  /** Piso e teto sem reajuste na competência. */
+  const applyLimits = (ym: string) => {
+    const [after, note] = limited(value, ym);
+    if (!note) return;
+    rows.push({
+      competencia: ym,
+      rate: '0',
+      proportional: false,
+      before: value.toFixed(2),
+      after: after.toFixed(2),
+      note,
+      source: null,
+    });
+    value = after;
+  };
+  applyLimits(dibYm);
   let first = true;
   for (const r of [...readjustments]
     .filter((x) => x.integral !== null && x.competencia > dibYm && x.competencia <= until)
@@ -244,29 +269,21 @@ export function projectRma(input: RmaInput, readjustments: ReadjustmentRow[], li
     const proportional = first ? (byYm.get(dibYm)?.proporcional ?? null) : null;
     const rate = new Decimal(proportional ?? r.integral ?? 0);
     const before = value;
-    let after = money(before.times(rate.plus(1)));
-    let note: string | null =
+    const [after, limitNote] = limited(money(before.times(rate.plus(1))), r.competencia);
+    const note =
       first && proportional !== null ? `Proporcional à DIB em ${dibYm.split('-').reverse().join('/')}` : null;
-    const limit = limitAt(r.competencia);
-    if (limit && input.floor && after.lt(limit.salarioMinimo)) {
-      after = money(new Decimal(limit.salarioMinimo));
-      note = [note, 'elevada ao salário mínimo'].filter(Boolean).join('; ');
-    }
-    if (limit && input.ceiling && after.gt(limit.maiorTetoBeneficio)) {
-      after = money(new Decimal(limit.maiorTetoBeneficio));
-      note = [note, 'limitada ao teto'].filter(Boolean).join('; ');
-    }
     rows.push({
       competencia: r.competencia,
       rate: rate.times(100).toDecimalPlaces(4).toString(),
       proportional: proportional !== null,
       before: before.toFixed(2),
       after: after.toFixed(2),
-      note,
+      note: [note, limitNote].filter(Boolean).join('; ') || null,
       source: r.fonte ?? null,
     });
     value = after;
     first = false;
   }
+  applyLimits(until);
   return { ok: true, rows, rma: value.toFixed(2), until };
 }
