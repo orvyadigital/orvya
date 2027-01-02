@@ -35,6 +35,7 @@ import {
   nextHalfHour,
   payloadOf,
   problemsOf,
+  recurrenceChanged,
   storedValues,
   takesContact,
   withHearing,
@@ -50,7 +51,7 @@ import {
 } from './FormFields';
 import { useActivityDraft } from './openActivityForm';
 import { activityKey, useActivityTitles, useTaskLists } from './queries';
-import { endingOf, inSeries, nounOf } from './rules';
+import { endingOf, inSeries, keptLabel, nounOf } from './rules';
 import { TitleField } from './TitleField';
 import type { ActivityDetail } from './types';
 import { useNewActivity } from './useNewActivity';
@@ -58,12 +59,14 @@ import { useNewActivity } from './useNewActivity';
 const CONTACTS = suggest('contact');
 
 /** Alcance da edição de uma série; `null` quando a pessoa desiste, e o formulário continua como estava. */
-const askScope = () =>
-  ask({
+const askScope = (seriesOnly: boolean) =>
+  ask<'this' | 'following'>({
     title: 'Editar evento que se repete',
-    message: 'Aplicar as alterações só a esta ocorrência ou também às próximas?',
+    message: seriesOnly
+      ? 'A repetição vale para a série: as alterações serão aplicadas a esta ocorrência e às próximas.'
+      : 'Aplicar as alterações só a esta ocorrência ou também às próximas?',
     answers: [
-      { value: 'this', label: 'Somente esta' },
+      ...(seriesOnly ? [] : [{ value: 'this' as const, label: 'Somente esta' }]),
       { value: 'following', label: 'Esta e as próximas' },
     ],
   });
@@ -156,7 +159,8 @@ export function ActivityForm({
       // Sem mudança não há o que gravar, a não ser a ligação com o andamento do tribunal que sugeriu a audiência.
       if (!Object.keys(changes).length && !draft.movementId) return true;
       if (inSeries(base)) {
-        const chosen = await askScope();
+        // Outra repetição vale para a série; a ocorrência sozinha só pode sair dela.
+        const chosen = await askScope(!!values.recurrenceRule && recurrenceChanged(values, base));
         if (!chosen) return false;
         scope = chosen;
       }
@@ -172,6 +176,8 @@ export function ActivityForm({
             { query: { scope }, headers: { 'If-Match': String(version) } },
           );
           toast.success(`${capitalize(nounOf(type))} atualizad${endingOf(type)}.`);
+          const kept = saved.following?.kept ?? 0;
+          if (kept) toast.info(keptLabel(kept));
           finish(saved);
         } catch (error) {
           if (!(error instanceof ApiError) || error.code !== 'VERSION_CONFLICT') throw error;

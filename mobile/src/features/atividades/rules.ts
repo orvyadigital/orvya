@@ -152,3 +152,9 @@ export const isOnline = (modality: Activity['modality'] | '') =>
 /** Faz parte de um evento que se repete. */
 export const inSeries = (activity: Pick<Activity, 'recurrenceRule' | 'recurrenceParentId'>) =>
   !!(activity.recurrenceParentId || activity.recurrenceRule);
+
+/** As que "Esta e as próximas" não alcançou. */
+export const keptLabel = (kept: number) =>
+  kept === 1
+    ? 'Uma das próximas ocorrências ficou como estava, por ser de outra pessoa ou de outro processo.'
+    : `${kept} das próximas ocorrências ficaram como estavam, por serem de outra pessoa ou de outro processo.`;

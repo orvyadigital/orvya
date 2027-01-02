@@ -224,6 +224,10 @@ export function changedFields(before: ActivityPayload, after: ActivityPayload): 
   return Object.fromEntries(keys.map((key) => [key, after[key]]));
 }
 
+/** A pessoa mexeu na repetição: escolheu outra regra, outro fim ou "Não repetir". */
+export const recurrenceChanged = (values: ActivityValues, existing: ActivityDetail) =>
+  values.recurrenceRule !== existing.recurrenceRule || values.recurrenceUntil !== existing.recurrenceUntil;
+
 /** Campo da tela que mostra o erro de cada campo da API. */
 const FIELD_OF: Record<string, keyof ActivityValues> = {
   title: 'titleItemId',

@@ -110,6 +110,8 @@ export interface ActivityDetail extends Omit<Activity, 'matter'> {
   /** Status do quadro, criado pelo escritório. Um registro não tem. */
   stage?: Stage | null;
   seriesId: string | null;
+  /** Só na resposta de "Esta e as próximas"; `kept` são as que ficaram como estavam. */
+  following?: { changed: number; removed: number; created: number; kept: number };
 }
 
 export interface TaskList {

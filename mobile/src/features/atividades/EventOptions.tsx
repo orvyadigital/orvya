@@ -92,7 +92,7 @@ function RecurrenceSheet({
       title="Repetição do evento"
       description={
         started
-          ? 'As datas que já estão na agenda não mudam.'
+          ? 'As próximas datas em aberto serão refeitas com a nova repetição.'
           : 'As próximas datas aparecem na agenda até 90 dias à frente.'
       }
       footer={

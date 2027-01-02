@@ -616,6 +616,51 @@ describe('edição', () => {
     });
   });
 
+  test('a nova repetição vale para a série: não oferece "Somente esta" e diz o que ficou como estava', async () => {
+    const asked: [string | undefined, (string | undefined)[]][] = [];
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, message, buttons = []) => {
+      asked.push([message, buttons.map(({ text }) => text)]);
+      buttons.find(({ text }) => text === 'Esta e as próximas')?.onPress?.();
+    });
+    await edit(detail(event({ id: 'a1', recurrenceRule: 'WEEKLY' })), {
+      'PUT /activities/a1': detail(event({ id: 'a1', recurrenceRule: 'BIWEEKLY' }), {
+        following: { changed: 0, removed: 9, created: 5, kept: 2 },
+      }),
+    });
+    await press('Repetição');
+    expect(
+      await screen.findByText('As próximas datas em aberto serão refeitas com a nova repetição.'),
+    ).toBeTruthy();
+    await fireEvent.press(await screen.findByRole('radio', { name: 'A cada 2 semanas' }));
+    await press('Aplicar');
+    await press('Salvar');
+    await leftForm();
+    expect(asked).toEqual([
+      [
+        'A repetição vale para a série: as alterações serão aplicadas a esta ocorrência e às próximas.',
+        ['Esta e as próximas', 'Cancelar'],
+      ],
+    ]);
+    expect(sent('PUT /activities/a1').query.get('scope')).toBe('following');
+    expect(sent('PUT /activities/a1').body).toEqual({ recurrenceRule: 'BIWEEKLY', recurrenceUntil: null });
+    expect(await screen.findByText(/^2 das próximas ocorrências ficaram como estavam/)).toBeTruthy();
+  });
+
+  test('parar de repetir ainda pode valer só para esta ocorrência', async () => {
+    const asked = alertAnswers('Somente esta');
+    const series = event({ id: 'a1', recurrenceRule: 'WEEKLY' });
+    await edit(detail(series), { 'PUT /activities/a1': detail(event({ id: 'a1' })) });
+    await press('Repetição');
+    await press('Não repetir');
+    await press('Salvar');
+    await leftForm();
+    expect(asked).toEqual([
+      'Editar evento que se repete Aplicar as alterações só a esta ocorrência ou também às próximas?',
+    ]);
+    expect(sent('PUT /activities/a1').query.get('scope')).toBe('this');
+    expect(sent('PUT /activities/a1').body).toEqual({ recurrenceRule: null, recurrenceUntil: null });
+  });
+
   test('desistir da pergunta deixa o formulário como estava, sem gravar', async () => {
     alertAnswers('Cancelar');
     await edit(detail(event({ id: 'a1', recurrenceRule: 'WEEKLY' })));

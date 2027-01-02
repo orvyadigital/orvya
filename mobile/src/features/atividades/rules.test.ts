@@ -7,6 +7,7 @@ import {
   alertLabel,
   completionLabel,
   dayLabel,
+  keptLabel,
   matterLine,
   placeLabel,
   resultOf,
@@ -134,6 +135,15 @@ describe('textos', () => {
     expect(alertLabel(2, 'HOURS')).toBe('2 horas antes');
     expect(alertLabel(1, 'DAYS')).toBe('1 dia antes');
     expect(alertLabel(null, null)).toBe('Sem aviso');
+  });
+
+  it('conta as ocorrências que ficaram como estavam', () => {
+    expect(keptLabel(1)).toBe(
+      'Uma das próximas ocorrências ficou como estava, por ser de outra pessoa ou de outro processo.',
+    );
+    expect(keptLabel(2)).toBe(
+      '2 das próximas ocorrências ficaram como estavam, por serem de outra pessoa ou de outro processo.',
+    );
   });
 
   it('junta local e modalidade, número e juízo', () => {
