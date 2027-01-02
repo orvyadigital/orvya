@@ -17,10 +17,24 @@ import { DOCUMENT_VARIABLE_NAMES, isCustomVariableName, LOGO_VARIABLE } from '@o
 export const DOCX_READ_ERROR_MESSAGE =
   "Não foi possível ler este arquivo .docx.";
 
-/** O arquivo não é um .docx válido (zip corrompido ou sem `word/document.xml`). */
+/** O que o arquivo não pode ter e o que a pessoa faz para ele ser aceito. */
+const REFUSED = {
+  link: (address: string) =>
+    `O arquivo tem um link que não é de site, e-mail ou telefone: ${address}. Tire esse link no Word e envie o arquivo de novo.`,
+  image:
+    "O arquivo usa uma imagem que está fora dele. No Word, insira a imagem no próprio documento e envie o arquivo de novo.",
+  external:
+    "O arquivo está ligado a outro arquivo, como a lista de uma mala direta. Desfaça essa ligação no Word e envie o arquivo de novo.",
+  object:
+    "O arquivo tem macro ou objeto incorporado, como planilha ou gráfico editável. Tire a macro, troque o objeto por uma imagem e envie o arquivo de novo.",
+  field:
+    "O arquivo tem um campo do Word que busca conteúdo em outro arquivo. Troque o campo pelo texto ou pela imagem e envie o arquivo de novo.",
+};
+
+/** O arquivo não é um .docx válido (zip corrompido ou sem `word/document.xml`) ou tem algo de `REFUSED`. */
 export class DocxReadError extends Error {
-  constructor() {
-    super(DOCX_READ_ERROR_MESSAGE);
+  constructor(message = DOCX_READ_ERROR_MESSAGE) {
+    super(message);
     this.name = "DocxReadError";
   }
 }
@@ -152,7 +166,7 @@ function assertSafeZip(zip: PizZip): void {
   }
 }
 
-function openZip(buffer: Buffer): PizZip {
+function openZip(buffer: Buffer): { zip: PizZip; changed: boolean } {
   let zip: PizZip;
   try {
     zip = new PizZip(buffer);
@@ -161,14 +175,21 @@ function openZip(buffer: Buffer): PizZip {
   }
   assertSafeZip(zip);
   assertWordPackage(zip);
+  const changed = dropAttachedTemplate(zip);
   assertPassivePackage(zip);
   if (!zip.file("word/document.xml")) throw new DocxReadError();
-  return zip;
+  return { zip, changed };
 }
 
-/** Validate a document before conversion without interpreting its text as template variables. */
-export function assertPassiveDocx(buffer: Buffer): void {
-  openZip(buffer);
+/**
+ * Validate a document before conversion without interpreting its text as template variables. Devolve o
+ * arquivo que pode ser convertido: o próprio ou, se ele citava um modelo .dotx, a cópia sem essa ligação.
+ */
+export function passiveDocx(buffer: Buffer): Buffer {
+  const { zip, changed } = openZip(buffer);
+  return changed
+    ? zip.generate({ type: "nodebuffer", compression: "DEFLATE" })
+    : buffer;
 }
 
 /**
@@ -181,7 +202,7 @@ function compileTemplate(buffer: Buffer): {
   variables: string[];
   custom: string[];
 } {
-  const zip = openZip(buffer);
+  const { zip } = openZip(buffer);
   const placeholders: Part[] = [];
   let doc: Docxtemplater<PizZip>;
   try {
@@ -459,6 +480,36 @@ function assertWordPackage(zip: PizZip): void {
   throw new DocxReadError();
 }
 
+/**
+ * O Word anota no arquivo o modelo .dotx de que ele nasceu, pelo caminho no computador da pessoa. O texto não
+ * depende dele: a relação sai, e com ela a referência nas configurações, porque uma sem a outra faz o Word
+ * acusar o arquivo. Ligação escrita de outro jeito ou em outra parte continua e é recusada adiante.
+ */
+function dropAttachedTemplate(zip: PizZip): boolean {
+  let dropped = false;
+  for (const rels of zip.file(/(?:^|\/)_rels\/settings\.xml\.rels$/)) {
+    const relations = rels.asText();
+    const kept = relations.replace(
+      /<Relationship\b[^>]*\/attachedTemplate"[^>]*(?:\/>|>\s*<\/Relationship>)/g,
+      "",
+    );
+    if (kept === relations) continue;
+    zip.file(rels.name, kept);
+    const part = rels.name.replace("_rels/", "").replace(/\.rels$/, "");
+    const settings = zip.file(part)?.asText();
+    if (settings)
+      zip.file(
+        part,
+        settings.replace(
+          /<(\w+:)?attachedTemplate\b[^>]*(?:\/>|>\s*<\/\1attachedTemplate>)/g,
+          "",
+        ),
+      );
+    dropped = true;
+  }
+  return dropped;
+}
+
 /** Partes do pacote alcançadas por relações internas, com o caminho resolvido a partir do `.rels`. */
 function relationshipTargets(zip: PizZip): Set<string> {
   const targets = new Set<string>();
@@ -520,9 +571,11 @@ function xmlPartNames(zip: PizZip): Set<string> {
  */
 const UNSAFE_FIELD =
   /\b(?:INCLUDETEXT|INCLUDEPICTURE|INCLUDE|IMPORT|DDEAUTO|DDE|LINK|DATABASE)\b/i;
+/** Campo de link: o endereço é só texto, e palavras como "/link/" ou "/import/" nele não buscam nada. */
+const HYPERLINK_FIELD = /^\s*HYPERLINK\b/i;
 
 /**
- * Instrução de cada campo do documento, montada na ordem dos `w:instrText` entre o `fldChar`
+ * Instrução de cada campo a conferir, montada na ordem dos `w:instrText` entre o `fldChar`
  * "begin" e o "separate"/"end" do próprio campo (campos aninhados à parte), mais as de
  * `fldSimple`. Antes, as instruções de todos os campos eram coladas sem separador: um campo
  * `PAGE` seguido de `INCLUDEPICTURE "\\host\x"` virava `PAGEINCLUDEPICTURE`, que escapava da
@@ -553,8 +606,12 @@ function fieldInstructions(
       done.push(attributeByLocalName(node, "instr"));
     }
   }
-  // Campos sem "end" e trechos fora de campo também são conferidos.
-  return [...done, ...open.map((field) => field.text), loose];
+  // Campos sem "end" e trechos fora de campo também são conferidos, e inteiros.
+  return [
+    ...done.filter((instruction) => !HYPERLINK_FIELD.test(instruction)),
+    ...open.map((field) => field.text),
+    loose,
+  ];
 }
 
 type AttributeOwner = {
@@ -588,10 +645,11 @@ function assertPassivePackage(zip: PizZip): void {
     if (
       name.startsWith("/") ||
       name.includes("\\") ||
-      name.split("/").includes("..") ||
-      /(?:vbaProject|activeX|embeddings|customUI|altChunk)/i.test(name)
+      name.split("/").includes("..")
     )
       throw new DocxReadError();
+    if (/(?:vbaProject|activeX|embeddings|customUI|altChunk)/i.test(name))
+      throw new DocxReadError(REFUSED.object);
     if (entry.dir) continue;
     // Partes XML pelo nome ou pelo `[Content_Types].xml`: análise completa abaixo.
     if (!/\.(?:xml|rels)$/i.test(name) && !xmlParts.has(name)) {
@@ -603,11 +661,9 @@ function assertPassivePackage(zip: PizZip): void {
         throw new DocxReadError();
       if (/^\uFEFF?\s*</.test(head.toString("utf8"))) {
         const text = entry.asText();
-        if (
-          /<!DOCTYPE|<!ENTITY/i.test(text) ||
-          /macroEnabled|vbaProject|oleObject|activeX/i.test(text)
-        )
-          throw new DocxReadError();
+        if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new DocxReadError();
+        if (/macroEnabled|vbaProject|oleObject|activeX/i.test(text))
+          throw new DocxReadError(REFUSED.object);
         // Fora do `[Content_Types].xml`, mas alcançada por relação: vale a análise completa, salvo
         // se não for XML bem formado (o VML antigo não é, e o conversor também não a leria como XML).
         if (reached.has(name)) {
@@ -626,8 +682,22 @@ function assertPassivePackage(zip: PizZip): void {
     if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new DocxReadError();
     const document = parseXml(xml);
     if (/macroEnabled|vbaProject|oleObject|activeX/i.test(xml))
-      throw new DocxReadError();
+      throw new DocxReadError(REFUSED.object);
     assertPassivePart(document);
+  }
+}
+
+const HYPERLINK_TYPE =
+  /^(?:http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships|http:\/\/purl\.oclc\.org\/ooxml\/officeDocument\/relationships)\/hyperlink$/;
+
+/** Endereço que só se abre com o clique da pessoa: a conversão não busca site, e-mail nem telefone. */
+function isPassiveAddress(target: string): boolean {
+  try {
+    return ["http:", "https:", "mailto:", "tel:"].includes(
+      new URL(target).protocol,
+    );
+  } catch {
+    return false;
   }
 }
 
@@ -640,27 +710,26 @@ function assertPassivePart(document: ReturnType<typeof parseXml>): void {
     const target = rel.getAttribute("Target") ?? "";
     const external =
       (rel.getAttribute("TargetMode") ?? "").toLowerCase() === "external";
-    if (
-      /\/(?:oleObject|package|control|attachedTemplate|aFChunk)$/i.test(type)
-    )
-      throw new DocxReadError();
+    if (/\/(?:oleObject|package|control|aFChunk)$/i.test(type))
+      throw new DocxReadError(REFUSED.object);
+    if (/\/attachedTemplate$/i.test(type))
+      throw new DocxReadError(REFUSED.external);
     if (external) {
-      if (
-        !/^(?:http:\/\/schemas\.openxmlformats\.org\/officeDocument\/2006\/relationships|http:\/\/purl\.oclc\.org\/ooxml\/officeDocument\/relationships)\/hyperlink$/.test(
-          type,
-        )
-      )
-        throw new DocxReadError();
-      try {
-        if (!["http:", "https:"].includes(new URL(target).protocol))
-          throw new DocxReadError();
-      } catch {
-        throw new DocxReadError();
-      }
+      if (!HYPERLINK_TYPE.test(type))
+        throw new DocxReadError(
+          /\/image$/i.test(type) ? REFUSED.image : REFUSED.external,
+        );
+      if (!isPassiveAddress(target))
+        throw new DocxReadError(
+          REFUSED.link(
+            target.length > 80 ? `${target.slice(0, 80)}…` : target,
+          ),
+        );
     } else if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(target))
-      throw new DocxReadError();
+      throw new DocxReadError(REFUSED.external);
   }
   for (const instruction of fieldInstructions(document))
-    if (UNSAFE_FIELD.test(instruction)) throw new DocxReadError();
+    if (UNSAFE_FIELD.test(instruction))
+      throw new DocxReadError(REFUSED.field);
 }
 

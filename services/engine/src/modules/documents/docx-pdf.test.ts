@@ -2,6 +2,7 @@ import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Document, Packer, Paragraph } from 'docx';
+import PizZip from 'pizzip';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { docxToPdf } from './docx-pdf';
 
@@ -9,9 +10,9 @@ let dir: string;
 const saved = { LIBREOFFICE_PATH: process.env.LIBREOFFICE_PATH, ENCRYPTION_KEY: process.env.ENCRYPTION_KEY };
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'orvya-conversor-'));
-  // Conversor falso: devolve no "PDF" o ambiente que recebeu.
+  // Conversor falso: devolve no "PDF" o ambiente e o arquivo que recebeu.
   const fake = join(dir, 'libreoffice');
-  await writeFile(fake, '#!/bin/sh\nfor last; do :; done\n{ printf "%%PDF-1.7\\n"; env; } > "$(dirname "$last")/document.pdf"\n');
+  await writeFile(fake, '#!/bin/sh\nfor last; do :; done\n{ printf "%%PDF-1.7\\n"; env; cat "$last"; } > "$(dirname "$last")/document.pdf"\n');
   await chmod(fake, 0o755);
   process.env.LIBREOFFICE_PATH = fake;
   process.env.ENCRYPTION_KEY = 'segredo-que-nao-pode-sair';
@@ -29,4 +30,15 @@ it('não entrega ao conversor o ambiente da API', async () => {
   expect(env).not.toContain('segredo-que-nao-pode-sair');
   expect(env).not.toContain('ENCRYPTION_KEY');
   expect(env).not.toContain('DATABASE_URL');
+});
+
+it('converte o arquivo já sem a ligação com o modelo .dotx', async () => {
+  const zip = new PizZip(await Packer.toBuffer(new Document({ sections: [{ children: [new Paragraph('Contrato')] }] })));
+  const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+  zip.file('word/settings.xml', `<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="${office}"><w:attachedTemplate r:id="rId1"/></w:settings>`);
+  zip.file('word/_rels/settings.xml.rels', `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${office}/attachedTemplate" Target="file:///C:/Modelos/Timbrado.dotx" TargetMode="External"/></Relationships>`);
+  // Sem compressão, o caminho apareceria inteiro no que o conversor recebe.
+  const received = (await docxToPdf(zip.generate({ type: 'nodebuffer', compression: 'STORE' }))).toString('latin1');
+  expect(received).toContain('word/document.xml');
+  expect(received).not.toContain('Timbrado.dotx');
 });

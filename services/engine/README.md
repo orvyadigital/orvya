@@ -67,13 +67,15 @@ Corpo: `{ sheet, user }`. `user` é o nome em "Gerado por". `sheet` é o `Sheet`
 
 | Rota | Corpo | Resposta | Erros |
 | --- | --- | --- | --- |
-| `POST /v1/documents/docx/inspect` | `{ fileBase64 }` | `{ variables: string[], custom: string[] }` | 422 `VALIDATION_ERROR` em `file` com a mensagem do original (arquivo ilegível ou variável inválida) |
+| `POST /v1/documents/docx/inspect` | `{ fileBase64 }` | `{ variables: string[], custom: string[] }` | 422 `VALIDATION_ERROR` em `file` com o motivo: arquivo ilegível, variável inválida ou o que é preciso tirar do arquivo |
 | `POST /v1/documents/docx/fill` | `{ templateBase64, values: { nome: valor }, logo?: { base64, extension: 'png'\|'jpeg'\|'gif' } }` | DOCX (`application/vnd.openxmlformats-officedocument.wordprocessingml.document`) | 422 `INVALID_TEMPLATE` |
 | `POST /v1/documents/docx/pdf` | `{ fileBase64 }` | `application/pdf` (LibreOffice) | 422 `INVALID_DOCUMENT`, `PDF_UNAVAILABLE`, `PDF_CONVERSION_FAILED`; 429 `RATE_LIMITED` (duas conversões em andamento) |
 | `POST /v1/documents/capabilities` | `{}` | `{ pdf: boolean }` | |
 | `POST /v1/documents/html/pdf` | `{ html, title }` (HTML já sanitizado) | `application/pdf` | |
 | `POST /v1/documents/html/docx` | `{ html, title }` | DOCX | |
 | `POST /v1/documents/piece` | `{ templateBase64?, values, logo?, markup, office: { name, city, dateLong, footer, signers } }`: peça do Assistente no timbrado do escritório | `{ docxBase64, warnings }` | 422 `INVALID_TEMPLATE` |
+
+O .docx não pode buscar nada fora dele. Passam os links de site, e-mail e telefone; a ligação com o modelo .dotx de que o arquivo nasceu é descartada ao preencher e ao converter. Macro, objeto incorporado, imagem externa e campo que lê outro arquivo são recusados, e a mensagem diz o que a pessoa precisa tirar.
 
 ## PDFs simples
 
