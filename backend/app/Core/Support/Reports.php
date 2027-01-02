@@ -70,7 +70,7 @@ final class Reports
     public static function htmlToText(?string $html): string
     {
         $text = preg_replace('/<br\s*\/?>/i', "\n", $html ?? '');
-        $text = preg_replace('/<\/p>/i', "\n", $text);
+        $text = preg_replace('/<\/(?:p|h[1-6])>/i', "\n", $text);
         $text = preg_replace('/<[^>]+>/', '', $text);
 
         return trim(str_replace(['&nbsp;', '&amp;', '&lt;', '&gt;'], [' ', '&', '<', '>'], $text));

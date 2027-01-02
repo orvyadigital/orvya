@@ -9,6 +9,7 @@ use App\Core\Shared\Matters;
 use App\Core\Shared\Money;
 use App\Core\Shared\Validators;
 use App\Core\Support\Js;
+use App\Core\Support\Reports;
 use App\Models\Consultation;
 use App\Models\ConsultationNote;
 use App\Models\Contact;
@@ -207,7 +208,7 @@ final class DocxValues
             $set([
                 'Assunto_atendimento' => $consultation->subject,
                 'Pessoas_atendidas' => self::names($people),
-                'Primeiro_registro_atendimento' => $note === null ? '' : preg_replace('/<[^>]*>/', '', $note),
+                'Primeiro_registro_atendimento' => Reports::htmlToText($note),
             ]);
         }
 

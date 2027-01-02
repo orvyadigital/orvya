@@ -361,7 +361,7 @@ class DocumentsDocxTest extends TestCase
             MatterParty::admin()->create(['tenantId' => $tenantId, 'matterId' => $matter->id, 'contactId' => $contact->id, 'roleId' => $role($name), 'isClient' => $contact->id === $company->id]);
         }
         $consultation = Consultation::admin()->create(['tenantId' => $tenantId, 'subject' => 'Consulta inicial', 'clientIds' => [$company->id, $third->id], 'responsibleId' => $user->id, 'createdById' => $user->id]);
-        ConsultationNote::admin()->create(['tenantId' => $tenantId, 'consultationId' => $consultation->id, 'contentHtml' => '<p>Primeiro <strong>relato</strong></p>', 'authorId' => $user->id]);
+        ConsultationNote::admin()->create(['tenantId' => $tenantId, 'consultationId' => $consultation->id, 'contentHtml' => '<h2>Resumo</h2><p>Cliente da Silva &amp; Souza.</p><ul><li><p>Pediu <strong>revisão</strong></p></li></ul>', 'authorId' => $user->id]);
         $template = $c->upload('/document-templates/docx', 'file', self::docx(self::TEXT), 'acordo.docx', self::FIELDS)->json('id');
 
         $input = ['templateId' => $template, 'title' => '${Numero_processo} - ${Nome_pessoa}', 'contactId' => $company->id, 'matterId' => $matter->id, 'consultationId' => $consultation->id, 'responsibleId' => $user->id];
@@ -378,7 +378,7 @@ class DocumentsDocxTest extends TestCase
             'Ficha_processo' => str_pad((string) $matter->fresh()->recordNumber, 4, '0', STR_PAD_LEFT), 'Titulo_processo' => $matter->fresh()->title, 'Tipo_processo' => 'Processo', 'Numero_processo' => '0001234-56.2026.8.26.0100', 'Juizo_processo' => '2ª Vara Cível',
             'Data_distribuicao_processo' => '04/03/2026', 'Responsavel_processo' => $user->name, 'Tribunal_processo' => '',
             'Polo_ativo' => 'Empresa Alfa e Carlos Lima', 'Polo_passivo' => 'Beta Ltda', 'Qualificacao_polo_ativo' => 'Autor e Requerente', 'Qualificacao_polo_passivo' => 'Réu', 'Terceiros_interessados' => '',
-            'Assunto_atendimento' => 'Consulta inicial', 'Pessoas_atendidas' => 'Empresa Alfa e Carlos Lima', 'Primeiro_registro_atendimento' => 'Primeiro relato',
+            'Assunto_atendimento' => 'Consulta inicial', 'Pessoas_atendidas' => 'Empresa Alfa e Carlos Lima', 'Primeiro_registro_atendimento' => "Resumo\nCliente da Silva & Souza.\nPediu revisão",
         ];
         foreach ($expected as $name => $value) {
             $this->assertSame($value, $v[$name], $name);
