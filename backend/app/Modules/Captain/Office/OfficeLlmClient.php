@@ -65,7 +65,8 @@ class OfficeLlmClient implements OfficeLlm
     /** Fim do tempo de uma resposta no site, em segundos desde o pedido: antes de o PHP-FPM encerrar o processo (310 s). */
     private const WEB_DEADLINE = 290;
 
-    private const SLOW = 'O Orvya IA demorou demais para responder. Tente de novo ou peça menos de uma vez.';
+    /** O processo tem hora para acabar? Só no site; a fila e os comandos têm o próprio limite. */
+    public static bool $web = PHP_SAPI === 'fpm-fcgi';
 
     /** @param array<string, mixed> $requestOptions opções do SDK (os testes passam um `transporter` falso) */
     public function __construct(private array $requestOptions = []) {}
@@ -492,11 +493,18 @@ class OfficeLlmClient implements OfficeLlm
         return $message;
     }
 
-    /** No site, a resposta que passa do tempo termina aqui, com o gasto registrado, e não com o processo encerrado. */
-    private static function checkTime(): void
+    /** Segundos que a resposta ainda tem. */
+    public static function timeLeft(): float
     {
-        if (PHP_SAPI === 'fpm-fcgi' && microtime(true) - (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)) > self::WEB_DEADLINE) {
-            throw new OfficeLlmException('UPSTREAM', self::SLOW, self::SLOW);
+        return self::$web ? self::WEB_DEADLINE - (microtime(true) - (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true))) : INF;
+    }
+
+    /** No site, a resposta que passa do tempo termina aqui, com o gasto registrado, e não com o processo encerrado. */
+    public static function checkTime(string $who = 'O Orvya IA'): void
+    {
+        if (self::timeLeft() <= 0) {
+            $message = "$who demorou demais para responder. Tente de novo ou peça menos de uma vez.";
+            throw new OfficeLlmException('UPSTREAM', $message, $message);
         }
     }
 

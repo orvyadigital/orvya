@@ -178,9 +178,12 @@ class ChatgptLlm
      */
     private function turn(string $token, array $body, ?callable $onEvent, string $shown, bool &$emitted, bool &$stopped): array
     {
+        OfficeLlmClient::checkTime('O ChatGPT');
+        // A espera por um trecho também acaba no prazo do site.
+        $wait = (int) max(1, min(180, OfficeLlmClient::timeLeft()));
         try {
-            $r = Http::withToken($token)->accept('text/event-stream')->connectTimeout(15)->timeout(180)
-                ->withOptions(['stream' => true, 'read_timeout' => 180, 'allow_redirects' => false])
+            $r = Http::withToken($token)->accept('text/event-stream')->connectTimeout(15)->timeout($wait)
+                ->withOptions(['stream' => true, 'read_timeout' => $wait, 'allow_redirects' => false])
                 ->post(rtrim((string) config('orvya.chatgpt.api_url'), '/').'/responses', $body);
         } catch (Throwable) {
             throw new OfficeLlmException('UPSTREAM', 'Não foi possível falar com a OpenAI.');
@@ -191,6 +194,7 @@ class ChatgptLlm
         $inputs = new ToolInputStream;
         [$content, $partial, $usage, $done, $cut] = [[], '', [], false, false];
         foreach (self::events($r) as $e) {
+            OfficeLlmClient::checkTime('O ChatGPT');
             $signal = null;
             switch ($e['type'] ?? null) {
                 case 'response.output_text.delta':

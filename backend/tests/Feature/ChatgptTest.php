@@ -13,6 +13,7 @@ use App\Modules\Captain\Chatgpt\ChatgptLlm;
 use App\Modules\Captain\Chatgpt\ChatgptPlatform;
 use App\Modules\Captain\Office\FakeOfficeLlm;
 use App\Modules\Captain\Office\OfficeLlm;
+use App\Modules\Captain\Office\OfficeLlmClient;
 use App\Modules\Captain\Office\OfficeLlmException;
 use App\Modules\Captain\Office\OfficePolicy;
 use App\Modules\Captain\Tools\ToolApprovalRequired;
@@ -283,6 +284,29 @@ class ChatgptTest extends TestCase
         $o['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'texto'])->assertOk()->assertJsonPath('text', 'Pronto.');
         $this->assertTrue(end($this->sent)->hasHeader('Authorization', 'Bearer acesso'));
         $o['client']->get('/chatgpt/status')->assertJson(['connected' => true]);
+    }
+
+    public function test_resposta_que_passa_do_tempo_do_site_termina_com_aviso_e_com_o_gasto(): void
+    {
+        $inicio = $_SERVER['REQUEST_TIME_FLOAT'];
+        OfficeLlmClient::$web = true;
+        $_SERVER['REQUEST_TIME_FLOAT'] = microtime(true);
+        $this->answers = [[200, self::toolCall('ver_agenda', '{}')], [200, self::text('Tarde demais.')]];
+        try {
+            app(ChatgptLlm::class)->run(static fn (?string $failed = null) => 'acesso', 'gpt-a', 'Instruções', [['role' => 'user', 'content' => 'Oi']],
+                [['name' => 'ver_agenda', 'description' => 'Agenda', 'schema' => []]], static function () {
+                    $_SERVER['REQUEST_TIME_FLOAT'] -= 300;
+
+                    return ['dia' => 'hoje'];
+                });
+            $this->fail('A resposta devia ter parado no prazo.');
+        } catch (OfficeLlmException $e) {
+            $this->assertSame('O ChatGPT demorou demais para responder. Tente de novo ou peça menos de uma vez.', $e->userMessage);
+            $this->assertSame([10, 1], [$e->usage['inputTokens'], count($this->answers)], 'o gasto da primeira volta fica, e a segunda não é pedida');
+        } finally {
+            OfficeLlmClient::$web = false;
+            $_SERVER['REQUEST_TIME_FLOAT'] = $inicio;
+        }
     }
 
     public function test_resposta_cortada_nao_executa_a_ferramenta_pela_metade(): void
