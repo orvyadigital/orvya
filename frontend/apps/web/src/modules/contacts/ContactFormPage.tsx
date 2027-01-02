@@ -19,7 +19,6 @@ import {
   FormSection,
   MaskedInput,
   Modal,
-  PageHeader,
   RadioGroup,
   RepeatableRows,
   Segmented,
@@ -46,6 +45,7 @@ import { applyApiErrors, fieldError } from '@/lib/forms';
 import { useBackendSince } from '@/lib/lookups';
 import type { Address, Contact } from './types';
 import { cn } from '@orvya/ui/lib/utils';
+import { ContactsLayout } from './ContactsLayout';
 
 /*
  * Grades do formulário, medidas pela largura do próprio formulário (página ou modal):
@@ -285,8 +285,9 @@ type ContactFormProps = {
 
 export default function ContactFormPage(props: ContactFormProps = {}) {
   const { id } = useParams();
-  // Depois de confirmar a saída, o próximo registro começa com um editor próprio.
-  return <ContactFormEditor key={props.contactId ?? id ?? 'new'} {...props} />;
+  const [sp] = useSearchParams();
+  // Depois de confirmar a saída, o próximo registro começa com um editor próprio. Pessoa e empresa novas também.
+  return <ContactFormEditor key={props.contactId ?? id ?? `new-${sp.get('kind') ?? ''}`} {...props} />;
 }
 
 function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, onSaved }: ContactFormProps) {
@@ -299,7 +300,9 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const [docKind, setDocKind] = useState<'CPF' | 'CNPJ'>('CPF');
+  const [docKind, setDocKind] = useState<'CPF' | 'CNPJ'>(
+    sp.get('kind') === 'COMPANY' && !embedded ? 'CNPJ' : 'CPF',
+  );
 
   const existing = useQuery({
     queryKey: ['contacts', 'detail', id],
@@ -311,6 +314,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
     resolver: zodResolver(contactSchema),
     defaultValues: {
       ...EMPTY,
+      kind: sp.get('kind') === 'COMPANY' && !embedded ? 'COMPANY' : EMPTY.kind,
       name: initialName ?? sp.get('name') ?? '',
       isClient: initialIsClient ?? sp.get('isClient') === '1',
     },
@@ -399,12 +403,18 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
     return embedded ? (
       modal(<ErrorCard error={existing.error} onRetry={() => existing.refetch()} />)
     ) : (
-      <>
-        <PageHeader title="Editar contato" />
+      <ContactsLayout title="Editar contato">
         <ErrorCard error={existing.error} onRetry={() => existing.refetch()} />
-      </>
+      </ContactsLayout>
     );
-  if (editing && existing.isLoading) return embedded ? modal(<Spinner />) : <PageLoading />;
+  if (editing && existing.isLoading)
+    return embedded ? (
+      modal(<Spinner />)
+    ) : (
+      <ContactsLayout title={title}>
+        <PageLoading />
+      </ContactsLayout>
+    );
   const err = (p: string) => fieldError(errors, p);
   // Na página, os campos ficam no cartão compartilhado; no modal, direto no corpo. As grades medem a largura útil
   // (`@container/contact`), já descontado o respiro interno do cartão.
@@ -413,14 +423,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
     return embedded ? content : <Card>{content}</Card>;
   };
   const shell = (children: ReactNode) =>
-    embedded ? (
-      modal(children)
-    ) : (
-      <div className="w-full">
-        <PageHeader title={title} />
-        {children}
-      </div>
-    );
+    embedded ? modal(children) : <ContactsLayout title={title}>{children}</ContactsLayout>;
 
   const doc =
     docKind === 'CPF'

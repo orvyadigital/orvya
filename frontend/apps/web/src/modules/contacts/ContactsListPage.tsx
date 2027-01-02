@@ -1,15 +1,13 @@
 import { SearchBox } from '@orvya/ui';
 import { collectCursorResults, runIdBatches, settleSelection } from '@/lib/bulkSelection';
 import { useAllResultsSelection } from '@/lib/useAllResultsSelection';
-import { Tooltip, COLUMN_WIDTH } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { ErrorCard } from '@/components/ErrorCard';
 import { PreviewButton } from '@/components/RecordPreview';
 import { useDebounced } from '@/lib/useDebounced';
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ListPageActions } from '@/modules/views/ListPageActions';
-import { hideColumns } from '@/modules/views/ColumnsMenu';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ColumnsMenu, hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { usePagedQuery } from '@/lib/usePagedQuery';
@@ -20,16 +18,14 @@ import {
   Button,
   Dropdown,
   EmptyState,
-  EntityIcon,
-  FilterButton,
-  IconSetProvider,
-  PageHeader,
+  CircleIconButton,
+  FilterPills,
   Pagination,
   Table,
-  TableCount,
   useConfirm,
   useToast,
   type FilterGroup,
+  type IconName,
   type MenuItem,
 } from '@orvya/ui';
 import { CONTACT_NOTIFICATION_TYPE_LABEL, type ContactBatchInput } from '@orvya/shared';
@@ -38,14 +34,32 @@ import { dateTime, relative } from '@/lib/format';
 import { ContactPreview } from './ContactPreview';
 import { useContactOverview } from './useContactOverview';
 import { ImportModal } from './ImportModal';
-import { kindLabel, phoneTypeLabel, type ContactListItem, type ContactsPage, type Phone } from './types';
+import { phoneTypeLabel, type ContactListItem, type ContactsPage, type Phone } from './types';
 
 import { AddActionButton } from '@/components/AddButton';
 import { tagFilterGroup, useTags } from '../tags/api';
 import { TagChips } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
-import { CONTACT_KIND_ICONS } from './kindIcons';
 import { ManageSettings } from '@/modules/admin/ManageSettings';
+import { SettingsActions } from '@/components/SettingsSection';
+import { NameAvatar } from '@/modules/whatsapp/ContactAvatar';
+import { ContactsLayout } from './ContactsLayout';
+import { SegmentModal } from './SegmentModal';
+import {
+  sameParams,
+  savedSegmentHref,
+  savedSegmentsKey,
+  segmentHref,
+  segmentParams,
+  segmentTitle,
+  useSavedSegments,
+  type SavedSegment,
+} from './segments';
+const KIND_OPTS = [
+  { value: '', label: 'Todos' },
+  { value: 'PERSON', label: 'Pessoas' },
+  { value: 'COMPANY', label: 'Empresas' },
+];
 const CLIENT_OPTS = [
   { value: '', label: 'Todos' },
   { value: 'true', label: 'Cliente' },
@@ -62,7 +76,7 @@ const NOTIF_TYPE_OPTS = [
 ];
 /** Aviso único da ação em lote: do envio ao resultado agregado. */
 const BATCH_TOAST = 'contacts-batch';
-const contactsCount = (n: number) => `${n} ${n === 1 ? 'contato' : 'contatos'}`;
+const contactsCount = (n: number) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'contato' : 'contatos'}`;
 const BATCH_RUNNING: Record<ContactBatchInput['action'], (n: number) => string> = {
   DELETE: (n) => `Excluindo ${contactsCount(n)}`,
 
@@ -70,7 +84,6 @@ const BATCH_RUNNING: Record<ContactBatchInput['action'], (n: number) => string> 
   SET_CONTACT: (n) => `Definindo ${contactsCount(n)} como ${n === 1 ? 'contato' : 'contatos'}`,
 };
 
-/** Filtros da lista na linha que o "Filtrar" abre (`FilterButton`), como em Processos: cada um aplicado na hora. */
 /** Colunas que a visão pode esconder (o nome fica sempre). */
 const CONTACT_COLUMNS = [
   { key: 'kind', label: 'Tipo' },
@@ -80,14 +93,21 @@ const CONTACT_COLUMNS = [
 ];
 const LAST_COLUMN = { key: 'last', label: 'Última interação' };
 const FILTERS: FilterGroup[] = [
-  { key: 'isClient', title: 'Tipo', options: CLIENT_OPTS },
-  { key: 'notifications', title: 'Notificações', options: NOTIF_OPTS },
-  { key: 'notificationType', title: 'Tipo de notificação', options: NOTIF_TYPE_OPTS },
+  { key: 'kind', title: 'Pessoa ou empresa', icon: <Icon name="users" />, options: KIND_OPTS },
+  { key: 'isClient', title: 'Tipo', icon: <Icon name="user" />, options: CLIENT_OPTS },
+  { key: 'notifications', title: 'Notificações', icon: <Icon name="bell" />, options: NOTIF_OPTS },
+  {
+    key: 'notificationType',
+    title: 'Tipo de notificação',
+    icon: <Icon name="bell" />,
+    options: NOTIF_TYPE_OPTS,
+  },
 ];
 /** Quem ficou sem WhatsApp, e-mail ou atendimento: a lista de quem procurar. */
 const NO_INTERACTION: FilterGroup = {
   key: 'noInteraction',
   title: 'Sem interação',
+  icon: <Icon name="clock" />,
   options: [
     { value: '', label: 'Todos' },
     { value: '30', label: 'Há 30 dias' },
@@ -97,7 +117,7 @@ const NO_INTERACTION: FilterGroup = {
   ],
 };
 type FilterValues = Record<
-  'isClient' | 'notifications' | 'notificationType' | 'tagIds' | 'noInteraction',
+  'kind' | 'isClient' | 'notifications' | 'notificationType' | 'tagIds' | 'noInteraction',
   string
 >;
 /** Só o número, numa linha: o tipo (celular, fixo…) fica na dica, para a linha da lista não crescer. */
@@ -110,7 +130,21 @@ const PhoneCell = ({ phone }: { phone?: Phone }) =>
     <>—</>
   );
 
-/** Lista de contatos (doc 01 §3.7). */
+/** Cabeçalho de coluna com o ícone do dado, como na Intercom. */
+const head = (icon: IconName, label: string) => ({
+  label,
+  header: (
+    <span className="inline-flex items-center gap-1.5">
+      <Icon name={icon} className="size-4 shrink-0" aria-hidden />
+      {label}
+    </span>
+  ),
+});
+
+/**
+ * Lista de contatos (doc 01 §3.7), no método da Intercom (02/01/2027, pedido do dono): o segmento aberto dá o título, os filtros
+ * ficam à vista e podem virar um segmento salvo.
+ */
 export default function ContactsListPage() {
   const navigate = useNavigate();
   const perms = usePerms();
@@ -118,6 +152,7 @@ export default function ContactsListPage() {
   const confirm = useConfirm();
   const qc = useQueryClient();
   const [sp, setSp] = useSearchParams();
+  const location = useLocation();
   const [q, setQ] = useState(sp.get('q') ?? '');
   const dq = useDebounced(q);
   const urlQuery = sp.get('q') ?? '';
@@ -144,7 +179,15 @@ export default function ContactsListPage() {
   const overview = useContactOverview();
   const filterGroups = [...FILTERS, ...(overview ? [NO_INTERACTION] : []), ...(tagGroup ? [tagGroup] : [])];
   const [preview, setPreview] = useState<ContactListItem | null>(null);
+  // A lupa do menu abre a pesquisa no lugar do título; vinda de outra página do módulo, ela já chega aberta.
+  const [searching, setSearching] = useState(false);
+  const askedSearch = !!(location.state as { search?: boolean } | null)?.search;
+  useEffect(() => {
+    if (askedSearch) setSearching(true);
+  }, [askedSearch, location.key]);
+  const [naming, setNaming] = useState<{ segment?: SavedSegment } | null>(null);
 
+  const kind = sp.get('kind') ?? '';
   const isClient = sp.get('isClient') ?? '';
   const notifications = sp.get('notifications') ?? '';
   const notificationType = sp.get('notificationType') ?? '';
@@ -158,7 +201,20 @@ export default function ContactsListPage() {
   // Aba "Meus" das visões: contatos cadastrados por mim.
   const mine = sp.get('mine') === 'true';
   const { hidden } = useHiddenColumns();
-  const filterValues: FilterValues = { isClient, notifications, notificationType, tagIds, noInteraction };
+  const filterValues: FilterValues = {
+    kind,
+    isClient,
+    notifications,
+    notificationType,
+    tagIds,
+    noInteraction,
+  };
+  const view = sp.get('view') ?? '';
+  const savedSegment = useSavedSegments(!!view).data?.find((segment) => segment.id === view);
+  const params = segmentParams(sp);
+  const changed = savedSegment
+    ? !sameParams(params, savedSegment.config.params)
+    : !!(notifications || notificationType || tagIds || noInteraction || mine);
 
   const setParams = (patch: Partial<Record<string, string>>) => {
     const n = new URLSearchParams(sp);
@@ -175,10 +231,11 @@ export default function ContactsListPage() {
   };
   useEffect(
     () => setSelected([]),
-    [dq, isClient, notifications, notificationType, tagIds, noInteraction, mine],
+    [dq, kind, isClient, notifications, notificationType, tagIds, noInteraction, mine],
   );
   const filters = {
     q: urlQuery || undefined,
+    kind: kind || undefined,
     isClient: isClient || undefined,
     notifications: notifications || undefined,
     notificationType: notificationType || undefined,
@@ -204,7 +261,16 @@ export default function ContactsListPage() {
       ),
   });
   const totalAll = data?.totalAll ?? 0;
-  const hasFilters = !!(dq || isClient || notifications || notificationType || tagIds || noInteraction);
+  const hasFilters = !!(
+    dq ||
+    kind ||
+    isClient ||
+    notifications ||
+    notificationType ||
+    tagIds ||
+    noInteraction ||
+    mine
+  );
   const exportSheet = () =>
     void toast
       .promise(api.download('/contacts/export', filters, 'contatos.xlsx'), {
@@ -212,6 +278,33 @@ export default function ContactsListPage() {
         success: 'Planilha baixada.',
       })
       .catch(() => undefined);
+
+  const segmentChange = useMutation({
+    mutationFn: ({ run }: { run: () => Promise<unknown>; done: string }) => run(),
+    onSuccess: (_r, { done }) => toast.success(done),
+    onError: (error) => toast.error(errorMessage(error)),
+    onSettled: () => qc.invalidateQueries({ queryKey: savedSegmentsKey }),
+  });
+  const updateSegment = (segment: SavedSegment) =>
+    segmentChange.mutate({
+      run: () => api.put(`/saved-views/${segment.id}`, { config: { params } }),
+      done: 'Segmento atualizado.',
+    });
+  const removeSegment = async (segment: SavedSegment) => {
+    if (
+      !(await confirm({
+        title: `Excluir o segmento “${segment.name}”?`,
+        message: 'Os contatos dele continuam na lista. Só o filtro salvo é excluído.',
+        confirmLabel: 'Excluir',
+        danger: true,
+      }))
+    )
+      return;
+    segmentChange.mutate(
+      { run: () => api.del(`/saved-views/${segment.id}`), done: 'Segmento excluído.' },
+      { onSuccess: () => navigate(segmentHref(), { replace: true }) },
+    );
+  };
 
   const batch = useMutation({
     mutationFn: async ({ action, ids }: { action: ContactBatchInput['action']; ids: string[] }) => {
@@ -331,83 +424,132 @@ export default function ContactsListPage() {
   // Só com a janela de etiquetas aberta; num contato que está nas duas listas, vale o da página.
   const tagsById = new Map((tagging ? [...allResults.rows, ...rows] : []).map((row) => [row.id, row.tags]));
   const contactHref = (r: ContactListItem) => `/app/contacts/${r.id}/${overview ? 'overview' : 'data'}`;
+  const closeSearch = () => {
+    setSearching(false);
+    setQ('');
+  };
+  const addContact = (
+    <Dropdown
+      align="end"
+      trigger={(p) => (
+        <AddActionButton
+          text="Adicionar contato"
+          disabled={perms.readOnly}
+          title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
+          {...p}
+        />
+      )}
+      items={[
+        {
+          label: 'Adicionar pessoa',
+          icon: <Icon name="user" />,
+          onClick: () => navigate('/app/contacts/new?kind=PERSON'),
+        },
+        {
+          label: 'Adicionar empresa',
+          icon: <Icon name="building" />,
+          onClick: () => navigate('/app/contacts/new?kind=COMPANY'),
+        },
+        { separator: true },
+        {
+          label: 'Importar planilha',
+          icon: <Icon name="file-upload" />,
+          onClick: () => setImportOpen(true),
+        },
+      ]}
+    />
+  );
+  const none = !query.isLoading && !query.isError && totalAll === 0 && !hasFilters;
   return (
-    <>
-      <PageHeader title="Contatos" actions={<ManageSettings module="contacts" />} />
-      <div className="page-toolbar mb-4">
-        <FilterButton
-          title="Filtros dos contatos"
-          groups={filterGroups}
-          value={filterValues}
-          onApply={setParams}
-          onClear={() => {
-            setQ('');
-            setSp(new URLSearchParams(), { replace: true });
-          }}
-        />
-        <SearchBox
-          inputLabel="Buscar contatos"
-          value={q}
-          onChange={(value) => {
-            setQ(value);
-            setSelected([]);
-          }}
-        />
-        <ListPageActions
-          // "+" primeiro no grupo da direita, na linha da pesquisa (16/12/2026; antes, no cabeçalho da página).
-          primaryAction={
-            <Dropdown
-              align="end"
-              trigger={(p) => (
-                <AddActionButton
-                  text="Adicionar"
-                  label="Adicionar contato"
-                  disabled={perms.readOnly}
-                  title={perms.readOnly ? 'Escritório em modo somente leitura' : undefined}
-                  {...p}
-                />
-              )}
-              items={[
-                {
-                  label: 'Adicionar contato',
-                  icon: <Icon name="user-plus" />,
-                  onClick: () => navigate('/app/contacts/new'),
-                },
-                {
-                  label: 'Importar planilha',
-                  icon: <Icon name="file-upload" />,
-                  onClick: () => setImportOpen(true),
-                },
-              ]}
+    <ContactsLayout
+      title={savedSegment?.name ?? segmentTitle(kind, isClient)}
+      onSearch={() => setSearching(true)}
+      header={
+        (searching || !!q) && (
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <CircleIconButton size="icon-sm" label="Fechar a pesquisa" onClick={closeSearch}>
+              <Icon name="arrow-left" />
+            </CircleIconButton>
+            <SearchBox
+              autoFocus={searching}
+              className="w-full! max-w-160 min-w-0 flex-1"
+              inputLabel="Buscar contatos"
+              placeholder="Buscar por nome, apelido, CPF ou CNPJ"
+              value={q}
+              onChange={(value) => {
+                setQ(value);
+                setSelected([]);
+              }}
             />
-          }
-          // "Mais ações" ao lado do "Colunas" (16/12/2026; antes, no cabeçalho e, depois, logo após a pesquisa).
-          extraActions={
-            <RowMenu
-              label="Mais ações dos contatos"
-              items={[
-                {
-                  label: hasFilters ? 'Exportar contatos filtrados' : 'Exportar contatos',
-                  icon: <Icon name="file-excel" />,
-                  onClick: exportSheet,
-                },
-                {
-                  label: 'Possíveis duplicados',
-                  icon: <Icon name="clone" />,
-                  onClick: () => navigate('/app/contacts/duplicates'),
-                },
-                {
-                  label: 'Lixeira',
-                  icon: <Icon name="trash-alt" />,
-                  onClick: () => navigate('/app/trash?type=CONTACT'),
-                },
-              ]}
-            />
-          }
-          columns={overview ? [...CONTACT_COLUMNS, LAST_COLUMN] : CONTACT_COLUMNS}
-        />
-      </div>
-      {!query.isLoading && !query.isError && hasFilters && <TableCount>{contactsCount(total)}</TableCount>}
+          </div>
+        )
+      }
+    >
+      <SettingsActions>
+        {savedSegment && !perms.readOnly && (
+          <RowMenu
+            label="Mais ações do segmento"
+            items={[
+              {
+                label: 'Renomear segmento',
+                icon: <Icon name="edit" />,
+                hidden: !savedSegment.canEdit,
+                onClick: () => setNaming({ segment: savedSegment }),
+              },
+              {
+                label: 'Excluir segmento',
+                icon: <Icon name="trash-alt" />,
+                danger: true,
+                hidden: !savedSegment.canDelete,
+                onClick: () => void removeSegment(savedSegment),
+              },
+            ]}
+          />
+        )}
+        <ManageSettings module="contacts" />
+        {addContact}
+      </SettingsActions>
+      {!none && (
+        <>
+          <FilterPills
+            title="Filtros dos contatos"
+            groups={filterGroups}
+            value={filterValues}
+            onApply={setParams}
+            className="border-b border-border pb-4 lg:-mx-6 lg:-mt-2 lg:px-6"
+          >
+            {changed && !perms.readOnly && (
+              <>
+                {savedSegment?.canEdit && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="px-2"
+                    disabled={segmentChange.isPending}
+                    onClick={() => updateSegment(savedSegment)}
+                  >
+                    Salvar alterações
+                  </Button>
+                )}
+                <Button variant="link" size="sm" className="px-2" onClick={() => setNaming({})}>
+                  {savedSegment ? 'Salvar como novo segmento' : 'Salvar segmento'}
+                </Button>
+              </>
+            )}
+          </FilterPills>
+          <div className="my-4 flex min-h-8 flex-wrap items-center gap-3">
+            <h2 className="m-0 text-lg leading-6 font-semibold" aria-live="polite">
+              {query.isLoading || query.isError ? 'Contatos' : contactsCount(total)}
+            </h2>
+            <Button variant="filter" size="sm" icon={<Icon name="file-excel" />} onClick={exportSheet}>
+              Exportar
+            </Button>
+            <div className="ml-auto">
+              <ColumnsMenu columns={overview ? [...CONTACT_COLUMNS, LAST_COLUMN] : CONTACT_COLUMNS} />
+            </div>
+          </div>
+        </>
+      )}
       <BulkBar
         count={selected.length}
         onClear={() => setSelected([])}
@@ -417,7 +559,7 @@ export default function ContactsListPage() {
         disabled={batch.isPending || perms.readOnly || query.isLoading || q !== urlQuery}
         actions={contactActions(selected)}
       />
-      {!query.isLoading && !query.isError && totalAll === 0 && !hasFilters ? (
+      {none ? (
         <EmptyState
           illustration="contacts"
           title="Organize seus clientes e contatos"
@@ -443,6 +585,7 @@ export default function ContactsListPage() {
           rowKey={(r) => r.id}
           getRowLabel={(r) => r.name}
           caption="Contatos do escritório"
+          rowAvatar={(r) => <NameAvatar name={r.kind === 'PERSON' ? r.name : null} icon="building" />}
           renderRowLink={(row, children) => (
             <div className="flex min-w-0 items-center gap-2">
               <Link to={contactHref(row)} className="min-w-0">
@@ -483,28 +626,8 @@ export default function ContactsListPage() {
           columns={hideColumns(
             [
               {
-                key: 'kind',
-                header: 'Tipo',
-                width: 64,
-                render: (r) => (
-                  <Tooltip content={`${kindLabel(r.kind)} · ${r.isClient ? 'Cliente' : 'Contato'}`}>
-                    <span className="inline-flex">
-                      {/* Ícones preenchidos ("fill") em cinza escuro no tipo do contato; cliente ou contato fica na dica. */}
-                      <IconSetProvider value={CONTACT_KIND_ICONS}>
-                        <EntityIcon size="sm" className="text-ink-neutral/75">
-                          <Icon name={r.kind === 'PERSON' ? 'user' : 'building'} className="size-3.5!" />
-                        </EntityIcon>
-                      </IconSetProvider>
-                      <span className="sr-only">
-                        {kindLabel(r.kind)}, {r.isClient ? 'cliente' : 'contato'}
-                      </span>
-                    </span>
-                  </Tooltip>
-                ),
-              },
-              {
                 key: 'name',
-                header: 'Nome',
+                ...head('user', 'Nome'),
                 sortable: overview,
                 render: (r) => (
                   // Nome e apelido na mesma linha, para a lista ficar compacta.
@@ -517,22 +640,28 @@ export default function ContactsListPage() {
                 ),
               },
               {
+                key: 'kind',
+                ...head('address-book', 'Tipo'),
+                width: 104,
+                render: (r) => (r.isClient ? 'Cliente' : 'Contato'),
+              },
+              {
                 key: 'tags',
-                header: 'Etiquetas',
-                width: COLUMN_WIDTH.secondary,
+                ...head('tag', 'Etiquetas'),
+                width: '18%',
                 hideBelow: 'lg',
                 render: (r) => <TagChips tags={r.tags} max={2} />,
               },
               {
                 key: 'phone',
-                header: 'Telefone',
-                width: COLUMN_WIDTH.code,
+                ...head('phone', 'Telefone'),
+                width: 148,
                 render: (r) => <PhoneCell phone={r.phones[0]} />,
               },
               {
                 key: 'email',
-                width: '26%',
-                header: 'Email',
+                width: '22%',
+                ...head('envelope', 'Email'),
                 // Sem quebra no meio do endereço (a célula da tabela quebra em qualquer ponto): trunca com
                 // reticências e o endereço completo fica na dica, para ler e conferir sem abrir o contato.
                 render: (r) => {
@@ -550,9 +679,9 @@ export default function ContactsListPage() {
                 ? [
                     {
                       key: 'last',
-                      header: 'Última interação',
+                      ...head('clock', 'Última interação'),
                       sortKey: 'lastInteractionAt',
-                      width: COLUMN_WIDTH.dateTime,
+                      width: 172,
                       render: (r: ContactListItem) =>
                         r.lastInteractionAt ? (
                           <span className="whitespace-nowrap" title={dateTime(r.lastInteractionAt)}>
@@ -582,6 +711,16 @@ export default function ContactsListPage() {
           onDone={(failed) => setSelected(settleSelection(tagging, failed))}
         />
       )}
-    </>
+      {naming && (
+        <SegmentModal
+          segment={naming.segment}
+          params={params}
+          onSaved={(saved) => {
+            if (!naming.segment) navigate(savedSegmentHref(saved), { replace: true });
+          }}
+          onClose={() => setNaming(null)}
+        />
+      )}
+    </ContactsLayout>
   );
 }

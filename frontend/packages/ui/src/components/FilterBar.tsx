@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { ChevronDownIcon, Funnel, X } from '@orvya/ui/icons';
+import { ChevronDownIcon, Funnel, PlusIcon, X } from '@orvya/ui/icons';
 import { Button } from '@orvya/ui/shadcn/button';
 import { normalizeOption } from '@orvya/ui/shadcn/option-search';
 import { cn } from '@orvya/ui/lib/utils';
@@ -7,7 +7,7 @@ import { IconButton } from './Button';
 import { CORNER_COUNTER, Counter } from './Chips';
 import { Checkbox, RadioGroup, TextInput } from './Form';
 import { DateInput } from './MaskedInput';
-import { Popover } from './Popover';
+import { Dropdown, Popover } from './Popover';
 import { Tooltip } from './Tooltip';
 
 /*
@@ -28,6 +28,8 @@ export interface FilterGroup {
   title: string;
   options: FilterOption[];
   multiple?: boolean;
+  /** Na lista do "Adicionar filtro" (`FilterPills`). */
+  icon?: ReactNode;
   /** Opção que limpa o grupo (escolha única), no topo: ex. "Todas as situações". Padrão: "Todos". */
   allLabel?: string;
 }
@@ -36,6 +38,7 @@ export interface FilterGroup {
 export interface FilterField {
   key: string;
   title: string;
+  icon?: ReactNode;
   /** O que está em vigor, em texto ("Atrasadas"); vazio quando o filtro não está aplicado. */
   value?: string;
   /** Tira só este filtro (o "×"). */
@@ -224,6 +227,7 @@ function groupField(
   return {
     key: group.key,
     title: group.title,
+    icon: group.icon,
     value: raw ? groupText(group, raw) : '',
     onClear: () => onChange(''),
     children: group.multiple ? (
@@ -397,6 +401,72 @@ export interface FilterButtonProps {
   iconOnly?: boolean;
 }
 
+/** Os filtros de opções e os de campos próprios, na ordem em que aparecem. */
+function allFields({
+  groups = [],
+  value = {},
+  onApply,
+  fields = [],
+}: Pick<FilterButtonProps, 'groups' | 'value' | 'onApply' | 'fields'>): FilterField[] {
+  const current = Object.fromEntries(groups.map((group) => [group.key, value[group.key] ?? '']));
+  return [
+    ...groups.map((group) =>
+      groupField(group, value, (next) => onApply?.({ ...current, [group.key]: next })),
+    ),
+    ...fields,
+  ];
+}
+
+/**
+ * Filtros sempre à vista, no método da Intercom (02/01/2027, pedido do dono): só os aplicados aparecem, cada um na própria pílula,
+ * e o "Adicionar filtro" lista os que faltam. O escolhido já abre o painel; fechado sem valor, some. `children` fica no fim.
+ */
+export function FilterPills({
+  title,
+  className,
+  children,
+  ...filters
+}: Omit<FilterButtonProps, 'iconOnly' | 'onClear'> & { children?: ReactNode }) {
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const all = allFields(filters);
+  const shown = all.filter((field) => field.value || field.key === openKey);
+  const rest = all.filter((field) => field.children && !shown.includes(field));
+  return (
+    <div
+      role="group"
+      aria-label={title}
+      data-filter-pills=""
+      className={cn('flex min-w-0 flex-wrap items-center gap-2', className)}
+    >
+      {shown.map((field) => (
+        <FilterItem
+          key={field.key}
+          field={field}
+          open={openKey === field.key}
+          onToggle={() => setOpenKey((current) => (current === field.key ? null : field.key))}
+          onClose={() => setOpenKey((current) => (current === field.key ? null : current))}
+        />
+      ))}
+      {rest.length > 0 && (
+        <Dropdown
+          trigger={(props) => (
+            <Button type="button" variant="link" size="sm" className="px-2" {...props}>
+              <PlusIcon aria-hidden />
+              Adicionar filtro
+            </Button>
+          )}
+          items={rest.map((field) => ({
+            label: field.title,
+            icon: field.icon,
+            onClick: () => setOpenKey(field.key),
+          }))}
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+
 /**
  * "Filtrar" de uma página: abre e fecha a linha de filtros, que ocupa a largura toda da barra, logo abaixo dela (a barra
  * precisa quebrar linha, como a `page-toolbar`). Com filtros aplicados, mostra quantos são e já começa aberta.
@@ -412,13 +482,7 @@ export function FilterButton({
   iconOnly,
 }: FilterButtonProps) {
   const id = useId();
-  const current = Object.fromEntries(groups.map((group) => [group.key, value[group.key] ?? '']));
-  const all = [
-    ...groups.map((group) =>
-      groupField(group, value, (next) => onApply?.({ ...current, [group.key]: next })),
-    ),
-    ...fields,
-  ];
+  const all = allFields({ groups, value, onApply, fields });
   const count = all.filter((field) => field.value).length;
   const [open, setOpen] = useState(count > 0 && !iconOnly);
   const label = count === 0 ? 'Filtrar' : `${count === 1 ? 'Filtro' : 'Filtros'} (${count})`;

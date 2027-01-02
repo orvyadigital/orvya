@@ -36,7 +36,7 @@ test.describe('Acessibilidade (axe)', () => {
 
   test('lista de contatos', async ({ page }) => {
     await page.goto('/app/contacts');
-    await expect(page.getByRole('heading', { name: 'Contatos' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Todos os contatos' })).toBeVisible();
     await expect(page.locator('tbody tr').first()).toBeVisible();
     await scan(page, 'Contatos (lista)');
   });

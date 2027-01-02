@@ -1,10 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, EmptyState, Icon, PageHeader, Skeleton } from '@orvya/ui';
+import { Badge, Button, Card, EmptyState, Icon, Skeleton } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api } from '@/lib/api';
 import { date } from '@/lib/format';
 import { formatCpfCnpj } from '@orvya/shared';
+import { ContactsLayout } from './ContactsLayout';
 
 interface PairContact {
   id: string;
@@ -54,11 +55,10 @@ export default function ContactDuplicatesPage() {
       api.get<{ items: Pair[]; total?: number }>('/contacts/duplicate-pairs', undefined, { signal }),
   });
   return (
-    <>
-      <PageHeader
-        title="Possíveis duplicados"
-        subtitle="Contatos com o mesmo CPF/CNPJ, e-mail, telefone ou nome. Confira e mescle os que forem a mesma pessoa."
-      />
+    <ContactsLayout title="Possíveis duplicados">
+      <p className="mt-0 mb-4 text-sm text-muted-foreground">
+        Contatos com o mesmo CPF/CNPJ, e-mail, telefone ou nome. Confira e mescle os que forem a mesma pessoa.
+      </p>
       {q.isLoading ? (
         <Skeleton height={88} count={4} />
       ) : q.isError ? (
@@ -102,6 +102,6 @@ export default function ContactDuplicatesPage() {
           </ul>
         </>
       )}
-    </>
+    </ContactsLayout>
   );
 }

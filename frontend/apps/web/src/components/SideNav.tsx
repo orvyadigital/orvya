@@ -28,13 +28,22 @@ export function SideNavLayout({
   id,
   menuTitle,
   menu,
+  menuAction,
   title,
+  header,
+  hero,
   children,
 }: {
   id: string;
   menuTitle: string;
   menu: ReactNode;
+  /** Botão ao lado do título do menu (ex.: a lupa); com o menu recolhido, vai para o cabeçalho da página. */
+  menuAction?: ReactNode;
   title: ReactNode;
+  /** No lugar do título (ex.: o campo de pesquisa); o título segue para os leitores de tela. */
+  header?: ReactNode;
+  /** Cabeçalho alto de uma ficha, com o título e as ações dela; rola com a página. */
+  hero?: ReactNode;
   children: ReactNode;
 }) {
   const wide = useMediaQuery(WIDE);
@@ -59,7 +68,10 @@ export function SideNavLayout({
             key="menu"
             className="app-block side-nav sticky top-(--side-top) flex h-(--side-height) w-57.5 shrink-0 flex-col overflow-hidden"
           >
-            <h2 className="side-nav-title">{menuTitle}</h2>
+            <div className="flex shrink-0 items-center pr-4">
+              <h2 className="side-nav-title min-w-0 flex-1">{menuTitle}</h2>
+              {menuAction}
+            </div>
             {menu}
           </div>
         )}
@@ -70,8 +82,11 @@ export function SideNavLayout({
         >
           <header
             className={cn(
-              'flex min-h-16 items-center gap-2 border-b border-dashed border-border bg-background',
-              wide ? 'sticky top-(--side-top) z-20 rounded-t-(--block-radius) px-4' : 'mb-5 flex-wrap py-2',
+              'flex min-h-16 gap-2 border-b border-dashed border-border bg-background',
+              hero ? 'items-start' : 'items-center',
+              wide
+                ? cn('rounded-t-(--block-radius) px-4', hero ? 'py-5' : 'sticky top-(--side-top) z-20')
+                : cn('mb-5 py-2', !hero && 'flex-wrap'),
             )}
           >
             <IconButton
@@ -83,16 +98,31 @@ export function SideNavLayout({
             >
               <Icon name="sidebar" />
             </IconButton>
-            <PageTitle className="m-0 min-w-0 flex-1 truncate text-xl leading-7 font-semibold">
-              {title}
-            </PageTitle>
-            <div ref={setActions} className="ml-auto flex shrink-0 items-center gap-2 empty:hidden" />
+            {hero ?? (
+              <>
+                <PageTitle
+                  className={
+                    header ? 'sr-only' : 'm-0 min-w-0 flex-1 truncate text-xl leading-7 font-semibold'
+                  }
+                >
+                  {title}
+                </PageTitle>
+                {header}
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  {!open && !header && menuAction}
+                  <div ref={setActions} className="flex items-center gap-2 empty:hidden" />
+                </div>
+              </>
+            )}
           </header>
           {/* O que a página prende no topo para embaixo do cabeçalho dela. */}
           <div
             className={cn(
+              wide && 'mx-auto max-w-[100rem] px-6 py-6',
               wide &&
-                'mx-auto max-w-[100rem] px-6 py-6 [--shell-top-offset:calc(var(--side-top)-var(--shell-header-h)+4rem)]',
+                (hero
+                  ? '[--shell-top-offset:calc(var(--side-top)-var(--shell-header-h))]'
+                  : '[--shell-top-offset:calc(var(--side-top)-var(--shell-header-h)+4rem)]'),
             )}
           >
             <SettingsActionsSlot.Provider value={actions}>{children}</SettingsActionsSlot.Provider>
@@ -133,36 +163,54 @@ export function SideNavList({ id, label, children }: { id: string; label: string
 export function SideNavGroup({
   id,
   label,
+  icon,
+  action,
   current,
+  defaultOpen = false,
   children,
 }: {
   id: string;
   label: string;
+  /** Com ícone, os itens (`nested`) ficam recuados, presos a uma linha. */
+  icon?: ReactNode;
+  /** Botão antes da seta (ex.: o "+" que cadastra). */
+  action?: ReactNode;
   /** A página aberta é deste grupo. */
   current: boolean;
+  /** Aberto até a pessoa fechar. */
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(() => current || (openGroups.get(id) ?? false));
+  const [open, setOpen] = useState(() => current || (openGroups.get(id) ?? defaultOpen));
   useEffect(() => {
     if (current) setOpen(true);
   }, [current]);
   const listId = `side-nav-${id}`;
   return (
     <section aria-label={label} className="shrink-0 pt-2">
-      <button
-        type="button"
-        className="sidebar-nav-label w-full cursor-pointer justify-between"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => {
-          openGroups.set(id, !open);
-          setOpen(!open);
-        }}
+      <div className="relative">
+        <button
+          type="button"
+          className={cn('sidebar-nav-label w-full cursor-pointer gap-2', icon && 'side-nav-parent')}
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => {
+            openGroups.set(id, !open);
+            setOpen(!open);
+          }}
+        >
+          {icon}
+          <span className={cn('min-w-0 flex-1 truncate text-left', !!action && 'pr-8')}>{label}</span>
+          <Icon name={open ? 'angle-down' : 'angle-right'} className="size-4 shrink-0" aria-hidden />
+        </button>
+        {action && <div className="side-nav-action">{action}</div>}
+      </div>
+      <ul
+        id={listId}
+        aria-label={label}
+        hidden={!open}
+        className={cn('m-0 list-none p-0', icon && 'side-nav-nested')}
       >
-        <span className="min-w-0 truncate">{label}</span>
-        <Icon name={open ? 'angle-down' : 'angle-right'} className="size-4 shrink-0" aria-hidden />
-      </button>
-      <ul id={listId} aria-label={label} hidden={!open} className="m-0 list-none p-0">
         {children}
       </ul>
     </section>
@@ -179,12 +227,18 @@ export function SideNavLink({
   to,
   label,
   icon,
+  count,
+  nested,
   current,
   pin,
 }: {
   to: string;
   label: string;
   icon?: ReactNode;
+  /** Quantidade, à direita; mostra também o zero. */
+  count?: number;
+  /** Item de um grupo com ícone: no peso normal, mesmo sem ícone próprio. */
+  nested?: boolean;
   current: boolean;
   pin?: SideNavPin;
 }) {
@@ -197,12 +251,13 @@ export function SideNavLink({
         className={cn(
           sidebarNavigationItemClass,
           'no-underline',
-          !icon && 'side-nav-top',
+          !icon && !nested && 'side-nav-top',
           pin && 'group-focus-within/side:pr-8! group-hover/side:pr-8! pointer-coarse:pr-8!',
         )}
       >
         {icon}
         <span className="min-w-0 flex-1 truncate">{label}</span>
+        {count !== undefined && <span className="side-nav-count">{count.toLocaleString('pt-BR')}</span>}
       </Link>
       {pin && (
         <button

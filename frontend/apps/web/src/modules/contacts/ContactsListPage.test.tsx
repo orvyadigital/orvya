@@ -16,7 +16,7 @@ afterEach(() => {
   features.contactOverview = false;
 });
 
-function setup(canEdit = true) {
+function setup(canEdit = true, url = '/app/contacts') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -47,6 +47,17 @@ function setup(canEdit = true) {
       return [
         { id: 'vip', name: 'VIP', color: 'amber', usage: { CONTACT: 1, MATTER: 0, CONSULTATION: 0 } },
         { id: 'ind', name: 'Indicação', color: 'green', usage: { CONTACT: 0, MATTER: 0, CONSULTATION: 0 } },
+      ];
+    if (path === '/saved-views')
+      return [
+        {
+          id: 'sem-conversa',
+          name: 'Sem conversa recente',
+          visibility: 'PERSONAL',
+          config: { params: { isClient: 'true' } },
+          canEdit: true,
+          canDelete: true,
+        },
       ];
     if (path === '/contacts/contact/peek')
       return {
@@ -83,7 +94,7 @@ function setup(canEdit = true) {
   }) as typeof api.get);
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <FeedbackProvider>
           <ContactsListPage />
         </FeedbackProvider>
@@ -122,14 +133,19 @@ it('oferece as ações em lote e preserva contatos que não puderam ser excluíd
   client.clear();
 });
 
-it('reúne os filtros na linha do Filtrar, aplica cada um na hora e mostra o valor dos aplicados', async () => {
+/** Escolhe na lista do "Adicionar filtro" o filtro a aplicar. */
+async function addFilter(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar filtro' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name }));
+}
+
+it('mostra só os filtros aplicados, aplica cada um na hora e mostra o valor dos aplicados', async () => {
   const { client } = setup();
   await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
-  // Sem filtro aplicado, só os nomes.
+  // Sem filtro aplicado, só o "Adicionar filtro".
   expect(screen.queryByRole('button', { name: /^Tipo:/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /^Notificações:/ })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Tipo' }));
+  await addFilter('Tipo');
   fireEvent.click(await screen.findByRole('radio', { name: 'Cliente' }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
@@ -139,7 +155,7 @@ it('reúne os filtros na linha do Filtrar, aplica cada um na hora e mostra o val
     ),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Tipo: Cliente' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Notificações' }));
+  await addFilter('Notificações');
   fireEvent.click(await screen.findByRole('radio', { name: 'Com notificação' }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
@@ -148,12 +164,11 @@ it('reúne os filtros na linha do Filtrar, aplica cada um na hora e mostra o val
       expect.anything(),
     ),
   );
-  expect(screen.getByRole('button', { name: 'Filtros (2)' })).toBeTruthy();
   expect(screen.getByText('Tipo: Cliente')).toBeTruthy();
   expect(screen.getByText('Notificações: Com notificação')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Remover Tipo: Cliente' }));
   await waitFor(() => expect(screen.queryByText('Tipo: Cliente')).toBeNull());
-  expect(screen.getByRole('button', { name: 'Filtro (1)' })).toBeTruthy();
+  expect(screen.getByText('Notificações: Com notificação')).toBeTruthy();
   client.clear();
 });
 
@@ -162,8 +177,7 @@ it('mostra as etiquetas, filtra por elas e etiqueta os selecionados em lote', as
   const { client } = setup();
   await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
   expect(screen.getByText('VIP')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Filtrar' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Etiquetas' }));
+  await addFilter('Etiquetas');
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Indicação' }));
   await waitFor(() =>
     expect(api.get).toHaveBeenCalledWith(
@@ -233,5 +247,70 @@ it('ordena pela última interação só quando a API sabe ordenar', async () => 
       expect.anything(),
     ),
   );
+  client.clear();
+});
+
+it('o segmento do menu dá o título da lista e filtra por pessoa ou empresa', async () => {
+  const { client } = setup(true, '/app/contacts?kind=COMPANY&isClient=true');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Empresas: clientes' })).toBeTruthy();
+  expect(api.get).toHaveBeenCalledWith(
+    '/contacts',
+    expect.objectContaining({ kind: 'COMPANY', isClient: 'true' }),
+    expect.anything(),
+  );
+  // O próprio segmento não pede para ser salvo.
+  expect(screen.queryByRole('button', { name: 'Salvar segmento' })).toBeNull();
+  client.clear();
+});
+
+it('salva os filtros como um segmento, sem a pesquisa nem a página', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'novo', config: { params: {} } });
+  const { client } = setup(true, '/app/contacts?kind=PERSON&notifications=WITH&q=ma&contacts.page=2');
+  fireEvent.click(await screen.findByRole('button', { name: 'Salvar segmento' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Salvar segmento' });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: /Nome/ }), {
+    target: { value: 'Pessoas avisadas' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/saved-views', {
+      module: 'CONTACTS',
+      name: 'Pessoas avisadas',
+      config: { params: { kind: 'PERSON', notifications: 'WITH' } },
+    }),
+  );
+  client.clear();
+});
+
+it('mexer nos filtros de um segmento salvo oferece salvar as alterações nele', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({});
+  const { client } = setup(true, '/app/contacts?view=sem-conversa&isClient=true&notifications=WITHOUT');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Sem conversa recente' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/saved-views/sem-conversa', {
+      config: { params: { isClient: 'true', notifications: 'WITHOUT' } },
+    }),
+  );
+  client.clear();
+});
+
+it('a lupa abre a pesquisa no lugar do título e a seta volta à lista inteira', async () => {
+  const { client } = setup();
+  await screen.findByRole('checkbox', { name: 'Selecionar Maria' });
+  expect(screen.queryByRole('searchbox', { name: 'Buscar contatos' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Buscar contatos' }));
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar contatos' }), {
+    target: { value: 'maria' },
+  });
+  await waitFor(() =>
+    expect(api.get).toHaveBeenCalledWith(
+      '/contacts',
+      expect.objectContaining({ q: 'maria' }),
+      expect.anything(),
+    ),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Fechar a pesquisa' }));
+  await waitFor(() => expect(screen.queryByRole('searchbox', { name: 'Buscar contatos' })).toBeNull());
   client.clear();
 });

@@ -31,7 +31,8 @@ test('só a pesquisa global do cabeçalho expande; o foco mantém a largura ao r
   await search.getByRole('combobox', { name: 'Pesquisar' }).click();
   await page.getByRole('main').hover();
   await expect(search).toHaveCSS('width', '480px');
-  await page.getByRole('main').getByRole('searchbox', { name: 'Buscar contatos' }).focus();
+  await page.getByRole('main').getByRole('button', { name: 'Buscar contatos' }).click();
+  await expect(page.getByRole('main').getByRole('searchbox', { name: 'Buscar contatos' })).toBeFocused();
   await expect(search).toHaveCSS('width', '280px');
 });
 

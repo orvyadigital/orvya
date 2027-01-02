@@ -134,6 +134,11 @@ export interface TableProps<T> {
    * selecionar. As linhas que não podem ser selecionadas ficam sem o menu.
    */
   contextMenu?: (row: T) => MenuItem[];
+  /**
+   * Avatar de 24 px no começo da linha, no lugar da caixa de seleção: ela aparece com o mouse ou o foco na linha e, com algo
+   * selecionado, em todas. Nas telas de toque e nos cartões fica sempre a caixa.
+   */
+  rowAvatar?: (row: T) => ReactNode;
   /** Linha esmaecida (ex.: registro excluído). */
   muted?: (row: T) => boolean;
   /** Recarregando com a página anterior visível. */
@@ -259,6 +264,7 @@ export function Table<T>({
   rowMenu,
   rowMenuLabel,
   contextMenu,
+  rowAvatar,
   muted,
   refreshing,
   renderExpanded,
@@ -282,7 +288,8 @@ export function Table<T>({
   const labels = columns.map((c) => c.label ?? (typeof c.header === 'string' ? c.header : ''));
   const sortable = columns.filter((column) => !!sortKeyOf(column));
   const trailing = !!actions || !!rowMenu;
-  const span = columns.length + (selectable ? 1 : 0) + (trailing ? 1 : 0) + (expandable ? 1 : 0);
+  const lead = selectable || !!rowAvatar;
+  const span = columns.length + (lead ? 1 : 0) + (trailing ? 1 : 0) + (expandable ? 1 : 0);
   const showCardSelection = selectable && !loading && rows.length > 0;
   const atEnd = expandAt === 'end';
   const expandHead = (
@@ -402,6 +409,7 @@ export function Table<T>({
                 />
               </TableHead>
             )}
+            {!selectable && rowAvatar && <TableHead aria-hidden className="w-10" />}
             {columns.map((c) => {
               const key = sortKeyOf(c);
               const current = !!key && sort?.key === key;
@@ -513,11 +521,22 @@ export function Table<T>({
                       }
                     >
                       {expandable && !atEnd && expandCell(r, id, open)}
+                      {!selectable && rowAvatar && (
+                        <TableCell aria-hidden className="w-10 pr-0! max-lg:hidden">
+                          {rowAvatar(r)}
+                        </TableCell>
+                      )}
                       {selectable && (
                         <TableCell
                           className={cn('w-10', cardCell, 'max-lg:w-auto')}
                           onClick={(e) => e.stopPropagation()}
+                          data-row-pick={rowAvatar ? (selected.length ? 'on' : 'hover') : undefined}
                         >
+                          {rowAvatar && (
+                            <span aria-hidden data-row-avatar>
+                              {rowAvatar(r)}
+                            </span>
+                          )}
                           <Checkbox
                             aria-label={`Selecionar ${getRowLabel ? getRowLabel(r) : id}`}
                             checked={selection.has(id)}

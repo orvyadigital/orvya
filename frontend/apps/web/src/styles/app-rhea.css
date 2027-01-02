@@ -228,6 +228,45 @@
     outline: none;
     box-shadow: 0 0 0 3px var(--sidebar-ring);
   }
+  /* Grupo com ícone (Contatos): o nome em peso 600 e os itens recuados, presos a uma linha que fica na cor principal no aberto. */
+  .side-nav-parent {
+    font-weight: 600;
+  }
+  .side-nav-action {
+    position: absolute;
+    top: 50%;
+    right: 2.25rem;
+    display: flex;
+    translate: 0 -50%;
+  }
+  ul.side-nav-nested {
+    padding-left: 2rem;
+
+    .side-nav-row::before {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -0.8125rem;
+      width: 1.5px;
+      background: var(--side-line);
+      content: '';
+    }
+    .side-nav-row:has([aria-current='page'])::before {
+      background: var(--primary);
+    }
+  }
+  .side-nav-count {
+    flex: none;
+    color: var(--side-muted);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .side-nav-end {
+    flex: none;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--side-line);
+  }
   /* As caixas da Caixa de entrada: tudo em peso 600, 4 px entre os itens e o Gerenciar no pé, depois de uma linha. */
   .side-nav-strong {
     .side-nav-list {

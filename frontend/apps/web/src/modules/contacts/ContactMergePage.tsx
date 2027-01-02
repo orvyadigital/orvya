@@ -11,10 +11,11 @@ import { TableSurface } from '@orvya/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
-import { Banner, Button, EmptyState, PageHeader, PageLoading, useConfirm, useToast } from '@orvya/ui';
+import { Banner, Button, EmptyState, PageLoading, useConfirm, useToast } from '@orvya/ui';
 import { CONTACT_MERGE_FIELDS, MARITAL_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, plural } from '@/lib/format';
+import { ContactsLayout } from './ContactsLayout';
 import { docLabel, kindLabel, type Contact, type ContactSummary } from './types';
 
 const show = (c: Contact, key: string): string => {
@@ -62,6 +63,14 @@ const linksLabel = (all: ContactSummary['counts'][]) => {
 
 /** Mesclar contatos: escolher o contato mantido e o valor de cada campo (doc 01 §3.7). */
 export default function ContactMergePage() {
+  return (
+    <ContactsLayout title="Mesclar contatos">
+      <MergeContacts />
+    </ContactsLayout>
+  );
+}
+
+function MergeContacts() {
   const [sp] = useSearchParams();
   const ids = useMemo(() => (sp.get('ids') ?? '').split(',').filter(Boolean), [sp]);
   const navigate = useNavigate();
@@ -158,131 +167,128 @@ export default function ContactMergePage() {
 
   const fields = CONTACT_MERGE_FIELDS.filter((f) => contacts.some((c) => show(c, f.key)));
   return (
-    <>
-      <PageHeader title="Mesclar contatos" />
-      <div className="stack">
-        <Banner tone="gray">
-          Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites, endereços, RG, CNH e
-          os outros números de documento de todos se somam; do CPF ou CNPJ fica só o escolhido. Processos,
-          atendimentos, documentos, honorários, despesas, lançamentos, comentários e os outros vínculos passam
-          para o contato mantido, e os demais contatos vão para a lixeira.
-        </Banner>
-        <div className="min-w-0 overflow-x-auto">
-          <TableSurface
-            compact
-            caption="Comparação dos contatos"
-            className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top"
-          >
-            <MatrixHeader>
-              <MatrixRow>
-                <MatrixHead scope="col">Campo</MatrixHead>
-                {contacts.map((c) => (
-                  <MatrixHead scope="col" key={c.id}>
-                    {c.name}
-                  </MatrixHead>
-                ))}
-              </MatrixRow>
-            </MatrixHeader>
-            <MatrixBody>
-              <MatrixRow>
-                <MatrixCell>
-                  <strong>Contato mantido</strong>
-                </MatrixCell>
-                {contacts.map((c) => (
-                  <MatrixCell key={c.id}>
-                    <label className="row">
-                      <Radio
-                        name="keep"
-                        value={c.id}
-                        checked={keepId === c.id}
-                        onCheckedChange={() => setKeepId(c.id)}
-                        aria-label={`Manter este contato: ${c.name}`}
-                      />
-                      Manter este
-                    </label>
-                  </MatrixCell>
-                ))}
-              </MatrixRow>
-              {fields.map((f) => (
-                <MatrixRow key={f.key}>
-                  <MatrixCell>{f.label}</MatrixCell>
-                  {contacts.map((c) => {
-                    const v = show(c, f.key);
-                    const chosen = chosenOf(f.key) === c.id;
-                    return (
-                      <MatrixCell key={c.id}>
-                        <label className="row" style={{ alignItems: 'flex-start' }}>
-                          <Radio
-                            name={`f-${f.key}`}
-                            value={c.id}
-                            checked={chosen}
-                            onCheckedChange={() => setChoices((x) => ({ ...x, [f.key]: c.id }))}
-                            aria-label={`${f.label}: ${v || 'Vazio'} (${c.name})`}
-                          />
-                          <span>{v || <span className="muted">—</span>}</span>
-                        </label>
-                      </MatrixCell>
-                    );
-                  })}
-                </MatrixRow>
+    <div className="stack">
+      <Banner tone="gray">
+        Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites, endereços, RG, CNH e os
+        outros números de documento de todos se somam; do CPF ou CNPJ fica só o escolhido. Processos,
+        atendimentos, documentos, honorários, despesas, lançamentos, comentários e os outros vínculos passam
+        para o contato mantido, e os demais contatos vão para a lixeira.
+      </Banner>
+      <div className="min-w-0 overflow-x-auto">
+        <TableSurface
+          compact
+          caption="Comparação dos contatos"
+          className="[&_td]:border-b [&_td]:border-border [&_td]:p-2 [&_td]:text-left [&_td]:align-top [&_td]:text-sm [&_th]:border-b [&_th]:border-border [&_th]:p-2 [&_th]:text-left [&_th]:align-top"
+        >
+          <MatrixHeader>
+            <MatrixRow>
+              <MatrixHead scope="col">Campo</MatrixHead>
+              {contacts.map((c) => (
+                <MatrixHead scope="col" key={c.id}>
+                  {c.name}
+                </MatrixHead>
               ))}
-              <MatrixRow>
-                <MatrixCell>Telefones / e-mails</MatrixCell>
-                {contacts.map((c) => (
-                  <MatrixCell key={c.id}>
-                    {c.phones.map((p) => p.number).join(', ') || '—'}
-                    <br />
-                    <span className="muted">{c.emails.map((e) => e.address).join(', ')}</span>
-                  </MatrixCell>
-                ))}
-              </MatrixRow>
-              <MatrixRow>
-                <MatrixCell>Vínculos</MatrixCell>
+            </MatrixRow>
+          </MatrixHeader>
+          <MatrixBody>
+            <MatrixRow>
+              <MatrixCell>
+                <strong>Contato mantido</strong>
+              </MatrixCell>
+              {contacts.map((c) => (
+                <MatrixCell key={c.id}>
+                  <label className="row">
+                    <Radio
+                      name="keep"
+                      value={c.id}
+                      checked={keepId === c.id}
+                      onCheckedChange={() => setKeepId(c.id)}
+                      aria-label={`Manter este contato: ${c.name}`}
+                    />
+                    Manter este
+                  </label>
+                </MatrixCell>
+              ))}
+            </MatrixRow>
+            {fields.map((f) => (
+              <MatrixRow key={f.key}>
+                <MatrixCell>{f.label}</MatrixCell>
                 {contacts.map((c) => {
-                  const counts = countsOf(c.id);
+                  const v = show(c, f.key);
+                  const chosen = chosenOf(f.key) === c.id;
                   return (
                     <MatrixCell key={c.id}>
-                      {counts ? linksLabel([counts]) || <span className="muted">Sem vínculos</span> : '—'}
+                      <label className="row" style={{ alignItems: 'flex-start' }}>
+                        <Radio
+                          name={`f-${f.key}`}
+                          value={c.id}
+                          checked={chosen}
+                          onCheckedChange={() => setChoices((x) => ({ ...x, [f.key]: c.id }))}
+                          aria-label={`${f.label}: ${v || 'Vazio'} (${c.name})`}
+                        />
+                        <span>{v || <span className="muted">—</span>}</span>
+                      </label>
                     </MatrixCell>
                   );
                 })}
               </MatrixRow>
-            </MatrixBody>
-          </TableSurface>
-        </div>
-        <div className="form-actions">
-          <Button variant="link" onClick={() => navigate('/app/contacts')}>
-            Cancelar
-          </Button>
-          <Button
-            loading={merge.isPending}
-            onClick={async () => {
-              const keep = contacts.find((c) => c.id === keepId);
-              const counts = others.map((c) => countsOf(c.id)).filter((c) => c !== undefined);
-              const links = counts.length === others.length ? linksLabel(counts) : '';
-              if (
-                await confirm({
-                  title: 'Mesclar contatos',
-                  message: `${
-                    links
-                      ? `Passam para "${keep?.name}": ${links}.`
-                      : `Os ${contacts.length} contatos serão mesclados em "${keep?.name}".`
-                  } ${
-                    others.length === 1
-                      ? 'O outro contato vai para a lixeira, sem os vínculos.'
-                      : `Os outros ${others.length} contatos vão para a lixeira, sem os vínculos.`
-                  } Esta ação não pode ser desfeita.`,
-                  confirmLabel: 'Mesclar',
-                  danger: true,
-                })
-              )
-                merge.mutate();
-            }}
-          >
-            Mesclar contatos
-          </Button>
-        </div>
+            ))}
+            <MatrixRow>
+              <MatrixCell>Telefones / e-mails</MatrixCell>
+              {contacts.map((c) => (
+                <MatrixCell key={c.id}>
+                  {c.phones.map((p) => p.number).join(', ') || '—'}
+                  <br />
+                  <span className="muted">{c.emails.map((e) => e.address).join(', ')}</span>
+                </MatrixCell>
+              ))}
+            </MatrixRow>
+            <MatrixRow>
+              <MatrixCell>Vínculos</MatrixCell>
+              {contacts.map((c) => {
+                const counts = countsOf(c.id);
+                return (
+                  <MatrixCell key={c.id}>
+                    {counts ? linksLabel([counts]) || <span className="muted">Sem vínculos</span> : '—'}
+                  </MatrixCell>
+                );
+              })}
+            </MatrixRow>
+          </MatrixBody>
+        </TableSurface>
       </div>
-    </>
+      <div className="form-actions">
+        <Button variant="link" onClick={() => navigate('/app/contacts')}>
+          Cancelar
+        </Button>
+        <Button
+          loading={merge.isPending}
+          onClick={async () => {
+            const keep = contacts.find((c) => c.id === keepId);
+            const counts = others.map((c) => countsOf(c.id)).filter((c) => c !== undefined);
+            const links = counts.length === others.length ? linksLabel(counts) : '';
+            if (
+              await confirm({
+                title: 'Mesclar contatos',
+                message: `${
+                  links
+                    ? `Passam para "${keep?.name}": ${links}.`
+                    : `Os ${contacts.length} contatos serão mesclados em "${keep?.name}".`
+                } ${
+                  others.length === 1
+                    ? 'O outro contato vai para a lixeira, sem os vínculos.'
+                    : `Os outros ${others.length} contatos vão para a lixeira, sem os vínculos.`
+                } Esta ação não pode ser desfeita.`,
+                confirmLabel: 'Mesclar',
+                danger: true,
+              })
+            )
+              merge.mutate();
+          }}
+        >
+          Mesclar contatos
+        </Button>
+      </div>
+    </div>
   );
 }

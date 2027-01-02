@@ -197,6 +197,13 @@
 [data-filter-item]:is([data-applied], :has(> [aria-expanded='true'])) {
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
+/* Na linha sempre à vista (FilterPills), a pílula é branca, com borda, como na Intercom. */
+[data-filter-pills] > [data-filter-item] {
+  border: 1px solid var(--border);
+}
+[data-filter-pills] > [data-filter-item]:not(:has(> [aria-expanded='true'])) {
+  background-color: var(--card);
+}
 /* O painel de um filtro: cantos de 16 px, a entrada em 0,2 s e a altura do conteúdo, sem rolagem (só rola quando a lista
    não cabe nem na janela). */
 [data-floating-panel][data-popover]:has(> [data-filter-field]) {
@@ -282,6 +289,29 @@
 }
 [data-slot='table-row'] {
   border-color: var(--border);
+}
+/* Avatar da linha que dá lugar à caixa de seleção (Table, `rowAvatar`). Só onde há mouse: no toque e nos cartões, a caixa. */
+[data-row-avatar] {
+  display: none;
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  [data-row-pick='hover'] {
+    position: relative;
+  }
+  [data-row-pick='hover'] > [data-row-avatar] {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding-inline-start: 0.75rem;
+    pointer-events: none;
+  }
+  [data-slot='table-row']:not(:hover, :focus-within) > [data-row-pick='hover'] > :not([data-row-avatar]) {
+    opacity: 0;
+  }
+  [data-slot='table-row']:is(:hover, :focus-within) > [data-row-pick='hover'] > [data-row-avatar] {
+    display: none;
+  }
 }
 /* Nomes clicáveis em azul, no Semibold (600). */
 [data-slot='table-cell'] a:not([data-slot='button']) {
