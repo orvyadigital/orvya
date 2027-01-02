@@ -77,4 +77,25 @@ class OdsignEventosVarreduraTest extends TestCase
         $this->assertSame('PROCESSED', app(WebhooksService::class)->reprocess($eventId)['status']);
         $this->assertHandled($o, $envelopeId, $eventId);
     }
+
+    public function test_envelope_que_a_conta_nao_mostra_mais_termina_pelo_que_veio_no_evento(): void
+    {
+        $recover = [
+            static function (string $eventId): void {
+                WebhookEvent::admin()->where('id', $eventId)->update(['receivedAt' => Carbon::now()->subMinutes(3)]);
+                app(WebhooksService::class)->sweep();
+            },
+            static function (string $eventId): void {
+                app(WebhooksService::class)->reprocess($eventId);
+            },
+        ];
+        foreach ($recover as $run) {
+            [, $envelopeId, $eventId] = $this->pendingEvent();
+            $odsignId = OdsignEnvelope::admin()->findOrFail($envelopeId)->odsignId;
+            $this->fake->failNext["GET /envelopes/$odsignId"] = ['status' => 404, 'body' => ['message' => 'Envelope não encontrado.'], 'times' => 99];
+            $run($eventId);
+            $this->assertSame(['PROCESSED', 'completed'], [WebhookEvent::admin()->findOrFail($eventId)->status, OdsignEnvelope::admin()->findOrFail($envelopeId)->status]);
+            $this->assertSame(1, Alert::admin()->where('link', "/app/odsign/envelopes/$envelopeId")->count());
+        }
+    }
 }
