@@ -716,6 +716,8 @@ export function DocxEditor({
               if (closed) return;
               setError(new Error('O editor encontrou um erro ao abrir o arquivo.'));
               setState('failed');
+              // A linha das abas some com o editor: o Fechar volta a ser o do cabeçalho do visualizador.
+              handlers.current.onReady(false);
             },
           },
         });
