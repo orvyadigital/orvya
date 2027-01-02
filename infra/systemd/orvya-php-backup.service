@@ -3,6 +3,7 @@ Description=Backup diário do Orvya direto no AWS S3 (SSE-KMS): banco, papéis, 
 After=docker.service network-online.target
 Requires=docker.service
 Wants=network-online.target
+OnFailure=orvya-php-backup-alert@%N.service
 
 [Service]
 Type=oneshot

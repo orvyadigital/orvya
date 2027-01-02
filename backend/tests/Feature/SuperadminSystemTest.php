@@ -216,6 +216,22 @@ class SuperadminSystemTest extends TestCase
         $this->assertStringContainsString("==> Parando a fila\n\n==> O agente do servidor parou sem terminar esta troca.", $row->log);
     }
 
+    public function test_backup_sem_copia_conferida_pede_atencao(): void
+    {
+        $c = $this->ops()['client'];
+        $backup = static fn () => collect($c->get('/superadmin/dashboard')->assertOk()->json('pending'))->firstWhere('kind', 'backup');
+        // Servidor sem o backup instalado: nada a dizer.
+        $this->assertNull($backup());
+
+        $last = "{$this->bridge}/backup/last-verified";
+        File::ensureDirectoryExists(dirname($last));
+        touch($last, time() - 25 * 3600);
+        $this->assertNull($backup());
+        touch($last, Carbon::parse('2026-01-10 03:20:00', 'UTC')->getTimestamp());
+        $item = $backup();
+        $this->assertSame(['Backup atrasado', 'sem cópia conferida desde 10/01/2026 00:20', 'danger'], [$item['label'], $item['detail'], $item['tone']]);
+    }
+
     public function test_notas_da_versao_exigem_o_executor(): void
     {
         $c = $this->ops()['client'];

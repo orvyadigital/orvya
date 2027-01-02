@@ -9,6 +9,8 @@ namespace App\Modules\Superadmin\System;
  * - deploy/: troca de versão (scripts/deploy-agent.sh);
  * - host/: nome do host e servidores DNS (scripts/host-agent.sh).
  *
+ * Em backup/last-verified, a data do arquivo é a da última cópia conferida (scripts/backup/orvya-backup.sh).
+ *
  * A aplicação só grava pedidos e lê situação e log; o agente valida de novo e nunca executa o conteúdo do pedido.
  */
 class HostBridge

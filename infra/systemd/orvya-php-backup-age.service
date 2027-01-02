@@ -2,6 +2,7 @@
 Description=Confere a idade do backup do Orvya no AWS S3
 After=network-online.target
 Wants=network-online.target
+OnFailure=orvya-php-backup-alert@%N.service
 
 [Service]
 Type=oneshot

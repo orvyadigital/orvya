@@ -2,9 +2,11 @@
 
 ## O que é copiado
 
-`scripts/backup/orvya-backup.sh` roda uma vez por dia no servidor, pelo systemd, e guarda a cópia só no S3, cifrada com KMS. Nada fica no servidor: o conjunto é montado na memória (`/dev/shm`) e sai de lá ao terminar. Um segundo timer confere a idade da última cópia e falha quando ela passa do limite, com aviso no endereço de `ORVYA_OFFSITE_ALERT_URL`, se houver.
+`scripts/backup/orvya-backup.sh` roda uma vez por dia no servidor, pelo systemd, e guarda a cópia só no S3, cifrada com KMS. Nada fica no servidor: o conjunto é montado na memória (`/dev/shm`) e sai de lá ao terminar. Um segundo timer procura no S3, a cada 6 horas, a última cópia conferida e falha quando ela passa de 26 horas.
 
-Cada conjunto é um `php-<data>.tar` com:
+A falha de qualquer um dos dois é avisada no endereço de `ORVYA_OFFSITE_ALERT_URL`. O painel do Super Admin também mostra "Backup atrasado" quando a última cópia conferida passa das 26 horas, com ou sem esse endereço.
+
+Cada conjunto é um `php-<data>.tar`, com um `.sha256` ao lado depois de conferido, e traz:
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -30,7 +32,9 @@ Ficam de fora:
 
 ## Instalar o backup
 
-O destino e a chave KMS ficam em `/etc/orvya-backup/offsite.env`; os nomes das variáveis estão no começo de `scripts/backup/orvya-backup.sh`. Com o arquivo pronto, rode `sudo scripts/backup/install.sh`. Os scripts contam com o projeto do Compose chamado `orvya` (`COMPOSE_PROJECT_NAME=orvya` no `.env`).
+O destino e a chave KMS ficam em `/etc/orvya-backup/offsite.env`; os nomes das variáveis estão no começo de `scripts/backup/orvya-backup.sh`. Com o arquivo pronto, rode `sudo scripts/backup/install.sh`, que avisa se faltar o endereço do aviso de falha. Rode-o de novo, depois da publicação, quando a versão mudar `scripts/backup/` ou `infra/systemd/`. Os scripts contam com o projeto do Compose chamado `orvya` (`COMPOSE_PROJECT_NAME=orvya` no `.env`).
+
+Para ver se o aviso chega: `sudo systemctl start orvya-php-backup-alert@teste.service`.
 
 Para fazer uma cópia na hora: `sudo systemctl start orvya-php-backup.service`. O serviço só termina bem depois de baixar a cópia de volta e conferir o hash.
 

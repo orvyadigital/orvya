@@ -110,7 +110,7 @@ case "${1:-}" in
   conferir)
     [[ -n ${2:-} ]] || fail 'uso: conferir <chave>'
     baixar_e_ler "$2" || fail "a cópia não pôde ser lida: $2."
-    # O conjunto diário (php-*.tar) leva o hash nos metadados; as demais, no .sha256 ao lado.
+    # O hash está no .sha256 ao lado; nos conjuntos diários (php-*.tar) de antes dessa marca, só nos metadados.
     want=$("${AWS[@]}" s3 cp --only-show-errors "$TARGET/$2.sha256" - 2>/dev/null | cut -c1-64) || true
     if [[ -z $want ]]; then
       bucket=${TARGET#s3://}; prefix=${bucket#*/}; bucket=${bucket%%/*}

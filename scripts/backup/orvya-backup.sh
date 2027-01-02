@@ -5,7 +5,8 @@
 # memória para o conjunto, o backup não roda. Cópias avulsas (banco, versão, arquivos): orvya-copia.sh.
 # Instalado em /usr/local/sbin/orvya-php-backup e chamado por orvya-php-backup.service (timer das 03:15).
 # Configuração em /etc/orvya-backup/offsite.env: ORVYA_OFFSITE_TARGET (s3://bucket/prefixo), ORVYA_OFFSITE_ENCRYPTION=sse-kms,
-# ORVYA_OFFSITE_KMS_KEY_ID (ARN), credenciais do usuário IAM orvya-backup-offsite (grava e lê, não apaga).
+# ORVYA_OFFSITE_KMS_KEY_ID (ARN), credenciais do usuário IAM orvya-backup-offsite (grava e lê, não apaga) e
+# ORVYA_OFFSITE_ALERT_URL (o endereço que recebe o aviso de falha: orvya-backup-alert.sh).
 # Nunca apaga no destino: a retenção é política do bucket.
 set -euo pipefail
 umask 077
@@ -87,8 +88,14 @@ tar -C "$stage" -cf "$archive" .
 rm -rf "$stage"
 sha=$(sha256sum "$archive" | cut -d' ' -f1)
 remote="${TARGET%/}/$name.tar"
-"${AWS[@]}" s3 cp --only-show-errors "$archive" "$remote" --metadata "sha256=$sha" --sse aws:kms --sse-kms-key-id "$KMS_KEY"
-# Só conta como backup o que voltou do destino com o mesmo hash.
+"${AWS[@]}" s3 cp --only-show-errors "$archive" "$remote" --metadata "sha256=$sha" --sse aws:kms --sse-kms-key-id "$KMS_KEY" \
+  || fail 'o envio ao S3 não terminou.'
+# Só conta como backup o que voltou do destino com o mesmo hash: aí ganha ao lado o .sha256, que é o que o vigia procura.
 [[ $("${AWS[@]}" s3 cp --only-show-errors "$remote" - | sha256sum | cut -d' ' -f1) == "$sha" ]] || fail 'a cópia no S3 não confere.'
+printf '%s  %s\n' "$sha" "$name.tar" | "${AWS[@]}" s3 cp --only-show-errors - "$remote.sha256" --sse aws:kms --sse-kms-key-id "$KMS_KEY" \
+  || fail 'o .sha256 da cópia não foi gravado.'
+# Pela data deste arquivo, o painel do Super Admin sabe se o backup atrasou.
+state="$ROOT/storage/host-bridge/backup"
+{ install -d -m 755 "$state" && install -m 644 /dev/null "$state/last-verified"; } || echo 'A data da cópia não chegou ao painel.' >&2
 printf '{ "remote": "%s", "sha256": "%s", "bytes": %d, "tableDataEntries": %d, "postgres": "%s" }\n' \
   "$remote" "$sha" "$(stat -c %s "$archive")" "$tables" "$server"

@@ -24,7 +24,7 @@ export interface AppView {
 }
 
 /** As pendências do Orvya que são do funcionamento, e não do negócio. */
-const RUNNING = ['mail', 'smtp', 'integrations', 'webhooks'];
+const RUNNING = ['mail', 'smtp', 'integrations', 'webhooks', 'backup'];
 /** Mensagens que não saíram: só o Painel do ODSign as conta. */
 const MESSAGES = ['whatsapp_failed', 'sms_failed'];
 const list = new Intl.ListFormat('pt-BR');

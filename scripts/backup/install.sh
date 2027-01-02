@@ -10,6 +10,7 @@ units="$here/../../infra/systemd"
 
 install -m 0755 "$here/orvya-backup.sh" /usr/local/sbin/orvya-php-backup
 install -m 0755 "$here/orvya-backup-age.sh" /usr/local/sbin/orvya-php-backup-age
+install -m 0755 "$here/orvya-backup-alert.sh" /usr/local/sbin/orvya-php-backup-alert
 
 # Fluxo antigo: envio separado e alerta com o nome antigo.
 for unit in orvya-php-backup-offsite orvya-php-backup-offsite-age; do
@@ -19,9 +20,16 @@ done
 rm -f /usr/local/sbin/orvya-php-backup-offsite /usr/local/sbin/orvya-php-backup-offsite-age
 rm -rf /etc/systemd/system/orvya-php-backup.service.d
 
-for unit in orvya-php-backup.service orvya-php-backup.timer orvya-php-backup-age.service orvya-php-backup-age.timer; do
+for unit in orvya-php-backup.service orvya-php-backup.timer orvya-php-backup-age.service orvya-php-backup-age.timer orvya-php-backup-alert@.service; do
   install -m 0644 "$units/$unit" "/etc/systemd/system/$unit"
 done
+# Até a primeira cópia conferida, o painel do Super Admin conta daqui o tempo sem backup.
+state="$here/../../storage/host-bridge/backup"
+install -d -m 0755 "$state"
+[[ -e $state/last-verified ]] || install -m 0644 /dev/null "$state/last-verified"
 systemctl daemon-reload
 systemctl enable --now orvya-php-backup.timer orvya-php-backup-age.timer
 systemctl list-timers 'orvya-php-backup*' --no-pager
+# Confere só se a variável existe: o valor não aparece.
+grep -qE "^ORVYA_OFFSITE_ALERT_URL=[\"']?[^\"'[:space:]]" /etc/orvya-backup/offsite.env \
+  || echo 'ATENÇÃO: falta ORVYA_OFFSITE_ALERT_URL em /etc/orvya-backup/offsite.env. Sem ela, a falha do backup só aparece no painel do Super Admin e no registro do servidor.' >&2

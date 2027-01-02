@@ -20,8 +20,8 @@ mostra os destinos em sequência, sem título, e cada página do submenu tem o p
 É a página inicial de quem cuida da Operação; os demais começam no Início do Orvya. Mostra, para os dois apps juntos:
 
 - o uso da máquina ao vivo (processador, memória, disco e tráfego);
-- **Precisa de atenção:** servidor no limite, serviço parado, tarefas e mensagens com falha, integração com erro, troca de versão que
-  falhou e os avisos de segurança do servidor ainda não lidos, com o botão que corrige quando há um;
+- **Precisa de atenção:** servidor no limite, serviço parado, backup atrasado, tarefas e mensagens com falha, integração com erro, troca
+  de versão que falhou e os avisos de segurança do servidor ainda não lidos, com o botão que corrige quando há um;
 - os últimos erros.
 
 Os serviços e as versões ficam no Sistema de cada app, e os dados da máquina, em Servidor.

@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Models\TenantExport;
 use App\Models\WebhookEvent;
 use App\Modules\Subscription\MetricsService;
+use App\Modules\Superadmin\System\HostBridge;
 use Closure;
 use Illuminate\Support\Carbon;
 use Throwable;
@@ -23,7 +24,10 @@ use Throwable;
  */
 class BoardService
 {
-    public function __construct(private JobsService $jobs, private MailService $mail, private MetricsService $metrics) {}
+    /** O backup é diário: o mesmo limite do vigia do servidor (scripts/backup/orvya-backup-age.sh). */
+    private const BACKUP_MAX_AGE_HOURS = 26;
+
+    public function __construct(private JobsService $jobs, private MailService $mail, private MetricsService $metrics, private HostBridge $bridge) {}
 
     /**
      * @param  array{platformAreas: list<string>, isPrimarySuperAdmin?: bool}  $access
@@ -67,6 +71,8 @@ class BoardService
         };
         $overdue = static fn () => PlatformInvoice::admin()->where('status', 'OVERDUE');
         $soon = [Carbon::now(), Carbon::now()->addDays(7)];
+        // Zero onde o backup não está instalado (teste, desenvolvimento): não há o que avisar.
+        $backup = (int) @filemtime($this->bridge->dir('backup/last-verified'));
 
         $add(['BILLING'], 'overdue', 'Cobranças vencidas', static fn () => $overdue()->count(), '/superadmin/billing?status=OVERDUE', 'danger',
             static fn () => 'R$ '.number_format((float) $overdue()->sum('value'), 2, ',', '.').' em atraso');
@@ -81,6 +87,8 @@ class BoardService
         $add(['BILLING'], 'webhooks', 'Notificações de pagamento com falha', static fn () => WebhookEvent::admin()->where('status', 'FAILED')->count(), '/superadmin/billing?tab=reconciliation&section=webhooks&status=FAILED', 'danger', 'para processar de novo');
         $add(['BILLING'], 'reconciliation', 'Diferenças na conferência', static fn () => ReconciliationItem::admin()->where('status', 'OPEN')->count(), '/superadmin/billing?tab=reconciliation&section=items', 'warning', 'entre o Orvya e o provedor de cobrança');
         $add(['OPERATIONS'], 'jobs', 'Tarefas com falha', fn () => $this->failedJobs(), '/superadmin/system#jobs', 'danger', 'na fila, para reprocessar ou descartar');
+        $add(['OPERATIONS'], 'backup', 'Backup atrasado', static fn () => $backup > 0 && $backup < Carbon::now()->subHours(self::BACKUP_MAX_AGE_HOURS)->getTimestamp() ? 1 : 0, '/superadmin/system', 'danger',
+            static fn () => 'sem cópia conferida desde '.SuperadminUtil::brDateTime(Carbon::createFromTimestamp($backup)));
         $add(['PLATFORM'], 'mail', 'E-mails não entregues', static fn () => OutboundMessage::admin()->where('channel', 'EMAIL')->where('status', 'FAILED')->count(), '/superadmin/integrations/smtp', 'danger', 'para enviar de novo');
         $add(['PLATFORM'], 'smtp', 'E-mail não configurado', fn () => $this->mail->smtpSettings() ? 0 : 1, '/superadmin/integrations/smtp', 'danger', 'convites e redefinições de senha não saem');
         $add(['PLATFORM', 'OPERATIONS'], 'integrations', 'Integrações com erro', static fn () => count(array_filter($integrations, static fn ($i) => $i['status'] === 'error')), '/superadmin/integrations', 'danger', 'o último teste falhou');

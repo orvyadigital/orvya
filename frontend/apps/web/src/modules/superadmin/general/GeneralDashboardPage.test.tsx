@@ -188,6 +188,7 @@ describe('Painel geral', () => {
         pending: [
           { kind: 'jobs', label: 'Tarefas', count: 2, detail: null, link: '/', tone: 'danger' },
           { kind: 'overdue', label: 'Cobranças vencidas', count: 5, detail: null, link: '/', tone: 'danger' },
+          { kind: 'backup', label: 'Backup atrasado', count: 1, detail: null, link: '/', tone: 'danger' },
         ],
       },
       system: {
@@ -203,10 +204,11 @@ describe('Painel geral', () => {
       },
       notices: [NOTICE, { ...NOTICE, id: 10, read: true, title: 'Já lido' }],
     });
-    expect(await screen.findByText('3 pontos pedem atenção')).toBeTruthy();
+    expect(await screen.findByText('4 pontos pedem atenção')).toBeTruthy();
     const attention = await region('Precisa de atenção');
     const items = attention.getAllByRole('listitem').map((li) => li.textContent);
     expect(items.filter((text) => /Tarefas com falha.*Orvya/.test(text ?? ''))).toHaveLength(1);
+    expect(items.filter((text) => /Backup atrasado.*Orvya/.test(text ?? ''))).toHaveLength(1);
     expect(
       items.filter((text) => /Agendador com falha.*ODSign.*Parado há 10 min/.test(text ?? '')),
     ).toHaveLength(1);
