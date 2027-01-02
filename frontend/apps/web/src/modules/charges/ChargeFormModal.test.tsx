@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { FeedbackProvider } from '@orvya/ui';
+import { draftRegistry, FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
 import { closeDocumentViewer, getCurrentDocument } from '@/components/document-viewer/viewerStore';
 import { FULL_CAPABILITIES, type ChargeRow } from './api';
@@ -244,6 +244,22 @@ async function fill1a() {
   fireEvent.change(screen.getByLabelText('Vencimento da 1ª parcela'), { target: { value: '10/01/2099' } });
   fireEvent.blur(screen.getByLabelText('Vencimento da 1ª parcela'));
 }
+
+it('fechar durante a emissão não oferece descartar: a cobrança já foi pedida ao provedor', async () => {
+  vi.spyOn(api, 'post').mockReturnValue(new Promise(() => undefined) as never);
+  const busy = vi.fn();
+  const clean = draftRegistry.setBusyNotice(busy);
+  const onClose = vi.fn();
+  open(<ChargeFormModal accountId="acc" template={template} onClose={onClose} />);
+  await fill();
+  submit();
+  await screen.findByText('Emitindo cobrança…');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(busy).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText('Descartar alterações?')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+  clean();
+});
 
 it('265.e: o aviso da emissão (texto cortado, prazo recusado) aparece para quem emitiu', async () => {
   vi.spyOn(api, 'post').mockResolvedValue(

@@ -180,10 +180,6 @@ function InvoiceForm({
     inss: '0.00',
     ir: '0.00',
   });
-  const editor = useEditorGuard(
-    { service, serviceDescription, value, deductions, effectiveDate, observations, retainIss, taxes },
-    false,
-  );
   useEffect(() => {
     const iss = service?.issTax;
     if (typeof iss === 'number') setTaxes((t) => ({ ...t, iss: iss.toFixed(2) }));
@@ -204,6 +200,10 @@ function InvoiceForm({
     },
     onError: (e, _v, id) => apiError(e, id),
   });
+  const editor = useEditorGuard(
+    { service, serviceDescription, value, deductions, effectiveDate, observations, retainIss, taxes },
+    save.isPending,
+  );
   const submit = () => {
     const body = validate(chargeInvoiceSchema, {
       accountId,

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, expect, it, vi } from 'vitest';
-import { FeedbackProvider } from '@orvya/ui';
+import { draftRegistry, FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import type { ChargeRow } from './api';
 import { BulkChargeActions, BulkChargeReview } from './BulkChargeActions';
@@ -218,6 +218,30 @@ it('com falha ao carregar os lançamentos, mostra o erro com "Tentar novamente" 
   get.mockResolvedValue({ items: [], nextCursor: null, total: 0 });
   fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(await screen.findByText('Nenhum lançamento compatível')).toBeTruthy();
+});
+
+it('fechar durante a emissão da nota não oferece descartar: ela já foi pedida ao provedor', async () => {
+  const defaults = { serviceDescription: 'Honorários', value: '100.00', effectiveDate: '2099-01-10' };
+  vi.spyOn(api, 'get').mockImplementation(
+    async (url) =>
+      (url.endsWith('/municipal-services')
+        ? [{ id: 's1', description: 'Advocacia', issTax: null }]
+        : { canIssue: true, invoice: null, defaults }) as never,
+  );
+  vi.spyOn(api, 'post').mockReturnValue(new Promise(() => undefined) as never);
+  const busy = vi.fn();
+  const clean = draftRegistry.setBusyNotice(busy);
+  const onClose = vi.fn();
+  open(<InvoiceModal accountId="account" charge={row('a')} onClose={onClose} />);
+  await screen.findByRole('button', { name: 'Emitir nota fiscal' });
+  fireEvent.click(document.getElementById('nf-service')!);
+  fireEvent.click(await screen.findByRole('option', { name: 'Advocacia' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Emitir nota fiscal' }));
+  await screen.findByText('Enviando nota fiscal ao provedor…');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(busy).toHaveBeenCalledTimes(1));
+  expect(onClose).not.toHaveBeenCalled();
+  clean();
 });
 
 it('explica quando uma nota fiscal não pode ser emitida e permite seguir para o próximo item', async () => {

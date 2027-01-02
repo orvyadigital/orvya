@@ -120,25 +120,6 @@ export function ChargeFormModal({
   const missingDocument = !!contact.data && !contact.data.documents?.cpf && !contact.data.documents?.cnpj;
 
   const s = settings.data?.settings;
-  const editor = useEditorGuard(
-    {
-      client,
-      billingType,
-      value,
-      installments,
-      dueDate,
-      interest,
-      fineType,
-      fine,
-      discountType,
-      discount,
-      discountDays,
-      description,
-      print,
-      postal,
-    },
-    false,
-  );
   // Nova cobrança: juros, multa e desconto partem das configurações de cobrança da conta.
   useEffect(() => {
     if (!s || editing) return;
@@ -221,6 +202,25 @@ export function ChargeFormModal({
     },
     onError: (e, _v, id) => apiError(e, id),
   });
+  const editor = useEditorGuard(
+    {
+      client,
+      billingType,
+      value,
+      installments,
+      dueDate,
+      interest,
+      fineType,
+      fine,
+      discountType,
+      discount,
+      discountDays,
+      description,
+      print,
+      postal,
+    },
+    save.isPending,
+  );
   const submit = () => {
     const body = editing
       ? validate(tenantChargeUpdateSchema, payload())
