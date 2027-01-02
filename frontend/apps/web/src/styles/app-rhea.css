@@ -90,6 +90,10 @@
       border-radius: 0;
       background-color: var(--sidebar);
     }
+    /* A pesquisa dela, branca sobre o cinza, como os blocos (02/01/2027, pedido do dono). */
+    [data-slot='console-header'] [data-slot='search-box'] [data-field-frame] {
+      background-color: var(--background);
+    }
     [data-slot='console-header']
       [data-size^='icon']:is(:hover:not(:disabled), [aria-expanded='true'], [aria-current='page']):not(
         [data-slot='sidebar-trigger']
