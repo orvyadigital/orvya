@@ -31,7 +31,7 @@ import { ToastLayer } from './ToastLayer';
 
 type Tone = 'success' | 'info' | 'warning' | 'error' | 'loading';
 
-interface ToastOptions {
+export interface ToastOptions {
   /** O mesmo `id` troca o aviso anterior (de "Salvando…" para o resultado). */
   id?: number;
   description?: string;

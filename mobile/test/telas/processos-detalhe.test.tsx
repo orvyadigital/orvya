@@ -492,6 +492,51 @@ describe('menus', () => {
     },
   );
 
+  test.each([
+    ['acompanhado', { isMonitored: true, monitorStatus: 'LINKED' }, true],
+    [
+      'com um recurso acompanhado',
+      {
+        instances: [
+          {
+            id: 'i1',
+            kind: 'APPEAL',
+            parentId: null,
+            instance: 'SECOND',
+            courtId: 'tj',
+            cnjNumber: '20001234520258260200',
+            status: 'ACTIVE',
+            isMonitored: true,
+          },
+        ],
+      },
+      true,
+    ],
+    ['que não é acompanhado', {}, false],
+  ] as [string, Partial<MatterDetail>, boolean][])(
+    'encerrar um processo %s conta do acompanhamento só quando ele existe',
+    async (_name, changes, told) => {
+      await open(overview(changes), { answers: { 'POST /matters/p1/close': {} } });
+      await ready();
+      const alert = answerAlert('Encerrar processo');
+      await menu('Mais ações', 'Encerrar');
+      expect(await screen.findByText('O processo foi encerrado.')).toBeTruthy();
+      const message = String(alert.mock.calls[0][1]);
+      expect(message.includes('O acompanhamento no tribunal será desligado')).toBe(told);
+    },
+  );
+
+  test('sem a busca nos tribunais no escritório, ativar não fala em acompanhamento', async () => {
+    await open(overview({ status: 'CLOSED' }), {
+      me: person({ features: { lawsuitSearch: false } }),
+      answers: { 'POST /matters/p1/reopen': {} },
+    });
+    await ready();
+    await menu('Mais ações', 'Ativar');
+    expect(await screen.findByText('O processo foi ativado.')).toBeTruthy();
+    expect(screen.queryByText('Vincular ao tribunal')).toBeNull();
+  });
+
   test('exclui depois de confirmar, com o que acontece de verdade, e volta', async () => {
     await open(overview(), { answers: { 'DELETE /matters/p1': undefined }, url: '/processos' });
     await act(async () => router.push('/processos/p1' as Href));

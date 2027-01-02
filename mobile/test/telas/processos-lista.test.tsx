@@ -243,10 +243,37 @@ describe('ações na linha', () => {
     const alert = answerAlert('Encerrar processo');
     await runAction('Marina Prates', 'Encerrar');
     expect(alert.mock.calls[0][0]).toBe('Encerrar “Marina Prates x Banco Aurora S.A.”?');
+    expect(alert.mock.calls[0][1]).toContain('O acompanhamento no tribunal será desligado');
     expect(await screen.findByText('O processo foi encerrado.')).toBeTruthy();
     expect(server.sent('POST /matters/p1/close')).toHaveLength(1);
     // Encerrado oferece o contrário.
     expect(actionsOf('Inventário de Lúcia')).toContain('Ativar');
+  });
+
+  test('o extrajudicial não tem acompanhamento no tribunal para desligar', async () => {
+    await open({ 'POST /matters/:id/close': matterItem({ id: 'p2', status: 'CLOSED' }) });
+    await screen.findByText(CNJ_MASKED);
+    const alert = answerAlert('Encerrar processo');
+    await runAction('Otávio Lemos', 'Encerrar');
+    expect(await screen.findByText('O processo foi encerrado.')).toBeTruthy();
+    expect(alert.mock.calls[0][1]).not.toContain('tribunal');
+  });
+
+  test('ao ativar, conta que o acompanhamento segue desligado e oferece ligar', async () => {
+    await open({
+      'POST /matters/:id/reopen': matterItem({ id: 'p3' }),
+      'POST /matters/:id/monitor': { monitorStatus: 'PENDING' },
+    });
+    await screen.findByText(CNJ_MASKED);
+    const alert = answerAlert('Vincular');
+    await runAction('Inventário de Lúcia', 'Ativar');
+    expect(await screen.findByText('O processo foi ativado.')).toBeTruthy();
+    expect(screen.getByText(/^O acompanhamento no tribunal segue desligado/)).toBeTruthy();
+    expect(server.sent('POST /matters/p3/monitor')).toHaveLength(0);
+    // Ligar ocupa uma vaga: pergunta antes, como na ficha.
+    await fireEvent.press(screen.getByText('Vincular ao tribunal'));
+    expect(alert).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(server.sent('POST /matters/p3/monitor')).toHaveLength(1));
   });
 
   test('segurar a linha abre o menu, e dele se copia o número', async () => {
