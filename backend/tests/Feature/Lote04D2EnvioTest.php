@@ -121,13 +121,15 @@ class Lote04D2EnvioTest extends TestCase
         }
     }
 
-    public function test_so_o_rascunho_e_enviado(): void
+    public function test_so_sai_o_que_no_odsign_ainda_e_rascunho(): void
     {
         $client = $this->connected();
         $envelope = $this->create($client, send: false)->assertCreated();
-        OdsignEnvelope::admin()->where('id', $envelope->json('id'))->update(['status' => 'correct']);
+        // Enviado e posto em correção pelo app do ODSign, com o evento por chegar: o espelho ainda diz rascunho.
+        $this->fake->envelopes[$envelope->json('odsignId')]['status'] = 'correct';
         $client->post('/odsign/envelopes/'.$envelope->json('id').'/send')->assertStatus(422)
             ->assertJsonPath('error.code', 'ODSIGN_VALIDATION')->assertJsonPath('error.message', 'Este envelope já foi enviado.');
         $this->assertNull($this->fake->last('POST', '/envelopes/'.$envelope->json('odsignId').'/send'));
+        $this->assertSame('correct', OdsignEnvelope::admin()->findOrFail($envelope->json('id'))->status);
     }
 }

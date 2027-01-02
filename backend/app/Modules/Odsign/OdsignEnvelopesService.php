@@ -1108,7 +1108,9 @@ class OdsignEnvelopesService
     {
         return $this->oneAtATime($id, function (OdsignEnvelope $e): array {
             $connection = $this->connections->require();
-            // Em correção, o ODSign aceitaria o envio e avisaria a todos de novo: daqui, só sai o rascunho.
+            // O espelho pode estar atrás do ODSign, que aceita o envio de um envelope em correção e avisa de novo quem está
+            // na vez: daqui, só sai o que lá ainda é rascunho.
+            $e = $this->reread($e, $connection);
             if ($e->status !== 'created') {
                 $message = 'Este envelope já foi enviado.';
                 throw Errors::rule('ODSIGN_VALIDATION', $message, ['fieldErrors' => [['path' => 'envelope', 'message' => $message]]]);
