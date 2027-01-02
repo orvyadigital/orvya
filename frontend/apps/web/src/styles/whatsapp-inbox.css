@@ -378,7 +378,8 @@
   margin: 0 6px;
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
-.wa-notebox [data-slot='input-group'] {
+/* O contorno é o do cartão: o campo da nota não leva o dele, nem com o mouse nem em foco (field-focus.css). */
+.wa-notebox [data-slot='mention-input-control'] {
   border-color: transparent !important;
   background-color: transparent !important;
   box-shadow: none !important;
