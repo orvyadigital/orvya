@@ -26,6 +26,7 @@ import { ExternalLink } from '@orvya/ui/icons';
 import { api, errorMessage } from '@/lib/api';
 import { applyApiErrors, onInvalid } from '@/lib/forms';
 import { dateTime } from '@/lib/format';
+import { StaleNotice } from '../components/shared';
 import { ErrorCard, useSaPerms, useTestAction } from '../ui';
 
 /** Endereço das telas (Integrações › Consultas judiciais). */
@@ -76,19 +77,25 @@ export function useData<T>(
     enabled,
   });
 }
+/** Erro só sem dados: uma releitura que falha avisa e mantém a página, com o que está sendo preenchido. */
 export function QueryState({
   query,
   children,
 }: {
-  query: { isError: boolean; error: unknown; isPending: boolean; refetch: () => unknown };
+  query: { data?: unknown; isError: boolean; error: unknown; refetch: () => unknown };
   children: ReactNode;
 }) {
-  return query.isError ? (
-    <ErrorCard error={query.error} onRetry={() => query.refetch()} />
-  ) : query.isPending ? (
-    <Skeleton count={5} />
-  ) : (
-    <>{children}</>
+  if (query.data === undefined)
+    return query.isError ? (
+      <ErrorCard error={query.error} onRetry={() => query.refetch()} />
+    ) : (
+      <Skeleton count={5} />
+    );
+  return (
+    <>
+      {query.isError && <StaleNotice what="esta página" onRetry={() => void query.refetch()} />}
+      {children}
+    </>
   );
 }
 const LABELS: Record<string, string> = {

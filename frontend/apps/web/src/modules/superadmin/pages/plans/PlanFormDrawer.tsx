@@ -377,7 +377,8 @@ export function PlanFormDrawer({
       {body}
     </Modal>
   );
-  if (!isNew && plan.isError) return shell(<ErrorCard error={plan.error} onRetry={plan.refetch} />);
+  if (!isNew && plan.isError && !plan.data)
+    return shell(<ErrorCard error={plan.error} onRetry={plan.refetch} />);
   if (!isNew && !plan.data) return shell(<Skeleton count={8} />);
 
   const m = watch('monthly');

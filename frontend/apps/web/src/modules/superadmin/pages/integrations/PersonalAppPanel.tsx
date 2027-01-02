@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, Skeleton } from '@orvya/ui';
 import { api } from '@/lib/api';
+import { StaleNotice } from '../../components/shared';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { code, lastTestLabel } from './shared';
 import { credentialsFooter, RemovalModal } from './tabs';
@@ -50,11 +51,12 @@ export function PersonalAppPanel<T extends PersonalApp>({
     queryKey: ['sa', 'integrations', service],
     queryFn: ({ signal }) => api.get<T>(personalAppPath(service), undefined, { signal }),
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={6} height={22} />;
   const d = q.data;
   return (
     <>
+      {q.isError && <StaleNotice what="a configuração" onRetry={() => void q.refetch()} />}
       {!d.active && notice}
       <Card
         title="Configuração"

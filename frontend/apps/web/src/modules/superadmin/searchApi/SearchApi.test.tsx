@@ -97,6 +97,21 @@ it('limite diário em branco pede um número; zero é digitado', async () => {
     ),
   );
 });
+it('a releitura que falha mantém a página e o que está sendo digitado, com um aviso', async () => {
+  const get = vi.spyOn(api, 'get').mockResolvedValue(source);
+  open(<SourcePage />, '/superadmin/integrations/courts/jusbr');
+  const quota = () => screen.getByLabelText('Consultas por escritório por dia');
+  await waitFor(quota);
+  fireEvent.change(quota(), { target: { value: '350' } });
+  get.mockRejectedValue(new Error('sem rede'));
+  await clients[0].refetchQueries();
+  await screen.findByText(/^Não foi possível atualizar esta página/);
+  expect(quota()).toHaveProperty('value', '350');
+  get.mockResolvedValue(source);
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  await waitFor(() => expect(screen.queryByText(/^Não foi possível atualizar/)).toBeNull());
+  expect(quota()).toHaveProperty('value', '350');
+});
 it('confirma a remoção e chama o endpoint da credencial correta', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(source);
   const del = vi.spyOn(api, 'del').mockResolvedValue(undefined);

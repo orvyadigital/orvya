@@ -178,7 +178,7 @@ function PlansCard() {
   const { q, draft, setDraft, saving, save } = usePolicyDraft();
 
   if (q.isLoading) return <Skeleton height={180} />;
-  if (q.isError || !draft)
+  if (!draft)
     return (
       <ErrorCard
         title="Não foi possível carregar o Orvya IA nos planos."

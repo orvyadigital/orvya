@@ -6,6 +6,7 @@ import NotFoundPage from '@/pages/NotFoundPage';
 import { api, errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { relative } from '@/lib/format';
+import { StaleNotice } from '../../components/shared';
 import { ErrorCard, useOperationToast, useSaPerms, type OperationTracking } from '../../ui';
 import { integrationPath } from '../../paths';
 import {
@@ -83,11 +84,13 @@ function LegacyIntegration({ k }: { k: IntegrationKey }) {
     whenLeaving: 'Cópia dos arquivos em andamento. Acompanhe na integração de armazenamento.',
     onSettled: () => setCopyTracking(null),
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  // Só sem dados: uma releitura que falha não pode fechar a janela que a pessoa está preenchendo.
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   const d = q.data;
   if (!d) return <Skeleton count={6} height={22} />;
   return (
     <div className="space-y-6">
+      {q.isError && <StaleNotice what="a configuração" onRetry={() => void q.refetch()} />}
       {k === 'asaas' && <AsaasTab a={d.asaas} test={asaasTest} />}
       {k === 'office-charges' && <AccountsTab d={d} />}
       {k === 'smtp' && (
@@ -128,7 +131,7 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
     ) : (
       <BackLink to={integrationPath()} label="Integrações" />
     );
-  if (q.isError)
+  if (q.isError && !q.data)
     return (
       <>
         {back}
@@ -184,6 +187,7 @@ export default function IntegrationDetailPage({ section }: { section?: 'ads-conv
           </>
         }
       />
+      {q.isError && <StaleNotice what="a situação da integração" onRetry={() => void q.refetch()} />}
       {['asaas', 'office-charges', 'smtp', 'storage', 'google', 'odsign', 'whatsapp'].includes(k) && (
         <LegacyIntegration k={k} />
       )}

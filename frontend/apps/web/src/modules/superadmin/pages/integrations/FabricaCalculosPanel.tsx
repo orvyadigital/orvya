@@ -13,6 +13,7 @@ import {
 } from '@orvya/ui';
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
+import { StaleNotice } from '../../components/shared';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { useIntegrationMutation } from './shared';
 import type { FabricaCalculosConfig } from './types';
@@ -52,13 +53,14 @@ export function FabricaCalculosPanel() {
     loading: 'Removendo a chave…',
     success: 'Chave removida do painel.',
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   const c = q.data;
   if (!c) return <Skeleton count={6} height={22} />;
   const ro = !perms.canWrite;
   const fromEnv = c.source === 'env';
   return (
     <div className="space-y-6">
+      {q.isError && <StaleNotice what="a configuração" onRetry={() => void q.refetch()} />}
       <Banner tone="info" title="Chave da Fábrica de Cálculos">
         A chave é pedida pelo dono da plataforma no portal da Fábrica de Cálculos (Chave de API, com o login
         da PDPJ-br) e, pelos Termos de Uso de lá, é pessoal e intransferível; o resultado é estimativa sem

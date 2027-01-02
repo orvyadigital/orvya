@@ -29,6 +29,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { formatBRL } from '@orvya/shared';
 import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { dateTime, plural } from '@/lib/format';
+import { StaleNotice } from '../../components/shared';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { SectionLayout, useUrlSection } from '../../kit';
 
@@ -249,7 +250,7 @@ export function AdsConversionsPanel() {
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={() => q.refetch()} />;
   if (!form) return <Skeleton count={6} />;
   const ro = !perms.canWrite;
   const { origin } = window.location;
@@ -370,6 +371,7 @@ export function AdsConversionsPanel() {
           : []),
       ]}
     >
+      {q.isError && <StaleNotice what="a configuração" onRetry={() => void q.refetch()} />}
       {section === 'overview' && (
         <>
           <Banner tone="warning">

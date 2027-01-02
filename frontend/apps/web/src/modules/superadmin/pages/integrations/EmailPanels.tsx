@@ -23,6 +23,7 @@ import {
 } from '@orvya/ui';
 import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
+import { StaleNotice } from '../../components/shared';
 import { ErrorCard, useSaPerms, type AdminPage } from '../../ui';
 import { useUrlTab } from '../../kit';
 import { lastTestLabel } from './shared';
@@ -157,7 +158,7 @@ export function EmailIntegration({
     queryFn: ({ signal }) => api.get<EmailOverview>('/superadmin/email', undefined, { signal }),
     refetchInterval: 60_000,
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={6} height={22} />;
   const d = q.data;
   const failed = d.stats.byStatus.FAILED ?? 0;
@@ -167,6 +168,7 @@ export function EmailIntegration({
   });
   return (
     <div className="flex flex-col gap-6">
+      {q.isError && <StaleNotice what="os dados de e-mail" onRetry={() => void q.refetch()} />}
       <Tabs<Section>
         idPrefix="email"
         ariaLabel="Seções da integração de e-mail"

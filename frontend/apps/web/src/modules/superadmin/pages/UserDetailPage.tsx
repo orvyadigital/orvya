@@ -40,7 +40,7 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { useQueryFilters, ErrorCard, StatusBadge, TenantLink, useSaPerms } from '../ui';
-import { AuditList } from '../components/shared';
+import { AuditList, StaleNotice } from '../components/shared';
 import { browserName, PROFILE_LABEL, systemName } from '../format';
 import { UserStatusBadge as UserStatus } from './accounts/UsersTab';
 import { accountsPath } from '../paths';
@@ -148,7 +148,7 @@ export default function UserDetailPage() {
     },
     onError: (error, _v, toastId) => toast.error(errorMessage(error), { id: toastId }),
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   const d = q.data;
   if (!d) return <Skeleton count={8} height={20} />;
   const u = d.user;
@@ -294,6 +294,7 @@ export default function UserDetailPage() {
           ) : undefined
         }
       />
+      {q.isError && <StaleNotice what="esta ficha" onRetry={() => void q.refetch()} />}
       <div className="grid-main-side">
         <div>
           <Tabs

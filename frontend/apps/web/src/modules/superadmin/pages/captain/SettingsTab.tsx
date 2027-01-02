@@ -108,7 +108,7 @@ function KeyCard() {
 
   if (q.isLoading) return <Skeleton height={160} />;
   const s = q.data?.settings;
-  if (q.isError || !s)
+  if (!s)
     return (
       <ErrorCard
         title="Não foi possível carregar as configurações do Orvya IA."
@@ -479,7 +479,7 @@ function AnswersCard() {
   const [refreshing, setRefreshing] = useState(false);
 
   if (q.isLoading) return <Skeleton height={200} />;
-  if (q.isError || !draft)
+  if (!draft)
     return (
       <ErrorCard
         title="Não foi possível carregar as opções do Orvya IA."

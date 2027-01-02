@@ -111,6 +111,17 @@ describe('configurações do Super Admin', () => {
     expect(router.state.location.pathname).toBe('/superadmin/settings');
   });
 
+  it('a releitura que falha mantém o que está sendo digitado, com um aviso', async () => {
+    renderPage('/superadmin/settings?tab=communication&secao=contact');
+    const email = () => screen.getByRole('textbox', { name: EMAIL });
+    await waitFor(email);
+    fireEvent.change(email(), { target: { value: 'rascunho@example.test' } });
+    vi.mocked(api.get).mockRejectedValue(new Error('sem rede'));
+    await clients[0].refetchQueries();
+    await screen.findByText(/^Não foi possível atualizar as configurações/);
+    expect(email()).toHaveProperty('value', 'rascunho@example.test');
+  });
+
   it('mantém os links antigos das seções e abre sua aba correspondente', async () => {
     renderPage('/superadmin/settings#setting-retention');
     await screen.findByRole('textbox', { name: 'Histórico de alterações' });

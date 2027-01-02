@@ -286,6 +286,18 @@ describe('detalhe da integração', () => {
     );
   });
 
+  it('a releitura que falha avisa e não fecha a janela que a pessoa está preenchendo', async () => {
+    renderPage('/superadmin/integrations/google', CONFIGURED_GOOGLE);
+    fireEvent.click(await screen.findByRole('button', { name: 'Configurar' }));
+    const dialog = () => within(screen.getByRole('dialog', { name: 'Configurar Login com Google' }));
+    fireEvent.change(dialog().getByLabelText(/^Client ID/), { target: { value: 'outro-cliente' } });
+    vi.mocked(api.get).mockRejectedValue(new Error('sem rede'));
+    await clients[0].refetchQueries();
+    await screen.findByText(/^Não foi possível atualizar a configuração/);
+    await screen.findByText(/^Não foi possível atualizar a situação da integração/);
+    expect(dialog().getByLabelText(/^Client ID/)).toHaveProperty('value', 'outro-cliente');
+  });
+
   it('ODSign: mostra o aplicativo, os endereços do oauth:client e salva sem pedir de novo o segredo guardado', async () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({});
     const odsign = {

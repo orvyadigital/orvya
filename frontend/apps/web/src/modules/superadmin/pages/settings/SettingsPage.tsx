@@ -28,6 +28,7 @@ import { VALIDATION_MESSAGE } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { dateTime } from '@/lib/format';
 import { changedInput, useFormErrors } from '@/lib/forms';
+import { StaleNotice } from '../../components/shared';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { billingPath, signupScreensPath, teamPath } from '../../paths';
 import { SectionLayout, useUrlSection } from '../../kit';
@@ -736,7 +737,7 @@ export default function SettingsPage() {
           description="Peça a um administrador com acesso à área de Plataforma ou de Operação."
         />
       )}
-      {plansQ.isError && (
+      {plansQ.isError && !plansQ.data && (
         <div className="mb-4">
           <Banner tone="warning">
             Não foi possível carregar os planos. Os campos de plano ficam sem opções até a página ser
@@ -764,12 +765,13 @@ export default function SettingsPage() {
           }
         />
       )}
-      {q.isError ? (
+      {q.isError && !q.data ? (
         <ErrorCard error={q.error} onRetry={q.refetch} />
       ) : !q.data ? (
         <Skeleton count={10} height={24} />
       ) : (
         <div>
+          {q.isError && <StaleNotice what="as configurações" onRetry={() => void q.refetch()} />}
           {available.map((group) => (
             <div key={group.key} hidden={tab !== group.key} role="region" aria-label={group.label}>
               <SettingSections group={group} data={q.data} plans={plans} legacySection={legacySection} />
@@ -786,10 +788,11 @@ export function FinancialSettings() {
     queryKey: ['sa', 'settings'],
     queryFn: () => api.get<Record<string, SettingItem>>('/superadmin/settings'),
   });
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton count={4} />;
   return (
     <div className="stack">
+      {q.isError && <StaleNotice what="as regras de cobrança" onRetry={() => void q.refetch()} />}
       {SECTIONS.filter((s) => s.key.startsWith('billing.') && !!q.data[s.key]).map((section) => (
         <SettingCard key={section.key} section={section} item={q.data[section.key]} plans={[]} />
       ))}

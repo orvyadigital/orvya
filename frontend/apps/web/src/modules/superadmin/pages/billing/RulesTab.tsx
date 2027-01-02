@@ -62,7 +62,7 @@ function PolicyForm() {
     onError: (e, _v, id) => applyApiErrors(e, form.setError, toast, id),
   });
   const editor = useEditorGuard({ values: form.watch(), after }, m.isPending);
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data)
     return (
       <Card>

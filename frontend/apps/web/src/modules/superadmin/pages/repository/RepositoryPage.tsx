@@ -42,7 +42,7 @@ function RepositoryContent() {
           { key: 'github', label: 'Conexão com o GitHub', icon: <Icon name="plug" /> },
         ]}
       />
-      {q.isError ? (
+      {q.isError && !q.data ? (
         <ErrorCard error={q.error} onRetry={q.refetch} />
       ) : !q.data ? (
         <Skeleton count={6} height={22} />

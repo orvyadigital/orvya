@@ -11,7 +11,8 @@ import { OdsConfirmProvider, OdsKeyForm, OdsProvider, OdsSignIn, useOdsConnectio
 export function OdsGate({ title, children }: { title?: string; children: ReactNode }) {
   const q = useOdsConnection();
   const { canPlatform, canWrite } = useSaPerms();
-  if (q.isError) return <ErrorCard error={q.error} onRetry={q.refetch} />;
+  // Só sem dados: a situação é relida depois de cada ação, e uma falha não pode derrubar a página aberta.
+  if (q.isError && !q.data) return <ErrorCard error={q.error} onRetry={q.refetch} />;
   if (!q.data) return <Skeleton height={96} count={3} />;
   if (q.data.state === 'on')
     return (
