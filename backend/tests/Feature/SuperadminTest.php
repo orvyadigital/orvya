@@ -305,7 +305,15 @@ class SuperadminTest extends TestCase
         $export->update(['status' => 'DONE']);
         $failed = TenantExport::admin()->create(['tenantId' => $tenant->id, 'requestedById' => $admin->id, 'status' => 'FAILED']);
         $failed->update(['createdAt' => $now->copy()->addSecond()]);
-        $client->get($path)->assertOk()->assertJsonPath('lastExport.id', $failed->id)->assertJsonPath('recentExport.id', $export->id);
+        // Com o arquivo fora do armazenamento atual (bucket trocado), não há o que baixar.
+        $client->get($path)->assertOk()->assertJsonPath('recentExport', null);
+        $storage = app(StorageService::class);
+        $storage->put($export->fileKey, 'zip', 'application/zip');
+        try {
+            $client->get($path)->assertOk()->assertJsonPath('lastExport.id', $failed->id)->assertJsonPath('recentExport.id', $export->id);
+        } finally {
+            $storage->remove($export->fileKey);
+        }
     }
 
     public function test_exportacao_zip_sem_segredos_e_purge(): void

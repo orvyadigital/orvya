@@ -917,9 +917,14 @@ class TenantsAdminService
     private function recentDownloadableExport(string $tenantId): ?TenantExport
     {
         $now = Carbon::now();
-
-        return TenantExport::admin()->where('tenantId', $tenantId)->where('status', 'DONE')->where('includeFiles', true)->whereNotNull('fileKey')
+        $export = TenantExport::admin()->where('tenantId', $tenantId)->where('status', 'DONE')->where('includeFiles', true)->whereNotNull('fileKey')
             ->where('finishedAt', '>=', $now->copy()->subDays(7))->where('expiresAt', '>=', $now)->latest('finishedAt')->first();
+        try {
+            // Trocado o bucket, o arquivo ficou no anterior e não baixa mais.
+            return $export && $this->storage->size($export->fileKey) !== null ? $export : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** O que impede a exclusão: conferido antes de encerrar a assinatura e de novo ao gravar, com a linha travada. */
