@@ -3,6 +3,7 @@
 namespace App\Modules\SearchApi;
 
 use App\Core\Context\Ctx;
+use App\Core\Errors\AppError;
 use App\Core\Services\EngineClient;
 use App\Core\Support\Js;
 use Illuminate\Support\Facades\Cache;
@@ -14,6 +15,12 @@ use Illuminate\Support\Facades\Cache;
 class SearchApiService
 {
     private const TIMEOUT = 1800;
+
+    /** Espera pelo serviço (s) no que a rota sem login também consulta. */
+    private const PUBLIC_TIMEOUT = 10;
+
+    /** Segundos até perguntar de novo ao serviço que não respondeu. */
+    private const PUBLIC_RETRY = 30;
 
     private const CATALOG_KEY = 'searchApi:catalog';
 
@@ -36,9 +43,9 @@ class SearchApiService
     }
 
     /** Lê o corpo cru para preservar objetos vazios da resposta, que `json()` transformaria em listas. */
-    private function call(string $method, array $args = [], bool $assoc = false): mixed
+    private function call(string $method, array $args = [], bool $assoc = false, int $timeout = self::TIMEOUT): mixed
     {
-        $raw = $this->engine->binary('/v1/court/admin/'.$method, ['context' => Js::obj(self::context()), 'args' => $args], self::TIMEOUT);
+        $raw = $this->engine->binary('/v1/court/admin/'.$method, ['context' => Js::obj(self::context()), 'args' => $args], $timeout);
         $body = json_decode($raw, $assoc);
 
         return $assoc ? ($body['result'] ?? null) : ($body->result ?? null);
@@ -110,13 +117,33 @@ class SearchApiService
     /** Situação de cada tribunal: só nome e estado, guardada por 60 s. */
     public function publicStatus(): mixed
     {
-        return Cache::remember('searchApi:publicStatus', 60, fn () => $this->call('publicStatus', [], true));
+        return $this->shared('publicStatus', 60);
     }
 
     /** Cobertura pública dos tribunais (página do site), guardada por 10 min (rota sem login). */
     public function publicCoverage(): mixed
     {
-        return Cache::remember('searchApi:publicCoverage', 600, fn () => $this->call('publicCoverage', [], true));
+        return $this->shared('publicCoverage', 600);
+    }
+
+    /**
+     * Resposta guardada que a rota sem login também usa: uma chamada por vez pergunta ao serviço, com espera curta, e as
+     * outras respondem na hora.
+     */
+    private function shared(string $method, int $ttl): mixed
+    {
+        $key = 'searchApi:'.$method;
+        $value = Cache::get($key);
+        if ($value === null) {
+            if (! Cache::add("$key:consulta", true, self::PUBLIC_RETRY)) {
+                throw new AppError(503, 'ENGINE_UNAVAILABLE', 'Serviço de processamento indisponível. Tente novamente em instantes.');
+            }
+            $value = $this->call($method, [], true, self::PUBLIC_TIMEOUT);
+            Cache::put($key, $value, $ttl);
+            Cache::forget("$key:consulta");
+        }
+
+        return $value;
     }
 
     /**

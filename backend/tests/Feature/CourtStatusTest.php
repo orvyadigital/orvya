@@ -3,6 +3,10 @@
 namespace Tests\Feature;
 
 use App\Modules\SearchApi\SearchApiService;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /** A API pública só diz se as consultas estão cobertas; o detalhe por tribunal exige login e não nomeia a fonte. */
@@ -38,6 +42,26 @@ class CourtStatusTest extends TestCase
     {
         $this->fontes(['TJPR' => 'DOWN', 'TJSE' => 'DOWN'], ['TJPR' => 'DIRECT', 'TJSE' => 'JUSBR']);
         $this->publico()->assertOk()->assertJsonPath('overall', 'DOWN');
+    }
+
+    /** Com o serviço lento, a rota sem login desiste logo, e as chamadas seguintes respondem sem esperar. */
+    public function test_status_publico_nao_fica_esperando_o_servico_lento(): void
+    {
+        $waits = [];
+        Http::fake(function (Request $request, array $options) use (&$waits) {
+            $waits[] = $options['timeout'];
+            throw new ConnectionException('cURL error 28: Operation timed out');
+        });
+        $this->publico()->assertStatus(503);
+        $this->publico()->assertStatus(503)->assertJsonPath('error.code', 'ENGINE_UNAVAILABLE');
+        $this->assertSame([10], $waits);
+
+        Http::swap(new Factory);
+        Http::fake(['*/v1/court/admin/publicStatus' => Http::response(['result' => ['at' => '2026-12-18T00:00:00Z', 'overall' => 'OPERATIONAL', 'groups' => []]])]);
+        $this->travel(31)->seconds();
+        $this->publico()->assertOk()->assertExactJson(['at' => '2026-12-18T00:00:00Z', 'overall' => 'OPERATIONAL']);
+        $this->publico()->assertOk();
+        Http::assertSentCount(1);
     }
 
     public function test_detalhe_exige_login_e_nao_nomeia_a_fonte(): void
