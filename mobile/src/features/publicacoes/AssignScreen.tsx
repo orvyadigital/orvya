@@ -24,6 +24,7 @@ import {
   draftPath,
   draftsFrom,
   newDraft,
+  recalculated,
   withDraftErrors,
   type ActivityDraft,
   type AssignValues,
@@ -96,7 +97,8 @@ function Loader({ title }: { title: string }) {
         description="Só as publicações recebidas podem gerar atividades por aqui."
       />
     );
-  if (rules.isLoading || analysis.isLoading) return <PendingForm title={title} query={publication} />;
+  // As sugestões guardadas podem ser de antes de a publicação ganhar o processo: espera a resposta.
+  if (rules.isFetching || analysis.isLoading) return <PendingForm title={title} query={publication} />;
   setOpening({
     publication: p,
     assistant:
@@ -122,14 +124,31 @@ function AssignForm({ title, publication: p, assistant, rules, failure }: Openin
   const perms = usePerms();
   const client = useQueryClient();
   const toast = useToast();
-  const form = useForm<AssignValues>({
-    matter: p.matter ?? p.matterSuggestion,
-    activities: draftsFrom(assistant, rules, me.user.id, perms.canCreateActivity),
-    workflowId: null,
-  });
+  const own = p.matter ?? p.matterSuggestion;
+  const draftsOf = (found: PublicationSuggestion[]) =>
+    draftsFrom(assistant, found, me.user.id, perms.canCreateActivity);
+  /** As sugestões como foram postas na tela e o processo para o qual as datas foram contadas. */
+  const [counted, setCounted] = useState(() => ({ matterId: own?.id ?? null, drafts: draftsOf(rules) }));
+  const form = useForm<AssignValues>({ matter: own, activities: counted.drafts, workflowId: null });
   const [added, setAdded] = useState(0);
   const { values, errors } = form;
   const { activities } = values;
+
+  // O prazo depende do juízo, da classe e da comarca: escolhido outro processo, as datas são contadas de novo para ele.
+  const target = values.matter?.id ?? counted.matterId;
+  const other = target === (own?.id ?? null) ? null : target;
+  const suggestions = useSuggestions(p.id, !!other, other);
+  const outdated = target !== counted.matterId;
+  const recalculating = outdated && suggestions.isFetching;
+  const reading = other ? suggestions : { data: rules, error: failure };
+  const problem = recalculating ? null : reading.error;
+  if (outdated && !recalculating && reading.data) {
+    const drafts = draftsOf(reading.data);
+    form.set({ activities: recalculated(activities, counted.drafts, drafts) });
+    // As que este processo não tem continuam conhecidas: outro pode tê-las de novo.
+    const gone = counted.drafts.filter((draft) => !drafts.some(({ key }) => key === draft.key));
+    setCounted({ matterId: target, drafts: [...drafts, ...gone] });
+  }
 
   /** Troca as linhas e tira só os erros da que mudou. */
   const change = (next: ActivityDraft[], key: string) => {
@@ -167,6 +186,8 @@ function AssignForm({ title, publication: p, assistant, rules, failure }: Openin
       submitLabel="Salvar e concluir"
       dirty={form.dirty}
       submitting={form.submitting}
+      // Com as datas do processo anterior, salvar gravaria um prazo que não é deste.
+      disabled={recalculating}
       invalid={[...new Set(Object.keys(errors).map((path) => labelOf(path, activities)))]}
       onSubmit={() => form.submit(() => checkAssign(values), save)}
     >
@@ -181,12 +202,27 @@ function AssignForm({ title, publication: p, assistant, rules, failure }: Openin
         error={errors.matter}
       />
       <FormSection title="Atividades sugeridas">
-        {!!failure && (
-          <Banner tone="danger" title="A análise falhou; revise as atividades manualmente">
-            {errorMessage(failure)}
+        {!!problem && (
+          <Banner
+            tone="danger"
+            title={
+              outdated && counted.drafts.length
+                ? 'Não foi possível recalcular: as datas abaixo são do processo anterior'
+                : 'A análise falhou; revise as atividades manualmente'
+            }
+            action={
+              outdated ? { label: 'Tentar novamente', onPress: () => void suggestions.refetch() } : undefined
+            }
+          >
+            {errorMessage(problem)}
           </Banner>
         )}
-        {!failure && !activities.length && (
+        {recalculating && (
+          <Text tone="muted" accessibilityLiveRegion="polite">
+            Recalculando as datas para o processo escolhido…
+          </Text>
+        )}
+        {!problem && !recalculating && !activities.length && (
           <Text tone="muted">Nenhum prazo ou audiência encontrado no texto.</Text>
         )}
         {activities.map((draft, index) => (

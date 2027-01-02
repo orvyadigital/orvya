@@ -70,13 +70,17 @@ export function useNeighbors(id: string, { status, kind, q, period }: ListContex
   });
 }
 
-/** Prazos e audiências que o servidor leu no texto. Só para as recebidas; o resultado não muda. */
-export function useSuggestions(id: string, enabled: boolean) {
+/**
+ * Prazos e audiências que o servidor leu no texto. Só para as recebidas; o resultado não muda. `matterId` é o processo
+ * escolhido no formulário, no lugar do vinculado: a contagem depende do juízo, da classe e da comarca dele.
+ */
+export function useSuggestions(id: string, enabled: boolean, matterId: string | null = null) {
   return useQuery({
-    queryKey: ['publications', 'suggestions', id],
+    queryKey: ['publications', 'suggestions', id, matterId],
     queryFn: async ({ signal }) => {
       type Answer = { suggestions: PublicationSuggestion[] };
-      return (await api.get<Answer>(`/publications/${id}/suggestions`, undefined, { signal })).suggestions;
+      const query = matterId ? { matterId } : undefined;
+      return (await api.get<Answer>(`/publications/${id}/suggestions`, query, { signal })).suggestions;
     },
     enabled,
     retry: false,

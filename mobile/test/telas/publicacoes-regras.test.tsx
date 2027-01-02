@@ -5,6 +5,7 @@ import {
   checkAssign,
   draftsFrom,
   newDraft,
+  recalculated,
   withDraftErrors,
 } from '@/features/publicacoes/assign';
 import {
@@ -264,6 +265,47 @@ describe('criar atividades e concluir', () => {
     ]);
     const limited = draftsFrom([], [DEADLINE], 'u-carla', (type) => type === 'TASK');
     expect(limited[0].checked).toBe(false);
+  });
+
+  describe('com outro processo escolhido', () => {
+    const running = {
+      ...DEADLINE,
+      dueDate: '2027-02-05',
+      reason: 'Publicação menciona "prazo de 15 dias", contados em dias corridos.',
+    };
+
+    test('a linha não tocada ganha a data dele, e o que a pessoa mudou ou acrescentou fica', () => {
+      const before = draftsFrom([], [DEADLINE, HEARING], 'u-carla', all);
+      const fresh = draftsFrom([], [running, HEARING], 'u-carla', all);
+      const [deadline, hearing] = before;
+      const renamed = { ...deadline, title: 'Réplica ao banco', responsibleId: 'u-rafael' };
+      const unchecked = { ...hearing, checked: false };
+      const written = newDraft('nova-0', 'u-carla', 'TASK');
+      expect(recalculated([renamed, unchecked, written], before, fresh)).toEqual([
+        { ...renamed, date: '2027-02-05', reason: running.reason },
+        unchecked,
+        written,
+      ]);
+    });
+
+    test('a data que a pessoa informou fica, com a calculada ao lado', () => {
+      const before = draftsFrom([], [DEADLINE], 'u-carla', all);
+      const fresh = draftsFrom([], [running], 'u-carla', all);
+      const [row] = recalculated([{ ...before[0], date: '2027-02-01' }], before, fresh);
+      expect(row.date).toBe('2027-02-01');
+      expect(row.reason).toBe(
+        `Para o processo escolhido, a data calculada é 05/02/2027; a que você informou foi mantida. ${running.reason}`,
+      );
+    });
+
+    test('a sugestão do Orvya IA fica como está, e a do texto aparece se passa a ser em outro dia', () => {
+      const assistant = [{ ...DEADLINE, title: 'Réplica à contestação', reason: 'CPC, art. 351.' }];
+      const before = draftsFrom(assistant, [DEADLINE], 'u-carla', all);
+      const fresh = draftsFrom(assistant, [running], 'u-carla', all);
+      const mine = { ...before[0], date: '2027-02-10' };
+      expect(recalculated([mine], before, fresh)).toEqual([mine, fresh[1]]);
+      expect(fresh[1]).toMatchObject({ title: 'Prazo para réplica', date: '2027-02-05' });
+    });
   });
 
   test('confere só o que está marcado', () => {

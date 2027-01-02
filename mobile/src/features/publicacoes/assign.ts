@@ -1,6 +1,6 @@
 import type { LookupItem } from '@/components/Select';
 import { ApiError } from '@/lib/errors';
-import { combineDateTime, plural, splitDateTime } from '@/lib/format';
+import { combineDateTime, date, plural, splitDateTime } from '@/lib/format';
 import type { PublicationSuggestion } from './types';
 
 /** Valores, conferência e envio de "Criar atividades e concluir", com as regras do web. Nada aqui busca dados. */
@@ -9,7 +9,7 @@ type DraftType = PublicationSuggestion['type'];
 
 /** Atividade a criar, para a pessoa conferir antes de salvar. */
 export interface ActivityDraft {
-  /** Identifica a linha na tela e os erros dela. */
+  /** Identifica a linha na tela, os erros dela e a sugestão de onde ela veio. */
   key: string;
   /** Será criada ao salvar. */
   checked: boolean;
@@ -39,6 +39,8 @@ export const dateLabel = (type: DraftType) =>
 
 const DEFAULT_TIME = '09:00';
 const dayOf = ({ dueDate, startAt }: PublicationSuggestion) => dueDate ?? startAt?.slice(0, 10) ?? '';
+/** Tamanho do prazo, na explicação da sugestão. */
+const lengthOf = ({ reason }: PublicationSuggestion) => /prazo de (\d+) dias?/i.exec(reason ?? '')?.[1];
 
 /**
  * Linhas do formulário: as sugestões do Orvya IA primeiro e, depois, as que o servidor leu no texto e não repetem o tipo e
@@ -53,10 +55,14 @@ export function draftsFrom(
   const others = rules.filter(
     (rule) => !assistant.some((item) => item.type === rule.type && dayOf(item) === dayOf(rule)),
   );
-  return [...assistant, ...others].map((item, index) => {
+  const seen = new Map<string, number>();
+  return [...assistant, ...others].map((item) => {
+    // Nem a posição nem a data: as duas mudam quando o prazo é contado para outro processo, e a linha é a mesma.
+    const kind = [assistant.includes(item) ? 'ia' : 'texto', item.type, item.title, lengthOf(item)].join('|');
+    seen.set(kind, (seen.get(kind) ?? 0) + 1);
     const start = item.startAt ? splitDateTime(item.startAt) : { date: item.dueDate ?? '', time: '' };
     return {
-      key: `sugestao-${index}`,
+      key: `${kind}|${seen.get(kind)}`,
       checked: canCreate(item.type),
       type: item.type,
       title: item.title,
@@ -80,6 +86,53 @@ export const newDraft = (key: string, me: string, type: DraftType): ActivityDraf
   reason: null,
   added: true,
 });
+
+/** O que a pessoa pode mudar numa linha. */
+const EDITABLE = ['checked', 'type', 'title', 'date', 'time', 'responsibleId'] as const;
+type Editable = (typeof EDITABLE)[number];
+
+/**
+ * As linhas com as sugestões do processo recém-escolhido: o que a pessoa mudou ou acrescentou continua, e o resto (a data
+ * que ela não tocou, o motivo) passa a ser o deste processo. `before` são as sugestões como foram postas na tela.
+ */
+export function recalculated(
+  rows: ActivityDraft[],
+  before: ActivityDraft[],
+  fresh: ActivityDraft[],
+): ActivityDraft[] {
+  const find = (drafts: ActivityDraft[], key: string) => drafts.find((draft) => draft.key === key);
+  const changed = (row: ActivityDraft, field: Editable) => row[field] !== find(before, row.key)?.[field];
+  return [
+    ...fresh.map((draft) => {
+      const row = find(rows, draft.key);
+      if (!row) return draft;
+      const last = find(before, draft.key);
+      // A conta deu no mesmo, ou a sugestão é do Orvya IA, que não é contada de novo: a linha fica como está.
+      if (last && last.date === draft.date && last.reason === draft.reason) return row;
+      const own = <F extends Editable>(field: F) => (changed(row, field) ? row : draft)[field];
+      const day = own('date');
+      const note =
+        day && day !== draft.date
+          ? `Para o processo escolhido, a data calculada é ${date(draft.date)}; a que você informou foi mantida.`
+          : null;
+      return {
+        ...draft,
+        checked: own('checked'),
+        type: own('type'),
+        title: own('title'),
+        date: day,
+        time: own('time'),
+        responsibleId: own('responsibleId'),
+        reason: [note, draft.reason].filter(Boolean).join(' ') || null,
+      };
+    }),
+    ...rows.filter(
+      (row) =>
+        row.added ||
+        (!find(fresh, row.key) && EDITABLE.some((field) => field !== 'checked' && changed(row, field))),
+    ),
+  ];
+}
 
 /** Erro de um campo de uma linha: `activities.<linha>.<campo>`. */
 export const draftPath = (key: string, field: string) => `activities.${key}.${field}`;
