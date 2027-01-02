@@ -143,6 +143,34 @@ it('o valor negociado não acompanha a mudança de ciclo, e volta com o ciclo de
   client.clear();
 });
 
+it('o aviso da troca de plano diz o que valeu: na hora ou na data da renovação', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([plan]);
+  const result = { scheduled: false, effectiveAt: '2026-12-01T12:00:00.000Z', prorationInvoice: null };
+  vi.spyOn(api, 'post').mockImplementation(
+    async (path) => (path.endsWith('/preview') ? { ...quote, when: 'NOW_NO_CHARGE' } : result) as never,
+  );
+  const change = async (message: string) => {
+    const client = mount(
+      <ChangePlanModal
+        endpoint="/superadmin/tenants/t1/change-plan"
+        current={{ tenantId: 't1', planCode: 'NEW', cycle: 'MONTHLY', customPrice: null }}
+        onClose={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    await screen.findByText('Mudança com efeito imediato');
+    const button = screen.getByRole('button', { name: 'Alterar plano' });
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(button);
+    await screen.findByText(message);
+    client.clear();
+    cleanup();
+  };
+  await change('Plano alterado.');
+  Object.assign(result, { scheduled: true, effectiveAt: '2026-12-03T00:00:00.000Z' });
+  await change('Mudança agendada para 03/12/2026.');
+});
+
 it('conceder capacidade pela troca de plano faz a ficha do escritório reler os limites', async () => {
   vi.spyOn(api, 'get').mockResolvedValue([plan]);
   vi.spyOn(api, 'post').mockResolvedValue(quote as never);

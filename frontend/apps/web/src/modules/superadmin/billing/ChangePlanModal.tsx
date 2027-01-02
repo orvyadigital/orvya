@@ -17,7 +17,7 @@ import {
   Disclosure,
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
-import { money } from '@/lib/format';
+import { date, money } from '@/lib/format';
 import { platformDay } from '../format';
 import type { PlanAdmin } from './shared';
 
@@ -97,18 +97,22 @@ export function ChangePlanModal({
   });
   const m = useMutation({
     mutationFn: () =>
-      api.post<{ prorationInvoice: { value: string } | null }>(endpoint, {
-        ...params,
-        quoteToken: preview.data?.quoteToken,
-      }),
+      api.post<{
+        scheduled: boolean;
+        effectiveAt: string | null;
+        prorationInvoice: { value: string } | null;
+      }>(endpoint, { ...params, quoteToken: preview.data?.quoteToken }),
+    // Quem diz quando a mudança vale é o servidor: sem renovação a esperar, como na cortesia, ela vale na hora.
     onMutate: () =>
-      toast.loading(when === 'NEXT_RENEWAL' ? 'Agendando mudança de plano…' : 'Alterando plano…'),
+      toast.loading(
+        preview.data?.when === 'NEXT_RENEWAL' ? 'Agendando mudança de plano…' : 'Alterando plano…',
+      ),
     onSuccess: (r, _v, id) => {
       toast.success(
         r.prorationInvoice
           ? `Plano alterado. Cobrança proporcional de ${money(r.prorationInvoice.value)} gerada.`
-          : when === 'NEXT_RENEWAL'
-            ? 'Mudança agendada para a próxima renovação.'
+          : r.scheduled
+            ? `Mudança agendada para ${date(r.effectiveAt)}.`
             : 'Plano alterado.',
         { id },
       );
