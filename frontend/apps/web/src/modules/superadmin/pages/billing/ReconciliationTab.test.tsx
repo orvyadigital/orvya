@@ -85,6 +85,25 @@ it('conta que não respondeu não termina em verde', async () => {
   expect(screen.getByText(error)).toBeTruthy();
 });
 
+it('com outra conferência iniciada, o aviso da primeira para de girar e diz onde ver o resultado', async () => {
+  const runs = ['PLATFORM', 'TENANTS'].map((scope) =>
+    run({ id: scope, scope, status: 'RUNNING', finishedAt: null, totals: null }),
+  );
+  open(runs);
+  vi.spyOn(api, 'post').mockImplementation(
+    async (_url, body) => runs.find((r) => r.scope === (body as { scope: string }).scope) as never,
+  );
+  const start = () => fireEvent.click(screen.getByRole('button', { name: 'Conferir agora' }));
+  start();
+  await screen.findByText('Conferindo com os provedores…');
+  fireEvent.change(screen.getByRole('combobox', { name: 'O que conferir' }), {
+    target: { value: 'TENANTS' },
+  });
+  start();
+  expect(await screen.findByText(/^Conferência em andamento\. Acompanhe/)).toBeTruthy();
+  expect(screen.getAllByText('Conferindo com os provedores…')).toHaveLength(1);
+});
+
 it('a divergência mostra o ciclo e a remoção, com os nomes da tela e o que difere em destaque', async () => {
   const sub = { status: 'PAST_DUE', value: '119.00', cycle: 'MONTHLY' };
   const invoice = { status: 'CHARGEBACK_REQUESTED', value: '119.00', dueDate: '2027-01-05' };

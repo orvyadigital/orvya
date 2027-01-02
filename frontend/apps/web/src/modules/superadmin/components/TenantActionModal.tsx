@@ -191,8 +191,6 @@ export function useExportTracker(tenantId: string): TrackExport {
     },
   });
   return (exportId, toastId) => {
-    if (tracking && tracking.toastId !== toastId)
-      toast.info('Exportação em andamento. Acompanhe na aba Exportações.', { id: tracking.toastId });
     toast.loading('Exportando dados do escritório…', { id: toastId });
     setTracking({ key: exportId, toastId });
   };

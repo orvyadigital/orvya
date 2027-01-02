@@ -193,7 +193,8 @@ export interface OperationTracking {
 /**
  * Mantém um único aviso do envio à conclusão de uma operação em segundo plano. A página informa qual operação
  * acompanha (`tracking`) e o estado atual dela (`item`); `describe` diz se continua em andamento ou o desfecho.
- * Ao sair da página antes do fim, o aviso deixa de girar e indica onde acompanhar (`whenLeaving`).
+ * Ao sair da página antes do fim, ou ao passar a acompanhar outra operação, o aviso deixa de girar e indica onde
+ * acompanhar (`whenLeaving`).
  */
 export function useOperationToast<T>(
   tracking: OperationTracking | null,
@@ -207,6 +208,14 @@ export function useOperationToast<T>(
   const toast = useToast();
   const latest = useRef({ tracking, options });
   latest.current = { tracking, options };
+  /** A operação cujo aviso ainda gira. */
+  const pending = useRef<OperationTracking | null>(null);
+  useEffect(() => {
+    const replaced = pending.current;
+    pending.current = tracking;
+    if (replaced && tracking && replaced.toastId !== tracking.toastId)
+      toast.info(latest.current.options.whenLeaving, { id: replaced.toastId });
+  }, [tracking, toast]);
   const outcome = tracking && item ? options.describe(item) : null;
   const signature = outcome ? JSON.stringify(outcome) : null;
   useEffect(() => {
@@ -216,13 +225,14 @@ export function useOperationToast<T>(
       return;
     }
     toast.result(outcome, { id: tracking.toastId });
+    pending.current = null;
     latest.current.options.onSettled(item);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracking, signature]);
   useEffect(
     () => () => {
-      const pending = latest.current.tracking;
-      if (pending) toast.info(latest.current.options.whenLeaving, { id: pending.toastId });
+      const current = latest.current.tracking;
+      if (current) toast.info(latest.current.options.whenLeaving, { id: current.toastId });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
