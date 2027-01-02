@@ -1068,7 +1068,7 @@ model Matter {
   @@unique([tenantId, recordNumber])
   @@index([tenantId, lastMovementAt])
   @@index([tenantId, responsibleTeamId, status])
-  @@index([tenantId, cnjNumber])
+  @@index([cnjNumber])
 }
 
 model MatterParty {
@@ -1104,6 +1104,7 @@ model MatterInstance {
   matter      Matter   @relation(fields: [matterId], references: [id], onDelete: Cascade)
 
   @@index([matterId])
+  @@index([cnjNumber])
 }
 
 model Movement {
