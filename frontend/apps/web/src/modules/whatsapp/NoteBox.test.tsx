@@ -94,7 +94,7 @@ it('marcar mais alguém não esquece quem já estava no rascunho', async () => {
 it.each([
   [true, ''],
   [false, 'Ligar amanhã'],
-])('com a pessoa já em outra conversa, a nota só volta ao rascunho se falhar (salva: %s)', async (saved, left) => {
+])('já em outra conversa, a nota só volta ao rascunho se falhar (salva: %s)', async (saved, left) => {
   setDraft('c1:nota', 'Ligar amanhã');
   let answer = () => {};
   const post = vi.spyOn(api, 'post').mockImplementation(
