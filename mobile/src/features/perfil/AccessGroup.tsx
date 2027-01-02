@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { masks } from '@orvya/ui/masks';
-import { GoogleMark } from '@/components/Logo';
+import { GoogleMark, MicrosoftMark } from '@/components/Logo';
 import { MenuGroup } from '@/components/Row';
 import { useToast } from '@/components/Toast';
 import { SYSTEM, THIS_DEVICE } from '@/lib/device';
@@ -15,7 +15,7 @@ import { AppleMark } from './AppleMark';
 import { CredentialSheet } from './CredentialSheet';
 import { recoverPassword } from './recoverPassword';
 
-type Operation = 'link-apple' | 'unlink-apple' | 'unlink-google';
+type Operation = 'link-apple' | 'unlink-apple' | 'unlink-google' | 'unlink-microsoft';
 
 /** Textos do web para cada conexão, com "acessos" no lugar de "sessões". */
 const OPERATIONS: Record<
@@ -40,10 +40,17 @@ const OPERATIONS: Record<
   },
   'unlink-google': {
     title: 'Desconectar conta Google',
-    description: 'Confirme sua senha. Depois, o login será só por e-mail e senha.',
+    description: 'Confirme sua senha. Depois, não será mais possível entrar com a conta Google.',
     confirmLabel: 'Desconectar',
     danger: true,
     done: 'Conta Google desconectada.',
+  },
+  'unlink-microsoft': {
+    title: 'Desconectar conta Microsoft',
+    description: 'Confirme sua senha. Depois, não será mais possível entrar com a conta Microsoft.',
+    confirmLabel: 'Desconectar',
+    danger: true,
+    done: 'Conta Microsoft desconectada.',
   },
 };
 
@@ -62,7 +69,7 @@ export function AccessGroup() {
   });
 
   const open = (next: Operation) => {
-    // Conectar e desconectar pedem a senha: quem entrou só com o Google define uma antes.
+    // Conectar e desconectar pedem a senha: quem ainda não tem uma define antes.
     if (!user.hasPassword) {
       void recoverPassword(
         user.email,
@@ -85,7 +92,7 @@ export function AccessGroup() {
           authorizationCode: credential.authorizationCode ?? undefined,
           password,
         });
-      } else await api.del(`/auth/${operation === 'unlink-apple' ? 'apple' : 'google'}/link`, { password });
+      } else await api.del(`/auth/${operation.replace('unlink-', '')}/link`, { password });
     } catch (error) {
       // A conexão mudou em outro aparelho: a linha se atualiza e a pessoa confere antes de repetir.
       if (error instanceof ApiError && error.code.endsWith('_LINK_CHANGED')) {
@@ -99,7 +106,8 @@ export function AccessGroup() {
     toast.success(OPERATIONS[operation].done);
   };
 
-  const { apple, google } = user;
+  const { apple, google, microsoft } = user;
+  const appleRow = !!apple || !!appleAvailable;
   const { done: _done, ...texts } = OPERATIONS[operation];
   return (
     <>
@@ -134,7 +142,7 @@ export function AccessGroup() {
             hint="Ao alterar, os outros acessos são encerrados."
             action="Alterar"
             onPress={() => router.push('/perfil/senha')}
-            last={!google && !apple && !appleAvailable}
+            last={!google && !microsoft && !appleRow}
           />
         ) : (
           <AccessRow
@@ -145,7 +153,7 @@ export function AccessGroup() {
             hint="Crie uma para entrar também com e-mail e senha."
             action="Definir"
             onPress={() => void recoverPassword(user.email, 'Definir senha')}
-            last={!google && !apple && !appleAvailable}
+            last={!google && !microsoft && !appleRow}
           />
         )}
         {google && (
@@ -156,10 +164,21 @@ export function AccessGroup() {
             hint={google.linkedAt ? `Conectada em ${dateTime(google.linkedAt)}` : undefined}
             action="Desconectar"
             onPress={() => open('unlink-google')}
-            last={!apple && !appleAvailable}
+            last={!microsoft && !appleRow}
           />
         )}
-        {(apple || appleAvailable) && (
+        {microsoft && (
+          <AccessRow
+            logo={<MicrosoftMark size={18} />}
+            label="Conta Microsoft"
+            value={microsoft.email ?? 'Conectada'}
+            hint={microsoft.linkedAt ? `Conectada em ${dateTime(microsoft.linkedAt)}` : undefined}
+            action="Desconectar"
+            onPress={() => open('unlink-microsoft')}
+            last={!appleRow}
+          />
+        )}
+        {appleRow && (
           <AccessRow
             logo={<AppleMark size={18} />}
             label="ID Apple"

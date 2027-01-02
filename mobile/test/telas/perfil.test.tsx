@@ -40,6 +40,7 @@ jest.mock('@/lib/sign-in', () => ({
 
 const PHOTO = { uri: 'file:///foto.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 200_000 };
 const GOOGLE = { email: 'carla.google@exemplo.com.br', linkedAt: '2026-11-03T15:20:00.000Z' };
+const MICROSOFT = { email: 'carla@escritorio.exemplo.com.br', linkedAt: '2026-12-31T15:20:00.000Z' };
 
 const openProfile = (user: Partial<Me['user']> = {}, answers = {}) =>
   openScreen(
@@ -206,6 +207,23 @@ describe('contas conectadas', () => {
     expect(await screen.findByText('Conta Google desconectada.')).toBeTruthy();
     expect(server.sent('DELETE /auth/google/link')[1].body).toEqual({ password: 'segredo' });
     await waitFor(() => expect(screen.queryByText('Conta Google')).toBeNull());
+  });
+
+  test('a conta Microsoft aparece e é desconectada como a do Google', async () => {
+    await openProfile({ google: GOOGLE, microsoft: MICROSOFT }, { 'DELETE /auth/microsoft/link': undefined });
+    expect(await screen.findByText('carla@escritorio.exemplo.com.br')).toBeTruthy();
+    await fireEvent.press(await button('Desconectar conta Microsoft'));
+    expect(
+      await screen.findByText(
+        'Confirme sua senha. Depois, não será mais possível entrar com a conta Microsoft.',
+      ),
+    ).toBeTruthy();
+    server.on({ 'GET /auth/me': person({ user: { google: GOOGLE } }) });
+    await confirmWith('segredo');
+    expect(await screen.findByText('Conta Microsoft desconectada.')).toBeTruthy();
+    expect(server.sent('DELETE /auth/microsoft/link')[0].body).toEqual({ password: 'segredo' });
+    await waitFor(() => expect(screen.queryByText('Conta Microsoft')).toBeNull());
+    expect(screen.getByText('Conta Google')).toBeTruthy();
   });
 
   test('conexão alterada em outro aparelho atualiza a linha em vez de falar em recarregar a página', async () => {

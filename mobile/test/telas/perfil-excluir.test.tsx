@@ -101,6 +101,13 @@ test('conta sem senha confirma digitando o e-mail', async () => {
   expect(server.sent(POST)[0].body).toEqual({ confirmEmail: 'outra@exemplo.com.br' });
 });
 
+test('todas as contas conectadas entram na lista do que é excluído', async () => {
+  const linked = { email: null, linkedAt: null };
+  await openDeletion(deletion, {}, person({ user: { apple: linked, google: linked, microsoft: linked } }));
+  const text = 'A conexão com o seu ID Apple, a sua conta Google e a sua conta Microsoft.';
+  expect(await screen.findByText(text)).toBeTruthy();
+});
+
 test('titular de escritório envia um pedido, a conta continua ativa e o aparelho lembra a data', async () => {
   await openDeletion(OWNER, { [POST]: { status: 'REQUESTED' } });
   expect(await screen.findByText(/Você é titular de Silva Advocacia\./)).toBeTruthy();

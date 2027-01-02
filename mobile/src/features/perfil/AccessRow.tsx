@@ -20,7 +20,7 @@ export function AccessRow({
   last,
 }: {
   icon?: IconName;
-  /** Marca no lugar do ícone (Google, Apple). */
+  /** Marca no lugar do ícone (Google, Microsoft, Apple). */
   logo?: ReactNode;
   label: string;
   value: string;

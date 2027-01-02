@@ -50,6 +50,19 @@ export function GoogleMark({ size = 18 }: { size?: number }) {
   );
 }
 
+/** O mesmo desenho de apps/web/public/microsoft.svg, também com as cores da marca. */
+export const MICROSOFT_SVG =
+  '<svg viewBox="0 0 21 21"><path fill="#F25022" d="M1 1h9v9H1z"/><path fill="#7FBA00" d="M11 1h9v9h-9z"/><path fill="#00A4EF" d="M1 11h9v9H1z"/><path fill="#FFB900" d="M11 11h9v9h-9z"/></svg>';
+
+/** Marca da Microsoft, para a conta conectada no perfil. */
+export function MicrosoftMark({ size = 18 }: { size?: number }) {
+  return (
+    <Decoration size={size}>
+      <SvgXml xml={MICROSOFT_SVG} width={size} height={size} />
+    </Decoration>
+  );
+}
+
 /** Desenho que acompanha um texto: fica fora da leitura do VoiceOver e não disputa o toque do botão em volta. */
 function Decoration({ size, children }: { size: number; children: ReactNode }) {
   return (

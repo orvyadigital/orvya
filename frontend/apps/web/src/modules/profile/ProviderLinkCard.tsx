@@ -179,7 +179,7 @@ function LinkModal({
       text={
         mode === 'link'
           ? `Confirme sua senha e escolha a conta ${name}. As outras sessões serão encerradas.`
-          : 'Confirme sua senha. Depois, o login será só por e-mail e senha.'
+          : `Confirme sua senha. Depois, não será mais possível entrar com a conta ${name}.`
       }
       confirmLabel={mode === 'link' ? confirm : 'Desconectar'}
       loading={m.isPending || (m.isSuccess && mode === 'link')}

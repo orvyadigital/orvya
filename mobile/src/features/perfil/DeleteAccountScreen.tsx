@@ -129,11 +129,16 @@ function Confirmation({
   const toast = useToast();
   const [reason, setReason] = useState('');
   const [confirming, setConfirming] = useState(false);
-  const { apple, google, email, id: userId } = me.user;
+  const { apple, google, microsoft, email, id: userId } = me.user;
   const immediate = preview.mode === 'IMMEDIATE';
   const offices = preview.ownedOffices.map((office) => office.name).join(', ');
   const previous = storage.get<Requested>(REQUESTED);
-  const accounts = [apple && 'o seu ID Apple', google && 'a sua conta Google'].filter(Boolean).join(' e ');
+  const linked = [
+    apple && 'o seu ID Apple',
+    google && 'a sua conta Google',
+    microsoft && 'a sua conta Microsoft',
+  ].filter(Boolean);
+  const accounts = linked.length > 1 ? `${linked.slice(0, -1).join(', ')} e ${linked.at(-1)}` : linked[0];
 
   const run = async (value: string) => {
     let status: 'DELETED' | 'REQUESTED';

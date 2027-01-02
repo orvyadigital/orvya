@@ -36,6 +36,8 @@ export interface Me {
     phone: string | null;
     google: LinkedAccount | null;
     apple: LinkedAccount | null;
+    /** Servidor de antes do login com a Microsoft não envia. */
+    microsoft?: LinkedAccount | null;
   };
   tenant: {
     id: string;
