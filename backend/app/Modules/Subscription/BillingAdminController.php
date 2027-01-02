@@ -373,8 +373,13 @@ class BillingAdminController extends Controller
     {
         $asaas = app(AsaasService::class);
         $cfg = $asaas->platformConfig();
-        if ($cfg['mode'] !== 'SIMULATED' && ! empty($cfg['webhookId'])) {
-            $asaas->platform()->removeBackoff($cfg['webhookId']);
+        if ($cfg['mode'] !== 'SIMULATED') {
+            // Sem chave, `platform()` já recusa; com ela e sem as notificações configuradas, não há envio a liberar.
+            $gateway = $asaas->platform();
+            if (empty($cfg['webhookId'])) {
+                throw Errors::conflict('WEBHOOK_NOT_CONFIGURED', 'Não há envio a liberar: as notificações de pagamento ainda não foram configuradas. Conclua a configuração em Integrações.');
+            }
+            $gateway->removeBackoff($cfg['webhookId']);
         }
         $this->audit->log(['action' => 'billing.webhook.remove_backoff', 'entity' => 'GlobalSetting', 'entityId' => 'billing.asaas', 'tenantId' => null]);
     }

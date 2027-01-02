@@ -69,3 +69,13 @@ it.each([
   const dialog = within(await screen.findByRole('dialog'));
   expect(await dialog.findByText(label)).toBeTruthy();
 });
+
+it('sem a chave do provedor, mostra que está desconectado e não oferece liberar o envio', async () => {
+  show('/', { health: { mode: 'DISCONNECTED', enabled: null, interrupted: null } });
+  expect(await screen.findByText('Desconectado')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Liberar envio no provedor' })).toBeNull();
+  cleanup();
+  show('/');
+  expect(await screen.findByText('Produção')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Liberar envio no provedor' })).toBeTruthy();
+});

@@ -94,6 +94,13 @@ const GROUPS: FilterGroup[] = [
   },
 ];
 
+const MODE_LABEL: Record<string, string> = {
+  SIMULATED: 'Simulado',
+  SANDBOX: 'Modo de testes',
+  PRODUCTION: 'Produção',
+  DISCONNECTED: 'Desconectado',
+};
+
 /** Quem gerou a notificação: o provedor, a conferência automática com ele ou uma simulação. */
 const senderLabel = (provider: string) =>
   provider.endsWith('_RECONCILE')
@@ -235,10 +242,7 @@ export function WebhooksPanel() {
           <div className="row justify-between">
             <DescriptionList
               items={[
-                [
-                  'Modo',
-                  h.mode === 'SIMULATED' ? 'Simulado' : h.mode === 'SANDBOX' ? 'Modo de testes' : 'Produção',
-                ],
+                ['Modo', MODE_LABEL[h.mode] ?? '—'],
                 [
                   'Envio pelo provedor',
                   h.enabled === null
@@ -265,7 +269,7 @@ export function WebhooksPanel() {
               <Button variant="outline" size="sm" onClick={() => health.refetch()}>
                 Verificar no provedor
               </Button>
-              {perms.canBilling && h.mode !== 'SIMULATED' && (
+              {perms.canBilling && !['SIMULATED', 'DISCONNECTED'].includes(h.mode) && (
                 <Button
                   variant="outline"
                   size="sm"

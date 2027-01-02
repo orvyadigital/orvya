@@ -7,8 +7,10 @@ use App\Models\PlatformInvoice;
 use App\Models\ReconciliationItem;
 use App\Models\ReconciliationRun;
 use App\Models\WebhookEvent;
+use App\Modules\Asaas\AsaasClient;
 use App\Modules\Subscription\BillingUtil as B;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -194,5 +196,18 @@ class SubscriptionAdminTest extends TestCase
         $sup->put('/superadmin/dunning/policy', [])->assertStatus(403);
         $this->addMember($t['tenant']->id, 'COLLABORATOR')['client']->get('/subscription')->assertStatus(403);
         $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->get('/superadmin/subscriptions')->assertStatus(403);
+    }
+
+    public function test_liberar_envio_sem_notificacoes_configuradas_responde_erro(): void
+    {
+        Http::fake();
+        $sa = $this->createSuperAdmin()['client'];
+        $url = '/superadmin/billing/asaas/remove-backoff';
+        config(['orvya.asaas.simulation_enabled' => false]);
+        $this->assertSame('BILLING_DISCONNECTED', $sa->post($url)->assertStatus(409)->json('error.code'));
+        // Com a chave, mas antes de configurar as notificações.
+        config(['orvya.asaas.api_key' => '$aact_hmlg_chave-do-servidor-5432', 'orvya.asaas.api_url' => AsaasClient::ASAAS_URLS['SANDBOX']]);
+        $this->assertSame('WEBHOOK_NOT_CONFIGURED', $sa->post($url)->assertStatus(409)->json('error.code'));
+        Http::assertNothingSent();
     }
 }
