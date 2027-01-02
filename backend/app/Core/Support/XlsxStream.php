@@ -13,6 +13,9 @@ use ZipArchive;
  * planilha inteira em objetos e a exportação de 20.000 contatos chegava perto do `memory_limit` do PHP-FPM. Mesmo
  * resultado do `Reports::buildXlsx` anterior: cabeçalho em negrito, larguras por coluna, texto sempre como texto (nunca
  * fórmula), números como número e datas como data do Excel com formato pt-BR.
+ *
+ * O Excel não guarda fuso: `datetime` é um instante e sai no horário de Brasília, como nos relatórios em PDF; `date` é
+ * uma data pura, que nunca passa por fuso.
  */
 final class XlsxStream
 {
@@ -67,6 +70,9 @@ final class XlsxStream
                         $cells .= sprintf('<c r="%s"%s><v>%s</v></c>', $ref, $style ? " s=\"$style\"" : '', self::num((float) Js::number($value)));
                     } elseif ($type === 'date' || $type === 'datetime') {
                         $date = $value instanceof DateTimeInterface ? $value : Carbon::parse((string) $value);
+                        if ($type === 'datetime') {
+                            $date = Carbon::parse($date)->setTimezone('America/Sao_Paulo');
+                        }
                         $cells .= sprintf('<c r="%s" s="%d"><v>%s</v></c>', $ref, $style, self::num((float) ExcelDate::dateTimeToExcel($date)));
                     } else {
                         $cells .= $text($ref, (string) $value, $style);

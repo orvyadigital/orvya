@@ -38,6 +38,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 use Tests\TestCase;
 
 /** Porte de apps/api/test/matters.api.test.ts e dos casos de processos em list-bulk-actions, isolation, review e office-authorization. */
@@ -1061,6 +1062,7 @@ class MattersTest extends TestCase
 
             return str_ends_with($request->url(), '/v1/reports/pdf') && $data['subtitle'] === 'Judicial' && $data['blocks'][0]['kind'] === 'record' && $data['blocks'][0]['items'][0] === ['Tipo', 'Judicial'];
         });
+        Matter::admin()->where('id', $id)->update(['lastMovementAt' => Carbon::parse('2026-10-06T01:30:00Z'), 'createdAt' => Carbon::parse('2026-10-05T00:00:00Z'), 'distributedAt' => Carbon::parse('2026-10-05T00:00:00Z')]);
         $x = $c->get('/matters/export?filters='.urlencode(json_encode(['status' => 'ALL'])));
         $x->assertOk();
         $this->assertStringContainsString('spreadsheetml', $x->headers->get('Content-Type'));
@@ -1076,6 +1078,10 @@ class MattersTest extends TestCase
         $this->assertSame('1º Grau', $sheet->getCell('D2')->getValue());
         $this->assertSame(self::VALID_CNJ, $sheet->getCell('E2')->getValue());
         $this->assertSame('0001', $sheet->getCell('G2')->getValue());
+        // Último andamento e cadastro saem no horário de Brasília; a distribuição é data pura, sem fuso.
+        foreach (['K2' => '2026-10-05 22:30', 'L2' => '2026-10-05 00:00', 'O2' => '2026-10-04 21:00'] as $cell => $expected) {
+            $this->assertSame($expected, Date::excelToDateTimeObject($sheet->getCell($cell)->getValue())->format('Y-m-d H:i'), $cell);
+        }
 
         foreach (['FICHA', 'LISTA', 'RESUMO'] as $kind) {
             $c->get("/matters/print?kind=$kind")->assertOk();

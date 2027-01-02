@@ -938,7 +938,7 @@ class ContactsService
             'phone' => $phone ? $phone['number'].(! empty($phone['type']) ? ' ('.(Schemas::CONTACT_PHONE_TYPE_LABEL[$phone['type']] ?? $phone['type']).')' : '') : '',
             'email' => ($c->emails ?? [])[0]['address'] ?? '',
             'city' => $address ? implode('/', array_filter([$address['city'] ?? null, $address['state'] ?? null], Js::truthy(...))) : '',
-            'createdAt' => $c->createdAt,
+            'createdAt' => $c->createdAt->copy()->setTimezone('America/Sao_Paulo'),
         ];
     }
 
