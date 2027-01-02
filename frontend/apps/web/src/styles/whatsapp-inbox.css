@@ -487,8 +487,13 @@
 
 /* Nota interna e registros, entre as mensagens */
 .wa-bubble.wa-note {
-  background-color: var(--warning-soft);
+  --wa-fill: var(--warning-soft);
   color: var(--warning-soft-foreground);
+}
+/* "Nota interna" não cabe na última linha do texto: fica na dela. */
+.wa-note > .wa-meta {
+  position: static;
+  align-self: flex-end;
 }
 .wa-note :is(.wa-from, .wa-meta) {
   color: inherit;

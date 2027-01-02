@@ -5,14 +5,15 @@
  * (captain.css); o resto fica nos componentes.
  */
 
-/* Cores das mensagens: fundo liso, o que o escritório escreve em azul claro e o que o cliente escreve em cinza, sem contorno
-   nem sombra. */
+/* Cores das mensagens: fundo liso, o que o escritório escreve em azul claro e o que o cliente escreve em cinza, sem contorno. */
 .wa-chat {
   --wa-page: var(--background);
   --wa-in: var(--muted);
   --wa-out: var(--identity-primary-100);
   --wa-blue: var(--identity-primary-600);
   --wa-picked: var(--identity-primary-50);
+  /* A sombra fina de 1 px embaixo do balão e da ponta. */
+  --wa-edge: color-mix(in srgb, black 13%, transparent);
   /* Nome de quem escreve no grupo: a cor do avatar dele, mais escura. */
   --wa-name-blue: var(--identity-avatar-blue-deep);
   --wa-name-green: var(--identity-avatar-green-deep);
@@ -308,26 +309,27 @@
   }
 }
 
-/* Uma mensagem: 4 px entre as da mesma sequência e 16 px quando muda quem escreve. O avatar fica ao pé da última. */
+/* Uma mensagem, nas medidas do WhatsApp Business Web: 2 px entre as da mesma sequência e 12 px quando muda quem escreve. O avatar
+   fica ao lado da primeira, junto da ponta do balão. */
 .wa-row {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  margin-top: 4px;
-  padding-left: 34px;
+  margin-top: 2px;
+  padding-left: 38px;
 }
 .wa-row[data-first] {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 .wa-row[data-side='out'] {
   align-items: flex-end;
-  padding-right: 34px;
+  padding-right: 38px;
   padding-left: 0;
 }
 .wa-author {
   position: absolute;
-  bottom: 0;
+  top: 0;
   left: 0;
 }
 .wa-row[data-side='out'] > .wa-author {
@@ -340,10 +342,12 @@
   position: relative;
   display: flex;
   min-width: 0;
-  max-width: min(78%, 560px);
+  max-width: 65%;
   flex-direction: column;
-  padding: 12px 16px;
-  border-radius: 12px;
+  padding: 6px 7px 8px 9px;
+  border-radius: 7.5px;
+  background-color: var(--wa-fill);
+  box-shadow: 0 1px 0.5px var(--wa-edge);
   font-size: 14px;
   line-height: 20px;
 }
@@ -353,14 +357,34 @@
   }
 }
 .wa-bubble[data-side='in'] {
-  background-color: var(--wa-in);
+  --wa-fill: var(--wa-in);
 }
 .wa-bubble[data-side='out'] {
-  background-color: var(--wa-out);
+  --wa-fill: var(--wa-out);
+}
+.wa-bubble[data-side='in'][data-first]:not([data-bare]) {
+  border-top-left-radius: 0;
+}
+.wa-bubble[data-side='out'][data-first]:not([data-bare]) {
+  border-top-right-radius: 0;
+}
+.wa-tail {
+  position: absolute;
+  top: 0;
+  color: var(--wa-fill);
+}
+.wa-tail-shadow {
+  fill: var(--wa-edge);
+}
+.wa-bubble[data-side='in'] > .wa-tail {
+  left: -8px;
+}
+.wa-bubble[data-side='out'] > .wa-tail {
+  right: -8px;
 }
 .wa-bubble[data-media] {
   width: 336px;
-  padding: 4px;
+  padding: 3px;
 }
 /* Foto: o balão tem a largura dela, e a legenda e a citação quebram dentro dessa largura. */
 .wa-bubble[data-photo] {
@@ -370,12 +394,12 @@
   contain: inline-size;
 }
 .wa-bubble[data-sound] {
-  width: 348px;
-  padding: 10px 12px;
+  width: 336px;
+  padding: 6px;
 }
 .wa-bubble[data-bare] {
-  padding: 0;
   background-color: transparent;
+  box-shadow: none;
 }
 .wa-bubble[data-sending] {
   opacity: 0.7;
@@ -409,20 +433,19 @@
   font-weight: 500;
 }
 .wa-bubble[data-media] > :is(.wa-from, .wa-text) {
-  padding-inline: 12px;
+  padding-inline: 6px 4px;
 }
 .wa-bubble[data-media] > .wa-from {
-  padding-top: 6px;
+  padding-top: 3px;
 }
 .wa-bubble[data-media] > .wa-text {
-  padding-top: 8px;
+  padding-block: 6px 5px;
 }
 .wa-text {
-  padding-block: 6px 5px;
   font-size: 14.2px;
   line-height: 19px;
 }
-.wa-bubble[data-photo] .wa-text {
+.wa-bubble[data-photo] > .wa-text {
   padding-top: 7px;
 }
 .wa-text {
@@ -554,8 +577,8 @@
   }
 }
 
-/* Hora e situação numa linha embaixo da mensagem; na foto e no vídeo sem legenda e no tocador do áudio, por cima, no canto.
-   `.wa-meta-space` guardava o lugar dela na última linha do texto, e aqui não aparece. */
+/* Hora e situação no canto de baixo. O texto termina com uma cópia invisível delas, que guarda o lugar: a hora fica na última
+   linha quando cabe e desce sozinha quando não cabe. */
 .wa-meta,
 .wa-meta-space {
   align-items: center;
@@ -575,21 +598,28 @@
   display: flex;
   color: var(--muted-foreground);
 }
-.wa-bubble > .wa-meta {
-  position: static;
-  align-self: flex-end;
-  margin-top: 4px;
-}
 .wa-meta-space {
-  display: none;
+  display: inline-flex;
+  height: 1px;
+  margin-left: 8px;
+  overflow: hidden;
+  vertical-align: bottom;
+  visibility: hidden;
 }
-.wa-bubble[data-media]:not([data-over]) > .wa-meta {
-  padding: 0 10px 4px;
+/* Balão que não termina em texto: a hora ganha a linha dela. */
+.wa-bubble[data-line] {
+  padding-bottom: 22px;
+}
+.wa-bubble[data-media][data-line] {
+  padding-bottom: 25px;
+}
+/* Embaixo de foto, vídeo e documento, a hora fica mais perto da borda. */
+.wa-bubble[data-media] > .wa-meta {
+  bottom: 2.5px;
 }
 /* Foto ou vídeo sem legenda: a hora por cima, sobre um escurecido. */
 .wa-bubble[data-over] > .wa-meta {
-  position: absolute;
-  right: 10px;
+  right: 8px;
   bottom: 5.5px;
   color: white;
 }
@@ -598,7 +628,7 @@
   display: block;
   max-width: 100%;
   overflow: hidden;
-  border-radius: 10px;
+  border-radius: 6px;
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 .wa-photo > img {
@@ -687,13 +717,13 @@
   opacity: 1;
   pointer-events: auto;
 }
-/* Com o mouse, o balão escurece um pouco. */
+/* Com o mouse, o balão e a ponta escurecem um pouco. */
 @media (hover: hover) {
   .wa-bubble:has(> .wa-actions):not([data-bare]):hover {
-    background-image: linear-gradient(
-      color-mix(in srgb, var(--foreground) 4%, transparent),
-      color-mix(in srgb, var(--foreground) 4%, transparent)
-    );
+    background-color: color-mix(in srgb, var(--foreground) 4%, var(--wa-fill));
+  }
+  .wa-bubble:has(> .wa-actions):hover > .wa-tail {
+    color: color-mix(in srgb, var(--foreground) 4%, var(--wa-fill));
   }
 }
 /* No toque não há hover: só as opções, à vista no canto de cima, com lugar próprio. As outras ações também estão nelas. */
@@ -788,10 +818,19 @@ button.wa-quote {
   cursor: pointer;
 }
 .wa-bubble > .wa-quote {
-  margin-bottom: 8px;
+  width: calc(100% + 10px);
+  margin: -3px -4px 6px -6px;
+}
+.wa-bubble > .wa-from ~ .wa-quote {
+  margin-top: 2px;
 }
 .wa-bubble[data-media] > .wa-quote {
-  margin-bottom: 4px;
+  width: 100%;
+  margin: 0 0 3px;
+}
+.wa-bubble[data-sound] > .wa-quote {
+  width: calc(100% + 6px);
+  margin: -3px -3px 6px;
 }
 .wa-quote-body {
   display: flex;

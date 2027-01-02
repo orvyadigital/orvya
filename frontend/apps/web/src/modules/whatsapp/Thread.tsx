@@ -286,7 +286,6 @@ export function Thread({
                     contact={conversation}
                     contactName={conversation.name}
                     first={item.first}
-                    last={item.last}
                     transcription={summary.transcription && canWrite}
                     secrecy={conversation.secrecy}
                     canReact={open && !blocked}

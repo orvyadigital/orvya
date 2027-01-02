@@ -251,7 +251,6 @@ export function MessageBubble({
   contact,
   contactName,
   first,
-  last = first,
   transcription,
   secrecy,
   canReact,
@@ -269,10 +268,8 @@ export function MessageBubble({
   conversationId: string;
   contact: AvatarOf;
   contactName: string;
-  /** Começa uma sequência: leva o nome de quem respondeu. */
+  /** Começa uma sequência: leva a ponta do balão, o avatar e o nome de quem respondeu. */
   first: boolean;
-  /** Termina a sequência: leva o avatar. */
-  last?: boolean;
   transcription: boolean;
   /** Processo em segredo de justiça: o áudio não sai para a transcrição. */
   secrecy: boolean;
@@ -436,7 +433,6 @@ export function MessageBubble({
       className="wa-row"
       data-side={mine ? 'out' : 'in'}
       data-first={first || undefined}
-      data-last={last || undefined}
       data-group={(group && !mine) || undefined}
       data-picking={!!picking || undefined}
       data-picked={picking?.on || undefined}
@@ -454,7 +450,7 @@ export function MessageBubble({
           />
         </label>
       )}
-      {last && !picking && (
+      {first && !picking && (
         <span aria-hidden className="wa-author">
           {mine ? (
             <NameAvatar {...office} />

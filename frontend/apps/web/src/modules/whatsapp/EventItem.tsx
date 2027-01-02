@@ -38,7 +38,7 @@ export function EventItem({ event, conversationId }: { event: ConversationEvent;
     if (agreed) remove.mutate();
   };
   return (
-    <div className="wa-row" data-side="out" data-first="" data-last="">
+    <div className="wa-row" data-side="out" data-first="">
       <div role="note" aria-label={`Nota interna de ${author}`} className="wa-bubble wa-note" data-side="out">
         <span className="wa-from">{author}</span>
         <p className="wa-text">
