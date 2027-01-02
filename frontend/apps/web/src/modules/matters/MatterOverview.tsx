@@ -18,6 +18,7 @@ import type { Overview } from './types';
 
 type Navigate = (tab: string, updates?: Record<string, string>) => void;
 type Add = (kind: QuickAddKind, extra?: QuickAddContext) => void;
+
 function UpcomingActivities({ data, onNavigate }: { data: Overview; onNavigate: Navigate }) {
   const [, setParams] = useSearchParams();
   const { open, items } = data.nextActivities;
