@@ -67,9 +67,7 @@ export function NewGroupPanel({
         >
           <Icon name="arrow-left" />
         </IconButton>
-        <h2 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">
-          {naming ? 'Novo grupo' : 'Adicionar pessoas ao grupo'}
-        </h2>
+        <h2 className="wa-title">{naming ? 'Novo grupo' : 'Adicionar pessoas'}</h2>
       </div>
       {naming ? (
         <form

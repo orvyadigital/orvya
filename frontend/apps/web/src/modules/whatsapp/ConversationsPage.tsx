@@ -79,7 +79,7 @@ function NoNumbers({ onConnected }: { onConnected: (connection: Connection) => v
 const NAV_WITH = 900;
 const DETAILS = 320;
 const LIST_AND_THREAD = 640;
-const NAV = 236;
+const NAV = 268;
 
 /** Largura do elemento na tela; antes da primeira medida, a de um computador. */
 function useWidth(ref: RefObject<HTMLElement | null>) {

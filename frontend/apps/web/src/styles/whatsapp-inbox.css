@@ -26,7 +26,7 @@
 }
 @media (min-width: 1024px) {
   .wa-nav {
-    flex: 0 0 236px;
+    flex: 0 0 268px;
     border-right: 1px solid var(--border);
   }
   /* Largura ajustável (ListResizer.tsx, de 260 a 480 px): a lista encolhe até 260 px antes de a conversa perder os 380. */
@@ -99,7 +99,7 @@
   flex: 1;
   margin: 0;
   padding-left: 4px;
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 24px;
   text-overflow: ellipsis;

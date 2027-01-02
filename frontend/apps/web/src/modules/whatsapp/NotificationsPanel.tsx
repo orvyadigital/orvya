@@ -93,7 +93,7 @@ export function NotificationsPanel({ onBack }: { onBack: () => void }) {
         >
           <Icon name="arrow-left" />
         </IconButton>
-        <h2 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">Notificações</h2>
+        <h2 className="wa-title">Notificações</h2>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         {push === 'denied' && (

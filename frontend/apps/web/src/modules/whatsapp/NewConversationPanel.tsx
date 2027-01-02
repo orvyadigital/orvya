@@ -139,9 +139,7 @@ export function NewConversationPanel({
         <IconButton label="Voltar" variant="ghost" className="no-fill wa-tool wa-plain" onClick={back}>
           <Icon name="arrow-left" />
         </IconButton>
-        <h2 className="m-0 min-w-0 flex-1 truncate font-heading text-[18px]">
-          {dialing ? 'Telefone' : 'Nova conversa'}
-        </h2>
+        <h2 className="wa-title">{dialing ? 'Telefone' : 'Nova conversa'}</h2>
         {!dialing && (
           <IconButton
             label="Digitar um telefone"
