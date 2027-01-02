@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Autocomplete, Field, FormStack, Modal, type AcOption, ModalActions } from '@orvya/ui';
 import { suggest } from '@/lib/lookups';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useVoidReason } from './parts';
 
 /** Pedido aberto por uma ação em lote: `id` reinicia o formulário a cada abertura; `finish(null)` cancela. */
@@ -18,7 +19,8 @@ const envelopes = (n: number) => `${n} ${n === 1 ? 'envelope' : 'envelopes'}`;
 /** Um só motivo para anular os envelopes selecionados. */
 export function BulkVoidModal({ prompt }: { prompt: BulkPrompt<string> | null }) {
   const voidReason = useVoidReason(prompt?.id);
-  const cancel = () => prompt?.finish(null);
+  const editor = useEditorGuard(voidReason.value, false, !!prompt);
+  const cancel = () => editor.close(() => prompt?.finish(null));
   return (
     <Modal
       open={!!prompt}

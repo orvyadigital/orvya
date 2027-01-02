@@ -91,6 +91,20 @@ it('o envio leva os campos, e Voltar reabre a lista', async () => {
   expect(onClose).toHaveBeenCalledWith(true);
 });
 
+it('o modelo novo começado pergunta antes de fechar', async () => {
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'Criar modelo' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Criar modelo' });
+  fireEvent.change(within(dialog).getByRole('textbox', { name: /^Mensagem/ }), {
+    target: { value: 'Olá, {{nome}}! Podemos continuar?' },
+  });
+  fireEvent.keyDown(document, { key: 'Escape' });
+  const confirm = await screen.findByRole('dialog', { name: 'Descartar alterações?' });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Descartar alterações' }));
+  await screen.findByRole('listbox', { name: 'Modelos' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('Escape e o clique fora fecham a lista', async () => {
   const { onClose, list } = setup();
   await screen.findAllByRole('option');

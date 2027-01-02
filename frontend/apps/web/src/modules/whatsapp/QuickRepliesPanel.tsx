@@ -19,6 +19,7 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { refreshTemplates } from '@/modules/messages/api';
 import { useQuickReplies, type QuickReply } from './api';
 import { EmojiPicker } from './EmojiPicker';
@@ -217,6 +218,7 @@ function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void 
     onSuccess: () => {
       refreshTemplates(qc);
       toast.success(`Resposta rápida /${shortcut} salva.`);
+      editor.commit();
       onClose();
     },
     onError: (e) => {
@@ -226,6 +228,8 @@ function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void 
     },
   });
 
+  const editor = useEditorGuard({ shortcut, body, file, removed }, save.isPending);
+  const requestClose = () => editor.close(onClose);
   const submit = () => {
     if (save.isPending) return;
     const next: Record<string, string> = {};
@@ -242,11 +246,11 @@ function ReplyForm({ draft, onClose }: { draft: ReplyDraft; onClose: () => void 
       placement="drawer"
       size="narrow"
       className="wa-dialog"
-      onClose={onClose}
+      onClose={requestClose}
       title={reply ? 'Editar resposta rápida' : 'Nova resposta rápida'}
       footer={
         <ModalActions
-          onCancel={onClose}
+          onCancel={requestClose}
           cancelDisabled={save.isPending}
           confirmLabel="Salvar"
           onConfirm={submit}

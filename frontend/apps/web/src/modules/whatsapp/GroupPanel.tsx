@@ -24,6 +24,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { keys, matterOf, putConversation, type ConversationDetail } from './api';
 import { ContactAvatar } from './ContactAvatar';
 import { Block, ConversationCare, muted, Row, Tile } from './ContactPanel';
@@ -567,6 +568,8 @@ function TextModal({
   const [value, setValue] = useState(initial);
   const [error, setError] = useState('');
   const title = kind === 'subject' ? 'Nome do grupo' : 'Descrição do grupo';
+  const editor = useEditorGuard(value, loading);
+  const requestClose = () => editor.close(onClose);
   const save = () => {
     if (kind === 'subject' && !value.trim()) return setError('Dê um nome ao grupo.');
     if (value.trim() === initial.trim()) return onClose();
@@ -577,9 +580,11 @@ function TextModal({
       open
       size="narrow"
       className="wa-dialog"
-      onClose={onClose}
+      onClose={requestClose}
       title={title}
-      footer={<ModalActions onCancel={onClose} confirmLabel="Salvar" loading={loading} onConfirm={save} />}
+      footer={
+        <ModalActions onCancel={requestClose} confirmLabel="Salvar" loading={loading} onConfirm={save} />
+      }
     >
       <Field label={title} htmlFor="wa-group-text" error={error}>
         {kind === 'subject' ? (

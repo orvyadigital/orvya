@@ -12,6 +12,7 @@ import {
   useToast,
 } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { keys, type Conversation, type MetaTemplate } from './api';
 import { send } from './outbox';
 
@@ -163,6 +164,7 @@ export function NewTemplateModal({ connectionId, onClose }: { connectionId: stri
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: keys.templates(connectionId) });
       toast.success('Modelo enviado para a análise da Meta.');
+      editor.commit();
       onClose();
     },
     onError: (e) => {
@@ -170,6 +172,8 @@ export function NewTemplateModal({ connectionId, onClose }: { connectionId: stri
       toast.error(errorMessage(e));
     },
   });
+  const editor = useEditorGuard({ title, category, body, footer, examples }, save.isPending);
+  const requestClose = () => editor.close(onClose);
   const submit = () => {
     if (save.isPending) return;
     const next: Record<string, string> = {};
@@ -183,12 +187,12 @@ export function NewTemplateModal({ connectionId, onClose }: { connectionId: stri
     <Modal
       open
       className="wa-dialog"
-      onClose={onClose}
+      onClose={requestClose}
       title="Criar modelo"
       description="A Meta analisa o texto antes de liberar o envio. Cada envio de modelo é cobrado pela Meta no cartão do escritório."
       footer={
         <ModalActions
-          onCancel={onClose}
+          onCancel={requestClose}
           cancelDisabled={save.isPending}
           confirmLabel="Enviar para análise"
           onConfirm={submit}

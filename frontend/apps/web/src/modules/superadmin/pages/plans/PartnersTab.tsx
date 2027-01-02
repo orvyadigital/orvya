@@ -16,6 +16,7 @@ import {
 } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { api, errorMessage } from '@/lib/api';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { AddButton } from '@/components/AddButton';
 import { ErrorCard, useSaPerms } from '../../ui';
 import { EntityCard, ENTITY_CARD_GRID, useNewParam } from '../../kit';
@@ -154,18 +155,21 @@ function PartnerModal({ partner, onClose }: { partner: Partner | null; onClose: 
     onSuccess: (_r, _v, id) => {
       toast.success('Convênio salvo.', { id });
       qc.invalidateQueries({ queryKey: ['sa', 'partners'] });
+      editor.commit();
       onClose();
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
+  const editor = useEditorGuard(form, save.isPending);
+  const requestClose = () => editor.close(onClose);
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={requestClose}
       size="wide"
       title={partner ? 'Editar convênio' : 'Novo convênio'}
       footer={
-        <ModalActions onCancel={onClose} confirmLabel="Salvar" form={formId} loading={save.isPending} />
+        <ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={save.isPending} />
       }
     >
       <form

@@ -110,6 +110,22 @@ it('muda uma permissão do grupo', async () => {
   );
 });
 
+it('a descrição começada pergunta antes de fechar', async () => {
+  await open(group());
+  fireEvent.click(screen.getByRole('button', { name: 'Mudar a descrição do grupo' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Descrição do grupo' });
+  const field = () => screen.getByRole('textbox', { name: 'Descrição do grupo' }) as HTMLTextAreaElement;
+  fireEvent.change(field(), { target: { value: 'Inventário e partilha' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', {
+      name: 'Continuar editando',
+    }),
+  );
+  await screen.findByRole('dialog', { name: 'Descrição do grupo' });
+  expect(field().value).toBe('Inventário e partilha');
+});
+
 it('quem não é administrador não vê permissões, convite nem adicionar', async () => {
   await open(group({ admin: false, can: { edit: false, send: true, add: false, manage: false } }));
   expect(screen.queryByText('Os membros podem')).toBeNull();

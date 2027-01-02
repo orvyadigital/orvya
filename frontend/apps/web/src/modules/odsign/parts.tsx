@@ -18,6 +18,7 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { changedFields } from '@/lib/forms';
 import { suggest } from '@/lib/lookups';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { date, time } from '@/lib/format';
 import type {
   EnvelopeDeleteResult,
@@ -109,7 +110,8 @@ export function DateTimeCell({ value }: { value: string | null }) {
 
 /**
  * Motivo da anulação, de um envelope ou do lote: os do app do ODSign ou outro, até 200 caracteres. Os campos reiniciam
- * quando `resetKey` muda; `confirm` devolve o motivo ou aponta o que falta e devolve nulo.
+ * quando `resetKey` muda; `confirm` devolve o motivo ou aponta o que falta e devolve nulo. `value` é o que foi preenchido,
+ * para a janela perguntar antes de descartar.
  */
 export function useVoidReason(resetKey: string | number | undefined) {
   const [choice, setChoice] = useState<string>(VOID_REASONS[0]);
@@ -158,7 +160,7 @@ export function useVoidReason(resetKey: string | number | undefined) {
       )}
     </>
   );
-  return { confirm, fields };
+  return { confirm, fields, value: { choice, other } };
 }
 
 /**
@@ -193,6 +195,8 @@ export function VoidModal({
       };
     },
     onSuccess: ({ detail, removed }) => {
+      // Antes do resto: quem usa pode sair da página em `onDeleted`.
+      editor.commit();
       if (removed) {
         // Sem "Desfazer": a anulação não volta atrás; o envelope anulado pode voltar para a lista pelos Excluídos.
         toast.success(
@@ -212,16 +216,18 @@ export function VoidModal({
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
+  const editor = useEditorGuard(voidReason.value, mutation.isPending, !!envelope);
+  const requestClose = () => editor.close(onClose);
   return (
     <Modal
       open={!!envelope}
-      onClose={onClose}
+      onClose={requestClose}
       title={remove ? 'Anular e excluir envelope' : 'Anular envelope'}
       smallTitle
       size="medium"
       footer={
         <ModalActions
-          onCancel={onClose}
+          onCancel={requestClose}
           confirmLabel={remove ? 'Anular e excluir' : 'Anular'}
           onConfirm={() => {
             const reason = voidReason.confirm();

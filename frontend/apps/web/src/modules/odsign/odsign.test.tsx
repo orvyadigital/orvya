@@ -621,8 +621,17 @@ describe('ODSign › Envelopes', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     fireEvent.click(action('Anular envelopes'));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Anular 2 envelopes' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Anular' }));
+    const voidDialog = () => screen.findByRole('dialog', { name: 'Anular 2 envelopes' });
+    // O motivo começado não se perde ao fechar sem querer.
+    fireEvent.click(within(await voidDialog()).getByRole('radio', { name: 'Outro motivo' }));
+    fireEvent.click(within(await voidDialog()).getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', {
+        name: 'Continuar editando',
+      }),
+    );
+    fireEvent.click(within(await voidDialog()).getByRole('radio', { name: VOID_REASONS[0] }));
+    fireEvent.click(within(await voidDialog()).getByRole('button', { name: 'Anular' }));
     await waitFor(() =>
       expect(post.mock.calls.filter(([path]) => String(path).endsWith('/void'))).toHaveLength(2),
     );
@@ -694,6 +703,30 @@ describe('ODSign › Excluir e restaurar', () => {
       expect(del).toHaveBeenCalledWith('/odsign/envelopes/e1', { reason: VOID_REASONS[1] }),
     );
     expect(await screen.findByText('Envelope anulado e excluído do Orvya.')).toBeTruthy();
+  });
+
+  it('o motivo da anulação começado pergunta antes de fechar, e a janela reabre em branco', async () => {
+    listApi([envelope({ id: 'e1', subject: 'Assine: Contrato.pdf' })]);
+    renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
+    const openVoid = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Mais ações de Assine: Contrato.pdf' }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Anular' }));
+      return within(await screen.findByRole('dialog', { name: 'Anular envelope' }));
+    };
+    const first = await openVoid();
+    fireEvent.click(first.getByRole('radio', { name: 'Outro motivo' }));
+    fireEvent.change(first.getByRole('textbox', { name: /^Descreva o motivo/ }), {
+      target: { value: 'Contrato refeito com outro valor' },
+    });
+    fireEvent.click(first.getByRole('button', { name: 'Cancelar' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Descartar alterações?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Descartar alterações' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const again = await openVoid();
+    expect(again.queryByRole('textbox')).toBeNull();
+    fireEvent.click(again.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('na situação Excluídos, a data é a da exclusão e o envelope volta com Restaurar, no botão da linha', async () => {

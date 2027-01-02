@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -140,4 +140,36 @@ it('Configurações lista as respostas rápidas, sem os modelos do antigo "Envia
   mount(<QuickRepliesTab />);
   expect(await screen.findByText('Prazo')).toBeTruthy();
   expect(screen.queryByText('Boas-vindas')).toBeNull();
+});
+
+it('a resposta rápida começada pergunta antes de fechar; em branco ou salva, fecha direto', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'q2' } as never);
+  mockGet({});
+  mount(<QuickRepliesTab />);
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Nova resposta rápida' }));
+    return screen.findByRole('dialog', { name: 'Nova resposta rápida' });
+  };
+  fireEvent.click(within(await open()).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  await open();
+  const body = () => screen.getByRole('textbox', { name: /^Texto/ }) as HTMLTextAreaElement;
+  fireEvent.change(body(), { target: { value: 'O prazo corre.' } });
+  fireEvent.keyDown(document, { key: 'Escape' });
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', {
+      name: 'Continuar editando',
+    }),
+  );
+  await screen.findByRole('dialog', { name: 'Nova resposta rápida' });
+  expect(body().value).toBe('O prazo corre.');
+
+  fireEvent.change(screen.getByRole('textbox', { name: /^Nome/ }), { target: { value: 'Prazo' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(post).toHaveBeenCalledWith(
+    '/message-templates',
+    expect.objectContaining({ name: 'Prazo', body: 'O prazo corre.' }),
+  );
 });

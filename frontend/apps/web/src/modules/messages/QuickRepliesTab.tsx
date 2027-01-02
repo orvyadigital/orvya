@@ -19,6 +19,7 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useEditorGuard } from '@/lib/useEditorGuard';
 import { cleanShortcut, SHORTCUT_MAX } from '@/modules/whatsapp/shortcut';
 import { refreshTemplates, useMessageTemplates, type MessageTemplate } from './api';
 
@@ -134,6 +135,7 @@ function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; on
     onSuccess: (_r, _v, id) => {
       refreshTemplates(qc);
       toast.success('Resposta rápida salva.', { id });
+      editor.commit();
       onClose();
     },
     onError: (e, _v, id) => {
@@ -141,6 +143,8 @@ function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; on
       toast.error(errorMessage(e), { id });
     },
   });
+  const editor = useEditorGuard({ name, shortcut, body }, save.isPending);
+  const requestClose = () => editor.close(onClose);
   const submit = () => {
     if (save.isPending) return;
     const next: Record<string, string> = {};
@@ -152,11 +156,11 @@ function QuickReplyModal({ template, onClose }: { template?: MessageTemplate; on
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={requestClose}
       title={template ? 'Editar resposta rápida' : 'Nova resposta rápida'}
       footer={
         <ModalActions
-          onCancel={onClose}
+          onCancel={requestClose}
           cancelDisabled={save.isPending}
           confirmLabel="Salvar"
           onConfirm={submit}
