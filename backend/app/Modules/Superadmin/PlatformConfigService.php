@@ -46,10 +46,12 @@ class PlatformConfigService
 {
     public const STORAGE_COPY_KEY = 'storage.s3.copy';
 
-    /** Conexão substituída na troca de bucket, guardada até os arquivos dela serem copiados. À tela, vai só o nome do bucket. */
-    public const STORAGE_PREVIOUS_KEY = 'storage.s3.previous';
+    /** À tela, vai só o nome do bucket desta conexão. */
+    public const STORAGE_PREVIOUS_KEY = StorageService::STORAGE_PREVIOUS_KEY;
 
     public const STORAGE_COPY_JOB = 'storage.copy';
+
+    private const STORAGE_COPY_ACTIVE = ['QUEUED', 'RUNNING'];
 
     public function __construct(
         private SettingsService $settings,
@@ -342,6 +344,10 @@ class PlatformConfigService
         $s = $this->row(StorageService::STORAGE_SETTING_KEY);
         $v = $s?->value;
         $copy = $this->row(self::STORAGE_COPY_KEY)?->value;
+        if (in_array($copy['status'] ?? null, self::STORAGE_COPY_ACTIVE, true) && ! $this->storageCopyAlive($copy)) {
+            // O processo morreu no meio e não gravou o fim: a tela mostra a falha e deixa copiar de novo.
+            $copy = ['status' => 'FAILED', 'errors' => ['A cópia parou antes do fim. Copie de novo para trazer o que faltou.', ...($copy['errors'] ?? [])]] + $copy;
+        }
         if (empty($v['bucket'])) {
             return ['source' => 'env', 'provider' => 'MINIO', 'endpoint' => config('orvya.s3.endpoint'), 'region' => config('orvya.s3.region'), 'bucket' => config('orvya.s3.bucket'), 'accessKeyId' => null, 'secretMasked' => null, 'forcePathStyle' => true, 'updatedAt' => null, 'previousBucket' => null, 'copy' => $copy];
         }
@@ -420,12 +426,17 @@ class PlatformConfigService
     private function assertNoStorageCopy(): void
     {
         $current = $this->row(self::STORAGE_COPY_KEY)?->value;
-        if (! empty($current['jobId']) && in_array($current['status'] ?? null, ['QUEUED', 'RUNNING'], true)) {
-            $job = $this->jobs->find($current['jobId']);
-            if ($job && in_array($job['state'] ?? null, ['waiting', 'active', 'delayed'], true)) {
-                throw Errors::conflict('STORAGE_COPY_RUNNING', 'Já existe uma cópia de arquivos em andamento. Aguarde a conclusão.');
-            }
+        if (in_array($current['status'] ?? null, self::STORAGE_COPY_ACTIVE, true) && $this->storageCopyAlive($current)) {
+            throw Errors::conflict('STORAGE_COPY_RUNNING', 'Já existe uma cópia de arquivos em andamento. Aguarde a conclusão.');
         }
+    }
+
+    /** @param array<string, mixed> $copy */
+    private function storageCopyAlive(array $copy): bool
+    {
+        $job = empty($copy['jobId']) ? null : $this->jobs->find($copy['jobId']);
+
+        return in_array($job['state'] ?? null, ['waiting', 'active', 'delayed'], true);
     }
 
     /** Enfileira a cópia para o bucket atual: do anterior, quando `$previous`, ou do MinIO da instalação. `$delay` em ms. */

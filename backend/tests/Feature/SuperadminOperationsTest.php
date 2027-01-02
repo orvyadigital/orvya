@@ -435,16 +435,27 @@ class SuperadminOperationsTest extends TestCase
         };
         $file = "tenants/{$tenant->id}/documents/contrato.txt";
         $erased = "tenants/{$purged->id}/documents/apagado.txt";
+        $removed = "tenants/{$tenant->id}/documents/excluido.txt";
         try {
             $save($old, false)->assertOk()->assertJsonPath('previousBucket', null);
             $storage->put($file, 'contrato', 'text/plain');
             $storage->put($erased, 'apagado', 'text/plain');
+            $storage->put($removed, 'excluído', 'text/plain');
             $sa->post('/superadmin/integrations/storage/copy', ['previous' => true])->assertStatus(422)->assertJsonPath('error.code', 'STORAGE_NO_PREVIOUS');
 
             $save($new, true)->assertOk()->assertJsonPath('bucket', $new)->assertJsonPath('previousBucket', $old)->assertJsonPath('copy.from', $old);
             $this->assertNull($storage->find($file));
             // Com a cópia na fila, outra troca é recusada antes de mudar a conexão.
             $save($old, false)->assertStatus(409)->assertJsonPath('error.code', 'STORAGE_COPY_RUNNING');
+            // Excluído depois da troca, sai também do bucket anterior, e a cópia não o traz de volta.
+            $storage->remove($removed);
+            $this->assertNull($storage->find($removed, ['bucket' => $old] + $local));
+
+            // O processo da cópia morreu sem gravar o fim: a tela não fica esperando por ele.
+            $queued = GlobalSetting::admin()->find(PlatformConfigService::STORAGE_COPY_KEY)->value;
+            $settings->set(PlatformConfigService::STORAGE_COPY_KEY, ['status' => 'RUNNING', 'jobId' => 'storage-copy-interrompida'] + $queued);
+            $sa->get('/superadmin/integrations')->assertOk()->assertJsonPath('storage.copy.status', 'FAILED');
+            $settings->set(PlatformConfigService::STORAGE_COPY_KEY, $queued);
 
             // Cópia que falha mantém a conexão anterior, para repetir.
             $previous = GlobalSetting::admin()->find(PlatformConfigService::STORAGE_PREVIOUS_KEY)->value;

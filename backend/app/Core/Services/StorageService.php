@@ -19,6 +19,9 @@ class StorageService
 {
     public const STORAGE_SETTING_KEY = 'storage.s3';
 
+    /** Conexão substituída na troca de bucket, guardada até os arquivos dela serem copiados. */
+    public const STORAGE_PREVIOUS_KEY = 'storage.s3.previous';
+
     /** O S3 aceita até 10.000 partes por envio: com 16 MB, um arquivo de até 160 GB. */
     private const UPLOAD_PART = 16 * 1024 * 1024;
 
@@ -242,6 +245,15 @@ class StorageService
     {
         $t = $at ?? $this->target();
         $t['client']->deleteObject(['Bucket' => $t['bucket'], 'Key' => $key]);
+        $previous = $at ? null : $this->settings->get(self::STORAGE_PREVIOUS_KEY);
+        if (is_array($previous) && ! empty($previous['bucket'])) {
+            // Sai também do bucket anterior: senão, a cópia dos arquivos dele traria de volta o que foi apagado.
+            try {
+                $this->remove($key, $this->saved($previous));
+            } catch (Throwable $e) {
+                Log::warning('Arquivo apagado continua no bucket anterior: '.$e->getMessage());
+            }
+        }
     }
 
     public function ping(): bool
