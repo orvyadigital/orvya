@@ -833,7 +833,7 @@ function Suppressions() {
 function ReachCard({ d }: { d: EmailOverview }) {
   const perms = useSaPerms();
   const r = d.reach;
-  const [open, setOpen] = useState(false);
+  const [modal, setModal] = useState<'edit' | 'disconnect' | null>(null);
   const [token, setToken] = useState('');
   const save = useEmailAction<{ token?: string; enabled?: boolean }>(
     '/superadmin/email/reach',
@@ -841,7 +841,7 @@ function ReachCard({ d }: { d: EmailOverview }) {
     'Conectando ao Reach…',
     'Reach conectado.',
     () => {
-      setOpen(false);
+      setModal(null);
       setToken('');
     },
   );
@@ -875,6 +875,7 @@ function ReachCard({ d }: { d: EmailOverview }) {
     'del',
     'Desconectando…',
     'Reach desconectado.',
+    () => setModal(null),
   );
   const last = r.lastSync;
   return (
@@ -931,7 +932,7 @@ function ReachCard({ d }: { d: EmailOverview }) {
         footer={
           perms.canWrite && (
             <>
-              <Button onClick={() => setOpen(true)}>
+              <Button onClick={() => setModal('edit')}>
                 {r.connected ? 'Alterar token' : 'Conectar Reach'}
               </Button>
               {r.connected && (
@@ -950,11 +951,7 @@ function ReachCard({ d }: { d: EmailOverview }) {
                 </Button>
               )}
               {r.connected && (
-                <Button
-                  variant="destructive"
-                  loading={disconnect.isPending}
-                  onClick={() => disconnect.mutate()}
-                >
+                <Button variant="destructive" onClick={() => setModal('disconnect')}>
                   Desconectar
                 </Button>
               )}
@@ -971,8 +968,8 @@ function ReachCard({ d }: { d: EmailOverview }) {
         )}
       </Card>
       <FormModal
-        open={open}
-        onClose={() => setOpen(false)}
+        open={modal === 'edit'}
+        onClose={() => setModal(null)}
         title="Conectar o Hostinger Reach"
         confirmLabel="Salvar"
         loading={save.isPending}
@@ -995,6 +992,20 @@ function ReachCard({ d }: { d: EmailOverview }) {
             onChange={(e) => setToken(e.target.value)}
           />
         </Field>
+      </FormModal>
+      <FormModal
+        open={modal === 'disconnect'}
+        onClose={() => setModal(null)}
+        title="Desconectar o Reach?"
+        danger
+        confirmLabel="Desconectar"
+        loading={disconnect.isPending}
+        onConfirm={() => disconnect.mutate()}
+      >
+        <p className="m-0">
+          O token é apagado, e os contatos deixam de ser enviados até alguém conectar de novo. O que já está
+          no Reach continua lá.
+        </p>
       </FormModal>
     </>
   );

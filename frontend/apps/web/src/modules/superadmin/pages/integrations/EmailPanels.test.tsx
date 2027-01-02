@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { MemoryRouter } from 'react-router-dom';
@@ -62,9 +62,13 @@ const blocked = (id: string) => ({
   active: true,
 });
 
-function open(tab: string, suppressions: (page: number) => unknown = () => undefined) {
+function open(
+  tab: string,
+  suppressions: (page: number) => unknown = () => undefined,
+  overview: typeof OVERVIEW = OVERVIEW,
+) {
   vi.spyOn(api, 'get').mockImplementation((async (path: string, query?: { page?: string }) => {
-    if (path === '/superadmin/email') return OVERVIEW;
+    if (path === '/superadmin/email') return overview;
     return suppressions(Number(query?.page));
   }) as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -118,6 +122,16 @@ it('liberado o último endereço da página, a lista volta à anterior', async (
   fireEvent.click(screen.getByRole('button', { name: 'Liberar' }));
   expect(await screen.findByText('primeiro@example.test')).toBeTruthy();
   expect(screen.queryByText(/Nenhum endereço bloqueado/)).toBeNull();
+});
+
+it('o Reach só é desconectado depois de confirmar na janela', async () => {
+  const del = vi.spyOn(api, 'del').mockResolvedValue({} as never);
+  open('reach', undefined, { ...OVERVIEW, reach: { ...OVERVIEW.reach, connected: true, enabled: true } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Desconectar' }));
+  const dialog = await screen.findByRole('dialog');
+  expect(del).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Desconectar' }));
+  await waitFor(() => expect(del).toHaveBeenCalledWith('/superadmin/email/reach'));
 });
 
 it('SMTP: outro servidor pede a senha dele, e sem troca a senha fica em branco', async () => {
