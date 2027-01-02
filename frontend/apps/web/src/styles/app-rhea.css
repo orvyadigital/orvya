@@ -43,11 +43,11 @@
   --sa-tone-slate-bg: var(--sa-slate-3);
   --sa-tone-slate-fg: var(--sa-slate-11);
 
-  /* Menu no cinza claro, com o hover um tom abaixo e a página atual em branco. */
-  --sa-sidebar: var(--identity-line-subtle);
+  /* Menu e moldura no cinza neutro mais claro, com o hover um tom abaixo e a página atual em branco. */
+  --sa-sidebar: var(--identity-field);
   --sa-sidebar-foreground: var(--identity-ink);
   --sa-sidebar-muted: var(--muted-foreground);
-  --sa-sidebar-hover: color-mix(in oklab, var(--identity-line-subtle), var(--identity-ink) 6%);
+  --sa-sidebar-hover: color-mix(in oklab, var(--identity-field), var(--identity-ink) 6%);
   --sa-sidebar-active: var(--primary-action);
   --sa-sidebar-current: var(--card);
 }
