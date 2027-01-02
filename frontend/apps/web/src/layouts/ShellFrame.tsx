@@ -164,27 +164,55 @@ function useTheme() {
  * Conta, no pé do menu: a foto, o nome e o e-mail; o menu abre ao lado e, na gaveta do celular, para cima. Em comum, o
  * tema e o "Sair"; no meio, os itens de cada moldura (`children`).
  */
-export function ShellAccountMenu({ children }: { children: ReactNode }) {
+export function ShellAccountMenu({
+  compact,
+  children,
+}: {
+  /** No app (02/01/2027, pedido do dono): uma linha como a dos outros itens do menu, só com o avatar e o nome. */
+  compact?: boolean;
+  children: ReactNode;
+}) {
   const me = useMe();
   const signOut = useShellSignOut();
   const theme = useTheme();
   const { isMobile } = useSidebar();
   const photo = useMyPhoto(me.user.hasPhoto);
+  const name = me.user.name || me.user.email;
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <SidebarMenuButton
-          size="lg"
-          aria-label={me.user.name}
-          className="cursor-pointer border-0 bg-transparent"
-        >
-          <Avatar name={me.user.name || me.user.email} src={photo} decorative className="size-8" />
-          <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-medium">{me.user.name}</span>
-            <span className="truncate text-xs">{me.user.email}</span>
-          </span>
-          <SwitchArrows className="group-data-[collapsible=icon]:hidden" />
-        </SidebarMenuButton>
+        {compact ? (
+          <SidebarMenuButton
+            aria-label={me.user.name}
+            className="cursor-pointer border-0 bg-transparent group-data-[collapsible=icon]:justify-center"
+          >
+            <span aria-hidden className="relative -mx-px flex shrink-0">
+              <Avatar
+                name={name}
+                icon={[...name][0]?.toUpperCase()}
+                src={photo}
+                decorative
+                className="size-4.5"
+                fallbackClassName="bg-(--identity-neutral-300) text-[10px] leading-none font-medium text-foreground"
+              />
+              <span className="absolute -right-0.5 -bottom-0.5 size-2 rounded-full border border-background bg-(--identity-account-dot)" />
+            </span>
+            <span className="min-w-0 truncate font-medium group-data-[collapsible=icon]:hidden">{name}</span>
+          </SidebarMenuButton>
+        ) : (
+          <SidebarMenuButton
+            size="lg"
+            aria-label={me.user.name}
+            className="cursor-pointer border-0 bg-transparent"
+          >
+            <Avatar name={name} src={photo} decorative className="size-8" />
+            <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+              <span className="truncate font-medium">{me.user.name}</span>
+              <span className="truncate text-xs">{me.user.email}</span>
+            </span>
+            <SwitchArrows className="group-data-[collapsible=icon]:hidden" />
+          </SidebarMenuButton>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side={isMobile ? 'top' : 'right'}

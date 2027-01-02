@@ -36,7 +36,7 @@ export function AccountMenu() {
     }
   };
   return (
-    <ShellAccountMenu>
+    <ShellAccountMenu compact>
       <DropdownMenuItem onSelect={() => navigate('/app/profile')}>
         <UserIcon />
         Meu perfil
