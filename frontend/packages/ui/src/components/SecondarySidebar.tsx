@@ -1,12 +1,4 @@
-import {
-  createContext,
-  Fragment,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@orvya/ui/lib/utils';
 import {
@@ -40,9 +32,6 @@ function findHostTab(own: HTMLElement) {
   return undefined;
 }
 
-/** As seções já aparecem no menu lateral da página (Configurações): o `SecondarySidebar` mostra só o título da aberta. */
-export const SectionsInMenu = createContext(false);
-
 /**
  * Seções de uma página ou aba (17/12/2026, pedido do dono; antes, uma coluna de navegação à esquerda do conteúdo): em
  * todo o app, a aba ativa da barra de abas acima ganha a seta ▾, que abre as seções num menu suspenso (o item aberto
@@ -68,7 +57,6 @@ export function SecondarySidebar<K extends string>({
   children: ReactNode;
   className?: string;
 }) {
-  const listed = useContext(SectionsInMenu);
   const root = useRef<HTMLDivElement>(null);
   // Lugar da seta dentro da aba ativa da barra de abas mais próxima acima (fora deste conteúdo).
   const [host, setHost] = useState<HTMLElement | null>(null);
@@ -78,7 +66,7 @@ export function SecondarySidebar<K extends string>({
   const [moved, setMoved] = useState(0);
   useLayoutEffect(() => {
     const own = root.current;
-    if (!own || listed) return;
+    if (!own) return;
     const tab = findHostTab(own);
     const recheck = () => {
       if (findHostTab(own) !== tab) setMoved((n) => n + 1);
@@ -105,7 +93,7 @@ export function SecondarySidebar<K extends string>({
       span.remove();
       setHost(null);
     };
-  }, [attach, listed, moved]);
+  }, [attach, moved]);
 
   const visible = items.filter((item) => !item.hidden);
   const current = visible.find((item) => item.key === value);
@@ -181,7 +169,7 @@ export function SecondarySidebar<K extends string>({
           host,
         )}
       {/* Título da seção aberta; sem barra de abas à vista, ele mesmo abre o menu das seções. */}
-      {host || listed ? (
+      {host ? (
         current && <h2 className="section-page-title">{current.label}</h2>
       ) : (
         <h2 className="section-page-title">

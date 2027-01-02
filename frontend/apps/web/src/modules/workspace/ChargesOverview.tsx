@@ -170,7 +170,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
                 to={
                   target
                     ? `/app/financial/accounts/${target.id}/charge-provider`
-                    : '/app/financial/settings?section=accounts'
+                    : '/app/config/finance/accounts'
                 }
                 className="inline-link text-sm"
               >
@@ -213,7 +213,7 @@ function ChargesOverviewCard({ scope, className }: { scope: string; className?: 
             }
             srLabel={`Saldo: ${contas(activeAccounts.length)}, ${showValues ? formatBRL(balance) : 'valor oculto'}`}
             tone={balance < 0 ? 'danger' : GROUP_TONE.CONFIRMED.tone}
-            to={perms.feature('financial') ? '/app/financial/settings?section=accounts' : undefined}
+            to={perms.feature('financial') ? '/app/config/finance/accounts' : undefined}
             loading={loading}
           />
           {financialTotals(totals).map((t) => (

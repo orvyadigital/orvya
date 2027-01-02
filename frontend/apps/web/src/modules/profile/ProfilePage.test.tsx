@@ -202,7 +202,7 @@ it('desligar a área de notificações desliga também o e-mail do aviso', async
   client.clear();
 });
 
-it('Google, Microsoft e Apple ficam em Contato e acesso, inclusive no retorno do Google pelo endereço da antiga aba Segurança', async () => {
+it('Google, Microsoft e Apple ficam em Segurança da conta, aonde o retorno do Google chega', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     googleLoginEnabled: true,
     microsoftLoginEnabled: true,
@@ -245,7 +245,7 @@ it.each([
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <FeedbackProvider>
-          <MemoryRouter initialEntries={['/app/profile/identification']}>
+          <MemoryRouter initialEntries={['/app/profile/security']}>
             <Routes>
               <Route path="/app/profile/:tab" element={<ProfilePage />} />
               <Route path="/forgot-password" element={<Forgot />} />

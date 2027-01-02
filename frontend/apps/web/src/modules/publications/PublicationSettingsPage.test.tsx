@@ -14,6 +14,10 @@ vi.mock('@/lib/auth', async (original) => ({
   usePerms: () => ({ can: () => true, feature: () => true, planFeature: () => true, readOnly: false }),
 }));
 
+vi.mock('@/modules/admin/AdminLayout', () => ({
+  AdminLayout: ({ children }: { children: ReactNode }) => children,
+}));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

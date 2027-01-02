@@ -118,14 +118,18 @@ describe('integrações do escritório', () => {
     expect(await cards()).toHaveLength(7);
   });
 
-  it('no menu das configurações, Integrações é um link, sem subitens', async () => {
+  it('no menu das configurações, cada integração é um item, e a assinatura digital fica em Documentos', async () => {
     access.odsign = true;
     renderPage('/app/integrations/outlook');
-    const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
-    const link = within(nav).getByRole('link', { name: 'Integrações' });
-    expect(link.getAttribute('href')).toBe('/app/integrations');
-    expect(link.getAttribute('aria-current')).toBe('page');
-    expect(within(nav).queryByRole('button', { name: 'Integrações' })).toBeNull();
+    const nav = within(await screen.findByRole('navigation', { name: 'Seções das configurações' }));
+    expect(nav.getByRole('link', { name: 'Todas as integrações' }).getAttribute('href')).toBe(
+      '/app/integrations',
+    );
+    expect(nav.getByRole('link', { name: 'Outlook' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(nav.getByRole('button', { name: 'Documentos' }));
+    expect(nav.getByRole('link', { name: 'Assinatura digital' }).getAttribute('href')).toBe(
+      '/app/integrations/odsign',
+    );
   });
 
   it('a pesquisa de configurações leva direto à integração', async () => {
@@ -139,7 +143,7 @@ describe('integrações do escritório', () => {
       within(found)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/app/integrations/asaas', '/app/integrations/efi']);
+    ).toEqual(expect.arrayContaining(['/app/integrations/asaas', '/app/integrations/efi']));
   });
 
   it('sem acesso ao financeiro, não pede as contas (evita o 403) e esconde Asaas e Efí Bank', async () => {
@@ -190,7 +194,7 @@ describe('integrações do escritório', () => {
     expect((await cards()).map((link) => link.textContent)).toEqual(CALENDARS);
   });
 
-  it('em tela estreita, as seções das configurações ficam em abas', async () => {
+  it('em tela estreita, o menu das configurações abre numa gaveta', async () => {
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (media) =>
         ({
@@ -201,9 +205,10 @@ describe('integrações do escritório', () => {
         }) as unknown as MediaQueryList,
     );
     renderPage('/app/integrations/outlook');
-    const nav = await screen.findByRole('navigation', { name: 'Seções das configurações' });
-    expect(nav.querySelector('.orvya-tab')).toBeTruthy();
-    expect(nav.querySelector('.sidebar-nav-item')).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Outlook' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'Seções das configurações' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar o menu' }));
+    expect(await screen.findByRole('navigation', { name: 'Seções das configurações' })).toBeTruthy();
   });
 
   it('WhatsApp só aparece com o módulo liberado e para administradores', async () => {

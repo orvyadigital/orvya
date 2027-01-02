@@ -18,3 +18,15 @@ test('o endereço antigo dos avisos de boleto pago abre a fatura', async () => {
   render(<RouterProvider router={router} />);
   expect(await screen.findByText('/app/financial/bills?bill=abc')).toBeTruthy();
 });
+
+test('o endereço antigo das configurações leva às de agora, na mesma seção', async () => {
+  const router = createMemoryRouter(
+    [
+      { path: '/app', children: routes },
+      { path: '/app/config/*', element: <Where /> },
+    ],
+    { initialEntries: ['/app/financial/settings?section=categories'] },
+  );
+  render(<RouterProvider router={router} />);
+  expect(await screen.findByText('/app/config/finance/categories')).toBeTruthy();
+});

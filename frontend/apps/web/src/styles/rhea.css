@@ -316,15 +316,13 @@
   }
 
   /* Última linha do formulário no cartão: sem a divisória. */
-  main
-    [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
-    [data-slot='field']:last-child {
+  main [data-slot='card']:where([data-shell='superadmin'] *) [data-slot='field']:last-child {
     border-bottom: 0;
   }
 
   /* Botões logo depois dos campos: longe da divisória do último campo. */
   main
-    [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+    [data-slot='card']:where([data-shell='superadmin'] *)
     [data-slot='field']
     + .flex:has(> [data-slot='button']) {
     margin-top: 1rem;
@@ -332,7 +330,7 @@
 
   /* Interruptor dentro de um quadro com divisórias: o quadro já separa as linhas. */
   main
-    [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+    [data-slot='card']:where([data-shell='superadmin'] *)
     .divide-y
     label[data-slot='label']:has(> [data-slot='switch']) {
     padding: 0;

@@ -66,7 +66,7 @@ export default function WorkflowsListPage() {
   };
   if (q.data && !q.data.length)
     return (
-      <AdminLayout active="workflows">
+      <AdminLayout>
         {header}
         <EmptyState
           illustration="workflow"
@@ -81,7 +81,7 @@ export default function WorkflowsListPage() {
       </AdminLayout>
     );
   return (
-    <AdminLayout active="workflows">
+    <AdminLayout>
       {header}
       {create && <SettingsActions>{create}</SettingsActions>}
       <Table<WorkflowRow>

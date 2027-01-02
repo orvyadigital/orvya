@@ -5,7 +5,6 @@ import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { AdminLayout } from './AdminLayout';
-import type { AdminTabKey } from './adminTabs';
 
 const access = vi.hoisted(() => ({ admin: true }));
 vi.mock('@/lib/auth', async (original) => ({
@@ -21,10 +20,11 @@ vi.mock('@/lib/auth', async (original) => ({
 afterEach(() => {
   cleanup();
   access.admin = true;
+  localStorage.clear();
   vi.restoreAllMocks();
 });
 
-function open(active: AdminTabKey) {
+function open(path: string) {
   vi.spyOn(api, 'get').mockResolvedValue({} as never);
   const Address = () => {
     const { pathname, hash } = useLocation();
@@ -33,8 +33,8 @@ function open(active: AdminTabKey) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <FeedbackProvider>
-        <MemoryRouter initialEntries={['/app/config/office']}>
-          <AdminLayout active={active}>
+        <MemoryRouter initialEntries={[path]}>
+          <AdminLayout>
             <p>Conteúdo</p>
           </AdminLayout>
           <Address />
@@ -43,44 +43,58 @@ function open(active: AdminTabKey) {
     </QueryClientProvider>,
   );
 }
+const menu = () => within(screen.getByRole('navigation', { name: 'Seções das configurações' }));
 
-it('o menu separa as preferências da pessoa das configurações do escritório', () => {
-  open('office');
-  const nav = screen.getByRole('navigation', { name: 'Seções das configurações' });
-  const mine = within(nav).getByRole('list', { name: 'Suas preferências' });
-  expect(
-    within(mine)
-      .getAllByRole('link')
-      .map((link) => link.textContent),
-  ).toEqual(['Meu perfil', 'Notificações']);
-  expect(within(nav).getByRole('list', { name: 'Conta' })).toBeTruthy();
-  expect(within(nav).getByRole('link', { name: 'Escritório' }).getAttribute('aria-current')).toBe('page');
-  expect(screen.getByRole('heading', { name: 'Escritório' })).toBeTruthy();
+it('o menu abre o grupo da página, marca o item e os outros grupos abrem no próprio lugar', () => {
+  open('/app/config/office');
+  expect(menu().getByRole('link', { name: 'Início' }).getAttribute('href')).toBe('/app/config');
+  expect(menu().getByRole('link', { name: 'Geral' }).getAttribute('aria-current')).toBe('page');
+  expect(screen.getByRole('heading', { level: 1, name: 'Geral' })).toBeTruthy();
+  const group = menu().getByRole('button', { name: 'Financeiro' });
+  expect(group.getAttribute('aria-expanded')).toBe('false');
+  expect(menu().queryByRole('link', { name: 'Centros de custo' })).toBeNull();
+  fireEvent.click(group);
+  expect(group.getAttribute('aria-expanded')).toBe('true');
+  expect(menu().getByRole('link', { name: 'Centros de custo' }).getAttribute('href')).toBe(
+    '/app/config/finance/cost-centers',
+  );
+  // O grupo da página continua aberto.
+  expect(menu().getByRole('link', { name: 'Geral' })).toBeTruthy();
+});
+
+it('o botão do cabeçalho recolhe o menu e o mostra de novo', () => {
+  open('/app/config/office');
+  fireEvent.click(screen.getByRole('button', { name: 'Recolher o menu' }));
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(screen.getByText('Conteúdo')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar o menu' }));
+  expect(screen.getByRole('navigation', { name: 'Seções das configurações' })).toBeTruthy();
 });
 
 it('a pesquisa acha a configuração sem acento e leva direto à seção', () => {
-  open('teams');
+  open('/app/config/teams');
   const search = screen.getByRole('searchbox', { name: 'Pesquisar configurações' });
   fireEvent.change(search, { target: { value: 'fuso horario' } });
-  expect(screen.getByRole('link', { name: /Fuso horário/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /^Fuso horário/ })).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'limpar os dados' } });
   fireEvent.keyDown(search, { key: 'Enter' });
-  expect(screen.getByText('/app/profile/calendar#fuso')).toBeTruthy();
+  expect(screen.getByText('/app/config/office#perigo')).toBeTruthy();
   fireEvent.change(search, { target: { value: 'xyz' } });
   expect(screen.getByText('Nenhuma configuração encontrada.')).toBeTruthy();
 });
 
-it('quem não administra o escritório vê só as próprias preferências', () => {
+it('quem não administra o escritório vê só o que pode mudar', () => {
   access.admin = false;
-  open('profile');
-  const nav = screen.getByRole('navigation', { name: 'Seções das configurações' });
-  expect(within(nav).getAllByRole('link')).toHaveLength(2);
+  open('/app/profile/identification');
+  expect(menu().getByRole('link', { name: 'Meu perfil' }).getAttribute('aria-current')).toBe('page');
+  expect(menu().queryByRole('button', { name: 'Escritório' })).toBeNull();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Pesquisar configurações' }), {
     target: { value: 'logotipo' },
   });
   expect(screen.getByText('Nenhuma configuração encontrada.')).toBeTruthy();
   cleanup();
   // Nas páginas de outros módulos, só o conteúdo.
-  open('workflows');
+  open('/app/workflows');
   expect(screen.getByText('Conteúdo')).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
 });

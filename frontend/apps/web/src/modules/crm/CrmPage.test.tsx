@@ -16,6 +16,7 @@ vi.mock('@/lib/auth', () => ({
   usePerms: () => ({
     can: () => true,
     canCreateActivity: () => true,
+    feature: () => true,
     readOnly: false,
     member: { userId: 'owner', profile: 'COORDINATOR', isAdmin: true, teamIds: [] },
   }),

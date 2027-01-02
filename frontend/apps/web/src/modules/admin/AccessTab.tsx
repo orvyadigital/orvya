@@ -21,7 +21,6 @@ import {
   ModalActions,
   RadioGroup,
   SearchBox,
-  SecondarySidebar,
   Sub,
   TextInput,
   useConfirm,
@@ -38,6 +37,7 @@ import { cn } from '@orvya/ui/lib/utils';
 import { PROFILE_INFO } from './profiles';
 
 import { AddButton } from '@/components/AddButton';
+import { SettingsActions } from '@/components/SettingsSection';
 interface Member {
   id: string;
   userId: string;
@@ -86,34 +86,11 @@ const extraAccess = (m: Member) =>
     .filter(Boolean)
     .join(' · ');
 
-/** Admin › Acesso: sub-abas Usuários | Clientes (portal). */
+/** Configurações › Usuários e, com `?section=clients`, Portal do cliente: dois itens do menu. */
 export default function AccessTab() {
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const portal = useMe().features?.customerPortal !== false;
-  const sub = portal && params.get('section') === 'clients' ? 'clients' : 'users';
-  const setSub = (value: 'users' | 'clients') =>
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        if (value === 'clients') next.set('section', value);
-        else next.delete('section');
-        return next;
-      },
-      { replace: true },
-    );
-  return (
-    <SecondarySidebar
-      value={sub}
-      onChange={setSub}
-      items={[
-        { key: 'users', label: 'Usuários', icon: <Icon name="users" /> },
-        { key: 'clients', label: 'Clientes', hidden: !portal, icon: <Icon name="address-book" /> },
-      ]}
-      ariaLabel="Tipo de acesso"
-    >
-      {sub === 'users' ? <UsersPane /> : <ClientsPane />}
-    </SecondarySidebar>
-  );
+  return portal && params.get('section') === 'clients' ? <ClientsPane /> : <UsersPane />;
 }
 
 interface TransferResult {
@@ -293,6 +270,13 @@ function UsersPane() {
   const bulkTransfer = useRef<{ to: string; results: TransferResult[] } | null>(null);
   return (
     <>
+      <SettingsActions>
+        <AddButton
+          label="Adicionar usuário"
+          disabled={!seats || seats.available === 0}
+          onClick={() => setModal('new')}
+        />
+      </SettingsActions>
       <div className="page-toolbar">
         <SearchBox inputLabel="Buscar usuário" value={q} onChange={setQ} />
         <Checkbox
@@ -301,17 +285,11 @@ function UsersPane() {
           onCheckedChange={(checked) => setActiveOnly(checked === true)}
         />
         <span className="spacer" />
-        {/* As vagas ao lado do "Adicionar usuário", que depende delas. */}
         {seats && (
           <span className="text-sm text-muted-foreground tabular-nums">
             {seats.used} de {seats.max} {seats.max === 1 ? 'usuário' : 'usuários'}
           </span>
         )}
-        <AddButton
-          label="Adicionar usuário"
-          disabled={!seats || seats.available === 0}
-          onClick={() => setModal('new')}
-        />
       </div>
       {usage.isError && (
         <ErrorCard
@@ -802,11 +780,12 @@ function ClientsPane() {
   const rows = list.data ?? [];
   return (
     <>
-      <p className="muted">Clientes do portal não ocupam vagas de usuário.</p>
+      <SettingsActions>
+        <AddButton label="Adicionar cliente" onClick={() => setOpen(true)} />
+      </SettingsActions>
+      <p className="muted m-0">Clientes do portal não ocupam vagas de usuário.</p>
       <div className="page-toolbar">
         <SearchBox inputLabel="Buscar cliente" value={q} onChange={setQ} />
-        <span className="spacer" />
-        <AddButton label="Adicionar cliente" onClick={() => setOpen(true)} />
       </div>
       <Table<Member>
         selectionScope={dq}

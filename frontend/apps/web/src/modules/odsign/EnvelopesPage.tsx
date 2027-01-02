@@ -277,8 +277,8 @@ export default function EnvelopesPage() {
             </CircleIconButton>
             {connection.data?.canManage && (
               <CircleIconButton
-                label="Configurações do ODSign"
-                onClick={() => navigate('/app/odsign/settings')}
+                label="Gerenciar a assinatura digital"
+                onClick={() => navigate('/app/integrations/odsign')}
               >
                 <Icon name="cog" />
               </CircleIconButton>

@@ -5,12 +5,11 @@
  */
 
 /**
- * Partes das Configurações (`config/{parte}`) e as seções delas (`config/{parte}/{seção}`): ficam na lista das Configurações
- * e podem ser fixadas (01/01/2027, pedido do dono). Desafixadas, saem da escolha gravada: continuam só na lista.
+ * Itens das Configurações (`config/{chave do item}`, em modules/admin/adminTabs.tsx): podem ser fixados pelo menu delas
+ * (01/01/2027, pedido do dono). Desafixados, saem da escolha gravada: continuam só lá.
  */
 export type NavConfigKey = `config/${string}`;
-export const configKey = (part: string, section?: string): NavConfigKey =>
-  section ? `config/${part}/${section}` : `config/${part}`;
+export const configKey = (item: string): NavConfigKey => `config/${item}`;
 export const isConfigKey = (key: string): key is NavConfigKey => /^config\/[\w/-]{1,33}$/.test(key);
 
 /**
@@ -52,6 +51,13 @@ export const DEFAULT_NAV: NavLayout = {
   hidden: UNPINNED,
 };
 
+/** Fixações de antes de cada seção virar um item do menu das Configurações (02/01/2027). */
+const RENAMED: Record<string, NavConfigKey> = {
+  'config/access/users': 'config/access',
+  'config/captain': 'config/captain/features',
+  'config/tables': 'config/tables/events',
+};
+
 const isKey = (value: unknown): value is NavKey =>
   NAV_KEYS.includes(value as NavKey) || (typeof value === 'string' && isConfigKey(value));
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
@@ -66,6 +72,7 @@ export function resolveNav(saved: unknown): NavLayout {
   const seen = new Set<NavKey>();
   const take = (value: unknown) =>
     list(value)
+      .map((key) => RENAMED[key as string] ?? key)
       .filter(isKey)
       .filter((key) => !seen.has(key) && !!seen.add(key));
   const grouped = list(groups).flatMap((group) => list((group as { items?: unknown } | null)?.items));

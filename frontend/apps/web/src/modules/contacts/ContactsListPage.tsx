@@ -45,6 +45,7 @@ import { tagFilterGroup, useTags } from '../tags/api';
 import { TagChips } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
 import { CONTACT_KIND_ICONS } from './kindIcons';
+import { ManageSettings } from '@/modules/admin/ManageSettings';
 const CLIENT_OPTS = [
   { value: '', label: 'Todos' },
   { value: 'true', label: 'Cliente' },
@@ -332,7 +333,7 @@ export default function ContactsListPage() {
   const contactHref = (r: ContactListItem) => `/app/contacts/${r.id}/${overview ? 'overview' : 'data'}`;
   return (
     <>
-      <PageHeader title="Contatos" />
+      <PageHeader title="Contatos" actions={<ManageSettings module="contacts" />} />
       <div className="page-toolbar mb-4">
         <FilterButton
           title="Filtros dos contatos"

@@ -20,7 +20,7 @@ it.each([
   ['/app/calculos/k1/memoria', '/app/calculos/k1', 'Cálculo'],
   ['/app/calculos/rgps/beneficios/b1', '/app/calculos', 'Cálculos'],
   ['/app/odsign/envelopes/e1', '/app/odsign', 'Assinatura digital'],
-  ['/app/financial/accounts/a1/charge-provider', '/app/financial/settings', 'Configurações do financeiro'],
+  ['/app/financial/accounts/a1/charge-provider', '/app/config/finance/accounts', 'Contas financeiras'],
   ['/app/lawsuit-search/new', '/app/lawsuit-search/results', 'Monitor de buscas'],
   ['/app/workspace/lists/l1', '/app/workspace/lists', 'Gerenciar listas'],
   ['/app/workspace/lists', '/app/workspace', 'Início'],
@@ -32,6 +32,8 @@ it.each([
 it.each([
   '/app/contacts',
   '/app/profile/calendar',
+  '/app/publications/settings',
+  '/app/workflows/w1',
   '/app/financial/bills',
   '/app/financial/honoraries/expenses',
   '/app/lawsuit-search/results',

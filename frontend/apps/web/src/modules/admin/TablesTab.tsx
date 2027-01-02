@@ -1,19 +1,12 @@
 import { BulkTable as Table } from '@/components/BulkTable';
+import { AddButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
+import { SettingsActions } from '@/components/SettingsSection';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import type { ActivityTitleItem, ActivityTitleType } from '@orvya/shared';
-import {
-  Icon,
-  Button,
-  EmptyState,
-  CircleIconButton,
-  SecondarySidebar,
-  useConfirm,
-  useToast,
-  COLUMN_WIDTH,
-} from '@orvya/ui';
+import { Icon, EmptyState, CircleIconButton, useConfirm, useToast, COLUMN_WIDTH } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { TitleItemModal } from '../activities/TitleItemModal';
 import { titleItemsKey, titleItemsPath, useTitleItems } from '../activities/title-items';
@@ -21,27 +14,11 @@ import { TABLE_SECTIONS } from './adminTabs';
 
 const EVENTS = TABLE_SECTIONS.find((item) => item.slug === 'events')!;
 
+/** Configurações › Títulos de tarefas, eventos, prazos e audiências: cada tabela é um item do menu. */
 export default function TablesTab() {
   const params = useParams();
-  const { type, slug, label } = TABLE_SECTIONS.find((item) => item.slug === params['*']) ?? EVENTS;
-  return (
-    <SecondarySidebar
-      value={slug}
-      renderLink={(item, props, content) => (
-        <Link to={`/app/config/tables/${item.key}`} {...props}>
-          {content}
-        </Link>
-      )}
-      ariaLabel="Tabelas de títulos"
-      items={TABLE_SECTIONS.map((item) => ({
-        key: item.slug,
-        label: item.label,
-        icon: <Icon name={item.icon} />,
-      }))}
-    >
-      <TitleItemsTable key={type} type={type} name={label.toLocaleLowerCase('pt-BR')} />
-    </SecondarySidebar>
-  );
+  const { type, label } = TABLE_SECTIONS.find((item) => item.slug === params['*']) ?? EVENTS;
+  return <TitleItemsTable key={type} type={type} name={label.toLocaleLowerCase('pt-BR')} />;
 }
 
 /** `name`: o nome da tabela no meio da frase ("eventos"). */
@@ -62,11 +39,9 @@ function TitleItemsTable({ type, name }: { type: ActivityTitleType; name: string
   });
   return (
     <>
-      <div className="row" style={{ justifyContent: 'flex-end' }}>
-        <Button icon={<Icon name="plus" />} onClick={() => setModal('new')}>
-          Cadastrar item
-        </Button>
-      </div>
+      <SettingsActions>
+        <AddButton label="Cadastrar item" onClick={() => setModal('new')} />
+      </SettingsActions>
       {items.isError ? (
         <ErrorCard error={items.error} onRetry={() => items.refetch()} />
       ) : (

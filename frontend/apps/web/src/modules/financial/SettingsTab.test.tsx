@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
@@ -46,10 +46,12 @@ function setup(section: string, accounts: unknown[] = [account('a')]) {
     return [] as never;
   });
   render(
-    <MemoryRouter initialEntries={[`/app/financial/settings?section=${section}`]}>
+    <MemoryRouter initialEntries={[`/app/config/finance/${section}`]}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <FeedbackProvider>
-          <SettingsTab />
+          <Routes>
+            <Route path="/app/config/:tab/*" element={<SettingsTab />} />
+          </Routes>
         </FeedbackProvider>
       </QueryClientProvider>
     </MemoryRouter>,

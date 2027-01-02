@@ -1,24 +1,20 @@
-import { SettingsSection } from '@/components/SettingsSection';
+import { SettingsSave, SettingsSection, useFormSource } from '@/components/SettingsSection';
 import { useId, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
-  DescriptionList,
   Field,
   FormRow,
   CircleIconButton,
   Icon,
   MaskedInput,
-  Modal,
-  ModalActions,
   Select,
   Skeleton,
   TextInput,
   useToast,
 } from '@orvya/ui';
-import { cleanCpfCnpj, formatCpfCnpj } from '@orvya/shared';
+import { cleanCpfCnpj } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
-import { SectionAction } from '@/components/SectionAction';
 import { api, errorMessage } from '@/lib/api';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { useIaName } from '@/modules/captain/brand';
@@ -67,81 +63,43 @@ const SIGNS = [
   { value: 'WHEN_INDICATED', label: 'Só quando indicado' },
 ];
 
-const orDash = (v: string | null | undefined) => (v && v.trim() ? v : null);
-
-/** Configurações › Orvya IA › Peças e assinaturas (28/12/2026, pedido do dono; antes, um cartão em Escritório). */
+/** Configurações › Peças e assinaturas (28/12/2026, pedido do dono; antes, um cartão em Escritório). */
 export function OfficeLegalSection() {
   const office = useQuery({
     queryKey: ['office'],
     queryFn: ({ signal }) => api.get<OfficeLegal>('/office', undefined, { signal }),
   });
+  const { source, dirty, version, reset } = useFormSource(office.data);
   if (office.isError && !office.data)
     return <ErrorCard error={office.error} onRetry={() => office.refetch()} />;
-  return office.data ? <OfficeLegalCard office={office.data} /> : <Skeleton height={240} />;
+  return source ? (
+    <OfficeLegalForm
+      key={version}
+      office={source}
+      onDirty={(value) => {
+        dirty.current = value;
+      }}
+      onDiscard={reset}
+    />
+  ) : (
+    <Skeleton height={240} />
+  );
 }
 
 /**
  * Peças e assinaturas: razão social, cidade das peças, signatários, regra de assinatura, preposto padrão e conta para
  * alvará. O Orvya IA usa esses dados nas peças; campo vazio, ele pergunta.
  */
-function OfficeLegalCard({ office }: { office: OfficeLegal }) {
+function OfficeLegalForm({
+  office,
+  onDirty,
+  onDiscard,
+}: {
+  office: OfficeLegal;
+  onDirty: (dirty: boolean) => void;
+  onDiscard: () => void;
+}) {
   const ia = useIaName();
-  const [edit, setEdit] = useState(false);
-  const p = profileOf(office.legalProfile);
-  const account = p.payoutAccount;
-  const accountText = [
-    account.bank,
-    account.agency && `Ag. ${account.agency}`,
-    account.account && `Conta ${account.account}`,
-    account.beneficiary,
-    account.document && formatCpfCnpj(account.document),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <>
-      <SettingsSection
-        title="Dados usados nas peças"
-        description={`O ${ia} usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar.`}
-        action={<SectionAction label="Editar peças e assinaturas" onClick={() => setEdit(true)} />}
-      >
-        <DescriptionList
-          items={[
-            ['Razão social', orDash(office.legalName)],
-            [
-              'Cidade das peças',
-              orDash(office.piecesCity) ??
-                (office.address?.city ? `${office.address.city} (cidade da sede)` : null),
-            ],
-            [
-              'Signatários',
-              p.signers.length
-                ? p.signers
-                    .map(
-                      (s) =>
-                        `${s.name}${s.oab ? ` — ${s.oab}` : ''}${s.signs === 'WHEN_INDICATED' ? ' (só quando indicado)' : ''}`,
-                    )
-                    .join('; ')
-                : null,
-            ],
-            ['Regra de assinatura', orDash(p.signatureRule) ?? 'Todos os signatários, lado a lado'],
-            ['Carta de preposição', orDash(p.proxyLetterSigner)],
-            [
-              'Preposto padrão',
-              p.defaultProxy.name
-                ? `${p.defaultProxy.name}${p.defaultProxy.cpf ? ` · CPF ${formatCpfCnpj(p.defaultProxy.cpf)}` : ''}`
-                : null,
-            ],
-            ['Conta para alvará', orDash(accountText)],
-          ]}
-        />
-      </SettingsSection>
-      {edit && <OfficeLegalModal office={office} onClose={() => setEdit(false)} />}
-    </>
-  );
-}
-
-function OfficeLegalModal({ office, onClose }: { office: OfficeLegal; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
   const formId = useId();
@@ -165,176 +123,190 @@ function OfficeLegalModal({ office, onClose }: { office: OfficeLegal; onClose: (
       toast.success('Peças e assinaturas atualizadas.', { id });
       qc.invalidateQueries({ queryKey: ['office'] });
       editor.commit();
-      onClose();
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   const editor = useEditorGuard({ legalName, piecesCity, p }, save.isPending);
-  const requestClose = () => editor.close(onClose);
+  onDirty(editor.dirty);
   const setSigner = (i: number, patch: Partial<LegalSigner>) =>
     setP((x) => ({ ...x, signers: x.signers.map((s, j) => (j === i ? { ...s, ...patch } : s)) }));
   const setAccount = (patch: Partial<LegalProfile['payoutAccount']>) =>
     setP((x) => ({ ...x, payoutAccount: { ...x.payoutAccount, ...patch } }));
   return (
-    <Modal
-      open
-      onClose={requestClose}
-      size="wide"
-      title="Peças e assinaturas"
-      footer={
-        <ModalActions onCancel={requestClose} confirmLabel="Salvar" form={formId} loading={save.isPending} />
-      }
-    >
+    <>
+      <SettingsSave
+        form={formId}
+        dirty={editor.dirty}
+        loading={save.isPending}
+        onDiscard={() => editor.close(onDiscard)}
+      />
       <form
         id={formId}
-        className="stack-sm"
+        className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate();
         }}
       >
-        <FormRow>
-          <Field label="Razão social" htmlFor="ol-legal-name">
-            <TextInput id="ol-legal-name" value={legalName} onChange={(e) => setLegalName(e.target.value)} />
-          </Field>
-          <Field
-            label="Cidade das peças"
-            htmlFor="ol-city"
-            hint={`Em "Cidade, 11 de dezembro de 2026". Vazia, vale a cidade da sede${office.address?.city ? ` (${office.address.city})` : ''}.`}
-          >
-            <TextInput id="ol-city" value={piecesCity} onChange={(e) => setPiecesCity(e.target.value)} />
-          </Field>
-        </FormRow>
-        <h3 className="mt-4 mb-0">Advogados signatários</h3>
-        {p.signers.map((s, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-2">
-            <Field label="Nome" htmlFor={`ol-s-name-${i}`} className="min-w-52 flex-1">
+        <SettingsSection
+          title="Dados usados nas peças"
+          description={`O ${ia} usa estes dados ao redigir peças e documentos. Campo vazio, ele pergunta antes de usar.`}
+        >
+          <FormRow>
+            <Field label="Razão social" htmlFor="ol-legal-name">
               <TextInput
-                id={`ol-s-name-${i}`}
-                value={s.name}
-                onChange={(e) => setSigner(i, { name: e.target.value })}
+                id="ol-legal-name"
+                value={legalName}
+                onChange={(e) => setLegalName(e.target.value)}
               />
             </Field>
-            <Field label="OAB" htmlFor={`ol-s-oab-${i}`} className="w-40">
+            <Field
+              label="Cidade das peças"
+              htmlFor="ol-city"
+              hint={`Em "Cidade, 11 de dezembro de 2026". Vazia, vale a cidade da sede${office.address?.city ? ` (${office.address.city})` : ''}.`}
+            >
+              <TextInput id="ol-city" value={piecesCity} onChange={(e) => setPiecesCity(e.target.value)} />
+            </Field>
+          </FormRow>
+        </SettingsSection>
+        <SettingsSection title="Advogados signatários" description="Quem assina as peças e quando.">
+          <div className="stack-sm">
+            {p.signers.map((s, i) => (
+              <div key={i} className="flex flex-wrap items-end gap-2">
+                <Field label="Nome" htmlFor={`ol-s-name-${i}`} className="min-w-52 flex-1">
+                  <TextInput
+                    id={`ol-s-name-${i}`}
+                    value={s.name}
+                    onChange={(e) => setSigner(i, { name: e.target.value })}
+                  />
+                </Field>
+                <Field label="OAB" htmlFor={`ol-s-oab-${i}`} className="w-40">
+                  <TextInput
+                    id={`ol-s-oab-${i}`}
+                    value={s.oab}
+                    placeholder="OAB/PR 00.000"
+                    onChange={(e) => setSigner(i, { oab: e.target.value })}
+                  />
+                </Field>
+                <Field label="Assina" htmlFor={`ol-s-signs-${i}`} className="w-48">
+                  <Select
+                    id={`ol-s-signs-${i}`}
+                    value={s.signs}
+                    options={SIGNS}
+                    onChange={(e) => setSigner(i, { signs: e.target.value as LegalSigner['signs'] })}
+                  />
+                </Field>
+                <CircleIconButton
+                  label="Remover signatário"
+                  onClick={() => setP((x) => ({ ...x, signers: x.signers.filter((_, j) => j !== i) }))}
+                >
+                  <Icon name="trash-alt" />
+                </CircleIconButton>
+              </div>
+            ))}
+            {p.signers.length < 10 && (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setP((x) => ({ ...x, signers: [...x.signers, { name: '', oab: '', signs: 'ALL' }] }))
+                  }
+                >
+                  Adicionar signatário
+                </Button>
+              </div>
+            )}
+            <FormRow>
+              <Field
+                label="Regra de assinatura"
+                htmlFor="ol-rule"
+                hint="Vazia: todos os signatários, lado a lado."
+              >
+                <TextInput
+                  id="ol-rule"
+                  value={p.signatureRule}
+                  onChange={(e) => setP({ ...p, signatureRule: e.target.value })}
+                />
+              </Field>
+              <Field label="Quem assina a carta de preposição" htmlFor="ol-proxy-signer">
+                <TextInput
+                  id="ol-proxy-signer"
+                  value={p.proxyLetterSigner}
+                  onChange={(e) => setP({ ...p, proxyLetterSigner: e.target.value })}
+                />
+              </Field>
+            </FormRow>
+          </div>
+        </SettingsSection>
+        <SettingsSection
+          title="Preposto padrão"
+          description="Quem representa os clientes nas audiências, sem outra indicação."
+        >
+          <FormRow>
+            <Field label="Nome" htmlFor="ol-proxy-name">
               <TextInput
-                id={`ol-s-oab-${i}`}
-                value={s.oab}
-                placeholder="OAB/PR 00.000"
-                onChange={(e) => setSigner(i, { oab: e.target.value })}
+                id="ol-proxy-name"
+                value={p.defaultProxy.name}
+                onChange={(e) => setP({ ...p, defaultProxy: { ...p.defaultProxy, name: e.target.value } })}
               />
             </Field>
-            <Field label="Assina" htmlFor={`ol-s-signs-${i}`} className="w-48">
-              <Select
-                id={`ol-s-signs-${i}`}
-                value={s.signs}
-                options={SIGNS}
-                onChange={(e) => setSigner(i, { signs: e.target.value as LegalSigner['signs'] })}
+            <Field label="CPF" htmlFor="ol-proxy-cpf">
+              <MaskedInput
+                id="ol-proxy-cpf"
+                mask="cpfCnpj"
+                value={p.defaultProxy.cpf}
+                onChange={(v) => setP({ ...p, defaultProxy: { ...p.defaultProxy, cpf: v } })}
               />
             </Field>
-            <CircleIconButton
-              label="Remover signatário"
-              onClick={() => setP((x) => ({ ...x, signers: x.signers.filter((_, j) => j !== i) }))}
-            >
-              <Icon name="trash-alt" />
-            </CircleIconButton>
-          </div>
-        ))}
-        {p.signers.length < 10 && (
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setP((x) => ({ ...x, signers: [...x.signers, { name: '', oab: '', signs: 'ALL' }] }))
-              }
-            >
-              Adicionar signatário
-            </Button>
-          </div>
-        )}
-        <FormRow>
-          <Field
-            label="Regra de assinatura"
-            htmlFor="ol-rule"
-            hint="Vazia: todos os signatários, lado a lado."
-          >
-            <TextInput
-              id="ol-rule"
-              value={p.signatureRule}
-              onChange={(e) => setP({ ...p, signatureRule: e.target.value })}
-            />
-          </Field>
-          <Field label="Quem assina a carta de preposição" htmlFor="ol-proxy-signer">
-            <TextInput
-              id="ol-proxy-signer"
-              value={p.proxyLetterSigner}
-              onChange={(e) => setP({ ...p, proxyLetterSigner: e.target.value })}
-            />
-          </Field>
-        </FormRow>
-        <h3 className="mt-4 mb-0">Preposto padrão</h3>
-        <FormRow>
-          <Field label="Nome" htmlFor="ol-proxy-name">
-            <TextInput
-              id="ol-proxy-name"
-              value={p.defaultProxy.name}
-              onChange={(e) => setP({ ...p, defaultProxy: { ...p.defaultProxy, name: e.target.value } })}
-            />
-          </Field>
-          <Field label="CPF" htmlFor="ol-proxy-cpf">
-            <MaskedInput
-              id="ol-proxy-cpf"
-              mask="cpfCnpj"
-              value={p.defaultProxy.cpf}
-              onChange={(v) => setP({ ...p, defaultProxy: { ...p.defaultProxy, cpf: v } })}
-            />
-          </Field>
-        </FormRow>
-        <h3 className="mt-4 mb-0">Conta para alvará</h3>
-        <p className="m-0 text-sm text-muted-foreground">
-          Usada nos pedidos de levantamento de valores. Confira com cuidado: conta errada causa prejuízo.
-        </p>
-        <FormRow cols={3}>
-          <Field label="Banco" htmlFor="ol-bank">
-            <TextInput
-              id="ol-bank"
-              value={p.payoutAccount.bank}
-              placeholder="000 - Banco"
-              onChange={(e) => setAccount({ bank: e.target.value })}
-            />
-          </Field>
-          <Field label="Agência" htmlFor="ol-agency">
-            <TextInput
-              id="ol-agency"
-              value={p.payoutAccount.agency}
-              onChange={(e) => setAccount({ agency: e.target.value })}
-            />
-          </Field>
-          <Field label="Conta" htmlFor="ol-account">
-            <TextInput
-              id="ol-account"
-              value={p.payoutAccount.account}
-              onChange={(e) => setAccount({ account: e.target.value })}
-            />
-          </Field>
-          <Field label="Beneficiário" htmlFor="ol-beneficiary">
-            <TextInput
-              id="ol-beneficiary"
-              value={p.payoutAccount.beneficiary}
-              onChange={(e) => setAccount({ beneficiary: e.target.value })}
-            />
-          </Field>
-          <Field label="CPF/CNPJ do beneficiário" htmlFor="ol-account-doc">
-            <MaskedInput
-              id="ol-account-doc"
-              mask="cpfCnpj"
-              value={p.payoutAccount.document}
-              onChange={(v) => setAccount({ document: v })}
-            />
-          </Field>
-        </FormRow>
+          </FormRow>
+        </SettingsSection>
+        <SettingsSection
+          title="Conta para alvará"
+          description="Usada nos pedidos de levantamento de valores. Confira com cuidado: conta errada causa prejuízo."
+        >
+          <FormRow>
+            <Field label="Banco" htmlFor="ol-bank">
+              <TextInput
+                id="ol-bank"
+                value={p.payoutAccount.bank}
+                placeholder="000 - Banco"
+                onChange={(e) => setAccount({ bank: e.target.value })}
+              />
+            </Field>
+            <Field label="Agência" htmlFor="ol-agency">
+              <TextInput
+                id="ol-agency"
+                value={p.payoutAccount.agency}
+                onChange={(e) => setAccount({ agency: e.target.value })}
+              />
+            </Field>
+            <Field label="Conta" htmlFor="ol-account">
+              <TextInput
+                id="ol-account"
+                value={p.payoutAccount.account}
+                onChange={(e) => setAccount({ account: e.target.value })}
+              />
+            </Field>
+            <Field label="Beneficiário" htmlFor="ol-beneficiary">
+              <TextInput
+                id="ol-beneficiary"
+                value={p.payoutAccount.beneficiary}
+                onChange={(e) => setAccount({ beneficiary: e.target.value })}
+              />
+            </Field>
+            <Field label="CPF/CNPJ do beneficiário" htmlFor="ol-account-doc">
+              <MaskedInput
+                id="ol-account-doc"
+                mask="cpfCnpj"
+                value={p.payoutAccount.document}
+                onChange={(v) => setAccount({ document: v })}
+              />
+            </Field>
+          </FormRow>
+        </SettingsSection>
       </form>
-    </Modal>
+    </>
   );
 }

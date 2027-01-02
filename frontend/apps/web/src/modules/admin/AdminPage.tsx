@@ -1,9 +1,9 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ComponentType } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { EmptyState, PageHeader, PageLoading } from '@orvya/ui';
 import { usePerms } from '@/lib/auth';
 import { AdminLayout } from './AdminLayout';
-import { ADMIN_TAB_LINKS, useAdminTabItems, type AdminTabKey as TabKey } from './adminTabs';
+import { SETTINGS_HOME } from './adminTabs';
 
 const OfficeTab = lazy(() => import('./OfficeTab'));
 const TeamsTab = lazy(() => import('./TeamsTab'));
@@ -13,13 +13,44 @@ const TagsTab = lazy(() => import('./TagsTab'));
 const QuickRepliesTab = lazy(() => import('../messages/QuickRepliesTab'));
 const HolidaysTab = lazy(() => import('./HolidaysTab'));
 const CaptainTab = lazy(() => import('./CaptainTab'));
+const DataTab = lazy(() => import('./DataTab'));
+const FinanceSettings = lazy(() => import('../financial/SettingsTab'));
+const SettingsHome = lazy(() => import('./SettingsHome'));
+const StagesSettings = lazy(() => import('../crm/StagesSettings'));
 
-/** Configurações do escritório (doc 01 §3.19). */
+/** Páginas daqui; `open`, as que a pessoa abre sem administrar o escritório (a própria página confere a permissão). */
+const PAGES: Record<string, { page: ComponentType; open?: boolean }> = {
+  office: { page: OfficeTab },
+  teams: { page: TeamsTab },
+  access: { page: AccessTab },
+  stages: { page: StagesSettings },
+  tables: { page: TablesTab },
+  tags: { page: TagsTab },
+  messages: { page: QuickRepliesTab },
+  holidays: { page: HolidaysTab },
+  captain: { page: CaptainTab },
+  finance: { page: FinanceSettings, open: true },
+  data: { page: DataTab, open: true },
+};
+/** Endereços antigos das partes que moram em outros módulos. */
+const MOVED: Record<string, string> = {
+  profile: '/app/profile/identification',
+  notifications: '/app/profile/notifications',
+  publications: '/app/publications/settings',
+  templates: '/app/documents/templates',
+  integrations: '/app/integrations',
+  workflows: '/app/workflows',
+  plan: '/app/plan',
+};
+
+/** Configurações (doc 01 §3.19): o Início, com todas elas, e as páginas do escritório. */
 export default function AdminPage() {
-  const { tab = 'office' } = useParams();
+  const { tab } = useParams();
   const perms = usePerms();
-  const items = useAdminTabItems();
-  if (!perms.can('admin.access'))
+  if (tab && MOVED[tab]) return <Navigate to={MOVED[tab]} replace />;
+  const entry = tab ? PAGES[tab] : { page: SettingsHome, open: true };
+  if (!entry) return <Navigate to={SETTINGS_HOME} replace />;
+  if (!entry.open && !perms.can('admin.access'))
     return (
       <>
         <PageHeader title="Configurações" />
@@ -30,21 +61,12 @@ export default function AdminPage() {
         />
       </>
     );
-  if (ADMIN_TAB_LINKS[tab as TabKey]) return <Navigate to={ADMIN_TAB_LINKS[tab as TabKey]!} replace />;
-  if (!items.some((i) => i.key === tab)) return <Navigate to="/app/config/office" replace />;
+  const Page = entry.page;
   return (
-    <AdminLayout active={tab as TabKey}>
+    <AdminLayout>
       <div className="flex flex-col gap-5">
         <Suspense fallback={<PageLoading />}>
-          {tab === 'office' && <OfficeTab />}
-          {tab === 'teams' && <TeamsTab />}
-          {tab === 'access' && <AccessTab />}
-
-          {tab === 'tables' && <TablesTab />}
-          {tab === 'tags' && <TagsTab />}
-          {tab === 'messages' && <QuickRepliesTab />}
-          {tab === 'holidays' && <HolidaysTab />}
-          {tab === 'captain' && <CaptainTab />}
+          <Page />
         </Suspense>
       </div>
     </AdminLayout>

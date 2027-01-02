@@ -1,26 +1,24 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { lazy, Suspense } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
-import { Dropdown, EmptyState, Icon, PageHeader, PageLoading, Tabs, type TabSection } from '@orvya/ui';
+import { useParams } from 'react-router-dom';
+import { Dropdown, EmptyState, Icon, PageHeader, PageLoading, Tabs } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { usePerms } from '@/lib/auth';
 
 import { AddActionButton } from '@/components/AddButton';
-import { settingsSections } from './settingsSections';
+import { ManageSettings } from '@/modules/admin/ManageSettings';
 const EntriesTab = lazy(() => import('./EntriesTab'));
 const BillsTab = lazy(() => import('./BillsTab'));
 const CashFlowTab = lazy(() => import('./CashFlowTab'));
-const SettingsTab = lazy(() => import('./SettingsTab'));
 const HonorariesTab = lazy(() => import('../billing/BillingPage'));
 
-type Tab = 'entries' | 'bills' | 'honoraries' | 'cash-flow' | 'settings';
+type Tab = 'entries' | 'bills' | 'honoraries' | 'cash-flow';
 const TABS: { key: Tab; label: string; icon: ReactNode }[] = [
   { key: 'entries', label: 'Lançamentos', icon: <Icon name="exchange" /> },
   { key: 'bills', label: 'Faturas', icon: <Icon name="receipt" /> },
   { key: 'honoraries', label: 'Honorários', icon: <Icon name="money-bill" /> },
   { key: 'cash-flow', label: 'Fluxo de caixa', icon: <Icon name="chart-area" /> },
-  { key: 'settings', label: 'Configurações', icon: <Icon name="cog" /> },
 ];
 
 /** Menu "ADICIONAR LANÇAMENTO ▾" (Honorário | Outras Entradas | Saída | Transferência). */
@@ -63,25 +61,17 @@ function AddBillingMenu({ expenses }: { expenses: boolean }) {
   );
 }
 
-/** Financeiro: Lançamentos | Faturas | Honorários | Fluxo de caixa | Configurações. */
+/** Financeiro: Lançamentos | Faturas | Honorários | Fluxo de caixa. As configurações ficam em Configurações › Financeiro. */
 export default function FinancialPage() {
   const { tab: raw, billingTab } = useParams();
   const tab: Tab = TABS.some((t) => t.key === raw) ? (raw as Tab) : 'entries';
   const perms = usePerms();
   const included = (key: Tab) =>
     key === 'entries' || perms.feature(key === 'honoraries' ? 'billing' : 'financial');
-  const [sp] = useSearchParams();
-  // Seções de Configurações no menu da aba (abre com o ponteiro sobre ela, mesmo com a aba fechada).
-  const settingsSection = tab === 'settings' ? (sp.get('section') ?? 'accounts') : null;
-  const sectionMenu: TabSection[] = settingsSections(perms.can('admin.access')).map((item) => ({
-    ...item,
-    to: item.key === 'accounts' ? '/app/financial/settings' : `/app/financial/settings?section=${item.key}`,
-    active: settingsSection === item.key,
-  }));
   const tabs = TABS.filter(
     (item) =>
       included(item.key) && perms.can(item.key === 'honoraries' ? 'honoraries.access' : 'financial.access'),
-  ).map((item) => (item.key === 'settings' ? { ...item, sectionMenu } : item));
+  );
   // Presente também nos avisos de bloqueio: é por ela que se volta às abas liberadas.
   const nav = tabs.length > 0 && (
     <Tabs
@@ -120,11 +110,14 @@ export default function FinancialPage() {
       <PageHeader
         title="Financeiro"
         actions={
-          tab === 'entries' ? (
-            <AddEntryMenu />
-          ) : tab === 'honoraries' && perms.can('honoraries.access') ? (
-            <AddBillingMenu expenses={billingTab === 'expenses'} />
-          ) : undefined
+          <>
+            <ManageSettings module="financial" />
+            {tab === 'entries' ? (
+              <AddEntryMenu />
+            ) : tab === 'honoraries' && perms.can('honoraries.access') ? (
+              <AddBillingMenu expenses={billingTab === 'expenses'} />
+            ) : null}
+          </>
         }
       />
       {nav}
@@ -134,7 +127,6 @@ export default function FinancialPage() {
           {tab === 'bills' && <BillsTab />}
           {tab === 'honoraries' && <HonorariesTab embedded />}
           {tab === 'cash-flow' && <CashFlowTab />}
-          {tab === 'settings' && <SettingsTab />}
         </Suspense>
       </div>
     </>

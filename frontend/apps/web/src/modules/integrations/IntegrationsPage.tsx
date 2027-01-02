@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { BackLink, Badge, Icon, PageHeader, Panel, Skeleton } from '@orvya/ui';
+import { Badge, Icon, Panel, Skeleton } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
 import { usePerms } from '@/lib/auth';
 import { AdminLayout } from '@/modules/admin/AdminLayout';
@@ -218,14 +218,13 @@ function IntegrationCards({
  */
 export default function IntegrationsPage() {
   const { item } = useParams();
-  const admin = usePerms().can('admin.access');
   const items = useIntegrations();
   const status = useIntegrationStatus(item);
   const driveItem = DRIVE_SERVICES[item as DriveKey]?.key as DriveKey | undefined;
   const driveLoading = useDrive(driveItem ?? 'google-drive').loading;
   const captainLoading = useCaptainStatus().isLoading;
-  // A Conta Google fica só em Meu perfil › Identificação (22/12/2026): o endereço antigo leva para lá.
-  if (item === 'google') return <Navigate to="/app/profile/identification" replace />;
+  // A Conta Google fica só em Segurança da conta (22/12/2026): o endereço antigo leva para lá.
+  if (item === 'google') return <Navigate to="/app/profile/security" replace />;
 
   const current = items.find((entry) => entry.key === item);
   // Ao voltar da conexão, a página pode abrir antes de o app saber que a integração está ligada.
@@ -234,18 +233,14 @@ export default function IntegrationsPage() {
   if (item && !current && !waiting) return <Navigate to={INTEGRATIONS_PATH} replace />;
 
   return (
-    <AdminLayout active="integrations" heading={!item}>
+    <AdminLayout title={current?.label}>
       {item ? (
         <>
-          <BackLink to={INTEGRATIONS_PATH} label="Integrações" />
           {current ? (
             <>
               <div className="mb-6 flex items-center gap-3">
                 <Mark>{current.icon}</Mark>
-                <div className="min-w-0 flex-1">
-                  <h2 className="section-page-title">{current.label}</h2>
-                  <p className="m-0 text-sm text-muted-foreground">{current.description}</p>
-                </div>
+                <p className="m-0 min-w-0 flex-1 text-sm text-muted-foreground">{current.description}</p>
                 {status[current.key] && (
                   <Badge status tone={status[current.key]!.tone}>
                     {status[current.key]!.label}
@@ -260,8 +255,6 @@ export default function IntegrationsPage() {
         </>
       ) : (
         <>
-          {/* Em Configurações a moldura já traz o título; quem não a vê (sem acesso às configurações) fica com este. */}
-          {!admin && <PageHeader title="Integrações" />}
           <IntegrationCards items={items} status={status} />
         </>
       )}

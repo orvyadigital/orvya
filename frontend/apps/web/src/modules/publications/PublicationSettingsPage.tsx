@@ -10,19 +10,20 @@ import {
   Button,
   EmptyState,
   CircleIconButton,
-  PageHeader,
   useConfirm,
   useToast,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { SettingsActions } from '@/components/SettingsSection';
 import { api, errorMessage } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { dateTime } from '@/lib/format';
 import { useMembers } from '@/lib/lookups';
+import { AdminLayout } from '@/modules/admin/AdminLayout';
 import { SearchFormModal } from './SearchFormModal';
 import type { PublicationSearch } from './types';
 
-/** Configuração de publicações (engrenagem em Publicações): nomes pesquisados nos diários oficiais. */
+/** Configurações › Publicações: nomes pesquisados nos diários oficiais. */
 export default function PublicationSettingsPage() {
   const navigate = useNavigate();
   const perms = usePerms();
@@ -65,9 +66,9 @@ export default function PublicationSettingsPage() {
   );
 
   return (
-    <>
+    <AdminLayout>
       {/* Sem nomes, o botão fica só no estado vazio. */}
-      <PageHeader title="Configurar publicações" actions={data?.items.length ? add : undefined} />
+      {!!data?.items.length && <SettingsActions>{add}</SettingsActions>}
       <div className="flex flex-col gap-5">
         {data && (
           <p className="muted" style={{ margin: 0 }}>
@@ -234,6 +235,6 @@ export default function PublicationSettingsPage() {
           }}
         />
       )}
-    </>
+    </AdminLayout>
   );
 }

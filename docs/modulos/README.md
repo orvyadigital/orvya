@@ -44,6 +44,8 @@ Cada módulo fica em `backend/app/Modules/<Nome>`, registrado em `backend/app/Co
 
 ## Conta, equipe e plano
 
+As telas destes módulos e as configurações dos demais ficam em [Configurações](configuracoes.md).
+
 | Módulo | O que faz |
 | --- | --- |
 | `Auth` | Cadastro, login (senha, Google, Apple e [Microsoft](login-microsoft.md)), convites, sessões e troca de escritório |

@@ -50,15 +50,14 @@ import {
   pinItem,
   placeItem,
   placeOf,
-  type NavConfigKey,
   type NavKey,
 } from './navLayout';
-import { NAV_ROW_ITEM, NavMenuRow, type NavPins } from './NavMenuRow';
+import { NAV_ROW_ITEM, NavMenuRow } from './NavMenuRow';
 import { OfficeNotices } from './PlanCard';
-import { SettingsMenuItems, SideMenu, useSettingsNav } from './SettingsMenu';
 import { AccountMenu } from './AccountMenu';
 import { ShellNavCount, ShellSidebar } from './ShellSidebar';
 import { useNavLayout } from './useNavLayout';
+import { useSettingsNav } from './useSettingsNav';
 
 interface NavItem {
   to: string;
@@ -196,17 +195,14 @@ export function MainNavigation() {
     label: 'Início',
     icon: <Icon name={APP_NAV_ICONS.workspace} />,
   };
-  // As partes das Configurações também podem ser fixadas: na página de uma delas, quem fica marcado é ela, e não o item de
-  // onde ela saiu (as Configurações ou, nos modelos de documento, os Documentos).
+  // Os itens das Configurações também podem ser fixados: na página de um deles, quem fica marcado é ele, e não as Configurações.
   const settingsNav = useSettingsNav();
-  const configItems: Record<NavConfigKey, NavItem> = perms.can('admin.access') ? { ...settingsNav } : {};
-  const activePins = nav.top.filter(isConfigKey).filter((key) => configItems[key]?.active);
-  for (const key of activePins)
-    if (activePins.some((other) => other.startsWith(`${key}/`)))
-      configItems[key] = { ...configItems[key], active: false };
-  const active = activePins.length ? false : undefined;
+  const active = nav.top.some((key) => isConfigKey(key) && settingsNav[key]?.active) ? false : undefined;
+  // Os modelos de documento ficam nas Configurações; para quem não as administra, seguem com os Documentos.
+  const templates = '/app/documents/templates';
+  const admin = perms.can('admin.access');
   const items: Record<NavKey, NavItem> = {
-    ...configItems,
+    ...settingsNav,
     // Item simples: abre a agenda em lista e fica ativo em qualquer visão da agenda.
     calendar: {
       to: '/app/calendar?view=list',
@@ -246,12 +242,13 @@ export function MainNavigation() {
       to: '/app/documents',
       label: 'Documentos',
       icon: <Icon name={APP_NAV_ICONS.documents} />,
-      active,
+      except: admin ? templates : undefined,
     },
     publications: {
       to: '/app/publications',
       label: 'Publicações',
       icon: <Icon name={APP_NAV_ICONS.publications} />,
+      except: '/app/publications/settings',
       hidden: !perms.feature('publications'),
       count: publicationCounts.data?.RECEIVED,
     },
@@ -267,9 +264,16 @@ export function MainNavigation() {
       to: '/app/config',
       label: 'Configurações',
       icon: <Icon name={APP_NAV_ICONS.settings} />,
-      hidden: !perms.can('admin.access'),
-      // As partes que abrem pela lista dele. Modelos de documento segue com Documentos.
-      match: ['/app/config', '/app/profile', '/app/integrations', '/app/workflows', '/app/plan'],
+      // As páginas de outros módulos que são itens do menu delas.
+      match: [
+        '/app/config',
+        '/app/profile',
+        '/app/integrations',
+        '/app/workflows',
+        '/app/plan',
+        '/app/publications/settings',
+        ...(admin ? [templates] : []),
+      ],
       active,
     },
   };
@@ -306,33 +310,6 @@ export function MainNavigation() {
         <ShellNavCount count={i.count} label={i.countLabel} />
       </NavLink>
     </SidebarMenuButton>
-  );
-  const pins: NavPins = {
-    isPinned: (key) => nav.top.includes(key),
-    toggle: (key) => void saveNav(nav.top.includes(key) ? placeItem(nav, key, 'hidden') : pinItem(nav, key)),
-  };
-  // Configurações: as partes abrem ao lado, com o mouse em cima e sem ação no clique, como no "Mais" (01/01/2027, pedido do dono).
-  // No celular, sem espaço ao lado, o item abre a página, que tem as mesmas partes em abas.
-  const renderSettings = (i: NavItem) => (
-    <HoverMenu
-      trigger={
-        <SidebarMenuButton
-          // O gatilho da lista suspensa trocaria o nome da peça, e com ele o desenho do item.
-          data-slot="sidebar-menu-button"
-          className="cursor-default border-0"
-          isActive={isActive(i)}
-        >
-          {i.icon}
-          <span className="min-w-0 flex-1 truncate">{i.label}</span>
-          <ChevronRightIcon
-            data-slot="nav-chevron"
-            className="ml-auto group-data-[collapsible=icon]:hidden"
-          />
-        </SidebarMenuButton>
-      }
-    >
-      <SettingsMenuItems pins={pins} />
-    </HoverMenu>
   );
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -407,23 +384,8 @@ export function MainNavigation() {
           }
         >
           {moreKeys.map((key) => (
-            <NavMenuRow
-              key={key}
-              label={items[key].label}
-              onPin={() => void saveNav(pinItem(nav, key))}
-              beforeArrow={key === 'settings' && !isMobile}
-            >
-              {key === 'settings' && !isMobile ? (
-                <SideMenu
-                  label={<span className="min-w-0 truncate">{items[key].label}</span>}
-                  current={isActive(items[key])}
-                  className={cn(NAV_ROW_ITEM, 'pr-2.75')}
-                >
-                  <SettingsMenuItems pins={pins} />
-                </SideMenu>
-              ) : (
-                menuLink(items[key])
-              )}
+            <NavMenuRow key={key} label={items[key].label} onPin={() => void saveNav(pinItem(nav, key))}>
+              {menuLink(items[key])}
             </NavMenuRow>
           ))}
         </HoverMenu>
@@ -467,7 +429,7 @@ export function MainNavigation() {
                   <SidebarMenu>
                     {pinnedKeys.map((key) => (
                       <SortableRow key={key} id={key} disabled={isMobile}>
-                        {key === 'settings' && !isMobile ? renderSettings(items[key]) : render(items[key])}
+                        {render(items[key])}
                         {!isMobile && itemOptions(key)}
                       </SortableRow>
                     ))}

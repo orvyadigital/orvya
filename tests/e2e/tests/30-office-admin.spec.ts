@@ -23,33 +23,29 @@ test.afterAll(async () => {
 test('F-18 editar dados do escritório e do faturamento (impostos repetíveis, mínimo e Simples nacional)', async () => {
   const p = owner.page;
   await p.goto('/app/config/office');
-  await p.getByRole('button', { name: 'Editar dados do escritório' }).click();
-  let dlg = p.getByRole('dialog');
-  await dlg.locator('#o-oab').fill('SP 123.456');
-  await dlg.locator('#o-site').fill('https://e2e30.example.com');
-  await dlg.locator('#o-areas').fill('Cível, Trabalhista');
-  await dlg.getByRole('button', { name: 'Salvar' }).click();
+  // Os dados são editados na própria página; o Salvar fica no cabeçalho dela.
+  await p.locator('#o-oab').fill('SP 123.456');
+  await p.locator('#o-site').fill('https://e2e30.example.com');
+  await p.locator('#o-areas').fill('Cível, Trabalhista');
+  await p.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(p.getByText('Dados do escritório atualizados.')).toBeVisible();
   const o = await owner.api.json('/office');
   expect(o.oabNumber).toBe('SP 123.456');
   expect(o.practiceAreas).toEqual(['Cível', 'Trabalhista']);
 
-  await expect(p.getByRole('button', { name: 'Editar dados do faturamento' })).toHaveCount(0);
-  await p.goto('/app/financial/settings');
-  await p.getByRole('button', { name: 'Faturamento', exact: true }).click();
-  await p.getByRole('button', { name: 'Editar dados do faturamento' }).click();
-  dlg = p.getByRole('dialog');
-  await expect(dlg.getByLabel('Tipo de serviço')).toHaveCount(0);
-  await expect(dlg.getByLabel('Observações')).toHaveCount(0);
-  await dlg.getByLabel('Próxima fatura').fill('3');
+  await p.goto('/app/config/finance/billing');
+  await expect(p.getByLabel('Próxima fatura')).toBeVisible();
+  await expect(p.getByLabel('Tipo de serviço')).toHaveCount(0);
+  await expect(p.getByLabel('Observações')).toHaveCount(0);
+  await p.getByLabel('Próxima fatura').fill('3');
   for (const [name, pct, min] of [['ISS', '5', '10,00'], ['IRRF', '1,5', '10,00']]) {
-    await dlg.getByRole('button', { name: 'Adicionar imposto' }).click();
-    await dlg.getByLabel('Nome do imposto').last().fill(name);
-    await dlg.getByLabel('Percentual').last().fill(pct);
-    await dlg.getByLabel('Mínimo de retenção').last().fill(min);
+    await p.getByRole('button', { name: 'Adicionar imposto' }).click();
+    await p.getByLabel('Nome do imposto').last().fill(name);
+    await p.getByLabel('Percentual').last().fill(pct);
+    await p.getByLabel('Mínimo de retenção').last().fill(min);
   }
-  await dlg.getByRole('radio', { name: 'Sim', exact: true }).check();
-  await dlg.getByRole('button', { name: 'Salvar' }).click();
+  await p.getByRole('radio', { name: 'Sim', exact: true }).check();
+  await p.getByRole('button', { name: 'Salvar' }).click();
   await expect(p.getByText('Dados do faturamento atualizados.')).toBeVisible();
   const b = await owner.api.json('/office/billing-settings');
   expect(b.nextInvoiceNumber).toBe(3);

@@ -13,18 +13,18 @@ const SECTIONS: Record<string, string> = {
   publications: 'Publicações',
   calculos: 'Cálculos',
   documents: 'Documentos',
-  workflows: 'Workflows',
   odsign: 'Assinatura digital',
 };
 /** Páginas de segundo nível sem a volta: abertas direto pelo menu ou, na de contratar o plano, com a volta própria. */
 const WITHOUT_BACK = new Set([
   'documents/templates',
+  'publications/settings',
   'lawsuit-search/results',
   'plan/checkout',
   ...CRM_PAGES.map(({ slug }) => `crm/${slug}`),
 ]);
 /** Seções com abas no topo: a aba marcada já diz onde a pessoa está. */
-const TABBED_SECTIONS = new Set(['financial', 'profile', 'dashboards']);
+const TABBED_SECTIONS = new Set(['financial', 'dashboards']);
 
 /** Tela de cima na estrutura do app, e não a visitada antes; `null` onde não há para onde voltar. */
 function backTarget(pathname: string): Target | null {
@@ -35,10 +35,10 @@ function backTarget(pathname: string): Target | null {
   const [section, id, page] = parts;
   if (parts.length < 2 || WITHOUT_BACK.has(parts.join('/'))) return null;
   // O chat do Orvya IA e o do WhatsApp ocupam a tela inteira; nas Configurações, o menu lateral já mostra a página.
-  if (['captain', 'config', 'integrations'].includes(section)) return null;
+  if (['captain', 'config', 'integrations', 'profile', 'workflows'].includes(section)) return null;
   if (section === 'crm' && id === 'conversas') return null;
   if (section === 'financial' && id === 'accounts')
-    return { to: '/app/financial/settings', label: 'Configurações do financeiro' };
+    return { to: '/app/config/finance/accounts', label: 'Contas financeiras' };
   if (TABBED_SECTIONS.has(section)) return null;
   if (section === 'matters' && page === 'values') return null;
   if (section === 'lawsuit-search') return { to: '/app/lawsuit-search/results', label: 'Monitor de buscas' };

@@ -44,17 +44,37 @@ function open(logo?: boolean) {
 
 it('com a API anterior (sem hasLogo), a linha do logotipo não aparece', async () => {
   open();
-  await screen.findByText('Silva Advogados');
+  await screen.findByDisplayValue('Silva Advogados');
   expect(screen.queryByText('Logotipo')).toBeNull();
   expect(screen.queryByText('Dados do faturamento')).toBeNull();
   expect(api.get).not.toHaveBeenCalledWith('/office/billing-settings', undefined, expect.anything());
+});
+
+it('os dados são editados na própria página: o Salvar só acende com alteração, e o Cancelar volta ao que está salvo', async () => {
+  open();
+  const name = await screen.findByDisplayValue('Silva Advogados');
+  const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' });
+  expect(save().disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Cancelar' })).toBeNull();
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  fireEvent.change(name, { target: { value: 'Silva e Souza Advogados' } });
+  await waitFor(() => expect(save().disabled).toBe(false));
+  expect(screen.getByRole('button', { name: 'Cancelar' })).toBeTruthy();
+  fireEvent.click(save());
+  await waitFor(() =>
+    expect([...patch.mock.calls, ...put.mock.calls]).toContainEqual([
+      '/office',
+      expect.objectContaining({ name: 'Silva e Souza Advogados' }),
+    ]),
+  );
 });
 
 it('envia o logotipo e mostra o motivo quando o servidor recusa a imagem', async () => {
   open(false);
   // Sem logotipo, a linha dos dados traz o botão que abre a escolha do arquivo oculto.
   const send = await screen.findByRole('button', { name: 'Enviar logotipo' });
-  expect(screen.getByText('Logotipo').closest('[data-slot="description-list"]')).toBeTruthy();
+  expect(screen.getByText('Logotipo')).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Logotipo' })).toBeNull();
   const picker = vi
     .spyOn(screen.getByLabelText<HTMLInputElement>('Arquivo do logotipo'), 'click')
@@ -92,7 +112,7 @@ it('com logotipo, mostra a imagem e remove depois de confirmar', async () => {
 
 it('a limpeza do financeiro diz para qual situação voltam os honorários e as despesas', async () => {
   open();
-  await screen.findByText('Silva Advogados');
+  await screen.findByDisplayValue('Silva Advogados');
   fireEvent.click(screen.getByRole('button', { name: 'Limpar dados do financeiro' }));
   const dialog = await screen.findByRole('dialog', { name: 'Limpar dados do financeiro' });
   expect(dialog.textContent).toContain(
@@ -102,7 +122,7 @@ it('a limpeza do financeiro diz para qual situação voltam os honorários e as 
 
 it('a limpeza da conta diz o que sai, o que fica e o que não é excluído fora do Orvya', async () => {
   open();
-  await screen.findByText('Silva Advogados');
+  await screen.findByDisplayValue('Silva Advogados');
   fireEvent.click(screen.getByRole('button', { name: 'Limpar toda a conta' }));
   const dialog = await screen.findByRole('dialog', { name: 'Limpeza de conta' });
   expect(dialog.textContent).not.toContain('Todas as informações do escritório');

@@ -190,7 +190,7 @@ export default function TemplatesPage() {
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
   return (
-    <AdminLayout active="templates">
+    <AdminLayout>
       {/* Em Configurações (administradores), a moldura traz o título, com o botão na mesma linha. Quem chega por
           Documentos, sem o menu, vê o título da página. */}
       {isAdmin ? (

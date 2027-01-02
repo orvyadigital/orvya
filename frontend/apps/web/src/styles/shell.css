@@ -88,29 +88,26 @@
 /*
  * Formulários em cartão no formato das configurações do Chatwoot: uma linha por campo, rótulo (e dica) à esquerda, o
  * campo à direita e uma divisória entre as linhas; os pares lado a lado viram uma linha cada. No celular, uma coluna.
- * Só no conteúdo da página (as gavetas e os modais, estreitos, seguem com o rótulo acima). No app dos escritórios, só nos
- * cartões de configuração (`data-fields="rows"`, do SettingsSection): os formulários de cadastro, longos, seguem em grade.
+ * Só no conteúdo da página (as gavetas e os modais, estreitos, seguem com o rótulo acima) e só no console: no app, os campos
+ * têm o rótulo em cima.
  */
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   :is([data-slot='field-row'], .grid):has(> [data-slot='field']) {
   grid-template-columns: minmax(0, 1fr) !important;
   gap: 0 !important;
 }
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   [data-slot='card-content']
   *:has(> [data-slot='field'] ~ [data-slot='field']) {
   display: flex !important;
   flex-direction: column !important;
   gap: 0 !important;
 }
-:root[data-shell]
-  main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
-  [data-slot='field'] {
+:root[data-shell] main [data-slot='card']:where([data-shell='superadmin'] *) [data-slot='field'] {
   display: grid;
   grid-auto-flow: row dense;
   grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
@@ -122,7 +119,7 @@
 }
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   [data-slot='field']
   > :first-child {
   grid-column: 1;
@@ -131,7 +128,7 @@
 }
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   [data-slot='field']
   > [data-slot='field-description'] {
   grid-column: 1;
@@ -141,7 +138,7 @@
 }
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   [data-slot='field']
   > :not(:first-child):not([data-slot='field-description']) {
   grid-column: 2;
@@ -149,7 +146,7 @@
 }
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   form
   label[data-slot='label']:has(> [data-slot='switch']) {
   margin: 0;
@@ -157,17 +154,10 @@
   border-bottom: 1px solid var(--border);
 }
 @media (max-width: 767px) {
-  :root[data-shell]
-    main
-    [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
-    [data-slot='field'] {
+  :root[data-shell] main [data-slot='card']:where([data-shell='superadmin'] *) [data-slot='field'] {
     grid-template-columns: minmax(0, 1fr);
   }
-  :root[data-shell]
-    main
-    [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
-    [data-slot='field']
-    > * {
+  :root[data-shell] main [data-slot='card']:where([data-shell='superadmin'] *) [data-slot='field'] > * {
     grid-column: 1 !important;
     grid-row: auto !important;
   }
@@ -185,14 +175,14 @@
 /* Cartão estreito ao lado de outro, no computador: o rótulo fica em cima do campo (`data-fields="stacked"`). */
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   [data-fields='stacked']
   [data-slot='field'] {
   grid-template-columns: minmax(0, 1fr);
 }
 :root[data-shell]
   main
-  [data-slot='card']:where([data-shell='superadmin'] *, [data-fields='rows'])
+  [data-slot='card']:where([data-shell='superadmin'] *)
   [data-fields='stacked']
   [data-slot='field']
   > * {

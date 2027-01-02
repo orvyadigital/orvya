@@ -66,6 +66,7 @@ import { AddActionButton } from '@/components/AddButton';
 import { useTags } from '../tags/api';
 import { TagChips, TagLabel } from '../tags/TagChips';
 import { BulkTagModal } from '../tags/BulkTagModal';
+import { ManageSettings } from '@/modules/admin/ManageSettings';
 /** Atalho de período no filtro ("Hoje", "7 dias"…): o mesmo selo dos filtros aplicados (`Chip filter`), clicável; azul no escolhido. */
 function PeriodChip({
   pressed,
@@ -796,7 +797,7 @@ export default function MattersListPage() {
 
   return (
     <>
-      <PageHeader title="Processos" />
+      <PageHeader title="Processos" actions={<ManageSettings module="matters" />} />
 
       {moduleEmpty && !filtering ? (
         <EmptyState

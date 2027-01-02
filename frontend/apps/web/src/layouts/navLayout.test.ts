@@ -70,15 +70,24 @@ it('os quadros de um tipo só saíram do menu, também para quem os tinha fixado
 
 it('as partes das Configurações só entram fixadas: depois delas, se estiverem no menu, ou no fim', () => {
   const office = configKey('office');
-  const users = configKey('access', 'users');
+  const users = configKey('access');
   const nav = pinItem(DEFAULT_NAV, users);
-  expect(nav.top.at(-1)).toBe('config/access/users');
+  expect(nav.top.at(-1)).toBe('config/access');
   expect(resolveNav(nav)).toEqual(nav);
   // Desafixada, sai da escolha gravada e volta a existir só na lista das Configurações.
   expect(placeItem(nav, users, 'hidden')).toEqual(DEFAULT_NAV);
   expect(resolveNav({ top: [], hidden: [users] }).hidden).not.toContain(users);
   const pinned = pinItem(pinItem(placeItem(DEFAULT_NAV, 'settings', 'top', 0), office), users);
   expect(pinned.top.slice(0, 4)).toEqual(['settings', office, users, 'calendar']);
+});
+
+it('a fixação de antes de cada seção virar um item do menu continua valendo', () => {
+  const nav = resolveNav({ top: ['config/access/users', 'config/captain', 'config/tables'], hidden: [] });
+  expect(nav.top.filter((key) => key.startsWith('config/'))).toEqual([
+    'config/access',
+    'config/captain/features',
+    'config/tables/events',
+  ]);
 });
 
 it('o vizinho pula o que a pessoa não vê', () => {

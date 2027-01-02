@@ -70,19 +70,11 @@ function open(account: Partial<CaptainAccountView> = {}, path = '/app/config/cap
   );
 }
 
-it('abre nas funcionalidades, com o menu lateral, sem falar de chave nem de provedor', async () => {
+it('abre nas funcionalidades, sem falar de chave nem de provedor', async () => {
   open();
   expect(await screen.findByText('Botão Orvya IA nos textos')).toBeTruthy();
   expect(screen.getByText('Orvya IA')).toBeTruthy();
   expect(screen.getByText(/O Orvya IA aprende com os documentos do escritório/)).toBeTruthy();
-  // As seções ficam no menu suspenso do título da seção aberta (SecondarySidebar, 17/12/2026).
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Configurações do Orvya IA: Funcionalidades' }), {
-    key: 'Enter',
-  });
-  // O Radix nomeia o menu pelo botão que o abre (aria-labelledby).
-  const nav = await screen.findByRole('menu', { name: /^Configurações do Orvya IA/ });
-  for (const label of ['Funcionalidades', 'Utilização', 'Uso e consumo', 'Assistentes', 'Cenários'])
-    expect(nav.textContent).toContain(label);
   expect(screen.queryByText('Toda a equipe')).toBeNull();
   expect(screen.queryByText(/chave/i)).toBeNull();
   expect(screen.queryByText(/ChatGPT|Claude|Anthropic/)).toBeNull();
@@ -98,7 +90,7 @@ it('mostra quem usa em Utilização e o uso do mês em Uso e consumo', async () 
   expect(await screen.findByText('Ana Souza')).toBeTruthy();
 });
 
-it('os dados das peças ficam em Peças e assinaturas, com a edição no mesmo cartão', async () => {
+it('os dados das peças são editados na própria página de Peças e assinaturas', async () => {
   open({}, '/app/config/captain/pieces');
   vi.mocked(api.get).mockImplementation(async (path: string) =>
     path === '/office'
@@ -110,11 +102,12 @@ it('os dados das peças ficam em Peças e assinaturas, com a edição no mesmo c
         } as never)
       : (ACCOUNT as never),
   );
-  expect(await screen.findByText('Escritório Teste Advogados')).toBeTruthy();
-  expect(screen.getByText('Curitiba (cidade da sede)')).toBeTruthy();
-  expect(screen.getByText('Ana Souza — OAB/PR 1')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Editar peças e assinaturas' }));
-  expect(await screen.findByRole('dialog', { name: 'Peças e assinaturas' })).toBeTruthy();
+  expect(await screen.findByDisplayValue('Escritório Teste Advogados')).toBeTruthy();
+  expect(screen.getByDisplayValue('Ana Souza')).toBeTruthy();
+  const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Salvar' });
+  expect(save.disabled).toBe(true);
+  fireEvent.change(screen.getByDisplayValue('Ana Souza'), { target: { value: 'Ana Lima' } });
+  await waitFor(() => expect(save.disabled).toBe(false));
 });
 
 it('liga uma funcionalidade desligada', async () => {

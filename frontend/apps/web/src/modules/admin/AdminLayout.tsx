@@ -1,184 +1,94 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Icon, PageHeader, SectionsInMenu, Tabs } from '@orvya/ui';
-import { cn } from '@orvya/ui/lib/utils';
-import { DropdownMenuItem, DropdownMenuSeparator } from '@orvya/ui/shadcn/dropdown-menu';
-import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
-import { SettingsActionsSlot } from '@/components/SettingsSection';
-import { HoverMenu } from '@/layouts/HoverMenu';
+import { useEffect, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { Icon } from '@orvya/ui';
+import { SideNavGroup, SideNavLayout, SideNavLink, SideNavList } from '@/components/SideNav';
+import { configKey, pinItem, placeItem } from '@/layouts/navLayout';
+import { useNavLayout } from '@/layouts/useNavLayout';
 import { usePerms } from '@/lib/auth';
-import { useMediaQuery } from '@/modules/matters/useMediaQuery';
 import { SettingsSearch } from './SettingsSearch';
-import { adminTabGroups, tabHref, useAdminTabItems, type AdminTabItem, type AdminTabKey } from './adminTabs';
-
-/** A partir daqui o menu lateral cabe ao lado do conteúdo; abaixo, as seções ficam em abas. */
-const WIDE = '(min-width: 1024px)';
+import { SETTINGS_HOME, findSetting, useSettingsGroups, type SettingsGroup } from './adminTabs';
 
 /**
- * Moldura das Configurações e do Meu perfil, uma área só (31/12/2026, no método do HubSpot): à esquerda, a pesquisa de
- * configurações e o menu em grupos; à direita, a página, com o título, a explicação e a ação principal na mesma linha. Em
- * tela estreita, a mesma lista em abas. Nas páginas de outros módulos, só aparece para quem acessa as configurações; quem
- * chega por outro caminho vê apenas a página do módulo. Quem não administra o escritório vê só as próprias preferências.
+ * Moldura das Configurações (02/01/2027, pedido do dono, no método da Intercom): à esquerda, a pesquisa, o Início e os grupos,
+ * que abrem os itens no próprio lugar; à direita, a página, com o título e a ação principal no cabeçalho. O item aberto vem do
+ * endereço. Vale também para as páginas de outros módulos; quem chega por eles e não acessa a configuração vê só a página.
  */
 export function AdminLayout({
-  active,
-  heading = true,
+  title,
   children,
 }: {
-  active: AdminTabKey;
-  /** `false` na página que tem o próprio título (ex.: a edição de um workflow). */
-  heading?: boolean;
+  /** No lugar do nome do item do menu (ex.: "Novo workflow"). */
+  title?: ReactNode;
   children: ReactNode;
 }) {
-  const perms = usePerms();
-  const items = useAdminTabItems();
-  const wide = useMediaQuery(WIDE);
-  const { hash, key } = useLocation();
-  const [actions, setActions] = useState<HTMLElement | null>(null);
+  const admin = usePerms().can('admin.access');
+  const groups = useSettingsGroups();
+  const location = useLocation();
+  const { hash, key, pathname } = location;
   // Pesquisa que leva a outra seção da página já aberta.
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.();
   }, [hash, key]);
-  const current = items.find((item) => item.key === active);
-  if (!perms.can('admin.access') && current?.group !== 'me') return <>{children}</>;
-  const title = <PageHeader title="Configurações" className={cn('mb-3', wide && 'px-2.5')} />;
-  // O conteúdo fica no mesmo lugar da árvore nas duas larguras: girar o tablet não apaga o que a pessoa preenchia.
+  const current = findSetting(groups, location);
+  const home = pathname === SETTINGS_HOME;
+  if (!admin && !current && !home) return <>{children}</>;
   return (
-    <SectionsInMenu value={wide}>
-      {/* Dois blocos, com a margem entre eles: o menu, preso, e a página. */}
-      <div data-blocks={wide || undefined} className={wide ? 'flex items-start gap-2' : undefined}>
-        {wide ? (
-          <div
-            key="menu"
-            className="app-block sticky top-[calc(var(--shell-header-h)+var(--shell-top-offset))] flex h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset,0px))] w-55 shrink-0 flex-col px-2 pt-5 pb-2"
-          >
-            {/* O título e a pesquisa ficam no lugar; só a lista rola. */}
-            {title}
-            <SettingsSearch items={items} bodyClassName="mt-2 min-h-0 flex-1 overflow-y-auto">
-              <AdminMenu active={active} items={items} />
-            </SettingsSearch>
-          </div>
-        ) : (
-          <div key="tabs">
-            {title}
-            <SettingsSearch items={items} bodyClassName="mt-3 mb-5 overflow-x-auto">
-              <Tabs<AdminTabKey>
-                value={active}
-                renderLink={(item, props, content) => (
-                  <Link {...props} to={tabHref(item.key)}>
-                    {content}
-                  </Link>
-                )}
-                items={items}
-                ariaLabel={MENU_LABEL}
-              />
-            </SettingsSearch>
-          </div>
-        )}
-        <div
-          key="content"
-          data-scrolls={wide || undefined}
-          className={cn(
-            'min-w-0 flex-1',
-            wide &&
-              'app-block min-h-[calc(100dvh-var(--shell-header-h)-var(--shell-top-offset)-var(--shell-bottom-offset,0px))]',
-          )}
-        >
-          <div className={wide ? 'mx-auto max-w-[100rem] px-6 pt-5 pb-6' : undefined}>
-            {heading && current?.description && (
-              <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="section-page-title">{current.label}</h2>
-                  <p className="m-0 text-sm text-muted-foreground">{current.description}</p>
-                </div>
-                <div ref={setActions} className="ml-auto flex shrink-0 items-center gap-2 empty:hidden" />
-              </div>
-            )}
-            <SettingsActionsSlot.Provider value={actions}>{children}</SettingsActionsSlot.Provider>
-          </div>
-        </div>
-      </div>
-    </SectionsInMenu>
+    <SideNavLayout
+      id="settings"
+      menuTitle="Configurações"
+      menu={
+        <SettingsSearch groups={groups}>
+          <SettingsNav groups={groups} current={current?.key} home={home} />
+        </SettingsSearch>
+      }
+      title={title ?? current?.label ?? (home ? 'Início' : 'Configurações')}
+    >
+      {children}
+    </SideNavLayout>
   );
 }
 
-const MENU_LABEL = 'Seções das configurações';
-
-/** Menu em grupos com título, na largura e com os itens do menu principal (app-rhea.css). */
-function AdminMenu({ active, items }: { active: AdminTabKey; items: AdminTabItem[] }) {
+/** O menu: o Início e os grupos. O alfinete de cada item o fixa no menu principal. */
+function SettingsNav({
+  groups,
+  current,
+  home,
+}: {
+  groups: SettingsGroup[];
+  current?: string;
+  home: boolean;
+}) {
+  const [nav, saveNav] = useNavLayout();
   return (
-    <nav aria-label={MENU_LABEL} className="flex flex-col gap-2 pb-2">
-      {adminTabGroups(items).map((group) => (
-        <div key={group.label}>
-          <h3 className="sidebar-nav-label">{group.label}</h3>
-          <ul aria-label={group.label} className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {group.items.map((item) => (
-              <AdminMenuItem key={item.key} item={item} open={item.key === active} />
-            ))}
-          </ul>
-        </div>
+    <SideNavList id="settings" label="Seções das configurações">
+      <SideNavLink to={SETTINGS_HOME} label="Início" icon={<Icon name="home" aria-hidden />} current={home} />
+      {groups.map((group) => (
+        <SideNavGroup
+          key={group.key}
+          id={`settings-${group.key}`}
+          label={group.label}
+          current={group.items.some((item) => item.key === current)}
+        >
+          {group.items.map((item) => {
+            const pin = configKey(item.key);
+            const pinned = nav.top.includes(pin);
+            return (
+              <li key={item.key}>
+                <SideNavLink
+                  to={item.to}
+                  label={item.label}
+                  icon={item.icon}
+                  current={item.key === current}
+                  pin={{
+                    pinned,
+                    toggle: () => void saveNav(pinned ? placeItem(nav, pin, 'hidden') : pinItem(nav, pin)),
+                  }}
+                />
+              </li>
+            );
+          })}
+        </SideNavGroup>
       ))}
-    </nav>
-  );
-}
-
-/**
- * O item que tem seções as abre ao lado, com o mouse em cima e sem ação no clique (30/12/2026, pedido do dono; antes, logo
- * abaixo do item aberto).
- */
-function AdminMenuItem({ item, open }: { item: AdminTabItem; open: boolean }) {
-  const sections = item.sectionMenu?.filter((section) => !section.hidden) ?? [];
-  const label = (
-    <>
-      {item.icon}
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-    </>
-  );
-  if (sections.length < 2)
-    return (
-      <li>
-        <Link
-          to={tabHref(item.key)}
-          aria-current={open ? 'page' : undefined}
-          className={cn(sidebarNavigationItemClass, 'no-underline')}
-        >
-          {label}
-        </Link>
-      </li>
-    );
-  // Sem a seção no endereço, a página abre a primeira.
-  const current = open && (sections.find((section) => section.active) ?? sections[0]);
-  return (
-    <li>
-      <HoverMenu
-        trigger={
-          <button
-            type="button"
-            aria-current={open || undefined}
-            className={cn(
-              sidebarNavigationItemClass,
-              'cursor-default border-0 bg-transparent aria-expanded:bg-sidebar-accent',
-            )}
-          >
-            {label}
-            <Icon name="angle-right" className="size-3.5! shrink-0" aria-hidden />
-          </button>
-        }
-      >
-        {sections.map((section, index) => (
-          <Fragment key={section.key}>
-            {section.divider && index > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuItem
-              asChild
-              className="py-0 text-popover-foreground no-underline aria-[current=page]:bg-accent"
-            >
-              <Link to={section.to} aria-current={section === current ? 'page' : undefined}>
-                <span className="min-w-0 truncate">{section.label}</span>
-              </Link>
-            </DropdownMenuItem>
-          </Fragment>
-        ))}
-      </HoverMenu>
-    </li>
+    </SideNavList>
   );
 }

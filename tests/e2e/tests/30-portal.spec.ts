@@ -27,8 +27,7 @@ test('F-23 cliente convidado acessa o portal e vê só os próprios processos, a
   // convite pela UI
   const email = `e2e30-portal-${id}@e2e.test`;
   const p = silva.page;
-  await p.goto('/app/config/access');
-  await p.getByRole('button', { name: 'Clientes', exact: true }).click();
+  await p.goto('/app/config/access?section=clients');
   await p.getByRole('button', { name: 'Adicionar cliente' }).click();
   const dlg = p.getByRole('dialog');
   await dlg.getByLabel('Cliente').fill(`Cliente Portal ${id}`);

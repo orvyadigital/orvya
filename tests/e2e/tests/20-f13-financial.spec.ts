@@ -99,7 +99,7 @@ test.describe('F-13 Financeiro', () => {
     expect(del.status()).toBeGreaterThanOrEqual(400);
     expect(del.status()).toBeLessThan(500);
 
-    await page.goto('/app/financial/settings?section=categories');
+    await page.goto('/app/config/finance/categories');
     const sysRow = page.getByRole('row').filter({ hasText: sys.name }).filter({ has: page.getByLabel('Categoria do sistema') }).first();
     await expect(sysRow).toBeVisible();
     await expect(sysRow.getByRole('button', { name: 'Excluir' })).toHaveCount(0);
@@ -131,7 +131,7 @@ test.describe('F-13 Financeiro', () => {
     expect(opts.map((o) => o.trim())).toContain('Aluguel');
     await page.getByRole('dialog', { name: 'Adicionar saída' }).getByRole('button', { name: 'Cancelar' }).click();
 
-    await page.goto('/app/financial/settings?section=categories');
+    await page.goto('/app/config/finance/categories');
     await row.hover();
     await row.getByRole('button', { name: 'Excluir' }).click();
     await page.getByRole('dialog', { name: `Excluir a categoria "${name}"?` }).getByRole('button', { name: 'Excluir' }).click();

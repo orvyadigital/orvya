@@ -2,10 +2,10 @@ import { Input as FileInput } from '@orvya/ui/shadcn/input';
 import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { z } from 'zod';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { RemoteUpdateNotice } from '@/components/RemoteUpdateNotice';
-import { SettingsSection } from '@/components/SettingsSection';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import { SettingsSave, SettingsSection } from '@/components/SettingsSection';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -19,7 +19,6 @@ import {
   Field,
   Select,
   Skeleton,
-  Tabs,
   TextInput,
   masks,
   useConfirm,
@@ -48,48 +47,26 @@ import { PhoneModal } from './PhoneModal';
 import { CalendarList } from './calendars';
 import { useIaName } from '@/modules/captain/brand';
 
-type TabKey = 'identification' | 'calendar';
-const TABS: { key: TabKey; label: string; icon: ReactNode }[] = [
-  { key: 'identification', label: 'Identificação', icon: <Icon name="circle-user" /> },
-  { key: 'calendar', label: 'Agenda', icon: <Icon name="calendar-alt" /> },
-];
+const PAGES: Record<string, ComponentType> = {
+  identification: IdentificationTab,
+  security: SecurityTab,
+  notifications: NotificationsTab,
+  calendar: CalendarTab,
+};
 
 /**
- * Suas preferências (doc 01 §3.20), dentro das Configurações (31/12/2026): Meu perfil, com as abas Identificação e Agenda, e
- * Notificações, um item próprio do menu. Cada página é uma coluna de seções, sem cartões.
+ * Configurações › Pessoal (doc 01 §3.20): Meu perfil, Segurança da conta, Notificações e Agenda e fuso horário, cada uma um
+ * item do menu (02/01/2027; antes, abas do Meu perfil). O retorno da conexão com o Google e a Microsoft chega em `security`.
  */
 export default function ProfilePage() {
   const { tab = 'identification' } = useParams();
-  const [params] = useSearchParams();
-  if (tab === 'notifications')
-    return (
-      <AdminLayout active="notifications">
-        <NotificationsTab />
-      </AdminLayout>
-    );
-  // Os parâmetros seguem junto: o retorno da conexão com o Google ainda chega por /app/profile/security.
-  if (!TABS.some((t) => t.key === tab))
-    return <Navigate to={{ pathname: '/app/profile/identification', search: params.toString() }} replace />;
+  const Page = PAGES[tab];
+  if (!Page) return <Navigate to="/app/profile/identification" replace />;
   return (
-    <AdminLayout active="profile">
-      <Tabs<TabKey>
-        value={tab as TabKey}
-        items={TABS}
-        ariaLabel="Seções do perfil"
-        renderLink={(item, props, content) => (
-          <Link {...props} to={`/app/profile/${item.key}`}>
-            {content}
-          </Link>
-        )}
-      />
-      <div className="pt-6">{tab === 'calendar' ? <CalendarTab /> : <IdentificationTab />}</div>
+    <AdminLayout>
+      <Page />
     </AdminLayout>
   );
-}
-
-/** Salvar e Cancelar de uma seção: só aparecem com alteração por salvar. */
-function DraftActions({ children }: { children: ReactNode }) {
-  return <div className="mt-4 flex gap-2">{children}</div>;
 }
 
 /** Formatos da foto, os mesmos que o servidor confere. */
@@ -102,8 +79,6 @@ function IdentificationTab() {
   const toast = useToast();
   const confirm = useConfirm();
   const refreshMe = useRefreshMe();
-  const [pw, setPw] = useState(false);
-  const [phoneOpen, setPhoneOpen] = useState(false);
   const photo = useMyPhoto(me.user.hasPhoto);
   const fileRef = useRef<HTMLInputElement>(null);
   // Google Drive e OneDrive, só com a conta conectada (31/12/2026, pedido do dono).
@@ -168,7 +143,6 @@ function IdentificationTab() {
     if (!formState.isDirty) reset({ name: me.user.name, nickname: me.user.nickname ?? '' });
   }, [me.user.name, me.user.nickname, reset]);
   const e = formState.errors;
-  const phone = me.user.phone ? masks.phone(me.user.phone) : null;
   const askRemovePhoto = async () => {
     if (
       await confirm({
@@ -181,9 +155,17 @@ function IdentificationTab() {
       removePhoto.mutate();
   };
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
+    <div className="flex flex-col gap-4">
+      <SettingsSave
+        form="profile-form"
+        dirty={formState.isDirty}
+        loading={save.isPending}
+        onDiscard={() =>
+          void profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))
+        }
+      />
       <SettingsSection id="perfil" title="Perfil" description="Como a equipe vê você no Orvya.">
-        <form onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
+        <form id="profile-form" onSubmit={handleSubmit((v) => save.mutate(v), onInvalid(toast))}>
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-4">
               {/* O avatar também envia a foto (a câmera aparece no hover): atalho só do mouse, fora do teclado e dos
@@ -263,24 +245,21 @@ function IdentificationTab() {
             </Field>
             <input type="hidden" id="p-nick" {...register('nickname')} />
           </div>
-          {formState.isDirty && (
-            <DraftActions>
-              <Button type="submit" loading={save.isPending}>
-                Salvar
-              </Button>
-              <Button
-                disabled={save.isPending}
-                variant="cancel"
-                onClick={() =>
-                  profileDraft.close(() => reset({ name: me.user.name, nickname: me.user.nickname ?? '' }))
-                }
-              >
-                Cancelar
-              </Button>
-            </DraftActions>
-          )}
         </form>
       </SettingsSection>
+      <AdMeasurementCard />
+    </div>
+  );
+}
+
+// ---------------- Segurança da conta ----------------
+function SecurityTab() {
+  const me = useMe();
+  const [pw, setPw] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+  const phone = me.user.phone ? masks.phone(me.user.phone) : null;
+  return (
+    <div className="flex flex-col gap-4">
       <SettingsSection
         id="acesso"
         title="Contato e acesso"
@@ -346,8 +325,6 @@ function IdentificationTab() {
           <AppleLinkRow />
         </ul>
       </SettingsSection>
-      <AdMeasurementCard />
-      {/* Fora do formulário do perfil: o envio dos modais (portal) não pode subir até o "Salvar" do perfil. */}
       {pw && <PasswordModal onClose={() => setPw(false)} />}
       {phoneOpen && <PhoneModal onClose={() => setPhoneOpen(false)} />}
     </div>
@@ -649,21 +626,16 @@ function NotificationsTab() {
     });
   return (
     // Uma linha por aviso, agrupados por assunto, e uma coluna por canal (31/12/2026; antes, um cartão por aviso).
-    <div className="flex max-w-4xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
+      <SettingsSave
+        dirty={editor.dirty}
+        loading={save.isPending}
+        onSave={() => save.mutate()}
+        onDiscard={() => void discard()}
+      />
       <EmailBounceNotice />
       <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
       <NotificationsTable prefs={prefs} draft={draft} set={set} />
-      {/* A barra só aparece com alteração por salvar e acompanha a rolagem. */}
-      {editor.dirty && (
-        <div className="sticky bottom-0 z-10 flex gap-2 border-t border-border bg-background py-3">
-          <Button loading={save.isPending} onClick={() => save.mutate()}>
-            Salvar
-          </Button>
-          <Button disabled={save.isPending} variant="cancel" onClick={() => void discard()}>
-            Cancelar
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
@@ -837,7 +809,14 @@ function CalendarTab() {
       ? TIMEZONE_OPTIONS
       : [...TIMEZONE_OPTIONS, { value: tz, label: tz }];
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
+    <div className="flex flex-col gap-4">
+      <SettingsSave
+        dirty={editor.dirty}
+        loading={saveTz.isPending}
+        disabled={!tz}
+        onSave={() => saveTz.mutate()}
+        onDiscard={() => void discard()}
+      />
       <SettingsSection id="fuso" title="Fuso horário" description="Usado nas datas e horas que você vê.">
         <RemoteUpdateNotice visible={editor.remoteChanged} onReview={() => void discard()} />
         {/* O título da seção já nomeia o campo: o rótulo fica só para os leitores de tela. */}
@@ -850,16 +829,6 @@ function CalendarTab() {
             options={tzOptions}
           />
         </div>
-        {editor.dirty && (
-          <DraftActions>
-            <Button loading={saveTz.isPending} disabled={!tz} onClick={() => saveTz.mutate()}>
-              Salvar
-            </Button>
-            <Button variant="cancel" disabled={saveTz.isPending} onClick={() => void discard()}>
-              Cancelar
-            </Button>
-          </DraftActions>
-        )}
       </SettingsSection>
       {/* Uma linha por calendário (31/12/2026; antes, três cartões), com o "Passo a passo", que abre num modal, e a ação. */}
       <SettingsSection

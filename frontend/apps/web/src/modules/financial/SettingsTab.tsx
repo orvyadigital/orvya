@@ -3,7 +3,7 @@ import { useEditorGuard } from '@/lib/useEditorGuard';
 import { ColorInput, COLUMN_WIDTH, ModalActions } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Icon,
@@ -19,7 +19,6 @@ import {
   IconButton,
   Modal,
   MoneyInput,
-  SecondarySidebar,
   Segmented,
   Select,
   Sub,
@@ -53,27 +52,41 @@ import {
 } from './api';
 
 import { AddButton } from '@/components/AddButton';
+import { SettingsActions } from '@/components/SettingsSection';
 import { usePerms } from '@/lib/auth';
 import { BillingSettings } from './BillingSettings';
-import { settingsSections, type SettingsSection } from './settingsSections';
 
-export default function SettingsTab() {
-  const [sp, setSp] = useSearchParams();
+const SECTIONS = ['accounts', 'categories', 'cost-centers', 'billing'] as const;
+
+/** Configurações › Financeiro: contas, categorias, centros de custo e faturamento, cada um com o endereço dele. */
+export default function FinanceSettings() {
+  const { '*': path } = useParams();
   const perms = usePerms();
-  const sections = settingsSections(perms.can('admin.access'));
-  const section = sections.find((item) => !item.hidden && item.key === sp.get('section'))?.key ?? 'accounts';
+  const section = SECTIONS.find((item) => item === path && (item !== 'billing' || perms.can('admin.access')));
+  if (!perms.can('financial.access'))
+    return (
+      <EmptyState
+        illustration="lock"
+        title="Acesso restrito"
+        description="Você não tem permissão para acessar o módulo financeiro. Solicite ao administrador do escritório."
+      />
+    );
+  if (!perms.feature('financial'))
+    return (
+      <EmptyState
+        illustration="lock"
+        title="Função fora do plano"
+        description="Esta função não está incluída no plano do escritório."
+      />
+    );
+  if (!section) return <Navigate to="/app/config/finance/accounts" replace />;
   return (
-    <SecondarySidebar<SettingsSection>
-      value={section}
-      onChange={(v) => setSp(v === 'accounts' ? {} : { section: v }, { replace: true })}
-      ariaLabel="Configurações do financeiro"
-      items={sections}
-    >
+    <>
       {section === 'categories' && <Categories />}
       {section === 'cost-centers' && <CostCenters />}
       {section === 'accounts' && <Accounts />}
       {section === 'billing' && <BillingSettings readOnly={perms.readOnly} />}
-    </SecondarySidebar>
+    </>
   );
 }
 
@@ -108,9 +121,9 @@ function useRemoval(path: string, loading: string, done: string) {
 function AddRow({ label, onAdd }: { label: string; onAdd: () => void }) {
   const { readOnly } = usePerms();
   return (
-    <div className="row" style={{ justifyContent: 'flex-end' }}>
+    <SettingsActions>
       <AddButton label={label} disabled={readOnly} title={readOnly ? READ_ONLY : undefined} onClick={onAdd} />
-    </div>
+    </SettingsActions>
   );
 }
 

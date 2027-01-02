@@ -595,10 +595,10 @@ describe('ODSign › Envelopes', () => {
     const post = vi.spyOn(api, 'post').mockResolvedValue({} as never);
     renderAt('/app/odsign', [{ path: '/app/odsign', element: <EnvelopesPage /> }]);
     // Atualizar e Exportar CSV só com ícone, como a engrenagem: o nome fica na dica e no leitor de tela.
-    for (const name of ['Atualizar', 'Exportar CSV', 'Configurações do ODSign'])
+    for (const name of ['Atualizar', 'Exportar CSV', 'Gerenciar a assinatura digital'])
       expect((await screen.findByRole('button', { name })).textContent).toBe('');
     // Exportar CSV e Configurações como os botões do cabeçalho do app: o IconButton padrão, sem fundo.
-    for (const name of ['Exportar CSV', 'Configurações do ODSign'])
+    for (const name of ['Exportar CSV', 'Gerenciar a assinatura digital'])
       expect((await screen.findByRole('button', { name })).getAttribute('data-variant')).toBe('ghost');
 
     const table = await screen.findByRole('table', { name: 'Envelopes' });

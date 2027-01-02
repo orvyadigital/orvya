@@ -27,7 +27,7 @@ const office = [
   'financial/entries',
   'financial/cash-flow',
   'financial/bills',
-  'financial/settings',
+  'config/finance/accounts',
   'billing/honoraries',
   'billing/expenses',
   'dashboards/overview',

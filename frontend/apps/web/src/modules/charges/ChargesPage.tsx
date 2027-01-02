@@ -6,6 +6,7 @@ import { usePerms } from '@/lib/auth';
 import { useAccounts } from '@/modules/financial/api';
 import { chargeAccounts } from './api';
 import { ErrorCard } from '@/components/ErrorCard';
+import { ManageSettings } from '@/modules/admin/ManageSettings';
 
 const ChargesTab = lazy(() => import('./ChargesTab'));
 
@@ -32,7 +33,7 @@ export default function ChargesPage() {
     );
   return (
     <>
-      <PageHeader title="Cobranças" />
+      <PageHeader title="Cobranças" actions={<ManageSettings module="charges" />} />
       <Suspense fallback={<PageLoading />}>
         {accounts.isError ? (
           <ErrorCard
@@ -61,10 +62,7 @@ export default function ChargesPage() {
             title="Credencie uma conta para emitir cobranças"
             description="Conecte uma conta financeira ao Asaas ou à Efí Bank."
             action={
-              <Button
-                disabled={perms.readOnly}
-                onClick={() => navigate('/app/financial/settings?section=accounts')}
-              >
+              <Button disabled={perms.readOnly} onClick={() => navigate('/app/config/finance/accounts')}>
                 Credenciar conta
               </Button>
             }

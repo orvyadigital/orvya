@@ -9,9 +9,9 @@ function LegacyAdminRedirect() {
   return <Navigate to={`${pathname.replace(/^\/app\/admin/, '/app/config')}${search}${hash}`} replace />;
 }
 
-// Configurações do escritório (doc 01 §3.19) — relativo a /app.
+// Configurações (doc 01 §3.19) — relativo a /app. Sem parte no endereço, o Início delas.
 export const routes: RouteObject[] = [
-  { path: 'config', element: <Navigate to="/app/config/office" replace /> },
+  { path: 'config', element: <AdminPage /> },
   { path: 'config/:tab', element: <AdminPage /> },
   { path: 'config/:tab/*', element: <AdminPage /> },
   { path: 'admin', element: <LegacyAdminRedirect /> },

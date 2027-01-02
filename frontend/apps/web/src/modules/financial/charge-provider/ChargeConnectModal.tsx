@@ -119,7 +119,7 @@ export function ChargeConnectModal({
   const run = () => {
     if (empty) {
       onClose();
-      navigate('/app/financial/settings');
+      navigate('/app/config/finance/accounts');
     } else if (ready && !connect.isPending) connect.mutate();
   };
 

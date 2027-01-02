@@ -26,7 +26,7 @@ const open = (path: string) =>
   );
 
 it('função fora do plano mantém o título e as abas que o plano tem, para poder voltar', () => {
-  open('/app/financial/settings');
+  open('/app/financial/entries');
   expect(screen.getByText('Função fora do plano')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Financeiro' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Lançamentos' }).getAttribute('href')).toBe(

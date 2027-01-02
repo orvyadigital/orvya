@@ -38,7 +38,7 @@ export function ChargesPanel({ provider }: { provider: ChargeProviderKey }) {
             : 'O credenciamento é feito numa conta financeira.'
         }
         action={
-          <Button onClick={() => navigate('/app/financial/settings')}>Cadastrar conta financeira</Button>
+          <Button onClick={() => navigate('/app/config/finance/accounts')}>Cadastrar conta financeira</Button>
         }
       />
     );

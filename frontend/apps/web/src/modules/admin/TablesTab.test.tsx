@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -29,44 +29,22 @@ function open(path = '/app/config/tables') {
   );
 }
 
-it('separa Eventos, Prazos e Audiências e mostra o catálogo vazio sem criar itens', async () => {
+it('cada tabela tem o endereço dela, e sem tabela no endereço abre Eventos, sem criar itens', async () => {
   const get = vi.spyOn(api, 'get').mockResolvedValue([]);
   const post = vi.spyOn(api, 'post');
-  open();
-  await screen.findByText('Nenhum item cadastrado');
-  // As subdivisões ficam no menu suspenso do título da aberta (SecondarySidebar, 17/12/2026), como links de rota.
-  const choose = async (label: string) => {
-    fireEvent.keyDown(screen.getByRole('button', { name: /^Tabelas de títulos/ }), { key: 'Enter' });
-    // O Radix nomeia o menu pelo botão que o abre (aria-labelledby).
-    const menu = await screen.findByRole('menu', { name: /^Tabelas de títulos/ });
-    return { menu, item: within(menu).getByRole('menuitem', { name: label }) };
-  };
-  const { menu } = await choose('Eventos');
-  expect(within(menu).getAllByRole('menuitem').map((tab) => tab.textContent)).toEqual([
-    'Tarefas',
-    'Eventos',
-    'Prazos',
-    'Audiências',
-  ]);
-  expect(within(menu).getByRole('menuitem', { name: 'Eventos' }).getAttribute('aria-current')).toBe('page');
-  fireEvent.click(within(menu).getByRole('menuitem', { name: 'Tarefas' }));
-  await waitFor(() =>
-    expect(get).toHaveBeenCalledWith('/activity-title-items/TASK', undefined, {
+  for (const [path, type] of [
+    ['', 'EVENT'],
+    ['/tasks', 'TASK'],
+    ['/deadlines', 'DEADLINE'],
+    ['/hearings', 'HEARING'],
+  ]) {
+    open(`/app/config/tables${path}`);
+    await screen.findByText('Nenhum item cadastrado');
+    expect(get).toHaveBeenLastCalledWith(`/activity-title-items/${type}`, undefined, {
       signal: expect.any(AbortSignal),
-    }),
-  );
-  fireEvent.click((await choose('Prazos')).item);
-  await waitFor(() =>
-    expect(get).toHaveBeenCalledWith('/activity-title-items/DEADLINE', undefined, {
-      signal: expect.any(AbortSignal),
-    }),
-  );
-  fireEvent.click((await choose('Audiências')).item);
-  await waitFor(() =>
-    expect(get).toHaveBeenCalledWith('/activity-title-items/HEARING', undefined, {
-      signal: expect.any(AbortSignal),
-    }),
-  );
+    });
+    cleanup();
+  }
   expect(post).not.toHaveBeenCalled();
 });
 

@@ -10,7 +10,6 @@ import {
   Field,
   Icon,
   Modal,
-  PageHeader,
   Section,
   Segmented,
   Select,
@@ -300,9 +299,8 @@ export default function PlanPage() {
   // Uso de monitoramento só aparece (dentro de "Sua assinatura") quando passa de 80% do limite.
   const showUsage = monitoredLimit > 0 && monitored / monitoredLimit >= 0.8;
   return (
-    <AdminLayout active="plan">
+    <AdminLayout>
       <div className="w-full space-y-7">
-        <PageHeader title="Escolha o seu plano" />
         {view?.mode === 'SIMULATED' && (
           <Banner tone="info" title="Ambiente de demonstração">
             As contratações neste ambiente são simuladas e não realizam cobranças reais.

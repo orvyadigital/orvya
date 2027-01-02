@@ -94,6 +94,7 @@ import { useCalendarPrefs } from './calendarPrefs';
 import { CalendarShortcutsModal, useCalendarShortcuts, type CalendarCommand } from './CalendarShortcuts';
 import { CalendarContentList } from './CalendarContentList';
 import { CalendarSidePanel } from './CalendarSidePanel';
+import { ManageSettings } from '@/modules/admin/ManageSettings';
 
 /* Classes compartilhadas da agenda (doc 01 §3.4; doc 02 §4.17; screenshot 12). */
 /** Fundo claro com a cor do tipo da atividade (`--type-color`). */
@@ -789,7 +790,8 @@ export default function CalendarPage() {
         actions={
           // No "Calendário de conteúdo", o "+" da barra faz o mesmo.
           !contentMode && (
-            <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 max-sm:gap-x-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <ManageSettings module="calendar" />
               <Dropdown
                 align="end"
                 trigger={(tp) => <AddActionButton text="Adicionar atividade" {...tp} />}

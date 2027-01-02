@@ -41,6 +41,7 @@ import { ListPageActions } from '@/modules/views/ListPageActions';
 import { hideColumns } from '@/modules/views/ColumnsMenu';
 import { useHiddenColumns } from '@/modules/views/useListViews';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
+import { ManageSettings } from '@/modules/admin/ManageSettings';
 const STATUS = [
   { value: 'ACTIVE', label: 'Ativos' },
   { value: 'CLOSED', label: 'Encerrados' },
@@ -193,7 +194,7 @@ export default function ConsultationsListPage() {
 
   return (
     <>
-      <PageHeader title="Atendimentos" />
+      <PageHeader title="Atendimentos" actions={<ManageSettings module="consultations" />} />
       <SearchField
         inputLabel="Pesquisar atendimentos"
         value={q}

@@ -80,9 +80,9 @@ test('a11y: login sem violações critical', async ({ browser }) => {
 
 test('a11y: configurações do escritório sem violações critical', async ({ browser }) => {
   const s = await as(browser, U.silva);
-  for (const tab of ['access', 'office']) {
+  for (const [tab, title] of [['access', 'Usuários'], ['office', 'Geral']]) {
     await s.page.goto(`/app/config/${tab}`);
-    await expect(s.page.getByRole('heading', { name: 'Configurações' })).toBeVisible();
+    await expect(s.page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await s.page.waitForLoadState('networkidle');
     await axe(s.page);
   }

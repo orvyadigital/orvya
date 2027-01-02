@@ -10,7 +10,6 @@ import {
   type Announcements,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ACTIVITY_TYPE_LABEL,
   ACTIVITY_TYPES,
@@ -28,8 +27,6 @@ import {
   Segmented,
   Select,
   Skeleton,
-  useConfirm,
-  useToast,
   type FilterGroup,
   type MenuItem,
 } from '@orvya/ui';
@@ -37,19 +34,20 @@ import { useQuickAdd } from '@/app/quickAdd';
 import { AddActionButton } from '@/components/AddButton';
 import { ErrorCard } from '@/components/ErrorCard';
 import { readPreference, useSavePreference } from '@/lib/accountPreference';
-import { api, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { useMembers } from '@/lib/lookups';
 import { activityPermissions } from '@/modules/activities/ActivityBulk';
 import type { Activity } from '@/modules/activities/api';
 import { useUrlFilters } from '@/modules/views/useUrlFilters';
-import { canMoveTo, invalidateStages, useBoard, type BoardFilters, type Stage } from './api';
+import { canMoveTo, useBoard, type BoardFilters, type Stage } from './api';
 import { BoardCard, CardGhost } from './BoardCard';
 import { BoardArrows } from './BoardArrows';
 import { BoardColumn } from './BoardColumn';
 import { ALL_ACTIVITIES, countLabel, type CrmTypePage } from './pages';
 import { StageModal } from './StageModal';
 import { useMoveActivity } from './useMoveActivity';
+import { useStageActions } from './useStageActions';
+import { ManageSettings } from '@/modules/admin/ManageSettings';
 
 type Due = 'ALL' | 'TODAY' | 'OVERDUE' | 'UPCOMING';
 const DUE: Due[] = ['ALL', 'TODAY', 'OVERDUE', 'UPCOMING'];
@@ -74,9 +72,6 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
   const me = useMe();
   const perms = usePerms();
   const quickAdd = useQuickAdd();
-  const qc = useQueryClient();
-  const toast = useToast();
-  const confirm = useConfirm();
   const move = useMoveActivity();
   const savePreference = useSavePreference();
   const { members, name } = useMembers();
@@ -142,32 +137,7 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
     savePreference(foldName(stage), FOLD, collapsed ? 'collapsed' : 'expanded');
   };
 
-  const change = useMutation({
-    mutationFn: ({ run }: { run: () => Promise<unknown>; done: string }) => run(),
-    onSuccess: (_r, { done }) => toast.success(done),
-    onError: (error) => toast.error(errorMessage(error)),
-    onSettled: () => invalidateStages(qc),
-  });
-  const shift = (index: number, by: -1 | 1) => {
-    const ids = stages.map(({ id }) => id);
-    [ids[index], ids[index + by]] = [ids[index + by], ids[index]];
-    change.mutate({
-      run: () => api.patch('/crm/stages/reorder', { ids }),
-      done: 'Ordem dos status atualizada.',
-    });
-  };
-  const remove = async (stage: Stage) => {
-    const fallback = stages.find((other) => other.isDefault && other.status === stage.status);
-    if (
-      await confirm({
-        title: `Deseja excluir o status “${stage.name}”?`,
-        message: `As atividades dele passam para “${fallback?.name}”. Nenhuma atividade é excluída.`,
-        confirmLabel: 'Excluir',
-        danger: true,
-      })
-    )
-      change.mutate({ run: () => api.del(`/crm/stages/${stage.id}`), done: 'Status excluído.' });
-  };
+  const { shift, remove, pending } = useStageActions(stages);
   const manageItems = (stage: Stage, index: number): MenuItem[] =>
     canManage
       ? [
@@ -175,13 +145,13 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
           {
             label: 'Mover para a esquerda',
             icon: <Icon name="arrow-left" />,
-            disabled: index === 0 || change.isPending,
+            disabled: index === 0 || pending,
             onClick: () => shift(index, -1),
           },
           {
             label: 'Mover para a direita',
             icon: <Icon name="arrow-right" />,
-            disabled: index === stages.length - 1 || change.isPending,
+            disabled: index === stages.length - 1 || pending,
             onClick: () => shift(index, 1),
           },
           { separator: true, hidden: stage.isDefault },
@@ -238,6 +208,7 @@ export default function CrmPage({ page }: { page?: CrmTypePage }) {
         title={text.title}
         actions={
           <>
+            <ManageSettings module="crm" />
             {canManage && (
               <Button variant="outline" size="sm" onClick={() => setEditing('new')}>
                 Adicionar status
