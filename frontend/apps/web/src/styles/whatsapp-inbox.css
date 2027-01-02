@@ -20,6 +20,10 @@
   overflow: hidden;
   background-color: var(--background);
 }
+/* As caixas e a lista num branco levemente acinzentado; a conversa e os detalhes, em branco. */
+:is(.wa-nav, .wa-list, .wa-list-table) {
+  background-color: var(--wa-panel);
+}
 @media (min-width: 1024px) {
   .wa-nav {
     flex: 0 0 236px;
@@ -151,14 +155,14 @@
   font-variant-numeric: tabular-nums;
 }
 :is(.wa-box, .wa-section, .wa-block):hover {
-  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
+  background-color: var(--wa-hover);
 }
 :is(.wa-box, .wa-section, .wa-block):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .wa-box[aria-current] {
-  background-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+  background-color: var(--wa-current);
 }
 .wa-section {
   justify-content: space-between;
@@ -186,7 +190,7 @@
   border-radius: 12px;
 }
 .wa-card:is(:hover, [data-menu], [data-picked]) {
-  background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  background-color: var(--wa-hover);
 }
 .wa-card[data-current] {
   z-index: 1;
@@ -321,7 +325,7 @@
   position: sticky;
   z-index: 1;
   top: 0;
-  background-color: var(--background);
+  background-color: var(--wa-panel);
   box-shadow: inset 0 -1px 0 var(--border);
   color: var(--muted-foreground);
   font-size: 12px;
@@ -627,7 +631,7 @@
   font-size: 14px;
 }
 .wa-palette-option[aria-selected='true'] {
-  background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  background-color: var(--wa-hover);
 }
 .wa-palette-option > .app-icon {
   --icon-size: 16px;

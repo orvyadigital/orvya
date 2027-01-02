@@ -36,6 +36,36 @@
   --wa-name-teal: var(--identity-avatar-teal);
   --wa-name-yellow: var(--identity-avatar-yellow);
 }
+/* Cinzas da caixa de entrada: os da Intercom (02/01/2027, pedido do dono), só no tema claro e só aqui, nas janelas dela e na
+   lista de comandos; o resto do app segue nos cinzas dele. Trocam os papéis de cor, e cada parte continua usando os mesmos. */
+:is(.wa-chat, .wa-dialog, .wa-palette) {
+  --wa-panel: var(--background);
+  --wa-hover: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --wa-current: color-mix(in srgb, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+:root:not(.dark) :is(.wa-chat, .wa-dialog, .wa-palette) {
+  --foreground: var(--identity-inbox-ink);
+  --card-foreground: var(--identity-inbox-ink);
+  --popover-foreground: var(--identity-inbox-ink);
+  --muted-foreground: var(--identity-inbox-muted);
+  --border: var(--identity-inbox-line);
+  --input: var(--identity-inbox-line);
+  --sa-weak: var(--identity-inbox-line);
+  --muted: var(--identity-inbox-soft);
+  --secondary: var(--identity-inbox-soft);
+  --accent: var(--identity-inbox-hover);
+  --field: var(--identity-inbox-soft);
+  --captain-line: var(--identity-inbox-line);
+  --captain-soft: var(--identity-inbox-soft);
+  --captain-button: var(--identity-inbox-fill);
+  --wa-panel: var(--identity-inbox-panel);
+  --wa-hover: var(--identity-inbox-hover);
+  --wa-current: var(--identity-inbox-line);
+  --wa-button: var(--identity-inbox-soft);
+  --wa-button-hover: var(--identity-inbox-hover);
+  --wa-button-dark-hover: var(--identity-inbox-fill-hover);
+}
 /* Avatares sem foto (ContactAvatar.tsx): um fundo vivo por pessoa, com uma letra escura; no tema escuro, o inverso. Sem cor, o
    cinza do que não é pessoa. O !important é pela regra geral dos avatares (rhea.css). */
 .wa-face[data-slot] {

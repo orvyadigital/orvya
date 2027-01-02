@@ -89,6 +89,8 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Visualizador** (`MediaViewer.tsx`): foto, vídeo, PDF e Word abrem na tela inteira, com responder, encaminhar, ir para a mensagem e baixar. As setas passam pelas fotos e vídeos já carregados na conversa. O que não tem prévia é baixado. O PDF de até 5 MB mostra o alto da primeira página no balão.
 
+**Cinzas** (`whatsapp.css`, tokens `inbox-*`): no tema claro, a caixa de entrada, as janelas dela e a lista de comandos usam os cinzas da Intercom, trocando os papéis de cor (`--foreground`, `--muted-foreground`, `--border`, `--muted`…) só ali. Fundo sob o mouse: `--wa-hover`; item atual: `--wa-current`; painéis das caixas e da lista: `--wa-panel`.
+
 **Cartão da conversa** (`ConversationList.tsx`, `.wa-card` em `whatsapp-inbox.css`): 64 px, com o avatar e duas linhas: o nome (com o número do escritório, quando a lista reúne mais de um) e a última mensagem ou nota. O da conversa aberta é branco, com contorno e sombra, e mostra fechar e "…"; nos outros, as ações vêm com o mouse, à esquerda da hora, e a caixa de marcação, no lugar do avatar. Precisar da equipe é um ícone de aviso na segunda linha, com as demais marcas.
 
 **Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o campo em cima e, embaixo, o + ("Adicionar") com os anexos, os botões que a pessoa fixou e o "…" ("Mais ações") com os comandos (Ctrl+K) e o resto (`Inserters.tsx`; o alfinete fixa e tira, e a escolha fica no navegador), a mensagem de voz e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
