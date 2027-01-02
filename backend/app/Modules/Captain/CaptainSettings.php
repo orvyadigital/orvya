@@ -2,8 +2,10 @@
 
 namespace App\Modules\Captain;
 
+use App\Core\Database\Db;
 use App\Core\Services\SettingsService;
 use App\Core\Support\Crypto;
+use App\Models\GlobalSetting;
 use App\Modules\Captain\Claude\ClaudeConnections;
 use Illuminate\Support\Carbon;
 
@@ -155,29 +157,52 @@ class CaptainSettings
     }
 
     /**
+     * As configurações deste instante, com a linha presa até o fim da transação: a leitura de {@see raw()} pode ser de antes
+     * da troca da chave, e regravá-la traria a antiga de volta.
+     *
+     * @return array<string, mixed>
+     */
+    private function locked(): array
+    {
+        GlobalSetting::upsertOne(['key' => self::KEY], ['value' => []], [], 'admin');
+        $this->settings->invalidate(self::KEY);
+
+        return $this->raw();
+    }
+
+    /**
      * A Anthropic recusou a chave (ou o token da assinatura, com `$subscription`): fica registrado para quem cuida da plataforma.
      * Devolve se é a primeira recusa desde a última resposta (ou troca da chave), que é quando alguém precisa ser avisado.
+     * `$used` é a credencial recusada: se outra já entrou no lugar dela, não há o que registrar.
      */
-    public function recordFailure(string $message, bool $subscription = false): bool
+    public function recordFailure(string $message, bool $subscription = false, #[\SensitiveParameter] ?string $used = null): bool
     {
         $p = $subscription ? 'subLastError' : 'lastError';
-        $raw = $this->raw();
-        $first = ! isset($raw[$p]);
-        $raw[$p] = mb_substr($message, 0, 500);
-        $raw[$p.'At'] = Carbon::now()->toIso8601String();
-        $this->settings->set(self::KEY, $raw, null);
 
-        return $first;
+        return Db::adminTx(function () use ($message, $subscription, $used, $p): bool {
+            $raw = $this->locked();
+            if ($used !== null && $used !== ($subscription ? $this->subscriptionToken() : $this->apiKey())) {
+                return false;
+            }
+            $first = ! isset($raw[$p]);
+            $raw[$p] = mb_substr($message, 0, 500);
+            $raw[$p.'At'] = Carbon::now()->toIso8601String();
+            $this->settings->set(self::KEY, $raw, null);
+
+            return $first;
+        });
     }
 
     public function clearFailure(bool $subscription = false): void
     {
         $p = $subscription ? 'subLastError' : 'lastError';
-        $raw = $this->raw();
-        if (! isset($raw[$p])) {
+        if (! isset($this->raw()[$p])) {
             return;
         }
-        unset($raw[$p], $raw[$p.'At']);
-        $this->settings->set(self::KEY, $raw, null);
+        Db::adminTx(function () use ($p): void {
+            $raw = $this->locked();
+            unset($raw[$p], $raw[$p.'At']);
+            $this->settings->set(self::KEY, $raw, null);
+        });
     }
 }

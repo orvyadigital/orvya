@@ -662,6 +662,36 @@ class CaptainOfficeTest extends TestCase
         $this->assertCount(2, $avisos());
     }
 
+    /** Cada processo guarda por alguns segundos a leitura das configurações: a da chave antiga não volta para o banco. */
+    public function test_recusa_da_chave_antiga_nao_desfaz_a_troca_da_chave(): void
+    {
+        $sa = $this->enable();
+        $t = $this->createTenantWithOwner();
+        $chave = static fn (string $letra) => 'sk-ant-api03-'.str_repeat($letra, 40);
+        $outroProcesso = static fn () => new CaptainSettings(new SettingsService);
+        $sa['client']->put('/superadmin/captain/settings', ['apiKey' => $chave('a')])->assertOk();
+        $this->app->instance(OfficeLlm::class, new class extends FakeOfficeLlm
+        {
+            public function run(string $apiKey, string $model, string $system, array $messages, array $tools = [], ?callable $execute = null, int $maxTokens = 4000, ?callable $onEvent = null, ?string $effort = null): array
+            {
+                // Enquanto o pedido espera, o Super Admin salva outra chave.
+                (new CaptainSettings(new SettingsService))->save(['apiKey' => 'sk-ant-api03-'.str_repeat('b', 40)], null);
+                throw new OfficeLlmException('AUTH', 'authentication_error: invalid x-api-key');
+            }
+        });
+        $t['client']->post('/captain/tasks/rewrite', ['operation' => 'fix', 'text' => 'a'])->assertStatus(502);
+        $this->assertSame([$chave('b'), null], [$outroProcesso()->apiKey(), $outroProcesso()->view()['lastError']]);
+        $this->assertSame([], self::alertas($sa['email']));
+
+        // A resposta que dá certo apaga o erro guardado, e só ele.
+        $processo = $outroProcesso();
+        $this->assertTrue($processo->recordFailure('recusada', false, $chave('b')));
+        $this->assertSame('recusada', $processo->view()['lastError']);
+        $outroProcesso()->save(['apiKey' => $chave('c')], null);
+        $processo->clearFailure();
+        $this->assertSame($chave('c'), $outroProcesso()->apiKey());
+    }
+
     /** Assinatura para todos os escritórios, com o token recusado a cada pergunta. */
     private function assinaturaRecusada(array $sa): void
     {

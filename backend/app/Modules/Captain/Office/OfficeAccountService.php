@@ -501,11 +501,11 @@ class OfficeAccountService
                 try {
                     $r = $this->llm->run($apiKey, $target['model'], $system, $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
                     $by = self::BY_KEY;
-                    $this->subscriptionFailed($e);
+                    $this->subscriptionFailed($e, $key);
                 } catch (OfficeLlmException $again) {
                     $this->recordFailure($a, $feature, $task, $target['model'], $route, $again, self::BY_KEY);
-                    $this->subscriptionFailed($e, $again->kind !== 'AUTH');
-                    $this->fail($again);
+                    $this->subscriptionFailed($e, $key, $again->kind !== 'AUTH');
+                    $this->fail($again, self::BY_KEY, $apiKey);
                 }
             }
         }
@@ -513,7 +513,7 @@ class OfficeAccountService
             /** @var OfficeLlmException $e */
             $fallback = $route === OfficePolicy::STRONG ? $this->policy->route(OfficePolicy::FALLBACK) : null;
             if ($fallback === null || $emitted || ! in_array($e->kind, ['UPSTREAM', 'LIMIT'], true)) {
-                $this->fail($e, $by);
+                $this->fail($e, $by, $key);
             }
             Log::warning('Assistente: a rota Forte falhou e a Reserva respondeu', ['mensagem' => $e->getMessage()]);
             $route = OfficePolicy::FALLBACK;
@@ -522,7 +522,7 @@ class OfficeAccountService
                 $r = $llm->run($key, $target['model'], $system, $e->transcript !== [] ? $e->transcript : $messages, $tools, $execute, $maxTokens, $listener, $target['effort']);
             } catch (OfficeLlmException $again) {
                 $this->recordFailure($a, $feature, $task, $target['model'], $route, $again, $by);
-                $this->fail($again, $by);
+                $this->fail($again, $by, $key);
             }
         }
         if (! isset($r)) {
@@ -580,21 +580,22 @@ class OfficeAccountService
      * Token da assinatura recusado: fica registrado em Super Admin › Orvya IA › Configurações. `$keyWorks`: a chave de
      * API, se houver, não foi recusada também e responde no lugar da assinatura.
      */
-    private function subscriptionFailed(OfficeLlmException $e, bool $keyWorks = true): void
+    private function subscriptionFailed(OfficeLlmException $e, #[\SensitiveParameter] ?string $token, bool $keyWorks = true): void
     {
         if ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou o token da assinatura do Claude', ['mensagem' => $e->getMessage()]);
-            $this->refused($e, true, $keyWorks && $this->platform->apiKey() !== null);
+            $this->refused($e, $token, true, $keyWorks && $this->platform->apiKey() !== null);
         }
     }
 
     /**
      * Sem a chave, o Orvya IA para em todos os escritórios que dependem dela: os Super Admins recebem um e-mail por
-     * ocorrência. Com `$reserve`, a chave de API responde no lugar da assinatura e nenhum escritório percebe.
+     * ocorrência. Com `$reserve`, a chave de API responde no lugar da assinatura e nenhum escritório percebe. `$used` é a
+     * credencial recusada: se ela já foi trocada, não há o que avisar.
      */
-    private function refused(OfficeLlmException $e, bool $subscription = false, bool $reserve = false): void
+    private function refused(OfficeLlmException $e, #[\SensitiveParameter] ?string $used, bool $subscription = false, bool $reserve = false): void
     {
-        if (! $this->platform->recordFailure($e->getMessage(), $subscription)) {
+        if (! $this->platform->recordFailure($e->getMessage(), $subscription, $used)) {
             return;
         }
         if ($reserve) {
@@ -614,7 +615,7 @@ class OfficeAccountService
      * uso. Chave (ou token da assinatura) recusada fica registrada para a plataforma. A falha da conta do Claude do
      * escritório é dele: a mensagem diz o que fazer com ela.
      */
-    private function fail(OfficeLlmException $e, string $by = self::BY_KEY): never
+    private function fail(OfficeLlmException $e, string $by, #[\SensitiveParameter] ?string $used = null): never
     {
         if ($by === self::BY_OFFICE) {
             throw match ($e->kind) {
@@ -624,10 +625,10 @@ class OfficeAccountService
             };
         }
         if ($by === self::BY_SUBSCRIPTION && $e->kind === 'AUTH') {
-            $this->subscriptionFailed($e);
+            $this->subscriptionFailed($e, $used);
         } elseif ($e->kind === 'AUTH') {
             Log::error('Assistente: a Anthropic recusou a chave de API da plataforma', ['mensagem' => $e->getMessage()]);
-            $this->refused($e);
+            $this->refused($e, $used);
         }
         throw match ($e->kind) {
             'AUTH' => Errors::upstream('O Orvya IA está indisponível no momento. Tente mais tarde.'),

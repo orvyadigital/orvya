@@ -81,7 +81,7 @@ class CaptainController extends Controller
             throw Errors::upstream($e->getMessage());
         }
         if (! $ok) {
-            $this->settings->recordFailure('A Anthropic recusou esta chave de API.');
+            $this->settings->recordFailure('A Anthropic recusou esta chave de API.', false, $key);
 
             return ['ok' => false, 'message' => 'A Anthropic recusou esta chave. Confira no Console da Anthropic e salve de novo.', ...$this->settingsPayload()];
         }
@@ -103,7 +103,7 @@ class CaptainController extends Controller
             throw Errors::upstream($e->getMessage());
         }
         if (! $ok) {
-            $this->settings->recordFailure('A Anthropic recusou este token da assinatura.', true);
+            $this->settings->recordFailure('A Anthropic recusou este token da assinatura.', true, $token);
 
             return ['ok' => false, 'message' => 'A Anthropic recusou este token. Gere outro com claude setup-token e salve de novo.', ...$this->settingsPayload()];
         }
