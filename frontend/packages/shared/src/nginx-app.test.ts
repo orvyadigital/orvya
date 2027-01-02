@@ -46,6 +46,12 @@ describe('nginx do app', () => {
     }
   });
 
+  // O login com o Google e o Google Drive passam pelo servidor: nenhuma tela carrega script, estilo ou quadro de lá.
+  it.each(['security-headers.conf', 'security-headers.hmr.conf'])('%s não libera endereço do Google', (name) => {
+    expect(read(name)).toContain('add_header Content-Security-Policy "');
+    expect(read(name)).not.toContain('google.com');
+  });
+
   it('a CLI do Console Admin tem política própria, sem código de fora nem moldura', () => {
     const block = nginx.split('location = /superadmin/cli {')[1].split(/\n {2}\}/)[0];
     const policy = /Content-Security-Policy "([^"]*)"/.exec(block)![1];
