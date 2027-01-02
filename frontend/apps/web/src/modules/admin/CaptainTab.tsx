@@ -277,7 +277,7 @@ export default function CaptainTab() {
                   className="w-28"
                   placeholder="Sem teto"
                   value={limit}
-                  onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => setLimit(e.target.value.replace(/\D/g, '').replace(/^0+/, ''))}
                 />
                 <span className="text-sm text-muted-foreground">créditos</span>
               </div>

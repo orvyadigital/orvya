@@ -131,7 +131,9 @@ it('salva e limpa o teto de créditos do mês', async () => {
   open({}, '/app/config/captain/access');
   const field = await screen.findByLabelText('Teto de créditos por mês');
   const put = vi.spyOn(api, 'put').mockResolvedValue({ ...ACCOUNT, monthlyCreditLimit: 300 } as never);
-  fireEvent.change(field, { target: { value: '300' } });
+  // Sem os zeros à esquerda: o campo fica igual ao que o servidor guarda.
+  fireEvent.change(field, { target: { value: '0300' } });
+  expect((field as HTMLInputElement).value).toBe('300');
   fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
   await waitFor(() => expect(put).toHaveBeenCalledWith('/captain/account', { monthlyCreditLimit: 300 }));
 });
