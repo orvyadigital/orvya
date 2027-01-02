@@ -66,12 +66,7 @@ export function InboxNav({
           </IconButton>
         )}
         {onClose && (
-          <IconButton
-            label="Fechar as caixas"
-            variant="ghost"
-            className="no-fill wa-tool wa-plain"
-            onClick={onClose}
-          >
+          <IconButton label="Fechar as caixas" variant="ghost" className="no-fill wa-tool" onClick={onClose}>
             <Icon name="times" />
           </IconButton>
         )}

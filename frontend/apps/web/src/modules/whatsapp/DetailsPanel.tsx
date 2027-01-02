@@ -50,7 +50,7 @@ export function DetailsPanel({
         <IconButton
           label={`Fechar ${title.toLowerCase()}`}
           variant="ghost"
-          className="no-fill wa-tool wa-plain"
+          className="no-fill wa-tool"
           onClick={onClose}
         >
           <Icon name="times" />

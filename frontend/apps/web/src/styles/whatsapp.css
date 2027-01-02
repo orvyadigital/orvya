@@ -63,8 +63,8 @@
   --wa-panel: var(--identity-inbox-panel);
   --wa-hover: var(--identity-inbox-hover);
   --wa-current: var(--identity-inbox-line);
-  --wa-button: var(--identity-inbox-soft);
-  --wa-button-hover: var(--identity-inbox-hover);
+  --wa-button: var(--identity-inbox-hover);
+  --wa-button-hover: var(--identity-inbox-line);
   --wa-button-dark-hover: var(--identity-inbox-fill-hover);
 }
 /* Avatares sem foto (ContactAvatar.tsx): um fundo vivo por pessoa, com uma letra escura; no tema escuro, o inverso. Sem cor, o

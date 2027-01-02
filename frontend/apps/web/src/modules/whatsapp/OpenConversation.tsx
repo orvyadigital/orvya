@@ -195,7 +195,7 @@ export function OpenConversation({
           <IconButton
             label={over ? 'Fechar a conversa aberta' : 'Voltar para a lista'}
             variant="ghost"
-            className={over ? 'no-fill wa-tool wa-plain' : 'no-fill wa-tool wa-plain lg:hidden'}
+            className={over ? 'no-fill wa-tool' : 'no-fill wa-tool lg:hidden'}
             onClick={back}
           >
             <Icon name={over ? 'times' : 'arrow-left'} />
@@ -278,7 +278,7 @@ export function OpenConversation({
             <IconButton
               label={panelTitle}
               variant="ghost"
-              className="no-fill wa-tool wa-plain"
+              className="no-fill wa-tool"
               onClick={() => showDetails(true)}
             >
               <Icon name="preview-panel" />

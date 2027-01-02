@@ -2,8 +2,9 @@
  * Botões da caixa de entrada (01/01/2027, pedido do dono): um desenho só nas caixas, na lista, na conversa, na caixa de
  * resposta, nos detalhes, nas janelas (`.wa-dialog`), no visualizador e nos anexos.
  *
- * - `wa-tool`: só ícone, círculo cinza de 32 px. Com `wa-plain`, sem fundo (abrir, recolher, voltar e fechar painéis); com
- *   `wa-primary`, escuro: a ação principal, uma por painel.
+ * - `wa-tool`: só ícone, círculo cinza de 32 px, igual em todos os cabeçalhos (02/01/2027, pedido do dono). Com `wa-plain`, sem
+ *   fundo: só nas formas de ver a lista, em que o cinza marca a escolhida; com `wa-primary`, escuro: a ação principal, uma por
+ *   painel.
  * - `wa-mini-button`: só ícone, círculo de 24 px sem fundo, dentro de cartões, balões, caixas e linhas.
  * - Button com texto: pílula de 32 px, cinza ou escura; `xs`, de 24 px.
  * - `wa-choice`: pílula de 24 px com a seta, que abre uma escolha.
@@ -56,7 +57,8 @@
     width: var(--wa-mini-size) !important;
     height: var(--wa-mini-size) !important;
   }
-  :is(.wa-chat, .wa-dialog) .wa-tool:not(.wa-plain)[data-slot] {
+  :is(.wa-chat, .wa-dialog) .wa-tool:not(.wa-plain)[data-slot],
+  .wa-viewer [data-slot='modal-header-actions'] [data-slot][data-modal-close] {
     background-color: var(--wa-button) !important;
   }
   :is(.wa-chat, .wa-dialog)
@@ -263,27 +265,34 @@
   }
 }
 
-/* Ações do visualizador: cada desenho levado aos 12 px, à vista, dos ícones do cabeçalho da conversa. */
-.wa-viewer [data-slot='modal-header-actions'] {
-  & .app-icon:is([data-symbol='comments'], [data-symbol='print']) > svg {
-    scale: 0.92;
+/* Botões dos cabeçalhos: cada desenho ocupa a caixa de um jeito, e a escala leva todos a uns 13 px à vista. */
+.wa-tool > .app-icon {
+  &:is([data-symbol='inbox'], [data-symbol='archive'], [data-symbol='moon'], [data-symbol='trash-alt']) > svg,
+  &:is([data-symbol='list'], [data-symbol='table'], [data-symbol='undo'], [data-symbol='share-alt']) > svg {
+    scale: 1.08;
   }
-  &
-    .app-icon:is(
+  &:is(
+      [data-symbol='search'],
       [data-symbol='search-minus'],
       [data-symbol='expand'],
-      [data-symbol='undo'],
-      [data-symbol='share-alt']
+      [data-symbol='paper-plane']
     )
     > svg {
-    scale: 1.05;
-  }
-  & .app-icon[data-symbol='download'] > svg {
     scale: 1.12;
   }
-  & > [data-modal-close] svg {
-    scale: 1.15;
+  &:is([data-symbol='arrow-left'], [data-symbol='download'], [data-symbol='ellipsis-h']) > svg {
+    scale: 1.22;
   }
+  /* O X, em diagonal, parece maior: 12 px. */
+  &[data-symbol='times'] > svg {
+    scale: 1.36;
+  }
+  &[data-symbol='user-plus'] > svg {
+    scale: 0.9;
+  }
+}
+.wa-viewer [data-slot='modal-header-actions'] > [data-modal-close] svg {
+  scale: 1.2;
 }
 
 /* Escolhas, pessoas do grupo novo, ações sob o nome do contato e pedidos ao Orvya IA. */

@@ -344,7 +344,7 @@ export function Thread({
           <IconButton
             label="Cancelar"
             variant="ghost"
-            className="no-fill wa-tool wa-plain"
+            className="no-fill wa-tool"
             onClick={() => setPicked(null)}
           >
             <Icon name="times" />

@@ -83,7 +83,7 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Ícones** (`icons.ts`): só na caixa de entrada, os do Material (Apache 2.0), a mesma família do WhatsApp Web. Os que a Meta desenhou entram pelo equivalente do Material: nenhum arquivo dela é copiado.
 
-**Botões** (`whatsapp-buttons.css`): um desenho só em toda a caixa de entrada. Só ícone: `wa-tool`, círculo cinza de 32 px, `wa-plain` sem fundo (abrir, recolher, voltar e fechar painéis) e `wa-primary` escuro (a ação principal, uma por painel); dentro de cartões, balões, caixas e linhas, `wa-mini-button`, de 24 px e sem fundo. Com texto: pílula de 32 px, cinza ou escura; as escolhas (`wa-choice`), de 24 px, com a seta. O ícone tem 16 px e o desenho cheio do Material (`icons.ts`). Janela aberta pelo chat leva a classe `wa-dialog` para receber o mesmo desenho.
+**Botões** (`whatsapp-buttons.css`): um desenho só em toda a caixa de entrada. Só ícone: `wa-tool`, círculo cinza de 32 px, igual em todos os cabeçalhos, `wa-plain` sem fundo (só nas formas de ver a lista) e `wa-primary` escuro (a ação principal, uma por painel); dentro de cartões, balões, caixas e linhas, `wa-mini-button`, de 24 px e sem fundo. Com texto: pílula de 32 px, cinza ou escura; as escolhas (`wa-choice`), de 24 px, com a seta. O ícone tem 16 px e o desenho cheio do Material (`icons.ts`). Janela aberta pelo chat leva a classe `wa-dialog` para receber o mesmo desenho.
 
 **Lista:** a última mensagem vem em `lastMessage` (tipo, texto, nome do arquivo e situação), que monta os sinais de entrega e o ícone do tipo; `lastPreview` é o texto pronto dos aplicativos instalados.
 

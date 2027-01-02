@@ -192,7 +192,7 @@ export function ConversationList({
           >
             <Icon name="moon" />
           </IconButton>
-          <IconButton label="Desmarcar" variant="ghost" className="no-fill wa-tool wa-plain" onClick={clear}>
+          <IconButton label="Desmarcar" variant="ghost" className="no-fill wa-tool" onClick={clear}>
             <Icon name="times" />
           </IconButton>
         </div>

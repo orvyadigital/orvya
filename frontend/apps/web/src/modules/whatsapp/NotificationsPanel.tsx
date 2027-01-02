@@ -87,7 +87,7 @@ export function NotificationsPanel({ onBack }: { onBack: () => void }) {
         <IconButton
           label="Fechar notificações"
           variant="ghost"
-          className="no-fill wa-tool wa-plain"
+          className="no-fill wa-tool"
           autoFocus
           onClick={onBack}
         >

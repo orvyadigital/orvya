@@ -231,8 +231,7 @@ function Inbox({ summary }: { summary: Summary }) {
                 <IconButton
                   label={navShown ? 'Recolher as caixas' : 'Mostrar as caixas'}
                   variant="ghost"
-                  className="no-fill wa-tool wa-plain"
-                  aria-expanded={navShown}
+                  className="no-fill wa-tool"
                   onClick={() => (navFits ? setNavOpen(!navShown) : setDrawer(true))}
                 >
                   <Icon name="sidebar" />

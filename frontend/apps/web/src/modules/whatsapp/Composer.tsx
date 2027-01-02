@@ -476,7 +476,7 @@ function Box({
         <IconButton
           label="Descartar gravação"
           variant="ghost"
-          className="no-fill wa-tool wa-plain"
+          className="no-fill wa-tool"
           onClick={recorder.discard}
         >
           <Icon name="trash-alt" />
