@@ -12,6 +12,7 @@ import {
   openFile,
   pickDocuments,
   pickPhotos,
+  removeFile,
   shareFile,
   takePhoto,
 } from './files';
@@ -195,6 +196,14 @@ test('a limpeza deixa só o arquivo da mensagem que ainda não saiu', () => {
   pending.clear();
   clearOpenedFiles();
   expect(disk.size).toBe(0);
+});
+
+test('o arquivo de um envio que não sai mais é apagado, e um que já sumiu não atrapalha', () => {
+  const uri = 'cache/arquivos/escolhidos/foto.jpg';
+  disk.set(uri, bytesOf('abc'));
+  removeFile({ uri });
+  expect(disk.size).toBe(0);
+  expect(() => removeFile({ uri })).not.toThrow();
 });
 
 test('a limpeza também esquece as fotos já mostradas, que têm o mesmo endereço em qualquer conta', () => {

@@ -177,6 +177,16 @@ export function waitingFile(picked: PickedFile): PickedFile {
   }
 }
 
+/** Apaga do aparelho o arquivo de um envio que não vai mais sair. */
+export function removeFile({ uri }: Pick<PickedFile, 'uri'>): void {
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Fica para a limpeza da saída da conta.
+  }
+}
+
 /** Leva a cópia feita pelo seletor para a pasta do app, para sair junto na limpeza. */
 async function adopt(uri: string): Promise<File> {
   const file = new File(uri);

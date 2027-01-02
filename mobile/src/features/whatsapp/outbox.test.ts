@@ -2,9 +2,10 @@ import { onlineManager, QueryClient } from '@tanstack/react-query';
 import * as device from '@/features/assistente/readFile';
 import { api } from '@/lib/api';
 import { NetworkError } from '@/lib/errors';
+import * as files from '@/lib/files';
 import { pending } from '@/lib/pending';
 import { session, type SessionIdentity } from '@/lib/session';
-import { forgetDelivered, resend, send, type Outgoing } from './outbox';
+import { forget, forgetDelivered, resend, send, type Outgoing } from './outbox';
 import type { Message } from './types';
 
 // O dublê do pacote devolve um identificador vazio, e aqui cada mensagem precisa do seu.
@@ -116,6 +117,24 @@ test('a que já aparece na conversa sai da fila', async () => {
   expect(waiting('c5')).toHaveLength(1);
   forgetDelivered('c5', [{ clientId } as Message]);
   expect(waiting('c5')).toEqual([]);
+});
+
+test('apagada a conversa, o que não saiu dela some com o arquivo e não é enviado depois', async () => {
+  const removed = jest.spyOn(files, 'removeFile').mockReturnValue(undefined);
+  jest.spyOn(device, 'isOnDevice').mockReturnValue(false);
+  const client = new QueryClient();
+  const file = { uri: 'file:///foto.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 1000 };
+  await send(client, 'c9', { kind: 'file', body: '', file });
+  onlineManager.setOnline(false);
+  const sent = [send(client, 'c9', text('À espera')), send(client, 'c10', text('De outra conversa'))];
+  await settle();
+  forget('c9');
+  expect(waiting('c9')).toEqual([]);
+  expect(removed.mock.calls).toEqual([[file]]);
+
+  onlineManager.setOnline(true);
+  expect(await Promise.all(sent)).toEqual([false, true]);
+  expect(post.mock.calls.map(([, body]) => body.body)).toEqual(['De outra conversa']);
 });
 
 test('o que estava na fila quando o app fechou volta como não enviado', () => {

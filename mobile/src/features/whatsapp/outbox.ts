@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { isOnDevice } from '@/features/assistente/readFile';
 import { api } from '@/lib/api';
 import { ApiError, errorMessage, isStale, NetworkError, StaleSessionError } from '@/lib/errors';
-import { appendFile, waitingFile, type PickedFile } from '@/lib/files';
+import { appendFile, removeFile, waitingFile, type PickedFile } from '@/lib/files';
 import { pending } from '@/lib/pending';
 import { session } from '@/lib/session';
 import { keys, newClientId, putMessage } from './api';
@@ -199,6 +199,14 @@ export function resend(client: QueryClient, conversationId: string, item: Outgoi
 
 export function dismiss(conversationId: string, clientId: string) {
   change(scope(conversationId), (list) => list.filter((other) => other.clientId !== clientId));
+}
+
+/** Conversa apagada: o que não saiu vai junto, com os arquivos, porque não há mais tela de onde descartá-lo. */
+export function forget(conversationId: string) {
+  const key = scope(conversationId);
+  const left = pending.get<Outgoing>(key) ?? NONE;
+  change(key, () => NONE);
+  for (const item of left) if ('file' in item) removeFile(item.file);
 }
 
 /** Tira da fila a que o servidor já devolveu na conversa: o envio chegou, e só a resposta dele se perdeu. */

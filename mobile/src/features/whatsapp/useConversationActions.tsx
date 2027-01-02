@@ -8,8 +8,10 @@ import { usePerms } from '@/lib/auth';
 import { ask, confirm } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { changeConversation, keys, refreshConversations } from './api';
+import { setDraft } from './drafts';
 import { isUnread } from './labels';
 import { ListsSheet } from './ListsSheet';
+import { forget } from './outbox';
 import type { Conversation, ConversationDetail, Summary } from './types';
 
 type Mute = 'HOURS_8' | 'WEEK' | 'ALWAYS';
@@ -159,6 +161,8 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
       'Conversa apagada.',
     );
     if (!erased) return;
+    forget(conversation.id);
+    setDraft(conversation.id, '', null);
     onDeleted?.(conversation.id);
     client.removeQueries({ queryKey: keys.conversation(conversation.id) });
   };

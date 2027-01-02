@@ -51,6 +51,11 @@ export async function shareFile(request: FileRequest): Promise<void> {
 
 export const waitingFile = (file: PickedFile): PickedFile => file;
 
+export function removeFile({ uri }: Pick<PickedFile, 'uri'>): void {
+  URL.revokeObjectURL(uri);
+  picked.delete(uri);
+}
+
 export function clearOpenedFiles(): void {
   for (const url of [...opened, ...picked.keys()]) URL.revokeObjectURL(url);
   opened.clear();

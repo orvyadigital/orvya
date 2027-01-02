@@ -15,9 +15,12 @@ import {
 import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, screen, server, waitFor } from '../telas';
 import { ContactScreen } from '@/features/whatsapp/ContactScreen';
+import { getDraft, setDraft } from '@/features/whatsapp/drafts';
 import type { ConversationDetail } from '@/features/whatsapp/types';
 import { api } from '@/lib/api';
 import { confirm } from '@/lib/dialogs';
+import { pending } from '@/lib/pending';
+import { session } from '@/lib/session';
 
 jest.mock('@/lib/dialogs', () => ({
   ...jest.requireActual('@/lib/dialogs'),
@@ -119,6 +122,19 @@ describe('dados do contato', () => {
     const [first, second] = keysOf('POST /contacts');
     expect(first).toMatch(/^chave-/);
     expect(second).toBe(first);
+  });
+
+  test('apagar a conversa leva também o rascunho e o que não saiu do aparelho', async () => {
+    await open(opened(), { 'DELETE /whatsapp/conversations/:id': undefined });
+    await button('Apagar conversa');
+    const queue = `${session.context()}:w1`;
+    pending.set(queue, [{ clientId: 'a1' }]);
+    setDraft('w1', 'Amanhã eu');
+    await press('Apagar conversa');
+    await waitFor(() => expect(screen).toHavePathname('/conversas'));
+    expect(server.sent('DELETE /whatsapp/conversations/w1')).toHaveLength(1);
+    expect(pending.get(queue)).toBeUndefined();
+    expect(getDraft('w1')).toBe('');
   });
 
   test('sem número que atende grupos, não oferece criar um', async () => {
