@@ -1,7 +1,7 @@
 import { envelopeDetail, recipient } from '../../../test/dados/documentos';
 import { ApiError, errorMessage, NetworkError } from '@/lib/errors';
 import { formatPhone, recipientStatus, signatureCount, voidable, waitingText } from './labels';
-import { neutralError, withoutProvider } from './service';
+import { actionError, neutralError, withoutProvider } from './service';
 
 const messageOf = (
   code: string,
@@ -59,6 +59,31 @@ describe('textos do serviço de assinaturas', () => {
     expect(messageOf('ODSIGN_NOT_FOUND', 'x', 404, undefined, 'O arquivo ainda não está disponível.')).toBe(
       'O arquivo ainda não está disponível.',
     );
+  });
+
+  test('sem resposta de enviar, reenviar ou anular, manda conferir; a recusa passa como veio', () => {
+    const uncertain = [
+      new NetworkError(true),
+      new ApiError(500, 'INTERNAL', 'x'),
+      new ApiError(502, 'HTTP_ERROR', 'x'),
+      new ApiError(504, 'HTTP_ERROR', 'x'),
+      new ApiError(502, 'ODSIGN_UNAVAILABLE', 'x'),
+      new ApiError(503, 'DATABASE_BUSY', 'x'),
+    ];
+    for (const action of ['send', 'resend', 'void'] as const)
+      for (const error of uncertain)
+        expect(errorMessage(actionError(error, action))).toMatch(
+          /^Não foi possível confirmar .+: confira o histórico do envelope antes de repetir\.$/,
+        );
+    const refused = [
+      // Sem internet, o pedido nem saiu do aparelho.
+      new NetworkError(),
+      new ApiError(409, 'ODSIGN_ENVELOPE_BUSY', 'x'),
+      new ApiError(422, 'ODSIGN_VALIDATION', 'x'),
+      new ApiError(502, 'ODSIGN_UNAUTHORIZED', 'x'),
+      new ApiError(503, 'DATABASE_MAINTENANCE', 'x'),
+    ];
+    for (const error of refused) expect(actionError(error, 'send')).toBe(error);
   });
 
   test('textos soltos com a marca não passam', () => {

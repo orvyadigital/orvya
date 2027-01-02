@@ -10,11 +10,21 @@ import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
 import { ApiError } from '@/lib/errors';
 import { openFile, shareFile, type FileRequest } from '@/lib/files';
+import { openHref } from '@/lib/links';
 import { useRefreshAreas } from '@/lib/refresh';
 import { inProgress, signs, voidable } from './labels';
 import { LinkSheet, type EnvelopeLinks } from './LinkSheet';
 import { envelopeKey } from './queries';
-import { neutralError, signatures, withoutProvider } from './service';
+import {
+  neutralError,
+  reread,
+  resendInvite,
+  sendDraft,
+  signatures,
+  voidAndDelete,
+  voidEnvelope,
+  withoutProvider,
+} from './service';
 import type { EnvelopeDetail, EnvelopeFileKind, EnvelopeItem } from './types';
 import { VoidSheet } from './VoidSheet';
 
@@ -77,12 +87,19 @@ export function useEnvelopeActions({
 
   const store = (envelope: EnvelopeDetail) => client.setQueryData(envelopeKey(envelope.id), envelope);
 
+  /** No resultado incerto, o aviso leva à trilha do envelope, que mostra o que foi feito. */
+  const openHistory = (envelope: EnvelopeItem) => {
+    // A folha da anulação sai da frente.
+    setVoiding(null);
+    openHref(envelopeHref(envelope.id, 'historico'));
+  };
+
   /** Um aviso só, do andamento ao resultado, e a lista atualizada no fim. `true` quando deu certo. */
   const perform = async (
     envelope: EnvelopeItem,
     loading: string,
     work: (toastId: number) => Promise<void>,
-    /** O que fazer quando o serviço recusa os dados do envelope. */
+    /** O que fazer quando o serviço recusa os dados do rascunho. */
     advice?: string,
   ): Promise<boolean> => {
     if (working.includes(envelope.id)) return false;
@@ -92,8 +109,18 @@ export function useEnvelopeActions({
       await work(id);
       return true;
     } catch (error) {
-      const refused = error instanceof ApiError && error.status === 422;
-      toast.error(error, { id, description: refused ? advice : undefined });
+      const failure = error instanceof ApiError ? error : undefined;
+      // Se o envelope já saiu, não há rascunho para corrigir.
+      const fixable =
+        !!advice && failure?.status === 422 && (await reread(envelope.id))?.status === 'created';
+      toast.error(error, {
+        id,
+        description: fixable ? advice : undefined,
+        action:
+          failure?.code === 'UNCONFIRMED'
+            ? { label: 'Ver histórico', onPress: () => openHistory(envelope) }
+            : undefined,
+      });
       return false;
     } finally {
       setWorking((current) => current.filter((id) => id !== envelope.id));
@@ -115,7 +142,7 @@ export function useEnvelopeActions({
       envelope,
       'Enviando para assinatura…',
       async (id) => {
-        store(await signatures.post<EnvelopeDetail>(`/envelopes/${envelope.id}/send`));
+        store(await sendDraft(envelope.id));
         toast.success('Envelope enviado para assinatura.', { id });
       },
       'Para corrigir o rascunho, abra o Orvya no computador.',
@@ -130,7 +157,7 @@ export function useEnvelopeActions({
     });
     if (!confirmed) return;
     await perform(envelope, 'Reenviando o convite…', async (id) => {
-      const saved = await signatures.post<EnvelopeDetail>(`/envelopes/${envelope.id}/resend`);
+      const saved = await resendInvite(envelope.id);
       store(saved);
       toast.success(withoutProvider(saved.notice) ?? 'Envelope reenviado aos destinatários.', { id });
     });
@@ -212,14 +239,14 @@ export function useEnvelopeActions({
     const { id: envelopeId } = voiding;
     if (!removing)
       return perform(voiding, 'Anulando o envelope…', async (id) => {
-        store(await signatures.post<EnvelopeDetail>(`/envelopes/${envelopeId}/void`, { reason }));
+        store(await voidEnvelope(envelopeId, reason));
         toast.success('Envelope anulado.', {
           id,
           description: 'Os destinatários já avisados recebem a notificação com o motivo.',
         });
       });
     const done = await perform(voiding, 'Anulando o envelope…', async (id) => {
-      const { voided } = await signatures.del<{ voided: boolean }>(`/envelopes/${envelopeId}`, { reason });
+      const { voided } = await voidAndDelete(envelopeId, reason);
       toast.success(voided ? 'Envelope anulado e excluído do Orvya.' : 'Envelope excluído do Orvya.', {
         id,
         description: voided

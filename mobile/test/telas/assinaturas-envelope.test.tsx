@@ -31,6 +31,12 @@ const COMPLETED: Partial<EnvelopeDetail> = {
     package: true,
   },
 };
+const DRAFT: Partial<EnvelopeDetail> = {
+  status: 'created',
+  statusLabel: 'Rascunho',
+  waitingFor: null,
+  sentAt: null,
+};
 const EVENTS = {
   items: [
     {
@@ -54,6 +60,11 @@ const EVENTS = {
       createdAt: '2026-12-20T13:00:00+00:00',
     },
   ],
+};
+
+/** A internet cai antes da resposta. */
+const dropped = () => {
+  throw new TypeError('Network request failed');
 };
 
 const open = async (
@@ -307,13 +318,7 @@ describe('envelope', () => {
   });
 
   test('o rascunho é enviado depois da pergunta; a recusa dos dados orienta ao computador', async () => {
-    const draft: Partial<EnvelopeDetail> = {
-      status: 'created',
-      statusLabel: 'Rascunho',
-      waitingFor: null,
-      sentAt: null,
-    };
-    await open(draft, {
+    await open(DRAFT, {
       'POST /odsign/envelopes/e1/send': new Refusal(
         422,
         'ODSIGN_VALIDATION',
@@ -338,25 +343,95 @@ describe('envelope', () => {
     expectNoProvider();
   });
 
-  test('sem resposta do envio, confere o envelope: se ele saiu, não oferece enviar de novo', async () => {
-    const draft: Partial<EnvelopeDetail> = {
-      status: 'created',
-      statusLabel: 'Rascunho',
-      waitingFor: null,
-      sentAt: null,
-    };
-    await open(draft, {
-      // O convite saiu, e a internet caiu antes da resposta.
+  test.each([
+    ['que já saiu', envelopeDetail()],
+    ['que não deu para conferir', envelopeDetail({ ...DRAFT, stale: true })],
+  ])('a recusa do envelope %s não orienta a corrigir o rascunho', async (_case, now) => {
+    const message = 'Este envelope já foi enviado.';
+    await open(DRAFT, {
       'POST /odsign/envelopes/e1/send': () => {
-        server.on({ 'GET /odsign/envelopes/e1': envelopeDetail() });
-        throw new TypeError('Network request failed');
+        server.on({ 'GET /odsign/envelopes/e1': now });
+        return new Refusal(422, 'ODSIGN_VALIDATION', message, {
+          fieldErrors: [{ path: 'envelope', message }],
+        });
       },
     });
     answerAlert('Enviar');
     await fireEvent.press(await screen.findByLabelText('Enviar'));
-    expect(await screen.findByText(/^Sem conexão com o servidor\./)).toBeTruthy();
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.queryByText(/^Para corrigir o rascunho/)).toBeNull();
+  });
+
+  test('sem resposta do envio, confere o envelope: se ele saiu, o envio deu certo', async () => {
+    await open(DRAFT, {
+      // O convite saiu, e a internet caiu antes da resposta.
+      'POST /odsign/envelopes/e1/send': () => {
+        server.on({ 'GET /odsign/envelopes/e1': envelopeDetail() });
+        return dropped();
+      },
+    });
+    answerAlert('Enviar');
+    await fireEvent.press(await screen.findByLabelText('Enviar'));
+    expect(await screen.findByText('Envelope enviado para assinatura.')).toBeTruthy();
     expect(await screen.findByText('Aguardando Otávio Lemos')).toBeTruthy();
     expect(screen.queryByLabelText('Enviar')).toBeNull();
+    expect(server.sent('POST /odsign/envelopes/e1/send')).toHaveLength(1);
+  });
+
+  test.each<[string, unknown]>([
+    ['a conexão cai no meio', dropped],
+    ['o serviço não responde', new Refusal(502, 'ODSIGN_UNAVAILABLE', 'O ODSign não respondeu.')],
+    ['o servidor desiste de esperar', new Refusal(504, 'HTTP_ERROR', 'Gateway Timeout')],
+    ['o banco cai no meio', new Refusal(503, 'DATABASE_BUSY', 'Tente novamente em instantes.')],
+    [
+      'a conferência também fica sem resposta',
+      () => {
+        server.on({ 'GET /odsign/envelopes/e1': envelopeDetail({ stale: true }) });
+        return dropped();
+      },
+    ],
+  ])('envio em que %s: manda conferir antes de repetir e leva ao histórico', async (_case, answer) => {
+    await open(DRAFT, { 'POST /odsign/envelopes/e1/send': answer });
+    answerAlert('Enviar');
+    await fireEvent.press(await screen.findByLabelText('Enviar'));
+    expect(
+      await screen.findByText(
+        'Não foi possível confirmar o envio. O convite pode ter saído: confira o histórico do envelope antes de repetir.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/tente novamente/i)).toBeNull();
+    expect(server.sent('POST /odsign/envelopes/e1/send')).toHaveLength(1);
+    await fireEvent.press(screen.getByText('Ver histórico'));
+    expect(await screen.findByText('Convite enviado')).toBeTruthy();
+    expectNoProvider();
+  });
+
+  test('o reenvio sem resposta também manda conferir antes de repetir', async () => {
+    await open({}, { 'POST /odsign/envelopes/e1/resend': dropped });
+    answerAlert('Reenviar');
+    await fireEvent.press(await screen.findByLabelText('Reenviar'));
+    expect(
+      await screen.findByText(/^Não foi possível confirmar o reenvio\. O convite pode ter saído/),
+    ).toBeTruthy();
+    expect(screen.getByText('Ver histórico')).toBeTruthy();
+    expect(server.sent('POST /odsign/envelopes/e1/resend')).toHaveLength(1);
+  });
+
+  test.each([
+    ['Anular', 'POST /odsign/envelopes/e1/void'],
+    ['Anular e excluir', 'DELETE /odsign/envelopes/e1'],
+  ])('%s sem resposta também manda conferir, e o histórico abre sem a folha', async (action, route) => {
+    await open({}, { [route]: dropped });
+    chooseFromMenus(action);
+    await menuOf();
+    await fireEvent.press(await screen.findByLabelText(action));
+    expect(
+      await screen.findByText(/^Não foi possível confirmar a anulação\. Ela pode ter valido/),
+    ).toBeTruthy();
+    expect(server.sent(route)).toHaveLength(1);
+    await fireEvent.press(screen.getByText('Ver histórico'));
+    expect(await screen.findByText('Convite enviado')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/^Motivo da anulação/)).toBeNull());
   });
 
   test('vincula o processo, e desvincula o contato com o campo vazio', async () => {

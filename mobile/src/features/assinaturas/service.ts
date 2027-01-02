@@ -1,4 +1,6 @@
 import { api, ApiError, type Query, type RequestOptions } from '@/lib/api';
+import { isOffline } from '@/lib/errors';
+import type { EnvelopeDetail } from './types';
 
 /**
  * Chamadas da assinatura digital. As recusas chegam com a marca do serviço de assinaturas e com termos dele: aqui cada
@@ -63,3 +65,55 @@ export const signatures = {
     neutral(api.patch<T>(`/odsign${path}`, body, { timeout: TIMEOUT })),
   del: <T>(path: string, body?: unknown) => neutral(api.del<T>(`/odsign${path}`, body, { timeout: TIMEOUT })),
 };
+
+/** Os 503 que chegam com o pedido já em andamento; a manutenção e os demais vêm antes dele. */
+const INTERRUPTED = ['HTTP_ERROR', 'DATABASE_BUSY', 'SERVICE_UNAVAILABLE'];
+
+/** Sem a resposta do Orvya ou do serviço, ou com falha no meio, o pedido pode ter sido atendido. A regra é a do web. */
+function unanswered(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return isOffline(error) && error.maybeSaved;
+  if (error.status === 503) return INTERRUPTED.includes(error.code);
+  return error.code === 'ODSIGN_UNAVAILABLE' || (error.status >= 500 && !error.code.startsWith('ODSIGN_'));
+}
+
+const UNCONFIRMED = {
+  send: 'Não foi possível confirmar o envio. O convite pode ter saído: confira o histórico do envelope antes de repetir.',
+  resend:
+    'Não foi possível confirmar o reenvio. O convite pode ter saído: confira o histórico do envelope antes de repetir.',
+  void: 'Não foi possível confirmar a anulação. Ela pode ter valido: confira o histórico do envelope antes de repetir.',
+};
+
+/** Erro de enviar, reenviar ou anular: no resultado incerto, manda conferir antes de repetir. A recusa segue igual. */
+export const actionError = (error: unknown, action: keyof typeof UNCONFIRMED): unknown =>
+  unanswered(error) ? new ApiError(0, 'UNCONFIRMED', UNCONFIRMED[action]) : error;
+
+/** O envelope conferido agora no serviço; sem resposta, `null`: a cópia do Orvya pode estar atrasada. */
+export const reread = (id: string) =>
+  signatures.get<EnvelopeDetail>(`/envelopes/${id}`).then(
+    (envelope) => (envelope.stale ? null : envelope),
+    () => null,
+  );
+
+/** Envia o rascunho. Sem resposta, o envelope é relido: fora do rascunho, o envio deu certo. */
+export const sendDraft = (id: string) =>
+  signatures.post<EnvelopeDetail>(`/envelopes/${id}/send`).catch(async (error: unknown) => {
+    const now = unanswered(error) ? await reread(id) : null;
+    if (now && now.status !== 'created') return now;
+    throw actionError(error, 'send');
+  });
+
+export const resendInvite = (id: string) =>
+  signatures.post<EnvelopeDetail>(`/envelopes/${id}/resend`).catch((error: unknown) => {
+    throw actionError(error, 'resend');
+  });
+
+export const voidEnvelope = (id: string, reason: string) =>
+  signatures.post<EnvelopeDetail>(`/envelopes/${id}/void`, { reason }).catch((error: unknown) => {
+    throw actionError(error, 'void');
+  });
+
+/** Anula e tira do Orvya, no mesmo pedido. */
+export const voidAndDelete = (id: string, reason: string) =>
+  signatures.del<{ voided: boolean }>(`/envelopes/${id}`, { reason }).catch((error: unknown) => {
+    throw actionError(error, 'void');
+  });
