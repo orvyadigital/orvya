@@ -17,6 +17,8 @@ const split = (local: string | null) => {
 };
 const toggled = <T,>(list: T[], value: T, on: boolean) =>
   on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value);
+/** As mesmas opções marcadas, em qualquer ordem. */
+const same = <T,>(a: T[], b: T[]) => a.length === b.length && a.every((v) => b.includes(v));
 
 /** Cadastro do cupom: o desconto, onde vale, quando vale e o uso. Código e desconto não mudam depois de criar. */
 export function CouponDrawer({
@@ -39,6 +41,8 @@ export function CouponDrawer({
   const [starts, setStarts] = useState(() => split(coupon?.starts_at_local ?? null));
   const [ends, setEnds] = useState(() => split(coupon?.ends_at_local ?? null));
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  // Planos do cupom que a lista não tem mais: aparecem juntos, para a pessoa saber deles e poder desmarcar.
+  const gone = (coupon?.plan_ids ?? []).filter((id) => !plans.some((p) => p.id === id));
 
   // Efeito nos planos e ciclos marcados: o primeiro preço, e os que ficariam abaixo do mínimo por cobrança.
   const pct = Math.min(maxPct, Math.max(0, Math.trunc(Number(form.discount_pct) || 0)));
@@ -61,8 +65,9 @@ export function CouponDrawer({
       starts_at: at(starts, START_OF_DAY),
       ends_at: at(ends, END_OF_DAY),
       max_redemptions: numberOrNull(form.max_redemptions),
-      plan_ids: form.plan_ids,
-      cycles: form.cycles,
+      // Na edição, só vão se mudaram: o ODSign mantém os do cupom e não recusa o resto por um plano que já saiu.
+      ...(coupon && same(form.plan_ids, coupon.plan_ids) ? {} : { plan_ids: form.plan_ids }),
+      ...(coupon && same(form.cycles, coupon.cycles) ? {} : { cycles: form.cycles }),
       active: form.active,
     };
     const result = coupon
@@ -151,6 +156,20 @@ export function CouponDrawer({
                 onCheckedChange={(on) => set({ plan_ids: toggled(form.plan_ids, p.id, on === true) })}
               />
             ))}
+            {gone.length > 0 && (
+              <Checkbox
+                label={
+                  gone.length === 1
+                    ? 'Plano excluído ou que ficou gratuito'
+                    : `${gone.length} planos excluídos ou que ficaram gratuitos`
+                }
+                checked={gone.some((id) => form.plan_ids.includes(id))}
+                onCheckedChange={(on) => {
+                  const others = form.plan_ids.filter((id) => !gone.includes(id));
+                  set({ plan_ids: on === true ? [...others, ...gone] : others });
+                }}
+              />
+            )}
           </div>
         </Field>
         <Field label="Ciclos" error={cyclesError} hint="Sem nenhum marcado, vale para os dois.">
