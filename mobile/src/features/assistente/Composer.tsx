@@ -134,7 +134,8 @@ export function Composer({
   const allowedToSend = !blocked && !offline && !loading && !attaching && !answering;
   const dictation = useDictation({
     onEnd: ({ text, problem, send }) => {
-      const spoken = { ...draft, content: joined(content, text) };
+      // Sem nada dito, segue o próprio rascunho: é por ele que a caixa sabe que pode esvaziar.
+      const spoken = text ? { ...draft, content: joined(content, text) } : draft;
       if (text) {
         onChange(spoken);
         setCaret(spoken.content.length);

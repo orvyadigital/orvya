@@ -214,6 +214,18 @@ describe('voz', () => {
     expect(messageBox().props.value).toBe('');
   });
 
+  test('sem dizer nada, o que já estava escrito é enviado e sai da caixa', async () => {
+    await openAssistant('/assistente/nova', { [SEND]: () => new LiveAnswer().stream });
+    await screen.findByText('Minha semana');
+    await type('Resuma o processo');
+    await press('Falar');
+    await startsListening();
+    await press('Enviar o que eu disse');
+    await stopsListening();
+    await waitFor(() => expect(lastBody()).toMatchObject({ content: 'Resuma o processo' }));
+    expect(messageBox().props.value).toBe('');
+  });
+
   test('descartar solta o microfone e deixa a caixa como estava', async () => {
     await openAssistant();
     await screen.findByText('Minha semana');
