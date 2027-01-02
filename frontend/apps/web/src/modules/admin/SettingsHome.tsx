@@ -37,7 +37,7 @@ function Group({ group }: { group: SettingsGroup }) {
           <li key={item.key} className="min-w-0">
             <Link
               to={item.to}
-              className="flex h-full items-start gap-3 rounded-xl border border-border p-4 text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex h-full items-start gap-3 rounded-lg border border-border p-4 text-foreground no-underline outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span
                 aria-hidden

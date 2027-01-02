@@ -83,7 +83,7 @@ export function BoardColumn({
       }
     });
   const frame = cn(
-    'flex h-full shrink-0 flex-col rounded-xl bg-muted transition-[background-color,opacity]',
+    'flex h-full shrink-0 flex-col rounded-lg bg-muted transition-[background-color,opacity]',
     isOver && 'bg-primary/10 ring-2 ring-primary ring-inset',
     blocked && 'opacity-50',
   );

@@ -92,7 +92,7 @@ export default function CalculationsHome() {
             return (
               <li
                 key={card.to}
-                className="relative flex min-w-0 flex-col overflow-hidden sa-block rounded-2xl border border-border bg-card text-card-foreground"
+                className="relative flex min-w-0 flex-col overflow-hidden sa-block rounded-lg border border-border bg-card text-card-foreground"
               >
                 <div className={cn('border-b border-border', unavailable && 'opacity-50')}>{card.art}</div>
                 <div className="flex flex-1 flex-col items-start p-4">

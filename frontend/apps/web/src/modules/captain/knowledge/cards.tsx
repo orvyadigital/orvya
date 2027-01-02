@@ -46,7 +46,7 @@ export function KnowledgeCard({
   meta?: ReactNode;
 }) {
   return (
-    <li className="flex w-full flex-col sa-block rounded-xl border border-border bg-card">
+    <li className="flex w-full flex-col sa-block rounded-lg border border-border bg-card">
       <div className="flex w-full flex-col gap-3 px-6 py-5">
         <div className="flex w-full items-start justify-between gap-2">
           {onOpen ? (

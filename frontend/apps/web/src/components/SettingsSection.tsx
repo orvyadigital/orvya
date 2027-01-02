@@ -37,7 +37,7 @@ export function SettingsSection({
       id={id}
       aria-labelledby={title ? titleId : undefined}
       className={cn(
-        '@container/section min-w-0 scroll-mt-32 rounded-xl border border-border bg-background p-4 text-sm md:p-6',
+        '@container/section min-w-0 scroll-mt-32 rounded-lg border border-border bg-background p-4 text-sm md:p-6',
         className,
       )}
     >

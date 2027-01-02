@@ -75,7 +75,7 @@ function CardLines({ activity: a, people }: { activity: Activity; people: People
 }
 
 const surface =
-  'group/card relative rounded-(--rhea-radius-2xl) border border-border bg-card p-3 text-card-foreground';
+  'group/card relative rounded-lg border border-border bg-card p-3 text-card-foreground';
 
 /** Cópia do cartão sob o ponteiro durante o arraste. */
 export function CardGhost({ activity, people }: { activity: Activity; people: People }) {

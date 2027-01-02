@@ -41,6 +41,9 @@
   --rhea-radius-3xl: calc(var(--rhea-radius) * 2.2);
   --rhea-radius-4xl: calc(var(--rhea-radius) * 2.6);
   --rhea-radius-card: min(var(--rhea-radius-4xl), 24px);
+  /* Os blocos da página (cartões, indicadores) e os que ficam dentro deles ou soltos nela (avisos, vazios): o app os iguala. */
+  --rhea-radius-block: var(--rhea-radius-card);
+  --rhea-radius-inset: var(--rhea-radius-2xl);
   --radius: var(--rhea-radius);
   --identity-radius-badge: calc(var(--rhea-radius) * 0.6);
   --identity-radius-control: calc(var(--rhea-radius) * 0.8);
@@ -399,7 +402,7 @@
   /* ---------- cartões e indicadores ---------- */
   [data-slot='card'] {
     --card-spacing: 1.25rem;
-    border-radius: var(--rhea-radius-card);
+    border-radius: var(--rhea-radius-block);
     box-shadow:
       0 0 0 1px var(--rhea-outline),
       var(--rhea-shadow-sm);
@@ -409,7 +412,7 @@
   }
   /* Cartão dentro de cartão ou de painel: sem a segunda sombra. */
   :is([data-slot='card'], [data-slot='dialog-content'], [data-slot='sheet-content']) [data-slot='card'] {
-    border-radius: var(--rhea-radius-2xl);
+    border-radius: var(--rhea-radius-inset);
     box-shadow: 0 0 0 1px var(--border);
   }
   [data-slot='card']:not([data-kpi]) > [data-slot='card-header'] {
@@ -436,7 +439,7 @@
   /* A faixa de indicadores é um Card só, com as células separadas por uma linha. */
   [data-slot='kpi-row'] {
     border: 0;
-    border-radius: var(--rhea-radius-card);
+    border-radius: var(--rhea-radius-block);
     box-shadow:
       0 0 0 1px var(--rhea-outline),
       var(--rhea-shadow-sm);
@@ -464,7 +467,7 @@
   /* Blocos desenhados fora do Card (cabeçalho dos registros, fichas, linha do tempo): o mesmo cartão. */
   .sa-block {
     border: 0;
-    border-radius: var(--rhea-radius-card);
+    border-radius: var(--rhea-radius-block);
     box-shadow:
       0 0 0 1px var(--rhea-outline),
       var(--rhea-shadow-sm);
@@ -664,7 +667,7 @@
   /* ---------- avisos, vazios, progresso e foto ---------- */
   [data-slot='alert'] {
     border-color: var(--border);
-    border-radius: var(--rhea-radius-2xl);
+    border-radius: var(--rhea-radius-inset);
     background: var(--card);
   }
   [data-slot='alert']:not([data-variant='destructive']) [data-slot='alert-description'] {
@@ -677,7 +680,7 @@
     border-radius: var(--rhea-radius-2xl);
   }
   [data-slot='empty'] {
-    border-radius: var(--rhea-radius-2xl);
+    border-radius: var(--rhea-radius-inset);
   }
   [data-slot='empty-title'],
   [data-slot='empty-heading'] {
@@ -689,7 +692,7 @@
     border-radius: 999px;
   }
   [data-slot='skeleton'] {
-    border-radius: var(--rhea-radius-2xl);
+    border-radius: var(--rhea-radius-inset);
   }
   [data-slot='avatar-fallback'] {
     background: var(--muted);

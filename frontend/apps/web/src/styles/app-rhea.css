@@ -68,14 +68,20 @@
   --sa-sidebar-current: var(--identity-navy-subtle);
 }
 
+/* Todos os blocos das páginas com os cantos do card Compromissos do Início, de 10 px (02/01/2027, pedido do dono). */
+:is(#app-rhea, :root[data-shell='app']) {
+  --rhea-radius-block: var(--rhea-radius);
+  --rhea-radius-inset: var(--rhea-radius);
+}
+
 /*
- * Blocos da página (02/01/2027, pedido do dono, nas medidas da Intercom): cantos de 16 px, sombra curta e 8 px entre eles, sobre
+ * Blocos da página (02/01/2027, pedido do dono, nas medidas da Intercom): cantos de 10 px, sombra curta e 8 px entre eles, sobre
  * o fundo do menu. A altura da barra do topo, a dos botões dela (32 px), passa a contar os 8 px de baixo: é onde a página começa e onde param as
  * partes presas.
  */
 @media (min-width: 768px) {
   :is(#app-rhea, :root[data-shell='app']) {
-    --block-radius: 1rem;
+    --block-radius: var(--rhea-radius);
     --block-shadow: var(--rhea-shadow-current);
 
     [data-slot='console-panel'] {
