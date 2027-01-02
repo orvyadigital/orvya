@@ -463,6 +463,28 @@ class WhatsAppQrTest extends TestCase
         $t['client']->post("/whatsapp/conversations/{$id}/group/people", ['phones' => ['(11) 95555-4444']])->assertOk()->assertJsonPath('failed.0.reason', 'só entra no grupo pelo link de convite')->assertJsonPath('group.size', 3);
     }
 
+    public function test_pedidos_para_entrar_no_grupo_nao_consultam_o_whatsapp_a_cada_mensagem(): void
+    {
+        [$t, $c, , $id] = $this->group();
+        $live = 'GET /api/[^/]+/groups/[^/]+/participants/join-requests$';
+        $this->waha = [$live => [['requesterId' => '100000000009@lid', 'requesterPn' => '5511933334444@s.whatsapp.net', 'timestamp' => 1767225600]]] + $this->waha;
+        $requests = static fn () => $t['client']->get("/whatsapp/conversations/{$id}/group/requests")->assertOk()->json('items');
+        $this->assertSame([[], 0], [$requests(), $this->called($live)]);
+
+        Ctx::runAsTenant($c->tenantId, fn () => app(QrGroups::class)->store($c, $this->family(['IsJoinApprovalRequired' => true])));
+        $this->assertSame(['(11) 93333-4444'], array_column($requests(), 'name'));
+        $requests();
+        $this->assertSame(1, $this->called($live));
+
+        // Respondido o pedido ou passado o prazo, a lista é lida de novo.
+        $this->waha = [$live => []] + $this->waha;
+        $t['client']->post("/whatsapp/conversations/{$id}/group/requests", ['id' => '100000000009@lid', 'approve' => false])->assertOk()->assertJsonPath('items', []);
+        $this->assertSame(2, $this->called($live));
+        $this->travel(5)->minutes();
+        $requests();
+        $this->assertSame(3, $this->called($live));
+    }
+
     public function test_envio_digita_antes_sai_uma_vez_e_espera_entre_mensagens(): void
     {
         $t = $this->office();

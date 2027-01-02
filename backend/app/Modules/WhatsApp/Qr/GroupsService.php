@@ -32,6 +32,9 @@ class GroupsService
     /** Os eventos mantêm a cópia em dia; ao abrir os dados do grupo, ela é conferida se passou deste tempo. */
     private const FRESH_MINUTES = 10;
 
+    /** A resposta aos pedidos para entrar vale por este tempo: a tela aberta pergunta de novo a cada mensagem do grupo. */
+    private const REQUESTS_SECONDS = 180;
+
     private const PHOTO_SIDE = 640;
 
     /** Recibo do pedido que já criou o grupo. */
@@ -343,26 +346,37 @@ class GroupsService
     public function requests(string $id): array
     {
         [$row, $group, $c] = $this->member($id);
-        if (! self::isAdmin($group)) {
+        // Sem a aprovação de novos membros não há pedidos, e cada consulta vai ao WhatsApp.
+        if (! self::isAdmin($group) || ! $group->approvalRequired) {
+            return [];
+        }
+        $found = Cache::remember(self::requestsKey($row), self::REQUESTS_SECONDS, fn () => $this->call($c, static function (WahaClient $client) use ($row) {
+            $out = [];
+            foreach ($client->joinRequests((string) $row->chatId) as $r) {
+                $jid = GroupPeople::id($r['requesterId'] ?? null);
+                if ($jid !== null) {
+                    $phone = QrMessage::phone(GroupPeople::id($r['requesterPn'] ?? null)) ?? QrMessage::phone($jid) ?? QrMessage::phone($client->phoneOf($jid));
+                    $out[] = ['id' => $jid, 'phone' => $phone, 'at' => (int) ($r['timestamp'] ?? 0)];
+                }
+            }
+
+            return $out;
+        }));
+        if ($found === []) {
             return [];
         }
         $people = GroupPeople::of($row, $group);
 
-        return $this->call($c, static function (WahaClient $client) use ($row, $people) {
-            $out = [];
-            foreach ($client->joinRequests((string) $row->chatId) as $r) {
-                $jid = GroupPeople::id($r['requesterId'] ?? null);
-                if ($jid === null) {
-                    continue;
-                }
-                $phone = QrMessage::phone(GroupPeople::id($r['requesterPn'] ?? null)) ?? QrMessage::phone($jid) ?? QrMessage::phone($client->phoneOf($jid));
-                $at = (int) ($r['timestamp'] ?? 0);
-                $who = $people->who($jid, $phone);
-                $out[] = ['id' => $jid, 'name' => $who['name'], 'phone' => $who['phone'], 'at' => $at > 0 ? Carbon::createFromTimestampUTC($at)->toIso8601String() : null];
-            }
+        return array_map(static function (array $r) use ($people) {
+            $who = $people->who($r['id'], $r['phone']);
 
-            return $out;
-        });
+            return ['id' => $r['id'], 'name' => $who['name'], 'phone' => $who['phone'], 'at' => $r['at'] > 0 ? Carbon::createFromTimestampUTC($r['at'])->toIso8601String() : null];
+        }, $found);
+    }
+
+    private static function requestsKey(WhatsAppConversation $row): string
+    {
+        return 'whatsapp:group:requests:'.$row->id;
     }
 
     /** @return list<array<string, mixed>> */
@@ -370,7 +384,12 @@ class GroupsService
     {
         [$row, $group, $c] = $this->member($id);
         self::assertAdmin($group);
-        $this->call($c, fn (WahaClient $client) => $client->answerJoinRequest((string) $row->chatId, $participantId, $approve));
+        try {
+            $this->call($c, fn (WahaClient $client) => $client->answerJoinRequest((string) $row->chatId, $participantId, $approve));
+        } finally {
+            // Recusada a resposta, o pedido pode já ter sido respondido no celular.
+            Cache::forget(self::requestsKey($row));
+        }
         $this->done($approve ? 'approve' : 'reject', $row, $c, ['participantId' => $participantId]);
         if ($approve) {
             $this->reload($row);

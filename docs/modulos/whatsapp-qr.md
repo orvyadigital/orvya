@@ -73,6 +73,7 @@ Só neste modo: a conexão oficial não tem grupos. O código fica em `QrGroups`
 - **Entregue e lida:** só quando todos receberam ou leram. Cada confirmação fica em `receipts`, e `GET whatsapp/messages/{id}/receipts` diz de quem é.
 - **Menções:** o banco guarda `@código`, como o WhatsApp; a API troca pelo nome na leitura e pelo código no envio (`mentions`).
 - **Quem pode o quê:** quem cria registros cuida do grupo, dentro do que o WhatsApp deixa o número fazer; tirar o número do grupo pede a permissão de editar registros dos outros.
+- **Pedidos para entrar:** só são consultados com a aprovação de novos membros ligada, e a resposta do WhatsApp vale por 3 minutos.
 - **Limites do Orvya:** 10 grupos novos e 20 inclusões por hora em cada número, com até 30 pessoas por vez.
 - **Criar de novo:** o pedido leva o cabeçalho `Idempotency-Key`, e repeti-lo depois de uma resposta perdida devolve o grupo já criado. Se foi o WhatsApp que não respondeu, não dá para saber se o grupo existe: a mensagem pede para conferir no celular antes de criar outro.
 

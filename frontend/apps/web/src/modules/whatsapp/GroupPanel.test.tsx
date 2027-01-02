@@ -110,6 +110,15 @@ it('muda uma permissão do grupo', async () => {
   );
 });
 
+it('os pedidos para entrar só são buscados com a aprovação de novos membros ligada', async () => {
+  const asked = () => vi.mocked(api.get).mock.calls.filter(([path]) => path.endsWith('/group/requests'));
+  await open(group());
+  expect(asked()).toHaveLength(0);
+  cleanup();
+  await open(group({ settings: { ...group().settings, approvalRequired: true } }));
+  await waitFor(() => expect(asked()).toHaveLength(1));
+});
+
 it('a descrição começada pergunta antes de fechar', async () => {
   await open(group());
   fireEvent.click(screen.getByRole('button', { name: 'Mudar a descrição do grupo' }));

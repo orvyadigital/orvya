@@ -138,7 +138,7 @@ export function GroupPanel({
             onChange={(s) => void patch(s).catch(() => {})}
           />
           <Invite id={c.id} />
-          <Requests id={c.id} />
+          {g.settings.approvalRequired && <Requests id={c.id} />}
         </>
       )}
 
