@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\RateLimitService;
 use App\Core\Services\StorageService;
 use App\Models\AuditLog;
 use App\Models\Consultation;
@@ -222,6 +223,20 @@ class DocumentsDocxTest extends TestCase
         $a['client']->post('/documents/generated', ['templateId' => $template, 'title' => 'Acordo', 'responsibleId' => 'inexistente'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'responsibleId');
         // Quem não administra modelos ainda gera documentos com eles.
         $member['client']->post('/documents/generated', ['templateId' => $template, 'title' => 'Acordo', 'responsibleId' => $member['user']->id])->assertStatus(201);
+    }
+
+    public function test_a_conferencia_do_arquivo_tem_limite_por_pessoa(): void
+    {
+        $this->fakeEngine();
+        $a = $this->createTenantWithOwner();
+        $bytes = self::docx(self::TEXT);
+        for ($i = 0; $i < 59; $i++) {
+            app(RateLimitService::class)->hit('document-templates:inspect:'.$a['user']->id, 60, 600);
+        }
+        $a['client']->upload('/document-templates/validate', 'file', $bytes, 'acordo.docx')->assertStatus(201);
+        $a['client']->upload('/document-templates/docx', 'file', $bytes, 'acordo.docx', self::FIELDS)->assertStatus(429)->assertJsonPath('error.code', 'RATE_LIMITED');
+        $this->assertCount(1, $this->sent('/docx/inspect'));
+        $this->assertSame(0, $this->used($a['tenant']->id));
     }
 
     public function test_duplica_sem_compartilhar_arquivo_reordena_e_mantem_geracao_apos_excluir_o_original(): void

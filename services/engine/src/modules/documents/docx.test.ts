@@ -80,6 +80,20 @@ describe('gerador DOCX importado da origem', () => {
       expect(() => passiveDocx(bytes)).not.toThrow();
     });
 
+    it('o documento longo passa; o que tem conteúdo demais é recusado e diz o que fazer', async () => {
+      const body = (content: string) => edit((zip) => { const path = 'word/document.xml'; zip.file(path, zip.file(path)!.asText().replace('<w:body>', `<w:body>${content}`)); });
+      const long = await body('<w:p w:rsidR="00A1B2C3"><w:pPr><w:spacing w:line="360" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="24"/></w:rPr><w:t>Cláusula do contrato</w:t></w:r></w:p>'.repeat(5000));
+      expect(passiveDocx(long)).toBe(long);
+      const many = '<w:p/>'.repeat(500_001);
+      const refused = [
+        await body(many),
+        await body(`<w:p><w:r><w:t>${'a'.repeat(25 * 1024 * 1024)}</w:t></w:r></w:p>`),
+        // Fora do [Content_Types].xml, a parte grande demais também não passa sem análise.
+        await edit((zip) => { zip.file('word/oculto.dat', includeField.replace('<w:p>', `${many}<w:p>`)); relation(zip, 'oculto.dat'); }),
+      ];
+      for (const bytes of refused) expect(() => passiveDocx(bytes)).toThrow(/Divida o documento em arquivos menores/);
+    }, 30_000);
+
     const relationships = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
     const external = (type: string, target: string) => `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${relationships}/${type}" Target="${target}" TargetMode="External"/></Relationships>`;
     const footerRels = 'word/_rels/footer1.xml.rels';

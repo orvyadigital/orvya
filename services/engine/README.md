@@ -75,7 +75,7 @@ Corpo: `{ sheet, user }`. `user` é o nome em "Gerado por". `sheet` é o `Sheet`
 | `POST /v1/documents/html/docx` | `{ html, title }` | DOCX | |
 | `POST /v1/documents/piece` | `{ templateBase64?, values, logo?, markup, office: { name, city, dateLong, footer, signers } }`: peça do Assistente no timbrado do escritório | `{ docxBase64, warnings }` | 422 `INVALID_TEMPLATE` |
 
-O .docx não pode buscar nada fora dele. Passam os links de site, e-mail e telefone; a ligação com o modelo .dotx de que o arquivo nasceu é descartada ao preencher e ao converter. Macro, objeto incorporado, imagem externa e campo que lê outro arquivo são recusados, e a mensagem diz o que a pessoa precisa tirar.
+O .docx não pode buscar nada fora dele. Passam os links de site, e-mail e telefone; a ligação com o modelo .dotx de que o arquivo nasceu é descartada ao preencher e ao converter. Macro, objeto incorporado, imagem externa e campo que lê outro arquivo são recusados, e a mensagem diz o que a pessoa precisa tirar. O texto e a formatação vão até 25 MB de XML e 500 mil peças (tags, atributos e textos) no arquivo inteiro, o que cabe umas 500 páginas.
 
 ## PDFs simples
 

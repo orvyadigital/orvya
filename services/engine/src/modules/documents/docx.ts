@@ -29,6 +29,7 @@ const REFUSED = {
     "O arquivo tem macro ou objeto incorporado, como planilha ou gráfico editável. Tire a macro, troque o objeto por uma imagem e envie o arquivo de novo.",
   field:
     "O arquivo tem um campo do Word que busca conteúdo em outro arquivo. Troque o campo pelo texto ou pela imagem e envie o arquivo de novo.",
+  size: "O arquivo tem texto e formatação demais para ser lido. Divida o documento em arquivos menores e envie de novo.",
 };
 
 /** O arquivo não é um .docx válido (zip corrompido ou sem `word/document.xml`) ou tem algo de `REFUSED`. */
@@ -124,6 +125,13 @@ function invalidFromTemplateError(error: unknown): string[] | null {
 const MAX_ZIP_ENTRIES = 2000;
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 128 * 1024 * 1024;
+/**
+ * Limites do texto XML, somadas as partes do pacote: analisado, ele vira uma árvore de objetos dezenas de
+ * vezes maior. Cabem umas 500 páginas bem formatadas; a mídia fica nos limites de cima.
+ */
+const MAX_XML_CHARS = 25 * 1024 * 1024;
+/** Tags, atributos e textos: cada um é um objeto dessa árvore. */
+const MAX_XML_PIECES = 500_000;
 /** Método de compressão "deflate" no cabeçalho do zip (2 bytes, little-endian). */
 const DEFLATE = "\x08\x00";
 
@@ -174,9 +182,10 @@ function openZip(buffer: Buffer): { zip: PizZip; changed: boolean } {
     throw new DocxReadError();
   }
   assertSafeZip(zip);
-  assertWordPackage(zip);
+  const budget: XmlBudget = { chars: MAX_XML_CHARS, pieces: MAX_XML_PIECES };
+  assertWordPackage(zip, budget);
   const changed = dropAttachedTemplate(zip);
-  assertPassivePackage(zip);
+  assertPassivePackage(zip, budget);
   if (!zip.file("word/document.xml")) throw new DocxReadError();
   return { zip, changed };
 }
@@ -431,7 +440,32 @@ export async function fillDocx(
   return zip.generate({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
-function parseXml(xml: string) {
+/** O que ainda cabe na análise do pacote. */
+type XmlBudget = { chars: number; pieces: number };
+
+/** Desconta a parte do que cabe na análise, antes de a árvore dela existir. */
+function spend(budget: XmlBudget, xml: string): void {
+  budget.chars -= xml.length;
+  for (
+    let i = 0;
+    i < xml.length && budget.chars >= 0 && budget.pieces >= 0;
+    i++
+  ) {
+    const code = xml.charCodeAt(i);
+    // "<" é tag e "=" é atributo; depois de ">", o que não for outra tag é texto.
+    if (
+      code === 60 ||
+      code === 61 ||
+      (code === 62 && xml.charCodeAt(i + 1) !== 60)
+    )
+      budget.pieces -= 1;
+  }
+  if (budget.chars < 0 || budget.pieces < 0)
+    throw new DocxReadError(REFUSED.size);
+}
+
+function parseXml(xml: string, budget: XmlBudget) {
+  spend(budget, xml);
   try {
     return new DOMParser({
       onError: () => {
@@ -451,12 +485,12 @@ const ODF_PART = /^(?:mimetype|content\.xml|meta-inf\/manifest\.xml)$/i;
  * Só pacote Word: o LibreOffice detecta o formato pelo conteúdo, não pela extensão, então um ODF com
  * um `word/document.xml` a mais seria aberto como ODF, fora de todas as conferências deste arquivo.
  */
-function assertWordPackage(zip: PizZip): void {
+function assertWordPackage(zip: PizZip, budget: XmlBudget): void {
   if (Object.keys(zip.files).some((name) => ODF_PART.test(name)))
     throw new DocxReadError();
   const types = zip.file("[Content_Types].xml")?.asText();
   if (!types) throw new DocxReadError();
-  const document = parseXml(types);
+  const document = parseXml(types, budget);
   // O OPC admite o tipo principal como padrão da extensão, sem `Override`.
   const defaults = document.getElementsByTagNameNS("*", "Default");
   for (let i = 0; i < defaults.length; i++) {
@@ -511,15 +545,15 @@ function dropAttachedTemplate(zip: PizZip): boolean {
 }
 
 /** Partes do pacote alcançadas por relações internas, com o caminho resolvido a partir do `.rels`. */
-function relationshipTargets(zip: PizZip): Set<string> {
+function relationshipTargets(zip: PizZip, budget: XmlBudget): Set<string> {
   const targets = new Set<string>();
   for (const entry of Object.values(zip.files)) {
     if (entry.dir || !/\.rels$/i.test(entry.name)) continue;
     const base = entry.name.replace(/(?:^|\/)_rels\/[^/]*$/, "");
-    const relationships = parseXml(entry.asText()).getElementsByTagNameNS(
-      "*",
-      "Relationship",
-    );
+    const relationships = parseXml(
+      entry.asText(),
+      budget,
+    ).getElementsByTagNameNS("*", "Relationship");
     for (let i = 0; i < relationships.length; i++) {
       const rel = relationships.item(i)!;
       if ((rel.getAttribute("TargetMode") ?? "").toLowerCase() === "external")
@@ -539,11 +573,11 @@ function relationshipTargets(zip: PizZip): Set<string> {
  * Partes XML do pacote pelo `[Content_Types].xml` (extensão padrão ou parte declarada): o
  * documento principal pode ter outra extensão (ex.: `word/doc.dat`), então o nome não basta.
  */
-function xmlPartNames(zip: PizZip): Set<string> {
+function xmlPartNames(zip: PizZip, budget: XmlBudget): Set<string> {
   const names = new Set<string>();
   const types = zip.file("[Content_Types].xml")?.asText();
   if (!types) return names;
-  const document = parseXml(types);
+  const document = parseXml(types, budget);
   const xmlType = /(?:\/|\+)xml$/i;
   const defaults = document.getElementsByTagNameNS("*", "Default");
   const xmlExtensions = new Set<string>();
@@ -637,9 +671,9 @@ function attributeByLocalName(
 }
 
 /** Recusa macros, objetos incorporados, campos que carregam conteúdo e relações externas ativas. */
-function assertPassivePackage(zip: PizZip): void {
-  const xmlParts = xmlPartNames(zip);
-  const reached = relationshipTargets(zip);
+function assertPassivePackage(zip: PizZip, budget: XmlBudget): void {
+  const xmlParts = xmlPartNames(zip, budget);
+  const reached = relationshipTargets(zip, budget);
   for (const entry of Object.values(zip.files)) {
     const name = entry.name;
     if (
@@ -669,8 +703,10 @@ function assertPassivePackage(zip: PizZip): void {
         if (reached.has(name)) {
           let document;
           try {
-            document = parseXml(text);
-          } catch {
+            document = parseXml(text, budget);
+          } catch (error) {
+            // A parte grande demais pode ser bem formada: não passa sem a análise.
+            if ((error as Error).message === REFUSED.size) throw error;
             continue;
           }
           assertPassivePart(document);
@@ -680,7 +716,7 @@ function assertPassivePackage(zip: PizZip): void {
     }
     const xml = entry.asText();
     if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new DocxReadError();
-    const document = parseXml(xml);
+    const document = parseXml(xml, budget);
     if (/macroEnabled|vbaProject|oleObject|activeX/i.test(xml))
       throw new DocxReadError(REFUSED.object);
     assertPassivePart(document);

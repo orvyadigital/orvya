@@ -8,6 +8,7 @@ use App\Core\Errors\Errors;
 use App\Core\Http\Http;
 use App\Core\Http\UploadFile;
 use App\Core\Services\AuditService;
+use App\Core\Services\RateLimitService;
 use App\Core\Services\StorageService;
 use App\Core\Shared\DocumentVariables;
 use App\Core\Shared\Permissions;
@@ -50,6 +51,7 @@ class TemplatesService
         private StorageService $storage,
         private PlanLimitsService $limits,
         private DocumentEngine $engine,
+        private RateLimitService $rate,
     ) {}
 
     private static function escapeHtml(string $s): string
@@ -171,6 +173,7 @@ class TemplatesService
         if (! $file || ! preg_match('/\.docx$/iD', $file->originalname) || $file->size > 10 * 1024 * 1024) {
             throw Errors::field('file', 'Selecione um arquivo .docx de até 10 MB');
         }
+        $this->rate->hit('document-templates:inspect:'.Ctx::userId(), 60, 600);
         $result = $this->engine->inspectDocx($file->buffer);
         if (count($result['custom']) > 30) {
             throw Errors::field('file', 'O modelo tem mais de 30 variáveis próprias');
