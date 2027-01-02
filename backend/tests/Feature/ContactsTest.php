@@ -133,6 +133,13 @@ class ContactsTest extends TestCase
         $this->assertSame(2, $c->get("/contacts?ids=$a&ids=$b")->json('total'));
         $this->assertSame(1, $c->get('/contacts?notifications=WITH')->json('total'));
         $this->assertSame(2, $c->get('/contacts?notifications=WITHOUT')->json('total'));
+
+        // Com o tipo junto, "sem notificação" é sem aquele aviso: quem só recebe outro também entra.
+        $c->post("/contacts/$b/notifications", ['type' => 'MOVEMENTS', 'email' => 'cliente@teste.local'])->assertStatus(201);
+        $this->assertSame(1, $c->get('/contacts?notifications=WITHOUT')->json('total'));
+        $this->assertSame(2, $c->get('/contacts?notifications=WITHOUT&notificationType=BILLS')->json('total'));
+        $this->assertSame(1, $c->get('/contacts?notifications=WITH&notificationType=BILLS')->json('total'));
+        $this->assertSame(1, $c->get('/contacts?notificationType=MOVEMENTS')->json('total'));
     }
 
     /** O aviso manda dados do cliente para fora: só o altera quem edita o contato e vê o que ele envia. */

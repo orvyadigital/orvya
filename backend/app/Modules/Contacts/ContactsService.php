@@ -115,12 +115,11 @@ class ContactsService
             $bindings[] = $q['kind'];
         }
         $notification = 'SELECT 1 FROM "ContactNotification" n WHERE n."tenantId" = ? AND n."contactId" = "Contact".id AND n."isActive" = true';
-        if (($q['notifications'] ?? null) === 'WITHOUT') {
-            $conds[] = "NOT EXISTS ($notification)";
-            $bindings[] = $tenantId;
-        } elseif (($q['notifications'] ?? null) === 'WITH' || ! empty($q['notificationType'])) {
-            $typed = ! empty($q['notificationType']);
-            $conds[] = "EXISTS ($notification".($typed ? ' AND n.type::text = ?' : '').')';
+        $status = $q['notifications'] ?? null;
+        $typed = ! empty($q['notificationType']);
+        if ($typed || in_array($status, ['WITH', 'WITHOUT'], true)) {
+            // Com os dois filtros, "Sem notificação" é sem aquele tipo: quem só recebe outro aviso também entra.
+            $conds[] = ($status === 'WITHOUT' ? 'NOT ' : '')."EXISTS ($notification".($typed ? ' AND n.type::text = ?' : '').')';
             $bindings[] = $tenantId;
             if ($typed) {
                 $bindings[] = $q['notificationType'];
