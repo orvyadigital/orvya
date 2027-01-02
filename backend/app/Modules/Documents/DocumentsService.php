@@ -344,10 +344,23 @@ class DocumentsService
         return $this->decorate([$document])[0] + ['missing' => $generated['missing']];
     }
 
+    /** Motivo da recusa, como a pessoa lê; o erro inesperado vai para o registro, e não para a tela. */
+    private static function reason(Throwable $error): string
+    {
+        if (! $error instanceof AppError) {
+            report($error);
+
+            return Errors::GENERIC_ERROR_MESSAGE;
+        }
+
+        return (string) ($error->details['fieldErrors'][0]['message'] ?? $error->getMessage());
+    }
+
     public function batch(array $input): array
     {
         $updated = [];
         $failed = [];
+        $errors = [];
         foreach (array_values(array_unique($input['ids'])) as $id) {
             try {
                 if ($input['action'] === 'DELETE') {
@@ -363,12 +376,13 @@ class DocumentsService
                     $this->update($id, $patch);
                 }
                 $updated[] = $id;
-            } catch (Throwable) {
+            } catch (Throwable $error) {
                 $failed[] = $id;
+                $errors[] = ['id' => $id, 'message' => self::reason($error)];
             }
         }
 
-        $out = ['updated' => $updated, 'failed' => $failed];
+        $out = ['updated' => $updated, 'failed' => $failed, 'errors' => $errors];
         if ($input['action'] === 'SHARE') {
             $seen = PortalVisibility::visibleDocuments(Document::query()->whereIn('id', $updated)->get(['id', 'shareWithClient', 'contactId', 'matterId'])->all());
             $out['unseen'] = array_values(array_filter($updated, static fn (string $id) => ! isset($seen[$id])));

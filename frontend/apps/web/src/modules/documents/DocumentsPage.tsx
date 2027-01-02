@@ -35,7 +35,7 @@ import { usePerms } from '@/lib/auth';
 import { useQuickAdd } from '@/app/quickAdd';
 import { api, errorMessage } from '@/lib/api';
 import { date, plural } from '@/lib/format';
-import { suggest, useMembers } from '@/lib/lookups';
+import { suggest, useMembers, type MemberLite } from '@/lib/lookups';
 import type { DocumentItem } from './types';
 
 import { AddActionButton } from '@/components/AddButton';
@@ -69,7 +69,10 @@ export default function DocumentsPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const members = useMembers();
-  const memberOptions = members.members.map((m) => ({ value: m.userId, label: m.name }));
+  const toOption = (m: MemberLite) => ({ value: m.userId, label: m.name });
+  const memberOptions = members.members.map(toOption);
+  // Quem foi desativado continua no filtro, para achar o que ficou com a pessoa, mas não recebe documentos.
+  const activeOptions = members.members.filter((m) => m.status === 'ACTIVE').map(toOption);
   const [q, setQ] = useState('');
   const [sort, setSort] = useState('UPDATED_DESC');
   const [selected, setSelected] = useState<string[]>([]);
@@ -151,15 +154,25 @@ export default function DocumentsPage() {
     mutationFn: async ({ action, ids }: { action: DocumentBatchInput['action']; ids: string[] }) => {
       if (perms.readOnly) throw new Error('Escritório em modo somente leitura.');
       const scope = JSON.stringify(filters);
+      const reasons = new Set<string>();
       const result = await runIdBatches(
         ids,
         100,
-        (batchIds) =>
-          api.post<{ updated: string[]; failed: string[]; unseen?: string[] }>('/documents/batch', {
-            ids: batchIds,
-            action,
-            responsibleId: batchResponsible || undefined,
-          }),
+        async (batchIds) => {
+          try {
+            const sent = await api.post<{
+              updated: string[];
+              failed: string[];
+              errors?: { id: string; message: string }[];
+              unseen?: string[];
+            }>('/documents/batch', { ids: batchIds, action, responsibleId: batchResponsible || undefined });
+            sent.errors?.forEach((e) => reasons.add(e.message.replace(/\.?$/, '.')));
+            return sent;
+          } catch (e) {
+            reasons.add(errorMessage(e));
+            throw e;
+          }
+        },
         (done, total) => {
           if (done < total)
             toast.loading(`${BATCH_TEXT[action][0](total)}… ${done} de ${total}`, { id: BATCH_TOAST });
@@ -171,6 +184,7 @@ export default function DocumentsPage() {
         updated: result.results.flatMap((r) => r.updated),
         unseen: result.results.flatMap((r) => r.unseen ?? []),
         failed: [...result.failed, ...result.results.flatMap((r) => r.failed)],
+        reason: [...reasons].join(' ') || 'Verifique suas permissões.',
       };
     },
     onMutate: ({ action, ids }) =>
@@ -185,9 +199,7 @@ export default function DocumentsPage() {
       const unseen = result.unseen.length;
       const description = [
         failed &&
-          (ids.length === 1
-            ? 'Verifique suas permissões.'
-            : 'Verifique suas permissões. Os que falharam permanecem selecionados.'),
+          (ids.length === 1 ? result.reason : `${result.reason} Os que falharam permanecem selecionados.`),
         unseen && UNSEEN_HELP,
       ]
         .filter(Boolean)
@@ -617,7 +629,7 @@ export default function DocumentsPage() {
           value={batchResponsible}
           onChange={(e) => setBatchResponsible(e.target.value)}
           placeholder="Escolha o responsável"
-          options={memberOptions}
+          options={activeOptions}
         />
       </Modal>
     </>

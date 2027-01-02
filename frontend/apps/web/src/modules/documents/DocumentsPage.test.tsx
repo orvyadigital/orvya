@@ -192,6 +192,61 @@ it.each([false, true])(
   },
 );
 
+it('alterar o responsável oferece só quem está ativo e diz por que o documento ficou de fora', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const doc = {
+    id: 'a',
+    kind: 'FILE',
+    description: 'Documento a',
+    fileName: 'a.pdf',
+    updatedAt: '2026-11-02T12:00:00Z',
+    canEdit: true,
+  };
+  vi.spyOn(api, 'get').mockImplementation((async (path: string) =>
+    path === '/documents'
+      ? { items: [doc], total: 1, nextCursor: null }
+      : path === '/lookups/members'
+        ? [
+            { userId: 'u1', name: 'Ana Souza', status: 'ACTIVE' },
+            { userId: 'u2', name: 'Bruno Lima', status: 'INACTIVE' },
+          ]
+        : []) as typeof api.get);
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    updated: [],
+    failed: ['a'],
+    errors: [{ id: 'a', message: 'Responsável não encontrado' }],
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <DocumentsPage />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Selecionar a' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Alterar responsável' }));
+  const select = await screen.findByLabelText<HTMLSelectElement>('Novo responsável');
+  await waitFor(() =>
+    expect([...select.options].map((option) => option.textContent)).toEqual([
+      'Escolha o responsável',
+      'Ana Souza',
+    ]),
+  );
+  fireEvent.change(select, { target: { value: 'u1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/documents/batch', {
+      ids: ['a'],
+      action: 'RESPONSIBLE',
+      responsibleId: 'u1',
+    }),
+  );
+  expect(await screen.findByText('Responsável não encontrado.')).toBeTruthy();
+  client.clear();
+});
+
 it.each([
   [['b'], '1 dos 2 documentos compartilhados não aparece para nenhum cliente.'],
   [['a', 'b'], 'Nenhum cliente vê os 2 documentos compartilhados.'],

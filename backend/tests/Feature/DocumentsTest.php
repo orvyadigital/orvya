@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Document;
 use App\Models\Matter;
+use App\Models\Membership;
 use App\Models\Tenant;
 use App\Modules\Tenants\TemplatesSeed;
 use Illuminate\Http\UploadedFile;
@@ -412,6 +413,21 @@ class DocumentsTest extends TestCase
         ['client' => $collaborator] = $this->addMember($tenant->id, 'COLLABORATOR');
         $this->assertSame([$doc['id']], $collaborator->post('/documents/batch', ['ids' => [$doc['id']], 'action' => 'SHARE'])->json('failed'));
         $a->post('/documents/batch', ['ids' => [$doc['id']], 'action' => 'RESPONSIBLE'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'responsibleId');
+    }
+
+    public function test_lote_diz_por_que_o_documento_ficou_de_fora(): void
+    {
+        ['client' => $a, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        $doc = $a->post('/documents/link', ['description' => 'Documento do lote', 'url' => 'https://example.test/documento'])->json('id');
+        ['client' => $collaborator, 'user' => $former] = $this->addMember($tenant->id, 'COLLABORATOR');
+        $denied = $collaborator->post('/documents/batch', ['ids' => [$doc], 'action' => 'SHARE']);
+        $this->assertSame([['id' => $doc, 'message' => 'Você não tem permissão para esta ação.']], $denied->json('errors'));
+
+        Membership::admin()->where('tenantId', $tenant->id)->where('userId', $former->id)->update(['status' => 'INACTIVE']);
+        $moved = $a->post('/documents/batch', ['ids' => [$doc], 'action' => 'RESPONSIBLE', 'responsibleId' => $former->id]);
+        $this->assertSame([$doc], $moved->json('failed'));
+        $this->assertSame([['id' => $doc, 'message' => 'Responsável não encontrado']], $moved->json('errors'));
+        $this->assertSame([], $a->post('/documents/batch', ['ids' => [$doc], 'action' => 'DELETE'])->json('errors'));
     }
 
     public function test_processo_privado_oculta_documento_e_vinculos(): void
