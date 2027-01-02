@@ -8,8 +8,8 @@ use RuntimeException;
 
 /**
  * Falha do serviço que mantém os aparelhos conectados. `getMessage()` guarda o motivo técnico, para o registro;
- * `userMessage()` é o que a pessoa lê. `$unconfirmed`: o pedido de envio saiu e ficou sem resposta; a mensagem pode ter
- * sido entregue e não é repetida.
+ * `userMessage()` é o que a pessoa lê. `$unconfirmed`: o pedido de envio, ou o de criar um grupo, saiu e ficou sem
+ * resposta; pode ter valido e não é repetido.
  */
 class WahaException extends RuntimeException
 {

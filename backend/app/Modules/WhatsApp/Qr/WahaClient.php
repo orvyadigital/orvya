@@ -36,8 +36,9 @@ class WahaClient
         try {
             $res = $this->http($timeout)->{$method}($path, $data);
         } catch (ConnectionException $e) {
-            // Conexão que nem abriu: nada chegou ao serviço. Depois dela, a mensagem pode ter saído.
-            throw new WahaException('Sem resposta do serviço em '.$this->hide($path).'.', unconfirmed: $sends && ! $e->getPrevious() instanceof ConnectException);
+            // Conexão que nem abriu: nada chegou ao serviço. Depois dela, ou no prazo que acaba sem resposta, a mensagem pode ter saído.
+            $unopened = $e->getPrevious() instanceof ConnectException && ! str_contains($e->getMessage(), 'Operation timed out');
+            throw new WahaException('Sem resposta do serviço em '.$this->hide($path).'.', unconfirmed: $sends && ! $unopened);
         }
 
         return (array) ($this->check($res, $path, $sends)->json() ?? []);
@@ -287,7 +288,7 @@ class WahaClient
     /** @param list<string> $participants @return array<string, mixed> */
     public function createGroup(string $name, array $participants): array
     {
-        return $this->call('post', $this->own('/groups'), ['name' => $name, 'participants' => self::people($participants)], 40);
+        return $this->call('post', $this->own('/groups'), ['name' => $name, 'participants' => self::people($participants)], 40, true);
     }
 
     /** @param 'subject'|'description' $field */

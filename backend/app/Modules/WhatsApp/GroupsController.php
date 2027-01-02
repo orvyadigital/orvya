@@ -31,7 +31,7 @@ class GroupsController extends Controller
     #[HttpCode(200)]
     public function create()
     {
-        return $this->conversations->get($this->svc->create($this->body(Schemas::newGroup())));
+        return $this->conversations->get($this->svc->create($this->body(Schemas::newGroup()), request()->header('idempotency-key')));
     }
 
     #[RequireOffice('records.create')]

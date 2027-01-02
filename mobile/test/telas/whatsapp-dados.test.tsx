@@ -6,12 +6,25 @@ import { chooseFromMenus } from '../menu';
 import { fireEvent, openScreen, person, screen, server, waitFor } from '../telas';
 import { ContactScreen } from '@/features/whatsapp/ContactScreen';
 import type { ConversationDetail } from '@/features/whatsapp/types';
+import { api } from '@/lib/api';
 import { confirm } from '@/lib/dialogs';
 
 jest.mock('@/lib/dialogs', () => ({
   ...jest.requireActual('@/lib/dialogs'),
   confirm: jest.fn(async () => true),
 }));
+
+let mockKeys = 0;
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  randomUUID: () => `chave-${++mockKeys}`,
+}));
+
+/** A conexão cai antes da resposta: o servidor pode ter feito o que foi pedido. */
+const lose = () => {
+  throw new TypeError('Network request failed');
+};
+const keysOf = (route: string) => server.sent(route).map(({ headers }) => headers['Idempotency-Key']);
 
 const open = (
   conversation: ConversationDetail,
@@ -99,9 +112,43 @@ describe('dados do contato', () => {
       phones: ['(11) 90000-0001'],
     });
   });
+
+  test('sem resposta, o grupo pede para conferir antes, e criar de novo repete o mesmo pedido', async () => {
+    const post = jest.spyOn(api, 'post');
+    await open(opened(), { 'POST /whatsapp/groups': lose });
+    await press('Criar grupo com Marina');
+    await press('Avançar (1)');
+    await fireEvent.changeText(await screen.findByLabelText('Nome do grupo'), 'Obra da Rua Um');
+    await press('Criar grupo');
+    expect(await screen.findByText(/Confira a lista antes de tentar de novo/)).toBeTruthy();
+    // Com muita gente, a criação passa do prazo comum.
+    expect(post).toHaveBeenCalledWith(
+      '/whatsapp/groups',
+      expect.anything(),
+      expect.objectContaining({ timeout: 180_000 }),
+    );
+    server.on({ 'POST /whatsapp/groups': openedGroup() });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Criar grupo' })).toBeEnabled());
+    await press('Criar grupo');
+    await waitFor(() => expect(screen).toHavePathname('/conversas/g1'));
+    const [first, second] = keysOf('POST /whatsapp/groups');
+    expect(first).toMatch(/^chave-/);
+    expect(second).toBe(first);
+  });
 });
 
 describe('dados do grupo', () => {
+  const contact = {
+    ...listItem(ANA),
+    phones: [{ type: 'WHATSAPP', number: '(11) 91234-5678', operator: null }],
+  };
+  const addAna = async () => {
+    // O botão do alto e a linha antes dos membros fazem o mesmo.
+    await fireEvent.press((await screen.findAllByRole('button', { name: 'Adicionar membros' }))[0]);
+    await press(/^Ana Souza Lima, /);
+    await press('Adicionar (1)');
+  };
+
   test('mostra a descrição, as permissões e os membros', async () => {
     await open(openedGroup());
     expect(await screen.findByText('Avisos da obra.')).toBeTruthy();
@@ -131,10 +178,6 @@ describe('dados do grupo', () => {
   });
 
   test('avisa quem não entrou, e por quê', async () => {
-    const contact = {
-      ...listItem(ANA),
-      phones: [{ type: 'WHATSAPP', number: '(11) 91234-5678', operator: null }],
-    };
     await open(openedGroup(), {
       'GET /contacts': list([contact as never]),
       'POST /whatsapp/conversations/:id/group/people': {
@@ -142,16 +185,23 @@ describe('dados do grupo', () => {
         failed: [{ phone: '(11) 91234-5678', reason: 'só entra pelo link de convite.' }],
       },
     });
-    // O botão do alto e a linha antes dos membros fazem o mesmo.
-    await fireEvent.press((await screen.findAllByRole('button', { name: 'Adicionar membros' }))[0]);
-    await press(/^Ana Souza Lima, /);
-    await press('Adicionar (1)');
+    await addAna();
     expect(
       await screen.findByText('Ninguém entrou. (11) 91234-5678: só entra pelo link de convite.'),
     ).toBeTruthy();
     expect(server.sent('POST /whatsapp/conversations/g1/group/people')[0].body).toEqual({
       phones: ['(11) 91234-5678'],
     });
+  });
+
+  test('sem resposta ao adicionar, pede para conferir em vez de falar em falta de internet', async () => {
+    await open(openedGroup(), {
+      'GET /contacts': list([contact as never]),
+      'POST /whatsapp/conversations/:id/group/people': lose,
+    });
+    await addAna();
+    expect(await screen.findByText(/Confira a lista antes de tentar de novo/)).toBeTruthy();
+    expect(screen.queryByText(/Verifique sua internet/)).toBeNull();
   });
 
   test('sair do grupo pergunta antes', async () => {

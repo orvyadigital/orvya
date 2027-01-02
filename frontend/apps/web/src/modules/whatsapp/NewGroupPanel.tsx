@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, FormStack, Icon, IconButton, Select, TextInput, useToast } from '@orvya/ui';
 import { api, ApiError, errorMessage } from '@/lib/api';
+import { useRequestIntent } from '@/lib/useRequestIntent';
 import { putConversation, type ConnectionLite, type ConversationDetail } from './api';
 import { ChosenPeople, usePeopleChoice } from './PeopleChoice';
 import { People, useNumberChoice } from './NewConversationPanel';
@@ -27,13 +28,14 @@ export function NewGroupPanel({
   const [subject, setSubject] = useState('');
   const [error, setError] = useState('');
   const { connectionId, select } = useNumberChoice(connections, preferred);
+  const intent = useRequestIntent();
   const create = useMutation({
-    mutationFn: () =>
-      api.post<ConversationDetail>('/whatsapp/groups', {
-        connectionId,
-        subject: subject.trim(),
-        phones: people.list.map((p) => p.phone),
-      }),
+    mutationFn: () => {
+      const body = { connectionId, subject: subject.trim(), phones: people.list.map((p) => p.phone) };
+      return api.post<ConversationDetail>('/whatsapp/groups', body, undefined, {
+        headers: intent.headers(body),
+      });
+    },
     onSuccess: (c) => {
       putConversation(qc, c);
       const missing = people.list.length - ((c.group?.size ?? people.list.length + 1) - 1);

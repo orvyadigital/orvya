@@ -2,6 +2,7 @@ import { fold } from '@orvya/shared/whatsapp';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
+import { unconfirmed } from '@/lib/errors';
 import { keys, refreshConversations } from './api';
 import { EVERYONE, type Mention } from './mentions';
 import type { ConnectionLite, Conversation, ConversationDetail } from './types';
@@ -142,13 +143,16 @@ export function useGroupChange(id: string) {
   });
 }
 
+/** O servidor procura cada telefone no WhatsApp antes de mudar o grupo: com muita gente, passa de meio minuto. */
+const WITH_PEOPLE = { timeout: 180_000 };
+
 /** Põe pessoas num grupo e avisa quem não entrou. */
 export function useAddPeople() {
   const client = useQueryClient();
   const toast = useToast();
   return useMutation({
     mutationFn: ({ id, phones }: { id: string; phones: string[] }) =>
-      api.post<{ group: Group; failed: NotAdded[] }>(`${groupPath(id)}/people`, { phones }),
+      api.post<{ group: Group; failed: NotAdded[] }>(`${groupPath(id)}/people`, { phones }, WITH_PEOPLE),
     onSuccess: ({ group, failed }, { id, phones }) => {
       client.setQueryData(keys.group(id), group);
       void refreshConversations(client, id);
@@ -158,9 +162,13 @@ export function useAddPeople() {
         );
       else toast.success(phones.length === 1 ? 'Pessoa adicionada.' : 'Pessoas adicionadas.');
     },
-    onError: (error) => void toast.error(error),
+    onError: (error) => void toast.error(unconfirmed(error)),
   });
 }
 
-export const createGroup = (body: { connectionId: string; subject: string; phones: string[] }) =>
-  api.post<ConversationDetail>('/whatsapp/groups', body);
+/** `key` identifica o pedido: o mesmo, repetido depois de uma resposta perdida, devolve o grupo já criado. */
+export const createGroup = (body: { connectionId: string; subject: string; phones: string[] }, key: string) =>
+  api.post<ConversationDetail>('/whatsapp/groups', body, {
+    ...WITH_PEOPLE,
+    headers: { 'Idempotency-Key': key },
+  });

@@ -3,11 +3,13 @@
 namespace App\Modules\WhatsApp\Qr;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\AppError;
 use App\Core\Errors\Errors;
 use App\Core\Services\AuditService;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\StorageService;
+use App\Core\Support\RequestIntent;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppGroup;
@@ -15,6 +17,7 @@ use App\Models\WhatsAppMessage;
 use App\Modules\WhatsApp\Numbers;
 use App\Modules\WhatsApp\WhatsAppAccess;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -30,6 +33,11 @@ class GroupsService
     private const FRESH_MINUTES = 10;
 
     private const PHOTO_SIDE = 640;
+
+    /** Recibo do pedido que já criou o grupo. */
+    private const CREATED = 'whatsapp.group.create';
+
+    private const UNCONFIRMED = 'O WhatsApp não confirmou a criação do grupo. Confira no celular antes de criar outro.';
 
     private const SETTINGS = [
         'infoAdminsOnly' => 'info-admin-only', 'messagesAdminsOnly' => 'messages-admin-only', 'membersCanAdd' => 'member-add-mode',
@@ -202,8 +210,14 @@ class GroupsService
 
     // ---------------------------------------------------------------- pessoas
 
-    /** @param array{connectionId: string, subject: string, phones: list<string>} $b @return string id da conversa */
-    public function create(array $b): string
+    /**
+     * `$key` identifica o pedido (cabeçalho Idempotency-Key): repetido depois de uma resposta perdida, devolve o grupo já criado.
+     * Sem ela (aplicativos antigos), cada chamada cria um.
+     *
+     * @param  array{connectionId: string, subject: string, phones: list<string>}  $b
+     * @return string id da conversa
+     */
+    public function create(array $b, ?string $key = null): string
     {
         $c = $this->access->connection($b['connectionId']);
         if ($c->mode !== 'QR') {
@@ -212,6 +226,30 @@ class GroupsService
         if (! $c->groupsEnabled) {
             throw Errors::rule('WHATSAPP_GROUPS_OFF', 'Os grupos estão desligados neste número. Um administrador pode ligá-los em Configurações › Integrações › WhatsApp.');
         }
+        if ($key === null || $key === '') {
+            return $this->createOn($c, $b);
+        }
+        // Uma criação por vez para o mesmo pedido: a repetição que chega no meio dela não cria outro grupo.
+        $id = Cache::lock('whatsapp:qr:group:'.Ctx::tenantId().':'.hash('sha256', Ctx::userId().':'.$key), 300)->get(function () use ($c, $b, $key) {
+            $done = Db::tx(static fn () => RequestIntent::find($key, self::CREATED, $b));
+            if ($done) {
+                return $done['ids'][0];
+            }
+            $id = $this->createOn($c, $b);
+            Db::tx(static fn () => RequestIntent::accept($key, self::CREATED, $b, static fn () => [$id]));
+
+            return $id;
+        });
+        if (! $id) {
+            throw Errors::conflict('WHATSAPP_GROUP_IN_PROGRESS', 'O grupo já está sendo criado. Aguarde alguns segundos e tente de novo.');
+        }
+
+        return $id;
+    }
+
+    /** @param array{connectionId: string, subject: string, phones: list<string>} $b @return string id da conversa */
+    private function createOn(WhatsAppConnection $c, array $b): string
+    {
         // Criar grupos em série é sinal de disparo.
         $this->rate->hit('whatsapp:group:create:'.$c->id, 10, 3600);
         $row = $this->call($c, function (WahaClient $client) use ($c, $b) {
@@ -221,7 +259,7 @@ class GroupsService
             }
 
             return $this->groups->store($c, $client->createGroup($b['subject'], array_values($ids)));
-        }) ?? throw Errors::rule('WHATSAPP_QR_FAILED', 'O WhatsApp não confirmou a criação do grupo. Confira no celular antes de criar outro.');
+        }) ?? throw Errors::rule('WHATSAPP_QR_FAILED', self::UNCONFIRMED);
         // A pessoa que criou abre o grupo no topo da lista.
         $row->update(['assignedToId' => $row->assignedToId ?? Ctx::userId(), 'lastMessageAt' => Carbon::now()]);
         $this->done('create', $row, $c, ['subject' => $b['subject'], 'people' => count($b['phones'])]);
@@ -435,6 +473,8 @@ class GroupsService
             }
             throw Errors::rule('WHATSAPP_QR_FAILED', match (true) {
                 $e->restriction !== null => 'O WhatsApp restringiu este número por um tempo e não aceitou a mudança. Espere o prazo, sem reconectar o número.',
+                // Só a criação fica em dúvida: as outras mudanças, repetidas, dão no mesmo.
+                $e->unconfirmed => self::UNCONFIRMED,
                 $e->sessionDown => 'O número está sem conexão com o WhatsApp. Nada mudou no grupo.',
                 $e->overLimit => 'O WhatsApp pediu para esperar um pouco antes de outra mudança. Tente de novo em alguns minutos.',
                 preg_match('/\b(401|403)\b|not-authorized|forbidden/i', $e->getMessage()) === 1 => 'O WhatsApp não autorizou a mudança. Confira se o número do escritório é administrador do grupo.',

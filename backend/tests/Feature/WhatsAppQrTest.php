@@ -20,9 +20,11 @@ use App\Modules\WhatsApp\Qr\QrPlatform;
 use App\Modules\WhatsApp\Qr\QrSender;
 use App\Modules\WhatsApp\SendService;
 use App\Modules\WhatsApp\WebhookService;
+use Closure;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -56,7 +58,7 @@ class WhatsAppQrTest extends TestCase
             $this->calls[] = [$call, (array) $r->data()];
             foreach ($this->waha + ['GET /api/sessions/[^/]+$' => Http::response(['message' => 'Session not found'], 404), 'GET .*/new-message-id$' => ['id' => 'NOVO'.count($this->calls)]] as $pattern => $answer) {
                 if (preg_match('#^'.$pattern.'#', $call)) {
-                    return is_array($answer) ? Http::response($answer) : $answer;
+                    return is_array($answer) ? Http::response($answer) : ($answer instanceof Closure ? $answer($r) : $answer);
                 }
             }
 
@@ -392,6 +394,54 @@ class WhatsAppQrTest extends TestCase
         $this->waha = ['GET /api/[^/]+/groups/[^/]+$' => $this->family(['Participants' => array_slice($members, 1)])];
         Ctx::runAsTenant($c->tenantId, fn () => app(QrGroups::class)->store($c, $this->family(['Participants' => array_slice($members, 1)])));
         $this->assertSame('WHATSAPP_GROUP_LEFT', $send()->assertStatus(422)->json('error.code'));
+    }
+
+    /** @return array{connectionId: string, subject: string, phones: list<string>} */
+    private static function newGroup(WhatsAppConnection $c, string $subject = 'Família Silva'): array
+    {
+        return ['connectionId' => $c->id, 'subject' => $subject, 'phones' => ['(11) 98765-4321']];
+    }
+
+    public function test_criar_grupo_repetido_devolve_o_que_ja_foi_criado(): void
+    {
+        $t = $this->office();
+        [$c] = $this->paired($t, 30, ['groups' => true]);
+        $key = ['Idempotency-Key' => (string) Str::uuid()];
+        $during = null;
+        $this->waha = ['GET /api/contacts/check-exists' => ['numberExists' => true, 'chatId' => self::CLIENT.'@c.us'], 'POST /api/[^/]+/groups$' => function () use ($t, $c, $key, &$during) {
+            // A repetição chega enquanto o WhatsApp ainda cria o grupo.
+            if ($this->called('POST /api/[^/]+/groups$') === 1) {
+                $during = $t['client']->post('/whatsapp/groups', self::newGroup($c), $key);
+            }
+
+            return Http::response($this->family());
+        }];
+        $id = $t['client']->post('/whatsapp/groups', self::newGroup($c), $key)->assertOk()->json('id');
+        $this->assertSame([409, 'WHATSAPP_GROUP_IN_PROGRESS'], [$during?->status(), $during?->json('error.code')]);
+        $t['client']->post('/whatsapp/groups', self::newGroup($c), $key)->assertOk()->assertJsonPath('id', $id);
+        $this->assertSame(1, $this->called('POST /api/[^/]+/groups$'));
+
+        // A mesma chave com outros dados é recusada; outro pedido, ou um aplicativo antigo sem a chave, cria o seu.
+        $t['client']->post('/whatsapp/groups', self::newGroup($c, 'Obra'), $key)->assertStatus(409)->assertJsonPath('error.code', 'REQUEST_INTENT_CONFLICT');
+        $t['client']->post('/whatsapp/groups', self::newGroup($c), ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        $t['client']->post('/whatsapp/groups', self::newGroup($c))->assertOk();
+        $this->assertSame(3, $this->called('POST /api/[^/]+/groups$'));
+    }
+
+    public function test_grupo_sem_resposta_do_whatsapp_pede_para_conferir_antes_de_criar_outro(): void
+    {
+        $t = $this->office();
+        [$c] = $this->paired($t, 30, ['groups' => true]);
+        $refusal = function (mixed $answer) use ($t, $c): string {
+            $this->waha = ['GET /api/contacts/check-exists' => ['numberExists' => true, 'chatId' => self::CLIENT.'@c.us'], 'POST /api/[^/]+/groups$' => $answer];
+
+            return $t['client']->post('/whatsapp/groups', self::newGroup($c))->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_QR_FAILED')->json('error.message');
+        };
+        $check = 'O WhatsApp não confirmou a criação do grupo. Confira no celular antes de criar outro.';
+        $this->assertSame($check, $refusal(Http::response(['error' => 'timeout'], 504)));
+        $this->assertSame($check, $refusal(Http::failedConnection('cURL error 28: Operation timed out after 40001 milliseconds with 0 bytes received')));
+        // Conexão que nem abriu: nada foi criado, e tentar de novo não faz outro.
+        $this->assertSame('O WhatsApp não aceitou a mudança agora. Tente de novo em instantes.', $refusal(Http::failedConnection('cURL error 7: Failed to connect to waha port 3000')));
     }
 
     public function test_adicionar_ao_grupo_conta_quem_nao_pode_entrar(): void

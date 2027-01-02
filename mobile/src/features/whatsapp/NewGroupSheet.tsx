@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { randomUUID } from 'expo-crypto';
+import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
@@ -7,7 +8,7 @@ import { SelectField } from '@/components/Select';
 import { Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
-import { ApiError } from '@/lib/errors';
+import { ApiError, unconfirmed } from '@/lib/errors';
 import { space } from '@/theme';
 import { keys } from './api';
 import { createGroup, hasGroups, SUBJECT_MAX } from './groups';
@@ -56,14 +57,21 @@ export function NewGroupSheet({
     }
   }
   const connectionId = (usable.find(({ id }) => id === (number ?? preferred)) ?? usable[0])?.id;
+  const intent = useRef({ payload: '', key: '' });
   const create = useMutation({
-    mutationFn: () =>
-      createGroup({
+    mutationFn: () => {
+      const body = {
         connectionId: connectionId!,
         subject: subject.trim(),
         phones: choice.people.map(({ phone }) => phone),
-      }),
+      };
+      // A chave só muda com os dados. Um servidor anterior não a conhece: por isso o aviso pede para conferir a lista.
+      const payload = JSON.stringify(body);
+      if (intent.current.payload !== payload) intent.current = { payload, key: randomUUID() };
+      return createGroup(body, intent.current.key);
+    },
     onSuccess: (conversation) => {
+      intent.current = { payload: '', key: '' };
       client.setQueryData(keys.detail(conversation.id), conversation);
       void client.invalidateQueries({ queryKey: keys.lists });
       onClose();
@@ -72,7 +80,7 @@ export function NewGroupSheet({
     onError: (failure) => {
       const fields = failure instanceof ApiError ? failure.fieldErrors : {};
       setErrors(fields);
-      toast.error(fields.phones ?? fields.connectionId ?? failure);
+      toast.error(fields.phones ?? fields.connectionId ?? unconfirmed(failure));
     },
   });
   const count = choice.people.length;
