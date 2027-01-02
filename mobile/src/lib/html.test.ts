@@ -40,6 +40,13 @@ describe('leitura do HTML', () => {
     );
   });
 
+  test('a lista numerada guarda o número em que começa', () => {
+    expect(element('<ol start="3"><li>a</li></ol>').start).toBe(3);
+    for (const start of ['1', '-1', '2x', '1.5', '', '1234567890'])
+      expect(element(`<ol start="${start}"><li>a</li></ol>`).start).toBeUndefined();
+    expect(element('<ul start="3"><li>a</li></ul>').start).toBeUndefined();
+  });
+
   test('tabela perde só as divisões internas', () => {
     expect(
       shape('<table><thead><tr><th>A</th></tr></thead>\n<tbody><tr><td>1</td></tr></tbody></table>'),
@@ -203,7 +210,7 @@ describe('leitura do HTML', () => {
 
   test('entradas embaralhadas nunca quebram', () => {
     const parts =
-      '<p>|</p>|<b>|</b>|<ul>|<li>|</li>|</ul>|<ol>|</ol>|<table>|<tr>|<td rowspan=3>|</td>|</table>|<br>|<h2>|</h1>|<a href="https://a.b">|</a>|<blockquote>|</blockquote>|<|>|"|&|&amp;|&#x1F600;|texto| |\n|- |1. |<!--|-->|<pre>|<script>|</script>|<span style="color:#fff">|</span>'.split(
+      '<p>|</p>|<b>|</b>|<ul>|<li>|</li>|</ul>|<ol>|<ol start="2">|</ol>|<table>|<tr>|<td rowspan=3>|</td>|</table>|<br>|<h2>|</h1>|<a href="https://a.b">|</a>|<blockquote>|</blockquote>|<|>|"|&|&amp;|&#x1F600;|texto| |\n|- |1. |<!--|-->|<pre>|<script>|</script>|<span style="color:#fff">|</span>'.split(
         '|',
       );
     let seed = 7;
@@ -352,6 +359,7 @@ describe('edição como texto simples', () => {
     '<ol><li><p>a</p></li></ol><ol><li><p>b</p></li></ol>',
     '<ul><li><p>- a</p></li><li><p>1. b</p></li><li><p></p></li></ul>',
     '<p>- não é lista</p><p>1. nem aqui</p><ol><li><p>a</p></li></ol><p>2. continua texto</p>',
+    '<ol start="2"><li><p>a</p></li><li><p>b</p></li></ol><p>4. texto</p><ol start="2024"><li><p>c</p></li></ol>',
     '<p>a &lt;b&gt; &amp;amp; "aspas" \u00a0 😀</p>',
     '<p>\u00a0</p><p>x</p>',
   ];
@@ -446,6 +454,16 @@ describe('edição como texto simples', () => {
     expect(edit(html, (text) => text.slice(2))).toBe('<p>a</p>');
     expect(edit('<p>- a</p>', () => 'a')).toBe('<p>a</p>');
     expect(edit(html, () => '')).toBe('');
+  });
+
+  test('a lista que começa em outro número continua dele; o número digitado aqui é texto', () => {
+    const html = '<ol start="3"><li><p>a</p></li><li><p>b</p></li></ol>';
+    expect(htmlToEditable(html).text).toBe('3. a\n4. b');
+    expect(edit(html, (text) => `${text}\n5. c`)).toBe(
+      '<ol start="3"><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ol>',
+    );
+    expect(edit(html, (text) => text.slice(5))).toBe('<ol start="4"><li><p>b</p></li></ol>');
+    expect(edit('<p>a</p>', () => '3. Dos pedidos')).toBe('<p>3. Dos pedidos</p>');
   });
 
   test('emojis não se partem entre trechos', () => {

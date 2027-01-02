@@ -87,6 +87,7 @@ it('converte o texto formatado que foi colado', () => {
   expect(fromHtml('<p><b>RG</b> e <span style="font-style:italic">CPF</span></p>')).toBe('*RG* e _CPF_');
   expect(fromHtml('<ul><li>RG</li><li><b>CPF</b></li></ul>')).toBe('- RG\n- *CPF*');
   expect(fromHtml('<ol><li>RG</li><li>CPF</li></ol>')).toBe('1. RG\n2. CPF');
+  expect(fromHtml('<ol start="3"><li>RG</li><li>CPF</li></ol>')).toBe('3. RG\n4. CPF');
   // Sem formatação, no meio de uma palavra ou em tabela, vale o texto simples.
   const table = document.createElement('table');
   table.insertRow().insertCell().innerHTML = '<b>a</b>';

@@ -12,13 +12,13 @@ final class Sanitize
 {
     private const ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'span', 'mark', 'ul', 'ol', 'li', 'a', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'hr', 'div'];
 
-    private const ALLOWED_ATTRIBUTES = ['a' => ['href', 'target', 'rel'], 'span' => ['style'], 'mark' => ['style', 'data-color'], 'p' => ['style'], 'h2' => ['style'], 'h1' => ['style'], 'div' => ['style'], 'td' => ['colspan', 'rowspan'], 'th' => ['colspan', 'rowspan']];
+    private const ALLOWED_ATTRIBUTES = ['a' => ['href', 'target', 'rel'], 'span' => ['style'], 'mark' => ['style', 'data-color'], 'p' => ['style'], 'h2' => ['style'], 'h1' => ['style'], 'div' => ['style'], 'ol' => ['start'], 'td' => ['colspan', 'rowspan'], 'th' => ['colspan', 'rowspan']];
 
     private const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'noscript'];
 
     private const SELF_CLOSING = ['img', 'br', 'hr', 'area', 'base', 'basefont', 'input', 'link', 'meta'];
 
-    private const ALLOWED_SCHEMES = ['http', 'https', 'mailto'];
+    private const ALLOWED_SCHEMES = ['http', 'https', 'mailto', 'tel'];
 
     public static function cleanHtml(?string $html): string
     {
@@ -94,6 +94,9 @@ final class Sanitize
                 continue;
             }
             if ($name === 'href' && ($value === '' || self::naughtyHref($value))) {
+                continue;
+            }
+            if ($name === 'start' && ! preg_match('/^\d{1,9}$/D', $value)) {
                 continue;
             }
             if ($name === 'style') {

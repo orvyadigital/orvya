@@ -68,6 +68,15 @@ test('títulos, alinhamento, citação e listas', async () => {
   expect(screen.getByText('outro')).toBeTruthy();
 });
 
+test('a lista numerada continua do número em que começa, inteira ou cortada', async () => {
+  const html = '<ol start="7"><li><p>a</p></li><li><p>b</p></li></ol>';
+  await render(<RichTextView html={html} />);
+  expect(screen.getByText('7.')).toBeTruthy();
+  expect(screen.getByText('8.')).toBeTruthy();
+  await screen.rerender(<RichTextView html={html} numberOfLines={2} />);
+  expect(screen.root!.children[0]).toHaveTextContent('7. a\n8. b', { normalizer: (value) => value });
+});
+
 test('tabela larga rola para o lado e a estreita ocupa a largura', async () => {
   const table = (cells: number) =>
     `<table><tr>${'<th>x</th>'.repeat(cells)}</tr><tr><td colspan="${cells}">fim</td></tr></table>`;

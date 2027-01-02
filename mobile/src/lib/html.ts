@@ -55,6 +55,8 @@ export interface HtmlElement {
   href?: string;
   colSpan?: number;
   rowSpan?: number;
+  /** Número do primeiro item, na lista numerada que não começa no 1. */
+  start?: number;
 }
 
 export type HtmlNode = HtmlText | HtmlElement;
@@ -213,6 +215,8 @@ function applyAttributes(node: HtmlElement, source: string) {
     if (span('colspan') > 1) node.colSpan = span('colspan');
     if (span('rowspan') > 1) node.rowSpan = span('rowspan');
   }
+  const first = node.tag === 'ol' ? (values.get('start') ?? '') : '';
+  if (/^\d{1,9}$/.test(first) && Number(first) !== 1) node.start = Number(first);
   for (const declaration of (values.get('style') ?? '').split(';')) {
     const colon = declaration.indexOf(':');
     if (colon < 0) continue;
@@ -416,7 +420,8 @@ export interface TableCell {
 
 export type HtmlBlock =
   | TextBlock
-  | { kind: 'list'; ordered: boolean; items: HtmlBlock[][] }
+  /** `start` é o número do primeiro item; sem número (`ordered` falso), é 1. */
+  | { kind: 'list'; ordered: boolean; start: number; items: HtmlBlock[][] }
   | { kind: 'quote'; blocks: HtmlBlock[] }
   | { kind: 'table'; columns: number; rows: TableCell[][] }
   | { kind: 'rule' };
@@ -588,13 +593,14 @@ function collectBlocks(nodes: HtmlNode[], context: Context): HtmlBlock[] {
         const items = (node.children as HtmlElement[]).map((item) =>
           collectBlocks(item.children, { ...within, tag: 'div' }),
         );
-        if (items.length) blocks.push({ kind: 'list', ordered: tag === 'ol', items });
+        if (items.length)
+          blocks.push({ kind: 'list', ordered: tag === 'ol', start: node.start ?? 1, items });
       } else if (tag === 'li') {
         // Item fora de lista: o navegador mostra com marcador do mesmo jeito.
         const item = collectBlocks(node.children, { ...within, tag: 'div' });
         const last = blocks[blocks.length - 1];
         if (last && last === looseItems && last.kind === 'list') last.items.push(item);
-        else blocks.push((looseItems = { kind: 'list', ordered: false, items: [item] }));
+        else blocks.push((looseItems = { kind: 'list', ordered: false, start: 1, items: [item] }));
       } else if (tag === 'blockquote') {
         const quoted = collectBlocks(node.children, { ...within, tag: 'div' });
         if (quoted.length) blocks.push({ kind: 'quote', blocks: quoted });
@@ -668,11 +674,11 @@ export function isEmptyHtml(html: Html): boolean {
  *
  * 1. Cada linha é um parágrafo, como a tecla Enter no editor do web; linha vazia é um parágrafo vazio (`<p></p>`).
  * 2. Linha iniciada por "- " (ou "* ", "• ") é item de lista. "1. " (ou "1) ") começa uma lista numerada, que só segue
- *    com o número seguinte na linha de baixo: em "3. Dos pedidos" o número continua sendo texto, porque o servidor não
- *    guarda o número inicial e a lista voltaria a contar do 1.
+ *    com o número seguinte na linha de baixo: quem escreve "3. Dos pedidos" aqui quer o texto, e não uma lista. A que veio
+ *    do web começando em outro número continua dele.
  * 3. O que não aparece no campo fica em `marks`, uma anotação por caractere que acompanha as alterações: negrito, itálico
- *    e sublinhado; quebras que eram `<br>`; e parágrafos que já começavam com "- " ou "1. " sem ser lista. O texto novo
- *    só ganha a formatação quando entra no meio de um trecho formatado ou no lugar de um.
+ *    e sublinhado; quebras que eram `<br>`; parágrafos que já começavam com "- " ou "1. " sem ser lista; e listas que não
+ *    começam no 1. O texto novo só ganha a formatação quando entra no meio de um trecho formatado ou no lugar de um.
  * 4. A saída é byte a byte o que o servidor grava para o mesmo texto do editor do web (`<br />`, itens com `<p>`), então
  *    um texto que não mudou volta igual. Sem nenhum texto, a saída é vazia, como no web.
  * 5. O resto (cores, títulos, alinhamento, links, listas dentro de listas, tabelas...) não cabe aqui: `lossy` avisa.
@@ -691,9 +697,11 @@ const FORMAT = BOLD | ITALIC | UNDERLINE;
 const BREAK = 8;
 /** Começo de parágrafo que parece marcador de lista, mas é texto. */
 const LITERAL = 16;
+/** Marcador de uma lista numerada que não começa no 1. */
+const NUMBERED = 32;
 
-const MARKER = /^(?:[-*•]|(\d{1,3})[.)])[ \t\u00a0]/;
-const MARKER_LENGTH = 5;
+const MARKER = /^(?:[-*•]|(\d{1,10})[.)])[ \t\u00a0]/;
+const MARKER_LENGTH = 12;
 
 const SIMPLE_TAGS = new Set<HtmlTag>(['p', 'div', 'br', 'strong', 'em', 'u', 'span', 'ul', 'ol', 'li']);
 
@@ -717,13 +725,13 @@ export function htmlToEditable(html: Html): EditableText & { lossy: boolean } {
     text += part;
     for (const unit of part.split('')) marks.push(unit === '\n' ? mark | BREAK : mark);
   };
-  const line = (runs: TextRun[], marker = '') => {
+  const line = (runs: TextRun[], marker = '', mark = 0) => {
     if (started) {
       text += '\n';
       marks.push(0);
     }
     started = true;
-    append(marker, 0);
+    append(marker, mark);
     const start = marks.length;
     for (const run of runs)
       append(run.text, (run.bold ? BOLD : 0) | (run.italic ? ITALIC : 0) | (run.underline ? UNDERLINE : 0));
@@ -735,9 +743,10 @@ export function htmlToEditable(html: Html): EditableText & { lossy: boolean } {
     if (block.kind === 'text') line(block.runs);
     else if (block.kind === 'list')
       block.items.forEach((item, index) => {
-        const marker = block.ordered ? `${index + 1}. ` : '- ';
+        const marker = block.ordered ? `${block.start + index}. ` : '- ';
         const [first, ...others] = item;
-        if (!first || first.kind === 'text') line(first?.runs ?? [], marker);
+        if (!first || first.kind === 'text')
+          line(first?.runs ?? [], marker, block.start === 1 ? 0 : NUMBERED);
         else others.unshift(first);
         if (others.length) lossy = true;
         others.forEach(write);
@@ -826,22 +835,25 @@ export function editableToHtml(editable: EditableText): string {
   let list: 'ul' | 'ol' | null = null;
   let count = 0;
   let empty = true;
-  const switchTo = (next: typeof list) => {
+  const switchTo = (next: typeof list, first = 1) => {
     if (list) html += `</${list}>`;
-    if (next) html += `<${next}>`;
+    if (next) html += first === 1 ? `<${next}>` : `<${next} start="${first}">`;
     list = next;
-    count = 0;
+    count = first - 1;
   };
   for (let start = 0; start <= text.length;) {
     let end = start;
     while (end < text.length && (text[end] !== '\n' || marks[end] & BREAK)) end++;
     const marker = MARKER.exec(text.slice(start, Math.min(end, start + MARKER_LENGTH)));
     let content = start;
-    if (marker && !marks.subarray(start, start + marker[0].length).some((mark) => mark & LITERAL)) {
+    const own = marker
+      ? marks.subarray(start, start + marker[0].length).reduce((all, mark) => all | mark, 0)
+      : 0;
+    if (marker && !(own & LITERAL)) {
       const number = marker[1] === undefined ? null : Number(marker[1]);
       const continues = number === null ? list === 'ul' : list === 'ol' && number === count + 1;
-      if (continues || number === null || number === 1) {
-        if (!continues) switchTo(number === null ? 'ul' : 'ol');
+      if (continues || number === null || number === 1 || own & NUMBERED) {
+        if (!continues) switchTo(number === null ? 'ul' : 'ol', number ?? 1);
         content += marker[0].length;
         count++;
       }

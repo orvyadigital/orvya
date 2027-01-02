@@ -20,6 +20,15 @@ it('o resto do item mantém o recuo, sem repetir o marcador', () => {
   ]);
 });
 
+it('a lista que continua depois de outro texto mantém a numeração', () => {
+  expect(lines('<ol><li><p>Um</p></li></ol><blockquote><p>Citação</p></blockquote><ol start="2"><li><p>Dois</p></li><li><p>Três</p></li></ol>')).toEqual([
+    'li: 1. Um',
+    'blockquote: Citação',
+    'li: 2. Dois',
+    'li: 3. Três',
+  ]);
+});
+
 it('o item vazio guarda a sua linha, e o que começa por um título leva o marcador nele', () => {
   expect(lines('<ol><li><p></p></li><li><h2>Título</h2><p>Texto</p></li></ol>')).toEqual(['li: 1. ', 'h2: 2. Título', 'li: Texto']);
 });

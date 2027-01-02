@@ -93,7 +93,7 @@ export function fromHtml(html: string): string | null {
       rich = true;
     }
     const inner = stylesOf(node, styles);
-    let item = 0;
+    let item = node instanceof HTMLOListElement ? node.start - 1 : 0;
     node.childNodes.forEach((child) => {
       const next = child.nodeName !== 'LI' ? '' : node.tagName === 'OL' ? `${++item}. ` : '- ';
       walk(child, inner, next);

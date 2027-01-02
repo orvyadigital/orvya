@@ -207,7 +207,7 @@ function Block({ block, base, top, ...shared }: Shared & { block: HtmlBlock; bas
                 accessible={block.ordered}
                 style={[styles.marker, runStyle({ text: '' }, base)]}
               >
-                {block.ordered ? `${index + 1}.` : '•'}
+                {block.ordered ? `${block.start + index}.` : '•'}
               </Text>
               <View style={styles.itemContent}>
                 <Blocks blocks={item} base={base} gapBetween={itemGap} {...shared} />
@@ -275,7 +275,7 @@ function compactRuns(blocks: HtmlBlock[]): TextRun[][] {
         return block.items.flatMap((item, index) => {
           const [first = [], ...others] = compactRuns(item);
           return first.length
-            ? [[{ text: block.ordered ? `${index + 1}. ` : '• ' }, ...first], ...others]
+            ? [[{ text: block.ordered ? `${block.start + index}. ` : '• ' }, ...first], ...others]
             : [];
         });
       case 'quote':

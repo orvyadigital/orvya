@@ -37,6 +37,9 @@ const BLOCK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'tr']);
 
 const alignOf = (attrs: string) => /text-align:\s*(left|center|right|justify)/i.exec(attrs)?.[1]?.toLowerCase() as Block['align'];
 
+/** Número do primeiro item da lista numerada (`<ol start="2">`). */
+const startOf = (attrs: string) => Number(/\sstart=["']?(\d{1,9})/i.exec(attrs)?.[1] ?? 1);
+
 /** Converte HTML simples em blocos com trechos formatados. */
 export function htmlToBlocks(html: string): Block[] {
   const blocks: Block[] = [];
@@ -87,7 +90,7 @@ export function htmlToBlocks(html: string): Block[] {
     } else if (tag === 'ul' || tag === 'ol') {
       flush();
       if (closing) lists.pop();
-      else lists.push({ ordered: tag === 'ol', n: 0 });
+      else lists.push({ ordered: tag === 'ol', n: startOf(attrs) - 1 });
     } else if (tag === 'td' || tag === 'th') {
       if (!closing) {
         if (cellIndex > 0) ensure().runs.push({ text: '  |  ' });
