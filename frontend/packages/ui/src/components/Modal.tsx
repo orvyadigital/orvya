@@ -487,6 +487,7 @@ export function FormModal({
         id={formId}
         ref={form}
         noValidate
+        data-form-modal=""
         className="flex flex-col gap-4"
         onChangeCapture={changed}
         onInputCapture={changed}

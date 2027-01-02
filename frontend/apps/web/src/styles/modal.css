@@ -1,0 +1,131 @@
+/*
+ * Modais e gavetas do app no layout da Intercom (02/01/2027, pedido do dono), nas cores do Orvya: painel com cantos de 8 px, título
+ * de 18 px em peso 600, X de 16 px sem fundo, campos brancos com borda fina, rótulos em peso 600 e rodapé separado por uma
+ * linha, com botões de 32 px em peso 600. O console, o portal e os visualizadores em tela cheia ficam como estão.
+ *
+ * Importado depois de app-rhea.css, com a mesma precedência dele; o foco e o hover dos campos são de field-focus.css.
+ */
+:root[data-shell='app'] {
+  --size-modal-w-sm: 440px;
+}
+
+:is(#app-rhea, :root[data-shell='app']) {
+  :is([data-slot='dialog-overlay'], [data-slot='drawer-overlay'], [data-slot='sheet-overlay']) {
+    background-color: color-mix(in srgb, black 30%, transparent);
+    backdrop-filter: none;
+  }
+  [data-slot='dialog-panel'][data-slot] {
+    border-radius: 0.5rem;
+    box-shadow:
+      0 0 0 1px var(--border),
+      0 16px 32px color-mix(in srgb, black 20%, transparent);
+  }
+
+  /* ---------- cabeçalho ---------- */
+  [data-slot='dialog-panel'] > [data-slot='dialog-header']:not(.sr-only) {
+    min-height: 3.5rem;
+    padding: 0.75rem 0.5rem 0.75rem 1rem;
+  }
+  :is([data-slot='dialog-panel'], [data-slot='drawer-content']) {
+    & :is([data-slot='dialog-title'], [data-slot='drawer-title']):not(.sr-only) {
+      font-size: 1.125rem;
+      font-weight: 600;
+      line-height: 1.5rem;
+
+      & .activity-title {
+        font-weight: inherit;
+      }
+    }
+    & [data-slot='modal-header-actions'] {
+      min-height: 2rem;
+      gap: 0.25rem;
+    }
+    &
+      :is([data-slot='dialog-header'], [data-slot='drawer-header'])
+      :is([data-icon-button], [data-size^='icon']) {
+      width: 2rem;
+      height: 2rem;
+
+      & :is(.app-icon, .app-icon > svg) {
+        --icon-size: 16px;
+        width: 16px;
+        height: 16px;
+      }
+    }
+    & [data-modal-close] {
+      color: var(--foreground);
+    }
+  }
+
+  /* ---------- corpo ---------- */
+  [data-slot='dialog-panel'] > [data-slot='modal-body']:not(.p-0) {
+    padding: 0.5rem 1rem 1.5rem;
+  }
+  [data-slot='dialog-panel'] [data-form-modal] {
+    row-gap: 1.5rem;
+  }
+  :is([data-slot='dialog-panel'], [data-slot='drawer-content']) {
+    & :is([data-slot='field-label'], [data-slot='label'][for]) {
+      font-weight: 600;
+    }
+    &
+      :is(
+        [data-field-frame],
+        [data-slot='input'],
+        [data-slot='input-group'],
+        [data-slot='native-select'],
+        [data-slot='select-trigger'],
+        [data-slot='textarea'],
+        [data-slot='rich-text-editor']
+      ):not([data-field-frame] *, [aria-invalid='true'], :has([aria-invalid='true'])) {
+      border-color: var(--border);
+      border-radius: 6px;
+      background-color: var(--background);
+    }
+  }
+
+  /* ---------- rodapé ---------- */
+  [data-slot='dialog-panel'] > [data-slot='dialog-footer'] {
+    padding: 1rem;
+    border-top: 1px solid var(--border);
+  }
+  :is(
+    [data-slot='dialog-panel'] > [data-slot='dialog-footer'],
+    [data-slot='drawer-content'] [data-slot='drawer-footer']
+  ) {
+    &,
+    & > div {
+      column-gap: 0.25rem;
+    }
+    & :is([data-slot='button'], .group\/button):not([data-size='inline'], [data-size^='icon']) {
+      font-weight: 600;
+
+      &:is(
+          [data-variant='outline'],
+          [data-variant='secondary'],
+          [data-variant='filter'],
+          [data-variant='cancel']
+        ):not([data-delete]) {
+        border-color: transparent;
+        background: var(--muted);
+        box-shadow: none;
+
+        &:is(:hover, [aria-expanded='true']):not(:disabled, [aria-disabled='true']) {
+          background: color-mix(in oklab, var(--muted), var(--foreground) 6%);
+        }
+      }
+    }
+  }
+
+  @media (min-width: 640px) {
+    [data-slot='dialog-panel'] > [data-slot='dialog-header']:not(.sr-only) {
+      padding-left: 1.5rem;
+    }
+    [data-slot='dialog-panel'] > [data-slot='modal-body']:not(.p-0) {
+      padding-inline: 1.5rem;
+    }
+    [data-slot='dialog-panel'] > [data-slot='dialog-footer'] {
+      padding-left: 1.5rem;
+    }
+  }
+}

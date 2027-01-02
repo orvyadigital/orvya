@@ -12,6 +12,7 @@ import './styles/listing.css';
 import './styles/rhea.css';
 import './styles/superadmin-rhea.css';
 import './styles/app-rhea.css';
+import './styles/modal.css';
 // O foco dos campos, por último: vence o desenho deles.
 import './styles/field-focus.css';
 import { installTransientScrollbars } from './lib/transientScrollbars';

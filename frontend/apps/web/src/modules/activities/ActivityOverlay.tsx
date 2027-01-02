@@ -278,7 +278,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
     if (a.type === 'RECORD')
       return (
         <>
-          <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 pt-0 pb-5 sm:px-6">
+          <div className="flex max-w-full min-w-0 flex-col gap-3 border-b border-border px-4 pt-2 pb-5 sm:px-6">
             <MetaList>
               <Meta label="Data">{dateBadge}</Meta>
               <Meta label="Responsável">
@@ -298,7 +298,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
     // Uma coluna (desde 29/11/2026): os dados em "Rótulo: valor", um por linha, depois as observações e os anexos.
     const matter = a.matter;
     return (
-      <div className="flex max-w-full min-w-0 flex-col gap-5 px-4 pt-0 pb-5 sm:px-6 [&>*]:max-w-full [&>*]:min-w-0">
+      <div className="flex max-w-full min-w-0 flex-col gap-5 px-4 pt-2 pb-6 sm:px-6 [&>*]:max-w-full [&>*]:min-w-0">
         <MetaList>
           {matter && (
             <Meta label="Processo">
@@ -417,7 +417,7 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
     const deleteButton = (
       <CircleIconButton
         label="Excluir"
-        className="justify-self-start self-center text-destructive! sm:mr-auto"
+        className="-ml-2 justify-self-start self-center text-destructive! sm:mr-auto"
         disabled={!p.canDelete}
         onClick={remove}
       >
@@ -506,8 +506,8 @@ export function ActivityPage({ id, onClose, inline }: { id: string; onClose: () 
   const label = a ? `${ACTIVITY_TYPE_LABEL[a.type]}: ${a.title}` : 'Atividade';
   // Ao lado do título, na janela e na página, com o mesmo desenho (31/12/2026, pedido do dono; antes, "Editar" no rodapé).
   const titleActions = a && (
-    // Os botões têm 32 px e a linha do título, 30: 1 px acima, ficam no centro dela.
-    <span className="-mt-px flex shrink-0 items-center gap-0.5">
+    // Os botões têm 32 px e a linha do título, 24 na janela e 30 na página: a margem os deixa no centro dela.
+    <span className={cn('flex shrink-0 items-center gap-0.5', inline ? '-mt-px' : '-my-1')}>
       {a.type !== 'RECORD' && <ActivityReminderButton activity={a} />}
       <CircleIconButton
         label="Editar"
