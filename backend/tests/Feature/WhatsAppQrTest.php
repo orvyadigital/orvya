@@ -18,6 +18,7 @@ use App\Modules\WhatsApp\Qr\QrGroups;
 use App\Modules\WhatsApp\Qr\QrHistory;
 use App\Modules\WhatsApp\Qr\QrPlatform;
 use App\Modules\WhatsApp\Qr\QrSender;
+use App\Modules\WhatsApp\SendService;
 use App\Modules\WhatsApp\WebhookService;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -449,6 +450,56 @@ class WhatsAppQrTest extends TestCase
         $this->step($c, 5);
         $this->assertSame(1, $this->called('POST /api/sendText'));
         $this->assertSame('UNCONFIRMED', WhatsAppMessage::admin()->where('id', $id)->value('status'));
+    }
+
+    public function test_falha_na_fila_traz_a_conversa_de_volta_e_avisa_quem_escreveu(): void
+    {
+        $t = $this->office();
+        $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        [$c, $s] = $this->paired($t);
+        $row = $this->chat($c, $s);
+        $alerts = static fn () => Alert::admin()->where('tenantId', $t['tenant']->id)->where('title', 'like', 'A mensagem para %')->orderBy('createdAt')->get();
+        // Envia e, com a mensagem ainda na fila, fecha ou adia, como "Enviar e fechar" e "Enviar e adiar".
+        $sendAnd = function (array $change, mixed $answer) use ($t, $c, $row): string {
+            $this->waha = ['POST /api/sendText$' => $answer];
+            $id = $this->write($t, $row, 'Até logo')->assertSuccessful()->assertJsonPath('status', 'SENDING')->json('id');
+            $t['client']->patch("/whatsapp/conversations/{$row->id}", $change)->assertOk();
+            $this->step($c, 3);
+
+            return WhatsAppMessage::admin()->where('id', $id)->value('status');
+        };
+
+        $this->assertSame('FAILED', $sendAnd(['status' => 'CLOSED'], Http::response(['message' => 'recusado'], 400)));
+        $this->assertSame('OPEN', $row->refresh()->status);
+        $this->assertSame([[$t['user']->id, '/app/crm/conversas/'.$row->id]], $alerts()->map(static fn ($a) => [$a->userId, $a->link])->all());
+
+        // Enquanto a pessoa não lê o aviso, outra falha na mesma conversa não cria mais um.
+        $this->assertSame('FAILED', $sendAnd(['status' => 'CLOSED'], Http::response(['message' => 'recusado'], 400)));
+        $this->assertSame('OPEN', $row->refresh()->status);
+        $this->assertCount(1, $alerts());
+
+        // Sem confirmação, a adiada também volta: é preciso conferir antes de mandar de novo.
+        $this->assertSame('UNCONFIRMED', $sendAnd(['snoozedUntil' => Carbon::now()->addDay()->toIso8601String()], Http::response(['error' => 'timeout'], 504)));
+        $this->assertNull($row->refresh()->snoozedUntil);
+        $this->assertSame(['A mensagem para Ana do WhatsApp no WhatsApp não saiu', 'A mensagem para Ana do WhatsApp no WhatsApp ficou sem confirmação'], $alerts()->pluck('title')->all());
+
+        $events = $t['client']->get("/whatsapp/conversations/{$row->id}/events")->assertOk()->json('items');
+        $this->assertSame([['CLOSED', null], ['REOPENED', 'UNSENT'], ['CLOSED', null], ['REOPENED', 'UNSENT'], ['SNOOZED', null], ['WOKE', 'UNSENT']], array_map(static fn ($e) => [$e['type'], $e['reason']], $events));
+        // Cada mensagem foi ao WhatsApp uma vez só.
+        $this->assertSame(3, $this->called('POST /api/sendText'));
+    }
+
+    public function test_mensagem_esquecida_na_fila_traz_a_conversa_de_volta(): void
+    {
+        $t = $this->office();
+        [$c, $s] = $this->paired($t);
+        $row = $this->chat($c, $s);
+        $id = $this->write($t, $row, 'Até logo')->assertSuccessful()->json('id');
+        $t['client']->patch("/whatsapp/conversations/{$row->id}", ['status' => 'CLOSED'])->assertOk();
+        WhatsAppMessage::admin()->where('id', $id)->update(['createdAt' => Carbon::now()->subMinutes(QrSender::MAX_WAIT_MINUTES + 1)]);
+        app(SendService::class)->expireStuck();
+        $this->assertSame(['FAILED', 'OPEN'], [WhatsAppMessage::admin()->where('id', $id)->value('status'), $row->refresh()->status]);
+        $this->assertSame([$t['user']->id], Alert::admin()->where('tenantId', $t['tenant']->id)->where('title', 'like', 'A mensagem para % não saiu')->pluck('userId')->all());
     }
 
     public function test_escreve_primeiro_no_endereco_que_o_whatsapp_informa(): void

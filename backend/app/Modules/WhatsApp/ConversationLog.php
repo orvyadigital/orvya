@@ -3,12 +3,15 @@
 namespace App\Modules\WhatsApp;
 
 use App\Core\Context\Ctx;
+use App\Core\Database\Db;
 use App\Core\Errors\Errors;
 use App\Core\Shared\Permissions;
+use App\Models\Alert;
 use App\Models\User;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppConversationEvent;
+use App\Models\WhatsAppMessage;
 use App\Modules\Alerts\AlertsService;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -46,16 +49,43 @@ class ConversationLog
         return WhatsAppConversationEvent::query()->create(['tenantId' => $c->tenantId, 'conversationId' => $c->id, 'userId' => $userId, 'type' => $type, 'payload' => $payload === [] ? null : $payload]);
     }
 
-    /** O cliente escreveu: a conversa fechada reabre, e a adiada volta às caixas antes da hora. @return array<string, mixed> o que gravar nela */
-    public static function reopen(WhatsAppConversation $c): array
+    /**
+     * O cliente escreveu (`MESSAGE`), ou uma mensagem do escritório não saiu (`UNSENT`): a conversa fechada reabre, e a adiada
+     * volta às caixas antes da hora.
+     *
+     * @return array<string, mixed> o que gravar nela
+     */
+    public static function reopen(WhatsAppConversation $c, string $reason = 'MESSAGE'): array
     {
         if ($c->status === 'CLOSED') {
-            self::add($c, self::REOPENED);
+            self::add($c, self::REOPENED, ['reason' => $reason]);
         } elseif ($c->snoozedUntil !== null) {
-            self::add($c, self::WOKE, ['reason' => 'MESSAGE']);
+            self::add($c, self::WOKE, ['reason' => $reason]);
         }
 
         return ['status' => 'OPEN', 'snoozedUntil' => null, 'snoozedById' => null];
+    }
+
+    /**
+     * A mensagem do escritório falhou, ou ficou sem confirmação, depois que a tela já tinha seguido em frente: a conversa fechada
+     * ou adiada volta às caixas, e quem escreveu recebe um aviso. Nada é enviado de novo: quem decide é a pessoa.
+     */
+    public function unsent(WhatsAppConnection $connection, string $messageId): void
+    {
+        $m = WhatsAppMessage::query()->where('id', $messageId)->where('origin', 'OFFICE')->whereIn('status', ['FAILED', 'UNCONFIRMED'])->first();
+        if (! $m) {
+            return;
+        }
+        $c = Db::tx(static function () use ($m) {
+            $row = WhatsAppConversation::query()->where('id', $m->conversationId)->lockForUpdate()->firstOrFail();
+            if ($row->status === 'CLOSED' || $row->snoozedUntil !== null) {
+                $row->update(self::reopen($row, 'UNSENT'));
+            }
+
+            return $row;
+        });
+        $author = array_values(array_intersect($this->access->userIds($connection), [$m->sentById]));
+        $this->notifyUnsent($c, $m, $author !== [] ? $author : $this->access->alertIds($connection, $c));
     }
 
     /** Os mais recentes, em ordem de leitura. @return array{items: list<array<string, mixed>>} */
@@ -148,6 +178,21 @@ class ConversationLog
             ]);
         } catch (Throwable $e) {
             Log::warning('[WhatsApp] Aviso de menção não criado: '.$e->getMessage());
+        }
+    }
+
+    /** Um aviso por conversa enquanto a pessoa não o lê, sem o texto da mensagem. @param list<string> $userIds */
+    private function notifyUnsent(WhatsAppConversation $c, WhatsAppMessage $m, array $userIds): void
+    {
+        $link = '/app/crm/conversas/'.$c->id;
+        $title = 'A mensagem para '.self::nameOf($c).' no WhatsApp '.($m->status === 'FAILED' ? 'não saiu' : 'ficou sem confirmação');
+        try {
+            $waiting = Alert::admin()->where('tenantId', $c->tenantId)->where('link', $link)->where('title', $title)->whereNull('readAt')->pluck('userId')->all();
+            $this->alerts->notify(array_values(array_diff($userIds, $waiting)), [
+                'tenantId' => $c->tenantId, 'category' => 'OTHER', 'title' => $title, 'body' => $m->errorText, 'link' => $link, 'prefKey' => 'whatsapp',
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('[WhatsApp] Aviso de mensagem não enviada não criado: '.$e->getMessage());
         }
     }
 

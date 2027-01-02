@@ -58,6 +58,11 @@ test('se a internet cai no meio do envio, tenta de novo com a mesma identificaç
   expect(second).toBe(first);
 });
 
+test('sem a confirmação do WhatsApp, a mensagem não conta como enviada', async () => {
+  post.mockResolvedValueOnce({ id: 'm1', status: 'UNCONFIRMED' } as never);
+  expect(await send(new QueryClient(), 'c7', text('Oi'))).toBe(false);
+});
+
 test('num grupo, envia quem foi marcado; sem ninguém, o campo nem vai', async () => {
   const client = new QueryClient();
   const mentions = [{ id: 'all', name: 'todos' }];

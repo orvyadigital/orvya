@@ -53,6 +53,8 @@ O ODSign usa o mesmo aplicativo e, por decisão do dono (28/12/2026), fica sem o
 
 A mensagem é gravada antes de falar com a Meta, com o `clientId` criado na tela: dois cliques não enviam duas. Sem resposta da Meta, fica `UNCONFIRMED` e **não é repetida sozinha**, porque o cliente pode tê-la recebido. Fora da janela de 24 horas, só modelo aprovado.
 
+**Falha depois do envio:** a mensagem pode falhar com a tela já em outra conversa: na fila do QR Code, ou quando a Meta a recusa mais tarde. A conversa fechada ou adiada volta às caixas, e quem escreveu recebe um aviso no sino, um por conversa até ser lido (`ConversationLog::unsent`).
+
 A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`, com ffmpeg).
 
 **Resposta:** em `replyTo`, `preview` é o texto pronto dos aplicativos instalados; `type`, `text`, `mediaName` e `mediaReady` montam na tela o ícone, a legenda e a miniatura da mensagem citada.
@@ -96,7 +98,7 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Cartão da conversa** (`ConversationList.tsx`, `.wa-card` em `whatsapp-inbox.css`): 64 px, com o avatar e duas linhas: o nome (com o número do escritório, quando a lista reúne mais de um) e a última mensagem ou nota. O da conversa aberta é branco, com contorno e sombra, e mostra fechar e "…"; nos outros, as ações vêm com o mouse, à esquerda da hora, e a caixa de marcação, no lugar do avatar. Precisar da equipe é um ícone de aviso na segunda linha, com as demais marcas.
 
-**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): os anexos em cartões acima dela, com a miniatura das imagens (`AttachedFiles.tsx`), e, no mesmo cartão, a mensagem que está sendo respondida (`Replying`, em `Quote.tsx`); o campo em cima e, embaixo, o + ("Adicionar") com os anexos, os botões que a pessoa fixou e o "…" ("Mais ações") com os comandos (Ctrl+K) e o resto (`Inserters.tsx`; o alfinete fixa e tira, e a escolha fica no navegador), a mensagem de voz e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
+**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): os anexos em cartões acima dela, com a miniatura das imagens (`AttachedFiles.tsx`), e, no mesmo cartão, a mensagem que está sendo respondida (`Replying`, em `Quote.tsx`); o campo em cima e, embaixo, o + ("Adicionar") com os anexos, os botões que a pessoa fixou e o "…" ("Mais ações") com os comandos (Ctrl+K) e o resto (`Inserters.tsx`; o alfinete fixa e tira, e a escolha fica no navegador), a mensagem de voz e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair; no QR Code, depois de ela entrar na fila do número. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
 
 **Enviar arquivos** (`AttachedFiles.tsx`): o que se anexa, cola ou arrasta para qualquer ponto da conversa espera o envio em cartões acima da caixa, um por arquivo, e continua lá ao trocar de conversa. Cada arquivo sai em uma mensagem. Com um só, o texto da caixa é a legenda; com mais de um, com áudio, com alguém marcado ou acima de 1.024 caracteres, o texto sai antes, em mensagem própria. O anexo de uma resposta rápida vai com o texto dela, antes dos demais.
 

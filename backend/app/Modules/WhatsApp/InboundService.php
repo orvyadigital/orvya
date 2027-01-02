@@ -368,6 +368,8 @@ class InboundService
         }
         if ($status === 'FAILED' && $message->status === 'FAILED' && $message->origin === 'AI') {
             app(ReplyAssistant::class)->undelivered($c, $message->conversationId);
+        } elseif ($message->status === 'FAILED' && $message->wasChanged('status')) {
+            app(ConversationLog::class)->unsent($c, $message->id);
         }
         if (! $quiet || $message->wasChanged('status')) {
             $this->access->changed($c, $message->conversationId);

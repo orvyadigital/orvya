@@ -63,11 +63,15 @@ export function eventText(e: ConversationEvent): string {
     case 'CLOSED':
       return who ? `${who} fechou a conversa` : 'A conversa foi fechada';
     case 'REOPENED':
-      return who ? `${who} reabriu a conversa` : 'A conversa reabriu com uma nova mensagem';
+      if (who) return `${who} reabriu a conversa`;
+      return e.reason === 'UNSENT'
+        ? 'A conversa reabriu porque um envio falhou ou ficou sem confirmação'
+        : 'A conversa reabriu com uma nova mensagem';
     case 'SNOOZED':
       return `${who ?? 'O escritório'} adiou a conversa${e.until ? ` para ${snoozeTime(e.until, new Date(e.at))}` : ''}`;
     case 'WOKE':
       if (who) return `${who} trouxe a conversa de volta`;
+      if (e.reason === 'UNSENT') return 'A conversa voltou porque um envio falhou ou ficou sem confirmação';
       return e.reason === 'MESSAGE'
         ? 'A conversa voltou com uma nova mensagem'
         : 'A conversa voltou do adiamento';

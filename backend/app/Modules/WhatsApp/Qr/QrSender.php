@@ -8,6 +8,7 @@ use App\Core\Services\StorageService;
 use App\Models\WhatsAppConnection;
 use App\Models\WhatsAppConversation;
 use App\Models\WhatsAppMessage;
+use App\Modules\WhatsApp\ConversationLog;
 use App\Modules\WhatsApp\MediaService;
 use App\Modules\WhatsApp\WhatsAppAccess;
 use Illuminate\Support\Carbon;
@@ -37,7 +38,7 @@ class QrSender
 
     private const TYPED = 'whatsapp:qr:typed:';
 
-    public function __construct(private QrConnection $sessions, private WhatsAppAccess $access, private StorageService $storage, private JobsService $jobs) {}
+    public function __construct(private QrConnection $sessions, private WhatsAppAccess $access, private StorageService $storage, private JobsService $jobs, private ConversationLog $log) {}
 
     /** Põe a fila do número para andar. Um pedido já marcado vale por todos. */
     public function queue(WhatsAppConnection $c, int $delayMs = 0): void
@@ -173,10 +174,13 @@ class QrSender
             WhatsAppMessage::query()->where('id', $m->id)->whereIn('status', ['SENDING', 'UNCONFIRMED'])->update(['status' => 'SENT', 'errorText' => null]);
         } catch (WahaException $e) {
             Log::warning("[WhatsApp] Mensagem {$m->id} não enviada: ".$e->getMessage());
-            WhatsAppMessage::query()->where('id', $m->id)->where('status', 'SENDING')
+            $unsent = WhatsAppMessage::query()->where('id', $m->id)->where('status', 'SENDING')
                 ->update(['status' => $e->unconfirmed ? 'UNCONFIRMED' : 'FAILED', 'errorCode' => $e->restriction, 'errorText' => $e->userMessage()] + ($id === '' ? ['wamid' => null] : []));
             if ($e->restriction !== null) {
                 $this->sessions->restrictedBy($c, $e->restriction);
+            }
+            if ($unsent) {
+                $this->log->unsent($c, $m->id);
             }
         }
         $this->access->changed($c, $conversation->id);
@@ -184,7 +188,9 @@ class QrSender
 
     private function failed(WhatsAppConnection $c, WhatsAppMessage $m, string $text): void
     {
-        WhatsAppMessage::query()->where('id', $m->id)->where('status', 'SENDING')->update(['status' => 'FAILED', 'errorText' => $text]);
+        if (WhatsAppMessage::query()->where('id', $m->id)->where('status', 'SENDING')->update(['status' => 'FAILED', 'errorText' => $text])) {
+            $this->log->unsent($c, $m->id);
+        }
         $this->access->changed($c, $m->conversationId);
     }
 

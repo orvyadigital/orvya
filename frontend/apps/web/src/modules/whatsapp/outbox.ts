@@ -87,7 +87,7 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
   }
 }
 
-/** Verdadeiro se a mensagem saiu. */
+/** Verdadeiro se a mensagem saiu ou entrou na fila do número, que avisa se falhar depois. Sem confirmação, não conta. */
 function run(qc: QueryClient, conversationId: string, key: string, item: Outgoing): Promise<boolean> {
   const task = (queues.get(key) ?? Promise.resolve()).then(async () => {
     // Descartada enquanto esperava a vez.
@@ -95,7 +95,7 @@ function run(qc: QueryClient, conversationId: string, key: string, item: Outgoin
     let sent = false;
     try {
       const message = await request(conversationId, item);
-      sent = message.status !== 'FAILED';
+      sent = message.status !== 'FAILED' && message.status !== 'UNCONFIRMED';
       if (sent && chatPrefs(qc.getQueryData<Me>(ME_KEY)?.preferences?.notificationPrefs).sendSound)
         playSent();
       putMessage(qc, conversationId, message);

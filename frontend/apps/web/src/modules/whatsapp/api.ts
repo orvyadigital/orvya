@@ -179,7 +179,8 @@ export interface ConversationEvent {
   mentions: Person[];
   to: Person | null;
   until: string | null;
-  reason: 'TIME' | 'MESSAGE' | null;
+  /** `UNSENT`: uma mensagem do escritório falhou ou ficou sem confirmação. */
+  reason: 'TIME' | 'MESSAGE' | 'UNSENT' | null;
   canDelete: boolean;
 }
 

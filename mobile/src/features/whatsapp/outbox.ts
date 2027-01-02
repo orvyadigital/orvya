@@ -113,7 +113,7 @@ const online = () =>
     });
   });
 
-/** Verdadeiro se a mensagem saiu. */
+/** Verdadeiro se a mensagem saiu ou entrou na fila do número, que avisa se falhar depois. Sem confirmação, não conta. */
 function run(client: QueryClient, conversationId: string, key: string, item: Outgoing): Promise<boolean> {
   const generation = session.generation();
   const task = (queues.get(key) ?? Promise.resolve()).then(async () => {
@@ -138,7 +138,7 @@ function run(client: QueryClient, conversationId: string, key: string, item: Out
     try {
       const message = await deliver();
       if (!message) return false;
-      sent = message.status !== 'FAILED';
+      sent = message.status !== 'FAILED' && message.status !== 'UNCONFIRMED';
       putMessage(client, conversationId, message);
       change(key, (list) => list.filter(({ clientId }) => clientId !== item.clientId));
     } catch (error) {

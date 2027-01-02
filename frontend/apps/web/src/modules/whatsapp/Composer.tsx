@@ -336,7 +336,8 @@ function Box({
     const sent = contentsOf(message.text.trim()).map((content, n) =>
       send(qc, id, content, n === 0 && replyTo ? quoteOf(replyTo) : null),
     );
-    // Só depois de sair: o envio reabre a conversa, e a que falhou não pode ficar escondida.
+    // Só depois de sair: o envio reabre a conversa, e a que falhou não pode ficar escondida. Se falhar na fila do número, o
+    // servidor traz a conversa de volta e avisa.
     if (next) void Promise.all(sent).then((all) => all.every(Boolean) && onSentThen?.(next));
     setWithFile(null);
     setDocuments([]);

@@ -157,6 +157,29 @@ class WhatsAppConversasTest extends TestCase
         $this->assertSame(1, $calls);
     }
 
+    public function test_recusa_que_chega_depois_reabre_a_conversa_e_avisa_quem_escreveu(): void
+    {
+        $t = $this->office();
+        $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $n = $this->number($t);
+        $c = $this->conversation($n);
+        $this->meta('wamid.recusada');
+        $close = static fn () => $t['client']->patch("/whatsapp/conversations/{$c->id}", ['status' => 'CLOSED'])->assertOk();
+        $refuse = fn (int $at) => $this->deliver($n, 'messages', ['statuses' => [['id' => 'wamid.recusada', 'status' => 'failed', 'timestamp' => (string) $at, 'errors' => [['code' => 131026]]]]]);
+        $alerts = static fn () => Alert::admin()->where('link', '/app/crm/conversas/'.$c->id)->where('title', 'like', 'A mensagem para % não saiu')->get()->map(static fn ($a) => [$a->userId, $a->body])->all();
+        $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-recusada', 'body' => 'Até logo'])->assertSuccessful()->assertJsonPath('status', 'SENT');
+        $close();
+        $refuse(time());
+        $this->assertSame('OPEN', $c->refresh()->status);
+        $this->assertSame([[$t['user']->id, 'Este número não recebe mensagens pelo WhatsApp. Confira se está certo.']], $alerts());
+
+        // A mesma recusa, repetida pela Meta, não reabre a conversa que a pessoa já resolveu.
+        $close();
+        $refuse(time() + 1);
+        $this->assertSame('CLOSED', $c->refresh()->status);
+        $this->assertCount(1, $alerts());
+    }
+
     public function test_acesso_por_numero_e_isolamento_entre_escritorios(): void
     {
         $t = $this->office();

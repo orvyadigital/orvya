@@ -135,6 +135,17 @@ it('Ctrl+Shift+Enter envia e, com a mensagem entregue, fecha a conversa', async 
   expect(sent()).toHaveLength(1);
 });
 
+it.each(['UNCONFIRMED', 'FAILED'])('com a mensagem em %s, a conversa não fecha', async (status) => {
+  const onSentThen = vi.fn();
+  const { box, type, sent, post } = await setup(false, undefined, onSentThen);
+  post.mockResolvedValueOnce({ id: 'm1', clientId: 'x', sentAt: '2026-12-28T12:00:00Z', status } as never);
+  type('Até logo');
+  fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, shiftKey: true });
+  await waitFor(() => expect(sent()).toHaveLength(1));
+  await act(async () => {});
+  expect(onSentThen).not.toHaveBeenCalled();
+});
+
 it('a barra abre a lista, filtra, e Enter preenche sem enviar', async () => {
   const { box, type, sent, value } = await setup();
   type('/');

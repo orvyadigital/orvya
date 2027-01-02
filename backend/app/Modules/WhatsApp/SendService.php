@@ -410,9 +410,30 @@ class SendService
     {
         $stuck = static fn () => WhatsAppMessage::admin()->where('status', 'SENDING')->where('createdAt', '<', Carbon::now()->subMinutes(QrSender::MAX_WAIT_MINUTES));
         // No QR Code, sem `wamid` a mensagem ainda estava na fila do número: não saiu.
-        $stuck()->whereNull('wamid')->whereIn('conversationId', WhatsAppConversation::admin()->whereNotNull('chatId')->select('id'))
-            ->update(['status' => 'FAILED', 'errorText' => 'A mensagem esperou demais na fila e não saiu. Envie de novo.']);
-        $stuck()->update(['status' => 'UNCONFIRMED', 'errorText' => 'O WhatsApp não confirmou o envio. Confira no celular antes de mandar de novo.']);
+        $waiting = static fn () => $stuck()->whereNull('wamid')->whereIn('conversationId', WhatsAppConversation::admin()->whereNotNull('chatId')->select('id'));
+        $this->expire($waiting, ['status' => 'FAILED', 'errorText' => 'A mensagem esperou demais na fila e não saiu. Envie de novo.']);
+        $this->expire($stuck, ['status' => 'UNCONFIRMED', 'errorText' => 'O WhatsApp não confirmou o envio. Confira no celular antes de mandar de novo.']);
+    }
+
+    /** @param callable $stuck a consulta das mensagens paradas @param array<string, string> $change */
+    private function expire(callable $stuck, array $change): void
+    {
+        foreach ($stuck()->get(['id', 'tenantId', 'conversationId']) as $m) {
+            // Confere de novo ao gravar: o envio pode ter andado depois da leitura.
+            if (! $stuck()->where('id', $m->id)->update($change)) {
+                continue;
+            }
+            try {
+                Ctx::runAsTenant($m->tenantId, function () use ($m) {
+                    $conversation = WhatsAppConversation::query()->where('id', $m->conversationId)->firstOrFail();
+                    $connection = WhatsAppConnection::query()->where('id', $conversation->connectionId)->firstOrFail();
+                    app(ConversationLog::class)->unsent($connection, $m->id);
+                    $this->access->changed($connection, $conversation->id);
+                });
+            } catch (Throwable $e) {
+                Log::warning("[WhatsApp] Falha da mensagem {$m->id} não avisada: ".$e->getMessage());
+            }
+        }
     }
 
     // ---------------------------------------------------------------- conferências

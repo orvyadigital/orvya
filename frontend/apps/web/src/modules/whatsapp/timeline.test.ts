@@ -72,6 +72,12 @@ it('cada registro vira uma frase', () => {
     'Ana passou a conversa para Bruno',
   );
   expect(text({ type: 'WOKE', by: null, reason: 'MESSAGE' })).toBe('A conversa voltou com uma nova mensagem');
+  expect(text({ type: 'WOKE', by: null, reason: 'UNSENT' })).toBe(
+    'A conversa voltou porque um envio falhou ou ficou sem confirmação',
+  );
+  expect(text({ type: 'REOPENED', by: null, reason: 'UNSENT' })).toBe(
+    'A conversa reabriu porque um envio falhou ou ficou sem confirmação',
+  );
   expect(text({ type: 'SNOOZED', until: new Date(2027, 0, 2, 9).toISOString() })).toBe(
     'Ana adiou a conversa para amanhã às 09:00',
   );
