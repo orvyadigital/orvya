@@ -80,7 +80,7 @@ class AcessoSemSmsTest extends TestCase
         $semConta = $guest->post('/auth/forgot-password', ['email' => 'ninguem-'.self::uid().'@teste.local'])->assertOk();
         $this->assertEqualsCanonicalizing(['expiresAt', 'now', 'resendAt', 'token'], array_keys($semConta->json()));
         $recusa = static fn ($response) => [$response->status(), $response->json('error.code'), $response->json('error.message')];
-        $esperada = [422, 'RESET_CODE_INVALID', 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.'];
+        $esperada = [422, 'RESET_CODE_INVALID', 'Código inválido ou expirado. Confira os seis dígitos, use o link do e-mail ou solicite um novo código.'];
         $this->assertSame($esperada, $recusa($guest->post('/auth/reset-password/code', ['token' => $semConta->json('token'), 'code' => '123456', 'password' => 'Senha-2026!'])));
 
         $r = $guest->post('/auth/forgot-password', ['email' => $email])->assertOk();
@@ -95,6 +95,29 @@ class AcessoSemSmsTest extends TestCase
         $this->assertSame(5, PasswordResetToken::admin()->where('requestTokenHash', Crypto::sha256($r->json('token')))->value('attempts'));
         AcessoAgent::guest($this)->login($email)->assertOk();
         AcessoAgent::guest($this)->login($email, 'Senha-Nova-2026!')->assertStatus(401);
+    }
+
+    public function test_erros_do_codigo_somam_por_conta_no_dia_e_o_link_continua_valendo(): void
+    {
+        ['user' => $user, 'email' => $email] = $this->escritorio();
+        $guest = AcessoAgent::guest($this);
+        // Três pedidos de hoje já gastaram as cinco tentativas de cada um.
+        foreach (range(1, 3) as $n) {
+            PasswordResetToken::admin()->create(['userId' => $user->id, 'tokenHash' => Crypto::sha256("gasto-$n-{$user->id}"), 'attempts' => 5, 'expiresAt' => Carbon::now()->addMinutes(30)]);
+        }
+        $token = $guest->post('/auth/forgot-password', ['email' => $email])->assertOk()->json('token');
+        $code = $this->codigoEnviado($email, 'password.reset');
+        $guest->post('/auth/reset-password/code', ['token' => $token, 'code' => $code, 'password' => 'Senha-Pelo-Codigo-2026!'])->assertStatus(422)->assertJsonPath('error.code', 'RESET_CODE_INVALID');
+        $this->assertSame(1, preg_match('#/reset-password/([A-Za-z0-9_-]+)#', (string) $this->ultimoEmail($email, 'password.reset')->payload['html'], $link));
+        $guest->post('/auth/reset-password', ['token' => $link[1], 'password' => 'Senha-Pelo-Link-2026!'])->assertStatus(204);
+        AcessoAgent::guest($this)->login($email, 'Senha-Pelo-Link-2026!')->assertOk();
+
+        // No dia seguinte, o código volta a valer.
+        PasswordResetToken::admin()->where('userId', $user->id)->update(['createdAt' => Carbon::now()->subHours(25)]);
+        app(RateLimitService::class)->resetPrefix('forgot:');
+        $token = $guest->post('/auth/forgot-password', ['email' => $email])->assertOk()->json('token');
+        $code = $this->codigoEnviado($email, 'password.reset');
+        $guest->post('/auth/reset-password/code', ['token' => $token, 'code' => $code, 'password' => 'Senha-Pelo-Codigo-2026!'])->assertStatus(204);
     }
 
     public function test_celular_do_perfil_salva_sem_codigo_e_apaga_a_confirmacao_antiga(): void

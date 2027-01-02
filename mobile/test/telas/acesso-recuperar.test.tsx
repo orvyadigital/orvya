@@ -8,7 +8,8 @@ jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () 
 
 const EMAIL = 'carla@exemplo.com.br';
 const FORGOT = { 'POST /auth/forgot-password': resetChallenge };
-const REFUSED = 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.';
+const REFUSED =
+  'Código inválido ou expirado. Confira os seis dígitos, use o link do e-mail ou solicite um novo código.';
 
 /** Da entrada até a tela do código, com o e-mail já digitado no login. */
 const askCode = async (answers = {}) => {

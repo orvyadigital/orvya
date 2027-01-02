@@ -80,13 +80,16 @@ class AuthService
     private const SIGNUP_EXISTS = 'Este e-mail já possui cadastro. Entre com sua senha.';
 
     /** Recusa única do código da recuperação: inexistente, usado, vencido, bloqueado ou errado respondem igual. */
-    private const RESET_CODE_INVALID = 'Código inválido ou expirado. Confira os seis dígitos ou solicite um novo código.';
+    private const RESET_CODE_INVALID = 'Código inválido ou expirado. Confira os seis dígitos, use o link do e-mail ou solicite um novo código.';
 
     /** Código da recuperação pela tela: o e-mail também leva o link e os dois valem 1 hora. */
     private const RESET_EMAIL_TTL_MS = 3600000;
 
     /** Tentativas por código (cadastro e recuperação de senha). */
     private const MAX_CODE_ATTEMPTS = 5;
+
+    /** Erros do código da recuperação por conta em 24 horas, somados todos os pedidos. Depois deles, só o link do e-mail. */
+    private const RESET_CODE_ERRORS_PER_DAY = 15;
 
     /**
      * Hash descartável com os mesmos parâmetros: e-mail inexistente, conta sem senha e conta com senha fazem o mesmo
@@ -597,7 +600,8 @@ class AuthService
     }
 
     /**
-     * Recuperação pela tela: token do pedido + código de seis dígitos (cinco tentativas por pedido).
+     * Recuperação pela tela: token do pedido + código de seis dígitos (cinco tentativas por pedido e um teto por conta ao
+     * dia, que não alcança o link do e-mail).
      *
      * Conta inexistente ou desativada não gera pedido (`sendPasswordReset`): toda recusa sai
      * com o mesmo código e a mesma mensagem, como no código de acesso, para que a conferência do código não revele
@@ -610,9 +614,18 @@ class AuthService
         $this->rate->hit("reset-code:$requestHash", 10, 600);
         $invalid = static fn () => new AppError(422, 'RESET_CODE_INVALID', self::RESET_CODE_INVALID);
         $row = Db::adminTx(function () use ($requestHash, $code) {
-            Db::admin()->select('SELECT "id" FROM "PasswordResetToken" WHERE "requestTokenHash" = ? FOR UPDATE', [$requestHash]);
+            $userId = PasswordResetToken::admin()->where('requestTokenHash', $requestHash)->value('userId');
+            if (! $userId) {
+                return null;
+            }
+            // User → token, como nos resgates: os pedidos da mesma conta são conferidos um por vez e os erros se somam.
+            $this->lockIdentity($userId);
             $row = PasswordResetToken::admin()->where('requestTokenHash', $requestHash)->first();
             if (! $row || $row->usedAt || ! $row->codeHash || $row->expiresAt->getTimestampMs() <= Js::now() || $row->attempts >= self::MAX_CODE_ATTEMPTS) {
+                return null;
+            }
+            $errors = (int) PasswordResetToken::admin()->where('userId', $userId)->where('createdAt', '>', Carbon::now()->subDay())->sum('attempts');
+            if ($errors >= self::RESET_CODE_ERRORS_PER_DAY) {
                 return null;
             }
             if (! Crypto::safeEqual($row->codeHash, $this->verificationHash("reset:$requestHash", $code))) {
