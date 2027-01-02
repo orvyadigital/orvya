@@ -183,6 +183,7 @@ final class Schemas
             'canAccessFinancial' => Z::boolean()->optional(),
             'canAccessHonoraries' => Z::boolean()->optional(),
             'status' => Z::enum(['ACTIVE', 'INACTIVE'])->optional(),
+            'exceedLimit' => Z::boolean()->optional(),
         ]);
     }
 

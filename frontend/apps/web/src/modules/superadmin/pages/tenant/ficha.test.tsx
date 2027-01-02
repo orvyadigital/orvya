@@ -419,6 +419,37 @@ it('confirma também a volta ao plano quando ela fica abaixo do uso', async () =
   expect(limits.put).not.toHaveBeenCalled();
 });
 
+it('reativar sem vaga no plano só passa do limite com a confirmação', async () => {
+  const full = { ...busy().usage, users: 10, maxUsers: 10 };
+  const { get } = open(busy({ usage: full }));
+  const read = get.getMockImplementation()!;
+  const member = { id: 'm1', userId: 'u1', name: 'Ana', email: 'ana@example.test', profile: 'COLLABORATOR' };
+  get.mockImplementation((path: string) =>
+    path === '/superadmin/tenants/A/members'
+      ? Promise.resolve({ data: [{ ...member, status: 'INACTIVE' }], total: 1 } as never)
+      : read(path),
+  );
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({} as never);
+  fireEvent.click(await screen.findByRole('tab', { name: /^Membros/ }));
+  const reactivate = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Ações do usuário' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Reativar' }));
+    return screen.findByRole('dialog', { name: 'Reativar Ana acima do limite?' });
+  };
+  const ask = await reactivate();
+  expect(ask.textContent).toContain('O limite é de 10 usuários, e o escritório já tem 10.');
+  fireEvent.click(within(ask).getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(screen.queryByText(/acima do limite/)).toBeNull());
+  expect(patch).not.toHaveBeenCalled();
+  fireEvent.click(within(await reactivate()).getByRole('button', { name: 'Reativar' }));
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith('/superadmin/tenants/A/members/m1', {
+      status: 'ACTIVE',
+      exceedLimit: true,
+    }),
+  );
+});
+
 it('abre a exceção já vencida como limite do plano', async () => {
   const limits = await openLimits(
     busy({ customLimits: { maxUsers: { value: 50, expiresAt: '2025-12-31' } } }),

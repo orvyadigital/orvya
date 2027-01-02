@@ -20,7 +20,7 @@ import {
 } from '@orvya/ui';
 import { AddButton } from '@/components/AddButton';
 import { api, errorMessage, reasonMessage } from '@/lib/api';
-import { dateTime } from '@/lib/format';
+import { dateTime, plural } from '@/lib/format';
 import { changedFields, useFormErrors } from '@/lib/forms';
 import { ErrorCard, StatusBadge, useSaPerms, type AdminPage } from '../../ui';
 import type { MemberRow, TenantDetail } from '../../components/TenantActionModal';
@@ -155,12 +155,24 @@ export function MembersTab({ t }: { t: TenantDetail }) {
                   },
                   {
                     label: 'Reativar',
-                    onClick: () =>
+                    onClick: async () => {
+                      // Sem vaga, só quem cuida da cobrança passa do limite, e confirmando, como ao adicionar.
+                      const exceedLimit = perms.canBilling && t.usage.maxUsers >= t.limits.maxUsers;
+                      if (
+                        exceedLimit &&
+                        !(await confirm({
+                          title: `Reativar ${m.name} acima do limite?`,
+                          message: `O limite é de ${plural(t.limits.maxUsers, 'usuário', 'usuários')}, e o escritório já tem ${t.usage.maxUsers}.`,
+                          confirmLabel: 'Reativar',
+                        }))
+                      )
+                        return;
                       act.mutate({
                         method: 'patch',
                         path: `/superadmin/tenants/${t.id}/members/${m.id}`,
-                        body: { status: 'ACTIVE' },
-                      }),
+                        body: { status: 'ACTIVE', ...(exceedLimit && { exceedLimit }) },
+                      });
+                    },
                     hidden: !perms.canWrite || m.status !== 'INACTIVE',
                   },
                   {

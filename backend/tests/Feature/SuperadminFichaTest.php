@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Core\Services\AuditService;
 use App\Models\AuditLog;
+use App\Models\Membership;
 use App\Models\Plan;
 use App\Models\PlatformInvoice;
 use App\Models\Subscription;
@@ -59,6 +60,30 @@ class SuperadminFichaTest extends TestCase
         $r = $sa['client']->post('/superadmin/tenants', ['name' => 'Oliveira Advocacia', 'planCode' => 'PROFISSIONAL', 'initialState' => ['mode' => 'TRIAL'], 'owner' => ['mode' => 'INVITE', 'name' => 'Carlos Oliveira', 'email' => 'titular-'.self::uid().'@teste.local']]);
         $this->assertSame(201, $r->status(), $r->getContent());
         $this->assertSame(['document' => null, 'phone' => null, 'internalNotes' => null], Tenant::admin()->findOrFail($r->json('id'))->only(['document', 'phone', 'internalNotes']));
+    }
+
+    /** O desativado não ocupa vaga no plano: voltar passa pela conferência de adicionar, com a mesma exceção. */
+    public function test_reativar_usuario_confere_a_vaga_do_plano(): void
+    {
+        ['sa' => $sa, 'id' => $id] = $this->escritorio(['customLimits' => ['maxUsers' => ['value' => 1]]]);
+        $pessoa = $this->addMember($id, 'COLLABORATOR');
+        $m = Membership::admin()->where('tenantId', $id)->where('userId', $pessoa['user']->id)->firstOrFail();
+        $m->update(['status' => 'INACTIVE']);
+        $rota = "/superadmin/tenants/$id/members/{$m->id}";
+
+        $sa['client']->patch($rota, ['status' => 'ACTIVE'])->assertStatus(402)->assertJsonPath('error.code', 'PLAN_LIMIT_REACHED');
+        // A exceção é de quem cuida da cobrança.
+        $this->createSuperAdmin('SUPER_ADMIN', ['CLIENTS'])['client']->patch($rota, ['status' => 'ACTIVE', 'exceedLimit' => true])->assertStatus(402);
+        $this->assertSame('INACTIVE', $m->refresh()->status);
+        $r = $sa['client']->patch($rota, ['status' => 'ACTIVE', 'exceedLimit' => true])->assertOk();
+        $this->assertSame([$m->id, $pessoa['email'], 'ACTIVE'], [$r->json('id'), $r->json('email'), $r->json('status')]);
+        // Mudar o acesso de quem já está ativo não depende de vaga.
+        $sa['client']->patch($rota, ['canAccessFinancial' => true])->assertOk()->assertJsonPath('canAccessFinancial', true);
+
+        // O acesso de um cliente ao portal não está na lista de usuários, nem se altera por aqui.
+        $cliente = $this->addMember($id, 'COLLABORATOR', ['isCustomerPortal' => true]);
+        $portal = Membership::admin()->where('tenantId', $id)->where('userId', $cliente['user']->id)->value('id');
+        $sa['client']->patch("/superadmin/tenants/$id/members/$portal", ['status' => 'INACTIVE'])->assertStatus(404);
     }
 
     public function test_editar_mantem_o_cep_que_o_escritorio_cadastrou(): void

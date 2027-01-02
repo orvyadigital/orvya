@@ -728,9 +728,37 @@ class TenantsAdminService
         $rows = $where->with('user')->orderBy('status', 'asc')->orderBy('createdAt', 'asc')->offset($paging['skip'])->limit($paging['take'])->get();
 
         return [
-            'data' => $rows->map(static fn ($m) => ['id' => $m->id, 'userId' => $m->userId, 'name' => $m->user->name, 'email' => $m->user->email, 'profile' => $m->profile, 'isAdmin' => $m->isAdmin, 'canAccessFinancial' => $m->canAccessFinancial, 'canAccessHonoraries' => $m->canAccessHonoraries, 'status' => $m->status, 'isOwner' => $m->userId === $t->ownerUserId, 'lastLoginAt' => $m->user->lastLoginAt, 'createdAt' => $m->createdAt])->values()->all(),
+            'data' => $rows->map(static fn ($m) => self::memberView($m, $t))->values()->all(),
             'page' => $paging['page'], 'pageSize' => $paging['pageSize'], 'total' => $total,
         ];
+    }
+
+    private static function memberView(Membership $m, Tenant $t): array
+    {
+        return ['id' => $m->id, 'userId' => $m->userId, 'name' => $m->user->name, 'email' => $m->user->email, 'profile' => $m->profile, 'isAdmin' => $m->isAdmin, 'canAccessFinancial' => $m->canAccessFinancial, 'canAccessHonoraries' => $m->canAccessHonoraries, 'status' => $m->status, 'isOwner' => $m->userId === $t->ownerUserId, 'lastLoginAt' => $m->user->lastLoginAt, 'createdAt' => $m->createdAt];
+    }
+
+    /** Usuário do escritório. O acesso de um cliente ao portal é do escritório, que o liga a um contato: não se altera por aqui. */
+    private static function member(string $id, string $membershipId): Membership
+    {
+        return Membership::admin()->with('user')->where('id', $membershipId)->where('tenantId', $id)->where('isCustomerPortal', false)->first()
+            ?? throw Errors::notFound('Vínculo não encontrado.');
+    }
+
+    /** Vaga no plano, ou a exceção que só quem cuida da cobrança abre. */
+    private function assertSeat(string $id, bool $exceedLimit): void
+    {
+        $c = Ctx::get();
+        if (! ($exceedLimit && Permissions::hasPlatformPermission($c->platformRole, 'platform.billing.write', ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => $c->isPrimarySuperAdmin]))) {
+            $this->limits->assert('maxUsers', 1, $id);
+        }
+    }
+
+    /** A mesma trava do escritório (MembersService): dois pedidos juntos não ocupam a última vaga. Chamar na transação que grava. */
+    private function lockSeat(string $id, bool $exceedLimit): void
+    {
+        Db::admin()->statement('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', ["$id:memberships"]);
+        $this->assertSeat($id, $exceedLimit);
     }
 
     public function addMember(string $id, array $input): array
@@ -741,9 +769,8 @@ class TenantsAdminService
             throw Errors::conflict('ALREADY_MEMBER', 'Este usuário já possui vínculo com o escritório.');
         }
         $c = Ctx::get();
-        if (! ($input['exceedLimit'] && Permissions::hasPlatformPermission($c->platformRole, 'platform.billing.write', ['platformAreas' => $c->platformAreas ?? [], 'isPrimarySuperAdmin' => $c->isPrimarySuperAdmin]))) {
-            $this->limits->assert('maxUsers', 1, $id);
-        }
+        // Falha cedo, sem criar o usuário; a conferência que vale é a repetida sob a trava.
+        $this->assertSeat($id, $input['exceedLimit']);
         Suppressions::assertDeliverable($input['email'], 'membership.invite');
         if (! $user) {
             if (! Js::truthy($input['name'] ?? null)) {
@@ -753,6 +780,7 @@ class TenantsAdminService
         }
         $inv = $this->newInvite();
         $m = Db::adminTx(function () use ($id, $user, $input, $inv, $c) {
+            $this->lockSeat($id, $input['exceedLimit']);
             $m = Membership::admin()->create([
                 'tenantId' => $id, 'userId' => $user->id, 'profile' => $input['profile'], 'isAdmin' => $input['profile'] === 'COLLABORATOR' ? false : $input['isAdmin'],
                 'canAccessFinancial' => $input['canAccessFinancial'], 'canAccessHonoraries' => $input['canAccessHonoraries'], 'status' => 'INVITED', 'invitedById' => $c->userId,
@@ -768,13 +796,12 @@ class TenantsAdminService
         return ['id' => $m->id, 'userId' => $user->id, 'email' => $user->email, 'name' => $user->name, 'status' => $m->status];
     }
 
-    public function updateMember(string $id, string $membershipId, array $input): ?array
+    public function updateMember(string $id, string $membershipId, array $input): array
     {
         $t = $this->find($id);
-        $m = Membership::admin()->where('id', $membershipId)->where('tenantId', $id)->first();
-        if (! $m) {
-            throw Errors::notFound('Vínculo não encontrado.');
-        }
+        $m = self::member($id, $membershipId);
+        $exceedLimit = $input['exceedLimit'] ?? false;
+        unset($input['exceedLimit']);
         $profile = $input['profile'] ?? $m->profile;
         $isAdmin = $input['isAdmin'] ?? $m->isAdmin;
         $status = $input['status'] ?? null;
@@ -789,7 +816,12 @@ class TenantsAdminService
         }
         $data = array_merge($input, ['isAdmin' => $profile === 'COLLABORATOR' ? false : $isAdmin]);
         $before = ['profile' => $m->profile, 'isAdmin' => $m->isAdmin, 'canAccessFinancial' => $m->canAccessFinancial, 'canAccessHonoraries' => $m->canAccessHonoraries, 'status' => $m->status];
-        Db::adminTx(function () use ($id, $m, $status, $data, $membershipId, $before) {
+        // O desativado não ocupa vaga; reativado, volta a ocupar.
+        $takesSeat = $status === 'ACTIVE' && $m->status === 'INACTIVE';
+        Db::adminTx(function () use ($id, $m, $status, $data, $membershipId, $before, $takesSeat, $exceedLimit) {
+            if ($takesSeat) {
+                $this->lockSeat($id, $exceedLimit);
+            }
             if ($status === 'INACTIVE') {
                 SessionService::revokeSessions(Session::admin()->where('tenantId', $id)->where('userId', $m->userId)->whereNull('revokedAt'));
             }
@@ -797,19 +829,16 @@ class TenantsAdminService
             if ($status === 'INACTIVE') {
                 MemberRemoval::handOverPublicationSearches($id);
             }
-            $this->audit->log(['action' => 'tenant.member.update', 'entity' => 'Membership', 'entityId' => $membershipId, 'tenantId' => $id, 'before' => $before, 'after' => $data]);
+            $this->audit->log(['action' => 'tenant.member.update', 'entity' => 'Membership', 'entityId' => $membershipId, 'tenantId' => $id, 'before' => $before, 'after' => $data + ($takesSeat && $exceedLimit ? ['exceedLimit' => true] : [])]);
         });
 
-        return collect($this->members($id, ['pageSize' => '100'])['data'])->firstWhere('id', $membershipId);
+        return self::memberView($m, $t);
     }
 
     public function resendInvite(string $id, string $membershipId): void
     {
         $t = $this->find($id);
-        $m = Membership::admin()->with('user')->where('id', $membershipId)->where('tenantId', $id)->first();
-        if (! $m) {
-            throw Errors::notFound('Vínculo não encontrado.');
-        }
+        $m = self::member($id, $membershipId);
         if ($m->status !== 'INVITED') {
             throw Errors::conflict('NOT_INVITED', 'Este usuário já aceitou o convite.');
         }
