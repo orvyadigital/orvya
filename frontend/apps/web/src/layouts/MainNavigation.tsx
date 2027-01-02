@@ -293,13 +293,12 @@ export function MainNavigation() {
     const within = (path: string) => loc.pathname === path || loc.pathname.startsWith(`${path}/`);
     return [i.match ?? i.to.split('?')[0]].flat().some(within) && ![i.except ?? []].flat().some(within);
   };
-  /** Item da lista do "Mais". */
+  /** Item da lista do "Mais", sem ícone (02/01/2027, pedido do dono). */
   const menuLink = (i: NavItem) => {
     const active = isActive(i);
     return (
       <DropdownMenuItem key={i.to} asChild className={NAV_ROW_ITEM} data-active={active}>
         <NavLink to={i.to} aria-current={active ? 'page' : 'false'}>
-          {i.icon}
           <span className="min-w-0 truncate">{i.label}</span>
           <ShellNavCount count={i.count} label={i.countLabel} />
         </NavLink>
@@ -433,12 +432,7 @@ export function MainNavigation() {
             >
               {key === 'settings' && !isMobile ? (
                 <SideMenu
-                  label={
-                    <>
-                      {items[key].icon}
-                      <span className="min-w-0 truncate">{items[key].label}</span>
-                    </>
-                  }
+                  label={<span className="min-w-0 truncate">{items[key].label}</span>}
                   current={isActive(items[key])}
                   className={cn(NAV_ROW_ITEM, 'pr-2.75')}
                 >

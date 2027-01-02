@@ -37,7 +37,9 @@ export function SideMenu({
       <DropdownMenuPortal>
         <DropdownMenuSubContent>
           <IconSetProvider value={null}>
-            <div className="flex flex-col gap-0.5">{children}</div>
+            <div data-nav-menu="" className="flex flex-col gap-0.5">
+              {children}
+            </div>
           </IconSetProvider>
         </DropdownMenuSubContent>
       </DropdownMenuPortal>
@@ -119,25 +121,15 @@ function SettingsMenuItem({ item, current, pins }: { item: AdminTabItem; current
   if (!sections.length)
     return (
       <NavMenuRow {...row(configKey(item.key), item.label)}>
-        {link(
-          tabHref(item.key),
-          current,
-          <>
-            {item.icon}
-            <span className="min-w-0 truncate">{item.label}</span>
-          </>,
-        )}
+        {link(tabHref(item.key), current, <span className="min-w-0 truncate">{item.label}</span>)}
       </NavMenuRow>
     );
   return (
     <NavMenuRow {...row(configKey(item.key), item.label)} beforeArrow>
       <SideMenu
         label={
-          <>
-            {item.icon}
-            {/* O respiro à direita é o lugar do alfinete. */}
-            <span className="min-w-0 truncate pr-6">{item.label}</span>
-          </>
+          // O respiro à direita é o lugar do alfinete.
+          <span className="min-w-0 truncate pr-6">{item.label}</span>
         }
         current={current}
         className={cn(NAV_ROW_ITEM, 'pr-2.75')}
