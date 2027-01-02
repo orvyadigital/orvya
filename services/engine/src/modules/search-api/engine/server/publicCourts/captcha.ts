@@ -24,6 +24,8 @@ import type { CaptchaChallenge } from './parsers';
  *   (reserva mantida), mas não bloqueia a coleta.
  * - Sem vaga no provedor (`ERROR_NO_SLOT_AVAILABLE`, sem tarefa nem custo): até duas novas
  *   tentativas a cada 5 s, dentro do mesmo teto de 150 s.
+ * - Queda da rede na espera do resultado: até três leituras seguidas perdidas não abandonam a
+ *   tarefa, que já é cobrada, dentro do mesmo teto.
  * - Saldo esgotado (`ERROR_ZERO_BALANCE`): a marca `balanceExhaustedAt` no card faz as reservas
  *   seguintes serem recusadas (`NO_BALANCE`, sem chamada ao provedor) até uma leitura de saldo
  *   positiva (rotina de 6 h, `checkCaptchaBalance`, ou "Testar conexão" do card).
@@ -38,6 +40,8 @@ export const TWOCAPTCHA_API = 'https://api.2captcha.com';
 export const CAPTCHA_TIMING = { pollMs: 5_000, solveTimeoutMs: 150_000 };
 /** Novas tentativas do `createTask` quando o 2Captcha está sem vaga (nenhuma tarefa criada). */
 const NO_SLOT_RETRIES = 2;
+/** Leituras seguidas do `getTaskResult` que podem cair por rede sem abandonar a tarefa criada. */
+const RESULT_NETWORK_FAILURES = 3;
 /** Saldo abaixo do qual o administrador é avisado (`lowBalanceUsd` no card do 2Captcha). */
 export const LOW_BALANCE_DEFAULT_USD = 2;
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -424,15 +428,24 @@ export function twoCaptchaSolver(
         if (!taskId) throw new CaptchaError('ERROR_BAD_PARAMETERS', captchaMessage('ERROR_BAD_PARAMETERS'));
         creationConfirmed = true;
         await db.captchaSolve.update({ where: { id: solve.id }, data: { taskId } });
+        let lost = 0;
         for (;;) {
           await sleep(CAPTCHA_TIMING.pollMs, options.signal);
           if (Date.now() - started > CAPTCHA_TIMING.solveTimeoutMs)
             throw new CaptchaError('TIMEOUT', captchaMessage('TIMEOUT'));
-          const result = await captchaCall(
-            'getTaskResult',
-            { clientKey: apiKey, taskId: Number(taskId) || taskId },
-            options.signal,
-          );
+          let result: ApiResponse;
+          try {
+            result = await captchaCall(
+              'getTaskResult',
+              { clientKey: apiKey, taskId: Number(taskId) || taskId },
+              options.signal,
+            );
+          } catch (error) {
+            const network = error instanceof CaptchaError && error.code === 'NETWORK';
+            if (!network || options.signal?.aborted || ++lost > RESULT_NETWORK_FAILURES) throw error;
+            continue;
+          }
+          lost = 0;
           if (result.status !== 'ready') continue;
           finalCost = cost(result.cost);
           if (finalCost === null)
