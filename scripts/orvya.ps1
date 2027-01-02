@@ -37,17 +37,41 @@ function Initialize-Env {
   Write-Host 'Arquivo .env criado com segredos locais.'
 }
 
+# Valor do .env, sem as aspas que o Compose aceita.
+function Get-EnvValue([string]$Name) {
+  if (-not (Test-Path -LiteralPath '.env')) { return '' }
+  $line = Get-Content -LiteralPath '.env' | Where-Object { $_ -match "^$Name=" } | Select-Object -Last 1
+  return ("$line" -replace "^$Name=", '').Trim().Trim([char[]]"`"'")
+}
+
+# Apagar os volumes leva o banco, os arquivos, a fila e os números de WhatsApp conectados por QR Code: nunca em produção e,
+# fora dela, só com o nome do projeto digitado.
+function Confirm-Wipe {
+  if ($env:APP_ENV -eq 'production' -or (Get-EnvValue 'APP_ENV') -eq 'production') {
+    Write-Host 'Esta instalação é de produção (APP_ENV=production): o banco e os arquivos não são apagados por aqui.'
+    exit 1
+  }
+  $project = $env:COMPOSE_PROJECT_NAME
+  if (-not $project) { $project = Get-EnvValue 'COMPOSE_PROJECT_NAME' }
+  if (-not $project) { $project = (Select-String -LiteralPath 'docker-compose.yml' -Pattern '^name: *(\S+)').Matches[0].Groups[1].Value }
+  Write-Host "Isto apaga o banco, os arquivos e a fila do projeto $project. Não há como desfazer."
+  if ((Read-Host "Digite $project para confirmar") -cne $project) {
+    Write-Host 'O nome não confere: nada foi apagado.'
+    exit 1
+  }
+}
+
 switch ($Command) {
   'env'     { Initialize-Env }
   'up'      { Initialize-Env; docker compose up -d --build @Rest }
-  'down'    { docker compose down @Rest }
+  'down'    { if ($Rest -match '^(--volumes|-\w*v)') { Confirm-Wipe }; docker compose down @Rest }
   'rebuild' { Initialize-Env; docker compose build --no-cache @Rest; docker compose up -d @Rest }
   'logs'    { docker compose logs -f --tail=200 @Rest }
   'status'  { docker compose ps }
   'shell'   { docker compose exec app bash }
   'artisan' { docker compose exec app php artisan @Rest }
   'test'    { docker compose exec app php artisan test @Rest }
-  'reset'   { docker compose down -v; Initialize-Env; docker compose up -d --build }
+  'reset'   { Confirm-Wipe; docker compose down -v; Initialize-Env; docker compose up -d --build }
   default {
     Write-Host @'
 Comandos:

@@ -73,7 +73,7 @@ Escolha o perfil antes do primeiro `up`. Num ambiente já criado, mudar o `DEV_D
 | `artisan <comando>` | Executa um comando Artisan |
 | `test` | Testes do backend |
 | `env` | Só cria o `.env`, se ele não existir |
-| `reset` | **Apaga todos os dados locais** e recria o ambiente |
+| `reset` | **Apaga todos os dados locais** e recria o ambiente. Pede o nome do projeto antes e não roda com `APP_ENV=production` |
 
 Comandos operacionais do Artisan: `orvya:cli monitoring:verify`, `orvya:cli monitoring:round [tenantId] [--apply]`, `orvya:cli monitoring:recover-alerts <datas> [--apply]` e `orvya:install-token [--rotate]`. Sem `--apply`, os dois do meio só simulam.
 

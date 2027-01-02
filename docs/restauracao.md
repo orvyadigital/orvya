@@ -23,6 +23,7 @@ Cada conjunto é um `php-<data>.tar`, com um `.sha256` ao lado depois de conferi
 Ficam de fora:
 
 - o Redis: trabalhos ainda na fila se perdem, e as rotinas periódicas recomeçam na próxima ocorrência;
+- os números de WhatsApp conectados por [QR Code](modulos/whatsapp-qr.md): depois da volta, cada um precisa ler o código de novo;
 - o modelo do `embeddings`, baixado de novo, e a área de trabalho do `onlyoffice`;
 - os arquivos de um bucket externo, quando o armazenamento não é o MinIO do Compose. Nesse caso, a proteção é a do próprio bucket.
 
