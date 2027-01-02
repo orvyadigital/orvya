@@ -94,8 +94,10 @@ const EMPTY: FormValues = {
 // O campo representa o último dia da oferta no fuso de Brasília.
 const promoDay = (end?: string | null) =>
   end ? new Date(Date.parse(end) - 3 * 3600000 - 1).toISOString().slice(0, 10) : '';
-const promoEnd = (day: string) =>
-  day ? new Date(Date.parse(`${day}T00:00:00-03:00`) + 86400000).toISOString() : null;
+const promoEnd = (day: string) => {
+  const end = Date.parse(`${day}T00:00:00-03:00`) + 86400000;
+  return Number.isFinite(end) ? new Date(end).toISOString() : null;
+};
 
 function fromPlan(p: PlanAdmin): FormValues {
   const m = p.prices.find((x) => x.cycle === 'MONTHLY');
@@ -128,14 +130,17 @@ function fromPlan(p: PlanAdmin): FormValues {
   };
 }
 
-/** Preço de um ciclo para a API; sem valor, o ciclo não é oferecido. */
+/**
+ * Preço de um ciclo para a API; sem valor, o ciclo não é oferecido. A data impossível segue como foi digitada, para
+ * ser recusada: nula, viraria promoção contínua.
+ */
 const cyclePrice = (cycle: string, value: string | null, promo: string | null, promoUntil: string) =>
   value !== null && value !== ''
     ? {
         cycle,
         value,
         promoValue: promo || null,
-        ...(promoUntil ? { promoEndsAt: promo ? promoEnd(promoUntil) : null } : {}),
+        ...(promoUntil ? { promoEndsAt: promo ? (promoEnd(promoUntil) ?? promoUntil) : null } : {}),
       }
     : null;
 
@@ -446,7 +451,7 @@ export function PlanFormDrawer({
         control={control}
         name={name}
         render={({ field }) => (
-          <CalendarInput id={id} type="date" {...field} disabled={ro || field.disabled} />
+          <CalendarInput id={id} type="date" max="9999-12-31" {...field} disabled={ro || field.disabled} />
         )}
       />
     </Field>

@@ -218,6 +218,22 @@ describe('cadastro de planos na gaveta', () => {
     expect(screen.getByText('Para tirar a promoção, deixe em branco.')).toBeTruthy();
   });
 
+  it('um dígito a mais no ano do fim da promoção não derruba o formulário nem é salvo', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue(created);
+    renderNew();
+    for (const [label, value] of [
+      ['Preço mensal', '199,00'],
+      ['Preço promocional mensal', '159,20'],
+    ])
+      fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+    fireEvent.change(document.getElementById('pl-monthly-until')!, { target: { value: '20277-01-01' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+    });
+    expect(screen.getByLabelText(/^Nome\s*\*?$/)).toHaveProperty('value', 'Plano de teste');
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('limite e adicional em branco pedem um número, e zero digitado é salvo', async () => {
     const plan = {
       ...created,
