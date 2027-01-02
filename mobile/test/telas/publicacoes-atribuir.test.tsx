@@ -267,6 +267,27 @@ test('editar abre os campos da atividade, com o responsável do escritório', as
   });
 });
 
+test('atividade do modelo que ficou com outra pessoa é avisada ao concluir', async () => {
+  await open(
+    { matter: MATTER },
+    {
+      'POST /publications/pub-1/assign': {
+        ...detail({ status: 'ASSIGNED' }),
+        createdActivities: [{}, {}, {}],
+        reassignedActivities: 1,
+      },
+    },
+  );
+  await ready();
+  await save();
+  expect(await screen.findByText('3 atividades criadas e publicação concluída.')).toBeTruthy();
+  expect(
+    screen.getByText(
+      '1 atividade do modelo ficou com outro responsável: o previsto saiu do escritório ou não vê este processo.',
+    ),
+  ).toBeTruthy();
+});
+
 test('a recusa do servidor aparece na atividade certa', async () => {
   await open(
     { matter: MATTER },

@@ -24,6 +24,7 @@ import {
   draftPath,
   draftsFrom,
   newDraft,
+  reassignedNote,
   recalculated,
   withDraftErrors,
   type ActivityDraft,
@@ -166,11 +167,13 @@ function AssignForm({ title, publication: p, assistant, rules, failure }: Openin
 
   const save = async () => {
     try {
-      const { createdActivities = [], ...updated } = await api.post<
-        Publication & { createdActivities?: unknown[] }
+      const { createdActivities = [], reassignedActivities, ...updated } = await api.post<
+        Publication & { createdActivities?: unknown[]; reassignedActivities?: number }
       >(`/publications/${p.id}/assign`, assignBody(values));
       settle(client, p.id, updated);
-      toast.success(assignedMessage(createdActivities.length));
+      toast.success(assignedMessage(createdActivities.length), {
+        description: reassignedNote(reassignedActivities),
+      });
       void refreshAreas(client, 'publications', 'activities');
     } catch (error) {
       if (!isTaken(error)) throw withDraftErrors(error, activities);

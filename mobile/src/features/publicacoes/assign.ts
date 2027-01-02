@@ -195,3 +195,9 @@ export const assignedMessage = (created: number) =>
   created
     ? `${plural(created, 'atividade criada', 'atividades criadas')} e publicação concluída.`
     : 'Publicação concluída no processo.';
+
+/** Atividades do modelo que o servidor passou a outra pessoa: sem o aviso, ninguém saberia que mudou de mãos. */
+export const reassignedNote = (count = 0) =>
+  count
+    ? `${plural(count, 'atividade do modelo ficou', 'atividades do modelo ficaram')} com outro responsável: o previsto saiu do escritório ou não vê este processo.`
+    : undefined;
