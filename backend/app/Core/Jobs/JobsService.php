@@ -418,8 +418,9 @@ class JobsService
             throw $e;
         }
         try {
-            // A segunda tentativa já sai com a conexão refeita: sem a conclusão gravada, o registro seguraria o jobId.
-            retry(2, fn () => $this->markCompleted($id, $result, $opts['removeOnComplete'] ?? null), 200);
+            // Três tentativas: depois de uma queda, a primeira que encontra o Redis de volta ainda falha, e só então a conexão
+            // se refaz. Sem a conclusão gravada, o registro seguraria o jobId.
+            retry([200, 0], fn () => $this->markCompleted($id, $result, $opts['removeOnComplete'] ?? null));
         } catch (Throwable $e) {
             // O handler já terminou: se a falha subisse, a fila executaria a tarefa de novo.
             Log::warning('Falha ao registrar a conclusão do job '.$id.': '.$e->getMessage());

@@ -68,8 +68,8 @@ class AsyncRecuperacaoTest extends TestCase
     {
         $jobs = app(JobsService::class);
         $manager = Redis::getFacadeRoot();
-        // Uma falha isolada é refeita; com o Redis fora por mais tempo, a tarefa termina sem a conclusão gravada.
-        foreach (['completed' => 1, 'active' => PHP_INT_MAX] as $state => $failures) {
+        // Uma queda curta é refeita; com o Redis fora por mais tempo, a tarefa termina sem a conclusão gravada.
+        foreach (['completed' => 2, 'active' => PHP_INT_MAX] as $state => $failures) {
             $jobs->register('test.recovery', static function () use ($manager, $failures) {
                 Redis::shouldReceive('connection')->andReturnUsing(static function () use ($manager, &$failures) {
                     return $failures-- > 0 ? throw new \RedisException('read error on connection') : $manager->connection();
