@@ -6,8 +6,8 @@ import { createReminderState } from './reminderState';
 
 /**
  * Boas-vindas pela OAB: o lembrete do fim do menu (`WelcomeOabReminder`) abre o modal do `WelcomeOabHost`, que fica no
- * `AppShell` (o menu do celular fecha ao abrir, e o modal não pode sumir com ele). Nada abre sozinho na tela.
- * "Lembrar depois" esconde o lembrete por uma semana, neste navegador.
+ * `AppShell` (o menu do celular fecha ao abrir, e o modal não pode sumir com ele). Sem a OAB no endereço, nada abre
+ * sozinho na tela. "Lembrar depois" esconde o lembrete por uma semana, neste navegador.
  */
 export const {
   open: openWelcomeOab,

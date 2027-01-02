@@ -1,5 +1,5 @@
 import { plural } from '@/lib/format';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lawsuitSearchResultsPath, UFS, welcomeOabSchema } from '@orvya/shared';
@@ -11,6 +11,7 @@ import { useDismissal } from '@/lib/dismissals';
 import { readSiteOab } from '@/pages/access/accessData';
 import {
   closeWelcomeOab,
+  openWelcomeOab,
   useDeclineWelcomeOab,
   useWelcomeOabAllowed,
   useWelcomeOabModalOpen,
@@ -32,9 +33,9 @@ type Progress = {
 const isSearching = (search: Progress) => search.pending || ['QUEUED', 'RUNNING'].includes(search.status);
 
 /**
- * Boas-vindas pela OAB: o modal abre só pelo lembrete do fim do menu (`WelcomeOabReminder`), nunca sozinho. A OAB que
- * veio da busca pública do site pelo cadastro (`?oab=&uf=`) importa direto, sem modal. Depois de iniciada, a busca
- * mostra o andamento no canto da tela.
+ * Boas-vindas pela OAB: o modal abre pelo lembrete do fim do menu (`WelcomeOabReminder`) e pelos primeiros passos. Com a
+ * OAB no endereço (`?oab=&uf=`), abre preenchido, e a pessoa confirma. Depois de iniciada, a busca mostra o andamento no
+ * canto da tela.
  */
 export default function WelcomeOabHost() {
   const me = useMe();
@@ -52,9 +53,8 @@ function Welcome() {
   const decline = useDeclineWelcomeOab();
   const [params, setParams] = useSearchParams();
   const fromSite = readSiteOab(params.get('oab'), params.get('uf'));
-  const autoStarted = useRef(false);
-  const [oabNumber, setOabNumber] = useState(fromSite?.oab ?? '');
-  const [oabUf, setOabUf] = useState(fromSite?.uf ?? '');
+  const [oabNumber, setOabNumber] = useState('');
+  const [oabUf, setOabUf] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const queryKey = ['onboarding', 'welcome-oab', me.tenant!.id, me.user.id];
   const status = useQuery({
@@ -83,14 +83,15 @@ function Welcome() {
   });
   useEffect(() => {
     if (!fromSite) return;
-    // A OAB sai da URL de qualquer jeito; só importa uma vez e só com as boas-vindas pendentes.
+    // A OAB sai da URL de qualquer jeito; o modal só abre com as boas-vindas pendentes.
     const next = new URLSearchParams(params);
     next.delete('oab');
     next.delete('uf');
     setParams(next, { replace: true });
-    if (!me.user.welcomeOabPending || autoStarted.current) return;
-    autoStarted.current = true;
-    start.mutate({ oabNumber: fromSite.oab, oabUf: fromSite.uf });
+    if (!me.user.welcomeOabPending) return;
+    setOabNumber(fromSite.oab);
+    setOabUf(fromSite.uf);
+    openWelcomeOab();
   }, [fromSite?.oab, fromSite?.uf, me.user.welcomeOabPending]);
   const busy = start.isPending || decline.isPending;
   const searching = progress && isSearching(progress);

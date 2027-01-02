@@ -43,13 +43,16 @@ function open(entry = '/app/workspace') {
     </QueryClientProvider>,
   );
 }
-it('com a OAB vinda da busca pública do site, importa logo depois do cadastro sem pedir de novo', async () => {
+it('com a OAB no endereço, abre preenchido e só busca depois que a pessoa confirma', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue({ id: 'search' } as never);
   open('/app/workspace?oab=123456&uf=pr');
+  const confirm = await screen.findByRole('button', { name: 'Buscar meus processos' });
+  expect(screen.getByLabelText<HTMLInputElement>(/Número da OAB/).value).toBe('123456');
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.click(confirm);
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/lawsuit-monitors/welcome-oab', { oabNumber: '123456', oabUf: 'PR' }),
   );
-  expect(post).toHaveBeenCalledTimes(1);
 });
 it('não abre sozinho: o modal só aparece pelo lembrete, e "Agora não" fecha sem buscar', async () => {
   const post = vi.spyOn(api, 'post');
