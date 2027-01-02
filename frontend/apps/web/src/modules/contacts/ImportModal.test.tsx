@@ -138,6 +138,52 @@ it('importa o mesmo arquivo da prévia, mesmo se outro for escolhido enquanto el
   expect((form.get('file') as File).name).toBe('a.csv');
 });
 
+it('depois de importar, Concluir fecha sem perguntar se quer descartar', async () => {
+  vi.spyOn(api, 'upload').mockImplementation((async (path: string) =>
+    path.endsWith('/preview')
+      ? { header: ['Nome'], rows: [['Ana']], total: 1, mapping: { name: 0 } }
+      : { created: 1, rejectedCsv: '', errors: [] }) as typeof api.upload);
+  const onClose = vi.fn();
+  renderModal(<ImportModal onClose={onClose} />);
+  await pick('contatos.csv', 'Nome\nAna\n');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar 1 linha' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Concluir' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull();
+});
+
+it('com linhas recusadas, só pergunta ao fechar quando a pessoa já começou a corrigi-las', async () => {
+  const rejectedCsv = 'Nome\n""\n';
+  vi.spyOn(api, 'upload').mockImplementation((async (path: string) =>
+    path.endsWith('/preview')
+      ? { header: ['Nome'], rows: [['Ana']], total: 2, mapping: { name: 0 } }
+      : {
+          created: 1,
+          rejectedCsv,
+          errors: [{ line: 3, message: 'Nome obrigatório' }],
+        }) as typeof api.upload);
+  const onClose = vi.fn();
+  renderModal(<ImportModal onClose={onClose} />);
+  await pick('contatos.csv', 'Nome\nAna\n""\n');
+  fireEvent.click(await screen.findByRole('button', { name: 'Continuar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Importar 2 linhas' }));
+  const correction = await screen.findByLabelText(/Corrigir linhas rejeitadas/);
+  fireEvent.change(correction, { target: { value: 'Nome\nBia\n' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', {
+      name: 'Continuar editando',
+    }),
+  );
+  await screen.findByRole('dialog', { name: 'Importar planilha de contatos' });
+  expect(onClose).not.toHaveBeenCalled();
+
+  fireEvent.change(correction, { target: { value: rejectedCsv } });
+  fireEvent.click(screen.getByRole('button', { name: 'Concluir' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
 it('avisa os possíveis repetidos depois de importar', async () => {
   vi.spyOn(api, 'upload').mockImplementation((async (path: string) =>
     path.endsWith('/preview')

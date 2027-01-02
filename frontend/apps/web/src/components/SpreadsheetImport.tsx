@@ -131,7 +131,11 @@ export function SpreadsheetImport({
     },
     onError: (e, _v, id) => toast.error(fileErrorMessage(e), { id }),
   });
-  const editor = useEditorGuard({ files: files.map((file) => file.name), rejected }, send.isPending);
+  // O que entrou já está gravado: no resultado, só a correção das linhas recusadas se perderia ao fechar.
+  const editor = useEditorGuard(
+    result ? (rejected === result.rejectedCsv ? '' : rejected) : files.map((file) => file.name),
+    send.isPending,
+  );
   const requestClose = () => editor.close(onClose);
   const downloadRejected = () =>
     saveBlob(new Blob([rejected], { type: 'text/csv;charset=utf-8' }), rejectedName);
