@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -89,6 +89,26 @@ it('agrupa em Em aberto, Concluídas e Canceladas, com as contagens nos accordio
   expect(screen.getByText('Canceladas (1)')).not.toBeNull();
   // Em aberto começa expandido: a atividade aparece sem clicar em nada.
   expect(screen.getByText('Protocolar embargos')).not.toBeNull();
+});
+
+it('se uma página seguinte falha, avisa que faltam atividades e só pede de novo a pedido', async () => {
+  let fail = true;
+  const get = vi.spyOn(api, 'get').mockImplementation((async (_path: string, query?: { cursor?: string }) => {
+    if (!query?.cursor)
+      return { items: [activity('a1', 'OPEN', 'Protocolar embargos')], total: 2, nextCursor: 'seguinte' };
+    if (fail) throw new Error('Falha de teste');
+    return { items: [activity('a2', 'OPEN', 'Juntar procuração')], total: 2, nextCursor: null };
+  }) as typeof api.get);
+  const pages = () => get.mock.calls.filter(([path]) => path === '/activities').length;
+  open();
+  await screen.findByText('Não foi possível carregar todas as atividades.');
+  expect(screen.getByText('Em aberto (1)')).not.toBeNull();
+  expect(pages()).toBe(2);
+  fail = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByText('Em aberto (2)')).not.toBeNull();
+  expect(screen.queryByText('Não foi possível carregar todas as atividades.')).toBeNull();
+  expect(pages()).toBe(3);
 });
 
 it('o atalho de vencidas do resumo cai nas abertas (a busca continua ALL)', async () => {

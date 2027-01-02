@@ -54,10 +54,11 @@ export function MatterActivitiesTab({ matterId }: { matterId: string }) {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = list;
+  const { hasNextPage, isFetching, isError, fetchNextPage } = list;
   useEffect(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    // Depois de uma falha, quem pede de novo é a pessoa, pelo aviso abaixo dos grupos.
+    if (hasNextPage && !isFetching && !isError) void fetchNextPage();
+  }, [hasNextPage, isFetching, isError, fetchNextPage]);
 
   const items = list.data?.pages.flatMap((page) => page.items) ?? [];
 
@@ -77,23 +78,34 @@ export function MatterActivitiesTab({ matterId }: { matterId: string }) {
       ) : items.length === 0 ? (
         <EmptyState compact illustration="tasks" title="Nenhuma atividade neste processo" />
       ) : (
-        GROUPS.map(({ status, title }) => {
-          const group = items.filter((i) => i.status === status);
-          return (
-            group.length > 0 && (
-              <FormSection
-                key={status}
-                collapsible
-                className={status === 'OPEN' ? undefined : 'mt-6'}
-                title={`${title} (${group.length})`}
-                open={expanded[status]}
-                onOpenChange={(open) => setExpanded((current) => ({ ...current, [status]: open }))}
-              >
-                <ActivityList plain embedded items={group} onOpen={openActivity} />
-              </FormSection>
-            )
-          );
-        })
+        <>
+          {GROUPS.map(({ status, title }) => {
+            const group = items.filter((i) => i.status === status);
+            return (
+              group.length > 0 && (
+                <FormSection
+                  key={status}
+                  collapsible
+                  className={status === 'OPEN' ? undefined : 'mt-6'}
+                  title={`${title} (${group.length})`}
+                  open={expanded[status]}
+                  onOpenChange={(open) => setExpanded((current) => ({ ...current, [status]: open }))}
+                >
+                  <ActivityList plain embedded items={group} onOpen={openActivity} />
+                </FormSection>
+              )
+            );
+          })}
+          {isError && hasNextPage && !isFetching && (
+            <div className="mt-6">
+              <ErrorCard
+                title="Não foi possível carregar todas as atividades."
+                error={list.error}
+                onRetry={() => fetchNextPage()}
+              />
+            </div>
+          )}
+        </>
       )}
     </div>
   );
