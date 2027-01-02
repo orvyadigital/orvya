@@ -637,6 +637,8 @@ class CaptainOfficeTest extends TestCase
         $this->assertSame('O token da assinatura do Claude foi recusado.', $sa['client']->get('/superadmin/captain/settings')->json('settings.subscription.lastError'));
 
         $this->assertCount(4, array_unique($messages));
+        // O pedido recusado costuma ser o arquivo longo demais ou com senha: a pessoa lê o que fazer.
+        $this->assertStringContainsString('mande só as páginas que interessam', $messages[1]);
         foreach ($messages as $message) {
             $this->assertStringStartsWith('O Orvya IA ', $message);
             $this->assertDoesNotMatchRegularExpression('/Anthropic|Claude|HTTP|token|chave|Super Admin|exit/i', $message);

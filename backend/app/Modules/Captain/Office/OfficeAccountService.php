@@ -648,7 +648,7 @@ class OfficeAccountService
     private static function unanswered(OfficeLlmException $e): AppError
     {
         return Errors::upstream($e->kind === 'REQUEST'
-            ? 'O Orvya IA não conseguiu atender a este pedido. Se continuar assim, fale com o suporte do Orvya.'
+            ? 'O Orvya IA não conseguiu atender a este pedido. Se mandou um arquivo, confira se ele abre sem senha e mande só as páginas que interessam. Se continuar assim, fale com o suporte do Orvya.'
             : ($e->userMessage ?? 'O Orvya IA não conseguiu responder agora. Tente de novo.'));
     }
 

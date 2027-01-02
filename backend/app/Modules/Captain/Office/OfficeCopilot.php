@@ -96,7 +96,7 @@ class OfficeCopilot
 
     private const RESEARCH = 'Para jurisprudência, súmula, tema repetitivo, lei, artigo ou resolução, pesquise com web_search (e leia a página com web_fetch quando o trecho não bastar). A pesquisa só alcança sites oficiais: tribunais (jus.br), governo e Diário Oficial (gov.br), Legislativo (leg.br), Ministério Público (mp.br) e OAB. Cite só o que encontrou, com tribunal, número do processo ou da súmula, relator e data quando a página trouxer, e diga quando não encontrou. Nunca cite de memória: na resposta do chat, diga o que não veio da pesquisa nem dos dados do Orvya e precisa ser conferido; dentro de minuta ou peça, o que não foi confirmado não entra e não leva marcação de conferência. A lista de fontes é acrescentada sozinha ao fim da resposta: não a repita.';
 
-    /** Arquivo enviado que o Orvya IA lê: até 10 MB e, no PDF, até 100 páginas (o teto da Anthropic por documento). */
+    /** Arquivo guardado que o Orvya IA lê: até 10 MB e, no PDF, até 100 páginas, para a leitura caber na resposta. */
     private const FILE_MAX_BYTES = 10 * 1024 * 1024;
 
     private const PDF_MAX_PAGES = 100;
@@ -1338,7 +1338,7 @@ class OfficeCopilot
             return $info + ['aviso' => 'O arquivo não é um PDF válido.'];
         }
         if ($isPdf) {
-            $pages = (int) preg_match_all('#/Type\s*/Page(?![a-zA-Z])#', $bytes);
+            $pages = self::pdfPages($bytes);
             if ($pages > self::PDF_MAX_PAGES) {
                 return $info + ['paginas' => $pages, 'aviso' => 'PDF com mais de 100 páginas: o Orvya IA não o lê inteiro. Peça à pessoa as páginas que interessam.'];
             }
@@ -1369,6 +1369,30 @@ class OfficeCopilot
         }
 
         return $info + ['texto' => mb_substr($text, 0, 60000), 'cortado' => mb_strlen($text) > 60000];
+    }
+
+    /** Páginas de um PDF: as que estão à vista e as dos blocos comprimidos (`ObjStm`), onde muitos programas as gravam. */
+    private static function pdfPages(string $bytes): int
+    {
+        $count = static fn (string $text) => (int) preg_match_all('#/Type\s*/Page(?![a-zA-Z])#', $text);
+        $pages = $count($bytes);
+        // Um bloco desses tem poucos KB. O que abre em mais de 4 MB, ou não abre, fica de fora, e o trabalho todo tem fim.
+        $block = 4 * 1024 * 1024;
+        $left = 16 * $block;
+        $at = 0;
+        while ($left > 0 && ($at = strpos($bytes, '/ObjStm', $at)) !== false) {
+            $start = strpos($bytes, 'stream', $at);
+            $end = $start !== false ? strpos($bytes, 'endstream', $start) : false;
+            if ($end === false) {
+                break;
+            }
+            $text = @gzuncompress(ltrim(substr($bytes, $start + 6, $end - $start - 6), "\r\n"), $block);
+            $pages += $count((string) $text);
+            $left -= $text === false ? $block : strlen($text);
+            $at = $end;
+        }
+
+        return $pages;
     }
 
     /** Texto de um Word .docx: os parágrafos de `word/document.xml`, um por linha, com as tabelas linha a linha. */

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Core\Services\SettingsService;
+use App\Core\Services\StorageService;
 use App\Models\Activity;
 use App\Models\Consultation;
 use App\Models\ConsultationNote;
@@ -240,6 +241,28 @@ class CaptainLeituraTest extends TestCase
         }
         $this->assertTrue($model['cortado'] ?? null);
         $this->assertSame([12, 10], [$matter['proximasAtividades']['total'] ?? null, count($matter['proximasAtividades']['itens'] ?? [])]);
+    }
+
+    public function test_pdf_com_paginas_demais_e_avisado_tambem_quando_vem_comprimido(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $read = function (int $pages, bool $packed) use ($t): array {
+            $objects = str_repeat('<</Type/Page/Parent 2 0 R>> ', $pages);
+            $data = (string) gzcompress($objects);
+            $pdf = "%PDF-1.5\n".($packed ? "3 0 obj\n<</Type/ObjStm/N {$pages}/First 0/Filter/FlateDecode/Length ".strlen($data).">>\nstream\r\n{$data}\r\nendstream\nendobj" : $objects)."\n%%EOF";
+            $key = app(StorageService::class)->key($t['tenant']->id, 'documents', self::uid().'.pdf');
+            app(StorageService::class)->put($key, $pdf, 'application/pdf');
+            $d = Document::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'STANDARD', 'description' => 'Autos', 'storageKey' => $key, 'fileName' => 'autos.pdf', 'mimeType' => 'application/pdf', 'sizeBytes' => strlen($pdf), 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+
+            return $this->ask($t['client'], [['ver_documento', ['id' => $d->id]]])[0];
+        };
+        foreach ([false, true] as $packed) {
+            $this->assertArrayHasKey('__anexo', $read(100, $packed));
+            $long = $read(101, $packed);
+            $this->assertArrayNotHasKey('__anexo', $long);
+            $this->assertSame(101, $long['paginas'] ?? null);
+            $this->assertStringContainsString('mais de 100 páginas', $long['aviso']);
+        }
     }
 
     public function test_documentos_dos_andamentos_avisam_que_so_os_mais_recentes_foram_consultados(): void
