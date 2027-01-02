@@ -8,6 +8,8 @@
 # ainda estão no servidor. Concluída a troca, ficam só as imagens da versão nova: a anterior está no S3
 # (scripts/backup/orvya-copia.sh) e volta de lá (docs/publicacao.md). Sai também o cache de build antigo do Docker.
 # Depois da publicação, as notas do pedido são registradas no CHANGELOG.md.
+# Se ele for encerrado no meio (limite de tempo, falta de memória, máquina reiniciada), o systemd o chama de novo, e ele fecha
+# o pedido: desfaz a troca que não terminou ou conclui a que já estava no ar.
 #
 # O docker compose usa COMPOSE_FILE e COMPOSE_PROFILES do .env, como na instalação.
 # Variáveis: DEPLOY_DRY_RUN=1 (não executa o docker), HEALTH_URL (padrão http://127.0.0.1:<APP_PORT>/api/v1/readyz),
@@ -21,6 +23,7 @@ ST="$DIR/status"
 DONE="$DIR/done"
 DRY="${DEPLOY_DRY_RUN:-0}"
 BUILD_CACHE_KEEP="${BUILD_CACHE_KEEP:-15GB}"
+SEMVER='^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$'
 
 mkdir -p "$REQ"
 # A pasta dos pedidos é da aplicação: um link simbólico ali faria este script, que é root, ler ou gravar em qualquer arquivo.
@@ -38,7 +41,8 @@ take() { # take <pedido>: leva à pasta do root e diz se é um arquivo comum
     [[ -f "$DONE/$(basename "$1")" && ! -L "$DONE/$(basename "$1")" ]] || { rm -rf -- "${DONE:?}/$(basename "$1")"; return 1; }
 }
 exec 9>"$DIR/.lock"
-flock -n 9 || exit 0
+# Com uma execução manual em curso, espera a vez: se saísse, a marca do pedido dela faria o systemd chamar este sem parar.
+flock 9 || exit 1
 cd "$ROOT" || exit 1
 
 env_get() { sed -n "s/^$1=//p" .env 2>/dev/null | tail -1; }
@@ -58,6 +62,16 @@ set_env() { # set_env CHAVE valor (no .env, lido pela interpolação do docker c
     else
         printf '%s=%s\n' "$1" "$2" >> .env
     fi
+}
+
+# Enquanto o pedido é atendido, done/<id>.running guarda a etapa e a versão de antes. O orvya-deploy.path observa essa marca:
+# é por ela que o systemd chama de novo o agente encerrado no meio, e por ela que ele sabe para onde voltar.
+mark() { # mark <recebido|trocando|trocada>
+    printf '%s %s %s\n' "$1" "$PREV" "$PREV_SHA" > "$DONE/$id.mark" && sync "$DONE/$id.mark" && mv -f "$DONE/$id.mark" "$DONE/$id.running"
+}
+finish() { # finish <success|failed>
+    echo "$1" > "$ST/$id.status"
+    rm -f -- "${DONE:?}/${id:?}.running"
 }
 
 wait_healthy() {
@@ -101,6 +115,7 @@ deploy() { # deploy <versão>
     step "Atualizando imagens externas (PostgreSQL, Redis, MinIO, Mailpit...)"
     run docker compose pull --ignore-buildable --ignore-pull-failures || true
 
+    mark trocando || return 1
     SWAPPED=1
     set_env APP_VERSION "$version"
     [[ -n "$sha" ]] && set_env GIT_SHA "$sha"
@@ -174,7 +189,59 @@ write_changelog() { # write_changelog <arquivo-da-entrada> <versão>
     chmod 644 "$tmp" && mv -f "$tmp" CHANGELOG.md
 }
 
+conclude() { # a versão nova respondeu: registra as notas e tira a anterior do servidor. Pode ser repetido.
+    mark trocada
+    if [[ -f "$DONE/$id.changelog.md" ]] && ! write_changelog "$DONE/$id.changelog.md" "$version"; then
+        echo "Não foi possível registrar as notas no CHANGELOG.md."
+    fi
+    prune_old_versions "$version" "$PREV" || true
+    step "Concluído: versão $version no ar"
+}
+
+# A versão nova já está inteira no ar: o agente parou só no fim, ou alguém terminou a troca à mão. Numa máquina que acabou de
+# ligar, os contêineres ainda estão subindo: por isso a espera.
+swap_done() {
+    local service
+    [[ "$DRY" != "1" && "$(env_get APP_VERSION)" == "$version" ]] || return 1
+    for service in app nginx horizon scheduler; do
+        [[ "$(docker compose ps --status running --format '{{.Image}}' "$service" 2>/dev/null)" == *":$version" ]] || return 1
+    done
+    wait_healthy
+}
+
+# Fecha o pedido de um agente encerrado no meio. Devolve 0 se a versão nova ficou no ar.
+resume() {
+    local stage current
+    touch "$ST/$id.status" # o painel conta daqui o tempo sem notícia do agente
+    step "O agente foi encerrado no meio deste pedido"
+    read -r stage PREV PREV_SHA < "$DONE/$id.running"
+    version="$(tr -d '[:space:]' < "$DONE/$id.version")"
+    current="$(env_get APP_VERSION)"
+    # A volta grava no .env o que está na marca: só serve o que tem cara de versão e de commit.
+    if [[ ! "$version" =~ $SEMVER || ! "$PREV" =~ ^[A-Za-z0-9._-]+$ || ! "$PREV_SHA" =~ ^[A-Za-z0-9._/-]*$ ]]; then
+        echo "A marca do pedido não pôde ser lida: nada foi desfeito."
+        return 1
+    fi
+    if [[ "$stage" == trocada ]] || { [[ "$stage" == trocando ]] && swap_done; }; then conclude; return 0; fi
+    if [[ "$stage" == trocando && "$current" != "$version" && "$current" != "$PREV" ]]; then
+        echo "O .env já está em outra versão ($current): nada foi desfeito."
+        return 1
+    fi
+    [[ "$stage" != trocando ]] || SWAPPED=1
+    rollback
+    return 1
+}
+
 shopt -s nullglob
+for stale in "$DONE"/*.running; do
+    id="$(basename "$stale" .running)"
+    SWAPPED=0
+    if [[ ! "$id" =~ ^[a-z0-9]{8,40}$ || "$(cat "$ST/$id.status" 2>/dev/null)" != running ]]; then
+        rm -f -- "${stale:?}"
+    elif resume >> "$ST/$id.log" 2>&1; then finish success
+    else finish failed; fi
+done
+
 for req in "$REQ"/*.version; do
     id="$(basename "$req" .version)"
     entry="$REQ/$id.changelog.md"
@@ -195,20 +262,17 @@ for req in "$REQ"/*.version; do
     PREV="$(env_get APP_VERSION)"; PREV="${PREV:-2.0.0}"
     PREV_SHA="$(env_get GIT_SHA)"
     SWAPPED=0
+    mark recebido
 
-    if [[ ! "$version" =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]]; then
+    if [[ ! "$version" =~ $SEMVER ]]; then
         echo "Versão inválida: $version" >> "$log"
-        echo failed > "$status"
+        finish failed
     elif deploy "$version" >> "$log" 2>&1; then
-        if [[ -f "$entry" ]] && ! write_changelog "$entry" "$version" >> "$log" 2>&1; then
-            echo "Não foi possível registrar as notas no CHANGELOG.md." >> "$log"
-        fi
-        prune_old_versions "$version" "$PREV" >> "$log" 2>&1 || true
-        step "Concluído: versão $version no ar" >> "$log"
-        echo success > "$status"
+        conclude >> "$log" 2>&1
+        finish success
     else
         rollback >> "$log" 2>&1
-        echo failed > "$status"
+        finish failed
     fi
 done
 exit 0

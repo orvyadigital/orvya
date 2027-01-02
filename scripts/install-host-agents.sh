@@ -37,6 +37,8 @@ Description=Orvya - observa pedidos de troca de versão
 
 [Path]
 PathExistsGlob=$BRIDGE/deploy/requests/*.version
+# Pedido de um agente encerrado no meio: chama-o de novo para fechá-lo, também quando a máquina volta.
+PathExistsGlob=$BRIDGE/deploy/done/*.running
 Unit=orvya-deploy.service
 
 [Install]
@@ -60,6 +62,7 @@ Description=Orvya - observa pedidos de configuração do servidor
 
 [Path]
 PathExistsGlob=$BRIDGE/host/requests/*.req
+PathExistsGlob=$BRIDGE/host/done/*.running
 Unit=orvya-host.service
 
 [Install]

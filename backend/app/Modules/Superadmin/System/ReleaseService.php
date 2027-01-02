@@ -23,6 +23,9 @@ class ReleaseService
 
     public const ACTIVE = ['PENDING', 'RUNNING'];
 
+    /** O systemd encerra o agente em 1 hora (scripts/install-host-agents.sh) e o chama de novo para fechar o pedido. */
+    private const SILENT_AFTER_MINUTES = 90;
+
     /** Notas salvas no CHANGELOG.md para a próxima versão: {version, notes, savedAt, savedBy}. */
     public const NOTES_DRAFT = 'system.release.notes';
 
@@ -147,6 +150,10 @@ class ReleaseService
                 continue;
             }
             $log = @file_get_contents($this->dir("status/{$release->id}.log"));
+            if ($status === 'RUNNING' && $this->bridge->silent($statusFile, self::SILENT_AFTER_MINUTES)) {
+                $status = 'FAILED';
+                $log .= "\n==> O agente do servidor parou sem terminar esta troca. Confira a versão no ar: ele só a desfaz quando voltar a rodar, antes da próxima.\n";
+            }
             $release->fill([
                 'status' => $status,
                 'log' => $log === false ? $release->log : mb_substr($log, -200_000),

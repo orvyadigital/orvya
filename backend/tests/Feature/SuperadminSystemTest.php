@@ -193,6 +193,29 @@ class SuperadminSystemTest extends TestCase
         }
     }
 
+    public function test_troca_que_o_agente_deixou_no_meio_nao_trava_a_proxima(): void
+    {
+        $c = $this->ops()['client'];
+        $id = $c->post('/superadmin/system/releases', ['version' => '1.0.3', 'notes' => 'n'])->json('id');
+        $status = "{$this->bridge}/deploy/status/$id.status";
+        File::ensureDirectoryExists(dirname($status));
+        File::put($status, "running\n");
+        File::put("{$this->bridge}/deploy/status/$id.log", "==> Parando a fila\n");
+
+        // O systemd dá 1 hora ao agente, mais o tempo de encerrá-lo: até ali, a troca segue em andamento.
+        touch($status, time() - 75 * 60);
+        $this->assertSame('RUNNING', $c->get('/superadmin/system/releases/status')->json('active.status'));
+        $this->assertSame('RELEASE_IN_PROGRESS', $c->post('/superadmin/system/releases', ['version' => '1.0.4', 'notes' => 'n'])->json('error.code'));
+
+        touch($status, time() - 2 * 3600);
+        $next = $c->post('/superadmin/system/releases', ['version' => '1.0.4', 'notes' => 'n']);
+        $this->assertSame(201, $next->status(), $next->getContent());
+        $row = AppRelease::admin()->findOrFail($id);
+        $this->assertSame('FAILED', $row->status);
+        $this->assertNotNull($row->finishedAt);
+        $this->assertStringContainsString("==> Parando a fila\n\n==> O agente do servidor parou sem terminar esta troca.", $row->log);
+    }
+
     public function test_notas_da_versao_exigem_o_executor(): void
     {
         $c = $this->ops()['client'];
@@ -316,6 +339,16 @@ class SuperadminSystemTest extends TestCase
         File::move("{$this->bridge}/host/requests/$id.req", "{$this->bridge}/host/$id.done");
         File::ensureDirectoryExists("{$this->bridge}/host/status");
         File::put("{$this->bridge}/host/status/$id.status", "success\n");
-        $this->assertSame(200, $c->post('/superadmin/system/vps/dns', ['servers' => ['1.1.1.1', '', '2606:4700:4700::1111']])->status());
+        $dns = $c->post('/superadmin/system/vps/dns', ['servers' => ['1.1.1.1', '', '2606:4700:4700::1111']]);
+        $this->assertSame(200, $dns->status());
+
+        // O agente parou no meio deste: passado o limite de tempo dele, o painel aceita outro.
+        $id = $dns->json('id');
+        File::delete("{$this->bridge}/host/requests/$id.req");
+        File::put("{$this->bridge}/host/status/$id.status", "running\n");
+        $this->assertSame('HOST_CHANGE_IN_PROGRESS', $c->post('/superadmin/system/vps/dns', ['servers' => ['9.9.9.9']])->json('error.code'));
+        touch("{$this->bridge}/host/status/$id.status", time() - 3600);
+        $this->assertSame('failed', $c->get('/superadmin/system/vps')->json('requests.0.status'));
+        $this->assertSame(200, $c->post('/superadmin/system/vps/dns', ['servers' => ['9.9.9.9']])->status());
     }
 }

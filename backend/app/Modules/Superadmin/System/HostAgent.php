@@ -22,6 +22,9 @@ class HostAgent
 
     public const MAX_DNS = 4;
 
+    /** O systemd encerra o agente em 5 minutos (scripts/install-host-agents.sh) e o chama de novo para fechar o pedido. */
+    private const SILENT_AFTER_MINUTES = 15;
+
     public function __construct(protected HostBridge $bridge) {}
 
     public function dir(string $sub = ''): string
@@ -127,9 +130,12 @@ class HostAgent
         return array_map(function (string $id) {
             // Os pedidos antigos deixaram o .meta na pasta da situação.
             $meta = json_decode((string) (@file_get_contents($this->dir("requests/$id.meta")) ?: @file_get_contents($this->dir("status/$id.meta"))), true) ?: [];
-            $status = trim((string) @file_get_contents($this->dir("status/$id.status")));
+            $statusFile = $this->dir("status/$id.status");
+            $status = trim((string) @file_get_contents($statusFile));
             if ($status === '') {
                 $status = is_file($this->dir("requests/$id.req")) ? 'pending' : 'failed';
+            } elseif ($status === 'running' && $this->bridge->silent($statusFile, self::SILENT_AFTER_MINUTES)) {
+                $status = 'failed';
             }
 
             return [

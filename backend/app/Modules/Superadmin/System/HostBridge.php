@@ -21,4 +21,13 @@ class HostBridge
 
         return rtrim($base, '/').($sub !== '' ? '/'.ltrim($sub, '/') : '');
     }
+
+    /**
+     * O agente só escreve na situação ao começar e ao terminar, e o systemd o encerra no limite de tempo: passado dele, com
+     * folga, quem ficou "em andamento" parou no meio e não pode prender o painel.
+     */
+    public function silent(string $statusFile, int $minutes): bool
+    {
+        return (int) @filemtime($statusFile) < time() - $minutes * 60;
+    }
 }

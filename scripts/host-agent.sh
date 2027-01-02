@@ -5,6 +5,7 @@
 #   op=dns       value=<servidor1> [servidor2 ...]
 # Este script valida de novo (não confia no app), aplica, e devolve status/log em storage/host-bridge/host/status/<id>.{status,log}.
 # Após cada execução grava storage/host-bridge/host/state (nome do host, FQDN e DNS atuais), lido pelo painel.
+# Se ele for encerrado no meio, o systemd o chama de novo, e ele desfaz a mudança que não terminou.
 #
 # Somente essas duas operações existem; nada do pedido é executado como comando.
 # Variáveis (testes): HOST_AGENT_DRY_RUN=1 (não executa hostname/netplan/resolvectl), HOST_AGENT_ETC (padrão /etc).
@@ -37,7 +38,8 @@ take() { # take <pedido>: leva à pasta do root e diz se é um arquivo comum
     [[ -f "$DONE/$(basename "$1")" && ! -L "$DONE/$(basename "$1")" ]] || { rm -rf -- "${DONE:?}/$(basename "$1")"; return 1; }
 }
 exec 9>"$DIR/.lock"
-flock -n 9 || exit 0
+# Com uma execução manual em curso, espera a vez: se saísse, a marca do pedido dela faria o systemd chamar este sem parar.
+flock 9 || exit 1
 
 step() { printf '[%s] %s\n' "$(date '+%H:%M:%S')" "$*"; }
 run() {
@@ -48,6 +50,17 @@ run() {
 # Reescreve o arquivo no MESMO inode (os containers montam /etc/hostname e /etc/hosts; um rename deixaria a montagem desatualizada).
 write_in_place() { # write_in_place <destino> <origem>
     cat "$2" > "$1"
+}
+
+# Enquanto o pedido é atendido, done/<id>.running guarda a etapa. O orvya-host.path observa essa marca: é por ela que o systemd
+# chama de novo o agente encerrado no meio. O sync -f leva ao disco também a cópia local, de onde a mudança é desfeita.
+mark() { # mark <recebido|aplicando>
+    echo "$1" > "$DONE/$ID.mark" && sync -f "$DONE/$ID.mark" && mv -f "$DONE/$ID.mark" "$DONE/$ID.running"
+}
+finish() { # finish <success|failed>
+    echo "$1" > "$ST/$ID.status"
+    rm -rf -- "${BK:?}/${ID:?}"
+    rm -f -- "${DONE:?}/${ID:?}.running"
 }
 
 iface() { # interface da rota padrão (ex.: eth0)
@@ -101,6 +114,7 @@ PY
 # A cópia de antes da mudança vai para o S3 e é conferida lá; a local serve só para desfazer uma falha e sai no fim.
 copy_to_s3() {
     run "$ROOT/scripts/backup/orvya-copia.sh" enviar "host-$ID" "$BK/$ID" || { echo "Sem a cópia no S3, a mudança não foi feita."; return 1; }
+    mark aplicando
 }
 
 op_hostname() { # op_hostname <fqdn-ou-nome>
@@ -180,9 +194,34 @@ restore_netplan() {
     run netplan apply || true
 }
 
+undo() { # a mudança começou e ninguém conferiu o resultado: volta ao que a cópia local guarda
+    local file
+    if [[ -d "$BK/$ID/netplan" ]]; then restore_netplan; return; fi
+    step "Restaurando o nome do host anterior"
+    for file in hostname hosts; do
+        if [[ -s "$BK/$ID/$file" ]]; then write_in_place "$ETC/$file" "$BK/$ID/$file"; fi
+    done
+    run hostname "$(tr -d '[:space:]' < "$ETC/hostname")" || true
+}
+
 if [[ "${1:-}" == "--state" ]]; then write_state; exit 0; fi
 
 shopt -s nullglob
+for stale in "$DONE"/*.running; do
+    ID="$(basename "$stale" .running)"
+    [[ "$ID" =~ ^[0-9]{1,20}$ ]] || { rm -f -- "${stale:?}"; continue; }
+    if [[ "$(cat "$ST/$ID.status" 2>/dev/null)" == running ]]; then
+        {
+            step "O agente foi encerrado no meio deste pedido."
+            if [[ "$(cat "$stale")" == aplicando ]]; then undo; fi
+            step "Falhou; o servidor ficou como antes."
+        } >> "$ST/$ID.log" 2>&1
+        finish failed
+    else
+        finish "$(cat "$ST/$ID.status")" # só faltava a limpeza
+    fi
+done
+
 for req in "$REQ"/*.req; do
     ID="$(basename "$req" .req)"
     log="$ST/$ID.log"
@@ -193,6 +232,7 @@ for req in "$REQ"/*.req; do
     chmod 644 "$status"
     take "$req" || { echo failed > "$status"; continue; }
     req="$DONE/$ID.req"
+    mark recebido
 
     op="$(sed -n 's/^op=//p' "$req" | head -1)"
     value="$(sed -n 's/^value=//p' "$req" | head -1)"
@@ -207,8 +247,7 @@ for req in "$REQ"/*.req; do
         dns) read -r -a args <<< "$value"; op_dns "${args[@]}" >> "$log" 2>&1; rc=$? ;;
         *) echo "Operação desconhecida: $op" >> "$log"; rc=1 ;;
     esac
-    if [[ ${rc:-1} -eq 0 ]]; then step "Concluído." >> "$log"; echo success > "$status"; else step "Falhou; nada mais foi alterado." >> "$log"; echo failed > "$status"; fi
-    rm -rf -- "${BK:?}/$ID"
+    if [[ ${rc:-1} -eq 0 ]]; then step "Concluído." >> "$log"; finish success; else step "Falhou; nada mais foi alterado." >> "$log"; finish failed; fi
 done
 write_state
 exit 0
