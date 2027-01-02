@@ -218,6 +218,28 @@ describe('demais sistemas: vazio e desconhecido são coisas diferentes', () => {
     expect(await failure(() => api((name, page) => (name === 'poloAtivo' ? (page ? null : [[{ nome: 'Ana' }], 2]) : [[], 0])))).toMatchObject({ code: 'UNAVAILABLE' });
   });
 
+  it('TJRR: página seguinte dos andamentos que falha deixa as já lidas, como parcial', async () => {
+    const digits = '08000012320268230010';
+    const read = (answer: (page: number) => Response) => {
+      const fetch = portal((url) => {
+        if (url.pathname === '/') return '<script type="module" src="/assets/index-a1.js"></script>';
+        if (url.pathname.startsWith('/assets/')) return 'VITE_CAPTCHA_SITEKEY:"123",TencentCaptcha';
+        if (!url.pathname.endsWith('/movimentacoes')) return Response.json({ numeroUnico: digits, classe: 'Procedimento comum' });
+        return answer(Number(url.searchParams.get('page')));
+      });
+      const solver = { solve: async () => ({ value: 'ticket', fields: { randstr: 'abc' } }) } as unknown as ConnectorDeps['solver'];
+      return connectorFor('TJRR')(digits, { ...deps('TJRR', fetch), solver });
+    };
+    const first = () => Response.json({ totalElements: 150, data: Array.from({ length: 100 }, (_, i) => ({ sequencial: 150 - i, descricao: `Ato ${150 - i}`, data: '2026-05-24T10:00:00' })) });
+    const down = await read((page) => (page ? html('', { status: 502 }) : first()));
+    expect(down.movements).toHaveLength(100);
+    expect(down).toMatchObject({ movementsComplete: false, partialReason: 'a página 2 dos andamentos não abriu', movementsRetry: true });
+    expect(await read((page) => (page ? Response.json({ totalElements: 150, data: [] }) : first()))).toMatchObject({
+      movementsComplete: false, partialReason: 'a página 2 dos andamentos não foi reconhecida',
+    });
+    expect(await failure(() => read(() => html('', { status: 502 })))).toMatchObject({ code: 'UNAVAILABLE' });
+  });
+
   it('e-SAJ: tabela com andamentos que o leitor não entende é erro; tabela vazia, não', async () => {
     const table = (rows: string) => `<table><tbody id="tabelaTodasMovimentacoes">${rows}</tbody></table>`;
     expect(await failure(() => parseEsajMovements(table('<tr class="novoFormato"><td>24/05/2026</td><td>Conclusos</td></tr>')))).toMatchObject({ code: 'INVALID_RESPONSE' });

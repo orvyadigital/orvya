@@ -19,7 +19,7 @@ function judgeOf(value: Record<string, unknown>): string | null {
   return null;
 }
 import { CourtSession } from './session';
-import { PUBLIC_SEALED_MESSAGE, PublicCourtError, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
+import { PUBLIC_SEALED_MESSAGE, PublicCourtError, WHOLE_QUERY_CODES, unreadableReason, type PublicMovement, type PublicParty, type PublicProcess } from './types';
 import { PUBLIC_COURT_DEFS } from './courts';
 import { solveChallenge, type ConnectorDeps } from './connectors';
 import type { PageResponse } from './session';
@@ -180,12 +180,23 @@ async function runRoraima(digits: string, deps: ConnectorDeps): Promise<PublicPr
   const seen = new Set<string>();
   let complete = false;
   for (let index = 0; index < deps.config.maxMovementPages; index++) {
-    const rawPage = await json(
-      session,
-      `/consilium-api/${resource}/${digits}/movimentacoes?page=${index}&size=100`,
-      headers,
-    );
-    const parsed = parseRegionalMovements(rawPage, deps.court);
+    let rawPage: unknown;
+    let parsed: ReturnType<typeof parseRegionalMovements>;
+    try {
+      rawPage = await json(
+        session,
+        `/consilium-api/${resource}/${digits}/movimentacoes?page=${index}&size=100`,
+        headers,
+      );
+      parsed = parseRegionalMovements(rawPage, deps.court);
+    } catch (error) {
+      // Na primeira página não há o que aproveitar; numa seguinte, o que já foi lido vale, como parcial.
+      if (!index || !(error instanceof PublicCourtError) || WHOLE_QUERY_CODES.has(error.code)) throw error;
+      const unreadable = error.code === 'INVALID_RESPONSE';
+      process.partialReason ??= `a página ${index + 1} dos andamentos não ${unreadable ? 'foi reconhecida' : 'abriu'}`;
+      process.movementsRetry = !unreadable;
+      break;
+    }
     process.partialReason ??= parsed.partialReason;
     for (const movement of parsed.movements) {
       if (!seen.has(movement.key)) {
@@ -197,8 +208,11 @@ async function runRoraima(digits: string, deps: ConnectorDeps): Promise<PublicPr
       complete = true;
       break;
     }
-    if (!record(rawPage) || !Array.isArray(rawPage.data) || rawPage.data.length === 0)
-      throw new PublicCourtError('INVALID_RESPONSE');
+    if (!record(rawPage) || !Array.isArray(rawPage.data) || rawPage.data.length === 0) {
+      if (!index) throw new PublicCourtError('INVALID_RESPONSE');
+      process.partialReason ??= `a página ${index + 1} dos andamentos não foi reconhecida`;
+      break;
+    }
   }
   return { ...process, movementsComplete: complete && !process.partialReason };
 }
