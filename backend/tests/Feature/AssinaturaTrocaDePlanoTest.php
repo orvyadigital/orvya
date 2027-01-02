@@ -408,6 +408,26 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         $this->assertSame(['MONTHLY', 'OVERDUE'], [$this->sub($t)->cycle, $vencida->refresh()->status]);
     }
 
+    /** Pelo Super Admin a troca passa, e a prévia diz qual fatura deixa de ser cobrada. */
+    public function test_previa_mostra_as_faturas_que_a_troca_cancela(): void
+    {
+        $t = $this->ativo();
+        $vencida = $this->aberta($t);
+        $vencimento = $this->vencer($t, $vencida, 10);
+        $sa = $t['sa']['client'];
+        $rota = "/superadmin/subscriptions/{$this->sub($t)->id}/change-plan";
+        $mensal = ['planCode' => 'BUSINESS', 'cycle' => 'MONTHLY', 'when' => 'NOW_PRORATA'];
+        $anual = ['planCode' => 'PROFISSIONAL', 'cycle' => 'YEARLY', 'when' => 'NOW_PRORATA'];
+
+        // No mesmo ciclo, a fatura continua valendo.
+        $this->assertSame([], $sa->post("$rota/preview", $mensal)->assertOk()->json('canceledInvoices'));
+        $previa = $sa->post("$rota/preview", $anual)->assertOk();
+        $this->assertSame([['dueDate' => $vencimento, 'value' => '219.00', 'overdue' => true]], $previa->json('canceledInvoices'));
+
+        $sa->post($rota, $anual + ['quoteToken' => $previa->json('quoteToken')])->assertOk();
+        $this->assertSame(['YEARLY', 'CANCELED'], [$this->sub($t)->cycle, $vencida->refresh()->status]);
+    }
+
     public function test_ajuste_que_nao_saiu_do_provedor_sai_no_cancelamento_da_assinatura(): void
     {
         foreach (['agora', 'na data'] as $quando) {

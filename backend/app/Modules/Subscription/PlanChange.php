@@ -180,6 +180,7 @@ class PlanChange
             'effectiveAt' => $when === 'NEXT_RENEWAL' ? B::isoOf(SubscriptionRows::effectiveOn($s->currentPeriodEnd ?? $now)) : B::todaySP(),
             'renewalAt' => B::isoOf($when !== 'NEXT_RENEWAL' && $paid && $s->cycle === 'MONTHLY' && $cycle === 'YEARLY' ? B::addCycle($today, 'YEARLY') : $s->currentPeriodEnd),
             'prorationAmount' => B::fixed2(max(0, $charge)),
+            'canceledInvoices' => $this->endedRenewals($s, $newPrice, $paid && $when === 'NOW_PRORATA' && $s->cycle === 'MONTHLY' && $cycle === 'YEARLY'),
             'excess' => $excess,
         ];
         $quoteToken = SubscriptionRows::token($quote + ['tenantId' => $tenantId, 'actor' => $actor, 'version' => SubscriptionRows::iso($s->updatedAt)]);
@@ -188,6 +189,25 @@ class PlanChange
             's' => $s, 'plan' => $plan, 'cycle' => $cycle, 'customPrice' => $customPrice, 'newPrice' => $newPrice, 'curPrice' => $curPrice, 'newMonthly' => $newMonthly, 'curMonthly' => $curMonthly,
             'paid' => $paid, 'when' => $when, 'now' => $now, 'operationId' => $operationId, 'previousInvoice' => $previousInvoice, 'quote' => $quote + ['quoteToken' => $quoteToken],
         ];
+    }
+
+    /**
+     * Renovações em aberto que a troca cancela (SubscriptionGateway::updateRemoteValue): as do período que recomeça no
+     * anual e, num plano sem cobrança, todas. Quem confirma precisa saber o que deixa de ser cobrado.
+     *
+     * @return array<int, array{dueDate: ?string, value: string, overdue: bool}>
+     */
+    private function endedRenewals(Subscription $s, float $newPrice, bool $restarts): array
+    {
+        if ($s->isComplimentary || ! Js::truthy($s->asaasSubscriptionId) || ($newPrice > 0 && ! $restarts)) {
+            return [];
+        }
+        $today = B::todaySP();
+
+        return PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('kind', 'SUBSCRIPTION')->whereNotNull('asaasPaymentId')->whereIn('status', ['PENDING', 'OVERDUE'])
+            ->where('dueDate', '>=', B::dateOf(B::isoOf($s->currentPeriodEnd) ?? $today))->orderBy('dueDate')->get(['dueDate', 'value'])
+            ->map(static fn (PlatformInvoice $inv) => ['dueDate' => B::isoOf($inv->dueDate), 'value' => B::fixed2($inv->value), 'overdue' => strcmp((string) B::isoOf($inv->dueDate), $today) < 0])
+            ->values()->all();
     }
 
     /** Preço de um período inteiro: no de um mês o anual vale um doze avos, e no de um ano o mensal vale doze vezes. */

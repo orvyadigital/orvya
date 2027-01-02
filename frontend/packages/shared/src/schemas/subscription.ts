@@ -398,6 +398,8 @@ export interface PlanChangePreview {
   effectiveAt: string;
   renewalAt: string | null;
   prorationAmount: string;
+  /** Faturas em aberto que a mudança cancela: o valor delas deixa de ser cobrado. */
+  canceledInvoices?: { dueDate: string; value: string; overdue: boolean }[];
   quoteToken: string;
   excess: { key: string; label: string; used: number; max: number }[];
 }

@@ -171,6 +171,23 @@ it('o aviso da troca de plano diz o que valeu: na hora ou na data da renovação
   await change('Mudança agendada para 03/12/2026.');
 });
 
+it('antes de confirmar, a troca de plano mostra a fatura em aberto que ela cancela', async () => {
+  const canceledInvoices = [{ dueDate: '2026-12-10', value: '199.00', overdue: true }];
+  vi.spyOn(api, 'get').mockResolvedValue([plan]);
+  vi.spyOn(api, 'post').mockResolvedValue({ ...quote, when: 'NOW_PRORATA', canceledInvoices } as never);
+  const client = mount(
+    <ChangePlanModal
+      endpoint="/superadmin/tenants/t1/change-plan"
+      current={{ tenantId: 't1', planCode: 'NEW', cycle: 'MONTHLY', customPrice: null }}
+      onClose={vi.fn()}
+      onDone={vi.fn()}
+    />,
+  );
+  await screen.findByText('Uma fatura em aberto será cancelada');
+  expect(screen.getByText(/199,00, vencida em 10\/12\/2026\./)).toBeTruthy();
+  client.clear();
+});
+
 it('conceder capacidade pela troca de plano faz a ficha do escritório reler os limites', async () => {
   vi.spyOn(api, 'get').mockResolvedValue([plan]);
   vi.spyOn(api, 'post').mockResolvedValue(quote as never);

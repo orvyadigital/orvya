@@ -5,6 +5,7 @@ import { date, money } from '@/lib/format';
 /** Valores calculados pelo mesmo contrato que efetiva a mudança no servidor. */
 export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
   const cycle = (value: string) => (value === 'YEARLY' ? 'ano' : 'mês');
+  const canceled = quote.canceledInvoices ?? [];
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -53,6 +54,26 @@ export function PlanChangeSummary({ quote }: { quote: PlanChangePreview }) {
           ],
         ]}
       />
+      {canceled.length > 0 && (
+        <Banner
+          tone="warning"
+          title={
+            canceled.length === 1
+              ? 'Uma fatura em aberto será cancelada'
+              : `${canceled.length} faturas em aberto serão canceladas`
+          }
+        >
+          Com a mudança, o que está em aberto deixa de ser cobrado:
+          <ul className="mt-2 list-disc pl-5">
+            {canceled.map((invoice) => (
+              <li key={invoice.dueDate}>
+                {money(invoice.value)}, {invoice.overdue ? 'vencida em' : 'com vencimento em'}{' '}
+                {date(invoice.dueDate)}.
+              </li>
+            ))}
+          </ul>
+        </Banner>
+      )}
       {quote.excess.length > 0 && (
         <Banner tone="warning" title="Uso acima dos limites do novo plano">
           A mudança pode ser concluída. O que já existe é mantido, mas novas inclusões nestes itens ficam
