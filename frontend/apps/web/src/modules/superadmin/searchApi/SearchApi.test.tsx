@@ -257,7 +257,7 @@ it('a cobertura mostra os nomes dos indicadores e dos tribunais, e não os códi
   expect(screen.getByText('29/12/2026 · Funcionou')).toBeTruthy();
   expect(screen.getByText('Imagem · Desligado')).toBeTruthy();
 });
-it('exibe apenas a identidade mascarada da lista consolidada', async () => {
+it('exibe a identidade mascarada e a validade por extenso na lista consolidada', async () => {
   vi.spyOn(api, 'get').mockResolvedValue({
     items: [
       {
@@ -267,7 +267,7 @@ it('exibe apenas a identidade mascarada da lista consolidada', async () => {
         status: 'UNVERIFIED',
         identity: '••••1234',
         secondFactor: null,
-        expiresAt: null,
+        expiresAt: '2027-05-10T14:32:00.000Z',
         usedBy: ['CAPTCHA dos tribunais'],
         lastTest: null,
         lastUsedAt: null,
@@ -278,6 +278,7 @@ it('exibe apenas a identidade mascarada da lista consolidada', async () => {
   });
   open(<CredentialsPage />, '/superadmin/integrations/courts/credenciais');
   await screen.findByText('••••1234');
+  expect(screen.getByText(/^Válida até 10\/05\/2027/)).toBeTruthy();
   expect(api.get).toHaveBeenCalledWith('/superadmin/api-buscas/credentials', {}, expect.anything());
   expect(screen.getByText('Não verificado')).toBeTruthy();
   // O endereço vem da API (formato antigo); a rota antiga redireciona para Integrações › Consultas judiciais.

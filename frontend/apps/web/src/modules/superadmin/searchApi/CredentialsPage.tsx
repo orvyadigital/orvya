@@ -50,7 +50,7 @@ export default function CredentialsPage() {
             <span className="block text-xs text-muted-foreground">
               {[
                 r.secondFactor === null ? null : r.secondFactor ? 'Com TOTP' : 'Sem TOTP',
-                r.expiresAt ? `Válida até ${r.expiresAt}` : null,
+                r.expiresAt ? `Válida até ${when(r.expiresAt)}` : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
