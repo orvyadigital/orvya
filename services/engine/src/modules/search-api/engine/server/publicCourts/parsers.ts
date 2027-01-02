@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { PublicCourt } from '@prisma/client';
-import { cleanCpfCnpj, isValidCnpj, isValidCpf } from '@orvya/shared';
+import { cleanCpfCnpj, isValidCnpj, isValidCpf, matterPartyPole } from '@orvya/shared';
 import { formatCnjNumber } from '../../lib/cnj';
 import type { LookupParty } from '../../lib/jusbr';
 import { onlyDigits } from '../../lib/text';
@@ -62,10 +62,14 @@ import {
 
 // ---------- Comuns ----------
 
+/**
+ * Tipos de parte que só os portais escrevem: as abreviações do e-SAJ, as cartas e a área criminal (o "Autor do Fato" é o
+ * investigado, não o autor da ação). Os demais são as qualificações do cadastro (`matterPartyPole`).
+ */
 const ACTIVE_ROLES =
-  /^(AUTOR|AUTORA|REQUERENTE|REQTE|EXEQUENTE|EXEQTE|EXEQUENTES|IMPETRANTE|IMPTTE|EMBARGANTE|EMBARGTE|RECLAMANTE|RECLAMTE|DEMANDANTE|ALIMENTAND[OA]|AGRAVANTE|APELANTE|EXCIPIENTE|DEPRECANTE|NOTIFICANTE|OPOENTE|INVENTARIANTE|ARRESTANTE|DENUNCIANTE|QUERELANTE|PROMOVENTE|POSTULANTE|SUSCITANTE|CREDOR|CREDORA|AUTOR\(A\)|REQUERENTE\(S\))\b/;
+  /^(?:REQTE|EXEQTE|IMPTTE|EMBARGTE|RECLAMTE|AGRAVTE|APTE|DEPRECANTE|ASSISTENTE DE ACUSACAO)\b/;
 const PASSIVE_ROLES =
-  /^(REU|RE|REQUERIDO|REQUERIDA|REQDO|REQDA|EXECUTADO|EXECUTADA|EXECTDO|EXECTDA|EXECUTADOS|IMPETRADO|IMPETRADA|IMPTDO|EMBARGADO|EMBARGADA|EMBARGDO|RECLAMADO|RECLAMADA|DEMANDADO|DEMANDADA|ALIMENTANTE|AGRAVADO|APELADO|EXCEPTO|DEPRECADO|NOTIFICADO|OPOSTO|ARRESTADO|DENUNCIADO|QUERELADO|PROMOVIDO|SUSCITADO|DEVEDOR|DEVEDORA|REU\(RE\)|AUTORIDADE COATORA|INVENTARIADO)\b/;
+  /^(?:REQD[OA]|EXECTD[OA]|IMPTD[OA]|EMBARGD[OA]|RECLAMD[OA]|AGRAVD[OA]|APD[OA]|DEPRECAD[OA]|AUTORIDADE COATORA|AUTOR DO FATO|INDICIAD[OA]|SENTENCIAD[OA]|APENAD[OA])\b/;
 
 /** Maiúsculas sem acento, para comparar os tipos de parte. */
 function roleKey(value: string): string {
@@ -78,13 +82,15 @@ function roleKey(value: string): string {
     .trim();
 }
 
-/** Polo pelo tipo da parte ("EXEQUENTE", "Reqdo"…); sem reconhecer, `fallback`. */
+/**
+ * Polo pelo tipo da parte ("EXEQUENTE", "Reqdo", "Agravada"…); sem reconhecer, `fallback`. Vale a primeira palavra, no
+ * singular ("Réu Preso", "Autor(a)", "Exequentes"), menos em "Representante Legal", que acompanha a parte e não tem polo.
+ */
 export function poleOfRole(role: string | null, fallback: LookupParty['pole']): LookupParty['pole'] {
   const key = roleKey(role ?? '');
-  if (!key) return fallback;
   if (ACTIVE_ROLES.test(key)) return 'ACTIVE';
   if (PASSIVE_ROLES.test(key)) return 'PASSIVE';
-  return fallback;
+  return matterPartyPole(/^(?!REPRESENTANTES? )([A-Z]+?)S?\b/.exec(key)?.[1]) ?? fallback;
 }
 
 /** Começo visível de um documento mascarado: dígitos e, no CNPJ alfanumérico, letras. */

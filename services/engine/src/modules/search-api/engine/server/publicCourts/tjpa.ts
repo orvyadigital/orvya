@@ -83,19 +83,6 @@ function without(xml: string, ...tags: string[]): string {
   return tags.reduce((rest, tag) => rest.replace(new RegExp(`<${tag}>[\\s\\S]*?</${tag}>`, 'g'), ''), xml);
 }
 
-// Papéis da área criminal e do recurso que a tabela comum não cobre (o "AUTOR DO FATO" é o
-// investigado, não o autor da ação).
-const PASSIVE_CRIMINAL =
-  /^(AUTOR DO FATO|INDICIADO|ACUSADO|DENUNCIADO|REU PRESO|SENTENCIADO|APENADO|RECORRIDO|RECORRIDA)\b/;
-const ACTIVE_APPEAL = /^(RECORRENTE|ASSISTENTE DE ACUSACAO)\b/;
-
-function tjpaPole(role: string | null): PublicParty['pole'] {
-  const key = (role ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
-  if (PASSIVE_CRIMINAL.test(key)) return 'PASSIVE';
-  if (ACTIVE_APPEAL.test(key)) return 'ACTIVE';
-  return poleOfRole(role, 'THIRD');
-}
-
 export type TjpaAnswer =
   | { kind: 'PROCESS'; process: PublicProcess }
   /** O número existe noutra instância do SAP. */
@@ -160,7 +147,7 @@ export function parseTjpaResponse(xml: string, digits: string): TjpaAnswer {
       const lawyer = field(without(representative, 'tpparticipacao'), 'nome');
       return lawyer ? [{ name: lawyer, oab: null }] : [];
     });
-    return [{ name, pole: tjpaPole(role), kind: null, role, document: null, documentPrefix: null, lawyers }];
+    return [{ name, pole: poleOfRole(role, 'THIRD'), kind: null, role, document: null, documentPrefix: null, lawyers }];
   });
 
   // Documento lançado pelo andamento ("ACÓRDÃO: Não-Provimento"), pelo código.

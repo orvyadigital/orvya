@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MATTER_ROLE_PAIRS } from '@orvya/shared';
 import { describe, expect, it } from 'vitest';
 import {
   parseEprocDetail,
@@ -8,7 +9,10 @@ import {
   parseCaptcha,
   classifyEsajResult,
   fullPartyDocument,
+  poleOfRole,
 } from './engine/server/publicCourts/parsers';
+import { parseRegionalHtml } from './engine/server/publicCourts/regional';
+import { parseTjpaResponse } from './engine/server/publicCourts/tjpa';
 import { publicProcessSchema } from './engine/server/publicCourts/payload';
 import { maskDocument, scrubDocuments } from './engine/server/admin/credentials';
 import { parseSearchPage } from './engine/server/jusbr/client';
@@ -41,6 +45,54 @@ describe('parsers judiciais adaptados do repositório original', () => {
     expect(p.parties.length).toBeGreaterThan(0);
     expect(p.classe).toBeTruthy();
     expect(classifyEsajResult(fixture('esaj-not-found.html')).kind).toBe('NOT_FOUND');
+  });
+  it('e-SAJ: a parte do recurso fica no seu polo, no masculino, no feminino e abreviada', () => {
+    /** O quadro de partes da página de exemplo, com outros tipos no lugar de "Exeqte", "Exectda" e "Exectdo". */
+    const poles = (active: string, passive: string) =>
+      parseEsajDetail(
+        fixture('esaj-detail.html')
+          .replace(/Exeqte&nbsp;/g, `${active}&nbsp;`)
+          .replace(/Exectd[ao]&nbsp;/g, `${passive}&nbsp;`),
+        '10001230620228260100',
+      ).parties.map((party) => party.pole);
+    for (const [active, passive] of [
+      ['Exeqte', 'Exectdo'],
+      ['Agravante', 'Agravada'],
+      ['Apelante', 'Apelada'],
+      ['Recorrente', 'Recorrido'],
+      ['Embargte', 'Embargda'],
+      ['Apte/Apdo', 'Apda/Apte'],
+    ])
+      expect(poles(active, passive), active).toEqual(['ACTIVE', 'ACTIVE', 'PASSIVE', 'PASSIVE']);
+    expect(poles('Interessado', 'Representante Legal')).toEqual(['THIRD', 'THIRD', 'THIRD', 'THIRD']);
+  });
+  it('as qualificações do cadastro têm o mesmo polo nos portais', () => {
+    for (const [active, passive] of MATTER_ROLE_PAIRS) {
+      expect(poleOfRole(active, 'THIRD'), active).toBe('ACTIVE');
+      expect(poleOfRole(passive, 'THIRD'), passive).toBe('PASSIVE');
+    }
+    for (const role of ['AUTOR(A)', 'EXEQUENTES', 'Assistente de Acusação'])
+      expect(poleOfRole(role, 'THIRD'), role).toBe('ACTIVE');
+    for (const role of ['RÉU(RÉ)', 'Réu Preso', 'EXECUTADOS', 'Autor do Fato', 'Autoridade coatora'])
+      expect(poleOfRole(role, 'THIRD'), role).toBe('PASSIVE');
+    for (const role of ['Vítima', '', null]) expect(poleOfRole(role, 'THIRD')).toBe('THIRD');
+  });
+  it('TJPA e TJSE: o recurso e a execução também têm os dois polos', () => {
+    const party = (role: string) =>
+      `<partes><nome>${role}</nome><tpparticipacao><detpparticipacao>${role}</detpparticipacao></tpparticipacao></partes>`;
+    const answer = parseTjpaResponse(
+      `<ns2:dadosProcessoCNJResponse><return><classe>APELAÇÃO</classe><numeroCNJ>0000001-20.2016.8.14.0301</numeroCNJ>${['AGRAVANTE', 'AGRAVADA', 'AUTOR DO FATO', 'VITIMA'].map(party).join('')}<status><resultado>SUCESSO</resultado></status></return></ns2:dadosProcessoCNJResponse>`,
+      '00000012020168140301',
+    );
+    expect(answer.kind === 'PROCESS' && answer.process.parties.map((item) => item.pole)).toEqual(['ACTIVE', 'PASSIVE', 'PASSIVE', 'THIRD']);
+
+    const line = (label: string, value: string) => `<tr><td>${label}:</td><td>${value}</td></tr>`;
+    const page = `<table>${line('Processo', '1000123-06.2022.8.26.0100')}${line('Classe', 'Execução')}${line('Réu preso', 'Não')}${line('Exequente', 'Ana')}${line('Executada', 'Bia')}${line('Interessada', 'Caio')}</table>`;
+    expect(parseRegionalHtml(page, '10001230620228260100', { court: 'TJSE' }).parties.map((item) => [item.name, item.role, item.pole])).toEqual([
+      ['Ana', 'Exequente', 'ACTIVE'],
+      ['Bia', 'Executada', 'PASSIVE'],
+      ['Caio', 'Interessada', 'THIRD'],
+    ]);
   });
   it('preserva sequência, segundos e autoria dos atos do Projudi', () => {
     const p = parseProjudiDetail(fixture('projudi-detail-sintetico.html'), '00350000620258160021');

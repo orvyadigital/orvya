@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { matterPartyPole } from '@orvya/shared';
 import { formatCnjNumber } from '../../lib/cnj';
 import { attribute, brDateTime, brMoney, elementById, htmlLines, htmlText, tableRows } from './html';
 import { formFields, lawyerWithOab, parseCaptcha, tencentScript } from './parsers';
@@ -222,12 +223,9 @@ export function parseRegionalHtml(
     const role = htmlText(cells[0] ?? '')
       .replace(/:$/, '')
       .trim();
-    if (
-      !/^(?:autor|autora|réu|ré|requerente|requerido|requerida|polo ativo|polo passivo|terceiro|interessado)$/i.test(
-        role,
-      )
-    )
-      continue;
+    // Só a qualificação inteira: as outras linhas da tabela são a classe, o assunto e o resto da capa.
+    const pole = matterPartyPole(role);
+    if (!pole && !/^(?:terceir[oa]|interessad[oa])$/i.test(role)) continue;
     for (const line of htmlLines(cells[1] ?? '')) {
       // Linha de advogado: fica com a parte anterior desta célula (item 2.2), com a OAB quando houver.
       if (/advogad|\bOAB\b/i.test(line)) {
@@ -240,11 +238,7 @@ export function parseRegionalHtml(
       if (!name) continue;
       parties.push({
         name: name.slice(0, 1000),
-        pole: /autor|requerente|ativo/i.test(role)
-          ? 'ACTIVE'
-          : /réu|ré|requerid|passivo/i.test(role)
-            ? 'PASSIVE'
-            : 'THIRD',
+        pole: pole ?? 'THIRD',
         role,
         document: null,
         documentPrefix: null,
