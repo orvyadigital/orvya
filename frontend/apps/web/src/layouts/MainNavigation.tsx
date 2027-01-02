@@ -13,7 +13,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Icon, IconSetProvider, useConfirm } from '@orvya/ui';
+import { Icon, IconSetProvider } from '@orvya/ui';
 import { ChevronRightIcon } from '@orvya/ui/icons';
 import { cn } from '@orvya/ui/lib/utils';
 import {
@@ -42,7 +42,6 @@ import { useFolderCounts, useOdsignEnabled } from '@/modules/odsign/api';
 import { useWhatsAppSummary } from '@/modules/whatsapp/api';
 import { useBrowserPush } from '@/modules/whatsapp/browserPush';
 import { HoverMenu } from './HoverMenu';
-import NavCustomizeModal from './NavCustomizeModal';
 import { APP_NAV_ICONS } from './navIcons';
 import {
   dropItem,
@@ -107,7 +106,7 @@ function RowOptions({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-/** Linha que se arrasta com o mouse; no toque e no teclado, a ordem muda pelas opções e em "Personalizar menu". */
+/** Linha que se arrasta com o mouse; no teclado, a ordem muda pelas opções. */
 function SortableRow({ id, disabled, children }: { id: NavKey; disabled: boolean; children: ReactNode }) {
   const { setNodeRef, listeners, transform, transition, isDragging } = useSortable({ id, disabled });
   // Na captura, porque os itens que abrem ao lado cancelam o clique do mouse; as listas abertas ficam fora da linha.
@@ -150,7 +149,7 @@ export function MainNavigation() {
   useLiveEvents();
   useBrowserPush();
   const loc = useLocation();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile } = useSidebar();
   // Publicações recebidas a tratar: a mesma consulta da página (o contador muda junto com ela).
   const publicationCounts = useQuery({
     queryKey: ['publications', 'counts'],
@@ -351,24 +350,11 @@ export function MainNavigation() {
       <SettingsMenuItems pins={pins} />
     </HoverMenu>
   );
-  const confirm = useConfirm();
-  const [customizing, setCustomizing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 
   // Fica de fora também a parte das Configurações fixada que a pessoa não pode mais abrir.
   const shown = (key: NavKey) => !!items[key] && !items[key].hidden;
-  // Em "Personalizar menu", o subitem diz de onde é.
-  const labels = Object.fromEntries(
-    [...NAV_KEYS, ...(Object.keys(configItems) as NavConfigKey[])].filter(shown).map((key) => {
-      const parent = isSubKey(key) ? items.crm : isConfigKey(key) ? items.settings : undefined;
-      return [key, parent ? `${parent.label} › ${items[key].label}` : items[key].label];
-    }),
-  );
-  const customize = () => {
-    setOpenMobile(false);
-    setCustomizing(true);
-  };
   const unpin = (key: NavKey) => void saveNav(placeItem(nav, key, 'hidden'));
 
   // Só depois do clique que o navegador dispara ao soltar: antes, ele abriria o link que ficou embaixo do mouse.
@@ -412,7 +398,7 @@ export function MainNavigation() {
     );
   };
   // "Mais": só o que não está fixado no menu, numa lista só e sem assuntos (31/12/2026, pedido do dono), com o alfinete de
-  // fixar. Com tudo fixado, ele não aparece; desafixar é pelas opções do item ou em "Personalizar menu".
+  // fixar. Com tudo fixado, ele não aparece; desafixar é pelas opções do item.
   const moreKeys = NAV_KEYS.filter((key) => shown(key) && placeOf(nav, key) === 'hidden');
   // O quadro de um tipo, desafixado, já marca o Kanban.
   const hiddenItems = moreKeys.filter((key) => !isSubKey(key)).map((key) => items[key]);
@@ -483,7 +469,6 @@ export function MainNavigation() {
             <OfficeNotices />
           </>
         }
-        onCustomize={customize}
       >
         <DndContext
           sensors={sensors}
@@ -516,22 +501,6 @@ export function MainNavigation() {
           </div>
         </DndContext>
       </ShellSidebar>
-      {customizing && (
-        <NavCustomizeModal
-          nav={nav}
-          labels={labels}
-          onChange={(next) => void saveNav(next)}
-          onReset={async () => {
-            const ok = await confirm({
-              title: 'Restaurar o menu padrão?',
-              message: 'A ordem e a escolha dos itens fixados serão desfeitas.',
-              confirmLabel: 'Restaurar',
-            });
-            if (ok) void saveNav(null);
-          }}
-          onClose={() => setCustomizing(false)}
-        />
-      )}
     </>
   );
 }

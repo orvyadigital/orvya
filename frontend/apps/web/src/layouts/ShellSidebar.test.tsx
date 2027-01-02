@@ -33,7 +33,7 @@ function screenWidth(width: number) {
   }));
 }
 
-function shell(props: { more?: ReactNode; account?: ReactNode; onCustomize?: () => void } = {}) {
+function shell(props: { more?: ReactNode; account?: ReactNode } = {}) {
   return (
     <MemoryRouter>
       <ShellProvider>
@@ -86,20 +86,17 @@ it('sem escolha guardada, abre recolhido abaixo de 1024 px', () => {
   expect(collapsed()).toBe(true);
 });
 
-it('o "Mais", o "Personalizar menu" e a conta ficam fora da lista que rola', () => {
+it('o "Mais" e a conta ficam fora da lista que rola', () => {
   screenWidth(1280);
-  const onCustomize = vi.fn();
-  render(shell({ more: <button>Mais</button>, account: <button>Conta</button>, onCustomize }));
+  render(shell({ more: <button>Mais</button>, account: <button>Conta</button> }));
   const navigation = screen.getByRole('navigation', { name: 'Menu de teste' });
   const list = document.querySelector('[data-slot="sidebar-content"]')!;
   expect(list.contains(screen.getByRole('link', { name: 'Destino' }))).toBe(true);
-  for (const name of ['Mais', 'Personalizar menu', 'Conta']) {
+  for (const name of ['Mais', 'Conta']) {
     const button = screen.getByRole('button', { name });
     expect(list.contains(button)).toBe(false);
     expect(navigation.contains(button)).toBe(true);
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Personalizar menu' }));
-  expect(onCustomize).toHaveBeenCalledOnce();
 });
 
 it('o botão da pessoa, no cabeçalho do Portal: nome acessível do conteúdo, ícone e menu', () => {

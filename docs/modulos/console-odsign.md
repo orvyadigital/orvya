@@ -111,7 +111,7 @@ usam os ícones do catálogo.
 Pedido do dono em 01/01/2027: layout, componentes, botões e ícones do console no app, mantendo a paleta do app. As `--console-*` não entram
 nele.
 
-- **Menu**: os itens fixados (também as partes das Configurações e as seções delas, pelo alfinete da lista), o "Mais", o "Personalizar menu" e a conta no pé, com
+- **Menu**: os itens fixados (também as partes das Configurações e as seções delas, pelo alfinete da lista), o "Mais" e a conta no pé, numa linha com o avatar e o nome, com
   o tema, o perfil, a troca de escritório e o "Sair". Fixo a partir de 768 px, recolhido aos ícones pelo botão do topo ou Ctrl+B, e numa gaveta abaixo disso.
 - **Cabeçalho**: o botão do menu, o Orvya IA, a pesquisa, o "Adicionar", o Monitor de buscas e as notificações. Sem a
   trilha do console, por pedido do dono (01/01/2027).

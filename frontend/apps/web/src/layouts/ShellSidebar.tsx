@@ -1,15 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { COMPACT_HEADER_LOGO_WIDTH, Counter, HEADER_LOGO_OFFSET, Icon, Logo, LogoSymbol } from '@orvya/ui';
-import {
-  SidebarContent,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarProvider,
-  useSidebar,
-} from '@orvya/ui/shadcn/sidebar';
+import { SidebarContent, SidebarHeader, SidebarProvider, useSidebar } from '@orvya/ui/shadcn/sidebar';
 import { cn } from '@orvya/ui/lib/utils';
 import { SHELL_SIZES, ShellMenu, useMenuOpen } from './ShellFrame';
 
@@ -143,15 +135,12 @@ export function ShellSidebar({
   more,
   notice,
   account,
-  onCustomize,
   children,
 }: {
   id: string;
   label: string;
   /** Fica sempre à vista, logo depois da lista que rola (o "Mais"). */
   more?: ReactNode;
-  /** Abre a personalização do menu, pelo último item dele. */
-  onCustomize?: () => void;
   /** Aviso no fim do menu, visível também no menu recolhido (ex.: teste grátis e assinatura). */
   notice?: ReactNode;
   /** A conta, no pé do menu. */
@@ -197,25 +186,7 @@ export function ShellSidebar({
         >
           {children}
         </ScrollRegion>
-        {(more || onCustomize) && (
-          <div className={cn('flex flex-col gap-0.5 px-2', ICON_ONLY_ITEMS)}>
-            {more}
-            {onCustomize && (
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    tooltip="Personalizar menu"
-                    onClick={onCustomize}
-                    className="cursor-pointer border-0"
-                  >
-                    <Icon name="edit" />
-                    <span>Personalizar menu</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            )}
-          </div>
-        )}
+        {more && <div className={cn('flex flex-col gap-0.5 px-2', ICON_ONLY_ITEMS)}>{more}</div>}
         {notice}
         {account && <div className="p-2">{account}</div>}
       </nav>
