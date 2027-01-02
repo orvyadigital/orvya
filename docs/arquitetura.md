@@ -48,4 +48,6 @@ O canal só avisa que algo mudou e não repete o que se perdeu. Na abertura da c
 
 ## Subida
 
-O serviço `setup` roda `orvya:setup` a cada subida: migrations, RLS, bucket, catálogos globais e, fora de produção com `DEMO_SEED=true`, os dados fictícios. Os demais serviços do backend esperam por ele. A troca de versão está em [publicação](publicacao.md).
+O serviço `setup` roda `orvya:setup` a cada subida: migrations, RLS, bucket, catálogos globais e, fora de produção com `DEMO_SEED=true`, os dados fictícios. Os demais serviços do backend esperam por ele, e uma segunda preparação espera a primeira acabar. A troca de versão está em [publicação](publicacao.md).
+
+Cada migration SQL entra inteira e junto com o registro dela, ou não entra. A exceção é o índice criado com `CONCURRENTLY`, que não aceita transação: num arquivo próprio, com um comando só e `IF NOT EXISTS`.

@@ -19,6 +19,11 @@ class MigrateCommand extends Command
     public function handle(): int
     {
         $db = DB::connection('owner');
+        // Uma preparação do banco por vez. A trava dura até o processo sair: cobre também o RLS e os catálogos do orvya:setup.
+        if (! $db->selectOne('SELECT pg_try_advisory_lock(hashtextextended(?, 0)) AS locked', ['orvya:migrate'])->locked) {
+            $this->warn('Outra preparação do banco está em andamento: esperando ela terminar.');
+            $db->select('SELECT pg_advisory_lock(hashtextextended(?, 0))', ['orvya:migrate']);
+        }
         $db->unprepared(<<<'SQL'
             CREATE TABLE IF NOT EXISTS "_prisma_migrations" (
                 id VARCHAR(36) PRIMARY KEY NOT NULL,
@@ -41,11 +46,25 @@ class MigrateCommand extends Command
             if (in_array($name, $applied, true)) {
                 continue;
             }
-            $sql = (string) file_get_contents($directory.'/migration.sql');
-            $id = (string) Str::uuid();
-            $db->table('_prisma_migrations')->insert(['id' => $id, 'checksum' => hash('sha256', $sql), 'migration_name' => $name]);
-            $db->unprepared($sql);
-            $db->table('_prisma_migrations')->where('id', $id)->update(['finished_at' => now(), 'applied_steps_count' => 1]);
+            $file = (string) file_get_contents($directory.'/migration.sql');
+            $record = ['id' => (string) Str::uuid(), 'checksum' => hash('sha256', $file), 'migration_name' => $name, 'applied_steps_count' => 1];
+            // A transação é a daqui, e não a do arquivo: o registro entra junto com o esquema. Gravado depois, uma queda entre os
+            // dois deixaria a migration aplicada sem constar, e a subida seguinte pararia ao repeti-la.
+            $sql = trim($file);
+            if (str_starts_with($sql, 'BEGIN;') && str_ends_with($sql, 'COMMIT;')) {
+                $sql = substr($sql, strlen('BEGIN;'), -strlen('COMMIT;'));
+            }
+            $apply = static function () use ($db, $sql, $record): void {
+                $db->unprepared($sql);
+                $db->table('_prisma_migrations')->insert($record + ['finished_at' => now()]);
+            };
+            // Ficam fora da transação, e por isso precisam poder rodar de novo, o CONCURRENTLY, que o PostgreSQL recusa nela, e o
+            // arquivo com um COMMIT no meio, que a encerraria.
+            if (preg_match('/\bCONCURRENTLY\b|^COMMIT;/m', $sql)) {
+                $apply();
+            } else {
+                $db->transaction($apply);
+            }
             $count++;
         }
         $this->info("Migrations SQL aplicadas: $count");
