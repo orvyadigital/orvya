@@ -346,6 +346,25 @@ describe('fim do acesso', () => {
     },
   );
 
+  test('a recusa atrasada da sessão anterior não encerra a entrada que acabou de ser feita', async () => {
+    const appState = followAppState();
+    await openApp({ ...LOGIN, 'GET /auth/me': new Refusal(503, 'HTTP_ERROR') }, { signedIn: true });
+    await screen.findByText('Não foi possível verificar sua sessão.');
+    let answer: (value: Refusal) => void = () => undefined;
+    server.on({ 'GET /auth/me': () => new Promise((resolve) => (answer = resolve)) });
+    await act(async () => appState('active'));
+    await fireEvent.press(screen.getByText('Sair'));
+    await answerAlert('Sair');
+    server.on({ 'GET /auth/me': ME });
+    await passWelcome();
+    await fill('carla@exemplo.com.br', 'segredo');
+    await enter();
+    await waitFor(() => expect(screen).toHavePathname('/agenda'));
+    await act(async () => answer(new Refusal(401, 'UNAUTHENTICATED')));
+    expect(screen).toHavePathname('/agenda');
+    expect(deviceValues('expo-secure-store').has('sessao')).toBe(true);
+  });
+
   test('sair pergunta, encerra no servidor e não fala em sessão terminada', async () => {
     await openProfile();
     await fireEvent.press(await screen.findByText('Sair'));

@@ -129,12 +129,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     update({ status: 'signedIn', me });
   }, [update]);
 
-  /** Só um 401 encerra o acesso; qualquer outra falha mantém o que havia. */
+  /** Só um 401 da sessão em uso encerra o acesso; qualquer outra falha mantém o que havia. */
   const load = useCallback(async () => {
+    const generation = session.generation();
     try {
       await fetchMe();
     } catch (error) {
-      if (isStale(error)) return;
+      if (isStale(error) || generation !== session.generation()) return;
       if (error instanceof ApiError && error.status === 401) await end(true);
       else if (status.current !== 'signedIn') update({ status: 'unavailable', error });
     }
