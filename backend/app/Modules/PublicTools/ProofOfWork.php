@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Redis;
 /**
  * Desafio anti-robô hospedado no próprio servidor, sem script de terceiros: prova de trabalho no formato do ALTCHA.
  * O navegador procura `number` entre 0 e `maxnumber` tal que sha256(salt + number) === challenge; o servidor confere a
- * assinatura (HMAC com a ENCRYPTION_KEY), a validade (5 minutos, dentro do salt) e o uso único (Redis).
+ * assinatura do desafio com a validade (HMAC com a ENCRYPTION_KEY), a validade (5 minutos, dentro do salt) e o uso
+ * único (Redis).
  */
 final class ProofOfWork
 {
@@ -21,6 +22,11 @@ final class ProofOfWork
         return 'altcha:'.(string) config('orvya.encryption_key');
     }
 
+    private static function sign(string $challenge, string $expires): string
+    {
+        return hash_hmac('sha256', "$challenge.$expires", self::key());
+    }
+
     /** @return array{algorithm: string, challenge: string, salt: string, maxnumber: int, signature: string} */
     public static function create(?int $number = null, ?int $now = null): array
     {
@@ -29,7 +35,7 @@ final class ProofOfWork
         $number ??= random_int(1000, self::MAX_NUMBER);
         $challenge = hash('sha256', $salt.$number);
 
-        return ['algorithm' => 'SHA-256', 'challenge' => $challenge, 'salt' => $salt, 'maxnumber' => self::MAX_NUMBER, 'signature' => hash_hmac('sha256', $challenge, self::key())];
+        return ['algorithm' => 'SHA-256', 'challenge' => $challenge, 'salt' => $salt, 'maxnumber' => self::MAX_NUMBER, 'signature' => self::sign($challenge, (string) $expires)];
     }
 
     /** Confere a solução (base64 do JSON `{algorithm, challenge, number, salt, signature}`); recusa com 403. */
@@ -44,7 +50,7 @@ final class ProofOfWork
             throw $fail();
         }
         $number = (int) $data['number'];
-        if ($number < 0 || $number > self::MAX_NUMBER || ! hash_equals(hash('sha256', $data['salt'].$number), $data['challenge']) || ! hash_equals(hash_hmac('sha256', $data['challenge'], self::key()), $data['signature'])) {
+        if ($number < 0 || $number > self::MAX_NUMBER || ! hash_equals(hash('sha256', $data['salt'].$number), $data['challenge']) || ! hash_equals(self::sign($data['challenge'], $m[1]), $data['signature'])) {
             throw $fail();
         }
         // Uso único: a mesma solução não serve para outra busca.

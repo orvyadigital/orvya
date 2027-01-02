@@ -102,6 +102,9 @@ class PublicOabPreviewTest extends TestCase
         $guest->post('/public/site/oab-preview', ['oab' => '123', 'uf' => 'PR', 'altcha' => base64_encode(json_encode(['algorithm' => 'SHA-256', 'challenge' => $vencido['challenge'], 'number' => 5, 'salt' => $vencido['salt'], 'signature' => $vencido['signature']]))], self::SITE, false)->assertStatus(403);
         $novo = ProofOfWork::create(7);
         $guest->post('/public/site/oab-preview', ['oab' => '123', 'uf' => 'PR', 'altcha' => base64_encode(json_encode(['algorithm' => 'SHA-256', 'challenge' => $novo['challenge'], 'number' => 7, 'salt' => $novo['salt'], 'signature' => str_repeat('0', 64)]))], self::SITE, false)->assertStatus(403);
+        // A validade faz parte do que foi assinado.
+        $outra = ProofOfWork::create(12345);
+        $guest->post('/public/site/oab-preview', ['oab' => '123', 'uf' => 'PR', 'altcha' => base64_encode(json_encode(['algorithm' => 'SHA-256', 'challenge' => $outra['challenge'], 'number' => 2345, 'salt' => $outra['salt'].'1', 'signature' => $outra['signature']]))], self::SITE, false)->assertStatus(403);
         $guest->post('/public/site/oab-preview', ['oab' => '12a', 'uf' => 'XX', 'altcha' => str_repeat('x', 20)], self::SITE, false)->assertStatus(422);
     }
 }
