@@ -12,7 +12,6 @@ import { FilterSheet, SearchToolbar } from '@/components/Toolbar';
 import { api } from '@/lib/api';
 import { date, plural } from '@/lib/format';
 import { useCursorList, useRefetchOnFocus, type CursorPage } from '@/lib/lists';
-import { normalizeText } from '@/lib/text';
 import { space } from '@/theme';
 import { BILL_TONE, type Bill, type BillsList, type BillStatus } from './bills';
 import { chargeStatusLabel } from './charges';
@@ -30,7 +29,7 @@ const STATUS_OPTIONS = Object.entries(BILL_STATUS_LABEL).map(([value, label]) =>
   label,
 }));
 
-/** Faturas emitidas no mês, com o que já foi pago. */
+/** Faturas emitidas no mês ou, na pesquisa, em qualquer mês, com o que já foi pago. */
 export function BillsTab({
   month,
   onMonth,
@@ -44,30 +43,31 @@ export function BillsTab({
 }) {
   const [filtering, setFiltering] = useState(false);
   const { q, status } = filters;
+  // Como no web, a pesquisa procura em todos os meses: quem tem o número ou o nome nem sempre sabe o mês da emissão.
+  const scope = q ? { q } : { month };
   const list = useCursorList<Bill, CursorPage<Bill> & BillsList>({
-    queryKey: ['financial', 'bills', month, status],
-    // O servidor devolve o mês inteiro de uma vez.
+    queryKey: ['financial', 'bills', scope, status],
+    // O servidor devolve todas de uma vez.
     fetchPage: async (_cursor, signal) => ({
-      ...(await api.get<BillsList>('/financial/bills', { month, status }, { signal })),
+      ...(await api.get<BillsList>('/financial/bills', { ...scope, status }, { signal })),
       nextCursor: null,
     }),
     keepPrevious: false,
   });
   useRefetchOnFocus(list.query);
-  // Como no web, a pesquisa é na lista do mês: parte do nome ou o número exato.
-  const term = normalizeText(q);
-  const bills = term
-    ? list.items.filter(
-        ({ client, number }) => normalizeText(client.name).includes(term) || String(number) === term,
-      )
-    : list.items;
-  const totals = list.first?.totals;
+  const found = list.first;
   return (
     <View style={styles.screen}>
-      <MonthNav month={month} onChange={onMonth} />
+      <MonthNav
+        month={month}
+        onChange={(next) => {
+          onMonth(next);
+          onFilters({ ...filters, q: '' });
+        }}
+      />
       <PagedList
         key={month}
-        list={{ ...list, items: bills }}
+        list={list}
         header={
           <ListHeader>
             <SearchToolbar
@@ -88,12 +88,13 @@ export function BillsTab({
                   : []
               }
             />
-            {totals && list.items.length > 0 && (
+            {found && found.count > 0 && (
               <Text tone="muted" style={styles.count}>
                 {[
-                  plural(list.items.length, 'fatura', 'faturas'),
-                  `${formatBRL(totals.net)} líquido`,
-                  `${formatBRL(totals.paid)} pago`,
+                  plural(found.count, 'fatura', 'faturas'),
+                  `${formatBRL(found.totals.net)} líquido`,
+                  `${formatBRL(found.totals.paid)} pago`,
+                  ...(q ? ['em todos os meses'] : []),
                 ].join(' · ')}
               </Text>
             )}
@@ -105,7 +106,11 @@ export function BillsTab({
             <EmptyState
               illustration="invoice"
               title="Nenhuma fatura encontrada"
-              description="Verifique os filtros selecionados."
+              description={
+                q
+                  ? 'Confira o nome do cliente ou o número da fatura. A pesquisa vale para todos os meses.'
+                  : 'Verifique os filtros selecionados.'
+              }
             />
           ) : (
             <EmptyState

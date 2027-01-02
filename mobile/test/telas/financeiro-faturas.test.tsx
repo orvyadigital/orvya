@@ -40,6 +40,7 @@ describe('faturas emitidas', () => {
     count: 2,
     totals: { gross: '3100.00', net: '3000.30', paid: '800.00' },
   };
+  const NOTHING = { items: [], count: 0, totals: { gross: '0', net: '0', paid: '0' } };
   const open = (answers: Record<string, unknown> = {}) =>
     openScreen(
       '/financeiro?aba=faturas',
@@ -67,22 +68,35 @@ describe('faturas emitidas', () => {
     expect(server.missing).toEqual([]);
   });
 
-  test('pesquisa por parte do nome, sem acento, ou pelo número exato', async () => {
+  test('a pesquisa procura em todos os meses, com a quantidade e os totais do que achou', async () => {
     await open();
     await screen.findByText('Marina Duarte');
     const search = async (term: string) => {
       await fireEvent.changeText(screen.getByLabelText('Pesquisar faturas'), term);
       await fireEvent(screen.getByLabelText('Pesquisar faturas'), 'submitEditing');
     };
-    await search('RUI');
-    await waitFor(() => expect(screen.queryByText('Marina Duarte')).toBeNull());
-    expect(screen.getByText('Rui Prado')).toBeTruthy();
-    await search('12');
-    expect(await screen.findByText('Marina Duarte')).toBeTruthy();
-    expect(screen.queryByText('Rui Prado')).toBeNull();
-    await search('1');
-    expect(await screen.findByText('Nenhuma fatura encontrada')).toBeTruthy();
-    expect(server.sent('GET /financial/bills')).toHaveLength(1);
+    server.on({
+      'GET /financial/bills': {
+        items: [PAID],
+        count: 1,
+        totals: { gross: '800.00', net: '800.00', paid: '800.00' },
+      },
+    });
+    await search(' Rui ');
+    expect(
+      await screen.findByText('1 fatura · R$ 800,00 líquido · R$ 800,00 pago · em todos os meses'),
+    ).toBeTruthy();
+    expect(lastQuery()).toEqual({ q: 'Rui' });
+    expect(screen.queryByText('Marina Duarte')).toBeNull();
+    server.on({ 'GET /financial/bills': NOTHING });
+    await search('118');
+    expect(await screen.findByText(/A pesquisa vale para todos os meses\.$/)).toBeTruthy();
+    expect(lastQuery()).toEqual({ q: '118' });
+    // Escolher um mês volta às faturas dele.
+    server.on({ 'GET /financial/bills': LIST });
+    await fireEvent.press(screen.getByLabelText('Mês anterior'));
+    await waitFor(() => expect(lastQuery()).toEqual({ month: '2026-11' }));
+    expect(screen.getByLabelText('Pesquisar faturas').props.value).toBe('');
   });
 
   test('filtra a situação no servidor e troca de mês', async () => {
@@ -99,9 +113,7 @@ describe('faturas emitidas', () => {
   });
 
   test('mês sem faturas e falha ao carregar', async () => {
-    await open({
-      'GET /financial/bills': { items: [], count: 0, totals: { gross: '0', net: '0', paid: '0' } },
-    });
+    await open({ 'GET /financial/bills': NOTHING });
     expect(await screen.findByText('Nenhuma fatura emitida neste mês')).toBeTruthy();
     server.on({ 'GET /financial/bills': new Refusal(422, 'ERRO', 'Mês inválido') });
     await fireEvent.press(screen.getByLabelText('Próximo mês'));

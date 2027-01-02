@@ -45,6 +45,7 @@ export interface BillDetail extends Bill {
 
 export interface BillsList {
   items: Bill[];
+  count: number;
   /** Sem as canceladas; `paid` é o líquido das pagas. */
   totals: { net: string; paid: string };
 }
