@@ -631,6 +631,11 @@
   z-index: 3;
   bottom: -14px;
   display: flex;
+  opacity: 0;
+  pointer-events: none;
+}
+/* As cápsulas de botões: a das ações da mensagem e a da formatação do texto (FormatBar.tsx). */
+:is(.wa-actions, .wa-format) {
   align-items: center;
   gap: 2px;
   padding: 2px 4px;
@@ -639,8 +644,6 @@
   background-color: var(--background);
   box-shadow: 0 4px 8px color-mix(in srgb, black 15%, transparent);
   color: var(--foreground);
-  opacity: 0;
-  pointer-events: none;
 }
 .wa-bubble[data-side='in'] > .wa-actions {
   left: var(--wa-actions-end);
