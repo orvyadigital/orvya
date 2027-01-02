@@ -59,7 +59,7 @@ import { NoteBox } from './NoteBox';
 import { hasCover, usePdfCover } from './pdfCover';
 import { Quote } from './Quote';
 import { TEMPLATE_TRIGGER, TemplateList } from './TemplateList';
-import { dismiss, resend, useOutbox, type Outgoing } from './outbox';
+import { canSendAgain, dismiss, resend, sendAgain, useOutbox, type Outgoing } from './outbox';
 import { mergeTimeline } from './timeline';
 import { useBlobUrl } from './useMedia';
 
@@ -132,6 +132,7 @@ export function Thread({
   const foot = useRef<HTMLDivElement>(null);
   const known = new Set(messages.map((m) => m.clientId));
   const pending = outbox.filter((o) => !known.has(o.clientId));
+  const sentIds = new Set([...known, ...outbox.map((o) => o.clientId)]);
   const canWrite = !perms.readOnly && perms.can('records.create');
   /** A tarefa nasce ligada ao contato e ao processo da conversa, com a mensagem nas observações. */
   const createTask = (m: Message, text: string) =>
@@ -308,6 +309,11 @@ export function Thread({
                     }
                     onReceipts={conversation.isGroup ? () => setReceipts(m) : undefined}
                     onPrivate={privately(m)}
+                    onResend={
+                      open && !blocked && canSendAgain(m, sentIds)
+                        ? () => void sendAgain(qc, id, m)
+                        : undefined
+                    }
                   />
                 )}
               </Fragment>
@@ -634,7 +640,7 @@ function PendingBubble({
         line={!body && !picture}
         sending={!failed}
       >
-        {item.kind === 'forward' && (
+        {item.kind === 'forward' && !item.again && (
           <span className="wa-from italic">
             <Icon name="share-alt" size="xs" aria-hidden />
             Encaminhada

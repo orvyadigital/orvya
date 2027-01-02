@@ -107,6 +107,17 @@ it('mensagem de voz ouvida e mensagem apagada não quebram a tela', () => {
   expect(screen.queryByRole('button', { name: 'Reagir' })).toBeNull();
 });
 
+it('a mensagem recusada tem o botão de enviar de novo', () => {
+  const onResend = vi.fn();
+  const failed = message({ direction: 'OUT', origin: 'OFFICE', status: 'FAILED', error: 'Tente de novo.' });
+  setup(failed, { onResend });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar de novo' }));
+  expect(onResend).toHaveBeenCalledOnce();
+  cleanup();
+  setup(failed);
+  expect(screen.queryByRole('button', { name: 'Enviar de novo' })).toBeNull();
+});
+
 it('a mensagem enviada não diz quem da equipe enviou nem que foi pelo celular', () => {
   const { row } = setup(message({ direction: 'OUT', origin: 'OFFICE', sentBy: 'Bruno', status: 'SENT' }));
   expect(screen.queryByText('Bruno')).toBeNull();

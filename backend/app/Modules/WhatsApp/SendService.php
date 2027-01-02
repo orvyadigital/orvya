@@ -161,9 +161,10 @@ class SendService
 
     /**
      * Encaminha uma mensagem de uma conversa que a pessoa atende para outra. Sai como mensagem nova: a API da Meta não tem a
-     * marca "Encaminhada" para quem recebe, então ela só aparece no Orvya.
+     * marca "Encaminhada" para quem recebe, então ela só aparece no Orvya. Com `again`, a recusada sai de novo na mesma conversa,
+     * como era: com a citação e as pessoas marcadas.
      *
-     * @param  array{clientId: string, messageId: string}  $b
+     * @param  array{clientId: string, messageId: string, again?: bool}  $b
      */
     public function forward(string $conversationId, array $b): WhatsAppMessage
     {
@@ -178,7 +179,13 @@ class SendService
             throw $refused();
         }
         $payload = (array) $m->payload;
-        $mark = ['forwarded' => true];
+        $again = ! empty($b['again']);
+        // Sem confirmação, o cliente pode tê-la recebido: só a recusada sai de novo. O modelo é preenchido outra vez.
+        if ($again && ($m->status !== 'FAILED' || $m->type === 'template' || $m->conversationId !== $conversation->id)) {
+            throw Errors::rule('WHATSAPP_RESEND_UNAVAILABLE', 'Esta mensagem não pode ser enviada de novo.');
+        }
+        $mark = $again ? [] : ['forwarded' => true];
+        $extra = $again ? array_filter(['payload' => $payload, 'replyToWamid' => $m->replyToWamid]) : ['payload' => $mark];
         if (in_array($m->type, MessageParser::MEDIA, true)) {
             if ($m->mediaStatus !== 'READY' || ! $m->mediaKey) {
                 throw Errors::rule('WHATSAPP_FORWARD_UNAVAILABLE', 'O arquivo desta mensagem não está disponível para encaminhar.');
@@ -196,12 +203,12 @@ class SendService
             }
             $caption = in_array($type, ['image', 'video', 'document'], true) ? mb_substr(trim((string) $m->body), 0, self::MAX_CAPTION) : '';
 
-            return $this->media($conversation, $b['clientId'], $type, $bytes, $mime, $name, $caption !== '' ? $caption : null, ['payload' => $mark]);
+            return $this->media($conversation, $b['clientId'], $type, $bytes, $mime, $name, $caption !== '' ? $caption : null, $extra);
         }
         if ($m->type === 'location' && isset($payload['latitude'], $payload['longitude'])) {
             $place = ['latitude' => $payload['latitude'], 'longitude' => $payload['longitude']] + ($m->body ? ['name' => mb_substr($m->body, 0, 1000)] : []);
 
-            return $this->deliver($conversation, $b['clientId'], ['type' => 'location', 'body' => $m->body, 'payload' => $mark + $payload], static fn () => ['type' => 'location', 'location' => $place]);
+            return $this->deliver($conversation, $b['clientId'], ['type' => 'location', 'body' => $m->body, 'payload' => $mark + $payload] + $extra, static fn () => ['type' => 'location', 'location' => $place]);
         }
         if ($m->type === 'contacts') {
             $cards = array_values(array_map(static fn ($c) => [
@@ -212,14 +219,14 @@ class SendService
                 throw $refused();
             }
 
-            return $this->deliver($conversation, $b['clientId'], ['type' => 'contacts', 'body' => $m->body, 'payload' => $mark + $payload], static fn () => ['type' => 'contacts', 'contacts' => $cards]);
+            return $this->deliver($conversation, $b['clientId'], ['type' => 'contacts', 'body' => $m->body, 'payload' => $mark + $payload] + $extra, static fn () => ['type' => 'contacts', 'contacts' => $cards]);
         }
         if (! in_array($m->type, ['text', 'template'], true) || trim((string) $m->body) === '') {
             throw $refused();
         }
-        $body = self::required((string) InboundService::readable(WhatsAppConversation::query()->where('id', $m->conversationId)->firstOrFail(), $m), self::MAX_TEXT);
+        $body = self::required((string) ($again ? $m->body : InboundService::readable(WhatsAppConversation::query()->where('id', $m->conversationId)->firstOrFail(), $m)), self::MAX_TEXT);
 
-        return $this->deliver($conversation, $b['clientId'], ['type' => 'text', 'body' => $body, 'payload' => $mark], static fn () => ['type' => 'text', 'text' => ['body' => $body, 'preview_url' => true]]);
+        return $this->deliver($conversation, $b['clientId'], ['type' => 'text', 'body' => $body] + $extra, static fn () => ['type' => 'text', 'text' => ['body' => $body, 'preview_url' => true]]);
     }
 
     /** Reação do escritório a uma mensagem: uma por mensagem, e o emoji vazio a tira. Não conta como resposta. */

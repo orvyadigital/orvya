@@ -15,9 +15,9 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
 import { uniqueById, useConversations, type Conversation, type Message, type Summary } from './api';
 import { ContactAvatar } from './ContactAvatar';
-import { canForward, MEDIA_LABEL, windowOpen } from './format';
+import { canForward, windowOpen } from './format';
 import { canSend } from './NewConversationPanel';
-import { send } from './outbox';
+import { copyOf, send } from './outbox';
 
 /** Os limites do WhatsApp para o destino; o de mensagens cabe no limite de envios por minuto. */
 export const MAX_TARGETS = 5;
@@ -59,16 +59,7 @@ export function ForwardModal({
   };
 
   const forward = () => {
-    const sending = chosen.flatMap((c) =>
-      messages.filter(canForward).map((m) =>
-        send(qc, c.id, {
-          kind: 'forward',
-          messageId: m.id,
-          body: m.type === 'contacts' ? '' : (m.body ?? ''),
-          label: m.type === 'contacts' ? (m.body ?? 'Contato') : MEDIA_LABEL[m.type],
-        }),
-      ),
-    );
+    const sending = chosen.flatMap((c) => messages.filter(canForward).map((m) => send(qc, c.id, copyOf(m))));
     void Promise.all(sending).then((done) => {
       if (done.every(Boolean))
         toast.success(done.length > 1 ? 'Mensagens encaminhadas.' : 'Mensagem encaminhada.');

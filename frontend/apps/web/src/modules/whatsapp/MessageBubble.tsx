@@ -263,6 +263,7 @@ export function MessageBubble({
   onCreateTask,
   onReceipts,
   onPrivate,
+  onResend,
 }: {
   message: Message;
   conversationId: string;
@@ -290,6 +291,8 @@ export function MessageBubble({
   onReceipts?: () => void;
   /** Em grupo: abre a conversa só com quem escreveu. */
   onPrivate?: () => void;
+  /** O WhatsApp recusou a mensagem: manda de novo. */
+  onResend?: () => void;
 }) {
   const ia = useIaName();
   const toast = useToast();
@@ -644,6 +647,11 @@ export function MessageBubble({
       )}
       {mine && message.error && (
         <p className="m-0 max-w-80 px-1 text-right text-xs text-muted-foreground">{message.error}</p>
+      )}
+      {onResend && !picking && (
+        <Button size="xs" variant="outline" className="mt-1" onClick={onResend}>
+          Enviar de novo
+        </Button>
       )}
     </div>
   );

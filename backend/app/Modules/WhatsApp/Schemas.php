@@ -223,7 +223,8 @@ final class Schemas
 
     public static function forward(): Schema
     {
-        return Z::object(['clientId' => self::clientId(), 'messageId' => self::id('Escolha a mensagem')]);
+        // `again`: a que o WhatsApp recusou, de novo na mesma conversa.
+        return Z::object(['clientId' => self::clientId(), 'messageId' => self::id('Escolha a mensagem'), 'again' => Z::boolean()->optional()]);
     }
 
     /** Um emoji, ou vazio para tirar a reação. */

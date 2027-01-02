@@ -64,6 +64,8 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Encaminhar** (`POST whatsapp/conversations/{id}/forward`): copia uma mensagem de uma conversa que a pessoa atende para outra com a janela aberta. O arquivo é enviado de novo, com cópia própria. A API da Meta não tem a marca "Encaminhada" para quem recebe: ela fica só em `payload.forwarded`.
 
+**Enviar de novo:** o balão da mensagem que o WhatsApp recusou (`FAILED`) tem o botão. Vai pela rota de encaminhar, com `again`, e sai como era: com o arquivo já guardado, a citação e as pessoas marcadas, sem a marca. O `clientId` vem do id da recusada, e por isso ela sai de novo uma vez só, mesmo que duas pessoas cliquem. Não têm o botão a mensagem sem confirmação, que o cliente pode ter recebido, e o modelo, que é preenchido outra vez.
+
 **Documento do Orvya** (`POST whatsapp/conversations/{id}/document`): só o que a pessoa vê em Documentos (`DocumentsService::fileToSend`). Vai uma cópia do arquivo; o documento padrão sai em PDF, e o link não é enviado.
 
 **Texto formatado:** a mensagem guarda e envia o texto com os sinais do WhatsApp (`*`, `_`, `~`, `` ` ``, listas e `> `). A caixa (`MarkedInput`, em `packages/ui`) só muda a aparência; as regras, a cápsula e a conversão do que é colado ficam em `richText.ts`.

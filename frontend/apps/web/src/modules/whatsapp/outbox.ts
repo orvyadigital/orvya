@@ -5,6 +5,7 @@ import { ME_KEY, type Me } from '@/lib/auth';
 import { keys, newClientId, putMessage, type Message } from './api';
 import { chatPrefs } from './browserPush';
 import { scope } from './drafts';
+import { canForward, MEDIA_LABEL } from './format';
 import type { Mention } from './mentions';
 import { playSent } from './sendSound';
 
@@ -21,7 +22,14 @@ export type Content =
   | { kind: 'document'; body: string; documentId: string; name: string; size: number | null }
   | { kind: 'voice'; file: File; seconds: number }
   | { kind: 'template'; body: string; templateId: string; values: Record<string, string> }
-  | { kind: 'forward'; body: string; messageId: string; label?: string };
+  | {
+      kind: 'forward';
+      body: string;
+      messageId: string;
+      label?: string;
+      /** A recusada, de novo na mesma conversa: não é encaminhada. */
+      again?: boolean;
+    };
 
 export type Outgoing = Content & {
   clientId: string;
@@ -69,7 +77,11 @@ function request(conversationId: string, item: Outgoing): Promise<Message> {
         replyToId,
       });
     case 'forward':
-      return api.post<Message>(`${base}/forward`, { clientId, messageId: item.messageId });
+      return api.post<Message>(`${base}/forward`, {
+        clientId,
+        messageId: item.messageId,
+        again: item.again,
+      });
     case 'template':
       return api.post<Message>(`${base}/template`, {
         clientId,
@@ -123,11 +135,12 @@ export function send(
   conversationId: string,
   content: Content,
   replyTo: Message['replyTo'] = null,
+  clientId = newClientId(),
 ): Promise<boolean> {
   const key = scope(conversationId);
   const item: Outgoing = {
     ...content,
-    clientId: newClientId(),
+    clientId,
     replyTo,
     createdAt: new Date().toISOString(),
     state: 'sending',
@@ -136,6 +149,27 @@ export function send(
   change(key, (list) => [...list, item]);
   return run(qc, conversationId, key, item);
 }
+
+/** Uma mensagem que já existe, com o arquivo que está guardado. */
+export const copyOf = (m: Message) => ({
+  kind: 'forward' as const,
+  messageId: m.id,
+  body: m.type === 'contacts' ? '' : (m.body ?? ''),
+  label: m.type === 'contacts' ? (m.body ?? 'Contato') : MEDIA_LABEL[m.type],
+});
+
+/** Vem da recusada: outro clique, outra aba ou outra pessoa da equipe caem no mesmo envio. */
+const againId = (m: Message) => `again-${m.id}`;
+
+/**
+ * Recusada pelo WhatsApp e ainda não enviada de novo (`sent`: o que está na conversa ou a caminho). A sem confirmação fica de
+ * fora, porque o cliente pode tê-la recebido, e o modelo é preenchido outra vez.
+ */
+export const canSendAgain = (m: Message, sent: ReadonlySet<string | null>) =>
+  m.status === 'FAILED' && m.type !== 'template' && canForward(m) && !sent.has(againId(m));
+
+export const sendAgain = (qc: QueryClient, conversationId: string, m: Message) =>
+  send(qc, conversationId, { ...copyOf(m), again: true }, m.replyTo, againId(m));
 
 export function resend(qc: QueryClient, conversationId: string, item: Outgoing) {
   const key = scope(conversationId);

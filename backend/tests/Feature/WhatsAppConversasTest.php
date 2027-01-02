@@ -552,6 +552,28 @@ class WhatsAppConversasTest extends TestCase
         $this->assertNotSame($key, WhatsAppMessage::admin()->findOrFail($id)->mediaKey);
     }
 
+    public function test_a_recusada_sai_de_novo_uma_vez_com_a_citacao_e_a_sem_confirmacao_nao(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t), body: 'Qual o endereço?');
+        $asked = self::lastMessage($c);
+        Http::fake(['*/messages*' => Http::sequence()->push(['messages' => [['id' => 'wamid.primeira']]])->push(['messages' => [['id' => 'wamid.segunda']]])]);
+        $id = $t['client']->post("/whatsapp/conversations/{$c->id}/messages", ['clientId' => 'tela-endereco', 'body' => 'Rua A, 10', 'replyToId' => $asked->id])->assertOk()->json('id');
+        $again = static fn () => $t['client']->post("/whatsapp/conversations/{$c->id}/forward", ['clientId' => "again-$id", 'messageId' => $id, 'again' => true]);
+        $m = WhatsAppMessage::admin()->findOrFail($id);
+        foreach (['SENT', 'UNCONFIRMED'] as $status) {
+            $m->update(['status' => $status]);
+            $again()->assertStatus(422)->assertJsonPath('error.code', 'WHATSAPP_RESEND_UNAVAILABLE');
+        }
+
+        $m->update(['status' => 'FAILED']);
+        $new = $again()->assertOk()->assertJsonPath('status', 'SENT')->assertJsonPath('body', 'Rua A, 10')->assertJsonPath('payload', null)->assertJsonPath('replyTo.id', $asked->id)->json('id');
+        $this->assertNotSame($id, $new);
+        // Outro clique, outra aba ou outra pessoa: o mesmo envio.
+        $this->assertSame($new, $again()->assertOk()->json('id'));
+        Http::assertSentCount(2);
+    }
+
     public function test_resposta_traz_o_tipo_a_legenda_e_a_foto_da_mensagem_citada(): void
     {
         $t = $this->office();
