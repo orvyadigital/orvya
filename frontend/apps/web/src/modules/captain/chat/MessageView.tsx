@@ -869,7 +869,7 @@ function followUps(message: ChatMessage, sources: Source[]): string[] {
   const has = (type: string) => message.proposals.some((p) => p.type === type);
   const used = (pattern: RegExp) => message.parts.some((p) => p.type === 'tool' && pattern.test(p.name));
   // Carnê e documento assinado não são peça: sem sugestões sobre o conteúdo.
-  if (message.proposals.some((p) => p.type === 'FILE' && p.source)) return [];
+  if (message.proposals.some((p) => p.type === 'FILE' && isAutomatic(p))) return [];
   if (has('DOCUMENT') || has('FILE'))
     return [
       'Apresente os principais pontos do documento',

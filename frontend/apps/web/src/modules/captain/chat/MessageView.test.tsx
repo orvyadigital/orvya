@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ChatApproval, ChatMessage } from './api';
+import type { ChatApproval, ChatMessage, FileProposal } from './api';
 import { AssistantMessage } from './MessageView';
 
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
@@ -13,7 +13,7 @@ vi.mock('@/lib/auth', () => ({
 
 afterEach(cleanup);
 
-function open(patch: Partial<ChatMessage>) {
+function open(patch: Partial<ChatMessage>, onAsk?: (text: string) => void) {
   const message: ChatMessage = {
     id: 'm1',
     role: 'ASSISTANT',
@@ -31,7 +31,7 @@ function open(patch: Partial<ChatMessage>) {
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
         <FeedbackProvider>
-          <AssistantMessage message={message} last onDecide={vi.fn()} />
+          <AssistantMessage message={message} last onDecide={vi.fn()} onAsk={onAsk} />
         </FeedbackProvider>
       </QueryClientProvider>
     </MemoryRouter>,
@@ -78,6 +78,31 @@ it('o que ficou por fazer aparece no cartão pronto', () => {
   });
   expect(screen.getByText('1 cobrança não foi removida: Maria: já foi paga.')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Abrir Cobranças' }).getAttribute('href')).toBe('/app/charges');
+});
+
+it('a peça entregue traz sugestões sobre o conteúdo; o carnê e o documento assinado, não', () => {
+  const suggested = (kind: FileProposal['source']['kind']) => {
+    const file: FileProposal = {
+      type: 'FILE',
+      title: 'Procuração',
+      source: { kind },
+      matterId: null,
+      matterTitle: null,
+      contactId: null,
+      contactName: null,
+      files: [],
+    };
+    open({ content: 'Pronto.', proposals: [file] }, vi.fn());
+    const found = screen.queryByText('Apresente os principais pontos do documento');
+    cleanup();
+    return !!found;
+  };
+  expect((['PIECE', 'TEMPLATE', 'CHARGES', 'SIGNATURES'] as const).map(suggested)).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ]);
 });
 
 it('cada tipo de alteração tem o ícone do assunto', () => {
