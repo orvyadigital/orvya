@@ -305,6 +305,10 @@ export const errorMessage = (e: unknown) => {
   return GENERIC_ERROR_MESSAGE;
 };
 
+/** Erro em tela que não marca o campo recusado: vale o motivo do primeiro, e não o aviso geral de revisar os campos. */
+export const reasonMessage = (e: unknown) =>
+  (e instanceof ApiError ? e.details?.fieldErrors?.[0]?.message : undefined) ?? errorMessage(e);
+
 /** Erro de envio de arquivo em tela sem campo para mostrá-lo: o motivo da recusa vem no campo do arquivo. */
 export const fileErrorMessage = (e: unknown) =>
   (e instanceof ApiError ? (e.fieldErrors.file ?? e.fieldErrors.files) : undefined) ?? errorMessage(e);

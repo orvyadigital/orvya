@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button, Dropdown, Modal, Textarea, useToast } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, reasonMessage } from '@/lib/api';
 import { STATUS_KEY, useCaptainFeature } from './api';
 import { AssistantMark, useAssistantBrand } from './brand';
 import { CaptainButton } from './CaptainButton';
@@ -85,7 +85,7 @@ export function CaptainRewriteButton({
       });
       setPreview({ op, text: r.text });
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(reasonMessage(e));
     } finally {
       setBusy(false);
       void qc.invalidateQueries({ queryKey: STATUS_KEY });

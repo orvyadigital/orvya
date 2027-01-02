@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Field, Select, useToast } from '@orvya/ui';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { date } from '@/lib/format';
 import { PersonalAccountCard, type PersonalAccount } from '@/modules/connections/PersonalAccountCard';
 import { STATUS_KEY } from '../api';
@@ -42,7 +42,7 @@ export function ChatgptSettings() {
       qc.setQueryData(CHATGPT_MODELS_KEY, data);
       toast.success('Modelo salvo.');
     },
-    onError: (e) => toast.error(errorMessage(e)),
+    onError: (e) => toast.error(reasonMessage(e)),
   });
   const disconnect = useMutation({
     mutationFn: () => api.del<PersonalAccount>('/chatgpt/connection'),

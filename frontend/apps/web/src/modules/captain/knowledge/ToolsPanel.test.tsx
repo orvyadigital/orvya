@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import type { CustomTool, McpServer } from './api';
 import ToolsPanel from './ToolsPanel';
 
@@ -111,6 +111,24 @@ it('mostra o motivo quando a ferramenta não responde e avisa quando o teste alt
   fireEvent.click(within(dialog).getByRole('button', { name: 'Testar' }));
   expect(await within(dialog).findByText(/está com problema agora/)).toBeTruthy();
   expect(within(dialog).queryByText('A ferramenta respondeu.')).toBeNull();
+});
+
+it('a recusa de um parâmetro aparece na lista deles, com o motivo', async () => {
+  open([TOOL], []);
+  const reason = '«cpf do cliente» não serve como nome de parâmetro.';
+  vi.spyOn(api, 'patch').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'params.0.name', message: reason }],
+    }),
+  );
+  await choose('Consultar saldo', 'Editar');
+  const dialog = await screen.findByRole('dialog');
+  const name = within(dialog).getByLabelText('Nome do parâmetro 1');
+  fireEvent.change(name, { target: { value: 'cpf do cliente' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+  expect(await within(dialog).findByText(reason)).toBeTruthy();
+  expect(name.getAttribute('aria-invalid')).toBe('true');
+  expect(within(dialog).getByLabelText('Nome').getAttribute('aria-invalid')).toBeNull();
 });
 
 it('a situação do servidor aparece em português, também quando a conexão falhou', async () => {

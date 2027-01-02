@@ -4,13 +4,25 @@
 import { useCallback, useState } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useToast } from '@orvya/ui';
-import { errorMessage } from '@/lib/api';
+import { ApiError, reasonMessage } from '@/lib/api';
 import { ASSISTANTS_KEY } from './api';
+
+/** O motivo da recusa de cada campo do formulário. */
+export type FieldErrors = Record<string, string>;
+
+/** O motivo de um item da lista (`params.2.description`) vale para a lista inteira, que é o campo da tela. */
+function fieldErrors(e: unknown) {
+  const errors: FieldErrors = {};
+  if (e instanceof ApiError)
+    for (const [path, message] of Object.entries(e.fieldErrors)) errors[path.split('.')[0]] ??= message;
+  return errors;
+}
 
 /**
  * Executa uma gravação, avisa a pessoa do resultado e recarrega o que mudou (a lista de assistentes, sempre). Devolve
  * `true` quando deu certo, para o painel fechar o formulário só nesse caso. `message` pode sair do resultado:
- * `{ warning }` é a gravação que deu certo, mas deixou algo a resolver (o servidor salvo que não conectou).
+ * `{ warning }` é a gravação que deu certo, mas deixou algo a resolver (o servidor salvo que não conectou). `refused`
+ * recebe o motivo de cada campo recusado (nenhum, quando o erro foi outro), para o formulário marcar o campo.
  */
 export function useSave() {
   const toast = useToast();
@@ -22,6 +34,7 @@ export function useSave() {
       run: () => Promise<T>,
       message: string | ((result: T) => string | { warning: string }),
       invalidate: QueryKey[] = [],
+      refused?: (errors: FieldErrors) => void,
     ) => {
       setSaving(true);
       try {
@@ -34,7 +47,8 @@ export function useSave() {
         else toast.warning(said.warning);
         return true;
       } catch (e) {
-        toast.error(errorMessage(e));
+        refused?.(fieldErrors(e));
+        toast.error(reasonMessage(e));
         return false;
       } finally {
         setSaving(false);

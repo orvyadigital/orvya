@@ -17,7 +17,7 @@ import {
   TextInput,
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
-import { errorMessage } from '@/lib/api';
+import { reasonMessage } from '@/lib/api';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import {
   customToolsKey,
@@ -27,7 +27,7 @@ import {
   type CustomTool,
   type McpServer,
 } from './api';
-import { useSave } from './useKnowledge';
+import { useSave, type FieldErrors } from './useKnowledge';
 import { useIaName } from '@/modules/captain/brand';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -61,6 +61,7 @@ interface ToolDraft {
   authHeader: string;
   secret: string;
   params: { name: string; type: string; description: string; required: boolean }[];
+  errors?: FieldErrors;
 }
 
 const EMPTY_TOOL: ToolDraft = {
@@ -99,6 +100,7 @@ interface ServerDraft {
   authType: string;
   authHeader: string;
   token: string;
+  errors?: FieldErrors;
 }
 
 const EMPTY_SERVER: ServerDraft = {
@@ -167,6 +169,7 @@ export default function ToolsPanel({
           : knowledgeApi.createCustomTool(assistantId, body),
       tool.id ? 'Ferramenta salva.' : 'Ferramenta criada.',
       toolKeys,
+      (errors) => setTd({ errors }),
     );
     if (ok) setTool(null);
   };
@@ -190,6 +193,7 @@ export default function ToolsPanel({
         'O servidor foi salvo, mas a conexão falhou.',
       ),
       serverKeys,
+      (errors) => setSd({ errors }),
     );
     if (ok) setServer(null);
   };
@@ -378,7 +382,7 @@ export default function ToolsPanel({
         onConfirm={() => void submitTool()}
       >
         <FormStack>
-          <Field label="Nome" htmlFor="tool-title">
+          <Field label="Nome" htmlFor="tool-title" error={tool?.errors?.title}>
             <TextInput
               id="tool-title"
               value={tool?.title ?? ''}
@@ -389,6 +393,7 @@ export default function ToolsPanel({
           <Field
             label="Para que serve"
             htmlFor="tool-description"
+            error={tool?.errors?.description}
             hint={`Descreva bem: é por este texto que o ${ia} vai saber quando usar a ferramenta.`}
           >
             <TextInput
@@ -401,6 +406,7 @@ export default function ToolsPanel({
             <Field
               label="Endereço"
               htmlFor="tool-url"
+              error={tool?.errors?.endpointUrl}
               hint="Precisa começar com https:// e ser um endereço público."
             >
               <TextInput
@@ -432,7 +438,7 @@ export default function ToolsPanel({
             />
           </Field>
           {tool?.authType === 'header' && (
-            <Field label="Nome do cabeçalho" htmlFor="tool-auth-header">
+            <Field label="Nome do cabeçalho" htmlFor="tool-auth-header" error={tool.errors?.authHeader}>
               <TextInput
                 id="tool-auth-header"
                 value={tool.authHeader}
@@ -445,6 +451,7 @@ export default function ToolsPanel({
             <Field
               label={tool.authType === 'basic' ? 'Usuário:senha' : 'Segredo'}
               htmlFor="tool-secret"
+              error={tool.errors?.secret}
               hint={
                 tool.id
                   ? 'Em branco: o segredo guardado continua valendo.'
@@ -458,7 +465,11 @@ export default function ToolsPanel({
               />
             </Field>
           )}
-          <Field label="Parâmetros" hint="O que a ferramenta precisa receber. Use {{ nome }} no endereço.">
+          <Field
+            label="Parâmetros"
+            error={tool?.errors?.params}
+            hint="O que a ferramenta precisa receber. Use {{ nome }} no endereço."
+          >
             <div className="flex flex-col gap-2">
               {params.map((p, i) => (
                 <div key={i} className="flex flex-wrap items-center gap-2">
@@ -520,7 +531,7 @@ export default function ToolsPanel({
         onConfirm={() => void submitServer()}
       >
         <FormStack>
-          <Field label="Nome" htmlFor="server-name">
+          <Field label="Nome" htmlFor="server-name" error={server?.errors?.name}>
             <TextInput
               id="server-name"
               value={server?.name ?? ''}
@@ -530,6 +541,7 @@ export default function ToolsPanel({
           <Field
             label="Endereço"
             htmlFor="server-url"
+            error={server?.errors?.url}
             hint="Precisa começar com https:// e ser um endereço público."
           >
             <TextInput
@@ -555,6 +567,7 @@ export default function ToolsPanel({
               <Field
                 label="Nome do cabeçalho"
                 htmlFor="server-auth-header"
+                error={server.errors?.authHeader}
                 hint="Em branco: usamos Authorization com Bearer."
               >
                 <TextInput
@@ -566,6 +579,7 @@ export default function ToolsPanel({
               <Field
                 label="Token"
                 htmlFor="server-token"
+                error={server.errors?.token}
                 hint={server.id ? 'Em branco: o token guardado continua valendo.' : 'Fica guardado cifrado.'}
               >
                 <PasswordInput
@@ -659,7 +673,7 @@ function ToolTestModal({ tool, onClose }: { tool: CustomTool; onClose: () => voi
         {tool.params.length === 0 && (
           <p className="m-0 text-sm text-muted-foreground">Esta ferramenta não precisa de nenhum valor.</p>
         )}
-        {test.isError && <Banner tone="danger">{errorMessage(test.error)}</Banner>}
+        {test.isError && <Banner tone="danger">{reasonMessage(test.error)}</Banner>}
         {test.data && !test.data.ok && (
           <Banner tone="danger">{test.data.error ?? 'A ferramenta não respondeu.'}</Banner>
         )}

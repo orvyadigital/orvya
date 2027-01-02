@@ -518,6 +518,21 @@ it('a pergunta recusada antes de começar volta para a caixa; parar guarda a res
   expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
 });
 
+it('a recusa de um anexo diz o motivo, e não o aviso geral de revisar os campos', async () => {
+  open('/app/captain', () => []);
+  const reason = '«foto.png» não é um arquivo válido do tipo informado.';
+  vi.spyOn(api, 'response').mockRejectedValueOnce(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'attachments', message: reason }],
+    }),
+  );
+  const box = await screen.findByLabelText('Mensagem para o Orvya IA');
+  fireEvent.change(box, { target: { value: 'O que aparece na foto?' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(await screen.findByText(reason)).toBeTruthy();
+  expect(screen.queryByText('Revise os campos indicados')).toBeNull();
+});
+
 it('sem internet, a pergunta volta para a caixa e a resposta anterior continua, sem "Tentar de novo"', async () => {
   open('/app/captain/c1', (p) =>
     p === '/captain/chats/c1'

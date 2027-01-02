@@ -15,7 +15,7 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { CardList, KnowledgeCard } from './cards';
 import { knowledgeApi, scenariosKey, type Scenario } from './api';
-import { useSave } from './useKnowledge';
+import { useSave, type FieldErrors } from './useKnowledge';
 import { useIaName } from '@/modules/captain/brand';
 
 interface Draft {
@@ -23,6 +23,7 @@ interface Draft {
   title: string;
   description: string;
   instruction: string;
+  errors?: FieldErrors;
 }
 
 const EMPTY: Draft = { id: null, title: '', description: '', instruction: '' };
@@ -65,6 +66,7 @@ export default function ScenariosPanel({ assistantId, create }: { assistantId: s
           : knowledgeApi.createScenario(assistantId, body),
       draft.id ? 'Cenário salvo.' : 'Cenário criado.',
       keys,
+      (errors) => set({ errors }),
     );
     if (ok) setDraft(null);
   };
@@ -148,7 +150,7 @@ export default function ScenariosPanel({ assistantId, create }: { assistantId: s
         onConfirm={() => void submit()}
       >
         <FormStack>
-          <Field label="Nome do cenário" htmlFor="scenario-title">
+          <Field label="Nome do cenário" htmlFor="scenario-title" error={draft?.errors?.title}>
             <TextInput
               id="scenario-title"
               value={draft?.title ?? ''}
@@ -159,6 +161,7 @@ export default function ScenariosPanel({ assistantId, create }: { assistantId: s
           <Field
             label="Quando acontece"
             htmlFor="scenario-description"
+            error={draft?.errors?.description}
             hint="Como reconhecer a situação. Aparece só aqui, para a equipe."
           >
             <TextInput
@@ -170,6 +173,7 @@ export default function ScenariosPanel({ assistantId, create }: { assistantId: s
           <Field
             label={`O que o ${ia} deve fazer`}
             htmlFor="scenario-instruction"
+            error={draft?.errors?.instruction}
             hint="Escreva o passo a passo, como orientaria alguém da equipe."
           >
             <Textarea

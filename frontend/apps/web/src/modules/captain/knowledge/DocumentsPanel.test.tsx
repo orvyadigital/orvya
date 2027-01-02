@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FeedbackProvider } from '@orvya/ui';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import type { KnowledgeDocument } from './api';
 import DocumentsPanel from './DocumentsPanel';
 
@@ -93,6 +93,26 @@ it('o arquivo segue inteiro, ao lado dos campos, com o tipo da extensão quando 
   expect(JSON.parse(String(form.get('payload')))).toEqual({ kind: 'UPLOAD' });
   const file = form.get('file') as File;
   expect([file.name, file.type, file.size]).toEqual(['manual.md', 'text/markdown', 8]);
+});
+
+it('o endereço recusado diz o motivo no aviso e marca o campo', async () => {
+  open([DOC]);
+  const reason = 'Esse endereço já está na base de conhecimento deste assistente.';
+  vi.spyOn(api, 'post').mockRejectedValue(
+    new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+      fieldErrors: [{ path: 'sourceUrl', message: reason }],
+    }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Adicionar documento' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Endereço na web' }));
+  const address = await within(dialog).findByLabelText('Endereço da página');
+  fireEvent.change(address, { target: { value: DOC.sourceUrl } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+  expect(await within(dialog).findByText(reason)).toBeTruthy();
+  expect(address.getAttribute('aria-invalid')).toBe('true');
+  await waitFor(() => expect(screen.getAllByText(reason)).toHaveLength(2));
+  expect(screen.queryByText('Revise os campos indicados')).toBeNull();
 });
 
 it('a releitura diária diz o que troca quando a página muda', async () => {

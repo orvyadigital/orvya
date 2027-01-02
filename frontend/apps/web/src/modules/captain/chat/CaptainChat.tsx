@@ -31,7 +31,7 @@ import {
 import { cn } from '@orvya/ui/lib/utils';
 import { sidebarNavigationItemClass } from '@orvya/ui/shadcn/sidebar';
 import { BetaBadge } from '@/components/BetaBadge';
-import { ApiError, api, errorMessage } from '@/lib/api';
+import { ApiError, api, errorMessage, reasonMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import {
   Conversation,
@@ -715,20 +715,20 @@ export default function CaptainChat({
         // Em segundo plano e recusada antes de começar (teto do mês, Orvya IA indisponível): ninguém mais avisaria.
         if (!started && !isAbortError(e) && (e instanceof ApiError || restore))
           toast.error(
-            e instanceof ApiError ? errorMessage(e) : 'Sem conexão: sua pergunta pode não ter sido enviada.',
+            e instanceof ApiError ? reasonMessage(e) : 'Sem conexão: sua pergunta pode não ter sido enviada.',
           );
       } else if (previous && (e instanceof ApiError || begun.current !== controller)) {
         // A decisão não foi aceita (já respondida, expirada, Orvya IA indisponível) ou nem chegou, sem internet: a resposta
         // volta como estava e a conversa é relida, para os cartões mostrarem a situação gravada.
         patchAssistant(() => previous);
-        toast.error(e instanceof ApiError ? errorMessage(e) : NO_CONNECTION);
+        toast.error(e instanceof ApiError ? reasonMessage(e) : NO_CONNECTION);
         scheduleSync(0);
       } else if (!started && (e instanceof ApiError || unsent.current)) {
         // Nada começou (Orvya IA indisponível, teto do mês, muitas perguntas seguidas, sem internet): a pergunta volta para
         // a caixa.
         if (!giveBack())
           setThread((t) => ({ ...t, messages: t.messages.filter((m) => m.id !== streamingId.current) }));
-        toast.error(e instanceof ApiError ? errorMessage(e) : NO_CONNECTION);
+        toast.error(e instanceof ApiError ? reasonMessage(e) : NO_CONNECTION);
         // Sem internet, a pergunta pode ter chegado e só a resposta se perdido: a conversa relida mostra.
         if (!(e instanceof ApiError) || body?.regenerate) scheduleSync(0);
       } else {

@@ -16,7 +16,7 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import { knowledgeApi, responsesKey, type KnowledgeResponse, type ResponseStatus } from './api';
-import { RESPONSE_STATUS, useSave } from './useKnowledge';
+import { RESPONSE_STATUS, useSave, type FieldErrors } from './useKnowledge';
 
 type Filter = ResponseStatus | 'ALL';
 
@@ -24,6 +24,7 @@ interface Draft {
   id: string | null;
   question: string;
   answer: string;
+  errors?: FieldErrors;
 }
 
 /**
@@ -80,6 +81,7 @@ export default function ResponsesPanel({
           : knowledgeApi.createResponse(assistantId, body),
       draft.id ? 'Pergunta salva.' : 'Pergunta criada e no ar.',
       invalidate,
+      (errors) => set({ errors }),
     );
     if (ok) setDraft(null);
   };
@@ -214,7 +216,12 @@ export default function ResponsesPanel({
         onConfirm={() => void submit()}
       >
         <FormStack>
-          <Field label="Pergunta" htmlFor="response-question" hint="Como a pessoa costuma perguntar.">
+          <Field
+            label="Pergunta"
+            htmlFor="response-question"
+            error={draft?.errors?.question}
+            hint="Como a pessoa costuma perguntar."
+          >
             <Textarea
               id="response-question"
               rows={2}
@@ -223,7 +230,7 @@ export default function ResponsesPanel({
               placeholder="Como acompanho o meu processo?"
             />
           </Field>
-          <Field label="Resposta" htmlFor="response-answer">
+          <Field label="Resposta" htmlFor="response-answer" error={draft?.errors?.answer}>
             <Textarea
               id="response-answer"
               rows={8}

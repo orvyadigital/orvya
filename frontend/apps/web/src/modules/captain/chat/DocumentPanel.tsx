@@ -18,7 +18,7 @@ import { viewApiFile } from '@/components/document-viewer';
 import { DocxDocument } from '@/components/document-viewer/DocxDocument';
 import { PdfDocument } from '@/components/document-viewer/PdfDocument';
 import { kindOf, type Kind } from '@/components/document-viewer/viewerStore';
-import { api, errorMessage } from '@/lib/api';
+import { api, errorMessage, reasonMessage } from '@/lib/api';
 import { saveBlob } from '@/lib/saveBlob';
 import type { CaptainMode } from '../assistant/CaptainAssistant';
 import type { ChatFile, DocumentProposal, FileProposal } from './api';
@@ -386,7 +386,7 @@ function FileView({
     try {
       await api.download(fileUrl(file), undefined, file.name);
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(reasonMessage(e));
     }
   };
   const save = async () => {
@@ -411,7 +411,7 @@ function FileView({
         },
       );
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(reasonMessage(e));
     } finally {
       setBusy(false);
     }
@@ -564,7 +564,7 @@ function DraftView({
         action: { label: 'Abrir', onClick: () => navigate(`/app/documents/${doc.id}/edit`) },
       });
     } catch (e) {
-      toast.error(errorMessage(e));
+      toast.error(reasonMessage(e));
     } finally {
       setSaving(false);
     }

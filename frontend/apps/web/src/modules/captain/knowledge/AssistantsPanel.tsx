@@ -13,7 +13,7 @@ import {
 import { CaptainMark } from '@/modules/captain/icons';
 import { knowledgeApi, type Assistant } from './api';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
-import { useSave } from './useKnowledge';
+import { useSave, type FieldErrors } from './useKnowledge';
 import { useIaName } from '@/modules/captain/brand';
 
 /** Uma linha por instrução, uma por linha do campo: a pessoa escreve a lista, não um JSON. */
@@ -30,6 +30,7 @@ interface Draft {
   instructions: string;
   responseGuidelines: string;
   guardrails: string;
+  errors?: FieldErrors;
 }
 
 const EMPTY: Draft = {
@@ -81,6 +82,8 @@ export default function AssistantsPanel({
     const ok = await save(
       () => (draft.id ? knowledgeApi.updateAssistant(draft.id, body) : knowledgeApi.createAssistant(body)),
       draft.id ? 'Assistente salvo.' : 'Assistente criado.',
+      [],
+      (errors) => set({ errors }),
     );
     if (ok) setDraft(null);
   };
@@ -190,7 +193,7 @@ export default function AssistantsPanel({
         onConfirm={() => void submit()}
       >
         <FormStack>
-          <Field label="Nome" htmlFor="assistant-name">
+          <Field label="Nome" htmlFor="assistant-name" error={draft?.errors?.name}>
             <TextInput
               id="assistant-name"
               value={draft?.name ?? ''}
@@ -201,6 +204,7 @@ export default function AssistantsPanel({
           <Field
             label="Para que serve"
             htmlFor="assistant-description"
+            error={draft?.errors?.description}
             hint="Aparece só aqui, para a equipe."
           >
             <TextInput
@@ -212,6 +216,7 @@ export default function AssistantsPanel({
           <Field
             label="Como responder"
             htmlFor="assistant-instructions"
+            error={draft?.errors?.instructions}
             hint="O jeito de falar e o que priorizar. Escreva como explicaria a alguém que começou hoje."
           >
             <Textarea
@@ -222,7 +227,12 @@ export default function AssistantsPanel({
               placeholder="Responda em português, de forma direta e cordial. Sempre cite o número do processo quando houver."
             />
           </Field>
-          <Field label="Regras de resposta" htmlFor="assistant-guidelines" hint="Uma por linha.">
+          <Field
+            label="Regras de resposta"
+            htmlFor="assistant-guidelines"
+            error={draft?.errors?.responseGuidelines}
+            hint="Uma por linha."
+          >
             <Textarea
               id="assistant-guidelines"
               rows={4}
@@ -234,6 +244,7 @@ export default function AssistantsPanel({
           <Field
             label="O que não fazer"
             htmlFor="assistant-guardrails"
+            error={draft?.errors?.guardrails}
             hint={`Uma por linha. O ${ia} recusa esses assuntos e orienta procurar a equipe.`}
           >
             <Textarea

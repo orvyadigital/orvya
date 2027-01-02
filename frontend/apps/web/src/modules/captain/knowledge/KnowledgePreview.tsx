@@ -8,7 +8,7 @@ import {
   PromptInputSubmit,
   PromptInputTextarea,
 } from '@/components/ai-elements/prompt-input';
-import { errorMessage } from '@/lib/api';
+import { reasonMessage } from '@/lib/api';
 import { AssistantLogo } from '@/modules/captain/brand';
 import { useIaName } from '@/modules/captain/brand';
 import { CAPTAIN_PLUGINS, CAPTAIN_REHYPE } from '@/modules/captain/chat/ItemCard';
@@ -54,7 +54,7 @@ export function KnowledgePreview({ onClose }: { onClose: () => void }) {
       if (r.status === 'AWAITING_APPROVAL') setWaiting(r);
     } catch (e) {
       if (mine !== round.current) return;
-      setTurns((now) => [...now, { role: 'assistant', content: errorMessage(e), failed: true }]);
+      setTurns((now) => [...now, { role: 'assistant', content: reasonMessage(e), failed: true }]);
     } finally {
       if (mine === round.current) setBusy(false);
     }

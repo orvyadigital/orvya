@@ -18,7 +18,7 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import type { IconName } from '@orvya/ui';
 import { documentsKey, knowledgeApi, type DocumentKind, type KnowledgeDocument } from './api';
-import { DOCUMENT_KIND, DOCUMENT_STATUS, useSave } from './useKnowledge';
+import { DOCUMENT_KIND, DOCUMENT_STATUS, useSave, type FieldErrors } from './useKnowledge';
 import { useIaName } from '@/modules/captain/brand';
 import { attachmentType } from '../chat/attachments';
 
@@ -69,6 +69,7 @@ export default function DocumentsPanel({
   const [content, setContent] = useState('');
   const [sync, setSync] = useState(true);
   const [file, setFile] = useState<File | null>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [removing, setRemoving] = useState<KnowledgeDocument | null>(null);
   const [rereading, setRereading] = useState<KnowledgeDocument | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -80,6 +81,7 @@ export default function DocumentsPanel({
     setContent('');
     setSync(true);
     setFile(null);
+    setErrors({});
   };
 
   const ready =
@@ -105,6 +107,7 @@ export default function DocumentsPanel({
       () => knowledgeApi.createDocument(assistantId, body, upload),
       'Documento recebido. As perguntas aparecem em Perguntas quando a leitura terminar.',
       [documentsKey(assistantId)],
+      setErrors,
     );
     if (ok) {
       setAdding(false);
@@ -235,6 +238,7 @@ export default function DocumentsPanel({
             <Field
               label="Arquivo"
               htmlFor="document-file"
+              error={errors.data ?? errors.file}
               hint="PDF ou arquivo de texto (TXT, Markdown, CSV), até 10 MB. Documento do Word: salve como PDF."
             >
               <div className="flex items-center gap-3">
@@ -260,6 +264,7 @@ export default function DocumentsPanel({
               <Field
                 label="Endereço da página"
                 htmlFor="document-url"
+                error={errors.sourceUrl}
                 hint="Uma página pública da web, como a página de perguntas frequentes do escritório."
               >
                 <TextInput
@@ -281,7 +286,12 @@ export default function DocumentsPanel({
             </>
           )}
           {kind === 'TEXT' && (
-            <Field label="Texto" htmlFor="document-content" hint={`Cole o texto que o ${ia} deve conhecer.`}>
+            <Field
+              label="Texto"
+              htmlFor="document-content"
+              error={errors.content}
+              hint={`Cole o texto que o ${ia} deve conhecer.`}
+            >
               <Textarea
                 id="document-content"
                 rows={10}
@@ -293,6 +303,7 @@ export default function DocumentsPanel({
           <Field
             label="Nome na base"
             htmlFor="document-title"
+            error={errors.title}
             hint="Em branco: usamos o nome do arquivo ou da página."
           >
             <TextInput id="document-title" value={title} onChange={(e) => setTitle(e.target.value)} />
