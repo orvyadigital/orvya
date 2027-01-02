@@ -49,6 +49,11 @@ import {
 /** Detalhe do atendimento: linha do tempo de registros, encerrar, transformar em processo, imprimir. */
 export default function ConsultationDetailPage() {
   const { id = '' } = useParams();
+  // Uma ficha por atendimento: trocar de atendimento não leva o registro começado nem a janela aberta do anterior.
+  return <ConsultationView key={id} id={id} />;
+}
+
+function ConsultationView({ id }: { id: string }) {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();

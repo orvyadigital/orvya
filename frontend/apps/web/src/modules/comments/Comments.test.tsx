@@ -29,11 +29,13 @@ const COMMENT: RecordComment = {
 function mount(node: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  render(
+  const page = (shown: React.ReactNode) => (
     <QueryClientProvider client={client}>
-      <FeedbackProvider>{node}</FeedbackProvider>
-    </QueryClientProvider>,
+      <FeedbackProvider>{shown}</FeedbackProvider>
+    </QueryClientProvider>
   );
+  const view = render(page(node));
+  return { swap: (next: React.ReactNode) => view.rerender(page(next)) };
 }
 
 it('lista os comentários e envia o novo pela barra de menção', async () => {
@@ -77,6 +79,24 @@ it('lista os comentários e envia o novo pela barra de menção', async () => {
   const dialog = await screen.findByRole('dialog', { name: 'Excluir comentário' });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Excluir' }));
   await waitFor(() => expect(del).toHaveBeenCalledWith('/comments/k1'));
+});
+
+it('o comentário começado num registro não aparece na caixa de outro', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([] as never);
+  const { swap } = mount(<CommentsPanel entity="MATTER" id="m1" />);
+  const box = await screen.findByRole('textbox', { name: 'Novo comentário' });
+  act(() => box.focus());
+  fireEvent.paste(box, {
+    clipboardData: { getData: (kind: string) => (kind === 'text/plain' ? 'Só do primeiro' : '') },
+  });
+  await waitFor(() => expect(box.textContent).toContain('Só do primeiro'));
+
+  swap(<CommentsPanel entity="MATTER" id="m2" />);
+  await waitFor(() =>
+    expect(screen.getByRole('textbox', { name: 'Novo comentário' }).textContent).not.toContain(
+      'Só do primeiro',
+    ),
+  );
 });
 
 it('Seguir liga e desliga os avisos do registro', async () => {

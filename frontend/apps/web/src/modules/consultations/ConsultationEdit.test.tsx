@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { FeedbackProvider } from '@orvya/ui';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { draftRegistry, FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api, ApiError } from '@/lib/api';
 import ConsultationDetailPage from './ConsultationDetailPage';
@@ -143,6 +143,35 @@ it('não grava o registro por cima do que outra pessoa mudou e oferece a versão
       'If-Match': 'n-v2',
     }),
   );
+});
+
+it('o texto começado num atendimento não passa para o que foi aberto em seguida', async () => {
+  vi.mocked(api.get).mockReset();
+  vi.mocked(api.get).mockImplementation((async (path: string) =>
+    path === '/consultations/c2'
+      ? { ...opened, id: 'c2', subject: 'Divórcio', notes: [{ ...opened.notes[0], id: 'n2' }] }
+      : opened) as typeof api.get);
+  show(
+    <>
+      <Link to="/app/consultations/c2">Abrir o outro</Link>
+      <Routes>
+        <Route path="/app/consultations/:id" element={<ConsultationDetailPage />} />
+      </Routes>
+    </>,
+    '/app/consultations/c1',
+  );
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Novo registro' }), {
+    target: { value: '<p>Só do primeiro cliente</p>' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Editar registro' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Editar registro' }), {
+    target: { value: '<p>Outro</p>' },
+  });
+
+  fireEvent.click(screen.getByRole('link', { name: 'Abrir o outro' }));
+  expect(await screen.findByText('Divórcio')).toBeTruthy();
+  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Novo registro' }).value).toBe('');
+  expect(draftRegistry.snapshot()).toBe(false);
 });
 
 const offline = () => new ApiError(503, 'UNAVAILABLE', 'Serviço temporariamente indisponível.');

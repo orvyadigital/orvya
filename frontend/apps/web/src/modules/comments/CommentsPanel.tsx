@@ -16,6 +16,11 @@ const MAX_LIST = 500;
  * registro; o responsável e quem segue também são avisados.
  */
 export function CommentsPanel({ entity, id }: { entity: CommentEntity; id: string }) {
+  // Um painel por registro: o comentário começado num processo não aparece na caixa de outro.
+  return <RecordComments key={id} entity={entity} id={id} />;
+}
+
+function RecordComments({ entity, id }: { entity: CommentEntity; id: string }) {
   const perms = usePerms();
   const toast = useToast();
   const confirm = useConfirm();
