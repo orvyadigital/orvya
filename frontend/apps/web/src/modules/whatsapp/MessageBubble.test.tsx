@@ -1,10 +1,10 @@
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ComponentType } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
-import type { Message } from './api';
+import { flatten, useMessagesOf, type Message } from './api';
 import { MessageBubble } from './MessageBubble';
 
 const message = (extra: Partial<Message> = {}): Message => ({
@@ -36,14 +36,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup(m: Message, extra: Partial<ComponentProps<typeof MessageBubble>> = {}) {
+type Props = ComponentProps<typeof MessageBubble>;
+
+/** Como na conversa: a mensagem vem do que a tela guarda, que a reação muda antes da resposta. */
+function Stored(props: Props) {
+  const [stored] = flatten(useMessagesOf('c1').data);
+  return stored ? <MessageBubble {...props} message={stored} /> : null;
+}
+
+function setup(m: Message, extra: Partial<Props> = {}, Bubble: ComponentType<Props> = MessageBubble) {
   const client = new QueryClient();
   clients.push(client);
   const onContextMenu = vi.fn();
   const { container } = render(
     <QueryClientProvider client={client}>
       <FeedbackProvider>
-        <MessageBubble
+        <Bubble
           message={m}
           conversationId="c1"
           contact={{ id: 'c1', contact: null, profileName: 'Ana' }}
@@ -75,6 +83,22 @@ it('reage pela barra e tira a reação ao escolher o mesmo emoji', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Reações/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'Tirar a reação Joinha' }));
   await waitFor(() => expect(post).toHaveBeenLastCalledWith('/whatsapp/messages/m1/reaction', { emoji: '' }));
+});
+
+it('a reação recusada sai do balão, que já a mostrava', async () => {
+  let refuse = () => {};
+  vi.spyOn(api, 'post').mockReturnValue(
+    new Promise<never>((_, reject) => {
+      refuse = () => reject(new TypeError('Failed to fetch'));
+    }),
+  );
+  vi.spyOn(api, 'get').mockResolvedValue({ items: [message()], hasMore: false } as never);
+  setup(message(), {}, Stored);
+  fireEvent.click(await screen.findByRole('button', { name: 'Reagir' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Coração' }));
+  expect(await screen.findByRole('button', { name: /^Reações/ })).toBeTruthy();
+  refuse();
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^Reações/ })).toBeNull());
 });
 
 it('o botão direito abre as opções, com responder, reagir e encaminhar', () => {

@@ -21,7 +21,8 @@ export function useReaction(message: Message, conversationId: string) {
   const toast = useToast();
   const react = useMutation({
     mutationFn: (emoji: string) => api.post<Message>(`/whatsapp/messages/${message.id}/reaction`, { emoji }),
-    onMutate: (emoji) =>
+    // Guarda a de antes: quando a recusa chega, `message` já é a que está na tela, com a reação nova.
+    onMutate: (emoji) => {
       putMessage(qc, conversationId, {
         ...message,
         reactions: { ...message.reactions, out: emoji || undefined },
@@ -29,10 +30,12 @@ export function useReaction(message: Message, conversationId: string) {
           ...(emoji ? [{ emoji, name: 'Você', me: true }] : []),
           ...message.reactors.filter((x) => !x.me),
         ],
-      }),
+      });
+      return message;
+    },
     onSuccess: (saved) => putMessage(qc, conversationId, saved),
-    onError: (e) => {
-      putMessage(qc, conversationId, message);
+    onError: (e, _emoji, before) => {
+      if (before) putMessage(qc, conversationId, before);
       toast.error(errorMessage(e));
     },
   });
