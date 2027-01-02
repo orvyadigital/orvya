@@ -1,11 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '@/lib/api';
 import { CliCommands } from '../components/CliCommands';
 import { CliFiles } from '../components/CliFiles';
 import { CliContext } from '../components/context';
 import { pastedOf } from './clipboard';
-import type { Connection } from './connection';
-import type { SavedCommand } from './protocol';
+import { Connection } from './connection';
+import type { Message, SavedCommand } from './protocol';
 import { nextTick, observer, reactive, shallowRef, watch } from './reactive';
 import { dateAndTime, matches, parentOf, pastedName, quoted, sizeOf } from './text';
 import { createTransfers } from './transfers';
@@ -88,6 +89,80 @@ describe('baixar vários pela CLI', () => {
     expect(await screen.findByText('1 selecionado')).toBeTruthy();
     expect(screen.getByLabelText('Selecionar c')).toHaveProperty('checked', true);
     expect(transfers.list.map((item) => item.name)).toEqual(['a.tar.gz']);
+  });
+});
+
+describe('sair da CLI', () => {
+  /** Uma conexão do navegador, com um servidor de mentira do outro lado. */
+  class Wire {
+    static opened: Wire[] = [];
+    bufferedAmount = 0;
+    sent: string[] = [];
+    close = vi.fn();
+    onopen!: () => void;
+    onmessage!: (event: { data: string }) => void;
+    onclose!: () => void;
+    constructor() {
+      Wire.opened.push(this);
+    }
+    send(text: string) {
+      this.sent.push((JSON.parse(text) as Message).t);
+    }
+    /** O servidor aceita a senha ou a chave da retomada. */
+    accept() {
+      this.onopen();
+      this.onmessage({ data: JSON.stringify({ t: 'ready', key: 'chave', idle: 30, keep: 480 }) });
+    }
+  }
+  const closed = vi.fn();
+  let link: Connection;
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('WebSocket', Wire);
+    vi.spyOn(api, 'post').mockResolvedValue({ ticket: 'bilhete' });
+    Wire.opened = [];
+    closed.mockClear();
+    link = new Connection('/cli');
+    link.listen({ closed, dropped: vi.fn(), message: vi.fn(), data: vi.fn(), seen: () => ({}) });
+    const entry = link.enter('senha');
+    await vi.advanceTimersByTimeAsync(0);
+    Wire.opened[0].accept();
+    expect(await entry).toEqual({ ok: true });
+  });
+  afterEach(() => {
+    link.dispose();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('bloquear fecha a tela na hora, sem esperar o servidor', () => {
+    const [wire] = Wire.opened;
+    link.lock();
+    expect(wire.sent.at(-1)).toBe('lock');
+    expect(wire.close).toHaveBeenCalled();
+    expect(closed.mock.calls).toEqual([['asked']]);
+  });
+
+  it('bloqueada durante a retomada, a conexão que se completa depois é solta', async () => {
+    Wire.opened[0].onclose();
+    await vi.advanceTimersByTimeAsync(300);
+    const resumed = Wire.opened[1];
+    link.lock();
+    resumed.accept();
+    expect(resumed.sent).toEqual(['resume', 'lock']);
+    expect(resumed.close).toHaveBeenCalled();
+    expect(link.state.online).toBe(false);
+  });
+
+  it('encerrar sem a confirmação do servidor fecha a tela como bloqueada e não retoma', async () => {
+    link.end();
+    expect(closed).not.toHaveBeenCalled();
+    Wire.opened[0].onclose();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(closed.mock.calls).toEqual([['asked']]);
+    expect(Wire.opened).toHaveLength(1);
   });
 });
 

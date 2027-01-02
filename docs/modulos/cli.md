@@ -12,6 +12,7 @@ Geral › Equipe › Orvya › **CLI** (coluna `User.cliAccess`). Exige o papel 
    rodando, se é para deixar os terminais abertos ou encerrar tudo.
 3. Recarregar a página ou entrar de outro lugar pede a senha de novo e devolve os mesmos terminais, com o que estava na tela: é um
    espaço de terminais por pessoa, numa tela por vez. Uma queda da rede é retomada sozinha, sem senha, por até 10 minutos.
+   **Bloquear** vale na hora, também durante a queda: daí em diante, só com a senha.
 
 O que ela tem:
 

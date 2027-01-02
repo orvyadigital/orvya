@@ -61,6 +61,8 @@ export class Connection {
   private used = false;
   private timer: ReturnType<typeof setInterval> | undefined;
   private wake: (() => void) | null = null;
+  /** Fechada ou descartada: não volta mais, nem por uma conexão que ainda se completava. */
+  private over = false;
 
   constructor(private path: string) {
     this.timer = setInterval(() => this.watch(), 1000);
@@ -102,6 +104,7 @@ export class Connection {
   /** Abre a conexão com a primeira mensagem, a senha ou a chave, e devolve a resposta a ela (null: fechou sem responder). */
   private async open(first: Message): Promise<Message | null> {
     const pass = await ticket();
+    if (this.over) return null;
     const url = new URL(this.path, window.location.href);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     return new Promise((resolve) => {
@@ -131,6 +134,11 @@ export class Connection {
   }
 
   private take(socket: WebSocket, ready: Message): void {
+    // A tela se fechou enquanto esta conexão se completava: o servidor também a solta.
+    if (this.over) {
+      socket.send(JSON.stringify({ t: 'lock' }));
+      return socket.close();
+    }
     this.socket = socket;
     this.key = ready.key as string;
     this.asked = null;
@@ -214,11 +222,13 @@ export class Connection {
 
   // ---------------------------------------------------------------- queda e retomada
   private drop(): void {
+    // Sem a chave, a pessoa pediu para encerrar e a confirmação não veio: nada a retomar.
+    if (!this.key) return this.close('asked');
     this.unplug();
     Object.assign(this.state, { online: false, latency: null });
     this.refuse('A conexão caiu antes da resposta.');
     this.deliver((h) => h.dropped());
-    if (this.key) void this.retry();
+    void this.retry();
   }
 
   /** Solta a conexão de agora, sem que o fechamento dela conte como uma queda. */
@@ -272,19 +282,22 @@ export class Connection {
   };
 
   // ---------------------------------------------------------------- sair
-  /** Guarda a tela: os terminais seguem no servidor. Sem conexão, a página se fecha sozinha, com o motivo dela. */
+  /** Guarda a tela na hora, sem esperar o servidor: os terminais seguem nele, e a volta é só com a senha. */
   lock(reason: Reason = 'asked'): void {
-    if (this.socket) this.send({ t: 'lock' });
-    else this.close(reason);
+    this.send({ t: 'lock' });
+    this.close(reason);
   }
 
-  /** Encerra os terminais. */
+  /** Encerra os terminais. Quem confirma é o servidor: se a conexão cai antes, a tela se fecha como bloqueada. */
   end(): void {
-    if (this.socket) this.send({ t: 'end' });
-    else this.close('asked');
+    if (!this.socket) return this.close('asked');
+    this.key = null;
+    this.asked ??= performance.now();
+    this.send({ t: 'end' });
   }
 
   private close(reason: Reason): void {
+    this.over = true;
     this.key = null;
     this.unplug();
     Object.assign(this.state, { online: false, next: null });
@@ -293,6 +306,7 @@ export class Connection {
   }
 
   dispose(): void {
+    this.over = true;
     this.key = null;
     this.handlers = null;
     clearInterval(this.timer);
