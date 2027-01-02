@@ -328,6 +328,7 @@
    (rhea.css). */
 .wa-box-card {
   --field: transparent;
+  --field-active: transparent;
   border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
   border-radius: 16px;
   background-color: var(--background);

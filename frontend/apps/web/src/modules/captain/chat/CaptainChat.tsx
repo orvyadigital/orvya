@@ -1770,7 +1770,7 @@ function RenameInput({
       }}
       className={
         className ??
-        'h-9 w-full rounded-md border border-(--captain-line) bg-background px-2 text-sm outline-none focus:border-foreground'
+        'field-plain h-9 w-full rounded-md border border-(--captain-line) bg-background px-2 text-sm outline-none'
       }
     />
   );

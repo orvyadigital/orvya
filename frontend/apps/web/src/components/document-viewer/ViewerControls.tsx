@@ -54,7 +54,7 @@ export function ViewerControls({
             aria-label="Número da página"
             // Quadrado de 32 px, com o número do mesmo tamanho do total ao lado; só alarga com quatro dígitos ou mais.
             className={cn(
-              'ml-1.5 h-8 shrink-0 rounded-[6px] border border-input bg-background p-0 text-center text-sm leading-none font-normal tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'field-plain ml-1.5 h-8 shrink-0 rounded-[6px] border border-input bg-background p-0 text-center text-sm leading-none font-normal tabular-nums outline-none',
               typed.length > 3 ? 'w-12' : 'w-8',
             )}
             onChange={(event) => setTyped(event.target.value.replace(/\D/g, '').slice(0, 5))}

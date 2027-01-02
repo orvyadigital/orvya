@@ -1,0 +1,54 @@
+/*
+ * Campo com o mouse e em foco, como na Intercom (02/01/2027, pedido do dono; antes, linha e anel azuis): com o mouse, a borda de
+ * 1 px em cinza médio; em foco, o fundo branco e a borda de 2 px no mesmo cinza, para dentro, sem anel por fora. Campo inválido,
+ * em vermelho. Botões, abas e opções seguem com o anel do teclado (global.css e rhea.css).
+ *
+ * Vale no app, no portal e nas telas públicas. O Console admin fica de fora e segue com as cores dele. O `#field-focus` não é de
+ * elemento nenhum: dá a estas regras a precedência das de rhea.css. Importado por último no main.tsx.
+ */
+
+:is(#field-focus, :root:not([data-shell='superadmin'])) {
+  --field-line: var(--identity-neutral-400);
+  /* Campo dentro de um cartão que já faz a moldura: o cartão troca por `transparent`. */
+  --field-active: var(--background);
+}
+:is(#field-focus, :root.dark:not([data-shell='superadmin'])) {
+  --field-line: var(--identity-neutral-500);
+}
+
+:is(#field-focus, :root:not([data-shell='superadmin'])) {
+  /* O atributo repetido vence as regras das pesquisas, que têm mais seletores. */
+  [data-field-frame][data-field-frame][data-field-frame]:hover:not(
+      :disabled,
+      [aria-disabled='true'],
+      :has(:disabled),
+      [aria-invalid='true'],
+      :has([aria-invalid='true'])
+    ):not([data-field-frame] *, [data-dragging] *),
+  :is(.field-plain, .wa-new-phone):hover:not(:disabled, [aria-invalid]) {
+    border-color: var(--field-line);
+  }
+  [data-field-frame][data-field-frame][data-field-frame]:is(
+      :focus-within,
+      :has([aria-expanded='true']),
+      [aria-expanded='true'],
+      [data-open]
+    ):not([data-field-frame] *, [data-dragging] *),
+  :is(.field-plain, .wa-new-phone):focus {
+    outline: none;
+    border-color: var(--field-error-focus, var(--field-line));
+    background-color: var(--field-active);
+    box-shadow: none;
+  }
+  /* Só com a lista aberta, a borda fica em 1 px: o foco está na lista. */
+  [data-field-frame][data-field-frame][data-field-frame]:focus-within:not(
+      [data-field-frame] *,
+      [data-dragging] *
+    ),
+  :is(.field-plain, .wa-new-phone):focus {
+    box-shadow: inset 0 0 0 1px var(--field-error-focus, var(--field-line));
+  }
+  .wa-new-phone[aria-invalid] {
+    --field-error-focus: var(--destructive);
+  }
+}

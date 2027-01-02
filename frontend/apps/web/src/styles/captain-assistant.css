@@ -152,10 +152,6 @@
   background-color: var(--background);
   box-shadow: none;
 }
-.captain-breeze .captain-composer > [data-slot='input-group']:focus-within {
-  border-color: color-mix(in srgb, var(--foreground) 60%, var(--background)) !important;
-  box-shadow: none !important;
-}
 /* Dentro de @layer base: o `[data-field-frame] [data-size^=icon]` da camada components zera o fundo dos botões só de
    ícone com !important, e um !important em camada só perde para outro de camada anterior. */
 @layer base {

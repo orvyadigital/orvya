@@ -234,9 +234,6 @@
 .wa-new-phone::placeholder {
   color: var(--muted-foreground);
 }
-.wa-new-phone:focus {
-  border-color: var(--foreground);
-}
 .wa-new-phone[aria-invalid] {
   border-color: var(--destructive);
 }

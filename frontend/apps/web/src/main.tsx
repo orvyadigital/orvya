@@ -12,6 +12,8 @@ import './styles/listing.css';
 import './styles/rhea.css';
 import './styles/superadmin-rhea.css';
 import './styles/app-rhea.css';
+// O foco dos campos, por último: vence o desenho deles.
+import './styles/field-focus.css';
 import { installTransientScrollbars } from './lib/transientScrollbars';
 import { FeedbackProvider, LinkProvider, draftRegistry } from '@orvya/ui';
 import { errorMessage, setApiHandlers } from './lib/api';
