@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Context\Ctx;
 use App\Core\Jobs\JobsService;
 use App\Models\Alert;
+use App\Models\AuditLog;
 use App\Models\Contact;
 use App\Models\Court;
 use App\Models\Expense;
@@ -158,6 +159,20 @@ class MattersFlowsTest extends TestCase
         $c->get('/movements?limit=0')->assertStatus(422);
         // Título do processo também encontra o andamento.
         $this->assertSame(1, $c->get('/movements?q='.urlencode($private['title']))->json('total'));
+    }
+
+    public function test_andamento_manual_fica_na_auditoria_com_o_texto_que_saiu(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $matterId = $this->matter($t)['id'];
+        $body = ['contentHtml' => '<p>Reunião com o perito</p>', 'date' => '2026-10-01'];
+        $id = $t['client']->post("/matters/$matterId/movements", $body)->assertStatus(201)->json('id');
+        $t['client']->put("/matters/$matterId/movements/$id", ['contentHtml' => '<p>Reunião com a perita</p>'] + $body)->assertOk();
+        $t['client']->del("/matters/$matterId/movements/$id")->assertStatus(204);
+        $logs = AuditLog::admin()->where('entity', 'Movement')->where('entityId', $id)->get()->keyBy('action');
+        $this->assertSame($matterId, $logs['movement.create']->after['matterId']);
+        $this->assertEquals(['matterId' => $matterId, 'contentHtml' => '<p>Reunião com o perito</p>'], $logs['movement.update']->before);
+        $this->assertSame([$t['user']->id, '<p>Reunião com a perita</p>'], [$logs['movement.delete']->actorId, $logs['movement.delete']->before['contentHtml']]);
     }
 
     public function test_valores_so_grava_quem_edita_e_exportacao(): void

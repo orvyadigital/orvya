@@ -5,6 +5,7 @@ namespace App\Modules\Matters;
 use App\Core\Context\Ctx;
 use App\Core\Database\Db;
 use App\Core\Errors\Errors;
+use App\Core\Services\AuditService;
 use App\Core\Shared\Permissions;
 use App\Core\Support\Js;
 use App\Core\Support\Pagination;
@@ -18,7 +19,10 @@ use Illuminate\Support\Carbon;
 /** Andamentos manuais e automáticos do processo e a lista global. */
 class MovementsService
 {
-    public function __construct(private MattersService $matters) {}
+    /** O que a auditoria guarda do andamento manual: na exclusão, é a única cópia do texto. */
+    private const AUDITED = ['matterId', 'contentHtml', 'occurredAt', 'responsibleId', 'instanceId', 'shareWithClient'];
+
+    public function __construct(private MattersService $matters, private AuditService $audit) {}
 
     private function where(array $q): Closure
     {
@@ -167,6 +171,7 @@ class MovementsService
             'sharedAt' => $b['shareWithClient'] ? Carbon::now() : null,
             'createdById' => Ctx::userId(),
         ]);
+        $this->audit->log(['action' => 'movement.create', 'entity' => 'Movement', 'entityId' => $row->id, 'after' => $row->only(['matterId', 'occurredAt', 'shareWithClient'])], 'pgsql');
         $this->matters->refreshLastMovement($matterId);
 
         return $this->decorate([$row])[0];
@@ -209,7 +214,12 @@ class MovementsService
                 $row->shareWithClient => $row->sharedAt ?? $row->createdAt,
                 default => Carbon::now(),
             };
+            $before = $row->only(self::AUDITED);
             $row->update(['contentHtml' => $html, 'occurredAt' => MattersUtil::localDateTime($b['date'], $b['time']), 'responsibleId' => $b['responsibleId'] ?? $row->responsibleId, 'shareWithClient' => $b['shareWithClient'], 'sharedAt' => $sharedAt, 'instanceId' => $b['instanceId']]);
+            $changes = array_intersect_key($row->getChanges(), $before);
+            if ($changes !== []) {
+                $this->audit->log(['action' => 'movement.update', 'entity' => 'Movement', 'entityId' => $id, 'before' => ['matterId' => $matterId] + array_intersect_key($before, $changes), 'after' => $changes], 'pgsql');
+            }
 
             return $row;
         });
@@ -225,7 +235,10 @@ class MovementsService
         if (! Permissions::canEditRecord($m, ['createdById' => $row->createdById ?? '', 'responsibleId' => $row->responsibleId]) && ! Permissions::canDeleteRecord($m, ['createdById' => $row->createdById ?? ''])) {
             throw Errors::forbidden();
         }
-        $row->delete();
+        Db::tx(function () use ($row) {
+            $row->delete();
+            $this->audit->log(['action' => 'movement.delete', 'entity' => 'Movement', 'entityId' => $row->id, 'before' => $row->only(self::AUDITED)], 'pgsql');
+        });
         $this->matters->refreshLastMovement($matterId);
     }
 }
