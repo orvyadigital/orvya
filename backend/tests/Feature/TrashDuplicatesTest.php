@@ -23,6 +23,7 @@ use App\Modules\Tenants\TenantProvisioningService;
 use App\Modules\Trash\TrashModule;
 use App\Modules\Trash\TrashService;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 use Tests\TestCase;
 
 /** Contatos repetidos (aviso no cadastro e na importação, possíveis duplicados) e a lixeira de 30 dias. */
@@ -241,6 +242,27 @@ class TrashDuplicatesTest extends TestCase
         $own = Contact::admin()->create(['tenantId' => $tenantId, 'kind' => 'PERSON', 'name' => 'Do membro', 'createdById' => $member['user']->id, 'deletedAt' => Carbon::now()]);
         $this->contact($t, 'Do titular', ['deletedAt' => Carbon::now()]);
         $this->assertSame([$own->id], array_column($member['client']->get('/trash?type=CONTACT')->assertOk()->json(), 'id'));
+    }
+
+    public function test_processo_cuja_limpeza_falhou_fica_para_a_proxima_rodada(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $tenantId = $t['tenant']->id;
+        $u = $t['user']->id;
+        $private = Matter::admin()->create(['tenantId' => $tenantId, 'type' => 'CASE', 'title' => 'Sigiloso', 'responsibleId' => $u, 'createdById' => $u, 'visibility' => 'PRIVATE', 'deletedAt' => Carbon::now()->subDays(40)]);
+        $record = Activity::admin()->create(['tenantId' => $tenantId, 'type' => 'RECORD', 'title' => 'Conversa reservada', 'startAt' => Carbon::now(), 'matterId' => $private->id, 'responsibleId' => $u, 'createdById' => $u]);
+        $armed = true;
+        Db::admin()->beforeExecuting(static function (string $query) use (&$armed) {
+            if ($armed && str_starts_with($query, 'delete from "Activity"')) {
+                $armed = false;
+                throw new RuntimeException('falha injetada');
+            }
+        });
+
+        $this->assertSame(['purged' => 0, 'kept' => 1], app(TrashService::class)->purge(Carbon::now(), $tenantId));
+        $this->assertSame([$private->id, 'Sigiloso'], [Activity::admin()->findOrFail($record->id)->matterId, Matter::admin()->findOrFail($private->id)->title]);
+        $this->assertSame(['purged' => 1, 'kept' => 0], app(TrashService::class)->purge(Carbon::now(), $tenantId));
+        $this->assertNull(Activity::admin()->find($record->id));
     }
 
     public function test_atendimento_de_processo_privado_passa_a_restricao_e_contato_citado_fica(): void

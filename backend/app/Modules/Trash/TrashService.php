@@ -292,7 +292,12 @@ class TrashService
 
                             continue;
                         }
-                        $this->purgeMatterData($row->id);
+                        // Sem a limpeza, o banco só soltaria do processo o que ainda é dele: fica para a próxima rodada.
+                        if (! $this->purgeMatterData($row->id)) {
+                            $kept++;
+
+                            continue;
+                        }
                     }
                     $gone = false;
                     try {
@@ -469,8 +474,10 @@ class TrashService
      * Apaga os dados do processo que sai de vez: partes, andamentos, instâncias, demandas, buscas, comentários e as atividades
      * que ficaram presas a ele (prazos e audiências da lixeira e os registros). Os registros saem junto: soltos do processo,
      * ficariam visíveis a todo o escritório mesmo vindo de processo privado.
+     *
+     * @return bool se concluiu; em falso, nada foi apagado
      */
-    private function purgeMatterData(string $matterId): void
+    private function purgeMatterData(string $matterId): bool
     {
         try {
             $files = Db::adminTx(static function () use ($matterId) {
@@ -492,7 +499,7 @@ class TrashService
         } catch (Throwable $e) {
             Log::error('trash.purge: processo '.$matterId.': '.$e->getMessage());
 
-            return;
+            return false;
         }
         foreach ($files as $file) {
             try {
@@ -502,6 +509,8 @@ class TrashService
                 Log::error('trash.purge: anexo de atividade não removido: '.$e->getMessage());
             }
         }
+
+        return true;
     }
 
     /**
