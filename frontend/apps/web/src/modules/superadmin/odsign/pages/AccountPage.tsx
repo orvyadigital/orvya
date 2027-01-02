@@ -285,14 +285,17 @@ function AccountDetail({
     )
       await run('POST', `/cobrancas/uso/conta/${a.id}/cobrar`);
   };
-  const person = (u: OdsUserRow) =>
-    can.users && (!u.is_superadmin || can.team) ? (
-      <Link to={odsPath.user(u.id)} className="font-medium text-foreground no-underline hover:underline">
+  const person = (u: OdsUserRow) => {
+    // Quem é da equipe não tem perfil em Usuários: a página dele é a Equipe.
+    const to = u.is_superadmin ? can.team && odsPath.team({ user: u.id }) : can.users && odsPath.user(u.id);
+    return to ? (
+      <Link to={to} className="font-medium text-foreground no-underline hover:underline">
         {u.name}
       </Link>
     ) : (
       <span className="font-medium">{u.name}</span>
     );
+  };
   const userColumns: Column<OdsUserRow>[] = [
     {
       key: 'name',

@@ -201,6 +201,14 @@ it('quem só consulta abre pela pessoa da conta o perfil e o acesso de atendimen
   expect(screen.queryByRole('button', { name: 'Adicionar usuário' })).toBeNull();
 });
 
+it('o nome leva ao perfil da pessoa e, de quem é da equipe, à Equipe', async () => {
+  const davi = { ...ANA, id: 8, name: 'Davi Rocha', is_superadmin: true };
+  open({ users: [ANA, davi] }, 'users');
+  const page = async (name: string) => (await screen.findByRole('link', { name })).getAttribute('href');
+  expect(await page('Ana Souza')).toBe('/superadmin/odsign/accounts/users/7');
+  expect(await page('Davi Rocha')).toBe('/superadmin/team?tab=odsign&user=8');
+});
+
 it('quem pode mudar a conta continua com todas as ações da pessoa', async () => {
   open({ users: [ANA] }, 'users');
   await openMenu('Ações para Ana Souza');
