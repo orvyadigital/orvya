@@ -428,15 +428,15 @@
   align-items: center;
 }
 .wa-foot .captain-composer [data-composer-area='tools'] {
-  gap: 6px;
-  padding: 4px 0 8px 12px;
+  gap: 4px;
+  padding: 4px 0 8px 8px;
 }
 .wa-foot .captain-composer [data-composer-area='submit'] {
   padding: 4px 8px 8px 0;
 }
 .wa-foot .wa-editor .tiptap {
-  min-height: 44px;
-  padding: 4px 16px 8px;
+  min-height: 68px;
+  padding: 6px 14px 8px;
   font-size: 14px;
   line-height: 20px;
 }

@@ -2,7 +2,7 @@ import { useCommandList } from '@orvya/ui/hooks/use-command-list';
 import { Command, CommandItem, CommandList } from '@orvya/ui/shadcn/command';
 import { InputGroup, InputGroupAddon, InputGroupButton } from '@orvya/ui/shadcn/input-group';
 import { Spinner } from '@orvya/ui/shadcn/spinner';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 import { EditorContent, Node, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -21,6 +21,11 @@ export interface MentionOption {
   id: string;
   label: string;
   sublabel?: string;
+}
+/** O que a tela põe no texto por botão. */
+export interface MentionInputHandle {
+  /** Escreve no lugar do cursor. O "@" abre as sugestões, com o espaço antes dele quando falta. */
+  insert: (text: string) => void;
 }
 const normalized = (value: string) =>
   value
@@ -61,6 +66,9 @@ export function MentionInput({
   submitLabel = 'Comentar',
   textSubmit = false,
   submitting,
+  tools,
+  beside,
+  ref,
 }: {
   value: string;
   onChange: (text: string, mentions: string[]) => void;
@@ -76,6 +84,10 @@ export function MentionInput({
   submitLabel?: string;
   textSubmit?: boolean;
   submitting?: boolean;
+  /** Na linha do botão com texto: as ferramentas, à esquerda, e o que fica logo antes dele. */
+  tools?: ReactNode;
+  beside?: ReactNode;
+  ref?: Ref<MentionInputHandle>;
 }) {
   const toast = useToast();
   const anchor = useRef<HTMLDivElement>(null);
@@ -155,6 +167,22 @@ export function MentionInput({
       { emitUpdate: false },
     );
   }, [editor, value]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      insert: (text) => {
+        if (!editor || editor.isDestroyed) return;
+        const { $from } = editor.state.selection;
+        const last = $from.parent.textBetween(0, $from.parentOffset, '', ' ').slice(-1);
+        editor
+          .chain()
+          .focus()
+          .insertContent({ type: 'text', text: text === '@' && /\S/.test(last) ? ' @' : text })
+          .run();
+      },
+    }),
+    [editor],
+  );
   const busy = !!disabled || !!submitting;
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
@@ -298,7 +326,10 @@ export function MentionInput({
         )}
       </InputGroup>
       {onSubmit && textSubmit && (
-        <div className="mt-2 flex justify-end">
+        <div data-slot="mention-input-actions" className="mt-2 flex items-center gap-1">
+          {tools}
+          <span className="ml-auto" />
+          {beside}
           <Button
             variant="link"
             size="sm"

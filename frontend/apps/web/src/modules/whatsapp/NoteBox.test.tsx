@@ -47,7 +47,7 @@ it('a nota do rascunho é salva com quem ela menciona e entra na conversa', asyn
   setDraft('c1:nota', 'Veja isto @Rui Costa');
   const post = vi.spyOn(api, 'post').mockResolvedValue(note);
   const client = await show(<NoteBox conversationId="c1" active />);
-  fireEvent.click(screen.getByRole('button', { name: 'Salvar nota' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Adicionar nota' }));
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith('/whatsapp/conversations/c1/notes', {
       body: 'Veja isto @Rui Costa',

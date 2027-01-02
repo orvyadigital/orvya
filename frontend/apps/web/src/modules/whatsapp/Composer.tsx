@@ -8,7 +8,6 @@ import {
   Icon,
   IconButton,
   MarkedInput,
-  Tooltip,
   useConfirm,
   useToast,
   type MarkedInputHandle,
@@ -24,7 +23,6 @@ import {
   PromptInputTools,
   pastedFiles,
   usePromptInputController,
-  type PromptInputButtonProps,
   type PromptInputFile,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input';
@@ -38,9 +36,11 @@ import { AssistantLogo } from '@/modules/captain/brand';
 import type { ConversationDetail, Message, QuickReply } from './api';
 import { AttachIcon } from './AttachIcon';
 import { AudioPlayer } from './AudioPlayer';
+import { ExpandButton, type BoxSize } from './BoxCard';
 import { getDraft, setDraft, watchDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { FormatBar, styleOfKey } from './FormatBar';
+import { Glyph, Inserters, type Inserter } from './Inserters';
 import { duration, fileProblem, missingVariables, variableLabel } from './format';
 import { send } from './outbox';
 import { Quote, quoteOf } from './Quote';
@@ -49,6 +49,9 @@ import { SendStage, type StageItem } from './SendStage';
 import { useMentions } from './useMentions';
 import { useSlashReplies, type OpenReplies } from './useSlashReplies';
 import { MAX_SECONDS, useRecorder } from './useRecorder';
+
+/** Inserções na barra enquanto a pessoa não escolher as dela. */
+const PINNED = ['emoji', 'attach', 'voice', 'suggest'];
 
 const MAX_FILES = 10;
 const MAX_TEXT = 4096;
@@ -79,11 +82,13 @@ export interface ComposerProps {
   onSentThen?: (then: SentThen) => void;
   /** A conversa abaixo do cabeçalho: recebe os arquivos arrastados e é coberta pela tela de envio. */
   stage?: HTMLElement | null;
+  /** Ampliar a caixa; ausente onde ela não cresce. */
+  size?: BoxSize;
 }
 
 /**
- * Caixa da resposta: o campo em cima e, embaixo, as respostas rápidas, os emojis, o anexar, a voz e a sugestão, com o enviar
- * à direita. Arquivos anexados abrem a tela de envio (SendStage).
+ * Caixa da resposta: o campo em cima e, embaixo, os comandos e as inserções que a pessoa fixou (Inserters), com o ampliar e o
+ * enviar à direita. Arquivos anexados abrem a tela de envio (SendStage).
  */
 export function Composer(props: ComposerProps) {
   const toast = useToast();
@@ -105,15 +110,6 @@ export function Composer(props: ComposerProps) {
     >
       <Box {...props} />
     </PromptInputProvider>
-  );
-}
-
-/** Botão da caixa com a dica padrão do app: o do ai-elements só tem a do navegador. */
-function ToolButton({ label, ...props }: PromptInputButtonProps & { label: string }) {
-  return (
-    <Tooltip content={label}>
-      <PromptInputButton aria-label={label} size="icon-xs" {...props} />
-    </Tooltip>
   );
 }
 
@@ -145,6 +141,7 @@ function Box({
   onManageReplies,
   onSentThen,
   stage,
+  size,
 }: ComposerProps) {
   const id = conversation.id;
   const qc = useQueryClient();
@@ -173,11 +170,16 @@ function Box({
   const lead = useRef<string | null>(null);
   const confirm = useConfirm();
   const recorder = useRecorder((message) => toast.error(message));
+  /** O painel das respostas rápidas fica na página: a janela ampliada sai da frente. */
+  const manageReplies: OpenReplies = (open) => {
+    size?.onExpand(false);
+    onManageReplies(open);
+  };
   const quick = useSlashReplies({
     conversationId: id,
     input,
     onInserted: (reply) => reply.attachment && setWithFile(reply),
-    onManage: onManageReplies,
+    onManage: manageReplies,
   });
   const mentions = useMentions({ conversation, input });
   const items: StageItem[] = [
@@ -190,6 +192,12 @@ function Box({
     })),
   ];
   const attached = items.length;
+  // Os arquivos abrem a tela de envio, que cobre a conversa: a janela da caixa sai da frente.
+  const onExpand = size?.onExpand;
+  const staged = attached > 0;
+  useEffect(() => {
+    if (staged) onExpand?.(false);
+  }, [staged, onExpand]);
   if (!items.some((i) => i.id === lead.current)) lead.current = items[0]?.id ?? null;
   const captionOf = (itemId: string) =>
     captions[itemId] ?? (itemId === lead.current && !withFile ? text : '');
@@ -330,6 +338,7 @@ function Box({
     mentions.hide();
     setDraft(id, '');
     onReplyDone();
+    onExpand?.(false);
   };
 
   /** Um arquivo por mensagem, como no aplicativo, cada um com a legenda dele; a resposta cita na primeira. */
@@ -387,6 +396,8 @@ function Box({
   };
   const full = attached >= MAX_FILES;
   const sources = useFileSources();
+  const pickFrom = (source: (typeof sources)[number]) =>
+    void source.pick({ multiple: true }).then((picked) => picked.length && attachments.add(picked));
   const addOptions: MenuItem[] = [
     {
       label: 'Documento',
@@ -418,9 +429,87 @@ function Box({
       icon: source.icon,
       locked: source.locked,
       disabled: full,
-      onClick: () =>
-        void source.pick({ multiple: true }).then((files) => files.length && attachments.add(files)),
+      onClick: () => pickFrom(source),
     })),
+  ];
+
+  const inserters: Inserter[] = [
+    { key: 'replies', label: 'Resposta rápida', icon: <Glyph name="bookmark" />, run: quick.open },
+    {
+      key: 'emoji',
+      label: 'Emojis',
+      icon: <Icon name="smile" />,
+      anchor: emojiButton,
+      expanded: emoji,
+      run: () => setEmoji((v) => !v),
+    },
+    {
+      key: 'attach',
+      label: 'Anexar arquivo',
+      icon: <Icon name="paperclip" />,
+      disabled: full,
+      run: attachments.openFileDialog,
+    },
+    {
+      key: 'media',
+      label: 'Fotos e vídeos',
+      icon: <Icon name="image" />,
+      disabled: full,
+      run: pick('image/*,video/*'),
+    },
+    { key: 'audio', label: 'Áudio', icon: <Glyph name="sound" />, disabled: full, run: pick('audio/*') },
+    {
+      key: 'document',
+      label: 'Documento do Orvya',
+      icon: <Icon name="file-alt" />,
+      disabled: full,
+      run: () => setPickingDocuments(true),
+    },
+    ...sources.map((source) => ({
+      key: `source:${source.label}`,
+      label: source.label,
+      icon: source.icon,
+      locked: source.locked,
+      disabled: full,
+      run: () => pickFrom(source),
+    })),
+    // A voz vai sozinha: com texto na caixa, o microfone espera.
+    {
+      key: 'voice',
+      label: 'Gravar mensagem de voz',
+      icon: <Icon name="microphone" />,
+      disabled: !!text.trim() || !!withFile,
+      run: () => {
+        setEmoji(false);
+        void recorder.start();
+      },
+    },
+    // Só com a caixa vazia: a sugestão é a mensagem inteira.
+    ...(canSuggest && (!text.trim() || suggest.isPending)
+      ? [
+          {
+            key: 'suggest',
+            label: 'Sugerir resposta',
+            icon: <AssistantLogo tamanho={16} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />,
+            disabled: suggest.isPending,
+            busy: suggest.isPending,
+            run: () => suggest.mutate(text),
+          },
+        ]
+      : []),
+    ...(onTemplate
+      ? [
+          {
+            key: 'template',
+            label: 'Enviar modelo',
+            icon: <Icon name="whatsapp" />,
+            run: () => {
+              onExpand?.(false);
+              onTemplate();
+            },
+          },
+        ]
+      : []),
   ];
 
   const sendVoice = () => {
@@ -572,7 +661,7 @@ function Box({
               value={text}
               marks={mentions.marks}
               ariaLabel="Mensagem"
-              placeholder="Escreva uma mensagem. Use / para as respostas rápidas"
+              placeholder="Use Ctrl+K para os comandos ou / para as respostas rápidas"
               aria={{
                 ...(mentions.on ? mentions.aria : quick.aria),
                 'aria-invalid': problem ? 'true' : undefined,
@@ -599,82 +688,39 @@ function Box({
           </div>
         </PromptInputBody>
         <PromptInputTools data-composer-area="tools">
-          <ToolButton label="Resposta rápida" onClick={quick.open}>
-            <Icon name="bolt" aria-hidden />
-          </ToolButton>
-          <span ref={emojiButton} className="inline-flex">
-            <ToolButton label="Emojis" aria-expanded={emoji} onClick={() => setEmoji((v) => !v)}>
-              <Icon name="smile" aria-hidden />
-            </ToolButton>
-          </span>
-          <Dropdown
-            align="center"
-            className="wa-attach"
-            trigger={(p) => (
-              <ToolButton {...p} label="Anexar e mais opções">
-                <Icon name="paperclip" aria-hidden />
-              </ToolButton>
-            )}
-            items={[
-              ...addOptions,
-              {
-                label: 'Enviar modelo',
-                icon: <AttachIcon name="template" />,
-                hidden: !onTemplate,
-                onClick: onTemplate,
-              },
-            ]}
-          />
-          {/* A voz vai sozinha: com texto na caixa, o microfone espera. */}
-          <ToolButton
-            label="Gravar mensagem de voz"
-            disabled={!!text.trim() || !!withFile}
-            onClick={() => {
-              setEmoji(false);
-              void recorder.start();
-            }}
-          >
-            <Icon name="microphone" aria-hidden />
-          </ToolButton>
-          {canSuggest && (
-            <ToolButton
-              label="Sugerir resposta"
-              disabled={suggest.isPending}
-              aria-busy={suggest.isPending || undefined}
-              onClick={() => suggest.mutate(text)}
-            >
-              <AssistantLogo tamanho={16} estado={suggest.isPending ? 'pensando' : 'parado'} rotulo="" />
-            </ToolButton>
-          )}
+          <Inserters box="reply" pinned={PINNED} items={inserters} />
         </PromptInputTools>
-        <div data-composer-area="submit" className="wa-send">
-          <PromptInputSubmit title={undefined} disabled={!canSend} size="sm">
-            Enviar
-          </PromptInputSubmit>
-          {onSentThen && (
-            <Dropdown
-              align="end"
-              trigger={(p) => (
-                <PromptInputButton
-                  {...p}
-                  aria-label="Outras formas de enviar"
-                  variant="default"
-                  size="icon-xs"
-                  disabled={!canSend}
-                >
-                  <Icon name="sort-desc" aria-hidden />
-                </PromptInputButton>
-              )}
-              items={[
-                {
-                  label: 'Enviar e fechar',
-                  icon: <Icon name="archive" />,
-                  onClick: () => sendThen('close'),
-                },
-                { label: 'Enviar e adiar', icon: <Icon name="moon" />, onClick: () => sendThen('snooze') },
-              ]}
-            />
-          )}
+        <div data-composer-area="submit" className="flex items-center gap-1">
+          {size && <ExpandButton {...size} />}
+          <div className="wa-send">
+            <PromptInputSubmit title={undefined} disabled={!canSend} size="sm">
+              Enviar
+            </PromptInputSubmit>
+            {onSentThen && (
+              <Dropdown
+                align="end"
+                trigger={(p) => (
+                  <PromptInputButton
+                    {...p}
+                    aria-label="Outras formas de enviar"
+                    variant="default"
+                    size="icon-xs"
+                    disabled={!canSend}
+                  >
+                    <Icon name="sort-desc" aria-hidden />
+                  </PromptInputButton>
+                )}
+                items={[
+                  {
+                    label: 'Enviar e fechar',
+                    icon: <Icon name="archive" />,
+                    onClick: () => sendThen('close'),
+                  },
+                  { label: 'Enviar e adiar', icon: <Icon name="moon" />, onClick: () => sendThen('snooze') },
+                ]}
+              />
+            )}
+          </div>
         </div>
       </PromptInput>
       {selected && !pressing && !quick.on && !mentions.on && (

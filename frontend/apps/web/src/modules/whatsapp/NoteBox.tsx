@@ -1,20 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { MentionInput, useToast } from '@orvya/ui';
+import { Icon, MentionInput, useToast, type MentionInputHandle } from '@orvya/ui';
 import { api, errorMessage } from '@/lib/api';
 import { keys, usePeople, type ConversationEvent } from './api';
+import { ExpandButton, type BoxSize } from './BoxCard';
 import { getDraft, setDraft } from './drafts';
+import { EmojiPicker } from './EmojiPicker';
+import { Inserters } from './Inserters';
 
 const MAX_NOTE = 5000;
 const draftKey = (id: string) => `${id}:nota`;
 
 /** Nota interna: só a equipe vê, e o @ avisa a pessoa. Vale também com a janela de 24 horas fechada. */
-export function NoteBox({ conversationId: id, active }: { conversationId: string; active: boolean }) {
+export function NoteBox({
+  conversationId: id,
+  active,
+  size,
+}: {
+  conversationId: string;
+  active: boolean;
+  size?: BoxSize;
+}) {
   const qc = useQueryClient();
   const toast = useToast();
   const people = usePeople(id, active);
   const [text, setText] = useState(() => getDraft(draftKey(id)));
   const mentions = useRef<string[]>([]);
+  const input = useRef<MentionInputHandle>(null);
+  const emojiAnchor = useRef<HTMLSpanElement>(null);
+  const [emoji, setEmoji] = useState(false);
   useEffect(() => setDraft(draftKey(id), text), [id, text]);
   const options = (people.data ?? []).map((p) => ({ id: p.id, label: p.name }));
   const save = useMutation({
@@ -33,12 +47,14 @@ export function NoteBox({ conversationId: id, active }: { conversationId: string
       void qc.invalidateQueries({ queryKey: keys.lists });
       mentions.current = [];
       setText('');
+      size?.onExpand(false);
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return (
     <div className="wa-notebox">
       <MentionInput
+        ref={input}
         value={text}
         onChange={(value, ids) => {
           setText(value);
@@ -50,10 +66,39 @@ export function NoteBox({ conversationId: id, active }: { conversationId: string
         maxLength={MAX_NOTE}
         ariaLabel="Nota interna"
         placeholder="Escreva para a equipe. Use @ para avisar alguém"
-        submitLabel="Salvar nota"
+        submitLabel="Adicionar nota"
         textSubmit
         submitting={save.isPending}
         onSubmit={() => save.mutate()}
+        tools={
+          <Inserters
+            box="note"
+            pinned={['emoji']}
+            items={[
+              {
+                key: 'emoji',
+                label: 'Emojis',
+                icon: <Icon name="smile" />,
+                anchor: emojiAnchor,
+                expanded: emoji,
+                run: () => setEmoji((v) => !v),
+              },
+              {
+                key: 'mention',
+                label: 'Avisar alguém',
+                icon: <Icon name="user-plus" />,
+                run: () => input.current?.insert('@'),
+              },
+            ]}
+          />
+        }
+        beside={size && <ExpandButton {...size} />}
+      />
+      <EmojiPicker
+        anchor={emojiAnchor}
+        open={emoji}
+        onClose={() => setEmoji(false)}
+        onPick={(picked) => input.current?.insert(picked)}
       />
     </div>
   );

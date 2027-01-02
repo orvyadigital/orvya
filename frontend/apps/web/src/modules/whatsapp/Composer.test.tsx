@@ -51,6 +51,7 @@ const REPLIES = [
 const clients: QueryClient[] = [];
 
 beforeEach(() => {
+  localStorage.clear();
   // O jsdom não rola a tela.
   Element.prototype.scrollIntoView = vi.fn();
   vi.spyOn(api, 'get').mockResolvedValue(REPLIES as never);
@@ -102,17 +103,22 @@ async function setup(canSuggest = false, stage?: HTMLElement, onSentThen = vi.fn
   return { box, type, value, post, sent, onManageReplies };
 }
 
+/** O menu do Radix abre no pointerdown, que o jsdom não completa: pelo teclado, é o mesmo caminho. */
+const openMore = () =>
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Mais opções' }), { key: 'Enter' });
+
 it('as ferramentas ficam embaixo do campo e, à direita, o enviar; com texto, a voz espera', async () => {
   const { type } = await setup(true);
   const button = (name: string) => screen.getByRole('button', { name });
   const area = (name: string) =>
     button(name).closest('[data-composer-area]')?.getAttribute('data-composer-area');
   for (const name of [
-    'Resposta rápida',
+    'Comandos',
     'Emojis',
-    'Anexar e mais opções',
+    'Anexar arquivo',
     'Gravar mensagem de voz',
     'Sugerir resposta',
+    'Mais opções',
   ])
     expect(area(name)).toBe('tools');
   expect(area('Enviar')).toBe('submit');
@@ -322,27 +328,44 @@ it('o botão do Orvya IA some quando a pessoa começa a digitar e volta com a ca
 
 it('as dicas dos botões são as do app, não as do navegador', async () => {
   await setup(true);
-  for (const name of ['Anexar e mais opções', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
+  for (const name of ['Anexar arquivo', 'Emojis', 'Sugerir resposta', 'Gravar mensagem de voz'])
     expect(screen.getByRole('button', { name }).hasAttribute('title')).toBe(false);
   fireEvent.focus(screen.getByRole('button', { name: 'Emojis' }));
   expect((await screen.findByRole('tooltip')).textContent).toContain('Emojis');
 });
 
-it('o + traz os itens do WhatsApp e, depois da divisória, os do Orvya', async () => {
+it('o Mais opções traz todas as inserções, e o alfinete põe e tira cada uma da barra', async () => {
   await setup();
-  fireEvent.click(screen.getByRole('button', { name: 'Anexar e mais opções' }));
-  await screen.findByRole('menuitem', { name: 'Documento' });
-  expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-    'Documento',
+  expect(screen.queryByRole('button', { name: 'Resposta rápida' })).toBeNull();
+  openMore();
+  await screen.findByRole('menuitem', { name: 'Anexar arquivo' });
+  expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
+    'Resposta rápida',
+    'Emojis',
+    'Anexar arquivo',
     'Fotos e vídeos',
     'Áudio',
     'Documento do Orvya',
-    'Resposta rápida',
+    'Gravar mensagem de voz',
     'Enviar modelo',
+  ]);
+  const pin = (name: string) => screen.getByRole('button', { name, hidden: true });
+  fireEvent.click(pin('Fixar Resposta rápida na barra'));
+  fireEvent.click(pin('Tirar Emojis da barra'));
+  // O menu segue aberto, e a escolha fica neste navegador.
+  expect(screen.getByRole('menuitem', { name: 'Emojis' })).toBeTruthy();
+  const inBar = (name: string) => document.querySelector(`[data-composer-area] [aria-label="${name}"]`);
+  expect(inBar('Resposta rápida')).not.toBeNull();
+  expect(inBar('Emojis')).toBeNull();
+  expect(JSON.parse(localStorage.getItem('orvya.whatsapp.pins.reply')!)).toEqual([
+    'attach',
+    'voice',
+    'suggest',
+    'replies',
   ]);
 });
 
-it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arquivo pelo navegador', async () => {
+it('anexa um documento do Orvya pelo Mais opções e manda o texto junto, sem passar o arquivo pelo navegador', async () => {
   const doc = (id: string, description: string, extra = {}) => ({
     id,
     description,
@@ -362,7 +385,7 @@ it('anexa um documento do Orvya pelo + e manda o texto junto, sem passar o arqui
       : REPLIES) as never);
   const { type, post, sent } = await setup();
   type('Segue a procuração');
-  fireEvent.click(screen.getByRole('button', { name: 'Anexar e mais opções' }));
+  openMore();
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Documento do Orvya' }));
   // O link não tem arquivo para enviar.
   const link = await screen.findByRole('checkbox', { name: 'Selecionar Pasta na nuvem' });

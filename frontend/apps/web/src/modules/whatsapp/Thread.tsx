@@ -44,6 +44,7 @@ import {
   type Summary,
 } from './api';
 import { closeNotifications } from './browserPush';
+import { BoxCard } from './BoxCard';
 import { Bubble } from './Bubble';
 import { Composer } from './Composer';
 import { ForwardModal, MAX_FORWARD } from './ForwardModal';
@@ -104,6 +105,7 @@ export function Thread({
   );
   const commands = useInboxCommands();
   const [expanded, setExpanded] = useState(false);
+  const size = { expanded, onExpand: setExpanded };
   const outbox = useOutbox(id);
   const toast = useToast();
   const context = useContextMenu();
@@ -378,30 +380,25 @@ export function Thread({
         )}
         {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
         <div className="px-3 pb-3" hidden={picking}>
-          <div className="wa-box-card" data-mode={writing} data-expanded={expanded || undefined}>
+          <BoxCard mode={writing} {...size}>
             {canWrite && (
               <div className="wa-box-head">
                 <ModeMenu mode={mode} onMode={onMode} />
+                {mode === 'reply' && !closing && (
+                  <span aria-hidden className="wa-box-to">
+                    {conversation.name}
+                  </span>
+                )}
                 {closing && mode === 'reply' && (
                   <p role="status" className="m-0 min-w-0 flex-1 truncate text-xs text-muted-foreground">
                     Dá para escrever livremente por mais {closing}. Depois, só com modelo.
                   </p>
                 )}
-                <IconButton
-                  label={expanded ? 'Diminuir a caixa' : 'Aumentar a caixa'}
-                  variant="ghost"
-                  size="icon-xs"
-                  className="no-fill wa-mini-button ml-auto"
-                  aria-pressed={expanded}
-                  onClick={() => setExpanded(!expanded)}
-                >
-                  <Icon name={expanded ? 'window-minimize' : 'external-link'} />
-                </IconButton>
               </div>
             )}
             {canWrite && (
               <div className="wa-write" hidden={writing !== 'note'}>
-                <NoteBox conversationId={id} active={writing === 'note'} />
+                <NoteBox conversationId={id} active={writing === 'note'} size={size} />
               </div>
             )}
             {/* Escondida, e não desmontada, durante a nota, pelo mesmo motivo. */}
@@ -423,6 +420,7 @@ export function Thread({
                   onTemplate={qr ? undefined : () => onTemplates(true)}
                   onManageReplies={onManageReplies}
                   stage={picking || writing === 'note' ? null : stage}
+                  size={size}
                   onSentThen={(then) =>
                     then === 'close'
                       ? commands.change([conversation], { status: 'CLOSED' })
@@ -431,7 +429,7 @@ export function Thread({
                 />
               </Foot>
             </div>
-          </div>
+          </BoxCard>
         </div>
       </div>
       {viewing && (
@@ -507,21 +505,36 @@ function blockedReason(
   return null;
 }
 
+/** Por onde sai o que se escreve, com a tecla de cada um. */
+const MODES = [
+  { mode: 'reply', label: 'WhatsApp', icon: 'whatsapp', shortcut: 'R' },
+  { mode: 'note', label: 'Nota interna', icon: 'edit', shortcut: 'N' },
+] as const;
+
 /** Para quem é o que se escreve: o cliente, pelo WhatsApp, ou só a equipe. */
 function ModeMenu({ mode, onMode }: { mode: WriteMode; onMode: (mode: WriteMode) => void }) {
+  const current = MODES.find((m) => m.mode === mode) ?? MODES[0];
   return (
     <Dropdown
+      className="wa-modes"
       trigger={(p) => (
         <button {...p} type="button" className="wa-choice">
-          <Icon name={mode === 'note' ? 'edit' : 'comments'} aria-hidden />
-          <span>{mode === 'note' ? 'Nota interna' : 'Responder'}</span>
+          <Icon name={current.icon} aria-hidden />
+          <span>{current.label}</span>
           <Icon name="sort-desc" aria-hidden />
         </button>
       )}
-      items={[
-        { label: 'Responder pelo WhatsApp', icon: <Icon name="comments" />, onClick: () => onMode('reply') },
-        { label: 'Nota interna', icon: <Icon name="edit" />, onClick: () => onMode('note') },
-      ]}
+      items={MODES.map((m) => ({
+        label: (
+          <span className="wa-mode" data-current={m.mode === mode || undefined}>
+            <Icon name={m.icon} aria-hidden />
+            <span>{m.label}</span>
+            {m.mode === mode && <Icon name="check" aria-label="Em uso" />}
+            <kbd aria-hidden>{m.shortcut}</kbd>
+          </span>
+        ),
+        onClick: () => onMode(m.mode),
+      }))}
     />
   );
 }
