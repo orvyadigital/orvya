@@ -11,6 +11,7 @@ import { useFormBase } from '@/features/comum/useFormBase';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { confirm } from '@/lib/dialogs';
+import { ApiError } from '@/lib/errors';
 import { useRefreshAreas } from '@/lib/refresh';
 import { contactKey } from '../queries';
 import { ReadOnlyForm } from '../ReadOnlyForm';
@@ -132,19 +133,28 @@ function ContactFormScreen({
   };
 
   const update = async (contact: Contact, body: unknown) => {
-    // O servidor não percebe duas pessoas na mesma ficha: a última a salvar apagaria o que a outra mudou.
-    const { updatedAt } = await api.get<Contact>(`/contacts/${contact.id}`);
-    if (updatedAt !== contact.updatedAt) {
-      const sure = await confirm({
-        title: 'Este contato foi alterado',
-        message:
-          'Ele mudou depois que você abriu a edição. Salvar agora troca o que está gravado pelo que está nesta tela.',
-        confirmLabel: 'Salvar mesmo assim',
-        destructive: true,
-      });
-      if (!sure) return false;
+    const path = `/contacts/${contact.id}`;
+    // O servidor só grava sobre a versão que vai no pedido: a da abertura ou a que a pessoa aceitou trocar.
+    let version = contact.updatedAt;
+    let changed: Partial<Contact>;
+    for (;;) {
+      try {
+        changed = await api.put<Partial<Contact>>(path, body, { headers: { 'If-Match': version } });
+        break;
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.code !== 'VERSION_CONFLICT') throw error;
+        // Lida antes da pergunta: o que mudar enquanto ela espera a resposta faz perguntar de novo.
+        version = (await api.get<Contact>(path)).updatedAt;
+        const sure = await confirm({
+          title: 'Este contato foi alterado',
+          message:
+            'Ele mudou depois que você abriu a edição. Salvar agora troca o que está gravado pelo que está nesta tela.',
+          confirmLabel: 'Salvar mesmo assim',
+          destructive: true,
+        });
+        if (!sure) return false;
+      }
     }
-    const changed = await api.put<Partial<Contact>>(`/contacts/${contact.id}`, body);
     // A resposta vem sem as etiquetas e as permissões, que continuam as da ficha.
     client.setQueryData<Contact>(contactKey(contact.id), (current) => current && { ...current, ...changed });
     done('Contato atualizado.');

@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import type { ComponentType } from 'react';
 import { ANA, PADARIA } from '../dados/contatos';
+import type { ServerRequest } from '../servidor';
 import { act, fireEvent, openScreen, person, Refusal, screen, server, testRouter, waitFor } from '../telas';
 import { EditContactScreen, NewContactScreen } from '@/features/contatos/formulario/ContactFormScreen';
 import { confirm, confirmDiscard } from '@/lib/dialogs';
@@ -316,18 +317,37 @@ describe('editar contato', () => {
   });
 
   test('a ficha alterada por outra pessoa pede confirmação antes de ser trocada', async () => {
+    const [changed, changedAgain] = ['2026-12-22T10:00:00.000Z', '2026-12-22T10:05:00.000Z'];
     let updatedAt = ANA.updatedAt;
-    await openEdit(ANA, { 'GET /contacts/c-ana': () => ({ ...ANA, updatedAt }) });
+    await openEdit(ANA, {
+      'GET /contacts/c-ana': () => ({ ...ANA, updatedAt }),
+      // Como o servidor: sem a versão, grava por cima.
+      'PUT /contacts/c-ana': ({ headers }: ServerRequest) =>
+        [undefined, updatedAt].includes(headers['If-Match'])
+          ? { ...ANA, updatedAt }
+          : new Refusal(409, 'VERSION_CONFLICT', 'Este contato foi alterado por outra pessoa.'),
+    });
     await screen.findByDisplayValue('Ana Souza Lima');
-    updatedAt = '2026-12-22T10:00:00.000Z';
+    updatedAt = changed;
     await write('Apelido', 'Ana L.');
     jest.mocked(confirm).mockResolvedValueOnce(false);
     await save();
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-    expect(server.sent('PUT /contacts/c-ana')).toHaveLength(0);
     expect(screen.getByDisplayValue('Ana L.')).toBeTruthy();
+    // Mudou outra vez enquanto a pergunta esperava a resposta: pergunta de novo.
+    jest.mocked(confirm).mockImplementationOnce(async () => {
+      updatedAt = changedAgain;
+      return true;
+    });
     await save();
-    await waitFor(() => expect(server.sent('PUT /contacts/c-ana')).toHaveLength(1));
+    expect(await screen.findByText('Contato atualizado.')).toBeTruthy();
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(server.sent('PUT /contacts/c-ana').map(({ headers }) => headers['If-Match'])).toEqual([
+      ANA.updatedAt,
+      ANA.updatedAt,
+      changed,
+      changedAgain,
+    ]);
   });
 
   test('abre a seção recolhida que o servidor recusou', async () => {
