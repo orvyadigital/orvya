@@ -22,7 +22,6 @@ jest.mock('@/lib/transport', () => ({
   ...jest.requireActual('../servidor'),
   sessionCookie: () => 'sessao-ficticia-para-os-testes-456',
 }));
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
 jest.mock('expo-apple-authentication', () => ({
   isAvailableAsync: jest.fn(async () => true),
   signInAsync: jest.fn(),

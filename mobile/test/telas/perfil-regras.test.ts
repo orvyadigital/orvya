@@ -10,8 +10,6 @@ import {
 import type { Perms } from '@/lib/auth';
 import { preferences } from '../dados/perfil';
 
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
-
 const perms = (financial: boolean, odsign = true) =>
   ({ can: () => financial, feature: () => odsign }) as unknown as Perms;
 const ALL = noticeGroups(perms(true)).flatMap((group) => group.notices);

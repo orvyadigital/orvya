@@ -65,6 +65,12 @@ jest.mock('@/lib/storage', () => {
   return { storage, cacheStorage: store(), __values: values };
 });
 
+// A rede do aparelho, sempre ligada.
+jest.mock('expo-network', () => ({
+  getNetworkStateAsync: jest.fn(async () => ({ isConnected: true })),
+  addNetworkStateListener: jest.fn(() => ({ remove: () => undefined })),
+}));
+
 jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(async () => undefined),
   notificationAsync: jest.fn(async () => undefined),

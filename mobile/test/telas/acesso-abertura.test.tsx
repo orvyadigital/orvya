@@ -6,7 +6,6 @@ import { phone, pushPayload } from '../dados/notificacoes';
 import { act, fireEvent, ME, person, Refusal, screen, server, waitFor, type ServerRequest } from '../telas';
 
 // O app com as rotas da pasta, carregadas quando cada tela abre: as de dentro só existem depois da entrada.
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
 jest.mock('expo-device', () => ({ isDevice: true }));
 jest.mock(
   'expo-notifications',

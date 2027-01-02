@@ -4,8 +4,6 @@ import { keyboardKeeps } from '../dados/teclado';
 import { act, fireEvent, Refusal, screen, server, waitFor } from '../telas';
 import { PASSWORD_TIPS } from '@/features/perfil/recovery/passwordTips';
 
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
-
 const EMAIL = 'carla@exemplo.com.br';
 const FORGOT = { 'POST /auth/forgot-password': resetChallenge };
 const REFUSED =

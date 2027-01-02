@@ -35,7 +35,6 @@ import {
   within,
 } from '../telas';
 
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
 jest.mock('@/features/notificacoes/AppBackground', () => ({ AppBackground: () => null }));
 
 const Blank = () => null;

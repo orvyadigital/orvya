@@ -6,7 +6,6 @@ import { followAppState } from '../dados/notificacoes';
 import { answerAlert, clearDevice, deviceValues, holdDialogs, openApp } from '../dados/perfil';
 import { act, fireEvent, openScreen, screen, server, waitFor } from '../telas';
 
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
 jest.mock('expo-local-authentication', () => ({
   AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2 },
   hasHardwareAsync: jest.fn(async () => true),

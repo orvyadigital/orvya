@@ -14,8 +14,6 @@ import {
   waitFor,
 } from '../telas';
 
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
-
 const POST = 'POST /me/account-deletion';
 const OWNER = { ...deletion, mode: 'REQUEST', ownedOffices: [{ id: 't-silva', name: 'Silva Advocacia' }] };
 const LAST_ADMIN = {

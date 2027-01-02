@@ -26,7 +26,10 @@ export function connectQueryManagers() {
     focusManager.setFocused(state === 'active'),
   );
   onlineManager.setEventListener((setOnline) => {
-    const subscription = Network.addNetworkStateListener((state) => setOnline(state.isConnected !== false));
+    const update = (state: Network.NetworkState) => setOnline(state.isConnected !== false);
+    const subscription = Network.addNetworkStateListener(update);
+    // O Android só avisa o que muda: sem perguntar, quem abre o app sem internet não veria quando ela volta.
+    Network.getNetworkStateAsync().then(update, () => undefined);
     return () => subscription.remove();
   });
   return () => appState.remove();
