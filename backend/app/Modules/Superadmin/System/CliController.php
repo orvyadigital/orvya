@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * Super Admin › CLI (docs/modulos/cli.md): a situação do serviço para a página do terminal do root, o ingresso da conexão e os
@@ -59,12 +60,25 @@ class CliController extends Controller
             throw Errors::forbidden();
         }
         // Uma vez só: o serviço repete com o mesmo código o aviso que ficou sem resposta, e o que já entrou não entra de novo.
-        if (! Cache::add('cli:event:'.$message['code'], true, Carbon::now()->addHour())) {
+        $mark = 'cli:event:'.$message['code'];
+        if (! Cache::add($mark, true, Carbon::now()->addHour())) {
             throw Errors::conflict('CLI_EVENT_REPEATED', 'Aviso já recebido.');
         }
+        try {
+            return $this->receive($message, $request->ip());
+        } catch (Throwable $e) {
+            // Não chegou a entrar: a repetição, com o mesmo código, precisa ser aceita.
+            Cache::forget($mark);
+            throw $e;
+        }
+    }
+
+    /** @param array{code: string, event: string, user: string, session: string, data: array<string, mixed>} $message */
+    private function receive(array $message, ?string $ip): array
+    {
         $user = User::admin()->find($message['user']);
         if ($message['event'] === 'check') {
-            return ['ok' => $user && $this->cli->allows($user, $message['session'], $request->ip())];
+            return ['ok' => $user && $this->cli->allows($user, $message['session'], $ip)];
         }
         if (! $user || ! in_array($message['event'], CliGateway::EVENTS, true)) {
             throw Errors::rule('CLI_EVENT_UNKNOWN', 'Aviso desconhecido.');

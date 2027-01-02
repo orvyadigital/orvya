@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\AuditService;
 use App\Core\Support\Crypto;
 use App\Models\AuditLog;
 use App\Models\OutboundMessage;
@@ -11,6 +12,7 @@ use App\Modules\Superadmin\System\CliGateway;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Redis;
 use Illuminate\Testing\TestResponse;
+use RuntimeException;
 use Tests\ApiClient;
 use Tests\TestCase;
 
@@ -161,6 +163,32 @@ class CliTest extends TestCase
         $this->assertCount(1, $this->logs());
         $this->service('outro', $body)->assertStatus(422);
         $this->service('opened', ['user' => 'ninguem'])->assertStatus(422);
+    }
+
+    /** O app falhou ao gravar a entrada: o serviço repete com o mesmo código, e ela aparece nas Atividades. */
+    public function test_aviso_que_nao_chegou_a_ser_gravado_entra_na_repeticao(): void
+    {
+        $this->app->instance(AuditService::class, new class extends AuditService
+        {
+            private bool $failed = false;
+
+            public function log(array $input, string $connection = 'admin'): AuditLog
+            {
+                if (! $this->failed) {
+                    $this->failed = true;
+                    throw new RuntimeException('banco reiniciando');
+                }
+
+                return parent::log($input, $connection);
+            }
+        });
+        $body = ['user' => $this->me['user']->id, 'data' => ['again' => true]];
+        $code = bin2hex(random_bytes(16));
+        $this->service('opened', $body, code: $code)->assertStatus(500);
+        $this->assertCount(0, $this->logs());
+        $this->service('opened', $body, code: $code)->assertOk();
+        $this->service('opened', $body, code: $code)->assertStatus(409);
+        $this->assertCount(1, $this->logs());
     }
 
     public function test_quem_perdeu_o_acesso_nao_fica_no_terminal(): void
