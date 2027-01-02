@@ -8,7 +8,6 @@ import { printPdf } from '@/components/document-viewer/pdf';
 import { kindOf, type Kind } from '@/components/document-viewer/viewerStore';
 import { errorMessage } from '@/lib/api';
 import type { Message } from './api';
-import { ContactAvatar, type AvatarOf } from './ContactAvatar';
 import { dayTitle, hour, MEDIA_LABEL } from './format';
 import { mediaPath, useDownload, useMedia, useSeen } from './useMedia';
 import { useIaName } from '@/modules/captain/brand';
@@ -26,7 +25,6 @@ const ZOOM = [1, 1.5, 2, 3, 4];
 export function MediaViewer({
   messages,
   openId,
-  conversation,
   contactName,
   onClose,
   onShow,
@@ -36,7 +34,6 @@ export function MediaViewer({
   /** As mensagens carregadas na conversa, na ordem dela. */
   messages: Message[];
   openId: string;
-  conversation: AvatarOf;
   contactName: string;
   onClose: () => void;
   /** Leva à mensagem, na conversa. */
@@ -101,8 +98,19 @@ export function MediaViewer({
     if ((target as HTMLElement).hasAttribute('data-viewer-empty') && !window.getSelection()?.toString())
       onClose();
   };
-  const action = (label: string, icon: IconName, onClick: () => void, extra?: object) => (
-    <IconButton label={label} variant="ghost" onClick={onClick} {...extra}>
+  const action = (
+    label: string,
+    icon: IconName,
+    onClick: () => void,
+    { className, ...extra }: { className?: string; disabled?: boolean; loading?: boolean } = {},
+  ) => (
+    <IconButton
+      label={label}
+      variant="ghost"
+      className={cn('no-fill wa-tool', className)}
+      onClick={onClick}
+      {...extra}
+    >
       <Icon name={icon} />
     </IconButton>
   );
@@ -117,17 +125,15 @@ export function MediaViewer({
       unpadded
       onClose={onClose}
       title={
-        <span className="flex min-w-0 items-center gap-3">
-          <ContactAvatar conversation={conversation} />
-          <span className="flex min-w-0 flex-col font-normal">
-            <span className="truncate text-sm leading-5 font-medium">
-              {who}
-              {m.type === 'document' && ` · ${name}`}
-            </span>
-            <span className="truncate text-[13px] leading-5 text-muted-foreground">
-              {dayTitle(m.sentAt)} às {hour(m.sentAt)}
-              {m.type === 'document' && m.body && ` • ${m.body}`}
-            </span>
+        // O mesmo cabeçalho da conversa (OpenConversation.tsx).
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-xl leading-6 font-semibold">
+            {who}
+            {m.type === 'document' && ` · ${name}`}
+          </span>
+          <span className="truncate text-xs font-normal text-muted-foreground">
+            {dayTitle(m.sentAt)} às {hour(m.sentAt)}
+            {m.type === 'document' && m.body && ` • ${m.body}`}
           </span>
         </span>
       }

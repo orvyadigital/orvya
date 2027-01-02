@@ -431,7 +431,6 @@ export function Thread({
         <MediaViewer
           messages={messages}
           openId={viewing}
-          conversation={conversation}
           contactName={conversation.name}
           onClose={closeViewer}
           onShow={(m) => {

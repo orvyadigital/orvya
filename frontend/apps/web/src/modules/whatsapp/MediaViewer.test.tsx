@@ -52,13 +52,7 @@ function setup(messages: Message[], openId: string) {
   render(
     <QueryClientProvider client={client}>
       <FeedbackProvider>
-        <MediaViewer
-          messages={messages}
-          openId={openId}
-          conversation={{ id: 'c1', contact: null, profileName: 'Ana' }}
-          contactName="Ana"
-          {...props}
-        />
+        <MediaViewer messages={messages} openId={openId} contactName="Ana" {...props} />
       </FeedbackProvider>
     </QueryClientProvider>,
   );

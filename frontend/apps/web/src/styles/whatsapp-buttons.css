@@ -266,6 +266,29 @@
   }
 }
 
+/* Ações do visualizador: cada desenho levado aos 12 px, à vista, dos ícones do cabeçalho da conversa. */
+.wa-viewer [data-slot='modal-header-actions'] {
+  & .app-icon:is([data-symbol='comments'], [data-symbol='print']) > svg {
+    scale: 0.92;
+  }
+  &
+    .app-icon:is(
+      [data-symbol='search-minus'],
+      [data-symbol='expand'],
+      [data-symbol='undo'],
+      [data-symbol='share-alt']
+    )
+    > svg {
+    scale: 1.05;
+  }
+  & .app-icon[data-symbol='download'] > svg {
+    scale: 1.12;
+  }
+  & > [data-modal-close] svg {
+    scale: 1.15;
+  }
+}
+
 /* Escolhas, pessoas do grupo novo, ações sob o nome do contato e pedidos ao Orvya IA. */
 :is(.wa-choice, .wa-pill, .wa-tile, .wa-ask) {
   display: inline-flex;

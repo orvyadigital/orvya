@@ -1115,16 +1115,15 @@ a.wa-file:hover {
   overflow-wrap: anywhere;
 }
 
-/* Visualizador (MediaViewer.tsx): abre por cima da página, com o cabeçalho de 60 px. */
+/* Visualizador (MediaViewer.tsx): abre por cima da página, com o cabeçalho igual ao da conversa (`.wa-bar`). */
 .wa-viewer [data-slot='dialog-header'] {
-  height: 60px;
+  height: 64px;
   align-items: center;
-  padding: 0 10px 0 16px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--border);
 }
-@media (max-width: 767px) {
-  .wa-viewer [data-slot='modal-header-actions'] {
-    gap: 0;
-  }
+.wa-viewer [data-slot='modal-header-actions'] {
+  gap: 4px;
 }
 .wa-viewer-caption {
   max-height: 96px;
