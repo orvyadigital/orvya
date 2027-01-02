@@ -184,7 +184,8 @@ class MatterOverviewService
             ['kind' => 'heading', 'text' => 'Partes'],
             ['kind' => 'table', 'columns' => [['header' => 'Qualificação', 'width' => 2], ['header' => 'Nome', 'width' => 4], ['header' => 'Cliente', 'width' => 2]], 'rows' => array_map(static fn ($p) => [$p['roleName'] ?? '—', $p['contactName'], $p['isMainClient'] ? 'Cliente principal' : ($p['isClient'] ? 'Cliente' : '')], $m['parties'])],
             ['kind' => 'heading', 'text' => 'Últimos andamentos'],
-            ['kind' => 'table', 'columns' => [['header' => 'Data', 'width' => 2], ['header' => 'Descrição', 'width' => 7]], 'rows' => array_map(static fn ($mv) => [Reports::fmtDateTime($mv['occurredAt']), Reports::htmlToText($mv['contentHtml'])], $ov['movements']['items'])],
+            // Andamento sem horário informado pelo tribunal chega à meia-noite: só o dia, como na ficha.
+            ['kind' => 'table', 'columns' => [['header' => 'Data', 'width' => 2], ['header' => 'Descrição', 'width' => 7]], 'rows' => array_map(static fn ($mv) => [preg_replace('/, 00:00$/', '', Reports::fmtDateTime($mv['occurredAt'])), Reports::htmlToText($mv['contentHtml'])], $ov['movements']['items'])],
             ['kind' => 'heading', 'text' => 'Valores'],
             ['kind' => 'table', 'columns' => [['header' => 'Matéria', 'width' => 4], ['header' => 'Val. original', 'width' => 2, 'align' => 'right'], ['header' => 'Val. corrigido', 'width' => 2, 'align' => 'right'], ['header' => 'Provisão', 'width' => 2, 'align' => 'right']], 'rows' => $demandRows],
             ['kind' => 'heading', 'text' => 'Próximas atividades'],

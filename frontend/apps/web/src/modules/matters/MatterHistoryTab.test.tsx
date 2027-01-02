@@ -11,6 +11,7 @@ import {
 } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
+import { setTimeZone } from '@/lib/format';
 import { MatterEvents } from './MatterHistoryTab';
 import type { MatterDetail } from './types';
 
@@ -31,6 +32,7 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
   features.lawsuitSearch = true;
+  setTimeZone(null);
 });
 
 const row = (id: string) => ({
@@ -94,6 +96,20 @@ it('abre a lista completa na página do andamento da notificação, rola até el
 
   await waitFor(() => expect(focused('Andamento alvo')).toBe(false), { timeout: 2500 });
   screen.getByText('Andamento vizinho');
+});
+
+it('andamento sem hora mostra só o dia gravado, também em outro fuso', async () => {
+  setTimeZone('America/Manaus');
+  vi.spyOn(api, 'get').mockResolvedValue({
+    items: [{ ...row('sem hora'), occurredAt: '2026-12-10T03:00:00.000Z' }, row('com hora')],
+    nextCursor: null,
+    total: 2,
+  } as never);
+  open('?tab=events');
+  await screen.findByText('Andamento sem hora');
+  expect(rowOf('Andamento sem hora').textContent).toContain('10/12/2026');
+  expect(rowOf('Andamento sem hora').textContent).not.toMatch(/\d{2}:\d{2}/);
+  expect(rowOf('Andamento com hora').textContent).toContain('14:40');
 });
 
 it('fica na primeira página quando o andamento já está nela', async () => {

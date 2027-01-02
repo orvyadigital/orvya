@@ -5,6 +5,7 @@ import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import { PortalShell } from '@/layouts/PortalShell';
+import PortalMatterPage from './PortalMatterPage';
 import PortalMattersPage from './PortalMattersPage';
 
 const session = vi.hoisted(() => ({ me: {} as Record<string, unknown> }));
@@ -141,6 +142,33 @@ it('mostra os documentos compartilhados fora dos processos, com a API que traz a
   const link = await screen.findByRole('link', { name: 'Contrato de honorários assinado' });
   expect(link.getAttribute('href')).toBe('/api/v1/portal/documents/d1/download');
   expect(screen.getByText('Outros documentos')).toBeTruthy();
+});
+
+it('andamento sem hora mostra só o dia', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({
+    id: 'm1',
+    recordNumber: '000001',
+    title: 'Cliente x Banco',
+    type: 'LAWSUIT',
+    status: 'ACTIVE',
+    movements: [
+      { id: 'mv1', occurredAt: '2026-12-10T03:00:00.000Z', contentHtml: '<p>Sentença</p>' },
+      { id: 'mv2', occurredAt: '2026-12-09T17:30:00.000Z', contentHtml: '<p>Conclusão</p>' },
+    ],
+    hearings: [],
+    documents: [],
+  } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/portal/matters/m1']}>
+        <PortalMatterPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText('10/12/2026')).toBeTruthy();
+  expect(screen.getByText('09/12/2026, 14:30')).toBeTruthy();
 });
 
 it('com a API anterior, não pede a lista e não mostra o cartão', async () => {

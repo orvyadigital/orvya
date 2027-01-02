@@ -14,6 +14,7 @@ import {
   Skeleton,
 } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
+import { movementWhen } from '@/lib/brasilia';
 import { date, dateTime } from '@/lib/format';
 import { muted, PortalDocumentList, timeline, timelineItem, type PortalDocument } from './PortalDocumentList';
 
@@ -102,7 +103,7 @@ export default function PortalMatterPage() {
               <ul className={timeline}>
                 {d.movements.map((m) => (
                   <li key={m.id} className={timelineItem}>
-                    <div className={muted}>{dateTime(m.occurredAt)}</div>
+                    <div className={muted}>{movementWhen(m.occurredAt)}</div>
                     <RichTextView html={m.contentHtml} />
                   </li>
                 ))}

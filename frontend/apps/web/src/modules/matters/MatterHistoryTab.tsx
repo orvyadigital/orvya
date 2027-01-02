@@ -35,7 +35,8 @@ import { cn } from '@orvya/ui/lib/utils';
 import { ACTIVITY_STATUS_LABEL, ACTIVITY_TYPE_LABEL, type MovementHearingSuggestion } from '@orvya/shared';
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime, plural } from '@/lib/format';
+import { movementClock, movementWhen } from '@/lib/brasilia';
+import { date, dateTime, plural } from '@/lib/format';
 import { usePerms } from '@/lib/auth';
 import { reducedMotion } from '@/lib/reducedMotion';
 import { HearingSuggestionBadges } from '../alerts/HearingSuggestions';
@@ -414,11 +415,9 @@ export function MovementList({
           {items.map((mv) => {
             const parsed = parsedById.get(mv.id)!;
             const by = mv.source === 'AUTOMATIC' ? parsed.by : (mv.responsibleName ?? mv.createdByName);
-            const [day, time = ''] = dateTime(mv.occurredAt)
-              .split(',')
-              .map((part) => part.trim());
-            // Data sem horário informado pelo tribunal chega à meia-noite: mostra só o dia.
-            const hour = time === '00:00' ? '' : time;
+            const clock = movementClock(mv.occurredAt);
+            const day = date(clock.date);
+            const hour = clock.time;
             const instance = instanceOf?.(mv);
             return (
               <TableRow
@@ -432,7 +431,7 @@ export function MovementList({
                 {canBulkDelete && (
                   <TableCell className="w-10 align-top">
                     <Checkbox
-                      aria-label={`Selecionar andamento de ${dateTime(mv.occurredAt)}`}
+                      aria-label={`Selecionar andamento de ${movementWhen(mv.occurredAt)}`}
                       checked={selection.selected.includes(mv.id)}
                       disabled={selection.busy || !mv.permissions?.canDelete}
                       onCheckedChange={(checked) => selection.toggle(mv, checked === true)}

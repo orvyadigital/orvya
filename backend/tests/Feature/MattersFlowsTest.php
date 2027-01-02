@@ -221,6 +221,7 @@ class MattersFlowsTest extends TestCase
         Expense::admin()->create(['tenantId' => $tenantId, 'kind' => 'CLIENT_EXPENSE', 'date' => '2026-10-10', 'value' => '50.00', 'description' => 'Custas', 'matterId' => $id, 'clientId' => $m1['parties'][0]['contactId'], 'responsibleId' => $t['user']->id]);
         $c->post("/matters/$id/demands", ['subject' => 'Pedido', 'originalValue' => '1000.00', 'baseDate' => '2026-01-10', 'provisionPct' => '10'])->assertStatus(201);
         $c->post("/matters/$id/movements", ['contentHtml' => '<p>Juntada &amp; conclusão</p>', 'date' => '2026-10-01', 'time' => '10:00'])->assertStatus(201);
+        $c->post("/matters/$id/movements", ['contentHtml' => '<p>Distribuição</p>', 'date' => '2026-09-30'])->assertStatus(201);
 
         $overview = $c->get("/matters/$id/overview");
         $this->assertSame(['200.00', '300.00', '500.00', 2], [$overview->json('honoraries.billed'), $overview->json('honoraries.toBill'), $overview->json('honoraries.total'), $overview->json('honoraries.count')]);
@@ -245,7 +246,8 @@ class MattersFlowsTest extends TestCase
                 && str_replace("\u{00a0}", ' ', $fields['Valor da causa']) === 'R$ 1.500,50'
                 && $fields['Distribuído em'] === '15/09/2026'
                 && $fields['Acesso'] === 'Público'
-                && collect($records)->contains(static fn ($b) => $b['items'][1] === ['Descrição', 'Juntada & conclusão'])
+                && collect($records)->contains(static fn ($b) => $b['items'] === [['Data', '01/10/2026, 10:00'], ['Descrição', 'Juntada & conclusão']])
+                && collect($records)->contains(static fn ($b) => $b['items'] === [['Data', '30/09/2026'], ['Descrição', 'Distribuição']])
                 && collect($records)->contains(static fn ($b) => $b['items'][0] === ['Honorários (faturado / a faturar / total)', "R$\u{00a0}200,00 / R$\u{00a0}300,00 / R$\u{00a0}500,00"]);
         });
 
