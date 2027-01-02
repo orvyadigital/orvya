@@ -26,8 +26,9 @@ const NOTHING = { items: [], nextCursor: null, total: 0 };
 const ANSWERS = {
   'GET /contacts': {
     items: [
-      { id: 'c1', documents: { cpf: '52998224725' } },
-      { id: 'c2', documents: { cnpj: '11222333000181' } },
+      { id: 'c1', kind: 'PERSON', documents: { cpf: '52998224725' } },
+      // Empresa que já foi cadastrada como pessoa física: aparece o CNPJ.
+      { id: 'c2', kind: 'COMPANY', documents: { cpf: '52998224725', cnpj: '11222333000181' } },
     ],
   },
   'GET /consultations': NOTHING,

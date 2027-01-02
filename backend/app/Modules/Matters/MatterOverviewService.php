@@ -311,7 +311,7 @@ class MatterOverviewService
     public function exportParties(string $id): array
     {
         $m = $this->matters->get($id);
-        $contacts = Contact::query()->whereIn('id', array_column($m['parties'], 'contactId'))->get(['id', 'documents', 'emails', 'phones'])->keyBy('id');
+        $contacts = Contact::query()->whereIn('id', array_column($m['parties'], 'contactId'))->get(['id', 'kind', 'documents', 'emails', 'phones'])->keyBy('id');
         $first = static function (mixed $value) {
             if (! is_array($value) || $value === [] || ! array_is_list($value)) {
                 return '';
@@ -330,9 +330,9 @@ class MatterOverviewService
             ['header' => 'Telefone', 'key' => 'phone', 'width' => 18],
         ], array_map(static function ($p) use ($contacts, $first) {
             $contact = $contacts->get($p['contactId']);
-            $docs = is_array($contact?->documents) ? $contact->documents : [];
+            $doc = Validators::contactDocument($contact?->kind, $contact?->documents);
 
-            return ['role' => $p['roleName'] ?? '', 'name' => $p['contactName'], 'client' => $p['isMainClient'] ? 'Cliente principal' : ($p['isClient'] ? 'Cliente' : ''), 'doc' => $docs['cpf'] ?? $docs['cnpj'] ?? $docs['cpfCnpj'] ?? '', 'email' => $first($contact?->emails), 'phone' => $first($contact?->phones)];
+            return ['role' => $p['roleName'] ?? '', 'name' => $p['contactName'], 'client' => $p['isMainClient'] ? 'Cliente principal' : ($p['isClient'] ? 'Cliente' : ''), 'doc' => $doc, 'email' => $first($contact?->emails), 'phone' => $first($contact?->phones)];
         }, $m['parties']));
 
         return ['buf' => $buf, 'name' => 'partes-'.MattersUtil::fileSlug($m['title']).'.xlsx'];

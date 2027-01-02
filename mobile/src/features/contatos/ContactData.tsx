@@ -1,4 +1,4 @@
-import { CONTACT_TREATMENT_LABEL, MARITAL_STATUS_LABEL } from '@orvya/shared';
+import { CONTACT_TREATMENT_LABEL, contactDocument, MARITAL_STATUS_LABEL } from '@orvya/shared';
 import * as Clipboard from 'expo-clipboard';
 import type { ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
@@ -10,16 +10,7 @@ import { useToast } from '@/components/Toast';
 import { date } from '@/lib/format';
 import { openExternalLink } from '@/lib/links';
 import { space } from '@/theme';
-import {
-  addressLabel,
-  documentLabel,
-  emailType,
-  GENDER_LABEL,
-  joined,
-  labelOf,
-  phoneType,
-  spoken,
-} from './labels';
+import { addressLabel, emailType, GENDER_LABEL, joined, labelOf, phoneType, spoken } from './labels';
 import type { Contact, ContactListItem } from './types';
 import { buttonOf, useContactActions } from './useContactActions';
 
@@ -62,12 +53,17 @@ const copyable = (value: string | null | undefined, label: string) =>
 const issued = (day?: string | null) => day && `emissão ${date(day)}`;
 const expires = (day?: string | null) => day && `vence em ${date(day)}`;
 
+/** CPF da pessoa ou CNPJ da empresa. */
+function mainDocument({ kind, documents }: Contact): Detail {
+  const { label, value } = contactDocument(kind, documents);
+  return { label, value: copyable(value, label) };
+}
+
 function personIdentity(contact: Contact): Detail[] {
-  const { rg, cpf, cnpj } = contact.documents;
-  const document = cnpj && !cpf ? 'CNPJ' : 'CPF';
+  const { rg } = contact.documents;
   return [
     { label: 'Apelido', value: contact.nickname },
-    { label: document, value: copyable(documentLabel(contact.documents), document) },
+    mainDocument(contact),
     { label: 'RG', value: copyable(joined(rg?.number, rg?.issuer, issued(rg?.issuedAt)), 'RG') },
     { label: 'Nascimento', value: date(contact.birthDate) },
     { label: 'Tratamento', value: labelOf(CONTACT_TREATMENT_LABEL, contact.treatment) },
@@ -78,7 +74,7 @@ function personIdentity(contact: Contact): Detail[] {
 
 const companyIdentity = (contact: Contact): Detail[] => [
   { label: 'Nome fantasia', value: contact.nickname },
-  { label: 'CNPJ', value: copyable(documentLabel(contact.documents), 'CNPJ') },
+  mainDocument(contact),
   { label: 'Inscrição estadual', value: contact.documents.stateRegistration },
   { label: 'Atividade econômica', value: contact.economicActivity },
   { label: 'Código', value: contact.code },

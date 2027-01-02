@@ -160,13 +160,7 @@ it.each([
   },
 );
 
-it.each([
-  ['COMPANY', {}, 'CNPJ'],
-  ['COMPANY', { cnpj: '11222333000181', cpf: '52998224725' }, 'CNPJ'],
-  ['COMPANY', { cpf: '52998224725' }, 'CPF'],
-  ['PERSON', {}, 'CPF'],
-  ['PERSON', { cnpj: '11222333000181' }, 'CNPJ'],
-])('abre a edição no documento certo (%s, %o)', async (kind, documents, field) => {
+function renderEdit(kind: string, documents: object) {
   const client = createAppQueryClient();
   vi.spyOn(api, 'get').mockImplementation(
     async (path) =>
@@ -185,8 +179,76 @@ it.each([
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  expect(await screen.findByRole('textbox', { name: field })).toBeTruthy();
-  expect(screen.queryByRole('textbox', { name: field === 'CPF' ? 'CNPJ' : 'CPF' })).toBeNull();
+  return client;
+}
+const documentField = (name: 'CPF' | 'CNPJ') => screen.queryByRole<HTMLInputElement>('textbox', { name });
+
+it.each([
+  ['COMPANY', {}, ['CNPJ']],
+  ['COMPANY', { cnpj: '11222333000181', cpf: '52998224725' }, ['CNPJ', 'CPF']],
+  ['COMPANY', { cpf: '52998224725' }, ['CNPJ', 'CPF']],
+  ['PERSON', {}, ['CPF']],
+  ['PERSON', { cnpj: '11222333000181' }, ['CNPJ']],
+])('abre a edição no documento certo (%s, %o)', async (kind, documents, fields) => {
+  const client = renderEdit(kind, documents);
+  expect(await screen.findByRole('textbox', { name: fields[0] })).toBeTruthy();
+  for (const name of ['CPF', 'CNPJ'] as const) expect(!!documentField(name)).toBe(fields.includes(name));
+  client.clear();
+});
+
+it('ao virar pessoa jurídica, o CPF digitado antes não vai para o cadastro nem impede de salvar', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([] as never);
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ id: 'novo', name: 'Beta Ltda', kind: 'COMPANY' } as never);
+  const client = renderNewContact();
+  fireEvent.change(documentField('CPF')!, { target: { value: '529.982' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Pessoa jurídica' }));
+  expect(documentField('CPF')).toBeNull();
+  fireEvent.change(documentField('CNPJ')!, { target: { value: '11222333000181' } });
+  // Trocar o tipo por engano não apaga o que já foi digitado.
+  fireEvent.click(screen.getByRole('button', { name: 'Pessoa física' }));
+  expect(documentField('CPF')!.value).toBe('529.982');
+  fireEvent.click(screen.getByRole('button', { name: 'Pessoa jurídica' }));
+  fireEvent.change(screen.getByLabelText(/^Empresa\*?$/), { target: { value: 'Beta Ltda' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith(
+      '/contacts',
+      expect.objectContaining({
+        kind: 'COMPANY',
+        documents: expect.objectContaining({ cpf: null, cnpj: '11222333000181' }),
+      }),
+      undefined,
+      expect.anything(),
+    ),
+  );
+  client.clear();
+});
+
+it('empresa com um CPF antigo: o aviso de repetido confere o CNPJ, e o CPF pode ser apagado', async () => {
+  const put = vi.spyOn(api, 'put').mockResolvedValue({ id: 'a', name: 'Contato', kind: 'COMPANY' } as never);
+  const client = renderEdit('COMPANY', { cpf: '52998224725', cnpj: '11222333000181' });
+  await waitFor(
+    () =>
+      expect(api.get).toHaveBeenCalledWith(
+        '/contacts/duplicates',
+        expect.objectContaining({ document: '11222333000181' }),
+        expect.anything(),
+      ),
+    { timeout: 3000 },
+  );
+  fireEvent.change(documentField('CPF')!, { target: { value: '' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/contacts/a',
+      expect.objectContaining({
+        documents: expect.objectContaining({ cpf: null, cnpj: '11222333000181' }),
+      }),
+      undefined,
+    ),
+  );
   client.clear();
 });
 

@@ -39,12 +39,16 @@ const contact = {
   addresses: [],
 };
 
-function renderTab(tab: string, related: (url: string, params?: Record<string, unknown>) => unknown) {
+function renderTab(
+  tab: string,
+  related: (url: string, params?: Record<string, unknown>) => unknown,
+  over: object = {},
+) {
   const get = vi.spyOn(api, 'get').mockImplementation((async (
     url: string,
     params?: Record<string, unknown>,
   ) => {
-    if (url === '/contacts/c1') return contact;
+    if (url === '/contacts/c1') return { ...contact, ...over };
     if (url === '/contacts/c1/summary')
       return { counts: { matters: 1829 }, expenses: null, honoraries: null };
     return related(url, params);
@@ -195,6 +199,17 @@ it('a ficha tem o cabeçalho do contato, os detalhes e o que está em aberto, qu
   fireEvent.click(screen.getByRole('button', { name: 'Esconder o que está em aberto' }));
   expect(screen.queryByRole('region', { name: 'Processos' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Mostrar o que está em aberto' })).toBeTruthy();
+});
+
+it('a empresa que tem também um CPF antigo aparece com o CNPJ', async () => {
+  renderTab('data', () => [], {
+    kind: 'COMPANY',
+    documents: { cpf: '52998224725', cnpj: '11222333000181' },
+  });
+  // Nos detalhes e no cadastro.
+  expect(await screen.findAllByText('11.222.333/0001-81')).toHaveLength(2);
+  expect(screen.queryByText('529.982.247-25')).toBeNull();
+  expect(screen.queryByText('CPF')).toBeNull();
 });
 
 it('numa API sem a Visão geral, a ficha abre no Cadastro', async () => {

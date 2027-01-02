@@ -124,6 +124,24 @@ final class Validators
         return $value;
     }
 
+    /**
+     * Documento que identifica o contato, sem máscara: o CPF da pessoa e o CNPJ da empresa. Na falta dele, o outro que
+     * estiver gravado.
+     */
+    public static function contactDocument(?string $kind, mixed $documents): string
+    {
+        $docs = (array) $documents;
+        foreach ($kind === 'COMPANY' ? ['cnpj', 'cpf'] : ['cpf', 'cnpj'] as $key) {
+            $value = $docs[$key] ?? null;
+            $number = is_array($value) ? ($value['number'] ?? null) : $value;
+            if (is_scalar($number) && trim((string) $number) !== '') {
+                return trim((string) $number);
+            }
+        }
+
+        return '';
+    }
+
     /** Dígitos verificadores de CPF a partir de 9 dígitos base (dados fictícios do seed). */
     public static function cpfFromBase(string $base9): string
     {

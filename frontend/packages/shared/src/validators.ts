@@ -58,6 +58,19 @@ export function formatCpfCnpj(value: string): string {
   return value;
 }
 
+/**
+ * Documento que identifica o contato, com o rótulo e a pontuação: o CPF da pessoa e o CNPJ da empresa. Na falta dele, o
+ * outro que estiver gravado.
+ */
+export function contactDocument(
+  kind: string | null | undefined,
+  documents: { cpf?: string | null; cnpj?: string | null } | null | undefined,
+): { label: 'CPF' | 'CNPJ'; value: string } {
+  const { cpf, cnpj } = documents ?? {};
+  const label = (kind === 'COMPANY' ? cnpj || !cpf : cnpj && !cpf) ? 'CNPJ' : 'CPF';
+  return { label, value: formatCpfCnpj((label === 'CNPJ' ? cnpj : cpf) ?? '') };
+}
+
 /** Gera dígitos verificadores de CPF a partir de 9 dígitos base (usado no seed de dados fictícios). */
 export function cpfFromBase(base9: string): string {
   const d = onlyDigits(base9).padStart(9, '0').slice(0, 9);

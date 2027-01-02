@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '@/lib/api';
 import { Link } from 'react-router-dom';
 import { Avatar, Badge, Button, Card, Dropdown, EmptyState, useToast } from '@orvya/ui';
-import { matterPartyPole } from '@orvya/shared';
+import { contactDocument, matterPartyPole } from '@orvya/shared';
 import { SectionAction } from '@/components/SectionAction';
 import { MatterField, type EditMatterGroup } from './MatterDataCard';
 import {
@@ -14,7 +14,7 @@ import {
   type MatterParty,
   type Overview,
 } from './types';
-import { docLabel, type ContactDocuments } from '../contacts/types';
+import type { ContactListItem } from '../contacts/types';
 import { fieldGrid } from './styles';
 
 export function MatterRelationships({
@@ -160,7 +160,7 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
   const contacts = useQuery({
     queryKey: ['contacts', 'documents', contactIds],
     queryFn: ({ signal }) =>
-      api.get<{ items: { id: string; documents: ContactDocuments | null }[] }>(
+      api.get<{ items: Pick<ContactListItem, 'id' | 'kind' | 'documents'>[] }>(
         '/contacts',
         { ids: contactIds.join(','), limit: 200 },
         { signal },
@@ -168,7 +168,9 @@ export function MatterPartiesCard({ matter: m, onEdit }: { matter: MatterDetail;
     enabled: contactIds.length > 0,
     staleTime: 60_000,
   });
-  const documentOf = new Map((contacts.data?.items ?? []).map((c) => [c.id, docLabel(c.documents)]));
+  const documentOf = new Map(
+    (contacts.data?.items ?? []).map((c) => [c.id, contactDocument(c.kind, c.documents).value]),
+  );
   const poles = (['ACTIVE', 'PASSIVE', null] as const)
     .map((pole) => {
       const roles = new Map<string, MatterParty[]>();

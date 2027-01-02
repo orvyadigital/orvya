@@ -69,6 +69,18 @@ class ValidatorsTest extends TestCase
         $this->assertSame('2026', Validators::documentTerm('Processo 2026 da Maria'));
     }
 
+    /** Quem já foi pessoa física e virou empresa pode ter os dois documentos: vale o do tipo, e o outro só na falta dele. */
+    public function test_documento_do_contato_segue_o_tipo(): void
+    {
+        $both = ['cpf' => '52998224725', 'cnpj' => '11222333000181'];
+        $this->assertSame('52998224725', Validators::contactDocument('PERSON', $both));
+        $this->assertSame('11222333000181', Validators::contactDocument('COMPANY', $both));
+        $this->assertSame('52998224725', Validators::contactDocument('COMPANY', ['cnpj' => ''] + $both));
+        $this->assertSame('11222333000181', Validators::contactDocument('PERSON', (object) ['cpf' => null, 'cnpj' => '11222333000181']));
+        $this->assertSame('52998224725', Validators::contactDocument('PERSON', ['cpf' => ['number' => '52998224725']]));
+        $this->assertSame('', Validators::contactDocument('COMPANY', null));
+    }
+
     /** Número de processo digitado na busca: junto de um nome, só vale o número inteiro. */
     public function test_numero_de_processo_na_busca(): void
     {

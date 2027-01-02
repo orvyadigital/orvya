@@ -11,13 +11,14 @@ import {
   type IconName,
   type MenuItem,
 } from '@orvya/ui';
+import { contactDocument } from '@orvya/shared';
 import type { QuickAddContext } from '@/app/quickAdd';
 import { usePerms } from '@/lib/auth';
 import { date, relative } from '@/lib/format';
 import { NameAvatar } from '@/modules/whatsapp/ContactAvatar';
 import { useWhatsAppSend } from '@/modules/whatsapp/useWhatsAppSend';
 import { TagPicker } from '../tags/TagPicker';
-import { addressLabel, docLabel, phoneLabel, type Contact } from './types';
+import { addressLabel, phoneLabel, type Contact } from './types';
 
 /**
  * Cabeçalho da ficha, no método da Intercom (02/01/2027, pedido do dono): avatar grande, nome, selo e o essencial numa linha; à
@@ -179,8 +180,7 @@ function Fact({
 
 /** Coluna "Detalhes" da ficha: o essencial do cadastro e as etiquetas, em cartões. O resto fica no Cadastro. */
 export function ContactDetails({ contact: c }: { contact: Contact }) {
-  const doc = docLabel(c.documents);
-  const cpf = !!c.documents?.cpf || (c.kind === 'PERSON' && !c.documents?.cnpj);
+  const doc = contactDocument(c.kind, c.documents);
   const link = 'text-sm font-medium text-primary-text no-underline hover:underline';
   return (
     <section aria-labelledby="contact-details" className="flex min-w-0 flex-col gap-3">
@@ -201,8 +201,8 @@ export function ContactDetails({ contact: c }: { contact: Contact }) {
               <span title={phoneLabel(phone)}>{phone.number}</span>
             </Fact>
           ))}
-          <Fact icon="id-card" label={cpf ? 'CPF' : 'CNPJ'}>
-            {doc || '—'}
+          <Fact icon="id-card" label={doc.label}>
+            {doc.value || '—'}
           </Fact>
           {c.nickname && (
             <Fact icon="user" label={c.kind === 'PERSON' ? 'Apelido' : 'Fantasia'}>

@@ -5,6 +5,7 @@ import {
   cnjCheckDigits,
   cnpjFromBase,
   computeRetentions,
+  contactDocument,
   contactDocumentsSchema,
   cpfFromBase,
   DEFAULT_TAX_RULES,
@@ -70,6 +71,21 @@ describe('documentos', () => {
     expect(formatCpfCnpj('11222333000181')).toBe('11.222.333/0001-81');
     expect(isValidEmail('a@b.com')).toBe(true);
     expect(isValidEmail('a@b')).toBe(false);
+  });
+  it('o documento do contato segue o tipo, com o outro na falta dele', () => {
+    const both = { cpf: '52998224725', cnpj: '11222333000181' };
+    expect(contactDocument('PERSON', both)).toEqual({ label: 'CPF', value: '529.982.247-25' });
+    expect(contactDocument('COMPANY', both)).toEqual({ label: 'CNPJ', value: '11.222.333/0001-81' });
+    expect(contactDocument('PERSON', { cnpj: both.cnpj })).toEqual({
+      label: 'CNPJ',
+      value: '11.222.333/0001-81',
+    });
+    expect(contactDocument('COMPANY', { cpf: both.cpf, cnpj: '' })).toEqual({
+      label: 'CPF',
+      value: '529.982.247-25',
+    });
+    expect(contactDocument('PERSON', null)).toEqual({ label: 'CPF', value: '' });
+    expect(contactDocument('COMPANY', {})).toEqual({ label: 'CNPJ', value: '' });
   });
   it('valida e formata CNJ (mod 97)', () => {
     const dv = cnjCheckDigits('1000123', '2026', '8', '26', '0100');

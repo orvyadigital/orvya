@@ -1,3 +1,4 @@
+import { contactDocument } from '@orvya/shared';
 import { router, type Href } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { Badge } from '@/components/Badge';
@@ -9,7 +10,7 @@ import { ask } from '@/lib/dialogs';
 import { relative } from '@/lib/format';
 import { colors, space } from '@/theme';
 import { KindIcon } from './KindIcon';
-import { documentLabel, joined, KIND_LABEL, spoken } from './labels';
+import { joined, KIND_LABEL, spoken } from './labels';
 import type { ContactListItem } from './types';
 import { useContactActions } from './useContactActions';
 
@@ -66,7 +67,8 @@ export function ContactRow({
     ],
   };
   const { name, kind, isClient, nickname, phones, emails, documents, tags } = contact;
-  const details = joined(nickname, phones[0]?.number, emails[0]?.address) || documentLabel(documents) || '—';
+  const details =
+    joined(nickname, phones[0]?.number, emails[0]?.address) || contactDocument(kind, documents).value || '—';
   const last =
     showLast && contact.lastInteractionAt !== undefined
       ? contact.lastInteractionAt

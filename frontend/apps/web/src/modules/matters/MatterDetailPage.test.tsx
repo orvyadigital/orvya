@@ -51,9 +51,10 @@ const matter = (over = {}) => ({
   permissions: { canEdit: true, canDelete: true },
   ...over,
 });
-function open(over = {}) {
+function open(over = {}, contacts: object[] = []) {
   const m = matter(over);
   vi.spyOn(api, 'get').mockImplementation(async (url) => {
+    if (url === '/contacts') return { items: contacts } as never;
     if (url === '/matters/matter/overview')
       return {
         matter: m,
@@ -93,6 +94,15 @@ it('mostra assunto e observações na visão geral, com o botão de editar', asy
   fireEvent.click(screen.getByRole('button', { name: 'Editar assunto e observações' }));
   const dialog = await screen.findByRole('dialog', { name: 'Editar assunto e observações' });
   expect(within(dialog).getByText('Ana x Banco')).toBeTruthy();
+});
+
+it('a parte que é empresa aparece com o CNPJ, mesmo com um CPF antigo no cadastro', async () => {
+  const party = { id: 'p', contactId: 'c', contactName: 'Padaria', roleName: 'Réu', pole: 'PASSIVE' };
+  open({ parties: [party] }, [
+    { id: 'c', kind: 'COMPANY', documents: { cpf: '52998224725', cnpj: '11222333000181' } },
+  ]);
+  expect(await screen.findByText('11.222.333/0001-81')).toBeTruthy();
+  expect(screen.queryByText('529.982.247-25')).toBeNull();
 });
 
 it('o processo que deixou de ser visível sai da tela em vez de ficar com os dados antigos', async () => {

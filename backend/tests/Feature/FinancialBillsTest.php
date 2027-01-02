@@ -96,7 +96,8 @@ class FinancialBillsTest extends TestCase
         // PDF: os blocos enviados ao gerador reproduzem os dois leiautes.
         Http::fake(['*/v1/reports/pdf' => Http::response('%PDF-1.7 teste', 200, ['Content-Type' => 'application/pdf'])]);
         Tenant::admin()->where('id', $s['tenant']->id)->update(['document' => '11222333000181']);
-        Contact::admin()->where('id', $contact->id)->update(['documents' => json_encode(['cnpj' => '11444777000161'])]);
+        // Empresa que já foi pessoa física guarda os dois documentos: a fatura leva o CNPJ.
+        Contact::admin()->where('id', $contact->id)->update(['kind' => 'COMPANY', 'documents' => json_encode(['cpf' => '52998224725', 'cnpj' => '11444777000161'])]);
         $pdf = $c->get("/financial/bills/{$b['id']}/pdf?layout=separated");
         $pdf->assertOk();
         $this->assertSame('application/pdf', $pdf->headers->get('Content-Type'));

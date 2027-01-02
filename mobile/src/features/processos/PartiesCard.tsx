@@ -1,4 +1,4 @@
-import { formatCpfCnpj } from '@orvya/shared';
+import { contactDocument } from '@orvya/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -85,6 +85,7 @@ function Party({ party, document }: { party: MatterParty; document: string }) {
 
 interface ContactDocuments {
   id: string;
+  kind: string;
   documents: { cpf?: string | null; cnpj?: string | null } | null;
 }
 
@@ -99,8 +100,8 @@ function usePartyDocuments(parties: MatterParty[]) {
     staleTime: 60_000,
   });
   return (contactId: string) => {
-    const documents = data?.items.find((contact) => contact.id === contactId)?.documents;
-    return formatCpfCnpj(documents?.cpf || documents?.cnpj || '');
+    const contact = data?.items.find(({ id }) => id === contactId);
+    return contactDocument(contact?.kind, contact?.documents).value;
   };
 }
 

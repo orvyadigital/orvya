@@ -209,6 +209,17 @@ class CaptainLeituraTest extends TestCase
         $this->assertSame([23, []], [$beyond['total'], $beyond['itens']]);
     }
 
+    /** Empresa que já foi cadastrada como pessoa física guarda os dois documentos: a busca devolve o CNPJ. */
+    public function test_busca_de_contatos_traz_o_cnpj_da_empresa_que_tem_tambem_um_cpf(): void
+    {
+        $t = $this->createTenantWithOwner();
+        Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'COMPANY', 'name' => 'Padaria Exemplo', 'documents' => ['cpf' => '52998224725', 'cnpj' => '11222333000181'], 'createdById' => $t['user']->id]);
+
+        [$found] = $this->ask($t['client'], [['buscar_contatos', ['termo' => 'Padaria']]]);
+
+        $this->assertSame(['Padaria Exemplo', '11.222.333/0001-81'], [$found['itens'][0]['nome'] ?? null, $found['itens'][0]['documento'] ?? null]);
+    }
+
     public function test_texto_e_lista_cortados_dizem_que_foram_cortados(): void
     {
         $t = $this->createTenantWithOwner();

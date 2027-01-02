@@ -1,4 +1,4 @@
-import { cleanCpfCnpj, isValidEmail, onlyDigits } from '@orvya/shared';
+import { cleanCpfCnpj, contactDocument, isValidEmail, onlyDigits } from '@orvya/shared';
 import { useQuery } from '@tanstack/react-query';
 import { router, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { Text } from '@/components/Text';
 import { api } from '@/lib/api';
 import { useDebounced } from '@/lib/useDebounced';
 import { space } from '@/theme';
-import { documentLabel, KIND_LABEL, matchText } from '../labels';
+import { KIND_LABEL, matchText } from '../labels';
 import { useContact } from '../queries';
 import type { DuplicateMatch } from '../types';
 import type { ContactValues } from './values';
@@ -135,7 +135,7 @@ function DuplicateSheet({
               </View>
               <Details
                 items={[
-                  { label: kind === 'PERSON' ? 'CPF' : 'CNPJ', value: documentLabel(documents) },
+                  contactDocument(kind, documents),
                   { label: 'Telefone', value: phones.map(({ number }) => number).join('\n') },
                   { label: 'Email', value: emails.map(({ address }) => address).join('\n') },
                   {

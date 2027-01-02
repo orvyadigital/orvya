@@ -1,5 +1,5 @@
 import type { TagRef } from '../tags/api';
-import { CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, formatCpfCnpj } from '@orvya/shared';
+import { CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL } from '@orvya/shared';
 
 // Tipos e utilitários do módulo Contatos (web).
 
@@ -134,8 +134,6 @@ export const phoneLabel = (p?: Phone) =>
   p ? `${p.number}${p.type ? ` · ${phoneTypeLabel(p.type)}` : ''}` : '';
 export const emailTypeLabel = (t?: string) =>
   t ? (CONTACT_EMAIL_TYPE_LABEL[t as keyof typeof CONTACT_EMAIL_TYPE_LABEL] ?? t) : '';
-export const docLabel = (d?: ContactDocuments | null) =>
-  d?.cpf ? formatCpfCnpj(d.cpf) : d?.cnpj ? formatCpfCnpj(d.cnpj) : '';
 export const addressLabel = (a: Address) =>
   [
     `${a.street}${a.number ? `, ${a.number}` : ''}${a.complement ? ` - ${a.complement}` : ''}`,

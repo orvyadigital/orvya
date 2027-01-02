@@ -36,6 +36,7 @@ import {
   MARITAL_STATUS_LABEL,
   MATTER_STATUS_LABEL,
   MATTER_TYPE_LABEL,
+  contactDocument,
   formatCnj,
 } from '@orvya/shared';
 import { api, ApiError, errorMessage } from '@/lib/api';
@@ -47,7 +48,6 @@ import { toCursorPage, usePagedQuery, type CursorPage } from '@/lib/usePagedQuer
 import {
   addressLabel,
   CONTACT_TABS,
-  docLabel,
   emailTypeLabel,
   phoneLabel,
   type Contact,
@@ -474,11 +474,12 @@ function DataTab({ c }: { c: Contact }) {
   const d = c.documents ?? {};
   const pf = c.kind === 'PERSON';
   const ba = c.bankAccount ?? {};
+  const doc = contactDocument(c.kind, d);
   // Mesma ordem do formulário: identificação e documentos principais, contato, dados complementares e demais documentos.
   const identity: [ReactNode, ReactNode][] = pf
     ? [
         ['Apelido', c.nickname],
-        [d.cnpj && !d.cpf ? 'CNPJ' : 'CPF', docLabel(d)],
+        [doc.label, doc.value],
         ['RG', join(d.rg?.number, d.rg?.issuer, d.rg?.issuedAt ? `emissão ${date(d.rg.issuedAt)}` : null)],
         ['Nascimento', date(c.birthDate)],
         ['Tratamento', label(CONTACT_TREATMENT_LABEL, c.treatment)],
@@ -486,7 +487,7 @@ function DataTab({ c }: { c: Contact }) {
       ]
     : [
         ['Nome fantasia', c.nickname],
-        ['CNPJ', docLabel(d)],
+        [doc.label, doc.value],
         ['Inscrição estadual', d.stateRegistration],
         ['Atividade econômica', c.economicActivity],
         ['Código', c.code],

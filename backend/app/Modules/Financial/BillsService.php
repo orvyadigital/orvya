@@ -571,8 +571,7 @@ class BillsService
     {
         $b = $this->get($id);
         $tenant = Tenant::admin()->where('id', Ctx::tenantId())->first(['name', 'document']);
-        $docs = (array) ($b['client']['documents'] ?? []);
-        $doc = $docs['cpf'] ?? $docs['cnpj'] ?? null;
+        $doc = Validators::contactDocument($b['client']['kind'] ?? null, $b['client']['documents'] ?? null);
         $taxes = is_array($b['taxes']) ? $b['taxes'] : [];
         $ref = static fn (?array $m) => $m ? (Js::truthy($m['cnjNumber'] ?? null) ? $m['title'].' ('.Validators::formatCnj($m['cnjNumber']).')' : $m['title']) : '—';
         $hon = array_map(static fn (array $h) => [Reports::fmtDate($h['dueDate']), $h['description'], $ref($h['matter']), Reports::fmtMoney($h['value'])], $b['honoraries']);
@@ -583,12 +582,11 @@ class BillsService
             ['header' => 'Processo/caso', 'width' => 26],
             ['header' => 'Valor', 'width' => 16, 'align' => 'right'],
         ];
-        $docNumber = is_string($doc) ? $doc : (is_array($doc) ? ($doc['number'] ?? '') : (string) $doc);
         $blocks = [[
             'kind' => 'fields',
             'items' => [
                 ['Cliente', $b['client']['name']],
-                ['CPF/CNPJ', Js::truthy($doc) ? Validators::formatCpfCnpj((string) $docNumber) : null],
+                ['CPF/CNPJ', $doc !== '' ? Validators::formatCpfCnpj($doc) : null],
                 ['Emissão', Reports::fmtDate($b['issueDate'])],
                 ['Vencimento', Reports::fmtDate($b['dueDate'])],
                 ['Situação', $b['statusLabel'].(Js::truthy($b['paidAt']) ? ' em '.Reports::fmtDate($b['paidAt']) : '')],

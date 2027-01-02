@@ -78,6 +78,24 @@ class TrashDuplicatesTest extends TestCase
         $this->assertSame([232, 200], [$page['total'], count($page['items'])]);
     }
 
+    /** Empresa que já foi cadastrada como pessoa física guarda os dois documentos, e qualquer um acha o repetido. */
+    public function test_empresa_com_cpf_e_cnpj_se_repete_pelos_dois(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $both = $this->contact($t, 'Padaria Exemplo', ['kind' => 'COMPANY', 'documents' => ['cpf' => '52998224725', 'cnpj' => '11222333000181']]);
+        $csv = "nome;tipo;cpf_cnpj\nPão Bom;PJ;11.222.333/0001-81\n";
+        $res = $t['client']->upload('/contacts/import', 'file', $csv, 'contatos.csv')->assertOk();
+        $this->assertSame([['line' => 2, 'contactId' => $both->id, 'name' => 'Padaria Exemplo', 'matches' => ['document']]], $res->json('duplicates'));
+
+        // O par com a empresa importada mostra o CNPJ; o par com a pessoa, o CPF.
+        $this->contact($t, 'Ana Souza', ['documents' => ['cpf' => '52998224725']]);
+        $pairs = collect($t['client']->get('/contacts/duplicate-pairs')->assertOk()->json('items'))->sortBy('a.document', SORT_STRING);
+        $this->assertSame(
+            [[['document'], '11222333000181', '11222333000181'], [['document'], '52998224725', '52998224725']],
+            $pairs->map(static fn ($p) => [$p['matches'], $p['a']['document'], $p['b']['document']])->values()->all(),
+        );
+    }
+
     public function test_lixeira_de_contato_e_atendimento_com_restaurar(): void
     {
         $t = $this->createTenantWithOwner();

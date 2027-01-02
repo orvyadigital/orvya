@@ -1039,7 +1039,7 @@ class MattersTest extends TestCase
         Http::fake(['*' => Http::response('%PDF-1.4 sintetico', 200, ['Content-Type' => 'application/pdf'])]);
         $t = $this->createTenantWithOwner();
         $c = $t['client'];
-        ['matter' => $matter] = $this->newMatter($t);
+        ['matter' => $matter, 'client' => $client] = $this->newMatter($t);
         $id = $matter['id'];
         $ov = $c->get("/matters/$id/overview");
         $ov->assertOk();
@@ -1086,9 +1086,17 @@ class MattersTest extends TestCase
         foreach (['FICHA', 'LISTA', 'RESUMO'] as $kind) {
             $c->get("/matters/print?kind=$kind")->assertOk();
         }
+        // Empresa que já foi pessoa física guarda os dois documentos: a planilha das partes leva o CNPJ.
+        $client->update(['kind' => 'COMPANY', 'documents' => ['cpf' => '52998224725', 'cnpj' => '11222333000181']]);
         $parties = $c->get("/matters/$id/parties/export");
         $parties->assertOk();
         $this->assertStringContainsString('spreadsheetml', $parties->headers->get('Content-Type'));
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $parties->getContent());
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        unlink($path);
+        $this->assertSame('CPF/CNPJ', $sheet->getCell('D1')->getValue());
+        $this->assertSame('11222333000181', array_column($sheet->toArray(null, false, false), 3, 1)[$client->name]);
         // Contrato do filtro textual: objetos e valores repetidos são recusados.
         foreach (['/matters/export?sort[x]=a', '/matters/print?sort=a&sort=b', '/matters/export?filters=invalido', '/matters/export?filters='.urlencode('[1]')] as $path) {
             $c->get($path)->assertStatus(422);

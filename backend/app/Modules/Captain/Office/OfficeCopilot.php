@@ -1096,12 +1096,11 @@ class OfficeCopilot
         $rows = $q->orderBy('name')->limit($limit)->get(['id', 'name', 'nickname', 'kind', 'isClient', 'documents']);
 
         $items = $rows->map(static function (Contact $c) {
-            $docs = is_array($c->documents) ? $c->documents : [];
-            $doc = Js::truthy($docs['cpf'] ?? null) ? (string) $docs['cpf'] : (Js::truthy($docs['cnpj'] ?? null) ? (string) $docs['cnpj'] : null);
+            $doc = Validators::contactDocument($c->kind, $c->documents);
 
             return array_filter([
                 'id' => $c->id, 'nome' => $c->name, 'apelido' => $c->nickname, 'tipo' => $c->kind === 'COMPANY' ? 'pessoa jurídica' : 'pessoa física', 'cliente' => $c->isClient,
-                'documento' => $doc !== null ? Validators::formatCpfCnpj($doc) : null,
+                'documento' => Validators::formatCpfCnpj($doc),
             ], static fn ($v) => $v !== null && $v !== '');
         })->all();
 

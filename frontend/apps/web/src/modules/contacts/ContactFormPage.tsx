@@ -36,6 +36,7 @@ import {
   CONTACT_TREATMENT_LABEL,
   MARITAL_STATUS_LABEL,
   UFS,
+  contactDocument,
   contactSchema,
   onlyDigits,
   type ContactFormValues,
@@ -87,6 +88,12 @@ const EMPTY: ContactFormValues = {
   isDeceased: false,
   simplesNacional: false,
 };
+
+const DOCUMENT = {
+  CPF: { path: 'documents.cpf', mask: 'cpf', placeholder: '000.000.000-00', other: 'CNPJ' },
+  CNPJ: { path: 'documents.cnpj', mask: 'cnpj', placeholder: '00.000.000/0000-00', other: 'CPF' },
+} as const;
+type DocumentKind = keyof typeof DOCUMENT;
 
 const day = (v?: string | null) => (v ? v.slice(0, 10) : null);
 
@@ -300,9 +307,8 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const toast = useToast();
   const confirm = useConfirm();
   const qc = useQueryClient();
-  const [docKind, setDocKind] = useState<'CPF' | 'CNPJ'>(
-    sp.get('kind') === 'COMPANY' && !embedded ? 'CNPJ' : 'CPF',
-  );
+  /** Documento à vista na pessoa física. Na jurídica, é sempre o CNPJ. */
+  const [docKind, setDocKind] = useState<DocumentKind>('CPF');
 
   const existing = useQuery({
     queryKey: ['contacts', 'detail', id],
@@ -310,8 +316,19 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
       api.get<Contact>(`/contacts/${id}`, undefined, { signal }),
     enabled: editing,
   });
+  // Empresa gravada com um CPF: só nela o campo aparece, para poder ser corrigido ou apagado.
+  const companyWithCpf = existing.data?.kind === 'COMPANY' && !!existing.data.documents?.cpf;
   const form = useForm<ContactFormValues>({
-    resolver: zodResolver(contactSchema),
+    // O CPF digitado antes de mudar para pessoa jurídica não tem campo na tela: sem sair do envio, ficaria gravado
+    // escondido ou, incompleto, impediria de salvar sem dizer onde.
+    resolver: (values, context, options) =>
+      zodResolver(contactSchema)(
+        values.kind === 'COMPANY' && !companyWithCpf
+          ? { ...values, documents: { ...values.documents, cpf: null } }
+          : values,
+        context,
+        options,
+      ),
     defaultValues: {
       ...EMPTY,
       kind: sp.get('kind') === 'COMPANY' && !embedded ? 'COMPANY' : EMPTY.kind,
@@ -333,9 +350,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const load = (c: Contact) => {
     version.current = c.updatedAt;
     reset(toForm(c));
-    // Empresa abre no CNPJ, mesmo vazio; no CPF, só se for o único documento gravado.
-    const { cpf, cnpj } = c.documents ?? {};
-    setDocKind(c.kind === 'COMPANY' ? (cpf && !cnpj ? 'CPF' : 'CNPJ') : cnpj && !cpf ? 'CNPJ' : 'CPF');
+    setDocKind(contactDocument(c.kind, c.documents).label);
   };
   useEffect(() => {
     if (existing.data && !formState.isDirty) load(existing.data);
@@ -425,39 +440,39 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
   const shell = (children: ReactNode) =>
     embedded ? modal(children) : <ContactsLayout title={title}>{children}</ContactsLayout>;
 
-  const doc =
-    docKind === 'CPF'
-      ? ({ path: 'documents.cpf', mask: 'cpf', placeholder: '000.000.000-00', other: 'CNPJ' } as const)
-      : ({ path: 'documents.cnpj', mask: 'cnpj', placeholder: '00.000.000/0000-00', other: 'CPF' } as const);
-  const docField = (
-    <Field
-      label={docKind}
-      error={err(doc.path)}
-      className={COL[3]}
-      labelExtra={
-        pf && (
-          <Button variant="link" size="inline" className="text-xs" onClick={() => setDocKind(doc.other)}>
-            Usar {doc.other}
-          </Button>
-        )
-      }
-    >
-      <Controller
-        control={control}
-        name={doc.path}
-        render={({ field }) => (
-          <MaskedInput
-            mask={doc.mask}
-            aria-label={docKind}
-            value={field.value ?? ''}
-            onChange={field.onChange}
-            placeholder={doc.placeholder}
-            invalid={!!err(doc.path)}
-          />
-        )}
-      />
-    </Field>
-  );
+  const [cpf, cnpj] = watch(['documents.cpf', 'documents.cnpj']);
+  const docField = (label: DocumentKind) => {
+    const doc = DOCUMENT[label];
+    return (
+      <Field
+        label={label}
+        error={err(doc.path)}
+        className={COL[3]}
+        labelExtra={
+          pf && (
+            <Button variant="link" size="inline" className="text-xs" onClick={() => setDocKind(doc.other)}>
+              Usar {doc.other}
+            </Button>
+          )
+        }
+      >
+        <Controller
+          control={control}
+          name={doc.path}
+          render={({ field }) => (
+            <MaskedInput
+              mask={doc.mask}
+              aria-label={label}
+              value={field.value ?? ''}
+              onChange={field.onChange}
+              placeholder={doc.placeholder}
+              invalid={!!err(doc.path)}
+            />
+          )}
+        />
+      </Field>
+    );
+  };
   const dateInput = (name: DatePath, label: string) => (
     <Controller
       control={control}
@@ -520,7 +535,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
       >
         <FormErrorSummary errors={errors} />
         <DuplicateWarning
-          document={watch('documents.cpf') || watch('documents.cnpj') || undefined}
+          document={(pf ? cpf || cnpj : cnpj || (companyWithCpf && cpf)) || undefined}
           email={watch('emails')?.[0]?.address}
           phone={watch('phones')?.[0]?.number}
           excludeId={id}
@@ -537,7 +552,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                     value={field.value ?? 'PERSON'}
                     onChange={(v) => {
                       field.onChange(v);
-                      setDocKind(v === 'COMPANY' ? 'CNPJ' : 'CPF');
+                      setDocKind('CPF');
                     }}
                     options={[
                       { value: 'PERSON', label: 'Pessoa física' },
@@ -564,7 +579,7 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                       <TextInput id="c-nick" {...register('nickname')} />
                     </Field>
                     {profileField}
-                    {docField}
+                    {docField(docKind)}
                     <Field label="RG" className={COL[3]}>
                       <TextInput aria-label="RG número" {...register('documents.rg.number')} />
                     </Field>
@@ -620,7 +635,8 @@ function ContactFormEditor({ contactId, initialName, initialIsClient, onClose, o
                       <TextInput id="c-nick" {...register('nickname')} />
                     </Field>
                     {profileField}
-                    {docField}
+                    {docField('CNPJ')}
+                    {companyWithCpf && docField('CPF')}
                     {stateRegistration && (
                       <Field label="Inscrição estadual" htmlFor="c-ie" className={COL[3]}>
                         <TextInput

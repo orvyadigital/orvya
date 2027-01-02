@@ -74,7 +74,7 @@ class ContactDuplicates
     public function index(): array
     {
         $rows = Db::tx(static fn () => Db::app()->select(
-            'SELECT c.id, c.name, \'document\' AS kind, coalesce(nullif(c.documents->>\'cpf\', \'\'), nullif(c.documents->>\'cnpj\', \'\')) AS v FROM "Contact" c WHERE c."tenantId" = ? AND c."deletedAt" IS NULL
+            'SELECT c.id, c.name, \'document\' AS kind, d.v FROM "Contact" c, LATERAL (VALUES (c.documents->>\'cpf\'), (c.documents->>\'cnpj\')) d(v) WHERE c."tenantId" = ? AND c."deletedAt" IS NULL
              UNION ALL SELECT c.id, c.name, \'email\', lower(e->>\'address\') FROM "Contact" c, jsonb_array_elements(CASE WHEN jsonb_typeof(c.emails) = \'array\' THEN c.emails ELSE \'[]\'::jsonb END) e WHERE c."tenantId" = ? AND c."deletedAt" IS NULL
              UNION ALL SELECT c.id, c.name, \'phone\', regexp_replace(coalesce(p->>\'number\', \'\'), \'\D\', \'\', \'g\') FROM "Contact" c, jsonb_array_elements(CASE WHEN jsonb_typeof(c.phones) = \'array\' THEN c.phones ELSE \'[]\'::jsonb END) p WHERE c."tenantId" = ? AND c."deletedAt" IS NULL',
             [Ctx::tenantId(), Ctx::tenantId(), Ctx::tenantId()],
@@ -135,7 +135,7 @@ class ContactDuplicates
         $rows = Db::tx(static fn () => Db::app()->select(
             'WITH c AS (SELECT id, name, documents, emails, phones FROM "Contact" WHERE "tenantId" = ? AND "deletedAt" IS NULL),
              k AS (
-                SELECT id, \'document\' AS kind, coalesce(nullif(documents->>\'cpf\', \'\'), nullif(documents->>\'cnpj\', \'\')) AS v FROM c
+                SELECT c.id, \'document\' AS kind, d.v FROM c, LATERAL (VALUES (c.documents->>\'cpf\'), (c.documents->>\'cnpj\')) d(v)
                 UNION ALL SELECT c.id, \'email\', lower(e->>\'address\') FROM c, jsonb_array_elements(CASE WHEN jsonb_typeof(c.emails) = \'array\' THEN c.emails ELSE \'[]\'::jsonb END) e
                 UNION ALL SELECT c.id, \'phone\', regexp_replace(coalesce(p->>\'number\', \'\'), \'\D\', \'\', \'g\') FROM c, jsonb_array_elements(CASE WHEN jsonb_typeof(c.phones) = \'array\' THEN c.phones ELSE \'[]\'::jsonb END) p
                 UNION ALL SELECT id, \'name\', f_unaccent(lower(regexp_replace(trim(name), \'\s+\', \' \', \'g\'))) FROM c
@@ -153,29 +153,28 @@ class ContactDuplicates
         }
         $ids = array_values(array_unique(array_merge(array_column($rows, 'a'), array_column($rows, 'b'))));
         $contacts = Contact::query()->whereIn('id', $ids)->get(['id', 'name', 'kind', 'isClient', 'documents', 'emails', 'phones', 'createdAt'])->keyBy('id');
-        $card = static function (?Contact $c): ?array {
-            if (! $c) {
-                return null;
-            }
-            $docs = is_array($c->documents) ? $c->documents : (array) $c->documents;
-
-            return [
-                'id' => $c->id, 'name' => $c->name, 'kind' => $c->kind, 'isClient' => $c->isClient,
-                'document' => $docs['cpf'] ?? $docs['cnpj'] ?? null,
-                'email' => $c->emails[0]['address'] ?? null,
-                'phone' => $c->phones[0]['number'] ?? null,
-                'createdAt' => $c->createdAt?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'),
-            ];
-        };
+        $numbers = static fn (Contact $c): array => array_filter(array_intersect_key((array) $c->documents, ['cpf' => true, 'cnpj' => true]), is_string(...));
+        $card = static fn (Contact $c, ?string $shared): array => [
+            'id' => $c->id, 'name' => $c->name, 'kind' => $c->kind, 'isClient' => $c->isClient,
+            'document' => $shared ?: (Validators::contactDocument($c->kind, $c->documents) ?: null),
+            'email' => $c->emails[0]['address'] ?? null,
+            'phone' => $c->phones[0]['number'] ?? null,
+            'createdAt' => $c->createdAt?->copy()->utc()->format('Y-m-d\TH:i:s.v\Z'),
+        ];
         $order = ['document' => 0, 'email' => 1, 'phone' => 2, 'name' => 3];
 
-        $items = array_values(array_filter(array_map(static function ($r) use ($contacts, $card, $order) {
+        $items = array_values(array_filter(array_map(static function ($r) use ($contacts, $card, $numbers, $order) {
             $kinds = array_values(array_filter(explode(',', trim((string) $r->kinds, '{}'))));
             usort($kinds, static fn ($x, $y) => ($order[$x] ?? 9) <=> ($order[$y] ?? 9));
-            $a = $card($contacts[$r->a] ?? null);
-            $b = $card($contacts[$r->b] ?? null);
+            $a = $contacts[$r->a] ?? null;
+            $b = $contacts[$r->b] ?? null;
+            if (! $a || ! $b) {
+                return null;
+            }
+            // Contato com CPF e CNPJ: o par mostra o que é igual nos dois.
+            $shared = array_values(array_intersect($numbers($a), $numbers($b)))[0] ?? null;
 
-            return $a && $b ? ['a' => $a, 'b' => $b, 'matches' => $kinds] : null;
+            return ['a' => $card($a, $shared), 'b' => $card($b, $shared), 'matches' => $kinds];
         }, $rows)));
 
         return ['items' => $items, 'total' => (int) $rows[0]->total];

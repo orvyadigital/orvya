@@ -12,11 +12,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query';
 import { Banner, Button, EmptyState, PageLoading, useConfirm, useToast } from '@orvya/ui';
-import { CONTACT_MERGE_FIELDS, MARITAL_STATUS_LABEL } from '@orvya/shared';
+import { CONTACT_MERGE_FIELDS, MARITAL_STATUS_LABEL, contactDocument } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
 import { date, plural } from '@/lib/format';
 import { ContactsLayout } from './ContactsLayout';
-import { docLabel, kindLabel, type Contact, type ContactSummary } from './types';
+import { kindLabel, type Contact, type ContactSummary } from './types';
 
 const show = (c: Contact, key: string): string => {
   const v = (c as unknown as Record<string, unknown>)[key];
@@ -32,7 +32,7 @@ const show = (c: Contact, key: string): string => {
         ? (MARITAL_STATUS_LABEL[c.maritalStatus as keyof typeof MARITAL_STATUS_LABEL] ?? c.maritalStatus)
         : '';
     case 'documents':
-      return docLabel(c.documents);
+      return contactDocument(c.kind, c.documents).value;
     case 'bankAccount':
       return c.bankAccount
         ? [c.bankAccount.bank, c.bankAccount.agency, c.bankAccount.account, c.bankAccount.pix]

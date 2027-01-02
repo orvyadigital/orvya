@@ -1,5 +1,5 @@
-import { CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL, formatCpfCnpj } from '@orvya/shared';
-import type { Address, ContactDocuments, ContactKind, DuplicateMatch, Email, Phone } from './types';
+import { CONTACT_EMAIL_TYPE_LABEL, CONTACT_PHONE_TYPE_LABEL } from '@orvya/shared';
+import type { Address, ContactKind, DuplicateMatch, Email, Phone } from './types';
 
 /** Nome de um código conhecido; um código novo do servidor aparece como veio. */
 export const labelOf = (labels: Record<string, string>, code?: string | null) =>
@@ -24,10 +24,6 @@ export const GENDER_LABEL: Record<string, string> = {
 
 export const phoneType = ({ type }: Phone) => labelOf(CONTACT_PHONE_TYPE_LABEL, type);
 export const emailType = ({ type }: Email) => labelOf(CONTACT_EMAIL_TYPE_LABEL, type);
-
-/** CPF ou, na falta dele, o CNPJ, com a pontuação. */
-export const documentLabel = (documents?: ContactDocuments | null) =>
-  formatCpfCnpj(documents?.cpf || documents?.cnpj || '');
 
 /** "Rua, 123 - ap. 12 · Bairro · Cidade/UF · CEP 00000-000", com o país só quando não é o Brasil. */
 export const addressLabel = (address: Address) =>

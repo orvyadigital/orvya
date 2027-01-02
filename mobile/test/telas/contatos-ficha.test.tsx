@@ -99,6 +99,13 @@ test('pessoa jurídica: campos próprios, e "—" no que falta em identificaçã
     expect(screen.getByRole('button', { name: action })).toBeDisabled();
 });
 
+test('a empresa que tem também um CPF antigo aparece com o CNPJ', async () => {
+  const documents = { ...PADARIA.documents, cpf: '52998224725' };
+  await openContact('/contatos/c-padaria', { 'GET /contacts/:id': { ...PADARIA, documents } });
+  expect(await screen.findByRole('button', { name: 'CNPJ, 11.222.333/0001-81' })).toBeTruthy();
+  expect(screen.queryByText('529.982.247-25')).toBeNull();
+});
+
 test('os dados se copiam com um toque e cada canal abre o próprio aplicativo', async () => {
   const copy = jest.spyOn(Clipboard, 'setStringAsync').mockResolvedValue(true);
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);

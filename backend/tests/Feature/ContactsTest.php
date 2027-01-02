@@ -211,6 +211,20 @@ class ContactsTest extends TestCase
         $this->assertSame(2, $sheet->getHighestRow());
     }
 
+    /** Empresa que já foi cadastrada como pessoa física guarda os dois documentos: a planilha leva o CNPJ. */
+    public function test_planilha_leva_o_cnpj_da_empresa_que_tem_tambem_um_cpf(): void
+    {
+        ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        Contact::admin()->create(['tenantId' => $tenant->id, 'kind' => 'COMPANY', 'name' => 'Padaria Exemplo', 'documents' => ['cpf' => '52998224725', 'cnpj' => '11222333000181'], 'createdById' => $user->id]);
+        $x = $c->get('/contacts/export');
+        $x->assertOk();
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $x->getContent());
+        $sheet = IOFactory::load($file)->getActiveSheet();
+        unlink($file);
+        $this->assertSame(['Padaria Exemplo', '11.222.333/0001-81'], [$sheet->getCell('A2')->getValue(), $sheet->getCell('E2')->getValue()]);
+    }
+
     /** §10.7: no teto de 20.000 contatos, a exportação não monta a planilha inteira em memória. */
     public function test_exportacao_no_teto_cabe_com_folga_na_memoria(): void
     {

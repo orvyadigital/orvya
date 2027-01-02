@@ -924,17 +924,15 @@ class ContactsService
     /** @return array<string, mixed> */
     private static function exportRow(Contact $c): array
     {
-        $docs = (array) ($c->documents ?? []);
         $phone = ($c->phones ?? [])[0] ?? null;
         $address = ($c->addresses ?? [])[0] ?? null;
-        $document = Js::truthy($docs['cpf'] ?? null) ? $docs['cpf'] : (Js::truthy($docs['cnpj'] ?? null) ? $docs['cnpj'] : null);
 
         return [
             'name' => $c->name,
             'nickname' => $c->nickname,
             'kind' => $c->kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica',
             'profile' => $c->isClient ? 'Cliente' : 'Contato',
-            'doc' => $document ? Validators::formatCpfCnpj($document) : '',
+            'doc' => Validators::formatCpfCnpj(Validators::contactDocument($c->kind, $c->documents)),
             'phone' => $phone ? $phone['number'].(! empty($phone['type']) ? ' ('.(Schemas::CONTACT_PHONE_TYPE_LABEL[$phone['type']] ?? $phone['type']).')' : '') : '',
             'email' => ($c->emails ?? [])[0]['address'] ?? '',
             'city' => $address ? implode('/', array_filter([$address['city'] ?? null, $address['state'] ?? null], Js::truthy(...))) : '',
