@@ -10,7 +10,7 @@ import { floatingIcons } from '@/components/Header';
 import { Glyph, Icon, type IconName } from '@/components/Icon';
 import { Menu, type MenuContent } from '@/components/Menu';
 import { Row } from '@/components/Row';
-import { Sheet } from '@/components/Sheet';
+import { leaveSheet, Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Block, Divider } from '@/components/Surface';
 import { SwipeRow } from '@/components/SwipeRow';
@@ -19,7 +19,7 @@ import { useToast } from '@/components/Toast';
 import { shrinkPhoto } from '@/features/assistente/readFile';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirm, confirmDiscard } from '@/lib/dialogs';
+import { confirm } from '@/lib/dialogs';
 import { appendFile, pickDocuments, pickMedia, type PickedFile } from '@/lib/files';
 import { colors, size, space, typography } from '@/theme';
 import { keys, useQuickReplies } from './api';
@@ -222,10 +222,6 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
     setErrors({});
   };
   const changed = shortcut !== first.shortcut || body !== first.body || !!file || removed;
-  const dismiss = async () => {
-    if (changed && !(await confirmDiscard())) return;
-    onClose();
-  };
 
   const insert = (token: string) => {
     const { start, end } = caret.current ?? { start: body.length, end: body.length };
@@ -285,14 +281,20 @@ export function QuickReplyForm({ draft, onClose }: { draft: ReplyDraft | null; o
   return (
     <Sheet
       open={!!draft}
-      onClose={() => void dismiss()}
+      onClose={onClose}
+      unsaved={changed}
       onClosed={() => setShown(null)}
       locked={save.isPending}
       tall
     >
       <View style={styles.bar}>
         {floatingIcons([
-          { icon: 'times', label: 'Cancelar', disabled: save.isPending, onPress: () => void dismiss() },
+          {
+            icon: 'times',
+            label: 'Cancelar',
+            disabled: save.isPending,
+            onPress: () => void leaveSheet(changed, onClose),
+          },
         ])}
         <Text
           variant="heading"

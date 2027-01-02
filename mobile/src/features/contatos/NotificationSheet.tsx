@@ -5,10 +5,9 @@ import { Button } from '@/components/Button';
 import { TextField } from '@/components/Field';
 import { useForm } from '@/components/FormScreen';
 import { SelectField } from '@/components/Select';
-import { Sheet } from '@/components/Sheet';
+import { leaveSheet, Sheet } from '@/components/Sheet';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
-import { confirmDiscard } from '@/lib/dialogs';
 import { space } from '@/theme';
 import { useNotificationsChange } from './queries';
 import type { ContactNotification, Email } from './types';
@@ -48,11 +47,6 @@ function NotificationForm({ contactId, emails, open, onClose }: NotificationShee
   // Com vários e-mails no cadastro, a pessoa escolhe um deles ou digita outro.
   const [typing, setTyping] = useState(emails.length < 2);
 
-  const close = async () => {
-    if (form.submitting) return;
-    if (!form.dirty || (await confirmDiscard())) onClose();
-  };
-
   const validate = (): Record<string, string> => {
     const checked = contactEmailSchema.safeParse({ address: email });
     return checked.success ? {} : { email: checked.error.issues[0].message };
@@ -80,7 +74,8 @@ function NotificationForm({ contactId, emails, open, onClose }: NotificationShee
   return (
     <Sheet
       open={open}
-      onClose={() => void close()}
+      onClose={onClose}
+      unsaved={form.dirty}
       title="Adicionar notificação"
       locked={form.submitting}
       footer={
@@ -91,7 +86,7 @@ function NotificationForm({ contactId, emails, open, onClose }: NotificationShee
             size="lg"
             style={styles.fill}
             disabled={form.submitting}
-            onPress={() => void close()}
+            onPress={() => void leaveSheet(form.dirty, onClose)}
           />
           <Button
             title="Salvar"

@@ -22,6 +22,7 @@ import { headerIcons } from './Header';
 import { Glyph } from './Icon';
 import { PressScale } from './PressScale';
 import { Footer, FOOTER_HEIGHT } from './Screen';
+import { hasUnsavedSheet } from './Sheet';
 import { Banner } from './States';
 import { Page, useGrouped } from './Surface';
 import { Text } from './Text';
@@ -217,7 +218,8 @@ const unsaved = new Set<() => void>();
  * A pergunta de sempre, sem liberar os formulários: para o que pode falhar e deixar a pessoa onde estava (a troca de
  * escritório, que recomeça a pilha sozinha). `false` quando a pessoa prefere continuar editando.
  */
-export const confirmUnsaved = async () => !unsaved.size || (await confirmDiscard());
+export const confirmUnsaved = async () =>
+  (!unsaved.size && !hasUnsavedSheet()) || (await confirmDiscard());
 
 /**
  * Para quem troca de tela por fora dos formulários (um aviso do iPhone tocado): faz a pergunta de sempre e libera os que

@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { Button } from '@/components/Button';
 import { Field, RadioGroup, TextArea } from '@/components/Field';
-import { Sheet } from '@/components/Sheet';
+import { leaveSheet, Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
-import { confirmDiscard } from '@/lib/dialogs';
 import { haptics } from '@/lib/haptics';
 import { space } from '@/theme';
 import { VOID_REASON_MAX, VOID_REASONS } from './labels';
@@ -60,17 +59,14 @@ export function VoidSheet({
     setBusy(false);
     if (done) onClose();
   };
-  const dismiss = async () => {
-    const changed = choice !== VOID_REASONS[0] || !!other.trim();
-    if (changed && !(await confirmDiscard())) return;
-    onClose();
-  };
+  const changed = choice !== VOID_REASONS[0] || !!other.trim();
 
   const action = remove ? 'Anular e excluir' : 'Anular';
   return (
     <Sheet
       open={!!envelope}
-      onClose={() => void dismiss()}
+      onClose={onClose}
+      unsaved={changed}
       title={remove ? 'Anular e excluir envelope' : 'Anular envelope'}
       locked={busy}
       footer={
@@ -81,7 +77,7 @@ export function VoidSheet({
             size="lg"
             style={styles.fill}
             disabled={busy}
-            onPress={() => void dismiss()}
+            onPress={() => void leaveSheet(changed, onClose)}
           />
           <Button
             title={action}

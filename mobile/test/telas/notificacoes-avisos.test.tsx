@@ -1,7 +1,9 @@
 import { router, Stack, type Href } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Linking, Text, View, type AlertButton } from 'react-native';
 import AppLayout, { unstable_settings } from '@/app/(app)/_layout';
 import { useUnsavedGuard } from '@/components/FormScreen';
+import { Sheet } from '@/components/Sheet';
 import { NotificationsScreen } from '@/features/notificacoes/NotificationsScreen';
 import { useAuth } from '@/lib/auth';
 import type { Me } from '@/lib/me';
@@ -60,6 +62,15 @@ function UnsavedForm() {
   useUnsavedGuard(true);
   return <Text>Formulário</Text>;
 }
+/** Uma tela com uma folha aberta e algo escrito nela. */
+function NoteOnSheet() {
+  const [shown, setShown] = useState(true);
+  return (
+    <Sheet open={shown} unsaved onClose={() => setShown(false)} title="Anotação">
+      <Text>Texto escrito</Text>
+    </Sheet>
+  );
+}
 const Blank = () => <View />;
 /** Responde à pergunta de sempre ao sair com alterações. */
 const answerDiscard = (discard: boolean) =>
@@ -81,6 +92,7 @@ function open(
       '(app)/atividades/[id]': Blank,
       '(app)/processos/[id]': Blank,
       '(app)/contatos/[id]': UnsavedForm,
+      '(app)/cobrancas/[id]': NoteOnSheet,
       '(app)/processos/(folha)/novo': UnsavedForm,
     },
     {
@@ -395,6 +407,20 @@ describe('aviso tocado', () => {
     // O formulário descartado não fica por baixo.
     await act(async () => router.back());
     expect(screen).toHavePathname('/agenda');
+  });
+
+  scenario('uma folha com algo escrito entra na mesma pergunta, feita uma vez só', async () => {
+    const question = answerDiscard(false);
+    await open('/cobrancas/c1');
+    await screen.findByText('Texto escrito');
+    await act(async () => phone.tap(pushPayload()));
+    expect(question).toHaveBeenCalledTimes(1);
+    expect(screen).toHavePathname('/cobrancas/c1');
+    expect(screen.getByText('Texto escrito')).toBeTruthy();
+    answerDiscard(true);
+    await act(async () => phone.tap(pushPayload()));
+    await waitFor(() => expect(screen).toHavePathname('/atividades/t-contestacao'));
+    expect(question).toHaveBeenCalledTimes(2);
   });
 
   scenario('a tela que ficou embaixo do registro volta a perguntar antes de sair', async () => {

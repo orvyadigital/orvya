@@ -33,6 +33,7 @@ export function AddPeopleSheet({
     <Sheet
       open={open}
       onClose={onClose}
+      unsaved={choice.people.length > 0}
       onClosed={() => choice.reset()}
       locked={add.isPending}
       tall

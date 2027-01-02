@@ -12,13 +12,12 @@ import { PickerField, SearchField, TextArea, TextField } from '@/components/Fiel
 import { useForm } from '@/components/FormScreen';
 import { SkeletonRows } from '@/components/Loading';
 import { OptionRow, useSheetTerm } from '@/components/Select';
-import { Sheet } from '@/components/Sheet';
+import { leaveSheet, Sheet } from '@/components/Sheet';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirmDiscard } from '@/lib/dialogs';
 import { normalizeText } from '@/lib/text';
 import { space } from '@/theme';
 import { addActivityTitle, useActivityTitles } from './queries';
@@ -179,10 +178,6 @@ function TitleItemSheet({
     name: initialName,
     defaultDescription: '',
   });
-  const dismiss = async () => {
-    if (dirty && !(await confirmDiscard())) return;
-    onClose();
-  };
   const save = () =>
     submit(
       () => {
@@ -204,7 +199,8 @@ function TitleItemSheet({
   return (
     <Sheet
       open={open}
-      onClose={() => void dismiss()}
+      onClose={onClose}
+      unsaved={dirty}
       title={`Cadastrar item — ${ACTIVITY_TYPE_LABEL[type]}`}
       locked={submitting}
       footer={
@@ -215,7 +211,7 @@ function TitleItemSheet({
             size="lg"
             style={styles.fill}
             disabled={submitting}
-            onPress={() => void dismiss()}
+            onPress={() => void leaveSheet(dirty, onClose)}
           />
           <Button
             title="Salvar"

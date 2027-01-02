@@ -14,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { confirmDiscard } from '@/lib/dialogs';
 import { colors, radius, size, space, useLayout } from '@/theme';
 import { motion } from '@/theme/motion';
 import { FieldLookContext } from './fieldLook';
@@ -38,14 +39,24 @@ export interface SheetProps {
   tall?: boolean;
   /** Impede fechar pelo gesto e pelo fundo (ex.: enquanto salva). */
   locked?: boolean;
+  /** Há algo escrito ou escolhido que se perde ao fechar: a folha pergunta antes. */
+  unsaved?: boolean;
   /** Depois que a folha saiu da tela: o iPhone não abre uma tela em folha enquanto esta ainda está aberta. */
   onClosed?: () => void;
 }
 
 const openSheets = new Set<() => void>();
+/** As folhas abertas com algo ainda não salvo: quem muda de tela por fora delas pergunta antes (`confirmUnsaved`). */
+const unsavedSheets = new Set<object>();
+export const hasUnsavedSheet = () => unsavedSheets.size > 0;
 
 /** Fecha as folhas abertas, para quem muda de tela por fora delas (um aviso do iPhone tocado). As travadas ficam. */
 export const closeSheets = () => openSheets.forEach((close) => close());
+
+/** Sai da folha pelos botões dela, com a mesma pergunta do gesto quando há algo a perder. */
+export async function leaveSheet(unsaved: boolean, leave: () => void) {
+  if (!unsaved || (await confirmDiscard())) leave();
+}
 
 /** Um cartão alto demais viraria uma coluna no meio do iPad. */
 const CARD_HEIGHT = 760;
@@ -66,6 +77,7 @@ export function Sheet({
   action,
   tall,
   locked,
+  unsaved,
   onClosed,
 }: SheetProps) {
   const { height } = useWindowDimensions();
@@ -82,6 +94,13 @@ export function Sheet({
     openSheets.add(onClose);
     return () => void openSheets.delete(onClose);
   }, [open, locked, onClose]);
+  useEffect(() => {
+    if (!open || locked || !unsaved) return;
+    const own = {};
+    unsavedSheets.add(own);
+    return () => void unsavedSheets.delete(own);
+  }, [open, locked, unsaved]);
+  const leave = () => void leaveSheet(!!unsaved, onClose);
 
   const shown = useRef(false);
   useEffect(() => {
@@ -110,7 +129,7 @@ export function Sheet({
     .onUpdate((event) => drag.set(Math.max(0, event.translationY)))
     .onEnd((event) => {
       const closing = event.translationY > 120 || event.velocityY > 900;
-      if (closing) scheduleOnRN(onClose);
+      if (closing) scheduleOnRN(leave);
       // Quem pergunta antes de fechar pode desistir: a folha que continua aberta volta ao lugar.
       drag.set(closing ? withDelay(CLOSE.duration + 100, withTiming(0)) : withSpring(0, motion.surface));
     });
@@ -121,7 +140,7 @@ export function Sheet({
   const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
 
   if (!mounted) return null;
-  const close = locked ? undefined : onClose;
+  const close = locked ? undefined : leave;
   return (
     <Modal
       transparent

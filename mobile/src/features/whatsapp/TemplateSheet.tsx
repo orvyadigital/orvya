@@ -5,12 +5,11 @@ import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from 'react
 import { Button } from '@/components/Button';
 import { SearchField, TextArea, TextField } from '@/components/Field';
 import { OptionRow, SelectField } from '@/components/Select';
-import { Sheet } from '@/components/Sheet';
+import { leaveSheet, Sheet } from '@/components/Sheet';
 import { Text } from '@/components/Text';
 import { useToast } from '@/components/Toast';
 import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
-import { confirmDiscard } from '@/lib/dialogs';
 import { errorMessage } from '@/lib/errors';
 import { colors, space } from '@/theme';
 import { keys, useMetaTemplates } from './api';
@@ -69,14 +68,11 @@ export function TemplateSheet({
   if (chosen) {
     const first = firstValues(chosen, conversation.name);
     const filled = chosen.variables.some((name) => values[name] !== first[name]);
-    const leave = async (go: () => void) => {
-      if (filled && !(await confirmDiscard())) return;
-      go();
-    };
     return (
       <Sheet
         open={open}
-        onClose={() => void leave(onClose)}
+        onClose={onClose}
+        unsaved={filled}
         onClosed={clean}
         tall
         title={chosen.title}
@@ -88,7 +84,7 @@ export function TemplateSheet({
               size="lg"
               variant="neutral"
               style={styles.fill}
-              onPress={() => void leave(() => setChosen(null))}
+              onPress={() => void leaveSheet(filled, () => setChosen(null))}
             />
             <Button
               title="Enviar"
@@ -268,14 +264,11 @@ function NewTemplate({
     setErrors(next);
     if (!Object.keys(next).length) save.mutate();
   };
-  const dismiss = async () => {
-    if ([title, body, footer].some((text) => text.trim()) && !(await confirmDiscard())) return;
-    onClose();
-  };
   return (
     <Sheet
       open={open}
-      onClose={() => void dismiss()}
+      onClose={onClose}
+      unsaved={[title, body, footer].some((text) => !!text.trim())}
       onClosed={() => {
         setTitle('');
         setBody('');

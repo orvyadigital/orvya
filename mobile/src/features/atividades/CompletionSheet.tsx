@@ -4,9 +4,8 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { AddFileButton, PickedFiles } from '@/components/Attachments';
 import { Button } from '@/components/Button';
 import { TextArea } from '@/components/Field';
-import { Sheet } from '@/components/Sheet';
+import { leaveSheet, Sheet } from '@/components/Sheet';
 import { Banner } from '@/components/States';
-import { confirmDiscard } from '@/lib/dialogs';
 import { errorMessage } from '@/lib/errors';
 import type { PickedFile } from '@/lib/files';
 import { haptics } from '@/lib/haptics';
@@ -48,11 +47,7 @@ export function CompletionSheet({
   const canceling = mode === 'cancel';
   const title = `${canceling ? 'Cancelar' : 'Concluir'} ${nounOf(activity.type)}`;
 
-  const dismiss = async () => {
-    if (unsaved) return onUnsaved(unsaved);
-    if ((result.trim() || files.length > 0) && !(await confirmDiscard())) return;
-    onClose();
-  };
+  const changed = !unsaved && (!!result.trim() || files.length > 0);
 
   const submit = async () => {
     const chosen = files.map((file) => file.uri).join('\n');
@@ -77,7 +72,8 @@ export function CompletionSheet({
   return (
     <Sheet
       open={open}
-      onClose={() => void dismiss()}
+      onClose={unsaved ? () => onUnsaved(unsaved) : onClose}
+      unsaved={changed}
       title={title}
       description={activity.title}
       locked={saving}
@@ -93,7 +89,7 @@ export function CompletionSheet({
                 size="lg"
                 style={styles.fill}
                 disabled={saving}
-                onPress={() => void dismiss()}
+                onPress={() => void leaveSheet(changed, onClose)}
               />
             )}
             <Button

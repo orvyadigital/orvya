@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { Alert, Text, type AlertButton } from 'react-native';
 import { size } from '@/theme';
 import { onTablet } from '../../test/janela';
 import { Sheet } from './Sheet';
@@ -20,6 +20,28 @@ test('no iPhone, a folha vai de ponta a ponta; no iPad, é um cartão', async ()
   onTablet(834);
   await open();
   expect(screen.getByTestId('folha-de-vidro')).toHaveStyle({ maxWidth: size.sheet });
+});
+
+test('com algo escrito, pergunta antes de fechar', async () => {
+  const close = jest.fn();
+  const answer = (discard: boolean) =>
+    jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+      (buttons as AlertButton[]).find(({ style }) => (style !== 'cancel') === discard)?.onPress?.();
+    });
+  await render(
+    <Sheet open unsaved onClose={close} title="Anotação">
+      <Text>Conteúdo</Text>
+    </Sheet>,
+  );
+  const [outside] = screen.getAllByLabelText('Fechar');
+  const alert = answer(false);
+  await fireEvent.press(outside);
+  await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
+  expect(close).not.toHaveBeenCalled();
+  answer(true);
+  await fireEvent.press(outside);
+  await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  alert.mockRestore();
 });
 
 test('fecha tocando fora, pelo puxador ou pelo gesto do VoiceOver', async () => {
