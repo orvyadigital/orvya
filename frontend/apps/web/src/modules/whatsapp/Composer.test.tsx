@@ -112,7 +112,7 @@ it('as ferramentas ficam embaixo do campo e, à direita, o enviar; com texto, a 
   const button = (name: string) => screen.getByRole('button', { name });
   const area = (name: string) =>
     button(name).closest('[data-composer-area]')?.getAttribute('data-composer-area');
-  for (const name of ['Comandos', 'Emojis', 'Anexar arquivo', 'Sugerir resposta', 'Mais opções'])
+  for (const name of ['Emojis', 'Anexar arquivo', 'Sugerir resposta', 'Mais opções'])
     expect(area(name)).toBe('tools');
   for (const name of ['Gravar mensagem de voz', 'Enviar']) expect(area(name)).toBe('submit');
   // O + vem sempre primeiro.
@@ -332,10 +332,12 @@ it('as dicas dos botões são as do app, não as do navegador', async () => {
 
 it('o Mais opções traz todas as inserções, e o alfinete põe e tira cada uma da barra', async () => {
   await setup();
-  expect(screen.queryByRole('button', { name: 'Resposta rápida' })).toBeNull();
+  for (const name of ['Comandos', 'Resposta rápida'])
+    expect(screen.queryByRole('button', { name })).toBeNull();
   openMore();
   await screen.findByRole('menuitem', { name: 'Anexar arquivo' });
   expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
+    'Comandos',
     'Resposta rápida',
     'Emojis',
     'Anexar arquivo',

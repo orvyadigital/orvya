@@ -370,14 +370,6 @@
 .wa-box-card:hover .wa-box-to {
   opacity: 1;
 }
-/* A linha entre os comandos e as inserções. */
-.wa-tools-line {
-  width: 1px;
-  height: 20px;
-  flex: none;
-  margin: 0 6px;
-  background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
-}
 /* O contorno é o do cartão: o campo da nota não leva o dele, nem com o mouse nem em foco (field-focus.css). */
 .wa-notebox [data-slot='mention-input-control'] {
   border-color: transparent !important;
@@ -442,6 +434,12 @@
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
+}
+/* Só na linha sob o mouse ou o teclado; no toque, sempre. */
+@media (hover: hover) and (pointer: fine) {
+  .wa-inserters [data-slot='dropdown-menu-item']:not(:hover, [data-highlighted]) .wa-pin-toggle {
+    opacity: 0;
+  }
 }
 .wa-pin-toggle:hover {
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);

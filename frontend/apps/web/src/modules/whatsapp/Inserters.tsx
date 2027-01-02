@@ -61,12 +61,12 @@ function usePins(storageKey: string, initial: readonly string[]) {
 }
 
 /**
- * Ferramentas da caixa: primeiro o + ("Mais opções"), com todas as inserções, em que o alfinete põe ou tira cada uma da barra;
- * depois o raio, que abre os comandos (Ctrl+K), e, após a linha fina, os botões fixados.
+ * Ferramentas da caixa: primeiro o + ("Mais opções"), com os comandos (Ctrl+K) e todas as inserções; depois, os botões fixados.
+ * Na lista, o alfinete, que aparece com o mouse, põe ou tira cada um da barra.
  */
 export function Inserters({
   box,
-  items,
+  items: inserters,
   pinned,
 }: {
   /** A caixa a que os fixados pertencem. */
@@ -76,6 +76,10 @@ export function Inserters({
   pinned: readonly string[];
 }) {
   const commands = useInboxCommands();
+  const items: Inserter[] = [
+    { key: 'commands', label: 'Comandos', icon: <Icon name="bolt" />, run: commands.open },
+    ...inserters,
+  ];
   const [pins, toggle] = usePins(`orvya.whatsapp.pins.${box}`, pinned);
   /** A opção escolhida corre depois de o menu sair: o foco é do que ela abre. */
   const chosen = useRef<(() => void) | null>(null);
@@ -146,16 +150,6 @@ export function Inserters({
           </DropdownMenuContent>
         </DropdownMenu>
       </span>
-      <IconButton
-        label="Comandos"
-        title="Comandos (Ctrl+K)"
-        size="icon-xs"
-        className="no-fill wa-mini-button"
-        onClick={commands.open}
-      >
-        <Icon name="bolt" />
-      </IconButton>
-      <span aria-hidden className="wa-tools-line" />
       {items
         .filter((item) => pins.includes(item.key))
         .map((item) => (
