@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Core\Http\UploadFile;
 use App\Core\Shared\Matters;
 use App\Core\Shared\Validators;
 use App\Core\Support\SheetReader;
@@ -70,6 +71,15 @@ class SpreadsheetImportTest extends TestCase
         $t['client']->upload('/contacts/import', 'file', $fixed, 'contatos-rejeitados.csv', $mapping)->assertOk()->assertJsonPath('created', 1);
         $beto = Contact::admin()->where('tenantId', $t['tenant']->id)->where('name', 'Beto Lima')->firstOrFail();
         $this->assertSame('beto@exemplo.test', $beto->emails[0]['address'] ?? null);
+    }
+
+    public function test_csv_do_excel_mantem_travessao_e_aspas_e_o_que_ja_e_utf8_nao_e_convertido(): void
+    {
+        $first = static fn (string $csv): array => SheetReader::read(new UploadFile($csv, 'contatos.csv', 'text/csv', strlen($csv)))['rows'][0]['cells'];
+        $excel = mb_convert_encoding("nome;cidade;obs\n“Silva” – Advogados;São José;€ 10\n", 'Windows-1252', 'UTF-8');
+        $this->assertSame(['“Silva” – Advogados', 'São José', '€ 10'], $first($excel));
+        // Um caractere perdido antes, no próprio arquivo, não estraga os acentos dos demais.
+        $this->assertSame(["Jo\u{FFFD}o", 'São José'], $first("nome;cidade\nJo\u{FFFD}o;São José\n"));
     }
 
     public function test_planilhas_modelo_para_baixar(): void

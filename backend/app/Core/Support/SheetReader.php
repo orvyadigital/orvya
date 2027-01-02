@@ -11,8 +11,8 @@ use PhpOffice\PhpSpreadsheet\Reader\IReadFilter;
 use Throwable;
 
 /**
- * Planilhas de importação (contatos, processos): CSV (separador `;` ou `,`, UTF-8 ou Latin-1, campos entre aspas com
- * quebra de linha) e XLSX (primeira aba). Devolve o cabeçalho e as linhas com o número da linha no arquivo, para o
+ * Planilhas de importação (contatos, processos): CSV (separador `;` ou `,`, UTF-8 ou Windows-1252, campos entre aspas
+ * com quebra de linha) e XLSX (primeira aba). Devolve o cabeçalho e as linhas com o número da linha no arquivo, para o
  * relatório de erros e a reimportação só das linhas rejeitadas.
  */
 final class SheetReader
@@ -162,10 +162,8 @@ final class SheetReader
     /** @return list<array{line: int, cells: list<string>}> */
     private static function csv(string $buffer): array
     {
-        $text = $buffer;
-        if (! mb_check_encoding($text, 'UTF-8') || str_contains($text, "\u{FFFD}")) {
-            $text = mb_convert_encoding($buffer, 'UTF-8', 'ISO-8859-1');
-        }
+        // O CSV comum do Excel sai em Windows-1252: lido como ISO-8859-1, perderia o travessão, as aspas curvas e o euro.
+        $text = mb_check_encoding($buffer, 'UTF-8') ? $buffer : mb_convert_encoding($buffer, 'UTF-8', 'Windows-1252');
         $text = (string) preg_replace('/^\x{FEFF}/u', '', $text);
         // Uma linha física dentro de aspas faz parte do campo, não de outro registro.
         $records = [];
