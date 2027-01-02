@@ -123,8 +123,10 @@ export function Thread({
   };
   /** Mensagem aberta no visualizador. */
   const [viewing, setViewing] = useState<string | null>(null);
-  /** Esta área inteira, onde se soltam os arquivos e por onde entra a tela de envio. */
+  /** Esta área inteira, onde se soltam os arquivos. */
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  /** Acima do cartão da caixa, onde os anexos esperam o envio. */
+  const [tray, setTray] = useState<HTMLDivElement | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const scroll = useRef<ConversationContext>(null);
   const foot = useRef<HTMLDivElement>(null);
@@ -377,6 +379,7 @@ export function Thread({
         )}
         {/* Escondida, e não desmontada, durante a escolha: o texto e os arquivos da caixa continuam lá. */}
         <div className="px-3 pb-3" hidden={picking}>
+          <div ref={setTray} hidden={writing !== 'reply'} />
           <div className="wa-box-card" data-mode={writing}>
             {canWrite && (
               <div className="wa-box-head">
@@ -412,6 +415,7 @@ export function Thread({
                   onTemplate={qr ? undefined : () => onTemplates(true)}
                   onManageReplies={onManageReplies}
                   stage={picking || writing === 'note' ? null : stage}
+                  tray={tray}
                   onSentThen={(then) =>
                     then === 'close'
                       ? commands.change([conversation], { status: 'CLOSED' })

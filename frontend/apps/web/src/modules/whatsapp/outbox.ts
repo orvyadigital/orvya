@@ -8,7 +8,7 @@ import { scope } from './drafts';
 import type { Mention } from './mentions';
 import { playSent } from './sendSound';
 
-type Content =
+export type Content =
   | {
       kind: 'text';
       body: string;

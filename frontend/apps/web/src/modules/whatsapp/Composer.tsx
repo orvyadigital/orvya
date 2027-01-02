@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -8,10 +8,8 @@ import {
   Icon,
   IconButton,
   MarkedInput,
-  useConfirm,
   useToast,
   type MarkedInputHandle,
-  type MenuItem,
 } from '@orvya/ui';
 import {
   PromptInput,
@@ -34,16 +32,16 @@ import {
 import { api, errorMessage } from '@/lib/api';
 import { AssistantLogo } from '@/modules/captain/brand';
 import type { ConversationDetail, Message, QuickReply } from './api';
+import { AttachedFiles, type AttachedFile } from './AttachedFiles';
 import { AudioPlayer } from './AudioPlayer';
-import { getDraft, setDraft, watchDraft } from './drafts';
+import { getDraft, getDraftFiles, setDraft, setDraftFiles, watchDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { FormatBar, styleOfKey } from './FormatBar';
 import { Glyph, Inserters, type Inserter } from './Inserters';
 import { duration, fileProblem, missingVariables, variableLabel } from './format';
-import { send } from './outbox';
+import { send, type Content } from './outbox';
 import { Quote, quoteOf } from './Quote';
 import { breakLine, fromHtml, toggleBlock, toggleStyle, type TextEdit } from './richText';
-import { SendStage, type StageItem } from './SendStage';
 import { useMentions } from './useMentions';
 import { useSlashReplies, type OpenReplies } from './useSlashReplies';
 import { MAX_SECONDS, useRecorder } from './useRecorder';
@@ -78,13 +76,15 @@ export interface ComposerProps {
   onManageReplies: OpenReplies;
   /** Depois de a mensagem sair: fechar a conversa ou escolher até quando adiar. */
   onSentThen?: (then: SentThen) => void;
-  /** A conversa abaixo do cabeçalho: recebe os arquivos arrastados e é coberta pela tela de envio. */
+  /** A conversa abaixo do cabeçalho: recebe os arquivos arrastados. */
   stage?: HTMLElement | null;
+  /** Lugar dos anexos, acima do cartão da caixa. Sem ele, ficam acima do campo. */
+  tray?: HTMLElement | null;
 }
 
 /**
  * Caixa da resposta: o campo em cima e, embaixo, os comandos e as inserções que a pessoa fixou (Inserters), com o microfone e o
- * enviar à direita. Arquivos anexados abrem a tela de envio (SendStage).
+ * enviar à direita. Os anexos esperam o envio em cartões acima dela (AttachedFiles), e trocar de conversa não os perde.
  */
 export function Composer(props: ComposerProps) {
   const toast = useToast();
@@ -102,29 +102,11 @@ export function Composer(props: ComposerProps) {
     <PromptInputProvider
       key={props.conversation.id}
       initialInput={getDraft(props.conversation.id)}
+      initialFiles={getDraftFiles(props.conversation.id)?.files}
       filterFiles={filter}
     >
       <Box {...props} />
     </PromptInputProvider>
-  );
-}
-
-/** Arquivo que sai do cadastro (resposta rápida ou documento do Orvya), anexado à mensagem. */
-function Attached({ name, onRemove }: { name: string; onRemove: () => void }) {
-  return (
-    <div className="flex w-fit max-w-full min-w-0 items-center gap-1.5 rounded-control-sm border border-border bg-muted py-0.5 pr-1 pl-2 text-xs">
-      <Icon name="paperclip" size="xs" aria-hidden />
-      <span className="truncate">{name}</span>
-      <IconButton
-        label={`Tirar ${name}`}
-        variant="ghost"
-        size="icon-xs"
-        className="no-fill wa-mini-button"
-        onClick={onRemove}
-      >
-        <Icon name="times" />
-      </IconButton>
-    </div>
   );
 }
 
@@ -137,6 +119,7 @@ function Box({
   onManageReplies,
   onSentThen,
   stage,
+  tray,
 }: ComposerProps) {
   const id = conversation.id;
   const qc = useQueryClient();
@@ -154,16 +137,11 @@ function Box({
   /** Arrastando para selecionar: a cápsula espera o botão do mouse subir. */
   const [pressing, setPressing] = useState(false);
   /** Resposta rápida com anexo escolhida: o arquivo sai do cadastro, com o texto da caixa junto. */
-  const [withFile, setWithFile] = useState<QuickReply | null>(null);
+  const [withFile, setWithFile] = useState<QuickReply | null>(() => getDraftFiles(id)?.withFile ?? null);
   /** Documentos do Orvya anexados: o arquivo sai do cadastro, sem passar pelo navegador. */
-  const [documents, setDocuments] = useState<OrvyaDocumentRef[]>([]);
+  const [documents, setDocuments] = useState<OrvyaDocumentRef[]>(() => getDraftFiles(id)?.documents ?? []);
   const [pickingDocuments, setPickingDocuments] = useState(false);
   const [dragging, setDragging] = useState(false);
-  /** Legendas dos arquivos anexados. Sem uma, o primeiro leva o texto que já estava na caixa. */
-  const [captions, setCaptions] = useState<Record<string, string>>({});
-  /** O arquivo que ficou com o texto da caixa: outro anexado depois não o toma. */
-  const lead = useRef<string | null>(null);
-  const confirm = useConfirm();
   const recorder = useRecorder((message) => toast.error(message));
   const quick = useSlashReplies({
     conversationId: id,
@@ -172,19 +150,22 @@ function Box({
     onManage: onManageReplies,
   });
   const mentions = useMentions({ conversation, input });
-  const items: StageItem[] = [
-    ...documents.map((d) => ({ id: d.id, name: orvyaDocumentFileName(d), size: d.sizeBytes })),
+  const items: AttachedFile[] = [
+    ...documents.map((d) => ({
+      id: d.id,
+      name: orvyaDocumentFileName(d),
+      size: d.sizeBytes,
+      type: d.mimeType,
+    })),
     ...files.map((f) => ({
       id: f.id,
       name: f.filename ?? 'Arquivo',
       size: f.file?.size ?? null,
+      type: f.mediaType,
       file: f.file,
     })),
   ];
   const attached = items.length;
-  if (!items.some((i) => i.id === lead.current)) lead.current = items[0]?.id ?? null;
-  const captionOf = (itemId: string) =>
-    captions[itemId] ?? (itemId === lead.current && !withFile ? text : '');
   const problemOf = (value: string, limit: number) => {
     const gaps = missingVariables(value);
     if (gaps.length) return `Complete antes de enviar: ${gaps.map(variableLabel).join(', ')}.`;
@@ -196,6 +177,22 @@ function Box({
   const problem = problemOf(text, withFile ? MAX_CAPTION : MAX_TEXT);
 
   useEffect(() => setDraft(id, text), [id, text]);
+  useEffect(
+    () =>
+      setDraftFiles(id, {
+        files: files.flatMap((f) => f.file ?? []),
+        documents,
+        withFile,
+      }),
+    [id, files, documents, withFile],
+  );
+
+  // Arquivo novo na caixa: o campo fica pronto para a legenda e para o Enter.
+  const before = useRef(attached);
+  useEffect(() => {
+    if (attached > before.current) input.current?.focus();
+    before.current = attached;
+  }, [attached]);
 
   useEffect(() => {
     if (replyTo) input.current?.focus();
@@ -289,7 +286,11 @@ function Box({
   });
 
   const canSend =
-    !quick.pending && !suggest.isPending && !problem && text.trim() !== '/' && (!!text.trim() || !!withFile);
+    !quick.pending &&
+    !suggest.isPending &&
+    !problem &&
+    text.trim() !== '/' &&
+    (!!text.trim() || !!withFile || attached > 0);
 
   const addDocuments = (picked: OrvyaDocumentRef[]) => {
     const fresh = picked.filter((p) => !documents.some((d) => d.id === p.id));
@@ -298,77 +299,57 @@ function Box({
     setDocuments([...documents, ...fresh.slice(0, room)]);
   };
 
+  /**
+   * Um arquivo por mensagem, como no aplicativo. O texto é a legenda quando há um arquivo só; com mais de um, com áudio, com
+   * alguém marcado ou acima do limite da legenda, sai antes, na mensagem dele. A resposta cita na primeira.
+   */
+  const contentsOf = (body: string): Content[] => {
+    const marked = mentions.of(body);
+    const asCaption =
+      !withFile &&
+      items.length === 1 &&
+      body.length <= MAX_CAPTION &&
+      !marked?.length &&
+      !items[0].type?.startsWith('audio/');
+    const message: Content = {
+      kind: 'text',
+      body,
+      mentions: marked,
+      ...(withFile && { quickReplyId: withFile.id, attachmentName: withFile.attachment?.name }),
+    };
+    return [
+      ...(withFile || (body && !asCaption) ? [message] : []),
+      ...items.map((item): Content => {
+        const caption = asCaption ? body : '';
+        return item.file
+          ? { kind: 'file', body: caption, file: item.file }
+          : { kind: 'document', body: caption, documentId: item.id, name: item.name, size: item.size };
+      }),
+    ];
+  };
+
   const submit = (message: PromptInputMessage) => {
     const next = then.current;
     then.current = null;
-    // Com arquivos anexados, quem envia é a tela por cima.
-    if (!canSend || attached) return false;
-    const body = message.text.trim();
-    const sent = send(
-      qc,
-      id,
-      {
-        kind: 'text',
-        body,
-        mentions: mentions.of(body),
-        ...(withFile && { quickReplyId: withFile.id, attachmentName: withFile.attachment?.name }),
-      },
-      replyTo && quoteOf(replyTo),
+    if (!canSend) return false;
+    const sent = contentsOf(message.text.trim()).map((content, n) =>
+      send(qc, id, content, n === 0 && replyTo ? quoteOf(replyTo) : null),
     );
     // Só depois de sair: o envio reabre a conversa, e a que falhou não pode ficar escondida.
-    if (next) void sent.then((ok) => ok && onSentThen?.(next));
+    if (next) void Promise.all(sent).then((all) => all.every(Boolean) && onSentThen?.(next));
     setWithFile(null);
+    setDocuments([]);
     quick.hide();
     mentions.hide();
     setDraft(id, '');
+    setDraftFiles(id, null);
     onReplyDone();
   };
 
-  /** Um arquivo por mensagem, como no aplicativo, cada um com a legenda dele; a resposta cita na primeira. */
-  const sendItems = () => {
-    items.forEach((item, n) => {
-      const body = captionOf(item.id).trim();
-      const quoted = n === 0 && replyTo ? quoteOf(replyTo) : null;
-      if (item.file) void send(qc, id, { kind: 'file', body, file: item.file }, quoted);
-      else
-        void send(
-          qc,
-          id,
-          { kind: 'document', body, documentId: item.id, name: item.name, size: item.size },
-          quoted,
-        );
-    });
-    clearItems();
-    // O texto da caixa foi como legenda; o de uma resposta rápida com anexo continua esperando o envio dela.
-    if (!withFile) {
-      setText('');
-      setDraft(id, '');
-    }
-    onReplyDone();
-    focus();
-  };
-  const clearItems = () => {
-    attachments.clear();
-    setDocuments([]);
-    setCaptions({});
-  };
   const removeItem = (itemId: string) => {
-    if (documents.some((d) => d.id === itemId)) setDocuments(documents.filter((d) => d.id !== itemId));
+    if (itemId === withFile?.id) setWithFile(null);
+    else if (documents.some((d) => d.id === itemId)) setDocuments(documents.filter((d) => d.id !== itemId));
     else attachments.remove(itemId);
-    if (attached === 1) {
-      setCaptions({});
-      focus();
-    }
-  };
-  const discardItems = async () => {
-    const agreed = await confirm({
-      title: 'Descartar os arquivos?',
-      message: 'Os arquivos e as legendas não serão enviados. O texto que estava na caixa continua lá.',
-      confirmLabel: 'Descartar',
-      danger: true,
-    });
-    if (!agreed) return;
-    clearItems();
     focus();
   };
   /** Abre a escolha de arquivos só com o tipo pedido. */
@@ -413,14 +394,6 @@ function Box({
     },
     { key: 'audio', label: 'Áudio', icon: <Glyph name="sound" />, disabled: full, run: pick('audio/*') },
   ];
-  /** As mesmas opções no + da tela de envio. */
-  const addOptions: MenuItem[] = adders.map(({ label, icon, locked, disabled, run }) => ({
-    label,
-    icon,
-    locked,
-    disabled,
-    onClick: run,
-  }));
   const actions: Inserter[] = [
     { key: 'replies', label: 'Resposta rápida', icon: <Glyph name="bookmark" />, run: quick.open },
     {
@@ -497,9 +470,6 @@ function Box({
     return false;
   };
 
-  /** Por cima da conversa inteira. */
-  const cover = (node: ReactNode) => (stage ? createPortal(node, stage) : node);
-
   if (recorder.state !== 'idle')
     return (
       <div role="group" aria-label="Mensagem de voz" className="wa-voice">
@@ -554,6 +524,25 @@ function Box({
       </div>
     );
 
+  const cards = (
+    <AttachedFiles
+      items={[
+        ...(withFile?.attachment
+          ? [
+              {
+                id: withFile.id,
+                name: withFile.attachment.name,
+                size: withFile.attachment.size,
+                type: withFile.attachment.mime,
+              },
+            ]
+          : []),
+        ...items,
+      ]}
+      onRemove={removeItem}
+    />
+  );
+
   return (
     <div
       ref={root}
@@ -565,33 +554,29 @@ function Box({
         setSelected(null);
       }}
     >
+      {tray ? createPortal(cards, tray) : tray === undefined && cards}
       {quick.list}
       {mentions.list}
       <PromptInput multiple onSubmit={submit} className="captain-composer">
-        {(withFile || replyTo) && (
+        {replyTo && (
           <PromptInputHeader
             data-composer-area="header"
             className="flex-col items-stretch gap-1.5 px-1.5 pt-1.5 pb-0"
           >
-            {replyTo && (
-              <div role="group" aria-label="Respondendo" className="wa-replying">
-                <span className="wa-quote">
-                  <Quote quoted={quoteOf(replyTo)} contactName={conversation.name} />
-                </span>
-                <IconButton
-                  label="Cancelar resposta"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="no-fill wa-mini-button mx-2 self-center"
-                  onClick={onReplyDone}
-                >
-                  <Icon name="times" />
-                </IconButton>
-              </div>
-            )}
-            {withFile?.attachment && (
-              <Attached name={withFile.attachment.name} onRemove={() => setWithFile(null)} />
-            )}
+            <div role="group" aria-label="Respondendo" className="wa-replying">
+              <span className="wa-quote">
+                <Quote quoted={quoteOf(replyTo)} contactName={conversation.name} />
+              </span>
+              <IconButton
+                label="Cancelar resposta"
+                variant="ghost"
+                size="icon-xs"
+                className="no-fill wa-mini-button mx-2 self-center"
+                onClick={onReplyDone}
+              >
+                <Icon name="times" />
+              </IconButton>
+            </div>
           </PromptInputHeader>
         )}
         <PromptInputBody>
@@ -635,12 +620,12 @@ function Box({
           <Inserters box="reply" pinned={PINNED} add={adders} more={actions} />
         </PromptInputTools>
         <div data-composer-area="submit" className="flex items-center gap-1">
-          {/* A voz vai sozinha: com texto na caixa, o microfone espera. */}
+          {/* A voz vai sozinha: com texto ou anexo na caixa, o microfone espera. */}
           <IconButton
             label="Gravar mensagem de voz"
             size="icon-xs"
             className="no-fill wa-mini-button"
-            disabled={!!text.trim() || !!withFile}
+            disabled={!!text.trim() || !!withFile || attached > 0}
             onClick={() => {
               setEmoji(false);
               void recorder.start();
@@ -690,7 +675,7 @@ function Box({
           onBlock={(kind) => edit(toggleBlock(text, selected.start, selected.end, kind))}
         />
       )}
-      {problem && !attached && (
+      {problem && (
         <p role="status" className="m-0 px-1 pt-1.5 text-xs text-destructive">
           {problem}
         </p>
@@ -714,27 +699,13 @@ function Box({
         refuse={refuseDocument}
         onPick={addDocuments}
       />
-      {attached > 0 &&
-        cover(
-          <SendStage
-            conversationId={id}
-            onManageReplies={onManageReplies}
-            items={items}
-            captionOf={captionOf}
-            onCaption={(itemId, value) => setCaptions((all) => ({ ...all, [itemId]: value }))}
-            problemOf={(itemId) => problemOf(captionOf(itemId), MAX_CAPTION)}
-            addItems={addOptions}
-            onFiles={attachments.add}
-            onRemove={removeItem}
-            onClose={() => void discardItems()}
-            onSend={sendItems}
-          />,
-        )}
       {dragging &&
-        cover(
+        stage &&
+        createPortal(
           <div className="wa-drop">
             <p>Solte os arquivos aqui</p>
           </div>,
+          stage,
         )}
     </div>
   );

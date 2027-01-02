@@ -89,9 +89,9 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Visualizador** (`MediaViewer.tsx`): foto, vídeo, PDF e Word abrem na tela inteira, com responder, encaminhar, ir para a mensagem e baixar. As setas passam pelas fotos e vídeos já carregados na conversa. O que não tem prévia é baixado. O PDF de até 5 MB mostra o alto da primeira página no balão.
 
-**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o campo em cima e, embaixo, o + ("Adicionar") com os anexos, os botões que a pessoa fixou e o "…" ("Mais ações") com os comandos (Ctrl+K) e o resto (`Inserters.tsx`; o alfinete fixa e tira, e a escolha fica no navegador), o microfone e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
+**Caixa de texto** (`Composer.tsx`, `.wa-foot` em `whatsapp.css`): o campo em cima e, embaixo, o + ("Adicionar") com os anexos, os botões que a pessoa fixou e o "…" ("Mais ações") com os comandos (Ctrl+K) e o resto (`Inserters.tsx`; o alfinete fixa e tira, e a escolha fica no navegador), a mensagem de voz e o enviar, com as opções de enviar e fechar e de enviar e adiar. Essas duas só agem depois de a mensagem sair. O cartão em volta troca entre a resposta e a nota interna sem perder o que foi escrito em cada uma.
 
-**Enviar arquivos** (`SendStage.tsx`): anexar, colar ou arrastar para qualquer ponto da conversa abre a tela que a cobre abaixo do cabeçalho. Cada arquivo sai em uma mensagem, com a própria legenda; o texto que estava na caixa vira a do primeiro. Descartar pede confirmação e mantém esse texto.
+**Enviar arquivos** (`AttachedFiles.tsx`): o que se anexa, cola ou arrasta para qualquer ponto da conversa espera o envio em cartões acima da caixa, um por arquivo, e continua lá ao trocar de conversa. Cada arquivo sai em uma mensagem. Com um só, o texto da caixa é a legenda; com mais de um, com áudio, com alguém marcado ou acima de 1.024 caracteres, o texto sai antes, em mensagem própria. O anexo de uma resposta rápida vai com o texto dela, antes dos demais.
 
 ## Menu da conversa
 
@@ -127,7 +127,7 @@ Web Push próprio, sem serviço de terceiros além do servidor de cada navegador
 
 São os `MessageTemplate` do tipo `QUICK`, os mesmos de Configurações › Respostas rápidas, com `shortcut` (único no escritório, sem diferenciar maiúsculas) e `attachment`. Quem atende algum número cria, e edita as próprias; administradores, todas. A tela e os aplicativos que não mandam o atalho não o apagam.
 
-A `/` abre a lista no começo da mensagem ou depois de um espaço. A prévia de cada resposta já aparece formatada (`FormattedLine`). O texto entra na caixa já preenchido; variável sem dado segura o envio. Vale também na legenda dos arquivos (`useSlashReplies.tsx`, comum às duas), só com o texto da resposta, sem o anexo dela.
+A `/` abre a lista no começo da mensagem ou depois de um espaço. A prévia de cada resposta já aparece formatada (`FormattedLine`). O texto entra na caixa já preenchido; variável sem dado segura o envio. O código fica em `useSlashReplies.tsx`.
 
 ## De outras telas para a conversa
 

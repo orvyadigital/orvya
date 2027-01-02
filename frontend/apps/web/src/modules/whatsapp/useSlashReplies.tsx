@@ -11,23 +11,17 @@ import { findSlash, matchReplies, type Slash } from './quickTrigger';
 export type OpenReplies = (open: { create?: string; edit?: QuickReply } | null) => void;
 
 /**
- * Respostas rápidas pela "/", na caixa da conversa e na legenda dos arquivos: a lista (`list`) abre sobre o campo, as setas
+ * Respostas rápidas pela "/", na caixa da conversa: a lista (`list`) abre sobre o campo, as setas
  * escolhem, e o texto entra com os dados do cliente e do processo. Quem envia é a pessoa.
  */
 export function useSlashReplies({
   conversationId,
   input,
-  scope,
-  textOnly = false,
   onInserted,
   onManage,
 }: {
   conversationId: string;
   input: RefObject<MarkedInputHandle | null>;
-  /** O que o campo edita (o arquivo da legenda): ao mudar, a lista fecha e o texto a caminho não entra. */
-  scope?: string;
-  /** Sem as respostas que são só um anexo. */
-  textOnly?: boolean;
   onInserted?: (reply: QuickReply) => void;
   onManage: OpenReplies;
 }) {
@@ -39,17 +33,9 @@ export function useSlashReplies({
   const dismissed = useRef<number | null>(null);
   const [slash, setSlash] = useState<Slash | null>(null);
   const [active, setActive] = useState(0);
-  const latestScope = useRef(scope);
-  latestScope.current = scope;
 
-  const usable = (replies.data ?? []).filter((r) => !textOnly || !!r.body);
-  const options = slash ? matchReplies(usable, slash.query) : [];
+  const options = slash ? matchReplies(replies.data ?? [], slash.query) : [];
   const activeIndex = Math.min(active, Math.max(0, options.length - 1));
-
-  useEffect(() => {
-    dismissed.current = null;
-    setSlash(null);
-  }, [scope]);
 
   useEffect(() => {
     if (slash) document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: 'nearest' });
@@ -72,7 +58,7 @@ export function useSlashReplies({
   };
 
   const insert = useMutation({
-    mutationFn: async ({ reply }: { reply: QuickReply; at: Slash; before: string; scope?: string }) =>
+    mutationFn: async ({ reply }: { reply: QuickReply; at: Slash; before: string }) =>
       /\{\{/.test(reply.body)
         ? (
             await api.post<{ body: string }>(`/whatsapp/conversations/${conversationId}/fill`, {
@@ -80,9 +66,9 @@ export function useSlashReplies({
             })
           ).body
         : reply.body,
-    onSuccess: (body, { reply, at, before, scope: from }) => {
-      // O texto, ou o arquivo, mudou enquanto os dados chegavam: não escreve por cima do que a pessoa digitou.
-      if (latestScope.current !== from || (input.current && input.current.value !== before)) return;
+    onSuccess: (body, { reply, at, before }) => {
+      // O texto mudou enquanto os dados chegavam: não escreve por cima do que a pessoa digitou.
+      if (input.current && input.current.value !== before) return;
       const gap = missingVariables(body)[0];
       const start = at.start + (gap ? body.indexOf(gap) : body.length);
       input.current?.replaceRange(at.start, at.end, body, [start, start + (gap?.length ?? 0)]);
@@ -93,7 +79,7 @@ export function useSlashReplies({
   });
   const choose = (reply: QuickReply | undefined) => {
     if (!reply || !slash || insert.isPending) return;
-    insert.mutate({ reply, at: slash, before: input.current?.value ?? '', scope });
+    insert.mutate({ reply, at: slash, before: input.current?.value ?? '' });
     setSlash(null);
   };
 

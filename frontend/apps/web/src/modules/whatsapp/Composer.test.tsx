@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
 import type { ConversationDetail, QuickReply } from './api';
 import { Composer } from './Composer';
-import { fillDraft, setDraft } from './drafts';
+import { fillDraft, setDraft, setDraftFiles } from './drafts';
 import { FormattedLine } from './FormattedText';
 
 const conversation: ConversationDetail = {
@@ -59,6 +59,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   setDraft('conv1', '');
+  setDraftFiles('conv1', null);
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
 });
@@ -205,64 +206,70 @@ const withUrls = () => {
   URL.revokeObjectURL = vi.fn();
 };
 
-it('os arquivos abrem a tela de envio, e cada um sai com a própria legenda', async () => {
+const bodies = (upload: ReturnType<typeof uploads>) =>
+  upload.mock.calls.map(([, form]) => (form as FormData).get('body'));
+
+it('um arquivo só leva o texto da caixa como legenda', async () => {
   withUrls();
   const upload = uploads();
-  const { box, type, value } = await setup();
+  const { box, type, value, sent } = await setup();
+  drop(box, PNG('frente.png'));
+  // O cartão traz o nome sem a extensão, o tamanho e o tipo.
+  const cards = await screen.findByRole('list', { name: 'Arquivos anexados' });
+  expect(within(cards).getByRole('listitem').textContent).toBe('frente1 KB · PNG');
+  expect(screen.getByRole('button', { name: 'Gravar mensagem de voz' }).hasAttribute('disabled')).toBe(true);
   type('Segue a frente');
-  drop(box, PNG('frente.png'), PNG('verso.png'));
-  const stage = await screen.findByRole('dialog', { name: 'Enviar arquivos' });
-  // O que estava na caixa vira a legenda do primeiro; o segundo começa vazio.
-  const caption = () => within(stage).getByRole('textbox', { name: 'Legenda' });
-  expect(caption().textContent).toBe('Segue a frente');
-  fireEvent.click(within(stage).getByRole('button', { name: 'verso.png' }));
-  await waitFor(() => expect(caption().textContent).toBe(''));
-  fireEvent.paste(caption(), { clipboardData: { getData: () => 'E o verso' } });
-  fireEvent.click(within(stage).getByRole('button', { name: 'Enviar 2 arquivos' }));
-  await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
-  expect(upload.mock.calls.map(([, form]) => (form as FormData).get('body'))).toEqual([
-    'Segue a frente',
-    'E o verso',
-  ]);
-  expect(screen.queryByRole('dialog', { name: 'Enviar arquivos' })).toBeNull();
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  expect(bodies(upload)).toEqual(['Segue a frente']);
+  expect(sent()).toHaveLength(0);
+  expect(screen.queryByRole('list', { name: 'Arquivos anexados' })).toBeNull();
   await waitFor(() => expect(value()).toBe(''));
 });
 
-it('na legenda dos arquivos, a barra abre as respostas rápidas e só o texto entra', async () => {
+it('com mais de um arquivo, o texto sai antes, numa mensagem só dele', async () => {
   withUrls();
-  const attachment = { name: 'contrato.pdf', mime: 'application/pdf', type: 'document', size: 10 };
-  vi.mocked(api.get).mockResolvedValue([...REPLIES, { ...reply('r4', 'contrato', ''), attachment }] as never);
   const upload = uploads();
-  const { box, value } = await setup();
-  drop(box, PNG('foto.png'));
-  const stage = await screen.findByRole('dialog', { name: 'Enviar arquivos' });
-  const caption = within(stage).getByRole('textbox', { name: 'Legenda' });
-  fireEvent.paste(caption, {
-    clipboardData: { getData: (kind: string) => (kind === 'text/html' ? '' : '/') },
-  });
-  // A resposta que é só um anexo não aparece.
-  expect(await within(stage).findAllByRole('option')).toHaveLength(3);
-  fireEvent.keyDown(caption, { key: 'Enter' });
-  await waitFor(() => expect(caption.textContent).toBe('Bom dia, Ana!'));
-  expect(within(stage).queryByRole('option')).toBeNull();
-  expect(upload).not.toHaveBeenCalled();
-  expect(value()).toBe('');
+  const { box, type, sent } = await setup();
+  type('Seguem os dois lados');
+  drop(box, PNG('frente.png'), PNG('verso.png'));
+  await screen.findByRole('button', { name: 'Tirar verso.png' });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+  expect(bodies(upload)).toEqual([null, null]);
+  expect(sent()).toHaveLength(1);
+  expect(sent()[0][1]).toMatchObject({ body: 'Seguem os dois lados' });
 });
 
-it('descartar os arquivos pede confirmação e mantém o texto da caixa', async () => {
+it('o arquivo sai sem texto, e tirar o único anexo mantém o que estava escrito', async () => {
   withUrls();
   const upload = uploads();
   const { box, type, value } = await setup();
-  type('Veja só');
+  const submit = () => screen.getByRole('button', { name: 'Enviar' });
   drop(box, PNG('foto.png'));
-  fireEvent.click(await screen.findByRole('button', { name: 'Descartar arquivos' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }));
-  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Enviar arquivos' })).toBeNull());
+  await waitFor(() => expect(submit().hasAttribute('disabled')).toBe(false));
+  type('Veja só');
+  fireEvent.click(screen.getByRole('button', { name: 'Tirar foto.png' }));
+  expect(screen.queryByRole('list', { name: 'Arquivos anexados' })).toBeNull();
   expect(value()).toBe('Veja só');
-  expect(upload).not.toHaveBeenCalled();
+  type('');
+  drop(box, PNG('foto.png'));
+  await screen.findByRole('button', { name: 'Tirar foto.png' });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
 });
 
-it('arquivos soltos em qualquer ponto da conversa entram na tela de envio', async () => {
+it('trocar de conversa e voltar mantém os anexos', async () => {
+  withUrls();
+  const { box } = await setup();
+  drop(box, PNG('foto.png'));
+  await screen.findByRole('button', { name: 'Tirar foto.png' });
+  cleanup();
+  await setup();
+  expect(screen.getByRole('button', { name: 'Tirar foto.png' })).toBeTruthy();
+});
+
+it('arquivos soltos em qualquer ponto da conversa entram como anexos', async () => {
   withUrls();
   const stage = document.createElement('div');
   document.body.append(stage);
@@ -270,13 +277,13 @@ it('arquivos soltos em qualquer ponto da conversa entram na tela de envio', asyn
   fireEvent.dragOver(stage, { dataTransfer: { types: ['Files'] } });
   expect(within(stage).getByText('Solte os arquivos aqui')).toBeTruthy();
   fireEvent.drop(stage, { dataTransfer: { files: [PNG('foto.png')], types: ['Files'] } });
-  expect(await within(stage).findByRole('dialog', { name: 'Enviar arquivos' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Tirar foto.png' })).toBeTruthy();
   expect(within(stage).queryByText('Solte os arquivos aqui')).toBeNull();
   cleanup();
   stage.remove();
 });
 
-it('a resposta rápida com anexo espera, com o texto dela, o envio dos arquivos da pessoa', async () => {
+it('a resposta rápida com anexo sai com o texto dela, antes dos arquivos da pessoa', async () => {
   withUrls();
   const attachment = { name: 'contrato.pdf', mime: 'application/pdf', type: 'document', size: 10 };
   vi.mocked(api.get).mockResolvedValue([
@@ -289,13 +296,12 @@ it('a resposta rápida com anexo espera, com o texto dela, o envio dos arquivos 
   fireEvent.keyDown(box, { key: 'Enter' });
   await waitFor(() => expect(value()).toBe('Segue o contrato.'));
   drop(box, PNG('rg.png'));
-  const stage = await screen.findByRole('dialog', { name: 'Enviar arquivos' });
-  fireEvent.click(within(stage).getByRole('button', { name: 'Enviar' }));
-  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
-  expect((upload.mock.calls[0][1] as FormData).get('body')).toBeNull();
-  expect(value()).toBe('Segue o contrato.');
+  await screen.findByRole('button', { name: 'Tirar rg.png' });
+  expect(screen.getByRole('button', { name: 'Tirar contrato.pdf' })).toBeTruthy();
   fireEvent.keyDown(box, { key: 'Enter' });
-  await waitFor(() => expect(sent()).toHaveLength(1));
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  expect(bodies(upload)).toEqual([null]);
+  expect(sent()).toHaveLength(1);
   expect(sent()[0][1]).toMatchObject({ body: 'Segue o contrato.', quickReplyId: 'r4' });
 });
 
@@ -377,7 +383,7 @@ it('anexa um documento do Orvya pelo Adicionar e manda o texto junto, sem passar
           ],
         }
       : REPLIES) as never);
-  const { type, post, sent } = await setup();
+  const { box, type, post, sent } = await setup();
   type('Segue a procuração');
   openMenu('Adicionar');
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Documento do Orvya' }));
@@ -387,9 +393,7 @@ it('anexa um documento do Orvya pelo Adicionar e manda o texto junto, sem passar
   fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Procuração' }));
   fireEvent.click(screen.getByRole('button', { name: 'Escolher' }));
   await screen.findByRole('button', { name: 'Tirar Procuração.pdf' });
-  const caption = screen.getByRole('textbox', { name: 'Legenda' });
-  expect(caption.textContent).toBe('Segue a procuração');
-  fireEvent.keyDown(caption, { key: 'Enter' });
+  fireEvent.keyDown(box, { key: 'Enter' });
   await waitFor(() =>
     expect(post).toHaveBeenCalledWith(
       '/whatsapp/conversations/conv1/document',

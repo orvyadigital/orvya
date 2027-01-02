@@ -107,6 +107,8 @@ const toAttachment = (file: File): PromptInputFile => ({
 
 export type PromptInputProviderProps = PropsWithChildren<{
   initialInput?: string;
+  /** Arquivos que já estavam na caixa (rascunho); não passam de novo pela conferência. */
+  initialFiles?: File[];
   /** Confere os arquivos antes de entrarem; sem ele, entram todos. */
   filterFiles?: PromptInputFileFilter;
 }>;
@@ -114,6 +116,7 @@ export type PromptInputProviderProps = PropsWithChildren<{
 /** Guarda o texto e os anexos da caixa: todo PromptInput fica dentro de um. */
 export function PromptInputProvider({
   initialInput: initialTextInput = '',
+  initialFiles,
   filterFiles,
   children,
 }: PromptInputProviderProps) {
@@ -122,7 +125,9 @@ export function PromptInputProvider({
   const clearInput = useCallback(() => setTextInput(''), []);
 
   // ----- attachments state
-  const [attachmentFiles, setAttachmentFiles] = useState<PromptInputFile[]>([]);
+  const [attachmentFiles, setAttachmentFiles] = useState<PromptInputFile[]>(() =>
+    (initialFiles ?? []).map(toAttachment),
+  );
   const openRef = useRef<() => void>(() => {});
 
   // Keep a ref to attachments for cleanup on unmount (avoids stale closure)

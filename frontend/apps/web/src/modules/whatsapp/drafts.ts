@@ -1,4 +1,6 @@
+import type { OrvyaDocumentRef } from '@/components/OrvyaDocumentPicker';
 import { sessionContext } from '@/lib/sessionContext';
+import type { QuickReply } from './api';
 
 /**
  * Rascunho de cada conversa enquanto a aba está aberta: trocar de conversa não perde o que estava escrito. A sessão entra
@@ -12,6 +14,22 @@ export const getDraft = (conversationId: string) => drafts.get(scope(conversatio
 export function setDraft(conversationId: string, text: string) {
   if (text) drafts.set(scope(conversationId), text);
   else drafts.delete(scope(conversationId));
+}
+
+/** O que estava anexado na caixa: arquivos do computador, documentos do Orvya e a resposta rápida com anexo. */
+export interface DraftFiles {
+  files: File[];
+  documents: OrvyaDocumentRef[];
+  withFile: QuickReply | null;
+}
+const attached = new Map<string, DraftFiles>();
+
+export const getDraftFiles = (conversationId: string) => attached.get(scope(conversationId));
+
+export function setDraftFiles(conversationId: string, draft: DraftFiles | null) {
+  if (draft && (draft.files.length || draft.documents.length || draft.withFile))
+    attached.set(scope(conversationId), draft);
+  else attached.delete(scope(conversationId));
 }
 
 const boxes = new Map<string, (text: string) => void>();
