@@ -315,6 +315,8 @@ export function MultiAutocomplete({
         load={async (q) => (await load(q)).filter((o) => !values.some((v) => v.id === o.id))}
         onChange={(o) => o && onChange([...values, o])}
       />
+      {/* As escolhas num campo do formulário: é por ele que o FormModal percebe que a lista mudou. */}
+      <input type="hidden" value={values.map((v) => v.id).join()} />
       {values.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
           {values.map((v) => (

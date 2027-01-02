@@ -10,7 +10,15 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConfirmDialog, FeedbackProvider, FormModal, Modal, ModalActions } from '@orvya/ui';
+import {
+  ConfirmDialog,
+  FeedbackProvider,
+  FormModal,
+  Modal,
+  ModalActions,
+  MultiAutocomplete,
+  type AcOption,
+} from '@orvya/ui';
 
 /*
  * Gaveta (`Modal` com `placement="drawer"`) e formulário em modal ou gaveta (`FormModal`) de @orvya/ui, os únicos do
@@ -21,11 +29,6 @@ afterEach(cleanup);
 
 /** A linha de base do formulário é confirmada no quadro seguinte à abertura (depois que os campos montam). */
 const nextFrame = () => act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-/** As mudanças do formulário são comparadas numa microtarefa. */
-const flush = () =>
-  act(async () => {
-    await Promise.resolve();
-  });
 
 function Details({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState(false);
@@ -132,6 +135,22 @@ function Form({
   );
 }
 
+/** As escolhas saem por um botão, como no calendário e nas linhas de uma lista: nenhum campo recebe digitação. */
+function Offices({ note = '', onClose }: { note?: string; onClose: () => void }) {
+  const [offices, setOffices] = useState<AcOption[]>([{ id: 'e1', label: 'Silva Advocacia' }]);
+  return (
+    <FormModal open onClose={onClose} title="Quem pode usar" onConfirm={vi.fn()}>
+      <input aria-label="Observação" value={note} readOnly />
+      <MultiAutocomplete
+        aria-label="Escritórios"
+        values={offices}
+        onChange={setOffices}
+        load={async () => []}
+      />
+    </FormModal>
+  );
+}
+
 describe('formulário em modal ou gaveta', () => {
   it('fecha sem perguntar quando nada foi digitado', async () => {
     const onClose = vi.fn();
@@ -155,7 +174,6 @@ describe('formulário em modal ou gaveta', () => {
     );
     await nextFrame();
     fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Silva Advocacia' } });
-    await flush();
     fireEvent.keyDown(document, { key: 'Escape' });
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Descartar alterações?' })).getByRole('button', {
@@ -174,6 +192,38 @@ describe('formulário em modal ou gaveta', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
+  it('pede confirmação também pelo que mudou sem digitação', async () => {
+    const onClose = vi.fn();
+    render(
+      <FeedbackProvider>
+        <Offices onClose={onClose} />
+      </FeedbackProvider>,
+    );
+    await nextFrame();
+    fireEvent.click(screen.getByRole('button', { name: 'Remover Silva Advocacia' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await screen.findByRole('dialog', { name: 'Descartar alterações?' });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('o que a própria tela preenche depois de abrir não conta como alteração', async () => {
+    const onClose = vi.fn();
+    const view = (note?: string) => (
+      <FeedbackProvider>
+        <Offices note={note} onClose={onClose} />
+      </FeedbackProvider>
+    );
+    const { rerender } = render(view());
+    await nextFrame();
+    rerender(view('Trazida do servidor'));
+    const field = screen.getByRole('textbox', { name: 'Observação' });
+    fireEvent.pointerDown(field);
+    fireEvent.click(field);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull();
+  });
+
   it('o que uma etapa salvou sem fechar (baselineKey) deixa de contar como alteração a descartar', async () => {
     const onClose = vi.fn();
     const view = render(
@@ -183,7 +233,6 @@ describe('formulário em modal ou gaveta', () => {
     );
     await nextFrame();
     fireEvent.change(screen.getByRole('textbox', { name: 'Nome' }), { target: { value: 'Silva Advocacia' } });
-    await flush();
     view.rerender(
       <FeedbackProvider>
         <Form baselineKey="salvo" onSubmit={vi.fn()} onClose={onClose} />

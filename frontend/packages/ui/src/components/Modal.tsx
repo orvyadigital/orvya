@@ -1,4 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import { useDraftGuard } from './drafts';
 import { Button as ActionButton } from './Button';
 import { closeButtonClass, cn } from '@orvya/ui/lib/utils';
@@ -405,8 +413,8 @@ export interface FormModalProps {
 
 /**
  * Modal ou gaveta com formulário: "Cancelar" e o botão principal no rodapé fecham ou enviam o formulário do corpo
- * (Enter também envia). Pede confirmação antes de descartar o que foi digitado e não fecha enquanto salva. É o mesmo
- * componente nas confirmações com campos e nos cadastros do aplicativo e do Super Admin.
+ * (Enter também envia). Pede confirmação antes de descartar o que foi digitado ou escolhido e não fecha enquanto salva.
+ * É o mesmo componente nas confirmações com campos e nos cadastros do aplicativo e do Super Admin.
  */
 export function FormModal({
   open,
@@ -430,18 +438,15 @@ export function FormModal({
   const form = useRef<HTMLFormElement>(null);
   const baseline = useRef('');
   const [dirty, setDirty] = useState(false);
+  const [actions, setActions] = useState(0);
+  // Sem `id` nem `type`: o campo de busca perde o id com a lista aberta, e mostrar a senha troca o tipo dela.
   const signature = () =>
     JSON.stringify(
       Array.from(
         form.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
           'input, select, textarea',
         ) ?? [],
-      ).map((field) => [
-        field.name || field.id,
-        field.type,
-        field.value,
-        'checked' in field ? field.checked : undefined,
-      ]),
+      ).map((field) => [field.name, field.value, 'checked' in field ? field.checked : undefined]),
     );
   // A linha de base é tirada quando o formulário monta (a cada abertura, ou quando `baselineKey` muda) e confirmada no
   // quadro seguinte, depois que campos com valor inicial assíncrono (máscaras, seletores) se acomodam.
@@ -455,8 +460,18 @@ export function FormModal({
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, baselineKey]);
+  // O dia do calendário, a opção da busca e a linha removida mudam os campos sem evento de digitação: a comparação vem
+  // depois de cada clique, tecla ou mudança.
+  const acted = () => setActions((count) => count + 1);
+  useEffect(() => {
+    if (open && actions) setDirty(signature() !== baseline.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [actions]);
+  /** Antes da ação, enquanto nada mudou: o que a própria tela preencheu depois de abrir não conta como alteração. */
+  const settle = () => {
+    if (!dirty) baseline.current = signature();
+  };
   const guard = useDraftGuard(open && dirty, !!loading);
-  const changed = () => queueMicrotask(() => setDirty(signature() !== baseline.current));
   const requestClose = () => {
     if (!loading) void guard.close(onClose);
   };
@@ -489,8 +504,14 @@ export function FormModal({
         noValidate
         data-form-modal=""
         className="flex flex-col gap-4"
-        onChangeCapture={changed}
-        onInputCapture={changed}
+        onPointerDownCapture={settle}
+        onKeyDownCapture={() => {
+          settle();
+          acted();
+        }}
+        onClickCapture={acted}
+        onChangeCapture={acted}
+        onInputCapture={acted}
         onSubmit={(event) => {
           event.preventDefault();
           if (loading || disabled) return;
