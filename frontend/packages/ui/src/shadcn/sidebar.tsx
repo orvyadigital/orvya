@@ -16,6 +16,8 @@ const SIDEBAR_WIDTH_MOBILE = '18rem';
 // Menu recuado: 72 px (token --size-sidebar-w-collapsed), com alvos de 48 × 36 px e 12 px de respiro em cada lado.
 const SIDEBAR_WIDTH_ICON = 'var(--size-sidebar-w-collapsed, 4.5rem)';
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
+/** Onde a pessoa escreve, o atalho é do campo (nos editores, o negrito). */
+const TEXT_FIELDS = 'input, textarea, select, [contenteditable="true"]';
 
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
@@ -83,6 +85,8 @@ function SidebarProvider({
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
+        const target = event.target instanceof Element ? event.target : null;
+        if (event.defaultPrevented || target?.closest(TEXT_FIELDS)) return;
         event.preventDefault();
         toggleSidebar();
       }

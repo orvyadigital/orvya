@@ -80,6 +80,27 @@ it('no computador, recolhe aos ícones, mantém a escolha ao navegar e a lembra 
   expect(collapsed()).toBe(false);
 });
 
+it('Ctrl+B recolhe o menu, menos onde a pessoa escreve ou a tela já usa o atalho', () => {
+  screenWidth(1280);
+  render(
+    <>
+      {shell()}
+      <textarea aria-label="Anotação" />
+      <div contentEditable suppressContentEditableWarning>
+        <p>Trecho do documento</p>
+      </div>
+      <button onKeyDown={(event) => event.preventDefault()}>Outro uso</button>
+    </>,
+  );
+  const shortcut = (target: Element) => fireEvent.keyDown(target, { key: 'b', ctrlKey: true });
+  shortcut(screen.getByRole('textbox', { name: 'Anotação' }));
+  shortcut(screen.getByText('Trecho do documento'));
+  shortcut(screen.getByRole('button', { name: 'Outro uso' }));
+  expect(collapsed()).toBe(false);
+  shortcut(document.body);
+  expect(collapsed()).toBe(true);
+});
+
 it('sem escolha guardada, abre recolhido abaixo de 1024 px', () => {
   screenWidth(900);
   render(shell());

@@ -81,8 +81,9 @@ formulário genérico.
 Desde 31/12/2026 o console admin usa o preset do estilo Rhea, letra Inter. O app dos escritórios usa o mesmo desenho desde 01/01/2027, com as
 cores dele ([abaixo](#o-mesmo-desenho-no-app-dos-escritórios)). O
 menu segue o bloco `sidebar-08`: direto no fundo cinza, com o conteúdo num painel arredondado, submenus que abrem e fecham, recolhido aos
-ícones pelo botão do topo ou Ctrl+B e, abaixo de 768 px, numa gaveta. O portal do cliente, as telas públicas e as de acesso não mudam: os
-componentes de `packages/ui` são os mesmos para todos, e o preset fica preso ao `data-shell` do `<html>`, que só o app e o console têm.
+ícones pelo botão do topo ou Ctrl+B (num campo de texto, o atalho é dele) e, abaixo de 768 px, numa gaveta. O portal do cliente, as telas
+públicas e as de acesso não mudam: os componentes de `packages/ui` são os mesmos para todos, e o preset fica preso ao `data-shell` do
+`<html>`, que só o app e o console têm.
 
 | Onde | O quê |
 |---|---|
