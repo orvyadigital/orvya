@@ -191,6 +191,18 @@ class DocumentSource
         return $addresses;
     }
 
+    /** Os dois endereços são do mesmo servidor (protocolo, nome e porta): o segredo guardado para um vale para o outro. */
+    public static function sameServer(string $a, string $b): bool
+    {
+        $server = static function (string $url) {
+            $parts = parse_url($url) ?: [];
+
+            return array_map(static fn (string $key) => strtolower((string) ($parts[$key] ?? '')), ['scheme', 'host', 'port']);
+        };
+
+        return $server($a) === $server($b);
+    }
+
     /** @return list<string> */
     private static function ipv6Of(string $host): array
     {

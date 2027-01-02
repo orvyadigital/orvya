@@ -611,6 +611,28 @@ class CaptainToolsTest extends TestCase
         $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Outro', 'url' => 'https://ferramenta.teste/mais-um'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'name');
     }
 
+    public function test_endereco_em_outro_servidor_pede_o_segredo_dele(): void
+    {
+        [$t, $assistantId] = $this->office();
+        Http::fake(['*' => Http::response(['error' => 'unauthorized'], 401)]);
+        $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp', 'authType' => 'token', 'token' => 'token-do-escritorio'])->assertStatus(201)->json('id');
+        $tool = $t['client']->post("/captain/tools/assistants/$assistantId/custom", [
+            'title' => 'Consultar saldo', 'endpointUrl' => 'https://ferramenta.teste/saldo/{{ cpf }}', 'httpMethod' => 'GET', 'authType' => 'bearer', 'secret' => 'segredo-do-escritorio', 'params' => [['name' => 'cpf']],
+        ])->assertStatus(201)->json('id');
+
+        // No mesmo servidor, o segredo guardado continua valendo.
+        $t['client']->patch("/captain/tools/mcp/$server", ['url' => 'https://ferramenta.teste/novo', 'authType' => 'token'])->assertOk()->assertJsonPath('hasToken', true);
+        $t['client']->patch("/captain/tools/custom/$tool", ['endpointUrl' => 'https://ferramenta.teste/v2/{{ cpf }}', 'authType' => 'bearer'])->assertOk()->assertJsonPath('hasSecret', true);
+
+        $t['client']->patch("/captain/tools/mcp/$server", ['url' => 'https://ferramenta.teste:8443/mcp', 'authType' => 'token'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'token');
+        $t['client']->patch("/captain/tools/custom/$tool", ['endpointUrl' => 'https://outro.teste/saldo/{{ cpf }}', 'authType' => 'bearer'])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'secret');
+        Http::assertNotSent(static fn ($request) => str_contains($request->url(), ':8443'));
+
+        $t['client']->patch("/captain/tools/mcp/$server", ['url' => 'https://ferramenta.teste:8443/mcp', 'authType' => 'token', 'token' => 'token-do-outro'])->assertOk();
+        Http::assertSent(static fn ($request) => str_contains($request->url(), ':8443') && $request->hasHeader('Authorization', 'Bearer token-do-outro'));
+        $t['client']->patch("/captain/tools/custom/$tool", ['endpointUrl' => 'https://outro.teste/saldo/{{ cpf }}', 'authType' => 'bearer', 'secret' => 'segredo-do-outro'])->assertOk()->assertJsonPath('hasSecret', true);
+    }
+
     public function test_servidor_que_nao_responde_mostra_recado_sem_detalhe_tecnico(): void
     {
         [$t, $assistantId] = $this->office();

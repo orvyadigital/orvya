@@ -454,7 +454,7 @@ export default function ToolsPanel({
               error={tool.errors?.secret}
               hint={
                 tool.id
-                  ? 'Em branco: o segredo guardado continua valendo.'
+                  ? 'Em branco: o segredo guardado continua valendo, se o servidor for o mesmo.'
                   : 'Fica guardado cifrado e nunca aparece de volta.'
               }
             >
@@ -580,7 +580,11 @@ export default function ToolsPanel({
                 label="Token"
                 htmlFor="server-token"
                 error={server.errors?.token}
-                hint={server.id ? 'Em branco: o token guardado continua valendo.' : 'Fica guardado cifrado.'}
+                hint={
+                  server.id
+                    ? 'Em branco: o token guardado continua valendo, se o servidor for o mesmo.'
+                    : 'Fica guardado cifrado.'
+                }
               >
                 <PasswordInput
                   id="server-token"

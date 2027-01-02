@@ -9,6 +9,7 @@ use App\Core\Support\Crypto;
 use App\Models\CaptainMcpServer;
 use App\Models\CaptainMcpTool;
 use App\Modules\Captain\Knowledge\AssistantService;
+use App\Modules\Captain\Knowledge\DocumentSource;
 use Illuminate\Support\Carbon;
 
 /**
@@ -134,6 +135,8 @@ class McpServerService
         $token = trim((string) ($input['token'] ?? ''));
         if ($token !== '') {
             $patch['tokenEnc'] = Crypto::encrypt($token);
+        } elseif (isset($patch['url']) && ($patch['authType'] ?? $server->authType) === 'token' && $server->tokenEnc !== null && ! DocumentSource::sameServer($patch['url'], $server->url)) {
+            throw Errors::field('token', 'O endereço agora é de outro servidor: informe o token dele.');
         }
         if (isset($input['enabled'])) {
             $patch['enabled'] = $input['enabled'] !== false;

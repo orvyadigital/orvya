@@ -164,8 +164,13 @@ class CustomToolService
         $merged = [...self::view($tool), ...$patch];
         $this->assertEndpoint((string) $merged['endpointUrl'], (string) $merged['authType']);
         self::assertTemplates($merged, is_array($merged['params']) ? $merged['params'] : []);
-        if (($merged['authType'] ?? 'none') !== 'none' && $tool->authSecretEnc === null && $secret === '') {
-            throw Errors::field('secret', 'Informe o segredo de autenticação.');
+        if (($merged['authType'] ?? 'none') !== 'none' && $secret === '') {
+            if ($tool->authSecretEnc === null) {
+                throw Errors::field('secret', 'Informe o segredo de autenticação.');
+            }
+            if (! DocumentSource::sameServer((string) $merged['endpointUrl'], $tool->endpointUrl)) {
+                throw Errors::field('secret', 'O endereço agora é de outro servidor: informe o segredo dele.');
+            }
         }
         if ($patch !== []) {
             $tool->update($patch);
