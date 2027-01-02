@@ -755,7 +755,7 @@ final class OfficeRecords
 
     private static function publicationName(Publication $p): string
     {
-        return 'Publicação de '.OfficeContext::date($p->publishedAt).(Js::truthy($p->cnjNumber) ? ' · '.Validators::formatCnj((string) $p->cnjNumber) : '');
+        return 'Publicação de '.OfficeContext::publicationDay($p).(Js::truthy($p->cnjNumber) ? ' · '.Validators::formatCnj((string) $p->cnjNumber) : '');
     }
 
     // ---------------------------------------------------------------- documentos
