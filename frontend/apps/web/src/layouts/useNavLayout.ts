@@ -22,6 +22,8 @@ export function useNavLayout() {
         qc.setQueryData<Me | null>(ME_KEY, (me) =>
           me?.preferences ? { ...me, preferences: { ...me.preferences, navigation: value } } : me,
         );
+      // Uma leitura da conta já em andamento traria de volta o menu anterior; ela é refeita no fim.
+      await qc.cancelQueries({ queryKey: ME_KEY });
       // O que está salvo na conta: volta para a tela se o envio falhar.
       let stored = qc.getQueryData<Me | null>(ME_KEY)?.preferences?.navigation;
       show(navigation);
@@ -44,6 +46,7 @@ export function useNavLayout() {
         toast.error(errorMessage(error));
       } finally {
         sending = false;
+        void qc.invalidateQueries({ queryKey: ME_KEY });
       }
     },
     [qc, toast],

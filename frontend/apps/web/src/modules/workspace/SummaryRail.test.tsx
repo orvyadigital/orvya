@@ -17,6 +17,10 @@ vi.mock('@/lib/auth', () => ({
   }),
 }));
 vi.mock('@/app/quickAdd', () => ({ useQuickAdd: () => vi.fn() }));
+vi.mock('@/lib/accountPreference', () => ({
+  readPreference: () => undefined,
+  useSavePreference: () => vi.fn(),
+}));
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

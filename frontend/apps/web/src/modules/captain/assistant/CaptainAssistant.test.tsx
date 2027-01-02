@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FeedbackProvider } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { CaptainAssistantProvider, CaptainSideDock, useCaptainAssistant } from './CaptainAssistant';
 
@@ -59,10 +60,12 @@ const visit = (user: string, path = '/app/workspace') => {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[path]}>
-        <CaptainAssistantProvider>
-          <State />
-          <CaptainSideDock />
-        </CaptainAssistantProvider>
+        <FeedbackProvider>
+          <CaptainAssistantProvider>
+            <State />
+            <CaptainSideDock />
+          </CaptainAssistantProvider>
+        </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );

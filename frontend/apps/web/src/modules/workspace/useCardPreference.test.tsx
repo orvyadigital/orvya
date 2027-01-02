@@ -1,5 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { FeedbackProvider } from '@orvya/ui';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '@/lib/api';
@@ -24,7 +25,9 @@ afterEach(() => {
   localStorage.clear();
 });
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+  <QueryClientProvider client={new QueryClient()}>
+    <FeedbackProvider>{children}</FeedbackProvider>
+  </QueryClientProvider>
 );
 const open = () =>
   renderHook(() => useCardPreference('card_matters', ['open', 'closed'] as const, 'open', 'local'), {

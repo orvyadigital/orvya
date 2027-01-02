@@ -13,6 +13,10 @@ vi.mock('@/lib/auth', () => ({
   useMe: () => ({ user: { id: 'usuario' }, tenant: { id: 'escritorio' } }),
   usePerms: () => ({ can: () => true, readOnly: false, feature: () => plan.financial }),
 }));
+vi.mock('@/lib/accountPreference', () => ({
+  readPreference: () => undefined,
+  useSavePreference: () => vi.fn(),
+}));
 
 afterEach(() => {
   cleanup();
