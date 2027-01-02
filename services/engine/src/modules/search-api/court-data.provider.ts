@@ -66,10 +66,24 @@ export function djenPole(polo: string | null): CourtParty['pole'] | null {
 }
 
 /**
+ * Capa que a publicação dá ao processo. O recurso no tribunal superior (`national`) é publicado com o número da origem,
+ * a quem pertencem a vara, a classe e os andamentos: dele só se aproveita o tribunal do número, a não ser que a pessoa
+ * tenha escolhido o superior (`chosen`).
+ */
+function publishedCover(p: DjenCommunication, chosen?: string | null): Pick<CourtLawsuit, 'courtCode' | 'actionType' | 'courtBranch'> {
+  const code = courtKey(p.court);
+  const def = Object.hasOwn(PUBLIC_COURT_DEFS, code) ? PUBLIC_COURT_DEFS[code as keyof typeof PUBLIC_COURT_DEFS] : null;
+  if (!def?.national || def.jtr === p.processNumber.slice(13, 16) || code === courtKey(chosen))
+    return { courtCode: p.court || null, actionType: p.className ?? '', courtBranch: p.organ };
+  const origin = publicRouteFromCnj(p.processNumber)?.court;
+  return { courtCode: origin ? PUBLIC_COURT_DEFS[origin].acronym : null, actionType: '', courtBranch: '' };
+}
+
+/**
  * Agrega uma comunicação ao processo: as partes de todas as publicações se somam (cada intimação traz só
  * os destinatários daquele ato). Antes, só a primeira publicação de cada processo era aproveitada.
  */
-function collectCommunication(found: Map<string, CourtLawsuit>, p: DjenCommunication) {
+function collectCommunication(found: Map<string, CourtLawsuit>, p: DjenCommunication, chosen?: string | null) {
   if (!p.active || p.canceled) return;
   const parties = p.recipients.flatMap((recipient): CourtParty[] => {
     const pole = djenPole(recipient.polo);
@@ -77,23 +91,22 @@ function collectCommunication(found: Map<string, CourtLawsuit>, p: DjenCommunica
   });
   const current = found.get(p.processNumber);
   const day = /^\d{4}-\d{2}-\d{2}/.test(p.availableAt ?? '') ? p.availableAt.slice(0, 10) : null;
+  const cover = publishedCover(p, chosen);
   if (current) {
     current.parties = mergeCourtParties(current.parties, parties);
     current.title = lawsuitTitle(current.parties, p.processNumberMasked);
-    current.actionType ||= p.className ?? '';
-    current.courtBranch ||= p.organ;
-    current.courtCode ||= p.court || null;
+    current.actionType ||= cover.actionType;
+    current.courtBranch ||= cover.courtBranch;
+    current.courtCode ||= cover.courtCode;
     current.lastPublicationAt = latestDay(current.lastPublicationAt, day);
     return;
   }
   const merged = mergeCourtParties(parties);
   found.set(p.processNumber, {
     cnjNumber: p.processNumber,
-    courtCode: p.court || null,
+    ...cover,
     instance: 'FIRST',
     title: lawsuitTitle(merged, p.processNumberMasked),
-    actionType: p.className ?? '',
-    courtBranch: p.organ,
     courtForum: '',
     subject: '',
     claimValue: '',
@@ -357,8 +370,14 @@ export class RealCourtDataProvider implements CourtDataProvider {
   /**
    * Todas as publicações do processo na Comunica CNJ (DJEN), com as partes somadas. `background`: worker,
    * que espera as pausas do limitador; nas telas, a pausa vira falha e a consulta segue nas demais fontes.
+   * `courtCode`: o tribunal escolhido pela pessoa.
    */
-  private async djenByProcess(digits: string, background: boolean, assertActive?: () => Promise<void>): Promise<CourtLawsuit | null> {
+  private async djenByProcess(
+    digits: string,
+    background: boolean,
+    courtCode?: string | null,
+    assertActive?: () => Promise<void>,
+  ): Promise<CourtLawsuit | null> {
     await assertActive?.();
     if (!(await getIntegration('DJEN')).enabled) return null;
     const found = new Map<string, CourtLawsuit>();
@@ -367,7 +386,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
         { numeroProcesso: digits, dataDisponibilizacaoFim: todayKey(APP_TIMEZONE) },
         { priority: 'HIGH', waitPause: background, beforeRequest: assertActive },
         async (items) => {
-          for (const item of items) if (item.processNumber === digits) collectCommunication(found, item);
+          for (const item of items) if (item.processNumber === digits) collectCommunication(found, item, courtCode);
         },
       );
     } catch (error) {
@@ -378,7 +397,8 @@ export class RealCourtDataProvider implements CourtDataProvider {
   }
   /**
    * Complemento da Comunica, sempre nesta ordem: o tribunal do número (conta da plataforma e, se ela não
-   * concluir, a consulta pública com o 2Captcha — `queryPublicCourt`) e, só depois, o JUS.BR.
+   * concluir, a consulta pública com o 2Captcha — `queryPublicCourt`) e, só depois, o JUS.BR. `courtCode`: o
+   * tribunal escolhido pela pessoa; a sigla de uma publicação nunca muda o tribunal consultado.
    */
   private async lookupSources(digits: string, courtCode?: string | null, assertActive?: () => Promise<void>): Promise<CourtLawsuit | null> {
     await assertActive?.();
@@ -500,14 +520,14 @@ export class RealCourtDataProvider implements CourtDataProvider {
     let failure: unknown = null;
     if (djenEnabled)
       try {
-        djen = await this.djenByProcess(digits, background, options?.assertActive);
+        djen = await this.djenByProcess(digits, background, courtCode, options?.assertActive);
       } catch (error) {
         failure = error;
       }
     let complement: CourtLawsuit | null = null;
     await options?.assertActive?.();
     try {
-      complement = await this.lookupSources(digits, courtCode ?? djen?.courtCode, options?.assertActive);
+      complement = await this.lookupSources(digits, courtCode, options?.assertActive);
     } catch (error) {
       // Com a Comunica respondendo, a falta de fonte complementar não é falha da consulta.
       if (!(error instanceof AppError && error.code === 'SEARCH_NOT_CONFIGURED') || !djenEnabled) failure = error;
@@ -655,7 +675,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
         },
       },
       async (items) => {
-        for (const p of items) collectCommunication(djen, p);
+        for (const p of items) collectCommunication(djen, p, courtCode);
         await publish(items.map((p) => p.processNumber));
       },
     ).catch((error) => {
@@ -716,7 +736,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       if (djenUsable) {
         try {
           // Sem esperar pausas do limitador: pausado, o DJEN sai do complemento e a fila segue.
-          addExtra(digits, await this.djenByProcess(digits, false, options?.assertActive));
+          addExtra(digits, await this.djenByProcess(digits, false, courtCode, options?.assertActive));
         } catch (error) {
           if (isStop(error)) throw error;
           if (!(error instanceof DjenError)) throw error;
@@ -731,7 +751,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       if (courtUsable && courtUsed < COMPLEMENT_LIMIT) {
         courtUsed++;
         try {
-          addExtra(digits, await this.courtLookup(digits, view(digits)?.courtCode, options?.assertActive));
+          addExtra(digits, await this.courtLookup(digits, courtCode, options?.assertActive));
         } catch (error) {
           if (isStop(error)) throw error;
           if (error instanceof AppError && SOURCE_EXHAUSTED.has(error.code)) courtUsable = false;
@@ -789,7 +809,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
     };
   }
 
-  /** Só o conector do tribunal do número (conta da plataforma ou consulta pública), sem o JUS.BR. */
+  /** Só o conector do tribunal do número, ou do escolhido pela pessoa (`courtCode`), sem o JUS.BR. */
   private async courtLookup(digits: string, courtCode?: string | null, assertActive?: () => Promise<void>): Promise<CourtLawsuit | null> {
     await assertActive?.();
     const candidate = this.resolveCourt(digits, courtCode);
