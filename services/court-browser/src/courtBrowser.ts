@@ -74,9 +74,11 @@ async function launchBrowser(): Promise<Cdp> {
     // Sem root, o Xvfb não cria o diretório dos sockets X11 (o /tmp é um tmpfs).
     mkdirSync('/tmp/.X11-unix', { recursive: true, mode: 0o1777 });
     xvfb = spawn('Xvfb', [DISPLAY, '-screen', '0', '1366x900x24', '-nolisten', 'tcp'], { stdio: 'ignore' });
-    xvfb.on('exit', () => {
+    const closed = () => {
       xvfb = null;
-    });
+    };
+    xvfb.on('exit', closed);
+    xvfb.on('error', closed);
     await sleep(800);
   }
   chromium = spawn(
@@ -105,12 +107,15 @@ async function launchBrowser(): Promise<Cdp> {
     },
   );
   const child = chromium;
-  child.on('exit', () => {
+  const ended = () => {
     if (chromium === child) stopBrowser();
-  });
+  };
+  child.on('exit', ended);
+  // Processo que nem foi criado (falta de memória ou de vaga): sem quem ouça, o erro derrubaria o serviço inteiro.
+  child.on('error', ended);
   for (let attempt = 0; attempt < 40; attempt++) {
     await sleep(500);
-    if (child.exitCode !== null) break;
+    if (chromium !== child) break;
     try {
       const response = await fetch(`http://127.0.0.1:${DEBUG_PORT}/json/version`);
       const { webSocketDebuggerUrl } = (await response.json()) as { webSocketDebuggerUrl?: string };
@@ -125,7 +130,7 @@ async function launchBrowser(): Promise<Cdp> {
       // Ainda subindo.
     }
   }
-  stopBrowser();
+  ended();
   throw new HttpError(502, 'O navegador não iniciou.');
 }
 
@@ -268,6 +273,8 @@ async function warmUp(session: Session, url: URL, deadline: number): Promise<URL
   let loaded = false;
   while (Date.now() < deadline) {
     await sleep(500);
+    // Navegador caído: falha do serviço, e não um desafio que o tribunal deixou sem terminar.
+    if (session.dead) throw new HttpError(502, 'A sessão do navegador foi encerrada.');
     if (!loaded)
       loaded = (await evaluate<string>(session, 'document.readyState').catch(() => 'loading')) === 'complete';
     if (loaded && !(await evaluate<boolean>(session, CHALLENGE_PENDING).catch(() => true))) {
