@@ -96,6 +96,16 @@ const phoneProblem = (phone: string) => {
   return parsed.success ? undefined : (parsed.error.issues[0]?.message ?? 'Informe um celular válido.');
 };
 
+/** Por onde mais dá para se cadastrar: "o Google, a Microsoft ou a Apple". */
+const signupProviders = (settings?: AccessSettings) =>
+  new Intl.ListFormat('pt-BR', { type: 'disjunction' }).format(
+    [
+      settings?.googleLoginEnabled && 'o Google',
+      settings?.microsoftLoginEnabled && 'a Microsoft',
+      settings?.appleLoginEnabled && 'a Apple',
+    ].filter((name): name is string => !!name),
+  );
+
 /** "Ou entre na sua conta", abaixo do título da primeira etapa. */
 function SignInAlt() {
   const preview = useAccessPreview();
@@ -273,7 +283,14 @@ function EmailSignup({
       onSend={() => void send()}
       human={
         turnstileSiteKey
-          ? { siteKey: turnstileSiteKey, token: humanToken, onToken: setHumanToken, resetKey: humanReset }
+          ? {
+              siteKey: turnstileSiteKey,
+              token: humanToken,
+              onToken: setHumanToken,
+              resetKey: humanReset,
+              onRetry: () => setHumanReset((n) => n + 1),
+              providers: signupProviders(settings),
+            }
           : undefined
       }
     />
@@ -306,8 +323,12 @@ function PasswordStep({
     token: string | null;
     onToken: (token: string | null) => void;
     resetKey: number;
+    onRetry: () => void;
+    /** Os provedores ligados, que dispensam esta confirmação: a saída de quem não consegue carregá-la. */
+    providers: string;
   };
 }) {
+  const [humanFailed, setHumanFailed] = useState(false);
   return (
     <AccessPage brand="login">
       <AccessCard labelledBy="signup-title">
@@ -325,7 +346,8 @@ function PasswordStep({
               return;
             }
             if (human && !human.token) {
-              setProblems({ turnstile: 'Aguarde a confirmação de que você é humano.' });
+              // Com a falha na tela, não há o que aguardar: o aviso dela diz o que fazer.
+              if (!humanFailed) setProblems({ turnstile: 'Aguarde a confirmação de que você é humano.' });
               return;
             }
             onSend();
@@ -360,10 +382,35 @@ function PasswordStep({
                 resetKey={human.resetKey}
                 onToken={(token) => {
                   human.onToken(token);
-                  if (token) setProblems((current) => ({ ...current, turnstile: undefined }));
+                  if (!token) return;
+                  setHumanFailed(false);
+                  setProblems((current) => ({ ...current, turnstile: undefined }));
                 }}
+                onFail={() => setHumanFailed(true)}
               />
-              {problems.turnstile && <p className="access-human-error">{problems.turnstile}</p>}
+              {humanFailed ? (
+                <Banner
+                  tone="danger"
+                  title="Não foi possível confirmar que você é humano."
+                  action={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setHumanFailed(false);
+                        human.onRetry();
+                      }}
+                    >
+                      Tentar de novo
+                    </Button>
+                  }
+                >
+                  Um bloqueador de anúncios ou a sua rede pode estar impedindo. Libere o Orvya e tente de novo.
+                  {human.providers && ` Se não der, volte ao começo e cadastre-se com ${human.providers}.`}
+                </Banner>
+              ) : (
+                problems.turnstile && <p className="access-human-error">{problems.turnstile}</p>
+              )}
             </div>
           )}
           {problems.form && <Banner tone="danger">{problems.form}</Banner>}

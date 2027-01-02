@@ -918,6 +918,10 @@ html[data-access-page] {
 .access-turnstile {
   min-height: 65px;
 }
+/* O script não veio: o aviso da falha ocupa o lugar do widget. */
+.access-human:has([role='alert']) .access-turnstile:empty {
+  min-height: 0;
+}
 .access-human-error {
   margin: 0;
   font-size: var(--text-sm);

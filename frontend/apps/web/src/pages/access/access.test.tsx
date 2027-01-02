@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -278,6 +278,61 @@ it('celular em branco não vai no cadastro e o número digitado torto trava ante
     undefined,
     {},
   );
+});
+
+it('se a confirmação de humano falha, a tela explica, oferece o outro caminho e tenta de novo', async () => {
+  settings = { ...settings, googleLoginEnabled: true, turnstileSiteKey: 'chave-do-site' };
+  const script = () => document.head.querySelector('script[src*="challenges.cloudflare.com"]')!;
+  const failed = () => screen.queryByText('Não foi possível confirmar que você é humano.');
+  const waiting = () => screen.queryByText('Aguarde a confirmação de que você é humano.');
+  const retry = () => fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+  open('/signup');
+  fireEvent.change(await screen.findByLabelText(/^Como você se chama\?/), {
+    target: { value: 'Mariana Costa' },
+  });
+  fireEvent.change(screen.getByLabelText(/^Qual é seu e-mail\?/), {
+    target: { value: 'mariana@example.com' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Até 50 processos' }));
+  fireEvent.change(await screen.findByLabelText(/Crie uma senha/), { target: { value: 'Senha@2026' } });
+  const submit = screen.getByRole('button', { name: 'Começar meu teste grátis' });
+  fireEvent.click(submit);
+  expect(waiting()).toBeTruthy();
+  // Barrado por um bloqueador e, na segunda vez, baixado sem funcionar.
+  for (const event of [fireEvent.error, fireEvent.load]) {
+    event(script());
+    await waitFor(() => expect(failed()).toBeTruthy());
+    expect(screen.getByText(/volte ao começo e cadastre-se com o Google\.$/)).toBeTruthy();
+    fireEvent.click(submit);
+    expect(waiting()).toBeNull();
+    retry();
+    expect(failed()).toBeNull();
+  }
+  // Carregou, mas a própria confirmação deu erro.
+  let options: Record<string, unknown> = {};
+  const call = (name: string, ...args: unknown[]) => (options[name] as (...args: unknown[]) => void)(...args);
+  window.turnstile = {
+    render: (_box, given) => {
+      options = given;
+      return 'w1';
+    },
+    reset: vi.fn(() => call('callback', 'token-da-confirmacao')),
+    remove: vi.fn(),
+  };
+  fireEvent.load(script());
+  await waitFor(() => expect(options.sitekey).toBe('chave-do-site'));
+  act(() => call('error-callback'));
+  expect(failed()).toBeTruthy();
+  retry();
+  expect(failed()).toBeNull();
+  expect(waiting()).toBeNull();
+  fireEvent.click(submit);
+  await screen.findByRole('heading', { name: 'Confirme o seu e-mail' });
+  expect(vi.mocked(api.post).mock.calls.filter(([url]) => url === '/auth/signup')).toEqual([
+    ['/auth/signup', expect.anything(), undefined, { headers: { 'X-Turnstile-Token': 'token-da-confirmacao' } }],
+  ]);
+  delete window.turnstile;
 });
 
 /** Cadastro por e-mail que ficou esperando o código nesta aba. */
