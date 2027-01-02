@@ -97,7 +97,7 @@ export default function FeaturesPage() {
 }
 
 function Features({ featureRows, can }: Props) {
-  const { canWrite } = useOds();
+  const { canWrite, has } = useOds();
   const f = useOdsFilters(['tab', 'state', 'q'] as const);
   const { askRun, pending } = useOdsAsk();
   const [viewing, setViewing] = useState<Feature | null>(null);
@@ -246,7 +246,8 @@ function Features({ featureRows, can }: Props) {
         )}
         {area === 'superadmin' && (
           <p className="mt-3 mb-0 text-xs text-muted-foreground">
-            Para dar ou tirar módulos de um membro específico, use <Link to={odsPath.team()}>Equipe</Link>.
+            Para dar ou tirar módulos de um membro específico, use{' '}
+            {has('team') ? <Link to={odsPath.team()}>Equipe</Link> : 'Equipe'}.
           </p>
         )}
       </FilterSectionLayout>

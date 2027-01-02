@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Card, StatusDot, type StatusTone } from '@orvya/ui';
 import { cn } from '@orvya/ui/lib/utils';
+import { useSaPerms } from '../ui';
 
 /** Os serviços que os dois apps têm, com o mesmo nome e na mesma ordem. */
 export const SERVICES = {
@@ -44,6 +45,7 @@ const ServiceState = ({ tone }: { tone: Service['tone'] }) => (
 
 /** Serviços de um app: o nome, o que se sabe dele e a situação. */
 export function ServicesCard({ services }: { services: Service[] }) {
+  const { canOpen } = useSaPerms();
   return (
     <Card title="Serviços" flush>
       <ul className="m-0 list-none divide-y divide-border p-0">
@@ -62,7 +64,7 @@ export function ServicesCard({ services }: { services: Service[] }) {
           const row = 'flex min-h-12 items-center gap-3 px-5 py-2.5 text-foreground no-underline';
           return (
             <li key={service.key}>
-              {service.to ? (
+              {service.to && canOpen(service.to) ? (
                 <Link to={service.to} className={`${row} hover:bg-muted/50`}>
                   {body}
                 </Link>

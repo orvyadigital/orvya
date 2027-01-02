@@ -232,6 +232,19 @@ export function platformAreasAnyForPage(pathname: string): readonly PlatformArea
   return null;
 }
 
+/**
+ * A pessoa abre este endereço do painel? Uma regra só para a guarda de rota e para os atalhos de uma página a outra. O
+ * endereço pode trazer consulta e âncora.
+ */
+export function canOpenPlatformPage(access: PlatformAccess, to: string): boolean {
+  const [pathname] = to.split(/[?#]/);
+  const anyOf = platformAreasAnyForPage(pathname);
+  return (
+    platformAreasForPage(pathname).every((area) => hasPlatformArea(access, area)) &&
+    (!anyOf || anyOf.some((area) => hasPlatformArea(access, area)))
+  );
+}
+
 /** O dashboard mostra os cards de cada área; sem nenhuma área, só o perfil. */
 export function platformHome(access: PlatformAccess): string {
   return access.isPrimarySuperAdmin || access.platformAreas.length ? '/superadmin' : '/superadmin/profile';

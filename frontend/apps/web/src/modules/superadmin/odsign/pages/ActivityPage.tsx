@@ -84,7 +84,7 @@ export default function ActivityPage() {
   // `user` é o nome antigo de `actor` nos links do ODSign.
   const f = useOdsFilters(['q', 'type', 'period', 'actor', 'user', 'account'] as const, ['type']);
   const q = useOdsPage<Props>('/atividades', f.query);
-  const { has } = useOds();
+  const { connection, has } = useOds();
   const { canClients } = useSaPerms();
   const [detail, setDetail] = useState<Log | null>(null);
   const p = q.data;
@@ -108,7 +108,7 @@ export default function ActivityPage() {
   const person = picked(actor, p?.filters.actor, p?.filters.actor_name);
   const account = picked(v.account, p?.filters.account, p?.filters.account_name);
   const canPickPerson = canClients && (has('accounts') || has('users'));
-  const canPickAccount = canClients && (has('accounts') || has('users') || has('billing'));
+  const canPickAccount = canPickPerson || (canClients && connection.modules.includes('billing'));
   const fields: FilterField[] = [
     {
       key: 'actor',

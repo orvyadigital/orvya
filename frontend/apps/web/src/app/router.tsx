@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useLocation, type RouteObject } from 'react-router-dom';
 import { Banner, Button, EmptyState, ErrorState, PageLoading, Spinner, useToast } from '@orvya/ui';
 import { errorMessage } from '@/lib/api';
-import { hasPlatformArea, platformAreasAnyForPage, platformAreasForPage, platformHome } from '@orvya/shared';
+import { canOpenPlatformPage, platformHome } from '@orvya/shared';
 import { AuthProvider, sessionExpired, useMe, useSignOut } from '@/lib/auth';
 import { AccessCard, AccessHeading, AccessPage } from '@/pages/access/AccessFrame';
 import { AppShell } from '@/layouts/AppShell';
@@ -183,12 +183,7 @@ function RequirePlatform() {
   const me = useMe();
   const loc = useLocation();
   if (me.user.platformRole === 'NONE' || me.impersonation) return <NotFoundPage />;
-  const page = loc.pathname;
-  const anyOf = platformAreasAnyForPage(page);
-  if (
-    !platformAreasForPage(page).every((area) => hasPlatformArea(me.user, area)) ||
-    (anyOf && !anyOf.some((area) => hasPlatformArea(me.user, area)))
-  ) {
+  if (!canOpenPlatformPage(me.user, loc.pathname)) {
     if (loc.pathname.replace(/\/$/, '') === '/superadmin')
       return <Navigate to={platformHome(me.user)} replace />;
     return <NotFoundPage />;

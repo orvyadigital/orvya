@@ -12,7 +12,7 @@ import {
 import { INVOICE_STATUS_LABEL } from '@orvya/shared';
 import { api } from '@/lib/api';
 import { date, money } from '@/lib/format';
-import type { AdminPage } from '../ui';
+import { useSaPerms, type AdminPage } from '../ui';
 import { OPEN_STATUSES, PAID_STATUSES, type Invoice } from '../billing/shared';
 import { invoicePath } from '../paths';
 import { odsData, type OdsPage } from '../odsign/client';
@@ -29,7 +29,8 @@ interface Row {
   account: string;
   description: string;
   value: string | number;
-  to: string;
+  /** Nulo quando a página é de uma área que a pessoa não tem. */
+  to: string | null;
   status: { label: string; tone: OdsTone };
 }
 /** Cada situação do filtro, com o nome dela em cada app. */
@@ -60,9 +61,13 @@ const COLUMNS: Column<Row>[] = [
     width: COLUMN_WIDTH.primary,
     render: (r) => (
       <div className="min-w-0">
-        <Link to={r.to} className="font-medium text-foreground no-underline hover:underline">
-          {r.account}
-        </Link>
+        {r.to ? (
+          <Link to={r.to} className="font-medium text-foreground no-underline hover:underline">
+            {r.account}
+          </Link>
+        ) : (
+          <span className="font-medium">{r.account}</span>
+        )}
         <p className="m-0 truncate text-xs text-muted-foreground">{r.description}</p>
       </div>
     ),
@@ -81,6 +86,7 @@ const COLUMNS: Column<Row>[] = [
 export default function BillingPage() {
   const f = useOdsFilters(['q', 'status'] as const);
   const ods = useOdsAvailable('billing');
+  const { canClients } = useSaPerms();
   const status = STATUS[f.values.status];
   const list = useBothApps<Row>(
     ['billing', f.values.q, f.values.status],
@@ -120,7 +126,7 @@ export default function BillingPage() {
             account: p.account ?? '—',
             description: p.description ?? '—',
             value: p.value,
-            to: odsPath.account(p.account_id, 'billing'),
+            to: canClients ? odsPath.account(p.account_id, 'billing') : null,
             status: { label: odsPaymentStatus(p), tone: odsBillingTone(p.status) },
           })),
           hasMore: meta.current_page < meta.last_page,

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Card, EmptyState, Icon, StatusDot } from '@orvya/ui';
+import { useSaPerms } from '../ui';
 
 /** Um ponto que pede atenção, com o caminho para resolver. */
 export interface AttentionItem {
@@ -51,7 +52,9 @@ export function AttentionCard({
 
 const ROW = 'flex min-h-12 min-w-0 flex-1 items-center gap-3 px-5 py-2.5 text-foreground no-underline';
 
-function Row({ item: { label, detail, count, tone, to, source, action } }: { item: AttentionItem }) {
+function Row({ item: { label, detail, count, tone, to: target, source, action } }: { item: AttentionItem }) {
+  const { canOpen } = useSaPerms();
+  const to = target && canOpen(target) ? target : null;
   const body = (
     <>
       <StatusDot tone={tone} />

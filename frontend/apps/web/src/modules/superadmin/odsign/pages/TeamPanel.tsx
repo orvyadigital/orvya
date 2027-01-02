@@ -26,6 +26,7 @@ import { odsData, useOds, useOdsAction, useOdsPage } from '../client';
 import { odsPath } from '../paths';
 import { OdsLoad } from '../ui';
 import { useOdsAsk } from '../shared/actions';
+import { useSaPerms } from '../../ui';
 
 interface Member {
   id: number;
@@ -87,6 +88,7 @@ export default function TeamPanel() {
   const add = params.get('add');
   const q = useOdsPage<Props>('/equipe', add && add !== 'new' ? { add } : undefined);
   const { canWrite } = useOds();
+  const { canPlatform } = useSaPerms();
   const navigate = useNavigate();
   const show = (next: { user?: number; add?: string }) =>
     setParams(
@@ -180,7 +182,11 @@ export default function TeamPanel() {
                 getRowLabel={(m) => m.name}
                 rowMenu={(m) => [
                   { label: 'Permissões', hidden: !canWrite, onClick: () => show({ user: m.id }) },
-                  { label: 'Ver atividade', onClick: () => navigate(odsPath.activity({ actor: m.id })) },
+                  {
+                    label: 'Ver atividade',
+                    hidden: !canPlatform,
+                    onClick: () => navigate(odsPath.activity({ actor: m.id })),
+                  },
                 ]}
                 rowMenuLabel={(m) => `Ações para ${m.name}`}
                 empty={<EmptyState compact illustration="team" title="Ninguém na equipe" />}

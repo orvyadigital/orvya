@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Kpi, KpiRow, type KpiTone } from '@orvya/ui';
 import { money } from '@/lib/format';
+import { useSaPerms } from '../ui';
 import { AttentionCard, type AttentionItem } from './Attention';
 
 export interface KpiItem {
@@ -12,14 +13,16 @@ export interface KpiItem {
 }
 
 /** Indicadores em linha, iguais em todas as páginas do console. */
-export const Kpis = ({ items, label }: { items: KpiItem[]; label?: string }) =>
-  items.length ? (
+export function Kpis({ items, label }: { items: KpiItem[]; label?: string }) {
+  const { canOpen } = useSaPerms();
+  return items.length ? (
     <KpiRow label={label} className="mb-5">
       {items.map(({ to, ...item }) => (
-        <Kpi key={item.label} {...item} to={to ?? undefined} />
+        <Kpi key={item.label} {...item} to={to && canOpen(to) ? to : undefined} />
       ))}
     </KpiRow>
   ) : null;
+}
 
 /** Um indicador como o servidor de cada app o entrega. */
 export const kpiItem = (

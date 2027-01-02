@@ -4,6 +4,7 @@ import { Banner, Button, Field, Modal, ModalActions, PasswordInput, TextInput, u
 import { ApiError, api, errorMessage } from '@/lib/api';
 import { unanswered } from '@/modules/odsign/api';
 import { useSaPerms } from '../ui';
+import { odsPath } from './paths';
 
 // Conversa das telas com o ODSign, sempre pelo servidor do Orvya (docs/modulos/console-odsign.md).
 
@@ -353,8 +354,20 @@ export function useOdsImpersonate() {
   );
 }
 
+/** A página que cada módulo do ODSign abre aqui: é a área dela que o painel pede. */
+const MODULE_PAGE: Record<OdsModule, string> = {
+  accounts: odsPath.accounts(),
+  users: odsPath.users(),
+  billing: odsPath.billing(),
+  plans: odsPath.plans(),
+  integrations: odsPath.integrations(),
+  system: odsPath.settings(),
+  team: odsPath.team(),
+};
+
 interface OdsContextValue {
   connection: OdsConnection;
+  /** Tem o módulo no ODSign e a área dele neste painel: as páginas do módulo abrem. */
   has: (module: OdsModule) => boolean;
   /** Pode mudar algo (quem é do suporte só consulta). */
   canWrite: boolean;
@@ -362,10 +375,14 @@ interface OdsContextValue {
 const OdsContext = createContext<OdsContextValue | null>(null);
 
 export function OdsProvider({ connection, children }: { connection: OdsConnection; children: ReactNode }) {
-  const { canWrite } = useSaPerms();
+  const { canWrite, canOpen } = useSaPerms();
   const value = useMemo<OdsContextValue>(
-    () => ({ connection, canWrite, has: (module) => connection.modules.includes(module) }),
-    [connection, canWrite],
+    () => ({
+      connection,
+      canWrite,
+      has: (module) => connection.modules.includes(module) && canOpen(MODULE_PAGE[module]),
+    }),
+    [connection, canWrite, canOpen],
   );
   return <OdsContext.Provider value={value}>{children}</OdsContext.Provider>;
 }

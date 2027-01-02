@@ -15,7 +15,7 @@ import {
 } from '@orvya/ui';
 import { api } from '@/lib/api';
 import { dateTime, relative } from '@/lib/format';
-import { ErrorCard } from '../ui';
+import { ErrorCard, useSaPerms } from '../ui';
 import { ODS_KEY, odsData, openTab, useOdsConnection } from './client';
 import { fromOdsign } from './paths';
 
@@ -58,6 +58,7 @@ const dot = (tone: string) => (TONES.includes(tone) ? tone : 'neutral') as Statu
 /** Sino do console. */
 export function OdsNoticesBell() {
   const q = useOdsNotices();
+  const { canOpen } = useSaPerms();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -71,7 +72,7 @@ export function OdsNoticesBell() {
     if (!notice.read) void read([notice.id]);
     if (notice.url && notice.external) return openTab(notice.url);
     const to = fromOdsign(notice.url);
-    if (!to) return;
+    if (!to || !canOpen(to)) return;
     setOpen(false);
     void navigate(to);
   };

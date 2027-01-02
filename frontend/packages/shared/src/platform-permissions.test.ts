@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canOpenPlatformPage,
   hasPlatformArea,
   hasPlatformPermission,
   PLATFORM_AREAS,
@@ -79,5 +80,23 @@ describe('permissões por área do Super Admin', () => {
     // Página desconhecida, em qualquer um, exige todas.
     for (const page of ['/geral/nova', '/odsign/nova'])
       expect(platformAreasForPage(`/superadmin${page}`), page).toEqual([...PLATFORM_AREAS]);
+  });
+
+  it('o atalho abre pela área do destino, com ou sem consulta e âncora', () => {
+    const operations = { platformAreas: ['OPERATIONS' as const] };
+    for (const to of [
+      '/superadmin/odsign/system#jobs',
+      '/superadmin/system?tab=versions',
+      '/superadmin/odsign/settings?tab=maintenance',
+    ])
+      expect(canOpenPlatformPage(operations, to), to).toBe(true);
+    for (const to of [
+      '/superadmin/odsign/integrations?tab=s3',
+      '/superadmin/odsign/accounts/7?tab=billing',
+      '/superadmin/team?tab=odsign&user=7',
+    ])
+      expect(canOpenPlatformPage(operations, to), to).toBe(false);
+    // As configurações do ODSign pedem ao menos uma das áreas delas.
+    expect(canOpenPlatformPage({ platformAreas: ['CLIENTS'] }, '/superadmin/odsign/settings')).toBe(false);
   });
 });

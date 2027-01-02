@@ -9,14 +9,14 @@ import type { SystemProps } from '../odsign/system/types';
 import type { Dashboard, Resources, SystemData } from '../pages/system/types';
 import GeneralDashboardPage from './GeneralDashboardPage';
 
-const auth = vi.hoisted(() => ({ role: 'SUPER_ADMIN' }));
+const auth = vi.hoisted(() => ({ role: 'SUPER_ADMIN', areas: ['OPERATIONS', 'PLATFORM'] }));
 vi.mock('@/lib/auth', () => ({
   useMe: () => ({
     user: {
       id: 'admin',
       email: 'admin@example.test',
       platformRole: auth.role,
-      platformAreas: ['OPERATIONS', 'PLATFORM'],
+      platformAreas: auth.areas,
       isPrimarySuperAdmin: false,
     },
     memberships: [],
@@ -164,6 +164,7 @@ beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
 afterAll(() => configure({ asyncUtilTimeout: 1000 }));
 beforeEach(() => {
   auth.role = 'SUPER_ADMIN';
+  auth.areas = ['OPERATIONS', 'PLATFORM'];
   Object.values(http).forEach((f) => f.mockReset());
 });
 afterEach(cleanup);
@@ -219,6 +220,27 @@ describe('Painel geral', () => {
     const errors = (await region('Últimos erros')).getAllByRole('listitem').map((li) => li.textContent);
     expect(errors[0]).toMatch(/Falhou lá.*ODSign/);
     expect(errors[1]).toMatch(/Falhou aqui.*Orvya/);
+  });
+
+  it('o ponto leva à página dele só para quem a abre', async () => {
+    const mail = { ...ODS.system.integrations[0], ok: false };
+    const ods = {
+      ...ODS,
+      system: { ...ODS.system, integrations: [mail] },
+      failedJobs: { total: 2, items: [] },
+    };
+    const page = (text: string) => screen.getByText(text).closest('a')?.getAttribute('href') ?? null;
+    open({ ods });
+    await screen.findByText('Integrações com erro');
+    expect(page('Integrações com erro')).toBe('/superadmin/odsign/integrations');
+    expect(page('Tarefas com falha')).toBe('/superadmin/odsign/system#jobs');
+    cleanup();
+
+    auth.areas = ['OPERATIONS'];
+    open({ ods });
+    await screen.findByText('Integrações com erro');
+    for (const text of ['Integrações com erro', 'E-mail com falha']) expect(page(text), text).toBeNull();
+    expect(page('Tarefas com falha')).toBe('/superadmin/odsign/system#jobs');
   });
 
   it('a correção pede confirmação e vai ao app certo', async () => {

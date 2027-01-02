@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, DescriptionList } from '@orvya/ui';
+import { useOds } from '../client';
 import { odsPath } from '../paths';
 import { CopyValue } from './CopyValue';
 import { AD_EVENTS } from './fields';
@@ -17,6 +18,12 @@ const Text = ({ children }: { children: ReactNode }) => (
 const Copies = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-col gap-3 rounded-lg bg-muted/50 p-4">{children}</div>
 );
+
+/** As funções ficam em Planos, que pede a área Cobrança: sem ela, fica só o nome. */
+function FunctionsLink() {
+  const { has } = useOds();
+  return has('plans') ? <Link to={odsPath.functions()}>Planos › Funções</Link> : <>Planos › Funções</>;
+}
 
 /** O que a integração faz com os dados, antes dos campos. */
 export function NotesBefore({ type, name }: { type: string; name: string }) {
@@ -102,9 +109,8 @@ export function NotesAfter({ type, name, p }: { type: string; name: string; p: I
             />
           )}
           <Text>
-            Depende também da função Preencher com IA, em{' '}
-            <Link to={odsPath.functions()}>Planos › Funções</Link>. Cada conta pode desligá-la em Dados da
-            empresa.
+            Depende também da função Preencher com IA, em <FunctionsLink />. Cada conta pode desligá-la em
+            Dados da empresa.
           </Text>
         </>
       );
@@ -113,9 +119,9 @@ export function NotesAfter({ type, name, p }: { type: string; name: string; p: I
       return (
         <>
           <Text>
-            O chat aparece com esta integração e a função Atendimento no app ligadas, em{' '}
-            <Link to={odsPath.functions()}>Planos › Funções</Link>. Em Configurações, no painel do Atende,
-            cadastre o endereço do ODSign em Chat do app e em Ligação com o app.
+            O chat aparece com esta integração e a função Atendimento no app ligadas, em <FunctionsLink />. Em
+            Configurações, no painel do Atende, cadastre o endereço do ODSign em Chat do app e em Ligação com
+            o app.
           </Text>
           {p.integrations.atende?.active && (
             <div>
@@ -154,7 +160,7 @@ export function NotesAfter({ type, name, p }: { type: string; name: string; p: I
               ? 'O cliente OAuth é o da integração Login com Google, que está ligada.'
               : 'Ligue antes a integração Login com Google: o Google Drive usa o cliente OAuth dela.'}{' '}
             Com esta integração ligada, o Google Drive aparece para quem tem a função Google Drive, em{' '}
-            <Link to={odsPath.functions()}>Planos › Funções</Link>.
+            <FunctionsLink />.
           </Text>
         </>
       );
@@ -179,7 +185,7 @@ export function NotesAfter({ type, name, p }: { type: string; name: string; p: I
           </Copies>
           <Text>
             Com esta integração ligada, o OneDrive aparece para quem tem a função OneDrive, em{' '}
-            <Link to={odsPath.functions()}>Planos › Funções</Link>.
+            <FunctionsLink />.
           </Text>
         </>
       );
@@ -203,7 +209,7 @@ export function NotesAfter({ type, name, p }: { type: string; name: string; p: I
           </Copies>
           <Text>
             Com esta integração ligada, o Dropbox aparece para quem tem a função Dropbox, em{' '}
-            <Link to={odsPath.functions()}>Planos › Funções</Link>.
+            <FunctionsLink />.
           </Text>
         </>
       );

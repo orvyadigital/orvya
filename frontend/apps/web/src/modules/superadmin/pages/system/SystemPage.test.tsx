@@ -180,6 +180,18 @@ describe('Sistema do Orvya', () => {
     expect(screen.queryByText('Agente de troca de versão não instalado')).toBeNull();
   });
 
+  it('o serviço de Integrações aparece sem o atalho para quem não tem a área dela', async () => {
+    const mail = { label: 'E-mail', status: 'off' as const, detail: 'Não configurado' };
+    const services = [
+      ...DASHBOARD.services!,
+      { key: 'mail', ...mail, link: '/superadmin/integrations/smtp' },
+    ];
+    open(undefined, { dashboard: { ...DASHBOARD, services } });
+    const card = within(await screen.findByRole('region', { name: 'Serviços' }));
+    expect(card.getByText('Não configurado')).toBeTruthy();
+    expect(card.queryByRole('link')).toBeNull();
+  });
+
   it('avisa da manutenção ligada, com o caminho para desligar', async () => {
     open(undefined, { dashboard: { ...DASHBOARD, maintenance: { enabled: true, message: null } } });
     await screen.findByText('Modo manutenção ativo');

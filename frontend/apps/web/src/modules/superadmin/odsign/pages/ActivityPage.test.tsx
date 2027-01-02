@@ -6,9 +6,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OdsProvider } from '../client';
 import ActivityPage from './ActivityPage';
 
-vi.mock('../../ui', async (original) => ({
-  ...(await original<typeof import('../../ui')>()),
-  useSaPerms: () => ({ canClients: true, canWrite: true }),
+const auth = vi.hoisted(() => ({ areas: ['PLATFORM', 'CLIENTS'] }));
+vi.mock('@/lib/auth', () => ({
+  useMe: () => ({
+    user: {
+      id: 'admin',
+      platformRole: 'SUPER_ADMIN',
+      platformAreas: auth.areas,
+      isPrimarySuperAdmin: false,
+    },
+  }),
 }));
 const http = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('@/lib/api', async (original) => {
@@ -64,7 +71,10 @@ function open(logs: object[], modules = ['users']) {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  auth.areas = ['PLATFORM', 'CLIENTS'];
+});
 
 describe('Atividades do ODSign', () => {
   it('a ação se lê sozinha e o alvo leva à página dele no console', async () => {
@@ -86,6 +96,21 @@ describe('Atividades do ODSign', () => {
     expect(within(deleted).getByText('Carla Dias')).toBeTruthy();
     expect(within(deleted).queryByRole('link')).toBeNull();
     expect(within(team).queryByRole('link')).toBeNull();
+  });
+
+  it('sem a área Clientes neste painel, o alvo fica só com o nome, mesmo com os módulos no ODSign', async () => {
+    auth.areas = ['PLATFORM'];
+    open(
+      [
+        log(1),
+        log(2, { target_type: 'Account', description: 'Silva Contabilidade' }),
+        log(3, { target_team: true, description: 'Davi Rocha' }),
+      ],
+      ['accounts', 'users', 'team'],
+    );
+    expect(await screen.findByText('Bruno Lima')).toBeTruthy();
+    for (const name of ['Silva Contabilidade', 'Davi Rocha']) expect(screen.getByText(name)).toBeTruthy();
+    for (const row of screen.getAllByRole('row')) expect(within(row).queryByRole('link')).toBeNull();
   });
 
   it('o que mudou e os dados técnicos ficam no detalhe', async () => {

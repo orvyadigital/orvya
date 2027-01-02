@@ -12,7 +12,7 @@ import {
 } from '@orvya/ui';
 import { ErrorCard } from '@/components/ErrorCard';
 import { officePath, type OfficeTab } from './paths';
-import { hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
+import { canOpenPlatformPage, hasPlatformArea, hasPlatformPermission } from '@orvya/shared';
 import { api, reasonMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 
@@ -30,9 +30,12 @@ export interface AdminPage<T> {
 export function useSaPerms() {
   const me = useMe();
   const r = me.user.platformRole;
+  /** O destino abre para a pessoa? Sem a área dele, o atalho some ou fica só o texto. */
+  const canOpen = useCallback((to: string) => canOpenPlatformPage(me.user, to), [me.user]);
   return {
     role: r,
     userId: me.user.id,
+    canOpen,
     canBillingRead: hasPlatformArea(me.user, 'BILLING'),
     canOperations: hasPlatformArea(me.user, 'OPERATIONS'),
     isSupport: r === 'SUPPORT',
