@@ -5,13 +5,14 @@
 #   sudo bash scripts/install-cli-agent.sh                 instala ou atualiza (encerra os terminais abertos)
 #   sudo bash scripts/install-cli-agent.sh --desinstalar   tira tudo do servidor
 # Não mexe no nginx: no fim, mostra o trecho que ainda falta no arquivo do site.
-# Variável: ORVYA_APP_LOCAL, o endereço do app (o nginx do contêiner, APP_PORT) neste servidor; padrão http://127.0.0.1:8089.
+# Variável: ORVYA_APP_LOCAL, o endereço do app (o nginx do contêiner) neste servidor; padrão http://127.0.0.1:<APP_PORT do .env>.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/scripts/cli"
 LIB=/usr/local/lib/orvya-cli
 UNITS=/etc/systemd/system
-APP="${ORVYA_APP_LOCAL:-http://127.0.0.1:8089}"
+APP_PORT="$(sed -n 's/^APP_PORT=//p' "$ROOT/.env" 2>/dev/null | tail -1 | tr -d "\"' \r" || true)"
+APP="${ORVYA_APP_LOCAL:-http://127.0.0.1:${APP_PORT:-8088}}"
 WHERE=/superadmin/cli/servidor
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }

@@ -89,6 +89,10 @@ como root), cria o usuário `orvya-cli`, a chave (`/etc/orvya/cli.json` e `stora
 systemd. **Não mexe no nginx:** na primeira vez, cole no arquivo do site o trecho que ele mostra (o mesmo de
 `infra/nginx/host-proxy.conf`), rode `nginx -t` e `systemctl reload nginx`.
 
+O serviço pergunta ao app quem pode ficar na CLI, e é por ele que as entradas chegam a Atividades e ao e-mail. Ele o procura em
+`http://127.0.0.1:<APP_PORT>`, com a porta do `.env` (8088 na falta dela); se neste servidor o app responde em outro endereço, instale com
+`sudo ORVYA_APP_LOCAL=http://… bash scripts/install-cli-agent.sh`. Mudou a porta, instale de novo.
+
 Quando a página disser que o servidor está em outra versão, rode o instalador por SSH ou pelo console do provedor.
 
 | O que a página diz | O que fazer |
