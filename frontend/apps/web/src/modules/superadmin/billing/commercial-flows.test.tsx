@@ -143,6 +143,26 @@ it('o valor negociado não acompanha a mudança de ciclo, e volta com o ciclo de
   client.clear();
 });
 
+it('conceder capacidade pela troca de plano faz a ficha do escritório reler os limites', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue([plan]);
+  vi.spyOn(api, 'post').mockResolvedValue(quote as never);
+  const put = vi.spyOn(api, 'put').mockResolvedValue({} as never);
+  const client = mount(
+    <ChangePlanModal
+      endpoint="/superadmin/tenants/t1/change-plan"
+      current={{ tenantId: 't1', planCode: 'NEW', cycle: 'MONTHLY', customPrice: '77.00' }}
+      onClose={vi.fn()}
+      onDone={vi.fn()}
+    />,
+  );
+  client.setQueryData(['sa', 'tenant', 't1'], { customLimits: {} });
+  fireEvent.click(await screen.findByRole('button', { name: 'Manter os 10 monitoramentos temporariamente' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Conceder capacidade temporária' }));
+  await waitFor(() => expect(client.getQueryState(['sa', 'tenant', 't1'])?.isInvalidated).toBe(true));
+  expect(put).toHaveBeenCalledWith('/superadmin/tenants/t1/limits', expect.anything());
+  client.clear();
+});
+
 it('F07: conta somente de cobrança vê escritório como texto e não recebe ação para página bloqueada', async () => {
   const row = {
     id: 's1',

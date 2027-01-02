@@ -2,7 +2,7 @@ import { effectivePlanPromo, type PlanChangePreview } from '@orvya/shared';
 import { PlanChangeSummary } from '@/modules/plan/components/PlanChangeSummary';
 import { ErrorCard } from '@/components/ErrorCard';
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   DateInput,
@@ -42,6 +42,7 @@ export function ChangePlanModal({
   onDone: () => void;
 }) {
   const toast = useToast();
+  const qc = useQueryClient();
   const plans = useQuery({
     queryKey: ['sa', 'plans', 'active'],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -89,6 +90,8 @@ export function ChangePlanModal({
         id,
       });
       void preview.refetch();
+      // A ficha por trás desta janela: com os limites antigos, a próxima gravação deles apagaria a exceção.
+      void qc.invalidateQueries({ queryKey: ['sa', 'tenant', current.tenantId] });
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
   });
