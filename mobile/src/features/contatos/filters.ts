@@ -5,6 +5,8 @@ import type { Query } from '@/lib/api';
 /** Filtros da lista, com os nomes e os valores do web: as visões salvas guardam estes mesmos parâmetros. */
 export interface ContactFilters {
   q: string;
+  /** Só pessoas ou só empresas. */
+  kind: string | null;
   isClient: string | null;
   notifications: string | null;
   notificationType: string | null;
@@ -19,6 +21,7 @@ export interface ContactFilters {
 
 export const NO_FILTERS: ContactFilters = {
   q: '',
+  kind: null,
   isClient: null,
   notifications: null,
   notificationType: null,
@@ -28,6 +31,10 @@ export const NO_FILTERS: ContactFilters = {
   mine: false,
 };
 
+export const KIND_OPTIONS = [
+  { value: 'PERSON', label: 'Pessoas' },
+  { value: 'COMPANY', label: 'Empresas' },
+];
 export const CLIENT_OPTIONS = [
   { value: 'true', label: 'Cliente' },
   { value: 'false', label: 'Contato' },
@@ -60,6 +67,7 @@ export const DEFAULT_VIEWS: ViewChoice[] = [
 /** Filtros de uma visão, no lugar de todos os que estavam em vigor. */
 export const filtersOf = (params: Record<string, string>): ContactFilters => ({
   q: params.q ?? '',
+  kind: params.kind || null,
   isClient: params.isClient || null,
   notifications: params.notifications || null,
   notificationType: params.notificationType || null,
@@ -76,6 +84,12 @@ export function filterLabels(filters: ContactFilters, tagName: (id: string) => s
   const label = (options: { value: string; label: string }[], value: string) =>
     options.find((option) => option.value === value)?.label ?? value;
   const labels: { key: string; label: string; without: Partial<ContactFilters> }[] = [];
+  if (filters.kind)
+    labels.push({
+      key: 'kind',
+      label: `Pessoa ou empresa: ${label(KIND_OPTIONS, filters.kind)}`,
+      without: { kind: null },
+    });
   if (filters.isClient)
     labels.push({
       key: 'isClient',

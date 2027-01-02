@@ -13,6 +13,7 @@ O módulo usa o menu secundário do app (`ContactsLayout.tsx`, sobre `components
 - **Todos os contatos**, **Pessoas** e **Empresas**, cada grupo com Todas, Clientes e Contatos. As quantidades vêm de `GET /contacts/segments`; o **+** do grupo já abre o cadastro no tipo certo (`/app/contacts/new?kind=COMPANY`).
 - **Segmentos salvos**: os filtros, a ordem e as colunas da lista, guardados com um nome pela API de visões (`/saved-views`, módulo `CONTACTS`, em `segments.ts`). Cada pessoa tem os seus; quem administra também pode mostrar um segmento ao escritório todo. A pesquisa e a página não são salvas.
 - O segmento aberto fica em `view` no endereço. Com os filtros dele alterados, a lista oferece **Salvar alterações** (a quem o criou) e **Salvar como novo segmento**; renomear e excluir ficam no **⋮** do cabeçalho.
+- **No app do celular**, os segmentos são abas da lista. O app diz em `supports` os filtros novos que já aplica (`ViewTabs.tsx`), e a API deixa de fora o segmento com um filtro que ele não conhece, em vez de a aba abrir com contatos a mais. Hoje isso vale para `kind`, nas versões publicadas antes dele.
 - **Possíveis duplicados** e **Lixeira** ficam no fim do menu.
 
 ## Lista

@@ -98,6 +98,20 @@ class SavedViewsTest extends TestCase
         $this->assertSame(1, SavedViewOrder::admin()->where('userId', $ana['user']->id)->count());
     }
 
+    /** O app que ainda não filtra por pessoa ou empresa mostraria os dois tipos no segmento de empresas. */
+    public function test_app_so_recebe_a_visao_com_filtros_que_ja_aplica(): void
+    {
+        $owner = $this->createTenantWithOwner();
+        $this->saveView($owner, ['module' => 'CONTACTS', 'name' => 'Clientes', 'config' => ['params' => ['isClient' => 'true']]]);
+        $this->saveView($owner, ['module' => 'CONTACTS', 'name' => 'Empresas clientes', 'config' => ['params' => ['kind' => 'COMPANY', 'isClient' => 'true']]]);
+        $names = static fn (string $query, array $headers) => array_column($owner['client']->get("/saved-views?module=CONTACTS$query", $headers)->assertOk()->json(), 'name');
+        $app = ['X-Orvya-App' => 'ios/2.0.14'];
+
+        $this->assertSame(['Clientes'], $names('', $app));
+        $this->assertSame(['Clientes', 'Empresas clientes'], $names('&supports=kind', $app));
+        $this->assertSame(['Clientes', 'Empresas clientes'], $names('', []), 'O web aplica todos os filtros');
+    }
+
     public function test_validacao_e_limite(): void
     {
         $owner = $this->createTenantWithOwner();

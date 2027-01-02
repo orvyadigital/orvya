@@ -12,7 +12,9 @@ class SavedViewsController extends Controller
 
     public function list()
     {
-        return $this->svc->list($this->query(Schemas::module())['module']);
+        $q = $this->query(Schemas::module());
+
+        return $this->svc->list($q['module'], request()->hasHeader('X-Orvya-App') ? $q['supports'] : null);
     }
 
     #[HttpCode(201)]

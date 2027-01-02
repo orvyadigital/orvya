@@ -21,6 +21,7 @@ import {
   DEFAULT_VIEWS,
   filterLabels,
   filtersOf,
+  KIND_OPTIONS,
   NO_FILTERS,
   NO_INTERACTION_OPTIONS,
   NOTIFICATION_OPTIONS,
@@ -129,6 +130,13 @@ export function ContactsScreen() {
       >
         {(draft, change) => (
           <>
+            <SelectField
+              label="Pessoa ou empresa"
+              value={draft.kind}
+              onChange={(kind) => change({ kind })}
+              options={KIND_OPTIONS}
+              clearLabel="Todos"
+            />
             <SelectField
               label="Tipo"
               value={draft.isClient}

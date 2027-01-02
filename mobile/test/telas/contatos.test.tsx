@@ -121,6 +121,37 @@ test('abrir uma visão troca todos os filtros', async () => {
   expect(await screen.findByText('Etiquetas: VIP')).toBeTruthy();
 });
 
+test('o segmento de empresas salvo no web abre só com elas, e o filtro aparece nos aplicados', async () => {
+  await openList({
+    'GET /saved-views': [
+      {
+        id: 'v-1',
+        name: 'Empresas clientes',
+        visibility: 'OFFICE',
+        config: { params: { kind: 'COMPANY', isClient: 'true' } },
+      },
+    ],
+  });
+  await screen.findByText('Ana Souza Lima');
+  // O servidor só entrega este segmento ao app que avisa que filtra por pessoa ou empresa.
+  expect(server.sent('GET /saved-views')[0].query.get('supports')).toBe('kind');
+  await fireEvent.press(await screen.findByText('Empresas clientes'));
+  await waitFor(() => expect(server.sent('GET /contacts').at(-1)!.query.get('kind')).toBe('COMPANY'));
+  expect(server.sent('GET /contacts').at(-1)!.query.get('isClient')).toBe('true');
+  await fireEvent.press(await screen.findByRole('button', { name: 'Remover Pessoa ou empresa: Empresas' }));
+  await waitFor(() => expect(server.sent('GET /contacts').at(-1)!.query.has('kind')).toBe(false));
+});
+
+test('filtra só as pessoas', async () => {
+  await openList();
+  await screen.findByText('Ana Souza Lima');
+  await fireEvent.press(screen.getByText('Filtrar'));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Pessoa ou empresa' }));
+  await fireEvent.press(await screen.findByText('Pessoas'));
+  await fireEvent.press(screen.getByText('Aplicar'));
+  await waitFor(() => expect(server.sent('GET /contacts').at(-1)!.query.get('kind')).toBe('PERSON'));
+});
+
 test('segurar a linha oferece cada número para ligar, sem o fax, e para o WhatsApp', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await openList();

@@ -68,10 +68,30 @@ class SavedViewsService
         return $views->map(fn (SavedView $v) => $this->present($v, $owners, $teams))->values()->all();
     }
 
-    /** Visões da lista, na ordem que a pessoa escolheu (as novas no fim, pela criação). */
-    public function list(string $module): array
+    /**
+     * Filtros da visão que os apps publicados antes deles não aplicam: lá a lista abriria com registros a mais, debaixo do
+     * mesmo nome e sem aviso. Filtro novo nas visões entra aqui e no `SUPPORTS` do app (features/visoes/ViewTabs.tsx).
+     *
+     * @return list<string>
+     */
+    private static function laterFilters(SavedView $v): array
+    {
+        $params = (array) ((is_array($v->config) ? $v->config : [])['params'] ?? []);
+
+        return $v->module === 'CONTACTS' && ! empty($params['kind']) ? ['kind'] : [];
+    }
+
+    /**
+     * Visões da lista, na ordem que a pessoa escolheu (as novas no fim, pela criação).
+     *
+     * @param  list<string>|null  $supports  filtros novos que o app aplica; `null` no web, que aplica todos
+     */
+    public function list(string $module, ?array $supports = null): array
     {
         $views = $this->visible($module)->orderBy('createdAt')->orderBy('id')->get();
+        if ($supports !== null) {
+            $views = $views->filter(static fn (SavedView $v) => array_diff(self::laterFilters($v), $supports) === [])->values();
+        }
         $order = SavedViewOrder::query()->where('userId', Ctx::userId())->where('module', $module)->value('viewIds') ?? [];
         $position = array_flip(array_values($order));
         $sorted = $views->sortBy(static fn (SavedView $v, int $i) => [isset($position[$v->id]) ? 0 : 1, $position[$v->id] ?? $i])->values();

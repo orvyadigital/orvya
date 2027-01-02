@@ -20,6 +20,12 @@ interface SavedView {
   config: { params: Record<string, string> };
 }
 
+/**
+ * Filtros criados depois dos primeiros apps e que este já aplica. O servidor só entrega as visões com eles a quem os conhece
+ * (`laterFilters`, em SavedViewsService.php): sem o filtro, a lista abriria com registros a mais.
+ */
+const SUPPORTS: Partial<Record<ViewModule, string>> = { CONTACTS: 'kind' };
+
 /** Quem mais vê a visão, para o VoiceOver: a equipe ou o escritório. */
 const audienceOf = ({ visibility, teamName }: SavedView) =>
   visibility === 'OFFICE' ? 'escritório' : visibility === 'TEAM' ? `equipe ${teamName ?? ''}` : undefined;
@@ -40,7 +46,8 @@ export function ViewTabs({
   // Sem resposta, a lista segue só com as visões fixas.
   const { data: saved = [] } = useQuery({
     queryKey: ['saved-views', module],
-    queryFn: ({ signal }) => api.get<SavedView[]>('/saved-views', { module }, { signal }),
+    queryFn: ({ signal }) =>
+      api.get<SavedView[]>('/saved-views', { module, supports: SUPPORTS[module] }, { signal }),
     staleTime: 60_000,
   });
   const views: (ViewChoice & { audience?: string })[] = [

@@ -22,7 +22,11 @@ final class Schemas
 
     public static function module(): Schema
     {
-        return Z::object(['module' => Z::enum(self::MODULES)]);
+        return Z::object([
+            'module' => Z::enum(self::MODULES),
+            // Só no app: os filtros de SavedViewsService::laterFilters que a versão dele já aplica, separados por vírgula.
+            'supports' => Z::string()->optional()->transform(static fn ($v) => $v === null ? [] : explode(',', $v)),
+        ]);
     }
 
     private static function name(): Schema
