@@ -1,8 +1,13 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CliFiles } from '../components/CliFiles';
+import { CliContext } from '../components/context';
 import { pastedOf } from './clipboard';
+import type { Connection } from './connection';
 import { nextTick, observer, reactive, watch } from './reactive';
 import { dateAndTime, matches, parentOf, pastedName, quoted, sizeOf } from './text';
+import { createTransfers } from './transfers';
+import type { Cli } from './workspace';
 
 afterEach(cleanup);
 
@@ -49,6 +54,38 @@ describe('textos da CLI', () => {
     expect(dateAndTime(Date.UTC(2026, 11, 23, 3, 5) / 1000)).toBe('23/12/2026 às 00:05');
     expect(sizeOf(2048)).toMatch(/2.*KB|2.*KiB/i);
     expect(matches('Situação do serviço', 'situacao')).toBe(true);
+  });
+});
+
+describe('baixar vários pela CLI', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('o que o navegador recusa continua marcado, com um aviso; o que a pessoa dispensa, não', async () => {
+    const entries = ['a', 'b', 'c'].map((name) => ({ name, kind: 'd', size: 0, at: 0, mode: '', owner: '' }));
+    const connection = {
+      state: { online: false },
+      request: async () => ({ path: '/srv', entries, total: 3 }),
+    } as unknown as Connection;
+    const pick = vi.fn().mockResolvedValueOnce({});
+    pick.mockRejectedValueOnce(new DOMException('fechou a janela', 'AbortError'));
+    pick.mockRejectedValueOnce(new DOMException('passou tempo demais do clique', 'SecurityError'));
+    vi.stubGlobal('showSaveFilePicker', pick);
+    const transfers = createTransfers(connection, vi.fn(), () => () => undefined);
+    const ui = reactive({ files: { path: '/srv', follow: false, hidden: false } });
+    const fail = vi.fn();
+    render(
+      <CliContext.Provider
+        value={{ ui, connection, transfers, fail, session: { value: null } } as unknown as Cli}
+      >
+        <CliFiles />
+      </CliContext.Provider>,
+    );
+    for (const { name } of entries) fireEvent.click(await screen.findByLabelText(`Selecionar ${name}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Baixar' }));
+    await waitFor(() => expect(fail).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText('1 selecionado')).toBeTruthy();
+    expect(screen.getByLabelText('Selecionar c')).toHaveProperty('checked', true);
+    expect(transfers.list.map((item) => item.name)).toEqual(['a.tar.gz']);
   });
 });
 

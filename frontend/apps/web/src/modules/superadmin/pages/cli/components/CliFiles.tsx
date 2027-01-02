@@ -144,12 +144,11 @@ export const CliFiles = observer(function CliFiles() {
       ],
     });
   };
-  const download = (e: FileEntry) =>
-    transfers.download(pathOf(e), e.kind === 'f' ? e.size : null, leads(e)).catch(fail);
+  const download = (e: FileEntry) => transfers.download(pathOf(e), e.kind === 'f' ? e.size : null, leads(e));
   const downloadAll = async () => {
-    // Um por vez: cada um grande pede ao navegador onde gravar.
-    for (const e of entries.filter((item) => chosen.includes(item.name))) await download(e);
-    setChosen([]);
+    // Um por vez: cada um grande pede ao navegador onde gravar. O que ele recusa continua marcado.
+    for (const e of entries.filter((item) => chosen.includes(item.name)))
+      await download(e).then(() => mark(e.name, false), fail);
   };
   const choose = () => {
     back.current = cli.chooser();
@@ -173,7 +172,7 @@ export const CliFiles = observer(function CliFiles() {
     setChosen((names) => (on ? [...names, name] : names.filter((n) => n !== name)));
 
   const items = (e: FileEntry): MenuItem[] => [
-    { label: leads(e) ? 'Baixar em .tar.gz' : 'Baixar', action: () => void download(e) },
+    { label: leads(e) ? 'Baixar em .tar.gz' : 'Baixar', action: () => void download(e).catch(fail) },
     { label: 'Abrir o terminal aqui', action: () => cli.open({ folder: pathOf(e) }), hidden: !leads(e) },
     { label: 'Editar no terminal', action: () => cli.edit(pathOf(e)), hidden: leads(e) },
     {

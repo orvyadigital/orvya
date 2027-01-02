@@ -229,8 +229,9 @@ export function createTransfers(connection: Connection, clash: Clash, chooser: (
             drop: () => void stream.then((s) => s.abort()).catch(() => undefined),
           };
         };
-      } catch {
-        return; // desistiu na janela do navegador
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return; // desistiu na janela do navegador
+        throw new Refused('O navegador não abriu a janela de salvar. Clique em Baixar de novo.');
       } finally {
         back();
       }
