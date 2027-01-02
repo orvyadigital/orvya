@@ -20,6 +20,7 @@ import {
 import { ErrorCard } from '@/components/ErrorCard';
 import { api, errorMessage, fileErrorMessage } from '@/lib/api';
 import { date, dateTime } from '@/lib/format';
+import { StaleNotice } from '../../components/shared';
 import { useSaPerms } from '../../ui';
 import { wholeNumber } from './queries';
 
@@ -159,7 +160,7 @@ export function LegalBaseTab() {
   });
   const [viewing, setViewing] = useState<LegalVersion | null>(null);
   if (q.isLoading) return <Skeleton height={220} />;
-  if (q.isError || !q.data)
+  if (!q.data)
     return (
       <ErrorCard
         title="Não foi possível carregar a base jurídica."
@@ -170,6 +171,7 @@ export function LegalBaseTab() {
   const active = q.data.versions.find((v) => v.isActive) ?? null;
   return (
     <div className="grid gap-4">
+      {q.isError && <StaleNotice what="a base jurídica" onRetry={() => void q.refetch()} />}
       <ActiveCard active={active} versions={q.data.versions} onView={setViewing} />
       <UploadCard />
       <VersionsCard versions={q.data.versions} onView={setViewing} />

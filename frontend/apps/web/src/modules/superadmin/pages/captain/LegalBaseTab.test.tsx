@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -112,6 +112,30 @@ it('o trecho que não abriu mostra o erro e pode ser tentado de novo', async () 
   fails = false;
   fireEvent.click(retry);
   expect(await screen.findByText('Texto do trecho.')).toBeTruthy();
+});
+
+it('a releitura que falha mantém a aba com um aviso, sem perder o que estava aberto', async () => {
+  const get = vi.spyOn(api, 'get').mockResolvedValue({
+    versions: [version(1, { isActive: true })],
+    settings,
+    defaults: settings,
+  } as never);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  clients.push(client);
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <FeedbackProvider>
+          <LegalBaseTab />
+        </FeedbackProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByRole('button', { name: 'Trechos' });
+  get.mockRejectedValue(new ApiError(500, 'INTERNAL', 'Serviço indisponível.'));
+  await act(() => client.refetchQueries());
+  expect(await screen.findByText(/Não foi possível atualizar a base jurídica/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Trechos' })).toBeTruthy();
 });
 
 it('arquivo da base jurídica recusado mostra o motivo', async () => {
