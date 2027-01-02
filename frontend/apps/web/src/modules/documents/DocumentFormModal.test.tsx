@@ -40,7 +40,7 @@ const link = {
   responsibleId: 'u1',
 };
 
-function mount(kind: QuickAddKind = 'DOCUMENT_LINK', document: object = link) {
+function mount(kind: QuickAddKind = 'DOCUMENT_LINK', document: object = link, onClose = vi.fn()) {
   vi.spyOn(api, 'get').mockImplementation(
     async (path) =>
       (path === '/documents/d1'
@@ -54,7 +54,7 @@ function mount(kind: QuickAddKind = 'DOCUMENT_LINK', document: object = link) {
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <FeedbackProvider>
-          <DocumentFormModal kind={kind} context={{ editId: 'd1' }} onClose={vi.fn()} />
+          <DocumentFormModal kind={kind} context={{ editId: 'd1' }} onClose={onClose} />
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -108,6 +108,31 @@ it('salvar de novo depois de baixar não devolve o vínculo que outra pessoa tro
     { description: 'Contrato assinado' },
     { description: 'Contrato' },
   ]);
+});
+
+it('fechar depois de baixar só pergunta pelo que mudou depois do download', async () => {
+  const onClose = vi.fn();
+  const text = { ...link, kind: 'STANDARD', url: null, fileName: null, contentHtml: '<p>Texto</p>' };
+  mount('DOCUMENT_STANDARD', text, onClose);
+  vi.spyOn(api, 'download').mockResolvedValue(undefined as never);
+  const field = await screen.findByDisplayValue('Contrato');
+  fireEvent.change(field, { target: { value: 'Contrato assinado' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Baixar PDF' }));
+  await screen.findByText('Documento salvo e download iniciado.');
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Salvar' }).hasAttribute('disabled')).toBe(false),
+  );
+
+  fireEvent.change(field, { target: { value: 'Contrato revisto' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Descartar alterações?' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Continuar editando' }));
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Descartar alterações?' })).toBeNull());
+  expect(onClose).not.toHaveBeenCalled();
+
+  fireEvent.change(field, { target: { value: 'Contrato assinado' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
 it('o texto não entra por cima do que outra pessoa salvou, e dá para carregar a versão atual', async () => {

@@ -115,13 +115,17 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
     contactId: client?.id ?? null,
     responsibleId: responsible?.id ?? null,
   });
-  const done = (msg: string, res: unknown) => {
-    toast.success(msg, { id: toastId });
+  /** As telas que mostram o documento passam a mostrar o que acabou de ser gravado. */
+  const refresh = (res: unknown) => {
     qc.invalidateQueries({ queryKey: ['documents'] });
     qc.invalidateQueries({ queryKey: ['matters'] });
     qc.invalidateQueries({ queryKey: ['contacts'] });
     qc.invalidateQueries({ queryKey: ['consultations'] });
     context.onSaved?.(res);
+  };
+  const done = (msg: string, res: unknown) => {
+    toast.success(msg, { id: toastId });
+    refresh(res);
   };
   const saveFile = useMutation({
     mutationFn: async () => {
@@ -241,7 +245,9 @@ function DocumentEditor({ kind: rawKind, context, onClose }: QuickAddProps) {
   const download = useMutation({
     mutationFn: async (format: 'pdf' | 'docx') => {
       if (!(await persistStandard(`Salvando documento e gerando ${format.toUpperCase()}…`))) return;
-      qc.invalidateQueries({ queryKey: ['documents'] });
+      // Já está gravado, mesmo que o arquivo falhe: fechar não pergunta mais por estas alterações.
+      editor.commit();
+      refresh({ id: editId });
       await api.download(
         `/documents/${editId}/export`,
         { format },
