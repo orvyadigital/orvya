@@ -40,7 +40,8 @@ rm -rf -- "$copia"
 chmod 600 .env
 shred -u "$json" 2>/dev/null || rm -f "$json"
 
-docker compose up -d --no-build app horizon scheduler
+# Só os três: com as dependências, o setup também seria recriado, e as migrations e o rls.sql rodariam com a fila trabalhando.
+docker compose up -d --no-build --no-deps app horizon scheduler
 docker compose exec -T app php -r '
 require "vendor/autoload.php"; $app = require "bootstrap/app.php"; $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 $c = new App\Modules\Alerts\FcmClient();
