@@ -234,13 +234,11 @@ final class CleanDocument
                 $app = (string) preg_replace('#<(Company|Manager)>[\s\S]*?</\1>#', '<$1>'.$author.'</$1>', $app);
                 $zip->addFromString('docProps/app.xml', $app);
             }
-            // Comentários do Word: as marcas no texto e o arquivo dos comentários.
+            // Comentários do Word: as marcas no texto e o arquivo dos comentários. Sai só a marca, e não o trecho (w:r) dela:
+            // um trecho com forma ou imagem embutida passa de centenas de KB, e a expressão que o percorria falhava.
             $doc = self::part($zip, 'word/document.xml');
             if (is_string($doc) && str_contains($doc, 'comment')) {
-                $doc = (string) preg_replace('#<w:commentRange(?:Start|End)\b[^>]*/>#', '', $doc);
-                $doc = (string) preg_replace('#<w:r\b[^>]*>(?:(?!</w:r>)[\s\S])*?<w:commentReference\b[^>]*/>(?:(?!</w:r>)[\s\S])*?</w:r>#', '', $doc);
-                $doc = (string) preg_replace('#<w:commentReference\b[^>]*/>#', '', $doc);
-                $zip->addFromString('word/document.xml', $doc);
+                $zip->addFromString('word/document.xml', preg_replace('#<w:comment(?:RangeStart|RangeEnd|Reference)\b[^>]*/>#', '', $doc) ?? $doc);
             }
             foreach (['word/comments.xml', 'word/commentsExtended.xml', 'word/commentsIds.xml', 'word/commentsExtensible.xml'] as $part) {
                 if ($zip->locateName($part) !== false) {

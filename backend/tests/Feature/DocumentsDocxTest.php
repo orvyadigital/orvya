@@ -14,11 +14,13 @@ use App\Models\Matter;
 use App\Models\MatterParty;
 use App\Models\StakeholderRole;
 use App\Models\Tenant;
+use App\Modules\Documents\CleanDocument;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as EngineRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * Porte de apps/api/test/documents-docx.api.test.ts (modelos Word e gerador). As funções de docx.ts, docx-pdf.ts e
@@ -461,6 +463,27 @@ class DocumentsDocxTest extends TestCase
         $c->get('/office/logo')->assertStatus(404);
         $c->post('/documents/generated', ['templateId' => $template, 'title' => 'Sem logotipo', 'responsibleId' => $user->id])->assertStatus(201);
         $this->assertArrayNotHasKey('logo', $this->sent('/docx/fill')[1]);
+    }
+
+    /** Modelo com comentário do Word e uma forma que guarda a imagem no próprio trecho: saem as marcas, e o texto continua. */
+    public function test_marcas_de_comentario_saem_sem_perder_o_texto(): void
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'docx');
+        file_put_contents($path, self::docx('Cláusula primeira.'));
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $marks = '<w:commentRangeStart w:id="0"/><w:r><w:pict gfxdata="'.str_repeat('A', 500_000).'"/></w:r><w:commentRangeEnd w:id="0"/>'
+            .'<w:r><w:rPr><w:rStyle w:val="Refdecomentrio"/></w:rPr><w:commentReference w:id="0"/></w:r>';
+        $zip->addFromString('word/document.xml', str_replace('<w:p>', '<w:p>'.$marks, (string) $zip->getFromName('word/document.xml')));
+        $zip->addFromString('word/comments.xml', '<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>');
+        $zip->close();
+
+        $xml = self::docxXml(CleanDocument::cleanDocx((string) file_get_contents($path), 'Escritório'));
+        unlink($path);
+        $this->assertStringContainsString('Cláusula primeira.', $xml);
+        $this->assertStringContainsString('gfxdata', $xml);
+        $this->assertStringNotContainsString('<w:comment', $xml);
+        $this->assertNotFalse(simplexml_load_string($xml));
     }
 
     public function test_servico_de_processamento_fora_do_ar(): void
