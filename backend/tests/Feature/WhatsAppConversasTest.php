@@ -309,6 +309,21 @@ class WhatsAppConversasTest extends TestCase
         $this->assertStringContainsString('Ana do WhatsApp', (string) $t['client']->post("/whatsapp/conversations/{$c->id}/fill", ['body' => 'Olá, {{cliente.nome}}'])->assertSuccessful()->json('body'));
     }
 
+    public function test_resposta_rapida_com_texto_e_audio_sai_em_duas_mensagens_uma_vez(): void
+    {
+        $t = $this->office();
+        $c = $this->conversation($this->number($t));
+        $key = app(StorageService::class)->key($t['tenant']->id, 'quick-replies', 'saudacao.mp3');
+        app(StorageService::class)->put($key, "\xFF\xFB\x90\x64".str_repeat("\0", 412), 'audio/mpeg');
+        $reply = MessageTemplate::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'QUICK', 'name' => 'saudacao', 'shortcut' => 'saudacao', 'body' => 'Olá!', 'createdById' => $t['user']->id, 'attachment' => ['key' => $key, 'name' => 'saudacao.mp3', 'mime' => 'audio/mpeg', 'type' => 'audio', 'size' => 416]]);
+        Http::fake(['*/media*' => Http::response(['id' => '999']), '*/messages*' => Http::sequence()->push(['messages' => [['id' => 'wamid.texto']]])->push(['messages' => [['id' => 'wamid.audio']]])]);
+        $body = ['clientId' => 'tela-saudacao', 'body' => 'Olá!', 'quickReplyId' => $reply->id, 'replyToId' => self::lastMessage($c)->id];
+        $send = static fn () => $t['client']->post("/whatsapp/conversations/{$c->id}/messages", $body)->assertSuccessful()->assertJsonPath('type', 'audio')->json('id');
+        $this->assertSame($send(), $send());
+        $sent = WhatsAppMessage::admin()->where('conversationId', $c->id)->where('direction', 'OUT')->orderBy('seq')->get();
+        $this->assertSame([['text', 'Olá!', true], ['audio', null, false]], $sent->map(static fn (WhatsAppMessage $m) => [$m->type, $m->body, $m->replyToWamid !== null])->all());
+    }
+
     public function test_desconectado_guarda_as_conversas_mas_nao_envia(): void
     {
         $t = $this->office();

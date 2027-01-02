@@ -77,9 +77,22 @@ class SendService
     {
         $conversation = $this->open($conversationId);
         $attachment = empty($b['quickReplyId']) ? null : MessageTemplate::query()->where('id', $b['quickReplyId'])->where('kind', 'QUICK')->first()?->attachment;
-        if (is_array($attachment) && isset($attachment['key'])) {
-            return $this->file($conversation, $b, OutgoingFile::from($this->storage->getBuffer((string) $attachment['key']), (string) ($attachment['name'] ?? 'arquivo')));
+        if (! is_array($attachment) || ! isset($attachment['key'])) {
+            return $this->plain($conversation, $b);
         }
+        $file = OutgoingFile::from($this->storage->getBuffer((string) $attachment['key']), (string) ($attachment['name'] ?? 'arquivo'));
+        if ($file->type === 'audio' && trim($b['body']) !== '') {
+            // Áudio não leva legenda: o texto sai antes, na mensagem dele, com a citação. Tentar de novo não repete nenhum dos dois.
+            $this->plain($conversation, ['clientId' => $b['clientId'].'-texto'] + $b);
+            $b = ['clientId' => $b['clientId']];
+        }
+
+        return $this->file($conversation, $b, $file);
+    }
+
+    /** @param array{clientId: string, body: string, replyToId?: ?string, mentions?: list<array{id: string, name: string}>} $b */
+    private function plain(WhatsAppConversation $conversation, array $b): WhatsAppMessage
+    {
         $body = self::required($b['body'], self::MAX_TEXT);
         $extra = [];
         if ($conversation->isGroup && ! empty($b['mentions'])) {

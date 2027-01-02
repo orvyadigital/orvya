@@ -216,7 +216,7 @@ final class Schemas
             'replyToId' => self::id()->optional()->nullable(),
             // Pessoas marcadas num grupo: o texto traz `@nome`, e aqui vai de quem é cada nome (`all`, todos).
             'mentions' => Z::array(Z::object(['id' => Z::string()->regex('/^(all|\d{5,30}@(c\.us|lid))$/D', 'Pessoa inválida.'), 'name' => Z::string()->trim()->min(1)->max(200)]))->max(100)->optional(),
-            // Resposta rápida com anexo: o arquivo sai do cadastro, com o texto da caixa como legenda.
+            // Resposta rápida com anexo: o arquivo sai do cadastro, com o texto da caixa como legenda (no áudio, em mensagem própria).
             'quickReplyId' => self::id()->optional()->nullable(),
         ]);
     }
