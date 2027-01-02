@@ -131,76 +131,6 @@ it('informa sessão expirada pelo HTTP 401 mesmo sem envelope de erro', async ()
     setApiHandlers({ unauthenticated: () => undefined });
   }
 });
-it('reserva a aba no gesto e a fecha se o PDF falhar', async () => {
-  const reserved = { opener: {}, close: vi.fn(), closed: false, location: { replace: vi.fn() } };
-  const open = vi.spyOn(window, 'open').mockReturnValue(reserved as unknown as Window);
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 503 })));
-  const request = api.openPdf('/reports/fixture');
-  expect(open).toHaveBeenCalledWith('about:blank', '_blank');
-  expect(reserved.opener).toBeNull();
-  await expect(request).rejects.toBeInstanceOf(ApiError);
-  expect(reserved.close).toHaveBeenCalledOnce();
-});
-it('baixa o PDF quando a reserva é bloqueada e libera o URL após o consumo', async () => {
-  vi.useFakeTimers();
-  vi.spyOn(window, 'open').mockReturnValue(null);
-  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-  const revoke = vi.fn();
-  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:fixture'), revokeObjectURL: revoke });
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('%PDF-1.7 fixture')));
-  await expect(api.openPdf('/reports/fixture')).resolves.toEqual({ status: 'downloaded' });
-  expect(click).toHaveBeenCalledOnce();
-  await vi.advanceTimersByTimeAsync(60_000);
-  expect(revoke).toHaveBeenCalledWith('blob:fixture');
-});
-
-it('recusa conteúdo que não é PDF e abre o PDF com tipo fixo, sem herdar o da resposta', async () => {
-  const reserved = { opener: {}, close: vi.fn(), closed: false, location: { replace: vi.fn() } };
-  vi.spyOn(window, 'open').mockReturnValue(reserved as unknown as Window);
-  const createObjectURL = vi.fn((_blob: Blob) => 'blob:fixture');
-  vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() });
-  vi.stubGlobal(
-    'fetch',
-    vi
-      .fn()
-      .mockResolvedValue(
-        new Response('<script>alert(1)</script>', { headers: { 'Content-Type': 'text/html' } }),
-      ),
-  );
-  await expect(api.openPdf('/documents/html/download')).rejects.toMatchObject({ code: 'NOT_A_PDF' });
-  expect(createObjectURL).not.toHaveBeenCalled();
-  expect(reserved.close).toHaveBeenCalledOnce();
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue(new Response('%PDF-1.7 <html>', { headers: { 'Content-Type': 'text/html' } })),
-  );
-  await expect(api.openPdf('/documents/poliglota/download')).resolves.toEqual({ status: 'opened' });
-  expect(createObjectURL.mock.calls[0]![0].type).toBe('application/pdf');
-});
-
-it('reúne duas intenções simultâneas de abrir o mesmo PDF em uma requisição e aba', async () => {
-  vi.useFakeTimers();
-  const reserved = { opener: null, close: vi.fn(), closed: false, location: { replace: vi.fn() } };
-  const open = vi.spyOn(window, 'open').mockReturnValue(reserved as unknown as Window);
-  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:shared-pdf'), revokeObjectURL: vi.fn() });
-  let resolve!: (response: Response) => void;
-  const fetch = vi.fn(
-    () =>
-      new Promise<Response>((done) => {
-        resolve = done;
-      }),
-  );
-  vi.stubGlobal('fetch', fetch);
-  const first = api.openPdf('/reports/shared', { id: 'same' });
-  const second = api.openPdf('/reports/shared', { id: 'same' });
-  expect(open).toHaveBeenCalledOnce();
-  expect(fetch).toHaveBeenCalledOnce();
-  resolve(new Response('%PDF-1.7 fixture'));
-  await Promise.all([first, second]);
-  expect(reserved.location.replace).toHaveBeenCalledOnce();
-  await vi.advanceTimersByTimeAsync(60_000);
-});
-
 it('compartilha a inicialização CSRF entre mutações simultâneas', async () => {
   document.cookie = 'orvya_csrf=; Max-Age=0; path=/';
   let ready!: (response: Response) => void;
@@ -353,7 +283,7 @@ it('descarta dados se o escritório mudar durante a leitura do corpo de sucesso'
   }
 });
 
-it.each(['download', 'downloadPost', 'openPdf'] as const)(
+it.each(['download', 'downloadPost', 'file'] as const)(
   'descarta %s se a sessão muda durante a leitura do arquivo',
   async (method) => {
     const office = (id: string) => ({
@@ -366,15 +296,13 @@ it.each(['download', 'downloadPost', 'openPdf'] as const)(
     document.cookie = 'orvya_csrf=fixture';
     let deliver!: () => void;
     const response = new Response('%PDF-1.7 synthetic');
-    const bytes = new TextEncoder().encode('%PDF-1.7 synthetic').buffer;
     const body = vi.fn(
       () =>
-        new Promise<any>((resolve) => {
-          deliver = () => resolve(method === 'openPdf' ? bytes : new Blob(['synthetic']));
+        new Promise<Blob>((resolve) => {
+          deliver = () => resolve(new Blob(['synthetic']));
         }),
     );
-    if (method === 'openPdf') vi.spyOn(response, 'arrayBuffer').mockImplementation(body);
-    else vi.spyOn(response, 'blob').mockImplementation(body);
+    vi.spyOn(response, 'blob').mockImplementation(body);
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
     const createUrl = vi.fn(() => 'blob:synthetic');
     if (!URL.createObjectURL) URL.createObjectURL = () => '';
@@ -382,8 +310,6 @@ it.each(['download', 'downloadPost', 'openPdf'] as const)(
     vi.spyOn(URL, 'createObjectURL').mockImplementation(createUrl);
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
-    const tab = { opener: null, closed: false, close: vi.fn(), location: { replace: vi.fn() } };
-    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
     try {
       const request =
         method === 'downloadPost'
@@ -395,8 +321,6 @@ it.each(['download', 'downloadPost', 'openPdf'] as const)(
       await expect(request).rejects.toMatchObject({ name: 'AbortError' });
       expect(createUrl).not.toHaveBeenCalled();
       expect(click).not.toHaveBeenCalled();
-      expect(tab.location.replace).not.toHaveBeenCalled();
-      if (method === 'openPdf') expect(tab.close).toHaveBeenCalledOnce();
     } finally {
       sessionContext.accept(null);
     }

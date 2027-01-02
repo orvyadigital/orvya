@@ -104,6 +104,18 @@ it('02-T2-17: o lote com mais de 50 soma os que ficaram fora em cada arquivo', a
   expect(screen.getByText(/Cliente 1, Cliente 2, Cliente 3 e mais 1/)).toBeTruthy();
 });
 
+it('imprimir mais de 50 boletos baixa um arquivo por lote e diz onde eles estão', async () => {
+  const rows = Array.from({ length: 60 }, (_, i) => chargeRow(String(i)));
+  mockCharges('EFI', () => chargesPage(rows));
+  const download = vi.spyOn(api, 'download').mockResolvedValue(undefined);
+  openList();
+  await bulk('Imprimir boletos');
+  expect(await screen.findByText('Boletos de 60 cobranças baixados.')).toBeTruthy();
+  expect(screen.getByText('Abra os arquivos baixados para imprimir.')).toBeTruthy();
+  expect(download.mock.calls.map(([, , name]) => name)).toEqual(['boletos-1.pdf', 'boletos-2.pdf']);
+  expect(getCurrentDocument()).toBeNull();
+});
+
 it('02-1b-05: ao imprimir, o aviso sai junto com o visualizador', async () => {
   mockCharges('EFI', () => chargesPage([chargeRow('1'), chargeRow('2')]));
   vi.spyOn(api, 'file').mockImplementation(async (_p, _q, _n, _s, onHeaders) => {

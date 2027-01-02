@@ -6,6 +6,7 @@ import { BI_TABS, DashboardsPanel, type Tab as BiTab } from '../dashboards/Dashb
 import { ActivitiesAnalysisPanel } from '../dashboards/ActivitiesAnalysisPage';
 import { api } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
+import { openDocumentViewer } from '@/components/document-viewer';
 import { ErrorCard } from '@/components/ErrorCard';
 import type { ChargeMirror } from '../charges/api';
 import { MirrorCoverage, MirrorNotice } from '../charges/MirrorNotice';
@@ -77,22 +78,28 @@ export default function ReportsPage() {
     setApplied((old) => ({ ...old, [type]: value }));
     setResetVersion((old) => ({ ...old, [type]: (old[type] ?? 0) + 1 }));
   };
-  const generate = async (format: 'pdf' | 'data') => {
-    if (disabled || exportLock.current) return;
+  /** O PDF abre no visualizador, que mostra o andamento e o erro por cima dos filtros. */
+  const openPdf = () => {
+    if (disabled) return;
+    const query = { filters: JSON.stringify(filters) };
+    openDocumentViewer({
+      name: `${report.label}.pdf`,
+      // Sem o nome da resposta, que é o código do relatório.
+      load: async (signal) => {
+        const file = await api.file(`/reports/${type}/print`, query, undefined, signal);
+        return { blob: file.blob, type: file.type };
+      },
+    });
+  };
+  const exportData = async () => {
+    if (disabled || !target || exportLock.current) return;
     exportLock.current = true;
     setBusy(true);
     try {
-      if (format === 'pdf')
-        await toast.promise(api.openPdf(`/reports/${type}/print`, { filters: JSON.stringify(filters) }), {
-          loading: 'Gerando relatório…',
-          success: (result) =>
-            result.status === 'opened' ? 'Relatório aberto em uma nova aba.' : 'Relatório baixado.',
-        });
-      else if (target)
-        await toast.promise(api.download(target.path, target.query, target.name), {
-          loading: 'Exportando dados…',
-          success: 'Arquivo de dados baixado.',
-        });
+      await toast.promise(api.download(target.path, target.query, target.name), {
+        loading: 'Exportando dados…',
+        success: 'Arquivo de dados baixado.',
+      });
     } catch {
       /* O toast apresenta o erro, preservando os filtros para nova tentativa. */
     } finally {
@@ -209,12 +216,11 @@ export default function ReportsPage() {
             <div className="me-20 flex flex-wrap gap-2">
               <Button
                 disabled={disabled}
-                loading={busy}
                 aria-describedby={
                   dirty || selection || count.data?.count === 0 ? 'rp-export-hint' : undefined
                 }
                 icon={<Icon name="file-alt" />}
-                onClick={() => void generate('pdf')}
+                onClick={openPdf}
               >
                 Gerar PDF
               </Button>
@@ -222,8 +228,9 @@ export default function ReportsPage() {
                 <Button
                   variant="outline"
                   disabled={disabled}
+                  loading={busy}
                   icon={<Icon name="download" />}
-                  onClick={() => void generate('data')}
+                  onClick={() => void exportData()}
                 >
                   {target.name.endsWith('.csv') ? 'Exportar CSV' : 'Exportar planilha'}
                 </Button>

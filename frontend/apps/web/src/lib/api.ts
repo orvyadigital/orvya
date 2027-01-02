@@ -195,8 +195,6 @@ const multipartForm = (form: FormData) => {
   return out;
 };
 
-const pdfIntents = new Map<string, Promise<{ readonly status: 'opened' | 'downloaded' }>>();
-
 export const api = {
   /** Resposta crua da API (corpo sem ler): mantém sessão, CSRF e proteção na troca de escritório. */
   response: async (
@@ -293,46 +291,6 @@ export const api = {
     const blob = await response.blob();
     assertCurrent();
     saveBlob(blob, fileName);
-  },
-  /** Abre um PDF em nova aba (relatórios/impressão). */
-  openPdf(path: string, query?: Query, onHeaders?: (headers: Headers) => void) {
-    const key = `${sessionContext.generation()}:${path}${qs(query)}`;
-    const current = pdfIntents.get(key);
-    if (current) return current;
-    const result = (async () => {
-      const tab = window.open('about:blank', '_blank');
-      if (tab) tab.opener = null;
-      try {
-        const { response: res, assertCurrent } = await request<DownloadResponse>('GET', path, undefined, {
-          query,
-          raw: true,
-        });
-        const bytes = await res.arrayBuffer();
-        assertCurrent();
-        // O blob abre na origem do app: só PDF de verdade, e com o tipo fixado aqui, nunca o da resposta.
-        if (!new TextDecoder('latin1').decode(bytes.slice(0, 1024)).includes('%PDF-'))
-          throw new ApiError(
-            422,
-            'NOT_A_PDF',
-            'Este arquivo não é um PDF válido. Baixe o arquivo para conferir.',
-          );
-        const pdf = new Blob([bytes], { type: 'application/pdf' });
-        const opened = !!tab && !tab.closed;
-        if (opened) {
-          const url = URL.createObjectURL(pdf);
-          tab.location.replace(url);
-          setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        } else saveBlob(pdf, 'relatorio.pdf', 60_000);
-        onHeaders?.(res.headers);
-        return { status: opened ? 'opened' : 'downloaded' } as const;
-      } catch (error) {
-        tab?.close();
-        throw error;
-      }
-    })();
-    pdfIntents.set(key, result);
-    void result.finally(() => pdfIntents.delete(key)).catch(() => undefined);
-    return result;
   },
 };
 

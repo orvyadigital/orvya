@@ -374,10 +374,13 @@ export function ChargesList({
     };
   };
 
-  /** Mais de 50 boletos: lotes sequenciais com um único aviso agregado e andamento real. */
+  /**
+   * Mais de 50 boletos: lotes sequenciais com um único aviso agregado e andamento real. Para imprimir, eles também são
+   * baixados: o visualizador mostra um arquivo por vez, e cada lote trocaria o anterior.
+   */
   const boletoBatches = async (eligible: ChargeRow[], mode: 'print' | 'download', retry: () => void) => {
     const total = eligible.length;
-    const running = `${mode === 'print' ? 'Gerando' : 'Baixando'} os boletos de ${total} cobranças`;
+    const running = `Baixando os boletos de ${total} cobranças`;
     const toastId = toast.loading(`${running}…`);
     let batchNumber = 0;
     let firstError: unknown;
@@ -390,8 +393,7 @@ export function ChargesList({
         batchNumber++;
         try {
           const read = (headers: Headers) => missingIds.push(...unavailableOf(headers));
-          if (mode === 'print') await api.openPdf('/financial/charges/boletos', params, read);
-          else await api.download('/financial/charges/boletos', params, `boletos-${batchNumber}.pdf`, read);
+          await api.download('/financial/charges/boletos', params, `boletos-${batchNumber}.pdf`, read);
         } catch (error) {
           firstError ??= error;
           throw error;
@@ -403,21 +405,29 @@ export function ChargesList({
     );
     const failed = result.failed.length;
     const missing = missingIds.length ? missingBoletos(missingIds) : null;
-    const doneLabel = mode === 'print' ? 'gerados' : 'baixados';
-    if (!failed && missing) toast.warning(missing.message, { id: toastId, description: missing.description });
-    else if (!failed) toast.success(`Boletos de ${total} cobranças ${doneLabel}.`, { id: toastId });
+    const printing = mode === 'print' && 'Abra os arquivos baixados para imprimir.';
+    const details = (...parts: (string | false | null)[]) => parts.filter(Boolean).join(' ') || undefined;
+    if (!failed && missing)
+      toast.warning(missing.message, { id: toastId, description: details(missing.description, printing) });
+    else if (!failed)
+      toast.success(`Boletos de ${total} cobranças baixados.`, {
+        id: toastId,
+        description: details(printing),
+      });
     else if (failed < total)
       toast.warning(
-        `Boletos de ${total - failed} de ${total} cobranças ${doneLabel}; ${plural(failed, 'cobrança ficou', 'cobranças ficaram')} sem boleto.`,
+        `Boletos de ${total - failed} de ${total} cobranças baixados; ${plural(failed, 'cobrança ficou', 'cobranças ficaram')} sem boleto.`,
         {
           id: toastId,
-          description: [errorMessage(firstError), missing && `Além disso, ${missing.message}`]
-            .filter(Boolean)
-            .join(' '),
+          description: details(
+            errorMessage(firstError),
+            missing && `Além disso, ${missing.message}`,
+            printing,
+          ),
         },
       );
     else
-      toast.error(`Não foi possível ${mode === 'print' ? 'gerar' : 'baixar'} os boletos.`, {
+      toast.error('Não foi possível baixar os boletos.', {
         id: toastId,
         description: errorMessage(firstError),
         retry,

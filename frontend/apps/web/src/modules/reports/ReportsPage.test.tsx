@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { closeDocumentViewer, getCurrentDocument } from '@/components/document-viewer/viewerStore';
 import { api, ApiError } from '@/lib/api';
 import ReportsPage from './ReportsPage';
 import { presetRange } from './filterUtils';
@@ -10,6 +11,7 @@ import { presetRange } from './filterUtils';
 let financial = true;
 vi.mock('@/lib/auth', () => ({ usePerms: () => ({ can: () => financial, feature: () => true }) }));
 const clients: QueryClient[] = [];
+const pdf = new Blob(['%PDF-'], { type: 'application/pdf' });
 beforeEach(() => {
   financial = true;
   vi.spyOn(api, 'get').mockImplementation(async (path, query) => {
@@ -28,10 +30,11 @@ beforeEach(() => {
       ] as never;
     return [] as never;
   });
-  vi.spyOn(api, 'openPdf').mockResolvedValue({ status: 'opened' } as never);
+  vi.spyOn(api, 'file').mockResolvedValue({ blob: pdf, name: 'codigo.pdf', type: 'application/pdf' });
   vi.spyOn(api, 'download').mockResolvedValue(undefined);
 });
 afterEach(() => {
+  closeDocumentViewer();
   cleanup();
   clients.splice(0).forEach((client) => client.clear());
   vi.restoreAllMocks();
@@ -70,10 +73,14 @@ it('aplica os mesmos filtros à contagem e ao arquivo e bloqueia geração com f
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
   await screen.findByText('2');
   fireEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
-  await waitFor(() =>
-    expect(api.openPdf).toHaveBeenCalledWith('/reports/activities/print', {
-      filters: JSON.stringify({ status: 'OPEN', sort: 'dueDate:asc', q: 'Conciliação' }),
-    }),
+  // No visualizador, com o nome do relatório: o da resposta é o código dele.
+  expect(getCurrentDocument()?.name).toBe('Atividades.pdf');
+  expect(await readReport()).toEqual({ blob: pdf, type: 'application/pdf' });
+  expect(api.file).toHaveBeenCalledWith(
+    '/reports/activities/print',
+    { filters: JSON.stringify({ status: 'OPEN', sort: 'dueDate:asc', q: 'Conciliação' }) },
+    undefined,
+    expect.any(AbortSignal),
   );
 });
 
@@ -291,10 +298,12 @@ it('não envia filtros ocultos da listagem no relatório completo de um processo
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
   await screen.findByText('47');
   fireEvent.click(screen.getByRole('button', { name: 'Gerar PDF' }));
-  await waitFor(() =>
-    expect(api.openPdf).toHaveBeenCalledWith('/reports/matters/print', {
-      filters: JSON.stringify({ model: 'DETAIL', matterId: 'process' }),
-    }),
+  await readReport();
+  expect(api.file).toHaveBeenCalledWith(
+    '/reports/matters/print',
+    { filters: JSON.stringify({ model: 'DETAIL', matterId: 'process' }) },
+    undefined,
+    expect.any(AbortSignal),
   );
   expect(screen.queryByRole('button', { name: 'Exportar planilha' })).toBeNull();
 });
@@ -313,6 +322,11 @@ async function openReports() {
 
 async function pickReport(next: string) {
   fireEvent.click(within(await openReports()).getByRole('link', { name: next }));
+}
+
+/** Lê o PDF como o visualizador aberto pelo botão. */
+function readReport() {
+  return getCurrentDocument()!.load(new AbortController().signal);
 }
 
 /** A pesquisa fica sempre visível, no mesmo campo de busca da Agenda. */
