@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\AuditLog;
+use App\Models\Bill;
 use App\Models\CaptainContactInsight;
 use App\Models\Comment;
 use App\Models\Contact;
@@ -25,9 +26,9 @@ class ContactsMergeTest extends TestCase
         return Contact::admin()->create($extra + ['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => $name, 'createdById' => $t['user']->id]);
     }
 
-    private function matter(array $t): Matter
+    private function matter(array $t, string $visibility = 'PUBLIC'): Matter
     {
-        return Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Processo '.self::uid(), 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => 'PUBLIC']);
+        return Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Processo '.self::uid(), 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id, 'visibility' => $visibility]);
     }
 
     private function party(array $t, Matter $m, Contact $c, array $extra = []): MatterParty
@@ -160,6 +161,51 @@ class ContactsMergeTest extends TestCase
         $rows = ContactNotification::admin()->where('tenantId', $t['tenant']->id)->orderBy('type')->get();
         $this->assertSame([[$keep->id, 'BILLS', false], [$keep->id, 'HEARINGS', true], [$keep->id, 'MOVEMENTS', true]], $rows->map(static fn ($n) => [$n->contactId, $n->type, $n->isActive])->all());
         $this->assertTrue($rows[2]->lastSentAt->equalTo($sent));
+    }
+
+    public function test_mescla_segue_a_regra_de_acesso_do_cadastro_dos_avisos(): void
+    {
+        $t = $this->createTenantWithOwner();
+        // Coordena sem administrar: edita qualquer contato, mas não vê o processo privado dos outros.
+        $member = $this->addMember($t['tenant']->id, 'COORDINATOR', ['canAccessFinancial' => true]);
+        $notify = static fn (Contact $c, string $type, array $extra = []) => ContactNotification::admin()->create($extra + ['tenantId' => $t['tenant']->id, 'contactId' => $c->id, 'type' => $type, 'email' => 'aviso@exemplo.com.br']);
+        $merge = static fn (Contact $keep, Contact $dup) => $member['client']->post('/contacts/merge', ['keepId' => $keep->id, 'mergeIds' => [$dup->id]]);
+        $client = $this->contact($t, 'José da Silva');
+        $this->party($t, $this->matter($t, 'PRIVATE'), $client, ['isClient' => true]);
+        $dup = $this->contact($t, 'Jose da Silva');
+        $notice = $notify($dup, 'MOVEMENTS');
+
+        // Nos dois sentidos, e sem nada mudar quando é recusada.
+        $merge($client, $dup)->assertStatus(403);
+        $merge($dup, $client)->assertStatus(403);
+        $this->assertSame($dup->id, ContactNotification::admin()->findOrFail($notice->id)->contactId);
+        $this->assertSame(2, Contact::admin()->whereIn('id', [$client->id, $dup->id])->whereNull('deletedAt')->count());
+
+        // O aviso desligado pelo cliente não impede, nem o do próprio cliente, que já levava o processo.
+        ContactNotification::admin()->where('id', $notice->id)->update(['isActive' => false]);
+        $notify($client, 'HEARINGS');
+        $merge($client, $dup)->assertOk();
+
+        // Quem vê todos os processos mescla.
+        $other = $this->contact($t, 'J. da Silva');
+        $notify($other, 'MOVEMENTS', ['email' => 'outro@exemplo.com.br']);
+        $merge($client, $other)->assertStatus(403);
+        $this->assertSame(1, $this->merge($t, $client, [$other])['moved']['notifications']);
+    }
+
+    public function test_mescla_com_aviso_de_faturas_exige_o_financeiro_so_quando_ha_fatura_nova_nele(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $member = $this->addMember($t['tenant']->id, 'COORDINATOR');
+        [$client, $dup, $empty] = [$this->contact($t, 'José da Silva'), $this->contact($t, 'Jose da Silva'), $this->contact($t, 'J. Silva')];
+        Bill::admin()->create(['tenantId' => $t['tenant']->id, 'number' => 1, 'clientId' => $client->id, 'issueDate' => '2026-12-01', 'dueDate' => '2026-12-10', 'grossValue' => '10.00', 'netValue' => '10.00', 'taxes' => [], 'status' => 'OPEN']);
+        foreach ([$client, $dup] as $c) {
+            ContactNotification::admin()->create(['tenantId' => $t['tenant']->id, 'contactId' => $c->id, 'type' => 'BILLS', 'email' => "{$c->id}@exemplo.com.br"]);
+        }
+
+        $member['client']->post('/contacts/merge', ['keepId' => $client->id, 'mergeIds' => [$dup->id]])->assertStatus(403);
+        ContactNotification::admin()->where('contactId', $dup->id)->delete();
+        $this->assertSame(0, $this->merge($member, $client, [$dup, $empty])['moved']['notifications']);
     }
 
     public function test_link_de_descadastro_do_aviso_que_saiu_na_mescla_desliga_o_que_ficou(): void

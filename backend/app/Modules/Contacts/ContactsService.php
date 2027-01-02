@@ -438,6 +438,7 @@ class ContactsService
             if (! $byId->every(static fn ($c) => Permissions::canEditRecord($member, ['createdById' => $c->createdById]))) {
                 throw Errors::forbidden('Você não tem permissão para mesclar estes contatos.');
             }
+            self::assertCanMergeNotifications([$keepId, ...$mergeIds]);
             // O mantido primeiro; os demais na ordem em que foram escolhidos.
             $all = collect([$keepId, ...$mergeIds])->map(static fn ($id) => $byId[$id]);
             $names = $all->pluck('name')->all();
@@ -637,6 +638,41 @@ class ContactsService
         }
 
         return $moved;
+    }
+
+    /**
+     * Avisos ao cliente na mescla: vale a regra de cadastrar o aviso (`assertCanNotify`), só para o que passa a entrar nele.
+     * O que o aviso já levava não impede a mescla, nem o aviso que o cliente desligou.
+     *
+     * @param  list<string>  $contactIds
+     */
+    private static function assertCanMergeNotifications(array $contactIds): void
+    {
+        // Como em `moveNotifications`: o mesmo tipo para o mesmo e-mail vira um só, e o descadastro de um deles vale.
+        $notices = ContactNotification::query()->whereIn('contactId', $contactIds)->get(['contactId', 'type', 'email', 'isActive'])
+            ->groupBy(static fn (ContactNotification $n) => $n->type.'|'.mb_strtolower($n->email))
+            ->filter(static fn (Collection $same) => $same->every('isActive', true));
+        if ($notices->isEmpty()) {
+            return;
+        }
+        $member = Ctx::member();
+        $parties = MatterParty::query()->whereIn('contactId', $contactIds)->where('isClient', true)->get(['matterId', 'contactId']);
+        $hidden = Matter::query()->whereIn('id', $parties->pluck('matterId')->unique()->values()->all())->whereNull('deletedAt')
+            ->get(['id', 'visibility', 'createdById', 'responsibleId', 'responsibleTeamId', 'teamId'])
+            ->reject(static fn (Matter $m) => Permissions::canViewMatter($member, $m))->pluck('id');
+        foreach ($notices as $same) {
+            $owners = $same->pluck('contactId')->all();
+            if ($same->firstOrFail()->type === 'BILLS') {
+                if (! $member->canAccessFinancial && Bill::query()->whereIn('clientId', array_diff($contactIds, $owners))->whereIn('status', ['OPEN', 'OVERDUE'])->exists()) {
+                    throw Errors::forbidden('O aviso de faturas de um destes contatos passaria a incluir faturas de outro. Peça a quem tem acesso ao Financeiro para mesclar.');
+                }
+
+                continue;
+            }
+            if ($hidden->diff($parties->whereIn('contactId', $owners)->pluck('matterId'))->isNotEmpty()) {
+                throw Errors::forbidden('O aviso por e-mail de um destes contatos passaria a incluir processo que você não vê. Peça a quem tem acesso a todos os processos deles para mesclar.');
+            }
+        }
     }
 
     // ---------------- Resumo das abas e listas relacionadas ----------------
