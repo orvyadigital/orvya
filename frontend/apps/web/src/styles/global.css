@@ -1384,6 +1384,17 @@ html:has(
       scale: 1.115 !important;
     }
   }
+  /* Nas páginas, 11 px: o traço grosso o deixava maior que os vizinhos. O do cabeçalho do app fica nos 13 (02/01/2027, pedido do dono). */
+  :root[data-shell='app'][data-shell]
+    :is(button, a, [role='button']):not([role^='menuitem'], [role='option'], [data-app-header] *)
+    .app-icon.app-icon[data-symbol='plus'][data-symbol]
+    > svg[viewBox] {
+    scale: 0.74 !important;
+
+    &[viewBox='0 0 24 24'] {
+      scale: 0.945 !important;
+    }
+  }
 }
 
 /* Botões só de ícone do app num tamanho só (02/01/2027, pedido do dono; antes, 28, 32 e 36 px, com ícone de 16, 20 ou 28 px):
