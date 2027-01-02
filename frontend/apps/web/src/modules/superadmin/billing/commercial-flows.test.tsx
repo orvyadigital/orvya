@@ -98,6 +98,51 @@ it('F03/F09: acordo é preservado, tabela é uma escolha explícita e monitorame
   client.clear();
 });
 
+it('o valor negociado não acompanha a mudança de ciclo, e volta com o ciclo dele', async () => {
+  const both = {
+    ...plan,
+    prices: [
+      { cycle: 'MONTHLY', value: '199.00' },
+      { cycle: 'YEARLY', value: '1990.00' },
+    ],
+  };
+  vi.spyOn(api, 'get').mockResolvedValue([both]);
+  const post = vi.spyOn(api, 'post').mockImplementation(async (_path, body: any) => {
+    const next = { ...quote.next, cycle: body.cycle, price: body.customPrice ?? '1990.00' };
+    return { ...quote, excess: [], next } as never;
+  });
+  const client = mount(
+    <ChangePlanModal
+      endpoint="/superadmin/subscriptions/s1/change-plan"
+      current={{ tenantId: 't1', planCode: 'NEW', cycle: 'MONTHLY', customPrice: '77.00' }}
+      onClose={vi.fn()}
+      onDone={vi.fn()}
+    />,
+  );
+  const radio = (name: string) => screen.queryByRole('radio', { name });
+  const sent = () => post.mock.calls.at(-1)?.[1] as { cycle: string; customPrice: string | null };
+  await waitFor(() => expect(sent()).toMatchObject({ cycle: 'MONTHLY', customPrice: '77.00' }));
+
+  fireEvent.click(radio('Anual')!);
+  await waitFor(() => expect(sent()).toMatchObject({ cycle: 'YEARLY', customPrice: null }));
+  expect(radio('Manter o acordo atual')).toBeNull();
+  const table = radio('Usar o novo preço de tabela (remover acordo)')!;
+  expect(table.getAttribute('aria-checked')).toBe('true');
+
+  fireEvent.click(radio('Mensal')!);
+  await waitFor(() => expect(radio('Manter o acordo atual')?.getAttribute('aria-checked')).toBe('true'));
+
+  fireEvent.click(radio('Anual')!);
+  fireEvent.click(radio('Definir outro valor negociado')!);
+  const value = screen.getByLabelText<HTMLInputElement>('Valor negociado por ano');
+  expect(value.value).toBe('');
+  fireEvent.change(value, { target: { value: '1.500,00' } });
+  await waitFor(() => expect(sent()).toMatchObject({ cycle: 'YEARLY', customPrice: '1500.00' }));
+  const yearly = post.mock.calls.map(([, body]: any) => body).filter((body) => body.cycle === 'YEARLY');
+  expect(yearly.some((body) => body.customPrice === '77.00')).toBe(false);
+  client.clear();
+});
+
 it('F07: conta somente de cobrança vê escritório como texto e não recebe ação para página bloqueada', async () => {
   const row = {
     id: 's1',

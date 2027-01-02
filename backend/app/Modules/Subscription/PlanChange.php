@@ -96,9 +96,15 @@ class PlanChange
         if ($s->cancelAt) {
             throw Errors::conflict('CANCELLATION_SCHEDULED', 'Desfaça o cancelamento agendado antes de alterar o plano.');
         }
-        // Super Admin: omissão preserva o acordo; somente null explícito remove o preço negociado.
+        // O acordo é o preço de um ciclo: o do mês não vale pelo ano, nem o do ano pelo mês. Só o valor zero vale nos dois.
+        $agreed = B::money2($s->customPrice);
+        $keeps = $s->cycle === $cycle || B::cents($agreed ?? 0) === 0;
+        // Super Admin: omissão preserva o acordo que vale no ciclo, e null explícito remove o preço negociado.
         // O escritório não negocia preço: a troca feita por ele volta ao valor de tabela.
-        $customPrice = $actor === 'TENANT' ? null : (! array_key_exists('customPrice', $input) ? B::money2($s->customPrice) : $input['customPrice']);
+        $customPrice = $actor === 'TENANT' ? null : (array_key_exists('customPrice', $input) ? $input['customPrice'] : ($keeps ? $agreed : null));
+        if (! $keeps && B::money2($customPrice) === $agreed) {
+            throw Errors::rule('CUSTOM_PRICE_CYCLE', 'O valor negociado atual é do ciclo '.B::CYCLE_LABEL[$s->cycle].'. Informe o valor do ciclo '.B::CYCLE_LABEL[$cycle].' ou use o preço de tabela.');
+        }
         $newPrice = $customPrice !== null ? (float) Js::number($customPrice) : B::planPrice($plan, $cycle);
         if ($newPrice === null) {
             throw Errors::field('cycle', 'Este plano não está disponível neste ciclo.');
@@ -109,7 +115,7 @@ class PlanChange
         if ($actor === 'TENANT' && ($s->isComplimentary || ((! Js::truthy($s->asaasSubscriptionId) || $curPrice == 0) && $newPrice > 0))) {
             throw Errors::conflict('CHECKOUT_REQUIRED', 'Conclua a contratação e o pagamento deste plano pelo checkout.');
         }
-        if ($s->planId === $plan->id && $s->cycle === $cycle && $newPrice == $curPrice && $customPrice === B::money2($s->customPrice)) {
+        if ($s->planId === $plan->id && $s->cycle === $cycle && $newPrice == $curPrice && $customPrice === $agreed) {
             throw Errors::conflict('SAME_PLAN', 'Este já é o plano e valor atuais.');
         }
         $curMonthly = $s->cycle === 'YEARLY' ? $curPrice / 12 : $curPrice;

@@ -53,7 +53,12 @@ export function ChangePlanModal({
   const [priceChoice, setPriceChoice] = useState<'KEEP' | 'TABLE' | 'CUSTOM'>(
     current.customPrice != null ? 'KEEP' : 'TABLE',
   );
-  const [customPrice, setCustomPrice] = useState<string | null>(current.customPrice ?? null);
+  // O acordo é o preço do ciclo em que foi feito: no outro, não pode ser mantido nem preencher o valor novo. Só o valor
+  // zero vale nos dois.
+  const keeps = cycle === (current.cycle ?? 'MONTHLY') || Number(current.customPrice) === 0;
+  const priceMode = priceChoice === 'KEEP' && !keeps ? 'TABLE' : priceChoice;
+  const [typedPrice, setTypedPrice] = useState<string | null>();
+  const customPrice = typedPrice === undefined && keeps ? current.customPrice : typedPrice;
   const [capacityUntil, setCapacityUntil] = useState<string | null>(() => platformDay(-30));
   const plan = plans.data?.find((p) => p.code === planCode);
   const price = plan?.prices.find((p) => p.cycle === cycle);
@@ -62,7 +67,7 @@ export function ChangePlanModal({
     planCode,
     cycle,
     when,
-    customPrice: priceChoice === 'KEEP' ? current.customPrice : priceChoice === 'TABLE' ? null : customPrice,
+    customPrice: priceMode === 'KEEP' ? current.customPrice : priceMode === 'TABLE' ? null : customPrice,
   };
   const preview = useQuery({
     queryKey: ['sa', 'plan-change-preview', endpoint, params],
@@ -127,7 +132,7 @@ export function ChangePlanModal({
         !preview.data ||
         preview.isFetching ||
         preview.isError ||
-        (priceChoice === 'CUSTOM' && customPrice == null)
+        (priceMode === 'CUSTOM' && customPrice == null)
       }
       size="medium"
     >
@@ -144,7 +149,10 @@ export function ChangePlanModal({
         <Field label="Ciclo" required>
           <RadioGroup<'MONTHLY' | 'YEARLY'>
             value={cycle}
-            onChange={setCycle}
+            onChange={(next) => {
+              setCycle(next);
+              setTypedPrice(undefined);
+            }}
             options={[
               {
                 value: 'MONTHLY',
@@ -186,15 +194,17 @@ export function ChangePlanModal({
         <p>
           Valor negociado atual: <strong>{money(current.customPrice)}</strong> por{' '}
           {current.cycle === 'YEARLY' ? 'ano' : 'mês'}.
+          {!keeps &&
+            ` Ele não vale para o ciclo ${cycle === 'YEARLY' ? 'anual' : 'mensal'}: use o preço de tabela ou informe o novo valor.`}
         </p>
       )}
       <Field label="Valor da assinatura">
         <RadioGroup
           vertical
-          value={priceChoice}
+          value={priceMode}
           onChange={setPriceChoice}
           options={[
-            ...(current.customPrice != null
+            ...(current.customPrice != null && keeps
               ? [{ value: 'KEEP' as const, label: 'Manter o acordo atual' }]
               : []),
             { value: 'TABLE' as const, label: 'Usar o novo preço de tabela (remover acordo)' },
@@ -202,9 +212,9 @@ export function ChangePlanModal({
           ]}
         />
       </Field>
-      {priceChoice === 'CUSTOM' && (
-        <Field label="Valor negociado">
-          <MoneyInput aria-label="Valor negociado" value={customPrice} onChange={setCustomPrice} />
+      {priceMode === 'CUSTOM' && (
+        <Field label={`Valor negociado por ${cycle === 'YEARLY' ? 'ano' : 'mês'}`}>
+          <MoneyInput value={customPrice} onChange={setTypedPrice} />
         </Field>
       )}
       {preview.isError ? (

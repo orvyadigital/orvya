@@ -305,6 +305,29 @@ class AssinaturaTrocaDePlanoTest extends TestCase
         }
     }
 
+    /** O valor negociado é o preço de um ciclo: o que era por mês não pode virar o do ano. */
+    public function test_valor_negociado_nao_acompanha_a_mudanca_de_ciclo(): void
+    {
+        $t = $this->ativo();
+        $this->sub($t)->update(['customPrice' => '150.00']);
+        $rota = '/superadmin/subscriptions/'.$this->sub($t)->id.'/change-plan';
+        $previa = fn (array $mais) => $t['sa']['client']->post("$rota/preview", $mais + ['planCode' => 'PROFISSIONAL', 'when' => 'NEXT_RENEWAL']);
+
+        $this->assertSame('150.00', $previa(['cycle' => 'MONTHLY', 'planCode' => 'BUSINESS'])->assertOk()->json('next.price'));
+        $this->assertSame('2628.00', $previa(['cycle' => 'YEARLY'])->assertOk()->json('next.price'));
+        $this->assertSame('1500.00', $previa(['cycle' => 'YEARLY', 'customPrice' => '1500.00'])->assertOk()->json('next.price'));
+        $r = $previa(['cycle' => 'YEARLY', 'customPrice' => '150.00'])->assertStatus(422);
+        $this->assertSame(['CUSTOM_PRICE_CYCLE', 'O valor negociado atual é do ciclo mensal. Informe o valor do ciclo anual ou use o preço de tabela.'], [$r->json('error.code'), $r->json('error.message')]);
+        $this->sub($t)->update(['customPrice' => '0.00']);
+        $this->assertSame('0.00', $previa(['cycle' => 'YEARLY'])->assertOk()->json('next.price'));
+        $this->sub($t)->update(['customPrice' => '150.00']);
+
+        $t['sa']['client']->post($rota, ['planCode' => 'PROFISSIONAL', 'cycle' => 'YEARLY', 'when' => 'NEXT_RENEWAL'])->assertOk();
+        $s = $this->sub($t);
+        $this->assertSame(['YEARLY', null, '2628.00'], [$s->pendingCycle, $s->pendingCustomPrice, B::fixed2($s->pendingPrice)]);
+        $this->assertEquals(2628, $this->remota($t)['value']);
+    }
+
     /** Só quem paga entra em expansão e perda: teste, cortesia e suspenso não têm receita que mude. */
     public function test_mudar_o_plano_de_quem_nao_paga_nao_conta_como_receita(): void
     {
