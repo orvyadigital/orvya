@@ -33,7 +33,9 @@ export function decodeEntities(s: string): string {
   });
 }
 
-const BLOCK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'li', 'blockquote', 'tr']);
+const BLOCK_TAGS = new Set(['p', 'div', 'h1', 'h2', 'h3', 'h4', 'tr']);
+
+const alignOf = (attrs: string) => /text-align:\s*(left|center|right|justify)/i.exec(attrs)?.[1]?.toLowerCase() as Block['align'];
 
 /** Converte HTML simples em blocos com trechos formatados. */
 export function htmlToBlocks(html: string): Block[] {
@@ -41,6 +43,8 @@ export function htmlToBlocks(html: string): Block[] {
   let cur: Block | null = null;
   const fmt = { bold: 0, italic: 0, underline: 0, strike: 0 };
   const lists: { ordered: boolean; n: number }[] = [];
+  /** Itens e citações abertos, de fora para dentro. */
+  const inside: { tag: 'li' | 'blockquote'; align?: Block['align'] }[] = [];
   let cellIndex = 0;
   const flush = () => {
     if (cur) {
@@ -50,8 +54,13 @@ export function htmlToBlocks(html: string): Block[] {
     }
     cur = null;
   };
+  /** O texto de dentro de um item ou de uma citação mantém o recuo e o alinhamento deles. */
+  const textBlock = (align?: Block['align']): Block => {
+    const around = inside[inside.length - 1];
+    return { tag: around?.tag ?? 'p', runs: [], align: align ?? around?.align };
+  };
   const ensure = () => {
-    if (!cur) cur = { tag: 'p', runs: [] };
+    if (!cur) cur = textBlock();
     return cur;
   };
   const re = /<(\/?)([a-zA-Z0-9]+)([^>]*)>|([^<]+)/g;
@@ -85,21 +94,30 @@ export function htmlToBlocks(html: string): Block[] {
         cellIndex++;
         if (tag === 'th') fmt.bold++;
       } else if (tag === 'th') fmt.bold = Math.max(0, fmt.bold - 1);
+    } else if (tag === 'li' || tag === 'blockquote') {
+      flush();
+      if (closing) {
+        inside.pop();
+        continue;
+      }
+      inside.push({ tag, align: alignOf(attrs) });
+      // A citação só envolve o texto; o item já tem linha própria, a do marcador.
+      if (tag === 'li') {
+        const l = lists[lists.length - 1];
+        if (l) l.n++;
+        cur = { ...textBlock(), prefix: l?.ordered ? `${l.n}. ` : '• ' };
+      }
     } else if (BLOCK_TAGS.has(tag)) {
       if (closing) {
         flush();
         continue;
       }
-      flush();
+      // O editor escreve o texto do item num parágrafo: o primeiro continua na linha do marcador.
+      const item: Block | null = cur?.prefix && cur.runs.every((r) => !r.br && !r.text.trim()) ? cur : null;
+      if (!item) flush();
       if (tag === 'tr') cellIndex = 0;
-      const align = /text-align:\s*(left|center|right|justify)/i.exec(attrs)?.[1]?.toLowerCase() as Block['align'];
-      const bt: Block['tag'] = tag === 'div' || tag === 'tr' ? 'p' : (tag as Block['tag']);
-      cur = { tag: bt, runs: [], align };
-      if (tag === 'li') {
-        const l = lists[lists.length - 1];
-        if (l) l.n++;
-        cur.prefix = l?.ordered ? `${l.n}. ` : '• ';
-      }
+      cur = { ...textBlock(alignOf(attrs)), prefix: item?.prefix };
+      if (/^h\d$/.test(tag)) cur.tag = tag as Block['tag'];
     }
   }
   flush();
@@ -134,7 +152,7 @@ export function htmlToPdf(html: string, title: string): Promise<Buffer> {
       const size = FONT_SIZE[b.tag];
       const runs: Run[] = b.prefix ? [{ text: b.prefix }, ...b.runs] : b.runs;
       const parts = runs.map((r) => (r.br ? { ...r, text: '\n' } : r)).filter((r) => r.text);
-      const opts = { align: b.align ?? (b.tag === 'p' ? 'justify' : 'left'), width, indent: b.tag === 'li' ? 12 : 0 } as const;
+      const opts = { align: b.align ?? (b.tag === 'p' || b.tag === 'blockquote' ? 'justify' : 'left'), width, indent: b.tag === 'li' ? 12 : 0 } as const;
       doc.fillColor(tokenValues['color-text']);
       if (!parts.length) {
         doc.font(F.regular).fontSize(size).text(' ', { ...opts });
