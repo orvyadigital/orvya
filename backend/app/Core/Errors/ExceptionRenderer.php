@@ -44,7 +44,7 @@ final class ExceptionRenderer
         }
         $message = $e->getMessage();
         if (str_contains($message, 'MATTER_RECORD_NUMBER_EXHAUSTED')) {
-            return [422, ['code' => 'MATTER_RECORD_NUMBER_EXHAUSTED', 'message' => 'A numeração de fichas deste escritório atingiu o limite de 9999.']];
+            return [422, ['code' => 'MATTER_RECORD_NUMBER_EXHAUSTED', 'message' => 'A numeração de fichas deste escritório atingiu o limite de 999999.']];
         }
         if (str_contains($message, 'MATTER_RECORD_NUMBER_IMMUTABLE')) {
             return [422, ['code' => 'MATTER_RECORD_NUMBER_IMMUTABLE', 'message' => 'O número da ficha é automático e não pode ser alterado.']];

@@ -252,15 +252,17 @@ class MattersTest extends TestCase
         $this->assertSame('0001', $this->newMatter($this->createTenantWithOwner())['matter']['recordNumber']);
     }
 
-    public function test_informa_quando_a_sequencia_de_fichas_chega_a_9999(): void
+    public function test_a_ficha_passa_de_9999_e_informa_quando_chega_ao_limite(): void
     {
         $t = $this->createTenantWithOwner();
         ['matter' => $matter] = $this->newMatter($t);
         MatterRecordCounter::admin()->where('tenantId', $t['tenant']->id)->update(['value' => 9998]);
-        $this->assertSame('9999', $this->newMatter($t)['matter']['recordNumber']);
+        $this->assertSame(['9999', '10000'], [$this->newMatter($t)['matter']['recordNumber'], $this->newMatter($t)['matter']['recordNumber']]);
+        $this->assertSame('10000', $t['client']->post('/matters/search', ['q' => 'ficha 10000'])->json('items.0.recordNumber'));
+        MatterRecordCounter::admin()->where('tenantId', $t['tenant']->id)->update(['value' => 999999]);
         $res = $t['client']->post('/matters', ['type' => 'CASE', 'title' => 'Ficha excedente', 'parties' => array_map(static fn ($p) => ['contactId' => $p['contactId'], 'roleId' => $p['roleId'], 'isClient' => $p['isClient']], $matter['parties']), 'responsibleId' => $t['user']->id]);
         $res->assertStatus(422)->assertJsonPath('error.code', 'MATTER_RECORD_NUMBER_EXHAUSTED');
-        $this->assertSame(2, Matter::admin()->where('tenantId', $t['tenant']->id)->count());
+        $this->assertSame(3, Matter::admin()->where('tenantId', $t['tenant']->id)->count());
     }
 
     public function test_altera_a_classificacao_entre_judicial_e_extrajudicial(): void

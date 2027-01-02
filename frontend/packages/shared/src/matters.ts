@@ -1,9 +1,7 @@
 /** Aceita ficha com ou sem zeros à esquerda e o prefixo opcional "Ficha". */
 export function parseMatterRecordNumber(value: string): number | null {
-  const match = /^(?:ficha\s*(?:n[º°o.]?\s*)?)?#?\s*(\d{1,4})$/i.exec(value.trim());
-  if (!match) return null;
-  const number = Number(match[1]);
-  return number > 0 && number <= 9999 ? number : null;
+  const match = /^(?:ficha\s*(?:n[º°o.]?\s*)?)?#?\s*(\d{1,6})$/i.exec(value.trim());
+  return match ? Number(match[1]) || null : null;
 }
 
 /** O primeiro nome de cada par identifica o polo ativo; o segundo, o passivo. */

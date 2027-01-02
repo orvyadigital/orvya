@@ -42,12 +42,12 @@ final class Matters
     /** Aceita ficha com ou sem zeros à esquerda e o prefixo opcional "Ficha". */
     public static function parseMatterRecordNumber(string $value): ?int
     {
-        if (! preg_match('/^(?:ficha\s*(?:n[º°o.]?\s*)?)?#?\s*([0-9]{1,4})$/iuD', Js::trim($value), $match)) {
+        if (! preg_match('/^(?:ficha\s*(?:n[º°o.]?\s*)?)?#?\s*([0-9]{1,6})$/iuD', Js::trim($value), $match)) {
             return null;
         }
         $number = (int) $match[1];
 
-        return $number > 0 && $number <= 9999 ? $number : null;
+        return $number > 0 ? $number : null;
     }
 
     private static function normalizeRole(string $name): string

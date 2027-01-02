@@ -396,11 +396,11 @@ describe('recusas ao salvar', () => {
       'POST /matters': new Refusal(
         422,
         'MATTER_RECORD_NUMBER_EXHAUSTED',
-        'A numeração de fichas deste escritório atingiu o limite de 9999.',
+        'A numeração de fichas deste escritório atingiu o limite de 999999.',
       ),
     });
     expect(
-      await screen.findByText('A numeração de fichas deste escritório atingiu o limite de 9999.'),
+      await screen.findByText('A numeração de fichas deste escritório atingiu o limite de 999999.'),
     ).toBeTruthy();
     expect(screen.getByLabelText('Marina Prates, Autor')).toBeTruthy();
     expect(screen).toHavePathname('/processos/novo');

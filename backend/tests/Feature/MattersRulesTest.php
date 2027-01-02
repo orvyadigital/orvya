@@ -26,10 +26,10 @@ class MattersRulesTest extends TestCase
 {
     public function test_interpreta_numeros_de_ficha(): void
     {
-        foreach ([['1', 1], ['0008', 8], ['9999', 9999], ['Ficha 0008', 8], ['ficha nº 1234', 1234], ['#0012', 12]] as [$text, $expected]) {
+        foreach ([['1', 1], ['0008', 8], ['9999', 9999], ['10000', 10000], ['999999', 999999], ['Ficha 0008', 8], ['ficha nº 1234', 1234], ['#0012', 12]] as [$text, $expected]) {
             $this->assertSame($expected, Matters::parseMatterRecordNumber($text), $text);
         }
-        foreach (['', '0', '-1', '1.5', '10000', '2147483648', 'processo 12', '1001234-56.2026.8.26.0100'] as $text) {
+        foreach (['', '0', '-1', '1.5', '1000000', '2147483648', 'processo 12', '1001234-56.2026.8.26.0100'] as $text) {
             $this->assertNull(Matters::parseMatterRecordNumber($text), $text);
         }
     }
