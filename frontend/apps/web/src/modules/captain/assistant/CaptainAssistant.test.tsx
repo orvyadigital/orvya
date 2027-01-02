@@ -9,18 +9,34 @@ import { CaptainAssistantProvider, CaptainSideDock, useCaptainAssistant } from '
 const id = (ms: number) => `c${ms.toString(36).padStart(8, '0')}${'a'.repeat(16)}`;
 const OLD = id(Date.UTC(2026, 11, 17));
 const NEW = id(Date.UTC(2026, 11, 24));
-const account = vi.hoisted(() => ({ id: '', config: {} as Record<string, boolean> }));
+const account = vi.hoisted(() => ({ id: '', tenant: 'escritorio-a', config: {} as Record<string, boolean> }));
 vi.mock('@/lib/auth', () => ({
   ME_KEY: ['auth', 'me'],
-  useMe: () => ({ user: { id: account.id }, preferences: { widgetsConfig: account.config } }),
+  useMe: () => ({
+    user: { id: account.id },
+    tenant: { id: account.tenant },
+    preferences: { widgetsConfig: account.config },
+  }),
 }));
 vi.mock('../api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api')>()),
   useCaptainFeature: () => ({ visible: true, usable: true }),
 }));
 vi.mock('../chat/CaptainChat', () => ({
-  default: ({ onClose, onMode }: { onClose: () => void; onMode: (mode: string) => void }) => (
+  default: ({
+    chatId,
+    onChatId,
+    onClose,
+    onMode,
+  }: {
+    chatId: string | null;
+    onChatId: (id: string) => void;
+    onClose: () => void;
+    onMode: (mode: string) => void;
+  }) => (
     <>
+      <p>Conversa {chatId ?? 'nova'}</p>
+      <button onClick={() => onChatId('guardada')}>Conversar</button>
       <button onClick={onClose}>Fechar</button>
       <button onClick={() => onMode('floating')}>Flutuante</button>
     </>
@@ -28,6 +44,7 @@ vi.mock('../chat/CaptainChat', () => ({
 }));
 beforeEach(() => {
   account.config = {};
+  account.tenant = 'escritorio-a';
   vi.spyOn(api, 'put').mockImplementation((async (_path: string, body: { widgetsConfig: object }) => {
     account.config = { ...account.config, ...body.widgetsConfig };
     return {};
@@ -51,11 +68,9 @@ function State() {
     </>
   );
 }
-/** Abre o app como em outro computador: nada guardado no navegador. */
-const visit = (user: string, path = '/app/workspace') => {
+/** Abre o app de novo na mesma aba, com o que ela guardou. */
+const reopen = (user: string, path = '/app/workspace') => {
   cleanup();
-  localStorage.clear();
-  sessionStorage.clear();
   account.id = user;
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -69,6 +84,13 @@ const visit = (user: string, path = '/app/workspace') => {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+};
+/** Abre o app como em outro computador: nada guardado no navegador. */
+const visit = (user: string, path?: string) => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  reopen(user, path);
 };
 const state = () => screen.getByRole('status').textContent;
 const click = (name: string) => fireEvent.click(screen.getByText(name));
@@ -112,6 +134,21 @@ it('conta nova: aberto a pedido, segue nas outras páginas', () => {
   click('Início');
   click('Processos');
   expect(state()).toBe('side');
+});
+
+it('a conversa guardada na aba volta só para a mesma pessoa, no mesmo escritório', async () => {
+  visit(OLD);
+  click('Abrir');
+  fireEvent.click(await screen.findByText('Conversar'));
+  expect(screen.getByText('Conversa guardada')).toBeTruthy();
+  account.tenant = 'escritorio-b';
+  reopen(OLD);
+  expect(await screen.findByText('Conversa nova')).toBeTruthy();
+  account.tenant = 'escritorio-a';
+  reopen(NEW);
+  expect(await screen.findByText('Conversa nova')).toBeTruthy();
+  reopen(OLD);
+  expect(await screen.findByText('Conversa guardada')).toBeTruthy();
 });
 
 it('conta existente: nada muda e nada vai para a conta', async () => {

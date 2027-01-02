@@ -106,9 +106,9 @@ function readMode(): CaptainMode {
   }
 }
 
-function readChat(): string | null {
+function readChat(key: string): string | null {
   try {
-    return sessionStorage.getItem(CHAT_KEY) || null;
+    return sessionStorage.getItem(key) || null;
   } catch {
     return null;
   }
@@ -140,6 +140,9 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
 
   const me = useMe();
   const personal = isNewUser(me.user.id);
+  // A conversa é da pessoa naquele escritório: outra conta ou outro escritório nesta aba começa uma nova. Nenhum dos dois muda
+  // com o painel montado (a `key` de app/router.tsx).
+  const chatKey = `${CHAT_KEY}:${me.user.id}:${me.tenant?.id ?? ''}`;
   const save = useSavePreference();
   const onHome = pathname === HOME_PATH;
   const [mode, setModeState] = useState<CaptainMode>(() =>
@@ -157,7 +160,7 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
       /* navegação privada */
     }
   }, [open]);
-  const [chatId, setChatIdState] = useState<string | null>(readChat);
+  const [chatId, setChatIdState] = useState<string | null>(() => readChat(chatKey));
   const [request, setRequest] = useState<CaptainRequestEnvelope | null>(null);
   const [focusKey, setFocusKey] = useState(0);
   const [widthKey, setWidthKey] = useState(0);
@@ -202,8 +205,8 @@ export function CaptainAssistantProvider({ children }: { children: ReactNode }) 
 
   const persistChat = (id: string | null) => {
     try {
-      if (id) sessionStorage.setItem(CHAT_KEY, id);
-      else sessionStorage.removeItem(CHAT_KEY);
+      if (id) sessionStorage.setItem(chatKey, id);
+      else sessionStorage.removeItem(chatKey);
     } catch {
       /* navegação privada */
     }
