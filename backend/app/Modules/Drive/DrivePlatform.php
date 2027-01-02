@@ -9,10 +9,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
-/**
- * Aplicativo do Orvya no Google Cloud para o Google Drive: cliente OAuth, chave do seletor de arquivos e número do
- * projeto. Fica nas variáveis GOOGLE_DRIVE_* ou em Super Admin › Integrações › Google Drive.
- */
+/** Cliente OAuth do Orvya no Google Cloud para o Google Drive: nas variáveis GOOGLE_DRIVE_* ou em Super Admin › Integrações › Google Drive. */
 class DrivePlatform extends PersonalAppSettings
 {
     public const SETTING_KEY = 'google.drive';
@@ -34,26 +31,16 @@ class DrivePlatform extends PersonalAppSettings
 
     protected const CONNECTION = GoogleDriveConnection::class;
 
-    protected const PLAIN = ['clientId' => 'client_id', 'projectNumber' => 'project_number'];
-
-    protected const SECRETS = ['clientSecret' => ['client_secret', 'secretLast4'], 'apiKey' => ['api_key', 'apiKeyLast4']];
-
     /** @return array<string, mixed> */
     public function view(): array
     {
-        $url = parse_url((string) config('orvya.app_url'));
-
-        return parent::view() + [
-            'apiKeyMasked' => $this->masked('apiKey', 'Definida por variável de ambiente'),
-            'javascriptOrigin' => ($url['scheme'] ?? 'http').'://'.($url['host'] ?? '').(isset($url['port']) ? ":{$url['port']}" : ''),
-            'scopes' => ['drive.file', 'drive.readonly'],
-        ];
+        return parent::view() + ['scopes' => ['drive.file', 'drive.readonly']];
     }
 
-    /** @param array{enabled: bool, clientId: string, clientSecret?: ?string, apiKey?: ?string, projectNumber: string} $input */
+    /** @param array{enabled: bool, clientId: string, clientSecret?: ?string} $input */
     public function save(array $input): array
     {
-        [$cur, $typed] = $this->begin($input, ['clientSecret' => 'Informe o Client Secret.', 'apiKey' => 'Informe a chave de API.']);
+        [$cur, $typed] = $this->begin($input, ['clientSecret' => 'Informe o Client Secret.']);
         $t = null;
         if (isset($typed['clientSecret']) && $input['enabled']) {
             $t = $this->check(['clientId' => $input['clientId'], 'clientSecret' => $typed['clientSecret']]);

@@ -1354,16 +1354,6 @@ html:has(
   background-color: var(--list-row-hover) !important;
 }
 
-/* Janela de escolha do Google Drive (Google Picker): acima dos modais, que desligam os cliques no resto da página. */
-.picker-dialog-bg {
-  z-index: 2147483000 !important;
-  pointer-events: auto;
-}
-.picker-dialog {
-  z-index: 2147483001 !important;
-  pointer-events: auto;
-}
-
 /* O "+" dos botões num tamanho só em todo o app, proporcional aos ícones ao lado (02/01/2027, pedido do dono): 13 px à vista, para uns 14 px dos demais, porque
    o traço dele é mais grosso. O
    desenho das Conversas vem de outra família, numa caixa mais folgada, e a escala compensa. Nas listas suspensas, ele segue os

@@ -57,15 +57,13 @@ final class Schemas
         ]);
     }
 
-    /** Aplicativo no Google Cloud (Super Admin): segredos vazios mantêm os salvos. */
+    /** Aplicativo no Google Cloud (Super Admin): segredo vazio mantém o salvo. */
     public static function platform(): Schema
     {
         return Z::object([
             'enabled' => Z::boolean(),
             'clientId' => Z::string()->trim()->max(300)->regex('/^[\w.-]+\.apps\.googleusercontent\.com$/D', 'O Client ID termina em .apps.googleusercontent.com.'),
             'clientSecret' => Z::string()->trim()->max(300)->optional()->nullable(),
-            'apiKey' => Z::string()->trim()->max(200)->optional()->nullable(),
-            'projectNumber' => Z::string()->trim()->regex('/^\d{6,20}$/D', 'O número do projeto só tem algarismos.'),
         ]);
     }
 }

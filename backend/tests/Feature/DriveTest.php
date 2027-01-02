@@ -46,7 +46,7 @@ class DriveTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['orvya.google_drive.client_id' => 'cliente', 'orvya.google_drive.client_secret' => 'segredo', 'orvya.google_drive.api_key' => 'chave', 'orvya.google_drive.project_number' => '123456']);
+        config(['orvya.google_drive.client_id' => 'cliente', 'orvya.google_drive.client_secret' => 'segredo']);
         Http::preventStrayRequests();
         Http::fake(function (Request $r) {
             $this->sent[] = $r;
@@ -253,6 +253,20 @@ class DriveTest extends TestCase
         $this->assertSame([], $this->sent);
         $other['client']->del('/drive/connection')->assertOk()->assertJson(['connected' => false]);
         $this->assertStringEndsWith('/revoke', end($this->sent)->url());
+    }
+
+    public function test_painel_liga_so_com_o_client_id_e_o_segredo(): void
+    {
+        config(['orvya.google_drive.client_id' => null, 'orvya.google_drive.client_secret' => null]);
+        $o = $this->createTenantWithOwner();
+        $sa = $this->createSuperAdmin()['client'];
+        $sa->put('/superadmin/integrations/google-drive/enabled', ['enabled' => true])->assertStatus(422)->assertJsonPath('error.code', 'GOOGLE_NOT_CONFIGURED');
+        $saved = $sa->put('/superadmin/integrations/google-drive', ['enabled' => true, 'clientId' => 'orvya.apps.googleusercontent.com', 'clientSecret' => 'segredo'])
+            ->assertOk()->assertJson(['source' => 'db', 'active' => true, 'secretMasked' => '••••redo']);
+        $this->assertStringNotContainsString('segredo', $saved->getContent());
+        $o['client']->get('/drive/status')->assertJson(['enabled' => true, 'connected' => false]);
+        $sa->del('/superadmin/integrations/google-drive')->assertOk()->assertJson(['source' => null, 'active' => false]);
+        $o['client']->get('/drive/status')->assertJson(['enabled' => false]);
     }
 
     public function test_guarda_um_documento_inexistente_responde_404(): void

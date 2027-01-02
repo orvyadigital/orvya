@@ -25,7 +25,6 @@ export function PersonalAppPanel<T extends PersonalApp>({
   service,
   name,
   env,
-  rows,
   notice,
   activeLabel = 'Disponível nos escritórios',
   removal,
@@ -36,8 +35,6 @@ export function PersonalAppPanel<T extends PersonalApp>({
   name: string;
   /** Variável de ambiente que indica a origem. */
   env: string;
-  /** Linhas próprias do serviço, depois do Client Secret. */
-  rows?: (app: T) => [ReactNode, ReactNode][];
   /** Aviso enquanto não está disponível nos escritórios. */
   notice?: ReactNode;
   /** A situação quando está ligado. */
@@ -69,7 +66,6 @@ export function PersonalAppPanel<T extends PersonalApp>({
           ['Origem', d.source === 'env' ? `Servidor (${env})` : d.source === 'db' ? 'Painel' : '—'],
           ['Client ID', code(d.clientId)],
           ['Client Secret', d.secretMasked ?? '—'],
-          ...(rows?.(d) ?? []),
           ['URI de redirecionamento', code(d.redirectUri)],
           ['Escopos', d.scopes.join(', ')],
         ]}

@@ -79,8 +79,8 @@ const MODAL_WIDTH: Record<ModalSize, string> = {
   xwide: 'var(--size-modal-w-xl)',
   full: 'var(--size-modal-w-2xl)',
 };
-/** O que abre por cima do modal sem fazer parte dele: os avisos e a janela de escolha do Google Drive. */
-const ABOVE_MODAL = '[data-sonner-toaster], .picker-dialog, .picker-dialog-bg';
+/** O que abre por cima do modal sem fazer parte dele: os avisos. */
+const ABOVE_MODAL = '[data-sonner-toaster]';
 const DRAWER_WIDTH: Partial<Record<ModalSize, string>> = {
   narrow: 'var(--size-sa-drawer-w)',
   medium: 'var(--size-sa-drawer-w-wide)',
@@ -221,7 +221,7 @@ export function Modal({
         }}
         onPointerDownOutside={(event) => {
           event.preventDefault();
-          // Clicar num aviso (fechar, "Tentar novamente") ou na janela do Google Drive não fecha o modal aberto.
+          // Clicar num aviso (fechar, "Tentar novamente") não fecha o modal aberto.
           if ((event.target as Element | null)?.closest?.(ABOVE_MODAL)) return;
           void close('backdrop');
         }}

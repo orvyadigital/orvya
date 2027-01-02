@@ -13,7 +13,7 @@ class FirstStepsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['orvya.google_drive.client_id' => 'cliente', 'orvya.google_drive.client_secret' => 'segredo', 'orvya.google_drive.api_key' => 'chave', 'orvya.google_drive.project_number' => '123456']);
+        config(['orvya.google_drive.client_id' => 'cliente', 'orvya.google_drive.client_secret' => 'segredo']);
     }
 
     /** @return array<string, bool> os passos da página, por chave */

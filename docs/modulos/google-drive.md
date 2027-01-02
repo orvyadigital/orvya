@@ -18,10 +18,9 @@ Cada pessoa do escritório conecta a própria conta em Configurações › Integ
 - Escopos `drive.file` (gravar) e `drive.readonly` (a janela de escolha do Orvya lista as pastas pelo servidor, em `POST /drive/items`). A leitura é permissão restrita: fora do teste, o Google exige verificar o aplicativo. Contas conectadas antes precisam conectar de novo. Drives compartilhados não aparecem como pasta, só pela pesquisa.
 - OAuth 2.0 com PKCE por janela (`PersonalOauth`, `usePersonalConnect`), com volta em `/api/v1/drive/callback` e
   `/app/conexao/google-drive`. Tokens cifrados em `GoogleDriveConnection`; acesso retirado vira `RECONNECT_REQUIRED`.
-- A janela de escolha é o Google Picker, que recebe um token de curta duração.
 
 ## Configurar (Super Admin › Integrações › Google Drive)
 
-No Google Cloud: ativar a Google Drive API e a Google Picker API; criar o cliente OAuth "Aplicativo da Web" com os endereços
-mostrados no painel; criar a chave de API restrita ao site e a `https://docs.google.com`; publicar a tela de consentimento
-(em teste, a conexão vence em 7 dias). As variáveis `GOOGLE_DRIVE_*` valem mais que o painel.
+No Google Cloud: ativar a Google Drive API; criar o cliente OAuth "Aplicativo da Web" com o endereço de redirecionamento
+mostrado no painel; publicar a tela de consentimento (em teste, a conexão vence em 7 dias). As variáveis `GOOGLE_DRIVE_*` valem
+mais que o painel.

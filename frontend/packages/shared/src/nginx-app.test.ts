@@ -47,7 +47,7 @@ describe('nginx do app', () => {
   });
 
   // O login com o Google e o Google Drive passam pelo servidor: nenhuma tela carrega script, estilo ou quadro de lá.
-  it.each(['security-headers.conf', 'security-headers.hmr.conf'])('%s não libera endereço do Google', (name) => {
+  it.each(['security-headers.conf', 'security-headers.hmr.conf'])('%s não libera o Google', (name) => {
     expect(read(name)).toContain('add_header Content-Security-Policy "');
     expect(read(name)).not.toContain('google.com');
   });
