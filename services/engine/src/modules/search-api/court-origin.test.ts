@@ -116,15 +116,28 @@ describe('busca por OAB', () => {
     expect(await byOab('STJ')).toMatchObject([{ courtCode: 'STJ', courtBranch: 'Terceira Turma' }]);
   });
 
+  /** Linha do JUS.BR que só tem a tramitação do recurso. */
+  const jusbrAppeal = (...parties: [string, string][]) => ({
+    number: CNJ, digits: CNJ, court: { acronym: 'STJ', name: null, jtr: null, segment: null }, degree: 'SUP', filedAt: null, distributedAt: null,
+    lastMovementAt: '2026-12-01T10:00', lastMovement: null, classe: { code: null, name: 'Recurso especial' }, subjects: [],
+    division: { id: null, name: 'Terceira Turma' }, claimAmount: null, phases: 1,
+    parties: parties.map(([name, pole]) => ({ name, pole, role: null, kind: null, document: null, lawyers: [] })),
+  });
+
   it('sem as duas partes, o complemento lê a origem, mesmo com o JUS.BR no superior', async () => {
-    const party = { name: 'Autora', pole: 'ACTIVE', role: null, kind: null, document: null, lawyers: [] };
-    const row = {
-      number: CNJ, digits: CNJ, court: { acronym: 'STJ', name: null, jtr: null, segment: null }, degree: 'SUP', filedAt: null, distributedAt: null,
-      lastMovementAt: '2026-12-01T10:00', lastMovement: null, classe: null, subjects: [], division: null, parties: [party], claimAmount: null, phases: 1,
-    };
-    searchProcesses.mockResolvedValue(page([row]));
+    searchProcesses.mockResolvedValue(page([jusbrAppeal(['Autora', 'ACTIVE'])]));
     published(appeal({ recipients: [{ nome: 'Autora', polo: 'A' }] }));
     await byOab();
     expect(consulted()).toEqual(['TJSP']);
+  });
+
+  it('o recurso que o JUS.BR mostra no superior não muda o tribunal do processo', async () => {
+    searchProcesses.mockResolvedValue(page([jusbrAppeal(['Autora', 'ACTIVE'], ['Réu', 'PASSIVE'])]));
+    published();
+    const origin = { courtCode: 'TJSP', instance: 'FIRST', actionType: '', courtBranch: '' };
+    expect(await byOab()).toMatchObject([origin]);
+    expect(await byOab('TJSP')).toMatchObject([origin]);
+    expect(await byOab('STJ')).toMatchObject([{ courtCode: 'STJ', instance: 'SUPERIOR', courtBranch: 'Terceira Turma' }]);
+    expect(searchProcesses.mock.calls.map(([, options]) => options.court)).toEqual([null, 'TJSP', 'STJ']);
   });
 });

@@ -52,7 +52,7 @@ export type MovementPage = {
 export function parseMovementPage(
   value: unknown,
   digits: string,
-  options: { publicOnly?: boolean } = {},
+  options: { publicOnly?: boolean; court?: string | null } = {},
 ): MovementPage {
   if (!/^\d{20}$/.test(digits) || !isValidCnjNumber(digits)) throw new JusbrError('INVALID');
   const wrapper = record(value) && Array.isArray(value.content) ? value : null;
@@ -163,7 +163,7 @@ export function parseMovementPage(
     item.partial === true ||
     item.truncated === true;
   // Capa pela mesma leitura da busca, sem os documentos das partes (vai para o cache compartilhado).
-  const row = parseSearchPage({ content: [item] }, { publicOnly: options.publicOnly }).rows[0] ?? null;
+  const row = parseSearchPage({ content: [item] }, { publicOnly: options.publicOnly, court: options.court }).rows[0] ?? null;
   // Nos tetos do schema da linha (`lookupImportRow`): o cache valida a página inteira.
   const capa = row
     ? lookupImportRow({
@@ -182,7 +182,7 @@ export function parseMovementPage(
 export async function fetchMovementPage(
   digits: string,
   cursor: string | null,
-  options: { publicOnly?: boolean } = {},
+  options: { publicOnly?: boolean; court?: string | null } = {},
 ): Promise<MovementPage> {
   if (!/^\d{20}$/.test(digits) || !isValidCnjNumber(digits) || (cursor !== null && !isJusbrCursor(cursor)))
     throw new JusbrError('INVALID');

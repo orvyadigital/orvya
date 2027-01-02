@@ -1,4 +1,4 @@
-import { formatCnjNumber, isValidCnjNumber, normalizeDegree } from '../../lib/cnj';
+import { formatCnjNumber, isAppealCourt, isValidCnjNumber, normalizeDegree } from '../../lib/cnj';
 import { normalizeCnpj } from '../../lib/documents';
 import { onlyDigits } from '../../lib/text';
 import {
@@ -217,7 +217,8 @@ function mainPhase(phases: Phase[]) {
 /** Instância escolhida na Consulta processual (modalidade do JUS.BR pelo número). */
 export type JusbrDegree = 'G1' | 'G2';
 
-function rowOf(value: Json, degree?: JusbrDegree): LookupRow | null {
+/** `court`: o tribunal escolhido pela pessoa. Sem ele, a capa não sai do recurso num tribunal superior, se houver outra. */
+function rowOf(value: Json, degree?: JusbrDegree, court?: string | null): LookupRow | null {
   if (secretLevel(value.nivelSigilo) > 0) return null;
   const digits = onlyDigits(text(value.numeroProcesso) ?? '');
   if (digits.length !== 20) return null;
@@ -225,21 +226,22 @@ function rowOf(value: Json, degree?: JusbrDegree): LookupRow | null {
     const phase = phaseOf(item);
     return phase ? [phase] : [];
   });
+  const acronym = (phase: Phase) => phase.court.acronym ?? text(value.siglaTribunal);
+  const own = phases.filter((phase) => !isAppealCourt(acronym(phase), digits, court));
   // Com a instância escolhida, a principal entre as tramitações dela (sem nenhuma, não encontrado).
   const pool = degree
-    ? phases.filter(
-        (phase) => normalizeDegree(phase.degree, phase.court.acronym ?? text(value.siglaTribunal)) === degree,
-      )
-    : phases;
+    ? phases.filter((phase) => normalizeDegree(phase.degree, acronym(phase)) === degree)
+    : own.length
+      ? own
+      : phases;
   const main = mainPhase(pool);
   if (!main) return null;
+  // O último andamento é o do processo inteiro: com o recurso em curso, ele não está parado.
+  const latest = (degree ? null : mainPhase(phases)) ?? main;
   return {
     number: formatCnjNumber(digits),
     digits,
-    court: {
-      ...main.court,
-      acronym: main.court.acronym ?? text(value.siglaTribunal),
-    },
+    court: { ...main.court, acronym: acronym(main) },
     degree: main.degree,
     filedAt:
       phases
@@ -247,8 +249,8 @@ function rowOf(value: Json, degree?: JusbrDegree): LookupRow | null {
         .filter((at): at is string => Boolean(at))
         .sort()[0] ?? main.filedAt,
     distributedAt: main.distributedAt,
-    lastMovementAt: main.lastMovementAt,
-    lastMovement: main.lastMovement,
+    lastMovementAt: latest.lastMovementAt,
+    lastMovement: latest.lastMovement,
     classe: main.classe,
     subjects: main.subjects,
     division: main.division,
@@ -258,7 +260,7 @@ function rowOf(value: Json, degree?: JusbrDegree): LookupRow | null {
     active: phases.some((phase) => phase.active),
     phaseList: phases.slice(0, 100).map((phase) => ({
       degree: phase.degree,
-      court: phase.court.acronym ?? text(value.siglaTribunal),
+      court: acronym(phase),
       division: phase.division?.name ?? null,
       classe: phase.classe?.name ?? null,
       active: phase.active,
@@ -298,7 +300,7 @@ function validPage(value: unknown): boolean {
  */
 export async function searchProcesses(
   criteria: JusbrSearchCriteria,
-  options: { publicOnly?: boolean; exhaustive?: boolean; degree?: JusbrDegree } = {},
+  options: { publicOnly?: boolean; exhaustive?: boolean; degree?: JusbrDegree; court?: string | null } = {},
 ): Promise<LookupSearchResult> {
   return parseSearchPage(await fetchSearchPage(criteria, options.exhaustive), options);
 }
@@ -327,7 +329,7 @@ async function fetchSearchPage(criteria: JusbrSearchCriteria, exhaustive = false
  */
 export function parseSearchPage(
   value: unknown,
-  options: { publicOnly?: boolean; exhaustive?: boolean; degree?: JusbrDegree } = {},
+  options: { publicOnly?: boolean; exhaustive?: boolean; degree?: JusbrDegree; court?: string | null } = {},
 ): LookupSearchResult {
   const page = isRecord(value) ? value : {};
   const content = records(page.content);
@@ -349,7 +351,7 @@ export function parseSearchPage(
           ),
         }
       : item;
-    const row = rowOf(visible, options.degree);
+    const row = rowOf(visible, options.degree, options.court);
     if (!row) continue;
     rows.push(row);
     if (number(item.nivelSigilo) === null) unknownSecrecy += 1;

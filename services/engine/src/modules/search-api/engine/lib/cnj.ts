@@ -12,6 +12,21 @@ export { isValidCnj as isValidCnjNumber } from '@orvya/shared';
 /** Máscara de exibição `0000000-00.0000.0.00.0000` (só com 20 dígitos). */
 export { formatCnj as formatCnjNumber } from '@orvya/shared';
 
+// ---------- Recurso ----------
+
+/** `J.TR` próprio dos tribunais superiores e do conselho. */
+const NATIONAL_JTR: Record<string, string> = { STF: '100', CNJ: '200', STJ: '300', TST: '500', TSE: '600', STM: '700' };
+
+/**
+ * A sigla é de um tribunal superior que não é o do número nem o escolhido pela pessoa (`chosen`): o recurso leva o número
+ * da origem, a quem pertencem a vara, a classe e os polos das partes.
+ */
+export function isAppealCourt(tribunal: string | null | undefined, digits: string, chosen?: string | null): boolean {
+  const key = (code: string | null | undefined) => (code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const jtr = NATIONAL_JTR[key(tribunal)];
+  return !!jtr && jtr !== digits.slice(13, 16) && key(tribunal) !== key(chosen);
+}
+
 // ---------- Grau ----------
 
 /** Graus judiciais que aparecem na tela: "1º grau", "2º grau", "Tribunal Superior". */

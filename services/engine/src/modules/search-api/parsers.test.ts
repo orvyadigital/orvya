@@ -124,6 +124,27 @@ describe('parsers judiciais adaptados do repositório original', () => {
       ).rows,
     ).toHaveLength(0);
   });
+  it('no JUS.BR, a capa sai da tramitação de origem, e não do recurso mais recente no tribunal superior', () => {
+    const phase = (sigla: string, grau: string, at: string, [active, passive]: string[]) => ({
+      nivelSigilo: 0, tribunal: { sigla }, grau: { sigla: grau }, classe: [{ descricao: `Classe do ${sigla}` }],
+      orgaoJulgador: { nome: `Órgão do ${sigla}` }, ultimoMovimento: { dataHora: at, descricao: 'Ato' },
+      partes: [{ polo: 'ATIVO', nome: active }, { polo: 'PASSIVO', nome: passive }],
+    });
+    const origin = phase('TJSP', 'G1', '2025-03-10T10:00:00', ['Autora', 'Banco']);
+    const appeal = phase('STJ', 'SUP', '2026-12-01T10:00:00', ['Banco', 'Autora']);
+    const read = (numeroProcesso: string, tramitacoes: unknown[], court?: string) =>
+      parseSearchPage({ content: [{ numeroProcesso, nivelSigilo: 0, tramitacoes }] }, { publicOnly: true, court }).rows[0];
+    const row = read('10001230620228260100', [origin, appeal]);
+    expect(row).toMatchObject({ court: { acronym: 'TJSP' }, classe: { name: 'Classe do TJSP' }, division: { name: 'Órgão do TJSP' } });
+    expect(row.parties.map((party) => [party.name, party.pole])).toEqual([['Autora', 'ACTIVE'], ['Banco', 'PASSIVE']]);
+    // O processo não está parado: o último andamento é o do recurso.
+    expect(row.lastMovementAt).toBe('2026-12-01T10:00');
+    expect(read('10001230620228260100', [origin, appeal], 'STJ').court.acronym).toBe('STJ');
+    expect(read('10001230620228260100', [appeal]).court.acronym).toBe('STJ');
+    // Ação do próprio STJ, com recurso ao STF.
+    const supreme = phase('STF', 'SUP', '2026-12-20T10:00:00', ['Autora', 'União']);
+    expect(read('00000012020263000000', [appeal, supreme]).court.acronym).toBe('STJ');
+  });
   it('valida a allowlist do arquivo diário', () => {
     expect(allowedHost(new URL('https://evil.example/file'), [])).toBe(false);
     expect(allowedHost(new URL('http://cnj.jus.br/file'), [])).toBe(false);

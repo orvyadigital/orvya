@@ -37,7 +37,7 @@ import { withDispatchRecord, type DispatchRecord } from './engine/server/jusbr/h
 import { getJusbrConfig } from './engine/server/jusbr/config';
 import { DjenError, forEachCommunicationPage, type DjenCommunication } from './engine/server/cnj/djen';
 import { APP_TIMEZONE, nextDayStart, todayKey } from './engine/lib/dates';
-import { normalizeDegree, type DegreeCode } from './engine/lib/cnj';
+import { isAppealCourt, normalizeDegree, type DegreeCode } from './engine/lib/cnj';
 import { logServerFailure } from './engine/server/securityLog';
 import type { LookupRow } from './engine/lib/jusbr';
 
@@ -65,18 +65,15 @@ export function djenPole(polo: string | null): CourtParty['pole'] | null {
   return null;
 }
 
-/**
- * Capa que a publicação dá ao processo. O recurso no tribunal superior (`national`) é publicado com o número da origem,
- * a quem pertencem a vara, a classe e os andamentos: dele só se aproveita o tribunal do número, a não ser que a pessoa
- * tenha escolhido o superior (`chosen`).
- */
-function publishedCover(p: DjenCommunication, chosen?: string | null): Pick<CourtLawsuit, 'courtCode' | 'actionType' | 'courtBranch'> {
-  const code = courtKey(p.court);
-  const def = Object.hasOwn(PUBLIC_COURT_DEFS, code) ? PUBLIC_COURT_DEFS[code as keyof typeof PUBLIC_COURT_DEFS] : null;
-  if (!def?.national || def.jtr === p.processNumber.slice(13, 16) || code === courtKey(chosen))
-    return { courtCode: p.court || null, actionType: p.className ?? '', courtBranch: p.organ };
-  const origin = publicRouteFromCnj(p.processNumber)?.court;
-  return { courtCode: origin ? PUBLIC_COURT_DEFS[origin].acronym : null, actionType: '', courtBranch: '' };
+/** Capa do recurso que só o tribunal superior mostra (`isAppealCourt`): dele se aproveita apenas o número, que é o da origem. */
+function originCover(digits: string): Pick<CourtLawsuit, 'courtCode' | 'instance' | 'actionType' | 'courtBranch'> {
+  const route = publicRouteFromCnj(digits);
+  return {
+    courtCode: route ? PUBLIC_COURT_DEFS[route.court].acronym : null,
+    instance: instance(route?.grade),
+    actionType: '',
+    courtBranch: '',
+  };
 }
 
 /**
@@ -91,7 +88,9 @@ function collectCommunication(found: Map<string, CourtLawsuit>, p: DjenCommunica
   });
   const current = found.get(p.processNumber);
   const day = /^\d{4}-\d{2}-\d{2}/.test(p.availableAt ?? '') ? p.availableAt.slice(0, 10) : null;
-  const cover = publishedCover(p, chosen);
+  const cover = isAppealCourt(p.court, p.processNumber, chosen)
+    ? originCover(p.processNumber)
+    : { courtCode: p.court || null, actionType: p.className ?? '', courtBranch: p.organ };
   if (current) {
     current.parties = mergeCourtParties(current.parties, parties);
     current.title = lawsuitTitle(current.parties, p.processNumberMasked);
@@ -276,7 +275,8 @@ export class RealCourtDataProvider implements CourtDataProvider {
       lastMovementAt: latestDay(...p.movements.map((m) => (/^\d{4}-\d{2}-\d{2}/.test(m.at) ? m.at.slice(0, 10) : null))),
     };
   }
-  private mapJusbr(row: LookupRow): CourtLawsuit {
+  /** `chosen`: o tribunal escolhido pela pessoa. */
+  private mapJusbr(row: LookupRow, chosen?: string | null): CourtLawsuit {
     const parties = mergeCourtParties(
       row.parties.map((p) => ({ name: p.name, role: p.role ?? POLE_ROLE[p.pole], pole: p.pole })),
     );
@@ -287,6 +287,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
       title: lawsuitTitle(parties, row.number),
       actionType: row.classe?.name ?? '',
       courtBranch: row.division?.name ?? '',
+      ...(isAppealCourt(row.court.acronym, row.digits, chosen) ? originCover(row.digits) : {}),
       courtForum: '',
       subject: row.subjects.map((s) => s.name).join('; '),
       claimValue: row.claimAmount == null ? '' : String(row.claimAmount),
@@ -421,11 +422,11 @@ export class RealCourtDataProvider implements CourtDataProvider {
     try {
       await assertActive?.();
       const page = await this.jusbr(() =>
-        searchProcesses({ type: 'NUMERO', value: digits, cursor: null }, { publicOnly: true }),
+        searchProcesses({ type: 'NUMERO', value: digits, cursor: null }, { publicOnly: true, court: courtCode }),
       );
       const row = page.rows.find((r) => r.digits === digits);
       if (eventId) await recordFallback(eventId, row ? 'SUCCESS' : 'NOT_FOUND', Date.now() - started);
-      return row ? this.mapJusbr(row) : null;
+      return row ? this.mapJusbr(row, courtCode) : null;
     } catch (error) {
       if (eventId) await recordFallback(eventId, 'ERROR', Date.now() - started);
       throw error;
@@ -477,6 +478,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
     if (options?.modalityId && !modality) throw Errors.rule('SEARCH_INVALID', 'Modalidade inexistente.');
     this.requireSelectedCourt(courtCode, options, !!modality);
     if (modality?.source === 'JUSBR' || modality?.source === 'STF') {
+      const chosen = modality.source === 'STF' ? 'STF' : courtCode;
       const page = await this.jusbr(() =>
         searchProcesses(
           {
@@ -486,6 +488,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
           },
           {
             publicOnly: true,
+            court: chosen,
             ...(options?.parameters?.grau === 'G1' || options?.parameters?.grau === 'G2'
               ? { degree: options.parameters.grau }
               : {}),
@@ -493,7 +496,7 @@ export class RealCourtDataProvider implements CourtDataProvider {
         ),
       );
       const row = modality.source === 'STF' ? page.rows[0] : page.rows.find((item) => item.digits === digits);
-      return row ? this.mapJusbr(row) : null;
+      return row ? this.mapJusbr(row, chosen) : null;
     }
     if (options?.selectedSource || modality?.source === 'COURT') {
       // Fonte escolhida pela pessoa: só ela é consultada.
@@ -632,14 +635,14 @@ export class RealCourtDataProvider implements CourtDataProvider {
       for (let page = 0; page < JUSBR_OAB_MAX_PAGES && Date.now() < discoveryDeadline; page++) {
         await options?.assertActive?.();
         const result = await this.jusbr(
-          () => searchProcesses({ type: 'OAB', value: oab, cursor }, { publicOnly: true, exhaustive: true }),
+          () => searchProcesses({ type: 'OAB', value: oab, cursor }, { publicOnly: true, exhaustive: true, court: courtCode }),
           jusbrKind,
         );
         jusbrPages++;
         const fresh: string[] = [];
         for (const row of result.rows) {
-          if (wanted && courtKey(row.court.acronym) !== wanted) continue;
-          const lawsuit = this.mapJusbr(row);
+          const lawsuit = this.mapJusbr(row, courtCode);
+          if (wanted && courtKey(lawsuit.courtCode) !== wanted) continue;
           if (!sinceDay || (lawsuit.lastMovementAt ?? '') >= sinceDay) moved.add(row.digits);
           else if (jusbr.has(row.digits)) continue;
           jusbr.set(row.digits, lawsuit);
@@ -731,11 +734,11 @@ export class RealCourtDataProvider implements CourtDataProvider {
       if (jusbrUsable) {
         try {
           const page = await this.jusbr(
-            () => searchProcesses({ type: 'NUMERO', value: digits, cursor: null }, { publicOnly: true }),
+            () => searchProcesses({ type: 'NUMERO', value: digits, cursor: null }, { publicOnly: true, court: courtCode }),
             jusbrKind,
           );
           const row = page.rows.find((item) => item.digits === digits);
-          addExtra(digits, row ? this.mapJusbr(row) : null);
+          addExtra(digits, row ? this.mapJusbr(row, courtCode) : null);
         } catch (error) {
           if (isStop(error)) throw error;
           const code = error instanceof AppError ? String(error.details?.code ?? error.code) : '';
@@ -934,13 +937,13 @@ export class RealCourtDataProvider implements CourtDataProvider {
       // Quem pediu pode ter desistido (o Laravel espera 300 s): a página seguinte gastaria a cota à toa.
       await options?.assertActive?.();
       const r: Awaited<ReturnType<typeof fetchMovementPage>> = await this.jusbr(
-        () => fetchMovementPage(digits, cursor, { publicOnly: true }),
+        () => fetchMovementPage(digits, cursor, { publicOnly: true, court: courtCode }),
         options?.automatic ? 'MONITORING' : 'LOOKUP',
         cursor ? '' : digits,
         options?.idempotencyKey,
       );
       found ||= !!r.capa?.phaseList?.some((phase) => degreeOf(phase.degree, phase.court) === wanted);
-      if (r.capa) options?.onSnapshot?.(this.mapJusbr(r.capa));
+      if (r.capa) options?.onSnapshot?.(this.mapJusbr(r.capa, courtCode));
       out.push(
         ...r.movements
           .filter((m) => !filtered || degreeOf(m.degree, m.tribunal) === wanted)
