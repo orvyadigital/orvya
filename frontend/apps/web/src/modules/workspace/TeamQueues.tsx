@@ -85,7 +85,7 @@ export function QueuePanel({ list, items }: { list: TaskList; items: Activity[] 
   const readOnly = perms.readOnly;
 
   return (
-    <section aria-label="Fila da equipe" className="mb-6 rounded-md border border-border p-4">
+    <section aria-label="Fila da equipe" className="mb-6 rounded-lg border border-border p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-sm text-muted-foreground">
           Fila da equipe {list.teamName ?? ''}. As tarefas ficam sem responsável até alguém pegar.

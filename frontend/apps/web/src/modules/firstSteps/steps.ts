@@ -16,7 +16,7 @@ export interface Step {
 export type StepGroup = 'connect' | 'start' | 'prepare' | 'account';
 
 /** O fundo azul-claro, a borda e os cantos do cartão do menu lateral e do bloco das conexões (31/12/2026, pedido do dono). */
-export const STEPS_SURFACE = 'rounded-(--rhea-radius-2xl) border border-primary/20 bg-primary/5';
+export const STEPS_SURFACE = 'rounded-lg border border-primary/20 bg-primary/5';
 
 export const GROUPS: Record<StepGroup, string> = {
   connect: 'Conecte o Orvya ao que você já usa',
