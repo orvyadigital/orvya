@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
+  clearBackgroundJobs,
   jobRunningText,
   jobSummary,
   setBackgroundJobNotifier,
@@ -9,6 +10,7 @@ import {
   type BackgroundJobNotifier,
   type JobStatus,
 } from './backgroundJobs';
+import { sessionContext } from './sessionContext';
 const { get, ApiError } = vi.hoisted(() => ({
   get: vi.fn(),
   ApiError: class extends Error {
@@ -23,6 +25,7 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.useRealTimers();
   setBackgroundJobNotifier(null);
+  sessionContext.accept(null);
 });
 const status = (state: string, progress = 100): JobStatus => ({
   id: 'bulk',
@@ -35,7 +38,7 @@ const closing = {
   running: 'Encerrando 3 processos',
   done: ['processo encerrado', 'processos encerrados'] as [string, string],
 };
-const notifier = () => ({ progress: vi.fn(), done: vi.fn() }) satisfies BackgroundJobNotifier;
+const notifier = () => ({ progress: vi.fn(), done: vi.fn(), hide: vi.fn() }) satisfies BackgroundJobNotifier;
 
 it('a ação continua depois de sair da página e conclui no mesmo aviso', async () => {
   get.mockResolvedValueOnce(status('active', 40)).mockResolvedValue(status('completed'));
@@ -121,6 +124,46 @@ it('avisa a falha de um job removido mesmo depois de sair da página', async () 
     expect.objectContaining({ id: 'missing-away', state: 'failed' }),
     undefined,
   ]);
+});
+
+it('em outro escritório, a ação sai da tela sem erro e volta com ele; ao sair da conta, some', async () => {
+  vi.useFakeTimers();
+  const office = (id: string) => ({
+    user: { id: 'u' },
+    tenant: { id },
+    sessionKind: 'APP',
+    impersonation: null,
+  });
+  /** Tempo para mais de uma consulta. */
+  const wait = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(3000);
+    });
+  sessionContext.accept(office('a'));
+  get.mockResolvedValue(status('active', 40));
+  const host = notifier();
+  setBackgroundJobNotifier(host);
+  const page = renderHook(() => useJobPolling(vi.fn(), { key: 'test.session' }));
+  act(() => page.result.current.start('bulk', closing));
+  await wait();
+  expect(page.result.current.progress).toBe(40);
+
+  get.mockReset().mockRejectedValue(new ApiError(404));
+  act(() => sessionContext.accept(office('b')));
+  await wait();
+  expect(get).not.toHaveBeenCalled();
+  expect(page.result.current.running).toBeNull();
+  expect(host.hide).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'test.session' }));
+
+  get.mockReset().mockResolvedValue(status('active', 60));
+  act(() => sessionContext.accept(office('a')));
+  await wait();
+  expect(page.result.current.progress).toBe(60);
+  act(() => clearBackgroundJobs());
+  expect(page.result.current.running).toBeNull();
+  expect(host.hide).toHaveBeenCalledTimes(2);
+  expect(host.done).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem('orvya:background-jobs')).toBe('[]');
 });
 
 it('sem resposta do servidor por muito tempo, encerra o acompanhamento em vez de manter o "processando"', async () => {

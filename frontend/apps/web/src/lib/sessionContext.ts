@@ -23,6 +23,8 @@ const fingerprint = (identity: string | null) => {
 };
 export const sessionContext = {
   identity: () => accepted,
+  /** Marca curta da identidade em uso, para guardar fora da memória. */
+  mark: () => fingerprint(accepted),
   approveTransition: () => {
     transitionApproved = true;
     transitions++;

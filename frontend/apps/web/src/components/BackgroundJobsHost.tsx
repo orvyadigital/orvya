@@ -34,6 +34,10 @@ export function BackgroundJobsHost() {
         toast.result(override ?? jobSummary(job, status), { id: jobToastId(job.key) });
         for (const key of job.invalidate) void qc.invalidateQueries({ queryKey: key });
       },
+      hide: (job) => {
+        shown.delete(job.key);
+        toast.dismiss(jobToastId(job.key));
+      },
     });
     restoreBackgroundJobs();
     return () => setBackgroundJobNotifier(null);

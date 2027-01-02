@@ -13,6 +13,7 @@ import {
 import { ErrorState, PageLoading } from '@orvya/ui';
 import { api, ApiError } from './api';
 import { Banner, Button, Modal, draftRegistry, useConfirm } from '@orvya/ui';
+import { clearBackgroundJobs } from './backgroundJobs';
 import { identityOf, sessionContext } from './sessionContext';
 
 export interface Me {
@@ -293,6 +294,7 @@ export function useSignOut() {
     // Não confirma logout local enquanto a sessão no servidor ainda puder ser usada.
     await api.post('/auth/logout');
     draftRegistry.discardAll();
+    clearBackgroundJobs();
     await clearSessionData(qc);
     sessionExpired.clear();
     sessionContext.accept(null, true);

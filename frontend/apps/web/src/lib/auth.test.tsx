@@ -47,6 +47,7 @@ describe('cache de sessão', () => {
     client.setQueryData(ME_KEY, me('user', 'a'));
     client.setQueryData(['financial', 'entries'], { value: '1000.00' });
     client.setQueryData(['auth', 'sessions'], [{ ip: '192.0.2.1' }]);
+    sessionStorage.setItem('orvya:background-jobs', '[{"key":"matters"}]');
     vi.spyOn(api, 'post').mockResolvedValue(undefined);
     const hook = renderHook(() => useSignOut(), { wrapper: wrapper(client) });
     await act(async () => {
@@ -55,6 +56,7 @@ describe('cache de sessão', () => {
     expect(client.getQueryData(ME_KEY)).toBeNull();
     expect(client.getQueryData(['financial', 'entries'])).toBeUndefined();
     expect(client.getQueryData(['auth', 'sessions'])).toBeUndefined();
+    expect(sessionStorage.getItem('orvya:background-jobs')).toBe('[]');
     client.clear();
   });
 

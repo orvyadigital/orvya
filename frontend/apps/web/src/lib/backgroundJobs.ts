@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import type { ToastResult } from '@orvya/ui';
 import { api, ApiError } from '@/lib/api';
+import { sessionContext } from '@/lib/sessionContext';
 
 export interface JobStatus {
   id: string;
@@ -27,6 +28,8 @@ export interface JobMessages {
 /** Ação em segundo plano acompanhada pelo app: um ou mais jobs (`GET /jobs/:id`) em sequência. */
 export interface BackgroundJob extends JobMessages {
   key: string;
+  /** Marca da sessão (pessoa e escritório) que iniciou a ação: em outra, ela não é consultada nem mostrada. */
+  session: string;
   ids: string[];
   /** Itens de cada job (lotes), para mostrar "35 de 50" com o progresso real informado pelo servidor. */
   sizes: number[];
@@ -43,6 +46,8 @@ export interface BackgroundJobNotifier {
   progress: (job: BackgroundJob) => void;
   /** `override`: desfecho escolhido pela página que iniciou a ação, quando ela está aberta. */
   done: (job: BackgroundJob, status: JobStatus, override: ToastResult | void) => void;
+  /** A ação é da sessão anterior: o aviso sai da tela sem desfecho. */
+  hide: (job: BackgroundJob) => void;
 }
 
 const STORAGE_KEY = 'orvya:background-jobs';
@@ -66,12 +71,15 @@ let snapshot: BackgroundJob[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let notifier: BackgroundJobNotifier | null = null;
 
+const own = (job: BackgroundJob) => job.session === sessionContext.mark();
+
 function emit() {
-  snapshot = [...jobs.values()];
+  const all = [...jobs.values()];
+  snapshot = all.filter(own);
   try {
     sessionStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify(snapshot.map(({ status: _status, misses: _misses, ...job }) => job)),
+      JSON.stringify(all.map(({ status: _status, misses: _misses, ...job }) => job)),
     );
   } catch {
     /* sem armazenamento: o acompanhamento segue enquanto a aba estiver aberta */
@@ -121,14 +129,13 @@ async function tick() {
     // Lote concluído com outros na fila: o próximo é consultado na hora.
     for (;;) {
       const job = jobs.get(key);
-      if (!job) break;
+      if (!job || !own(job)) break;
       let status: JobStatus;
       try {
         status = await api.get<JobStatus>(`/jobs/${job.ids[job.index]}`);
       } catch (error) {
         if (jobs.get(key) !== job) break;
-        // Job removido da fila, de outro escritório ou de outro usuário (registro restaurado da
-        // sessão): não volta mais, então sai do registro em vez de ser consultado para sempre.
+        // Job removido da fila: não volta mais, então sai do registro em vez de ser consultado para sempre.
         if (error instanceof ApiError && (error.status === 403 || error.status === 404))
           finish(key, job, untracked(job, 'failed', UNAVAILABLE_REASON));
         // Falha passageira: tenta de novo na próxima volta, até o limite.
@@ -165,7 +172,27 @@ async function tick() {
 }
 
 function schedule() {
-  if (!timer && jobs.size) timer = setTimeout(() => void tick(), POLL_MS);
+  if (!timer && snapshot.length) timer = setTimeout(() => void tick(), POLL_MS);
+}
+
+function hideFrom(list: BackgroundJob[]) {
+  for (const job of list) notifier?.hide(job);
+}
+
+// Na troca de pessoa ou de escritório, as ações da sessão anterior saem da tela e voltam quando a pessoa volta a ela.
+sessionContext.subscribe(() => {
+  if (!jobs.size) return;
+  hideFrom(snapshot.filter((job) => !own(job)));
+  emit();
+  schedule();
+});
+
+/** Ao sair da conta, o que a pessoa acompanhava não fica no navegador. */
+export function clearBackgroundJobs() {
+  hideFrom(snapshot);
+  jobs.clear();
+  finished.clear();
+  emit();
 }
 
 export function startBackgroundJob(
@@ -180,6 +207,7 @@ export function startBackgroundJob(
   finished.delete(key);
   jobs.set(key, {
     key,
+    session: sessionContext.mark(),
     ...messages,
     ids: list,
     sizes: sizes.length === list.length ? sizes : [],
@@ -218,6 +246,7 @@ export function restoreBackgroundJobs() {
       )
         jobs.set(job.key, {
           ...job,
+          session: job.session ?? sessionContext.mark(),
           sizes: job.sizes ?? [],
           status: null,
           misses: 0,
