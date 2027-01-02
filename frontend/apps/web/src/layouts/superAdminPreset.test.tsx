@@ -37,3 +37,10 @@ it('as abas em pílula são só do console: no app, são sublinhadas', () => {
   for (const css of [preset, appColors]) expect(clean(css)).not.toContain('.orvya-tab');
   expect(clean(consoleColors)).toContain('.orvya-tab-bar');
 });
+
+it('o fundo transparente dos botões de ícone poupa os dias do calendário', () => {
+  const rule = clean(preset)
+    .split('}')
+    .find((block) => block.includes('background-color: transparent !important') && block.includes('icon-xs'));
+  expect(rule).toContain("[data-slot='calendar'] [data-day]");
+});
