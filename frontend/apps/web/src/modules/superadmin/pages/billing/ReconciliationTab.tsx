@@ -422,7 +422,6 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
     onSuccess: (_r, p, id) => {
       toast.success(p.action === 'IGNORE' ? 'Divergência ignorada.' : 'Dados do provedor aplicados.', { id });
       setIgnore(null);
-      setNote('');
       qc.invalidateQueries({ queryKey: ['sa', 'recon'] });
     },
     onError: (e, _v, id) => toast.error(errorMessage(e), { id }),
@@ -522,7 +521,14 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
                     Aplicar dados do provedor
                   </Button>
                 )}
-                <Button size="sm" variant="link" onClick={() => setIgnore(r)}>
+                <Button
+                  size="sm"
+                  variant="link"
+                  onClick={() => {
+                    setNote('');
+                    setIgnore(r);
+                  }}
+                >
                   Ignorar
                 </Button>
               </div>

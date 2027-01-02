@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -141,6 +141,19 @@ it('a divergência mostra o ciclo e a remoção, com os nomes da tela e o que di
   const text = table.textContent?.replace(/\u00a0/g, ' ');
   expect(text).toContain('Situação: InadimplenteValor: R$ 119,00Ciclo: Mensal');
   expect(text).toContain('Situação: Disputa de chargebackValor: R$ 119,00Vencimento: 05/01/2027');
+});
+
+it('o motivo de ignorar começa em branco em cada divergência', async () => {
+  open([item({ id: 'a' }), item({ id: 'b' })], '/?section=items');
+  const ignore = async (index: number) => {
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Ignorar' }))[index]);
+    return screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Motivo' });
+  };
+  fireEvent.change(await ignore(0), { target: { value: 'Pago em dinheiro' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Descartar alterações' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect((await ignore(1)).value).toBe('');
 });
 
 it('o link abre a página do registro, e "Aplicar" só aparece onde o servidor aplica', async () => {
