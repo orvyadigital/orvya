@@ -154,8 +154,12 @@ final class OfficeChatAttachments
         foreach ($files as $file) {
             if (in_array($file['mime'], self::TEXT_TYPES, true)) {
                 $body = mb_convert_encoding($file['bytes'], 'UTF-8', 'UTF-8');
-                $cut = mb_strlen($body) > self::TEXT_CHARS ? mb_substr($body, 0, self::TEXT_CHARS)."\n[… arquivo cortado]" : $body;
-                $text .= "\n\n[Arquivo anexado «{$file['name']}»]\n```\n{$cut}\n```";
+                $chars = mb_strlen($body);
+                $text .= "\n\n[Arquivo anexado «{$file['name']}»]\n```\n".mb_substr($body, 0, self::TEXT_CHARS)."\n```";
+                // A tela não sabe do corte: quem avisa a pessoa é a resposta.
+                if ($chars > self::TEXT_CHARS) {
+                    $text .= "\n[De «{$file['name']}», só vieram os primeiros ".number_format(self::TEXT_CHARS, 0, ',', '.').' dos '.number_format($chars, 0, ',', '.').' caracteres. Diga na resposta que leu só o começo e peça o resto em outro arquivo ou o documento em PDF.]';
+                }
 
                 continue;
             }

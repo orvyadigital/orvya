@@ -590,6 +590,19 @@ class CaptainChatTest extends TestCase
         $this->assertCount(2, $this->llm->calls);
     }
 
+    public function test_do_arquivo_de_texto_longo_vai_o_comeco_e_o_pedido_de_avisar_a_pessoa(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        foreach (['curto.txt' => 30000, 'longo.txt' => 30001] as $name => $chars) {
+            self::events($t['client']->form('/captain/chat/messages', ['content' => 'Resuma'], [['files[]', $name, 'text/plain', str_repeat('ñ', $chars)]]));
+        }
+        [$short, $long] = array_map(static fn (array $call) => end($call['messages'])['content'], $this->llm->calls);
+        $this->assertStringNotContainsString('só vieram os primeiros', $short);
+        $this->assertSame(30000, substr_count($long, 'ñ'));
+        $this->assertStringContainsString('[De «longo.txt», só vieram os primeiros 30.000 dos 30.001 caracteres. Diga na resposta que leu só o começo', $long);
+    }
+
     public function test_o_anexo_da_pergunta_segue_com_a_resposta_a_cada_confirmacao(): void
     {
         $this->enable();
