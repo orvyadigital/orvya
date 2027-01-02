@@ -192,7 +192,7 @@ restore_netplan() {
     step "Restaurando o netplan anterior"
     rm -rf "${ETC:?}/netplan"
     cp -a "$BK/$ID/netplan" "$ETC/netplan"
-    run netplan apply || true
+    run timeout 60 netplan apply || true
 }
 
 # O systemd dá 5 minutos ao agente: o que mudou na rede ou no nome do servidor mais tarde que isso foi acertado à mão.
@@ -226,7 +226,8 @@ for stale in "$DONE"/*.running; do
         if [[ "$(cat "$stale")" == aplicando ]] && changed_since; then
             step "Falhou; o servidor foi alterado depois deste pedido, e nada foi desfeito."
         else
-            if [[ "$(cat "$stale")" == aplicando ]]; then undo; fi
+            # A marca é renovada antes: se a volta também for interrompida, a próxima chamada não a toma por acerto à mão.
+            if [[ "$(cat "$stale")" == aplicando ]]; then mark aplicando; undo; fi
             step "Falhou; o servidor ficou como antes."
         fi
     } >> "$ST/$ID.log" 2>&1
