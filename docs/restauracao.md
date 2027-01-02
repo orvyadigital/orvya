@@ -4,6 +4,8 @@
 
 `scripts/backup/orvya-backup.sh` roda uma vez por dia no servidor, pelo systemd, e guarda a cópia só no S3, cifrada com KMS. Nada fica no servidor: o conjunto é montado na memória (`/dev/shm`) e sai de lá ao terminar. Um segundo timer procura no S3, a cada 6 horas, a última cópia conferida e falha quando ela passa de 26 horas.
 
+Como fica na memória, o conjunto só começa a ser montado quando há nela espaço livre para o banco e os arquivos do MinIO, sem compressão, mais 1 GB. Com menos, a cópia falha, e a publicação, que depende dela, também não segue: aumente a memória do servidor antes de os dados chegarem a esse tamanho.
+
 A falha de qualquer um dos dois é avisada no endereço de `ORVYA_OFFSITE_ALERT_URL`. O painel do Super Admin também mostra "Backup atrasado" quando a última cópia conferida passa das 26 horas, com ou sem esse endereço.
 
 Cada conjunto é um `php-<data>.tar`, com um `.sha256` ao lado depois de conferido, e traz:

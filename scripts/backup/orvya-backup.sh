@@ -42,14 +42,14 @@ stage="$tmp/$name"
 mkdir "$stage"
 
 [[ $(docker inspect -f '{{.State.Running}}' "$PG" 2>/dev/null) == true ]] || fail "contêiner $PG parado."
-# O conjunto fica em memória até o envio, e o .tar final repete o tamanho dele: só começa com folga para os dois.
+# O conjunto fica em memória até o envio: só começa com folga para ele inteiro, contado sem compressão.
 need=$(docker exec "$PG" psql -U orvya -d orvya -XAtc 'SELECT pg_database_size(current_database())')
 for volume in "${PROJECT}_miniodata" "${PROJECT}_database-control"; do
   need=$((need + $(du -sb "$(docker volume inspect -f '{{.Mountpoint}}' "$volume")" | cut -f1)))
 done
 free_mem=$(($(awk '/^MemAvailable:/ {print $2}' /proc/meminfo) * 1024))
 free_work=$(df --output=avail -B1 "$WORK" | tail -1)
-(( free_mem > need * 2 + 1073741824 && free_work > need * 2 )) || fail "memória insuficiente para o conjunto ($((need / 1048576)) MB sem compressão)."
+(( free_mem > need + 1073741824 && free_work > need )) || fail "memória insuficiente para o conjunto ($((need / 1048576)) MB sem compressão)."
 docker exec "$PG" pg_dump -U orvya --format=custom orvya > "$stage/database.dump"
 docker exec "$PG" pg_dumpall -U orvya --roles-only > "$stage/roles.sql"
 install -m 600 "$ROOT/.env" "$stage/production.env"
@@ -83,12 +83,12 @@ server=$(docker exec "$PG" psql -U orvya -d orvya -XAtc 'SHOW server_version')
   printf '\n  },\n  "confidentiality": "Contém segredos e dados privados. Manter só para root."\n}\n'
 } > "$stage/manifest.json"
 
-archive="$tmp/$name.tar"
-tar -C "$stage" -cf "$archive" .
-rm -rf "$stage"
-sha=$(sha256sum "$archive" | cut -d' ' -f1)
+# O .tar vai direto para o S3, sem repetir o conjunto na memória: dos mesmos arquivos sai sempre igual, e o hash é dele.
+pack() { tar -C "$stage" --sort=name -cf - .; }
+sha=$(pack | sha256sum | cut -d' ' -f1)
+bytes=$(pack | wc -c)
 remote="${TARGET%/}/$name.tar"
-"${AWS[@]}" s3 cp --only-show-errors "$archive" "$remote" --metadata "sha256=$sha" --sse aws:kms --sse-kms-key-id "$KMS_KEY" \
+pack | "${AWS[@]}" s3 cp --only-show-errors --expected-size "$bytes" - "$remote" --metadata "sha256=$sha" --sse aws:kms --sse-kms-key-id "$KMS_KEY" \
   || fail 'o envio ao S3 não terminou.'
 # Só conta como backup o que voltou do destino com o mesmo hash: aí ganha ao lado o .sha256, que é o que o vigia procura.
 [[ $("${AWS[@]}" s3 cp --only-show-errors "$remote" - | sha256sum | cut -d' ' -f1) == "$sha" ]] || fail 'a cópia no S3 não confere.'
@@ -98,4 +98,4 @@ printf '%s  %s\n' "$sha" "$name.tar" | "${AWS[@]}" s3 cp --only-show-errors - "$
 state="$ROOT/storage/host-bridge/backup"
 { install -d -m 755 "$state" && install -m 644 /dev/null "$state/last-verified"; } || echo 'A data da cópia não chegou ao painel.' >&2
 printf '{ "remote": "%s", "sha256": "%s", "bytes": %d, "tableDataEntries": %d, "postgres": "%s" }\n' \
-  "$remote" "$sha" "$(stat -c %s "$archive")" "$tables" "$server"
+  "$remote" "$sha" "$bytes" "$tables" "$server"
