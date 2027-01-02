@@ -24,7 +24,8 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
 - **Na grade:** arrastar num espaço vazio cria um evento com início e fim; arrastar a atividade reagenda; puxar a borda de
   baixo muda a duração (menos nas séries e no que termina em outro dia); o botão direito abre as ações. Prazo e audiência
   pedem confirmação ao reagendar; a ocorrência de uma série abre o formulário já com a data nova, para escolher se ela vale
-  também para as próximas. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z.
+  também para as próximas. Toda mudança pode ser desfeita pelo aviso ou com Ctrl+Z, enquanto a atividade não for alterada de
+  novo.
 - **Seletor de data** (`MiniCalendar`, `DateTimeCalendar` e `PeriodCalendar`, em `packages/ui`): campos no alto, mês com o
   nome à esquerda e linhas de opção embaixo; a data e a hora de início ficam na mesma linha. No evento, o término acompanha o
   início, com a mesma duração, e a hora dele só muda no formulário; "Incluir hora" e "Vários dias" gravam por
@@ -39,5 +40,5 @@ atalhos seguem o modelo do Notion Calendar desde 31/12/2026.
   `K`, setas e `.` para navegar; `C` cria um evento; `P`, `F`, `+` e `-` mudam a exibição. Não valem em campos nem com
   modal, menu ou painel aberto.
 
-A duração usa `PUT /activities/{id}?scope=this` com `If-Match`; o reagendamento, `PATCH /activities/{id}/quick`. Os
-feriados vêm de `GET /holidays`.
+A duração e o desfazer usam `PUT /activities/{id}?scope=this` com `If-Match`; o reagendamento usa
+`PATCH /activities/{id}/quick`. Os feriados vêm de `GET /holidays`.

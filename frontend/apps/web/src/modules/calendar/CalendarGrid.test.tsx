@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { addDaysIso, setTimeZone, todayIso } from '@/lib/format';
 import CalendarPage from './CalendarPage';
 
@@ -127,8 +127,19 @@ it('cria o evento com o horário marcado ao arrastar num espaço vazio', async (
   expect(quickAdd).toHaveBeenCalledWith('EVENT', { date: '2026-11-04', time: '09:00', durationMinutes: 90 });
 });
 
-it('reagenda pelo menu do botão direito e desfaz', async () => {
-  const patch = vi.spyOn(api, 'patch').mockResolvedValue({});
+it.each([
+  ['desfaz', null, 'Mudança desfeita.'],
+  [
+    'não desfaz por cima do que mudou depois',
+    new ApiError(409, 'VERSION_CONFLICT', 'Recarregue.'),
+    'Não foi possível desfazer: a atividade foi alterada depois.',
+  ],
+])('reagenda pelo menu do botão direito e %s', async (_case, refusal, notice) => {
+  const patch = vi.spyOn(api, 'patch').mockResolvedValue({ version: 5 });
+  const put = vi.spyOn(api, 'put').mockImplementation(async () => {
+    if (refusal) throw refusal;
+    return {} as never;
+  });
   open('view=week&date=2026-11-03');
   fireEvent.contextMenu(await event());
   expect(screen.getByRole('menuitem', { name: 'Duplicar' })).toBeTruthy();
@@ -136,8 +147,12 @@ it('reagenda pelo menu do botão direito e desfaz', async () => {
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Amanhã' }));
   await waitFor(() => expect(patch).toHaveBeenCalledTimes(1));
   fireEvent.click(await screen.findByRole('button', { name: 'Desfazer' }));
-  await waitFor(() =>
-    expect(patch).toHaveBeenLastCalledWith('/activities/evento/quick', { startAt: activity.startAt }),
+  expect(await screen.findByText(notice)).toBeTruthy();
+  // A versão é a que a mudança gravou.
+  expect(put).toHaveBeenCalledExactlyOnceWith(
+    '/activities/evento?scope=this',
+    { startAt: activity.startAt, endAt: activity.endAt },
+    { 'If-Match': '5' },
   );
 });
 

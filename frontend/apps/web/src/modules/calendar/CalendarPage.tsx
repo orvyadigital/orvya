@@ -39,7 +39,7 @@ import {
   useToast,
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage } from '@/lib/api';
 import { useMe, usePerms } from '@/lib/auth';
 import { brasiliaDayStart } from '@/lib/brasilia';
 import { useMembers } from '@/lib/lookups';
@@ -330,7 +330,10 @@ export default function CalendarPage() {
     if (canCreateEvent) quickAdd('EVENT', { date: day, time, durationMinutes });
   };
 
-  /** A última mudança feita na grade pode ser desfeita pelo aviso ou com Ctrl+Z. */
+  /**
+   * A última mudança feita na grade pode ser desfeita pelo aviso ou com Ctrl+Z. `back` envia a versão que a mudança gravou:
+   * se a atividade já foi alterada depois, o servidor recusa e ela fica como está.
+   */
   const lastChange = useRef<(() => Promise<void>) | null>(null);
   const offerUndo = (message: string, back: () => Promise<unknown>) => {
     const id = 'calendar-undo';
@@ -341,7 +344,11 @@ export default function CalendarPage() {
         await back();
         toast.success('Mudança desfeita.', { id });
       } catch (e) {
-        toast.error(errorMessage(e), { id });
+        const reason =
+          e instanceof ApiError && e.code === 'VERSION_CONFLICT'
+            ? 'Não foi possível desfazer: a atividade foi alterada depois.'
+            : errorMessage(e);
+        toast.error(reason, { id });
       }
       invalidateActivities(qc);
     };
@@ -402,9 +409,13 @@ export default function CalendarPage() {
       shown,
       'Atividade reagendada.',
       async () => {
-        await api.patch(`/activities/${a.id}/quick`, to);
+        const saved = await api.patch<ActivityDetail>(`/activities/${a.id}/quick`, to);
         return () =>
-          api.patch(`/activities/${a.id}/quick`, timed ? { startAt: a.startAt } : { dueDate: a.dueDate });
+          api.put(
+            `/activities/${a.id}?scope=this`,
+            a.startAt ? { startAt: a.startAt, endAt: a.endAt } : { dueDate: a.dueDate },
+            { 'If-Match': String(saved.version) },
+          );
       },
       a.type === 'DEADLINE' || a.type === 'HEARING'
         ? () =>
