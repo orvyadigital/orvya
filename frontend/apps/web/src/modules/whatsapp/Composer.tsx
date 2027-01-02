@@ -156,6 +156,7 @@ function Box({
       name: orvyaDocumentFileName(d),
       size: d.sizeBytes,
       type: d.mimeType,
+      path: d.kind === 'LINK' ? undefined : `/documents/${d.id}/download`,
     })),
     ...files.map((f) => ({
       id: f.id,

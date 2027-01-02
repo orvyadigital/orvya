@@ -1247,6 +1247,12 @@ a.wa-file:hover {
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: color-mix(in srgb, var(--foreground) 75%, transparent);
 }
+.wa-files-icon > img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
 
 /* Arrastando arquivos para a conversa. */
 .wa-drop {

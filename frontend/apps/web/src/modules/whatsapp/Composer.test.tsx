@@ -217,6 +217,12 @@ it('um arquivo só leva o texto da caixa como legenda', async () => {
   // O cartão traz o nome sem a extensão, o tamanho e o tipo.
   const cards = await screen.findByRole('list', { name: 'Arquivos anexados' });
   expect(within(cards).getByRole('listitem').textContent).toBe('frente1 KB · PNG');
+  // A imagem aparece no lugar do ícone; se o navegador não a abre, o ícone volta.
+  const image = cards.querySelector('img')!;
+  expect(image.getAttribute('src')).toBe('blob:foto');
+  fireEvent.error(image);
+  expect(cards.querySelector('img')).toBeNull();
+  expect(cards.querySelector('[data-symbol="camera"]')).not.toBeNull();
   expect(screen.getByRole('button', { name: 'Gravar mensagem de voz' }).hasAttribute('disabled')).toBe(true);
   type('Segue a frente');
   fireEvent.keyDown(box, { key: 'Enter' });

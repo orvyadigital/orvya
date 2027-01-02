@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Icon, IconButton, type IconName } from '@orvya/ui';
 import { fileSize } from './format';
 import { Glyph } from './Inserters';
+import { useBlobUrl, useMedia } from './useMedia';
 
 /** Um anexo à espera do envio: do computador (`file`), do cadastro do Orvya ou o de uma resposta rápida. */
 export interface AttachedFile {
@@ -9,6 +11,8 @@ export interface AttachedFile {
   size: number | null;
   type?: string | null;
   file?: File;
+  /** Onde buscar o arquivo do cadastro do Orvya, para a miniatura da imagem. */
+  path?: string;
 }
 
 const ICONS: Record<string, IconName> = {
@@ -31,7 +35,26 @@ function TypeIcon({ type, extension }: { type: string; extension: string }) {
   return <Icon name={name} aria-hidden />;
 }
 
-/** Anexos prontos para o envio, acima da caixa, um por linha: o ícone do tipo, o nome sem a extensão, o tamanho e a extensão. */
+/** A miniatura da imagem (02/01/2027, pedido do dono). Sem ela, ou se o navegador não abre o formato, o ícone do tipo. */
+function Thumb({ item, extension }: { item: AttachedFile; extension: string }) {
+  const type = item.type ?? '';
+  const image = type.startsWith('image/');
+  const local = useBlobUrl((image && item.file) || null);
+  const stored = useMedia(item.path ?? null, image && !item.file);
+  const [failed, setFailed] = useState<string | null>(null);
+  const url = local ?? stored.url;
+  return (
+    <span className="wa-files-icon">
+      {url && url !== failed ? (
+        <img src={url} alt="" draggable={false} onError={() => setFailed(url)} />
+      ) : (
+        <TypeIcon type={type} extension={extension} />
+      )}
+    </span>
+  );
+}
+
+/** Anexos prontos para o envio, acima da caixa, um por linha: a miniatura da imagem ou o ícone do tipo, o nome sem a extensão, o tamanho e a extensão. */
 export function AttachedFiles({
   items,
   onRemove,
@@ -42,15 +65,14 @@ export function AttachedFiles({
   if (!items.length) return null;
   return (
     <ul aria-label="Arquivos anexados" className="wa-files">
-      {items.map(({ id, name, size, type }) => {
+      {items.map((item) => {
+        const { id, name, size } = item;
         // Extensão tem letra: o "2026" de "Contrato 10.2026" é do nome.
         const extension = /\.(?=[a-z0-9]*[a-z])[a-z0-9]{2,5}$/i.exec(name)?.[0].slice(1) ?? '';
         const title = (extension && name.slice(0, -extension.length - 1)) || name;
         return (
           <li key={id}>
-            <span className="wa-files-icon">
-              <TypeIcon type={type ?? ''} extension={extension.toLowerCase()} />
-            </span>
+            <Thumb item={item} extension={extension.toLowerCase()} />
             <span className="min-w-0 flex-1">
               <span title={name} className="block truncate text-sm leading-[18px] font-semibold">
                 {title}
