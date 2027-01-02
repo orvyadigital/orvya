@@ -135,7 +135,7 @@ export function KnowledgePreview({ onClose }: { onClose: () => void }) {
               {turn.content}
             </p>
           ) : turn.failed ? (
-            <p key={n} role="alert" className="m-0 text-sm text-danger">
+            <p key={n} role="alert" className="m-0 text-sm text-destructive">
               {turn.content}
             </p>
           ) : (

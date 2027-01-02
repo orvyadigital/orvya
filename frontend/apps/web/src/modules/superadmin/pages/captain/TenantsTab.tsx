@@ -330,7 +330,7 @@ function OfficesCard({ q, month }: { q: OfficesQuery; month: string }) {
                 width: COLUMN_WIDTH.number,
                 align: 'right',
                 render: (r) => (
-                  <span className={r.credits >= r.totalCredits ? 'text-danger' : undefined}>
+                  <span className={r.credits >= r.totalCredits ? 'text-destructive' : undefined}>
                     {formatCredits(r.credits)} / {formatCredits(r.totalCredits)}
                     {r.monthlyCreditLimit !== null && (
                       <span className="block text-xs text-muted-foreground">com o teto do escritório</span>

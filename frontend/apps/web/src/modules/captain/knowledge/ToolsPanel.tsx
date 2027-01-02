@@ -338,7 +338,9 @@ export default function ToolsPanel({
                   },
                 ]}
                 body={
-                  srv.lastError ? <span className="text-sm text-danger">{srv.lastError}</span> : undefined
+                  srv.lastError ? (
+                    <span className="text-sm text-destructive">{srv.lastError}</span>
+                  ) : undefined
                 }
                 meta={
                   <>

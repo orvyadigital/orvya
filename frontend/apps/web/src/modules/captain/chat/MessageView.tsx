@@ -448,7 +448,10 @@ function ChangeRows({ changes }: { changes: ChatApproval['changes'] }) {
 function ApprovalWarning({ danger, children }: { danger?: boolean; children: ReactNode }) {
   return (
     <p
-      className={cn('m-0 flex items-start gap-1.5 text-xs', danger ? 'text-danger' : 'text-muted-foreground')}
+      className={cn(
+        'm-0 flex items-start gap-1.5 text-xs',
+        danger ? 'text-destructive' : 'text-muted-foreground',
+      )}
     >
       <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-3! shrink-0" />
       {children}
@@ -468,7 +471,7 @@ const ROW_ICON: Record<EndState, IconName> = {
 };
 const ROW_TONE: Record<EndState, string> = {
   done: 'text-success',
-  failed: 'text-danger',
+  failed: 'text-destructive',
   denied: 'text-muted-foreground',
   skipped: 'text-muted-foreground',
   expired: 'text-muted-foreground',
@@ -549,7 +552,7 @@ function BatchRow({
                     aria-hidden
                     className={cn(
                       'mr-1 inline size-3.5! align-[-2px]',
-                      a.danger ? 'text-danger' : 'text-(--captain-accent)',
+                      a.danger ? 'text-destructive' : 'text-(--captain-accent)',
                     )}
                   />
                   <span className="font-normal text-muted-foreground">{a.title} · </span>
@@ -564,7 +567,7 @@ function BatchRow({
               name="exclamation-triangle"
               role="img"
               aria-label="Tem aviso"
-              className={cn('mt-1 size-3! shrink-0', a.danger ? 'text-danger' : 'text-muted-foreground')}
+              className={cn('mt-1 size-3! shrink-0', a.danger ? 'text-destructive' : 'text-muted-foreground')}
             />
           )}
           <Icon
@@ -578,7 +581,7 @@ function BatchRow({
         </button>
         {open && <ChangeRows changes={a.changes} />}
         {open && a.warning && !end && <ApprovalWarning danger={a.danger}>{a.warning}</ApprovalWarning>}
-        {note && <p className="m-0 text-xs text-danger">{note}</p>}
+        {note && <p className="m-0 text-xs text-destructive">{note}</p>}
         {open && a.state === 'done' && a.result?.href && (
           <Link to={a.result.href} className="self-start text-xs text-primary no-underline hover:underline">
             Abrir
@@ -645,7 +648,7 @@ function ApprovalBatch({
         <Icon
           name={sameTitle ? approvalIcon(items[0].name) : 'check-square'}
           aria-hidden
-          className={cn('size-3.5! shrink-0', danger ? 'text-danger' : 'text-(--captain-accent)')}
+          className={cn('size-3.5! shrink-0', danger ? 'text-destructive' : 'text-(--captain-accent)')}
         />
         <span className="min-w-0 truncate">
           {sameTitle && <span className="text-muted-foreground">{first} · </span>}
@@ -687,7 +690,7 @@ function ApprovalBatch({
           role="status"
           className={cn(
             'm-0 text-xs font-medium',
-            failed ? 'text-danger' : done ? 'text-success' : 'text-muted-foreground',
+            failed ? 'text-destructive' : done ? 'text-success' : 'text-muted-foreground',
           )}
         >
           {done === 0 && failed === 0
@@ -778,7 +781,7 @@ function ApprovalCard({
         <Icon
           name={approvalIcon(name)}
           aria-hidden
-          className={cn('size-3.5! shrink-0', a.danger ? 'text-danger' : 'text-(--captain-accent)')}
+          className={cn('size-3.5! shrink-0', a.danger ? 'text-destructive' : 'text-(--captain-accent)')}
         />
         <ConfirmationTitle className="block min-w-0 flex-1 truncate text-left text-[13px]">
           <span className="text-muted-foreground">{a.title}</span>
@@ -834,7 +837,7 @@ function ApprovalCard({
       )}
       <ConfirmationAccepted>
         {a.state === 'done' && a.result?.notice && (
-          <p className="m-0 flex items-start gap-1.5 text-xs text-danger">
+          <p className="m-0 flex items-start gap-1.5 text-xs text-destructive">
             <Icon name="exclamation-triangle" aria-hidden className="mt-0.5 size-3! shrink-0" />
             {a.result.notice}
           </p>
@@ -849,7 +852,7 @@ function ApprovalCard({
             )}
           </p>
         ) : (
-          <p className="m-0 flex items-start gap-1.5 text-xs text-danger">
+          <p className="m-0 flex items-start gap-1.5 text-xs text-destructive">
             <Icon name="exclamation-circle" aria-hidden className="mt-0.5 size-3.5! shrink-0" />
             Não deu certo{a.error ? `: ${a.error}` : '.'}
           </p>

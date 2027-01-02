@@ -20,7 +20,7 @@ export const ITEM_LANGUAGE = 'orvya';
 /** Destaques: o principal em azul, problema ou pendência em vermelho, o resolvido em verde. Todos em semibold. */
 export const TONE = {
   primary: 'font-semibold text-primary',
-  danger: 'font-semibold text-danger',
+  danger: 'font-semibold text-destructive',
   success: 'font-semibold text-success',
 } as const;
 

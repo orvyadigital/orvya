@@ -175,7 +175,7 @@ export default function DocumentsPanel({
                   },
                   { label: 'Excluir', danger: true, onClick: () => setRemoving(d) },
                 ]}
-                body={d.error ? <span className="text-sm text-danger">{d.error}</span> : undefined}
+                body={d.error ? <span className="text-sm text-destructive">{d.error}</span> : undefined}
                 meta={
                   <>
                     <Badge status tone={DOCUMENT_STATUS[d.status]?.tone ?? 'neutral'}>
