@@ -256,9 +256,9 @@
   & > .app-icon:is([data-symbol='bookmark'], [data-symbol='bolt']) > svg {
     scale: 1.05;
   }
-  /* Círculo cheio: na mesma largura, parece maior que os vazados. Fica na medida do +. */
+  /* O desenho fica dentro do círculo, e por isso parece menor: o círculo ocupa os 17 px inteiros. */
   & > .app-icon[data-symbol='whatsapp'] > svg {
-    scale: 0.88;
+    scale: 1.2;
   }
   /* As marcas (Orvya IA e as contas de arquivos) ocupam a caixa toda. */
   & > :not(.app-icon) {
