@@ -21,6 +21,8 @@ vi.mock('@/modules/captain/assistant/CaptainAssistant', () => ({
 vi.mock('./Thread', () => ({ Thread: () => null }));
 // A janela da Meta não abre no teste.
 vi.mock('./embeddedSignup', () => ({ loadSdk: async () => ({}), openSignup: vi.fn() }));
+const saveBlob = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/saveBlob', () => ({ saveBlob }));
 
 const conversation = (id: string, profileName: string | null): ConversationDetail => ({
   id,
@@ -519,6 +521,40 @@ it('o alto da conversa fecha e adia, e as demais ações ficam nos três pontos'
   fireEvent.click(within(region).getByRole('button', { name: 'Fechar' }));
   await waitFor(() => expect(patch).toHaveBeenCalledWith('/whatsapp/conversations/c1', { status: 'CLOSED' }));
   expect(await within(region).findByRole('button', { name: 'Reabrir' })).toBeTruthy();
+});
+
+it('a exportação espera a anterior terminar e avisa quando a conversa não coube inteira', async () => {
+  let pages = 0;
+  let answer = () => {};
+  const waiting = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  open('c1', async (path) => {
+    if (!path.endsWith('/messages')) return [];
+    pages++;
+    await waiting;
+    return {
+      items: [{ id: `m${pages}`, direction: 'IN', type: 'text', body: 'Oi', sentAt: '2027-01-02T12:00:00Z' }],
+      hasMore: true,
+    };
+  });
+  const region = await screen.findByRole('region', { name: 'Conversa com Maria da Silva' });
+  const item = () => {
+    fireEvent.click(within(region).getByRole('button', { name: 'Mais ações' }));
+    return screen.getByRole('menuitem', { name: 'Exportar como texto' });
+  };
+  fireEvent.click(item());
+  expect(await screen.findByText('Exportando a conversa…')).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  const again = item();
+  expect(again.hasAttribute('data-disabled')).toBe(true);
+
+  answer();
+  expect(await screen.findByText('O arquivo não traz a conversa inteira.')).toBeTruthy();
+  expect(screen.getByText('Só as 200 mensagens mais recentes: as anteriores ficaram de fora.')).toBeTruthy();
+  expect(pages).toBe(200);
+  expect(saveBlob).toHaveBeenCalledOnce();
+  await waitFor(() => expect(again.hasAttribute('data-disabled')).toBe(false));
 });
 
 it('a largura da lista respeita os limites, fica guardada e volta ao padrão', async () => {

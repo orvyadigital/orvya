@@ -84,12 +84,18 @@ export function eventText(e: ConversationEvent): string {
   }
 }
 
-/** A conversa carregada em texto, para colar ou guardar. As notas não entram: são só da equipe. */
-export function transcriptOf(name: string, messages: Message[], label: (m: Message) => string): string {
+/** A conversa carregada em texto, para colar ou guardar. As notas não entram: são só da equipe. `gap`: o que faltou. */
+export function transcriptOf(
+  name: string,
+  messages: Message[],
+  label: (m: Message) => string,
+  gap?: string,
+): string {
   const stamp = (iso: string) =>
     new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   return [
     `Conversa com ${name} no WhatsApp`,
+    ...(gap ? [gap] : []),
     '',
     ...messages
       .filter((m) => m.type !== 'notice')

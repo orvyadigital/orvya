@@ -91,3 +91,8 @@ it('a exportação leva só as mensagens, com quem escreveu', () => {
   );
   expect(text).toMatch(/Maria: Bom dia\n.*Ana: Olá/);
 });
+
+it('o arquivo que não traz a conversa inteira diz isso no começo', () => {
+  const text = transcriptOf('Maria', [message('Bom dia', 1)], (m) => m.body ?? '', 'Só as mais recentes.');
+  expect(text).toMatch(/^Conversa com Maria no WhatsApp\nSó as mais recentes\.\n\n/);
+});

@@ -15,7 +15,7 @@ import {
 } from '@orvya/ui';
 import { useQuickAdd } from '@/app/quickAdd';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, ApiError, errorMessage } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { usePerms } from '@/lib/auth';
 import { saveBlob } from '@/lib/saveBlob';
 import { useStoredFlag } from '@/lib/storedFlag';
@@ -33,16 +33,18 @@ import { useConversationActions } from './useConversationActions';
 /** Páginas de mensagens numa exportação: o bastante para anos de conversa, sem prender o navegador. */
 const EXPORT_PAGES = 200;
 
-async function allMessages(id: string): Promise<Message[]> {
+/** `gap`: o aviso de que as mensagens mais antigas ficaram de fora. */
+async function allMessages(id: string): Promise<{ messages: Message[]; gap?: string }> {
   const messages: Message[] = [];
   let before: string | undefined;
   for (let n = 0; n < EXPORT_PAGES; n++) {
     const page = await api.get<MessagesPage>(`/whatsapp/conversations/${id}/messages`, { before });
     messages.unshift(...page.items);
     before = page.items[0]?.id;
-    if (!page.hasMore || !before) break;
+    if (!page.hasMore || !before) return { messages };
   }
-  return messages;
+  const count = messages.length.toLocaleString('pt-BR');
+  return { messages, gap: `Só as ${count} mensagens mais recentes: as anteriores ficaram de fora.` };
 }
 
 const exported = (m: Message) =>
@@ -86,6 +88,7 @@ export function OpenConversation({
   const opener = useRef<HTMLButtonElement>(null);
   const [templates, setTemplates] = useState(false);
   const [replies, setReplies] = useState<{ draft: ReplyDraft | null } | null>(null);
+  const [exporting, setExporting] = useState(false);
   const c = detail.data;
   const connection = summary.connections.find((x) => x.id === c?.connectionId);
   // O número saiu da lista (caixa excluída ou acesso retirado): confere de novo, e a conversa aberta deixa a tela.
@@ -152,11 +155,27 @@ export function OpenConversation({
   const closed = c.status === 'CLOSED';
   const panelTitle = c.isGroup ? 'Dados do grupo' : 'Dados do contato';
   const exportText = async () => {
+    setExporting(true);
     try {
-      const text = transcriptOf(c.name, await allMessages(id), exported);
-      saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `Conversa com ${c.name}.txt`);
-    } catch (e) {
-      toast.error(errorMessage(e));
+      await toast.promise(
+        async () => {
+          const { messages, gap } = await allMessages(id);
+          const text = transcriptOf(c.name, messages, exported, gap);
+          saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `Conversa com ${c.name}.txt`);
+          return gap;
+        },
+        {
+          loading: 'Exportando a conversa…',
+          success: (gap) =>
+            gap
+              ? { tone: 'warning', message: 'O arquivo não traz a conversa inteira.', description: gap }
+              : 'Conversa exportada.',
+        },
+      );
+    } catch {
+      /* O aviso já mostra o erro. */
+    } finally {
+      setExporting(false);
     }
   };
   const menu: MenuItem[] = [
@@ -172,7 +191,12 @@ export function OpenConversation({
       icon: <Icon name="clock" />,
       onClick: () => setRecords(!records),
     },
-    { label: 'Exportar como texto', icon: <Icon name="download" />, onClick: () => void exportText() },
+    {
+      label: 'Exportar como texto',
+      icon: <Icon name="download" />,
+      disabled: exporting,
+      onClick: () => void exportText(),
+    },
     { separator: true },
     ...actions.items(c, true),
   ];
