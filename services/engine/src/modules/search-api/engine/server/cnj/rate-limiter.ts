@@ -1,3 +1,4 @@
+import { JusbrError } from '../jusbr/errors';
 import { JUSBR_TIMING } from '../jusbr/timing';
 import { SEARCH_POLICY } from '../searchPolicy';
 import { logServerFailure } from '../securityLog';
@@ -542,6 +543,17 @@ const SERVICE_NAMES: Record<CnjService, string> = {
 export function circuitMessage(service: CnjService, until: Date): string {
   return `O ${SERVICE_NAMES[service]} falhou ${service === 'JUSBR' ? JUSBR_TIMING.circuitFailures : CIRCUIT_FAILURES} vezes seguidas. Novas consultas a partir das ${formatInTimeZone(until, APP_TIMEZONE, 'HH:mm:ss')}.`;
 }
+/**
+ * Falhas do card do JUS.BR que são do serviço, e não da conta: as seguidas (daqui ou do "Testar" com o circuito aberto) e
+ * o "Testar" sem resposta. A recusa da conta só sai quando a própria conta volta (`jusbr/session.ts`), porque a resposta
+ * válida pode ter vindo da outra conexão.
+ */
+const JUSBR_OUTAGE: Prisma.ServiceHeartbeatWhereInput = {
+  OR: [
+    { message: { startsWith: `O ${SERVICE_NAMES.JUSBR} falhou ` } },
+    { message: { in: [new JusbrError('UNAVAILABLE').message, new JusbrError('SSO_UNAVAILABLE').message] } },
+  ],
+};
 
 async function release(
   service: CnjService,
@@ -625,13 +637,19 @@ async function release(
   });
   if (opened) {
     logServerFailure('cnj/limiter:circuit-open', undefined, { service });
-    await reportService(service, false, circuitMessage(service, opened));
+    // A recusa da conta do JUS.BR continua no card: as falhas seguidas passam sozinhas, e ela não.
+    const refused =
+      service === 'JUSBR' && (await db.serviceHeartbeat.count({ where: { service, ok: false, NOT: JUSBR_OUTAGE } })) > 0;
+    if (!refused) await reportService(service, false, circuitMessage(service, opened));
   }
-  // A resposta válida tira o DJEN da falha. Antes, só o "Testar" gravava a volta: depois da primeira falha, o painel e a
-  // página de situação o davam como parado para sempre, com a captura funcionando.
-  if (answered && service === 'DJEN' && lease.recover)
+  // A resposta válida tira o serviço da falha. Antes, só o "Testar" gravava a volta: depois da primeira falha, o painel e
+  // a página de situação o davam como parado para sempre, com as consultas funcionando.
+  if (answered && lease.recover)
     await db.serviceHeartbeat
-      .updateMany({ where: { service, ok: false }, data: { ok: true, message: null, lastSeenAt: new Date() } })
+      .updateMany({
+        where: { service, ok: false, ...(service === 'JUSBR' ? JUSBR_OUTAGE : {}) },
+        data: { ok: true, message: null, lastSeenAt: new Date() },
+      })
       .catch((error) => logServerFailure('cnj/limiter:heartbeat', error));
 }
 

@@ -9,7 +9,7 @@ import { acquireCourtSlot } from './publicCourts/limiter';
 import { cnjRequest } from './cnj/rate-limiter';
 
 const mocks = vi.hoisted(() => ({ transaction: vi.fn(), http: vi.fn() }));
-// A resposta válida do DJEN também tira o card da falha (`serviceHeartbeat`).
+// A resposta válida também tira o card do serviço da falha (`serviceHeartbeat`).
 vi.mock('./db', () => ({
   db: { $transaction: mocks.transaction, serviceHeartbeat: { updateMany: vi.fn(async () => ({ count: 0 })) } },
 }));
