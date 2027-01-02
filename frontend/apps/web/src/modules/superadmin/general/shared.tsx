@@ -12,30 +12,33 @@ export const AppBadge = ({ app }: { app: App }) => (
   <Badge tone={app === 'orvya' ? 'primary' : 'neutral'}>{app === 'orvya' ? 'Orvya' : 'ODSign'}</Badge>
 );
 
-/** Se o ODSign entra na página: ligado, com a pessoa dentro e com o módulo dela. */
+/**
+ * Se o ODSign entra na página: ligado, com a pessoa dentro e com o módulo dela. `down`: por que não deu para saber, quando a
+ * ligação não respondeu.
+ */
 export function useOdsAvailable(module?: OdsModule) {
   const q = useOdsConnection();
   const on = q.data?.state === 'on';
-  return { on: on && (!module || q.data!.modules.includes(module)), connection: q };
+  const down = q.isError || q.data?.state === 'error' ? (q.data?.message ?? errorMessage(q.error)) : null;
+  return { on: on && (!module || q.data!.modules.includes(module)), down, connection: q };
 }
 
 /** Diz por que os dados do ODSign faltam numa página dos dois apps, com o caminho para resolver. */
 export function OdsMissing({ module }: { module?: OdsModule }) {
-  const { on, connection } = useOdsAvailable(module);
+  const { on, down, connection } = useOdsAvailable(module);
   if (on || connection.isPending) return null;
   const state = connection.data?.state;
   const text =
-    connection.isError || state === 'error'
-      ? (connection.data?.message ?? errorMessage(connection.error))
-      : state === 'on'
-        ? 'A sua conta do ODSign não tem acesso a esta área.'
-        : state === 'sign-in'
-          ? 'Entre com a sua conta do ODSign para ver os dados dele aqui.'
-          : 'O ODSign ainda não está ligado a este painel.';
+    down ??
+    (state === 'on'
+      ? 'A sua conta do ODSign não tem acesso a esta área.'
+      : state === 'sign-in'
+        ? 'Entre com a sua conta do ODSign para ver os dados dele aqui.'
+        : 'O ODSign ainda não está ligado a este painel.');
   return (
     <div className="mb-4">
       <Banner
-        tone={state === 'error' || connection.isError ? 'warning' : 'info'}
+        tone={down === null ? 'info' : 'warning'}
         title="Mostrando só o Orvya"
         action={state === 'on' ? undefined : <Link to={odsPath.home()}>Abrir o ODSign</Link>}
       >

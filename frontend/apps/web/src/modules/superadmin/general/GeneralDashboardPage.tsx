@@ -7,6 +7,7 @@ import { useConfirmDetails } from '../blocks/confirm';
 import { retryAllJobs } from '../blocks/FailedJobs';
 import { RecentErrorsCard } from '../blocks/RecentErrors';
 import { SYSTEM_CONFIRM } from '../blocks/System';
+import { StaleNotice } from '../components/shared';
 import { ODS_KEY, OdsConfirmProvider, useOdsAction } from '../odsign/client';
 import { useOdsNotices } from '../odsign/Notices';
 import { fromOdsign } from '../odsign/paths';
@@ -69,13 +70,16 @@ function GeneralDashboard() {
           </>
         }
       />
+      {resources.isError && resources.data && (
+        <StaleNotice what="o uso do servidor" onRetry={() => void resources.refetch()} />
+      )}
       <ResourceCards />
       <div className="mt-5">
         <OdsMissing module="system" />
       </div>
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="min-w-0">
-          {loading ? <Skeleton height={56} count={3} /> : <AttentionCard items={items} />}
+          {loading && !items.length ? <Skeleton height={56} count={3} /> : <AttentionCard items={items} />}
         </div>
         <div className="min-w-0">
           <RecentErrorsCard

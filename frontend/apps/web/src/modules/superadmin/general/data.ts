@@ -31,29 +31,32 @@ const list = new Intl.ListFormat('pt-BR');
 
 const view = (
   { app, name }: Pick<AppView, 'app' | 'name'>,
-  query: { isError: boolean; error: unknown; isPending: boolean },
+  { loading, down }: { loading: boolean; down: string | null },
   data?: Omit<AppView, 'app' | 'name' | 'loading'>,
 ): AppView => ({
   app,
   name,
-  loading: query.isPending,
+  loading,
   errors: (data?.errors ?? []).map((e) => ({ ...e, source: name })),
   failedJobs: data?.failedJobs ?? 0,
-  attention:
-    data?.attention ??
-    (query.isError
-      ? [
+  attention: [
+    // A releitura que falha mantém o dado anterior: sem este item, ele diria que está tudo bem.
+    ...(down === null
+      ? []
+      : [
           {
             key: `${app}:down`,
             app,
             source: name,
             label: `${name} sem resposta`,
-            detail: errorMessage(query.error),
-            tone: 'danger',
+            detail: down,
+            tone: 'danger' as const,
           },
-        ]
-      : []),
+        ]),
+    ...(data?.attention ?? []),
+  ],
 });
+const failure = (q: { isError: boolean; error: unknown }) => (q.isError ? errorMessage(q.error) : null);
 
 const ORVYA = { app: 'orvya', name: 'Orvya' } as const;
 const ODSIGN = { app: 'odsign', name: 'ODSign' } as const;
@@ -134,33 +137,36 @@ export function useApps(): AppView[] {
   const ods = useOdsAvailable('system');
   const odsSystem = useOdsSystem(ods.on);
   const home = useOdsHome(ods.on && canPlatform);
+  const orvyaDown = failure(dashboard) ?? failure(system);
+  const odsignDown = ods.on ? failure(odsSystem) : ods.down;
+  const odsignLoading = ods.on ? odsSystem.isPending : ods.connection.isPending;
   return useMemo(() => {
     const orvya = view(
       ORVYA,
-      {
-        isPending: dashboard.isPending || system.isPending,
-        isError: dashboard.isError || system.isError,
-        error: dashboard.error ?? system.error,
-      },
+      { loading: dashboard.isPending || system.isPending, down: orvyaDown },
       dashboard.data && system.data && orvyaData(dashboard.data, system.data),
     );
-    if (!ods.on) return [orvya];
+    // Desligado ou sem a conta da pessoa, o ODSign não aparece; sem resposta, aparece com o motivo.
+    if (!ods.on && !odsignLoading && odsignDown === null) return [orvya];
     const messages = toOdsAttention(home.data?.attention.filter((a) => MESSAGES.includes(a.key)) ?? []);
     return [
       orvya,
-      view(ODSIGN, odsSystem, odsSystem.data && odsignData(odsSystem.data, messages)),
+      view(
+        ODSIGN,
+        { loading: odsignLoading, down: odsignDown },
+        odsSystem.data && odsignData(odsSystem.data, messages),
+      ),
     ];
   }, [
     dashboard.isPending,
-    dashboard.isError,
-    dashboard.error,
     dashboard.data,
     system.isPending,
-    system.isError,
-    system.error,
     system.data,
+    orvyaDown,
     ods.on,
-    odsSystem,
+    odsignLoading,
+    odsignDown,
+    odsSystem.data,
     home.data,
   ]);
 }

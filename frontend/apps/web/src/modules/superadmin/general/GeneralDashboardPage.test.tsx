@@ -1,4 +1,4 @@
-import { cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { MemoryRouter } from 'react-router-dom';
@@ -117,14 +117,23 @@ interface Scenario {
   ods?: SystemProps | Error;
   home?: object;
   notices?: OdsNotice[];
-  connection?: 'on' | 'off';
+  /** `waiting`: a pergunta ao ODSign ainda não voltou. */
+  connection?: 'on' | 'off' | 'error' | 'waiting';
 }
 function open({ dashboard, system, ods = ODS, home = HOME, notices = [], connection = 'on' }: Scenario = {}) {
   const replies: Record<string, unknown> = {
     '/superadmin/dashboard': { ...DASHBOARD, ...dashboard },
     '/superadmin/system': { ...SYSTEM, ...system },
     '/superadmin/system/resources': RESOURCES,
-    '/superadmin/odsign': { state: connection, modules: ['system'], url: 'https://odsign.test' },
+    '/superadmin/odsign':
+      connection === 'waiting'
+        ? new Promise(() => undefined)
+        : {
+            state: connection,
+            modules: ['system'],
+            url: 'https://odsign.test',
+            message: connection === 'error' ? 'O ODSign não respondeu.' : null,
+          },
     '/superadmin/odsign/data/avisos': { items: notices, next: null, unread: notices.length },
     '/superadmin/odsign/data/dashboard': ods instanceof Error ? ods : { props: ods },
     '/superadmin/odsign/data': { props: home },
@@ -136,8 +145,9 @@ function open({ dashboard, system, ods = ODS, home = HOME, notices = [], connect
   });
   http.post.mockResolvedValue({ message: 'Feito.' });
   http.response.mockResolvedValue({ json: async () => ({ ok: true, message: 'Feito.', flash: {} }) });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={client}>
       <MemoryRouter>
         <FeedbackProvider>
           <GeneralDashboardPage />
@@ -145,6 +155,7 @@ function open({ dashboard, system, ods = ODS, home = HOME, notices = [], connect
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { client, replies };
 }
 const region = async (name: string) => within(await screen.findByRole('region', { name }));
 
@@ -233,9 +244,44 @@ describe('Painel geral', () => {
     expect(attention.queryByText('Orvya sem resposta')).toBeNull();
   });
 
+  it('app que para de responder com a página aberta vira ponto de atenção, junto da última leitura', async () => {
+    const { client, replies } = open({ ods: { ...ODS, failedJobs: { total: 2, items: [] } } });
+    expect(await screen.findByText('1 ponto pede atenção')).toBeTruthy();
+    const before = { ...replies };
+    replies['/superadmin/odsign/data/dashboard'] = new ApiError(503, 'ODSIGN_DOWN', 'ODSign fora do ar');
+    replies['/superadmin/system/resources'] = new ApiError(500, 'INTERNAL', 'Falhou');
+    await act(() => client.refetchQueries());
+    expect(await screen.findByText('2 pontos pedem atenção')).toBeTruthy();
+    const attention = await region('Precisa de atenção');
+    for (const text of ['ODSign sem resposta', 'ODSign fora do ar', 'Tarefas com falha'])
+      expect(attention.getByText(text)).toBeTruthy();
+    expect(await screen.findByText(/Não foi possível atualizar o uso do servidor/)).toBeTruthy();
+
+    Object.assign(replies, before);
+    await act(() => client.refetchQueries());
+    expect(await screen.findByText('1 ponto pede atenção')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/Não foi possível atualizar/)).toBeNull());
+  });
+
+  it('com a ligação sem resposta, o ODSign entra na conta com o motivo', async () => {
+    open({ connection: 'error' });
+    expect(await screen.findByText('1 ponto pede atenção')).toBeTruthy();
+    const attention = await region('Precisa de atenção');
+    expect(attention.getByText('ODSign sem resposta')).toBeTruthy();
+    expect(attention.getByText('O ODSign não respondeu.')).toBeTruthy();
+    expect(screen.getByText('Mostrando só o Orvya')).toBeTruthy();
+  });
+
+  it('enquanto o ODSign não responde, mostra o que já sabe, sem dizer que está tudo certo', async () => {
+    open({ connection: 'waiting', system: { version: { ...SYSTEM.version, debug: true } } });
+    expect(await screen.findByText('Depuração ligada')).toBeTruthy();
+    expect(screen.queryByText(/Tudo funcionando|pede atenção/)).toBeNull();
+  });
+
   it('sem o ODSign ligado, mostra só o Orvya e diz por quê', async () => {
     open({ connection: 'off' });
     expect(await screen.findByText('Mostrando só o Orvya')).toBeTruthy();
+    expect(await screen.findByText('Tudo funcionando')).toBeTruthy();
     expect(screen.queryByText('ODSign sem resposta')).toBeNull();
   });
 

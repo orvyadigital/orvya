@@ -27,7 +27,8 @@ mostra os destinos em sequência, sem título, e cada página do submenu tem o p
 Os serviços e as versões ficam no Sistema de cada app, e os dados da máquina, em Servidor.
 
 Receita, contas, testes acabando e cobranças vencidas **não** entram: são de cada app e ficam no Início dele. As regras estão em
-`general/health.ts`. Um app sem resposta vira um item da lista, e o outro continua na tela.
+`general/health.ts`. Um app sem resposta vira um item da lista, e o outro continua na tela. Vale também para quem para de
+responder com a página aberta: o que já se sabia dele fica, da última leitura, junto desse item.
 
 ## Ligar
 

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { FeedbackProvider } from '@orvya/ui';
 import { MemoryRouter } from 'react-router-dom';
@@ -113,5 +113,18 @@ describe('ligação com o ODSign', () => {
     expect(key.getByText('Com erro')).toBeTruthy();
     expect(key.getByText('O ODSign recusou a chave.')).toBeTruthy();
     expect(screen.queryByText('Conteúdo do ODSign')).toBeNull();
+  });
+
+  it('sem resposta, confere a ligação de novo sozinha e volta com o ODSign', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      open({ ...ON, state: 'error', message: 'O ODSign não respondeu.' });
+      expect(await screen.findByText('Com erro')).toBeTruthy();
+      http.get.mockResolvedValue(ON);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(await screen.findByText('Conteúdo do ODSign')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

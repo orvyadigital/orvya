@@ -27,6 +27,8 @@ export const useOdsConnection = (enabled = true) =>
     queryKey: [...ODS_KEY, 'connection'],
     queryFn: ({ signal }) => api.get<OdsConnection>(BASE, undefined, { signal }),
     staleTime: 60_000,
+    // Sem resposta, confere de novo sozinha: a tela sai do aviso quando o ODSign volta.
+    refetchInterval: (q) => (q.state.status === 'error' || q.state.data?.state === 'error' ? 60_000 : false),
     enabled,
   });
 
