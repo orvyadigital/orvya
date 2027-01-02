@@ -1568,7 +1568,7 @@ class TenantAsaasService
         $before = $bill?->status === 'PAID' ? self::paidBefore($bill, $paymentId) : null;
         if ($entry) {
             FinancialEntry::query()->where('id', $entry->id)->where('tenantId', $tenantId)
-                ->update(($before ? ['settledAt' => $before, 'chargePaidValue' => null, 'chargeNetValue' => null] : ['settled' => false, 'settledAt' => null]) + $status);
+                ->update(['settled' => $before !== null, 'settledAt' => $before, 'chargePaidValue' => null, 'chargeNetValue' => null] + $status);
         }
         if ($bill && $before) {
             Bill::query()->where('id', $bill->id)->where('tenantId', $tenantId)->update(['paidAt' => $before] + $status);

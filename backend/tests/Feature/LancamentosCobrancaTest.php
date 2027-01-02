@@ -88,6 +88,27 @@ class LancamentosCobrancaTest extends TestCase
         $c->del($t['path'])->assertStatus(204);
     }
 
+    public function test_baixa_refeita_a_mao_sem_o_provedor_soma_o_valor_do_lancamento(): void
+    {
+        foreach (['unsettle', 'edicao'] as $via) {
+            $t = $this->emitida();
+            $c = $t['client'];
+            $c->post("{$t['path']}/charge/simulate-payment", ['event' => 'PAYMENT_RECEIVED'])->assertSuccessful();
+            FinancialEntry::admin()->where('id', $t['entry']->id)->update(['chargePaidValue' => '1535.00']);
+            $c->del("/financial/accounts/{$t['account']->id}/asaas")->assertSuccessful();
+            $received = static fn () => $c->get('/financial/entries')->assertOk()->json('totals.inSettled');
+
+            // Corrigir o lançamento não muda o que o cliente pagou pela cobrança.
+            $c->put($t['path'], ['value' => '900.00'])->assertOk();
+            $this->assertSame('1535.00', $received());
+
+            $r = $via === 'unsettle' ? $c->post("{$t['path']}/unsettle") : $c->put($t['path'], ['settled' => false]);
+            $r->assertOk()->assertJsonPath('settled', false)->assertJsonPath('chargePaidValue', null);
+            $c->post("{$t['path']}/settle", ['date' => self::todaySP()])->assertOk();
+            $this->assertSame('900.00', $received());
+        }
+    }
+
     public function test_serie_com_cobranca_de_provedor_removido_pode_ser_alterada_e_excluida(): void
     {
         $t = $this->office();

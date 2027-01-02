@@ -55,6 +55,9 @@ class EntriesService
 
     private const INACTIVE_CHARGE = ['CANCELED', 'DELETED', 'REFUNDED'];
 
+    /** De volta a em aberto: o que a cobrança tinha recebido não vale para a próxima baixa. */
+    private const UNSETTLED = ['settled' => false, 'settledAt' => null, 'chargePaidValue' => null, 'chargeNetValue' => null];
+
     /** Meses à frente mantidos materializados. */
     private const RECURRING_HORIZON = 11;
 
@@ -391,8 +394,7 @@ class EntriesService
         }
         $settledAt = $changed['settledAt'] ?? ($e->settledAt ? BillingUtil::isoOf($e->settledAt) : ($changed['dueDate'] ?? BillingUtil::isoOf($e->dueDate)));
         if ($has('settled') && ! Js::truthy($e->billId)) {
-            $own['settled'] = $changed['settled'];
-            $own['settledAt'] = $changed['settled'] ? BillingUtil::dateOf($settledAt) : null;
+            $own = ($changed['settled'] ? ['settled' => true, 'settledAt' => BillingUtil::dateOf($settledAt)] : self::UNSETTLED) + $own;
         } elseif ($has('settledAt') && $e->settled) {
             $own['settledAt'] = BillingUtil::dateOf($changed['settledAt']);
         }
@@ -593,7 +595,7 @@ class EntriesService
 
             return $this->get($id);
         }
-        if (! FinancialEntry::query()->where('id', $id)->where('settled', true)->update(['settled' => false, 'settledAt' => null])) {
+        if (! FinancialEntry::query()->where('id', $id)->where('settled', true)->update(self::UNSETTLED)) {
             return $this->get($id);
         }
         $this->audit->log(['action' => 'financial.entry.unsettle', 'entity' => 'FinancialEntry', 'entityId' => $id, 'before' => ['settled' => $e->settled, 'settledAt' => $e->settledAt]]);
