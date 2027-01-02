@@ -394,9 +394,12 @@ class WhatsAppConversasTest extends TestCase
         $this->deliver($n, 'messages', ['messages' => [self::textMessage('5511987654321', 'Alguém aí?')]]);
         $this->assertSame([$t['user']->id], Alert::admin()->where('link', '/app/crm/conversas/'.$c->id)->pluck('userId')->all());
 
+        $access = ['tenantId' => $t['tenant']->id, 'connectionId' => $n->id, 'userId' => $member['user']->id];
+        WhatsAppConnectionAccess::admin()->create($access);
         $membership = Membership::admin()->where('tenantId', $t['tenant']->id)->where('userId', $member['user']->id)->firstOrFail();
         Db::adminTx(static fn () => MemberRemoval::removeOfficeMembership($t['tenant']->id, $membership->id));
         $this->assertNull($c->refresh()->assignedToId);
+        $this->assertFalse(WhatsAppConnectionAccess::admin()->where($access)->exists());
     }
 
     public function test_so_quem_ve_o_processo_sigiloso_tira_o_vinculo(): void
