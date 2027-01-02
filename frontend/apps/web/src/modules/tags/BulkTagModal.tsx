@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Checkbox, Field, Modal, ModalActions, useToast } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { runIdBatches } from '@/lib/bulkSelection';
 import { usePerms } from '@/lib/auth';
 import { api, errorMessage } from '@/lib/api';
@@ -101,8 +102,10 @@ export function TagChoiceModal({
             : undefined
         }
       >
-        {tags.isLoading ? (
+        {tags.isPending ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : tags.isError && !tags.data ? (
+          <ErrorCard error={tags.error} onRetry={() => void tags.refetch()} />
         ) : !list.length ? (
           <p className="text-sm text-muted-foreground">
             Nenhuma etiqueta cadastrada.

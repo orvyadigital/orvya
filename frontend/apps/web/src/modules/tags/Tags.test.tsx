@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { Badge, FeedbackProvider } from '@orvya/ui';
 import { afterEach, expect, it, vi } from 'vitest';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import TagsTab from '../admin/TagsTab';
 import { TAG_COLORS, tagBadgeClass } from './api';
 import { TagChoiceModal } from './BulkTagModal';
@@ -24,8 +24,10 @@ afterEach(() => {
   permissions.readOnly = false;
 });
 
-function renderUi(ui: React.ReactNode, tags: unknown[] = TAGS) {
-  vi.spyOn(api, 'get').mockResolvedValue(tags as never);
+function renderUi(ui: React.ReactNode, tags: unknown[] | Error = TAGS) {
+  const get = vi.spyOn(api, 'get');
+  if (tags instanceof Error) get.mockRejectedValue(tags);
+  else get.mockResolvedValue(tags as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
@@ -52,6 +54,23 @@ it('na ficha, marca e desmarca etiquetas e grava na hora', async () => {
   expect(screen.getByRole('link', { name: 'Gerenciar etiquetas' }).getAttribute('href')).toBe(
     '/app/config/tags',
   );
+});
+
+it.each([
+  { where: 'a ficha', ui: <TagPicker entity="MATTER" id="m1" tags={[]} /> },
+  {
+    where: 'a janela',
+    ui: <TagChoiceModal entity="MATTER" records={[[]]} onConfirm={vi.fn()} onClose={vi.fn()} />,
+  },
+])('se a lista de etiquetas não vem, $where deixa buscar de novo, sem dizer que não há nenhuma', async ({ ui }) => {
+  renderUi(ui, new ApiError(500, 'INTERNAL_ERROR', 'Não deu para ler as etiquetas.'));
+  const opener = screen.queryByRole('button', { name: 'Etiquetar' });
+  if (opener) fireEvent.click(opener);
+  const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
+  expect(screen.queryByText(/Nenhuma etiqueta/)).toBeNull();
+  vi.spyOn(api, 'get').mockResolvedValue(TAGS as never);
+  fireEvent.click(retry);
+  expect(await screen.findByRole('checkbox', { name: 'VIP' })).toBeTruthy();
 });
 
 it('no escritório somente leitura, a ficha só mostra as etiquetas', () => {

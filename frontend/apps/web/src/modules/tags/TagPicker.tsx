@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Checkbox, Icon, CircleIconButton, Popover, useToast } from '@orvya/ui';
+import { ErrorCard } from '@/components/ErrorCard';
 import { usePerms } from '@/lib/auth';
 import { api, errorMessage } from '@/lib/api';
 import { invalidateTagged, useTags, type TagEntity, type TagRef } from './api';
@@ -87,8 +88,10 @@ export function TagPicker({
         label="Etiquetas"
         className="w-64 p-3"
       >
-        {all.isLoading ? (
+        {all.isPending ? (
           <p className="text-sm text-muted-foreground">Carregando…</p>
+        ) : all.isError && !all.data ? (
+          <ErrorCard error={all.error} onRetry={() => void all.refetch()} />
         ) : !all.data?.length ? (
           <p className="text-sm text-muted-foreground">Nenhuma etiqueta cadastrada.</p>
         ) : (
