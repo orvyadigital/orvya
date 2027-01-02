@@ -184,10 +184,14 @@ class SubscriptionService
         return $this->cancellation->cancel($tenantId, $input, $expectedVersion);
     }
 
-    /** Efetiva um cancelamento agendado (cancelAt atingido) ou da régua. */
-    public function applyCancellation(string $subscriptionId, string $reason): void
+    /**
+     * Efetiva um cancelamento agendado (cancelAt atingido) ou da régua.
+     *
+     * @param  (callable(): bool)|null  $stillDue  na régua, confere o atraso de novo depois de reler as faturas no provedor
+     */
+    public function applyCancellation(string $subscriptionId, string $reason, ?callable $stillDue = null): void
     {
-        $this->cancellation->applyCancellation($subscriptionId, $reason);
+        $this->cancellation->applyCancellation($subscriptionId, $reason, $stillDue);
     }
 
     /** Desfaz o cancelamento agendado (REATIVAR antes de cancelAt). */

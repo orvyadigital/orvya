@@ -206,14 +206,27 @@ class SubscriptionCancellation
         });
     }
 
-    /** Efetiva um cancelamento agendado (cancelAt atingido) ou da régua. */
-    public function applyCancellation(string $subscriptionId, string $reason): void
+    /**
+     * Efetiva um cancelamento agendado (cancelAt atingido) ou da régua. O da régua relê antes as faturas vencidas no
+     * provedor e só segue se `$stillDue` confirmar o atraso: quem pagou e o aviso ainda não chegou continua com a
+     * assinatura, e nada é excluído no provedor.
+     *
+     * @param  (callable(): bool)|null  $stillDue
+     */
+    public function applyCancellation(string $subscriptionId, string $reason, ?callable $stillDue = null): void
     {
         $s = $this->lookup->loadById($subscriptionId);
-        $this->lock->withLock($s->tenantId, function () use ($s, $reason) {
+        $this->lock->withLock($s->tenantId, function () use ($s, $reason, $stillDue) {
             $current = $this->lookup->load($s->tenantId);
             if ($current->status === 'CANCELED') {
                 return;
+            }
+            if ($stillDue) {
+                $this->gateway->refreshOverdue($current);
+                if (! $stillDue()) {
+                    return;
+                }
+                $current = $this->lookup->load($s->tenantId);
             }
             $this->cancelNow($current, $reason, Js::truthy($current->asaasSubscriptionId) ? $this->gateway->asaas()->platform() : null, ! $current->cancelAt);
         });

@@ -140,6 +140,26 @@ class ReguaAvisosTest extends TestCase
         }
     }
 
+    public function test_quem_ja_pagou_no_provedor_nao_e_cancelado(): void
+    {
+        $this->politica();
+        foreach (['sem outra dívida' => ['ACTIVE', 'ACTIVE', 0], 'com outra de 20 dias' => ['SUSPENDED', 'SUSPENDED', 4]] as $caso => $situacao) {
+            $t = $this->ativo();
+            $inv = $this->renovacao($t);
+            $this->vencer($inv->id, 61);
+            if ($situacao[2]) {
+                $this->vencer($this->avulsa($t)->json('id'), 20);
+            }
+            // Pagou no dia do cancelamento, e o aviso do provedor ainda não chegou.
+            $this->gateway()->mutateSilently($inv->asaasPaymentId, ['status' => 'RECEIVED', 'paymentDate' => B::todaySP(), 'clientPaymentDate' => B::todaySP()]);
+            $this->regua()->run();
+            $this->assertSame('RECEIVED', $this->fatura($inv->id)->status, $caso);
+            $this->assertSame($situacao, $this->situacao($t), $caso);
+            $this->assertSame([], $this->emails($t, 'dunning-canceled'), $caso);
+            $this->assertSame('ACTIVE', $this->gateway()->getSubscription($this->sub($t)->asaasSubscriptionId)['status'], $caso);
+        }
+    }
+
     public function test_cortesia_que_entra_na_regua_recebe_os_avisos(): void
     {
         $this->politica(['skipComplimentary' => false]);

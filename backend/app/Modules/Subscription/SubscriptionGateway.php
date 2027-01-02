@@ -55,6 +55,23 @@ class SubscriptionGateway
         }
     }
 
+    /** Relê no provedor as faturas vencidas: o aviso do pagamento, da prorrogação ou da exclusão pode não ter chegado. */
+    public function refreshOverdue(Subscription $s): void
+    {
+        foreach (PlatformInvoice::admin()->where('subscriptionId', $s->id)->where('status', 'OVERDUE')->whereNotNull('asaasPaymentId')->get() as $inv) {
+            $gw = $this->asaas()->platform();
+            $p = self::inEnvironment($gw, $inv->asaasPaymentId) ? B::arr($gw->getPayment($inv->asaasPaymentId)) : null;
+            if (! $p) {
+                continue;
+            }
+            $this->applyRemotePayment($p);
+            // Aplicar não lança erro: o que falhou fica para a fila, e até lá a fatura paga continua vencida aqui.
+            if (B::isPaid(B::mapRemoteStatus($p['status'] ?? null)) && $inv->fresh()->status === 'OVERDUE') {
+                throw Errors::conflict('PAYMENT_NOT_APPLIED', 'O provedor confirma o pagamento de uma fatura vencida, e o registro dele ainda não terminou.');
+            }
+        }
+    }
+
     /** O id (assinatura ou cobrança) existe na conta do gateway: `sim_…` só no simulado; os demais, só com a chave real. */
     public static function inEnvironment(?AsaasGateway $gw, ?string $id): bool
     {

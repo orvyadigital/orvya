@@ -245,7 +245,8 @@ class DunningService
         }
         // Cancelamento: chamada externa sob a trava da assinatura (Redis), fora da transação; estágio e e-mail são
         // gravados depois, de novo sob FOR UPDATE, uma única vez mesmo com execuções simultâneas.
-        $this->subs->applyCancellation($id, "Cancelamento automático por inadimplência ({$cancel['days']} dias)");
+        $stillDue = fn () => ($this->locked($id, $p, $today)['target'] ?? null) === 5;
+        $this->subs->applyCancellation($id, "Cancelamento automático por inadimplência ({$cancel['days']} dias)", $stillDue);
         $done = new ArrayObject;
         $canceled = Db::adminTx(function () use ($id, $done, $cancel, $p) {
             Db::admin()->select('SELECT id FROM "Subscription" WHERE id = ? FOR UPDATE', [$id]);
