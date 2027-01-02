@@ -57,6 +57,9 @@ describe('Markdown das respostas do Orvya IA', () => {
     expect(safeHref('https://orvya.net/ajuda')).toBe('https://orvya.net/ajuda');
     expect(safeHref('mailto:contato@example.test')).toBe('mailto:contato@example.test');
     expect(safeHref('/app/matters/m1')).toBe('/app/matters/m1');
+    expect(safeHref('?activity=at1')).toBe('?activity=at1');
+    expect(safeHref('?entry=l1')).toBe('?entry=l1');
+    expect(safeHref('?returnTo=/sair')).toBeNull();
     expect(safeHref('javascript:alert(1)')).toBeNull();
     expect(safeHref('//evil.example/app')).toBeNull();
     expect(safeHref('data:text/html,oi')).toBeNull();
@@ -76,12 +79,14 @@ describe('Markdown das respostas do Orvya IA', () => {
       <MemoryRouter>
         <MessageResponse mode="static">
           {
-            'Veja [o processo](/app/matters/m1), [a ajuda](https://orvya.net/ajuda) e [isto](javascript:alert(1)).\n\n![gráfico](https://example.test/x.png)\n\n| Prazo | Dia |\n|---|---|\n| Contestação | 23/03 |'
+            'Veja [o processo](/app/matters/m1), [o aluguel](?entry=l1), [a ajuda](https://orvya.net/ajuda) e [isto](javascript:alert(1)).\n\n![gráfico](https://example.test/x.png)\n\n| Prazo | Dia |\n|---|---|\n| Contestação | 23/03 |'
           }
         </MessageResponse>
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'o processo' }).getAttribute('href')).toBe('/app/matters/m1');
+    // O lançamento abre por cima da página em que a pessoa está.
+    expect(screen.getByRole('link', { name: 'o aluguel' }).getAttribute('href')).toBe('/?entry=l1');
     const external = screen.getByRole('link', { name: 'a ajuda' });
     expect(external.getAttribute('target')).toBe('_blank');
     expect(external.getAttribute('rel')).toBe('noopener noreferrer');
@@ -98,5 +103,11 @@ describe('Markdown das respostas do Orvya IA', () => {
     expect(markdownToText('# Notificação\n\nPrezado **cliente**,\n\n- item um\n- item dois')).toBe(
       'Notificação\n\nPrezado cliente,\n\n• item um\n• item dois',
     );
+  });
+
+  it('atividade e lançamento citados saem só com o nome, na cópia e no documento', () => {
+    const cited = 'Vence [Réplica](?activity=at1) e [Aluguel](?entry=l1).';
+    expect(markdownToText(cited)).toBe('Vence Réplica e Aluguel.');
+    expect(markdownToHtml(cited)).toBe('<p>Vence Réplica e Aluguel.</p>');
   });
 });

@@ -196,11 +196,12 @@ function parseList(lines: string[], start: number): [Block, number] {
 
 const ESCAPABLE = /[\\`*_~[\]()#+\-.!|>{}]/;
 
-/** Destino aceito no link: web, e-mail ou página do app; o resto vira texto. */
+/** Destino aceito no link: web, e-mail, página do app ou o que abre por cima dela; o resto vira texto. */
 export function safeHref(raw: string): string | null {
   const href = raw.trim().replace(/^<|>$/g, '');
   if (/^https?:\/\/[^\s]+$/i.test(href) || /^mailto:[^\s]+$/i.test(href)) return href;
   if (/^\/app(?:\/[^\s]*)?$/.test(href) && !href.startsWith('//')) return href;
+  if (/^\?(?:activity|entry)=[\w-]+$/.test(href)) return href;
   return null;
 }
 
@@ -340,7 +341,8 @@ function inlineHtml(nodes: Inline[]): string {
         case 'code':
           return el('code', escape(node.v));
         case 'link':
-          return node.href.startsWith('/app')
+          // Endereço de tela do Orvya não faz sentido num documento.
+          return /^[/?]/.test(node.href)
             ? inlineHtml(node.c)
             : el('a', inlineHtml(node.c), ` href="${escape(node.href)}"`);
       }
