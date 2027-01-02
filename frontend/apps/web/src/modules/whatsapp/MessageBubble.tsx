@@ -268,7 +268,7 @@ export function MessageBubble({
   conversationId: string;
   contact: AvatarOf;
   contactName: string;
-  /** Começa uma sequência: leva a ponta do balão, o avatar e o nome de quem respondeu. */
+  /** Começa uma sequência: leva a ponta do balão, o avatar e, no grupo, o nome de quem escreveu. */
   first: boolean;
   transcription: boolean;
   /** Processo em segredo de justiça: o áudio não sai para a transcrição. */
@@ -299,14 +299,8 @@ export function MessageBubble({
   const download = useDownload(message);
   const mine = message.direction === 'OUT';
   const status = mine && !message.revoked && message.status !== 'RECEIVED' ? message.status : null;
-  const from =
-    message.origin === 'AI'
-      ? ia
-      : message.origin === 'PHONE'
-        ? 'Pelo celular'
-        : message.origin === 'OFFICE'
-          ? message.sentBy
-          : (message.author ?? null);
+  // Das enviadas, só o Orvya IA se identifica: quem da equipe enviou, e se foi pelo celular, não aparece (02/01/2027, pedido do dono).
+  const from = message.origin === 'AI' ? ia : mine ? null : (message.author ?? null);
   const group = !!contact.isGroup;
   // Quem escreveu no grupo, no lugar do grupo: o avatar ao lado do balão e o do áudio.
   const author: AvatarOf | null =
@@ -403,11 +397,8 @@ export function MessageBubble({
   const video = message.type === 'video' && ready;
   const over = (photo || video) && !body;
   const place = message.type === 'location' && !message.revoked && message.payload?.latitude !== undefined;
-  // Quem respondeu pelo escritório; a IA e o celular não são pessoas: levam o ícone.
-  const office =
-    message.origin === 'AI'
-      ? { icon: 'sparkles' as const }
-      : { name: message.sentBy, icon: 'mobile' as const };
+  // Quem respondeu pelo escritório: a letra da pessoa; a IA, o ícone dela.
+  const office = message.origin === 'AI' ? { icon: 'sparkles' as const } : { name: message.sentBy };
   // Sem transcrição, a hora do áudio fica no tocador.
   const audioMeta = sound && ready && !message.transcript;
   const meta = <Meta message={message} status={status} />;
@@ -474,7 +465,6 @@ export function MessageBubble({
         {from && first && (
           <span className="wa-from" data-author={author ? '' : undefined} style={toneStyle(author?.id)}>
             {message.origin === 'AI' && <Icon name="sparkles" size="xs" aria-hidden />}
-            {message.origin === 'PHONE' && <Icon name="mobile" size="xs" aria-hidden />}
             <span className="min-w-0 truncate">{from}</span>
             {author && message.authorPhone && <span className="wa-from-phone">{message.authorPhone}</span>}
           </span>

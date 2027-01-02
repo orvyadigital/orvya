@@ -107,6 +107,16 @@ it('mensagem de voz ouvida e mensagem apagada não quebram a tela', () => {
   expect(screen.queryByRole('button', { name: 'Reagir' })).toBeNull();
 });
 
+it('a mensagem enviada não diz quem da equipe enviou nem que foi pelo celular', () => {
+  const { row } = setup(message({ direction: 'OUT', origin: 'OFFICE', sentBy: 'Bruno', status: 'SENT' }));
+  expect(screen.queryByText('Bruno')).toBeNull();
+  expect(row.querySelector('.wa-from')).toBeNull();
+  cleanup();
+  const phone = setup(message({ direction: 'OUT', origin: 'PHONE', status: 'SENT' })).row;
+  expect(screen.queryByText('Pelo celular')).toBeNull();
+  expect(phone.querySelector('.wa-from')).toBeNull();
+});
+
 it('a resposta mostra quem escreveu, a legenda e a miniatura da foto citada', async () => {
   URL.createObjectURL = vi.fn(() => 'blob:foto');
   URL.revokeObjectURL = vi.fn();
