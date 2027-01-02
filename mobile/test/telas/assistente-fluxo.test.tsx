@@ -484,10 +484,22 @@ describe('refazer e confirmar', () => {
     expect(last()).toMatchObject({ status: 'STREAMING', parts: [] });
     await settle();
     expect(server.stream.mock.lastCall![0]).toBe('/captain/chat/messages');
-    expect(bodies).toEqual([{ chatId: 'c1', regenerate: true, deep: true }]);
+    expect(bodies).toEqual([{ chatId: 'c1', regenerate: true, messageId: 'r1', deep: true }]);
     stream.push(done(answer('Nova', { id: 'r2' })));
     await settle();
     expect(textOf(last())).toBe('Nova');
+  });
+
+  test('a resposta que não chegou a ser gravada é refeita pela pergunta dela', async () => {
+    const stream = new LiveAnswer();
+    const { live, bodies, send } = open(null, [stream, new LiveAnswer()]);
+    send();
+    stream.push(START);
+    stream.push({ type: 'error', code: null });
+    await settle();
+    live.regenerate({});
+    await settle();
+    expect(bodies.at(-1)).toEqual({ chatId: 'c1', regenerate: true, messageId: ASKED.id });
   });
 
   const two = () =>

@@ -71,6 +71,8 @@ final class Schemas
                 'data' => Z::string()->min(1)->max(14_000_000, 'Arquivo grande demais.'),
             ]))->max(OfficeChatAttachments::MAX_FILES, 'Anexe até '.OfficeChatAttachments::MAX_FILES.' arquivos por mensagem.')->optional(),
             'regenerate' => Z::boolean()->optional(),
+            // Ao refazer, a última mensagem gravada que a tela conhece. Os apps já instalados não a mandam.
+            'messageId' => Z::string()->max(40)->optional()->nullable(),
             // A página aberta na tela ao enviar: o endereço (sem o domínio) e a cobrança aberta em janela, que não tem
             // endereço. Vem do navegador: quem confere o registro e o acesso a ele é o OfficePage.
             'page' => Z::object([

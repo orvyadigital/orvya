@@ -241,6 +241,8 @@ export interface SendBody {
   skill?: string | null;
   attachments?: File[];
   regenerate?: boolean;
+  /** Ao refazer, a última mensagem gravada que a tela conhece: se a conversa já seguiu, o servidor recusa. */
+  messageId?: string;
   /** Análise profunda: a resposta vai para a rota Forte. */
   deep?: boolean;
   /** Página aberta na tela ao enviar: o registro dela é o assunto padrão do pedido. */

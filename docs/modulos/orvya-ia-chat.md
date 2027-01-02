@@ -21,6 +21,10 @@ Cada resposta do chat vai até 16.000 tokens de saída, com o raciocínio. A que
 
 A mensagem vai até 8.000 caracteres. O campo não corta: o texto maior fica inteiro na caixa, com o aviso, e não é enviado. Na web, o de até 30.000 caracteres, que é o que o modelo lê de um arquivo de texto, vira anexo num clique.
 
+## Refazer
+
+Só a última resposta é refeita, e nunca a que já gravou uma alteração. O pedido leva `messageId`, a última mensagem gravada que a tela conhece (a resposta ou, se ela não chegou, a pergunta): se a conversa seguiu em outra aba ou no celular, o servidor recusa e a tela relê a conversa. Os apps já instalados não mandam o campo, e para eles vale a última do servidor.
+
 ## Anexos
 
 Até 4 por mensagem e 20 MB juntos: imagem de até 5 MB, PDF de até 10 MB e texto de até 1 MB. A web e o app conferem ao escolher, com as regras de `OfficeChatAttachments`; no app, a foto maior que 1,4 MB vai reduzida.

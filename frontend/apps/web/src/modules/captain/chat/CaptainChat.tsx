@@ -94,6 +94,8 @@ const KnowledgeHub = lazy(() => import('../knowledge/KnowledgeHub'));
 
 /** Mensagens do Orvya IA montadas na tela (ainda chegando, ou interrompidas antes de o servidor mandar a versão gravada). */
 const LOCAL_ASSISTANT = 'captain-local-';
+/** Mensagem que só existe nesta tela: a resposta sem a versão gravada ou a pergunta ainda sem a dela. */
+const isLocal = ({ id }: ChatMessage) => id.startsWith(LOCAL_ASSISTANT) || id.startsWith('local-');
 const NO_CONNECTION = 'Sem conexão com o Orvya. Confira a internet e tente de novo.';
 /**
  * Coluna do chat, nas medidas do Operador da Intercom (02/01/2027, pedido do dono). No painel, a largura toda com 16 px de
@@ -863,11 +865,15 @@ export default function CaptainChat({
   };
 
   const regenerate = () => {
-    const id = threadRef.current.id;
+    const { id, messages } = threadRef.current;
     if (answering || !id) return;
     // O servidor usa a página em que a pergunta foi feita; esta só vale para as mensagens antigas, que não a guardaram.
     const page = getPage();
-    void run({ kind: 'send', body: { chatId: id, regenerate: true, ...(page ? { page } : {}) } }, null);
+    const messageId = messages.filter((m) => !isLocal(m)).at(-1)?.id;
+    void run(
+      { kind: 'send', body: { chatId: id, regenerate: true, messageId, ...(page ? { page } : {}) } },
+      null,
+    );
   };
 
   const suggest = (skill: ChatSkill) => {

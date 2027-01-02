@@ -444,7 +444,7 @@ it('abre a conversa guardada, salva a minuta nos documentos, refaz a última res
   expect(response).toHaveBeenCalledWith(
     'POST',
     '/captain/chat/messages',
-    { chatId: 'c1', regenerate: true },
+    { chatId: 'c1', regenerate: true, messageId: 'm-a' },
     expect.anything(),
   );
 

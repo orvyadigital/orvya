@@ -203,6 +203,8 @@ export interface SendBody {
   skill?: string | null;
   attachments?: PickedFile[];
   regenerate?: boolean;
+  /** Ao refazer, a última mensagem gravada que a tela conhece: se a conversa já seguiu, o servidor recusa. */
+  messageId?: string;
   deep?: boolean;
   page?: PageContext;
 }

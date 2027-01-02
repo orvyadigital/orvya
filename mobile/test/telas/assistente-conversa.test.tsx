@@ -79,7 +79,7 @@ describe('conversa guardada', () => {
   test('refaz a última resposta', async () => {
     await openSaved([ASKED, READ], { [SEND]: () => new LiveAnswer().stream });
     await press('Refazer a resposta');
-    await waitFor(() => expect(lastBody()).toEqual({ chatId: 'c1', regenerate: true }));
+    await waitFor(() => expect(lastBody()).toEqual({ chatId: 'c1', regenerate: true, messageId: READ.id }));
     expect(await screen.findByText('Lendo o seu pedido')).toBeTruthy();
   });
 

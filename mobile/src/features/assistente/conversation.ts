@@ -134,10 +134,12 @@ export class LiveConversation {
     if (!id || isAnswering(this.state)) return;
     const answer = localMessage({ role: 'ASSISTANT', status: 'STREAMING' });
     const kept = before.at(-1)?.role === 'ASSISTANT' ? before.slice(0, -1) : before;
+    const messageId = before.findLast((message) => !isLocalMessage(message))?.id;
     this.set({ messages: [...kept, answer], link: 'receiving', resuming: null });
     void this.start({ answerId: answer.id, before }, '/captain/chat/messages', async () => ({
       chatId: id,
       regenerate: true,
+      messageId,
       ...options,
     }));
   }

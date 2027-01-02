@@ -892,10 +892,31 @@ class OfficeChat
     }
 
     /**
+     * Só a última resposta é refeita, e nunca a que já gravou uma alteração. As telas não oferecem o contrário, mas a que
+     * ficou aberta pode estar atrasada: a conversa segue em outra aba ou no celular. `$messageId` é a última mensagem que
+     * ela conhece, a resposta ou, se ela não chegou, a pergunta.
+     */
+    private static function assertCanRedo(string $chatId, ?string $messageId): void
+    {
+        $last = CaptainChatMessage::query()->where('chatId', $chatId)->orderByDesc('createdAt')->orderByDesc('id')->first();
+        if ($last === null) {
+            return;
+        }
+        if ($messageId !== null && $messageId !== $last->id && ($last->role !== 'ASSISTANT' || $messageId !== self::questionOf($last)?->id)) {
+            throw Errors::rule('CAPTAIN_CHAT_MOVED_ON', 'Esta conversa continuou em outra tela. Confira a última resposta antes de refazer.');
+        }
+        foreach (is_array($last->parts) ? $last->parts : [] as $p) {
+            if (is_array($p) && ($p['approval']['state'] ?? null) === 'done') {
+                throw Errors::rule('CAPTAIN_ALREADY_DONE', 'Esta resposta já fez uma alteração e não pode ser refeita. Envie uma nova pergunta.');
+            }
+        }
+    }
+
+    /**
      * Envia a mensagem (ou refaz a última resposta) e devolve a resposta em eventos. O que pode falhar antes de responder
      * (conversa de outra pessoa, Orvya IA indisponível, sem permissão, teto do mês) vira o erro de sempre, sem stream.
      *
-     * @param  array{chatId?: string|null, content?: string, mentions?: list<array{type: string, id: string}>, skill?: string|null, regenerate?: bool, page?: array<string, mixed>|null}  $in
+     * @param  array{chatId?: string|null, content?: string, mentions?: list<array{type: string, id: string}>, skill?: string|null, regenerate?: bool, messageId?: string|null, page?: array<string, mixed>|null}  $in
      */
     public function send(array $in): StreamedResponse
     {
@@ -912,11 +933,14 @@ class OfficeChat
             throw Errors::field('skill', 'Habilidade indisponível.');
         }
         $chat = Js::truthy($in['chatId'] ?? null) ? self::find((string) $in['chatId']) : null;
+        $regenerate = ($in['regenerate'] ?? false) === true;
+        if ($regenerate && $chat !== null) {
+            self::assertCanRedo($chat->id, $in['messageId'] ?? null);
+        }
         $slot = OfficeChatSlot::take();
         if ($chat !== null) {
             $this->skipPending($chat->id);
         }
-        $regenerate = ($in['regenerate'] ?? false) === true;
         $carried = ['proposals' => [], 'memory' => []];
         if ($regenerate) {
             if ($chat === null) {

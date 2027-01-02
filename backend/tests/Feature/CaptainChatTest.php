@@ -372,6 +372,39 @@ class CaptainChatTest extends TestCase
         $this->assertSame(2, CaptainUsage::admin()->where('tenantId', $t['tenant']->id)->where('task', 'chat')->where('status', 'OK')->count());
     }
 
+    public function test_refazer_so_troca_a_ultima_resposta_e_nunca_a_que_ja_gravou_uma_alteracao(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $c = Contact::admin()->create(['tenantId' => $t['tenant']->id, 'kind' => 'PERSON', 'name' => 'Rui', 'createdById' => $t['user']->id]);
+        $post = fn (array $body) => $t['client']->post('/captain/chat/messages', $body);
+        $first = self::last(self::events($post(['content' => 'Olá'])), 'done');
+        $chatId = $first['chat']['id'];
+        $redo = ['chatId' => $chatId, 'regenerate' => true];
+
+        // A conversa seguiu em outra tela: a atrasada não apaga a resposta de lá nem fecha o cartão que espera a pessoa.
+        $this->llm->script = [['tools' => [['editar_contato', ['id' => $c->id, 'apelido' => 'Ruizinho']]]]];
+        $edit = self::last(self::events($post(['chatId' => $chatId, 'content' => 'Ajuste a ficha'])), 'done')['message'];
+        $post([...$redo, 'messageId' => $first['message']['id']])->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_CHAT_MOVED_ON');
+        $callId = collect($edit['parts'])->firstWhere('approval.state', 'requested')['approval']['callId'];
+        $this->llm->script = [['text' => 'Feito.']];
+        self::events($t['client']->post("/captain/chat/messages/{$edit['id']}/decide", ['decisions' => [['callId' => $callId, 'approved' => true]]]));
+        $this->assertSame('Ruizinho', Contact::admin()->findOrFail($c->id)->nickname);
+
+        // Já gravou: não é refeita, nem pelo app instalado, que não diz qual é a resposta.
+        foreach ([$redo, [...$redo, 'messageId' => $edit['id']]] as $body) {
+            $post($body)->assertStatus(422)->assertJsonPath('error.code', 'CAPTAIN_ALREADY_DONE');
+        }
+
+        // A última é refeita pelo id dela ou, se ela não chegou à tela, pelo da pergunta.
+        $events = self::events($post(['chatId' => $chatId, 'content' => 'E agora?']));
+        $question = self::last($events, 'start')['message']['id'];
+        $again = self::last(self::events($post([...$redo, 'messageId' => self::last($events, 'done')['message']['id']])), 'done')['message']['id'];
+        $last = self::last(self::events($post([...$redo, 'messageId' => $question])), 'done')['message']['id'];
+        $this->assertNotSame($again, $last);
+        $this->assertSame([$first['message']['id'], $edit['id'], $last], CaptainChatMessage::admin()->where('chatId', $chatId)->where('role', 'ASSISTANT')->orderBy('createdAt')->orderBy('id')->pluck('id')->all());
+    }
+
     public function test_resposta_segue_em_segundo_plano_e_so_para_a_pedido(): void
     {
         $this->enable();
