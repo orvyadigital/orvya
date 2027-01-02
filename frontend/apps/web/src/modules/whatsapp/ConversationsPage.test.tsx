@@ -244,6 +244,7 @@ it('apagar pede confirmação e diz que vale para todo o escritório', async () 
   fireEvent.click(screen.getByRole('menuitem', { name: 'Apagar conversa' }));
   const dialog = await screen.findByRole('dialog', { name: 'Apagar esta conversa?' });
   expect(dialog.textContent).toContain('para todo o escritório');
+  expect(dialog.textContent).toContain('notas internas');
   expect(del).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Apagar conversa' }));
   await waitFor(() => expect(del).toHaveBeenCalledWith('/whatsapp/conversations/c2'));

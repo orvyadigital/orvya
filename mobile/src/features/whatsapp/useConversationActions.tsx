@@ -131,7 +131,7 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
   const clear = async (conversation: Conversation) => {
     const confirmed = await confirm({
       title: 'Limpar esta conversa?',
-      message: `As mensagens e os arquivos da conversa com ${conversation.name} são apagados do Orvya para todo o escritório. ${conversation.isGroup ? 'No WhatsApp' : 'No celular do cliente'} nada muda. Não dá para desfazer.`,
+      message: `As mensagens, os arquivos e as notas internas da conversa com ${conversation.name} são apagados do Orvya para todo o escritório. ${conversation.isGroup ? 'No WhatsApp' : 'No celular do cliente'} nada muda. Não dá para desfazer.`,
       confirmLabel: 'Limpar conversa',
       destructive: true,
     });
@@ -147,7 +147,7 @@ export function useConversationActions(summary: Summary | undefined, onDeleted?:
   const erase = async (conversation: Conversation) => {
     const confirmed = await confirm({
       title: 'Apagar esta conversa?',
-      message: `A conversa com ${conversation.name} sai do Orvya para todo o escritório, com as mensagens e os arquivos. ${conversation.isGroup ? 'O processo continua, e o número também continua no grupo: a próxima mensagem abre a conversa de novo.' : 'O contato e o processo continuam. Se a pessoa escrever de novo, começa outra conversa.'} Não dá para desfazer.`,
+      message: `A conversa com ${conversation.name} sai do Orvya para todo o escritório, com as mensagens, os arquivos e as notas internas. ${conversation.isGroup ? 'O processo continua, e o número também continua no grupo: a próxima mensagem abre a conversa de novo.' : 'O contato e o processo continuam. Se a pessoa escrever de novo, começa outra conversa.'} Não dá para desfazer.`,
       confirmLabel: 'Apagar conversa',
       destructive: true,
     });

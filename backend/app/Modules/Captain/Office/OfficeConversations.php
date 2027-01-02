@@ -151,7 +151,7 @@ final class OfficeConversations
                 'texto' => self::s('A mensagem inteira, como o cliente vai ler'), 'documentoId' => self::s(), 'arquivo' => self::s(), 'modeloId' => self::s(),
                 'valores' => ['type' => 'object', 'description' => 'Campos do modelo, pelo nome', 'additionalProperties' => ['type' => 'string']],
             ])],
-            ['name' => 'apagar_conversa', 'description' => 'Apaga do Orvya, para todo o escritório e sem volta: "limpar" tira as mensagens e os arquivos e mantém a conversa; "excluir" apaga a conversa inteira. No celular de cada um, nada muda. Só administradores e coordenadores, e só quando a pessoa pedir com clareza.'.self::CONFIRM, 'schema' => self::obj(['id' => self::s(), 'acao' => self::choice(['limpar', 'excluir'])], ['id', 'acao'])],
+            ['name' => 'apagar_conversa', 'description' => 'Apaga do Orvya, para todo o escritório e sem volta: "limpar" tira as mensagens, os arquivos e as notas internas e mantém a conversa; "excluir" apaga a conversa inteira. No celular de cada um, nada muda. Só administradores e coordenadores, e só quando a pessoa pedir com clareza.'.self::CONFIRM, 'schema' => self::obj(['id' => self::s(), 'acao' => self::choice(['limpar', 'excluir'])], ['id', 'acao'])],
             ['name' => 'criar_grupo', 'description' => 'Cria um grupo de WhatsApp num número conectado por QR Code, com o nome e as pessoas (contatos ou telefones).'.self::CONFIRM, 'schema' => self::obj(['nome' => self::s(), 'numeroId' => self::s(), 'contatoIds' => self::texts(), 'telefones' => $phones], ['nome'])],
             ['name' => 'editar_grupo', 'description' => 'Altera um grupo de WhatsApp pelo id da conversa: nome, descrição, ajustes e pessoas. adicionarPessoas leva telefones; as outras listas, o nome ou o telefone de quem já está no grupo (ver_conversa). sair tira o número do escritório do grupo.'.self::CONFIRM, 'schema' => self::obj([
                 'id' => self::s(), 'nome' => self::s(), 'descricao' => self::s('"nenhuma" apaga'), ...array_map(static fn (array $f) => self::flag($f[1]), self::GROUP_SETTINGS),
@@ -444,7 +444,7 @@ final class OfficeConversations
                     ['Telefone', null, Numbers::display($c->waId)], ['Mensagens que saem', null, number_format($count, 0, ',', '.')],
                     ['Contato', null, self::contactName($c->contactId)], ['Processo', null, self::matterName($c->matterId)],
                 ]),
-                'warning' => 'As mensagens e os arquivos saem do Orvya para todo o escritório e não voltam. No celular, nada muda.'.($delete ? '' : ' A conversa continua na lista, com os vínculos.'),
+                'warning' => 'As mensagens, os arquivos e as notas internas saem do Orvya para todo o escritório e não voltam. No celular, nada muda.'.($delete ? '' : ' A conversa continua na lista, com os vínculos.'),
             ],
             'input' => ['id' => $c->id, 'delete' => $delete],
         ];

@@ -112,7 +112,7 @@ Os três pontos e o botão direito em cada conversa da lista, e os três pontos 
 | Fixar (até 3), favoritar, silenciar, marcar como não lida | a própria pessoa           | `WhatsAppConversationState`. Silenciar cala o sino e o navegador, menos quando o Orvya IA passa a conversa para a equipe                              |
 | Fechar, atribuir, adiar, prioridade, etiquetas            | todos que atendem o número | Fechada é `status = CLOSED` (no aplicativo, "Arquivada"): a próxima mensagem do cliente a traz de volta. As etiquetas são as do escritório (`tagIds`) |
 | Bloquear                                                  | todos, na Meta             | Só quem escreveu nas últimas 24 horas. Bloqueada, não envia nem pode ser apagada                                                                      |
-| Limpar, apagar                                            | todo o escritório          | Só administradores e coordenadores. Apaga também os arquivos e fica na auditoria                                                                      |
+| Limpar, apagar                                            | todo o escritório          | Só administradores e coordenadores. Apaga também os arquivos e as notas internas, e fica na auditoria                                                 |
 
 ## Excluir a caixa de entrada
 

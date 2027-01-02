@@ -231,7 +231,7 @@ function ConnectionCard({
                 if (
                   await confirm({
                     title: `Excluir a caixa de entrada de ${c.name}?`,
-                    message: `Todas as conversas de ${c.displayPhone} são apagadas do Orvya para todo o escritório, com as mensagens e os arquivos. Os contatos e os processos continuam${phone ? ', e no celular nada muda' : ''}.`,
+                    message: `Todas as conversas de ${c.displayPhone} são apagadas do Orvya para todo o escritório, com as mensagens, os arquivos e as notas internas. Os contatos e os processos continuam${phone ? ', e no celular nada muda' : ''}.`,
                     warning: 'Não dá para desfazer nem recuperar as conversas depois.',
                     typeToConfirm: 'EXCLUIR',
                     confirmLabel: 'Excluir caixa de entrada',
