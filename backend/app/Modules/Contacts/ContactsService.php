@@ -49,6 +49,7 @@ use App\Models\User;
 use App\Models\WhatsAppConversation;
 use App\Modules\Activities\ActivityUtils;
 use App\Modules\Billing\BillingService;
+use App\Modules\Documents\TemplatesService;
 use App\Modules\Matters\MatterHistory;
 use App\Modules\Tags\Schemas as TagSchemas;
 use App\Modules\Tags\TagsService;
@@ -884,6 +885,9 @@ class ContactsService
 
     // ---------------- Exportação / importação ----------------
 
+    /** Colunas do que nem todo contato tem: vão no fim da planilha e, no PDF, só na ficha de quem as preenche. */
+    public const EXPORT_EXTRAS = ['otherPhones' => 'Outros telefones', 'otherEmails' => 'Outros e-mails', 'addresses' => 'Endereços'];
+
     public function exportXlsx(array $q): string
     {
         [$where, $bindings] = $this->where($q);
@@ -917,6 +921,7 @@ class ContactsService
                 ['header' => 'E-mail', 'key' => 'email', 'width' => 30],
                 ['header' => 'Cidade/UF', 'key' => 'city', 'width' => 22],
                 ['header' => 'Criado em', 'key' => 'createdAt', 'type' => 'date', 'width' => 14],
+                ...array_map(static fn (string $key, string $header) => ['header' => $header, 'key' => $key, 'width' => 44], array_keys(self::EXPORT_EXTRAS), self::EXPORT_EXTRAS),
             ], $rows);
         });
     }
@@ -924,8 +929,10 @@ class ContactsService
     /** @return array<string, mixed> */
     private static function exportRow(Contact $c): array
     {
-        $phone = ($c->phones ?? [])[0] ?? null;
-        $address = ($c->addresses ?? [])[0] ?? null;
+        $list = static fn (mixed $items): array => array_values(array_filter(is_array($items) ? $items : [], is_array(...)));
+        $phones = array_map(static fn (array $p) => ($p['number'] ?? '').(! empty($p['type']) ? ' ('.(Schemas::CONTACT_PHONE_TYPE_LABEL[$p['type']] ?? $p['type']).')' : ''), $list($c->phones));
+        $emails = array_column($list($c->emails), 'address');
+        $addresses = $list($c->addresses);
 
         return [
             'name' => $c->name,
@@ -933,10 +940,14 @@ class ContactsService
             'kind' => $c->kind === 'PERSON' ? 'Pessoa física' : 'Pessoa jurídica',
             'profile' => $c->isClient ? 'Cliente' : 'Contato',
             'doc' => Validators::formatCpfCnpj(Validators::contactDocument($c->kind, $c->documents)),
-            'phone' => $phone ? $phone['number'].(! empty($phone['type']) ? ' ('.(Schemas::CONTACT_PHONE_TYPE_LABEL[$phone['type']] ?? $phone['type']).')' : '') : '',
-            'email' => ($c->emails ?? [])[0]['address'] ?? '',
-            'city' => $address ? implode('/', array_filter([$address['city'] ?? null, $address['state'] ?? null], Js::truthy(...))) : '',
+            // O primeiro de cada um fica na própria coluna, que a importação reconhece; os outros, nas do fim.
+            'phone' => $phones[0] ?? '',
+            'email' => $emails[0] ?? '',
+            'city' => implode('/', array_filter([$addresses[0]['city'] ?? null, $addresses[0]['state'] ?? null], Js::truthy(...))),
             'createdAt' => $c->createdAt->copy()->setTimezone('America/Sao_Paulo'),
+            'otherPhones' => implode('; ', array_slice($phones, 1)),
+            'otherEmails' => implode('; ', array_slice($emails, 1)),
+            'addresses' => implode('; ', array_filter(array_map(TemplatesService::formatAddress(...), $addresses))),
         ];
     }
 

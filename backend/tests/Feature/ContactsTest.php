@@ -225,6 +225,35 @@ class ContactsTest extends TestCase
         $this->assertSame(['Padaria Exemplo', '11.222.333/0001-81'], [$sheet->getCell('A2')->getValue(), $sheet->getCell('E2')->getValue()]);
     }
 
+    /** O primeiro telefone, e-mail e endereço ficam nas colunas de sempre, que a importação reconhece; os outros vão no fim. */
+    public function test_planilha_leva_todos_os_telefones_emails_e_enderecos(): void
+    {
+        ['client' => $c, 'tenant' => $tenant, 'user' => $user] = $this->createTenantWithOwner();
+        $address = ['type' => 'BUSINESS', 'zipCode' => '11010000', 'street' => 'Rua das Flores', 'number' => '10', 'district' => 'Centro', 'complement' => null, 'city' => 'Santos', 'state' => 'SP', 'country' => 'Brasil'];
+        $base = ['tenantId' => $tenant->id, 'kind' => 'PERSON', 'createdById' => $user->id];
+        Contact::admin()->create($base + ['name' => 'Ana',
+            'phones' => [['number' => '11999990000', 'type' => 'MOBILE_PERSONAL'], ['number' => '1133330000', 'type' => 'PHONE_BUSINESS'], ['number' => '1144440000', 'type' => 'WHATSAPP']],
+            'emails' => [['address' => 'ana@exemplo.com'], ['address' => 'ana@trabalho.com']],
+            'addresses' => [$address, ['street' => 'Av. Brasil', 'city' => 'Cuiabá', 'state' => 'MT'] + $address]]);
+        Contact::admin()->create($base + ['name' => 'Bia', 'phones' => [['number' => '11988880000', 'type' => 'WHATSAPP']]]);
+        $x = $c->get('/contacts/export');
+        $x->assertOk();
+        $file = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($file, $x->getContent());
+        $sheet = IOFactory::load($file)->getActiveSheet();
+        unlink($file);
+        $rows = $sheet->rangeToArray('F1:L3', null, false, false);
+        $this->assertSame(['Telefone', 'E-mail', 'Cidade/UF', 'Criado em', 'Outros telefones', 'Outros e-mails', 'Endereços'], $rows[0]);
+        $this->assertSame(['11999990000 (Celular pessoal)', 'ana@exemplo.com', 'Santos/SP'], array_slice($rows[1], 0, 3));
+        $this->assertSame([
+            '1133330000 (Telefone comercial); 1144440000 (WhatsApp)',
+            'ana@trabalho.com',
+            'Rua das Flores, 10, Centro, Santos/SP, CEP 11010000; Av. Brasil, 10, Centro, Cuiabá/MT, CEP 11010000',
+        ], array_slice($rows[1], 4));
+        $this->assertSame('11988880000 (WhatsApp)', $rows[2][0]);
+        $this->assertSame(['', '', ''], array_map(strval(...), array_slice($rows[2], 4)));
+    }
+
     /** §10.7: no teto de 20.000 contatos, a exportação não monta a planilha inteira em memória. */
     public function test_exportacao_no_teto_cabe_com_folga_na_memoria(): void
     {

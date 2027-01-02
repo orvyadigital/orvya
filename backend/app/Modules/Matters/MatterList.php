@@ -14,6 +14,7 @@ use App\Models\Matter;
 use App\Models\TeamMember;
 use App\Modules\Tags\TagsService;
 use Closure;
+use Generator;
 use Illuminate\Database\Eloquent\Builder;
 
 /** Lista de processos: filtros, ordenação, consulta com as relações da listagem, busca paginada e exportação. */
@@ -181,18 +182,18 @@ class MatterList
     }
 
     /** Pai e apensos da listagem seguem a visibilidade do membro, como em toDetail: o oculto não aparece nem pela contagem. */
-    private function listQuery(Closure $where): Builder
+    private function listQuery(Closure $where, bool $attached = true): Builder
     {
         $visible = $this->access->visibilityWhere();
-
-        return Matter::query()->where($where)
+        $query = Matter::query()->where($where)
             ->with([
                 'folder:id,name,number',
                 'parties' => static fn ($q) => $q->where('isClient', true)->with('contact:id,name'),
                 'parentMatter:id,visibility,createdById,responsibleId,responsibleTeamId,teamId',
                 'responsibleTeam:id,name',
-            ])
-            ->withCount(['attached as attachedCount' => static fn ($q) => $q->whereNull('deletedAt')->where($visible)]);
+            ]);
+
+        return $attached ? $query->withCount(['attached as attachedCount' => static fn ($q) => $q->whereNull('deletedAt')->where($visible)]) : $query;
     }
 
     /** @param array<string, array{id: string, name: string, color: string}> $tags */
@@ -259,5 +260,21 @@ class MatterList
         $tags = TagsService::lookup($rows->pluck('tagIds'));
 
         return $rows->map(fn (Matter $r) => $this->toListItem($r, $tags))->all();
+    }
+
+    /**
+     * Processos da planilha, na ordem pedida e em blocos, sem limite de quantidade. Os ids saem de uma vez: com o último
+     * andamento mudando durante a leitura, a paginação pularia processos. Sem a contagem de apensos, que a planilha não mostra.
+     *
+     * @return Generator<int, list<array<string, mixed>>>
+     */
+    public function blocks(array $f, ?string $sort = null, int $size = 500): Generator
+    {
+        $ids = $this->orderBy(Matter::query()->where($this->buildWhere($f)), $sort)->pluck('id')->all();
+        foreach (array_chunk($ids, $size) as $block) {
+            $order = array_flip($block);
+            $rows = $this->listQuery(static fn ($q) => $q->whereIn('id', $block), false)->get();
+            yield $rows->sortBy(static fn (Matter $r) => $order[$r->id])->map(fn (Matter $r) => $this->toListItem($r))->values()->all();
+        }
     }
 }

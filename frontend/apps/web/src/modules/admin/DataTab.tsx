@@ -11,21 +11,34 @@ import { ImportModal as PublicationImportModal } from '@/modules/publications/Im
 
 type Import = 'contacts' | 'matters' | 'publications';
 
-const EXPORTS = [
+const EXPORTS: {
+  key: 'contacts' | 'matters' | 'activities';
+  label: string;
+  hint: string;
+  file: string;
+  query?: Record<string, string>;
+}[] = [
   {
     key: 'contacts',
     label: 'Contatos',
-    hint: 'Todos os contatos, com os dados de cada um.',
+    hint: 'Todos os contatos, com documento, telefones, e-mails e endereços.',
     file: 'contatos.xlsx',
   },
-  { key: 'matters', label: 'Processos', hint: 'Os processos que você acessa.', file: 'processos.xlsx' },
+  {
+    key: 'matters',
+    label: 'Processos',
+    hint: 'Os processos que você acessa, ativos e encerrados.',
+    file: 'processos.xlsx',
+    // Sem filtro, a planilha traz só os ativos.
+    query: { filters: JSON.stringify({ status: 'ALL' }) },
+  },
   {
     key: 'activities',
     label: 'Atividades',
     hint: 'Tarefas, eventos, prazos e audiências.',
     file: 'atividades.xlsx',
   },
-] as const;
+];
 
 /** Configurações › Importações e exportações (02/01/2027): num lugar só, o que também se abre na lista de cada módulo. */
 export default function DataTab() {
@@ -44,9 +57,9 @@ export default function DataTab() {
       hidden: !perms.feature('publications') || !perms.can('publications.access'),
     },
   ];
-  const download = ({ key, label, file }: (typeof EXPORTS)[number]) =>
+  const download = ({ key, label, file, query = {} }: (typeof EXPORTS)[number]) =>
     void toast
-      .promise(api.download(`/${key}/export`, {}, file), {
+      .promise(api.download(`/${key}/export`, query, file), {
         loading: 'Preparando a planilha…',
         success: `${label}: planilha baixada.`,
       })

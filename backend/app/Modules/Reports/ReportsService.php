@@ -196,6 +196,10 @@ class ReportsService
         }
         if ($type === 'contacts') {
             $blocks = ReportData::spreadsheetRecords(app(ContactsService::class)->exportXlsx(ContactSchemas::query()->parse($f)));
+            foreach ($blocks as &$block) {
+                $block['items'] = array_values(array_filter($block['items'], static fn (array $item) => $item[1] !== '' || ! in_array($item[0], ContactsService::EXPORT_EXTRAS, true)));
+            }
+            unset($block);
         } elseif ($type === 'parties') {
             $blocks = ReportData::spreadsheetRecords(app(MatterOverviewService::class)->exportParties(self::matterId($f))['buf']);
         } elseif ($type === 'values') {

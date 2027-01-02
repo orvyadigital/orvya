@@ -139,7 +139,12 @@ class ReportsTest extends TestCase
         $pdf = $c->get('/reports/contacts/print'.self::filters([]));
         $pdf->assertOk();
         $this->assertStringContainsString('pdf', $pdf->headers->get('Content-Type'));
-        Http::assertSent(static fn ($request) => $request['title'] === 'Contatos' && $request['blocks'][0]['items'][0] === ['Nome', 'Maria Silva']);
+        // Outros telefones, e-mails e endereços só entram na ficha de quem os tem.
+        $labels = ['Nome', 'Apelido / Nome fantasia', 'Tipo', 'Perfil', 'CPF/CNPJ', 'Telefone', 'E-mail', 'Cidade/UF', 'Criado em'];
+        Http::assertSent(static fn ($request) => $request['title'] === 'Contatos' && $request['blocks'][0]['items'][0] === ['Nome', 'Maria Silva'] && array_column($request['blocks'][0]['items'], 0) === $labels);
+        $c->post('/contacts', ['name' => 'Ana Souza', 'kind' => 'PERSON', 'documents' => new \stdClass, 'phones' => [['number' => '1133330000'], ['number' => '1144440000']]])->assertStatus(201);
+        $c->get('/reports/contacts/print'.self::filters([]))->assertOk();
+        Http::assertSent(static fn ($request) => $request['title'] === 'Contatos' && in_array(['Outros telefones', '1144440000 (Celular comercial)'], $request['blocks'][0]['items'], true));
         $c->get('/reports/activities/print'.self::filters(['from' => '2026-11-01', 'to' => '2026-11-30']))->assertOk();
         Http::assertSent(static fn ($request) => $request['title'] === 'Atividades' && $request['subtitle'] === 'Período: 01/11/2026 a 30/11/2026');
     }

@@ -65,3 +65,16 @@ it('quem não administra abre o Início e os dados, mas não as páginas do escr
   fireEvent.click(await screen.findByRole('button', { name: 'Exportar contatos' }));
   await waitFor(() => expect(download).toHaveBeenCalledWith('/contacts/export', {}, 'contatos.xlsx'));
 });
+
+it('a planilha de processos leva os ativos e os encerrados', async () => {
+  open('/app/config/data');
+  const download = vi.spyOn(api, 'download').mockResolvedValue(undefined);
+  fireEvent.click(await screen.findByRole('button', { name: 'Exportar processos' }));
+  await waitFor(() =>
+    expect(download).toHaveBeenCalledWith(
+      '/matters/export',
+      { filters: JSON.stringify({ status: 'ALL' }) },
+      'processos.xlsx',
+    ),
+  );
+});

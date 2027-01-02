@@ -17,6 +17,7 @@ use App\Modules\Matters\MattersService;
 use Illuminate\Support\Facades\Http;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
+use ZipArchive;
 
 /** Caminhos de regra sem caso próprio na suíte original: relatórios, exportações, lote e permissões de cada item. */
 class MattersFlowsTest extends TestCase
@@ -293,6 +294,33 @@ class MattersFlowsTest extends TestCase
         }
         Matter::insertRows($rows, 'admin');
         $c->get('/matters/print?kind=FICHA')->assertStatus(422)->assertJsonPath('error.code', 'REPORT_LIMIT_EXCEEDED')->assertJsonPath('error.message', 'O relatório permite até 200 processos. Refine os filtros.');
+    }
+
+    /** Exportar tudo antes de limpar a conta: a planilha leva ativos e encerrados, sem limite de quantidade e na ordem pedida. */
+    public function test_planilha_leva_todos_os_processos_do_escritorio(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $rows = [];
+        for ($i = 1; $i <= 5001; $i++) {
+            $rows[] = ['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => sprintf('Processo %05d', $i), 'status' => $i % 2 === 0 ? 'CLOSED' : 'ACTIVE', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id];
+        }
+        Matter::insertRows($rows, 'admin');
+        $export = $t['client']->get('/matters/export?sort=title:desc&filters='.urlencode(json_encode(['status' => 'ALL'])));
+        $export->assertOk();
+
+        // Lida pelo XML: abrir 5.000 linhas pela biblioteca pesaria na suíte.
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $export->getContent());
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path) === true);
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $strings = (string) $zip->getFromName('xl/sharedStrings.xml');
+        $zip->close();
+        unlink($path);
+        $this->assertSame(5002, substr_count($sheet, '<row '), 'cabeçalho e 5.001 linhas');
+        $this->assertStringContainsString('Encerrado', $strings);
+        preg_match_all('/Processo (\d{5})/', $strings, $titles);
+        $this->assertSame(range(5001, 1), array_map(intval(...), $titles[1]));
     }
 
     public function test_ordenacoes_da_lista(): void

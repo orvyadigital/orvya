@@ -6,6 +6,7 @@ use App\Core\Context\MemberCtx;
 use App\Core\Jobs\JobHandle;
 use App\Models\Matter;
 use Closure;
+use Generator;
 
 /** Processos: CRUD, lista com filtros e visibilidade, partes, instâncias, apensos, ações em lote e exclusão. */
 class MattersService
@@ -118,6 +119,12 @@ class MattersService
     public function listAll(array $f, ?string $sort = null, int $max = 5000): array
     {
         return $this->lists->listAll($f, $sort, $max);
+    }
+
+    /** Os processos da planilha, em blocos. @return Generator<int, list<array<string, mixed>>> */
+    public function listBlocks(array $f, ?string $sort = null): Generator
+    {
+        return $this->lists->blocks($f, $sort);
     }
 
     // ------------------------------------------------------------------ exclusão

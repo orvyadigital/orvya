@@ -20,6 +20,7 @@ use App\Models\Honorary;
 use App\Models\Movement;
 use App\Models\Tenant;
 use App\Modules\Activities\ActivityUtils;
+use Generator;
 use Illuminate\Support\Carbon;
 
 /** Resumo do processo (cards do detalhe), relatórios PDF e exportações XLSX. */
@@ -269,9 +270,6 @@ class MatterOverviewService
 
     public function exportXlsx(array $filters, ?string $sort = null): string
     {
-        $items = $this->matters->listAll($filters, $sort);
-        $names = $this->matters->userNames(array_column($items, 'responsibleId'));
-
         return Reports::buildXlsx('Processos', [
             ['header' => 'Título', 'key' => 'title', 'width' => 40],
             ['header' => 'Tipo', 'key' => 'type', 'width' => 10],
@@ -288,23 +286,34 @@ class MatterOverviewService
             ['header' => 'Importante', 'key' => 'important', 'width' => 12],
             ['header' => 'Vinculado ao tribunal', 'key' => 'monitored', 'width' => 18],
             ['header' => 'Criado em', 'key' => 'createdAt', 'type' => 'datetime', 'width' => 18],
-        ], array_map(static fn ($i) => [
-            'title' => $i['title'],
-            'type' => Enums::MATTER_TYPE_LABEL[$i['type']],
-            'status' => Enums::MATTER_STATUS_LABEL[$i['status']],
-            'instance' => self::instLabel($i['instance']),
-            'cnj' => Js::truthy($i['cnjNumber']) ? Validators::formatCnj($i['cnjNumber']) : '',
-            'clients' => implode(', ', $i['clientNames']),
-            'recordNumber' => $i['recordNumber'],
-            'actionType' => $i['actionType'] ?? '',
-            'forum' => $i['forum'] ?? '',
-            'responsible' => $names[$i['responsibleId']] ?? '',
-            'lastMovementAt' => $i['lastMovementAt'],
-            'distributedAt' => $i['distributedAt'],
-            'important' => $i['isImportant'] ? 'Sim' : 'Não',
-            'monitored' => $i['isMonitored'] ? 'Sim' : 'Não',
-            'createdAt' => $i['createdAt'],
-        ], $items));
+        ], $this->sheetRows($filters, $sort));
+    }
+
+    /** @return Generator<int, array<string, mixed>> */
+    private function sheetRows(array $filters, ?string $sort): Generator
+    {
+        foreach ($this->matters->listBlocks($filters, $sort) as $items) {
+            $names = $this->matters->userNames(array_column($items, 'responsibleId'));
+            foreach ($items as $i) {
+                yield [
+                    'title' => $i['title'],
+                    'type' => Enums::MATTER_TYPE_LABEL[$i['type']],
+                    'status' => Enums::MATTER_STATUS_LABEL[$i['status']],
+                    'instance' => self::instLabel($i['instance']),
+                    'cnj' => Js::truthy($i['cnjNumber']) ? Validators::formatCnj($i['cnjNumber']) : '',
+                    'clients' => implode(', ', $i['clientNames']),
+                    'recordNumber' => $i['recordNumber'],
+                    'actionType' => $i['actionType'] ?? '',
+                    'forum' => $i['forum'] ?? '',
+                    'responsible' => $names[$i['responsibleId']] ?? '',
+                    'lastMovementAt' => $i['lastMovementAt'],
+                    'distributedAt' => $i['distributedAt'],
+                    'important' => $i['isImportant'] ? 'Sim' : 'Não',
+                    'monitored' => $i['isMonitored'] ? 'Sim' : 'Não',
+                    'createdAt' => $i['createdAt'],
+                ];
+            }
+        }
     }
 
     /** @return array{buf: string, name: string} */

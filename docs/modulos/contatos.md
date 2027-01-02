@@ -25,7 +25,7 @@ O módulo usa o menu secundário do app (`ContactsLayout.tsx`, sobre `components
 - **Última interação**: a data mais recente entre WhatsApp, e-mail e anotação de atendimento, conforme o que a pessoa pode ver (`ContactTimeline::interactions`). Quem nunca falou com o escritório fica no fim, nas duas ordens.
 - **Sem interação**: há 30, 90 ou 180 dias, ou nunca. Quem nunca interagiu entra em todos.
 - `sort` aceita `name`, `createdAt` e `lastInteractionAt`, com `:asc` ou `:desc`; a resposta traz `sorts` com o que a API sabe ordenar.
-- **Exportar** baixa a planilha com os filtros da tela.
+- **Exportar** baixa a planilha com os filtros da tela e todos os telefones, e-mails e endereços. O primeiro de cada um fica nas colunas que a importação reconhece; os outros vão no fim.
 
 ## Ficha
 
