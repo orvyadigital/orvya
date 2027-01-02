@@ -8,11 +8,14 @@ import { space } from '@/theme';
 export function LineCard({
   title,
   single,
+  locked,
   onRemove,
   children,
 }: {
   title: string;
   single: boolean;
+  /** Um arquivo está chegando para uma das linhas, pela posição dela: nenhuma sai antes. */
+  locked?: boolean;
   onRemove: () => void;
   children: ReactNode;
 }) {
@@ -23,7 +26,7 @@ export function LineCard({
         <Text variant="heading" accessibilityRole="header" style={styles.title}>
           {title}
         </Text>
-        <IconButton icon="trash-alt" label={`Remover ${title}`} small onPress={onRemove} />
+        <IconButton icon="trash-alt" label={`Remover ${title}`} small disabled={locked} onPress={onRemove} />
       </View>
       {children}
     </View>

@@ -253,6 +253,15 @@ test.each([
 describe('nova despesa', () => {
   const photo = { uri: 'file:///foto.jpg', name: 'Foto.jpg', mime: 'image/jpeg', size: 2000 };
   const slip = { uri: 'file:///guia.pdf', name: 'guia.pdf', mime: 'application/pdf', size: 1000 };
+  /** O que foi enviado com arquivos: os nomes dos campos e os valores das linhas. */
+  const sentForm = async () => {
+    await waitFor(() => expect(server.sent('POST /expenses')).toHaveLength(1));
+    const form = server.sent('POST /expenses')[0].body as unknown as {
+      get(name: string): string;
+      keys(): Iterable<string>;
+    };
+    return { fields: [...form.keys()], data: JSON.parse(form.get('data')) };
+  };
 
   test('sem comprovante vai como texto, sem precisar de processo', async () => {
     await open('/honorarios/novo?tipo=despesa&contato=p-marina&contatoNome=Marina%20Duarte', {
@@ -287,20 +296,47 @@ describe('nova despesa', () => {
     await fireEvent.press(screen.getAllByLabelText('Carregar documento (comprovante)')[1]);
     expect(await screen.findByText('guia.pdf')).toBeTruthy();
     await save();
-    await waitFor(() => expect(server.sent('POST /expenses')).toHaveLength(1));
-    const form = server.sent('POST /expenses')[0].body as unknown as {
-      get(name: string): string;
-      keys(): Iterable<string>;
-    };
-    expect([...form.keys()]).toEqual([
-      'data',
-      'files.0"; filename="Foto.jpg',
-      'files.1"; filename="guia.pdf',
-    ]);
-    expect(JSON.parse(form.get('data'))).toMatchObject({
+    const { fields, data } = await sentForm();
+    expect(fields).toEqual(['data', 'files.0"; filename="Foto.jpg', 'files.1"; filename="guia.pdf']);
+    expect(data).toMatchObject({
       items: [
         { value: '10.00', description: 'Táxi' },
         { value: '20.00', description: 'Guia' },
+      ],
+    });
+  });
+
+  test('o que se preenche enquanto o comprovante chega continua no formulário', async () => {
+    await open('/honorarios/novo?tipo=despesa&contato=p-marina&contatoNome=Marina%20Duarte', {
+      'POST /expenses': [expense()],
+    });
+    const chosen = slowPick();
+    jest.spyOn(files, 'pickDocuments').mockReturnValue(chosen.files);
+    chooseFromMenus('Arquivos');
+    await fireEvent.press(await screen.findByLabelText('Carregar documento (comprovante)'));
+    await fireEvent.changeText(screen.getByLabelText('Valor'), '20,00');
+    await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Guia');
+    await fireEvent.press(screen.getByLabelText('Adicionar outra despesa'));
+    await fireEvent.changeText(screen.getAllByLabelText('Valor')[1], '80,50');
+    // O arquivo é da linha em que foi pedido, pela posição: nenhuma sai antes de ele chegar.
+    expect(screen.getByLabelText('Remover Despesa 1')).toBeDisabled();
+    await chosen.arrive(slip);
+    expect(await screen.findByText('guia.pdf')).toBeTruthy();
+    expect(screen.getByLabelText('Remover Despesa 1')).toBeEnabled();
+
+    const shot = slowPick();
+    jest.spyOn(files, 'takePhoto').mockReturnValue(shot.files);
+    await fireEvent.press(screen.getByLabelText('Fotografar comprovante'));
+    await fireEvent.changeText(screen.getAllByLabelText('Descrição')[1], 'Táxi');
+    await shot.arrive(photo);
+    expect(await screen.findByText('Foto.jpg')).toBeTruthy();
+    await save();
+    const { fields, data } = await sentForm();
+    expect(fields).toEqual(['data', 'files.0"; filename="guia.pdf', 'files.1"; filename="Foto.jpg']);
+    expect(data).toMatchObject({
+      items: [
+        { value: '20.00', description: 'Guia' },
+        { value: '80.50', description: 'Táxi' },
       ],
     });
   });

@@ -163,9 +163,12 @@ describe('adicionar documento', () => {
     chooseFromMenus('Arquivos');
     await fireEvent.press(screen.getByLabelText('Adicionar mais arquivos'));
     expect(screen.getByLabelText('Salvar')).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Contrato e anexo');
     await slow.arrive(pickedFile({ name: 'anexo.docx' }));
     expect(await screen.findByLabelText('anexo.docx, 118 KB')).toBeTruthy();
     expect(screen.getByLabelText('Salvar')).toBeEnabled();
+    // O que foi escrito nesse meio-tempo não volta à sugestão tirada do nome.
+    expect(screen.getByLabelText('Descrição').props.value).toBe('Contrato e anexo');
   });
 
   test('com uma falha no meio, os que faltam continuam no formulário', async () => {

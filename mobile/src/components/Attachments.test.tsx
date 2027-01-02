@@ -91,6 +91,20 @@ test('avisa a tela enquanto o arquivo está chegando, e quando a pessoa desiste'
   await waitFor(() => expect(steps).toEqual(['chegando', 'livre', 'a.pdf', 'chegando', 'livre']));
 });
 
+test('o arquivo que demora entra no que há na tela quando ele chega', async () => {
+  const slow = slowPick();
+  photos.mockReturnValueOnce(slow.files);
+  chooseFromMenus('Fotos');
+  const before = jest.fn();
+  const now = jest.fn();
+  const view = await render(<AddFileButton onPick={before} current={[]} />);
+  await fireEvent.press(screen.getByRole('button'));
+  await view.rerender(<AddFileButton onPick={now} current={[pdf('a.pdf')]} />);
+  await slow.arrive(pdf('a.pdf'), pdf('b.pdf'));
+  expect(before).not.toHaveBeenCalled();
+  expect(now).toHaveBeenCalledWith([pdf('b.pdf')]);
+});
+
 test('linha abre o arquivo e, carregando, trava as ações', async () => {
   const onPress = jest.fn();
   const share = jest.fn();

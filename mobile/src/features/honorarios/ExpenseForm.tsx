@@ -10,6 +10,7 @@ import { Segmented } from '@/components/Tabs';
 import { useToast } from '@/components/Toast';
 import { api } from '@/lib/api';
 import { appendFile, takePhoto, totalBytes, validateFiles, type PickedFile } from '@/lib/files';
+import { useHandler } from '@/lib/useHandler';
 import { LineCard } from './LineCard';
 import { LinksFields } from './LinksFields';
 import {
@@ -56,8 +57,10 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
   const [attaching, setAttaching] = useState<'photo' | 'file' | null>(null);
   const busy = form.submitting || !!attaching;
 
-  const attach = (index: number, picked: PickedFile[]) =>
-    setLine(index, { files: [...values.items[index].files, ...picked] });
+  // O arquivo junta-se ao que está preenchido quando ele chega, e não ao de quando foi pedido.
+  const attach = useHandler((index: number, picked: PickedFile[]) =>
+    setLine(index, { files: [...values.items[index].files, ...picked] }),
+  );
   const photograph = async () => {
     setAttaching('photo');
     try {
@@ -119,6 +122,7 @@ export function ExpenseForm({ expense }: { expense?: Expense }) {
           key={index}
           title={`${advance ? 'Adiantamento' : 'Despesa'} ${index + 1}`}
           single={single}
+          locked={!!attaching}
           onRemove={() => form.removeLine(index)}
         >
           <FieldPair>

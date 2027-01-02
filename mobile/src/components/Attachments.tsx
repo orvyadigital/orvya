@@ -20,6 +20,7 @@ import {
 } from '@/lib/files';
 import { bytes } from '@/lib/format';
 import { haptics } from '@/lib/haptics';
+import { useHandler } from '@/lib/useHandler';
 import { colors, radius, size as sizes, space } from '@/theme';
 import { Button, IconButton } from './Button';
 import { Icon, type IconName } from './Icon';
@@ -214,10 +215,8 @@ export function AddFileButton({
   const [messages, setMessages] = useState<string[]>([]);
   const busy = picking || !!loading;
 
-  const pick = async (source: Source) => {
-    setPicking(true);
-    onBusyChange?.(true);
-    const { files, failure } = await pickFrom(source, multiple, accept);
+  // O arquivo entra no formulário de agora, e não no de quando o botão foi tocado.
+  const receive = useHandler(({ files, failure }: Awaited<ReturnType<typeof pickFrom>>) => {
     setPicking(false);
     onBusyChange?.(false);
     if (!files.length && !failure) return;
@@ -235,6 +234,11 @@ export function AddFileButton({
       AccessibilityInfo.announceForAccessibility(refused.join(' '));
     }
     if (result.accepted.length) onPick(result.accepted);
+  });
+  const pick = async (source: Source) => {
+    setPicking(true);
+    onBusyChange?.(true);
+    receive(await pickFrom(source, multiple, accept));
   };
 
   // Formatos que não incluem imagens vão direto aos arquivos.
