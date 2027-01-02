@@ -12,10 +12,13 @@ import {
   LiveAnswer,
   NOTICE,
   OLD_DRAFT,
+  openAssistant,
   openSaved,
   press,
   question,
+  SEND,
   tool,
+  type,
 } from '../dados/assistente';
 import { chooseFromMenus } from '../menu';
 import { act, fireEvent, openScreen, person, screen, server, waitFor } from '../telas';
@@ -240,6 +243,7 @@ describe('o que a resposta traz', () => {
           ASKED,
           answer('Confira.', { proposals: [{ ...DEADLINE, titleItemId: undefined }] }),
         ]),
+        'PUT /captain/chat/messages/r1/proposals/0': undefined,
       },
     );
     await press('Revisar e criar: Contestação');
@@ -247,6 +251,38 @@ describe('o que a resposta traz', () => {
     await act(async () => router.back());
     expect(await screen.findByText('Criado')).toBeTruthy();
     expect(storage.get('assistente:propostas-criadas')).toEqual({ 'r1:0': 'a9' });
+    // O servidor guarda a marca, para o web também mostrar.
+    expect(lastBody('PUT /captain/chat/messages/r1/proposals/0')).toEqual({ activityId: 'a9' });
+  });
+
+  test('a proposta que virou atividade no web já chega marcada e leva a ela', async () => {
+    await openSaved([ASKED, answer('Confira.', { proposals: [{ ...DEADLINE, activityId: 'a9' }] })]);
+    expect(await screen.findByText('Criado')).toBeTruthy();
+    expect(screen.queryByText('Revisar e criar')).toBeNull();
+    await press('Abrir Contestação');
+    expect(screen).toHavePathname('/atividades/a9');
+  });
+
+  test('a atividade proposta espera a resposta ser gravada, também quando a pessoa a para no meio', async () => {
+    const live = new LiveAnswer();
+    const before = [ASKED, answer('Encontrei 2 prazos.')];
+    const asked = question('Crie o prazo', { id: 'p2' });
+    const create = () => screen.getByLabelText('Revisar e criar: Contestação');
+    let messages = before;
+    await openAssistant('/assistente/c1', {
+      'GET /captain/chats/c1': () => conversation(messages),
+      'POST /captain/chats/c1/stop': undefined,
+      [SEND]: () => live.stream,
+    });
+    await screen.findByText('Encontrei 2 prazos.');
+    await type('Crie o prazo');
+    await press('Enviar');
+    live.push({ type: 'start', chat: chat(), message: asked }, { type: 'proposal', proposal: DEADLINE });
+    await waitFor(() => expect(create()).toBeDisabled());
+    messages = [...before, asked, answer('', { id: 'r2', status: 'STOPPED', proposals: [DEADLINE] })];
+    await press('Parar a resposta');
+    expect(create()).toBeDisabled();
+    await waitFor(() => expect(create()).not.toBeDisabled(), { timeout: 4000 });
   });
 
   test('quem não pode criar prazos vê o motivo no lugar do botão', async () => {

@@ -10,6 +10,7 @@ import { ActivityCard } from './ActivityCard';
 import { ApprovalCard } from './ApprovalCard';
 import { BatchCard } from './BatchCard';
 import { cleanAssistantText } from './cleanText';
+import { isLocalMessage } from './conversationState';
 import { CopyButton } from './CopyButton';
 import { DocumentCard } from './DocumentCard';
 import { NO_ANSWER, stoppedText } from './errors';
@@ -170,7 +171,7 @@ export const Answer = memo(function Answer({
               proposal={proposal}
               messageId={message.id}
               position={index}
-              live={live}
+              live={live || isLocalMessage(message)}
             />
           ) : null,
         )}

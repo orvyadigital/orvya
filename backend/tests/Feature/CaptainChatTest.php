@@ -212,6 +212,55 @@ class CaptainChatTest extends TestCase
         $this->assertSame([$retry, $retry, 'Proposta pronta para conferir', 'Proposta pronta para conferir'], $summaries);
     }
 
+    public function test_a_proposta_que_virou_atividade_continua_marcada_na_conversa(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $activity = static fn (array $office) => Activity::admin()->create(['tenantId' => $office['tenant']->id, 'type' => 'DEADLINE', 'title' => 'Contestação', 'dueDate' => '2026-12-15', 'responsibleId' => $office['user']->id, 'createdById' => $office['user']->id])->id;
+        $created = $activity($t);
+        $this->llm->script = [['tools' => [
+            ['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => 'Contestação', 'data' => '2026-12-15']],
+            ['propor_atividade', ['tipo' => 'TASK', 'titulo' => 'Pedir documentos ao cliente', 'data' => '2026-12-10']],
+        ], 'text' => 'Propus o prazo e a tarefa.']];
+        $done = self::last(self::events($t['client']->post('/captain/chat/messages', ['content' => 'Crie o prazo e a tarefa'])), 'done');
+        $url = "/captain/chat/messages/{$done['message']['id']}/proposals";
+
+        // Só na conversa da própria pessoa, numa proposta que existe e com uma atividade que ela criou.
+        $this->addMember($t['tenant']->id, 'COORDINATOR')['client']->put("$url/0", ['activityId' => $created])->assertStatus(404);
+        $t['client']->put("$url/2", ['activityId' => $created])->assertStatus(404);
+        $t['client']->put("$url/0", ['activityId' => $activity($this->createTenantWithOwner())])->assertStatus(422);
+
+        $t['client']->put("$url/0", ['activityId' => $created])->assertStatus(204);
+        $marks = static fn () => array_map(static fn ($p) => $p['activityId'] ?? null, $t['client']->get("/captain/chats/{$done['chat']['id']}")->assertOk()->json('messages.1.proposals'));
+        $this->assertSame([$created, null], $marks());
+
+        // O Orvya IA fica sabendo, para não propor a mesma de novo.
+        $this->llm->script = [['text' => 'Certo.']];
+        self::events($t['client']->post('/captain/chat/messages', ['chatId' => $done['chat']['id'], 'content' => 'O que falta?']));
+        $this->assertStringContainsString("prazo «Contestação» (a pessoa já criou, id $created); tarefa «Pedir documentos ao cliente»]", $this->llm->calls[1]['messages'][1]['content']);
+    }
+
+    public function test_marca_da_atividade_criada_fica_quando_a_resposta_ainda_segue(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $created = Activity::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'DEADLINE', 'title' => 'Contestação', 'dueDate' => '2026-12-15', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id])->id;
+        $marked = false;
+        OfficeChat::$aborted = function () use (&$marked, $t, $created) {
+            $message = CaptainChatMessage::admin()->where('tenantId', $t['tenant']->id)->where('role', 'ASSISTANT')->first();
+            if (! $marked && ($message->proposals ?? []) !== []) {
+                $t['client']->put("/captain/chat/messages/{$message->id}/proposals/0", ['activityId' => $created])->assertStatus(204);
+                $marked = true;
+            }
+
+            return false;
+        };
+        $this->llm->script = [['tools' => [['propor_atividade', ['tipo' => 'DEADLINE', 'titulo' => 'Contestação', 'data' => '2026-12-15']]], 'text' => 'Propus o prazo.']];
+        $done = self::last(self::events($t['client']->post('/captain/chat/messages', ['content' => 'Crie o prazo'])), 'done');
+        $this->assertTrue($marked);
+        $this->assertSame($created, $done['message']['proposals'][0]['activityId']);
+    }
+
     public function test_mencoes_respeitam_as_permissoes_e_deixam_o_segredo_de_justica_de_fora(): void
     {
         $this->enable();

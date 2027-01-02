@@ -126,6 +126,8 @@ export interface ActivityProposal {
   matterTitle: string | null;
   description: string | null;
   responsible?: { id: string; name?: string; label: string; kind: 'USER' | 'TEAM' } | null;
+  /** Atividade que a pessoa já criou a partir desta proposta, aqui ou no web. */
+  activityId?: string | null;
 }
 
 export interface ProposalFile {

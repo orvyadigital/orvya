@@ -352,7 +352,8 @@ final class OfficeDocuments
     }
 
     /**
-     * Os cartões de uma resposta em andamento com a marca de salvo que o banco já tem.
+     * Os cartões de uma resposta em andamento com as marcas que o banco já tem: o arquivo salvo e a atividade criada. Uma
+     * proposta nunca muda de lugar na resposta.
      *
      * @param  list<array<string, mixed>>  $proposals
      * @return list<array<string, mixed>>
@@ -360,7 +361,10 @@ final class OfficeDocuments
     public static function keepSaved(array $proposals, mixed $stored): array
     {
         $saved = [];
-        foreach (is_array($stored) ? $stored : [] as $p) {
+        foreach (is_array($stored) ? $stored : [] as $n => $p) {
+            if (is_string($p['activityId'] ?? null) && isset($proposals[$n])) {
+                $proposals[$n]['activityId'] = $p['activityId'];
+            }
             foreach (is_array($p['files'] ?? null) ? $p['files'] : [] as $f) {
                 if (is_string($f['documentId'] ?? null)) {
                     $saved[$f['id'] ?? ''] = $f['documentId'];

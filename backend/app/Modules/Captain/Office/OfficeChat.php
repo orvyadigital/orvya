@@ -406,6 +406,27 @@ class OfficeChat
         OfficeChatLive::stop(self::find($id)->id);
     }
 
+    /**
+     * A pessoa criou a atividade de uma proposta: a proposta guarda qual, e o cartão continua como criado ao reabrir a
+     * conversa, na web ou no app.
+     */
+    public function markProposal(string $messageId, int $position, string $activityId): void
+    {
+        Db::tx(static function () use ($messageId, $position, $activityId) {
+            $message = CaptainChatMessage::query()->where('id', $messageId)->where('role', 'ASSISTANT')
+                ->whereIn('chatId', self::chatQuery()->select('id'))->lockForUpdate()->first();
+            $proposals = is_array($message?->proposals) ? $message->proposals : [];
+            if (! isset(OfficeCopilot::ACTIVITY_TYPES[$proposals[$position]['type'] ?? ''])) {
+                throw Errors::notFound('Proposta não encontrada.');
+            }
+            if (! Activity::query()->where('id', $activityId)->where('createdById', Ctx::userId())->exists()) {
+                throw Errors::field('activityId', 'Atividade não encontrada.');
+            }
+            $proposals[$position]['activityId'] = $activityId;
+            $message->update(['proposals' => $proposals]);
+        });
+    }
+
     /** @param array{title?: string, pinned?: bool} $in */
     public function update(string $id, array $in): array
     {
@@ -694,7 +715,7 @@ class OfficeChat
                 if ($proposals !== []) {
                     $content .= "\n\n[Propostas mostradas: ".implode('; ', array_map(static fn ($p) => (match ($p['type']) {
                         'DOCUMENT' => 'minuta', 'FILE' => 'arquivo '.implode(' e ', array_column(is_array($p['files'] ?? null) ? $p['files'] : [], 'name')), default => OfficeCopilot::ACTIVITY_TYPES[$p['type']] ?? $p['type']
-                    }).' «'.($p['title'] ?? '').'»', $proposals)).']';
+                    }).' «'.($p['title'] ?? '').'»'.(is_string($p['activityId'] ?? null) ? ' (a pessoa já criou, id '.$p['activityId'].')' : ''), $proposals)).']';
                 }
                 if ($changes !== []) {
                     $content .= "\n\n[Alterações pedidas nesta resposta: ".implode('; ', $changes).']';
@@ -1076,7 +1097,7 @@ class OfficeChat
         $message = CaptainChatMessage::query()->find($live->messageId);
         if ($message !== null) {
             if (is_array($columns['proposals'] ?? null)) {
-                // Salvo nos documentos enquanto a resposta seguia: a marca está só no banco.
+                // Salvo nos documentos ou criado enquanto a resposta seguia: a marca está só no banco.
                 $columns['proposals'] = OfficeDocuments::keepSaved($columns['proposals'], $message->proposals);
             }
             $message->update($columns);

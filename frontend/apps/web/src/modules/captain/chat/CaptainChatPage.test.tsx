@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FeedbackProvider } from '@orvya/ui';
@@ -267,6 +267,79 @@ it('na conversa vazia saúda e sugere; a resposta chega em tempo real, com as co
       description: 'Prazo de 15 dias úteis.',
     }),
   );
+});
+
+const DEADLINE = {
+  type: 'DEADLINE',
+  title: 'Contestação',
+  date: '2026-03-23',
+  time: null,
+  matterId: null,
+  matterTitle: null,
+  description: null,
+};
+const review = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Revisar e criar' });
+
+it('a proposta que virou atividade continua marcada ao reabrir a conversa', async () => {
+  let activityId: string | undefined;
+  const get = (p: string) => {
+    if (p === '/captain/chats') return [chat()];
+    const proposals = [{ ...DEADLINE, activityId } as never];
+    return p === '/captain/chats/c1' ? { chat: chat(), messages: [msg({ id: 'a1', proposals })] } : undefined;
+  };
+  const put = vi.spyOn(api, 'put').mockImplementation(async (_path: string, body?: unknown) => {
+    activityId = (body as { activityId: string }).activityId;
+    return undefined as never;
+  });
+  open('/app/captain/c1', get);
+  fireEvent.click(await waitFor(review));
+  act(() => quick.add.mock.calls[0][1].onSaved({ id: 'at9' }));
+  expect(screen.getByText('Criado')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Abrir Contestação' }).getAttribute('href')).toContain(
+    '?activity=at9',
+  );
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/captain/chat/messages/a1/proposals/0', { activityId: 'at9' }),
+  );
+
+  // Depois de recarregar a página ou em outro aparelho, quem diz é o servidor.
+  cleanup();
+  open('/app/captain/c1', get);
+  expect(await screen.findByText('Criado')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Revisar e criar' })).toBeNull();
+});
+
+it('a atividade proposta espera a resposta terminar para ser criada', async () => {
+  const question = msg({ id: 'u1', role: 'USER', content: 'Crie o prazo' });
+  const answer = msg({ id: 'a1', proposals: [DEADLINE as never] });
+  let saved: ChatMessage[] = [];
+  let finish = () => {};
+  vi.spyOn(api, 'response').mockImplementation(async () => {
+    const frame = (event: string, data: unknown) =>
+      new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(frame('start', { chat: chat(), message: question }));
+          controller.enqueue(frame('proposal', { proposal: DEADLINE }));
+          finish = () => {
+            saved = [question, answer];
+            controller.enqueue(frame('done', { message: answer, chat: chat() }));
+            controller.close();
+          };
+        },
+      }),
+    );
+  });
+  open('/app/captain/c1', (p) =>
+    p === '/captain/chats/c1' ? { chat: chat(), messages: saved } : p === '/captain/chats' ? [chat()] : [],
+  );
+  const box = await screen.findByLabelText('Mensagem para o Orvya IA');
+  fireEvent.change(box, { target: { value: 'Crie o prazo' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect((await waitFor(review)).disabled).toBe(true);
+  finish();
+  await waitFor(() => expect(review().disabled).toBe(false));
 });
 
 it('abre a conversa guardada, salva a minuta nos documentos, refaz a última resposta e exclui a conversa', async () => {

@@ -29,6 +29,10 @@ O envio é multipart: os campos em JSON, em `payload`, e os arquivos em `files` 
 
 O arquivo vai ao modelo só com a pergunta dele: nas seguintes, o histórico o cita pelo nome. Do arquivo de texto com mais de 30.000 caracteres vai só o começo, e a resposta avisa. Se a resposta para num cartão de confirmação, a continuação o leva de novo, relido do armazenamento.
 
+## Atividades propostas
+
+O cartão abre o formulário de sempre, preenchido, e só libera o botão quando a resposta termina. Criada a atividade, a proposta guarda o id dela (`PUT captain/chat/messages/{id}/proposals/{position}`): ao reabrir a conversa, na web ou no app, o cartão mostra "Criado", com o link. O app também guarda no aparelho, para o caso de o aviso não chegar ao servidor.
+
 ## Documentos
 
 `chat/DocumentsView.tsx` lista os arquivos e as minutas que o Orvya IA criou nas conversas da própria pessoa. A rota é `GET captain/chat/documents` (`q` busca no título; `page`, 30 respostas por página). Excluir a conversa tira os documentos dela da lista; os que foram salvos continuam em Documentos do Orvya.

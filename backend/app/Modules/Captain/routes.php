@@ -87,6 +87,7 @@ Route::prefix('captain')->group(function () {
     Route::get('chat/mentions', [O::class, 'mentions']);
     Route::post('chat/messages', [O::class, 'sendChat']);
     Route::post('chat/messages/{id}/decide', [O::class, 'decideChat']);
+    Route::put('chat/messages/{id}/proposals/{position}', [O::class, 'markProposal']);
     // Arquivos e minutas que o Orvya IA criou nas conversas da pessoa.
     Route::get('chat/documents', [O::class, 'chatDocuments']);
     // Arquivos que o Orvya IA gerou no chat: baixar (só quem pediu) e salvar nos documentos do Orvya.

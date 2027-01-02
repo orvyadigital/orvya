@@ -10,6 +10,7 @@ import { usePerms } from '@/lib/auth';
 import { date } from '@/lib/format';
 import { storage } from '@/lib/storage';
 import { colors, radius, size, space } from '@/theme';
+import { markProposal } from './api';
 import type { ActivityKind, ActivityProposal } from './types';
 
 const KINDS: Record<ActivityKind, { proposed: string; plural: string; icon: IconName }> = {
@@ -20,8 +21,9 @@ const KINDS: Record<ActivityKind, { proposed: string; plural: string; icon: Icon
 };
 
 /**
- * O servidor não sabe quais propostas já viraram atividade. O aparelho guarda, para o botão não voltar depois de reabrir a
- * conversa e a pessoa não criar a mesma atividade duas vezes. Só identificadores, das propostas mais recentes.
+ * A proposta que virou atividade traz qual foi (`activityId`), do servidor. O aparelho também guarda, para o botão não
+ * voltar se o aviso ao servidor se perder e a pessoa não criar a mesma atividade duas vezes. Só identificadores, das
+ * propostas mais recentes.
  */
 const STORAGE_KEY = 'assistente:propostas-criadas';
 const REMEMBERED = 200;
@@ -44,7 +46,7 @@ export function ActivityCard({
   messageId: string;
   /** Lugar da proposta na mensagem, que não muda depois de a resposta terminar. */
   position: number;
-  /** A resposta ainda chega, e a mensagem não tem o endereço definitivo. */
+  /** A mensagem ainda não tem o endereço definitivo: a resposta chega ou acabou de ser interrompida. */
   live: boolean;
 }) {
   const perms = usePerms();
@@ -52,7 +54,7 @@ export function ActivityCard({
   const kind = KINDS[type];
   const key = `${messageId}:${position}`;
   const [justCreated, setJustCreated] = useState<string | null>(null);
-  const created = justCreated ?? createdFrom(key);
+  const created = proposal.activityId ?? justCreated ?? createdFrom(key);
   const allowed = !perms.readOnly && perms.canCreateActivity(type);
   const details = [
     `${date(proposal.date)}${proposal.time ? ` às ${proposal.time}` : ''}`,
@@ -79,6 +81,7 @@ export function ActivityCard({
         onSaved: (activity) => {
           rememberCreated(key, activity.id);
           setJustCreated(activity.id);
+          void markProposal(messageId, position, activity.id).catch(() => undefined);
         },
       },
       { matter: matterId ? { id: matterId, label: matterTitle ?? 'Processo' } : null },

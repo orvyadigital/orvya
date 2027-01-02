@@ -911,6 +911,7 @@ export function AssistantMessage({
   skill,
   onRegenerate,
   onDecide,
+  onCreated,
   onAsk,
 }: {
   message: ChatMessage;
@@ -922,6 +923,8 @@ export function AssistantMessage({
   onRegenerate?: () => void;
   /** Resposta aos cartões de confirmação; ausente enquanto outra resposta está em curso. */
   onDecide?: (decisions: { callId: string; approved: boolean }[]) => void;
+  /** A pessoa criou a atividade da proposta nesta posição; ausente até a mensagem ter o endereço definitivo. */
+  onCreated?: (position: number, activityId: string) => void;
   /** Envia uma das sugestões de continuação; ausente quando não dá para perguntar agora. */
   onAsk?: (text: string) => void;
 }) {
@@ -1031,7 +1034,12 @@ export function AssistantMessage({
         {message.proposals.length > 0 && (
           <div className="flex flex-col gap-3">
             {message.proposals.map((p, n) => (
-              <ProposalCard key={n} proposal={p} createdAt={message.createdAt} />
+              <ProposalCard
+                key={n}
+                proposal={p}
+                createdAt={message.createdAt}
+                onCreated={onCreated && ((activityId) => onCreated(n, activityId))}
+              />
             ))}
           </div>
         )}
@@ -1117,11 +1125,19 @@ export function AssistantMessage({
   );
 }
 
-function ProposalCard({ proposal, createdAt }: { proposal: ChatProposal; createdAt: string | null }) {
+function ProposalCard({
+  proposal,
+  createdAt,
+  onCreated,
+}: {
+  proposal: ChatProposal;
+  createdAt: string | null;
+  onCreated?: (activityId: string) => void;
+}) {
   return proposal.type === 'FILE' || proposal.type === 'DOCUMENT' ? (
     <ReadyDocument proposal={proposal} createdAt={createdAt} />
   ) : (
-    <ActivityCard proposal={proposal} />
+    <ActivityCard proposal={proposal} onCreated={onCreated} />
   );
 }
 
@@ -1189,12 +1205,18 @@ function ReadyDocument({ proposal: p, createdAt }: { proposal: DocumentLike; cre
 
 /**
  * Prazo, tarefa, audiência ou evento proposto (Confirmation do AI Elements): abre o formulário de sempre, preenchido,
- * para conferir e salvar; salvo, o cartão mostra que foi criado.
+ * para conferir e salvar; salvo, o cartão mostra que foi criado e leva à atividade.
  */
-function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
+function ActivityCard({
+  proposal: p,
+  onCreated,
+}: {
+  proposal: ActivityProposal;
+  onCreated?: (activityId: string) => void;
+}) {
   const quickAdd = useQuickAdd();
   const perms = usePerms();
-  const [created, setCreated] = useState(false);
+  const created = p.activityId;
   const copy = ACTIVITY_COPY[p.type];
   const allowed = !perms.readOnly && perms.canCreateActivity(p.type);
   const id = `${p.type}:${p.titleItemId ?? p.title}:${p.date}`;
@@ -1223,7 +1245,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
       <ConfirmationActions className="shrink-0 self-start sm:self-auto">
         <ConfirmationAction
           size="sm"
-          disabled={!allowed}
+          disabled={!allowed || !onCreated}
           title={
             allowed
               ? undefined
@@ -1241,7 +1263,7 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
               matterLabel: p.matterTitle ?? undefined,
               description: p.description ?? undefined,
               responsible: p.responsible ?? undefined,
-              onSaved: () => setCreated(true),
+              onSaved: (activity) => onCreated?.((activity as { id: string }).id),
             })
           }
         >
@@ -1251,6 +1273,15 @@ function ActivityCard({ proposal: p }: { proposal: ActivityProposal }) {
       <ConfirmationAccepted>
         <span className="flex shrink-0 items-center gap-1.5 text-sm font-medium text-success">
           <Icon name="check-circle" size="sm" aria-hidden /> Criado
+          {created && (
+            <Link
+              to={mentionHref({ type: 'activity', id: created })}
+              aria-label={`Abrir ${p.title}`}
+              className="font-normal text-primary no-underline hover:underline"
+            >
+              Abrir
+            </Link>
+          )}
         </span>
       </ConfirmationAccepted>
     </Confirmation>

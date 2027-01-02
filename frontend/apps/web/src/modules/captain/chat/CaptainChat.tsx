@@ -12,7 +12,7 @@ import {
   type ReactElement,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Banner,
   Button,
@@ -58,6 +58,7 @@ import { ConversationItem, PinnedMark, TitleTip } from './ConversationRow';
 import {
   CHAT_KEYS,
   MENTION_META,
+  markProposal,
   streamChat,
   stopChat,
   streamDecision,
@@ -830,6 +831,27 @@ export default function CaptainChat({
     void run({ kind: 'decide', messageId, decisions }, null);
   };
 
+  // A atividade já está criada: uma falha passageira não pode perder a marca.
+  const { mutate: saveMark } = useMutation({
+    mutationFn: (mark: Parameters<typeof markProposal>) => markProposal(...mark),
+    retry: 3,
+  });
+  /** A pessoa criou a atividade de uma proposta: a proposta guarda qual, para o cartão não a oferecer de novo. */
+  const markCreated = (messageId: string, position: number, activityId: string) => {
+    setThread((t) => ({
+      ...t,
+      messages: t.messages.map((m) =>
+        m.id === messageId
+          ? { ...m, proposals: m.proposals.map((p, n) => (n === position ? { ...p, activityId } : p)) }
+          : m,
+      ),
+    }));
+    const { id, chat, messages } = threadRef.current;
+    // Com uma resposta em curso, a conversa vai para o cache no fim dela.
+    if (id && chat && !stream.current) qc.setQueryData(CHAT_KEYS.detail(id), { chat, messages });
+    saveMark([messageId, position, activityId]);
+  };
+
   const regenerate = () => {
     const id = threadRef.current.id;
     if (answering || !id) return;
@@ -1349,6 +1371,11 @@ export default function CaptainChat({
                     onAsk={!answering && feature.usable ? ask : undefined}
                     onRegenerate={!answering && feature.usable ? regenerate : undefined}
                     onDecide={!answering && feature.canDecide ? (d) => decide(message.id, d) : undefined}
+                    onCreated={
+                      live || message.id.startsWith(LOCAL_ASSISTANT)
+                        ? undefined
+                        : (position, activityId) => markCreated(message.id, position, activityId)
+                    }
                   />
                 )}
               </Fragment>

@@ -98,6 +98,17 @@ final class Schemas
         ]);
     }
 
+    /** Parâmetro `{position}` da proposta na mensagem, a partir de zero. */
+    public static function proposalPosition(): Schema
+    {
+        return Z::coerceNumber()->int()->min(0)->max(1_000);
+    }
+
+    public static function proposalActivity(): Schema
+    {
+        return Z::object(['activityId' => Z::string()->trim()->min(1)->max(40)]);
+    }
+
     public static function chatUpdate(): Schema
     {
         return Z::object([

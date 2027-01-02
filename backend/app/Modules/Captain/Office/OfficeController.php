@@ -200,6 +200,14 @@ class OfficeController extends Controller
         return $this->chat->decide($id, $this->body(Schemas::chatDecision()));
     }
 
+    /** A atividade que a pessoa criou a partir de uma proposta do Orvya IA; `position` é o lugar da proposta na mensagem. */
+    #[HttpCode(204)]
+    public function markProposal(string $id, string $position): void
+    {
+        $in = $this->body(Schemas::proposalActivity());
+        $this->chat->markProposal($id, $this->param(Schemas::proposalPosition(), $position), $in['activityId']);
+    }
+
     /** Arquivo gerado pelo Orvya IA no chat (PDF ou Word), para quem o pediu. */
     public function chatFile(string $token)
     {

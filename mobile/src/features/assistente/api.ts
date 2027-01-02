@@ -37,6 +37,10 @@ export const searchMentions = (q: string, type: MentionType | null, signal: Abor
 export const updateChat = (id: string, change: { title?: string; pinned?: boolean }) =>
   api.patch<Chat>(`/captain/chats/${id}`, change);
 
+/** Guarda na proposta a atividade criada a partir dela. `position` é o lugar da proposta na mensagem. */
+export const markProposal = (messageId: string, position: number, activityId: string) =>
+  api.put(`/captain/chat/messages/${messageId}/proposals/${position}`, { activityId });
+
 /**
  * Com anexos, a pergunta segue como formulário: os campos em JSON, em `payload`, e cada arquivo ao lado, no tamanho dele.
  * Dentro do JSON, os arquivos passariam logo do limite do corpo.

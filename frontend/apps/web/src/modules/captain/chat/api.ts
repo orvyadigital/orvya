@@ -87,6 +87,8 @@ export interface ActivityProposal {
   description: string | null;
   /** Pessoa ou equipe responsável pedida ao Orvya IA ("Equipe <nome>" no rótulo); sem ela, o formulário abre com quem pede. */
   responsible?: { id: string; name?: string; label: string; kind: 'USER' | 'TEAM' } | null;
+  /** Atividade que a pessoa já criou a partir desta proposta, aqui ou no app. */
+  activityId?: string | null;
 }
 
 export interface DocumentProposal {
@@ -217,6 +219,11 @@ export function useChat(id: string | undefined, follow = true) {
 /** Para a resposta em curso na conversa (fechar o chat ou a página não para: ela segue no servidor). */
 export function stopChat(id: string) {
   return api.post(`/captain/chats/${id}/stop`);
+}
+
+/** Guarda na proposta a atividade criada a partir dela. `position` é o lugar da proposta na mensagem. */
+export function markProposal(messageId: string, position: number, activityId: string) {
+  return api.put(`/captain/chat/messages/${messageId}/proposals/${position}`, { activityId });
 }
 
 export function searchMentions(q: string, type: MentionType | null, signal?: AbortSignal) {
