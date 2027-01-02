@@ -174,6 +174,34 @@ class SearchTest extends TestCase
         }
     }
 
+    /** O algarismo que faz parte do nome não traz os processos que só o têm no número. */
+    public function test_nome_com_algarismo_acha_o_processo_em_todas_as_buscas(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $bank = $this->matter($t, ['title' => 'Revisional C6 Banco 2026', 'cnjNumber' => '10099998820208260100']);
+        $newer = [];
+        for ($i = 0; $i < 3; $i++) {
+            $newer[] = $this->matter($t, ['cnjNumber' => "1000123642026826010$i"])->id;
+        }
+        $suggest = static fn (string $term, string $type = 'matter', int $limit = 2) => array_column($t['client']->get("/suggest?type=$type&limit=$limit&q=".urlencode($term))->assertOk()->json(), 'id');
+        $this->assertSame([$bank->id], $suggest('C6 Banco'));
+        $this->assertSame([$bank->id], $suggest('Banco 2026'));
+        $this->assertSame([$bank->id], array_column($t['client']->get('/search?type=lawsuit&q='.urlencode('Banco 2026'))->assertOk()->json(), 'id'));
+        $this->assertSame([$bank->id], array_column($t['client']->post('/matters/search', ['q' => 'Banco 2026'])->assertOk()->json('items'), 'id'));
+        // O número, inteiro no meio do texto ou em parte, continua achando.
+        $this->assertSame([$newer[1]], $suggest('Processo 1000123-64.2026.8.26.0101'));
+        $this->assertCount(3, $suggest('1000123-64.2026', limit: 5));
+        // Só algarismos: a ficha vem antes dos processos que têm os mesmos dígitos no número.
+        $this->assertSame($bank->id, $suggest('0001')[0]);
+
+        // "Processo ou atendimento": os processos vêm primeiro e não tomam as vagas dos atendimentos.
+        $consultation = Consultation::admin()->create(['tenantId' => $t['tenant']->id, 'subject' => 'Consulta sobre contrato', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        $mixed = $suggest('', 'matter-or-consultation', 3);
+        $this->assertCount(3, $mixed);
+        $this->assertSame($consultation->id, $mixed[2]);
+        $this->assertCount(1, $suggest('', 'matter-or-consultation', 1));
+    }
+
     public function test_sugestoes_respeitam_processos_privados_e_outro_escritorio(): void
     {
         $owner = $this->createTenantWithOwner();

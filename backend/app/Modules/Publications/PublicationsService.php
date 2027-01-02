@@ -251,32 +251,19 @@ class PublicationsService
             $like = '%'.Db::likeEscape($q['q']).'%';
             // O texto capturado é HTML: "Silva & Cia" está gravado como "Silva &amp; Cia".
             $html = htmlspecialchars($q['q'], ENT_NOQUOTES);
-            $digits = self::searchedNumber($q['q']);
-            $query->where(static function ($w) use ($q, $like, $html, $digits) {
+            $number = Validators::cnjTerm($q['q']);
+            $query->where(static function ($w) use ($q, $like, $html, $number) {
                 $w->whereRaw(...Db::longTextLike('content', $q['q']))->orWhereRaw(Db::textLike('journal'), [$like]);
                 if ($html !== $q['q']) {
                     $w->orWhereRaw(...Db::longTextLike('content', $html));
                 }
-                if (strlen($digits) >= 4) {
-                    $w->orWhere('cnjNumber', 'like', "%$digits%");
+                if ($number !== '') {
+                    $w->orWhere('cnjNumber', 'like', "%$number%");
                 }
             });
         }
 
         return $query;
-    }
-
-    /**
-     * Dígitos do número de processo procurado: a busca só de números (inteiro ou parte dele) ou o número completo no meio
-     * do texto. Os de "Maria 2024" ou "art. 1023" são texto, não processo.
-     */
-    private static function searchedNumber(string $q): string
-    {
-        if (preg_match('/\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}/', $q, $m)) {
-            return Validators::onlyDigits($m[0]);
-        }
-
-        return preg_match('/\p{L}/u', $q) ? '' : Validators::onlyDigits($q);
     }
 
     /**

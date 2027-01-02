@@ -226,6 +226,11 @@ class CaptainChatTest extends TestCase
         $this->assertSame([$contact->id], array_column($t['client']->get('/captain/chat/mentions?q=angela&type=contact')->assertOk()->json(), 'id'));
         $recent = $t['client']->get('/captain/chat/mentions')->assertOk()->json();
         $this->assertNotContains($secret->id, array_column($recent, 'id'));
+        // O ano escrito junto do nome não traz os processos que só o têm no número.
+        Matter::admin()->where('id', $open->id)->update(['cnjNumber' => '10012345620268260100']);
+        $mentioned = static fn (string $term) => array_column($t['client']->get('/captain/chat/mentions?type=matter&q='.rawurlencode($term))->assertOk()->json(), 'id');
+        $this->assertSame([], $mentioned('Banco 2026'));
+        $this->assertSame([$open->id], $mentioned('1001234-56.2026'));
 
         // Os itens citados vão ao modelo com os dados lidos no servidor; o nome guardado é o do Orvya.
         $this->llm->script = [['text' => 'Resumo pronto.']];

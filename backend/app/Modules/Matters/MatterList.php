@@ -145,16 +145,16 @@ class MatterList
 
     private static function applyTerm($q, string $term): void
     {
-        $digits = Validators::onlyDigits($term);
+        $number = Validators::cnjTerm($term);
         $recordNumber = Matters::parseMatterRecordNumber($term);
         $like = '%'.Db::likeEscape($term).'%';
-        $q->where(static function ($or) use ($like, $digits, $recordNumber) {
+        $q->where(static function ($or) use ($like, $number, $recordNumber) {
             $or->whereRaw(Db::textLike('title'), [$like]);
             if ($recordNumber !== null) {
                 $or->orWhere('recordNumber', $recordNumber);
             }
-            if (strlen($digits) >= 4) {
-                $or->orWhere('cnjNumber', 'like', "%$digits%");
+            if ($number !== '') {
+                $or->orWhere('cnjNumber', 'like', "%$number%");
             }
             $or->orWhereRaw(Db::textLike('actionType'), [$like])
                 ->orWhereRaw(Db::textLike('courtDivision'), [$like])

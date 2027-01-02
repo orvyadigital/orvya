@@ -72,9 +72,9 @@ class SearchService
         $tenantId = Ctx::tenantId();
         $member = Ctx::member();
         $like = '%'.Db::likeEscape($q).'%';
-        $digits = Validators::onlyDigits($q);
+        $number = Validators::cnjTerm($q);
         $document = Validators::documentTerm($q);
-        $cnjLike = strlen($digits) >= 4 ? "%$digits%" : null;
+        $cnjLike = $number !== '' ? "%$number%" : null;
         $want = static fn (string $t) => ($type === 'all' || $type === $t) && (Js::length($q) >= 2 || $t === 'lawsuit' || $t === 'case');
         $wantActivities = array_keys(array_filter(self::ACTIVITY_TYPE, $want));
         $wantMatterTypes = array_values(array_filter([$want('lawsuit') ? 'LAWSUIT' : null, $want('case') ? 'CASE' : null]));

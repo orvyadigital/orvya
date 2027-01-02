@@ -503,12 +503,12 @@ class OfficeChat
         // A mesma visibilidade da lista de processos (a equipe responsável vê o processo).
         $q = Matter::query()->where($this->copilot->visibleMatters())->where('judicialSecrecy', false);
         if ($term !== '') {
-            $digits = Validators::onlyDigits($term);
-            $q->where(static function ($w) use ($term, $digits) {
+            $number = Validators::cnjTerm($term);
+            $q->where(static function ($w) use ($term, $number) {
                 $w->whereRaw(self::unaccent('title'), [self::like($term)])
                     ->orWhereHas('parties.contact', static fn ($c) => $c->whereRaw(self::unaccent('name'), [self::like($term)]));
-                if (strlen($digits) >= 4) {
-                    $w->orWhere('cnjNumber', 'like', '%'.$digits.'%');
+                if ($number !== '') {
+                    $w->orWhere('cnjNumber', 'like', '%'.$number.'%');
                 }
             });
         }
@@ -524,11 +524,11 @@ class OfficeChat
     {
         $q = Publication::query()->where('status', '!=', 'EXCLUDED')->where(OfficeSecrecy::openPublications());
         if ($term !== '') {
-            $digits = Validators::onlyDigits($term);
-            $q->where('publishedAt', '>=', Carbon::now()->subDays(120))->where(static function ($w) use ($term, $digits) {
+            $number = Validators::cnjTerm($term);
+            $q->where('publishedAt', '>=', Carbon::now()->subDays(120))->where(static function ($w) use ($term, $number) {
                 $w->whereRaw(self::unaccent('content'), [self::like($term)])->orWhereRaw('f_unaccent(lower(coalesce("journal", \'\'))) LIKE f_unaccent(lower(?))', [self::like($term)]);
-                if (strlen($digits) >= 4) {
-                    $w->orWhere('cnjNumber', 'like', '%'.$digits.'%');
+                if ($number !== '') {
+                    $w->orWhere('cnjNumber', 'like', '%'.$number.'%');
                 }
             });
         } else {

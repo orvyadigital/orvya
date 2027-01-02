@@ -67,14 +67,20 @@ class SuggestService
                 }
                 if ($term !== '') {
                     $recordNumber = Matters::parseMatterRecordNumber($term);
-                    $digits = (string) preg_replace('/[^0-9]/', '', $term);
-                    $cnj = '%'.Db::likeEscape($digits !== '' ? $digits : $term).'%';
-                    $query->where(static function ($o) use ($term, $cnj, $recordNumber) {
-                        $o->where(self::contains($term, 'title'))->orWhere('cnjNumber', 'like', $cnj);
+                    $number = Validators::cnjTerm($term);
+                    $query->where(static function ($o) use ($term, $number, $recordNumber) {
+                        $o->where(self::contains($term, 'title'));
+                        if ($number !== '') {
+                            $o->orWhere('cnjNumber', 'like', "%$number%");
+                        }
                         if ($recordNumber !== null) {
                             $o->orWhere('recordNumber', $recordNumber);
                         }
                     });
+                    // A ficha pedida vem primeiro: os quatro dígitos dela também aparecem no número de outros processos.
+                    if ($recordNumber !== null) {
+                        $query->orderByRaw('CASE WHEN "recordNumber" = ? THEN 0 ELSE 1 END', [$recordNumber]);
+                    }
                 }
 
                 return $query->orderByDesc('updatedAt')->limit($limit)->get()->map(static fn (Matter $m) => [
@@ -97,6 +103,8 @@ class SuggestService
             case 'matter-or-consultation':
                 $matters = $this->suggest('matter', $term, $limit, $extra);
                 $consultations = $this->suggest('consultation', $term, (int) ceil($limit / 2), $extra);
+                // Os processos vêm primeiro, mas até metade das vagas é dos atendimentos.
+                $matters = array_slice($matters, 0, $limit - min(count($consultations), intdiv($limit, 2)));
 
                 return array_slice([...$matters, ...$consultations], 0, $limit);
 

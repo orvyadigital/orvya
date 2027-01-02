@@ -40,6 +40,20 @@ final class Validators
         return self::onlyDigits($term);
     }
 
+    /**
+     * Dígitos do número de processo procurado numa busca: a busca só de números (inteiro ou parte dele, com ao menos quatro)
+     * ou o número completo no meio do texto. Os de "Maria 2024", "Banco C6" ou "art. 1023" são texto, não processo.
+     */
+    public static function cnjTerm(string $term): string
+    {
+        if (preg_match('/\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}/', $term, $m)) {
+            return self::onlyDigits($m[0]);
+        }
+        $digits = preg_match('/\p{L}/u', $term) ? '' : self::onlyDigits($term);
+
+        return strlen($digits) >= 4 ? $digits : '';
+    }
+
     public static function isValidCpf(?string $value): bool
     {
         $cpf = self::onlyDigits($value);

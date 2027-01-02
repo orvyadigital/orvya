@@ -767,14 +767,14 @@ class OfficeCopilot
         if ($term === '') {
             return ['erro' => 'Informe o termo. Para contar ou listar os processos sem termo, use panorama_processos.'];
         }
-        $digits = (string) preg_replace('/\D/', '', $term);
+        $number = Validators::cnjTerm($term);
         $record = MatterRules::parseMatterRecordNumber($term);
         $like = '%'.self::like($term).'%';
         $q = Matter::query()->where($this->visibleMatters())->where('judicialSecrecy', false)
-            ->where(static function ($w) use ($like, $digits, $record) {
+            ->where(static function ($w) use ($like, $number, $record) {
                 $w->whereRaw(self::unaccent('"title"'), [$like])->orWhereHas('parties.contact', static fn ($c) => $c->whereRaw(self::unaccent('"name"'), [$like]));
-                if (strlen($digits) >= 4) {
-                    $w->orWhere('cnjNumber', 'like', "%$digits%");
+                if ($number !== '') {
+                    $w->orWhere('cnjNumber', 'like', "%$number%");
                 }
                 if ($record !== null) {
                     $w->orWhere('recordNumber', $record);

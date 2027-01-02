@@ -68,4 +68,15 @@ class ValidatorsTest extends TestCase
         $this->assertSame('', Validators::documentTerm('Maria'));
         $this->assertSame('2026', Validators::documentTerm('Processo 2026 da Maria'));
     }
+
+    /** Número de processo digitado na busca: junto de um nome, só vale o número inteiro. */
+    public function test_numero_de_processo_na_busca(): void
+    {
+        $this->assertSame('1001234562026', Validators::cnjTerm('1001234-56.2026'));
+        $this->assertSame('10012345620268260100', Validators::cnjTerm('Processo 1001234-56.2026.8.26.0100 da Maria'));
+        $this->assertSame('10012345620268260100', Validators::cnjTerm('10012345620268260100'));
+        foreach (['Banco C6', 'Maria 2024', 'art. 1023', 'Ação 2026', '123', ''] as $typed) {
+            $this->assertSame('', Validators::cnjTerm($typed), $typed);
+        }
+    }
 }
