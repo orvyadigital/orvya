@@ -11,7 +11,7 @@ export const APP_NAV_ICONS = {
   // `computer`, o monitor do Lucide).
   workspace: 'home',
   calendar: 'calendar-alt',
-  // Caixa de entrada (30/12/2026; antes, um subitem do CRM): as conversas do WhatsApp, na bandeja `inbox` do Lucide.
+  // Conversas (30/12/2026; antes, um subitem do CRM): as conversas do WhatsApp, na bandeja `inbox` do Lucide.
   inbox: 'inbox',
   // CRM (27/12/2026): o quadro com as colunas, `square-kanban` do Lucide.
   crm: 'kanban',

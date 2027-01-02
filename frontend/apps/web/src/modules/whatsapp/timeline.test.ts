@@ -36,11 +36,7 @@ it('a nota entra no lugar dela e divide a sequência do cliente', () => {
     { complete: true, records: false },
   );
   expect(items.map((i) => i.id)).toEqual(['m1', 'n1', 'm2']);
-  expect(items.map((i) => i.kind === 'message' && [i.first, i.last])).toEqual([
-    [true, true],
-    false,
-    [true, true],
-  ]);
+  expect(items.map((i) => i.kind === 'message' && i.first)).toEqual([true, false, true]);
 });
 
 it('os registros só aparecem quando a pessoa pede', () => {
@@ -60,17 +56,13 @@ it('com mensagens antigas por carregar, o que é anterior à primeira espera', (
   expect(ids(true)).toEqual(['antiga', 'm1', 'nova']);
 });
 
-it('a sequência da mesma pessoa tem nome na primeira e avatar na última', () => {
+it('a sequência da mesma pessoa tem nome e avatar na primeira', () => {
   const office = { direction: 'OUT', origin: 'OFFICE', sentBy: 'Ana' } as const;
   const items = mergeTimeline([message('m1', 1), message('m2', 2), message('m3', 3, office)], [], {
     complete: true,
     records: false,
   });
-  expect(items.map((i) => i.kind === 'message' && [i.first, i.last])).toEqual([
-    [true, false],
-    [false, true],
-    [true, true],
-  ]);
+  expect(items.map((i) => i.kind === 'message' && i.first)).toEqual([true, false, true]);
 });
 
 it('cada registro vira uma frase', () => {

@@ -66,10 +66,12 @@ A gravação de voz do navegador vira Ogg/Opus mono no engine (`/v1/audio/voice`
 
 **Largura da lista:** de 260 a 480 px, guardada no navegador (`ListResizer.tsx`). Sem espaço, a lista encolhe antes da conversa.
 
-**Conversas** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis em blocos com margens, como os das outras páginas do app (`app-rhea.css`): as caixas (`InboxNav.tsx`), a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
+**Conversas** (01/01/2027, pedido do dono): o layout e as funções da caixa de entrada da Intercom, com os componentes, os ícones e as cores do Orvya. São painéis em blocos com margens, como os das outras páginas do app (`app-rhea.css`): as caixas (`InboxNav.tsx`), que o botão no cabeçalho da lista mostra e recolhe, a lista (`ConversationList.tsx`), a conversa (`OpenConversation.tsx`) e os detalhes (`DetailsPanel.tsx`). O que não cabe na largura da página abre em gaveta; no celular, um painel por vez. Os painéis, a lista e os comandos estão em `styles/whatsapp-inbox.css`; as mensagens e a caixa de texto, em `styles/whatsapp.css`.
 
 - **Caixas:** Minhas, Menções, Criadas por você, Todas, Sem responsável, Não lidas, Favoritas, Prioridade e Grupos, com a contagem das abertas, e por equipe, pessoa, etiqueta ou número. A equipe é a das pessoas dela: o responsável continua sendo uma pessoa.
 - **Avatares** (`ContactAvatar.tsx`): sem foto, um círculo com a primeira letra do nome, numa das oito cores `--identity-avatar-*`, sempre a mesma para a pessoa; no grupo, o nome de quem escreve leva a versão escura dela. O Orvya IA e o celular levam o ícone, em cinza.
+
+**Balões** (`Bubble.tsx`, `.wa-bubble` em `whatsapp.css`): o layout do WhatsApp Business Web nas cores do Orvya: cantos de 7,5 px, a ponta e o avatar na primeira mensagem de cada sequência, 2 px entre as da mesma pessoa, 12 px quando muda quem escreve e a hora na última linha do texto.
 
 **Ações da mensagem** (`wa-actions`): com o mouse no balão, uma cápsula na borda de baixo com opções, copiar, responder, encaminhar e reagir. No toque, só as opções, que têm todas elas.
 

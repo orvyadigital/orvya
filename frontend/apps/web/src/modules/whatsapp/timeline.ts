@@ -8,9 +8,8 @@ export type TimelineItem =
       id: string;
       at: string;
       message: Message;
-      /** Primeira e última da sequência da mesma pessoa: o nome vai na primeira, e o avatar, na última. */
+      /** Primeira da sequência da mesma pessoa: leva a ponta do balão, o nome e o avatar. */
       first: boolean;
-      last: boolean;
     }
   | { kind: 'event'; id: string; at: string; event: ConversationEvent };
 
@@ -43,14 +42,12 @@ export function mergeTimeline(
     isMessage(x) && x.type !== 'notice' ? x : undefined;
   return merged.map((x, n) => {
     if (!isMessage(x)) return { kind: 'event', id: x.id, at: x.at, event: x };
-    const after = talk(merged[n + 1]);
     return {
       kind: 'message',
       id: x.id,
       at: x.sentAt,
       message: x,
       first: begins(x, talk(merged[n - 1])),
-      last: !after || begins(after, x),
     };
   });
 }
