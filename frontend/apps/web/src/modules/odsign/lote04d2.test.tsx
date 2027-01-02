@@ -361,6 +361,84 @@ describe('Configurar envelope › contato da ficha', () => {
   });
 });
 
+describe('Configurar envelope › contato do envelope', () => {
+  const phones = [{ type: 'MOBILE_PERSONAL', number: '11987654321' }];
+  const people = [
+    { id: 'silva', name: 'João Silva', emails: [{ address: 'silva@exemplo.com.br' }], phones },
+    { id: 'souza', name: 'João Souza', emails: [{ address: 'souza@exemplo.com.br' }], phones },
+  ];
+  const routes = {
+    '/suggest': people.map(({ id, name }) => ({ id, label: name })),
+    '/contacts/silva': people[0],
+    '/contacts/souza': people[1],
+  };
+  const linked = () => screen.getByRole<HTMLInputElement>('combobox', { name: 'Contato' }).value;
+  const choose = async (field: string, name: string) => {
+    fireEvent.click(await screen.findByRole('combobox', { name: field }));
+    fireEvent.click(await screen.findByRole('option', { name }));
+  };
+  /** Preenche o destinatário com um contato do Orvya. */
+  const pick = async (name: string, recipient = 0) => {
+    const fill = screen.getAllByRole('button', { name: 'Preencher com um contato do Orvya' });
+    fireEvent.click(fill[recipient]);
+    await choose('Contato do Orvya', name);
+    await screen.findByText(`Contato do Orvya: ${name}`);
+  };
+
+  it('trocado o contato do destinatário, o envelope vai com o novo', async () => {
+    const upload = uploads();
+    await compose('?copiar=e1', routes);
+    await pick('João Silva');
+    expect(linked()).toBe('João Silva');
+    await pick('João Souza');
+    expect(linked()).toBe('João Souza');
+    send();
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(payload(upload)).toMatchObject({ contactId: 'souza', recipients: [{ contactId: 'souza' }] });
+  });
+
+  it('o contato sai com o destinatário removido ou desvinculado, e vale o do próximo', async () => {
+    const upload = uploads();
+    await compose('?copiar=e1', routes);
+    await pick('João Silva');
+    const soleSigner = () =>
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Sou o único signatário' }));
+    soleSigner();
+    expect(linked()).toBe('');
+    soleSigner();
+    expect(linked()).toBe('João Silva');
+
+    click('Adicionar destinatário');
+    await pick('João Souza', 1);
+    expect(linked()).toBe('João Silva');
+    click('Remover destinatário 1');
+    expect(linked()).toBe('João Souza');
+    click('Desvincular o contato');
+    expect(linked()).toBe('');
+    send();
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    expect(payload(upload)).toMatchObject({ contactId: null, recipients: [{ contactId: null }] });
+  });
+
+  it('o contato escolhido à mão fica, mesmo trocando o do destinatário', async () => {
+    await compose('?copiar=e1', routes);
+    await pick('João Silva');
+    await choose('Contato', 'João Silva');
+    await pick('João Souza');
+    expect(linked()).toBe('João Silva');
+  });
+
+  const silva = { id: 'silva', name: 'João Silva' };
+  it.each([
+    ['da ficha', '?contato=silva', {}],
+    ['da cópia', '?copiar=e1', { '/odsign/envelopes/e1': envelope({ contact: silva }) }],
+  ])('o contato %s fica, mesmo trocando o do destinatário', async (_, query, more) => {
+    await compose(query, { ...routes, ...more });
+    await pick('João Souza');
+    expect(linked()).toBe('João Silva');
+  });
+});
+
 describe('Configurar envelope › limite de arquivos', () => {
   it('diz quantos arquivos carregados ficaram de fora', async () => {
     await compose('');

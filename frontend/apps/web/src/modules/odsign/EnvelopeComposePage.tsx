@@ -308,7 +308,10 @@ export default function EnvelopeComposePage() {
   const [subject, setSubject] = useState('');
   const [subjectTouched, setSubjectTouched] = useState(false);
   const [message, setMessage] = useState('');
-  const [contact, setContact] = useState<AcOption | null>(null);
+  /** Contato do envelope: o escolhido (à mão, na ficha ou na cópia) ou, em `from`, o destinatário de onde ele vem. */
+  const [contactLink, setContactLink] = useState<{ chosen: AcOption | null; from?: string }>({
+    chosen: null,
+  });
   const [matter, setMatter] = useState<AcOption | null>(null);
   const [fields, setFields] = useState<FieldRow[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -383,7 +386,7 @@ export default function EnvelopeComposePage() {
           }),
         );
         setContactNames(names);
-        if (e.contact) setContact({ id: e.contact.id, label: e.contact.name });
+        if (e.contact) setContactLink({ chosen: { id: e.contact.id, label: e.contact.name } });
         if (e.matter) setMatter({ id: e.matter.id, label: e.matter.title });
         if (e.status === 'completed')
           setDocs([
@@ -413,7 +416,7 @@ export default function EnvelopeComposePage() {
       if (contactId) {
         const c = await api.get<ContactDetail>(`/contacts/${contactId}`);
         if (!alive) return;
-        setContact({ id: c.id, label: c.name });
+        setContactLink({ chosen: { id: c.id, label: c.name } });
         setContactNames((n) => ({ ...n, [c.id]: c.name }));
         setRecipients([
           newRecipient({
@@ -542,13 +545,23 @@ export default function EnvelopeComposePage() {
     });
   };
 
+  // O vínculo que veio de um destinatário acompanha a troca ou a retirada do contato dele. Sem contato nele, vale o do
+  // próximo, como no servidor.
+  const linkedBy = contactLink.from
+    ? (recipients.find((r) => r.key === contactLink.from && r.contactId) ??
+      recipients.find((r) => r.contactId))
+    : undefined;
+  const contact: AcOption | null = linkedBy?.contactId
+    ? { id: linkedBy.contactId, label: contactNames[linkedBy.contactId] }
+    : contactLink.chosen;
+
   const updateRecipient = (i: number, patch: Partial<RecipientDraft>, contactName?: string | null) => {
     touch();
     setRecipients((list) => list.map((r, j) => (j === i ? { ...r, ...patch } : r)));
     if (contactName && patch.contactId) {
       setContactNames((n) => ({ ...n, [patch.contactId!]: contactName }));
       // O primeiro contato escolhido também vincula o envelope (aba Assinaturas do contato).
-      if (!contact) setContact({ id: patch.contactId, label: contactName });
+      if (!contact) setContactLink({ chosen: null, from: recipients[i].key });
     }
     setErrors((current) =>
       Object.fromEntries(
@@ -952,7 +965,7 @@ export default function EnvelopeComposePage() {
                 value={contact}
                 onChange={(v) => {
                   touch();
-                  setContact(v);
+                  setContactLink({ chosen: v });
                 }}
                 load={suggest('contact')}
                 placeholder="Buscar contato"
