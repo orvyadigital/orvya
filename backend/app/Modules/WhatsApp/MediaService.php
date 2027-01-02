@@ -118,7 +118,7 @@ class MediaService
     public function response(string $messageId, bool $attachment): StreamedResponse
     {
         $m = $this->visible($messageId);
-        if (! $m->mediaKey) {
+        if (! $m->mediaKey || $m->revokedAt !== null) {
             throw Errors::notFound('Arquivo não encontrado.');
         }
 

@@ -12,6 +12,7 @@ use App\Models\WhatsAppMessage;
 use App\Models\WhatsAppTemplate;
 use App\Modules\Alerts\AlertsService;
 use App\Modules\WhatsApp\Qr\GroupPeople;
+use App\Modules\WhatsApp\Qr\QrGroups;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -152,7 +153,7 @@ class InboundService
             $missing = $missing || (! $target && $wamid !== '');
             // Em grupo, um administrador apaga também a mensagem dos outros.
             if ($target && ($target->direction === ($side === 'in' ? 'IN' : 'OUT') || ($type === 'revoke' && ($m['admin'] ?? false) === true)) && ($type === 'revoke' || self::newest('edit', $target, $at))) {
-                $target->update($type === 'revoke' ? ['revokedAt' => Carbon::now()] : [
+                self::rewrite($target, $type === 'revoke' ? ['revokedAt' => Carbon::now()] : [
                     'body' => mb_substr((string) ($m['edit']['message']['text']['body'] ?? $m['edit']['message']['image']['caption'] ?? $target->body), 0, 65536), 'editedAt' => Carbon::now(),
                 ]);
                 $this->access->changed($c, $target->conversationId);
@@ -176,6 +177,19 @@ class InboundService
         }
 
         return false;
+    }
+
+    /** Editada ou apagada, a mensagem mais recente muda também a prévia da conversa. @param array<string, mixed> $change */
+    private static function rewrite(WhatsAppMessage $m, array $change): void
+    {
+        Db::tx(static function () use ($m, $change) {
+            $conversation = WhatsAppConversation::query()->where('id', $m->conversationId)->lockForUpdate()->first();
+            $m->update($change);
+            $last = WhatsAppMessage::query()->where('conversationId', $m->conversationId)->where('type', '<>', QrGroups::NOTICE)->orderByDesc('sentAt')->orderByDesc('seq')->value('id');
+            if ($conversation && $last === $m->id) {
+                $conversation->update(['lastPreview' => self::preview($conversation, $m)]);
+            }
+        });
     }
 
     /** A mudança que esperou pela mensagem pode ser retomada depois de uma mais nova: a antiga não a desfaz. */
@@ -278,7 +292,12 @@ class InboundService
     public static function touch(WhatsAppConversation $conversation, WhatsAppMessage $m): array
     {
         return $conversation->lastMessageAt && $m->sentAt->lt($conversation->lastMessageAt) ? []
-            : ['lastMessageAt' => $m->sentAt, 'lastPreview' => MessageParser::preview($m->type, self::readable($conversation, $m)), 'lastDirection' => $m->direction];
+            : ['lastMessageAt' => $m->sentAt, 'lastPreview' => self::preview($conversation, $m), 'lastDirection' => $m->direction];
+    }
+
+    private static function preview(WhatsAppConversation $conversation, WhatsAppMessage $m): string
+    {
+        return $m->revokedAt !== null ? 'Mensagem apagada' : MessageParser::preview($m->type, self::readable($conversation, $m));
     }
 
     /** Texto com o nome de quem foi marcado, e não o número. */

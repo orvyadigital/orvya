@@ -242,9 +242,33 @@ class WhatsAppConversasTest extends TestCase
         $t = $this->office();
         $n = $this->number($t);
         $c = $this->conversation($n, body: 'Mandei errado');
-        $wamid = self::lastMessage($c)->wamid;
-        $this->deliver($n, 'messages', ['messages' => [['from' => '5511987654321', 'id' => 'wamid.'.self::uid(8), 'timestamp' => (string) time(), 'type' => 'revoke', 'revoke' => ['original_message_id' => $wamid]]]]);
+        $m = self::lastMessage($c);
+        $key = app(StorageService::class)->key($t['tenant']->id, 'whatsapp/'.$c->id, 'foto.jpg');
+        app(StorageService::class)->put($key, 'conteudo-da-foto', 'image/jpeg');
+        $m->update(['type' => 'image', 'mediaKey' => $key, 'mediaMime' => 'image/jpeg', 'mediaSize' => 16, 'mediaStatus' => 'READY']);
+        $t['client']->get("/whatsapp/messages/{$m->id}/media")->assertOk();
+        $this->deliver($n, 'messages', ['messages' => [['from' => '5511987654321', 'id' => 'wamid.'.self::uid(8), 'timestamp' => (string) time(), 'type' => 'revoke', 'revoke' => ['original_message_id' => $m->wamid]]]]);
         $t['client']->get("/whatsapp/conversations/{$c->id}/messages")->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.revoked', true)->assertJsonPath('items.0.body', null);
+        $t['client']->get("/whatsapp/messages/{$m->id}/media")->assertStatus(404);
+    }
+
+    public function test_previa_da_conversa_acompanha_a_ultima_mensagem_editada_ou_apagada(): void
+    {
+        $t = $this->office();
+        $n = $this->number($t);
+        $c = $this->conversation($n, body: 'Primeira');
+        $first = self::lastMessage($c)->wamid;
+        $this->conversation($n, body: 'A senha é X');
+        $last = self::lastMessage($c)->wamid;
+        $change = fn (string $type, string $wamid, array $extra = []) => $this->deliver($n, 'messages', ['messages' => [['from' => '5511987654321', 'id' => 'wamid.'.self::uid(8), 'timestamp' => (string) time(), 'type' => $type, $type => ['original_message_id' => $wamid] + $extra]]]);
+        $preview = static fn () => $t['client']->get('/whatsapp/conversations')->assertOk()->json('items.0.lastPreview');
+        $change('edit', $last, ['message' => ['type' => 'text', 'text' => ['body' => 'A senha é Y']]]);
+        $this->assertSame('A senha é Y', $preview());
+        // Apagar uma mensagem anterior não mexe na prévia.
+        $change('revoke', $first);
+        $this->assertSame('A senha é Y', $preview());
+        $change('revoke', $last);
+        $this->assertSame('Mensagem apagada', $preview());
     }
 
     public function test_mudanca_que_chega_antes_da_mensagem_espera_por_ela(): void
