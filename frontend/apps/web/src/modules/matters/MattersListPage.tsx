@@ -49,7 +49,7 @@ import {
   type MatterBulkAction,
   type MatterFilters,
 } from '@orvya/shared';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, reasonMessage } from '@/lib/api';
 import { addDaysIso, date, todayIso, plural } from '@/lib/format';
 import { suggest, useMembers } from '@/lib/lookups';
 import { usePerms } from '@/lib/auth';
@@ -337,14 +337,18 @@ export default function MattersListPage() {
     (st) => {
       const unsent = pendingBulkFailures.current;
       pendingBulkFailures.current = [];
-      const failedIds = [...unsent, ...(st.result?.errors.map((e) => e.id) ?? [])];
+      // O que a pessoa não vê mais (excluído ou restrito) sai da seleção: tentar de novo daria no mesmo.
+      const failedIds = [
+        ...unsent,
+        ...(st.result?.errors.filter((e) => e.code !== 'NOT_FOUND').map((e) => e.id) ?? []),
+      ];
       // Retomado depois de recarregar a página, não se sabe quais eram: ficam só os que falharam.
       const targets = bulkTargets.current;
       bulkTargets.current = null;
       if (st.state !== 'failed') setSelected(targets ? settleSelection(targets, failedIds) : failedIds);
       const messages = bulkMessages.current;
       if (!messages || st.state === 'failed') return;
-      if (!failedIds.length)
+      if (!unsent.length && !st.result?.failed)
         // Encerrar desliga o monitoramento, e ativar não o religa: quem ativa precisa saber.
         return bulkAction.current === 'ACTIVATE'
           ? {
@@ -363,7 +367,9 @@ export default function MattersListPage() {
         ...summary,
         description: [
           summary.description,
-          targets?.length === 1 ? '' : 'Os que falharam permanecem selecionados para tentar novamente.',
+          targets?.length === 1 || !failedIds.length
+            ? ''
+            : 'Os que falharam permanecem selecionados para tentar novamente.',
         ]
           .filter(Boolean)
           .join(' '),
@@ -403,6 +409,12 @@ export default function MattersListPage() {
           },
         );
         if (!result.results.length) {
+          // Recusado pelo servidor, tentar de novo daria no mesmo: vale o motivo, com a lista atualizada.
+          if (result.error instanceof ApiError && result.error.status < 500) {
+            toast.error(reasonMessage(result.error), { id: toastId });
+            void query.refetch();
+            return;
+          }
           toast.error(
             `Não foi possível enviar ${ids.length === 1 ? 'o processo' : `os ${ids.length} processos`}. Tente novamente.`,
             { id: toastId, retry: () => runBulk(action, ids, params) },

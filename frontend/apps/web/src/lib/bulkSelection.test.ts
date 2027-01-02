@@ -54,6 +54,7 @@ describe('seleção de todos os resultados', () => {
     expect(result.results.flat()).toEqual([...ids.slice(0, 100), ...ids.slice(200)]);
     expect(result.sizes).toEqual([100, 5]);
     expect(result.failed).toEqual(ids.slice(100, 200));
+    expect(result.error).toEqual(new Error('offline'));
     expect(progress.mock.calls).toEqual([
       [100, 205],
       [200, 205],

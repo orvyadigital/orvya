@@ -10,7 +10,8 @@ export interface JobStatus {
     total: number;
     done: number;
     failed: number;
-    errors: { id: string; title?: string; message: string }[];
+    /** Com `code`, a mensagem é o motivo escrito para a pessoa. */
+    errors: { id: string; title?: string; code?: string; message: string }[];
   } | null;
   failedReason: string | null;
 }
@@ -267,11 +268,14 @@ export const jobToastId = (key: string) => `job:${key}`;
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Itens que falharam, pelo título (as mensagens internas de cada item não vão para o aviso). */
-function failedTitles(status: JobStatus): string | undefined {
-  const titles = (status.result?.errors ?? []).map((e) => e.title).filter((t): t is string => !!t);
-  if (!titles.length) return undefined;
-  return `Não processados: ${titles.slice(0, 3).join(', ')}${titles.length > 3 ? ` e mais ${titles.length - 3}` : ''}.`;
+/** Itens que falharam, pelo título, e os motivos (as mensagens internas de cada item não vão para o aviso). */
+function failedItems(status: JobStatus): string | undefined {
+  const errors = status.result?.errors ?? [];
+  const titles = errors.map((e) => e.title).filter((t): t is string => !!t);
+  const reasons = new Set(errors.filter((e) => e.code).map((e) => e.message.replace(/\.?$/, '.')));
+  const names = titles.slice(0, 3).join(', ');
+  const more = titles.length > 3 ? ` e mais ${titles.length - 3}` : '';
+  return [names && `Não processados: ${names}${more}.`, ...reasons].filter(Boolean).join(' ') || undefined;
 }
 
 /** Texto do aviso em andamento, com o progresso real informado pelo servidor (nunca estimado). */
@@ -310,13 +314,13 @@ export function jobSummary(job: Pick<JobMessages, 'done'>, status: JobStatus): T
     return {
       tone: 'error',
       message: `Nenhum item foi processado: ${r.failed} de ${r.total} falharam.`,
-      description: failedTitles(status),
+      description: failedItems(status),
     };
   if (r && r.failed > 0)
     return {
       tone: 'warning',
       message: `${r.done} de ${r.total} ${many}. ${r.failed} não ${r.failed === 1 ? 'pôde ser processado' : 'puderam ser processados'}.`,
-      description: failedTitles(status),
+      description: failedItems(status),
     };
   if (r) return { tone: 'success', message: `${r.done} ${r.done === 1 ? one : many} com sucesso.` };
   return { tone: 'success', message: `${capitalize(many)} com sucesso.` };

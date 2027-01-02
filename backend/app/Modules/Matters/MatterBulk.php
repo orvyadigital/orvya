@@ -42,8 +42,8 @@ class MatterBulk
     private function validateBulk(array $b): array
     {
         $ids = array_values(array_unique($b['ids']));
-        $visible = Matter::query()->whereIn('id', $ids)->whereNull('deletedAt')->where($this->access->visibilityWhere())->count();
-        if ($visible !== count($ids)) {
+        // Basta um à vista: o que outra pessoa excluiu ou restringiu com a seleção aberta falha sozinho, item a item.
+        if (! Matter::query()->whereIn('id', $ids)->whereNull('deletedAt')->where($this->access->visibilityWhere())->exists()) {
             throw Errors::notFound('Processo não encontrado.');
         }
         if ($b['action'] === 'CHANGE_CLIENT' && ! Contact::query()->where('id', $b['params']['clientId'])->whereNull('deletedAt')->exists()) {
@@ -154,12 +154,15 @@ class MatterBulk
                 $this->applyBulk($data['action'], $id, $data['params']);
                 $done++;
             } catch (Throwable $e) {
-                // Só o erro de regra foi escrito para a pessoa; o inesperado vai para o registro.
+                // Só o erro de regra (com `code`) foi escrito para a pessoa; o inesperado vai para o registro.
                 if (! $e instanceof AppError) {
                     report($e);
                 }
-                $title = Matter::query()->where('id', $id)->value('title');
-                $errors[] = ['id' => $id] + ($title !== null ? ['title' => $title] : []) + ['message' => $e instanceof AppError ? $e->getMessage() : Errors::GENERIC_ERROR_MESSAGE];
+                // O título só de quem a pessoa vê: o processo pode ter ficado restrito depois de selecionado.
+                $title = Matter::query()->where('id', $id)->where($this->access->visibilityWhere())->value('title');
+                $errors[] = ['id' => $id] + ($title !== null ? ['title' => $title] : []) + ($e instanceof AppError
+                    ? ['code' => $e->errorCode, 'message' => (string) ($e->details['fieldErrors'][0]['message'] ?? $e->getMessage())]
+                    : ['message' => Errors::GENERIC_ERROR_MESSAGE]);
             }
             try {
                 $job?->updateProgress((int) floor((($i + 1) / $total) * 100 + 0.5));

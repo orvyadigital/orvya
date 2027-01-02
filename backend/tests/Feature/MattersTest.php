@@ -554,6 +554,22 @@ class MattersTest extends TestCase
         $this->assertSame('ACTIVE', $c->get("/matters/$id")->json('status'));
     }
 
+    public function test_lote_segue_sem_o_processo_excluido_ou_restrito_e_diz_o_motivo(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $lawyer = $this->addMember($t['tenant']->id, 'AUTONOMOUS_LAWYER');
+        $case = static fn (array $extra = []) => Matter::admin()->create($extra + ['tenantId' => $t['tenant']->id, 'type' => 'CASE', 'title' => 'Caso '.self::uid(), 'responsibleId' => $lawyer['user']->id, 'createdById' => $t['user']->id]);
+        [$ok, $gone, $hidden] = [$case(), $case(['deletedAt' => Carbon::now()]), $case(['responsibleId' => $t['user']->id, 'visibility' => 'PRIVATE'])];
+        $jobs = $this->app->make(JobsService::class);
+        $jobId = $lawyer['client']->post('/matters/bulk', ['action' => 'CLOSE', 'ids' => [$gone->id, $hidden->id, $ok->id]])->assertStatus(202)->json('jobId');
+        $out = $jobs->runNow('matters.bulk', $jobs->find($jobId)['data']);
+        $jobs->forget($jobId);
+        $this->assertSame([3, 1, 2], [$out['total'], $out['done'], $out['failed']]);
+        $this->assertSame('CLOSED', $ok->fresh()->status);
+        $reason = ['code' => 'NOT_FOUND', 'message' => 'Processo não encontrado.'];
+        $this->assertSame([['id' => $gone->id, 'title' => $gone->title] + $reason, ['id' => $hidden->id] + $reason], $out['errors']);
+    }
+
     public function test_lote_nao_devolve_o_texto_interno_de_uma_falha_inesperada(): void
     {
         $this->partialMock(MatterWrites::class, static fn ($m) => $m->shouldReceive('setImportant')->andThrow(new RuntimeException('SQLSTATE[40P01]: deadlock detected')));

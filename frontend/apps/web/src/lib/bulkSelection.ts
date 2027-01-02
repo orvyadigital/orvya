@@ -41,7 +41,8 @@ export type BulkProgress = (done: number, total: number) => void;
 
 /**
  * Mantém os limites de cada endpoint e registra falhas sem perder os lotes seguintes. `sizes[i]` é a
- * quantidade de itens do lote que gerou `results[i]`; `onProgress` informa os itens já enviados.
+ * quantidade de itens do lote que gerou `results[i]`; `onProgress` informa os itens já enviados; `error` é a
+ * primeira falha, para a tela dizer o motivo.
  */
 export async function runIdBatches<T>(
   ids: string[],
@@ -52,17 +53,19 @@ export async function runIdBatches<T>(
   const results: T[] = [];
   const sizes: number[] = [];
   const failed: string[] = [];
+  let error: unknown;
   for (let offset = 0; offset < ids.length; offset += size) {
     const batch = ids.slice(offset, offset + size);
     try {
       results.push(await run(batch));
       sizes.push(batch.length);
-    } catch {
+    } catch (e) {
+      error ??= e;
       failed.push(...batch);
     }
     onProgress?.(Math.min(ids.length, offset + size), ids.length);
   }
-  return { results, sizes, failed };
+  return { results, sizes, failed, error };
 }
 
 /** Executa as ações individuais com concorrência limitada e mantém o resultado de cada item. */

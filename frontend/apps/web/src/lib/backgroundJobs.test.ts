@@ -164,6 +164,12 @@ it('resume sucesso, sucesso parcial e falha sem expor o motivo técnico', () => 
   });
   expect(String(partial.description)).toContain('Processo 0');
   expect(String(partial.description)).not.toContain('P2025');
+  // A recusa com motivo escrito para a pessoa aparece uma vez só.
+  const refused = { code: 'NOT_FOUND', message: 'Processo não encontrado.' };
+  const errors = [{ id: 'a', title: 'Ana x Beto', ...refused }, { id: 'b', ...refused }];
+  expect(
+    jobSummary(closing, { ...status('completed'), result: { total: 3, done: 1, failed: 2, errors } }).description,
+  ).toBe('Não processados: Ana x Beto. Processo não encontrado.');
   const failed = jobSummary(closing, {
     ...status('failed'),
     result: null,
