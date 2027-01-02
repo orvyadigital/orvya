@@ -700,6 +700,15 @@ class CaptainChatTest extends TestCase
         $this->assertStringContainsString('[De «longo.txt», só vieram os primeiros 30.000 dos 30.001 caracteres. Diga na resposta que leu só o começo', $long);
     }
 
+    public function test_arquivo_de_texto_feito_no_windows_vai_com_os_acentos(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $csv = mb_convert_encoding('Audiência;às 14h – sala 2', 'Windows-1252', 'UTF-8');
+        self::events($t['client']->form('/captain/chat/messages', ['content' => 'Resuma'], [['files[]', 'agenda.csv', 'text/csv', $csv]]));
+        $this->assertStringContainsString('Audiência;às 14h – sala 2', end($this->llm->calls[0]['messages'])['content']);
+    }
+
     public function test_o_anexo_da_pergunta_segue_com_a_resposta_a_cada_confirmacao(): void
     {
         $this->enable();

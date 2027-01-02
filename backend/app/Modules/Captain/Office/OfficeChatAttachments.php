@@ -5,6 +5,7 @@ namespace App\Modules\Captain\Office;
 use App\Core\Errors\Errors;
 use App\Core\Services\StorageService;
 use App\Core\Support\Crypto;
+use App\Modules\Captain\Knowledge\DocumentSource;
 use Throwable;
 
 /**
@@ -75,6 +76,10 @@ final class OfficeChatAttachments
             $max = in_array($mime, self::IMAGE_TYPES, true) ? self::MAX_IMAGE : ($mime === self::PDF_TYPE ? self::MAX_PDF : self::MAX_TEXT);
             if ($size > $max) {
                 throw Errors::field('attachments', "«{$name}» passa de ".intdiv($max, 1024 * 1024).' MB.');
+            }
+            // O TXT e o CSV feitos no Windows entram com os acentos, como na base de conhecimento.
+            if (in_array($mime, self::TEXT_TYPES, true)) {
+                $bytes = DocumentSource::utf8($bytes);
             }
             // O conteúdo precisa ser o que o tipo diz: o modelo recusa uma imagem que não é imagem.
             if (! self::matches($mime, $bytes)) {
@@ -206,8 +211,8 @@ final class OfficeChatAttachments
         return match (true) {
             in_array($mime, self::IMAGE_TYPES, true) => self::imageType($bytes) === $mime,
             $mime === self::PDF_TYPE => str_starts_with($bytes, '%PDF-'),
-            // Texto: UTF-8 válido e sem bytes nulos (um binário renomeado para .txt fica de fora).
-            default => ! str_contains($bytes, "\0") && mb_check_encoding($bytes, 'UTF-8'),
+            // Texto, já em UTF-8: um binário renomeado para .txt tem bytes nulos e fica de fora.
+            default => ! str_contains($bytes, "\0"),
         };
     }
 
