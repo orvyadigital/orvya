@@ -1003,9 +1003,14 @@ function RmaSimulator() {
     setLoading(true);
     try {
       const range = { competenciaInicial: dib.slice(0, 7), competenciaFinal: until };
+      // O piso e o teto do mês da DIB podem ter começado antes dele, no reajuste anterior.
+      const since = `${Number(dib.slice(0, 4)) - 1}-01`;
       const [readjustments, limits] = await Promise.all([
         api.get<{ items: ReadjustmentRow[] }>('/rgps/tables/reajuste', range),
-        api.get<{ items: LimitRow[] }>('/rgps/tables/limites', range),
+        api.get<{ items: LimitRow[] }>('/rgps/tables/limites', {
+          ...range,
+          competenciaInicial: since < '1994-07' ? '1994-07' : since,
+        }),
       ]);
       setResult(projectRma({ dib, rmi, until, floor, ceiling }, readjustments.items, limits.items));
     } catch (e) {
