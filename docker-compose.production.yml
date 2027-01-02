@@ -75,5 +75,7 @@ services:
     logging: *bounded-logging
   reviewer:
     container_name: orvya-prod-reviewer
+    logging: *bounded-logging
   embeddings:
     container_name: orvya-prod-embeddings
+    logging: *bounded-logging

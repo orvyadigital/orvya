@@ -6,8 +6,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * O navegador dos tribunais abre páginas de fora com a sandbox do Chromium desligada, e quem o contém é o contêiner: uma
- * rede sem o banco, o Redis e o PHP, e nenhum privilégio. Precisa do repositório inteiro (contêiner de verificações e CI);
- * só com `backend/`, é pulado.
+ * rede sem o banco, o Redis e o PHP, e nenhum privilégio. Na produção, o registro de cada serviço tem limite de tamanho.
+ * Precisa do repositório inteiro (contêiner de verificações e CI); só com `backend/`, é pulado.
  */
 class ComposeTest extends TestCase
 {
@@ -67,6 +67,16 @@ class ComposeTest extends TestCase
         $browser = self::section('services', 'networks')['court-browser'];
         foreach (['cap_drop: [ALL]', 'security_opt: ["no-new-privileges:true"]', 'read_only: true'] as $line) {
             $this->assertStringContainsString("    $line\n", $browser);
+        }
+    }
+
+    public function test_na_producao_o_registro_de_cada_servico_tem_limite(): void
+    {
+        $production = self::read('docker-compose.production.yml');
+        foreach (self::section('services', 'networks') as $name => $service) {
+            if (! str_contains($service, "    profiles: [checks]\n")) {
+                $this->assertMatchesRegularExpression("/^  $name:\n(?:    .*\n)*    logging: \*bounded-logging$/m", $production, $name);
+            }
         }
     }
 }
