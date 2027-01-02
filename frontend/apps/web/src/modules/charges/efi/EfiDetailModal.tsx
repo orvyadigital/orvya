@@ -124,13 +124,23 @@ function Summary({ items, value }: { items: [string, ReactNode][]; value: string
     </div>
   );
 }
-function Customer({ c, type, createdAt }: { c: ProviderCustomer; type: string; createdAt: string | null }) {
+function Customer({
+  c,
+  type,
+  createdAt,
+  source,
+}: {
+  c: ProviderCustomer;
+  type: string;
+  createdAt: string | null;
+  source: ChargeRow['source'];
+}) {
   return (
     <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
       <Section title="Dados da cobrança">
         <Info label="Tipo">{type}</Info>
         <Info label="Emitido em">{efiDateTime(createdAt).split(' - ')[0]}</Info>
-        <Info label="Criado via">Orvya</Info>
+        <Info label="Criado via">{source === 'PROVIDER' ? 'Efí' : 'Orvya'}</Info>
       </Section>
       <Section title="Dados do cliente">
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
@@ -638,7 +648,7 @@ export function EfiDetailModal({
           value={c.value}
         />
         <DetailActions label="Ações do carnê" items={commands} />
-        <Customer c={c.customer} type="Carnê" createdAt={c.createdAt} />
+        <Customer c={c.customer} type="Carnê" createdAt={c.createdAt} source={c.parcels[0]?.source} />
         <Section title="Parcelas">
           <Table
             caption="Parcelas"
@@ -713,7 +723,7 @@ export function EfiDetailModal({
           label={parcel ? 'Ações da parcela' : 'Ações da cobrança'}
           items={actions.items(r, d.links, d.customer, { parcel })}
         />
-        <Customer c={d.customer} type={typeLabel(r)} createdAt={d.createdAt} />
+        <Customer c={d.customer} type={typeLabel(r)} createdAt={d.createdAt} source={r.source} />
         <History rows={d.history} />
         <Items rows={d.items} total={(total || Number(r.value)).toFixed(2)} />
         <Notes saving={noteM.isPending} onSave={(t) => noteM.mutateAsync(t)} />

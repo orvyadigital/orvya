@@ -3,7 +3,15 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { closeDocumentViewer, getCurrentDocument } from '@/components/document-viewer/viewerStore';
 import { api } from '@/lib/api';
 import type { ChargeRow } from './api';
-import { carnetRow, chargeRow, chargesPage, mockCharges, openList } from './chargesTestKit';
+import {
+  carnetRow,
+  chargeRow,
+  chargesPage,
+  mockCharges,
+  openList,
+  openWithProviders,
+} from './chargesTestKit';
+import { EfiDetailModal, type EfiView } from './efi/EfiDetailModal';
 
 const perms = vi.hoisted(() => ({ readOnly: false }));
 vi.mock('@/lib/auth', async (original) => ({
@@ -36,6 +44,35 @@ async function bulk(action: string) {
   fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar todos desta página' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Mais' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: action }));
+}
+
+const EFI_VIEWS: EfiView[] = [
+  { type: 'charge', id: 'b1' },
+  { type: 'carnet', id: '7' },
+];
+/** Janela da Efí com uma cobrança avulsa ou com um carnê de uma parcela. */
+function openDetail(view: EfiView, source: ChargeRow['source'] = 'ORVYA') {
+  const charge = chargeRow('b1', { source });
+  const links = { view: null, pdf: null };
+  const customer = { name: 'Maria', document: null, email: null, phone: null, address: null };
+  const carnet = { id: '7', status: 'UP_TO_DATE', statusLabel: 'Em dia', value: '150.00', parcelsCount: 1 };
+  mockCharges(
+    'EFI',
+    () => chargesPage([]),
+    () => ({
+      ...(view.type === 'carnet'
+        ? { ...carnet, parcels: [{ ...charge, links, canceled: false }] }
+        : { charge, carnet: null }),
+      customer,
+      links,
+      history: [],
+      items: [],
+      createdAt: null,
+    }),
+  );
+  openWithProviders(
+    <EfiDetailModal accountId="acc" initial={view} onClose={vi.fn()} onReplicate={vi.fn()} />,
+  );
 }
 
 afterEach(() => {
@@ -268,6 +305,19 @@ it('02-2-25: em somente leitura o menu da Efí fica só com a consulta e o compa
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
+});
+
+it('o detalhe da Efí diz por onde a cobrança e o carnê foram criados', async () => {
+  for (const view of EFI_VIEWS)
+    for (const [source, label] of [
+      ['ORVYA', 'Orvya'],
+      ['PROVIDER', 'Efí'],
+    ] as const) {
+      openDetail(view, source);
+      const info = (await screen.findByText('Criado via')).parentElement!;
+      expect(info.textContent, `${view.type} ${source}`).toBe(`Criado via${label}`);
+      cleanup();
+    }
 });
 
 it('02-2-25: em somente leitura não oferece sincronizar com a Efí, que seria recusado', async () => {
