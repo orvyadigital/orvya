@@ -136,10 +136,13 @@ async function launchBrowser(): Promise<Cdp> {
 
 function ensureBrowser(): Promise<Cdp> {
   if (cdp) return Promise.resolve(cdp);
-  starting ??= launchBrowser().finally(() => {
-    starting = null;
+  if (starting) return starting;
+  const launch = launchBrowser().finally(() => {
+    // Se o Chromium caiu no meio desta abertura, outra já pode estar em curso, e ela continua valendo.
+    if (starting === launch) starting = null;
   });
-  return starting;
+  starting = launch;
+  return launch;
 }
 
 type Session = {
