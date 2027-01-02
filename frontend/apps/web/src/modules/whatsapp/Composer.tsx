@@ -34,6 +34,7 @@ import { AssistantLogo } from '@/modules/captain/brand';
 import type { ConversationDetail, Message, QuickReply } from './api';
 import { AttachedFiles, type AttachedFile } from './AttachedFiles';
 import { AudioPlayer } from './AudioPlayer';
+import { namePasted } from './pasted';
 import { getDraft, getDraftFiles, setDraft, setDraftFiles, watchDraft } from './drafts';
 import { EmojiPicker } from './EmojiPicker';
 import { FormatBar, styleOfKey } from './FormatBar';
@@ -611,7 +612,7 @@ function Box({
               onPaste={(data) => {
                 const pasted = pastedFiles(data);
                 if (!pasted.length) return fromHtml(data.getData('text/html')) ?? undefined;
-                attachments.add(pasted);
+                attachments.add(pasted.map(namePasted));
                 return true;
               }}
             />

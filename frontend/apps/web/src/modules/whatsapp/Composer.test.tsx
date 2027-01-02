@@ -233,6 +233,19 @@ it('um arquivo só leva o texto da caixa como legenda', async () => {
   await waitFor(() => expect(value()).toBe(''));
 });
 
+it('a imagem copiada da tela ganha um nome; o arquivo copiado de uma pasta mantém o dele', async () => {
+  withUrls();
+  const { box } = await setup();
+  const paste = (file: File) =>
+    fireEvent.paste(box, { clipboardData: { files: [file], items: [], getData: () => '' } });
+  paste(PNG('image.png'));
+  expect(
+    await screen.findByRole('button', { name: 'Tirar Imagem da área de transferência.png' }),
+  ).toBeTruthy();
+  paste(PNG('frente.png'));
+  expect(await screen.findByRole('button', { name: 'Tirar frente.png' })).toBeTruthy();
+});
+
 it('com mais de um arquivo, o texto sai antes, numa mensagem só dele', async () => {
   withUrls();
   const upload = uploads();

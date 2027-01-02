@@ -1247,9 +1247,10 @@ a.wa-file:hover {
   background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
   color: color-mix(in srgb, var(--foreground) 75%, transparent);
 }
+/* Medida fixa: em porcentagem, a linha da grade crescia com a foto em pé. O corte mantém a proporção. */
 .wa-files-icon > img {
-  width: 100%;
-  height: 100%;
+  width: 36px;
+  height: 36px;
   border-radius: inherit;
   object-fit: cover;
 }
