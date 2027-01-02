@@ -83,9 +83,12 @@ const maxVersion = (versions) =>
 
 /**
  * Próximo envio: a versão pedida, se for maior que tudo o que já foi enviado ou publicado; senão, a maior já enviada
- * com o último número somado de um. O build é sempre maior que o maior já enviado em qualquer versão.
+ * com o último número somado de um. O build é sempre maior que o maior já enviado em qualquer versão. Pedida em outro
+ * formato, recusa aqui: a loja só recusaria no envio, depois da montagem inteira.
  */
 export function nextRelease({ versions, builds, wanted }) {
+  if (wanted && !/^\d+\.\d+\.\d+$/.test(wanted))
+    throw new Error(`Versão inválida: ${wanted}. Use três números, como 2.0.0.`);
   const highest = maxVersion(versions.filter((v) => /^\d+(\.\d+){0,2}$/.test(v)));
   const bumped = highest.split('.').map(Number);
   while (bumped.length < 3) bumped.push(0);

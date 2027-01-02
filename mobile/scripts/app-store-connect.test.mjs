@@ -31,6 +31,11 @@ test('sobe a versão quando a pedida já existe, e o build nunca volta', () => {
   assert.equal(nextRelease({ versions: [], builds: [], wanted: '' }).build, '1');
 });
 
+test('recusa a versão pedida em outro formato antes de montar o app', () => {
+  for (const wanted of ['v2.0.16', '2.0.16-beta', '2.0', '2.0.16 '])
+    assert.throws(() => nextRelease({ versions: ['2.0.15'], builds: ['38'], wanted }), /Versão inválida/);
+});
+
 test('o envio à loja usa a versão em edição, ou cria outra quando todas já saíram', () => {
   const live = { id: '1', version: '1.0.14', state: 'READY_FOR_SALE' };
   const draft = { id: '2', version: '2.0.0', state: 'PREPARE_FOR_SUBMISSION' };

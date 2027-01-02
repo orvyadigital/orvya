@@ -164,7 +164,6 @@ async function situacao() {
 }
 
 async function proxima(wanted) {
-  if (wanted && !/^\d+\.\d+\.\d+$/.test(wanted)) throw new Error(`Versão inválida: ${wanted}`);
   const used = usedReleases(await withEdit(loadStore));
   const { version, build, highestVersion } = nextRelease({ ...used, wanted });
   if (wanted && version !== wanted)
