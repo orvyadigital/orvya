@@ -40,16 +40,32 @@ export default function DocxTemplateEditor({
 
   const [title, setTitle] = useState(template?.title ?? '');
   const [fileName, setFileName] = useState(template?.fileName || template?.title || '');
-  const [file, setFile] = useState<File | null>(null);
-  const [variables, setVariables] = useState<TemplateCustomVariable[]>(template?.customVariables ?? []);
+  const saved = template?.customVariables ?? [];
+  /** Arquivo novo já conferido e as variáveis próprias dele; sem ele, valem as do arquivo guardado no modelo. */
+  const [upload, setUpload] = useState<{ file: File; custom: string[] } | null>(null);
+  const file = upload?.file ?? null;
+  /** Título de cada variável: trocar ou retirar o arquivo não apaga o que já foi digitado. */
+  const [labels, setLabels] = useState(() => new Map(saved.map((v) => [v.name, v.label])));
+  const variables: TemplateCustomVariable[] = (upload?.custom ?? saved.map((v) => v.name)).map((name) => ({
+    name,
+    label: labels.get(name) ?? '',
+  }));
   const [inspecting, setInspecting] = useState(false);
   const [fileError, setFileError] = useState('');
   const inspection = useRef(0);
   const { errors, validate, apiError } = useFormErrors();
+  /** Recusado o arquivo novo, um modelo já gravado segue com o dele, e o resto pode ser salvo. */
+  const keepsCurrent = !!template?.storageKey && !file;
+  const refuse = (reason: string) =>
+    setFileError(
+      template?.storageKey
+        ? `${reason.replace(/\.?$/, '.')} O modelo continua com o arquivo atual.`
+        : reason,
+    );
   const choose = async (next: File | null) => {
     if (save.isPending) return;
     const ticket = ++inspection.current;
-    setFile(null);
+    setUpload(null);
     setFileError('');
     if (!next) {
       setInspecting(false);
@@ -57,7 +73,7 @@ export default function DocxTemplateEditor({
     }
     if (!/\.docx$/i.test(next.name) || next.size > 10 * 1024 * 1024) {
       setInspecting(false);
-      setFileError('Selecione um arquivo .docx de até 10 MB.');
+      refuse('Selecione um arquivo .docx de até 10 MB.');
       return;
     }
     setInspecting(true);
@@ -66,17 +82,16 @@ export default function DocxTemplateEditor({
       body.append('file', next);
       const result = await api.upload<{ custom: string[] }>('/document-templates/validate', body);
       if (ticket !== inspection.current) return;
-      setFile(next);
-      setVariables(
-        result.custom.map((name) => ({ name, label: variables.find((v) => v.name === name)?.label ?? '' })),
-      );
-      if (!title) setTitle(next.name.replace(/\.docx$/i, ''));
-      if (!fileName) setFileName(next.name.replace(/\.docx$/i, ''));
+      setUpload({ file: next, custom: result.custom });
+      // O que a pessoa digitou durante a conferência continua.
+      const name = next.name.replace(/\.docx$/i, '');
+      setTitle((current) => current || name);
+      setFileName((current) => current || name);
     } catch (e) {
       // O motivo vem no campo `file` (arquivo que não é .docx, variáveis demais…); "Revise os campos indicados" sozinho não diz qual é.
       if (ticket === inspection.current) {
         const reason = e instanceof ApiError ? e.fieldErrors.file : undefined;
-        setFileError(reason ?? errorMessage(e));
+        refuse(reason ?? errorMessage(e));
         if (reason) toast.error(reason);
         else apiError(e);
       }
@@ -135,7 +150,7 @@ export default function DocxTemplateEditor({
           confirmLabel="Salvar"
           onConfirm={() => save.mutate()}
           loading={save.isPending}
-          disabled={inspecting || !!fileError}
+          disabled={inspecting || (!!fileError && !keepsCurrent)}
         />
       }
     >
@@ -203,11 +218,7 @@ export default function DocxTemplateEditor({
                       id={`tpl-custom-${i}`}
                       value={v.label}
                       maxLength={80}
-                      onChange={(e) =>
-                        setVariables((current) =>
-                          current.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)),
-                        )
-                      }
+                      onChange={(e) => setLabels((current) => new Map(current).set(v.name, e.target.value))}
                     />
                   </Field>
                 ))}
