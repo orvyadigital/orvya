@@ -269,6 +269,11 @@ describe('número no ícone', () => {
       { current: 6, previous: 3, unread: 4, offices: 2 },
       6,
     ],
+    [
+      'com as dos outros escritórios, a soma é exata',
+      { current: 9, previous: undefined, unread: 3, offices: 2, others: 1 },
+      4,
+    ],
   ])('%s', (_, input, expected) => {
     expect(nextBadge(input)).toBe(expected);
   });

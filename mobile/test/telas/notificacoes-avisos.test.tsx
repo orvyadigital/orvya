@@ -486,4 +486,13 @@ describe('número no ícone', () => {
     await fireEvent.press(screen.getAllByLabelText('Marcar como lida', { includeHiddenElements: true })[0]);
     await waitFor(() => expect(phone.badge).toBe(6));
   });
+
+  scenario('o que foi lido no computador sai do iPhone ao abrir o app', async () => {
+    Object.assign(phone, { badge: 7, delivered: ['a-prazo'] });
+    await open('/agenda', {
+      me: TWO_OFFICES,
+      answers: { 'GET /alerts/counts': { unread: 0, important: 0, byCategory: {}, otherOffices: 0 } },
+    });
+    await waitFor(() => expect(phone).toMatchObject({ badge: 0, delivered: [] }));
+  });
 });

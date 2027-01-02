@@ -266,10 +266,11 @@ class PushService
             ->orderBy('createdAt')->orderBy('id')->get(['id', 'token', 'environment', 'platform', 'sessionId']);
     }
 
-    /** Não lidas somando os escritórios em que a pessoa tem vínculo ativo: o número do ícone do app. */
-    private function unreadCount(string $userId): int
+    /** Não lidas somando os escritórios em que a pessoa tem vínculo ativo, menos `$except`: o número do ícone do app. */
+    public function unreadCount(string $userId, ?string $except = null): int
     {
         $tenants = Membership::admin()->where('userId', $userId)->where('status', 'ACTIVE')->where('isCustomerPortal', false)
+            ->when($except, static fn ($q) => $q->where('tenantId', '!=', $except))
             ->whereHas('tenant', static fn ($t) => $t->whereNull('deletedAt'))->pluck('tenantId')->all();
 
         return $tenants === [] ? 0 : Alert::admin()->where('userId', $userId)->whereIn('tenantId', $tenants)->whereNull('readAt')->count();

@@ -47,22 +47,26 @@ export function planTap(target: PushTarget, me: Me, owner: string | undefined): 
 }
 
 /**
- * Número do ícone. O servidor manda a soma de todos os escritórios em cada aviso; o app só conhece as não lidas do que
- * está aberto. Com um escritório, os dois números são o mesmo; com mais de um, desconta o que foi lido aqui.
+ * Número do ícone: as não lidas do escritório aberto e as dos outros, que o servidor conta. Um servidor anterior só manda a
+ * soma em cada aviso: com ele, o app desconta dela o que foi lido aqui.
  */
 export function nextBadge({
   current,
   previous,
   unread,
   offices,
+  others,
 }: {
   current: number;
   /** Não lidas deste escritório na conferência anterior. */
   previous: number | undefined;
   unread: number;
   offices: number;
+  /** Não lidas dos outros escritórios, quando o servidor conta. */
+  others?: number;
 }): number {
   if (offices <= 1) return unread;
+  if (others !== undefined) return unread + others;
   const read = previous === undefined ? 0 : Math.max(0, previous - unread);
   return Math.max(unread, current - read);
 }

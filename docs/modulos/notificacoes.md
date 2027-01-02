@@ -10,6 +10,8 @@ Gaveta de 478 px à direita, com as abas Não lidas, Todas e Lixeira. O filtro "
 
 Cada processo tem um aviso só, que guarda todos os andamentos já avisados, e cada audiência reconhecida tem o dela. O andamento novo devolve o aviso do processo às não lidas, e o título conta só os que a pessoa ainda não leu. Essa conta fica gravada no próprio título (`MovementNotifications::title` e `announced`), de onde o push também a lê.
 
+O número no ícone do iPhone soma os escritórios da pessoa. Ele vai em cada push e, com o aplicativo aberto, vem de `GET /alerts/counts`: `unread`, do escritório aberto, mais `otherOffices`.
+
 No celular, a notificação do andamento diz só de que processo ele é: o teor ficaria na tela bloqueada. Ao iPhone, o texto vai pronto do servidor (`PushService::payload`); no Android, o aplicativo o monta com `GET /alerts/{id}`, que traz o vínculo como a lista.
 
 ## Lixeira

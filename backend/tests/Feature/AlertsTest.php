@@ -12,11 +12,14 @@ use App\Models\Alert;
 use App\Models\Bill;
 use App\Models\Contact;
 use App\Models\LawsuitMonitor;
+use App\Models\Membership;
 use App\Models\OutboundMessage;
+use App\Models\Session;
 use App\Models\User;
 use App\Models\UserPreference;
 use App\Modules\Alerts\AlertContextService;
 use App\Modules\Alerts\AlertsService;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class AlertsTest extends TestCase
@@ -64,6 +67,23 @@ class AlertsTest extends TestCase
         $this->assertSame(3, $c->get('/alerts/counts')->json('unread'));
         $this->assertSame(2, $c->post('/alerts/read-all', ['important' => true])->json('updated'));
         $this->assertSame(1, $c->get('/alerts/counts')->json('unread'));
+    }
+
+    public function test_contagem_traz_as_nao_lidas_dos_outros_escritorios_da_pessoa(): void
+    {
+        ['client' => $c, 'user' => $user, 'tenant' => $tenant] = $this->createTenantWithOwner();
+        ['tenant' => $second] = $this->createTenantWithOwner();
+        foreach ([[$tenant->id, null], [$second->id, null], [$second->id, null], [$second->id, Carbon::now()]] as [$tenantId, $readAt]) {
+            Alert::admin()->create(['tenantId' => $tenantId, 'userId' => $user->id, 'category' => 'OTHER', 'title' => 'Aviso', 'readAt' => $readAt]);
+        }
+        $counts = static fn () => $c->get('/alerts/counts')->assertOk()->json();
+        // Sem vínculo com o outro escritório, os avisos de lá não contam.
+        $this->assertSame([1, 0], [$counts()['unread'], $counts()['otherOffices']]);
+        Membership::admin()->create(['tenantId' => $second->id, 'userId' => $user->id, 'profile' => 'COLLABORATOR', 'status' => 'ACTIVE', 'acceptedAt' => Carbon::now()]);
+        $this->assertSame([1, 2], [$counts()['unread'], $counts()['otherOffices']]);
+        Session::admin()->where('userId', $user->id)->update(['impersonatedBy' => $this->createSuperAdmin()['user']->id, 'impersonationMode' => 'READ_ONLY', 'impersonationReason' => 'Chamado',
+            'impersonationEndsAt' => Carbon::now()->addHour()]);
+        $this->assertSame([1, 0], [$counts()['unread'], $counts()['otherOffices']]);
     }
 
     public function test_marcar_como_lido_e_nao_lido_respeita_a_versao_vista(): void

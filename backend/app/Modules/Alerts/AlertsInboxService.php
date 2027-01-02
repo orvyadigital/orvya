@@ -28,6 +28,7 @@ class AlertsInboxService
         private EventsService $events,
         private MovementSuggestionsService $movementSuggestions,
         private AlertContextService $alertContext,
+        private PushService $push,
     ) {}
 
     /**
@@ -146,7 +147,10 @@ class AlertsInboxService
             $unread += (int) $group->n;
         }
 
-        return ['unread' => $unread, 'important' => $important, 'byCategory' => $byCategory];
+        // O ícone do app soma os escritórios da pessoa. Quem acessa a conta pelo suporte só vê o escritório aberto.
+        $others = Ctx::get()->impersonatedBy ? 0 : $this->push->unreadCount(Ctx::userId(), Ctx::tenantId());
+
+        return ['unread' => $unread, 'important' => $important, 'byCategory' => $byCategory, 'otherOffices' => $others];
     }
 
     /** Ações em massa valem para a aba aberta: categoria, importantes ou todas. @param array{category?: string, important?: bool} $b */

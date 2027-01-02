@@ -155,6 +155,7 @@ export function useBadge() {
   const office = me.tenant?.id;
   const offices = me.memberships.length;
   const unread = data?.unread;
+  const others = data?.otherOffices;
   const last = useRef<{ office: string | undefined; unread: number } | null>(null);
   useEffect(() => {
     if (unread === undefined) return;
@@ -162,7 +163,9 @@ export function useBadge() {
     last.current = { office, unread };
     // O número que ficou de outra pessoa não entra na conta.
     const mine = !ownedByOther(userId);
-    void iphone.badge((current) => nextBadge({ current: mine ? current : 0, previous, unread, offices }));
-    if (!unread && offices <= 1) void iphone.dismissAll();
-  }, [userId, office, offices, unread, dataUpdatedAt]);
+    void iphone.badge((current) =>
+      nextBadge({ current: mine ? current : 0, previous, unread, offices, others }),
+    );
+    if (!unread && (offices <= 1 || others === 0)) void iphone.dismissAll();
+  }, [userId, office, offices, unread, others, dataUpdatedAt]);
 }

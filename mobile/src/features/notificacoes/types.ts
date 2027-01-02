@@ -28,4 +28,6 @@ export interface AlertCounts {
   /** Importantes ainda não lidas. */
   important: number;
   byCategory: Record<string, number>;
+  /** Não lidas nos outros escritórios da pessoa, para o número do ícone. Um servidor anterior não manda. */
+  otherOffices?: number;
 }
