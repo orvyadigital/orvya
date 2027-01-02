@@ -383,7 +383,6 @@ function Box({
       key: `source:${source.label}`,
       label: `Documento do ${source.label}`,
       icon: source.icon,
-      locked: source.locked,
       disabled: full,
       run: () => pickFrom(source),
     })),

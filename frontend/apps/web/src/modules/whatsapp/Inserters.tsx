@@ -21,8 +21,6 @@ export interface Inserter {
   busy?: boolean;
   /** Painel aberto pelo botão (os emojis). */
   expanded?: boolean;
-  /** Falta conectar a conta: o clique leva até lá. */
-  locked?: boolean;
   /** Onde o painel se prende: no botão fixado ou, sem ele, no botão da lista. */
   anchor?: RefObject<HTMLSpanElement | null>;
 }
@@ -131,7 +129,6 @@ function InserterMenu({
               >
                 {item.icon}
                 <span>{item.label}</span>
-                {item.locked && <Icon name="lock" aria-label="Bloqueado" className="size-3!" />}
                 {/* O clique no alfinete não escolhe a opção nem fecha o menu. */}
                 <button
                   type="button"

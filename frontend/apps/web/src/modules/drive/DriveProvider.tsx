@@ -246,13 +246,13 @@ function Provider({ children }: { children: ReactNode }) {
   );
   const sources = useMemo<FileSource[]>(
     () =>
+      // Só as contas conectadas (02/01/2027, pedido do dono): as outras se conectam em Configurações › Integrações.
       Object.values(drives)
-        .filter((drive) => drive.enabled)
-        .map(({ service: { key, name, Icon }, locked, pickFiles }) => ({
+        .filter((drive) => drive.enabled && !drive.locked)
+        .map(({ service: { key, name, Icon }, pickFiles }) => ({
           key,
           label: name,
           icon: <Icon />,
-          locked,
           pick: pickFiles,
         })),
     [drives],
