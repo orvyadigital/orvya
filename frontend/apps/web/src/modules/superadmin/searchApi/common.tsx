@@ -510,21 +510,24 @@ function CertificateDrop({ value, onChange }: { value: string; onChange: (base64
   );
 }
 
+const hostsOf = (text: string) =>
+  text
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean);
+
+/** A lista vai ao formulário a cada tecla (o Enter salva sem sair do campo); o texto fica como foi digitado. */
 function HostsInput({ values, onChange }: { values: string[]; onChange: (values: string[]) => void }) {
-  const [text, setText] = useState(values.join(', '));
-  useEffect(() => setText(values.join(', ')), [JSON.stringify(values)]);
+  const list = values.join(', ');
+  const [text, setText] = useState(list);
+  useEffect(() => setText((typed) => (hostsOf(typed).join(', ') === list ? typed : list)), [list]);
   return (
     <TextInput
       value={text}
-      onChange={(event) => setText(event.target.value)}
-      onBlur={() =>
-        onChange(
-          text
-            .split(',')
-            .map((host) => host.trim())
-            .filter(Boolean),
-        )
-      }
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange(hostsOf(event.target.value));
+      }}
     />
   );
 }

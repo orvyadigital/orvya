@@ -80,6 +80,24 @@ it('mostra a rotina ligada conforme gravado e envia a marcação alterada', asyn
     ),
   );
 });
+it('os endereços adicionais vão com o que está na tela, mesmo sem sair do campo', async () => {
+  vi.spyOn(api, 'get').mockResolvedValue({ ...source, config: { extraHosts: ['dados.cnj.jus.br'] } });
+  const put = vi.spyOn(api, 'put').mockResolvedValue(source);
+  open(<SourcePage />, '/superadmin/integrations/courts/lista-diaria');
+  const hosts = await screen.findByLabelText('Endereços adicionais dos arquivos');
+  expect(hosts).toHaveProperty('value', 'dados.cnj.jus.br');
+  for (const value of ['dados.cnj.jus.br,', 'dados.cnj.jus.br, arquivos.cnj.jus.br']) {
+    fireEvent.change(hosts, { target: { value } });
+    expect(hosts).toHaveProperty('value', value);
+  }
+  fireEvent.submit(hosts.closest('form')!);
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith(
+      '/superadmin/api-buscas/sources/CNJ_DAILY_LIST',
+      expect.objectContaining({ extraHosts: ['dados.cnj.jus.br', 'arquivos.cnj.jus.br'] }),
+    ),
+  );
+});
 it('limite diário em branco pede um número; zero é digitado', async () => {
   vi.spyOn(api, 'get').mockResolvedValue(source);
   const put = vi.spyOn(api, 'put').mockResolvedValue(source);
