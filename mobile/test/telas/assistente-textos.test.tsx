@@ -9,7 +9,7 @@ import {
   chat,
   tool,
 } from '../dados/assistente';
-import { attachmentsBody, checkFiles, MAX_TOTAL, roomFor } from '@/features/assistente/attachments';
+import { checkFiles, onDevice, roomFor } from '@/features/assistente/attachments';
 import { areasOf, changedLines, changedPieces } from '@/features/assistente/changes';
 import { cleanAssistantText, cleanNotice, isTechnical } from '@/features/assistente/cleanText';
 import { creditsLeft, creditsRunningOut } from '@/features/assistente/credits';
@@ -29,7 +29,7 @@ import {
   toSegments,
 } from '@/features/assistente/message';
 import { pageOf } from '@/features/assistente/open';
-import { readBase64 } from '@/features/assistente/readFile';
+import { isOnDevice } from '@/features/assistente/readFile';
 import { messageSources, splitSources } from '@/features/assistente/sources';
 import { toSteps } from '@/features/assistente/steps';
 import { isInstant, suggestionsFor } from '@/features/assistente/suggestions';
@@ -39,12 +39,13 @@ import type { Mention } from '@/features/assistente/types';
 import type { Perms } from '@/lib/auth';
 import { ApiError, NETWORK_MESSAGE, NetworkError } from '@/lib/errors';
 
-jest.mock('@/features/assistente/readFile', () => ({ readBase64: jest.fn() }));
+jest.mock('@/features/assistente/readFile', () => ({ isOnDevice: jest.fn(() => true) }));
 
 // Regras do Orvya IA que não dependem de tela.
 
 const FULL = { can: () => true } as unknown as Perms;
 const NO_MONEY = { can: (action: string) => action !== 'financial.access' } as unknown as Perms;
+const MB = 1024 * 1024;
 const file = (name: string, mime: string, size = 1000) => ({ uri: `file:///${name}`, name, mime, size });
 const MARINA: Mention = { type: 'contact', id: 'c9', label: 'Marina Prates' };
 
@@ -502,7 +503,7 @@ describe('caixa de mensagem', () => {
   });
 
   test('os anexos respeitam o tipo, a quantidade e o tamanho que o servidor aceita', () => {
-    const pdf = file('contrato.pdf', 'application/pdf', 600_000);
+    const pdf = file('contrato.pdf', 'application/pdf', 9 * MB);
     expect(checkFiles([], [pdf, file('notas.md', 'application/octet-stream')])).toMatchObject({
       accepted: [{ name: 'contrato.pdf' }, { name: 'notas.md', mime: 'text/markdown' }],
       error: null,
@@ -514,22 +515,30 @@ describe('caixa de mensagem', () => {
     expect(checkFiles(four, [file('5.txt', 'text/plain', 10)]).error).toBe(
       'Anexe até 4 arquivos por mensagem.',
     );
+    for (const [name, mime, size, limit] of [
+      ['autos.pdf', 'application/pdf', 11, 10],
+      ['tela.png', 'image/png', 6, 5],
+      ['dados.csv', 'text/csv', 2, 1],
+    ] as const)
+      expect(checkFiles([], [file(name, mime, size * MB)]).error).toBe(`«${name}» passa de ${limit} MB.`);
     expect(checkFiles([pdf, pdf], [pdf])).toEqual({
       accepted: [],
-      error: 'Os anexos são grandes demais. Eles podem somar até 1,4 MB por mensagem.',
+      error: 'Os anexos passam de 20 MB juntos.',
     });
-    expect(roomFor([pdf])).toBe(MAX_TOTAL - 600_000);
   });
 
-  test('o tipo da imagem enviada é o do conteúdo dela', async () => {
-    jest.mocked(readBase64).mockResolvedValueOnce('/9j/4AAQ').mockResolvedValueOnce('JVBERi0x');
-    const files = [file('tela.png', 'image/png'), file('contrato.pdf', 'application/pdf')];
-    expect(await attachmentsBody(files)).toEqual([
-      { name: 'tela.png', type: 'image/jpeg', data: '/9j/4AAQ' },
-      { name: 'contrato.pdf', type: 'application/pdf', data: 'JVBERi0x' },
-    ]);
-    jest.mocked(readBase64).mockRejectedValueOnce(new Error('sumiu'));
-    await expect(attachmentsBody([files[0]])).rejects.toThrow('Não foi possível ler os arquivos anexados.');
+  test('a foto vai reduzida, e as que entram juntas dividem o que resta da mensagem', () => {
+    const pdf = file('contrato.pdf', 'application/pdf', 9 * MB);
+    expect(roomFor([], 1)).toBe(1.4 * MB);
+    expect(roomFor([pdf], 3)).toBe(1.4 * MB);
+    expect(roomFor([pdf, pdf], 2)).toBe(MB);
+  });
+
+  test('o arquivo que saiu do aparelho é avisado antes do envio', () => {
+    const files = [file('contrato.pdf', 'application/pdf')];
+    expect(onDevice(files)).toBe(files);
+    jest.mocked(isOnDevice).mockReturnValueOnce(false);
+    expect(() => onDevice(files)).toThrow('Não foi possível ler os arquivos anexados.');
   });
 });
 

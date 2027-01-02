@@ -537,6 +537,36 @@ class CaptainChatTest extends TestCase
         $this->assertNull(app(StorageService::class)->size($parts[0]['key']));
     }
 
+    public function test_anexo_grande_segue_como_arquivo_com_os_campos_da_pergunta_em_json(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $matter = Matter::admin()->create(['tenantId' => $t['tenant']->id, 'type' => 'LAWSUIT', 'title' => 'Revisional Silva', 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+        // Mais do que cabe num corpo em JSON.
+        $pdf = "%PDF-1.4\n".str_repeat('x', 3 * 1024 * 1024);
+        $jpeg = "\xFF\xD8\xFF\xE0".str_repeat('x', 16);
+
+        $start = self::last(self::events($t['client']->form('/captain/chat/messages', ['chatId' => null, 'content' => 'Compare', 'mentions' => [['type' => 'matter', 'id' => $matter->id]], 'skill' => null, 'deep' => true], [
+            ['files[]', 'petição.pdf', 'application/pdf', $pdf],
+            // A foto salva com a extensão de outro formato vale pelo conteúdo.
+            ['files[]', 'tela.png', 'image/png', $jpeg],
+        ])), 'start');
+        $this->assertSame([['petição.pdf', 'application/pdf', strlen($pdf)], ['tela.png', 'image/jpeg', strlen($jpeg)]], array_map(static fn (array $p) => [$p['name'], $p['mime'], $p['size']], $start['message']['parts']));
+        $this->assertSame([$matter->id], array_column($start['message']['mentions'], 'id'));
+        $call = $this->llm->calls[0];
+        $sent = end($call['messages'])['attachments'];
+        $this->assertSame([base64_encode($pdf), base64_encode($jpeg)], array_column($sent, 'data'));
+        $this->assertSame(OfficePolicy::DEFAULT_ROUTES[OfficePolicy::STRONG]['model'], $call['model'], 'a análise profunda chega como verdadeiro, e não como texto');
+
+        // O campo repetido sem colchetes, como o app manda, também vira lista; as recusas são as mesmas dos dois jeitos.
+        $one = self::last(self::events($t['client']->form('/captain/chat/messages', ['content' => 'E estes?'], [['files', 'a.txt', 'text/plain', 'um'], ['files', 'b.txt', 'text/plain', 'dois']])), 'start');
+        $this->assertSame(['a.txt', 'b.txt'], array_column($one['message']['parts'], 'name'));
+        $t['client']->form('/captain/chat/messages', ['content' => 'oi'], [['files[]', 'falsa.png', 'image/png', 'não é png']])->assertStatus(422);
+        $t['client']->form('/captain/chat/messages', ['content' => 'oi'], array_fill(0, 5, ['files[]', 'a.txt', 'text/plain', 'a']))->assertStatus(422);
+        $t['client']->raw('POST', '/captain/chat/messages', "--x\r\nContent-Disposition: form-data; name=\"payload\"\r\n\r\nnada\r\n--x--\r\n", 'multipart/form-data; boundary=x')->assertStatus(422);
+        $this->assertCount(2, $this->llm->calls);
+    }
+
     public function test_anexo_sozinho_abre_a_conversa_e_anexos_invalidos_sao_recusados(): void
     {
         $this->enable();

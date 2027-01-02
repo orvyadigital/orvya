@@ -118,8 +118,8 @@ export function Composer({
       const photos = picked.filter(isPhoto).length;
       const ready: PickedFile[] = [];
       for (const file of picked) {
-        const room = roomFor([...files, ...ready]) / Math.max(1, photos - ready.filter(isPhoto).length);
-        ready.push(isPhoto(file) ? await shrinkPhoto(file, room) : file);
+        const left = photos - ready.filter(isPhoto).length;
+        ready.push(isPhoto(file) ? await shrinkPhoto(file, roomFor([...files, ...ready], left)) : file);
       }
       const { accepted, error } = checkFiles(files, ready);
       if (error) toast.error(error);

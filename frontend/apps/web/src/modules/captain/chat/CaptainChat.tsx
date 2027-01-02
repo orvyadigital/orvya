@@ -72,7 +72,7 @@ import {
   type StreamHandlers,
 } from './api';
 import { Composer, skillIcon, type ComposerHandle, type ComposerSubmit } from './Composer';
-import { attachmentBody } from './attachments';
+import { attachmentFile } from './attachments';
 import { DocumentPanel } from './DocumentPanel';
 import { DocumentsView } from './DocumentsView';
 import { AssistantMessage, UserMessage } from './MessageView';
@@ -795,9 +795,9 @@ export default function CaptainChat({
       error: null,
       createdAt: new Date().toISOString(),
     };
-    let attachments: Awaited<ReturnType<typeof attachmentBody>>[] = [];
+    let attachments: File[] = [];
     try {
-      attachments = await Promise.all(files.map(attachmentBody));
+      attachments = await Promise.all(files.map(attachmentFile));
     } catch {
       preparing.current = false;
       toast.error('Não foi possível ler os arquivos anexados.');

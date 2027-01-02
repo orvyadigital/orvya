@@ -172,9 +172,15 @@ export const knowledgeApi = {
       undefined,
       { signal },
     ),
-  /** Arquivo, endereço ou texto: todos pelo mesmo caminho. O arquivo vai em base64 e é guardado cifrado. */
-  createDocument: (assistantId: string, body: Record<string, unknown>) =>
-    api.post<KnowledgeDocument>(`${BASE}/assistants/${assistantId}/documents`, body),
+  /** Arquivo, endereço ou texto: todos pelo mesmo caminho. O arquivo segue ao lado dos campos e é guardado cifrado. */
+  createDocument: (assistantId: string, body: Record<string, unknown>, file?: File) => {
+    const path = `${BASE}/assistants/${assistantId}/documents`;
+    if (!file) return api.post<KnowledgeDocument>(path, body);
+    const form = new FormData();
+    form.append('payload', JSON.stringify(body));
+    form.append('file', file, file.name);
+    return api.upload<KnowledgeDocument>(path, form);
+  },
   updateDocument: (id: string, body: Record<string, unknown>) =>
     api.patch<KnowledgeDocument>(`${BASE}/documents/${id}`, body),
   reindexDocument: (id: string) => api.post<KnowledgeDocument>(`${BASE}/documents/${id}/reindex`, {}),

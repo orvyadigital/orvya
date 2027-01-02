@@ -18,8 +18,9 @@ import { ErrorCard } from '@/components/ErrorCard';
 import { CardList, CardMeta, KnowledgeCard } from './cards';
 import type { IconName } from '@orvya/ui';
 import { documentsKey, knowledgeApi, type DocumentKind, type KnowledgeDocument } from './api';
-import { DOCUMENT_KIND, DOCUMENT_STATUS, readAsBase64, useSave } from './useKnowledge';
+import { DOCUMENT_KIND, DOCUMENT_STATUS, useSave } from './useKnowledge';
 import { useIaName } from '@/modules/captain/brand';
+import { attachmentType } from '../chat/attachments';
 
 const KINDS: { value: DocumentKind; label: string }[] = [
   { value: 'UPLOAD', label: 'Arquivo' },
@@ -95,13 +96,13 @@ export default function DocumentsPanel({
       body.syncEnabled = sync;
     }
     if (kind === 'TEXT') body.content = content.trim();
-    if (kind === 'UPLOAD' && file) {
-      body.fileName = file.name;
-      body.mimeType = file.type || 'application/octet-stream';
-      body.data = await readAsBase64(file);
-    }
+    // Arquivo de texto chega muitas vezes sem tipo, ou com o do sistema: vale o da extensão.
+    const upload =
+      kind === 'UPLOAD' && file
+        ? new File([file], file.name, { type: attachmentType(file) ?? file.type })
+        : undefined;
     const ok = await save(
-      () => knowledgeApi.createDocument(assistantId, body),
+      () => knowledgeApi.createDocument(assistantId, body, upload),
       'Documento recebido. As perguntas aparecem em Perguntas quando a leitura terminar.',
       [documentsKey(assistantId)],
     );

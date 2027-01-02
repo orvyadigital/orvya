@@ -393,6 +393,27 @@ class CaptainKnowledgeTest extends TestCase
         $this->assertSame('READY', $result['status']);
     }
 
+    public function test_arquivo_grande_entra_na_base_inteiro(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $url = '/captain/knowledge/assistants/'.$assistantId.'/documents';
+        // Mais do que cabe num corpo em JSON.
+        $pdf = "%PDF-1.4\n".str_repeat('x', 3 * 1024 * 1024);
+
+        $ok = $t['client']->form($url, ['kind' => 'UPLOAD', 'title' => 'Cartilha'], [['file', 'cartilha.pdf', 'application/pdf', $pdf]])->assertStatus(201);
+        $this->assertSame(['UPLOAD', 'Cartilha', strlen($pdf)], [$ok->json('kind'), $ok->json('title'), $ok->json('sizeBytes')]);
+        $this->scriptFaqs([['O que é a cartilha?', 'Um guia do escritório.']]);
+        app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $ok->json('id'), '__tenantId' => $t['tenant']->id]);
+        $this->assertSame(base64_encode($pdf), $this->llm->calls[0]['messages'][0]['attachments'][0]['data']);
+
+        // O conteúdo continua precisando ser o que o tipo diz.
+        foreach ([['falso.pdf', 'application/pdf', 'nem começa com %PDF'], ['binario.txt', 'text/plain', "a\0b"]] as $file) {
+            $t['client']->form($url, ['kind' => 'UPLOAD'], [['file', ...$file]])->assertStatus(422)->assertJsonPath('error.details.fieldErrors.0.path', 'data');
+        }
+    }
+
     public function test_endereco_precisa_ser_publico_e_nao_repete_no_mesmo_assistente(): void
     {
         $this->enable();

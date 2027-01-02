@@ -47,12 +47,6 @@ export interface ComposerAttachment {
   preview: string | null;
 }
 
-export interface AttachmentBody {
-  name: string;
-  type: string;
-  data: string;
-}
-
 /** Tipo aceito do arquivo, ou null quando o Orvya IA não lê esse tipo. */
 export function attachmentType(file: File): string | null {
   const type = file.type.toLowerCase();
@@ -136,13 +130,12 @@ export function toComposerAttachment(file: File, id: string): ComposerAttachment
   };
 }
 
-/** Conteúdo em base64, para o corpo da mensagem. */
-export async function attachmentBody(a: ComposerAttachment): Promise<AttachmentBody> {
-  const bytes = new Uint8Array(await a.file.arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return { name: a.name, type: a.type, data: btoa(binary) };
+/**
+ * O arquivo como segue na mensagem. Lido já aqui: o que sumiu ou mudou no computador depois de escolhido é avisado antes
+ * do envio, em vez de parecer falta de internet.
+ */
+export async function attachmentFile(a: ComposerAttachment): Promise<File> {
+  return new File([await a.file.arrayBuffer()], a.name, { type: a.type });
 }
 
 export function attachmentIcon(type: string): IconName {

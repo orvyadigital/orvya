@@ -232,7 +232,7 @@ export interface SendBody {
   content?: string;
   mentions?: { type: MentionType; id: string }[];
   skill?: string | null;
-  attachments?: { name: string; type: string; data: string }[];
+  attachments?: File[];
   regenerate?: boolean;
   /** Análise profunda: a resposta vai para a rota Forte. */
   deep?: boolean;
@@ -302,6 +302,18 @@ export function dispatchFrame(frame: string, h: StreamHandlers) {
 }
 
 /**
+ * Com anexos, a mensagem segue como formulário: os campos em JSON, em `payload`, e cada arquivo ao lado, no tamanho dele.
+ * Dentro do JSON, os arquivos passariam logo do limite do corpo.
+ */
+function messageBody({ attachments, ...fields }: SendBody): FormData | Omit<SendBody, 'attachments'> {
+  if (!attachments?.length) return fields;
+  const form = new FormData();
+  form.append('payload', JSON.stringify(fields));
+  for (const file of attachments) form.append('files[]', file, file.name);
+  return form;
+}
+
+/**
  * Envia a mensagem e lê a resposta em eventos (SSE no corpo do POST). Erros antes do stream (Orvya IA indisponível, teto
  * do mês, conversa de outra pessoa) chegam como ApiError. `signal` só fecha a leitura: quem para a resposta é `stopChat`.
  */
@@ -310,7 +322,7 @@ export async function streamChat(
   handlers: StreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
-  await readStream('/captain/chat/messages', body, handlers, signal);
+  await readStream('/captain/chat/messages', messageBody(body), handlers, signal);
 }
 
 /**

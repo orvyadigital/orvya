@@ -63,7 +63,8 @@ final class Schemas
                 'id' => Z::string()->min(1)->max(40),
             ]))->max(6, 'Cite até 6 itens por mensagem.')->optional(),
             'skill' => Z::enum(array_keys(OfficeChat::SKILLS), 'Habilidade inválida.')->optional()->nullable(),
-            // Anexos em base64 (até 10 MB por arquivo, ~13,4 milhões de caracteres); tipos e tamanhos em OfficeChatAttachments.
+            // Anexos em base64, só dos apps já instalados: o corpo em JSON para em 2 MB. Os demais vêm em multipart
+            // (OfficeController::sendChat); tipos e tamanhos em OfficeChatAttachments.
             'attachments' => Z::array(Z::object([
                 'name' => Z::string()->max(255),
                 'type' => Z::string()->max(100),

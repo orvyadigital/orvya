@@ -46,20 +46,6 @@ export function useSave() {
   return { save, saving };
 }
 
-/** Lê um arquivo escolhido pela pessoa como base64, que é como a API recebe o anexo. */
-export function readAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('Não foi possível ler o arquivo.'));
-    reader.onload = () => {
-      const result = String(reader.result ?? '');
-      const comma = result.indexOf(',');
-      resolve(comma >= 0 ? result.slice(comma + 1) : result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export const DOCUMENT_STATUS: Record<
   string,
   { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }

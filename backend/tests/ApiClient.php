@@ -72,6 +72,24 @@ class ApiClient
         return $this->test->call($method, '/api/v1'.$path, [], $this->cookies(), [], $server, $content);
     }
 
+    /**
+     * Formulário com os campos em JSON, em `payload`, e os arquivos ao lado, como a web e o app enviam.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<array{0: string, 1: string, 2: string, 3: string}>  $files  campo, nome, tipo e conteúdo
+     */
+    public function form(string $path, array $payload, array $files): TestResponse
+    {
+        $boundary = 'orvya'.bin2hex(random_bytes(8));
+        $part = static fn (string $head, string $content) => "--{$boundary}\r\nContent-Disposition: form-data; {$head}\r\n\r\n{$content}\r\n";
+        $body = $part('name="payload"', (string) json_encode($payload));
+        foreach ($files as [$field, $name, $type, $content]) {
+            $body .= $part("name=\"{$field}\"; filename=\"{$name}\"\r\nContent-Type: {$type}", $content);
+        }
+
+        return $this->raw('POST', $path, "{$body}--{$boundary}--\r\n", "multipart/form-data; boundary={$boundary}");
+    }
+
     /** @param array<string, string> $fields */
     public function upload(string $path, string $field, string $buffer, string $filename, array $fields = []): TestResponse
     {

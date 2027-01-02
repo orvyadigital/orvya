@@ -187,8 +187,8 @@ class DocumentService
     private function createUpload(string $assistantId, array $input): CaptainDocument
     {
         $name = trim((string) ($input['fileName'] ?? ''));
-        $mime = strtolower(trim((string) ($input['mimeType'] ?? '')));
-        $bytes = base64_decode((string) ($input['data'] ?? ''), true);
+        $mime = strtolower(trim(explode(';', (string) ($input['mimeType'] ?? ''))[0]));
+        $bytes = $input['bytes'] ?? base64_decode((string) ($input['data'] ?? ''), true);
         if ($name === '' || $bytes === false || $bytes === '') {
             throw Errors::field('data', 'Envie o arquivo do documento.');
         }
@@ -202,6 +202,9 @@ class DocumentService
         }
         if ($mime === DocumentSource::UPLOAD_PDF_TYPE && ! str_starts_with($bytes, '%PDF-')) {
             throw Errors::field('data', "«{$name}»: o arquivo não é um PDF.");
+        }
+        if ($mime !== DocumentSource::UPLOAD_PDF_TYPE && str_contains($bytes, "\0")) {
+            throw Errors::field('data', "«{$name}»: o arquivo não é de texto.");
         }
         $key = $this->storage->key(Ctx::tenantId(), 'captain-knowledge', $name);
         $this->storage->put($key, Crypto::encryptBuffer($bytes));

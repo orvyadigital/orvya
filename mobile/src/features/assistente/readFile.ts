@@ -2,8 +2,8 @@ import { Image } from 'expo-image';
 import { File } from 'expo-file-system';
 import type { PickedFile } from '@/lib/file-rules';
 
-/** Conteúdo de um arquivo do aparelho, para ir dentro da mensagem. */
-export const readBase64 = (uri: string): Promise<string> => new File(uri).base64();
+/** O arquivo escolhido continua no aparelho? */
+export const isOnDevice = (uri: string): boolean => new File(uri).exists;
 
 /** Lado maior da foto, em pontos: da melhor leitura à que cabe com folga. */
 const SIDES = [1600, 1280, 1024, 800];

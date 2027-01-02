@@ -6,6 +6,7 @@ use App\Core\Context\Ctx;
 use App\Core\Http\Attributes\HttpCode;
 use App\Core\Http\Attributes\RequireOffice;
 use App\Core\Http\Controller;
+use App\Core\Http\UploadFile;
 use App\Core\Services\RateLimitService;
 use App\Modules\Captain\LegalBase\LegalBaseService;
 
@@ -174,13 +175,20 @@ class OfficeController extends Controller
         $this->chat->stop($id);
     }
 
-    /** Mensagem nova (ou refazer a última resposta), com a resposta em eventos (SSE) no corpo. */
+    /**
+     * Mensagem nova (ou refazer a última resposta), com a resposta em eventos (SSE) no corpo. Os anexos vêm em `files`, em
+     * multipart. Os apps já instalados mandam em base64, dentro do JSON, onde cabem menos.
+     */
     #[HttpCode(200)]
     public function sendChat()
     {
         $this->limit();
+        $in = $this->payload(Schemas::chatMessage());
+        foreach (UploadFile::many(request(), 'files') as $file) {
+            $in['attachments'][] = ['name' => $file->originalname, 'type' => $file->mimetype, 'bytes' => $file->buffer];
+        }
 
-        return $this->chat->send($this->body(Schemas::chatMessage()));
+        return $this->chat->send($in);
     }
 
     /** Resposta da pessoa aos cartões de confirmação de uma mensagem do Orvya IA; a resposta continua em eventos (SSE). */

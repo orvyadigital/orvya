@@ -1,3 +1,5 @@
+import type { PickedFile } from '@/lib/file-rules';
+
 /** Formato das respostas do servidor para o Orvya IA. No código da API ele se chama `captain`. */
 
 export type AssistantFeature =
@@ -197,7 +199,7 @@ export interface SendBody {
   content?: string;
   mentions?: { type: MentionType; id: string }[];
   skill?: string | null;
-  attachments?: { name: string; type: string; data: string }[];
+  attachments?: PickedFile[];
   regenerate?: boolean;
   deep?: boolean;
   page?: PageContext;

@@ -13,6 +13,12 @@ Um bloco só, com o menu (240 px, ajustável) e a conversa separados por uma lin
 
 Nos painéis, o menu fica no botão "Orvya IA" do cabeçalho.
 
+## Anexos
+
+Até 4 por mensagem e 20 MB juntos: imagem de até 5 MB, PDF de até 10 MB e texto de até 1 MB. A web e o app conferem ao escolher, com as regras de `OfficeChatAttachments`; no app, a foto maior que 1,4 MB vai reduzida.
+
+O envio é multipart: os campos em JSON, em `payload`, e os arquivos em `files` (na base de conhecimento, `file`). O formato antigo, em base64 dentro do JSON, continua aceito por causa dos apps já instalados, mas para em 1,4 MB: o servidor recusa corpo JSON acima de 2 MB.
+
 ## Documentos
 
 `chat/DocumentsView.tsx` lista os arquivos e as minutas que o Orvya IA criou nas conversas da própria pessoa. A rota é `GET captain/chat/documents` (`q` busca no título; `page`, 30 respostas por página). Excluir a conversa tira os documentos dela da lista; os que foram salvos continuam em Documentos do Orvya.

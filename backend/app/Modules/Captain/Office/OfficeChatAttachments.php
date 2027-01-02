@@ -45,9 +45,9 @@ final class OfficeChatAttachments
     }
 
     /**
-     * Confere e decodifica os anexos do corpo da mensagem.
+     * Confere os anexos da mensagem: o conteúdo vem em `bytes` (multipart) ou em base64, em `data`.
      *
-     * @param  list<array{name: string, type: string, data: string}>  $in
+     * @param  list<array{name: string, type: string, bytes?: string, data?: string}>  $in
      * @return list<array{name: string, mime: string, bytes: string}>
      */
     public function parse(array $in): array
@@ -59,10 +59,14 @@ final class OfficeChatAttachments
         $total = 0;
         foreach ($in as $file) {
             $name = self::cleanName((string) ($file['name'] ?? ''));
-            $mime = strtolower(trim((string) ($file['type'] ?? '')));
-            $bytes = base64_decode((string) ($file['data'] ?? ''), true);
+            $mime = strtolower(trim(explode(';', (string) ($file['type'] ?? ''))[0]));
+            $bytes = $file['bytes'] ?? base64_decode((string) ($file['data'] ?? ''), true);
             if ($bytes === false || $bytes === '') {
                 throw Errors::field('attachments', "Não foi possível ler «{$name}».");
+            }
+            // Da imagem vale o formato do conteúdo: a foto reduzida ou salva com outra extensão chega com o tipo errado.
+            if (in_array($mime, self::IMAGE_TYPES, true)) {
+                $mime = self::imageType($bytes) ?? $mime;
             }
             if (! in_array($mime, self::types(), true)) {
                 throw Errors::field('attachments', "«{$name}»: envie imagens (PNG, JPEG, WebP, GIF), PDF ou arquivos de texto.");
@@ -192,14 +196,23 @@ final class OfficeChatAttachments
 
     private static function matches(string $mime, string $bytes): bool
     {
-        return match ($mime) {
-            'image/png' => str_starts_with($bytes, "\x89PNG\r\n\x1A\n"),
-            'image/jpeg' => str_starts_with($bytes, "\xFF\xD8\xFF"),
-            'image/gif' => str_starts_with($bytes, 'GIF87a') || str_starts_with($bytes, 'GIF89a'),
-            'image/webp' => str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP',
-            self::PDF_TYPE => str_starts_with($bytes, '%PDF-'),
+        return match (true) {
+            in_array($mime, self::IMAGE_TYPES, true) => self::imageType($bytes) === $mime,
+            $mime === self::PDF_TYPE => str_starts_with($bytes, '%PDF-'),
             // Texto: UTF-8 válido e sem bytes nulos (um binário renomeado para .txt fica de fora).
             default => ! str_contains($bytes, "\0") && mb_check_encoding($bytes, 'UTF-8'),
+        };
+    }
+
+    /** Formato da imagem pelo começo do conteúdo; nulo quando não é um dos aceitos. */
+    private static function imageType(string $bytes): ?string
+    {
+        return match (true) {
+            str_starts_with($bytes, "\x89PNG\r\n\x1A\n") => 'image/png',
+            str_starts_with($bytes, "\xFF\xD8\xFF") => 'image/jpeg',
+            str_starts_with($bytes, 'GIF87a') || str_starts_with($bytes, 'GIF89a') => 'image/gif',
+            str_starts_with($bytes, 'RIFF') && substr($bytes, 8, 4) === 'WEBP' => 'image/webp',
+            default => null,
         };
     }
 }

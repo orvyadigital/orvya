@@ -82,10 +82,17 @@ class KnowledgeController extends Controller
         return $this->documents->list($assistantId, $this->query(Schemas::documentQuery()));
     }
 
+    /** O arquivo vem em `file`, em multipart. Em base64, dentro do JSON, cabe menos. */
     #[HttpCode(201)]
     public function createDocument(string $assistantId)
     {
-        return $this->documents->create($assistantId, $this->body(Schemas::document()));
+        $in = $this->payload(Schemas::document());
+        $file = $this->uploaded();
+        if ($file !== null) {
+            $in = ['fileName' => $file->originalname, 'mimeType' => $file->mimetype, 'bytes' => $file->buffer] + $in;
+        }
+
+        return $this->documents->create($assistantId, $in);
     }
 
     public function updateDocument(string $id)

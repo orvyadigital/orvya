@@ -11,9 +11,12 @@ jest.mock('@/lib/files', () => ({
   ...jest.requireActual('@/lib/files'),
   pickDocuments: jest.fn(async () => []),
   pickPhotos: jest.fn(async () => []),
+  // O conteúdo só existe no aparelho.
+  appendFile: (form: FormData, field: string, { name, mime }: { name: string; mime: string }) =>
+    form.append(field, `${name} (${mime})`),
 }));
 jest.mock('@/features/assistente/readFile', () => ({
-  readBase64: jest.fn(async (uri: string) => `conteudo:${uri}`),
+  isOnDevice: () => true,
   shrinkPhoto: jest.fn(async (photo: { size: number }) => ({ ...photo, size: 300_000 })),
 }));
 
@@ -100,10 +103,10 @@ describe('caixa de mensagem', () => {
     expect(screen.queryByLabelText('Desligar a análise profunda')).toBeNull();
   });
 
-  test('anexa foto reduzida e arquivo, recusa o que não serve e manda o conteúdo', async () => {
+  test('anexa foto reduzida e arquivo, recusa o que não serve e manda os arquivos ao lado dos campos', async () => {
     chooseFromMenus('Fotos', 'Arquivos', 'Arquivos');
     const photo = { uri: 'file:///foto.jpg', name: 'foto.jpg', mime: 'image/jpeg', size: 6_000_000 };
-    const pdf = { uri: 'file:///a.pdf', name: 'a.pdf', mime: 'application/pdf', size: 90_000 };
+    const pdf = { uri: 'file:///a.pdf', name: 'a.pdf', mime: 'application/pdf', size: 9_000_000 };
     jest.mocked(pickPhotos).mockResolvedValueOnce([photo]);
     jest
       .mocked(pickDocuments)
@@ -132,12 +135,15 @@ describe('caixa de mensagem', () => {
     await press('Tirar foto.jpg');
     expect(screen.queryByLabelText('Tirar foto.jpg')).toBeNull();
     await press('Enviar');
-    await waitFor(() =>
-      expect(lastBody()).toMatchObject({
-        content: '',
-        attachments: [{ name: 'a.pdf', type: 'application/pdf', data: 'conteudo:file:///a.pdf' }],
-      }),
-    );
+    await waitFor(() => expect(lastBody()).toBeInstanceOf(FormData));
+    const form = lastBody() as FormData;
+    expect(JSON.parse(String(form.get('payload')))).toEqual({
+      chatId: null,
+      content: '',
+      mentions: [],
+      skill: null,
+    });
+    expect(form.getAll('files')).toEqual(['a.pdf (application/pdf)']);
     expect(await screen.findByLabelText(/^Arquivo anexado: a\.pdf, PDF/)).toBeTruthy();
   });
 

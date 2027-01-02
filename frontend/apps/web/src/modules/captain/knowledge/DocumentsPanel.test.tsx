@@ -71,6 +71,22 @@ it('sem pergunta a perder, "Ler de novo" roda direto', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('o arquivo segue inteiro, ao lado dos campos, com o tipo da extensão quando o sistema não diz', async () => {
+  open([DOC]);
+  const upload = vi.spyOn(api, 'upload').mockResolvedValue(DOC as never);
+  fireEvent.click(await screen.findByRole('button', { name: 'Adicionar documento' }));
+  const dialog = await screen.findByRole('dialog');
+  const notes = new File(['# Manual'], 'manual.md');
+  fireEvent.change(dialog.querySelector('#document-file')!, { target: { files: [notes] } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  const [path, form] = upload.mock.calls[0];
+  expect(path).toBe('/captain/knowledge/assistants/a1/documents');
+  expect(JSON.parse(String(form.get('payload')))).toEqual({ kind: 'UPLOAD' });
+  const file = form.get('file') as File;
+  expect([file.name, file.type, file.size]).toEqual(['manual.md', 'text/markdown', 8]);
+});
+
 it('a releitura diária diz o que troca quando a página muda', async () => {
   open([DOC]);
   fireEvent.click(await screen.findByRole('button', { name: 'Adicionar documento' }));

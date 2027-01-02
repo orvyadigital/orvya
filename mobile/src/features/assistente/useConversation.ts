@@ -7,7 +7,7 @@ import { isNotFound, isStale } from '@/lib/errors';
 import { haptics } from '@/lib/haptics';
 import { useRefreshAreas } from '@/lib/refresh';
 import { conversationServer, KEYS } from './api';
-import { attachmentsBody } from './attachments';
+import { onDevice } from './attachments';
 import { areasOf } from './changes';
 import { LiveConversation } from './conversation';
 import { isAnswering, type Question } from './conversationState';
@@ -147,7 +147,7 @@ export function useConversation(initialId: string | null, subject: Subject | nul
         content: question.content.trim(),
         mentions: question.mentions.map(({ type, id: mentionId }) => ({ type, id: mentionId })),
         skill: question.skill?.id ?? null,
-        ...(question.files.length > 0 && { attachments: await attachmentsBody(question.files) }),
+        ...(question.files.length > 0 && { attachments: onDevice(question.files) }),
         ...(question.deep && { deep: true }),
         ...(page && { page }),
       }));

@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { Chat, ChatConfig, Conversation, Mention, MentionType } from './types';
+import { appendFile } from '@/lib/files';
+import type { Chat, ChatConfig, Conversation, Mention, MentionType, SendBody } from './types';
 
 export const KEYS = {
   config: ['captain', 'chat', 'config'],
@@ -36,11 +37,28 @@ export const searchMentions = (q: string, type: MentionType | null, signal: Abor
 export const updateChat = (id: string, change: { title?: string; pinned?: boolean }) =>
   api.patch<Chat>(`/captain/chats/${id}`, change);
 
+/**
+ * Com anexos, a pergunta segue como formulário: os campos em JSON, em `payload`, e cada arquivo ao lado, no tamanho dele.
+ * Dentro do JSON, os arquivos passariam logo do limite do corpo.
+ */
+function messageBody(body: unknown): unknown {
+  const { attachments, ...fields } = body as Partial<SendBody>;
+  if (!attachments?.length) return body;
+  const form = new FormData();
+  form.append('payload', JSON.stringify(fields));
+  for (const file of attachments) appendFile(form, 'files', file);
+  return form;
+}
+
 /** O que uma conversa aberta pede ao servidor. */
 export const conversationServer = {
   /** Resposta em eventos. Não tem limite de tempo: o Orvya IA pode ficar um minuto lendo antes de escrever. */
   stream: (path: string, body: unknown, signal: AbortSignal) =>
-    api.response('POST', path, body, { signal, timeout: 0, headers: { Accept: 'text/event-stream' } }),
+    api.response('POST', path, messageBody(body), {
+      signal,
+      timeout: 0,
+      headers: { Accept: 'text/event-stream' },
+    }),
   load: (id: string, signal?: AbortSignal) =>
     api.get<Conversation>(`/captain/chats/${id}`, undefined, { signal }),
   list: () => api.get<Chat[]>('/captain/chats'),

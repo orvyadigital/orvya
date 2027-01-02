@@ -517,6 +517,39 @@ it('sem internet, a pergunta volta para a caixa e a resposta anterior continua, 
   expect(response).toHaveBeenCalledTimes(1);
 });
 
+it('os anexos seguem como arquivos, ao lado dos campos da pergunta', async () => {
+  const question = msg({ id: 'u1', role: 'USER', content: 'O que diz?' });
+  const answer = msg({ id: 'a1', content: 'Pronto', parts: [{ type: 'text', text: 'Pronto' }] });
+  open('/app/captain', (p) =>
+    p === '/captain/chats/c1' ? { chat: chat(), messages: [question, answer] } : [],
+  );
+  const response = vi.spyOn(api, 'response').mockImplementation(async () =>
+    sse([
+      ['start', { chat: chat(), message: question }],
+      ['done', { message: answer, chat: chat() }],
+    ]),
+  );
+  // O jsdom não implementa `arrayBuffer` nos arquivos.
+  const pdf = Object.assign(new File(['%PDF-1.4'], 'peticao.pdf', { type: 'application/pdf' }), {
+    arrayBuffer: async () => new TextEncoder().encode('%PDF-1.4').buffer,
+  });
+  const box = await screen.findByLabelText('Mensagem para o Orvya IA');
+  fireEvent.paste(box, { clipboardData: { files: [pdf], getData: () => '' } });
+  fireEvent.change(box, { target: { value: 'O que diz?' } });
+  fireEvent.keyDown(box, { key: 'Enter' });
+  expect(await screen.findByText('Pronto')).toBeTruthy();
+  const form = response.mock.calls[0][2] as FormData;
+  expect(JSON.parse(String(form.get('payload')))).toEqual({
+    chatId: null,
+    content: 'O que diz?',
+    mentions: [],
+    skill: null,
+  });
+  expect((form.getAll('files[]') as File[]).map(({ name, type, size }) => [name, type, size])).toEqual([
+    ['peticao.pdf', 'application/pdf', 8],
+  ]);
+});
+
 it('ao trocar de conversa, a resposta segue em segundo plano sem fechar a leitura', async () => {
   const post = vi.spyOn(api, 'post').mockResolvedValue(undefined as never);
   let signal: AbortSignal | undefined;

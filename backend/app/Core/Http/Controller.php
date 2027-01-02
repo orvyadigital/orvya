@@ -4,12 +4,14 @@ namespace App\Core\Http;
 
 use App\Core\Errors\Errors;
 use App\Core\Http\Attributes\HttpCode;
+use App\Core\Validation\JsonShape;
 use App\Core\Validation\Schema;
 use App\Core\Validation\ZodError;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 use ReflectionMethod;
+use stdClass;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -43,6 +45,24 @@ abstract class Controller extends BaseController
         $json = $request->attributes->get('orvya.json');
 
         return self::validated($schema, $json ?? self::rawBody($request) ?? []);
+    }
+
+    /**
+     * Corpo de uma rota que também recebe arquivos. Em multipart, os campos vêm juntos, em JSON, no campo `payload`: soltos,
+     * número, lista e booleano chegariam como texto. Sem arquivo, o corpo é o JSON de sempre.
+     */
+    protected function payload(Schema $schema): mixed
+    {
+        $request = request();
+        if (! str_contains((string) $request->headers->get('Content-Type', ''), 'multipart/form-data')) {
+            return $this->body($schema, $request);
+        }
+        $fields = JsonShape::decode((string) $request->request->get('payload', ''));
+        if (! is_array($fields) && ! $fields instanceof stdClass) {
+            throw Errors::field('payload', 'Dados inválidos.');
+        }
+
+        return self::validated($schema, $fields);
     }
 
     /** Query string validada e normalizada pelo esquema (equivale a `@Query(zp(schema))`). */
