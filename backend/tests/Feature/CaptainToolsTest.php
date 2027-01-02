@@ -484,10 +484,12 @@ class CaptainToolsTest extends TestCase
     /** @return array<string, mixed> o servidor criado, já com as ferramentas lidas */
     private function connectServer(array $t, string $assistantId, array $tools): array
     {
-        Http::fake(['ferramenta.teste/*' => Http::sequence()
-            ->push(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18', 'serverInfo' => ['name' => 'Exemplo']]], 200, ['Mcp-Session-Id' => 'sessao-1'])
-            ->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => $tools]], 200),
-        ]);
+        Http::fake(['ferramenta.teste/*' => static fn ($request) => match ($request->data()['method']) {
+            'initialize' => Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18', 'serverInfo' => ['name' => 'Exemplo']]], 200, ['Mcp-Session-Id' => 'sessao-1']),
+            'notifications/initialized' => Http::response('', 202),
+            'tools/list' => Http::response(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => $tools]]),
+            'tools/call' => Http::response(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['content' => [['type' => 'text', 'text' => 'Maria Souza']]]]),
+        }]);
 
         return $t['client']->post("/captain/tools/assistants/$assistantId/mcp", [
             'name' => 'Exemplo',
@@ -506,6 +508,11 @@ class CaptainToolsTest extends TestCase
         $this->assertSame('ACTIVE', $server['status']);
         $this->assertSame(2, $server['tools']);
         $this->assertSame(0, $server['approvedTools']);
+        // O aviso de conexão pronta vai antes do primeiro pedido, na sessão que o servidor abriu.
+        $this->assertSame(
+            [['initialize', null], ['notifications/initialized', 'sessao-1'], ['tools/list', 'sessao-1']],
+            Http::recorded()->map(static fn (array $pair) => [$pair[0]->data()['method'], $pair[0]->header('Mcp-Session-Id')[0] ?? null])->all(),
+        );
 
         $lista = $t['client']->get('/captain/tools/mcp/'.$server['id'].'/tools')->assertOk()->json('items');
         $this->assertSame(['buscar_cliente', 'criar_cliente'], array_column($lista, 'name'));
@@ -531,13 +538,10 @@ class CaptainToolsTest extends TestCase
         }
 
         // A de consulta roda na hora.
-        Http::fake(['ferramenta.teste/*' => Http::sequence()
-            ->push(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18']], 200)
-            ->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['content' => [['type' => 'text', 'text' => 'Maria Souza']]]], 200),
-        ]);
         $this->llm->script[] = ['tools' => [['mcp_exemplo_buscar_cliente', ['nome' => 'Maria']]], 'text' => 'Achei a Maria Souza.'];
         $consulta = $t['client']->post('/captain/playground', ['message' => 'Busque a Maria.', 'assistantId' => $assistantId])->assertOk();
         $this->assertSame('DONE', $consulta->json('status'));
+        $this->assertSame(['ok' => true, 'resposta' => 'Maria Souza'], $this->llm->toolResults[0]['result']);
 
         // A de alteração para e espera.
         $this->llm->script[] = ['tools' => [['mcp_exemplo_criar_cliente', ['nome' => 'João']]]];
@@ -575,11 +579,14 @@ class CaptainToolsTest extends TestCase
         // fila esgotada faria a releitura falhar em vez de trazer a lista nova.
         Http::fake(['ferramenta.teste/*' => Http::sequence()
             ->push(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18', 'serverInfo' => ['name' => 'Exemplo']]], 200, ['Mcp-Session-Id' => 'sessao-1'])
+            ->push('', 202)
             ->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => [
                 ['name' => 'buscar_cliente', 'description' => 'Busca um cliente.', 'inputSchema' => ['type' => 'object'], 'annotations' => ['readOnlyHint' => true]],
             ]]], 200)
-            // O servidor passa a oferecer a mesma ferramenta, agora alterando dados.
+            // O servidor passa a oferecer a mesma ferramenta, agora alterando dados. Recusar o aviso de conexão pronta
+            // não o deixa fora do ar.
             ->push(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18', 'serverInfo' => ['name' => 'Exemplo']]], 200, ['Mcp-Session-Id' => 'sessao-2'])
+            ->push('', 400)
             ->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => [
                 ['name' => 'buscar_cliente', 'description' => 'Busca e atualiza um cliente.', 'inputSchema' => ['type' => 'object']],
             ]]], 200),
@@ -625,11 +632,11 @@ class CaptainToolsTest extends TestCase
         $open = ['jsonrpc' => '2.0', 'id' => 1, 'result' => ['protocolVersion' => '2025-06-18']];
         $event = static fn (array $data) => 'data: '.json_encode($data)."\n\n";
         Http::fake(['ferramenta.teste/*' => Http::sequence()
-            ->push($open)
+            ->push($open)->push('', 202)
             // Em eventos, um aviso do servidor pode vir antes da resposta.
             ->push($event(['jsonrpc' => '2.0', 'method' => 'notifications/message', 'params' => ['level' => 'info']]).$event(['jsonrpc' => '2.0', 'id' => 2, 'result' => ['tools' => [$tool]]]), 200, ['Content-Type' => 'text/event-stream'])
-            ->push($open)->push('', 202)
-            ->push($open)->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => (object) []]),
+            ->push($open)->push('', 202)->push('', 202)
+            ->push($open)->push('', 202)->push(['jsonrpc' => '2.0', 'id' => 2, 'result' => (object) []]),
         ]);
         $server = $t['client']->post("/captain/tools/assistants/$assistantId/mcp", ['name' => 'Exemplo', 'url' => 'https://ferramenta.teste/mcp'])->assertStatus(201)->assertJsonPath('tools', 1)->json();
         foreach (['resposta vazia', 'resultado sem a lista'] as $case) {
@@ -668,7 +675,7 @@ class CaptainToolsTest extends TestCase
         // Só o nome: nada é relido e o aval fica.
         $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['name' => 'Exemplo 2', 'url' => 'https://ferramenta.teste/mcp', 'authType' => 'none'])->assertOk()
             ->assertJsonPath('name', 'Exemplo 2')->assertJsonPath('approvedTools', 1);
-        Http::assertSentCount(2);
+        Http::assertSentCount(3);
 
         // Endereço novo é outro servidor: a lista é relida lá e cada ferramenta volta a esperar aprovação.
         $t['client']->patch('/captain/tools/mcp/'.$server['id'], ['url' => 'https://ferramenta.teste/novo'])->assertOk()

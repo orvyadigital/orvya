@@ -14,7 +14,7 @@ use Throwable;
  *
  * O Chatwoot usa o cliente MCP do RubyLLM. Em PHP não há cliente MCP mantido que valha a dependência, e o que se
  * precisa aqui é pequeno: JSON-RPC 2.0 por HTTP (o transporte "streamable HTTP"), três chamadas (`initialize`,
- * `tools/list`, `tools/call`) e o cabeçalho de sessão.
+ * `tools/list`, `tools/call`), o aviso de conexão pronta e o cabeçalho de sessão.
  *
  * Fora desta primeira entrega: OAuth. Um servidor com OAuth precisa do fluxo de autorização e da rota de retorno, e a
  * Etapa 2 tirou os fluxos OAuth do Orvya IA de propósito. Servidor com token ou sem autenticação funciona.
@@ -24,6 +24,9 @@ class McpClient
     public const PROTOCOL = '2025-06-18';
 
     public const TIMEOUT = 20;
+
+    /** O aviso de conexão pronta não tem resposta a esperar. */
+    private const NOTICE_TIMEOUT = 5;
 
     public const MAX_RESPONSE = 256 * 1024;
 
@@ -89,7 +92,10 @@ class McpClient
             : ['ok' => true, 'resposta' => $joined];
     }
 
-    /** `initialize` abre a sessão; o servidor pode devolver um id de sessão que as chamadas seguintes repetem. */
+    /**
+     * `initialize` abre a sessão; o servidor pode devolver um id de sessão que as chamadas seguintes repetem. O
+     * protocolo pede o aviso de conexão pronta antes do primeiro pedido, e há servidor que só atende depois dele.
+     */
     private function initialize(CaptainMcpServer $server): ?string
     {
         $response = $this->post($server, [
@@ -102,6 +108,11 @@ class McpClient
                 'clientInfo' => ['name' => 'Orvya-Assistente', 'version' => '1.0'],
             ],
         ], null);
+        try {
+            $this->post($server, ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $response['session'], self::NOTICE_TIMEOUT);
+        } catch (McpException) {
+            // Servidor que não entende o aviso atende do mesmo jeito: o pedido seguinte é que diz se ele responde.
+        }
 
         return $response['session'];
     }
@@ -133,7 +144,7 @@ class McpClient
      * @param  array<string, mixed>  $payload
      * @return array{body: array<string, mixed>, session: ?string}
      */
-    private function post(CaptainMcpServer $server, array $payload, ?string $session): array
+    private function post(CaptainMcpServer $server, array $payload, ?string $session, int $timeout = self::TIMEOUT): array
     {
         $addresses = self::assertUrl($server->url);
         $headers = [
@@ -151,7 +162,7 @@ class McpClient
             $headers[$name !== '' ? $name : 'Authorization'] = $name !== '' ? $token : 'Bearer '.$token;
         }
         try {
-            $request = Http::timeout(self::TIMEOUT)->withHeaders($headers)->withBody((string) json_encode($payload, JSON_UNESCAPED_UNICODE));
+            $request = Http::timeout($timeout)->withHeaders($headers)->withBody((string) json_encode($payload, JSON_UNESCAPED_UNICODE));
             $r = DocumentSource::open($request, 'POST', $server->url, $addresses, self::MAX_RESPONSE);
         } catch (Throwable $e) {
             Log::warning('Assistente: o servidor de ferramentas não respondeu', ['servidor' => $server->id, 'mensagem' => $e->getMessage()]);
