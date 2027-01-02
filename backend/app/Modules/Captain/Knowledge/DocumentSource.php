@@ -92,7 +92,27 @@ class DocumentSource
             return ['text' => '', 'attachments' => [['name' => $d->title, 'mime' => self::UPLOAD_PDF_TYPE, 'bytes' => $bytes]]];
         }
 
-        return ['text' => self::cut(mb_convert_encoding($bytes, 'UTF-8', 'UTF-8')), 'attachments' => []];
+        return ['text' => self::cut(self::utf8($bytes)), 'attachments' => []];
+    }
+
+    /**
+     * O texto de um arquivo ou de uma página, em UTF-8. O TXT e o CSV feitos no Windows vêm muitas vezes em Windows-1252, e
+     * o "Texto Unicode" do Excel, em UTF-16 com a marca no começo.
+     */
+    public static function utf8(string $bytes): string
+    {
+        $utf16 = match (substr($bytes, 0, 2)) {
+            "\xFF\xFE" => 'UTF-16LE',
+            "\xFE\xFF" => 'UTF-16BE',
+            default => null,
+        };
+        if ($utf16 !== null) {
+            return mb_convert_encoding(substr($bytes, 2), 'UTF-8', $utf16);
+        }
+        // Com acento em UTF-8 no texto, um byte estragado no meio não muda a leitura do resto.
+        $utf8 = mb_check_encoding($bytes, 'UTF-8') || preg_match('/\xC3[\x80-\xBF]/', $bytes) === 1;
+
+        return mb_convert_encoding($bytes, 'UTF-8', $utf8 ? 'UTF-8' : 'Windows-1252');
     }
 
     /** Baixa a página e devolve o texto. */
@@ -115,9 +135,10 @@ class DocumentSource
         }
         $body = $r->body();
         $type = strtolower((string) $r->header('Content-Type'));
+        // Do HTML em outra codificação, quem cuida é o próprio leitor de HTML.
         $text = str_contains($type, 'text/html') || str_contains($type, 'application/xhtml')
             ? self::htmlToText($body)
-            : trim(mb_convert_encoding($body, 'UTF-8', 'UTF-8'));
+            : trim(self::utf8($body));
         if ($text === '') {
             throw Errors::rule('CAPTAIN_DOCUMENT_EMPTY', 'Não foi encontrado texto nesse endereço. Confira o endereço ou cole o texto.');
         }

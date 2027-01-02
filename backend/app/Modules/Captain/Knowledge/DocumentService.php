@@ -211,7 +211,7 @@ class DocumentService
         if ($mime === DocumentSource::UPLOAD_PDF_TYPE && ! str_starts_with($bytes, '%PDF-')) {
             throw Errors::field('data', "«{$name}»: o arquivo não é um PDF.");
         }
-        if ($mime !== DocumentSource::UPLOAD_PDF_TYPE && str_contains($bytes, "\0")) {
+        if ($mime !== DocumentSource::UPLOAD_PDF_TYPE && str_contains(DocumentSource::utf8($bytes), "\0")) {
             throw Errors::field('data', "«{$name}»: o arquivo não é de texto.");
         }
         $key = $this->storage->key(Ctx::tenantId(), 'captain-knowledge', $name);

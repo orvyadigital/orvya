@@ -420,6 +420,27 @@ class CaptainKnowledgeTest extends TestCase
         }
     }
 
+    public function test_texto_fora_de_utf8_entra_na_base_com_os_acentos(): void
+    {
+        $this->enable();
+        $t = $this->createTenantWithOwner();
+        $assistantId = $t['client']->get('/captain/knowledge/assistants')->json('items.0.id');
+        $text = 'Horário às terças: “até as 18h” – R$ 350,00 (€ 60)';
+
+        // O CSV do Excel e o "Texto Unicode" dele.
+        foreach ([mb_convert_encoding($text, 'Windows-1252', 'UTF-8'), "\xFF\xFE".mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')] as $bytes) {
+            $id = $t['client']->form('/captain/knowledge/assistants/'.$assistantId.'/documents', ['kind' => 'UPLOAD'], [['file', 'horarios.csv', 'text/csv', $bytes]])->assertStatus(201)->json('id');
+            $this->scriptFaqs([['Qual o horário às terças?', 'Até as 18h.']]);
+            app(JobsService::class)->runNow(DocumentService::JOB, ['documentId' => $id, '__tenantId' => $t['tenant']->id]);
+            $this->assertSame($text, CaptainDocument::admin()->find($id)->content);
+        }
+
+        Http::fake(['ferramenta.teste/*' => Http::response(mb_convert_encoding($text, 'Windows-1252', 'UTF-8'), 200, ['Content-Type' => 'text/plain; charset=iso-8859-1'])]);
+        $this->assertSame($text, app(DocumentSource::class)->fetchUrl('https://ferramenta.teste/horarios.txt'));
+
+        $this->assertStringStartsWith($text, DocumentSource::utf8($text."\xE1"), 'um byte estragado não muda a leitura do resto');
+    }
+
     public function test_endereco_precisa_ser_publico_e_nao_repete_no_mesmo_assistente(): void
     {
         $this->enable();
