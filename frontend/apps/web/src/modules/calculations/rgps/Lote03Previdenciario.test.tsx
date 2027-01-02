@@ -604,6 +604,21 @@ describe('leitura de arquivo', () => {
   );
 });
 
+describe('segmentador de PDF', () => {
+  it.each(['file', 'ranges'])('a recusa mostra o motivo que veio no campo %s', async (path) => {
+    vi.spyOn(api, 'response').mockRejectedValue(
+      new ApiError(422, 'VALIDATION_ERROR', 'Revise os campos indicados', {
+        fieldErrors: [{ path, message: 'O motivo da recusa.' }],
+      }),
+    );
+    show('/app/calculos/rgps/utilidades?ferramenta=segmentador');
+    await pick('Selecionar PDF');
+    type('Intervalos de páginas', '1-3');
+    await press('Gerar segmentos');
+    expect(await screen.findByText('O motivo da recusa.')).toBeTruthy();
+  });
+});
+
 describe('acompanhamento da leitura', () => {
   it('interrompida ao sair da tela, avisa e não anuncia importação', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

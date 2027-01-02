@@ -102,7 +102,7 @@ class RgpsController extends Controller
     #[HttpCode(200)]
     public function splitPdf()
     {
-        $file = $this->uploaded('file', 80 * 1024 * 1024 + 1);
+        $file = $this->uploaded('file');
         $ranges = $this->body(Schemas::pdfSplit())['ranges'];
         $out = $this->tools->splitPdf($file, $ranges);
 

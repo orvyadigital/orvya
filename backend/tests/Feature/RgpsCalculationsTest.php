@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Core\Jobs\HandlerJob;
 use App\Core\Jobs\JobsService;
 use App\Core\Services\SettingsService;
+use App\Core\Shared\Uploads;
 use App\Core\Support\Crypto;
 use App\Models\GlobalSetting;
 use App\Models\RgpsCalculation;
@@ -363,6 +364,17 @@ class RgpsCalculationsTest extends TestCase
         // Tabela pública: sem a chave no cabeçalho.
         Http::assertSent(fn (Request $request) => str_contains($request->url(), '/indices/api/v1/reajuste') && ! $request->hasHeader('x-api-key'));
         $this->a['client']->get('/rgps/tables/tabua')->assertStatus(422);
+    }
+
+    public function test_segmentador_de_pdf_diz_por_que_recusou(): void
+    {
+        $refused = ['path' => 'ranges', 'message' => 'Os intervalos somam 400 páginas, e o PDF tem 100. Retire os repetidos.'];
+        Http::fake(['*/v1/pdf/split' => Http::response(['error' => ['code' => 'VALIDATION_ERROR', 'message' => 'Revise os campos indicados', 'details' => ['fieldErrors' => [$refused]]]], 422)]);
+        $split = fn (string $pdf) => $this->a['client']->upload('/rgps/pdf-split', 'file', $pdf, 'autos.pdf', ['ranges' => '1-100, 1-100, 1-100, 1-100'])
+            ->assertStatus(422)->json('error.details.fieldErrors');
+        $this->assertSame([['path' => 'file', 'message' => 'O PDF passa de 29 MB.']], $split('%PDF'.str_repeat('x', Uploads::UPLOAD_MAX_TOTAL_BYTES)));
+        $this->assertSame([['path' => 'file', 'message' => 'O arquivo não é um PDF.']], $split('texto'));
+        $this->assertSame([$refused], $split("%PDF-1.4\n"));
     }
 
     public function test_super_admin_salva_a_chave_cifrada_liga_e_testa(): void

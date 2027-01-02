@@ -57,7 +57,7 @@ import {
 import { isValidLocalDate } from '@orvya/shared/calc/engine/local-date';
 import { cn } from '@orvya/ui/lib/utils';
 import { ErrorCard } from '@/components/ErrorCard';
-import { api, errorMessage } from '@/lib/api';
+import { api, ApiError, errorMessage, fileErrorMessage } from '@/lib/api';
 import { saveBlob } from '@/lib/saveBlob';
 import { brl, todayIso, useRgpsIntegration, ymBR } from './api';
 import { TimeSumHelp } from './TimeSumHelp';
@@ -1130,7 +1130,7 @@ function PdfSplitter() {
       saveBlob(await res.blob(), match ? decodeURIComponent(match[1]) : 'segmentos.zip');
       toast.success('Segmentos gerados.', { id });
     } catch (e) {
-      toast.error(errorMessage(e), { id });
+      toast.error((e instanceof ApiError && e.fieldErrors.ranges) || fileErrorMessage(e), { id });
     } finally {
       setBusy(false);
     }

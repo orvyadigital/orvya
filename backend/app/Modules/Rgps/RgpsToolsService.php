@@ -11,6 +11,7 @@ use App\Core\Jobs\JobsService;
 use App\Core\Services\EngineClient;
 use App\Core\Services\RateLimitService;
 use App\Core\Services\StorageService;
+use App\Core\Shared\Uploads;
 use App\Models\Tenant;
 use App\Modules\Superadmin\ZipBuilder;
 use Illuminate\Support\Carbon;
@@ -35,8 +36,6 @@ class RgpsToolsService
 
     /** Folga para o documento de uma leitura ainda na fila não ser removido pela varredura. */
     private const READING_MAX_HOURS = 24;
-
-    private const SPLIT_MAX_BYTES = 80 * 1024 * 1024;
 
     private const SPLIT_MAX_RANGES = 60;
 
@@ -254,8 +253,11 @@ class RgpsToolsService
         if ($file === null || $file->size === 0) {
             throw Errors::field('file', 'Selecione o PDF.');
         }
-        if ($file->size > self::SPLIT_MAX_BYTES || ! str_starts_with($file->buffer, '%PDF')) {
-            throw Errors::field('file', $file->size > self::SPLIT_MAX_BYTES ? 'O PDF passa de 80 MB.' : 'O arquivo não é um PDF.');
+        if ($file->size > Uploads::UPLOAD_MAX_TOTAL_BYTES) {
+            throw Errors::field('file', 'O PDF passa de '.intdiv(Uploads::UPLOAD_MAX_TOTAL_BYTES, 1024 * 1024).' MB.');
+        }
+        if (! str_starts_with($file->buffer, '%PDF')) {
+            throw Errors::field('file', 'O arquivo não é um PDF.');
         }
         $list = self::ranges($ranges);
         $this->rate->hit('rgps:split:'.Ctx::userId(), 30, 600);
