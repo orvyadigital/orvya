@@ -47,7 +47,7 @@ class PlansService
             }
         }
 
-        $features = FeatureAccess::forPlan((array) $p->features) + (array) $p->features;
+        $features = self::features($p);
         // Só anuncia o WhatsApp no CRM depois da liberação para todos (Super Admin › Integrações).
         $whatsapp = app(WhatsAppPlatform::class)->release() === 'ALL';
         if (! $whatsapp) {
@@ -72,6 +72,12 @@ class PlansService
         ];
     }
 
+    /** Funções gravadas no plano; a que não tem escolha vale como incluída. @return array<string, mixed> */
+    private static function features(Plan $p): array
+    {
+        return FeatureAccess::forPlan((array) $p->features) + (array) $p->features;
+    }
+
     public function publicList(): array
     {
         $plans = Plan::admin()->with(['prices', 'addons'])->where('isActive', true)->where('isPublic', true)->orderBy('sortOrder')->orderBy('code')->get();
@@ -87,6 +93,9 @@ class PlansService
         $ever = Subscription::admin()->where(static fn ($w) => $w->where('planId', $p->id)->orWhere('pendingPlanId', $p->id))->count();
 
         return array_merge($this->publicView($p), [
+            // O formulário devolve ao salvar o que recebeu aqui: vale o gravado, mesmo com o WhatsApp ainda fora da lista pública.
+            'whatsappNumbers' => $p->whatsappNumbers,
+            'features' => self::features($p),
             'isPublic' => $p->isPublic,
             'isActive' => $p->isActive,
             'prices' => $p->prices->map(static fn (PlanPrice $x) => ['cycle' => $x->cycle, 'value' => self::m2($x->value), 'promoValue' => self::m2($x->promoValue), 'promoEndsAt' => $x->promoEndsAt])->values()->all(),

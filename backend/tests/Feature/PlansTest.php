@@ -2,8 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Core\Services\SettingsService;
 use App\Core\Shared\PlanPricing;
+use App\Models\AuditLog;
+use App\Models\Plan;
 use App\Modules\Subscription\BillingUtil;
+use App\Modules\WhatsApp\WhatsAppPlatform;
 use Tests\TestCase;
 
 require_once __DIR__.'/PlanosFixtures.php';
@@ -93,6 +97,25 @@ class PlansTest extends TestCase
         $this->assertArrayNotHasKey('storageBytes', $publico);
         $sa->del("/superadmin/plans/$dupId")->assertStatus(204);
         $sa->del("/superadmin/plans/$id")->assertStatus(204);
+    }
+
+    public function test_whatsapp_fora_da_lista_publica_continua_como_gravado_para_quem_edita_o_plano(): void
+    {
+        app(SettingsService::class)->remove(WhatsAppPlatform::KEY);
+        $sa = $this->createSuperAdmin()['client'];
+        $input = array_merge($this->input(self::codigo('W')), ['whatsappNumbers' => 3, 'features' => ['whatsapp' => false, 'workflows' => true]]);
+        $plan = $sa->post('/superadmin/plans', $input)->assertStatus(201)->json();
+        $this->assertSame([3, false], [$plan['whatsappNumbers'], $plan['features']['whatsapp']]);
+        $publico = collect($sa->get('/plans')->json())->firstWhere('id', $plan['id']);
+        $this->assertSame([0, false], [$publico['whatsappNumbers'], array_key_exists('whatsapp', $publico['features'])]);
+
+        // O formulário manda de volta o que leu, junto com o campo que mudou.
+        $lido = $sa->get("/superadmin/plans/{$plan['id']}")->json();
+        $sa->patch("/superadmin/plans/{$plan['id']}", ['description' => 'Outra', 'whatsappNumbers' => $lido['whatsappNumbers']])->assertOk();
+        $this->assertSame(3, Plan::admin()->findOrFail($plan['id'])->whatsappNumbers);
+        $registro = AuditLog::admin()->where('action', 'plan.update')->where('entityId', $plan['id'])->firstOrFail();
+        $this->assertSame(3, $registro->before['whatsappNumbers']);
+        $sa->del("/superadmin/plans/{$plan['id']}")->assertStatus(204);
     }
 
     public function test_promocao_zerada_nao_entra_em_plano_pago(): void
