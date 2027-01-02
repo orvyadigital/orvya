@@ -43,11 +43,12 @@
   --sa-tone-slate-bg: var(--sa-slate-3);
   --sa-tone-slate-fg: var(--sa-slate-11);
 
-  /* Menu e moldura no cinza neutro mais claro, com o hover um tom abaixo e a página atual em branco. */
-  --sa-sidebar: var(--identity-field);
+  /* Menu e fundo dos blocos num cinza neutro, um pouco mais escuro que o dos campos (02/01/2027, pedido do dono), com o hover um tom
+     abaixo e a página atual em branco. */
+  --sa-sidebar: color-mix(in oklab, var(--identity-field), var(--identity-ink) 4%);
   --sa-sidebar-foreground: var(--identity-ink);
   --sa-sidebar-muted: var(--muted-foreground);
-  --sa-sidebar-hover: color-mix(in oklab, var(--identity-field), var(--identity-ink) 6%);
+  --sa-sidebar-hover: color-mix(in oklab, var(--identity-field), var(--identity-ink) 9%);
   --sa-sidebar-active: var(--primary-action);
   --sa-sidebar-current: var(--card);
 }
