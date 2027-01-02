@@ -117,6 +117,21 @@ class EmailBounceSyncTest extends TestCase
         $this->assertSame(['processed' => 0, 'bounces' => 0], app(InboxSync::class)->run(), 'a segunda leitura não repete a devolução');
     }
 
+    public function test_devolucao_temporaria_nao_desfaz_o_bloqueio_sem_prazo(): void
+    {
+        $run = bin2hex(random_bytes(4));
+        Suppressions::block("manual-$run@exemplo.com", 'A pedido da pessoa');
+        Suppressions::recordBounce("inexistente-$run@exemplo.com", '5.1.1', 'caixa inexistente');
+        foreach (['manual' => ['MANUAL', 'A pedido da pessoa', null], 'inexistente' => ['HARD_BOUNCE', '5.1.1 caixa inexistente', null]] as $quem => $bloqueio) {
+            foreach (range(1, Suppressions::SOFT_LIMIT) as $vez) {
+                Suppressions::recordBounce("$quem-$run@exemplo.com", '4.2.2', 'caixa cheia');
+                $row = Suppressions::activeFor("$quem-$run@exemplo.com");
+                $this->assertSame($bloqueio, [$row?->reason, $row?->detail, $row?->suppressedUntil], "$quem, devolução $vez");
+            }
+        }
+        $this->assertNotNull(Suppressions::blocking("inexistente-$run@exemplo.com", 'password.reset'), 'caixa que não existe segura também o e-mail de acesso');
+    }
+
     public function test_o_ultimo_teste_vale_so_para_o_token_e_a_caixa_que_o_fizeram(): void
     {
         $this->ligarCaixa();

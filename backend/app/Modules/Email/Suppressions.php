@@ -111,6 +111,10 @@ final class Suppressions
         if ($hard) {
             $permanent = $proven || ($row && $row->active && $row->suppressedUntil === null);
             $data += ['active' => true, 'suppressedUntil' => $permanent ? null : $now->copy()->addDays(self::SOFT_WINDOW_DAYS)];
+        } elseif ($row && $row->active && $row->suppressedUntil === null) {
+            // Já bloqueado sem prazo, à mão ou por devolução permanente: a temporária só conta. O detalhe também fica: é por
+            // ele que os e-mails de acesso sabem se a caixa existe.
+            unset($data['reason'], $data['detail']);
         } elseif ($count >= self::SOFT_LIMIT) {
             $data += ['active' => true, 'suppressedUntil' => $now->copy()->addDays(self::SOFT_WINDOW_DAYS)];
         } elseif (! $row || $row->reason !== 'HARD_BOUNCE') {
