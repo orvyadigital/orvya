@@ -216,6 +216,18 @@ class CaptainEscritasTest extends TestCase
         $this->assertSame('Da colega', $a->fresh()->description);
     }
 
+    public function test_situacao_trocada_por_uma_colega_nao_e_desfeita_pelo_cartao(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$a] = self::tasks($t, 1);
+        $p = $this->card($t['client'], 'mudar_situacao_atividade', ['id' => $a->id, 'situacao' => 'concluida']);
+        Activity::admin()->where('id', $a->id)->update(['status' => 'CANCELED', 'completionResult' => 'O cliente desistiu', 'version' => $a->fresh()->version + 1]);
+        $end = $this->answer($t['client'], $p)[0];
+        $this->assertSame('failed', $end['state']);
+        $this->assertStringContainsString('está cancelada agora', $end['error']);
+        $this->assertSame(['CANCELED', 'O cliente desistiu'], [$a->fresh()->status, $a->fresh()->completionResult]);
+    }
+
     /** @return list<Activity> */
     private static function tasks(array $t, int $n): array
     {

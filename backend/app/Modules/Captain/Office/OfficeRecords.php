@@ -587,7 +587,10 @@ final class OfficeRecords
 
         return [
             'card' => ['title' => 'Alterar atendimento', 'item' => $c->subject, 'changes' => self::rows($rows)],
-            'input' => ['id' => $c->id, 'patch' => $patch, 'status' => $status, 'waits' => $waits, 'waiting' => $waiting, 'note' => $note],
+            'input' => [
+                'id' => $c->id, 'patch' => $patch, 'status' => $status, 'waits' => $waits, 'waiting' => $waiting, 'note' => $note,
+                'visto' => self::seen($c, [...array_keys($patch), ...($status !== null ? ['status'] : []), ...($waits ? ['waitingOn'] : [])]),
+            ],
         ];
     }
 
@@ -596,6 +599,14 @@ final class OfficeRecords
     {
         $c = $this->consultation((string) ($input['id'] ?? ''));
         $patch = (array) ($input['patch'] ?? []);
+        $seen = (array) ($input['visto'] ?? []);
+        if (isset($patch['clientIds']) && array_key_exists('clientIds', $seen)) {
+            // Só entra quem o cartão pôs e só sai quem ele tirou: a lista pode ter mudado enquanto a pessoa decidia.
+            [$before, $after] = [(array) $seen['clientIds'], (array) $patch['clientIds']];
+            $patch['clientIds'] = self::mergeTags($c->clientIds ?? [], array_values(array_diff($after, $before)), array_values(array_diff($before, $after)));
+            unset($seen['clientIds']);
+        }
+        self::requireUnchanged('O atendimento', $c, $seen);
         if (Js::truthy($patch['matterId'] ?? null)) {
             self::matterFor((string) $patch['matterId']);
         }
@@ -793,7 +804,7 @@ final class OfficeRecords
 
         return [
             'card' => ['title' => 'Alterar documento', 'item' => $d->description, 'changes' => self::rows($rows), 'warning' => $share === true && isset($patch['shareWithClient']) ? 'O cliente passa a ver o documento no portal.' : null],
-            'input' => ['id' => $d->id, 'patch' => Controller::validated(DocumentSchemas::documentUpdate(), $patch)],
+            'input' => ['id' => $d->id, 'patch' => Controller::validated(DocumentSchemas::documentUpdate(), $patch), 'visto' => self::seen($d, array_keys($patch))],
         ];
     }
 
@@ -801,6 +812,7 @@ final class OfficeRecords
     private function applyDocument(array $input): array
     {
         $d = $this->document((string) ($input['id'] ?? ''));
+        self::requireUnchanged('O documento', $d, (array) ($input['visto'] ?? []));
         $patch = (array) ($input['patch'] ?? []);
         if (Js::truthy($patch['matterId'] ?? null)) {
             self::matterFor((string) $patch['matterId']);

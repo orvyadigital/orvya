@@ -17,7 +17,7 @@ Tudo em `app/Modules/Captain/Office/`:
 
 ## Regras
 
-- **Duas etapas.** `prepare` confere o pedido e monta o cartão, sem gravar. `apply` grava o que foi autorizado, relendo o registro.
+- **Duas etapas.** `prepare` confere o pedido e monta o cartão, sem gravar. `apply` grava o que foi autorizado, relendo o registro: se outra pessoa mudou, depois do pedido, o que o cartão mostrou, nada é gravado. Nos clientes do atendimento, entra e sai só quem o cartão disse, sobre a lista de agora.
 - **Vincular e desvincular.** O vínculo vai pelo id; "nenhum" tira. Campo em branco não muda nada.
 - **Permissão.** A que a tela confere na rota é conferida na classe. Sem o módulo ou o acesso, a ferramenta nem aparece.
 - **Segredo de justiça.** O processo e o que é dele ficam de fora, na leitura, no cartão e na hora de gravar.

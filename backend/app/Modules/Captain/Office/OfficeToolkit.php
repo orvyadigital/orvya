@@ -3,10 +3,12 @@
 namespace App\Modules\Captain\Office;
 
 use App\Core\Database\Casts\DecimalValue;
+use App\Core\Database\Model;
 use App\Core\Errors\AppError;
 use App\Models\Contact;
 use App\Models\Matter;
 use App\Modules\Matters\MattersService;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
@@ -113,6 +115,39 @@ trait OfficeToolkit
     private static function no(string $message): AppError
     {
         return new AppError(422, 'CAPTAIN_WRITE', $message);
+    }
+
+    /**
+     * O que o cartão mostra de um registro, guardado no `input` para a conferência da hora de gravar.
+     *
+     * @param  list<string>  $fields
+     * @return array<string, mixed>
+     */
+    private static function seen(Model $row, array $fields): array
+    {
+        $out = [];
+        foreach ($fields as $field) {
+            $value = $row->getAttribute($field);
+            $out[$field] = $value instanceof DateTimeInterface ? $value->format('Y-m-d') : $value;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Nada é gravado se outra pessoa mudou, depois do pedido, o que o cartão mostrou. O cartão montado antes desta
+     * conferência não traz o que foi visto e segue.
+     *
+     * @param  array<string, mixed>  $seen  o que {@see seen()} guardou
+     * @param  array<string, mixed>  $own  o que outros cartões da mesma resposta já gravaram no registro
+     */
+    private static function requireUnchanged(string $what, Model $row, array $seen, array $own = []): void
+    {
+        foreach (self::seen($row, array_keys($seen)) as $field => $now) {
+            if ($now !== $seen[$field] && $now !== ($own[$field] ?? $seen[$field])) {
+                throw self::no("$what mudou depois do pedido, e nada foi gravado. Consulte de novo e peça a alteração outra vez.");
+            }
+        }
     }
 
     /** Texto dentro do limite do campo: o que passa é recusado, e não cortado sem a pessoa ver. */

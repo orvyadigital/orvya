@@ -109,6 +109,33 @@ class CaptainRegistrosTest extends TestCase
         $this->assertNotNull($c->refresh()->deletedAt);
     }
 
+    public function test_atendimento_mudado_por_uma_colega_enquanto_o_cartao_esperava(): void
+    {
+        $t = $this->createTenantWithOwner();
+        [$ana, $bruno, $carla] = array_map(static fn (string $name) => self::contact($t, $name, ['isClient' => true])->id, ['Ana Lima', 'Bruno Reis', 'Carla Dias']);
+        $c = Consultation::admin()->create(['tenantId' => $t['tenant']->id, 'subject' => 'Rescisão', 'clientIds' => [$ana], 'responsibleId' => $t['user']->id, 'createdById' => $t['user']->id]);
+
+        // A lista mudou no intervalo: entra quem o cartão disse, e quem a colega pôs continua.
+        $p = $this->card($t['client'], 'editar_atendimento', ['id' => $c->id, 'adicionarClientes' => [$carla]]);
+        $this->assertSame('Ana Lima -> Ana Lima, Carla Dias', self::lines($p['card'])['Clientes']);
+        $c->update(['clientIds' => [$ana, $bruno]]);
+        $this->assertSame('done', $this->answer($t['client'], $p)[0]['state']);
+        $this->assertSame([$ana, $bruno, $carla], $c->refresh()->clientIds);
+
+        // Dois cartões da mesma resposta valem, cada um no que mostrou.
+        $p = $this->propose($t['client'], [['editar_atendimento', ['id' => $c->id, 'removerClientes' => [$bruno]]], ['editar_atendimento', ['id' => $c->id, 'removerClientes' => [$carla], 'aguardando' => 'cliente']]]);
+        $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $p), 'state'));
+        $this->assertSame([[$ana], 'CLIENT'], [$c->refresh()->clientIds, $c->waitingOn]);
+
+        // O assunto do cartão não é mais o do atendimento.
+        $p = $this->card($t['client'], 'editar_atendimento', ['id' => $c->id, 'assunto' => 'Acordo', 'registrar' => 'Aceitou a proposta.']);
+        $c->update(['subject' => 'Da colega']);
+        $end = $this->answer($t['client'], $p)[0];
+        $this->assertSame('failed', $end['state']);
+        $this->assertStringContainsString('O atendimento mudou depois do pedido', $end['error']);
+        $this->assertSame(['Da colega', 0], [$c->refresh()->subject, ConsultationNote::admin()->where('consultationId', $c->id)->count()]);
+    }
+
     public function test_publicacao_vinculada_e_dispensada(): void
     {
         $t = $this->createTenantWithOwner();
@@ -170,6 +197,33 @@ class CaptainRegistrosTest extends TestCase
         $this->assertSame([true, '2027-01-09'], [$e->refresh()->settled, $e->settledAt->format('Y-m-d')]);
         $this->assertSame('done', $this->answer($t['client'], $this->card($t['client'], 'excluir_lancamento', ['id' => $e->id]))[0]['state']);
         $this->assertNotNull($e->refresh()->deletedAt);
+    }
+
+    public function test_lancamento_mudado_por_uma_colega_enquanto_o_cartao_esperava(): void
+    {
+        $t = $this->createTenantWithOwner();
+        $this->setPlanFunctions($t['tenant']->id, ['financial' => true]);
+        app(TenantProvisioningService::class)->provision($t['tenant']->id, $t['user']->id);
+        $category = FinancialCategory::admin()->where('tenantId', $t['tenant']->id)->where('allowsEntries', true)->where('status', 'ACTIVE')->firstOrFail();
+        $account = FinancialAccount::admin()->where('tenantId', $t['tenant']->id)->where('isDefault', true)->firstOrFail();
+        $entry = static fn () => FinancialEntry::admin()->create(['tenantId' => $t['tenant']->id, 'direction' => 'IN', 'kind' => 'STANDALONE', 'dueDate' => '2027-01-10', 'description' => 'Honorários', 'value' => '100.00', 'categoryId' => $category->id, 'accountId' => $account->id, 'createdById' => $t['user']->id]);
+
+        foreach (['mudar_situacao_lancamento' => ['situacao' => 'baixado'], 'editar_lancamento' => ['valor' => '150'], 'excluir_lancamento' => []] as $tool => $input) {
+            $e = $entry();
+            $p = $this->card($t['client'], $tool, ['id' => $e->id] + $input);
+            $e->update(['value' => '250.00']);
+            $end = $this->answer($t['client'], $p)[0];
+            $this->assertSame('failed', $end['state'], $tool);
+            $this->assertStringContainsString('O lançamento mudou depois do pedido', $end['error']);
+            $this->assertSame(['250', false, null], [$e->refresh()->value, $e->settled, $e->deletedAt], $tool);
+        }
+
+        // O que o cartão não mostrou pode mudar, e os dois cartões do mesmo pedido valem.
+        $e = $entry();
+        $p = $this->propose($t['client'], [['editar_lancamento', ['id' => $e->id, 'valor' => '150']], ['mudar_situacao_lancamento', ['id' => $e->id, 'situacao' => 'baixado', 'data' => '2027-01-09']]]);
+        $e->update(['documentNumber' => 'NF 12']);
+        $this->assertSame(['done', 'done'], array_column($this->answer($t['client'], $p), 'state'));
+        $this->assertSame(['150', true, 'NF 12'], [$e->refresh()->value, $e->settled, $e->documentNumber]);
     }
 
     public function test_sem_acesso_ao_financeiro_nao_ha_lancamento(): void

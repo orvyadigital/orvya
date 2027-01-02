@@ -49,6 +49,13 @@ final class OfficeFinance
 
     private const PAGE = 30;
 
+    /**
+     * O que os cartões desta resposta já alteraram em cada lançamento: mudar o valor e dar baixa no mesmo pedido vale.
+     *
+     * @var array<string, array<string, mixed>>
+     */
+    private array $own = [];
+
     public function __construct(private EntriesService $entries, private FinancialSettingsService $settings) {}
 
     public static function available(): bool
@@ -329,7 +336,7 @@ final class OfficeFinance
 
         return [
             'card' => ['title' => 'Alterar lançamento', 'item' => $e->description, 'changes' => self::rows([...$rows, ['Alcance', null, $scope === 'following' ? 'Este e os próximos meses' : null]])],
-            'input' => ['id' => $e->id, 'patch' => Controller::validated(Schemas::entryUpdateSchema(), $patch + ['scope' => $scope])],
+            'input' => ['id' => $e->id, 'patch' => Controller::validated(Schemas::entryUpdateSchema(), $patch + ['scope' => $scope]), 'visto' => self::seen($e, array_keys($patch))],
         ];
     }
 
@@ -337,11 +344,14 @@ final class OfficeFinance
     private function applyEdit(array $input): array
     {
         $e = $this->entry((string) ($input['id'] ?? ''));
+        $seen = (array) ($input['visto'] ?? []);
+        $this->requireSame($e, $seen);
         $patch = Controller::validated(Schemas::entryUpdateSchema(), (array) ($input['patch'] ?? []));
         if (Js::truthy($patch['matterId'] ?? null)) {
             self::matterFor((string) $patch['matterId']);
         }
         $out = $this->entries->update($e->id, $patch);
+        $this->own[$e->id] = self::seen(FinancialEntry::query()->findOrFail($e->id), array_keys($seen)) + ($this->own[$e->id] ?? []);
 
         return ['ok' => 'Lançamento alterado.', 'id' => $e->id, 'titulo' => $out['description'], 'link' => self::LINK.$e->id];
     }
@@ -361,7 +371,7 @@ final class OfficeFinance
                     'title' => 'Desfazer baixa', 'item' => $e->description, 'changes' => self::rows([['Situação', self::status($e), 'Em aberto'], ['Valor', null, self::reais($e->value)]]),
                     'warning' => Js::truthy($e->billId) ? 'A fatura deste lançamento também volta a ficar em aberto.' : null,
                 ],
-                'input' => ['id' => $e->id, 'settle' => false],
+                'input' => ['id' => $e->id, 'settle' => false, 'visto' => self::seen($e, ['value', 'settledAt'])],
             ];
         }
         if (self::str($in, 'situacao') !== 'baixado') {
@@ -382,7 +392,7 @@ final class OfficeFinance
                 ]),
                 'warning' => Js::truthy($e->billId) ? 'A fatura deste lançamento também fica paga.' : null,
             ],
-            'input' => ['id' => $e->id, 'settle' => true, 'date' => $date, 'accountId' => $accountId],
+            'input' => ['id' => $e->id, 'settle' => true, 'date' => $date, 'accountId' => $accountId, 'visto' => self::seen($e, ['value', 'counterpartId', ...($accountId === null ? ['accountId'] : [])])],
         ];
     }
 
@@ -390,6 +400,7 @@ final class OfficeFinance
     private function applySettle(array $input): array
     {
         $e = $this->entry((string) ($input['id'] ?? ''));
+        $this->requireSame($e, (array) ($input['visto'] ?? []));
         if (($input['settle'] ?? null) === true) {
             $b = Controller::validated(Schemas::settleSchema(), ['date' => $input['date'] ?? '', 'accountId' => $input['accountId'] ?? null]);
             $this->entries->settle($e->id, $b['date'], $b['accountId']);
@@ -416,7 +427,7 @@ final class OfficeFinance
                     ['Alcance', null, $scope === 'following' ? 'Este e os próximos meses' : null],
                 ]),
             ],
-            'input' => ['id' => $e->id, 'scope' => $scope],
+            'input' => ['id' => $e->id, 'scope' => $scope, 'visto' => self::seen($e, ['value', 'dueDate', 'settled', 'counterpartId'])],
         ];
     }
 
@@ -424,6 +435,7 @@ final class OfficeFinance
     private function applyRemoval(array $input): array
     {
         $e = $this->entry((string) ($input['id'] ?? ''));
+        $this->requireSame($e, (array) ($input['visto'] ?? []));
         $this->entries->remove($e->id, ($input['scope'] ?? '') === 'following' ? 'following' : 'this');
 
         return ['ok' => 'Lançamento excluído.', 'titulo' => $e->description];
@@ -446,6 +458,12 @@ final class OfficeFinance
         }
 
         return $e;
+    }
+
+    /** @param array<string, mixed> $seen */
+    private function requireSame(FinancialEntry $e, array $seen): void
+    {
+        self::requireUnchanged('O lançamento', $e, $seen, $this->own[$e->id] ?? []);
     }
 
     /** @param array<string, mixed> $in */

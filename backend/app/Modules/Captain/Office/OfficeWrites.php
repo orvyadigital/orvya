@@ -49,7 +49,8 @@ use Throwable;
  * Cada ferramenta tem duas etapas. `prepare` confere o pedido (dados, permissão, segredo de justiça) sem gravar nada e
  * monta o cartão de confirmação com o que muda; o chat para a resposta ali, até a pessoa decidir. `apply` grava depois
  * do OK, pelos mesmos serviços da tela (mesmas regras, histórico, auditoria e avisos), relendo o registro, porque ele
- * pode ter mudado enquanto a pessoa decidia: atividades e processos conferem a versão; contatos, a última alteração.
+ * pode ter mudado enquanto a pessoa decidia: atividades e processos conferem a versão (ao mudar a situação da atividade,
+ * só a situação); contatos, a última alteração; atendimentos, documentos e lançamentos, o que o cartão mostrou.
  * Processo em segredo de justiça fica de fora, como no resto do Orvya IA. O responsável é uma pessoa do escritório ou uma
  * equipe ({@see OfficePeople}), como no formulário.
  *
@@ -573,7 +574,7 @@ class OfficeWrites
                     [$status === 'CANCELED' ? 'Motivo' : 'Resultado', null, $result !== '' ? $result : null],
                 ]),
             ],
-            'input' => ['id' => $a->id, 'status' => $status, 'result' => $result !== '' ? $result : null, 'version' => (int) $a->version],
+            'input' => ['id' => $a->id, 'from' => $a->status, 'status' => $status, 'result' => $result !== '' ? $result : null, 'version' => (int) $a->version],
         ];
     }
 
@@ -581,6 +582,10 @@ class OfficeWrites
     private function applyActivityStatus(array $input): array
     {
         $a = $this->activityFor((string) ($input['id'] ?? ''));
+        // Cancelada por uma colega enquanto o cartão de concluir esperava: concluir apagaria o motivo dela.
+        if (! in_array($a->status, [$input['from'] ?? $a->status, $input['status'] ?? null], true)) {
+            throw self::no('A atividade está '.(self::STATUS[$a->status] ?? $a->status).' agora: a situação mudou depois do pedido, e nada foi gravado. Consulte de novo e peça a alteração outra vez.');
+        }
         $out = $this->activities->setStatus($a->id, (string) ($input['status'] ?? ''), ['result' => $input['result'] ?? null]);
         $this->wrote("activity:$a->id", (int) ($input['version'] ?? 0), (int) $a->version, (int) Activity::query()->where('id', $a->id)->value('version'), ['status' => $out['status']]);
 
