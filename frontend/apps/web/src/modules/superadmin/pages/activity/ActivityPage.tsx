@@ -70,7 +70,7 @@ const GROUPS: FilterGroup[] = [
     title: 'Origem',
     allLabel: 'Todas as origens',
     options: [
-      { value: 'platform', label: 'Só do painel' },
+      { value: 'platform', label: 'Só do painel, sem escritório' },
       { value: 'impersonation', label: 'Só acessos de atendimento' },
     ],
   },
@@ -192,7 +192,12 @@ export default function ActivityPage() {
             title="Filtros das atividades"
             groups={GROUPS}
             value={f}
-            onApply={(next) => list.setFilter(next)}
+            // O que é só do painel não tem escritório: escolher um tira o outro.
+            onApply={(next) =>
+              list.setFilter(
+                next.origin === 'platform' ? { ...next, tenantId: null, tenantLabel: null } : next,
+              )
+            }
             fields={[
               {
                 key: 'actorId',
@@ -221,7 +226,13 @@ export default function ActivityPage() {
                     placeholder="Digite ao menos 2 letras"
                     minChars={2}
                     value={f.tenantId ? { id: f.tenantId, label: f.tenantLabel || f.tenantId } : null}
-                    onChange={(o) => list.setFilter({ tenantId: o?.id, tenantLabel: o?.label })}
+                    onChange={(o) =>
+                      list.setFilter({
+                        tenantId: o?.id,
+                        tenantLabel: o?.label,
+                        ...(o && f.origin === 'platform' && { origin: null }),
+                      })
+                    }
                     load={loadTenants}
                   />
                 ),

@@ -488,6 +488,17 @@ class SuperadminTest extends TestCase
         $this->assertStringNotContainsString('billing.invoice.', $csv);
     }
 
+    /** O que é só do painel não tem escritório: com um escolhido, nada sai, em vez do painel inteiro. */
+    public function test_atividades_so_do_painel_respeitam_o_escritorio_escolhido(): void
+    {
+        $sa = $this->createSuperAdmin();
+        $t = $this->createTenantWithOwner()['tenant']->id;
+        AuditLog::admin()->create(['tenantId' => null, 'action' => 'plan.update', 'entity' => 'Plan']);
+        $total = static fn (string $filter) => $sa['client']->get("/superadmin/audit-logs?platformOnly=1$filter")->assertOk()->json('total');
+        $this->assertGreaterThan(0, $total(''));
+        $this->assertSame(0, $total("&tenantId=$t"));
+    }
+
     /** auth-revocation: desativar a pessoa pelo painel derruba as sessões abertas e barra sessões novas até reativar. */
     public function test_desativar_usuario_revoga_as_sessoes_e_reativar_libera(): void
     {

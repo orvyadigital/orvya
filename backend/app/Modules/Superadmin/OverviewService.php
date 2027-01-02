@@ -318,7 +318,8 @@ class OverviewService
         }
         if (($q['platformOnly'] ?? null) === '1') {
             $w->whereNull('tenantId');
-        } elseif (Js::truthy($q['tenantId'] ?? null)) {
+        }
+        if (Js::truthy($q['tenantId'] ?? null)) {
             $w->where('tenantId', $q['tenantId']);
         }
         if (Js::truthy($q['entity'] ?? null)) {

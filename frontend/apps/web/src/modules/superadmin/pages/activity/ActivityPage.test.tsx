@@ -46,12 +46,10 @@ function renderPage(url = '/superadmin/activity', rows: Partial<AuditItem>[] = [
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  /** Filtro de ação da última consulta à lista. */
-  const lastAction = () => {
-    const query = get.mock.calls.filter(([path]) => path === '/superadmin/audit-logs').at(-1)?.[1];
-    return { action: query?.action, actionExcept: query?.actionExcept };
-  };
-  return { lastAction };
+  /** Filtros da última consulta à lista. */
+  const lastQuery = () => get.mock.calls.filter(([path]) => path === '/superadmin/audit-logs').at(-1)?.[1];
+  const lastAction = () => ({ action: lastQuery()?.action, actionExcept: lastQuery()?.actionExcept });
+  return { lastAction, lastQuery };
 }
 
 describe('Atividades por área', () => {
@@ -68,6 +66,25 @@ describe('Atividades por área', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Escritórios' }));
     await waitFor(() => expect(lastAction()).toEqual({ action: 'tenant.', actionExcept: undefined }));
+  });
+
+  it('escritório e "Só do painel" não ficam juntos: escolher um tira o outro', async () => {
+    const { lastQuery } = renderPage('/superadmin/activity?tenantId=t1&tenantLabel=Silva');
+    await waitFor(() => expect(lastQuery()?.tenantId).toBe('t1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Origem' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'Só do painel, sem escritório' }));
+    await waitFor(() => expect(lastQuery()?.platformOnly).toBe('1'));
+    expect(lastQuery()?.tenantId).toBeUndefined();
+    vi.mocked(api.get).mockImplementation(async (path) => {
+      const data = path === '/superadmin/options/tenants' ? [{ id: 't1', name: 'Silva', slug: 'silva' }] : [];
+      return { data, page: 1, pageSize: 30, total: data.length } as never;
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Escritório' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mostrar opções' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Escritório' }), { target: { value: 'Silva' } });
+    fireEvent.click(await screen.findByRole('option', { name: 'Silva' }));
+    await waitFor(() => expect(lastQuery()?.tenantId).toBe('t1'));
+    expect(lastQuery()?.platformOnly).toBeUndefined();
   });
 
   it('depois das 21h, "Hoje" ainda é o dia de Brasília', async () => {
