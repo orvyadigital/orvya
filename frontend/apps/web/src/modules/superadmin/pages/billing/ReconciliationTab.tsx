@@ -22,8 +22,9 @@ import {
   type ToastResult,
   COLUMN_WIDTH,
 } from '@orvya/ui';
+import { CHARGE_STATUS_LABEL, INVOICE_STATUS_LABEL, SUBSCRIPTION_STATUS_LABEL } from '@orvya/shared';
 import { api, errorMessage } from '@/lib/api';
-import { dateTime, plural } from '@/lib/format';
+import { date, dateTime, money, plural } from '@/lib/format';
 import {
   adminListing,
   apiQuery,
@@ -102,21 +103,54 @@ const ITEM_GROUPS: FilterGroup[] = [
 
 const running = (r: Run) => r.status === 'RUNNING' || r.status === 'QUEUED';
 
-const snap = (s: Record<string, unknown> | null) =>
-  s ? (
-    <span>
-      {['status', 'value', 'dueDate']
-        .filter((k) => s[k] !== undefined && s[k] !== null)
-        .map((k) => (
-          <span key={k} className="block">
-            {k === 'status' ? 'Situação' : k === 'value' ? 'Valor' : 'Vencimento'}:{' '}
-            {String(s[k]).slice(0, 10)}
-          </span>
-        ))}
-    </span>
-  ) : (
-    '—'
-  );
+/** Situações dos dois lados, também as que só existem no provedor. */
+const STATUS_LABEL: Record<string, string> = {
+  ...SUBSCRIPTION_STATUS_LABEL,
+  ...CHARGE_STATUS_LABEL,
+  ...INVOICE_STATUS_LABEL,
+  INACTIVE: 'Parada',
+  EXPIRED: 'Encerrada',
+};
+/** Ciclos do provedor: por lá, a recorrência pode ter ido para um que o Orvya não usa. */
+const CYCLE_LABEL: Record<string, string> = {
+  WEEKLY: 'Semanal',
+  BIWEEKLY: 'Quinzenal',
+  MONTHLY: 'Mensal',
+  BIMONTHLY: 'Bimestral',
+  QUARTERLY: 'Trimestral',
+  SEMIANNUALLY: 'Semestral',
+  YEARLY: 'Anual',
+};
+const SNAPSHOT: [key: string, label: string, text: (value: string) => string][] = [
+  ['status', 'Situação', (v) => STATUS_LABEL[v] ?? v],
+  ['value', 'Valor', money],
+  ['dueDate', 'Vencimento', date],
+  ['cycle', 'Ciclo', (v) => CYCLE_LABEL[v] ?? v],
+];
+
+/** O que um dos lados diz da cobrança ou da assinatura, com o que está diferente no outro em destaque. */
+function Snapshot({ item, side }: { item: Item; side: 'localSnapshot' | 'remoteSnapshot' }) {
+  const own = item[side];
+  const other = item[side === 'localSnapshot' ? 'remoteSnapshot' : 'localSnapshot'];
+  // A assinatura inadimplente continua com a recorrência ativa no provedor: ali a situação não é a diferença.
+  const active = item.type === 'SUBSCRIPTION_MISMATCH' && item.remoteSnapshot?.status === 'ACTIVE';
+  const lines = SNAPSHOT.filter(([key]) => own?.[key] != null).map(([key, label, text]) => {
+    const value = text(String(own?.[key]));
+    const same = other?.[key] == null || value === text(String(other[key])) || (active && key === 'status');
+    return (
+      <span key={key} className="block">
+        {label}: {same ? value : <strong>{value}</strong>}
+      </span>
+    );
+  });
+  if (own?.deleted)
+    lines.unshift(
+      <strong key="deleted" className="block">
+        Removida no provedor
+      </strong>,
+    );
+  return lines.length ? <>{lines}</> : <>—</>;
+}
 
 /** Conferência com o provedor: execuções, divergências e as notificações de pagamento (webhooks). */
 export function ReconciliationTab() {
@@ -427,8 +461,16 @@ function Items({ f }: { f: ReturnType<typeof useQueryFilters<typeof DEFAULTS>> }
               ),
             },
             { key: 'tenant', header: 'Escritório', render: (r) => <TenantLink tenant={r.tenant} /> },
-            { key: 'local', header: 'No Orvya', render: (r) => snap(r.localSnapshot) },
-            { key: 'remote', header: 'Provedor', render: (r) => snap(r.remoteSnapshot) },
+            {
+              key: 'local',
+              header: 'No Orvya',
+              render: (r) => <Snapshot item={r} side="localSnapshot" />,
+            },
+            {
+              key: 'remote',
+              header: 'Provedor',
+              render: (r) => <Snapshot item={r} side="remoteSnapshot" />,
+            },
             {
               key: 'status',
               header: 'Resolução',

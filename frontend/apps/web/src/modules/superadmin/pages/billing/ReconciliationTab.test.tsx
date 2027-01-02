@@ -31,20 +31,40 @@ const run = (extra: object) => ({
   ...extra,
 });
 
-function show(result: object) {
-  vi.spyOn(api, 'get').mockResolvedValue({ data: [result], page: 1, pageSize: 30, total: 1 } as never);
-  vi.spyOn(api, 'post').mockResolvedValue(result as never);
+const item = (extra: object) => ({
+  id: 'item',
+  runId: 'run',
+  type: 'SUBSCRIPTION_MISMATCH',
+  asaasPaymentId: null,
+  localRef: 'c1',
+  tenant: null,
+  localSnapshot: null,
+  remoteSnapshot: null,
+  status: 'OPEN',
+  note: null,
+  resolvedAt: null,
+  createdAt: '2026-12-22T06:31:00.000Z',
+  ...extra,
+});
+
+function open(rows: object[], url = '/') {
+  vi.spyOn(api, 'get').mockResolvedValue({ data: rows, page: 1, pageSize: 30, total: rows.length } as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[url]}>
         <FeedbackProvider>
           <ReconciliationTab />
         </FeedbackProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+function show(result: object) {
+  vi.spyOn(api, 'post').mockResolvedValue(result as never);
+  open([result]);
   fireEvent.click(screen.getByRole('button', { name: 'Conferir agora' }));
 }
 
@@ -63,4 +83,42 @@ it('conta que não respondeu não termina em verde', async () => {
   expect(await screen.findByText(/nem todas as contas responderam/)).toBeTruthy();
   expect(await screen.findByText('Concluída com falhas')).toBeTruthy();
   expect(screen.getByText(error)).toBeTruthy();
+});
+
+it('a divergência mostra o ciclo e a remoção, com os nomes da tela e o que difere em destaque', async () => {
+  const sub = { status: 'PAST_DUE', value: '119.00', cycle: 'MONTHLY' };
+  const invoice = { status: 'CHARGEBACK_REQUESTED', value: '119.00', dueDate: '2027-01-05' };
+  open(
+    [
+      item({
+        id: 'ciclo',
+        localSnapshot: sub,
+        remoteSnapshot: { ...sub, status: 'ACTIVE', cycle: 'QUARTERLY', deleted: false },
+      }),
+      item({
+        id: 'removida',
+        localSnapshot: sub,
+        remoteSnapshot: { ...sub, status: 'ACTIVE', deleted: true },
+      }),
+      item({
+        id: 'disputa',
+        type: 'STATUS_MISMATCH',
+        localSnapshot: invoice,
+        remoteSnapshot: { ...invoice, status: 'CHARGEBACK_DISPUTE', deleted: false },
+      }),
+    ],
+    '/?section=items',
+  );
+  await screen.findByText('Removida no provedor');
+  const table = screen.getByRole('table');
+  expect([...table.querySelectorAll('strong')].map((el) => el.textContent)).toEqual([
+    'Mensal',
+    'Trimestral',
+    'Removida no provedor',
+    'Chargeback',
+    'Disputa de chargeback',
+  ]);
+  const text = table.textContent?.replace(/\u00a0/g, ' ');
+  expect(text).toContain('Situação: InadimplenteValor: R$ 119,00Ciclo: Mensal');
+  expect(text).toContain('Situação: Disputa de chargebackValor: R$ 119,00Vencimento: 05/01/2027');
 });
